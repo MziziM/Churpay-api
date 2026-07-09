@@ -23,7 +23,7 @@
   <link rel="icon" type="image/png" href="/favicon.png?v=20260510transparentfavicon1" />
   <link rel="shortcut icon" href="/favicon.png?v=20260510transparentfavicon1" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260510transparentfavicon1" />
-  <link rel="manifest" href="/admin/manifest.webmanifest?v=20260623betaaccess1" />
+  <link rel="manifest" href="/admin/manifest.webmanifest?v=20260628adminrestore1" />
   <!-- Codec Pro is local now (see @font-face below). -->
   <link rel="preload" href="/admin/fonts/CodecPro-Regular.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/admin/fonts/CodecPro-ExtraBold.woff2" as="font" type="font/woff2" crossorigin />
@@ -35,7 +35,7 @@
     @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260620woff2fonts1" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260623betaaccess1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260709reportcover1" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -45,7 +45,7 @@
           adminSwRefreshing = true;
           window.location.reload();
         });
-        navigator.serviceWorker.register("/admin/sw.js?v=20260624searchbutton1", { scope: "/admin/", updateViaCache: "none" }).then(function (registration) {
+        navigator.serviceWorker.register("/admin/sw.js?v=20260628adminrestore1", { scope: "/admin/", updateViaCache: "none" }).then(function (registration) {
           if (registration.waiting) registration.waiting.postMessage({ type: "SKIP_WAITING" });
           return registration.update();
         }).catch(function () {
@@ -892,6 +892,7 @@
         <button class="nav-link ni" data-tab="payroll" data-icon="people" type="button">Payroll</button>
         <button class="nav-link ni" data-tab="projects" data-icon="jobs" type="button">Projects</button>
         <button class="nav-link ni" data-tab="jobs" data-icon="jobs" type="button">Church Jobs</button>
+        <button class="nav-link ni" data-tab="forms" data-icon="forms" type="button">Forms</button>
         <button class="nav-link ni" data-tab="members" data-icon="people" type="button">People</button>
         <button class="nav-link ni" data-tab="operations" data-icon="church" type="button">Church Life</button>
         <button class="nav-link ni" data-tab="communications" data-icon="comms" type="button">Comms</button>
@@ -922,7 +923,7 @@
           </div>
           <a class="btn ghost admin-beta-switch" href="/admin/beta.html" aria-label="Open beta portal">Beta</a>
           <button id="refreshBtn" class="btn ghost" type="button">Refresh</button>
-          <button id="logoutBtn" class="btn danger" type="button">Log out</button>
+          <button id="logoutBtn" class="btn ghost" type="button">Log out</button>
         </div>
       </header>
 
@@ -931,6 +932,17 @@
         <div>
           <strong>Church paused</strong>
           <span id="churchPausedBannerText">Payments and public giving are disabled while Churpay completes review.</span>
+        </div>
+      </div>
+
+      <div id="classicCutoverNudge" class="classic-cutover-nudge hidden" role="status" aria-live="polite">
+        <div class="classic-cutover-copy">
+          <strong>New portal ready</strong>
+          <span>The new portal now does everything this one does — switch anytime, switch back anytime.</span>
+        </div>
+        <div class="classic-cutover-actions">
+          <a class="btn primary" href="/admin/beta.html">Open new portal</a>
+          <button id="classicCutoverDismissBtn" class="btn ghost" type="button">Dismiss</button>
         </div>
       </div>
 
@@ -1084,6 +1096,8 @@
                 <button class="btn ghost workspace-tab tab" type="button" data-finance-view="donors">Giving</button>
                 <button class="btn ghost workspace-tab tab" type="button" data-finance-view="cash" data-finance-advanced="true">Cash</button>
                 <button class="btn ghost workspace-tab tab" type="button" data-finance-view="expenses" data-finance-advanced="true">Expenses</button>
+                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="assets" data-finance-advanced="true">Assets</button>
+                <button class="btn ghost workspace-tab tab" type="button" data-finance-view="liabilities" data-finance-advanced="true">Liabilities</button>
                 <button class="btn ghost workspace-tab tab" type="button" data-finance-view="reports" data-finance-advanced="true">Reports</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="transactions">Transactions</button>
                 <button class="btn ghost workspace-tab" type="button" data-jump-tab="statements">Statements</button>
@@ -1145,17 +1159,17 @@
               <div class="admin-churpay-stat-grid finance-stat-grid">
                 <article class="stat-card">
                   <p>Next payout</p>
-                  <h3 id="financeNextPayoutAmount">R 0.00</h3>
+                  <h3 id="financeNextPayoutAmount">—</h3>
                   <div id="financeNextPayoutMeta" class="meta-line">-</div>
                 </article>
                 <article class="stat-card">
                   <p>Last payout</p>
-                  <h3 id="financeLastPayoutAmount">R 0.00</h3>
+                  <h3 id="financeLastPayoutAmount">—</h3>
                   <div id="financeLastPayoutMeta" class="meta-line">-</div>
                 </article>
                 <article class="stat-card">
                   <p>This month</p>
-                  <h3 id="financeMonthPayoutAmount">R 0.00</h3>
+                  <h3 id="financeMonthPayoutAmount">—</h3>
                   <div id="financeMonthPayoutMeta" class="meta-line">0 payouts</div>
                 </article>
               </div>
@@ -1183,17 +1197,17 @@
           <div class="admin-churpay-stat-grid finance-stat-grid">
             <article class="stat-card">
               <p>Today's giving</p>
-              <h3 id="financeTodayAmount">R 0.00</h3>
+              <h3 id="financeTodayAmount">—</h3>
               <div class="meta-line">Live</div>
             </article>
             <article class="stat-card">
               <p>Net to church this month</p>
-              <h3 id="financeThisMonthAmount">R 0.00</h3>
+              <h3 id="financeThisMonthAmount">—</h3>
               <div id="financeAmountChange" class="meta-line">-</div>
             </article>
             <article class="stat-card">
               <p>Previous month net to church</p>
-              <h3 id="financePreviousMonthAmount">R 0.00</h3>
+              <h3 id="financePreviousMonthAmount">—</h3>
               <div class="meta-line">Reference period</div>
             </article>
             <article class="stat-card">
@@ -1208,17 +1222,17 @@
             </article>
             <article class="stat-card finance-advanced-only">
               <p>Expenses this month</p>
-              <h3 id="financeThisMonthExpenses">R 0.00</h3>
+              <h3 id="financeThisMonthExpenses">—</h3>
               <div id="financeExpenseChange" class="meta-line">-</div>
             </article>
             <article class="stat-card finance-advanced-only">
               <p>Previous month expenses</p>
-              <h3 id="financePreviousMonthExpenses">R 0.00</h3>
+              <h3 id="financePreviousMonthExpenses">—</h3>
               <div class="meta-line">Reference period</div>
             </article>
             <article class="stat-card finance-advanced-only">
               <p>Net after expenses this month</p>
-              <h3 id="financeThisMonthNet">R 0.00</h3>
+              <h3 id="financeThisMonthNet">—</h3>
               <div id="financeNetChange" class="meta-line">Net to church minus expenses</div>
             </article>
           </div>
@@ -1341,6 +1355,78 @@
           </section>
           </section>
 
+          <section id="financeViewAssets" class="finance-view hidden">
+          <section class="home-table-card finance-donor-card">
+            <div class="home-table-head">
+              <div>
+                <h2>Church assets</h2>
+                <p class="meta-line">Track chairs, sound gear, instruments, laptops, furniture, vehicles, and other church-owned items.</p>
+              </div>
+              <div class="finance-head-actions">
+                <span id="financeAssetsMeta" class="home-table-count">0 assets</span>
+                <button id="recordAssetBtn" class="btn primary finance-advanced-only" type="button">Add asset</button>
+              </div>
+            </div>
+            <div class="finance-pack-summary-grid" aria-label="Asset totals">
+              <div class="finance-annual-summary-item"><span>Active value</span><strong id="financeAssetsValue">—</strong></div>
+              <div class="finance-annual-summary-item"><span>Active items</span><strong id="financeAssetsCount">0</strong></div>
+              <div class="finance-annual-summary-item"><span>Maintenance</span><strong id="financeAssetsMaintenance">0</strong></div>
+            </div>
+            <div class="table-wrap finance-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Qty</th>
+                    <th>Value</th>
+                    <th>Location</th>
+                    <th>Condition</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="financeAssetsBody"></tbody>
+              </table>
+            </div>
+          </section>
+          </section>
+
+          <section id="financeViewLiabilities" class="finance-view hidden">
+          <section class="home-table-card finance-donor-card">
+            <div class="home-table-head">
+              <div>
+                <h2>Church liabilities</h2>
+                <p class="meta-line">Track church obligations like loans, unpaid bills, PAYE/UIF, supplier balances, rent owed, and deposits held.</p>
+              </div>
+              <div class="finance-head-actions">
+                <span id="financeLiabilitiesMeta" class="home-table-count">0 liabilities</span>
+                <button id="recordLiabilityBtn" class="btn primary finance-advanced-only" type="button">Add liability</button>
+              </div>
+            </div>
+            <div class="finance-pack-summary-grid" aria-label="Liability totals">
+              <div class="finance-annual-summary-item"><span>Outstanding</span><strong id="financeLiabilitiesOutstanding">—</strong></div>
+              <div class="finance-annual-summary-item"><span>Open items</span><strong id="financeLiabilitiesCount">0</strong></div>
+              <div class="finance-annual-summary-item"><span>Overdue</span><strong id="financeLiabilitiesOverdue">0</strong></div>
+            </div>
+            <div class="table-wrap finance-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Obligation</th>
+                    <th>Creditor</th>
+                    <th>Outstanding</th>
+                    <th>Due</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="financeLiabilitiesBody"></tbody>
+              </table>
+            </div>
+          </section>
+          </section>
+
           <section id="financeViewCash" class="finance-view hidden">
           <section class="home-table-card finance-donor-card">
             <div class="home-table-head">
@@ -1375,8 +1461,8 @@
           <section id="financeCashDepositSection" class="home-table-card finance-donor-card">
             <div class="home-table-head">
               <div>
-                <h2>Cash deposit reconciliation</h2>
-                <p class="meta-line">Match bank deposits to accepted cash by the giving/service date. Defaults to the last four Sundays ending on the deposit date.</p>
+                <h2>Cash deposits vs recorded cash</h2>
+                <p class="meta-line">Enter the bank deposit. Churpay subtracts accepted cash records, then shows what still needs an explanation. Defaults to the last four Sundays ending on the deposit date.</p>
               </div>
               <span id="financeCashDepositsMeta" class="home-table-count">0 deposits</span>
             </div>
@@ -1413,8 +1499,8 @@
                   <tr>
                     <th>Deposit</th>
                     <th>Recorded cash</th>
-                    <th>Extra lines</th>
-                    <th>Difference</th>
+                    <th>Explained cash</th>
+                    <th>Still to explain</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -1453,6 +1539,186 @@
           </section>
 
           <section id="financeViewReports" class="finance-view hidden">
+          <section class="home-table-card finance-section finance-pack-section">
+            <div class="home-table-head">
+              <div>
+                <h2>Church finance pack</h2>
+                <p class="meta-line">Detailed giving, fund, project, form, fee, and expense reporting for board and accountant review.</p>
+              </div>
+              <div class="finance-head-actions">
+                <span id="financePackMeta" class="home-table-count">Loading report</span>
+                <button id="exportFinancePackCsvBtn" class="btn ghost" type="button">Export pack</button>
+                <button id="printFinancePackBtn" class="btn primary" type="button">Print for the board</button>
+                <button id="printFinancialStatementsBtn" class="btn ghost" type="button">Financial statements</button>
+              </div>
+            </div>
+            <details id="financeReportFilterPanel" class="finance-report-filter-panel">
+              <summary>Change period</summary>
+            <div class="finance-pack-filter-grid">
+              <label class="field">
+                <span>Period</span>
+                <select id="financeReportPeriodSelect">
+                  <option value="MONTH">Monthly</option>
+                  <option value="QUARTER">Quarterly</option>
+                  <option value="FINANCIAL_YEAR">Financial year</option>
+                  <option value="CUSTOM">Custom period</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Year starts</span>
+                <select id="financeReportYearStartSelect">
+                  <option value="1">January</option>
+                  <option value="2">February</option>
+                  <option value="3">March</option>
+                  <option value="4">April</option>
+                  <option value="5">May</option>
+                  <option value="6">June</option>
+                  <option value="7">July</option>
+                  <option value="8">August</option>
+                  <option value="9">September</option>
+                  <option value="10">October</option>
+                  <option value="11">November</option>
+                  <option value="12">December</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>From</span>
+                <input id="financeReportFromInput" type="date" />
+              </label>
+              <label class="field">
+                <span>To</span>
+                <input id="financeReportToInput" type="date" />
+              </label>
+              <label class="field">
+                <span>Fund</span>
+                <select id="financeReportFundSelect">
+                  <option value="">All funds</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Status</span>
+                <select id="financeReportStatusSelect">
+                  <option value="FINALIZED">Paid and confirmed</option>
+                  <option value="ALL">All statuses</option>
+                  <option value="PAID">Paid</option>
+                  <option value="CONFIRMED">Confirmed</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="PREPARED">Prepared</option>
+                  <option value="REJECTED">Rejected</option>
+                  <option value="REFUNDED">Refunded</option>
+                </select>
+              </label>
+              <button id="applyFinanceReportFiltersBtn" class="btn primary" type="button">Apply</button>
+            </div>
+            </details>
+            <div id="financeReportCover" class="finance-report-cover" aria-live="polite"></div>
+            <div id="financeReportScheduleHeader" class="finance-report-schedule-head hidden"></div>
+            <section id="classic-report-working-papers" class="finance-accounting-workbook finance-report-schedule-block hidden" aria-label="Accounting workbook">
+              <div class="finance-pack-block-head finance-accounting-head">
+                <div>
+                  <h3>Accounting workbook</h3>
+                  <span id="accountingWorkbookMeta">Cashbook, ledger, trial balance, and reconciliation</span>
+                </div>
+                <div class="finance-accounting-status-row">
+                  <button id="exportAccountingWorkbookCsvBtn" class="btn ghost" type="button">Export workbook</button>
+                  <span id="accountingLedgerStatus">Ledger checking</span>
+                  <span id="accountingTrialStatus">Trial balance checking</span>
+                  <span id="accountingCloseStatus">Current period only</span>
+                </div>
+              </div>
+              <div id="accountingWorkbookWarnings" class="finance-accounting-warnings hidden" aria-live="polite"></div>
+              <div class="finance-pack-summary-grid finance-accounting-summary-grid" aria-label="Accounting workbook totals">
+                <div class="finance-annual-summary-item"><span>Opening balance</span><strong id="accountingOpeningBalance">—</strong></div>
+                <div class="finance-annual-summary-item"><span>Money in</span><strong id="accountingMoneyIn">—</strong></div>
+                <div class="finance-annual-summary-item"><span>Money out</span><strong id="accountingMoneyOut">—</strong></div>
+                <div class="finance-annual-summary-item"><span>Closing books</span><strong id="accountingClosingBalance">—</strong></div>
+                <div class="finance-annual-summary-item"><span>Bank statement</span><strong id="accountingStatementBalance">No statement</strong></div>
+                <div class="finance-annual-summary-item"><span>Variance</span><strong id="accountingVariance">—</strong></div>
+              </div>
+              <div class="finance-pack-grid finance-accounting-grid">
+                <details id="classic-report-cashbook" class="finance-pack-block finance-report-detail">
+                  <summary class="finance-report-detail-head"><span><strong>Cashbook</strong><em>Book balance</em></span><b>Open</b></summary>
+                  <div class="table-wrap finance-table-wrap">
+                    <table><thead><tr><th>Date</th><th>Detail</th><th>In</th><th>Out</th><th>Balance</th><th>Status</th></tr></thead><tbody id="accountingCashbookBody"></tbody></table>
+                  </div>
+                </details>
+                <details id="classic-report-trial-balance" class="finance-pack-block finance-report-detail">
+                  <summary class="finance-report-detail-head"><span><strong>Period trial balance</strong><em>Movement only</em></span><b>Open</b></summary>
+                  <div class="table-wrap finance-table-wrap">
+                    <table><thead><tr><th>Account</th><th>Type</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead><tbody id="accountingTrialBalanceBody"></tbody></table>
+                  </div>
+                </details>
+                <details id="classic-report-fund-balances" class="finance-pack-block finance-report-detail">
+                  <summary class="finance-report-detail-head"><span><strong>Fund balances</strong><em>Restricted movement</em></span><b>Open</b></summary>
+                  <div class="table-wrap finance-table-wrap">
+                    <table><thead><tr><th>Fund</th><th>Opening</th><th>In</th><th>Out</th><th>Closing</th></tr></thead><tbody id="accountingFundBalanceBody"></tbody></table>
+                  </div>
+                </details>
+                <details id="classic-report-ledger" class="finance-pack-block finance-report-detail">
+                  <summary class="finance-report-detail-head"><span><strong>Ledger detail</strong><em>Double-entry lines</em></span><b>Open</b></summary>
+                  <div class="table-wrap finance-table-wrap">
+                    <table><thead><tr><th>Date</th><th>Account</th><th>Debit</th><th>Credit</th><th>Source</th></tr></thead><tbody id="accountingLedgerBody"></tbody></table>
+                  </div>
+                </details>
+                <details id="classic-report-reconciliation" class="finance-pack-block finance-report-detail finance-accounting-wide-block">
+                  <summary class="finance-report-detail-head"><span><strong>Bank reconciliation</strong><em>Imported statement rows</em></span><b>Open</b></summary>
+                  <div class="table-wrap finance-table-wrap">
+                    <table><thead><tr><th>Status</th><th>Rows</th><th>Money in</th><th>Money out</th></tr></thead><tbody id="accountingReconcileBody"></tbody></table>
+                  </div>
+                </details>
+              </div>
+            </section>
+            <div id="classic-report-giving-summary" class="finance-pack-summary-grid finance-report-schedule-block hidden" aria-label="Church finance pack totals">
+              <div class="finance-annual-summary-item"><span>Gross giving</span><strong id="financePackGrossTotal">—</strong></div>
+              <div class="finance-annual-summary-item"><span>Net to church</span><strong id="financePackNetTotal">—</strong></div>
+              <div class="finance-annual-summary-item"><span>Refunds</span><strong id="financePackRefundTotal">—</strong></div>
+              <div class="finance-annual-summary-item"><span>Fees</span><strong id="financePackFeesTotal">—</strong></div>
+              <div class="finance-annual-summary-item"><span>Expenses</span><strong id="financePackExpenseTotal">—</strong></div>
+              <div class="finance-annual-summary-item"><span>Assets</span><strong id="financePackAssetTotal">—</strong></div>
+              <div class="finance-annual-summary-item"><span>Liabilities</span><strong id="financePackLiabilityTotal">—</strong></div>
+              <div class="finance-annual-summary-item"><span>Surplus / deficit</span><strong id="financePackSurplusTotal">—</strong></div>
+              <div class="finance-annual-summary-item"><span>Forms outstanding</span><strong id="financePackOutstandingTotal">—</strong></div>
+            </div>
+            <div id="classic-report-pack-grid" class="finance-pack-grid finance-report-schedule-block hidden">
+              <details id="classic-report-funds" class="finance-pack-block finance-report-detail">
+                <summary class="finance-report-detail-head"><span><strong>Funds</strong><em>Gross, fees, net</em></span><b>Open</b></summary>
+                <div class="table-wrap finance-table-wrap">
+                  <table><thead><tr><th>Fund</th><th>Gross</th><th>Fees</th><th>Net</th><th>Count</th></tr></thead><tbody id="financePackFundBody"></tbody></table>
+                </div>
+              </details>
+              <details id="classic-report-methods" class="finance-pack-block finance-report-detail">
+                <summary class="finance-report-detail-head"><span><strong>Methods</strong><em>Provider and source</em></span><b>Open</b></summary>
+                <div class="table-wrap finance-table-wrap">
+                  <table><thead><tr><th>Source</th><th>Gross</th><th>Fees</th><th>Net</th><th>Count</th></tr></thead><tbody id="financePackSourceBody"></tbody></table>
+                </div>
+              </details>
+              <details id="classic-report-projects" class="finance-pack-block finance-report-detail">
+                <summary class="finance-report-detail-head"><span><strong>Projects</strong><em>Raised against targets</em></span><b>Open</b></summary>
+                <div class="table-wrap finance-table-wrap">
+                  <table><thead><tr><th>Project</th><th>Raised</th><th>Target</th><th>Remaining</th><th>Count</th></tr></thead><tbody id="financePackProjectBody"></tbody></table>
+                </div>
+              </details>
+              <details id="classic-report-forms" class="finance-pack-block finance-report-detail">
+                <summary class="finance-report-detail-head"><span><strong>Forms and events</strong><em>Paid and outstanding</em></span><b>Open</b></summary>
+                <div class="table-wrap finance-table-wrap">
+                  <table><thead><tr><th>Form</th><th>Due</th><th>Paid</th><th>Outstanding</th><th>Submissions</th></tr></thead><tbody id="financePackFormBody"></tbody></table>
+                </div>
+              </details>
+              <details id="classic-report-expenses" class="finance-pack-block finance-report-detail">
+                <summary class="finance-report-detail-head"><span><strong>Expense categories</strong><em>Approved expenses</em></span><b>Open</b></summary>
+                <div class="table-wrap finance-table-wrap">
+                  <table><thead><tr><th>Category</th><th>Amount</th><th>Rows</th></tr></thead><tbody id="financePackExpenseBody"></tbody></table>
+                </div>
+              </details>
+              <details id="classic-report-recent-giving" class="finance-pack-block finance-report-detail">
+                <summary class="finance-report-detail-head"><span><strong>Recent giving rows</strong><em>Latest matching records</em></span><b>Open</b></summary>
+                <div class="table-wrap finance-table-wrap">
+                  <table><thead><tr><th>Reference</th><th>Giver</th><th>Fund</th><th>Gross</th><th>Net</th><th>Status</th></tr></thead><tbody id="financePackRecentBody"></tbody></table>
+                </div>
+              </details>
+            </div>
+          </section>
+
           <section class="home-table-card finance-donor-card finance-church-plus-only">
             <div class="home-table-head">
               <div>
@@ -1500,6 +1766,8 @@
                 </label>
                 <span id="financeSection18aMeta" class="home-table-count">Checking eligibility</span>
                 <button id="refreshSection18aBtn" class="btn ghost" type="button">Refresh</button>
+                <button id="exportSection18aIt3dBtn" class="btn ghost" type="button">Export IT3(d)</button>
+                <button id="exportSection18aIt3dBrsBtn" class="btn ghost" type="button">Export BRS PSV</button>
               </div>
             </div>
             <div class="table-wrap finance-table-wrap">
@@ -1510,6 +1778,7 @@
                     <th>Total</th>
                     <th>Gifts</th>
                     <th>Certificate</th>
+                    <th>IT3(d)</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -1531,25 +1800,25 @@
                   <button id="printAnnualReportBtn" class="btn ghost" type="button">Print report</button>
                 </div>
               </div>
-              <div class="finance-annual-summary-grid" aria-label="Annual finance totals">
+              <div id="financeAnnualSummaryGrid" class="finance-annual-summary-grid" aria-label="Annual finance totals">
                 <div class="finance-annual-summary-item">
                   <span>Net to church</span>
-                  <strong id="financeAnnualIncomeTotal">R 0.00</strong>
+                  <strong id="financeAnnualIncomeTotal">—</strong>
                 </div>
                 <div class="finance-annual-summary-item">
                   <span>Expenses</span>
-                  <strong id="financeAnnualExpenseTotal">R 0.00</strong>
+                  <strong id="financeAnnualExpenseTotal">—</strong>
                 </div>
                 <div class="finance-annual-summary-item">
                   <span>Surplus / deficit</span>
-                  <strong id="financeAnnualNetTotal">R 0.00</strong>
+                  <strong id="financeAnnualNetTotal">—</strong>
                 </div>
                 <div class="finance-annual-summary-item">
                   <span>Strongest month</span>
                   <strong id="financeAnnualBestMonth">-</strong>
                 </div>
               </div>
-              <div class="table-wrap finance-table-wrap">
+              <div id="financeAnnualTableWrap" class="table-wrap finance-table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -1787,14 +2056,15 @@
             </div>
 
             <div class="card card-grid statement-total-grid">
-              <article class="stat-card"><p>Gross giving</p><h3 id="statementDonationTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>ChurPay platform fee</p><h3 id="statementFeeTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>Paystack fee deducted</p><h3 id="statementProviderFeeTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>Net to church</p><h3 id="statementNetReceivedTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>Member paid</p><h3 id="statementTotalCharged">R 0.00</h3></article>
-              <article class="stat-card"><p>Transactions</p><h3 id="statementTxCount">0</h3></article>
-              <article class="stat-card"><p>Expenses</p><h3 id="statementExpenseTotal">R 0.00</h3></article>
-              <article class="stat-card"><p>Net after expenses</p><h3 id="statementNetAfterExpenses">R 0.00</h3></article>
+              <article class="stat-card"><p>Gross giving</p><h3 id="statementDonationTotal">—</h3></article>
+              <article class="stat-card"><p>Other income</p><h3 id="statementOtherIncomeTotal">—</h3></article>
+              <article class="stat-card"><p>ChurPay platform fee</p><h3 id="statementFeeTotal">—</h3></article>
+              <article class="stat-card"><p>Paystack fee deducted</p><h3 id="statementProviderFeeTotal">—</h3></article>
+              <article class="stat-card"><p>Net to church</p><h3 id="statementNetReceivedTotal">—</h3></article>
+              <article class="stat-card"><p>Member paid</p><h3 id="statementTotalCharged">—</h3></article>
+              <article class="stat-card"><p>Gifts</p><h3 id="statementTxCount">0</h3></article>
+              <article class="stat-card"><p>Expenses</p><h3 id="statementExpenseTotal">—</h3></article>
+              <article class="stat-card"><p>Net after expenses</p><h3 id="statementNetAfterExpenses">—</h3></article>
               <article class="stat-card"><p>Expense records</p><h3 id="statementExpenseCount">0</h3></article>
             </div>
 
@@ -2115,8 +2385,8 @@
           <div id="payrollWorkspaceContent">
             <div class="admin-churpay-stat-grid finance-stat-grid payroll-stat-grid">
               <article class="stat-card"><p>Active employees</p><h3 id="payrollActiveEmployees">0</h3></article>
-              <article class="stat-card"><p>Gross this month</p><h3 id="payrollGrossMonth">R 0.00</h3></article>
-              <article class="stat-card"><p>Net this month</p><h3 id="payrollNetMonth">R 0.00</h3></article>
+              <article class="stat-card"><p>Gross this month</p><h3 id="payrollGrossMonth">—</h3></article>
+              <article class="stat-card"><p>Net this month</p><h3 id="payrollNetMonth">—</h3></article>
               <article class="stat-card"><p>Runs awaiting payment</p><h3 id="payrollApprovedRuns">0</h3></article>
             </div>
 
@@ -2233,19 +2503,39 @@
 
             <div class="project-builder-grid">
               <div class="project-picture-panel">
-                <div id="projectImagePreview" class="project-image-preview">
-                  <span>Project picture preview</span>
+                <div class="project-picture-panel-head">
+                  <div>
+                    <h3>Project photos</h3>
+                    <p>The first photo is the cover members see when this project is shared.</p>
+                  </div>
+                  <span id="projectImageCount" class="project-image-count">No photos</span>
                 </div>
-                <label class="project-upload-dropzone" for="projectCoverFileInput">
+                <div id="projectImagePreview" class="project-image-preview">
+                  <span>Drag photos here, paste, or browse</span>
+                </div>
+                <label id="projectUploadDropzone" class="project-upload-dropzone" for="projectCoverFileInput" tabindex="0">
                   <span class="project-upload-mark">+</span>
                   <span class="project-upload-copy">
-                    <strong>Upload project pictures</strong>
-                    <small>Add pictures one batch at a time. ChurPay optimizes them before submitting.</small>
+                    <strong>Browse photos</strong>
+                    <small>Drop, paste, or choose up to 6 JPG, PNG, or WebP images.</small>
                   </span>
-                  <span class="project-upload-action">Choose pictures</span>
+                  <span class="project-upload-action">Choose</span>
                   <input id="projectCoverFileInput" class="project-upload-input" type="file" accept="image/png,image/jpeg,image/webp" multiple />
                 </label>
                 <p id="projectImageHelp" class="meta-line">Add up to 6 clear pictures. ChurPay optimizes uploads before publishing.</p>
+                <details class="project-link-fallback">
+                  <summary>Add from image links instead</summary>
+                  <div class="project-link-fields">
+                    <label class="field">
+                      <span>Cover image URL</span>
+                      <input id="projectCoverImageInput" type="text" placeholder="https://yourchurch.org/project-photo.jpg" />
+                    </label>
+                    <label class="field">
+                      <span>More image URLs</span>
+                      <textarea id="projectGalleryInput" rows="3" placeholder="Optional: paste extra image URLs, one per line"></textarea>
+                    </label>
+                  </div>
+                </details>
               </div>
 
               <form id="createProjectForm" class="project-form-grid">
@@ -2264,14 +2554,6 @@
                 <label class="field">
                   <span>Target finish date (optional)</span>
                   <input id="projectEndsAtInput" type="date" />
-                </label>
-                <label class="field field-wide">
-                  <span>Project picture URL</span>
-                  <input id="projectCoverImageInput" type="text" placeholder="https://yourchurch.org/project-photo.jpg or upload a file" />
-                </label>
-                <label class="field field-wide">
-                  <span>More picture URLs</span>
-                  <textarea id="projectGalleryInput" rows="3" placeholder="Optional: paste extra image URLs, one per line"></textarea>
                 </label>
                 <label class="field field-wide">
                   <span>Short summary</span>
@@ -2443,6 +2725,205 @@
               </table>
             </div>
           </div>
+        </section>
+
+        <section id="panel-forms" class="panel hidden super-workspace-panel admin-forms-workspace-panel">
+          <div class="card super-workspace-shell-card admin-forms-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Forms</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Forms</h2>
+                  <p class="meta-line super-workspace-summary">Build registrations, visitor cards, trip forms, consent forms, and payment proof workflows.</p>
+                </div>
+                <div class="button-row compact">
+                  <button class="btn ghost" type="button" data-classic-form-action="copy-organizer-access">Copy organizer access link</button>
+                  <button class="btn primary" type="button" data-classic-form-action="create-church-form">New church form</button>
+                </div>
+              </div>
+            </div>
+            <div class="admin-churpay-pill-row admin-forms-subnav" role="tablist" aria-label="Forms views">
+              <button class="btn ghost workspace-tab is-active a" type="button" data-forms-view="overview">Overview</button>
+              <button class="btn ghost workspace-tab" type="button" data-forms-view="church">Church forms</button>
+              <button class="btn ghost workspace-tab" type="button" data-forms-view="organizers">Organizer forms</button>
+              <button class="btn ghost workspace-tab" type="button" data-forms-view="submissions">Submissions</button>
+              <button class="btn ghost workspace-tab" type="button" data-forms-view="payments">Payments</button>
+            </div>
+          </div>
+
+          <section id="formsViewOverview" class="forms-view">
+            <div class="admin-churpay-stat-grid forms-stat-grid">
+              <article class="stat-card"><p>Form modes</p><h3>Church + host</h3></article>
+              <article class="stat-card"><p>Templates</p><h3>6</h3></article>
+              <article class="stat-card"><p>Payment modes</p><h3>Fee, deposit, POP</h3></article>
+              <article class="stat-card"><p>Access</p><h3>Verification first</h3></article>
+            </div>
+
+            <div class="two-col-grid forms-overview-grid">
+              <section class="card super-workspace-surface-card admin-forms-surface-card">
+                <div class="card-head super-workspace-section-head">
+                  <div>
+                    <h2>How forms work</h2>
+                    <p class="meta-line super-workspace-summary">A form can belong to a church or to a verified outside organizer.</p>
+                  </div>
+                </div>
+                <div class="forms-step-list">
+                  <div class="forms-step"><span>1</span><div><strong>Choose owner</strong><p>Church forms use this portal. Organizer forms use a standalone verified host profile.</p></div></div>
+                  <div class="forms-step"><span>2</span><div><strong>Pick template</strong><p>Use camp, event, visitor, volunteer, project pledge, or custom fields.</p></div></div>
+                  <div class="forms-step"><span>3</span><div><strong>Collect responses</strong><p>Submissions, balances, POP uploads, consent, and follow-ups stay in the Forms workspace.</p></div></div>
+                </div>
+              </section>
+
+              <section class="card super-workspace-surface-card admin-forms-surface-card">
+                <div class="card-head super-workspace-section-head">
+                  <div>
+                    <h2>For organizers without churches</h2>
+                    <p class="meta-line super-workspace-summary">Camps and ministry trips can use Forms without creating a full church admin account.</p>
+                  </div>
+                </div>
+                <div class="forms-access-flow">
+                  <div><strong>Public request</strong><span>They apply from a public Churpay organizer page or WhatsApp.</span></div>
+                  <div><strong>Verification</strong><span>Churpay verifies host identity, event details, bank holder, and payout risk.</span></div>
+                  <div><strong>Share link</strong><span>Once approved, the host receives a form link and QR to share on posters.</span></div>
+                </div>
+                <div class="button-row compact">
+                  <button class="btn ghost" type="button" data-classic-form-action="copy-organizer-access">Copy access link</button>
+                  <button class="btn ghost" type="button" data-classic-form-action="create-organizer-form">Prepare organizer form</button>
+                </div>
+              </section>
+            </div>
+
+            <div class="card super-workspace-surface-card admin-forms-surface-card">
+              <div class="card-head super-workspace-section-head">
+                <div>
+                  <h2>Active form examples</h2>
+                  <p class="meta-line super-workspace-summary">These beta-ready examples show how church and non-church forms will behave.</p>
+                </div>
+              </div>
+              <div class="table-wrap forms-table-wrap">
+                <table>
+                  <thead><tr><th>Form</th><th>Owner</th><th>Template</th><th>Submissions</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
+                  <tbody id="formsOverviewBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section id="formsViewChurch" class="forms-view hidden">
+            <div class="card super-workspace-surface-card admin-forms-surface-card">
+              <div class="card-head super-workspace-section-head">
+                <div>
+                  <h2>Church forms</h2>
+                  <p class="meta-line super-workspace-summary">Forms connected to this church, its people, events, funds, and projects.</p>
+                </div>
+                <button class="btn primary" type="button" data-classic-form-action="create-church-form">New church form</button>
+              </div>
+              <form id="formsBuilderForm" class="forms-builder-form hidden">
+                <input id="formsBuilderIdInput" type="hidden" />
+                <div class="forms-builder-head">
+                  <div>
+                    <strong id="formsBuilderTitleLabel">New church form</strong>
+                    <span>Build registration, visitor, volunteer, trip, and project forms for this church.</span>
+                  </div>
+                  <button class="btn ghost" type="button" data-classic-form-action="cancel-builder">Close</button>
+                </div>
+                <div class="forms-builder-grid">
+                  <label class="field"><span>Form title</span><input id="formsBuilderTitleInput" type="text" placeholder="Youth camp registration" required /></label>
+                  <label class="field"><span>Slug</span><input id="formsBuilderSlugInput" type="text" placeholder="youth-camp-registration" /></label>
+                  <label class="field"><span>Template</span><select id="formsBuilderTypeSelect">
+                    <option value="EVENT_REGISTRATION">Event registration</option>
+                    <option value="TRIP_CAMP">Trip or camp</option>
+                    <option value="VOLUNTEER_SIGNUP">Volunteer sign-up</option>
+                    <option value="VISITOR_CARD">Visitor card</option>
+                    <option value="PROJECT_PLEDGE">Project pledge</option>
+                    <option value="CUSTOM">Custom form</option>
+                  </select></label>
+                  <label class="field"><span>Status</span><select id="formsBuilderStatusSelect">
+                    <option value="DRAFT">Draft</option>
+                    <option value="PUBLISHED">Published</option>
+                    <option value="PAUSED">Paused</option>
+                  </select></label>
+                  <label class="field"><span>Connect to</span><input id="formsBuilderConnectedToInput" type="text" placeholder="Church Life event, fund, group, project..." /></label>
+                  <label class="field"><span>Payment mode</span><select id="formsBuilderPaymentModeSelect">
+                    <option value="NONE">No payment</option>
+                    <option value="PAYSTACK">Churpay checkout</option>
+                    <option value="DEPOSIT">Deposit first</option>
+                    <option value="POP">Proof of payment upload</option>
+                    <option value="MANUAL">Manual review</option>
+                  </select></label>
+                  <label class="field"><span>Payment fund</span><select id="formsBuilderFundSelect">
+                    <option value="">General Offering</option>
+                  </select></label>
+                  <label class="field"><span>Fee amount</span><input id="formsBuilderAmountInput" type="number" min="0" step="0.01" placeholder="650.00" /></label>
+                  <label class="field"><span>Deposit %</span><input id="formsBuilderDepositInput" type="number" min="0" max="100" step="1" placeholder="50" /></label>
+                  <label class="field field-wide"><span>Description</span><textarea id="formsBuilderDescriptionInput" rows="3" placeholder="Short instructions shown at the top of the form."></textarea></label>
+                  <label class="field field-wide"><span>Extra fields</span><textarea id="formsBuilderFieldsInput" rows="3" placeholder="Age, emergency contact, transport, dietary notes, consent"></textarea></label>
+                </div>
+                <div class="forms-builder-actions">
+                  <button id="formsBuilderSubmitBtn" class="btn primary" type="submit">Save form</button>
+                  <button class="btn ghost" type="button" data-classic-form-action="cancel-builder">Cancel</button>
+                </div>
+              </form>
+              <div class="table-wrap forms-table-wrap">
+                <table>
+                  <thead><tr><th>Form</th><th>Connected to</th><th>Fields</th><th>Submissions</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
+                  <tbody id="formsChurchBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section id="formsViewOrganizers" class="forms-view hidden">
+            <div class="card super-workspace-surface-card admin-forms-surface-card">
+              <div class="card-head super-workspace-section-head">
+                <div>
+                  <h2>Organizer forms</h2>
+                  <p class="meta-line super-workspace-summary">Standalone camp, trip, and conference forms for hosts without a church workspace.</p>
+                </div>
+                <button class="btn primary" type="button" data-classic-form-action="create-organizer-form">Prepare organizer form</button>
+              </div>
+              <div class="table-wrap forms-table-wrap">
+                <table>
+                  <thead><tr><th>Organizer</th><th>Form</th><th>Fields</th><th>Payment</th><th>Verification</th><th>Status</th><th>Actions</th></tr></thead>
+                  <tbody id="formsOrganizerBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section id="formsViewSubmissions" class="forms-view hidden">
+            <div class="card super-workspace-surface-card admin-forms-surface-card">
+              <div class="card-head super-workspace-section-head">
+                <div>
+                  <h2>Submissions</h2>
+                  <p class="meta-line super-workspace-summary">Registrations, consent, contact details, and follow-up notes from every form.</p>
+                </div>
+              </div>
+              <div class="table-wrap forms-table-wrap">
+                <table>
+                  <thead><tr><th>Name</th><th>Form</th><th>Phone</th><th>Submitted</th><th>Payment</th><th>Status</th><th>Note</th><th>Actions</th></tr></thead>
+                  <tbody id="formsSubmissionsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section id="formsViewPayments" class="forms-view hidden">
+            <div class="card super-workspace-surface-card admin-forms-surface-card">
+              <div class="card-head super-workspace-section-head">
+                <div>
+                  <h2>Form payments</h2>
+                  <p class="meta-line super-workspace-summary">Track checkout payments, deposits, POP uploads, and organizer payout review.</p>
+                </div>
+              </div>
+              <div class="table-wrap forms-table-wrap">
+                <table>
+                  <thead><tr><th>Payer</th><th>Form</th><th>Amount</th><th>Method</th><th>Reference</th><th>Received</th><th>Status</th><th>Actions</th></tr></thead>
+                  <tbody id="formsPaymentsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
         </section>
 
         <section id="panel-qr" class="panel hidden super-workspace-panel admin-finance-workspace-panel">
@@ -3008,6 +3489,7 @@
                   <button id="operationsServicesDeskOpenBtn" class="btn primary" type="button">Open check-in desk</button>
                   <button id="operationsServicesStreamBtn" class="btn ghost" type="button">Stream link</button>
                   <button id="operationsServicesCheckInQrBtn" class="btn ghost" type="button">Check-in QR</button>
+                  <button id="operationsServicesPermanentQrBtn" class="btn ghost" type="button">Permanent QR</button>
                 </div>
                 <div id="operationsServicesQrPanel" class="operations-service-qr-panel hidden">
                   <div id="operationsServicesQrCard" class="qr-card empty-state">
@@ -4566,7 +5048,7 @@
     </div>
   </section>
 
-  <script src="/admin/portal-icons.js?v=20260622cleanpeopleactions1"></script>
-  <script src="/admin/app.js?v=20260622wordactions1"></script>
+  <script src="/admin/portal-icons.js?v=20260706forms1"></script>
+  <script src="/admin/app.js?v=20260709reportcover1"></script>
 </body>
 </html>

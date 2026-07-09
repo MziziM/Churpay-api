@@ -56,9 +56,10 @@
     "smoke:whatsapp:admin": "bash scripts/smoke-whatsapp-admin.sh",
     "status:phase": "bash scripts/phase-status.sh",
     "gate:release": "bash scripts/release-gate.sh",
+    "guard:readiness": "node scripts/readiness-guard.mjs",
     "rollback:prod": "bash scripts/rollback-prod.sh",
     "check:syntax": "node --check src/index.js && node --check src/routes.payments.js && node --check src/routes.public.js && node --check src/routes.receipts.js && node --check src/routes.super.js && node --check src/routes.webhooks.js && node --check src/payments/payment-gateway-factory.js",
-    "test": "node --test tests/*.integration.test.mjs",
+    "test": "node --test tests/*.integration.test.mjs tests/*.unit.test.mjs",
     "smoke:admin-giving-reconciliation-guards-read": "node scripts/smoke-admin-giving-reconciliation-guards-read.mjs",
     "smoke:statement-import-guards-read": "node scripts/smoke-statement-import-guards-read.mjs",
     "smoke:expense-receipt-guards-live": "node scripts/smoke-expense-receipt-guards-live.mjs",
@@ -74,6 +75,7 @@
     "npm": "10.x"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.105.0",
     "bcryptjs": "^2.4.3",
     "compression": "^1.8.1",
     "cors": "^2.8.5",

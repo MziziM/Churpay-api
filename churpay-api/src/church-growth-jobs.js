@@ -38,7 +38,7 @@ const TX_STATUS_EXPR =
 const NON_TICKET_INTENT_SQL =
   "upper(coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), nullif((regexp_match(coalesce(pi.notes, ''), '\"type\"\\s*:\\s*\"([A-Za-z_]+)\"'))[1], ''), 'DIRECT_APP')) <> 'EVENT_TICKET'";
 const VISITOR_MEMBER_SQL =
-  "exists (select 1 from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) tag(value) where lower(tag.value) = any('{visitor,visitors}'::text[]))";
+  "(case when upper(coalesce(to_jsonb(p)->>'profile_type', '')) = 'MEMBER' then false when upper(coalesce(to_jsonb(p)->>'profile_type', '')) = 'VISITOR' then true else exists (select 1 from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) tag(value) where lower(tag.value) = any('{visitor,visitors}'::text[])) end)";
 const DEFAULT_FINALIZED_TX_STATUSES = ["PAID", "CONFIRMED"];
 
 const CHURCH_GROWTH_ACTIVE_SQL = `

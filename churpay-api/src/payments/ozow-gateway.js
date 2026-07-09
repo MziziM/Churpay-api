@@ -1,7 +1,7 @@
 import { PaymentGateway, makeGatewayError } from "./payment-gateway.js";
 
 function notImplementedError(method) {
-  return makeGatewayError(`Payment provider ozow is not implemented yet (${method}). Keep payment_provider as payfast for checkout.`, {
+  return makeGatewayError(`Payment provider ozow is not implemented yet (${method}). Keep payment_provider as paystack for checkout.`, {
     code: "PAYMENT_PROVIDER_NOT_IMPLEMENTED",
     statusCode: 501,
     details: { provider: "ozow", method },
@@ -31,4 +31,3 @@ export class OzowGateway extends PaymentGateway {
     throw notImplementedError("refund");
   }
 }
-

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Admin portal — the next seven improvements</title>
+<link rel="stylesheet" href="/brand/tokens.css" />
+<link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
+<link rel="stylesheet" href="/admin/dashboard.css" />
+<style>
+  body{background:var(--page,#F7F8FB);color:var(--ink,#0F172A);margin:0;padding:0 0 80px}
+  .shell{max-width:1180px;margin:0 auto;padding:40px 28px}
+  .hero .kicker{color:var(--teal,#09A895);font-weight:800;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  .hero h1{font-size:40px;line-height:1.08;margin:10px 0 12px;font-weight:800;max-width:760px}
+  .hero p{color:var(--muted,#667085);font-size:16px;max-width:660px;margin:0}
+  section{margin:54px 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+  .sec-head .num{font-weight:800;color:var(--teal);font-size:14px}
+  .sec-head h2{font-size:23px;font-weight:800;margin:0}
+  .sec-sub{color:var(--muted);font-size:14px;margin:0 0 16px;max-width:780px;line-height:1.55}
+  .stage{background:var(--card,#fff);border:1px solid var(--line,#E3E8EF);border-radius:20px;padding:20px}
+  .stage.grp{background:var(--grp,#EEF1F6)}
+  .today{font-size:12px;color:var(--muted);margin:12px 2px 0;line-height:1.5}
+  .today b{color:var(--bad,#D85A30);font-weight:800}
+  .payout-hero{display:flex;align-items:center;gap:22px;background:linear-gradient(120deg,#0E3F38,#0A5A4E);border-radius:18px;padding:22px 26px;color:#fff}
+  .payout-hero .amt{font-size:38px;font-weight:800;letter-spacing:-.5px}
+  .payout-hero .lbl{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.65)}
+  .payout-hero .meta{font-size:13px;color:rgba(255,255,255,.8);margin-top:4px}
+  .payout-hero .chip-lite{margin-left:auto;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 14px;font-size:12px;font-weight:800;display:flex;gap:6px;align-items:center}
+  .payout-hero .cta{background:#fff;color:#0A5A4E;border-radius:999px;padding:9px 18px;font-size:13px;font-weight:800;flex:none}
+  .kpi-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+  .kpi{background:var(--card,#fff);border:1px solid var(--line,#E3E8EF);border-radius:14px;padding:13px 16px;min-width:150px;flex:1}
+  .kpi .lbl{font-size:12px;font-weight:700}
+  .kpi .sub{font-size:11px;color:var(--muted)}
+  .kpi .val{font-size:22px;font-weight:800;margin-top:7px}
+  .kpi .st{font-size:11px;font-weight:800;margin-top:3px;color:var(--ok,#1D9E75)}
+  .sunday{display:flex;align-items:center;gap:18px;background:var(--mint,#E5F7F0);border:1px solid #BFE8DA;border-radius:18px;padding:16px 20px}
+  .sunday .pulse{width:44px;height:44px;border-radius:50%;background:var(--teal);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;flex:none}
+  .sunday b{font-size:15px}
+  .sunday .m{font-size:12.5px;color:#0A5A4E;margin-top:2px}
+  .sunday .acts{margin-left:auto;display:flex;gap:8px;flex:none}
+  .btn-mini{display:inline-flex;align-items:center;gap:6px;background:var(--teal);color:#fff;border-radius:999px;padding:8px 15px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .btn-ghost{display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 15px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .setup{max-width:640px}
+  .setup .row{display:flex;align-items:center;gap:14px;padding:13px 6px;border-bottom:1px solid var(--line2,#F2F4F7)}
+  .setup .row:last-child{border-bottom:0}
+  .setup .tick{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+  .setup .done .tick{background:var(--mint);color:var(--ok)}
+  .setup .todo .tick{background:var(--grp,#EEF1F6);color:var(--faint,#98A2B3)}
+  .setup b{font-size:14px}
+  .setup .done b{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
+  .setup span.d{display:block;font-size:12px;color:var(--muted)}
+  .setup .go{margin-left:auto;flex:none}
+  .prog{height:8px;border-radius:99px;background:var(--line2);overflow:hidden;margin:4px 0 14px}
+  .prog i{display:block;height:100%;width:50%;background:var(--teal);border-radius:99px}
+  .phones{display:flex;gap:24px;flex-wrap:wrap;justify-content:center}
+  .phone{width:250px;border:1px solid var(--line);border-radius:28px;background:var(--page);padding:14px 12px 0;overflow:hidden;position:relative;height:390px}
+  .phone .ph-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .phone .ph-head .logo-dot{width:22px;height:22px;border-radius:7px;background:var(--teal);flex:none}
+  .phone .ph-head b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .phone .ph-head .pill{margin-left:auto;flex:none;font-size:10px;font-weight:800;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 9px}
+  .phone .card-s{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .phone .card-s .lbl{font-size:10px;color:var(--muted);font-weight:700}
+  .phone .card-s .v{font-size:16px;font-weight:800}
+  .phone .row-s{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:8px;font-size:11px}
+  .phone .row-s b{font-size:12px}
+  .phone .row-s .amt{font-weight:800;color:var(--ink)}
+  .bottomnav{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:8px 6px 10px}
+  .bottomnav span{flex:1;text-align:center;font-size:9.5px;font-weight:700;color:var(--muted)}
+  .bottomnav span.on{color:var(--teal)}
+  .bottomnav .ti{display:block;font-size:17px;margin-bottom:2px}
+  .overlap-note{font-size:11px;font-weight:800;color:var(--bad);letter-spacing:.06em;text-transform:uppercase;text-align:center;margin-bottom:8px}
+  .ok-note{font-size:11px;font-weight:800;color:var(--ok);letter-spacing:.06em;text-transform:uppercase;text-align:center;margin-bottom:8px}
+  .clip-head{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px;position:relative;overflow:hidden}
+  .clip-head .broken{position:absolute;left:74px;top:8px;font-size:12px;font-weight:800;white-space:nowrap}
+  .clip-head .pill-over{position:absolute;left:96px;top:5px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .palette{max-width:560px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.14);overflow:hidden}
+  .palette .inp{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line2);font-size:15px;color:var(--ink)}
+  .palette .inp .caret{color:var(--faint)}
+  .palette .grp-l{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:10px 16px 4px}
+  .palette .it{display:flex;align-items:center;gap:11px;padding:9px 16px;font-size:13.5px}
+  .palette .it.on{background:var(--mint)}
+  .palette .it .ti{color:var(--teal);font-size:17px}
+  .palette .it .k{margin-left:auto;font-size:10.5px;color:var(--faint);border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+  .palette .it .sub2{color:var(--muted);font-size:11.5px;margin-left:4px}
+  .notif{max-width:400px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.12);overflow:hidden}
+  .notif .hd{display:flex;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line2);font-size:13px;font-weight:800}
+  .notif .hd span{margin-left:auto;font-size:11px;color:var(--teal);font-weight:800}
+  .notif .it{display:flex;gap:11px;padding:12px 16px;border-bottom:1px solid var(--line2);font-size:12.5px;line-height:1.45}
+  .notif .it:last-child{border-bottom:0}
+  .notif .ic{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+  .notif .ic.ok{background:var(--mint);color:var(--ok)}
+  .notif .ic.warn{background:#FBF4E8;color:var(--warn,#BA7517)}
+  .notif .ic.info{background:#EEF1F6;color:var(--muted)}
+  .notif b{display:block}
+  .notif .t{color:var(--faint);font-size:11px;margin-top:2px}
+  .receipt-toast{max-width:480px;display:flex;gap:13px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:14px;padding:15px 18px;box-shadow:0 18px 44px rgba(15,23,42,.12)}
+  .receipt-toast .ic{color:var(--ok);font-size:22px;flex:none;margin-top:1px}
+  .toast b{font-size:14px}
+  .toast p{margin:3px 0 10px;font-size:12.5px;color:var(--muted);line-height:1.5}
+  .receipt-toast .acts{display:flex;gap:8px}
+  .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  .tbl th{text-align:left;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:8px 10px;border-bottom:1px solid var(--line)}
+  .tbl td{padding:10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+  .tbl .nm{font-weight:800}
+  .tbl .bar{width:130px;height:7px;border-radius:99px;background:var(--line2);overflow:hidden}
+  .tbl .bar i{display:block;height:100%;background:var(--teal);border-radius:99px}
+  .tbl .pct{font-size:11px;color:var(--muted)}
+  .thumb{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#AEE8D8,#09A895);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px}
+  .thumb.missing{background:#FBEDE7;color:var(--bad);border:1px dashed #F1C7B8}
+  @media (max-width:860px){.payout-hero{flex-wrap:wrap}.payout-hero .chip-lite{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <div class="hero">
+    <div class="kicker">Admin portal · improvement plan</div>
+    <h1>Seven upgrades that make the admin portal indispensable.</h1>
+    <p>The beta's bones are right. These are the moves that turn it from a clean dashboard into the tool a treasurer opens every morning and a pastor opens every Sunday — all buildable with the components already shipped.</p>
+  </div>
+
+  <section>
+    <div class="sec-head"><span class="num">01</span><h2>Lead with the treasurer's question: "when does money reach our bank?"</h2></div>
+    <p class="sec-sub">The original concept made "Ready to pay out" the hero number — the shipped Home dropped it. Giving totals are interesting; the payout is the event a church runs its week around. Put it back on top, with the destination account and a settlement date.</p>
+    <div class="stage grp">
+      <div class="payout-hero">
+        <div>
+          <div class="lbl">Next payout</div>
+          <div class="amt">R 61,400</div>
+          <div class="meta">Friday 20 Jun · Standard Bank ···· 4021 · 3 funds included</div>
+        </div>
+        <div class="chip-lite"><i class="ti ti-clock"></i> Settling</div>
+        <div class="cta">View breakdown</div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi"><div class="lbl">Giving</div><div class="sub">This month</div><div class="val">R 84,250</div><div class="st">Live</div></div>
+        <div class="kpi"><div class="lbl">Cash to verify</div><div class="sub">From Sunday</div><div class="val">R 2,400</div><div class="st" style="color:var(--warn)">2 counts open</div></div>
+        <div class="kpi"><div class="lbl">People</div><div class="sub">Members · visitors</div><div class="val">184</div><div class="st">Live</div></div>
+        <div class="kpi"><div class="lbl">Follow-ups</div><div class="sub">Care queue</div><div class="val">3</div><div class="st" style="color:var(--warn)">Due this week</div></div>
+      </div>
+    </div>
+    <p class="today"><b>Today:</b> Home shows Giving · Attendance · People · Follow-ups. Payouts only surface two levels down, in Finance → Payouts.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">02</span><h2>Sunday mode</h2></div>
+    <p class="sec-sub">A church portal has one peak hour a week. When a service is scheduled, Home should greet the team with the live morning — check-ins counting, cash count waiting, attendance one tap away. Monday to Saturday it stays out of the way.</p>
+    <div class="stage">
+      <div class="sunday">
+        <div class="pulse"><i class="ti ti-broadcast"></i></div>
+        <div>
+          <b>Main service is live · 09:00</b>
+          <div class="m">132 checked in — 41 children · cash count opens after second offering</div>
+        </div>
+        <div class="acts">
+          <span class="btn-mini"><i class="ti ti-cash"></i> Record cash count</span>
+          <span class="btn-ghost"><i class="ti ti-users"></i> Capture attendance</span>
+        </div>
+      </div>
+    </div>
+    <p class="today"><b>Today:</b> Sunday looks identical to Tuesday. Check-in, cash and attendance live in three different tabs during the busiest hour.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">03</span><h2>First-run: a journey, not a dashboard of zeros</h2></div>
+    <p class="sec-sub">A new church currently lands on R 0.00 everywhere. Until the church is activated, Home should be the activation path — four steps, each opening the right screen, with the dashboard graduating in once money can actually flow.</p>
+    <div class="stage">
+      <div class="setup">
+        <b style="font-size:16px">Get Grace Family Church ready to receive giving</b>
+        <div style="font-size:12px;color:var(--muted);margin:2px 0 10px">2 of 4 done — you're about 10 minutes away</div>
+        <div class="prog"><i></i></div>
+        <div class="row done"><span class="tick"><i class="ti ti-check"></i></span><div><b>Create your church profile</b><span class="d">Name, logo and banking details</span></div></div>
+        <div class="row done"><span class="tick"><i class="ti ti-check"></i></span><div><b>Connect Paystack</b><span class="d">Card, EFT and Capitec Pay enabled</span></div></div>
+        <div class="row todo"><span class="tick">3</span><div><b>Create your first fund</b><span class="d">Tithes, offerings or a building project</span></div><span class="go btn-mini">Create fund</span></div>
+        <div class="row todo"><span class="tick">4</span><div><b>Share your giving link &amp; QR</b><span class="d">WhatsApp it to members or print for Sunday</span></div><span class="go btn-ghost">Preview</span></div>
+      </div>
+    </div>
+    <p class="today"><b>Today:</b> the setup checklist exists but hides at the bottom of the Admin tab — a brand-new church sees an empty finance dashboard first.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">04</span><h2>Make mobile a first-class citizen</h2></div>
+    <p class="sec-sub">Church admins run Sundays from their phones. Right now the church name collides with the Classic pill, tabs hide behind sideways scrolling, and tables pan horizontally. Fix the header, move tabs to a thumb-reach bottom bar, and let tables collapse into cards.</p>
+    <div class="stage grp">
+      <div class="phones">
+        <div>
+          <div class="overlap-note">Today — header collides, tabs cut off</div>
+          <div class="phone">
+            <div class="clip-head"><span class="logo-dot" style="width:20px;height:20px;border-radius:6px;background:var(--teal)"></span><span class="broken">Grace Family Ch—</span><span class="pill-over">Classic</span></div>
+            <div class="card-s"><div class="lbl">GIVING · THIS MONTH</div><div class="v">R 0.00</div></div>
+            <div class="card-s"><div class="lbl">ATTENDANCE</div><div class="v">0</div></div>
+            <div class="card-s"><div class="lbl">PEOPLE</div><div class="v">0</div></div>
+            <div class="card-s"><div class="lbl">FOLLOW-UPS</div><div class="v">0</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="ok-note">Proposed — bottom nav, card lists</div>
+          <div class="phone">
+            <div class="ph-head"><span class="logo-dot"></span><b>Grace Family Church</b><span class="pill">Classic</span></div>
+            <div class="card-s" style="background:linear-gradient(120deg,#0E3F38,#0A5A4E);border:0;color:#fff"><div class="lbl" style="color:rgba(255,255,255,.6)">NEXT PAYOUT · FRI</div><div class="v" style="color:#fff">R 61,400</div></div>
+            <div class="row-s"><div><b>M. Dlamini</b><br/><span style="color:var(--muted)">Tithes · card</span></div><span class="amt">R 500</span></div>
+            <div class="row-s"><div><b>Cash count</b><br/><span style="color:var(--muted)">Sunday · pending</span></div><span class="amt" style="color:var(--warn)">R 2,400</span></div>
+            <div class="row-s"><div><b>S. Nkosi</b><br/><span style="color:var(--muted)">Building fund · EFT</span></div><span class="amt">R 1,200</span></div>
+            <div class="bottomnav">
+              <span class="on"><i class="ti ti-home"></i>Home</span>
+              <span><i class="ti ti-wallet"></i>Finance</span>
+              <span><i class="ti ti-users"></i>People</span>
+              <span><i class="ti ti-building-church"></i>Life</span>
+              <span><i class="ti ti-adjustments"></i>Admin</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="today"><b>Today:</b> 4 media queries across a 7,000-line portal; tables rely on sideways panning; every tab switch is a stretch to the top of the screen.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">05</span><h2>Turn search into the fastest way to do anything</h2></div>
+    <p class="sec-sub">The search box already sits in the header of every tab. Make it a command palette: actions, members and transactions in one list, opened with ⌘K or tap, first result runs on Enter. On a 5-tab portal this collapses most navigation to one keystroke.</p>
+    <div class="stage grp" style="display:flex;justify-content:center;padding:28px">
+      <div class="palette">
+        <div class="inp"><i class="ti ti-search"></i> rec<span class="caret">|</span></div>
+        <div class="grp-l">Actions</div>
+        <div class="it on"><i class="ti ti-heart-handshake"></i> <b>Record giving</b><span class="sub2">Finance</span><span class="k">↵</span></div>
+        <div class="it"><i class="ti ti-cash"></i> Record cash count<span class="sub2">Finance · Cash giving</span></div>
+        <div class="it"><i class="ti ti-users"></i> Record attendance<span class="sub2">Church Life</span></div>
+        <div class="grp-l">Members</div>
+        <div class="it"><i class="ti ti-user"></i> Rebecca Mokoena<span class="sub2">Member since 2023</span></div>
+        <div class="grp-l">Recent giving</div>
+        <div class="it"><i class="ti ti-receipt"></i> R 500 · Tithes · M. Dlamini<span class="sub2">Today 08:12</span></div>
+      </div>
+    </div>
+    <p class="today"><b>Today:</b> the box filters the current tab's rows by status and date. Useful, but it can't take you anywhere or start anything.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">06</span><h2>A notification bell that earns its red dot</h2></div>
+    <p class="sec-sub">The bell currently shows a dot regardless of content. Make it the church's ops feed — money events, Sunday signals, care queue — each row deep-linking to its screen. No events, no dot.</p>
+    <div class="stage grp" style="display:flex;justify-content:center;padding:28px">
+      <div class="notif">
+        <div class="hd">Notifications <span>Mark all read</span></div>
+        <div class="it"><span class="ic ok"><i class="ti ti-cash-banknote"></i></span><div><b>Payout of R 58,200 paid</b> Standard Bank ···· 4021 · view remittance<div class="t">2 hours ago</div></div></div>
+        <div class="it"><span class="ic warn"><i class="ti ti-alert-triangle"></i></span><div><b>Cash count still open</b> Sunday's R 2,400 needs a second verifier<div class="t">Yesterday</div></div></div>
+        <div class="it"><span class="ic info"><i class="ti ti-user-plus"></i></span><div><b>4 first-time visitors</b> from Sunday are waiting for follow-up<div class="t">Sunday</div></div></div>
+      </div>
+    </div>
+    <p class="today"><b>Today:</b> a red dot with no panel behind it — even when nothing has loaded.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">07</span><h2>Close every action with proof</h2></div>
+    <p class="sec-sub">Money actions deserve a receipt moment. After recording a gift, show what changed and where it lives — with an undo window. This is how the portal teaches admins to trust it (and how mistakes get caught in seconds, not month-end).</p>
+    <div class="stage grp" style="display:flex;justify-content:center;padding:28px">
+      <div class="receipt-toast">
+        <i class="ti ti-circle-check ic"></i>
+        <div>
+          <b>R 500 recorded to Tithes</b>
+          <p>Added for M. Dlamini · appears in this month's finance summary and on her giving statement.</p>
+          <div class="acts"><span class="btn-ghost">View statement</span><span class="btn-ghost">Undo</span><span class="btn-mini">Record another</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="today"><b>Today:</b> a brief "saved" toast; the admin has to dig into Transactions to confirm the gift landed where they meant.</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">+</span><h2>Small but felt: give money tables a pulse</h2></div>
+    <p class="sec-sub">Everywhere an amount has a target — projects, budgets, funds — the row should show progress, not just digits. And a thumbnail column makes missing images visible to admins before donors see them.</p>
+    <div class="stage">
+      <table class="tbl">
+        <tr><th></th><th>Project</th><th>Fund</th><th>Raised</th><th>Progress</th><th>Status</th></tr>
+        <tr><td><span class="thumb"><i class="ti ti-photo"></i></span></td><td class="nm">New children's wing</td><td>Building</td><td>R 612,400</td><td><div class="bar"><i style="width:68%"></i></div><span class="pct">68% of R 900k</span></td><td>Live</td></tr>
+        <tr><td><span class="thumb missing"><i class="ti ti-photo-off"></i></span></td><td class="nm">Borehole for campus</td><td>Projects</td><td>R 96,500</td><td><div class="bar"><i style="width:32%"></i></div><span class="pct">32% of R 300k</span></td><td style="color:var(--warn);font-weight:700">No photo</td></tr>
+        <tr><td><span class="thumb"><i class="ti ti-photo"></i></span></td><td class="nm">Youth camp scholarships</td><td>Youth</td><td>R 88,200</td><td><div class="bar"><i style="width:59%"></i></div><span class="pct">59% of R 150k</span></td><td>Live</td></tr>
+      </table>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

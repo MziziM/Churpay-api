@@ -29,6 +29,41 @@ function formatAmount(value) {
   return `R ${Number.isFinite(num) ? num.toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "0.00"}`;
 }
 
+function firstPositiveAmount(...values) {
+  for (const value of values) {
+    if (value === null || typeof value === "undefined" || String(value).trim() === "") continue;
+    const num = Number(value);
+    if (Number.isFinite(num) && Math.abs(num) > 0.0001) return num;
+  }
+  return null;
+}
+
+function payoutDisplayAmount(payout = {}) {
+  return (
+    firstPositiveAmount(
+      payout.netToChurchAmount,
+      payout.net_to_church_amount,
+      payout.grossProcessedAmount,
+      payout.gross_processed_amount,
+      payout.amountZar,
+      payout.amount_zar
+    ) || 0
+  );
+}
+
+function payoutGrossAmount(payout = {}) {
+  return (
+    firstPositiveAmount(
+      payout.grossProcessedAmount,
+      payout.gross_processed_amount,
+      payout.amountZar,
+      payout.amount_zar,
+      payout.netToChurchAmount,
+      payout.net_to_church_amount
+    ) || 0
+  );
+}
+
 function formatOptionalAmount(value) {
   if (value === null || typeof value === "undefined" || String(value).trim() === "") return "—";
   const num = Math.round(Number(value) * 100) / 100;
@@ -78,14 +113,15 @@ export async function resolvePayoutRecipients(church = {}) {
 
 export async function sendPayoutInitiatedEmail({ church = {}, payout = {}, recipients = null } = {}) {
   const resolvedRecipients = recipients || (await resolvePayoutRecipients(church));
+  const displayAmount = payoutDisplayAmount(payout);
   const payload = buildBrandedInfoEmail({
-    subject: `Your payout of ${formatAmount(payout.amountZar || payout.amount_zar)} is on its way`,
+    subject: `Your payout of ${formatAmount(displayAmount)} is on its way`,
     headline: "Payout On Its Way",
     intro: `${normalize(church.name) || "Your church"} has a Paystack payout being prepared for settlement.`,
     statusPill: "Payout initiated",
     details: [
       ["Church", normalize(church.name)],
-      ["Amount", formatAmount(payout.amountZar || payout.amount_zar)],
+      ["Amount", formatAmount(displayAmount)],
       ["Expected settlement", payout.settlementDate || payout.settlement_date || "T+1 to T+3 working days"],
       ["Bank", normalize(payout.bankName || payout.bank_name) || "Paystack settlement bank"],
       ["Account ending", normalize(payout.bankAccountLast4 || payout.bank_account_last4) || "—"],
@@ -99,15 +135,17 @@ export async function sendPayoutInitiatedEmail({ church = {}, payout = {}, recip
 
 export async function sendPayoutSuccessEmail({ church = {}, payout = {}, recipients = null } = {}) {
   const resolvedRecipients = recipients || (await resolvePayoutRecipients(church));
+  const displayAmount = payoutDisplayAmount(payout);
+  const grossAmount = payoutGrossAmount(payout);
   const payload = buildBrandedInfoEmail({
-    subject: `${formatAmount(payout.amountZar || payout.amount_zar)} paid into your account ending ${normalize(payout.bankAccountLast4 || payout.bank_account_last4) || "your account"}`,
+    subject: `${formatAmount(displayAmount)} paid into your account ending ${normalize(payout.bankAccountLast4 || payout.bank_account_last4) || "your account"}`,
     headline: "Payout Paid",
     intro: `${normalize(church.name) || "Your church"} has received a Paystack settlement.`,
     statusPill: "Payout successful",
     details: [
       ["Church", normalize(church.name)],
-      ["Gross payout", formatAmount(payout.amountZar || payout.amount_zar)],
-      ["Net to church", formatOptionalAmount(payout.netToChurchAmount ?? payout.net_to_church_amount)],
+      ["Gross payout", formatAmount(grossAmount)],
+      ["Net to church", formatOptionalAmount(payout.netToChurchAmount ?? payout.net_to_church_amount ?? displayAmount)],
       ["Platform fee", formatAmount(payout.platformFeeAmount || payout.platform_fee_amount)],
       ["Settlement date", payout.settlementDate || payout.settlement_date || formatEmailDateTime(payout.settledAt || payout.settled_at)],
       ["Bank", normalize(payout.bankName || payout.bank_name) || "—"],
@@ -123,13 +161,14 @@ export async function sendPayoutSuccessEmail({ church = {}, payout = {}, recipie
 
 export async function sendPayoutFailedEmail({ church = {}, payout = {}, recipients = null } = {}) {
   const resolvedRecipients = recipients || (await resolvePayoutRecipients(church));
+  const displayAmount = payoutDisplayAmount(payout);
   const payload = buildBrandedInfoEmail({
     subject: "Payout to your account couldn't go through",
     headline: "Payout Needs Attention",
     intro: `${normalize(church.name) || "Your church"} has a Paystack payout that could not be completed.`,
     statusPill: "Payout failed",
     details: [
-      ["Amount", formatAmount(payout.amountZar || payout.amount_zar)],
+      ["Amount", formatAmount(displayAmount)],
       ["Reason", normalize(payout.failureReason || payout.failure_reason) || "Paystack did not provide a reason"],
       ["Bank", normalize(payout.bankName || payout.bank_name) || "—"],
       ["Account ending", normalize(payout.bankAccountLast4 || payout.bank_account_last4) || "—"],

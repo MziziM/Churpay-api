@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import { db } from "./db.js";
+import { sendWhatsAppContentViaTwilio } from "./messaging-twilio.js";
 
-const WHATSAPP_PROVIDER_VALUES = new Set(["LOG", "HTTP"]);
+const WHATSAPP_PROVIDER_VALUES = new Set(["LOG", "HTTP", "TWILIO"]);
 const DEFAULT_AUTO_TEMPLATE_BY_TYPE = {
   CHURCH_BROADCAST: "CHURCH_BROADCAST_GENERIC",
   CHILD_CHECKIN_CREATED: "CHILD_CHECKIN_PICKUP",
-  CASH_CONFIRMED: "CASH_CONFIRMED_GENERIC",
+  CASH_CONFIRMED: "giving_receipt",
+  PRAYER_REQUEST_REPLY: "prayer_reply",
   GENERIC: "GENERIC_NOTIFICATION",
 };
 
@@ -15,6 +17,12 @@ function normalize(value) {
 
 function normalizeUpper(value) {
   return normalize(value).toUpperCase();
+}
+
+function normalizeProvider(value, fallback = "LOG") {
+  const normalized = normalizeUpper(value || fallback);
+  if (normalized === "WHATSAPP_CLOUD") return "HTTP";
+  return WHATSAPP_PROVIDER_VALUES.has(normalized) ? normalized : fallback;
 }
 
 function parseBool(value, fallback = false) {
@@ -29,6 +37,33 @@ function normalizePhone(raw) {
   const digits = value.replace(/[^\d]/g, "");
   if (!digits) return "";
   return keepPlus ? `+${digits}` : digits;
+}
+
+function firstName(fullName) {
+  const normalized = normalize(fullName);
+  return normalized.split(/\s+/)[0] || "Friend";
+}
+
+function formatMoney(value) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return "";
+  return `R${amount.toFixed(2)}`;
+}
+
+function enrichPayloadForTemplate({ payload = {}, member = {}, settings = {}, templateKey = "" } = {}) {
+  const data = payload?.data && typeof payload.data === "object" ? { ...payload.data } : {};
+  if (!normalize(data.firstName)) data.firstName = firstName(member.fullName);
+  if (!normalize(data.churchName)) data.churchName = normalize(settings.churchName) || "your church";
+
+  const normalizedTemplateKey = normalize(templateKey).toLowerCase();
+  if (normalizedTemplateKey === "giving_receipt" && !normalize(data.amount)) {
+    data.amount = normalize(data.amountLabel) || formatMoney(data.amount);
+  }
+
+  return {
+    ...payload,
+    data,
+  };
 }
 
 function resolveTemplateKey(payload = {}) {
@@ -48,23 +83,26 @@ async function loadChurchWhatsAppSettings(churchId) {
     `
     select
       church_id as "churchId",
+      c.name as "churchName",
       enabled,
       provider,
       sender_name as "senderName",
       fallback_to_in_app as "fallbackToInApp",
       updated_at as "updatedAt"
     from church_whatsapp_settings
+    left join churches c on c.id = church_whatsapp_settings.church_id
     where church_id = $1
     limit 1
     `,
     [churchId]
   );
 
-  const provider = normalizeUpper(row?.provider || "LOG");
+  const provider = normalizeProvider(row?.provider || "LOG");
   return {
     churchId,
+    churchName: normalize(row?.churchName || ""),
     enabled: row?.enabled === true,
-    provider: WHATSAPP_PROVIDER_VALUES.has(provider) ? provider : "LOG",
+    provider,
     senderName: normalize(row?.senderName || ""),
     fallbackToInApp: row?.fallbackToInApp !== false,
     updatedAt: row?.updatedAt || null,
@@ -218,7 +256,8 @@ export async function resolveWhatsAppDeliveryContext({ churchId, memberId, paylo
     };
   }
 
-  const required = hasRequiredTemplateFields(template.requiredFields, payload);
+  const enrichedPayload = enrichPayloadForTemplate({ payload, member, settings, templateKey });
+  const required = hasRequiredTemplateFields(template.requiredFields, enrichedPayload);
   if (!required.ok) {
     return {
       deliverable: false,
@@ -237,12 +276,12 @@ export async function resolveWhatsAppDeliveryContext({ churchId, memberId, paylo
     templateKey,
     template,
     settings,
-    payload,
+    payload: enrichedPayload,
   };
 }
 
 export async function sendWhatsAppMessage(context) {
-  const provider = normalizeUpper(context?.settings?.provider || "LOG");
+  const provider = normalizeProvider(context?.settings?.provider || "LOG");
   const payload = context?.payload && typeof context.payload === "object" ? context.payload : {};
   const providerTemplateName = normalize(context?.template?.providerTemplateName);
 
@@ -257,6 +296,32 @@ export async function sendWhatsAppMessage(context) {
       providerMessageId,
     });
     return { ok: true, provider: "log", providerMessageId };
+  }
+
+  if (provider === "TWILIO") {
+    const data = payload?.data && typeof payload.data === "object" ? payload.data : {};
+    const templateKey = normalize(context?.templateKey || context?.template?.templateKey || payload?.templateKey);
+    const result = await sendWhatsAppContentViaTwilio({
+      to: context.toPhone,
+      templateKey,
+      contentSid: providerTemplateName,
+      vars: {
+        ...data,
+        title: payload.title || "",
+        body: payload.body || "",
+      },
+    });
+    if (!result?.ok) {
+      const err = new Error(result?.error || "Twilio WhatsApp delivery failed");
+      err.statusCode = 502;
+      throw err;
+    }
+    return {
+      ok: true,
+      provider: "twilio",
+      providerMessageId: result.providerMessageId,
+      conversationType: result.conversationType || null,
+    };
   }
 
   if (provider !== "HTTP") {

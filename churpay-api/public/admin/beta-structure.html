@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay beta — simplified structure (review)</title>
+<link rel="stylesheet" href="/brand/tokens.css" />
+<link rel="stylesheet" href="/admin/dashboard.css" />
+<style>
+  .subnav{display:flex; gap:8px; padding:2px 0 16px; flex-wrap:wrap;}
+  .subnav button{border:1px solid var(--line); background:var(--card); color:var(--muted); border-radius:999px;
+    padding:8px 15px; font:inherit; font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer;}
+  .subnav button.on{background:var(--ink); color:#fff; border-color:transparent;}
+  .fnrow{display:flex; align-items:center; gap:12px; padding:13px 2px; border-top:1px solid var(--line2);}
+  .fnrow:first-child{border-top:0;}
+  .fnrow .d{width:8px; height:8px; border-radius:50%; flex-shrink:0;}
+  .d.live{background:var(--ok);} .d.partial{background:var(--warn);} .d.classic{background:#98A2B3;}
+  .fnrow .info{flex:1; min-width:0;}
+  .fnrow .info b{font-size:13.5px; font-weight:700; display:block;}
+  .fnrow .info span{font-size:11px; color:var(--faint); font-family:var(--font-mono,monospace);}
+  .chip{font-size:11px; font-weight:700; padding:4px 10px; border-radius:999px; white-space:nowrap;}
+  .chip.live{background:var(--mint); color:var(--teal-700);}
+  .chip.partial{background:#FAEEDA; color:#854F0B;}
+  .chip.classic{background:#EEF1F4; color:#475467;}
+  .seccount{font-size:11.5px; color:var(--faint); margin-left:6px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topnav">
+    <img class="logo" src="/assets/churpay-logo.svg" alt="Churpay" />
+    <span class="beta-badge">Beta</span>
+    <div class="search"><i class="ti ti-search" aria-hidden="true"></i><input placeholder="Search portal" aria-label="Search" /></div>
+    <nav class="nav" id="nav"></nav>
+    <a class="theme-switch" href="/admin/">Classic</a>
+    <button class="ic-btn" type="button" aria-label="Refresh"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+    <button class="ic-btn" type="button" aria-label="Notifications"><i class="ti ti-bell" aria-hidden="true"></i><b></b></button>
+    <div class="me"><span class="av">PM</span><span>Pastor M</span><i class="ti ti-chevron-down" aria-hidden="true"></i></div>
+  </div>
+
+  <div class="qa">
+    <button class="a primary" type="button"><span class="ci"><i class="ti ti-plus"></i></span><span>Record giving</span></button>
+    <button class="a" type="button"><span class="ci"><i class="ti ti-cash"></i></span><span>Pay out</span></button>
+    <button class="a" type="button"><span class="ci"><i class="ti ti-file-import"></i></span><span>Import bank</span></button>
+    <button class="a" type="button"><span class="ci"><i class="ti ti-certificate"></i></span><span>18A certs</span></button>
+    <button class="a" type="button"><span class="ci"><i class="ti ti-send"></i></span><span>Broadcast</span></button>
+    <button class="a" type="button"><span class="ci"><i class="ti ti-user-plus"></i></span><span>Add member</span></button>
+  </div>
+
+  <div class="subnav" id="subnav"></div>
+  <div id="view"></div>
+
+  <p class="foot">Simplified beta · 5 tabs · 2–4 grouped sections each · every live function homed but not given its own nav slot.</p>
+</div>
+
+<script>
+(function(){
+  var TABS = [
+    {k:'home', label:'Home', icon:'home'},
+    {k:'giving', label:'Giving', icon:'heart-handshake'},
+    {k:'people', label:'People', icon:'users'},
+    {k:'life', label:'Church Life', icon:'building-church'},
+    {k:'admin', label:'Admin', icon:'adjustments'}
+  ];
+  // s: live | partial | classic
+  var SECTIONS = {
+    home:[
+      {name:'Overview', fns:[
+        {label:'Today’s totals', ep:'/api/admin/dashboard/totals', s:'live'},
+        {label:'Recent giving', ep:'/api/admin/dashboard/transactions/recent', s:'live'},
+        {label:'Giving trend', ep:'/api/admin/reports/digital-growth', s:'live'},
+        {label:'Needs attention', ep:'/api/admin/dashboard/payment-alerts', s:'classic'}
+      ]}
+    ],
+    giving:[
+      {name:'Income', fns:[
+        {label:'Transactions', ep:'/api/admin/dashboard/transactions/recent', s:'partial'},
+        {label:'Cash giving — confirm / reject', ep:'/api/admin/cash-givings', s:'classic'},
+        {label:'Manual & other income', ep:'/api/admin/manual-donations', s:'classic'},
+        {label:'Funds', ep:'/api/funds', s:'classic'}
+      ]},
+      {name:'Giving tools', fns:[
+        {label:'Giving links', ep:'/api/giving-links', s:'classic'},
+        {label:'Recurring giving', ep:'/api/recurring-givings', s:'classic'},
+        {label:'Donors', ep:'/api/admin/donors', s:'classic'}
+      ]},
+      {name:'Payouts & reconciliation', fns:[
+        {label:'Payouts', ep:'/api/admin/payouts', s:'live'},
+        {label:'Statements', ep:'/api/admin/statements/summary', s:'classic'},
+        {label:'Reconciliation', ep:'/api/admin/statements/summary', s:'partial'}
+      ]}
+    ],
+    people:[
+      {name:'Members', fns:[
+        {label:'Members', ep:'/api/admin/members', s:'live'},
+        {label:'Member profiles', ep:'/api/admin/church-life/member-profiles', s:'partial'},
+        {label:'Device accounts', ep:'/api/admin/device-accounts', s:'classic'}
+      ]},
+      {name:'Follow-up', fns:[
+        {label:'Visitor follow-ups', ep:'/api/admin/church-life/followups', s:'partial'}
+      ]}
+    ],
+    life:[
+      {name:'Services & attendance', fns:[
+        {label:'Services', ep:'/api/admin/church-life/services', s:'live'},
+        {label:'Attendance', ep:'/api/admin/operations/attendance', s:'live'},
+        {label:'Check-ins', ep:'/api/admin/church-life/check-ins/live', s:'classic'},
+        {label:'Children', ep:'/api/admin/church-life/children-check-ins', s:'partial'}
+      ]},
+      {name:'Groups & teams', fns:[
+        {label:'Groups', ep:'/api/admin/church-life/groups', s:'live'},
+        {label:'Ministries & teams', ep:'/api/admin/church-life/ministries', s:'classic'},
+        {label:'Volunteers', ep:'/api/admin/church-life/volunteer-terms', s:'classic'},
+        {label:'Schedules', ep:'/api/admin/church-life/schedules', s:'classic'}
+      ]},
+      {name:'Care & events', fns:[
+        {label:'Events', ep:'/api/admin/church-life/events', s:'live'},
+        {label:'Prayer', ep:'/api/admin/church-life/prayer-requests', s:'partial'},
+        {label:'Care & apologies', ep:'/api/admin/church-life/apologies', s:'classic'}
+      ]},
+      {name:'Messaging', fns:[
+        {label:'Broadcasts', ep:'/api/admin/church-life/broadcasts', s:'live'},
+        {label:'Audiences & templates', ep:'/api/admin/church-life/broadcast-templates', s:'classic'},
+        {label:'WhatsApp & usage', ep:'/api/admin/church-life/whatsapp/settings', s:'classic'}
+      ]}
+    ],
+    admin:[
+      {name:'Finance admin', fns:[
+        {label:'Payroll', ep:'/api/admin/payroll', s:'partial'},
+        {label:'Expenses', ep:'/api/admin/expenses', s:'partial'},
+        {label:'Budgets', ep:'/api/admin/budgets', s:'classic'},
+        {label:'Section 18A certificates', ep:'/api/admin/section18a/certificates', s:'partial'}
+      ]},
+      {name:'Programs', fns:[
+        {label:'Projects', ep:'/api/admin/projects', s:'classic'},
+        {label:'Church Jobs & applications', ep:'/api/admin/jobs', s:'classic'}
+      ]},
+      {name:'Settings & governance', fns:[
+        {label:'Campuses', ep:'/api/admin/campuses', s:'classic'},
+        {label:'Subscription (Church+)', ep:'/api/admin/church-operations/subscription', s:'classic'},
+        {label:'Reliability / ops', ep:'/api/admin/operations/reliability/summary', s:'classic'},
+        {label:'Audit logs', ep:'/api/admin/church-life/audit-logs', s:'classic'}
+      ]}
+    ]
+  };
+
+  var nav = document.getElementById('nav');
+  var subnav = document.getElementById('subnav');
+  var view = document.getElementById('view');
+  var active = { tab:'home', sec:0 };
+
+  TABS.forEach(function(t){
+    var b = document.createElement('button');
+    b.innerHTML = '<i class="ti ti-'+t.icon+'"></i> '+t.label;
+    b.dataset.k = t.k;
+    b.onclick = function(){ active.tab=t.k; active.sec=0; render(); };
+    nav.appendChild(b);
+  });
+
+  function statLabel(s){ return s==='live'?'Live':(s==='partial'?'Summary':'In Classic'); }
+
+  function render(){
+    Array.prototype.forEach.call(nav.children, function(b){ b.classList.toggle('active', b.dataset.k===active.tab); });
+    var secs = SECTIONS[active.tab] || [];
+    subnav.innerHTML = '';
+    secs.forEach(function(sec, i){
+      var b = document.createElement('button');
+      b.className = i===active.sec ? 'on' : '';
+      b.innerHTML = sec.name + '<span class="seccount">'+sec.fns.length+'</span>';
+      b.onclick = function(){ active.sec=i; render(); };
+      subnav.appendChild(b);
+    });
+    var sec = secs[active.sec] || secs[0];
+    var rows = sec.fns.map(function(fn){
+      var action = fn.s==='classic'
+        ? '<a class="btn ghost" href="/admin/?tab='+active.tab+'">Open in Classic</a>'
+        : '<button class="btn ghost" type="button">Open</button>';
+      return '<div class="fnrow"><span class="d '+fn.s+'"></span>'+
+        '<div class="info"><b>'+fn.label+'</b><span>'+fn.ep+'</span></div>'+
+        '<span class="chip '+fn.s+'">'+statLabel(fn.s)+'</span>'+action+'</div>';
+    }).join('');
+    view.innerHTML = '<div class="card"><h3>'+sec.name+'</h3>'+rows+'</div>';
+  }
+  render();
+})();
+</script>
+</body>
+</html>

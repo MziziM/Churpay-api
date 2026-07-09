@@ -1,6 +1,7 @@
 import { db } from "./db.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedCodeEmail } from "./email-branding.js";
+import { sendWhatsAppContentViaTwilio } from "./messaging-twilio.js";
 import {
   createVerificationChallenge,
   verificationCodeMatches,
@@ -34,6 +35,23 @@ function normalizeEmail(value) {
   if (!value) return null;
   const normalized = String(value).trim().toLowerCase();
   return normalized || null;
+}
+
+function normalizeWhatsAppPhone(value) {
+  let phone = String(value || "").trim().replace(/\s+/g, "").replace(/[()-]/g, "");
+  if (phone.toLowerCase().startsWith("whatsapp:")) phone = phone.slice("whatsapp:".length);
+  if (phone.startsWith("+")) return phone;
+  if (/^0\d{9}$/.test(phone)) return `+27${phone.slice(1)}`;
+  if (/^27\d{9}$/.test(phone)) return `+${phone}`;
+  return phone || null;
+}
+
+function maskPhone(value) {
+  const normalized = normalizeWhatsAppPhone(value);
+  if (!normalized) return "";
+  const digits = normalized.replace(/\D/g, "");
+  if (digits.length <= 5) return normalized;
+  return `${normalized.slice(0, normalized.length - 7)}***${normalized.slice(-4)}`;
 }
 
 function parsePositiveInt(value, fallback) {
@@ -91,7 +109,38 @@ function roleLabel(role) {
   return role === "super" ? "super admin" : "admin";
 }
 
-export async function issueLoginTwoFactorChallenge({ role, memberId = null, identifier = "", email, recipientName = "" }) {
+function loginTwoFactorWhatsAppEnabled() {
+  return parseBool(process.env.LOGIN_2FA_WHATSAPP_ENABLED, false);
+}
+
+function superTwoFactorPhone() {
+  return normalizeWhatsAppPhone(process.env.LOGIN_2FA_WHATSAPP_SUPER_PHONE || process.env.SUPER_ADMIN_PHONE);
+}
+
+async function memberTwoFactorPhone(memberId) {
+  if (!memberId) return null;
+  const row = await db.oneOrNone("select phone from members where id = $1 limit 1", [memberId]);
+  return normalizeWhatsAppPhone(row?.phone);
+}
+
+async function sendLoginTwoFactorWhatsApp({ role, phone, code }) {
+  if (!loginTwoFactorWhatsAppEnabled()) return null;
+  const target = normalizeWhatsAppPhone(phone || (role === "super" ? superTwoFactorPhone() : null));
+  if (!target) return null;
+
+  const result = await sendWhatsAppContentViaTwilio({
+    to: target,
+    templateKey: "otp_code",
+    vars: { code },
+  });
+  if (!result?.ok) {
+    console.warn("[login-2fa] WhatsApp OTP delivery skipped", result?.error || "unknown error");
+    return null;
+  }
+  return { phone: target, phoneMasked: maskPhone(target), providerMessageId: result.providerMessageId || null };
+}
+
+export async function issueLoginTwoFactorChallenge({ role, memberId = null, identifier = "", email, phone = null, recipientName = "" }) {
   const normalizedRole = String(role || "").toLowerCase();
   if (normalizedRole !== "admin" && normalizedRole !== "super") {
     throw new Error("Invalid two-factor role");
@@ -151,13 +200,19 @@ export async function issueLoginTwoFactorChallenge({ role, memberId = null, iden
   });
 
   const delivery = await sendEmail({ to: normalizedEmail, ...emailPayload });
+  const whatsappDelivery = await sendLoginTwoFactorWhatsApp({
+    role: normalizedRole,
+    phone: phone || (memberId ? await memberTwoFactorPhone(memberId) : null),
+    code: challenge.code,
+  });
 
   return {
     challengeId: inserted.id,
     role: inserted.role,
-    channel: "email",
+    channel: whatsappDelivery ? "email_whatsapp" : "email",
     email: inserted.email,
     emailMasked: maskEmail(inserted.email),
+    whatsappMasked: whatsappDelivery?.phoneMasked || null,
     expiresAt: expiresAt.toISOString(),
     provider: delivery?.provider || "log",
   };
@@ -202,6 +257,7 @@ export async function resendLoginTwoFactorChallenge({ challengeId, role }) {
     memberId: row.member_id || null,
     identifier: row.identifier || row.email || "",
     email: row.email,
+    phone: row.member_id ? await memberTwoFactorPhone(row.member_id) : null,
     recipientName: "there",
   });
 

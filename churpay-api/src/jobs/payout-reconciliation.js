@@ -74,12 +74,27 @@ export async function runSuperPayoutDigestJob() {
   const today = todaySast();
   const summary = await db.one(
     `
+    with payout_money as (
+      select
+        p.id,
+        p.status,
+        coalesce(p.settlement_date, p.created_at::date) as payout_day,
+        coalesce(
+          nullif(p.net_to_church_amount, 0),
+          nullif(p.amount_zar, 0),
+          nullif(sum(cpt.amount_share_zar), 0),
+          0
+        )::numeric(14,2) as display_amount
+      from church_payouts p
+      left join church_payout_transactions cpt on cpt.payout_id = p.id
+      group by p.id
+    )
     select
-      count(*) filter (where status = 'SUCCESS' and coalesce(settlement_date, created_at::date) = $1::date)::int as "settledCount",
-      coalesce(sum(net_to_church_amount) filter (where status = 'SUCCESS' and coalesce(settlement_date, created_at::date) = $1::date),0)::numeric(14,2) as "settledTotal",
+      count(*) filter (where status = 'SUCCESS' and payout_day = $1::date)::int as "settledCount",
+      coalesce(sum(display_amount) filter (where status = 'SUCCESS' and payout_day = $1::date),0)::numeric(14,2) as "settledTotal",
       count(*) filter (where status = 'PENDING')::int as "pendingCount",
-      coalesce(sum(net_to_church_amount) filter (where status = 'PENDING'),0)::numeric(14,2) as "pendingTotal"
-    from church_payouts
+      coalesce(sum(display_amount) filter (where status = 'PENDING'),0)::numeric(14,2) as "pendingTotal"
+    from payout_money
     `,
     [today]
   );

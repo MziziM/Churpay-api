@@ -266,6 +266,7 @@
         ? {
             challengeId,
             emailMasked: String(twoFactorPayload?.emailMasked || "").trim(),
+            whatsappMasked: String(twoFactorPayload?.whatsappMasked || "").trim(),
           }
         : null;
 
@@ -278,7 +279,7 @@
         if (!active) twoFactorCodeInput.value = "";
       }
       if (twoFactorHint) {
-        const masked = state.twoFactor?.emailMasked || "your email";
+        const masked = twoFactorDestinationLabel(state.twoFactor);
         twoFactorHint.textContent = active
           ? `Enter the 6-digit sign-in code sent to ${masked}.`
           : "Enter the 6-digit sign-in code.";
@@ -288,6 +289,13 @@
         if (active && twoFactorCodeInput) twoFactorCodeInput.focus();
         else identifierInput.focus();
       }, 0);
+    }
+
+    function twoFactorDestinationLabel(twoFactorPayload) {
+      const emailMasked = String(twoFactorPayload?.emailMasked || "").trim();
+      const whatsappMasked = String(twoFactorPayload?.whatsappMasked || "").trim();
+      if (emailMasked && whatsappMasked) return `${emailMasked} and WhatsApp ${whatsappMasked}`;
+      return emailMasked || (whatsappMasked ? `WhatsApp ${whatsappMasked}` : "your email");
     }
 
     twoFactorBackBtn?.addEventListener("click", function () {
@@ -318,7 +326,7 @@
           throw new Error("Could not resend verification code");
         }
         setAuthStep(json.twoFactor || {});
-        showStatus(`New verification code sent to ${json?.twoFactor?.emailMasked || "your email"}.`);
+        showStatus(`New verification code sent to ${twoFactorDestinationLabel(json?.twoFactor)}.`);
       } catch (err) {
         showStatus("");
         showError(err?.message || "Could not resend verification code.");
@@ -400,7 +408,7 @@
 
           if (signInJson?.requiresTwoFactor) {
             setAuthStep(signInJson.twoFactor || {});
-            showError(`Verification code sent to ${signInJson?.twoFactor?.emailMasked || "your email"}.`);
+            showError(`Verification code sent to ${twoFactorDestinationLabel(signInJson?.twoFactor)}.`);
             return;
           }
 

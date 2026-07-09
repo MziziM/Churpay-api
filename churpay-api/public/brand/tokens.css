@@ -1,23 +1,8 @@
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Thin.ttf") format("truetype"); font-weight: 100; font-style: normal; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-ThinItalic.ttf") format("truetype"); font-weight: 100; font-style: italic; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-ExtraLight.ttf") format("truetype"); font-weight: 200; font-style: normal; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-ExtraLightItalic.ttf") format("truetype"); font-weight: 200; font-style: italic; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Light.ttf") format("truetype"); font-weight: 300; font-style: normal; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-LightItalic.ttf") format("truetype"); font-weight: 300; font-style: italic; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Italic.ttf") format("truetype"); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-News.ttf") format("truetype"); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-NewsItalic.ttf") format("truetype"); font-weight: 500; font-style: italic; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-BoldItalic.ttf") format("truetype"); font-weight: 700; font-style: italic; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight: 800; font-style: normal; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-ExtraBoldItalic.ttf") format("truetype"); font-weight: 800; font-style: italic; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight: 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-HeavyItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Ultra.ttf") format("truetype"); font-weight: 950; font-style: normal; font-display: swap; }
-@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-UltraItalic.ttf") format("truetype"); font-weight: 950; font-style: italic; font-display: swap; }
-@font-face { font-family: "Codec Pro Fat"; src: url("/assets/fonts/CodecPro-Fat.ttf") format("truetype"); font-weight: 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "Codec Pro Fat"; src: url("/assets/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
+@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-News.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: "Codec Pro"; src: url("/assets/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
 
 /* brand/tokens.css - CSS variables derived from tokens.js */
 :root {

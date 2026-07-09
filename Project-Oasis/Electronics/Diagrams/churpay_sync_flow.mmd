@@ -1,0 +1,29 @@
+sequenceDiagram
+  participant Device as Oasis Device
+  participant API as ChurPay Device API
+  participant Cloud as ChurPay Cloud
+  participant Admin as Admin Dashboard
+
+  Device->>API: Pairing challenge request
+  API-->>Device: Pairing code and expiry
+  Admin->>Cloud: Confirm device pairing
+  Cloud-->>Device: Scoped device credential
+  Device->>API: Heartbeat with battery/network/sensors
+  API-->>Device: Config and remote actions
+  Admin->>Cloud: Create offering session
+  Device->>API: Fetch active session config
+  API-->>Device: Session funds and feature flags
+  Device->>Device: Record cash/QR/NFC/member events
+  alt Online
+    Device->>API: POST idempotent event batch
+    API->>Cloud: Validate and store events
+    Cloud-->>Admin: Live totals and device status
+  else Offline
+    Device->>Device: Store signed local queue
+    Device->>API: Replay event batch on reconnect
+    API->>Cloud: Deduplicate by event ID
+    Cloud-->>Admin: Updated totals and sync status
+  end
+  Admin->>Cloud: Submit cash count
+  Cloud-->>Admin: Reconciled service report
+

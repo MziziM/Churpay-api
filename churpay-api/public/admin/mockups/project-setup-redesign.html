@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Create project — redesign</title>
+<link rel="stylesheet" href="/brand/tokens.css" />
+<link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
+<link rel="stylesheet" href="/admin/dashboard.css" />
+<style>
+  body{background:var(--page,#F7F8FB);color:var(--ink,#0F172A);margin:0;padding:0 0 90px}
+  .ps-shell{max-width:1180px;margin:0 auto;padding:36px 28px}
+  .ps-top{display:flex;align-items:flex-start;gap:18px;margin-bottom:26px}
+  .ps-top .ps-kicker{color:var(--teal,#09A895);font-weight:800;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+  .ps-top h1{font-size:34px;font-weight:800;margin:6px 0 6px;letter-spacing:-.4px}
+  .ps-top p{margin:0;color:var(--muted,#667085);font-size:14px;max-width:560px;line-height:1.5}
+  .ps-top .ps-actions{margin-left:auto;display:flex;gap:10px;flex:none;padding-top:26px}
+  .ps-btn{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:11px 20px;font-size:13px;font-weight:800;cursor:pointer;border:1px solid var(--line,#E3E8EF);background:#fff;color:var(--ink)}
+  .ps-btn.primary{background:var(--teal,#09A895);border-color:var(--teal);color:#fff}
+  .ps-btn.primary[disabled]{background:var(--line,#E3E8EF);border-color:var(--line);color:var(--faint,#98A2B3);cursor:not-allowed}
+  .ps-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+  .ps-card{background:var(--card,#fff);border:1px solid var(--line,#E3E8EF);border-radius:20px;padding:24px}
+  .ps-sec-t{font-size:15px;font-weight:800;margin:0 0 3px}
+  .ps-sec-d{font-size:12.5px;color:var(--muted);margin:0 0 16px}
+  .ps-drop{border:2px dashed #BFE0D8;border-radius:16px;background:var(--mint,#E5F7F0);min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:26px;cursor:pointer;transition:background .15s,border-color .15s}
+  .ps-drop.dragover{background:#D3F1E6;border-color:var(--teal)}
+  .ps-drop .ti{font-size:34px;color:var(--teal)}
+  .ps-drop b{font-size:16px}
+  .ps-drop b u{text-decoration-color:var(--teal);text-underline-offset:3px;cursor:pointer}
+  .ps-drop span{font-size:12px;color:var(--muted)}
+  .ps-drop .ps-browse{margin-top:8px}
+  .ps-gallery{display:none;grid-template-columns:repeat(4,1fr);gap:10px}
+  .ps-gallery.has{display:grid}
+  .ps-tile{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--grp,#EEF1F6)}
+  .ps-tile img{width:100%;height:100%;object-fit:cover;display:block}
+  .ps-tile .ps-cover-badge{position:absolute;left:8px;top:8px;background:rgba(10,90,78,.92);color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:3px 9px;display:flex;align-items:center;gap:4px}
+  .ps-tile .ps-x{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:rgba(15,23,42,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;opacity:0;transition:opacity .12s}
+  .ps-tile .ps-mkcover{position:absolute;left:0;right:0;bottom:0;background:rgba(15,23,42,.55);color:#fff;font-size:10.5px;font-weight:800;text-align:center;padding:5px 0;cursor:pointer;opacity:0;transition:opacity .12s}
+  .ps-tile:hover .ps-x,.ps-tile:hover .ps-mkcover{opacity:1}
+  .ps-tile.opt::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.65) 50%,transparent 70%);background-size:250% 100%;animation:ps-sheen 1s linear infinite}
+  @keyframes ps-sheen{to{background-position:-125% 0}}
+  .ps-add{border:2px dashed var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted);cursor:pointer;font-size:11px;font-weight:700;aspect-ratio:4/3;background:#fff}
+  .ps-add .ti{font-size:20px;color:var(--teal)}
+  .ps-media-foot{display:flex;align-items:center;margin-top:12px;font-size:12px;color:var(--muted)}
+  .ps-media-foot .ps-linky{margin-left:auto;color:var(--teal);font-weight:800;cursor:pointer;display:flex;align-items:center;gap:5px}
+  .ps-urlrow{display:none;margin-top:10px;gap:8px}
+  .ps-urlrow.open{display:flex}
+  .ps-urlrow input{flex:1}
+  .ps-f{margin-top:18px}
+  .ps-f label{display:block;font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+  .ps-f label em{font-style:normal;color:var(--faint);font-weight:700;text-transform:none;letter-spacing:0}
+  .ps-inp,.ps-f select,.ps-f textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff;outline:none}
+  .ps-inp:focus,.ps-f select:focus,.ps-f textarea:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(9,168,149,.12)}
+  .ps-inp.big{font-size:18px;font-weight:700;padding:14px 16px}
+  .ps-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .ps-amount{position:relative}
+  .ps-amount .ps-r{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:800;color:var(--muted);font-size:14px}
+  .ps-amount input{padding-left:32px;font-weight:700}
+  .ps-chips{display:flex;gap:7px;margin-top:8px;flex-wrap:wrap}
+  .ps-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:800;color:var(--muted);cursor:pointer}
+  .ps-chip.on{background:var(--mint);border-color:#BFE0D8;color:#0A5A4E}
+  .ps-seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;width:max-content}
+  .ps-seg button{border:0;background:#fff;padding:9px 18px;font-size:12.5px;font-weight:800;color:var(--muted);cursor:pointer;display:flex;gap:6px;align-items:center;font-family:inherit}
+  .ps-seg button.on{background:var(--ink);color:#fff}
+  .ps-help{font-size:11.5px;color:var(--faint);margin-top:7px}
+  .ps-count{float:right;font-weight:700;color:var(--faint);font-size:11px;text-transform:none;letter-spacing:0}
+  .ps-side{position:sticky;top:20px}
+  .ps-side-t{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;display:flex;align-items:center;gap:7px}
+  .ps-side-t .ti{color:var(--teal)}
+  .ps-prev{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 14px 40px rgba(15,23,42,.08)}
+  .ps-prev .ps-hero{height:180px;background:linear-gradient(135deg,#D9F2EA,#AEE8D8);display:flex;align-items:center;justify-content:center;color:#0A5A4E;font-size:12px;font-weight:700;position:relative;overflow:hidden}
+  .ps-prev .ps-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .ps-prev .ps-hero .ps-n{position:absolute;right:10px;bottom:8px;background:rgba(15,23,42,.55);color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:2px 8px;display:none}
+  .ps-prev .ps-bd{padding:16px 18px 18px}
+  .ps-prev .ps-ch{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);font-weight:700}
+  .ps-prev .ps-ava{width:22px;height:22px;border-radius:50%;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800}
+  .ps-prev h3{margin:9px 0 5px;font-size:18px;font-weight:800;line-height:1.25}
+  .ps-prev .ps-sum{font-size:12.5px;color:var(--muted);line-height:1.5;min-height:18px}
+  .ps-prev .ps-bar{height:8px;border-radius:99px;background:var(--line2,#F2F4F7);margin:14px 0 6px;overflow:hidden}
+  .ps-prev .ps-bar i{display:block;height:100%;width:0;background:var(--teal);border-radius:99px}
+  .ps-prev .ps-meta{display:flex;font-size:11.5px;color:var(--muted)}
+  .ps-prev .ps-meta b{color:var(--ink)}
+  .ps-prev .ps-meta .ps-days{margin-left:auto}
+  .ps-prev .ps-give{margin-top:14px;background:var(--teal);color:#fff;border-radius:999px;text-align:center;font-weight:800;font-size:13.5px;padding:11px 0}
+  .ps-ready{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .ps-ready b{font-size:13px}
+  .ps-ready .ps-it{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--muted);margin-top:9px}
+  .ps-ready .ps-dot{width:20px;height:20px;border-radius:50%;background:var(--grp);color:var(--faint);display:flex;align-items:center;justify-content:center;font-size:11px;flex:none}
+  .ps-ready .ok .ps-dot{background:var(--mint);color:var(--ok,#1D9E75)}
+  .ps-ready .ok{color:var(--ink);font-weight:600}
+  @media (max-width:980px){.ps-grid{grid-template-columns:1fr}.ps-side{position:static}.ps-gallery{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="ps-shell">
+
+  <div class="ps-top">
+    <div>
+      <div class="ps-kicker">Finance · Projects</div>
+      <h1>Create project</h1>
+      <p>Tell the story, set the target, add photos — members can give the moment you publish.</p>
+    </div>
+    <div class="ps-actions">
+      <span class="ps-btn"><i class="ti ti-device-floppy"></i> Save draft</span>
+      <button class="ps-btn primary" id="publish" disabled><i class="ti ti-send"></i> Publish project</button>
+    </div>
+  </div>
+
+  <div class="ps-grid">
+    <div>
+      <div class="ps-card">
+        <p class="ps-sec-t">Photos</p>
+        <p class="ps-sec-d">The first photo is your cover — it's what members see when the project is shared on WhatsApp.</p>
+
+        <div class="ps-drop" id="drop">
+          <i class="ti ti-photo-up"></i>
+          <b>Drag photos here, or <u>browse</u></b>
+          <span>Up to 6 photos · JPG or PNG · we optimise them automatically</span>
+        </div>
+
+        <div class="ps-gallery" id="gallery"></div>
+
+        <div class="ps-media-foot">
+          <span id="mediaCount">No photos yet</span>
+          <span class="ps-linky" id="urlToggle"><i class="ti ti-link"></i> Add from a link instead</span>
+        </div>
+        <div class="ps-urlrow" id="urlRow">
+          <input class="ps-inp" id="urlInput" type="url" placeholder="https://…" />
+          <span class="ps-btn" id="urlAdd">Add</span>
+        </div>
+        <input type="file" id="file" accept="image/*" multiple hidden />
+      </div>
+
+      <div class="ps-card" style="margin-top:20px">
+        <p class="ps-sec-t">Details</p>
+        <p class="ps-sec-d">Keep the title short and concrete — "New auditorium chairs" beats "Seating initiative".</p>
+
+        <div class="ps-f" style="margin-top:0">
+          <label for="title">Project title</label>
+          <input class="ps-inp big" id="title" placeholder="New auditorium chairs" maxlength="60" />
+        </div>
+
+        <div class="ps-f ps-row">
+          <div>
+            <label for="fund">Fund</label>
+            <select id="fund">
+              <option>Building fund</option>
+              <option>General projects</option>
+              <option>Youth ministry</option>
+            </select>
+          </div>
+          <div>
+            <label for="amount">Target amount</label>
+            <div class="ps-amount"><span class="ps-r">R</span><input class="ps-inp" id="amount" inputmode="numeric" placeholder="50 000" /></div>
+            <div class="ps-chips" id="chips">
+              <span class="ps-chip" data-v="25000">R 25k</span>
+              <span class="ps-chip" data-v="50000">R 50k</span>
+              <span class="ps-chip" data-v="100000">R 100k</span>
+              <span class="ps-chip" data-v="250000">R 250k</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ps-f ps-row">
+          <div>
+            <label for="date">Target date <em>· optional</em></label>
+            <input class="ps-inp" id="date" type="date" />
+            <div class="ps-help">Adds a "days left" countdown members respond to.</div>
+          </div>
+          <div>
+            <label>Who can see it</label>
+            <div class="ps-seg" id="vis">
+              <button type="button" class="on" data-v="public"><i class="ti ti-world"></i> Public</button>
+              <button type="button" data-v="members"><i class="ti ti-lock"></i> Members only</button>
+            </div>
+            <div class="ps-help" id="visHelp">Anyone with the link can view and give.</div>
+          </div>
+        </div>
+
+        <div class="ps-f">
+          <label for="summary">Short summary <span class="ps-count" id="sumCount">0 / 140</span></label>
+          <textarea class="ps-inp" id="summary" rows="2" maxlength="140" placeholder="One or two sentences members will see on the project card."></textarea>
+        </div>
+
+        <div class="ps-f">
+          <label for="story">The full story <em>· optional</em></label>
+          <textarea class="ps-inp" id="story" rows="5" placeholder="Why this project matters, the timeline, and what support unlocks."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="ps-side">
+      <p class="ps-side-t"><i class="ti ti-eye"></i> How members will see it</p>
+      <div class="ps-prev">
+        <div class="ps-hero" id="pvHero">Your cover photo appears here<span class="ps-n" id="pvN"></span></div>
+        <div class="ps-bd">
+          <div class="ps-ch"><span class="ps-ava">GF</span> Grace Family Church</div>
+          <h3 id="pvTitle">New auditorium chairs</h3>
+          <div class="ps-sum" id="pvSum">One or two sentences members will see on the project card.</div>
+          <div class="ps-bar"><i></i></div>
+          <div class="ps-meta"><span><b>R 0</b>&nbsp;raised of <b id="pvTarget">R 50 000</b></span><span class="ps-days" id="pvDays"></span></div>
+          <div class="ps-give">Give to this project</div>
+        </div>
+      </div>
+
+      <div class="ps-ready">
+        <b>Ready to publish?</b>
+        <div class="ps-it" id="ckPhoto"><span class="ps-dot"><i class="ti ti-photo"></i></span> Add at least one photo</div>
+        <div class="ps-it" id="ckTitle"><span class="ps-dot"><i class="ti ti-abc"></i></span> Give it a title</div>
+        <div class="ps-it" id="ckAmount"><span class="ps-dot"><i class="ti ti-target-arrow"></i></span> Set a target amount</div>
+        <div class="ps-it" id="ckSum"><span class="ps-dot"><i class="ti ti-align-left"></i></span> Write a short summary</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var images = [];
+  var drop = $('drop'), gallery = $('gallery'), file = $('file');
+
+  function renderGallery(){
+    gallery.innerHTML = '';
+    gallery.classList.toggle('has', images.length > 0);
+    drop.style.display = images.length ? 'none' : 'flex';
+    images.forEach(function(img, i){
+      var t = document.createElement('div');
+      t.className = 'ps-tile' + (img.opt ? ' opt' : '');
+      t.innerHTML = '<img src="' + img.src + '" alt="Project photo ' + (i+1) + '" />' +
+        (i === 0 ? '<span class="ps-cover-badge"><i class="ti ti-star-filled"></i> Cover</span>' : '') +
+        '<span class="ps-x" data-x="' + i + '"><i class="ti ti-x"></i></span>' +
+        (i > 0 ? '<span class="ps-mkcover" data-c="' + i + '">Make cover</span>' : '');
+      gallery.appendChild(t);
+    });
+    if (images.length && images.length < 6){
+      var add = document.createElement('div');
+      add.className = 'ps-add';
+      add.innerHTML = '<i class="ti ti-plus"></i>Add photo';
+      add.onclick = function(){ file.click(); };
+      gallery.appendChild(add);
+    }
+    $('mediaCount').textContent = images.length ? (images.length + ' of 6 photos · drag to the top spot? Just tap "Make cover"') : 'No photos yet';
+    syncPreview();
+  }
+
+  function addImage(src){
+    if (images.length >= 6) return;
+    var img = {src: src, opt: true};
+    images.push(img);
+    renderGallery();
+    setTimeout(function(){ img.opt = false; renderGallery(); }, 700);
+  }
+
+  window.__addSample = addImage; // demo hook
+
+  function readFiles(list){
+    Array.prototype.slice.call(list).slice(0, 6 - images.length).forEach(function(f){
+      if (!/^image\//.test(f.type)) return;
+      var r = new FileReader();
+      r.onload = function(){ addImage(String(r.result)); };
+      r.readAsDataURL(f);
+    });
+  }
+
+  drop.addEventListener('click', function(){ file.click(); });
+  file.addEventListener('change', function(){ readFiles(file.files); file.value = ''; });
+  ;['dragover','dragenter'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('dragover'); }); });
+  ;['dragleave','drop'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('dragover'); }); });
+  drop.addEventListener('drop', function(e){ if (e.dataTransfer && e.dataTransfer.files) readFiles(e.dataTransfer.files); });
+  document.addEventListener('paste', function(e){ if (e.clipboardData && e.clipboardData.files.length) readFiles(e.clipboardData.files); });
+
+  gallery.addEventListener('click', function(e){
+    var x = e.target.closest('[data-x]'), c = e.target.closest('[data-c]');
+    if (x){ images.splice(Number(x.getAttribute('data-x')), 1); renderGallery(); }
+    else if (c){ var i = Number(c.getAttribute('data-c')); images.unshift(images.splice(i,1)[0]); renderGallery(); }
+  });
+
+  $('urlToggle').onclick = function(){ $('urlRow').classList.toggle('open'); };
+  $('urlAdd').onclick = function(){ var v = $('urlInput').value.trim(); if (v){ addImage(v); $('urlInput').value=''; $('urlRow').classList.remove('open'); } };
+
+  function fmt(n){ return 'R ' + Number(n || 0).toLocaleString('en-ZA').replace(/,/g, ' '); }
+
+  function syncPreview(){
+    var title = $('title').value.trim();
+    var sum = $('summary').value.trim();
+    var amt = Number(($('amount').value || '').replace(/[^\d]/g, ''));
+    $('pvTitle').textContent = title || 'New auditorium chairs';
+    $('pvSum').textContent = sum || 'One or two sentences members will see on the project card.';
+    $('pvTarget').textContent = fmt(amt || 50000);
+    var hero = $('pvHero');
+    var old = hero.querySelector('img'); if (old) old.remove();
+    if (images.length){
+      var im = document.createElement('img'); im.src = images[0].src; im.alt = ''; hero.prepend(im);
+      $('pvN').style.display = images.length > 1 ? 'block' : 'none';
+      $('pvN').textContent = '1 / ' + images.length;
+    } else { $('pvN').style.display = 'none'; }
+    if ($('date').value){
+      var d = Math.ceil((new Date($('date').value) - new Date()) / 86400000);
+      $('pvDays').textContent = d > 0 ? d + ' days left' : '';
+    } else $('pvDays').textContent = '';
+    check('ckPhoto', images.length > 0);
+    check('ckTitle', !!title);
+    check('ckAmount', amt > 0);
+    check('ckSum', !!sum);
+    $('publish').disabled = !(images.length && title && amt > 0 && sum);
+  }
+
+  function check(id, ok){
+    var el = $(id);
+    el.classList.toggle('ok', ok);
+    el.querySelector('.ps-dot').innerHTML = ok ? '<i class="ti ti-check"></i>' : el.querySelector('.ps-dot').innerHTML;
+  }
+
+  ;['title','summary','amount','date'].forEach(function(id){ $(id).addEventListener('input', syncPreview); });
+  $('summary').addEventListener('input', function(){ $('sumCount').textContent = this.value.length + ' / 140'; });
+  $('amount').addEventListener('input', function(){
+    var n = this.value.replace(/[^\d]/g, '');
+    this.value = n ? Number(n).toLocaleString('en-ZA').replace(/,/g, ' ') : '';
+    document.querySelectorAll('.ps-chip').forEach(function(ch){ ch.classList.toggle('on', ch.getAttribute('data-v') === n); });
+  });
+  $('chips').addEventListener('click', function(e){
+    var ch = e.target.closest('.ps-chip'); if (!ch) return;
+    $('amount').value = Number(ch.getAttribute('data-v')).toLocaleString('en-ZA').replace(/,/g, ' ');
+    document.querySelectorAll('.ps-chip').forEach(function(c){ c.classList.toggle('on', c === ch); });
+    syncPreview();
+  });
+  $('vis').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#vis button').forEach(function(x){ x.classList.toggle('on', x === b); });
+    $('visHelp').textContent = b.getAttribute('data-v') === 'public' ? 'Anyone with the link can view and give.' : 'Only signed-in members of your church can see it.';
+  });
+
+  renderGallery();
+})();
+</script>
+</body>
+</html>

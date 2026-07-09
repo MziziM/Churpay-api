@@ -12,15 +12,23 @@
       "resizeMode": "contain",
       "backgroundColor": "#FFFFFF"
     },
-    "scheme": "churpaydemo",
+    "scheme": [
+      "churpay",
+      "churpaydemo"
+    ],
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "49",
+      "usesAppleSignIn": true,
+      "buildNumber": "59",
       "icon": "./assets/generated/icon-ios-1024.png",
       "bundleIdentifier": "com.churgroup.churpaydemo",
+      "infoPlist": {
+        "NSBluetoothAlwaysUsageDescription": "Allow ChurPay to use Bluetooth to connect to nearby supported devices and accessories."
+      },
       "associatedDomains": [
         "applinks:churpay.com",
-        "applinks:www.churpay.com"
+        "applinks:www.churpay.com",
+        "applinks:api.churpay.com"
       ]
     },
     "android": {
@@ -40,6 +48,46 @@
               "scheme": "https",
               "host": "www.churpay.com",
               "pathPrefix": "/g"
+            },
+            {
+              "scheme": "https",
+              "host": "churpay.com",
+              "pathPrefix": "/check-in"
+            },
+            {
+              "scheme": "https",
+              "host": "www.churpay.com",
+              "pathPrefix": "/check-in"
+            },
+            {
+              "scheme": "https",
+              "host": "api.churpay.com",
+              "pathPrefix": "/check-in"
+            },
+            {
+              "scheme": "https",
+              "host": "churpay.com",
+              "pathPrefix": "/church-life/check-in"
+            },
+            {
+              "scheme": "https",
+              "host": "www.churpay.com",
+              "pathPrefix": "/church-life/check-in"
+            },
+            {
+              "scheme": "https",
+              "host": "api.churpay.com",
+              "pathPrefix": "/church-life/check-in"
+            },
+            {
+              "scheme": "https",
+              "host": "api.churpay.com",
+              "pathPrefix": "/public/check-in"
+            },
+            {
+              "scheme": "https",
+              "host": "api.churpay.com",
+              "pathPrefix": "/public/church-life/check-in"
             }
           ],
           "category": [

@@ -24,32 +24,175 @@
   <link rel="shortcut icon" href="/favicon.png?v=20260510transparentfavicon1" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260510transparentfavicon1" />
   <!-- Codec Pro is local now (see @font-face below). -->
-  <link rel="preload" href="/super/fonts/CodecPro-Regular.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="preload" href="/super/fonts/CodecPro-ExtraBold.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="preload" href="/super/fonts/CodecPro-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/super/fonts/CodecPro-ExtraBold.woff2" as="font" type="font/woff2" crossorigin />
   <style>
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-Thin.ttf") format("truetype"); font-weight: 100; font-style: normal; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-ThinItalic.ttf") format("truetype"); font-weight: 100; font-style: italic; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-ExtraLight.ttf") format("truetype"); font-weight: 200; font-style: normal; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-ExtraLightItalic.ttf") format("truetype"); font-weight: 200; font-style: italic; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-Light.ttf") format("truetype"); font-weight: 300; font-style: normal; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-LightItalic.ttf") format("truetype"); font-weight: 300; font-style: italic; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-Italic.ttf") format("truetype"); font-weight: 400; font-style: italic; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-News.ttf") format("truetype"); font-weight: 500; font-style: normal; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-NewsItalic.ttf") format("truetype"); font-weight: 500; font-style: italic; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-BoldItalic.ttf") format("truetype"); font-weight: 700; font-style: italic; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight: 800; font-style: normal; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-ExtraBoldItalic.ttf") format("truetype"); font-weight: 800; font-style: italic; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight: 900; font-style: normal; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-HeavyItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-Ultra.ttf") format("truetype"); font-weight: 950; font-style: normal; font-display: swap; }
-    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-UltraItalic.ttf") format("truetype"); font-weight: 950; font-style: italic; font-display: swap; }
-    @font-face { font-family: "Codec Pro Fat"; src: url("/super/fonts/CodecPro-Fat.ttf") format("truetype"); font-weight: 900; font-style: normal; font-display: swap; }
-    @font-face { font-family: "Codec Pro Fat"; src: url("/super/fonts/CodecPro-FatItalic.ttf") format("truetype"); font-weight: 900; font-style: italic; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-News.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/super/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
   </style>
-  <link rel="stylesheet" href="/brand/tokens.css?v=20260513analytics1" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260617superonboardingmodal2" />
+  <link rel="stylesheet" href="/brand/tokens.css?v=20260620woff2fonts1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260708financeforms1" />
+  <style>
+    #panel-formOrganizers .super-workspace-shell-card {
+      width: min(100%, 1480px);
+      margin: 0 auto;
+      padding: clamp(18px, 2vw, 28px);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 22px 70px rgba(15, 23, 42, 0.08);
+    }
+    #panel-formOrganizers .super-workspace-chip {
+      display: inline-flex;
+      width: fit-content;
+      margin-bottom: 10px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(9, 168, 149, 0.1);
+      color: #057c70;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+    #panel-formOrganizers .super-workspace-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    #panel-formOrganizers .super-workspace-header h2,
+    #panel-formOrganizers .form-organizer-detail-head h2,
+    #panel-formOrganizers .super-workspace-section-head h2 {
+      margin: 0;
+      color: #07111f;
+      font-size: clamp(1.25rem, 2vw, 2rem);
+      letter-spacing: 0;
+    }
+    #panel-formOrganizers .super-workspace-section-head h2 {
+      font-size: 1rem;
+    }
+    #panel-formOrganizers .form-organizer-filter-grid {
+      align-items: end;
+      margin-bottom: 12px;
+    }
+    #panel-formOrganizers .form-organizer-review-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(360px, 0.88fr);
+      gap: 18px;
+      align-items: start;
+    }
+    #panel-formOrganizers .form-organizer-detail-panel {
+      position: sticky;
+      top: 18px;
+      display: grid;
+      gap: 14px;
+      max-height: calc(100vh - 150px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 18px;
+      background: #fff;
+      box-shadow: 0 16px 44px rgba(15, 23, 42, 0.07);
+    }
+    #panel-formOrganizers .form-organizer-detail-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: start;
+    }
+    #panel-formOrganizers .form-organizer-badge-row,
+    #panel-formOrganizers .form-organizer-review-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    #panel-formOrganizers .form-organizer-summary-list {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 14px;
+      background: #f8fafc;
+    }
+    #panel-formOrganizers .super-workspace-data-row {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr);
+      gap: 10px;
+      align-items: baseline;
+    }
+    #panel-formOrganizers .super-workspace-data-label {
+      color: #64748b;
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    #panel-formOrganizers .super-workspace-data-value {
+      min-width: 0;
+      color: #111827;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+    #panel-formOrganizers .form-organizer-review-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    #panel-formOrganizers .field-full-span {
+      grid-column: 1 / -1;
+    }
+    #panel-formOrganizers .form-organizer-detail-tables {
+      display: grid;
+      gap: 14px;
+    }
+    #panel-formOrganizers .super-workspace-table-wrap {
+      overflow: auto;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 16px;
+      background: #fff;
+    }
+    #panel-formOrganizers .super-workspace-table-wrap table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    #panel-formOrganizers .super-workspace-table-wrap th,
+    #panel-formOrganizers .super-workspace-table-wrap td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+      text-align: left;
+      vertical-align: top;
+      white-space: nowrap;
+    }
+    #panel-formOrganizers .super-workspace-table-wrap td:nth-child(1),
+    #panel-formOrganizers .super-workspace-table-wrap td:nth-child(2) {
+      white-space: normal;
+    }
+    #panel-formOrganizers .super-workspace-table-wrap tr.is-selected {
+      background: rgba(9, 168, 149, 0.08);
+    }
+    #panel-formOrganizers .actions-cell {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    @media (max-width: 1120px) {
+      #panel-formOrganizers .form-organizer-review-layout {
+        grid-template-columns: 1fr;
+      }
+      #panel-formOrganizers .form-organizer-detail-panel {
+        position: relative;
+        top: auto;
+        max-height: none;
+      }
+    }
+    @media (max-width: 680px) {
+      #panel-formOrganizers .form-organizer-review-grid,
+      #panel-formOrganizers .super-workspace-data-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body>
   <div id="loadingScreen" class="loading-screen">
@@ -218,6 +361,7 @@
               <label class="field field-checkbox"><input id="churchDialogModuleVolunteers" type="checkbox" /><span>Volunteers</span></label>
               <label class="field field-checkbox"><input id="churchDialogModuleProjects" type="checkbox" /><span>Projects</span></label>
               <label class="field field-checkbox"><input id="churchDialogModulePayroll" type="checkbox" /><span>Payroll</span></label>
+              <label class="field field-checkbox"><input id="churchDialogClassicCutoverNudge" type="checkbox" /><span>Classic cut-over nudge</span></label>
             </div>
           </section>
         </div>
@@ -255,6 +399,7 @@
         <div class="filter-grid compact-grid super-churches-action-grid">
           <button id="inviteChurchAdminBtn" class="btn ghost" type="button">Invite admin</button>
           <button id="startChurchGrowthTrialBtn" class="btn ghost" type="button">Start 30-day trial</button>
+          <button id="grantChurchPlusDiscountBtn" class="btn ghost" type="button">Church+ R499 discount</button>
           <button id="markChurchGrowthPastDueBtn" class="btn ghost" type="button">Start 30-day grace</button>
           <button id="cancelChurchGrowthBtn" class="btn danger ghost" type="button">Cancel growth</button>
         </div>
@@ -328,6 +473,7 @@
             <label class="field field-checkbox"><input id="churchAccTabTransactions" type="checkbox" /><span>Transactions</span></label>
             <label class="field field-checkbox"><input id="churchAccTabStatements" type="checkbox" /><span>Statements</span></label>
             <label class="field field-checkbox"><input id="churchAccTabFunds" type="checkbox" /><span>Funds</span></label>
+            <label class="field field-checkbox"><input id="churchAccTabForms" type="checkbox" /><span>Forms</span></label>
             <label class="field field-checkbox"><input id="churchAccTabQr" type="checkbox" /><span>QR codes</span></label>
             <label class="field field-checkbox"><input id="churchAccTabMembers" type="checkbox" /><span>Members</span></label>
             <button id="saveChurchAccountantAccessBtn" class="btn primary" type="button">Save access</button>
@@ -836,6 +982,7 @@
           <span id="onboardingPendingBadge" class="nav-count-badge hidden" aria-live="polite">0</span>
         </button>
         <button class="nav-link ni" data-tab="projects" data-icon="jobs" type="button">Projects</button>
+        <button class="nav-link ni" data-tab="formOrganizers" data-icon="onboarding" type="button">Form Organizers</button>
         <button class="nav-link ni" data-tab="jobs" data-icon="jobs" type="button">Church Jobs</button>
         <button class="nav-link ni owner-only hidden" data-tab="bookings" data-icon="growth" type="button">Growth Ops</button>
         <button class="nav-link ni owner-only hidden" data-tab="settings" data-icon="setup" type="button">Settings</button>
@@ -847,7 +994,13 @@
         <button class="nav-link ni owner-only hidden" data-tab="audit" data-icon="audit" type="button">Audit Logs</button>
       </nav>
       <div class="sidebar-footer sb-ft">
-        <span>v2.0 · Super Admin</span>
+        <span id="superPortalVersion">v2.0 · Super Admin</span>
+        <a id="superSidebarBetaSwitch" class="sidebar-beta-switch" href="/super/beta.html?v=super-beta" aria-label="Open super beta portal">
+          <span class="sidebar-beta-copy">
+            <span id="superSidebarBetaTitle">Beta portal</span>
+            <small id="superSidebarBetaSubtitle">New super experience</small>
+          </span>
+        </a>
       </div>
     </aside>
 
@@ -864,6 +1017,7 @@
             <div id="superName" class="identity-main">Super Admin</div>
             <div id="superMeta" class="identity-sub">Platform-wide control</div>
           </div>
+          <a id="superBetaSwitch" href="/super/beta.html?v=super-beta" class="btn ghost admin-beta-switch" aria-label="Open super beta portal">Beta</a>
           <button id="refreshBtn" class="btn ghost" type="button">Refresh</button>
           <button id="logoutBtn" class="btn danger" type="button">Log out</button>
         </div>
@@ -1223,6 +1377,126 @@
                 <thead><tr><th>Project</th><th>Church</th><th>Fund</th><th>Target</th><th>Raised</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody id="projectsBody"></tbody>
               </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="panel-formOrganizers" class="panel hidden super-workspace-panel super-form-organizers-panel">
+          <div class="card super-workspace-shell-card">
+            <div class="super-workspace-shell-intro">
+              <span class="super-workspace-chip">Standalone forms</span>
+              <div class="card-head super-workspace-header">
+                <div>
+                  <h2>Form organizers</h2>
+                  <p class="meta-line">Review non-church ministries, events, and camp organizers before public payments move through Churpay.</p>
+                </div>
+              </div>
+            </div>
+            <div class="filter-grid compact-grid super-workspace-filter-grid form-organizer-filter-grid">
+              <label class="field">
+                <span>Status</span>
+                <select id="formOrganizerStatusSelect">
+                  <option value="">All statuses</option>
+                  <option value="REQUESTED" selected>Requested</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="PAUSED">Paused</option>
+                  <option value="REJECTED">Rejected</option>
+                </select>
+              </label>
+              <label class="field"><span>Search</span><input id="formOrganizerSearchInput" type="text" placeholder="Organizer, contact, slug" /></label>
+              <label class="field"><span>Limit</span><input id="formOrganizerLimitInput" type="number" min="1" max="300" value="100" /></label>
+              <button id="applyFormOrganizerFiltersBtn" class="btn primary" type="button">Apply</button>
+            </div>
+            <div id="formOrganizersMeta" class="meta-line super-workspace-summary">Loading organizers...</div>
+            <div class="form-organizer-review-layout">
+              <div class="table-wrap super-workspace-table-wrap form-organizer-queue-table">
+                <table>
+                  <thead><tr><th>Organizer</th><th>Contact</th><th>Activity</th><th>Risk</th><th>Payout</th><th>Created</th><th>Actions</th></tr></thead>
+                  <tbody id="formOrganizersBody"></tbody>
+                </table>
+              </div>
+              <aside class="form-organizer-detail-panel" aria-label="Organizer review detail">
+                <div class="super-workspace-section-head form-organizer-detail-head">
+                  <div>
+                    <h2 id="formOrganizerDetailTitle">Organizer review</h2>
+                    <p id="formOrganizerDetailMeta" class="meta-line">Select an organizer to review.</p>
+                  </div>
+                  <a id="formOrganizerPublicLink" class="btn ghost hidden" href="#" target="_blank" rel="noopener">Open public page</a>
+                </div>
+                <div class="form-organizer-badge-row">
+                  <span id="formOrganizerStatusBadge" class="badge pending">-</span>
+                  <span id="formOrganizerPayoutBadge" class="badge pending">-</span>
+                  <span id="formOrganizerRiskBadge" class="badge pending">-</span>
+                </div>
+                <div class="super-workspace-data-list form-organizer-summary-list">
+                  <div class="super-workspace-data-row"><span class="super-workspace-data-label">Contact</span><span id="formOrganizerContactSummary" class="super-workspace-data-value">-</span></div>
+                  <div class="super-workspace-data-row"><span class="super-workspace-data-label">Bank</span><span id="formOrganizerBankSummary" class="super-workspace-data-value">-</span></div>
+                  <div class="super-workspace-data-row"><span class="super-workspace-data-label">Activity</span><span id="formOrganizerActivitySummary" class="super-workspace-data-value">-</span></div>
+                </div>
+                <div class="form-grid super-workspace-form-grid form-organizer-review-grid">
+                  <label class="field">
+                    <span>Risk level</span>
+                    <select id="formOrganizerRiskSelect">
+                      <option value="LOW">Low</option>
+                      <option value="MEDIUM" selected>Medium</option>
+                      <option value="HIGH">High</option>
+                      <option value="CRITICAL">Critical</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Payout status</span>
+                    <select id="formOrganizerPayoutSelect">
+                      <option value="REVIEW_REQUIRED">Review required</option>
+                      <option value="READY">Ready</option>
+                      <option value="PAUSED">Paused</option>
+                      <option value="REJECTED">Rejected</option>
+                    </select>
+                  </label>
+                  <label class="field field-full-span">
+                    <span>Verification notes</span>
+                    <textarea id="formOrganizerVerificationNotes" rows="4" placeholder="Bank holder match, event owner, payment handling notes"></textarea>
+                  </label>
+                  <label class="field field-full-span">
+                    <span>Required controls</span>
+                    <textarea id="formOrganizerRequiredControls" rows="3" placeholder="One required control per line"></textarea>
+                  </label>
+                </div>
+                <div class="inline-actions form-organizer-review-actions">
+                  <button id="saveFormOrganizerReviewBtn" type="button" class="btn ghost">Save review</button>
+                  <button id="pauseFormOrganizerBtn" type="button" class="btn danger ghost">Pause</button>
+                  <button id="rejectFormOrganizerBtn" type="button" class="btn danger ghost">Reject</button>
+                  <button id="approveFormOrganizerBtn" type="button" class="btn primary">Approve</button>
+                </div>
+                <div class="form-organizer-detail-tables">
+                  <section class="super-workspace-section">
+                    <div class="super-workspace-section-head"><div><h2>Forms</h2><p class="meta-line">Published and draft forms under this organizer.</p></div></div>
+                    <div class="table-wrap super-workspace-table-wrap">
+                      <table>
+                        <thead><tr><th>Form</th><th>Slug</th><th>Status</th><th>Amount</th><th>Submissions</th><th>Updated</th></tr></thead>
+                        <tbody id="formOrganizerFormsBody"></tbody>
+                      </table>
+                    </div>
+                  </section>
+                  <section class="super-workspace-section">
+                    <div class="super-workspace-section-head"><div><h2>Recent submissions</h2><p class="meta-line">Latest registrations and payment review rows.</p></div></div>
+                    <div class="table-wrap super-workspace-table-wrap">
+                      <table>
+                        <thead><tr><th>Name</th><th>Form</th><th>Amount</th><th>Payment</th><th>Reference</th><th>Date</th></tr></thead>
+                        <tbody id="formOrganizerSubmissionsBody"></tbody>
+                      </table>
+                    </div>
+                  </section>
+                  <section class="super-workspace-section">
+                    <div class="super-workspace-section-head"><div><h2>Review audit</h2><p class="meta-line">Decision history for this organizer.</p></div></div>
+                    <div class="table-wrap super-workspace-table-wrap">
+                      <table>
+                        <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Status</th><th>Note</th></tr></thead>
+                        <tbody id="formOrganizerAuditBody"></tbody>
+                      </table>
+                    </div>
+                  </section>
+                </div>
+              </aside>
             </div>
           </div>
         </section>
@@ -1728,6 +2002,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260513analytics1"></script>
-  <script src="/super/app.js?v=20260617superonboardingpause1"></script>
+  <script src="/super/app.js?v=20260708cutovernudge1"></script>
 </body>
 </html>

@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Churpay Command Center Concept</title>
+  <style>
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("assets/fonts/CodecPro-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("assets/fonts/CodecPro-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Codec Pro";
+      src: url("assets/fonts/CodecPro-ExtraBold.ttf") format("truetype");
+      font-weight: 800;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --black: #000000;
+      --ink: #141619;
+      --muted: #64707a;
+      --faint: #9aa4aa;
+      --page: #f4f7f6;
+      --paper: #ffffff;
+      --line: rgba(20, 22, 25, 0.09);
+      --strong-line: rgba(20, 22, 25, 0.15);
+      --teal: #09a895;
+      --teal-dark: #057f71;
+      --teal-soft: #e2f8f5;
+      --green: #22c55e;
+      --green-soft: #eaf9f0;
+      --amber: #d98806;
+      --amber-soft: #fff7df;
+      --red: #d94336;
+      --red-soft: #fff0ee;
+      --radius: 8px;
+      --shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+      color: var(--ink);
+      font-family: "Codec Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      overflow-x: hidden;
+      background: var(--page);
+      font-family: "Codec Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input {
+      font: inherit;
+      letter-spacing: 0;
+    }
+
+    button {
+      cursor: default;
+    }
+
+    svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+      stroke-width: 2;
+    }
+
+    .app {
+      min-height: 100svh;
+      display: grid;
+      grid-template-columns: 206px minmax(0, 1fr);
+      color: var(--ink);
+    }
+
+    .side {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      padding: 18px 14px;
+      border-right: 1px solid var(--line);
+      background: #eef2f4;
+    }
+
+    .brand {
+      display: grid;
+      gap: 6px;
+      padding: 4px 4px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand img {
+      width: 124px;
+      height: auto;
+    }
+
+    .brand span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .nav {
+      display: grid;
+      gap: 4px;
+    }
+
+    .nav button {
+      min-height: 40px;
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      border: 0;
+      border-radius: var(--radius);
+      padding: 0 10px;
+      background: transparent;
+      color: #4f5b64;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 700;
+      transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+    }
+
+    .nav button:hover,
+    .nav button.active {
+      color: var(--teal-dark);
+      background: #ffffff;
+      transform: translateX(2px);
+    }
+
+    .count {
+      min-width: 22px;
+      height: 22px;
+      display: inline-grid;
+      place-items: center;
+      border-radius: 999px;
+      padding: 0 7px;
+      color: var(--teal-dark);
+      background: var(--teal-soft);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .side-note {
+      margin-top: auto;
+      display: grid;
+      gap: 7px;
+      padding: 14px 4px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .side-note strong {
+      font-size: 13px;
+      line-height: 1.25;
+    }
+
+    .side-note span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .main {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
+    .notice {
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 24px;
+      border-bottom: 1px solid rgba(9, 168, 149, 0.16);
+      color: var(--teal-dark);
+      background: #edf9f7;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .notice span:last-child {
+      min-width: 0;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--teal);
+      box-shadow: 0 0 0 5px rgba(9, 168, 149, 0.12);
+    }
+
+    .top {
+      min-height: 78px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--line);
+      background: var(--page);
+    }
+
+    .eyebrow {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    h1,
+    h2,
+    h3,
+    p {
+      margin-top: 0;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1.05;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.25;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .switch {
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .toggle {
+      width: 36px;
+      height: 22px;
+      position: relative;
+      border-radius: 999px;
+      background: var(--teal);
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+    }
+
+    .toggle::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      background: #ffffff;
+    }
+
+    .btn {
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 0 12px;
+      color: var(--ink);
+      background: var(--paper);
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      transition: border-color 160ms ease, transform 160ms ease;
+    }
+
+    .btn:hover {
+      border-color: var(--strong-line);
+      transform: translateY(-1px);
+    }
+
+    .btn.primary {
+      border-color: var(--teal);
+      color: #ffffff;
+      background: var(--teal);
+      box-shadow: 0 12px 28px rgba(9, 168, 149, 0.2);
+    }
+
+    .workspace {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 420px;
+      gap: 10px;
+      padding: 10px;
+    }
+
+    .insights,
+    .assistant {
+      min-width: 0;
+      min-height: calc(100svh - 150px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      animation: enter 420ms ease both;
+    }
+
+    .assistant {
+      animation-delay: 70ms;
+    }
+
+    .panel-head {
+      min-height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .chip {
+      min-height: 28px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0 10px;
+      background: #ffffff;
+      color: #4f5b64;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .chip.teal {
+      border-color: transparent;
+      color: var(--teal-dark);
+      background: var(--teal-soft);
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .kpi {
+      min-height: 82px;
+      display: grid;
+      align-content: center;
+      gap: 6px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: #ffffff;
+    }
+
+    .kpi span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .kpi strong {
+      color: var(--ink);
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .chart-section {
+      padding: 18px 16px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .chart-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .chart-title p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .chart-wrap {
+      min-height: 260px;
+      position: relative;
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .axis {
+      display: grid;
+      grid-template-rows: repeat(5, 1fr);
+      color: var(--faint);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: right;
+      padding-top: 5px;
+      padding-bottom: 34px;
+    }
+
+    .plot {
+      position: relative;
+      min-width: 0;
+      overflow: hidden;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .grid-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: var(--line);
+    }
+
+    .grid-line:nth-child(1) { top: 0; }
+    .grid-line:nth-child(2) { top: 25%; }
+    .grid-line:nth-child(3) { top: 50%; }
+    .grid-line:nth-child(4) { top: 75%; }
+
+    .line-chart {
+      position: absolute;
+      inset: 8px 0 30px;
+      width: 100%;
+      height: calc(100% - 38px);
+    }
+
+    .line-chart path.area {
+      fill: url(#giving-fill);
+      stroke: none;
+      opacity: 0;
+      animation: fadeArea 700ms ease 500ms both;
+    }
+
+    .line-chart path.stroke {
+      fill: none;
+      stroke: var(--teal);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 760;
+      animation: drawLine 1000ms ease both;
+    }
+
+    .line-chart circle {
+      fill: #ffffff;
+      stroke: var(--teal);
+      stroke-width: 3;
+    }
+
+    .x-axis {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .x-axis span {
+      text-align: center;
+    }
+
+    .health {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-bottom: 1px solid var(--line);
+    }
+
+    .health-item {
+      min-height: 144px;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 10px;
+      border-right: 1px solid var(--line);
+      padding: 16px;
+    }
+
+    .health-item:last-child {
+      border-right: 0;
+    }
+
+    .ring {
+      width: 86px;
+      height: 86px;
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+      background:
+        radial-gradient(circle at center, #ffffff 0 58%, transparent 59%),
+        conic-gradient(var(--ring-color) var(--ring), #edf1f2 0);
+      color: var(--ink);
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .health-item p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    .work-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .work {
+      min-height: 110px;
+      display: grid;
+      gap: 8px;
+      padding: 16px;
+      border-right: 1px solid var(--line);
+      transition: background 160ms ease;
+    }
+
+    .work:hover {
+      background: #f8fbfa;
+    }
+
+    .work:last-child {
+      border-right: 0;
+    }
+
+    .work small {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .work p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .assistant {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .assistant-body {
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .ask {
+      width: min(100%, 350px);
+      display: grid;
+      gap: 18px;
+      text-align: center;
+    }
+
+    .ask h2 {
+      font-size: 22px;
+      line-height: 1.15;
+    }
+
+    .ask p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .ask-box {
+      min-height: 92px;
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) 34px;
+      align-items: end;
+      gap: 10px;
+      border: 1px solid rgba(9, 168, 149, 0.38);
+      border-radius: 14px;
+      padding: 14px;
+      background: #ffffff;
+      box-shadow: 0 0 0 4px rgba(9, 168, 149, 0.05);
+    }
+
+    .ask-box input {
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      color: var(--ink);
+      font-size: 13px;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      display: inline-grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #ffffff;
+      color: var(--muted);
+    }
+
+    .icon-btn.send {
+      border-color: var(--teal);
+      color: #ffffff;
+      background: var(--teal);
+    }
+
+    .prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .prompt {
+      min-height: 32px;
+      border: 0;
+      border-radius: 999px;
+      padding: 0 10px;
+      color: #4f5b64;
+      background: #f0f3f4;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .answer-preview {
+      display: grid;
+      gap: 9px;
+      margin-top: 6px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #f8fbfa;
+      text-align: left;
+    }
+
+    .answer-preview strong {
+      font-size: 13px;
+    }
+
+    .answer-preview span {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    @keyframes enter {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes drawLine {
+      from {
+        stroke-dashoffset: 760;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+
+    @keyframes fadeArea {
+      to {
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 1080px) {
+      .app {
+        display: block;
+      }
+
+      .side {
+        position: relative;
+        height: auto;
+        display: block;
+        padding: 14px 16px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .nav {
+        grid-template-columns: repeat(5, 132px);
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+
+      .nav::-webkit-scrollbar {
+        display: none;
+      }
+
+      .side-note {
+        display: none;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .insights,
+      .assistant {
+        min-height: auto;
+      }
+
+      .assistant-body {
+        place-items: start center;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .notice {
+        align-items: flex-start;
+        padding: 12px 16px;
+        line-height: 1.35;
+      }
+
+      .top {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 16px;
+      }
+
+      .top-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        width: 100%;
+        justify-content: flex-start;
+      }
+
+      .top-actions > * {
+        width: 100%;
+      }
+
+      .switch {
+        justify-content: space-between;
+      }
+
+      .btn {
+        justify-content: center;
+      }
+
+      .panel-head,
+      .chart-title {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .chip {
+        max-width: 100%;
+        white-space: normal;
+      }
+
+      .workspace {
+        padding: 8px;
+      }
+
+      .kpis,
+      .health,
+      .work-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .health-item,
+      .work {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .health-item:last-child,
+      .work:last-child {
+        border-bottom: 0;
+      }
+
+      .chart-wrap {
+        grid-template-columns: 1fr;
+      }
+
+      .axis {
+        display: none;
+      }
+
+      .ask-box {
+        grid-template-columns: 1fr;
+      }
+
+      .icon-btn {
+        justify-self: start;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 1ms !important;
+        transition-duration: 1ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path><path d="M5.5 10.5V20h13v-9.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+    <symbol id="gift" viewBox="0 0 24 24"><path d="M20 12v8H4v-8M2.5 8h19v4h-19zM12 8v12M12 8H8.5A2.5 2.5 0 1 1 12 5.5V8Zm0 0h3.5A2.5 2.5 0 1 0 12 5.5V8Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+    <symbol id="users" viewBox="0 0 24 24"><path d="M16 20v-1.5c0-2-1.8-3.5-4-3.5s-4 1.5-4 3.5V20" fill="none" stroke="currentColor" stroke-linecap="round"></path><circle cx="12" cy="9" r="3" fill="none" stroke="currentColor"></circle><path d="M20 19v-1c0-1.6-1.2-2.8-2.9-3.2M4 19v-1c0-1.6 1.2-2.8 2.9-3.2" fill="none" stroke="currentColor" stroke-linecap="round"></path></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24"><path d="M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+    <symbol id="settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor"></circle><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1a7.8 7.8 0 0 0-1.7-1L14.5 3h-5l-.3 3.1a7.8 7.8 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a7.8 7.8 0 0 0 1.7 1l.3 3.1h5l.3-3.1a7.8 7.8 0 0 0 1.7-1l2.4 1 2-3.4-2-1.5c.1-.3.1-.7.1-1Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+    <symbol id="mic" viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Z" fill="none" stroke="currentColor"></path><path d="M19 11a7 7 0 0 1-14 0M12 18v3" fill="none" stroke="currentColor" stroke-linecap="round"></path></symbol>
+    <symbol id="send" viewBox="0 0 24 24"><path d="m4 12 16-8-5 16-3-7-8-1Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+  </svg>
+
+  <div class="app">
+    <aside class="side" aria-label="Churpay navigation">
+      <div class="brand">
+        <img src="churpay-api/public/assets/brand/churpay-logo.svg" alt="Churpay" />
+        <span>Grace Chapel</span>
+      </div>
+
+      <nav class="nav" aria-label="Primary">
+        <button class="active" type="button"><svg><use href="#home"></use></svg><span>Command Center</span></button>
+        <button type="button"><svg><use href="#gift"></use></svg><span>Giving</span><span class="count">2</span></button>
+        <button type="button"><svg><use href="#users"></use></svg><span>People</span><span class="count">6</span></button>
+        <button type="button"><svg><use href="#calendar"></use></svg><span>Church Life</span></button>
+        <button type="button"><svg><use href="#settings"></use></svg><span>Admin</span><span class="count">3</span></button>
+      </nav>
+
+      <div class="side-note">
+        <strong>Simple first. Deep when needed.</strong>
+        <span>Growth and Church+ are available inside the work, not forced into the pastor's first view.</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="notice">
+        <span class="dot" aria-hidden="true"></span>
+        <span>Giving is live. Settlement is ready for tomorrow after 4 cash gifts are confirmed.</span>
+      </div>
+
+      <header class="top">
+        <div>
+          <p class="eyebrow">Churpay / Last 30 days</p>
+          <h1>Command Center</h1>
+        </div>
+        <div class="top-actions">
+          <div class="switch">Live mode <span class="toggle" aria-hidden="true"></span></div>
+          <button class="btn" type="button"><svg><use href="#settings"></use></svg>Settings</button>
+          <button class="btn primary" type="button"><svg><use href="#gift"></use></svg>Record giving</button>
+        </div>
+      </header>
+
+      <section class="workspace" aria-label="Churpay command center">
+        <div class="insights">
+          <div class="panel-head">
+            <h2>Insights</h2>
+            <span class="chip teal">Church health steady</span>
+          </div>
+
+          <div class="filters">
+            <span class="chip">Filter by date</span>
+            <span class="chip">Last 30 days</span>
+            <span class="chip">ZAR</span>
+            <span class="chip teal">Giving + Church Life</span>
+          </div>
+
+          <div class="kpis" aria-label="Key metrics">
+            <article class="kpi">
+              <span>Giving</span>
+              <strong>R 84,260</strong>
+            </article>
+            <article class="kpi">
+              <span>Pending settlement</span>
+              <strong>R 76,840</strong>
+            </article>
+            <article class="kpi">
+              <span>Open care</span>
+              <strong>8</strong>
+            </article>
+            <article class="kpi">
+              <span>Avg. gift</span>
+              <strong>R 265</strong>
+            </article>
+          </div>
+
+          <div class="chart-section">
+            <div class="chart-title">
+              <div>
+                <h2>Giving and attendance</h2>
+                <p>Sunday giving spike matched a stronger service count.</p>
+              </div>
+              <span class="chip">View report</span>
+            </div>
+            <div class="chart-wrap" aria-label="Giving trend chart">
+              <div class="axis"><span>R90k</span><span>R60k</span><span>R30k</span><span>R10k</span><span>R0</span></div>
+              <div class="plot">
+                <span class="grid-line"></span>
+                <span class="grid-line"></span>
+                <span class="grid-line"></span>
+                <span class="grid-line"></span>
+                <svg class="line-chart" viewBox="0 0 700 220" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="giving-fill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="rgba(9, 168, 149, 0.24)"></stop>
+                      <stop offset="100%" stop-color="rgba(9, 168, 149, 0)"></stop>
+                    </linearGradient>
+                  </defs>
+                  <path class="area" d="M0 176 C46 166 60 156 92 156 C140 156 150 166 184 166 C230 166 240 118 276 118 C322 118 336 82 368 82 C414 82 426 132 460 132 C506 132 520 95 552 95 C620 95 660 42 700 42 L700 220 L0 220 Z"></path>
+                  <path class="stroke" d="M0 176 C46 166 60 156 92 156 C140 156 150 166 184 166 C230 166 240 118 276 118 C322 118 336 82 368 82 C414 82 426 132 460 132 C506 132 520 95 552 95 C620 95 660 42 700 42"></path>
+                  <circle cx="700" cy="42" r="5"></circle>
+                </svg>
+                <div class="x-axis"><span>May 24</span><span>May 28</span><span>Jun 1</span><span>Jun 5</span><span>Jun 9</span><span>Jun 13</span><span>Jun 19</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="health" aria-label="Church health">
+            <article class="health-item">
+              <div class="ring" style="--ring: 100%; --ring-color: var(--green);">100%</div>
+              <h3>Payment success</h3>
+              <p>17 successful gifts, no processing errors.</p>
+            </article>
+            <article class="health-item">
+              <div class="ring" style="--ring: 76%; --ring-color: var(--teal);">412</div>
+              <h3>Attendance</h3>
+              <p>Last Sunday was up against the prior service.</p>
+            </article>
+            <article class="health-item">
+              <div class="ring" style="--ring: 38%; --ring-color: var(--amber);">8</div>
+              <h3>Care load</h3>
+              <p>6 visitors and 2 prayer items need follow-up.</p>
+            </article>
+          </div>
+
+          <div class="work-strip" aria-label="Work areas">
+            <article class="work">
+              <small>Giving simple</small>
+              <h3>Receive, reconcile, settle</h3>
+              <p>QR, card, cash, recurring, statements, and reports.</p>
+            </article>
+            <article class="work">
+              <small>Growth</small>
+              <h3>People, care, comms</h3>
+              <p>Visitors, attendance, groups, prayer, and broadcasts.</p>
+            </article>
+            <article class="work">
+              <small>Church+</small>
+              <h3>Admin depth</h3>
+              <p>Payroll, certificates, governance, expenses, and audit.</p>
+            </article>
+          </div>
+        </div>
+
+        <aside class="assistant" aria-label="Churpay assistant">
+          <div class="panel-head">
+            <h2>New conversation</h2>
+            <span class="chip">Church office</span>
+          </div>
+          <div class="assistant-body">
+            <div class="ask">
+              <div>
+                <h2>What would you like to understand about your church today?</h2>
+                <p>Ask in plain language. Churpay can point you to giving, people, Church Life, or admin work.</p>
+              </div>
+
+              <div class="ask-box">
+                <button class="icon-btn" type="button" title="Speak"><svg><use href="#mic"></use></svg></button>
+                <input value="" placeholder="Ask about giving, visitors, service readiness..." />
+                <button class="icon-btn send" type="button" title="Send"><svg><use href="#send"></use></svg></button>
+              </div>
+
+              <div class="prompts">
+                <button class="prompt" type="button">What needs attention?</button>
+                <button class="prompt" type="button">Why did giving change?</button>
+                <button class="prompt" type="button">Who needs follow-up?</button>
+                <button class="prompt" type="button">Is Sunday ready?</button>
+              </div>
+
+              <div class="answer-preview">
+                <strong>Suggested next action</strong>
+                <span>Confirm 4 cash gifts, then send visitor follow-ups. Everything else can wait until after service prep.</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

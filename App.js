@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import * as AppleAuthentication from "expo-apple-authentication";
 import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
 import Constants from "expo-constants";
@@ -36,11 +37,13 @@ import {
   resumeAuthFailureHandler,
   markRecentLogin,
   loadSessionToken,
+  refreshSessionToken,
   setSessionToken,
   registerMember,
   login,
   loginAdmin,
   authenticateGoogleMember,
+  authenticateAppleMember,
   verifyAdminTwoFactor,
   resendAdminTwoFactor,
   joinChurch,
@@ -51,7 +54,9 @@ import {
   listFunds,
   listTransactions,
   createPaymentIntent,
+  getPaymentPricingPreview,
   createExternalGivingPaymentIntent,
+  getExternalGivingPricingPreview,
   createExternalCashGiving,
   createRecurringGiving,
   listRecurringGivings,
@@ -152,6 +157,7 @@ import {
   setNotificationsEnabled as apiSetNotificationsEnabled,
   confirmAdminCashGiving,
   rejectAdminCashGiving,
+  deleteMyAccount,
 } from "./src/api";
 import {
   discoverPrinters as discoverBrotherPrinters,
@@ -376,6 +382,7 @@ const getProfilePhotoInitials = (value) => {
 
 const MEMBER_ROOT_TABS = new Set(["Give", "ChurchLife", "Projects", "Notifications", "PastorHome", "Profile"]);
 const GIVING_MODE_ROUTE_ANIMATION = Platform.OS === "android" ? "none" : "fade";
+const IOS_EXTERNAL_DONATION_MODE = Platform.OS === "ios";
 
 const switchMemberRootTab = (navigation, targetTab, activeTab) => {
   const target = String(targetTab || "").trim();
@@ -431,7 +438,7 @@ async function openIntegratedCheckout(checkoutUrl, { provider } = {}) {
   const startUrl = String(checkoutUrl || "").trim();
   if (!startUrl) throw new Error("Checkout link missing");
   const providerKey = "paystack";
-  const returnUrl = `churpaydemo://${providerKey}`;
+  const returnUrl = `${CHURPAY_LEGACY_APP_SCHEME}://${providerKey}`;
   try {
     const result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl, {
       showInRecents: true,
@@ -663,7 +670,7 @@ async function requestGoogleIdentityToken() {
     const projectName = getGoogleProxyProjectName();
     const returnUrl = AuthSession.makeRedirectUri({
       path: "oauth/google",
-      scheme: "churpaydemo",
+      scheme: CHURPAY_LEGACY_APP_SCHEME,
     });
     const startUrl = getGoogleExpoProxyStartUrl({
       projectName,
@@ -714,6 +721,138 @@ async function requestGoogleIdentityToken() {
   return idToken;
 }
 
+const formatAppleCredentialFullName = (fullName) => {
+  const parts = [
+    fullName?.givenName,
+    fullName?.middleName,
+    fullName?.familyName,
+  ]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean);
+  return parts.join(" ").trim();
+};
+
+async function requestAppleIdentityCredential() {
+  if (Platform.OS !== "ios") {
+    throw new Error("Sign in with Apple is only available on iOS.");
+  }
+  const available = await AppleAuthentication.isAvailableAsync();
+  if (!available) {
+    throw new Error("Sign in with Apple is not available on this device.");
+  }
+
+  try {
+    const credential = await AppleAuthentication.signInAsync({
+      requestedScopes: [
+        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+        AppleAuthentication.AppleAuthenticationScope.EMAIL,
+      ],
+    });
+    const identityToken = String(credential?.identityToken || "").trim();
+    if (!identityToken) throw new Error("Apple did not return a credential.");
+    return {
+      identityToken,
+      authorizationCode: String(credential?.authorizationCode || "").trim() || undefined,
+      email: String(credential?.email || "").trim() || undefined,
+      fullName: formatAppleCredentialFullName(credential?.fullName) || undefined,
+      appleUserId: String(credential?.user || "").trim() || undefined,
+    };
+  } catch (err) {
+    const code = String(err?.code || "").toUpperCase();
+    if (code === "ERR_REQUEST_CANCELED" || code === "ERR_CANCELED") {
+      throw new Error("Apple sign-in cancelled");
+    }
+    throw err;
+  }
+}
+
+const buildPublicGivingUrl = ({ joinCode, fundCode, amount, frequency, anonymous, project, projectSlug, projectId } = {}) => {
+  const code = String(joinCode || "").trim().toUpperCase();
+  if (!code) return "";
+  const params = new URLSearchParams();
+  const normalizedFundCode = String(fundCode || "").trim();
+  if (normalizedFundCode) params.set("fund", normalizedFundCode);
+  const normalizedProject = String(project || projectSlug || projectId || "").trim();
+  if (normalizedProject) params.set("project", normalizedProject);
+  const numericAmount = Number(amount);
+  if (Number.isFinite(numericAmount) && numericAmount > 0) {
+    params.set("amount", numericAmount.toFixed(2));
+  }
+  const normalizedFrequency = String(frequency || "").trim().toLowerCase();
+  if (normalizedFrequency && normalizedFrequency !== "once") {
+    params.set("frequency", normalizedFrequency);
+  }
+  if (anonymous) params.set("anonymous", "1");
+  const qs = params.toString();
+  return `https://churpay.com/g/${encodeURIComponent(code)}${qs ? `?${qs}` : ""}`;
+};
+
+const getProfileJoinCode = (value) => {
+  if (!value || typeof value !== "object") return "";
+  return String(
+    value.churchJoinCode ||
+      value.church_join_code ||
+      value.joinCode ||
+      value.join_code ||
+      value.organizationJoinCode ||
+      value.organization_join_code ||
+      value.church?.joinCode ||
+      value.church?.join_code ||
+      value.organization?.joinCode ||
+      value.organization?.join_code ||
+      value.member?.churchJoinCode ||
+      value.member?.church_join_code ||
+      value.member?.joinCode ||
+      value.member?.join_code ||
+      value.profile?.churchJoinCode ||
+      value.profile?.church_join_code ||
+      value.profile?.joinCode ||
+      value.profile?.join_code ||
+      ""
+  )
+    .trim()
+    .toUpperCase();
+};
+
+async function openExternalDonationCheckout(url) {
+  const checkoutUrl = String(url || "").trim();
+  if (!checkoutUrl) throw new Error("Public giving link missing");
+  try {
+    await WebBrowser.openBrowserAsync(checkoutUrl, {
+      showTitle: true,
+      enableBarCollapsing: true,
+    });
+  } catch (err) {
+    const message = String(err?.message || "").toLowerCase();
+    if (Platform.OS !== "ios" && (message.includes("not available") || message.includes("not supported"))) {
+      await Linking.openURL(checkoutUrl);
+      return;
+    }
+    throw err;
+  }
+}
+
+const summarizeMemberGivingTransactions = (transactions = []) => {
+  const paidStatuses = new Set(["PAID", "CONFIRMED", "COMPLETED"]);
+  const paidTransactions = (Array.isArray(transactions) ? transactions : []).filter((tx) =>
+    paidStatuses.has(String(tx?.status || "").trim().toUpperCase())
+  );
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const monthlyTransactions = paidTransactions.filter((tx) => {
+    const createdAt = Date.parse(tx?.createdAt || "");
+    return Number.isFinite(createdAt) && createdAt >= monthStart;
+  });
+
+  return {
+    totalAmount: roundCurrency(paidTransactions.reduce((sum, tx) => sum + Number(tx?.amount || 0), 0)),
+    totalCount: paidTransactions.length,
+    monthlyAmount: roundCurrency(monthlyTransactions.reduce((sum, tx) => sum + Number(tx?.amount || 0), 0)),
+    monthlyCount: monthlyTransactions.length,
+    recentRows: paidTransactions.slice(0, 5),
+  };
+};
+
 const money = (n) => `R ${Number(n || 0).toFixed(2)}`;
 const PLATFORM_FEE_TIERS = Object.freeze({
   STARTER: { fixed: 2.5, pct: 0.015, label: "Starter" },
@@ -749,6 +888,17 @@ const normalizeServiceNotificationAction = (value) => {
 };
 const EXPO_PROJECT_ID_FALLBACK = "e25fac1d-73b0-46c9-af0c-4c2b654f55fe";
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CHURPAY_APP_SCHEME = "churpay";
+const CHURPAY_LEGACY_APP_SCHEME = "churpaydemo";
+const CHURPAY_APP_PROTOCOLS = new Set([`${CHURPAY_APP_SCHEME}:`, `${CHURPAY_LEGACY_APP_SCHEME}:`]);
+const isChurpayAppProtocol = (protocol) => CHURPAY_APP_PROTOCOLS.has(String(protocol || "").toLowerCase());
+const isChurpayAppUrl = (value) => {
+  try {
+    return isChurpayAppProtocol(new URL(String(value || "").trim()).protocol);
+  } catch (_err) {
+    return false;
+  }
+};
 const PASTOR_BROADCAST_SEGMENT_FALLBACK = [
   { key: "ALL_MEMBERS", label: "All members", requiresTag: false },
   { key: "FIRST_TIME_VISITORS", label: "First-time visitors (30d)", requiresTag: false },
@@ -885,6 +1035,7 @@ const extractPickupPayloadFromValue = (value) => {
 const extractPickupTokenFromValue = (value) => {
   return extractPickupPayloadFromValue(value).token;
 };
+const normalizeUpperToken = (value) => String(value || "").trim().toUpperCase();
 const normalizeStaffRole = (role) => {
   const key = String(role || "")
     .trim()
@@ -1002,6 +1153,7 @@ const normalizeProfileOrganizationAliases = (value) => {
   const organizationName = value.organizationName || value.organization_name || value.churchName || value.church_name || null;
   const churchName = value.churchName || value.church_name || organizationName || null;
   const profilePhotoDataUrl = value.profilePhotoDataUrl || value.profile_photo_data_url || null;
+  const churchJoinCode = getProfileJoinCode(value);
   return {
     ...value,
     churchId,
@@ -1012,6 +1164,10 @@ const normalizeProfileOrganizationAliases = (value) => {
     church_name: value.church_name || churchName || null,
     organizationName: organizationName || null,
     organization_name: value.organization_name || organizationName || null,
+    churchJoinCode: churchJoinCode || null,
+    church_join_code: value.church_join_code || churchJoinCode || null,
+    joinCode: value.joinCode || churchJoinCode || null,
+    join_code: value.join_code || churchJoinCode || null,
     profilePhotoDataUrl,
     profile_photo_data_url: value.profile_photo_data_url || profilePhotoDataUrl || null,
   };
@@ -1148,6 +1304,27 @@ const estimateCheckoutPricing = (amount) => {
   const totalCharged = roundCurrency(donationAmount + churpayFee);
   return { donationAmount, churpayFee, totalCharged };
 };
+const normalizeCheckoutPricing = (payload, amount, fallbackPricing = null) => {
+  const fallback = fallbackPricing || estimateCheckoutPricing(amount);
+  const source = payload?.data?.pricing || payload?.pricing || payload?.data || payload || {};
+  const donationAmount = roundCurrency(source.donationAmount ?? source.amount ?? fallback.donationAmount);
+  const feeRaw = source.churpayFee ?? source.processingFee ?? source.platformFeeAmount;
+  const churpayFee = roundCurrency(Number.isFinite(Number(feeRaw)) ? feeRaw : fallback.churpayFee);
+  const totalRaw = source.totalCharged ?? source.amountGross;
+  const totalCharged = roundCurrency(Number.isFinite(Number(totalRaw)) ? totalRaw : donationAmount + churpayFee);
+  const feeRateRaw = source.feeRate ?? source.platformFeePct;
+  const feeFixedRaw = source.feeFixed ?? source.platformFeeFixed;
+  return {
+    donationAmount,
+    churpayFee,
+    totalCharged,
+    feeRate: Number.isFinite(Number(feeRateRaw)) ? Number(feeRateRaw) : fallback.feeRate,
+    feeFixed: Number.isFinite(Number(feeFixedRaw)) ? Number(feeFixedRaw) : fallback.feeFixed,
+    tierCode: source.tierCode ?? source.platformFeeTierCode ?? fallback.tierCode ?? null,
+    tierLabel: source.tierLabel ?? source.platformFeeTierLabel ?? fallback.tierLabel ?? null,
+    superadminCutAmount: source.superadminCutAmount ?? fallback.superadminCutAmount,
+  };
+};
 const estimateCashPricing = (amount) => {
   // Cash records are FREE for now (fee = 0). Backend has a feature flag for later.
   const donationAmount = roundCurrency(amount);
@@ -1156,12 +1333,26 @@ const estimateCashPricing = (amount) => {
   return { donationAmount, churpayFee, totalCharged };
 };
 const normalizeCurrencyInput = (raw) => {
-  let next = String(raw || "");
-  next = next.replace(/[^0-9.,]/g, "").replace(/,/g, ".");
-  const parts = next.split(".");
-  if (parts.length > 2) next = `${parts[0]}.${parts.slice(1).join("")}`;
-  return next;
+  const value = String(raw || "").replace(/[^0-9.,]/g, "").replace(/,/g, ".");
+  if (!value) return "";
+  const dotIndex = value.indexOf(".");
+  const hasDecimal = dotIndex !== -1;
+  const integerRaw = hasDecimal ? value.slice(0, dotIndex) : value;
+  const decimalRaw = hasDecimal ? value.slice(dotIndex + 1).replace(/\./g, "") : "";
+  const integerPart = integerRaw.replace(/^0+(?=\d)/, "");
+  if (hasDecimal) return `${integerPart || "0"}.${decimalRaw.slice(0, 2)}`;
+  return integerPart;
 };
+const appendCurrencyInputKey = (current, key) => {
+  const normalized = normalizeCurrencyInput(current);
+  if (key === "." || key === ",") {
+    if (normalized.includes(".")) return normalized;
+    return normalizeCurrencyInput(`${normalized || "0"}.`);
+  }
+  return normalizeCurrencyInput(`${normalized}${String(key || "").replace(/\D/g, "")}`);
+};
+const deleteCurrencyInputKey = (current) => normalizeCurrencyInput(String(current || "").slice(0, -1));
+const CURRENCY_NUMPAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "delete"];
 const MEMBER_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 const isValidMemberEmail = (raw) => MEMBER_EMAIL_REGEX.test(String(raw || "").trim().toLowerCase());
 const normalizeMemberPhone = (raw) => {
@@ -1558,6 +1749,15 @@ const CHURCH_LIFE_PRAYER_CATEGORIES = [
 const CHURCH_LIFE_PRAYER_URGENT_CATEGORIES = new Set(["MENTAL_HEALTH", "ADDICTION", "GRIEF", "HEALTH"]);
 const CHURCH_LIFE_PRAYER_VISIBILITIES = ["RESTRICTED", "TEAM_ONLY", "CHURCH"];
 const MINIMUM_GIFT_AMOUNT = 5;
+
+function makeClientIdempotencyKey() {
+  const cryptoApi = globalThis?.crypto;
+  if (typeof cryptoApi?.randomUUID === "function") return cryptoApi.randomUUID();
+  const now = Date.now().toString(16).slice(-8).padStart(8, "0");
+  const random = Math.random().toString(16).slice(2).padEnd(24, "0");
+  return `${now}-${random.slice(0, 4)}-4${random.slice(4, 7)}-8${random.slice(7, 10)}-${random.slice(10, 22)}`;
+}
+
 const CHURCH_FAMILY_RELATIONSHIP_OPTIONS = [
   { value: "SPOUSE", label: "Spouse" },
   { value: "PARENT", label: "Parent" },
@@ -1642,6 +1842,32 @@ const formatServiceLabel = (service) => {
   const name = String(service.serviceName || "Service").trim() || "Service";
   const date = formatDateLabel(service.serviceDate || service.startsAt || null);
   return `${name} (${date})`;
+};
+const getChurchLifeServiceDateKey = (service) => {
+  const raw = String(service?.serviceDate || service?.startsAt || "").trim();
+  const direct = raw.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(direct)) return direct;
+  const parsed = raw ? new Date(raw) : null;
+  if (!parsed || Number.isNaN(parsed.getTime())) return "";
+  return formatDateInput(parsed);
+};
+const pickPreferredCheckInService = (serviceRows = [], { campusId = "" } = {}) => {
+  const todayIso = formatDateInput(new Date());
+  const wantedCampusId = String(campusId || "").trim();
+  const rows = (Array.isArray(serviceRows) ? serviceRows : [])
+    .filter((service) => service && service.published !== false && service.isClosed !== true)
+    .filter((service) => !wantedCampusId || String(service?.campusId || "").trim() === wantedCampusId);
+  const bySoonest = (left, right) => {
+    const leftDate = getChurchLifeServiceDateKey(left);
+    const rightDate = getChurchLifeServiceDateKey(right);
+    const dateCompare = leftDate.localeCompare(rightDate);
+    if (dateCompare !== 0) return dateCompare;
+    return String(left?.startsAt || "").localeCompare(String(right?.startsAt || ""));
+  };
+  const todayRows = rows.filter((service) => getChurchLifeServiceDateKey(service) === todayIso).sort(bySoonest);
+  if (todayRows.length) return todayRows[0];
+  const upcomingRows = rows.filter((service) => getChurchLifeServiceDateKey(service) >= todayIso).sort(bySoonest);
+  return upcomingRows[0] || rows.sort(bySoonest)[0] || null;
 };
 const churchLifeAccessMessage = (status) => {
   const subscription = status?.subscription || null;
@@ -2336,6 +2562,19 @@ const AuthGoogleButton = ({ label, onPress, disabled, loading = false }) => {
           </Text>
         </View>
       }
+    />
+  );
+};
+
+const AuthAppleButton = ({ label, onPress, disabled, loading = false }) => {
+  return (
+    <AuthActionButton
+      label={label}
+      onPress={onPress}
+      disabled={disabled}
+      loading={loading}
+      variant="secondary"
+      icon={<Ionicons name="logo-apple" size={18} color="#FFFFFF" />}
     />
   );
 };
@@ -3594,6 +3833,26 @@ const ProfileToolButton = ({ title, meta, onPress, face = true }) => {
   );
 };
 
+const ProfileEditPanel = ({ children, style, isChurchAdmin = false }) => {
+  const { spacing, palette } = useTheme();
+  if (isChurchAdmin) return <Card style={style}>{children}</Card>;
+  return (
+    <View
+      style={[
+        {
+          gap: spacing.md,
+          paddingVertical: spacing.lg,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: palette.border,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+};
+
 const AdminTabBar = ({ navigation, activeTab }) => {
   const { palette, spacing, typography, radius, fonts } = useTheme();
   const { profile } = useContext(AuthContext);
@@ -3892,7 +4151,11 @@ function MemberTabsNavigator({ navigation }) {
       }}
       tabBar={() => null}
     >
-      <Tab.Screen name="Give" component={GiveScreen} initialParams={{ __memberTabs: true }} />
+      <Tab.Screen
+        name="Give"
+        component={Platform.OS === "ios" ? IosGivingLinkScreen : GiveScreen}
+        initialParams={{ __memberTabs: true }}
+      />
       <Tab.Screen name="ChurchLife" component={ChurchLifeScreen} initialParams={{ __memberTabs: true }} />
       <Tab.Screen name="Projects" component={ProjectsScreen} initialParams={{ __memberTabs: true }} />
       <Tab.Screen name="Notifications" component={NotificationsScreen} initialParams={{ __memberTabs: true }} />
@@ -3903,9 +4166,9 @@ function MemberTabsNavigator({ navigation }) {
 }
 
 function BootScreen() {
-  const heroOpacity = useRef(new Animated.Value(0)).current;
-  const heroScale = useRef(new Animated.Value(0.9)).current;
-  const loadingProgress = useRef(new Animated.Value(0)).current;
+  const [heroOpacity] = useState(() => new Animated.Value(0));
+  const [heroScale] = useState(() => new Animated.Value(0.9));
+  const [loadingProgress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.parallel([
@@ -4687,6 +4950,8 @@ function LoginScreen({ navigation, route }) {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
+  const [appleAvailable, setAppleAvailable] = useState(false);
   const [biometricReady, setBiometricReady] = useState(false);
   const [biometricUnlocking, setBiometricUnlocking] = useState(false);
   const [error, setError] = useState("");
@@ -4741,6 +5006,31 @@ function LoginScreen({ navigation, route }) {
     if (!notice) return;
     setError(notice);
   }, [route?.params?.googleNotice]);
+
+  useEffect(() => {
+    const notice = String(route?.params?.authNotice || "").trim();
+    if (!notice) return;
+    setError(notice);
+  }, [route?.params?.authNotice]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (Platform.OS !== "ios") {
+        if (!cancelled) setAppleAvailable(false);
+        return;
+      }
+      try {
+        const available = await AppleAuthentication.isAvailableAsync();
+        if (!cancelled) setAppleAvailable(!!available);
+      } catch (_err) {
+        if (!cancelled) setAppleAvailable(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const completeSignIn = useCallback(
     async (
@@ -4909,15 +5199,39 @@ function LoginScreen({ navigation, route }) {
     }
   };
 
+  const onAppleSubmit = async () => {
+    try {
+      setAppleLoading(true);
+      setError("");
+      const credential = await requestAppleIdentityCredential();
+      const data = await authenticateAppleMember({ mode: "continue", ...credential });
+      await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY).catch(() => {});
+      await completeSignIn(data, {
+        enforceProfileCompletion: false,
+        completionSource: "apple_signin",
+        respectPendingCompletionMarker: false,
+      });
+    } catch (e) {
+      const message = e?.message || "Apple sign-in failed";
+      if (String(message).toLowerCase().includes("cancelled")) return;
+      setError(message);
+    } finally {
+      setAppleLoading(false);
+    }
+  };
+
   const onBiometricUnlock = useCallback(async ({ silentFallback = false } = {}) => {
     try {
       setBiometricUnlocking(true);
       setError("");
-      const token = await loadSessionToken();
-      if (!token) {
+      const storedToken = await loadSessionToken();
+      if (!storedToken) {
         if (silentFallback) return;
         throw new Error("No saved biometric session found. Sign in once with password, then enable biometric unlock in Profile.");
       }
+      // The stored access token may already be expired (they live 12h). Exchange it for a
+      // fresh one before hitting an authenticated endpoint, so unlock works the next day.
+      const token = (await safe(refreshSessionToken())) || storedToken;
       let me = null;
       try {
         suspendAuthFailureHandler();
@@ -4965,13 +5279,13 @@ function LoginScreen({ navigation, route }) {
   }, [completeSignIn]);
 
   useEffect(() => {
-    if (!biometricReady || biometricAutoPromptedRef.current || biometricUnlocking || loading || googleLoading || adminTwoFactor?.challengeId) return;
+    if (!biometricReady || biometricAutoPromptedRef.current || biometricUnlocking || loading || googleLoading || appleLoading || adminTwoFactor?.challengeId) return;
     biometricAutoPromptedRef.current = true;
     const timer = setTimeout(() => {
       void onBiometricUnlock({ silentFallback: true });
     }, 250);
     return () => clearTimeout(timer);
-  }, [adminTwoFactor?.challengeId, biometricReady, biometricUnlocking, googleLoading, loading, onBiometricUnlock]);
+  }, [adminTwoFactor?.challengeId, appleLoading, biometricReady, biometricUnlocking, googleLoading, loading, onBiometricUnlock]);
 
   const onForgotPassword = () => {
     navigation.navigate("PasswordReset", { identifier });
@@ -5072,19 +5386,27 @@ function LoginScreen({ navigation, route }) {
             <AuthActionButton
               label={loading ? "Signing in..." : "Sign in"}
               onPress={onSubmit}
-              disabled={!identifier || !password || loading || googleLoading || biometricUnlocking}
+              disabled={!identifier || !password || loading || googleLoading || appleLoading || biometricUnlocking}
             />
+            {Platform.OS === "ios" || appleAvailable ? (
+              <AuthAppleButton
+                label={appleLoading ? "Opening Apple..." : "Sign in with Apple"}
+                onPress={onAppleSubmit}
+                disabled={loading || googleLoading || appleLoading || biometricUnlocking}
+                loading={appleLoading}
+              />
+            ) : null}
             <AuthGoogleButton
               label={googleLoading ? "Opening Google..." : "Sign in with Google"}
               onPress={onGoogleSubmit}
-              disabled={loading || googleLoading || biometricUnlocking}
+              disabled={loading || googleLoading || appleLoading || biometricUnlocking}
               loading={googleLoading}
             />
             <AuthActionButton
               label="Create account"
               variant="secondary"
               onPress={() => navigation.navigate("Register")}
-              disabled={loading || googleLoading || biometricUnlocking}
+              disabled={loading || googleLoading || appleLoading || biometricUnlocking}
             />
             <AuthLink label="Forgot password?" onPress={onForgotPassword} />
           </View>
@@ -5336,20 +5658,45 @@ function RegisterScreen({ navigation, route }) {
   const [acceptCookies, setAcceptCookies] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
+  const [appleAvailable, setAppleAvailable] = useState(false);
   const [profilePhotoLoading, setProfilePhotoLoading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const bootstrap = route?.params?.googleBootstrap === true;
+    const appleBootstrap = route?.params?.appleBootstrap === true;
     const prefillEmail = String(route?.params?.email || "").trim();
-    if (bootstrap && prefillEmail) {
+    if ((bootstrap || appleBootstrap) && prefillEmail) {
       setEmail(prefillEmail);
       setEmailConfirm(prefillEmail);
     }
     if (bootstrap) {
       setError("Complete Sign up with Google to create a new account.");
     }
-  }, [route?.params?.email, route?.params?.googleBootstrap]);
+    if (appleBootstrap) {
+      setError("Complete Sign up with Apple to create a new account.");
+    }
+  }, [route?.params?.appleBootstrap, route?.params?.email, route?.params?.googleBootstrap]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (Platform.OS !== "ios") {
+        if (!cancelled) setAppleAvailable(false);
+        return;
+      }
+      try {
+        const available = await AppleAuthentication.isAvailableAsync();
+        if (!cancelled) setAppleAvailable(!!available);
+      } catch (_err) {
+        if (!cancelled) setAppleAvailable(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -5420,6 +5767,12 @@ function RegisterScreen({ navigation, route }) {
   const scrollRegisterFieldIntoView = useCallback(
     (key) => {
       const offsets = {
+        fullName: 120,
+        email: 200,
+        emailConfirm: 280,
+        phone: 360,
+        password: 450,
+        passwordConfirm: 540,
         churchQuery: 190,
         joinCode: 360,
         birthDate: 520,
@@ -5438,7 +5791,9 @@ function RegisterScreen({ navigation, route }) {
       };
       const offset = offsets[key];
       if (typeof offset !== "number") return;
-      requestAnimationFrame(() => {
+      const scheduleFrame =
+        typeof globalThis.requestAnimationFrame === "function" ? globalThis.requestAnimationFrame : (callback) => setTimeout(callback, 0);
+      scheduleFrame(() => {
         setTimeout(() => {
           registerScrollRef.current?.scrollTo?.({
             y: Math.max(0, offset),
@@ -5746,6 +6101,49 @@ function RegisterScreen({ navigation, route }) {
     }
   };
 
+  const onAppleRegister = async () => {
+    try {
+      setAppleLoading(true);
+      setError("");
+      const credential = await requestAppleIdentityCredential();
+      const data = await authenticateAppleMember({
+        mode: "continue",
+        ...credential,
+      });
+      const nextProfile = normalizeProfileOrganizationAliases(data?.member || data?.profile || null);
+      if (data?.existingAccount === true) {
+        await setSession(data);
+        await promptEnableBiometricsIfAvailable(nextProfile);
+        navigation.replace(resolveMemberHomeRoute(nextProfile));
+        return;
+      }
+      const hasChurch = !!(nextProfile?.organizationId || nextProfile?.churchId);
+      await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY);
+      await setSession(data);
+      await promptEnableBiometricsIfAvailable(nextProfile);
+      if (!hasChurch) {
+        navigation.replace("JoinChurch", {
+          mode: "join",
+        });
+        return;
+      }
+      navigation.replace(resolveMemberHomeRoute(nextProfile));
+    } catch (e) {
+      const message = e?.message || "Apple sign-up failed";
+      if (String(message).toLowerCase().includes("cancelled")) return;
+      if (String(e?.code || "").toUpperCase() === "ACCOUNT_EXISTS") {
+        navigation.replace("Login", {
+          identifier: String(email || "").trim(),
+          authNotice: "This Apple account already exists. Use Sign in with Apple.",
+        });
+        return;
+      }
+      setError(message);
+    } finally {
+      setAppleLoading(false);
+    }
+  };
+
   return (
     <Screen
       scrollViewRef={registerScrollRef}
@@ -5755,7 +6153,7 @@ function RegisterScreen({ navigation, route }) {
       maxWidth={360}
       contentContainerStyle={{
         gap: 10,
-        paddingBottom: 26,
+        paddingBottom: Platform.OS === "android" ? 180 : 120,
       }}
     >
       <View style={{ gap: 14 }}>
@@ -5792,10 +6190,38 @@ function RegisterScreen({ navigation, route }) {
         <View style={{ gap: 12 }}>
           {registerStep === 1 ? (
             <>
-              <AuthField label="Full name" value={fullName} onChangeText={setFullName} placeholder="Thabo Mkhize" autoCapitalize="words" />
-              <AuthField label="Email" value={email} onChangeText={setEmail} placeholder="thabo@gmail.com" keyboardType="email-address" />
-              <AuthField label="Confirm email" value={emailConfirm} onChangeText={setEmailConfirm} placeholder="Repeat your email" keyboardType="email-address" />
-              <AuthField label="Phone" value={phone} onChangeText={setPhone} placeholder="063 000 0000" keyboardType="phone-pad" />
+              <AuthField
+                label="Full name"
+                value={fullName}
+                onChangeText={setFullName}
+                placeholder="Thabo Mkhize"
+                autoCapitalize="words"
+                onFocus={() => scrollRegisterFieldIntoView("fullName")}
+              />
+              <AuthField
+                label="Email"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="thabo@gmail.com"
+                keyboardType="email-address"
+                onFocus={() => scrollRegisterFieldIntoView("email")}
+              />
+              <AuthField
+                label="Confirm email"
+                value={emailConfirm}
+                onChangeText={setEmailConfirm}
+                placeholder="Repeat your email"
+                keyboardType="email-address"
+                onFocus={() => scrollRegisterFieldIntoView("emailConfirm")}
+              />
+              <AuthField
+                label="Phone"
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="063 000 0000"
+                keyboardType="phone-pad"
+                onFocus={() => scrollRegisterFieldIntoView("phone")}
+              />
               <AuthField
                 label="Password"
                 value={password}
@@ -5803,6 +6229,7 @@ function RegisterScreen({ navigation, route }) {
                 placeholder="Min 8 characters"
                 secureTextEntry
                 showPasswordToggle
+                onFocus={() => scrollRegisterFieldIntoView("password")}
               />
               {password ? (
                 <View style={{ gap: spacing.xs }}>
@@ -5841,6 +6268,7 @@ function RegisterScreen({ navigation, route }) {
                 secureTextEntry
                 showPasswordToggle
                 error={passwordMismatch ? "Passwords do not match." : ""}
+                onFocus={() => scrollRegisterFieldIntoView("passwordConfirm")}
               />
             </>
           ) : null}
@@ -5857,14 +6285,14 @@ function RegisterScreen({ navigation, route }) {
                   <AuthActionButton
                     label={profilePhotoLoading ? "Opening photos..." : profilePhotoDataUrl ? "Change photo" : "Add photo"}
                     onPress={onPickProfilePhoto}
-                    disabled={profilePhotoLoading || loading || googleLoading}
+                    disabled={profilePhotoLoading || loading || googleLoading || appleLoading}
                     variant="secondary"
                   />
                   {profilePhotoDataUrl ? (
                     <AuthLink
                       label="Remove photo"
                       onPress={() => setProfilePhotoDataUrl("")}
-                      disabled={profilePhotoLoading || loading || googleLoading}
+                      disabled={profilePhotoLoading || loading || googleLoading || appleLoading}
                     />
                   ) : null}
                 </View>
@@ -6096,26 +6524,37 @@ function RegisterScreen({ navigation, route }) {
             disabled={
               loading ||
               googleLoading ||
+              appleLoading ||
               (registerStep === 1 ? !accountStepReady : !String(joinCode || "").trim())
             }
           />
         ) : (
-          <AuthActionButton label={loading ? "Creating..." : "Create account"} onPress={onSubmit} disabled={!registerReady || loading || googleLoading} />
+          <AuthActionButton label={loading ? "Creating..." : "Create account"} onPress={onSubmit} disabled={!registerReady || loading || googleLoading || appleLoading} />
         )}
         {registerStep > 1 ? (
           <AuthActionButton
             label="Back"
             variant="secondary"
             onPress={goToPreviousRegisterStep}
-            disabled={loading || googleLoading}
+            disabled={loading || googleLoading || appleLoading}
           />
         ) : (
-          <AuthGoogleButton
-            label={googleLoading ? "Opening Google..." : "Sign up with Google"}
-            onPress={onGoogleRegister}
-            disabled={loading || googleLoading}
-            loading={googleLoading}
-          />
+          <>
+            {Platform.OS === "ios" || appleAvailable ? (
+              <AuthAppleButton
+                label={appleLoading ? "Opening Apple..." : "Sign up with Apple"}
+                onPress={onAppleRegister}
+                disabled={loading || googleLoading || appleLoading}
+                loading={appleLoading}
+              />
+            ) : null}
+            <AuthGoogleButton
+              label={googleLoading ? "Opening Google..." : "Sign up with Google"}
+              onPress={onGoogleRegister}
+              disabled={loading || googleLoading || appleLoading}
+              loading={googleLoading}
+            />
+          </>
         )}
       </View>
     </Screen>
@@ -6503,6 +6942,328 @@ function JoinChurchScreen({ navigation, route }) {
   );
 }
 
+function IosGivingLinkScreen({ navigation }) {
+  const { spacing, palette, typography, radius, scheme } = useTheme();
+  const { profile, token, refreshProfile } = useContext(AuthContext);
+  const [opening, setOpening] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [hydratedJoinCode, setHydratedJoinCode] = useState("");
+  const [givingProfile, setGivingProfile] = useState({
+    totalAmount: 0,
+    totalCount: 0,
+    monthlyAmount: 0,
+    monthlyCount: 0,
+    recentRows: [],
+  });
+  const [error, setError] = useState("");
+  const showMemberTabs = !isKioskMode(profile);
+  const churchName =
+    profile?.churchName ||
+    profile?.organizationName ||
+    profile?.church?.name ||
+    profile?.organization?.name ||
+    "your church";
+  const profileJoinCode = getProfileJoinCode(profile);
+  const joinCode = profileJoinCode || hydratedJoinCode;
+
+  useEffect(() => {
+    if (profileJoinCode) setHydratedJoinCode(profileJoinCode);
+  }, [profileJoinCode]);
+
+  const resolveGivingJoinCode = useCallback(async () => {
+    let nextJoinCode = getProfileJoinCode(profile);
+    if (nextJoinCode) {
+      setHydratedJoinCode(nextJoinCode);
+      return nextJoinCode;
+    }
+
+    const refreshed = await safe(refreshProfile());
+    nextJoinCode = getProfileJoinCode(refreshed);
+    if (nextJoinCode) {
+      setHydratedJoinCode(nextJoinCode);
+      return nextJoinCode;
+    }
+
+    const churchRes = await safe(getMyChurchProfile());
+    nextJoinCode = getProfileJoinCode(churchRes?.church || churchRes?.organization || churchRes);
+    if (nextJoinCode) {
+      setHydratedJoinCode(nextJoinCode);
+      return nextJoinCode;
+    }
+
+    return "";
+  }, [profile, refreshProfile]);
+
+  const loadGivingHistory = useCallback(async ({ silent = false } = {}) => {
+    if (!token) {
+      navigation.replace("Login");
+      return;
+    }
+
+    try {
+      if (!silent) setLoading(true);
+      setError("");
+      const txRes = await listTransactions({ limit: 200 });
+      const nextSummary = summarizeMemberGivingTransactions(txRes?.transactions || []);
+      setGivingProfile(nextSummary);
+    } catch (err) {
+      setError(err?.message || "We could not load your giving history right now.");
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [navigation, token]);
+
+  useEffect(() => {
+    if (!token) {
+      navigation.replace("Login");
+      return;
+    }
+    if (!joinCode) void resolveGivingJoinCode();
+    loadGivingHistory();
+    const unsubscribe = navigation.addListener("focus", () => {
+      loadGivingHistory({ silent: true });
+    });
+    return unsubscribe;
+  }, [joinCode, loadGivingHistory, navigation, resolveGivingJoinCode, token]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadGivingHistory({ silent: true });
+    setRefreshing(false);
+  }, [loadGivingHistory]);
+
+  const openGivingPage = async () => {
+    try {
+      setOpening(true);
+      setError("");
+      const nextJoinCode = await resolveGivingJoinCode();
+      if (!nextJoinCode) {
+        setError("We could not find your church giving page yet. Please refresh or rejoin your church.");
+        return;
+      }
+      await openExternalDonationCheckout(buildPublicGivingUrl({ joinCode: nextJoinCode }));
+    } catch (err) {
+      setError(err?.message || "Could not open the giving page.");
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  if (!token) return <BootScreen />;
+
+  const recentGiftRows = givingProfile.recentRows?.length
+    ? givingProfile.recentRows
+    : [
+        { id: "empty-giving", fundName: "Giving history", reference: "No gift yet", amount: 0, createdAt: null },
+      ];
+  const givingSummarySurface = palette.text;
+  const givingSummaryText = scheme === "dark" ? Brand.colors.light.text : Brand.colors.dark.text;
+  const givingSummaryMuted = scheme === "dark" ? Brand.colors.light.muted : "rgba(250,250,249,0.72)";
+  const givingSummarySubtle = scheme === "dark" ? "rgba(0,0,0,0.50)" : "rgba(250,250,249,0.58)";
+
+  return (
+    <Screen
+      bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Give" profile={profile} /> : null}
+      backgroundColor={palette.background}
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={14}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
+    >
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: spacing.xs }}>
+        <View style={{ gap: 3 }}>
+          <Text style={{ color: palette.muted, fontSize: 14, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
+            {churchName}
+          </Text>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 24, lineHeight: 28 }}>
+            Give
+          </Text>
+        </View>
+        <MemberAlertsButton navigation={navigation} />
+      </View>
+
+      {loading ? <LoadingCards count={2} /> : null}
+
+      {!loading ? (
+        <>
+          <View
+            style={{
+              minHeight: 214,
+              borderRadius: radius.lg + 8,
+              backgroundColor: givingSummarySurface,
+              paddingHorizontal: spacing.xl,
+              paddingVertical: spacing.lg,
+              justifyContent: "space-between",
+              gap: spacing.md,
+            }}
+          >
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <Text
+                style={{
+                  color: givingSummaryMuted,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 12,
+                  letterSpacing: 1.2,
+                  textTransform: "uppercase",
+                }}
+              >
+                Total given
+              </Text>
+              <Text
+                style={{
+                  color: givingSummaryMuted,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 12,
+                }}
+              >
+                History
+              </Text>
+            </View>
+            <View style={{ gap: spacing.md, width: "100%" }}>
+              <View style={{ flexDirection: "row", alignItems: "flex-end", width: "100%", minHeight: 68 }}>
+                <Text style={{ color: givingSummaryText, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 20, lineHeight: 36 }}>
+                  R
+                </Text>
+                <Text
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.38}
+                  numberOfLines={1}
+                  style={{
+                    color: givingSummaryText,
+                    fontFamily: Brand.fonts.display,
+                    fontSize: 50,
+                    lineHeight: 58,
+                    maxWidth: "92%",
+                    flexShrink: 1,
+                  }}
+                >
+                  {money(givingProfile.totalAmount).replace("R", "").trim()}
+                </Text>
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap", minHeight: 34 }}>
+                <View
+                  style={{
+                    minHeight: 32,
+                    borderRadius: radius.pill,
+                    backgroundColor: "rgba(10,168,150,0.18)",
+                    paddingHorizontal: spacing.md,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: palette.primary,
+                      fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                      fontSize: 13,
+                    }}
+                  >
+                    {money(givingProfile.monthlyAmount)} this month
+                  </Text>
+                </View>
+                <Text style={{ color: givingSummarySubtle, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                  {givingProfile.totalCount} gifts
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <Card
+            padding={spacing.lg}
+            style={{
+              gap: spacing.md,
+              borderColor: palette.border,
+              backgroundColor: palette.card,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: radius.lg,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: palette.focus,
+                }}
+              >
+                <Ionicons name="arrow-forward" size={22} color={palette.primary} />
+              </View>
+              <View style={{ flex: 1, gap: spacing.xs }}>
+                <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2, lineHeight: 24 }}>
+                  Giving Website
+                </Text>
+                <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: typography.body, lineHeight: 20 }}>
+                  Continue on the ChurPay website to choose a fund and amount.
+                </Text>
+              </View>
+            </View>
+            <PrimaryButton
+              label={opening ? "Opening..." : "Open giving website"}
+              onPress={openGivingPage}
+              disabled={opening}
+            />
+          </Card>
+
+          <View style={{ gap: spacing.md }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg }}>
+              <Text
+                style={{
+                  color: palette.muted,
+                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                  fontSize: 12,
+                  letterSpacing: 1.2,
+                  textTransform: "uppercase",
+                }}
+              >
+                Recent Giving
+              </Text>
+              <Pressable onPress={() => navigation.navigate("MemberTransactions")}>
+                <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
+                  All
+                </Text>
+              </Pressable>
+            </View>
+            <View style={{ gap: spacing.sm }}>
+              {recentGiftRows.slice(0, 5).map((tx, index) => {
+                const giftAmount = Number(tx?.amount || 0);
+                return (
+                  <View
+                    key={String(tx?.id || tx?.reference || index)}
+                    style={{
+                      minHeight: 58,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: spacing.md,
+                      paddingHorizontal: spacing.lg,
+                    }}
+                  >
+                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: palette.primary }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
+                        {tx?.fundName || tx?.fundCode || "Giving"}
+                      </Text>
+                      <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
+                        {tx?.createdAt ? formatDateLabel(tx.createdAt) : "No gift yet"} - {tx?.provider || "Card"}
+                      </Text>
+                    </View>
+                    <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
+                      {giftAmount > 0 ? money(giftAmount) : "R 0"}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        </>
+      ) : null}
+
+      <ErrorBanner message={error} />
+    </Screen>
+  );
+}
+
 function GiveScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, scheme } = useTheme();
   const { profile, token, refreshProfile } = useContext(AuthContext);
@@ -6677,19 +7438,11 @@ function GiveScreen({ navigation, route }) {
   };
   const appendAmountDigit = useCallback((digit) => {
     setError("");
-    setAmount((current) => {
-      const raw = String(current || "").replace(/\D/g, "");
-      const next = `${raw}${digit}`.replace(/^0+(?=\d)/, "");
-      return normalizeCurrencyInput(next || "0");
-    });
+    setAmount((current) => appendCurrencyInputKey(current, digit));
   }, []);
   const deleteAmountDigit = useCallback(() => {
     setError("");
-    setAmount((current) => {
-      const raw = String(current || "").replace(/\D/g, "");
-      const next = raw.slice(0, -1);
-      return normalizeCurrencyInput(next);
-    });
+    setAmount((current) => deleteCurrencyInputKey(current));
   }, []);
 
   const isTitheFundSelected = useMemo(() => {
@@ -6742,12 +7495,14 @@ function GiveScreen({ navigation, route }) {
   const currentAmount = Number.parseFloat(String(amount || ""));
   const canConfirmGift = !!selected && Number.isFinite(currentAmount) && currentAmount >= MINIMUM_GIFT_AMOUNT;
   const amountDisplay = amount && Number(amount) > 0 ? money(Number(amount)).replace("R", "").trim() : "0";
-  const frequencyOptions = [
-    { key: "once", label: "Once" },
-    { key: "weekly", label: "Weekly" },
-    { key: "monthly", label: "Monthly" },
-  ];
-  const numpadKeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete"];
+  const frequencyOptions = Platform.OS === "ios"
+    ? [{ key: "once", label: "Once" }]
+    : [
+        { key: "once", label: "Once" },
+        { key: "weekly", label: "Weekly" },
+        { key: "monthly", label: "Monthly" },
+      ];
+  const numpadKeys = CURRENCY_NUMPAD_KEYS;
   const anonymousGivingToggle = (
     <View
       style={{
@@ -7839,19 +8594,11 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
 
   const appendAmountDigit = useCallback((digit) => {
     setError("");
-    setAmount((current) => {
-      const raw = String(current || "").replace(/\D/g, "");
-      const next = `${raw}${digit}`.replace(/^0+(?=\d)/, "");
-      return normalizeCurrencyInput(next || "0");
-    });
+    setAmount((current) => appendCurrencyInputKey(current, digit));
   }, []);
   const deleteAmountDigit = useCallback(() => {
     setError("");
-    setAmount((current) => {
-      const raw = String(current || "").replace(/\D/g, "");
-      const next = raw.slice(0, -1);
-      return normalizeCurrencyInput(next);
-    });
+    setAmount((current) => deleteCurrencyInputKey(current));
   }, []);
 
   const isExternalChurch = Boolean(
@@ -7931,7 +8678,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
     { key: "weekly", label: "Weekly" },
     { key: "monthly", label: "Monthly" },
   ];
-  const numpadKeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete"];
+  const numpadKeys = CURRENCY_NUMPAD_KEYS;
   const anonymousGivingToggle = (
     <View
       style={{
@@ -7964,6 +8711,105 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       />
     </View>
   );
+
+  const openIosExternalGivingPage = async () => {
+    try {
+      setError("");
+      const requestedJoinCode = String(externalJoinCode || loadedJoinCode || routeJoinCode || "").trim().toUpperCase();
+      if (!requestedJoinCode) {
+        setError("Enter a church join code to open the giving website.");
+        return;
+      }
+      await openExternalDonationCheckout(
+        buildPublicGivingUrl({
+          joinCode: requestedJoinCode,
+          fundCode: routeFundCode || undefined,
+          amount: route?.params?.amount,
+          project: route?.params?.projectSlug || route?.params?.projectId || route?.params?.project,
+        })
+      );
+    } catch (err) {
+      setError(err?.message || "Could not open the giving website.");
+    }
+  };
+
+  if (IOS_EXTERNAL_DONATION_MODE) {
+    const content = (
+      <>
+        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Pressable
+            onPress={() => switchGivingMode(navigation, "OWN")}
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: palette.card,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Ionicons name="chevron-back" size={18} color={palette.muted} />
+          </Pressable>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 16, lineHeight: 20 }}>
+            Giving Website
+          </Text>
+          <MemberAlertsButton navigation={navigation} size={36} />
+        </View>
+
+        <Card
+          padding={spacing.lg}
+          style={{
+            gap: spacing.md,
+            borderColor: palette.border,
+            backgroundColor: palette.card,
+          }}
+        >
+          <View style={{ gap: spacing.xs }}>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2, lineHeight: 24 }}>
+              Open a church giving page
+            </Text>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: typography.body, lineHeight: 20 }}>
+              Continue on the ChurPay website using the church join code.
+            </Text>
+          </View>
+          <TextField
+            label="Join code"
+            value={externalJoinCode}
+            onChangeText={(value) => {
+              setExternalJoinCode(String(value || "").toUpperCase());
+              setError("");
+            }}
+            placeholder="e.g. GCCOC-1234"
+            autoCapitalize="characters"
+          />
+          {externalContext?.church?.name ? (
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: typography.small }}>
+              {externalContext.church.name}
+            </Text>
+          ) : null}
+          <PrimaryButton label="Open giving website" onPress={openIosExternalGivingPage} />
+        </Card>
+
+        <ErrorBanner message={error} />
+      </>
+    );
+
+    if (embedded) return <>{content}</>;
+
+    return (
+      <Screen
+        overlay={null}
+        bottomBar={<MemberTabBar navigation={navigation} activeTab="Give" profile={profile} />}
+        backgroundColor={memberPalette.background}
+        horizontalPadding={16}
+        verticalPadding={12}
+        sectionGap={14}
+      >
+        {content}
+      </Screen>
+    );
+  }
 
   if (givingComposerOpen) {
     return (
@@ -8512,6 +9358,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [selectedGroupId, setSelectedGroupId] = useState("");
   const [checkInNotes, setCheckInNotes] = useState("");
+  const [checkInEntryMethod, setCheckInEntryMethod] = useState("TAP");
   const recentCheckInSubmissionsRef = useRef(new Map());
   const [apologyReason, setApologyReason] = useState("");
   const [apologyCustomReason, setApologyCustomReason] = useState("");
@@ -8537,7 +9384,12 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const selectedService = useMemo(() => {
     if (!services.length) return null;
-    return services.find((service) => String(service?.id || "") === String(selectedServiceId || "")) || services[0] || null;
+    return (
+      services.find((service) => String(service?.id || "") === String(selectedServiceId || "")) ||
+      pickPreferredCheckInService(services) ||
+      services[0] ||
+      null
+    );
   }, [services, selectedServiceId]);
 
   const selectedGroup = useMemo(() => {
@@ -8612,6 +9464,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const hasPendingVolunteerTerms =
     pendingVolunteerTerms.length > 0 ||
     (volunteerMemberPolicy?.hasPendingTerms === true && Number(volunteerMemberPolicy?.pendingTerms || 0) > 0);
+  const showPendingVolunteerTermsBanner = false;
 
   const visibleChurchLifeActions = useMemo(() => {
     const baseActions = CHURCH_LIFE_ACTIONS.filter((action) => {
@@ -8798,6 +9651,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const shouldShowChurchLifeDetails = false;
   const openChurchLifeAction = useCallback((nextAction) => {
     const normalizedAction = String(nextAction || "checkin");
+    if (normalizedAction === "checkin") setCheckInEntryMethod("TAP");
     setActiveAction(normalizedAction);
     setChurchLifeActionOpen(true);
   }, []);
@@ -8911,7 +9765,8 @@ function ChurchLifeScreen({ navigation, route }) {
       return;
     }
     if (!selectedServiceId || !services.some((service) => String(service?.id || "") === String(selectedServiceId))) {
-      setSelectedServiceId(String(services[0]?.id || ""));
+      const preferred = pickPreferredCheckInService(services) || services[0] || null;
+      setSelectedServiceId(String(preferred?.id || ""));
     }
   }, [services, selectedServiceId]);
 
@@ -8936,28 +9791,69 @@ function ChurchLifeScreen({ navigation, route }) {
   useEffect(() => {
     const requestedAction = String(route?.params?.openAction || "").trim().toLowerCase();
     const deepLinkServiceId = String(route?.params?.serviceId || "").trim();
+    const deepLinkChurchId = String(route?.params?.churchId || route?.params?.organizationId || "").trim();
+    const deepLinkCampusId = String(route?.params?.campusId || "").trim();
     const targetAction = normalizeServiceNotificationAction(requestedAction || "checkin");
+    const requestedCheckInMethod = normalizeUpperToken(route?.params?.checkInMethod || route?.params?.method || "");
+    const nextCheckInMethod = targetAction === "checkin" && requestedCheckInMethod === "QR" ? "QR" : "TAP";
     const wantsServiceAction =
       requestedAction === "checkin" ||
       requestedAction === "apology" ||
       requestedAction === "apologies" ||
-      !!deepLinkServiceId;
+      !!deepLinkServiceId ||
+      !!deepLinkChurchId ||
+      !!deepLinkCampusId;
     if (!wantsServiceAction) return;
+    if (targetAction === "checkin" && !services.length) return;
     if (deepLinkServiceId && !services.length) return;
 
-    const marker = `${targetAction}:${deepLinkServiceId || "-"}`;
+    const marker = `${targetAction}:${deepLinkServiceId || "-"}:${deepLinkChurchId || "-"}:${deepLinkCampusId || "-"}:${nextCheckInMethod}`;
     if (handledCheckInDeepLinkRef.current === marker) return;
     handledCheckInDeepLinkRef.current = marker;
+
+    const memberChurchId = String(profile?.organizationId || profile?.churchId || "").trim();
+    if (deepLinkChurchId && memberChurchId && deepLinkChurchId !== memberChurchId) {
+      setFeedback("This check-in QR belongs to another church.");
+      if (typeof navigation?.setParams === "function") {
+        navigation.setParams({
+          openAction: undefined,
+          serviceId: undefined,
+          churchId: undefined,
+          organizationId: undefined,
+          campusId: undefined,
+          source: undefined,
+          checkInMethod: undefined,
+          method: undefined,
+        });
+      }
+      return;
+    }
 
     const hasTargetAction = visibleChurchLifeActions.some(
       (action) => String(action?.key || "").trim().toLowerCase() === targetAction
     );
     if (hasTargetAction) {
+      let nextFeedback =
+        targetAction === "apologies"
+          ? "Opened from service apology reminder."
+          : deepLinkServiceId
+            ? "Opened from service check-in QR."
+            : "Opened from church check-in QR.";
       openChurchLifeAction(targetAction);
+      if (targetAction === "checkin") {
+        setCheckInEntryMethod(nextCheckInMethod);
+      }
       if (deepLinkServiceId && services.some((service) => String(service?.id || "").trim() === deepLinkServiceId)) {
         setSelectedServiceId(deepLinkServiceId);
+      } else if (targetAction === "checkin") {
+        const preferred = pickPreferredCheckInService(services, { campusId: deepLinkCampusId });
+        if (preferred?.id) {
+          setSelectedServiceId(String(preferred.id));
+        } else {
+          nextFeedback = "No open service is available for this check-in QR yet.";
+        }
       }
-      setFeedback(targetAction === "apologies" ? "Opened from service apology reminder." : "Opened from service check-in reminder.");
+      setFeedback(nextFeedback);
     } else {
       setFeedback(
         targetAction === "apologies"
@@ -8967,9 +9863,32 @@ function ChurchLifeScreen({ navigation, route }) {
     }
 
     if (typeof navigation?.setParams === "function") {
-      navigation.setParams({ openAction: undefined, serviceId: undefined, source: undefined });
+      navigation.setParams({
+        openAction: undefined,
+        serviceId: undefined,
+        churchId: undefined,
+        organizationId: undefined,
+        campusId: undefined,
+        source: undefined,
+        checkInMethod: undefined,
+        method: undefined,
+      });
     }
-  }, [navigation, openChurchLifeAction, route?.params?.openAction, route?.params?.serviceId, services, visibleChurchLifeActions]);
+  }, [
+    navigation,
+    openChurchLifeAction,
+    profile?.churchId,
+    profile?.organizationId,
+    route?.params?.campusId,
+    route?.params?.checkInMethod,
+    route?.params?.churchId,
+    route?.params?.method,
+    route?.params?.openAction,
+    route?.params?.organizationId,
+    route?.params?.serviceId,
+    services,
+    visibleChurchLifeActions,
+  ]);
 
   useEffect(() => {
     const requestedAction = String(route?.params?.openAction || "").trim().toLowerCase();
@@ -9305,7 +10224,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const submitCheckIn = async () => {
     const serviceId = String(selectedService?.id || "").trim();
     if (!serviceId) throw new Error("Select a service first.");
-    const checkInMethod = "TAP";
+    const checkInMethod = normalizeUpperToken(checkInEntryMethod) === "QR" ? "QR" : "TAP";
     const throttleKey = serviceId;
     const now = Date.now();
     const previous = Number(recentCheckInSubmissionsRef.current.get(throttleKey) || 0);
@@ -9320,6 +10239,7 @@ function ChurchLifeScreen({ navigation, route }) {
         notes: String(checkInNotes || "").trim() || undefined,
       });
       setCheckInNotes("");
+      setCheckInEntryMethod("TAP");
       const serviceLabel = response?.service?.serviceName || "service";
       const actionLabel = response?.idempotent ? "already checked in. Existing record reused" : "checked in";
       setFeedback(`You are ${actionLabel} for ${serviceLabel}.`);
@@ -9336,6 +10256,7 @@ function ChurchLifeScreen({ navigation, route }) {
           },
         });
         setCheckInNotes("");
+        setCheckInEntryMethod("TAP");
         setFeedback("No connection. Check-in saved and will sync automatically.");
         return;
       }
@@ -11198,7 +12119,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
           </View>
 
-          {false && hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
+          {showPendingVolunteerTermsBanner && hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.md}>
               <Text style={churchLifeCardHeadingStyle}>
                 Volunteer terms pending
@@ -12601,8 +13522,8 @@ function ConfirmScreen({ navigation, route }) {
   const [cashSubmitting, setCashSubmitting] = useState(false);
   const [recurringSubmitting, setRecurringSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [otherOptionsOpen, setOtherOptionsOpen] = useState(!!requestedRecurringFrequency);
-  const [activeOptionTab, setActiveOptionTab] = useState(requestedRecurringFrequency ? "recurring" : "card");
+  const [otherOptionsOpen, setOtherOptionsOpen] = useState(Platform.OS !== "ios" && !!requestedRecurringFrequency);
+  const [activeOptionTab, setActiveOptionTab] = useState(Platform.OS !== "ios" && requestedRecurringFrequency ? "recurring" : "card");
   const fund = route.params?.fund;
   const amount = route.params?.amount;
   const externalGiving = route.params?.externalGiving || null;
@@ -12618,7 +13539,21 @@ function ConfirmScreen({ navigation, route }) {
     )
   );
   const recipientChurchName = isExternalGiving ? externalGiving?.churchName || "Recipient church" : profile?.churchName;
-  const pricing = useMemo(() => estimateCheckoutPricing(Number(amount || 0)), [amount]);
+  const useExternalDonationCheckout = Platform.OS === "ios";
+  const recipientJoinCode = isExternalGiving
+    ? String(externalGiving?.joinCode || "").trim().toUpperCase()
+    : String(profile?.churchJoinCode || profile?.joinCode || profile?.organizationJoinCode || "").trim().toUpperCase();
+  const publicGivingUrl = buildPublicGivingUrl({
+    joinCode: recipientJoinCode,
+    fundCode: fund?.code,
+    amount,
+    frequency: requestedGivingFrequency,
+    anonymous: anonymousGiving,
+  });
+  const fallbackPricing = useMemo(() => estimateCheckoutPricing(Number(amount || 0)), [amount]);
+  const [pricingPreview, setPricingPreview] = useState(null);
+  const [pricingPreviewLoading, setPricingPreviewLoading] = useState(() => Number(amount || 0) > 0);
+  const pricing = pricingPreview || fallbackPricing;
   const cashPricing = useMemo(() => estimateCashPricing(Number(amount || 0)), [amount]);
   const [serviceDate, setServiceDate] = useState(currentOrNextSundayIso());
   const [notes, setNotes] = useState("");
@@ -12627,7 +13562,8 @@ function ConfirmScreen({ navigation, route }) {
   const [recurringFrequency, setRecurringFrequency] = useState(requestedRecurringFrequency || "monthly");
   const [recurringCycles, setRecurringCycles] = useState("0");
   const [recurringBillingDate, setRecurringBillingDate] = useState(formatDateInput(new Date()));
-  const canSaveCard = Boolean(profile?.email) && !isExternalGiving;
+  const paymentAttemptRef = useRef({ signature: "", key: "" });
+  const canSaveCard = Boolean(profile?.email) && !isExternalGiving && !useExternalDonationCheckout;
   const savedPaymentMethods = useMemo(
     () => (Array.isArray(profile?.savedPaymentMethods) ? profile.savedPaymentMethods : Array.isArray(profile?.savedCards) ? profile.savedCards : []),
     [profile?.savedCards, profile?.savedPaymentMethods]
@@ -12644,11 +13580,15 @@ function ConfirmScreen({ navigation, route }) {
       null,
     [savedPaymentMethodDetails, selectedSavedMethodId]
   );
-  const hasSavedCard = (savedPaymentMethods.length > 0 || Boolean(profile?.hasSavedCard)) && !isExternalGiving;
+  const hasSavedCard = (savedPaymentMethods.length > 0 || Boolean(profile?.hasSavedCard)) && !isExternalGiving && !useExternalDonationCheckout;
   const preferredPaymentProvider = String(process.env.EXPO_PUBLIC_PAYMENT_PROVIDER || "paystack").trim().toLowerCase();
   const paymentProviderLabel = preferredPaymentProvider === "paystack" ? "Paystack" : "secure checkout";
-  const primaryPaymentLabel = preferredPaymentProvider === "paystack" ? "Pay with Paystack" : "Pay securely";
-  const openingPaymentLabel = preferredPaymentProvider === "paystack" ? "Opening Paystack..." : "Opening payment...";
+  const primaryPaymentLabel = useExternalDonationCheckout
+    ? "Continue in Browser"
+    : preferredPaymentProvider === "paystack" ? "Pay with Paystack" : "Pay securely";
+  const openingPaymentLabel = useExternalDonationCheckout
+    ? "Opening browser..."
+    : preferredPaymentProvider === "paystack" ? "Opening Paystack..." : "Opening payment...";
   const savedMethodProviderLabel = preferredPaymentProvider === "paystack" ? "Paystack" : "payment provider";
   const savedMethodBrandRaw =
     profile?.savedCardBrand ||
@@ -12685,7 +13625,7 @@ function ConfirmScreen({ navigation, route }) {
       ...(hasSavedCard || canSaveCard
         ? [{ key: "card", label: "Saved\nmethod", icon: "card-outline", iconActive: "card" }]
         : []),
-      ...(!isExternalGiving
+      ...(!isExternalGiving && !useExternalDonationCheckout
         ? [{ key: "recurring", label: "Recurring", icon: "sync-outline", iconActive: "sync" }]
         : []),
       { key: "cash", label: "Record\ncash", icon: "cash-outline", iconActive: "cash" },
@@ -12693,7 +13633,7 @@ function ConfirmScreen({ navigation, route }) {
         ? [{ key: "link", label: "Share\nlink", icon: "share-social-outline", iconActive: "share-social" }]
         : []),
     ],
-    [canSaveCard, hasSavedCard, isExternalGiving]
+    [canSaveCard, hasSavedCard, isExternalGiving, useExternalDonationCheckout]
   );
 
   useEffect(() => {
@@ -12712,10 +13652,62 @@ function ConfirmScreen({ navigation, route }) {
     setSelectedSavedMethodId(String(preferred?.id || ""));
   }, [savedPaymentMethods, selectedSavedMethodId]);
 
+  useEffect(() => {
+    const amt = Number(amount || 0);
+    const joinCode = String(externalGiving?.joinCode || "").trim().toUpperCase();
+    if (!Number.isFinite(amt) || amt <= 0 || (isExternalGiving && !joinCode)) {
+      setPricingPreview(null);
+      setPricingPreviewLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        setPricingPreviewLoading(true);
+        const response = isExternalGiving
+          ? await getExternalGivingPricingPreview({ joinCode, amount: amt })
+          : await getPaymentPricingPreview({ amount: amt });
+        if (!cancelled) {
+          setPricingPreview(normalizeCheckoutPricing(response, amt, fallbackPricing));
+        }
+      } catch (_err) {
+        if (!cancelled) setPricingPreview(null);
+      } finally {
+        if (!cancelled) setPricingPreviewLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [amount, externalGiving?.joinCode, fallbackPricing, isExternalGiving]);
+
+  const getPaymentAttemptKey = useCallback(({ useSavedCard = false, savedPaymentMethodId = "" } = {}) => {
+    const signature = [
+      fund?.id || "",
+      Number(amount || 0).toFixed(2),
+      useSavedCard ? "saved" : "checkout",
+      savedPaymentMethodId || "",
+      anonymousGiving ? "anonymous" : "named",
+    ].join("|");
+    if (paymentAttemptRef.current.signature !== signature || !paymentAttemptRef.current.key) {
+      paymentAttemptRef.current = { signature, key: makeClientIdempotencyKey() };
+    }
+    return paymentAttemptRef.current.key;
+  }, [amount, anonymousGiving, fund?.id]);
+
   const createIntent = async ({ useSavedCard = false, savedPaymentMethodId = "" } = {}) => {
     try {
       setSubmitting(true);
       setError("");
+      if (useExternalDonationCheckout) {
+        if (!publicGivingUrl) {
+          throw new Error("This church needs a public giving link before iOS payments can continue.");
+        }
+        await openExternalDonationCheckout(publicGivingUrl);
+        return;
+      }
       const res = isExternalGiving
         ? await createExternalGivingPaymentIntent({
             joinCode: String(externalGiving?.joinCode || "").trim().toUpperCase(),
@@ -12731,6 +13723,7 @@ function ConfirmScreen({ navigation, route }) {
             useSavedCard,
             savedPaymentMethodId,
             anonymous: anonymousGiving,
+            idempotencyKey: getPaymentAttemptKey({ useSavedCard, savedPaymentMethodId }),
           });
       const payload = res?.data || res || {};
       const checkoutUrl = payload?.checkoutUrl || payload?.paymentUrl;
@@ -12779,6 +13772,13 @@ function ConfirmScreen({ navigation, route }) {
     try {
       setRecurringSubmitting(true);
       setError("");
+      if (useExternalDonationCheckout) {
+        if (!publicGivingUrl) {
+          throw new Error("This church needs a public giving link before recurring setup can continue.");
+        }
+        await openExternalDonationCheckout(publicGivingUrl);
+        return;
+      }
       if (isExternalGiving) throw new Error("Recurring setup is only available for your own church.");
       if (!fund?.id) throw new Error("Choose a fund first");
 
@@ -12862,6 +13862,60 @@ function ConfirmScreen({ navigation, route }) {
       setCashSubmitting(false);
     }
   };
+
+  const pricingPreviewPending = pricingPreviewLoading && !pricingPreview;
+  const processingFeeLabel = pricingPreviewPending ? "Calculating..." : money(pricing.churpayFee);
+  const totalChargedLabel = pricingPreviewPending ? "Calculating..." : money(pricing.totalCharged);
+
+  if (useExternalDonationCheckout) {
+    return (
+      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={palette.background}>
+        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <Pressable
+            onPress={() => navigation.goBack()}
+            style={({ pressed }) => ({
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: palette.card,
+              opacity: pressed ? 0.72 : 1,
+            })}
+          >
+            <Ionicons name="chevron-back" size={18} color={palette.muted} />
+          </Pressable>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 16, lineHeight: 20 }}>
+            Giving Website
+          </Text>
+          <View style={{ width: 36 }} />
+        </View>
+
+        <Card
+          padding={spacing.lg}
+          style={{
+            gap: spacing.md,
+            borderColor: palette.border,
+            backgroundColor: palette.card,
+          }}
+        >
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2, lineHeight: 24 }}>
+            Continue on the ChurPay website
+          </Text>
+          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: typography.body, lineHeight: 20 }}>
+            {recipientChurchName ? `${recipientChurchName} will open in the secure web checkout.` : "The secure web checkout will open outside this screen."}
+          </Text>
+          <PrimaryButton
+            label={submitting ? "Opening..." : "Open giving website"}
+            onPress={() => createIntent()}
+            disabled={submitting}
+          />
+        </Card>
+
+        <ErrorBanner message={error} />
+      </Screen>
+    );
+  }
 
   if (otherOptionsOpen) {
     const activeOption = optionTabs.find((tab) => tab.key === activeOptionTab) || optionTabs[0] || null;
@@ -13099,7 +14153,7 @@ function ConfirmScreen({ navigation, route }) {
             fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
           }}
         >
-          You're giving
+          {"You're giving"}
         </Text>
         <Text
           style={{
@@ -13142,7 +14196,7 @@ function ConfirmScreen({ navigation, route }) {
         </View>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Processing fee</Text>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{money(pricing.churpayFee)}</Text>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{processingFeeLabel}</Text>
         </View>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Church receives</Text>
@@ -13153,7 +14207,7 @@ function ConfirmScreen({ navigation, route }) {
         <View style={{ height: 1, backgroundColor: palette.border, marginTop: 4 }} />
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Total charged</Text>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{money(pricing.totalCharged)}</Text>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{totalChargedLabel}</Text>
         </View>
         {anonymousGiving ? (
           <>
@@ -13199,7 +14253,7 @@ function ConfirmScreen({ navigation, route }) {
             Card, Apple Pay, Google Pay where available, Capitec Pay, EFT, bank transfer, QR, USSD, and mobile money are handled by Paystack.
           </Text>
         ) : null}
-        {!isExternalGiving ? (
+        {!isExternalGiving && !useExternalDonationCheckout ? (
           <View
             style={{
               marginTop: spacing.sm,
@@ -13639,13 +14693,45 @@ function GivingLinkScreen({ navigation, route }) {
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
 
-  const pricingPreview = useMemo(() => {
+  const fallbackPricingPreview = useMemo(() => {
     const amt = Number(amountFixed || 0);
     if (!Number.isFinite(amt) || amt <= 0) return estimateCheckoutPricing(0);
     return estimateCheckoutPricing(amt);
   }, [amountFixed]);
+  const [serverPricingPreview, setServerPricingPreview] = useState(null);
+  const [serverPricingPreviewLoading, setServerPricingPreviewLoading] = useState(() => defaultAmount > 0);
+  const pricingPreview = serverPricingPreview || fallbackPricingPreview;
+
+  useEffect(() => {
+    const amt = Number(amountFixed || 0);
+    if (allowOpenAmount || !Number.isFinite(amt) || amt <= 0) {
+      setServerPricingPreview(null);
+      setServerPricingPreviewLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        setServerPricingPreviewLoading(true);
+        const response = await getPaymentPricingPreview({ amount: amt });
+        if (!cancelled) {
+          setServerPricingPreview(normalizeCheckoutPricing(response, amt, fallbackPricingPreview));
+        }
+      } catch (_err) {
+        if (!cancelled) setServerPricingPreview(null);
+      } finally {
+        if (!cancelled) setServerPricingPreviewLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [allowOpenAmount, amountFixed, fallbackPricingPreview]);
 
   const shareUrl = result?.shareUrl || "";
+  const linkPricingPending = serverPricingPreviewLoading && !serverPricingPreview;
 
   const onCreate = async () => {
     try {
@@ -13751,11 +14837,11 @@ function GivingLinkScreen({ navigation, route }) {
             <TextField label="Amount (fixed)" value={amountFixed} onChangeText={setAmountFixed} keyboardType="decimal-pad" placeholder="100" />
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
               <Text style={{ color: palette.muted }}>Churpay fee</Text>
-              <Text style={{ color: palette.text, fontWeight: "700" }}>{money(pricingPreview.churpayFee)}</Text>
+              <Text style={{ color: palette.text, fontWeight: "700" }}>{linkPricingPending ? "Calculating..." : money(pricingPreview.churpayFee)}</Text>
             </View>
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
               <Text style={{ color: palette.muted }}>Total charged</Text>
-              <Text style={{ color: palette.text, fontWeight: "800" }}>{money(pricingPreview.totalCharged)}</Text>
+              <Text style={{ color: palette.text, fontWeight: "800" }}>{linkPricingPending ? "Calculating..." : money(pricingPreview.totalCharged)}</Text>
             </View>
           </>
         ) : null}
@@ -13852,7 +14938,7 @@ function PaymentCheckoutScreen({ navigation, route }) {
     (rawUrl) => {
       const value = String(rawUrl || "").trim();
       if (!value) return true;
-      if (value.startsWith("churpaydemo://")) {
+      if (isChurpayAppUrl(value)) {
         goPending(value.includes("/cancel") ? "cancel" : "return");
         return false;
       }
@@ -15241,9 +16327,14 @@ function ProjectsScreen({ navigation, route }) {
                   </View>
                 </View>
                 <PrimaryButton
-                  label="Support a project"
+                  label={IOS_EXTERNAL_DONATION_MODE ? "Open giving website" : "Support a project"}
                   variant="secondary"
-                  onPress={() => {
+                  onPress={async () => {
+                    if (IOS_EXTERNAL_DONATION_MODE) {
+                      const url = buildProjectShareUrl(project);
+                      if (url) await openExternalDonationCheckout(url);
+                      return;
+                    }
                     const stackNavigation = findStackNavigationWithRoute(navigation, "ExternalGiving") || navigation;
                     stackNavigation.navigate("ExternalGiving", {
                       joinCode: projectJoinCode || undefined,
@@ -16133,6 +17224,7 @@ function ProfileScreen({ navigation, route }) {
   const [error, setError] = useState("");
   const [profileNotice, setProfileNotice] = useState("");
   const [deleteAccountConfirmOpen, setDeleteAccountConfirmOpen] = useState(false);
+  const [deleteAccountLoading, setDeleteAccountLoading] = useState(false);
   const requireCompletion = route?.params?.requireCompletion === true;
   const [completionAcceptTerms, setCompletionAcceptTerms] = useState(profile?.termsAcceptedAt ? true : false);
   const [completionAcceptCookies, setCompletionAcceptCookies] = useState(profile?.cookieConsentAt ? true : false);
@@ -16624,6 +17716,30 @@ function ProfileScreen({ navigation, route }) {
     setDeleteAccountConfirmOpen(true);
   };
 
+  const onConfirmDeleteAccount = async () => {
+    try {
+      setDeleteAccountLoading(true);
+      setError("");
+      await deleteMyAccount();
+      await logout();
+      navigation.reset({
+        index: 0,
+        routes: [
+          {
+            name: "Login",
+            params: {
+              authNotice: "Your ChurPay account has been deleted.",
+            },
+          },
+        ],
+      });
+    } catch (e) {
+      setError(e?.message || "Could not delete your account");
+    } finally {
+      setDeleteAccountLoading(false);
+    }
+  };
+
   const pushStatusSummary = useMemo(() => {
     if (notificationsSettingsLoading) return "Checking your notification setting...";
     if (!notificationsEnabled) return "Notifications are disabled.";
@@ -16756,24 +17872,6 @@ function ProfileScreen({ navigation, route }) {
   const profileBackground = palette.background;
   const profileFontStrong = Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body;
   const profileFontMedium = Brand.fonts.bodyMedium || Brand.fonts.body;
-  const ProfilePanel = ({ children, style }) =>
-    isChurchAdmin ? (
-      <Card style={style}>{children}</Card>
-    ) : (
-      <View
-        style={[
-          {
-            gap: spacing.md,
-            paddingVertical: spacing.lg,
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: profileBorder,
-          },
-          style,
-        ]}
-      >
-        {children}
-      </View>
-    );
   const profileSectionLabelStyle = {
     color: profileMuted,
     fontFamily: profileFontStrong,
@@ -16884,18 +17982,17 @@ function ProfileScreen({ navigation, route }) {
               Delete account
             </Text>
             <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 14, lineHeight: 20, textAlign: "center" }}>
-              This opens the secure account deletion request page in your browser.
+              This will delete your ChurPay login, profile details, saved payment methods, devices, and notifications. Financial records needed for receipts, audit, reconciliation, and legal obligations may be retained.
             </Text>
           </View>
+          <ErrorBanner message={error} />
           <View style={{ gap: spacing.sm }}>
             <PrimaryButton
-              label="Continue"
-              onPress={() => {
-                setDeleteAccountConfirmOpen(false);
-                void Linking.openURL("https://churpay.com/delete-account");
-              }}
+              label={deleteAccountLoading ? "Deleting account..." : "Delete my account"}
+              onPress={onConfirmDeleteAccount}
+              disabled={deleteAccountLoading}
             />
-            <PrimaryButton label="Cancel" variant="secondary" onPress={() => setDeleteAccountConfirmOpen(false)} />
+            <PrimaryButton label="Cancel" variant="secondary" onPress={() => setDeleteAccountConfirmOpen(false)} disabled={deleteAccountLoading} />
           </View>
         </View>
       </Screen>
@@ -16998,15 +18095,15 @@ function ProfileScreen({ navigation, route }) {
         <ProfileWorkspaceHeader title="Personal details" meta="Update the information your church keeps on your profile." />
       ) : null}
       {requireCompletion ? (
-        <ProfilePanel style={{ gap: spacing.sm }}>
+        <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.sm }}>
           {completionMissingLabels.length ? (
             <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>{completionMissingLabels.join(", ")}</Text>
           ) : (
             <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>Ready to save</Text>
           )}
-        </ProfilePanel>
+        </ProfileEditPanel>
       ) : null}
-      <ProfilePanel style={{ gap: spacing.md }}>
+      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
         <Text style={profileSectionLabelStyle}>Photo optional</Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
           <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl} fullName={`${firstName} ${lastName}`.trim() || profile?.fullName} size={84} />
@@ -17029,8 +18126,8 @@ function ProfileScreen({ navigation, route }) {
             ) : null}
           </View>
         </View>
-      </ProfilePanel>
-      <ProfilePanel style={{ gap: spacing.md }}>
+      </ProfileEditPanel>
+      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
         <Text style={profileSectionLabelStyle}>Basics</Text>
         <TextField label="Name" value={firstName} onChangeText={setFirstName} />
         <TextField label="Surname" value={lastName} onChangeText={setLastName} />
@@ -17042,8 +18139,8 @@ function ProfileScreen({ navigation, route }) {
         />
         <TextField label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
         <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
-      </ProfilePanel>
-      <ProfilePanel style={{ gap: spacing.md }}>
+      </ProfileEditPanel>
+      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
         <Text style={profileSectionLabelStyle}>Address</Text>
         <TextField
           label="Address line 1"
@@ -17078,8 +18175,8 @@ function ProfileScreen({ navigation, route }) {
           onChangeText={setCountry}
           placeholder="e.g. South Africa"
         />
-      </ProfilePanel>
-      <ProfilePanel style={{ gap: spacing.md }}>
+      </ProfileEditPanel>
+      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
         <Text style={profileSectionLabelStyle}>Contact and care</Text>
         <TextField label="WhatsApp number" value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="phone-pad" />
         <TextField label="Alternate phone" value={alternatePhone} onChangeText={setAlternatePhone} keyboardType="phone-pad" />
@@ -17108,8 +18205,8 @@ function ProfileScreen({ navigation, route }) {
           onChangeText={setEmergencyContactRelation}
           placeholder="e.g. Sister"
         />
-      </ProfilePanel>
-      <ProfilePanel style={{ gap: spacing.md }}>
+      </ProfileEditPanel>
+      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
         <Text style={profileSectionLabelStyle}>Church life</Text>
         <View style={{ gap: spacing.xs }}>
           <Text style={{ color: profileMuted, fontFamily: profileFontStrong, fontSize: typography.small }}>Have you been baptized?</Text>
@@ -17119,7 +18216,7 @@ function ProfileScreen({ navigation, route }) {
             onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
           />
         </View>
-      </ProfilePanel>
+      </ProfileEditPanel>
         </>
       ) : null}
       {profileWorkspace === "communications" ? (
@@ -17128,7 +18225,7 @@ function ProfileScreen({ navigation, route }) {
         <ProfileWorkspaceHeader title="Notifications" meta="Manage alerts, push status, and WhatsApp consent." />
       ) : null}
       {requireCompletion ? (
-        <ProfilePanel style={{ gap: spacing.sm }}>
+        <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.sm }}>
           <Text style={profileSectionLabelStyle}>Terms and privacy</Text>
           <Pressable
             onPress={() => Linking.openURL("https://churpay.com/legal/terms")}
@@ -17160,9 +18257,9 @@ function ProfileScreen({ navigation, route }) {
             </Text>
             <Switch value={completionAcceptCookies} onValueChange={(value) => setCompletionAcceptCookies(!!value)} />
           </View>
-        </ProfilePanel>
+        </ProfileEditPanel>
       ) : null}
-      <ProfilePanel style={{ gap: spacing.md }}>
+      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
         <Text style={profileSectionLabelStyle}>Alerts</Text>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flex: 1, paddingRight: spacing.md }}>
@@ -17208,8 +18305,8 @@ function ProfileScreen({ navigation, route }) {
             variant="ghost"
           />
         ) : null}
-      </ProfilePanel>
-      <ProfilePanel style={{ gap: spacing.md }}>
+      </ProfileEditPanel>
+      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
         <Text style={profileSectionLabelStyle}>WhatsApp</Text>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flex: 1, paddingRight: spacing.md }}>
@@ -17253,7 +18350,7 @@ function ProfileScreen({ navigation, route }) {
           disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
           variant="secondary"
         />
-      </ProfilePanel>
+      </ProfileEditPanel>
         </>
       ) : null}
       {profileWorkspace === "security" ? (
@@ -17261,7 +18358,7 @@ function ProfileScreen({ navigation, route }) {
       {!requireCompletion ? (
         <ProfileWorkspaceHeader title="Security" meta="Password, biometrics, and account access." />
       ) : null}
-      <ProfilePanel style={{ gap: spacing.md }}>
+      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
         <Text style={profileSectionLabelStyle}>Unlock</Text>
         {biometricSupported ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
@@ -17292,8 +18389,8 @@ function ProfileScreen({ navigation, route }) {
             <PrimaryButton label="Delete my account" variant="ghost" onPress={onOpenDeleteAccount} />
           </>
         ) : null}
-      </ProfilePanel>
-      <ProfilePanel style={{ gap: spacing.md }}>
+      </ProfileEditPanel>
+      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
         <Text style={profileSectionLabelStyle}>Church</Text>
         <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 15 }}>{profile?.churchName || "Not joined"}</Text>
         {isChurchAdmin ? (
@@ -17307,8 +18404,8 @@ function ProfileScreen({ navigation, route }) {
             onPress={() => navigation.navigate("JoinChurch", { mode: profile?.organizationId || profile?.churchId ? "switch" : "join" })}
           />
         )}
-      </ProfilePanel>
-      <ProfilePanel style={{ gap: spacing.md }}>
+      </ProfileEditPanel>
+      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
         <Text style={profileSectionLabelStyle}>App build</Text>
         <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 18 }}>
           {`Channel: ${Updates.channel || "-"}`}{`\n`}
@@ -17316,7 +18413,7 @@ function ProfileScreen({ navigation, route }) {
           {`Update ID: ${Updates.updateId || "-"}`}{`\n`}
           {`Embedded: ${Updates.isEmbeddedLaunch ? "yes" : "no"}`}
         </Text>
-      </ProfilePanel>
+      </ProfileEditPanel>
         </>
       ) : null}
     </Screen>
@@ -18637,6 +19734,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       const serviceId = String(selectedServiceId || "").trim();
       const visitorMode = kioskVisitorOnly || String(checkInSubject || "member").toLowerCase() === "visitor";
       const member = String(memberRef || "").trim();
+      const typedLookup = visitorMode ? "" : String(memberSearchQuery || "").trim();
       const visitorNameValue = String(visitorName || "").trim();
       const visitorPhoneValue = String(visitorPhone || "").trim();
       const visitorEmailValue = String(visitorEmail || "").trim().toLowerCase();
@@ -18651,7 +19749,6 @@ function AdminCheckInsScreen({ navigation, route }) {
         if (!visitorDateOfBirthValue) throw new Error("Visitor date of birth is required (DD-MM-YYYY).");
         throttleKey = `${serviceId}:visitor:${visitorNameValue.toLowerCase()}:${visitorPhoneValue.toLowerCase()}:${visitorEmailValue}`;
       } else {
-        const typedLookup = String(memberSearchQuery || "").trim();
         if (!member && typedLookup) {
           setMemberRef(typedLookup);
         }
@@ -23637,6 +24734,15 @@ function RootNavigator() {
     const joinCode = payload.joinCode ? String(payload.joinCode).trim().toUpperCase() : "";
     const fundCode = payload.fundCode ? String(payload.fundCode).trim() : "";
     const amount = payload.amount;
+    const iosJoinCode = joinCode || getProfileJoinCode(profile);
+
+    if (IOS_EXTERNAL_DONATION_MODE) {
+      if (!iosJoinCode) return false;
+      const publicGivingUrl = buildPublicGivingUrl({ joinCode: iosJoinCode, fundCode, amount });
+      if (!publicGivingUrl) return false;
+      void openExternalDonationCheckout(publicGivingUrl).catch(() => {});
+      return true;
+    }
 
     if (!sessionToken) {
       pendingGiveLinkRef.current = { joinCode, fundCode: fundCode || null, amount: amount || null };
@@ -23671,7 +24777,7 @@ function RootNavigator() {
       amount: amount || undefined,
     });
     return true;
-  }, [kioskSession, profile?.organizationId || profile?.churchId, sessionToken]);
+  }, [kioskSession, profile, profile?.organizationId || profile?.churchId, sessionToken]);
 
   const applyProjectLink = useCallback((payload) => {
     if (!payload || !navigationRef.current) return false;
@@ -23684,6 +24790,18 @@ function RootNavigator() {
     const amount = payload.amount;
 
     if (!projectSlug) return false;
+
+    if (IOS_EXTERNAL_DONATION_MODE && joinCode) {
+      const publicGivingUrl = buildPublicGivingUrl({
+        joinCode,
+        fundCode,
+        amount,
+        project: projectSlug,
+      });
+      if (!publicGivingUrl) return false;
+      void openExternalDonationCheckout(publicGivingUrl).catch(() => {});
+      return true;
+    }
 
     if (!sessionToken) {
       pendingProjectLinkRef.current = {
@@ -23713,17 +24831,35 @@ function RootNavigator() {
   const applyServiceActionLink = useCallback((payload) => {
     if (!payload || !navigationRef.current) return false;
     const serviceId = String(payload.serviceId || "").trim();
+    const churchId = String(payload.churchId || payload.organizationId || "").trim();
+    const campusId = String(payload.campusId || "").trim();
     const normalizedAction = normalizeServiceNotificationAction(payload.openAction || payload.action || "checkin");
-    if (!UUID_REGEX.test(serviceId)) return false;
+    const normalizedMethod = normalizeUpperToken(payload.checkInMethod || payload.method || "");
+    const checkInMethod = normalizedAction === "checkin" && normalizedMethod === "QR" ? "QR" : undefined;
+    const hasServiceId = UUID_REGEX.test(serviceId);
+    const hasChurchContext = UUID_REGEX.test(churchId) || UUID_REGEX.test(campusId);
+    if (!hasServiceId && (!hasChurchContext || normalizedAction !== "checkin")) return false;
 
     if (!sessionToken) {
-      pendingCheckInLinkRef.current = { serviceId, openAction: normalizedAction };
+      pendingCheckInLinkRef.current = {
+        serviceId: hasServiceId ? serviceId : "",
+        churchId: UUID_REGEX.test(churchId) ? churchId : "",
+        campusId: UUID_REGEX.test(campusId) ? campusId : "",
+        openAction: normalizedAction,
+        checkInMethod,
+      };
       navigationRef.current.navigate("Login");
       return true;
     }
 
     if (!(profile?.organizationId || profile?.churchId)) {
-      pendingCheckInLinkRef.current = { serviceId, openAction: normalizedAction };
+      pendingCheckInLinkRef.current = {
+        serviceId: hasServiceId ? serviceId : "",
+        churchId: UUID_REGEX.test(churchId) ? churchId : "",
+        campusId: UUID_REGEX.test(campusId) ? campusId : "",
+        openAction: normalizedAction,
+        checkInMethod,
+      };
       navigationRef.current.navigate("JoinChurch", { mode: "join" });
       return true;
     }
@@ -23731,8 +24867,11 @@ function RootNavigator() {
     pendingCheckInLinkRef.current = null;
     navigationRef.current.navigate("ChurchLife", {
       openAction: normalizedAction,
-      serviceId,
-      source: normalizedAction === "apologies" ? "service_apology_link" : "service_checkin_link",
+      serviceId: hasServiceId ? serviceId : undefined,
+      churchId: UUID_REGEX.test(churchId) ? churchId : undefined,
+      campusId: UUID_REGEX.test(campusId) ? campusId : undefined,
+      source: normalizedAction === "apologies" ? "service_apology_link" : checkInMethod === "QR" ? "service_qr_checkin_link" : "service_checkin_link",
+      checkInMethod,
     });
     return true;
   }, [profile?.organizationId || profile?.churchId, sessionToken]);
@@ -23878,7 +25017,7 @@ function RootNavigator() {
       return;
     }
 
-    const isCustomEventLink = proto === "churpaydemo:" && (host === "event-register" || host === "event" || host === "events");
+    const isCustomEventLink = isChurpayAppProtocol(proto) && (host === "event-register" || host === "event" || host === "events");
     const isUniversalEventLink =
       proto === "https:" &&
       APP_EVENT_DEEP_LINK_HOSTS.has(host) &&
@@ -23890,7 +25029,7 @@ function RootNavigator() {
     }
 
     const isCustomEventTicketLink =
-      proto === "churpaydemo:" && (host === "event-ticket" || host === "eventticket" || host === "ticket");
+      isChurpayAppProtocol(proto) && (host === "event-ticket" || host === "eventticket" || host === "ticket");
     const isUniversalEventTicketLink =
       proto === "https:" &&
       APP_EVENT_DEEP_LINK_HOSTS.has(host) &&
@@ -23912,24 +25051,39 @@ function RootNavigator() {
       return;
     }
 
-    const isCustomCheckInLink = proto === "churpaydemo:" && (host === "checkin" || host === "check-in");
+    const isCustomCheckInLink = isChurpayAppProtocol(proto) && (host === "checkin" || host === "check-in");
     const isUniversalCheckInLink =
       proto === "https:" &&
       APP_EVENT_DEEP_LINK_HOSTS.has(host) &&
       (
         path === "/checkin" ||
         path === "/check-in" ||
+        path === "/check-in.html" ||
         path === "/church-life/check-in" ||
-        path === "/public/church-life/check-in"
+        path === "/church-life/check-in.html" ||
+        path === "/public/church-life/check-in" ||
+        path === "/public/check-in.html"
       );
     const checkInServiceId = String(parsed.searchParams.get("serviceId") || parsed.searchParams.get("service") || "").trim();
-    if ((isCustomCheckInLink || isUniversalCheckInLink) && UUID_REGEX.test(checkInServiceId)) {
+    const checkInChurchId = String(parsed.searchParams.get("churchId") || parsed.searchParams.get("organizationId") || "").trim();
+    const checkInCampusId = String(parsed.searchParams.get("campusId") || "").trim();
+    if (
+      (isCustomCheckInLink || isUniversalCheckInLink) &&
+      (UUID_REGEX.test(checkInServiceId) || UUID_REGEX.test(checkInChurchId) || UUID_REGEX.test(checkInCampusId))
+    ) {
       const checkInAction = String(parsed.searchParams.get("openAction") || parsed.searchParams.get("action") || "checkin").trim().toLowerCase();
-      applyServiceActionLink({ serviceId: checkInServiceId, openAction: checkInAction });
+      const checkInMethod = normalizeUpperToken(parsed.searchParams.get("checkInMethod") || parsed.searchParams.get("method") || "");
+      applyServiceActionLink({
+        serviceId: checkInServiceId,
+        churchId: checkInChurchId,
+        campusId: checkInCampusId,
+        openAction: checkInAction,
+        checkInMethod,
+      });
       return;
     }
 
-    const isCustomGiveLink = proto === "churpaydemo:" && host === "give";
+    const isCustomGiveLink = isChurpayAppProtocol(proto) && host === "give";
     const isUniversalGiveLink =
       proto === "https:" &&
       APP_EVENT_DEEP_LINK_HOSTS.has(host) &&

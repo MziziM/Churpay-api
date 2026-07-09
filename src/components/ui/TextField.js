@@ -12,6 +12,8 @@ export const TextField = ({
   helper,
   inputStyle,
   InputComponent = TextInput,
+  onFocus,
+  onBlur,
   ...rest
 }) => {
   const { palette, spacing, radius, typography, fonts } = useTheme();
@@ -31,8 +33,14 @@ export const TextField = ({
         keyboardType={keyboardType}
         secureTextEntry={secureTextEntry}
         placeholderTextColor={palette.muted}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onFocus={(event) => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          setFocused(false);
+          onBlur?.(event);
+        }}
         style={[
           styles.input,
           {

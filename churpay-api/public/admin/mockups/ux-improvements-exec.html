@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay UX improvements — executive review</title>
+<link rel="stylesheet" href="/brand/tokens.css" />
+<link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
+<link rel="stylesheet" href="/admin/dashboard.css" />
+<style>
+  body{background:var(--page,#F7F8FB);color:var(--ink,#0F172A);margin:0;padding:0 0 80px}
+  .shell{max-width:1180px;margin:0 auto;padding:40px 28px}
+  .hero{margin:24px 0 8px}
+  .hero .kicker{color:var(--teal,#09A895);font-weight:800;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  .hero h1{font-size:40px;line-height:1.08;margin:10px 0 12px;font-weight:800;max-width:720px}
+  .hero p{color:var(--muted,#667085);font-size:16px;max-width:640px;margin:0}
+  .principles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:28px 0 10px}
+  .principle{background:var(--card,#fff);border:1px solid var(--line,#E3E8EF);border-radius:18px;padding:18px 20px}
+  .principle b{display:block;font-size:15px;margin:10px 0 4px}
+  .principle span{color:var(--muted);font-size:13px;line-height:1.5}
+  .principle .ti{font-size:20px;color:var(--teal)}
+  section{margin:56px 0 0}
+  .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+  .sec-head .num{font-weight:800;color:var(--teal);font-size:14px}
+  .sec-head h2{font-size:24px;font-weight:800;margin:0}
+  .sec-sub{color:var(--muted);font-size:14px;margin:0 0 18px;max-width:760px;line-height:1.55}
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}
+  .pane{background:var(--card,#fff);border:1px solid var(--line,#E3E8EF);border-radius:20px;padding:18px;position:relative}
+  .pane.before{border-color:#F1C7B8}
+  .pane .tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:14px}
+  .before .tag{background:#FBEDE7;color:var(--bad,#D85A30)}
+  .after .tag{background:var(--mint,#E5F7F0);color:var(--ok,#1D9E75)}
+  .note{font-size:12.5px;color:var(--muted);margin:12px 2px 0;line-height:1.5}
+  .mock{border:1px solid var(--line2,#F2F4F7);border-radius:14px;padding:14px;background:var(--page,#F7F8FB)}
+  .kpi{background:var(--card,#fff);border:1px solid var(--line,#E3E8EF);border-radius:14px;padding:14px 16px;min-width:170px}
+  .kpi .lbl{font-size:12px;font-weight:700;color:var(--ink)}
+  .kpi .sub{font-size:11px;color:var(--muted);margin-top:1px}
+  .kpi .val{font-size:24px;font-weight:800;margin-top:8px}
+  .kpi .st{font-size:11px;font-weight:800;margin-top:4px}
+  .kpi-row{display:flex;gap:12px;flex-wrap:wrap}
+  .kpi.err{background:var(--page);border-style:dashed}
+  .kpi.err .val{color:var(--faint,#98A2B3);font-weight:700;font-size:18px}
+  .retry{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;color:var(--teal);margin-top:6px;cursor:pointer}
+  .banner{border-radius:12px;padding:10px 14px;font-size:12.5px;line-height:1.5;display:flex;gap:10px;align-items:flex-start}
+  .banner .ti{margin-top:1px}
+  .banner.bad-raw{background:#FBF2E8;border:1px solid #F0DCC4;color:#7A5B22;font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all}
+  .banner.clean{background:#FBF4E8;border:1px solid #F0DFC0;color:#7A5B22}
+  .banner.clean b{color:#5F460F}
+  .banner .act{margin-left:auto;flex:none;background:#fff;border:1px solid #E8D9B8;border-radius:999px;padding:4px 12px;font-weight:800;font-size:11px;color:#7A5B22;cursor:pointer}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--card,#fff);border:1px solid var(--line,#E3E8EF);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .grp-block{border:1px solid var(--line,#E3E8EF);border-radius:14px;padding:12px 14px;background:var(--card,#fff)}
+  .grp-block + .grp-block{margin-top:10px}
+  .grp-block .grp-lbl{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:9px}
+  .grp-block .grp-lbl .ti{color:var(--teal);font-size:15px}
+  .chart{height:150px;position:relative;background:var(--card,#fff);border:1px solid var(--line,#E3E8EF);border-radius:14px;padding:12px 14px}
+  .chart .t{font-size:12px;font-weight:800}
+  .chart .axis{position:absolute;left:14px;font-size:10px;color:var(--faint)}
+  .gridline{position:absolute;left:48px;right:14px;height:1px;background:var(--line2,#F2F4F7)}
+  .baseline{position:absolute;left:48px;right:14px;height:2px;background:var(--teal);opacity:.5;border-radius:2px}
+  .ghost-bars{position:absolute;left:48px;right:14px;bottom:26px;display:flex;align-items:flex-end;gap:8px;height:64px}
+  .ghost-bars i{flex:1;background:var(--line2);border-radius:6px 6px 0 0}
+  .chart .empty-cta{position:absolute;inset:auto 14px 30px 48px;text-align:center}
+  .chart .empty-cta p{margin:0 0 8px;font-size:12px;color:var(--muted)}
+  .btn-mini{display:inline-flex;align-items:center;gap:6px;background:var(--teal);color:#fff;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer}
+  .consent{position:relative;height:118px;border-radius:14px;background:#15181D;color:#fff;padding:14px 16px;overflow:hidden}
+  .consent b{font-size:13px}
+  .consent p{margin:4px 0 0;font-size:11.5px;color:rgba(255,255,255,.65);max-width:64%}
+  .consent .row{position:absolute;right:14px;bottom:12px;display:flex;gap:8px;align-items:center}
+  .cbtn{border-radius:999px;padding:7px 14px;font-size:11.5px;font-weight:800;border:1px solid rgba(255,255,255,.28);color:#fff;background:transparent}
+  .cbtn.primary{background:var(--teal);border-color:var(--teal)}
+  .wa{width:104px;height:34px;border-radius:999px;background:#22B95B;display:flex;align-items:center;justify-content:center;gap:6px;color:#fff;font-size:12px;font-weight:800;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+  .wa .ti{font-size:15px}
+  .overlap .wa{position:absolute;right:8px;bottom:8px;z-index:2}
+  .overlap .cbtn.primary{opacity:.55}
+  .lifted{position:relative;padding-top:52px}
+  .lifted .wa{position:absolute;right:14px;top:0}
+  .stats-band{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{flex:1;min-width:120px;background:var(--card,#fff);border:1px solid var(--line,#E3E8EF);border-radius:14px;padding:12px 14px;text-align:center}
+  .stat b{display:block;font-size:20px;font-weight:800;color:var(--teal)}
+  .stat span{font-size:11px;color:var(--muted)}
+  .stat.zero b{color:var(--bad)}
+  .copytable{width:100%;border-collapse:collapse;background:var(--card,#fff);border:1px solid var(--line);border-radius:18px;overflow:hidden;font-size:13px}
+  .copytable th{background:var(--page);text-align:left;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:12px 16px}
+  .copytable td{padding:13px 16px;border-top:1px solid var(--line2);vertical-align:top;line-height:1.5}
+  .copytable td:first-child{color:var(--bad);width:44%}
+  .copytable td:last-child{color:var(--ink);font-weight:600}
+  .copytable .ctx{display:block;font-size:11px;color:var(--faint);font-weight:400;margin-top:3px}
+  .login-mock{max-width:250px;margin:0 auto;background:var(--card,#fff);border:1px solid var(--line);border-radius:18px;padding:20px;text-align:center}
+  .login-mock .role{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:4px 10px;margin-bottom:10px}
+  .login-mock h3{margin:0 0 2px;font-size:20px;font-weight:800}
+  .login-mock p{margin:0 0 14px;font-size:11.5px;color:var(--muted)}
+  .login-mock .f{height:30px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:var(--page)}
+  .login-mock .s{height:34px;border-radius:999px;background:var(--teal);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  @media (max-width:860px){.compare{grid-template-columns:1fr}.principles{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <div class="hero">
+    <div class="kicker">Executive UX review · July 2026</div>
+    <h1>Seven fixes before beta becomes the default.</h1>
+    <p>Everything below reuses the shipped beta design system — same tokens, same components. Nothing here is a redesign; it is the last 10% that makes the portals trustworthy.</p>
+  </div>
+
+  <div class="principles">
+    <div class="principle"><i class="ti ti-alert-triangle"></i><b>Failure must never look like health</b><span>A finance portal that shows R 0.00 in green during an outage teaches treasurers to distrust every number on it.</span></div>
+    <div class="principle"><i class="ti ti-arrows-split-2"></i><b>Group by money story</b><span>Money in and money out is how a treasurer thinks. Eleven flat chips is how a database thinks.</span></div>
+    <div class="principle"><i class="ti ti-message-circle"></i><b>Speak the user's language</b><span>"Beta", "Classic", and "endpoint" are our migration words. The screen should describe the user's task.</span></div>
+  </div>
+
+  <section>
+    <div class="sec-head"><span class="num">01</span><h2>Failed is not empty</h2></div>
+    <p class="sec-sub">Today all three portals render failed API loads as healthy zero-states. The fix lives in one place — the shared request/render layer — and every card inherits it: grey the card, name the failure, offer a retry, and never print a green "live" badge on data that did not arrive.</p>
+    <div class="compare">
+      <div class="pane before">
+        <span class="tag"><i class="ti ti-x"></i> Before — outage looks healthy</span>
+        <div class="mock"><div class="kpi-row">
+          <div class="kpi"><div class="lbl">Giving</div><div class="sub">This month</div><div class="val">R 0.00</div><div class="st" style="color:var(--ok)">live</div></div>
+          <div class="kpi"><div class="lbl">Follow-ups</div><div class="sub">Care queue</div><div class="val">0</div><div class="st" style="color:var(--ok)">Clear</div></div>
+          <div class="kpi"><div class="lbl">Payment reliability</div><div class="sub">Alerts</div><div class="val">Ok</div><div class="st" style="color:var(--ok)">Clear</div></div>
+        </div></div>
+        <p class="note">Every request 401'd, yet the treasurer sees green. The only hint is a grey footnote at the bottom of the page.</p>
+      </div>
+      <div class="pane after">
+        <span class="tag"><i class="ti ti-check"></i> After — outage says so</span>
+        <div class="mock"><div class="kpi-row">
+          <div class="kpi err"><div class="lbl">Giving</div><div class="sub">This month</div><div class="val">Couldn't load</div><div class="retry"><i class="ti ti-refresh"></i> Retry</div></div>
+          <div class="kpi err"><div class="lbl">Follow-ups</div><div class="sub">Care queue</div><div class="val">Couldn't load</div><div class="retry"><i class="ti ti-refresh"></i> Retry</div></div>
+          <div class="kpi"><div class="lbl">People</div><div class="sub">Members</div><div class="val">184</div><div class="st" style="color:var(--ok)">Live</div></div>
+        </div></div>
+        <p class="note">Failed cards go dashed and quiet; loaded cards keep their status. "Live" is now a promise the UI only makes when it is true.</p>
+      </div>
+    </div>
+    <div class="compare" style="margin-top:16px">
+      <div class="pane before">
+        <span class="tag"><i class="ti ti-x"></i> Before — support beta error banner</span>
+        <div class="banner bad-raw">4 live requests could not load — /api/super/churches?limit=200&offset=0 · &lt;!DOCTYPE HTML&gt; &lt;html lang="en"&gt; &lt;head&gt; &lt;meta charset="utf-8"&gt; &lt;title&gt;Error response&lt;/title&gt;…</div>
+        <p class="note">The banner is the right instinct, but it prints the raw 404 document to a support agent.</p>
+      </div>
+      <div class="pane after">
+        <span class="tag"><i class="ti ti-check"></i> After — human-readable, actionable</span>
+        <div class="banner clean"><i class="ti ti-alert-triangle"></i><span><b>Some data couldn't load.</b> Churches, payouts and 2 more feeds are unavailable right now. Loaded data is still accurate.</span><button class="act">Retry all</button></div>
+        <p class="note">One sentence, a count, and a single action. Details stay in the console.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">02</span><h2>Finance nav: two money stories, not eleven chips</h2></div>
+    <p class="sec-sub">The redesign brief's money-in / money-out idea was flattened during the build. Restoring it is pure markup — the same eleven destinations, clustered the way a treasurer scans them.</p>
+    <div class="compare">
+      <div class="pane before">
+        <span class="tag"><i class="ti ti-x"></i> Before — flat sprawl</span>
+        <div class="mock"><div class="chips">
+          <span class="chip on">Overview</span><span class="chip">Transactions</span><span class="chip">Expenses</span><span class="chip">Payroll</span><span class="chip">Bank imports</span><span class="chip">Payouts</span><span class="chip">18A</span><span class="chip">Cash giving</span><span class="chip">Budget</span><span class="chip">Funds</span><span class="chip">Recurring</span>
+        </div></div>
+        <p class="note">Income and spending destinations interleave at random; users scan all eleven every time.</p>
+      </div>
+      <div class="pane after">
+        <span class="tag"><i class="ti ti-check"></i> After — grouped by direction</span>
+        <div class="mock">
+          <div class="grp-block"><div class="grp-lbl"><i class="ti ti-arrow-down-left"></i> Money in</div><div class="chips">
+            <span class="chip on">Overview</span><span class="chip">Transactions</span><span class="chip">Cash giving</span><span class="chip">Recurring</span><span class="chip">Funds</span><span class="chip">18A</span>
+          </div></div>
+          <div class="grp-block"><div class="grp-lbl"><i class="ti ti-arrow-up-right"></i> Money out</div><div class="chips">
+            <span class="chip">Payouts</span><span class="chip">Expenses</span><span class="chip">Payroll</span><span class="chip">Budget</span><span class="chip">Bank imports</span>
+          </div></div>
+        </div>
+        <p class="note">Same destinations, one decision first — "am I looking at giving or spending?" Church Life gets the same treatment (Sundays · People care · Comms).</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">03</span><h2>Empty charts should invite, not alarm</h2></div>
+    <p class="sec-sub">A giving chart with a −R1 axis reads as broken money math. Clamp empty charts at zero and put the next action inside the empty space.</p>
+    <div class="compare">
+      <div class="pane before">
+        <span class="tag"><i class="ti ti-x"></i> Before — negative rand axis</span>
+        <div class="chart">
+          <div class="t">Giving trend</div>
+          <div class="axis" style="top:34px">R1</div><div class="gridline" style="top:40px"></div>
+          <div class="axis" style="top:62px">R0</div><div class="gridline" style="top:68px"></div>
+          <div class="axis" style="top:90px">-R1</div><div class="gridline" style="top:96px"></div>
+          <div class="axis" style="top:118px">-R1</div><div class="gridline" style="top:124px"></div>
+        </div>
+        <p class="note">Auto-scaled axis invents negative giving when there is no data.</p>
+      </div>
+      <div class="pane after">
+        <span class="tag"><i class="ti ti-check"></i> After — zero-clamped with a next step</span>
+        <div class="chart">
+          <div class="t">Giving trend</div>
+          <div class="ghost-bars"><i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:70%"></i><i style="height:50%"></i><i style="height:62%"></i></div>
+          <div class="baseline" style="bottom:24px"></div>
+          <div class="empty-cta"><p>No gifts recorded yet this month.</p><span class="btn-mini"><i class="ti ti-heart-handshake"></i> Record first gift</span></div>
+        </div>
+        <p class="note">Ghost bars show what the chart will become; the CTA routes to Record giving.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">04</span><h2>Marketing: consent must be clickable</h2></div>
+    <p class="sec-sub">On churpay.com the floating WhatsApp button sits exactly on "Accept all" — the first interaction on the site is blocked. While the consent bar is visible, the FAB moves above it; they never share a corner.</p>
+    <div class="compare">
+      <div class="pane before">
+        <span class="tag"><i class="ti ti-x"></i> Before — FAB covers Accept all</span>
+        <div class="consent overlap">
+          <b>Cookie consent</b>
+          <p>We use essential cookies for security, plus optional analytics cookies. See our Privacy Policy and Terms.</p>
+          <div class="row"><button class="cbtn">Essential only</button><button class="cbtn primary">Accept all</button></div>
+          <div class="wa"><i class="ti ti-brand-whatsapp"></i> WhatsApp</div>
+        </div>
+        <p class="note">Hit-tested: clicks on "Accept all" land on the WhatsApp link. It also covers footer legal links.</p>
+      </div>
+      <div class="pane after">
+        <span class="tag"><i class="ti ti-check"></i> After — FAB yields to consent</span>
+        <div class="lifted">
+          <div class="wa"><i class="ti ti-brand-whatsapp"></i> WhatsApp</div>
+          <div class="consent">
+            <b>Cookie consent</b>
+            <p>We use essential cookies for security, plus optional analytics cookies. See our Privacy Policy and Terms.</p>
+            <div class="row"><button class="cbtn">Essential only</button><button class="cbtn primary">Accept all</button></div>
+          </div>
+        </div>
+        <p class="note">One CSS rule: when the consent bar mounts, the FAB gets a bottom offset equal to the bar height. It drops back after choice is made.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">05</span><h2>Social proof: never publish a zero</h2></div>
+    <p class="sec-sub">The stats band prints whatever the API returns — including "R0 processed · 0% South African built" when the call fails. Live numbers need a floor gate; identity claims should never be fetched at all.</p>
+    <div class="compare">
+      <div class="pane before">
+        <span class="tag"><i class="ti ti-x"></i> Before — zeros as proof</span>
+        <div class="mock"><div class="stats-band">
+          <div class="stat zero"><b>R0</b><span>Giving processed</span></div>
+          <div class="stat zero"><b>0</b><span>Members managed</span></div>
+          <div class="stat zero"><b>0</b><span>Avg. weekly attendance</span></div>
+          <div class="stat zero"><b>0%</b><span>South African built</span></div>
+        </div></div>
+        <p class="note">A visitor reads this as "nobody uses Churpay" — worse than showing nothing.</p>
+      </div>
+      <div class="pane after">
+        <span class="tag"><i class="ti ti-check"></i> After — gated numbers, fixed claims</span>
+        <div class="mock"><div class="stats-band">
+          <div class="stat"><b>100%</b><span>South African built</span></div>
+          <div class="stat"><b>POPIA</b><span>Compliant by design</span></div>
+          <div class="stat"><b>Paystack</b><span>PCI-DSS payments</span></div>
+          <div class="stat"><b>18A</b><span>SARS receipts built in</span></div>
+        </div></div>
+        <p class="note">Live metrics only render above a floor (e.g. R100k+); below it the band swaps to always-true trust facts. Same rule hides the empty church-logo strip.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">06</span><h2>Copy that talks to the church, not the migration</h2></div>
+    <p class="sec-sub">Users never chose "beta" and don't know what "Classic" is. Every string below ships in the portals today.</p>
+    <table class="copytable">
+      <tr><th>Today (migration voice)</th><th>Proposed (task voice)</th></tr>
+      <tr><td>"Post a manual giving record to the same finance endpoint Classic uses."<span class="ctx">Record giving form</span></td><td>"Record a gift received in cash or EFT. It appears in finance immediately."</td></tr>
+      <tr><td>"Edit profiles without leaving beta."<span class="ctx">People tab, Members card</span></td><td>"Add members, import a CSV, or edit any profile."</td></tr>
+      <tr><td>"Connected — appears here as soon as there is data."<span class="ctx">Every empty state, even when signed out</span></td><td>"No groups yet. Create your first group to organise members."</td></tr>
+      <tr><td>"Beta workspace connected · classic remains available from the switch."<span class="ctx">Admin setup checklist</span></td><td>"Workspace active · you can switch to the previous portal anytime."</td></tr>
+      <tr><td>"Some live reports limited · 65 report(s) need review."<span class="ctx">Admin tab after failed loads</span></td><td>"3 data feeds couldn't load — giving, payouts, attendance. Retry."</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">07</span><h2>Support signs into Support</h2></div>
+    <p class="sec-sub">Support agents currently authenticate on a screen titled "Super Admin" — the platform's highest-privilege words shown to its lowest-privilege role. Until the dedicated support role lands, the same login can at least declare the right identity.</p>
+    <div class="compare">
+      <div class="pane before">
+        <span class="tag"><i class="ti ti-x"></i> Before</span>
+        <div class="mock" style="padding:22px">
+          <div class="login-mock">
+            <span class="role" style="background:#FBEDE7;color:var(--bad)">Super Admin</span>
+            <h3>Sign in</h3><p>Super Admin</p>
+            <div class="f"></div><div class="f"></div><div class="s">Sign in</div>
+          </div>
+        </div>
+      </div>
+      <div class="pane after">
+        <span class="tag"><i class="ti ti-check"></i> After</span>
+        <div class="mock" style="padding:22px">
+          <div class="login-mock">
+            <span class="role" style="background:var(--mint);color:var(--ok)">Support workspace</span>
+            <h3>Support sign in</h3><p>Help churches with issues, FICA and onboarding</p>
+            <div class="f"></div><div class="f"></div><div class="s">Sign in to support</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

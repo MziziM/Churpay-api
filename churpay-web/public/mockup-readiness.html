@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>500-member church — readiness</title>
 <style>
-@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
-@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.ttf") format("truetype"); font-weight:500; font-display:swap; }
-@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight:700; font-display:swap; }
-@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight:800; font-display:swap; }
-@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.ttf") format("truetype"); font-weight:900; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Regular.woff2") format("woff2"); font-weight:400; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-News.woff2") format("woff2"); font-weight:500; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight:700; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight:800; font-display:swap; }
+@font-face { font-family:"Codec Pro"; src:url("/assets/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight:900; font-display:swap; }
 :root{
   --bg:#000; --text:#fff; --muted:rgba(255,255,255,.56); --faint:rgba(255,255,255,.4);
   --line:rgba(255,255,255,.13); --line-2:rgba(255,255,255,.07); --panel:#0d0e10;
@@ -71,8 +71,8 @@ h1{font-size:30px;font-weight:900;letter-spacing:-.03em;margin:10px 0 0;}
     <div class="card">
       <div class="top"><h3><span class="num-badge">01</span> Payments &amp; giving</h3><span class="pill red">Blocker</span></div>
       <div class="kv"><span class="k have">Have</span><span class="v">Funds, recurring, projects, payouts — all built.</span></div>
-      <div class="kv"><span class="k gap">Gap</span><span class="v">Paystack on a compliance hold; PayFast retired in code. No live rail right now.</span></div>
-      <div class="kv"><span class="k fix">Fix</span><span class="v">Reactivate PayFast as the bridge (already coded), pursue Peach sub-merchant model. Can't take 500 people's giving without this.</span></div>
+      <div class="kv"><span class="k gap">Gap</span><span class="v">Paystack settlement and KYB controls must stay clean before scale.</span></div>
+      <div class="kv"><span class="k fix">Fix</span><span class="v">Keep Paystack live, tighten payout review, and pursue a sub-merchant model for larger African scale.</span></div>
       <div class="bar"><i class="r"></i></div>
     </div>
 
@@ -137,7 +137,7 @@ h1{font-size:30px;font-weight:900;letter-spacing:-.03em;margin:10px 0 0;}
   <div class="foot">
     <h4>Do these, in order, before go-live</h4>
     <ol>
-      <li><b>Payments live</b> — reactivate PayFast (bridge) so giving works on day one.</li>
+      <li><b>Payments live</b> — keep Paystack verified and settlement review tight before go-live.</li>
       <li><b>Roles &amp; safeguarding</b> — role tiers + gate who can release children.</li>
       <li><b>Unify households</b> — so every child ties to a guardian.</li>
       <li><b>Fix messaging targeting</b> — gender/age/family/household, for real shepherding.</li>

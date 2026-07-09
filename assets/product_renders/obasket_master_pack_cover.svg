@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1400" viewBox="0 0 1000 1400" role="img" aria-labelledby="title desc">
+  <title id="title">oBasket design and engineering master pack cover</title>
+  <desc id="desc">Black and teal PDF cover concept for the oBasket design and engineering master pack.</desc>
+  <defs>
+    <linearGradient id="coverGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#09A895" stop-opacity="0.42"/>
+      <stop offset="0.42" stop-color="#09A895" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#050706" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="28" stdDeviation="22" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+    <style>
+      .font { font-family: Arial, Helvetica, sans-serif; }
+      .white { fill: #ffffff; }
+      .muted { fill: #9fb2ae; }
+      .teal { fill: #09A895; }
+      .line { stroke: #253331; stroke-width: 2; }
+      .tealLine { stroke: #09A895; stroke-width: 4; stroke-linecap: round; }
+      .small { font-size: 22px; }
+      .tiny { font-size: 18px; }
+    </style>
+  </defs>
+
+  <rect width="1000" height="1400" fill="#050706"/>
+  <rect width="1000" height="1400" fill="url(#coverGlow)"/>
+  <rect x="70" y="70" width="860" height="1260" rx="20" fill="#0b0f0e" stroke="#1d2927" stroke-width="2"/>
+
+  <g transform="translate(100 104)">
+    <rect x="0" y="0" width="74" height="18" rx="9" fill="#09A895"/>
+    <rect x="0" y="31" width="52" height="18" rx="9" fill="#09A895"/>
+    <rect x="0" y="62" width="74" height="18" rx="9" fill="#09A895"/>
+    <text x="96" y="53" class="font white" font-size="58" font-weight="700">oBasket</text>
+    <text x="100" y="88" class="font muted small">Project Oasis by ChurPay</text>
+  </g>
+
+  <text x="100" y="274" class="font white" font-size="58" font-weight="800">DESIGN &amp;</text>
+  <text x="100" y="338" class="font white" font-size="58" font-weight="800">ENGINEERING</text>
+  <text x="100" y="402" class="font white" font-size="58" font-weight="800">MASTER PACK</text>
+  <text x="100" y="450" class="font muted" font-size="25">Complete product development package v1.0</text>
+
+  <g transform="translate(100 505)">
+    <rect x="0" y="0" width="330" height="78" rx="12" fill="#09A895"/>
+    <text x="28" y="53" class="font white" font-size="40" font-weight="800">150+ PAGES PDF</text>
+  </g>
+
+  <g transform="translate(165 675)" filter="url(#softShadow)">
+    <rect x="0" y="160" width="360" height="310" rx="38" fill="#141918" stroke="#2d3836" stroke-width="5"/>
+    <path d="M72 160 C72 30 288 30 288 160" fill="none" stroke="#d9e4e2" stroke-width="20" stroke-linecap="round"/>
+    <rect x="52" y="196" width="256" height="78" rx="14" fill="#070a09" stroke="#09A895" stroke-width="3"/>
+    <rect x="78" y="218" width="78" height="18" rx="9" fill="#09A895"/>
+    <rect x="176" y="218" width="102" height="18" rx="9" fill="#23302e"/>
+    <rect x="70" y="292" width="220" height="16" rx="8" fill="#09A895"/>
+    <rect x="118" y="342" width="126" height="18" rx="9" fill="#ffffff" opacity="0.84"/>
+    <rect x="0" y="286" width="360" height="10" fill="#09A895"/>
+    <text x="118" y="405" class="font teal" font-size="58" font-weight="800">E</text>
+    <text x="119" y="448" class="font white" font-size="28" font-weight="700">oBasket</text>
+  </g>
+
+  <g transform="translate(610 704)" filter="url(#softShadow)">
+    <rect x="68" y="0" width="116" height="540" rx="30" fill="#141918" stroke="#2d3836" stroke-width="5"/>
+    <rect x="88" y="44" width="76" height="210" rx="14" fill="#101514" stroke="#09A895" stroke-width="3"/>
+    <rect x="102" y="72" width="48" height="9" rx="4" fill="#09A895"/>
+    <rect x="102" y="96" width="48" height="9" rx="4" fill="#ffffff" opacity="0.8"/>
+    <rect x="102" y="120" width="48" height="9" rx="4" fill="#ffffff" opacity="0.55"/>
+    <rect x="100" y="300" width="52" height="52" rx="12" fill="#09A895"/>
+    <rect x="0" y="540" width="252" height="48" rx="24" fill="#101514" stroke="#2d3836" stroke-width="3"/>
+  </g>
+
+  <g transform="translate(100 1175)">
+    <g>
+      <rect x="0" y="-18" width="28" height="28" rx="5" fill="none" stroke="#09A895" stroke-width="3"/>
+      <text x="48" y="4" class="font white tiny">Industrial Design</text>
+    </g>
+    <g transform="translate(0 42)">
+      <rect x="0" y="-18" width="28" height="28" rx="5" fill="none" stroke="#09A895" stroke-width="3"/>
+      <text x="48" y="4" class="font white tiny">Engineering Drawings</text>
+    </g>
+    <g transform="translate(0 84)">
+      <rect x="0" y="-18" width="28" height="28" rx="5" fill="none" stroke="#09A895" stroke-width="3"/>
+      <text x="48" y="4" class="font white tiny">Electronics &amp; Wiring</text>
+    </g>
+  </g>
+
+  <g transform="translate(540 1175)">
+    <g>
+      <rect x="0" y="-18" width="28" height="28" rx="5" fill="none" stroke="#09A895" stroke-width="3"/>
+      <text x="48" y="4" class="font white tiny">Bill of Materials</text>
+    </g>
+    <g transform="translate(0 42)">
+      <rect x="0" y="-18" width="28" height="28" rx="5" fill="none" stroke="#09A895" stroke-width="3"/>
+      <text x="48" y="4" class="font white tiny">Manufacturing Guide</text>
+    </g>
+    <g transform="translate(0 84)">
+      <rect x="0" y="-18" width="28" height="28" rx="5" fill="none" stroke="#09A895" stroke-width="3"/>
+      <text x="48" y="4" class="font white tiny">Costing &amp; Suppliers</text>
+    </g>
+  </g>
+
+  <line x1="100" y1="1296" x2="900" y2="1296" stroke="#1f2b29" stroke-width="2"/>
+  <text x="100" y="1340" class="font muted" font-size="20">Everything needed to brief, quote, prototype, manufacture, and scale oBasket products.</text>
+</svg>

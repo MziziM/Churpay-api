@@ -1,0 +1,56 @@
+flowchart LR
+  subgraph Power[Power System]
+    BAT[Battery Pack]
+    BMS[BMS and Fuel Gauge]
+    USB[USB-C Charging]
+    DOCK[oDock Contacts TBD]
+  end
+
+  subgraph Control[Controller Layer]
+    MCU[Main Controller]
+    SE[Secure Element TBD]
+    STORE[Local Event Storage]
+  end
+
+  subgraph Inputs[Inputs and Sensors]
+    DISP[Touch Display]
+    QR[QR Scanner or Camera]
+    NFC[NFC Reader]
+    NOTE[Note Validator]
+    COIN[Pour-Style Coin Tray Sensor]
+    DRAWER[Drawer Sensor]
+    TAMPER[Tamper Switch]
+  end
+
+  subgraph Outputs[Feedback]
+    LED[Teal LED Feedback]
+    SPK[Speaker or Buzzer]
+    SCREEN[Status UI]
+  end
+
+  subgraph Cloud[ChurPay Cloud]
+    API[Device API]
+    DASH[Admin Dashboard]
+    REC[Reconciliation]
+  end
+
+  USB --> BMS
+  DOCK --> BMS
+  BAT --> BMS
+  BMS --> MCU
+  MCU --> SE
+  MCU --> STORE
+  DISP --> MCU
+  QR --> MCU
+  NFC --> MCU
+  NOTE --> MCU
+  COIN --> MCU
+  DRAWER --> MCU
+  TAMPER --> MCU
+  MCU --> LED
+  MCU --> SPK
+  MCU --> SCREEN
+  MCU <--> API
+  API --> DASH
+  API --> REC
+

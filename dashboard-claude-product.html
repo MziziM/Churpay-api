@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Churpay · Dashboard</title>
+  <style>
+    @font-face { font-family: "Codec Pro"; src: url("assets/fonts/CodecPro-ExtraLight.ttf") format("truetype"); font-weight: 200; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("assets/fonts/CodecPro-Light.ttf") format("truetype"); font-weight: 300; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight: 800; font-display: swap; }
+
+    :root {
+      --ink: #14181d; --ink-2: #5a6470; --muted: #8a93a0; --faint: #aeb6c0;
+      --page: #eef2f1; --card: #ffffff;
+      --line: rgba(20, 24, 29, 0.07);
+      --teal: #09a895; --teal-deep: #057163; --teal-soft: #e4f6f3;
+      --mint: #2fd3bd;
+      --amber: #e2a13a; --amber-soft: #fdf3e2;
+      --rose: #e8746a;
+      --r: 22px; --r-sm: 16px;
+      --shadow: 0 12px 30px rgba(18, 32, 45, 0.06);
+      --shadow-teal: 0 22px 50px rgba(6, 113, 99, 0.30);
+      font-family: "Codec Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--page); -webkit-font-smoothing: antialiased; }
+    button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+    svg { display: block; }
+
+    .app { display: grid; grid-template-columns: 232px minmax(0,1fr); min-height: 100svh; }
+
+    /* sidebar */
+    .side { position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; padding: 24px 18px; gap: 26px; }
+    .logo { display: flex; align-items: center; gap: 10px; padding: 4px 8px; }
+    .logo .lm { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(140deg, var(--teal), var(--teal-deep)); display: grid; place-items: center; box-shadow: var(--shadow-teal); }
+    .logo .lm svg { width: 18px; height: 18px; color: #fff; }
+    .logo b { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    .nav { display: grid; gap: 4px; }
+    .nav .lbl { padding: 4px 12px; color: var(--faint); font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+    .nav a { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 13px; color: var(--ink-2); font-size: 14.5px; font-weight: 600; transition: background 150ms ease, color 150ms ease; }
+    .nav a svg { width: 20px; height: 20px; }
+    .nav a:hover { background: rgba(255,255,255,0.7); color: var(--ink); }
+    .nav a.on { background: var(--card); color: var(--teal-deep); font-weight: 700; box-shadow: var(--shadow); }
+    .nav a .badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: var(--teal-soft); color: var(--teal-deep); font-size: 11px; font-weight: 800; }
+    .nav a.on .badge { background: var(--teal); color: #fff; }
+    .side-foot { margin-top: auto; display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 14px; background: var(--card); box-shadow: var(--shadow); }
+    .side-foot .av { width: 36px; height: 36px; border-radius: 999px; background: linear-gradient(140deg, var(--teal), var(--teal-deep)); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+    .side-foot .who b { display: block; font-size: 13.5px; }
+    .side-foot .who span { display: block; color: var(--muted); font-size: 12px; }
+
+    /* main */
+    .main { min-width: 0; padding: 24px 30px 40px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
+    .top .hi p { margin: 0 0 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .top .hi h1 { margin: 0; font-size: 26px; font-weight: 300; letter-spacing: -0.02em; }
+    .top .hi h1 b { font-weight: 700; }
+    .top-act { display: flex; align-items: center; gap: 10px; }
+    .iconbtn { width: 44px; height: 44px; border-radius: 13px; background: var(--card); box-shadow: var(--shadow); display: grid; place-items: center; color: var(--ink-2); }
+    .iconbtn svg { width: 20px; height: 20px; }
+    .iconbtn .dot { position: absolute; }
+    .primary { height: 44px; padding: 0 20px; border-radius: 13px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 9px; box-shadow: 0 12px 24px rgba(20,24,29,0.2); transition: transform 150ms ease; }
+    .primary:hover { transform: translateY(-1px); }
+    .primary svg { width: 18px; height: 18px; }
+
+    /* grid */
+    .grid { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: 18px; }
+
+    /* hero teal card */
+    .hero { position: relative; border-radius: var(--r); padding: 26px 28px 22px; color: #fff; overflow: hidden;
+      background: linear-gradient(135deg, #0bb6a1 0%, #079685 48%, #045c50 100%);
+      box-shadow: var(--shadow-teal); animation: rise 480ms ease both; }
+    .hero::before { content: ""; position: absolute; top: -40%; right: -10%; width: 420px; height: 420px; border-radius: 999px; background: radial-gradient(circle, rgba(255,255,255,0.22), transparent 62%); }
+    .hero::after { content: ""; position: absolute; left: -8%; bottom: -55%; width: 360px; height: 360px; border-radius: 999px; background: radial-gradient(circle, rgba(0,0,0,0.18), transparent 60%); }
+    .hero > * { position: relative; z-index: 1; }
+    .hero-top { display: flex; align-items: center; justify-content: space-between; }
+    .hero-top .l { display: inline-flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.85); }
+    .hero-top .live { width: 7px; height: 7px; border-radius: 999px; background: #c9fff4; box-shadow: 0 0 0 4px rgba(255,255,255,0.18); }
+    .hero-top .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,0.16); font-size: 12px; font-weight: 700; }
+    .hero-top .seg span { padding: 5px 12px; border-radius: 999px; color: rgba(255,255,255,0.8); }
+    .hero-top .seg span.on { background: #fff; color: var(--teal-deep); }
+    .figure { margin: 16px 0 0; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+    .figure .amt { font-size: clamp(40px, 5.4vw, 60px); font-weight: 200; letter-spacing: -0.03em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+    .figure .amt i { font-style: normal; font-size: 0.5em; opacity: 0.8; font-weight: 400; margin-right: 4px; }
+    .figure .delta { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,0.18); font-size: 12.5px; font-weight: 800; }
+    .figure .delta svg { width: 13px; height: 13px; }
+    .hero .meta { margin: 9px 0 0; color: rgba(255,255,255,0.82); font-size: 13.5px; }
+
+    .hchart { margin-top: 14px; height: 116px; position: relative; }
+    .hchart svg, .hchart { width: 100%; }
+    .hchart svg { height: 116px; display: block; }
+    .hchart .area { fill: url(#hg); }
+    .hchart .line { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 900; animation: draw 1100ms ease both; }
+    .hchart .tip { fill: #fff; }
+    .hx { display: flex; justify-content: space-between; margin-top: 6px; color: rgba(255,255,255,0.7); font-size: 11px; font-weight: 700; }
+
+    /* right column cards */
+    .col { display: grid; gap: 18px; align-content: start; }
+    .card { background: var(--card); border-radius: var(--r); padding: 20px 22px; box-shadow: var(--shadow); animation: rise 480ms ease 60ms both; }
+    .card .ch { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .card .ch h3 { margin: 0; font-size: 14px; font-weight: 700; }
+    .card .ch .pill { font-size: 11.5px; font-weight: 800; color: var(--teal-deep); background: var(--teal-soft); padding: 4px 10px; border-radius: 999px; }
+    .payout .big { font-size: 30px; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .payout .when { margin: 3px 0 14px; color: var(--muted); font-size: 13px; }
+    .bar { height: 8px; border-radius: 999px; background: var(--page); overflow: hidden; margin-bottom: 8px; }
+    .bar > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--teal), var(--mint)); }
+    .payout .note { display: flex; align-items: center; justify-content: space-between; }
+    .payout .note span { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+    .payout .note button { color: var(--teal-deep); font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 5px; }
+    .payout .note button svg { width: 15px; height: 15px; }
+
+    .mini { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .mini .m { background: var(--page); border-radius: var(--r-sm); padding: 14px; }
+    .mini .m .k { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .mini .m .v { margin-top: 6px; font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; }
+    .mini .m .d { margin-top: 2px; font-size: 11.5px; font-weight: 800; color: var(--teal-deep); }
+
+    /* stats row */
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 18px; }
+    .stat { background: var(--card); border-radius: var(--r); padding: 18px 20px; box-shadow: var(--shadow); animation: rise 480ms ease 120ms both; }
+    .stat .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--teal-soft); color: var(--teal-deep); margin-bottom: 14px; }
+    .stat .ic.amber { background: var(--amber-soft); color: var(--amber); }
+    .stat .ic svg { width: 20px; height: 20px; }
+    .stat .v { font-size: 26px; font-weight: 300; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+    .stat .k { margin-top: 3px; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .stat .d { margin-top: 8px; font-size: 12px; font-weight: 800; }
+    .stat .d.up { color: var(--teal-deep); }
+    .stat .d.flat { color: var(--muted); }
+
+    /* lower */
+    .lower { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+    .list .row { display: grid; grid-template-columns: 42px minmax(0,1fr) auto; align-items: center; gap: 13px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .list .row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .list .row:first-of-type { padding-top: 4px; }
+    .ic-r { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: var(--teal-soft); color: var(--teal-deep); font-size: 13px; font-weight: 800; }
+    .ic-r.amber { background: var(--amber-soft); color: var(--amber); }
+    .ic-r svg { width: 19px; height: 19px; }
+    .who b { display: block; font-size: 13.5px; font-weight: 700; }
+    .who span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+    .amt-r { text-align: right; }
+    .amt-r b { display: block; font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .amt-r .tag { display: inline-block; margin-top: 3px; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+    .tag.ok { background: var(--teal-soft); color: var(--teal-deep); }
+    .tag.wait { background: var(--amber-soft); color: var(--amber); }
+    .funds { display: grid; gap: 16px; }
+    .fund .fl { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+    .fund .fl b { font-size: 13.5px; font-weight: 700; }
+    .fund .fl span { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .fund .fb { height: 8px; border-radius: 999px; background: var(--page); overflow: hidden; }
+    .fund .fb > i { display: block; height: 100%; border-radius: 999px; background: var(--teal); }
+    .fund .fb.b2 > i { background: var(--mint); }
+    .fund .fb.b3 > i { background: var(--amber); }
+    .fund .fb.b4 > i { background: var(--ink); }
+    .seeall { color: var(--muted); font-size: 12.5px; font-weight: 700; }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    @keyframes draw { from { stroke-dashoffset: 900; } to { stroke-dashoffset: 0; } }
+
+    @media (max-width: 1080px) {
+      .app { grid-template-columns: 1fr; }
+      .side { position: relative; height: auto; flex-direction: row; align-items: center; gap: 14px; padding: 14px 18px; overflow-x: auto; }
+      .side .nav { grid-auto-flow: column; }
+      .nav .lbl, .side-foot { display: none; }
+      .grid, .lower { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) { .stats { grid-template-columns: 1fr; } .mini { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(255,255,255,0.32)"/><stop offset="100%" stop-color="rgba(255,255,255,0)"/></linearGradient>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M20 12v8H4v-8M2.5 8h19v4h-19zM12 8v12M12 8H8.5A2.5 2.5 0 1 1 12 5.5V8Zm0 0h3.5A2.5 2.5 0 1 0 12 5.5V8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 19c0-2.5 2.7-4 6-4s6 1.5 6 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 9.5h16M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1a7.8 7.8 0 0 0-1.7-1L14.5 3h-5l-.3 3.1a7.8 7.8 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a7.8 7.8 0 0 0 1.7 1l.3 3.1h5l.3-3.1a7.8 7.8 0 0 0 1.7-1l2.4 1 2-3.4-2-1.5c.1-.3.1-.7.1-1Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6M9.5 20a2.5 2.5 0 0 0 5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 9a6 6 0 0 1 10-2l2 2M20 15a6 6 0 0 1-10 2l-2-2M16 5v4h-4M8 19v-4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 9.5h18" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  </defs></svg>
+
+  <div class="app">
+    <aside class="side">
+      <div class="logo"><span class="lm"><svg><use href="#i-spark"/></svg></span><b>Churpay</b></div>
+      <nav class="nav">
+        <span class="lbl">Church</span>
+        <a class="on"><svg><use href="#i-home"/></svg> Home</a>
+        <a><svg><use href="#i-gift"/></svg> Giving <span class="badge">2</span></a>
+        <a><svg><use href="#i-users"/></svg> People <span class="badge">6</span></a>
+        <a><svg><use href="#i-cal"/></svg> Church Life</a>
+        <a><svg><use href="#i-cog"/></svg> Admin</a>
+      </nav>
+      <div class="side-foot">
+        <span class="av">GC</span>
+        <span class="who"><b>Grace Chapel</b><span>Pastor John</span></span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="top">
+        <div class="hi">
+          <p>Friday, 19 June 2026</p>
+          <h1>Good evening, <b>Pastor John</b></h1>
+        </div>
+        <div class="top-act">
+          <button class="iconbtn"><svg><use href="#i-search"/></svg></button>
+          <button class="iconbtn"><svg><use href="#i-bell"/></svg></button>
+          <button class="primary"><svg><use href="#i-gift"/></svg> Record giving</button>
+        </div>
+      </header>
+
+      <section class="grid">
+        <!-- teal hero -->
+        <div class="hero">
+          <div class="hero-top">
+            <span class="l"><span class="live"></span> Giving received</span>
+            <span class="seg"><span>Week</span><span class="on">Month</span><span>Year</span></span>
+          </div>
+          <div class="figure">
+            <span class="amt"><i>R</i>84,260</span>
+            <span class="delta"><svg><use href="#i-up"/></svg> 12%</span>
+          </div>
+          <p class="meta">318 gifts from 204 givers · R 76,840 net to settle</p>
+          <div class="hchart">
+            <svg viewBox="0 0 720 116" preserveAspectRatio="none">
+              <path class="area" d="M0 92 C60 86 80 72 124 74 C176 76 196 94 244 88 C300 81 312 50 364 54 C420 58 440 72 492 64 C548 56 568 30 624 26 C676 22 700 16 720 12 L720 116 L0 116 Z"/>
+              <path class="line" d="M0 92 C60 86 80 72 124 74 C176 76 196 94 244 88 C300 81 312 50 364 54 C420 58 440 72 492 64 C548 56 568 30 624 26 C676 22 700 16 720 12"/>
+              <circle class="tip" cx="720" cy="12" r="4.5"/>
+            </svg>
+            <div class="hx"><span>May 21</span><span>May 31</span><span>Jun 10</span><span>Jun 19</span></div>
+          </div>
+        </div>
+
+        <!-- right column -->
+        <div class="col">
+          <div class="card payout">
+            <div class="ch"><h3>Next payout</h3><span class="pill">82% ready</span></div>
+            <div class="big">R 76,840</div>
+            <div class="when">Tomorrow · 16:00 · Std Bank ••4021</div>
+            <div class="bar"><i style="width:82%"></i></div>
+            <div class="note"><span>4 cash gifts to confirm</span><button>Confirm <svg><use href="#i-arrow"/></svg></button></div>
+          </div>
+          <div class="card">
+            <div class="ch"><h3>Quick numbers</h3></div>
+            <div class="mini">
+              <div class="m"><div class="k">Average gift</div><div class="v">R 265</div><div class="d">+R18</div></div>
+              <div class="m"><div class="k">Recurring</div><div class="v">142</div><div class="d">68% of giving</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- stats -->
+      <section class="stats">
+        <div class="stat"><div class="ic"><svg><use href="#i-check"/></svg></div><div class="v">100%</div><div class="k">Payment success</div><div class="d up">17 / 17 cleared</div></div>
+        <div class="stat"><div class="ic"><svg><use href="#i-users"/></svg></div><div class="v">412</div><div class="k">Sunday attendance</div><div class="d up">▲ 9% on prior week</div></div>
+        <div class="stat"><div class="ic amber"><svg><use href="#i-bell"/></svg></div><div class="v">8</div><div class="k">Care to follow up</div><div class="d flat">6 visitors · 2 prayer</div></div>
+        <div class="stat"><div class="ic"><svg><use href="#i-gift"/></svg></div><div class="v">204</div><div class="k">Givers this month</div><div class="d up">▲ 12 new</div></div>
+      </section>
+
+      <!-- lower -->
+      <section class="lower">
+        <div class="card list">
+          <div class="ch"><h3>Recent gifts</h3><a class="seeall" href="#">View all →</a></div>
+          <div class="row"><span class="ic-r"><svg><use href="#i-card"/></svg></span><span class="who"><b>Nomsa Dlamini</b><span>Card · Tithe</span></span><span class="amt-r"><b>R 1,200</b><span class="tag ok">Settled</span></span></div>
+          <div class="row"><span class="ic-r"><svg><use href="#i-repeat"/></svg></span><span class="who"><b>Sipho Khumalo</b><span>Recurring · Building Fund</span></span><span class="amt-r"><b>R 500</b><span class="tag ok">Settled</span></span></div>
+          <div class="row"><span class="ic-r amber"><svg><use href="#i-cash"/></svg></span><span class="who"><b>Cash · Service offering</b><span>Counted by T. Mbeki</span></span><span class="amt-r"><b>R 3,140</b><span class="tag wait">Confirm</span></span></div>
+          <div class="row"><span class="ic-r"><svg><use href="#i-card"/></svg></span><span class="who"><b>Grace Ndlovu</b><span>Card · Missions</span></span><span class="amt-r"><b>R 750</b><span class="tag ok">Settled</span></span></div>
+        </div>
+        <div class="card">
+          <div class="ch"><h3>By fund</h3><a class="seeall" href="#">Manage →</a></div>
+          <div class="funds">
+            <div class="fund"><div class="fl"><b>Tithes</b><span>R 52,100</span></div><div class="fb"><i style="width:88%"></i></div></div>
+            <div class="fund"><div class="fl"><b>Offerings</b><span>R 18,400</span></div><div class="fb b2"><i style="width:54%"></i></div></div>
+            <div class="fund"><div class="fl"><b>Building Fund</b><span>R 9,300</span></div><div class="fb b3"><i style="width:34%"></i></div></div>
+            <div class="fund"><div class="fl"><b>Missions</b><span>R 4,460</span></div><div class="fb b4"><i style="width:18%"></i></div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

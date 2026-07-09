@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-labelledby="title desc">
+  <title id="title">oBasket Lite annotated design sheet</title>
+  <desc id="desc">Annotated oBasket Lite concept showing the handle, touch display, coin tray, note validator, LED status light, cash drawer, and major engineering zones.</desc>
+  <defs>
+    <filter id="deviceShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="26" stdDeviation="24" flood-color="#000000" flood-opacity="0.6"/>
+    </filter>
+    <style>
+      .font { font-family: Arial, Helvetica, sans-serif; }
+      .white { fill: #ffffff; }
+      .muted { fill: #8fa29e; }
+      .teal { fill: #09A895; }
+      .panel { fill: #0c1110; stroke: #23302e; stroke-width: 2; }
+      .paper { fill: #f7fbfa; stroke: #d9e4e2; stroke-width: 2; }
+      .callout { stroke: #09A895; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .measure { stroke: #bdcbc8; stroke-width: 2; fill: none; stroke-linecap: round; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1000" fill="#050706"/>
+  <rect x="36" y="36" width="1528" height="928" rx="18" fill="#080c0b" stroke="#1f2b29" stroke-width="2"/>
+
+  <text x="76" y="96" class="font white" font-size="44" font-weight="800">oBasket Lite</text>
+  <text x="76" y="132" class="font teal" font-size="22" font-weight="700">Portable smart offering basket for ushers</text>
+  <text x="76" y="164" class="font muted" font-size="19">Designed for poured coins, vending-machine-style note intake, QR/NFC/member lookup, offline sync, and locked cash handling.</text>
+
+  <g transform="translate(430 210)" filter="url(#deviceShadow)">
+    <path d="M104 185 C104 42 456 42 456 185" fill="none" stroke="#d9e4e2" stroke-width="24" stroke-linecap="round"/>
+    <path d="M146 182 C146 80 414 80 414 182" fill="none" stroke="#6a7774" stroke-width="8" stroke-linecap="round"/>
+    <rect x="0" y="196" width="560" height="534" rx="52" fill="#151b1a" stroke="#2e3836" stroke-width="6"/>
+    <path d="M38 206 L522 206 L492 308 L68 308 Z" fill="#090d0c" stroke="#283431" stroke-width="4"/>
+    <rect x="92" y="224" width="220" height="78" rx="16" fill="#0e1514" stroke="#09A895" stroke-width="3"/>
+    <rect x="116" y="244" width="76" height="12" rx="6" fill="#09A895"/>
+    <rect x="116" y="265" width="140" height="10" rx="5" fill="#ffffff" opacity="0.75"/>
+    <rect x="340" y="226" width="112" height="68" rx="18" fill="#101918" stroke="#40504d" stroke-width="3"/>
+    <circle cx="370" cy="260" r="13" fill="#9f7d42"/>
+    <circle cx="402" cy="254" r="13" fill="#c7a767"/>
+    <circle cx="420" cy="273" r="13" fill="#8e713e"/>
+    <rect x="170" y="330" width="220" height="34" rx="17" fill="#eef7f5"/>
+    <rect x="0" y="358" width="560" height="13" fill="#09A895"/>
+    <rect x="158" y="464" width="246" height="82" rx="14" fill="#0d1312" stroke="#2d3a37" stroke-width="3"/>
+    <rect x="198" y="490" width="166" height="12" rx="6" fill="#ffffff" opacity="0.75"/>
+    <rect x="208" y="520" width="146" height="12" rx="6" fill="#09A895"/>
+    <rect x="126" y="618" width="308" height="78" rx="16" fill="#0d1312" stroke="#2d3a37" stroke-width="3"/>
+    <circle cx="392" cy="656" r="12" fill="#09A895"/>
+    <text x="198" y="595" class="font teal" font-size="72" font-weight="800">E</text>
+    <text x="201" y="642" class="font white" font-size="30" font-weight="700">oBasket</text>
+  </g>
+
+  <g class="font" font-size="18" font-weight="700">
+    <path d="M865 455 L1095 318" class="callout"/>
+    <circle cx="865" cy="455" r="8" fill="#09A895"/>
+    <rect x="1110" y="286" width="332" height="70" rx="10" class="panel"/>
+    <text x="1130" y="315" class="white">Ergonomic carry handle</text>
+    <text x="1130" y="342" class="muted" font-size="15" font-weight="400">Aluminium or reinforced plastic grip.</text>
+
+    <path d="M722 466 L1110 412" class="callout"/>
+    <circle cx="722" cy="466" r="8" fill="#09A895"/>
+    <rect x="1126" y="380" width="330" height="76" rx="10" class="panel"/>
+    <text x="1146" y="410" class="white">5 inch touch display</text>
+    <text x="1146" y="438" class="muted" font-size="15" font-weight="400">Welcome, member lookup, amount, status.</text>
+
+    <path d="M914 476 L1110 510" class="callout"/>
+    <circle cx="914" cy="476" r="8" fill="#09A895"/>
+    <rect x="1126" y="482" width="330" height="82" rx="10" class="panel"/>
+    <text x="1146" y="513" class="white">Wide coin tray</text>
+    <text x="1146" y="541" class="muted" font-size="15" font-weight="400">Users pour coins. Counting approach TBD.</text>
+
+    <path d="M710 575 L1110 612" class="callout"/>
+    <circle cx="710" cy="575" r="8" fill="#09A895"/>
+    <rect x="1126" y="586" width="330" height="82" rx="10" class="panel"/>
+    <text x="1146" y="617" class="white">Note validator slot</text>
+    <text x="1146" y="645" class="muted" font-size="15" font-weight="400">Accepts notes like a vending machine path.</text>
+
+    <path d="M696 612 L110 405" class="callout"/>
+    <circle cx="696" cy="612" r="8" fill="#09A895"/>
+    <rect x="76" y="362" width="284" height="88" rx="10" class="panel"/>
+    <text x="96" y="394" class="white">Teal LED feedback</text>
+    <text x="96" y="422" class="muted" font-size="15" font-weight="400">Green success, amber offline, red alert.</text>
+
+    <path d="M712 842 L116 630" class="callout"/>
+    <circle cx="712" cy="842" r="8" fill="#09A895"/>
+    <rect x="76" y="586" width="310" height="92" rx="10" class="panel"/>
+    <text x="96" y="618" class="white">Locked cash drawer</text>
+    <text x="96" y="646" class="muted" font-size="15" font-weight="400">Removable by finance team only.</text>
+  </g>
+
+  <g transform="translate(80 730)">
+    <rect x="0" y="0" width="330" height="154" rx="12" class="paper"/>
+    <text x="20" y="34" class="font teal" font-size="18" font-weight="800">ENGINEERING ZONES</text>
+    <text x="20" y="70" class="font" fill="#111514" font-size="17">Top: screen, coin tray, note path, PCB, battery</text>
+    <text x="20" y="100" class="font" fill="#111514" font-size="17">Middle: sealed separation wall and sensors</text>
+    <text x="20" y="130" class="font" fill="#111514" font-size="17">Bottom: removable locked cash drawer</text>
+  </g>
+
+  <g transform="translate(1040 724)">
+    <rect x="0" y="0" width="430" height="172" rx="12" class="paper"/>
+    <text x="20" y="36" class="font teal" font-size="18" font-weight="800">TARGET DIMENSIONS</text>
+    <text x="20" y="74" class="font" fill="#111514" font-size="19">Width: 260 mm</text>
+    <text x="20" y="106" class="font" fill="#111514" font-size="19">Depth: 260 mm</text>
+    <text x="20" y="138" class="font" fill="#111514" font-size="19">Body height: 315 mm excluding raised handle</text>
+  </g>
+
+  <g transform="translate(456 910)">
+    <line x1="0" y1="0" x2="560" y2="0" class="measure"/>
+    <line x1="0" y1="-14" x2="0" y2="14" class="measure"/>
+    <line x1="560" y1="-14" x2="560" y2="14" class="measure"/>
+    <text x="226" y="42" class="font muted" font-size="18">260 mm target width</text>
+  </g>
+</svg>

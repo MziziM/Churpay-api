@@ -66,12 +66,37 @@ const formatDateLabel = (d) => {
   }
 };
 
-const normalizeStaffRole = (r) =>
-  String(r || "")
+const normalizeStaffRole = (r) => {
+  const key = String(r || "")
     .toLowerCase()
     .trim();
-const isAdminRole = (r) => ["admin", "super", "finance"].includes(normalizeStaffRole(r));
+  if (key === "accountant") return "finance";
+  if (["kids", "kids_church", "children", "children_team"].includes(key)) return "kids_team";
+  if (["connect_leader", "group_leader"].includes(key)) return "connect_group_leader";
+  if (key === "communications") return "comms";
+  return key;
+};
+const isAdminRole = (r) => ["admin", "super"].includes(normalizeStaffRole(r));
 const hasChurchMembership = (p) => !!(p?.churchId || p?.organizationId);
+const normalizeAccountType = (value) => {
+  const key = String(value || "")
+    .trim()
+    .toUpperCase();
+  if (!key) return "";
+  if (key === "DEVICE" || key === "PERSONAL") return key;
+  return "";
+};
+const isKioskMode = (profile) => {
+  if (!profile) return false;
+  if (profile?.capabilities?.kioskMode) return true;
+  return normalizeAccountType(profile?.accountType || profile?.account_type) === "DEVICE";
+};
+const isStaffRole = (role, profile) => {
+  const key = normalizeStaffRole(role);
+  if (!key) return false;
+  if (["volunteer", "usher", "teacher"].includes(key)) return isKioskMode(profile);
+  return ["admin", "super", "finance", "pastor", "kids_team", "connect_group_leader", "comms", "prayer_team_lead"].includes(key);
+};
 
 // ---------------------------------------------------------------------------
 // Pastor helpers (verbatim from App.js)
@@ -121,7 +146,7 @@ const isColorDark = (color) => {
 };
 const isPastorAppRole = (profile) => {
   const key = normalizeStaffRole(profile?.role);
-  return ["pastor", "volunteer", "usher", "teacher"].includes(key);
+  return isStaffRole(profile?.role, profile) && key !== "admin" && key !== "super";
 };
 const getPastorGreeting = () => {
   const hour = new Date().getHours();
@@ -2954,7 +2979,7 @@ function StatementUploadSheet({ visible, onClose }) {
             Drop a CSV or OFX file
           </RNText>
           <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body, textAlign: "center" }}>
-            We'll detect income, expenses and flag unreconciled items
+            We{"'"}ll detect income, expenses and flag unreconciled items
           </RNText>
           <Pressable
             onPress={() =>
@@ -3113,7 +3138,7 @@ function PastorFinanceScreen({ navigation }) {
             {/* Summary tiles */}
             <View style={{ flexDirection: "row", gap: spacing.sm }}>
               <Card style={{ flex: 1, gap: 4, paddingVertical: spacing.md }}>
-                <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>Today's Giving</RNText>
+                <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>Today{"'"}s Giving</RNText>
                 <RNText style={{ color: "#09A895", fontSize: 20, fontFamily: fonts.display }}>
                   {fmtZar(overview?.todayGiving)}
                 </RNText>

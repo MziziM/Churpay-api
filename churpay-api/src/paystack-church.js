@@ -34,6 +34,10 @@ function paystackApiBase() {
   return normalize(process.env.PAYSTACK_API_BASE_URL) || "https://api.paystack.co";
 }
 
+export function paystackSettlementCurrency() {
+  return normalize(process.env.PAYSTACK_SETTLEMENT_CURRENCY || process.env.PAYSTACK_CURRENCY || "ZAR").toUpperCase() || "ZAR";
+}
+
 export function paystackEnabled() {
   return parseBool(process.env.PAYMENTS_ENABLE_PAYSTACK) || parseBool(process.env.PAYMENT_PROVIDER_ENABLE_PAYSTACK);
 }
@@ -259,6 +263,34 @@ async function paystackRequest(path, { method = "GET", body } = {}) {
   return payload;
 }
 
+function paystackCurrencyError(err, currency = paystackSettlementCurrency()) {
+  const message = normalize(err?.details?.message || err?.message);
+  if (!/valid currencies|currency|NGN|GHS|KES|USD/i.test(message)) return null;
+  const friendly = new Error(
+    `Paystack rejected ${currency} for this verification call. The configured Paystack account must support South Africa/ZAR settlement, and South African bank validation requires the ZA validation flow.`
+  );
+  friendly.code = "PAYSTACK_CURRENCY_UNSUPPORTED";
+  friendly.statusCode = 400;
+  friendly.details = err?.details || null;
+  return friendly;
+}
+
+function normalizePaystackAccountType(value) {
+  const raw = normalize(value).toLowerCase();
+  if (/business|company|church|ministry|npc|npo|trust/.test(raw)) return "business";
+  if (/personal|individual/.test(raw)) return "personal";
+  return "business";
+}
+
+function requirePaystackZaValidationDocument() {
+  const err = new Error(
+    "Paystack South Africa bank verification needs the account holder name plus a business registration number or representative ID/passport number. Review the KYB bank proof and document pack before activating settlement."
+  );
+  err.code = "PAYSTACK_ZA_DOCUMENT_REQUIRED";
+  err.statusCode = 400;
+  throw err;
+}
+
 export async function createPaystackSubaccount({
   businessName,
   settlementBank,
@@ -294,16 +326,8 @@ export async function createPaystackSubaccount({
     const result = await paystackRequest("/subaccount", { method: "POST", body });
     return result?.data || null;
   } catch (err) {
-    const message = normalize(err?.details?.message || err?.message);
-    if (/valid currencies|NGN|GHS|KES/i.test(message)) {
-      const friendly = new Error(
-        "This Paystack integration does not support ZAR subaccount splits. Verify the Paystack account is enabled for South Africa/ZAR, then reconnect."
-      );
-      friendly.code = "PAYSTACK_CURRENCY_UNSUPPORTED";
-      friendly.statusCode = 400;
-      friendly.details = err?.details || null;
-      throw friendly;
-    }
+    const friendly = paystackCurrencyError(err);
+    if (friendly) throw friendly;
     throw err;
   }
 }
@@ -314,6 +338,7 @@ export async function createPaystackPlan({
   interval = "monthly",
   currency = "ZAR",
   description,
+  invoiceLimit = null,
 } = {}) {
   const body = {
     name: normalize(name),
@@ -321,7 +346,9 @@ export async function createPaystackPlan({
     interval: normalize(interval).toLowerCase(),
     currency: normalize(currency || "ZAR").toUpperCase() || "ZAR",
   };
+  const safeInvoiceLimit = Math.trunc(Number(invoiceLimit || 0));
   if (description) body.description = normalize(description);
+  if (Number.isFinite(safeInvoiceLimit) && safeInvoiceLimit > 0) body.invoice_limit = safeInvoiceLimit;
   if (!body.name) throw Object.assign(new Error("name is required"), { statusCode: 400 });
   if (!body.amount) throw Object.assign(new Error("amountCents is required"), { statusCode: 400 });
   if (!body.interval) throw Object.assign(new Error("interval is required"), { statusCode: 400 });
@@ -381,20 +408,75 @@ export async function listPaystackBanks({ country = "south africa", perPage = 10
     : [];
 }
 
-export async function resolvePaystackBankAccount({ accountNumber, bankCode } = {}) {
+export async function resolvePaystackBankAccount({
+  accountNumber,
+  bankCode,
+  currency = paystackSettlementCurrency(),
+  accountName,
+  accountType,
+  documentType,
+  documentNumber,
+} = {}) {
   const safeAccountNumber = normalize(accountNumber).replace(/\s+/g, "");
   const safeBankCode = normalize(bankCode);
+  const safeCurrency = normalize(currency || paystackSettlementCurrency()).toUpperCase() || "ZAR";
   if (!safeAccountNumber) throw Object.assign(new Error("accountNumber is required"), { statusCode: 400 });
   if (!safeBankCode) throw Object.assign(new Error("bankCode is required"), { statusCode: 400 });
+
+  if (safeCurrency === "ZAR") {
+    const safeAccountName = normalize(accountName);
+    const safeDocumentType = normalize(documentType);
+    const safeDocumentNumber = normalize(documentNumber);
+    if (!safeAccountName || !safeDocumentType || !safeDocumentNumber) {
+      requirePaystackZaValidationDocument();
+    }
+    const body = {
+      bank_code: safeBankCode,
+      country_code: "ZA",
+      account_number: safeAccountNumber,
+      account_name: safeAccountName,
+      account_type: normalizePaystackAccountType(accountType),
+      document_type: safeDocumentType,
+      document_number: safeDocumentNumber,
+    };
+    const result = await paystackRequest("/bank/validate", { method: "POST", body });
+    const data = result?.data || {};
+    if (data?.verified === false || data?.accountHolderMatch === false) {
+      const err = new Error(data?.verificationMessage || result?.message || "Paystack could not verify this South African bank account.");
+      err.code = "PAYSTACK_BANK_ACCOUNT_NOT_VERIFIED";
+      err.statusCode = 409;
+      err.details = data;
+      throw err;
+    }
+    return {
+      accountNumber: safeAccountNumber,
+      accountName: safeAccountName,
+      bankCode: safeBankCode,
+      currency: safeCurrency,
+      verified: data?.verified ?? true,
+      accountHolderMatch: data?.accountHolderMatch ?? true,
+      verificationMessage: data?.verificationMessage || result?.message || null,
+    };
+  }
+
   const params = new URLSearchParams();
   params.set("account_number", safeAccountNumber);
   params.set("bank_code", safeBankCode);
-  const result = await paystackRequest(`/bank/resolve?${params.toString()}`);
+  params.set("currency", safeCurrency);
+  let result = null;
+  try {
+    result = await paystackRequest(`/bank/resolve?${params.toString()}`);
+  } catch (err) {
+    const friendly = paystackCurrencyError(err, safeCurrency);
+    if (friendly) throw friendly;
+    throw err;
+  }
   const data = result?.data || {};
   return {
     accountNumber: normalize(data?.account_number || safeAccountNumber),
     accountName: normalize(data?.account_name),
     bankCode: safeBankCode,
+    currency: safeCurrency,
   };
 }
 

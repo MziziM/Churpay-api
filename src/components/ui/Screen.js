@@ -84,8 +84,8 @@ export const Screen = ({
       ) : (
         <KeyboardAvoidingView
           style={styles.keyboardWrap}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          enabled={Platform.OS === "ios"}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          enabled
           keyboardVerticalOffset={0}
         >
           {content}

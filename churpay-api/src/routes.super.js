@@ -29,7 +29,13 @@ import {
   verifyLoginTwoFactorChallenge,
 } from "./login-two-factor.js";
 import { buildBookDemoCustomerEmail, resolveBookDemoDetails } from "./book-demo-email.js";
-import { churchSubscriptionPlanConfig, DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS, loadChurchSubscription, startChurchTrialSubscription } from "./church-subscriptions.js";
+import {
+  churchSubscriptionPlanConfig,
+  DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
+  loadChurchSubscription,
+  setChurchSubscriptionPriceOverride,
+  startChurchTrialSubscription,
+} from "./church-subscriptions.js";
 import {
   connectChurchPaystackSubaccount,
   disablePaystackSubscriptionByCode,
@@ -48,6 +54,7 @@ import {
 } from "./platform-features.js";
 import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
+import { recordTransactionRefundRequest, requestTransactionRefund } from "./payment-refunds.js";
 
 const router = express.Router();
 
@@ -89,14 +96,15 @@ const PI_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif
 const PI_DIRECT_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'noteType', ''), 'DIRECT_APP')`;
 const TX_BASE_STATUS_EXPR =
   "coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else t.provider end)";
-const TX_REFUND_JSON_SQL = "coalesce(pi.metadata, '{}'::jsonb)->'eventTicketRefund'";
+const TX_REFUND_JSON_SQL =
+  "(case when coalesce(pi.metadata, '{}'::jsonb) ? 'refund' then coalesce(pi.metadata, '{}'::jsonb)->'refund' else coalesce(pi.metadata, '{}'::jsonb)->'eventTicketRefund' end)";
 const TX_STATUS_EXPR =
   `upper(case
     when ${TX_REFUND_JSON_SQL} ? 'requestedAt' then
       case
         when lower(coalesce(${TX_REFUND_JSON_SQL}->>'ok', '')) = 'false' then 'REFUND_FAILED'
         when upper(coalesce(${TX_REFUND_JSON_SQL}->>'status', '')) in ('SUCCESS','SUCCESSFUL','PROCESSED','COMPLETED','COMPLETE','REFUNDED') then 'REFUNDED'
-        else 'REFUND_REQUESTED'
+        else ${TX_BASE_STATUS_EXPR}
       end
     else ${TX_BASE_STATUS_EXPR}
   end)`;
@@ -1255,6 +1263,11 @@ function normalizeChurchOperationsSubscriptionRow(row) {
     pastDueAt: row?.pastDueAt || null,
     cancelledAt: row?.cancelledAt || null,
     note: note || null,
+    priceOverrideEndsAt: row?.priceOverrideEndsAt || null,
+    priceOverrideCycleLimit: Number.isFinite(Number(row?.priceOverrideCycleLimit))
+      ? Number(row.priceOverrideCycleLimit)
+      : null,
+    priceOverrideActive: !!row?.priceOverrideActive,
   };
 }
 
@@ -1303,6 +1316,9 @@ function normalizeChurchOperationsSubscriptionFromCanonical(canonical, legacyFal
     pastDueAt: canonical.pastDueAt || null,
     cancelledAt: canonical.canceledAt || null,
     note: canonical.note || legacyFallback?.note || null,
+    priceOverrideEndsAt: canonical.priceOverrideEndsAt || null,
+    priceOverrideCycleLimit: canonical.priceOverrideCycleLimit || null,
+    priceOverrideActive: !!canonical.priceOverrideActive,
   });
 }
 
@@ -1331,7 +1347,7 @@ async function safeCount(sql, params = []) {
   }
 }
 
-const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "qr", "members"];
+const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "forms", "qr", "members"];
 const ACCOUNTANT_DEFAULT_TABS = ["dashboard", "transactions", "statements"];
 const PRAYER_POLICY_EDITABLE_ROLES = [
   "super",
@@ -1630,7 +1646,7 @@ function buildTransactionFilter({ churchId, fundId, provider, status, source, se
   if (search) {
     const term = `%${String(search).trim()}%`;
     where.push(
-      `(coalesce(t.reference, '') ilike $${idx} or coalesce(pi.payer_name, pi.member_name, '') ilike $${idx} or coalesce(pi.payer_phone, pi.member_phone, '') ilike $${idx} or coalesce(c.name, '') ilike $${idx} or coalesce(f.name, '') ilike $${idx})`
+      `(coalesce(t.reference, '') ilike $${idx} or coalesce(t.provider_payment_id, '') ilike $${idx} or coalesce(pi.m_payment_id, '') ilike $${idx} or coalesce(pi.provider_intent_ref, '') ilike $${idx} or coalesce(pi.payer_name, pi.member_name, '') ilike $${idx} or coalesce(pi.payer_phone, pi.member_phone, '') ilike $${idx} or coalesce(pi.payer_email, '') ilike $${idx} or coalesce(c.name, '') ilike $${idx} or coalesce(f.name, '') ilike $${idx})`
     );
     params.push(term);
     idx++;
@@ -1649,6 +1665,49 @@ function buildTransactionFilter({ churchId, fundId, provider, status, source, se
   }
 
   return { where, params, nextParamIndex: idx };
+}
+
+const SUPPORT_TICKET_STATUSES = new Set(["OPEN", "PENDING", "RESOLVED", "CLOSED"]);
+const SUPPORT_TICKET_PRIORITIES = new Set(["LOW", "NORMAL", "HIGH", "URGENT"]);
+
+function normalizeSupportTicketStatus(value, fallback = "OPEN") {
+  const status = normalize(value).toUpperCase();
+  return SUPPORT_TICKET_STATUSES.has(status) ? status : fallback;
+}
+
+function normalizeSupportTicketPriority(value, fallback = "NORMAL") {
+  const priority = normalize(value).toUpperCase();
+  return SUPPORT_TICKET_PRIORITIES.has(priority) ? priority : fallback;
+}
+
+function serializeSupportTicket(row = {}) {
+  return {
+    id: row.id,
+    churchId: row.churchId || null,
+    churchName: row.churchName || null,
+    subject: row.subject || "",
+    body: row.body || "",
+    status: row.status || "OPEN",
+    priority: row.priority || "NORMAL",
+    assigneeEmail: row.assigneeEmail || null,
+    createdBy: row.createdBy || null,
+    source: row.source || null,
+    createdAt: row.createdAt || null,
+    updatedAt: row.updatedAt || null,
+  };
+}
+
+function serializeSupportNote(row = {}) {
+  return {
+    id: row.id,
+    targetType: row.targetType || "",
+    targetId: row.targetId || "",
+    churchId: row.churchId || null,
+    churchName: row.churchName || null,
+    authorEmail: row.authorEmail || null,
+    body: row.body || "",
+    createdAt: row.createdAt || null,
+  };
 }
 
 router.post("/login", superLoginRateLimiter, async (req, res) => {
@@ -1688,6 +1747,7 @@ router.post("/login", superLoginRateLimiter, async (req, res) => {
         challengeId: challenge.challengeId,
         channel: challenge.channel,
         emailMasked: challenge.emailMasked,
+        whatsappMasked: challenge.whatsappMasked || null,
         expiresAt: challenge.expiresAt,
         role: challenge.role,
       },
@@ -1921,6 +1981,7 @@ router.post("/login/resend-2fa", superLoginRateLimiter, async (req, res) => {
         challengeId: challenge.challengeId,
         channel: challenge.channel,
         emailMasked: challenge.emailMasked,
+        whatsappMasked: challenge.whatsappMasked || null,
         expiresAt: challenge.expiresAt,
         role: challenge.role,
       },
@@ -3417,6 +3478,10 @@ router.post("/churches/:churchId/bank-accounts/:bankAccountId/verify", requireSu
       resolved = await resolvePaystackBankAccount({
         accountNumber: row.account_number,
         bankCode,
+        accountName: row.account_name,
+        accountType: row.account_type || row.bank_name,
+        documentType: req.body?.documentType,
+        documentNumber: req.body?.documentNumber,
       });
       const nameCheck = validateChurchSettlementAccountName({
         churchName: row.church_name,
@@ -3712,6 +3777,7 @@ router.patch("/churches/:churchId/admin-portal-settings", requireSuperOwner, asy
         "payrollEnabled",
         "projectsEnabled",
         "churchLifeEnabled",
+        "classicCutoverNudgeEnabled",
       ];
       for (const key of supportedFlags) {
         if (typeof portalSettings[key] === "undefined") continue;
@@ -3954,6 +4020,52 @@ router.post("/churches/:churchId/operations-subscription/trial", requireSuperOwn
       return res.status(503).json({ error: "ChurPay Growth subscription is not available yet. Run migrations and retry." });
     }
     console.error("[super/churches/trial] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/churches/:churchId/operations-subscription/discount", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+
+    const planCfg = churchSubscriptionPlanConfig(req.body?.planCode || "CHURCH_PLUS_MONTHLY");
+    const rawPriceCents =
+      typeof req.body?.priceCents !== "undefined"
+        ? Number(req.body.priceCents)
+        : typeof req.body?.priceRand !== "undefined"
+        ? Number(req.body.priceRand) * 100
+        : 49900;
+    const priceCents = Math.trunc(rawPriceCents);
+    if (!Number.isFinite(priceCents) || priceCents <= 0) {
+      return res.status(400).json({ error: "priceCents must be a positive integer." });
+    }
+    const months = Math.min(Math.max(Math.trunc(Number(req.body?.months || 6)), 1), 24);
+    const cycleLimit = Math.trunc(Number(req.body?.cycleLimit || months));
+    const note =
+      normalize(req.body?.note).slice(0, 500) ||
+      `${planCfg.code} discount at R ${(priceCents / 100).toFixed(2)} for ${months} months`;
+
+    const result = await setChurchSubscriptionPriceOverride({
+      churchId,
+      planCode: planCfg.code,
+      priceCents,
+      currency: normalize(req.body?.currency).toUpperCase() || "ZAR",
+      months,
+      cycleLimit: Number.isFinite(cycleLimit) && cycleLimit > 0 ? cycleLimit : months,
+      note,
+      actorType: "SUPER",
+      actorId: req.superAdmin?.email || null,
+    });
+    const subscription = normalizeChurchOperationsSubscriptionFromCanonical(result);
+    return res.json({ ok: true, churchId, subscription });
+  } catch (err) {
+    if (err?.code === "CHURCH_NOT_FOUND") return res.status(404).json({ error: err.message || "Church not found" });
+    if (err?.code === "INVALID_SUBSCRIPTION_PRICE") return res.status(400).json({ error: err.message });
+    if (err?.code === "SUBSCRIPTION_NOT_READY" || err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "ChurPay subscription discounts are not available yet. Run migrations and retry." });
+    }
+    console.error("[super/churches/subscription-discount] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -5240,6 +5352,10 @@ router.post("/church-onboarding/:requestId/bank-accounts/:bankAccountId/verify",
       resolved = await resolvePaystackBankAccount({
         accountNumber: row.account_number,
         bankCode,
+        accountName: row.account_name,
+        accountType: row.account_type || row.bank_name,
+        documentType: req.body?.documentType,
+        documentNumber: req.body?.documentNumber,
       });
       const nameCheck = validateChurchSettlementAccountName({
         churchName: row.church_name,
@@ -7278,6 +7394,588 @@ router.get("/transactions", requireSuperAdmin, async (req, res) => {
   }
 });
 
+router.post("/transactions/:id/refund", requireSuperOwner, async (req, res) => {
+  const transactionId = String(req.params.id || "").trim();
+  const reason = String(req.body?.reason || "").trim();
+  const amount =
+    req.body?.amount === undefined || req.body?.amount === null || req.body?.amount === ""
+      ? null
+      : req.body.amount;
+  try {
+    const result = await requestTransactionRefund({
+      transactionId,
+      amount,
+      reason,
+      actor: {
+        email: superAdminEmail(req),
+        role: superAdminRole(req) || "OWNER",
+        source: "super_owner",
+      },
+    });
+    await recordSuperAudit(req, {
+      action: result.manualFollowUp ? "refund.follow_up_required" : "refund.execute",
+      targetType: "transaction",
+      targetId: result.transactionId || transactionId,
+      churchId: result.churchId || null,
+      metadata: {
+        amount: result.amount,
+        currency: result.currency,
+        reason,
+        paymentIntentId: result.paymentIntentId,
+        refundId: result.refundId,
+        refundReference: result.refundReference,
+        provider: result.provider,
+        status: result.status,
+        skipped: Boolean(result.skipped),
+        manualFollowUp: Boolean(result.manualFollowUp),
+      },
+    });
+    return res.status(result.manualFollowUp ? 202 : 200).json({
+      ok: result.ok,
+      refund: result,
+      manualFollowUp: Boolean(result.manualFollowUp),
+      skipped: Boolean(result.skipped),
+    });
+  } catch (err) {
+    await recordSuperAudit(req, {
+      action: "refund.execute_failed",
+      targetType: "transaction",
+      targetId: transactionId,
+      metadata: {
+        amount,
+        reason,
+        error: err?.message || "Internal server error",
+        code: err?.code || "refund_failed",
+      },
+    });
+    const statusCode = Number(err?.statusCode || err?.status || 500);
+    if (statusCode >= 500) {
+      console.error("[super/transactions/refund] error", err?.message || err, err?.stack);
+    }
+    return res.status(statusCode >= 400 && statusCode < 600 ? statusCode : 500).json({
+      error: err?.message || "Internal server error",
+      code: err?.code || "refund_failed",
+    });
+  }
+});
+
+router.post("/transactions/:id/refund-request", requireSuperAdmin, async (req, res) => {
+  const transactionId = String(req.params.id || "").trim();
+  const reason = String(req.body?.reason || "").trim();
+  const amount =
+    req.body?.amount === undefined || req.body?.amount === null || req.body?.amount === ""
+      ? null
+      : req.body.amount;
+  try {
+    const result = await recordTransactionRefundRequest({
+      transactionId,
+      amount,
+      reason,
+      actor: {
+        email: superAdminEmail(req),
+        role: superAdminRole(req) || "SUPPORT",
+        source: "super_support",
+      },
+    });
+    await recordSuperAudit(req, {
+      action: "refund.request",
+      targetType: "transaction",
+      targetId: result.transactionId || transactionId,
+      churchId: result.churchId || null,
+      metadata: {
+        amount: result.amount,
+        currency: result.currency,
+        reason,
+        paymentIntentId: result.paymentIntentId,
+        status: result.status,
+        skipped: Boolean(result.skipped),
+      },
+    });
+    return res.json({
+      ok: true,
+      refund: result,
+      skipped: Boolean(result.skipped),
+    });
+  } catch (err) {
+    await recordSuperAudit(req, {
+      action: "refund.request_failed",
+      targetType: "transaction",
+      targetId: transactionId,
+      metadata: {
+        amount,
+        reason,
+        error: err?.message || "Internal server error",
+        code: err?.code || "refund_request_failed",
+      },
+    });
+    const statusCode = Number(err?.statusCode || err?.status || 500);
+    if (statusCode >= 500) {
+      console.error("[super/transactions/refund-request] error", err?.message || err, err?.stack);
+    }
+    return res.status(statusCode >= 400 && statusCode < 600 ? statusCode : 500).json({
+      error: err?.message || "Internal server error",
+      code: err?.code || "refund_request_failed",
+    });
+  }
+});
+
+router.get("/tickets", requireSuperAdmin, async (req, res) => {
+  try {
+    const statusParam = typeof req.query.status === "string" ? req.query.status.trim().toUpperCase() : "";
+    const status = statusParam && statusParam !== "ALL" ? normalizeSupportTicketStatus(statusParam, "") : "";
+    const priorityParam = typeof req.query.priority === "string" ? req.query.priority.trim().toUpperCase() : "";
+    const priority = priorityParam && priorityParam !== "ALL" ? normalizeSupportTicketPriority(priorityParam, "") : "";
+    const churchId = typeof req.query.churchId === "string" && req.query.churchId.trim() ? req.query.churchId.trim() : "";
+    const assigneeEmail = isTruthy(req.query.mine)
+      ? superAdminEmail(req)
+      : normalizeEmail(req.query.assigneeEmail || "");
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const limit = Math.min(Math.max(Number(req.query.limit || 50), 1), 200);
+    const offset = Math.max(Number(req.query.offset || 0), 0);
+    if (churchId && !isUuid(churchId)) {
+      return res.status(400).json({ error: "Invalid church id.", code: "invalid_church_id" });
+    }
+
+    const where = ["1=1"];
+    const params = [];
+    let idx = 1;
+    if (status) {
+      where.push(`t.status = $${idx}`);
+      params.push(status);
+      idx++;
+    }
+    if (priority) {
+      where.push(`t.priority = $${idx}`);
+      params.push(priority);
+      idx++;
+    }
+    if (churchId) {
+      where.push(`t.church_id = $${idx}::uuid`);
+      params.push(churchId);
+      idx++;
+    }
+    if (assigneeEmail) {
+      where.push(`lower(coalesce(t.assignee_email, '')) = $${idx}`);
+      params.push(assigneeEmail);
+      idx++;
+    }
+    if (search) {
+      where.push(`(t.subject ilike $${idx} or t.body ilike $${idx} or coalesce(c.name, '') ilike $${idx})`);
+      params.push(`%${search}%`);
+      idx++;
+    }
+
+    const rows = await db.manyOrNone(
+      `
+        select
+          t.id,
+          t.church_id as "churchId",
+          c.name as "churchName",
+          t.subject,
+          t.body,
+          t.status,
+          t.priority,
+          t.assignee_email as "assigneeEmail",
+          t.created_by as "createdBy",
+          t.source,
+          t.created_at as "createdAt",
+          t.updated_at as "updatedAt"
+        from support_tickets t
+        left join churches c on c.id = t.church_id
+        where ${where.join(" and ")}
+        order by
+          case t.status when 'OPEN' then 0 when 'PENDING' then 1 when 'RESOLVED' then 2 else 3 end,
+          t.updated_at desc
+        limit $${idx} offset $${idx + 1}
+      `,
+      [...params, limit, offset]
+    );
+    const countRow = await db.one(
+      `
+        select count(*)::int as count
+        from support_tickets t
+        left join churches c on c.id = t.church_id
+        where ${where.join(" and ")}
+      `,
+      params
+    );
+    return res.json({
+      tickets: rows.map(serializeSupportTicket),
+      meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+    });
+  } catch (err) {
+    console.error("[super/tickets] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/tickets", requireSuperAdmin, async (req, res) => {
+  try {
+    const subject = normalize(req.body?.subject);
+    const body = normalize(req.body?.body);
+    const churchId = normalize(req.body?.churchId);
+    const priority = normalizeSupportTicketPriority(req.body?.priority);
+    const status = normalizeSupportTicketStatus(req.body?.status);
+    const assigneeRaw = req.body?.assigneeEmail === null ? "" : normalize(req.body?.assigneeEmail);
+    const assigneeEmail = assigneeRaw ? normalizeEmail(assigneeRaw) : null;
+    if (!subject) return res.status(400).json({ error: "Ticket subject is required.", code: "ticket_subject_required" });
+    if (churchId && !isUuid(churchId)) return res.status(400).json({ error: "Invalid church id.", code: "invalid_church_id" });
+    if (assigneeRaw && !assigneeEmail) return res.status(400).json({ error: "Invalid assignee email.", code: "invalid_assignee_email" });
+
+    const row = await db.one(
+      `
+        insert into support_tickets (
+          church_id,
+          subject,
+          body,
+          status,
+          priority,
+          assignee_email,
+          created_by,
+          source
+        )
+        values ($1::uuid,$2,$3,$4,$5,$6,$7,$8)
+        returning
+          id,
+          church_id as "churchId",
+          null as "churchName",
+          subject,
+          body,
+          status,
+          priority,
+          assignee_email as "assigneeEmail",
+          created_by as "createdBy",
+          source,
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+      `,
+      [churchId || null, subject, body, status, priority, assigneeEmail, superAdminEmail(req), normalize(req.body?.source) || "support_beta"]
+    );
+    await recordSuperAudit(req, {
+      action: "support_ticket.create",
+      targetType: "support_ticket",
+      targetId: row.id,
+      churchId: row.churchId,
+      metadata: { subject, status, priority, assigneeEmail },
+    });
+    return res.status(201).json({ ok: true, ticket: serializeSupportTicket(row) });
+  } catch (err) {
+    console.error("[super/tickets] create error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/tickets/:id", requireSuperAdmin, async (req, res) => {
+  try {
+    const ticketId = normalize(req.params.id);
+    if (!isUuid(ticketId)) return res.status(400).json({ error: "Invalid ticket id.", code: "invalid_ticket_id" });
+
+    const sets = [];
+    const params = [];
+    let idx = 1;
+    const patchMeta = {};
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, "subject")) {
+      const subject = normalize(req.body?.subject);
+      if (!subject) return res.status(400).json({ error: "Ticket subject is required.", code: "ticket_subject_required" });
+      sets.push(`subject = $${idx}`);
+      params.push(subject);
+      patchMeta.subject = subject;
+      idx++;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, "body")) {
+      const body = normalize(req.body?.body);
+      sets.push(`body = $${idx}`);
+      params.push(body);
+      patchMeta.bodyUpdated = true;
+      idx++;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, "status")) {
+      const status = normalizeSupportTicketStatus(req.body?.status, "");
+      if (!status) return res.status(400).json({ error: "Invalid ticket status.", code: "invalid_ticket_status" });
+      sets.push(`status = $${idx}`);
+      params.push(status);
+      patchMeta.status = status;
+      idx++;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, "priority")) {
+      const priority = normalizeSupportTicketPriority(req.body?.priority, "");
+      if (!priority) return res.status(400).json({ error: "Invalid ticket priority.", code: "invalid_ticket_priority" });
+      sets.push(`priority = $${idx}`);
+      params.push(priority);
+      patchMeta.priority = priority;
+      idx++;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, "assigneeEmail")) {
+      const assigneeRaw = req.body?.assigneeEmail === null ? "" : normalize(req.body?.assigneeEmail);
+      const assigneeEmail = assigneeRaw ? normalizeEmail(assigneeRaw) : null;
+      if (assigneeRaw && !assigneeEmail) return res.status(400).json({ error: "Invalid assignee email.", code: "invalid_assignee_email" });
+      sets.push(`assignee_email = $${idx}`);
+      params.push(assigneeEmail);
+      patchMeta.assigneeEmail = assigneeEmail;
+      idx++;
+    }
+    if (!sets.length) return res.status(400).json({ error: "No ticket changes supplied.", code: "empty_ticket_patch" });
+    sets.push("updated_at = now()");
+    params.push(ticketId);
+
+    const row = await db.oneOrNone(
+      `
+        update support_tickets
+        set ${sets.join(", ")}
+        where id = $${idx}::uuid
+        returning
+          id,
+          church_id as "churchId",
+          null as "churchName",
+          subject,
+          body,
+          status,
+          priority,
+          assignee_email as "assigneeEmail",
+          created_by as "createdBy",
+          source,
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+      `,
+      params
+    );
+    if (!row) return res.status(404).json({ error: "Ticket not found.", code: "ticket_not_found" });
+    await recordSuperAudit(req, {
+      action: "support_ticket.update",
+      targetType: "support_ticket",
+      targetId: row.id,
+      churchId: row.churchId,
+      metadata: patchMeta,
+    });
+    return res.json({ ok: true, ticket: serializeSupportTicket(row) });
+  } catch (err) {
+    console.error("[super/tickets] update error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/notes", requireSuperAdmin, async (req, res) => {
+  try {
+    const targetType = normalize(req.query.targetType).toLowerCase();
+    const targetId = normalize(req.query.targetId);
+    const churchId = normalize(req.query.churchId);
+    const limit = Math.min(Math.max(Number(req.query.limit || 50), 1), 200);
+    const offset = Math.max(Number(req.query.offset || 0), 0);
+    if (churchId && !isUuid(churchId)) return res.status(400).json({ error: "Invalid church id.", code: "invalid_church_id" });
+    if ((!targetType || !targetId) && !churchId) {
+      return res.status(400).json({ error: "Provide targetType and targetId, or churchId.", code: "note_target_required" });
+    }
+
+    const where = [];
+    const params = [];
+    let idx = 1;
+    if (targetType && targetId) {
+      where.push(`n.target_type = $${idx}`);
+      params.push(targetType);
+      idx++;
+      where.push(`n.target_id = $${idx}`);
+      params.push(targetId);
+      idx++;
+    }
+    if (churchId) {
+      where.push(`n.church_id = $${idx}::uuid`);
+      params.push(churchId);
+      idx++;
+    }
+
+    const rows = await db.manyOrNone(
+      `
+        select
+          n.id,
+          n.target_type as "targetType",
+          n.target_id as "targetId",
+          n.church_id as "churchId",
+          c.name as "churchName",
+          n.author_email as "authorEmail",
+          n.body,
+          n.created_at as "createdAt"
+        from support_notes n
+        left join churches c on c.id = n.church_id
+        where ${where.join(" and ")}
+        order by n.created_at desc
+        limit $${idx} offset $${idx + 1}
+      `,
+      [...params, limit, offset]
+    );
+    return res.json({ notes: rows.map(serializeSupportNote), meta: { limit, offset, returned: rows.length } });
+  } catch (err) {
+    console.error("[super/notes] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/notes", requireSuperAdmin, async (req, res) => {
+  try {
+    const targetType = normalize(req.body?.targetType).toLowerCase();
+    const targetId = normalize(req.body?.targetId);
+    const churchId = normalize(req.body?.churchId);
+    const body = normalize(req.body?.body);
+    if (!targetType || !targetId) return res.status(400).json({ error: "Note target is required.", code: "note_target_required" });
+    if (!body) return res.status(400).json({ error: "Note body is required.", code: "note_body_required" });
+    if (churchId && !isUuid(churchId)) return res.status(400).json({ error: "Invalid church id.", code: "invalid_church_id" });
+
+    const row = await db.one(
+      `
+        insert into support_notes (
+          target_type,
+          target_id,
+          church_id,
+          author_email,
+          body
+        )
+        values ($1,$2,$3::uuid,$4,$5)
+        returning
+          id,
+          target_type as "targetType",
+          target_id as "targetId",
+          church_id as "churchId",
+          null as "churchName",
+          author_email as "authorEmail",
+          body,
+          created_at as "createdAt"
+      `,
+      [targetType, targetId, churchId || null, superAdminEmail(req), body]
+    );
+    await recordSuperAudit(req, {
+      action: "support_note.create",
+      targetType,
+      targetId,
+      churchId: row.churchId,
+      metadata: { noteId: row.id },
+    });
+    return res.status(201).json({ ok: true, note: serializeSupportNote(row) });
+  } catch (err) {
+    console.error("[super/notes] create error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/search/donors", requireSuperAdmin, async (req, res) => {
+  try {
+    const search = normalize(req.query.q || req.query.search);
+    if (search.length < 2) {
+      return res.status(400).json({ error: "Search term must be at least 2 characters.", code: "search_too_short" });
+    }
+    const limit = Math.min(Math.max(Number(req.query.limit || 25), 1), 100);
+    const offset = Math.max(Number(req.query.offset || 0), 0);
+    const term = `%${search}%`;
+    const rows = await db.manyOrNone(
+      `
+        select
+          m.id,
+          m.church_id as "churchId",
+          c.name as "churchName",
+          m.full_name as "fullName",
+          m.phone,
+          m.email,
+          m.role,
+          max(t.created_at) as "lastGiftAt",
+          count(t.id)::int as "transactionCount",
+          coalesce(sum(case when ${TX_STATUS_EXPR} in ('PAID','CONFIRMED','COMPLETED','RECORDED') then coalesce(t.amount, 0) else 0 end), 0)::numeric(12,2) as "lifetimeGiving"
+        from members m
+        join churches c on c.id = m.church_id
+        left join payment_intents pi on pi.church_id = m.church_id
+          and (
+            pi.on_behalf_of_member_id = m.id
+            or (m.email is not null and lower(coalesce(pi.payer_email, '')) = lower(m.email))
+            or (m.phone is not null and coalesce(pi.payer_phone, pi.member_phone, '') = m.phone)
+          )
+        left join transactions t on t.payment_intent_id = pi.id
+        left join funds f on f.id = t.fund_id
+        where m.full_name ilike $1
+           or coalesce(m.email, '') ilike $1
+           or coalesce(m.phone, '') ilike $1
+           or c.name ilike $1
+        group by m.id, m.church_id, c.name, m.full_name, m.phone, m.email, m.role
+        order by "lifetimeGiving" desc, m.full_name asc
+        limit $2 offset $3
+      `,
+      [term, limit, offset]
+    );
+    return res.json({
+      donors: rows.map((row) => ({
+        id: row.id,
+        churchId: row.churchId,
+        churchName: row.churchName,
+        fullName: row.fullName,
+        phone: row.phone || null,
+        email: row.email || null,
+        role: row.role || null,
+        lastGiftAt: row.lastGiftAt || null,
+        transactionCount: Number(row.transactionCount || 0),
+        lifetimeGiving: Number(row.lifetimeGiving || 0),
+      })),
+      meta: { limit, offset, returned: rows.length },
+    });
+  } catch (err) {
+    console.error("[super/search/donors] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/search/transactions", requireSuperAdmin, async (req, res) => {
+  try {
+    const search = normalize(req.query.q || req.query.search);
+    if (search.length < 2) {
+      return res.status(400).json({ error: "Search term must be at least 2 characters.", code: "search_too_short" });
+    }
+    const limit = Math.min(Math.max(Number(req.query.limit || 25), 1), 100);
+    const offset = Math.max(Number(req.query.offset || 0), 0);
+    const { where, params: filterParams, nextParamIndex } = buildTransactionFilter({
+      churchId: null,
+      fundId: null,
+      provider: null,
+      status: null,
+      source: null,
+      search,
+      from: null,
+      to: null,
+    });
+    const rows = await db.manyOrNone(
+      `
+        select
+          t.id,
+          t.reference,
+          t.amount,
+          coalesce(t.amount_gross, t.amount)::numeric(12,2) as "amountGross",
+          t.channel,
+          t.provider,
+          t.provider_payment_id as "providerPaymentId",
+          ${TX_STATUS_EXPR} as status,
+          ${TX_REFUND_JSON_SQL} as refund,
+          ${TX_REFUND_JSON_SQL}->>'status' as "refundStatus",
+          pi.m_payment_id as "paymentReference",
+          pi.provider_intent_ref as "providerIntentRef",
+          t.created_at as "createdAt",
+          c.id as "churchId",
+          c.name as "churchName",
+          f.id as "fundId",
+          ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
+          coalesce(pi.payer_name, pi.member_name) as "memberName",
+          case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_phone, pi.member_phone) end as "memberPhone",
+          case when lower(coalesce(pi.payer_type, t.payer_type, '')) in ('anonymous', 'unattributed') then null else coalesce(pi.payer_email, null) end as "memberEmail"
+        from transactions t
+        join churches c on c.id = t.church_id
+        join funds f on f.id = t.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where ${where.join(" and ")}
+        order by t.created_at desc
+        limit $${nextParamIndex} offset $${nextParamIndex + 1}
+      `,
+      [...filterParams, limit, offset]
+    );
+    return res.json({ transactions: rows, meta: { limit, offset, returned: rows.length } });
+  } catch (err) {
+    console.error("[super/search/transactions] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/transactions/export", requireSuperAdmin, async (req, res) => {
   try {
     const churchId = typeof req.query.churchId === "string" && req.query.churchId.trim() ? req.query.churchId.trim() : null;
@@ -7465,6 +8163,629 @@ router.get("/funds", requireSuperAdmin, async (req, res) => {
   } catch (err) {
     console.error("[super/funds] list error", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+function normalizeFormOrganizerStatus(value, fallback = "REQUESTED") {
+  const status = normalize(value).toUpperCase().replace(/[^A-Z_]/g, "_");
+  if (["REQUESTED", "APPROVED", "PAUSED", "REJECTED"].includes(status)) return status;
+  return fallback;
+}
+
+function normalizeFormOrganizerRiskLevel(value, fallback = "MEDIUM") {
+  const risk = normalize(value).toUpperCase().replace(/[^A-Z_]/g, "_");
+  if (["LOW", "MEDIUM", "HIGH", "CRITICAL"].includes(risk)) return risk;
+  return fallback;
+}
+
+function normalizeFormOrganizerPayoutStatus(value, fallback = "REVIEW_REQUIRED") {
+  const status = normalize(value).toUpperCase().replace(/[^A-Z_]/g, "_");
+  if (["REVIEW_REQUIRED", "READY", "PAUSED", "REJECTED"].includes(status)) return status;
+  return fallback;
+}
+
+function payoutStatusForFormOrganizerStatus(status, fallback = "REVIEW_REQUIRED") {
+  const nextStatus = normalizeFormOrganizerStatus(status, "");
+  if (nextStatus === "APPROVED") return "READY";
+  if (nextStatus === "PAUSED") return "PAUSED";
+  if (nextStatus === "REJECTED") return "REJECTED";
+  if (nextStatus === "REQUESTED") return "REVIEW_REQUIRED";
+  return normalizeFormOrganizerPayoutStatus(fallback, "REVIEW_REQUIRED");
+}
+
+function normalizeFormOrganizerControls(value, fallback = []) {
+  const raw = Array.isArray(value)
+    ? value
+    : normalize(value)
+        .split(/[\n,]+/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+  const source = raw.length ? raw : Array.isArray(fallback) ? fallback : [];
+  const seen = new Set();
+  const controls = [];
+  source.forEach((item) => {
+    const text = normalize(item).slice(0, 180);
+    if (!text) return;
+    const key = text.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    controls.push(text);
+  });
+  return controls.slice(0, 12);
+}
+
+function formOrganizerBadgeClass(status) {
+  const value = normalize(status).toUpperCase();
+  if (value === "APPROVED" || value === "READY" || value === "LOW") return "active";
+  if (value === "REQUESTED" || value === "REVIEW_REQUIRED" || value === "MEDIUM") return "pending";
+  if (value === "PAUSED" || value === "HIGH") return "inactive";
+  return "failed";
+}
+
+function mapSuperFormOrganizer(row) {
+  const metadata = row?.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata) ? row.metadata : {};
+  return {
+    id: row?.id || "",
+    slug: row?.slug || "",
+    name: row?.name || "",
+    organizationType: row?.organizationType || "MINISTRY",
+    status: normalizeFormOrganizerStatus(row?.status, "REQUESTED"),
+    statusClass: formOrganizerBadgeClass(row?.status),
+    payoutStatus: normalizeFormOrganizerPayoutStatus(row?.payoutStatus, "REVIEW_REQUIRED"),
+    payoutStatusClass: formOrganizerBadgeClass(row?.payoutStatus),
+    riskLevel: normalizeFormOrganizerRiskLevel(row?.riskLevel, "MEDIUM"),
+    riskClass: formOrganizerBadgeClass(row?.riskLevel),
+    contactName: row?.contactName || "",
+    contactEmail: row?.contactEmail || "",
+    contactPhone: row?.contactPhone || "",
+    country: row?.country || "South Africa",
+    city: row?.city || "",
+    bankName: row?.bankName || "",
+    bankAccountName: row?.bankAccountName || "",
+    bankAccountLast4: row?.bankAccountLast4 || "",
+    verificationNotes: row?.verificationNotes || "",
+    requiredControls: Array.isArray(row?.requiredControls) ? row.requiredControls : [],
+    metadata,
+    formCount: Number(row?.formCount || 0),
+    submissionCount: Number(row?.submissionCount || 0),
+    paymentReviewCount: Number(row?.paymentReviewCount || 0),
+    lastFormTitle: row?.lastFormTitle || "",
+    lastFormSlug: row?.lastFormSlug || "",
+    lastFormUpdatedAt: row?.lastFormUpdatedAt || null,
+    publicUrl: row?.slug ? `${normalizeApiBaseUrl()}/forms/o/${encodeURIComponent(row.slug)}` : "",
+    approvedAt: row?.approvedAt || null,
+    reviewedBy: row?.reviewedBy || "",
+    reviewedAt: row?.reviewedAt || null,
+    createdAt: row?.createdAt || null,
+    updatedAt: row?.updatedAt || null,
+  };
+}
+
+router.get("/form-organizers", requireSuperAdmin, async (req, res) => {
+  try {
+    const hasOrganizers = await hasTable("churpay_form_organizers").catch(() => false);
+    if (!hasOrganizers) return res.json({ organizers: [], meta: { count: 0, returned: 0 } });
+
+    const status = normalizeFormOrganizerStatus(req.query.status, "");
+    const search = normalize(req.query.search);
+    const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 300);
+    const offset = Math.max(Number(req.query.offset || 0), 0);
+    const where = ["1=1"];
+    const params = [];
+    let idx = 1;
+
+    if (status) {
+      where.push(`upper(coalesce(o.status, 'REQUESTED')) = $${idx++}`);
+      params.push(status);
+    }
+    if (search) {
+      where.push(`(
+        o.name ilike $${idx}
+        or o.slug ilike $${idx}
+        or o.contact_name ilike $${idx}
+        or o.contact_email ilike $${idx}
+        or o.contact_phone ilike $${idx}
+      )`);
+      params.push(`%${search}%`);
+      idx += 1;
+    }
+
+    const countRow = await db.one(
+      `
+      select count(*)::int as count
+      from churpay_form_organizers o
+      where ${where.join(" and ")}
+      `,
+      params
+    );
+
+    const rows = await db.manyOrNone(
+      `
+      with form_counts as (
+        select organizer_id, count(*)::int as form_count, max(updated_at) as last_form_updated_at
+        from churpay_forms
+        where owner_type = 'ORGANIZER'
+        group by organizer_id
+      ),
+      submission_counts as (
+        select
+          f.organizer_id,
+          count(s.id)::int as submission_count,
+          count(s.id) filter (
+            where s.status = 'PAYMENT_REVIEW'
+               or s.payment_status in ('PENDING', 'PROOF_UPLOADED')
+          )::int as payment_review_count
+        from churpay_forms f
+        left join churpay_form_submissions s on s.form_id = f.id
+        where f.owner_type = 'ORGANIZER'
+        group by f.organizer_id
+      ),
+      latest_forms as (
+        select distinct on (organizer_id)
+          organizer_id,
+          title as last_form_title,
+          slug as last_form_slug,
+          updated_at as last_form_updated_at
+        from churpay_forms
+        where owner_type = 'ORGANIZER'
+        order by organizer_id, updated_at desc nulls last, created_at desc
+      )
+      select
+        o.id,
+        o.slug,
+        o.name,
+        o.organization_type as "organizationType",
+        o.contact_name as "contactName",
+        o.contact_email as "contactEmail",
+        o.contact_phone as "contactPhone",
+        o.country,
+        o.city,
+        upper(coalesce(o.status, 'REQUESTED')) as status,
+        coalesce(o.bank_name, '') as "bankName",
+        coalesce(o.bank_account_name, '') as "bankAccountName",
+        coalesce(o.bank_account_last4, '') as "bankAccountLast4",
+        coalesce(o.verification_notes, '') as "verificationNotes",
+        coalesce(o.risk_level, 'MEDIUM') as "riskLevel",
+        coalesce(o.payout_status, 'REVIEW_REQUIRED') as "payoutStatus",
+        coalesce(o.review_required_controls, '[]'::jsonb) as "requiredControls",
+        coalesce(o.metadata, '{}'::jsonb) as metadata,
+        coalesce(fc.form_count, 0)::int as "formCount",
+        coalesce(sc.submission_count, 0)::int as "submissionCount",
+        coalesce(sc.payment_review_count, 0)::int as "paymentReviewCount",
+        lf.last_form_title as "lastFormTitle",
+        lf.last_form_slug as "lastFormSlug",
+        coalesce(lf.last_form_updated_at, fc.last_form_updated_at) as "lastFormUpdatedAt",
+        o.approved_at as "approvedAt",
+        o.reviewed_by as "reviewedBy",
+        o.reviewed_at as "reviewedAt",
+        o.created_at as "createdAt",
+        o.updated_at as "updatedAt"
+      from churpay_form_organizers o
+      left join form_counts fc on fc.organizer_id = o.id
+      left join submission_counts sc on sc.organizer_id = o.id
+      left join latest_forms lf on lf.organizer_id = o.id
+      where ${where.join(" and ")}
+      order by
+        case upper(coalesce(o.status, 'REQUESTED'))
+          when 'REQUESTED' then 0
+          when 'PAUSED' then 1
+          when 'APPROVED' then 2
+          else 3
+        end,
+        case coalesce(o.risk_level, 'MEDIUM')
+          when 'CRITICAL' then 0
+          when 'HIGH' then 1
+          when 'MEDIUM' then 2
+          else 3
+        end,
+        coalesce(o.reviewed_at, o.updated_at, o.created_at) desc
+      limit $${idx} offset $${idx + 1}
+      `,
+      [...params, limit, offset]
+    );
+
+    return res.json({
+      organizers: rows.map(mapSuperFormOrganizer),
+      meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Forms organizer review is not ready yet. Run migrations and retry." });
+    }
+    console.error("[super/form-organizers] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/form-organizers/:organizerId", requireSuperAdmin, async (req, res) => {
+  try {
+    const organizerId = normalize(req.params.organizerId);
+    if (!isUuid(organizerId)) return res.status(400).json({ error: "Organizer ID must be a valid UUID" });
+
+    const organizerRow = await db.oneOrNone(
+      `
+      with form_counts as (
+        select organizer_id, count(*)::int as form_count, max(updated_at) as last_form_updated_at
+        from churpay_forms
+        where owner_type = 'ORGANIZER'
+        group by organizer_id
+      ),
+      submission_counts as (
+        select
+          f.organizer_id,
+          count(s.id)::int as submission_count,
+          count(s.id) filter (
+            where s.status = 'PAYMENT_REVIEW'
+               or s.payment_status in ('PENDING', 'PROOF_UPLOADED')
+          )::int as payment_review_count
+        from churpay_forms f
+        left join churpay_form_submissions s on s.form_id = f.id
+        where f.owner_type = 'ORGANIZER'
+        group by f.organizer_id
+      ),
+      latest_forms as (
+        select distinct on (organizer_id)
+          organizer_id,
+          title as last_form_title,
+          slug as last_form_slug,
+          updated_at as last_form_updated_at
+        from churpay_forms
+        where owner_type = 'ORGANIZER'
+        order by organizer_id, updated_at desc nulls last, created_at desc
+      )
+      select
+        o.id,
+        o.slug,
+        o.name,
+        o.organization_type as "organizationType",
+        o.contact_name as "contactName",
+        o.contact_email as "contactEmail",
+        o.contact_phone as "contactPhone",
+        o.country,
+        o.city,
+        upper(coalesce(o.status, 'REQUESTED')) as status,
+        coalesce(o.bank_name, '') as "bankName",
+        coalesce(o.bank_account_name, '') as "bankAccountName",
+        coalesce(o.bank_account_last4, '') as "bankAccountLast4",
+        coalesce(o.verification_notes, '') as "verificationNotes",
+        coalesce(o.risk_level, 'MEDIUM') as "riskLevel",
+        coalesce(o.payout_status, 'REVIEW_REQUIRED') as "payoutStatus",
+        coalesce(o.review_required_controls, '[]'::jsonb) as "requiredControls",
+        coalesce(o.metadata, '{}'::jsonb) as metadata,
+        coalesce(fc.form_count, 0)::int as "formCount",
+        coalesce(sc.submission_count, 0)::int as "submissionCount",
+        coalesce(sc.payment_review_count, 0)::int as "paymentReviewCount",
+        lf.last_form_title as "lastFormTitle",
+        lf.last_form_slug as "lastFormSlug",
+        coalesce(lf.last_form_updated_at, fc.last_form_updated_at) as "lastFormUpdatedAt",
+        o.approved_at as "approvedAt",
+        o.reviewed_by as "reviewedBy",
+        o.reviewed_at as "reviewedAt",
+        o.created_at as "createdAt",
+        o.updated_at as "updatedAt"
+      from churpay_form_organizers o
+      left join form_counts fc on fc.organizer_id = o.id
+      left join submission_counts sc on sc.organizer_id = o.id
+      left join latest_forms lf on lf.organizer_id = o.id
+      where o.id = $1
+      limit 1
+      `,
+      [organizerId]
+    );
+    if (!organizerRow) return res.status(404).json({ error: "Organizer not found" });
+
+    const forms = await db.manyOrNone(
+      `
+      select
+        f.id,
+        f.slug,
+        f.title,
+        f.description,
+        f.form_type as "formType",
+        f.status,
+        f.visibility,
+        f.currency,
+        coalesce(f.amount, 0)::numeric as amount,
+        coalesce(f.deposit_percent, 0)::numeric as "depositPercent",
+        f.payment_mode as "paymentMode",
+        f.require_payment_proof as "requirePaymentProof",
+        coalesce(f.settings, '{}'::jsonb) as settings,
+        count(s.id)::int as "submissionCount",
+        count(s.id) filter (
+          where s.status = 'PAYMENT_REVIEW'
+             or s.payment_status in ('PENDING', 'PROOF_UPLOADED')
+        )::int as "paymentReviewCount",
+        f.created_at as "createdAt",
+        f.updated_at as "updatedAt"
+      from churpay_forms f
+      left join churpay_form_submissions s on s.form_id = f.id
+      where f.organizer_id = $1
+        and f.owner_type = 'ORGANIZER'
+      group by f.id
+      order by f.updated_at desc nulls last, f.created_at desc
+      limit 50
+      `,
+      [organizerId]
+    );
+
+    const submissions = await db.manyOrNone(
+      `
+      select
+        s.id,
+        s.form_id as "formId",
+        f.title as "formTitle",
+        s.full_name as "fullName",
+        s.email,
+        s.phone,
+        s.status,
+        s.currency,
+        coalesce(s.amount, 0)::numeric as amount,
+        s.payment_status as "paymentStatus",
+        s.payment_method as "paymentMethod",
+        s.proof_file_name as "proofFileName",
+        s.review_note as "reviewNote",
+        s.receipt_reference as "receiptReference",
+        s.created_at as "createdAt",
+        s.reviewed_at as "reviewedAt",
+        s.confirmed_at as "confirmedAt"
+      from churpay_form_submissions s
+      join churpay_forms f on f.id = s.form_id
+      where f.organizer_id = $1
+        and f.owner_type = 'ORGANIZER'
+      order by s.created_at desc
+      limit 50
+      `,
+      [organizerId]
+    );
+
+    const hasAudit = await hasTable("churpay_form_organizer_audit_logs").catch(() => false);
+    const auditLogs = hasAudit
+      ? await db.manyOrNone(
+          `
+          select
+            id,
+            action,
+            from_status as "fromStatus",
+            to_status as "toStatus",
+            actor_email as "actorEmail",
+            note,
+            before_data as "beforeData",
+            after_data as "afterData",
+            created_at as "createdAt"
+          from churpay_form_organizer_audit_logs
+          where organizer_id = $1
+          order by created_at desc
+          limit 50
+          `,
+          [organizerId]
+        )
+      : [];
+
+    return res.json({
+      organizer: mapSuperFormOrganizer(organizerRow),
+      forms: forms.map((row) => ({
+        ...row,
+        amount: Number(row.amount || 0),
+        depositPercent: Number(row.depositPercent || 0),
+        submissionCount: Number(row.submissionCount || 0),
+        paymentReviewCount: Number(row.paymentReviewCount || 0),
+      })),
+      submissions: submissions.map((row) => ({
+        ...row,
+        amount: Number(row.amount || 0),
+      })),
+      auditLogs,
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Forms organizer review is not ready yet. Run migrations and retry." });
+    }
+    console.error("[super/form-organizers] detail error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/form-organizers/:organizerId", requireSuperOwner, async (req, res) => {
+  try {
+    const organizerId = normalize(req.params.organizerId);
+    if (!isUuid(organizerId)) return res.status(400).json({ error: "Organizer ID must be a valid UUID" });
+
+    const existing = await db.oneOrNone(
+      `
+      select
+        id,
+        slug,
+        name,
+        organization_type as "organizationType",
+        contact_name as "contactName",
+        contact_email as "contactEmail",
+        contact_phone as "contactPhone",
+        country,
+        city,
+        upper(coalesce(status, 'REQUESTED')) as status,
+        coalesce(bank_name, '') as "bankName",
+        coalesce(bank_account_name, '') as "bankAccountName",
+        coalesce(bank_account_last4, '') as "bankAccountLast4",
+        coalesce(verification_notes, '') as "verificationNotes",
+        coalesce(risk_level, 'MEDIUM') as "riskLevel",
+        coalesce(payout_status, 'REVIEW_REQUIRED') as "payoutStatus",
+        coalesce(review_required_controls, '[]'::jsonb) as "requiredControls",
+        coalesce(metadata, '{}'::jsonb) as metadata
+      from churpay_form_organizers
+      where id = $1
+      limit 1
+      `,
+      [organizerId]
+    );
+    if (!existing) return res.status(404).json({ error: "Organizer not found" });
+
+    const body = req.body || {};
+    const hasStatus = Object.prototype.hasOwnProperty.call(body, "status");
+    const hasRisk = Object.prototype.hasOwnProperty.call(body, "riskLevel");
+    const hasPayout = Object.prototype.hasOwnProperty.call(body, "payoutStatus");
+    const hasControls = Object.prototype.hasOwnProperty.call(body, "requiredControls");
+    const nextStatus = hasStatus
+      ? normalizeFormOrganizerStatus(body.status, existing.status)
+      : normalizeFormOrganizerStatus(existing.status, "REQUESTED");
+    const nextRiskLevel = hasRisk
+      ? normalizeFormOrganizerRiskLevel(body.riskLevel, existing.riskLevel)
+      : normalizeFormOrganizerRiskLevel(existing.riskLevel, "MEDIUM");
+    const nextPayoutStatus = hasPayout
+      ? normalizeFormOrganizerPayoutStatus(body.payoutStatus, existing.payoutStatus)
+      : hasStatus
+        ? payoutStatusForFormOrganizerStatus(nextStatus, existing.payoutStatus)
+        : normalizeFormOrganizerPayoutStatus(existing.payoutStatus, "REVIEW_REQUIRED");
+    const verificationNotes = Object.prototype.hasOwnProperty.call(body, "verificationNotes")
+      ? normalize(body.verificationNotes).slice(0, 2000)
+      : existing.verificationNotes || "";
+    const bankName = Object.prototype.hasOwnProperty.call(body, "bankName")
+      ? normalize(body.bankName).slice(0, 120)
+      : existing.bankName || "";
+    const bankAccountName = Object.prototype.hasOwnProperty.call(body, "bankAccountName")
+      ? normalize(body.bankAccountName).slice(0, 160)
+      : existing.bankAccountName || "";
+    const bankAccountLast4 = Object.prototype.hasOwnProperty.call(body, "bankAccountLast4")
+      ? normalize(body.bankAccountLast4).replace(/\D+/g, "").slice(-4)
+      : existing.bankAccountLast4 || "";
+    const requiredControls = hasControls
+      ? normalizeFormOrganizerControls(body.requiredControls, existing.requiredControls)
+      : normalizeFormOrganizerControls(existing.requiredControls || []);
+    const reviewNote = normalize(body.note || body.reviewNote || verificationNotes).slice(0, 1000);
+    const action = normalize(body.action || `organizer_${nextStatus.toLowerCase()}`).slice(0, 80);
+
+    if (nextStatus === "APPROVED" && !verificationNotes) {
+      return res.status(400).json({ error: "Add verification notes before approving this organizer." });
+    }
+
+    const updated = await db.tx(async (t) => {
+      const row = await t.one(
+        `
+        update churpay_form_organizers
+        set
+          status = $2,
+          risk_level = $3,
+          payout_status = $4,
+          bank_name = nullif($5, ''),
+          bank_account_name = nullif($6, ''),
+          bank_account_last4 = nullif($7, ''),
+          verification_notes = nullif($8, ''),
+          review_required_controls = $9::jsonb,
+          reviewed_by = $10,
+          reviewed_at = now(),
+          approved_at = case
+            when $2 = 'APPROVED' then coalesce(approved_at, now())
+            when $2 = 'REJECTED' then null
+            else approved_at
+          end,
+          updated_at = now()
+        where id = $1
+        returning
+          id,
+          slug,
+          name,
+          organization_type as "organizationType",
+          contact_name as "contactName",
+          contact_email as "contactEmail",
+          contact_phone as "contactPhone",
+          country,
+          city,
+          upper(coalesce(status, 'REQUESTED')) as status,
+          coalesce(bank_name, '') as "bankName",
+          coalesce(bank_account_name, '') as "bankAccountName",
+          coalesce(bank_account_last4, '') as "bankAccountLast4",
+          coalesce(verification_notes, '') as "verificationNotes",
+          coalesce(risk_level, 'MEDIUM') as "riskLevel",
+          coalesce(payout_status, 'REVIEW_REQUIRED') as "payoutStatus",
+          coalesce(review_required_controls, '[]'::jsonb) as "requiredControls",
+          coalesce(metadata, '{}'::jsonb) as metadata,
+          0::int as "formCount",
+          0::int as "submissionCount",
+          0::int as "paymentReviewCount",
+          null::text as "lastFormTitle",
+          null::text as "lastFormSlug",
+          null::timestamptz as "lastFormUpdatedAt",
+          approved_at as "approvedAt",
+          reviewed_by as "reviewedBy",
+          reviewed_at as "reviewedAt",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [
+          organizerId,
+          nextStatus,
+          nextRiskLevel,
+          nextPayoutStatus,
+          bankName,
+          bankAccountName,
+          bankAccountLast4,
+          verificationNotes,
+          JSON.stringify(requiredControls),
+          superAdminEmail(req),
+        ]
+      );
+
+      await t.none(
+        `
+        insert into churpay_form_organizer_audit_logs (
+          organizer_id,
+          action,
+          from_status,
+          to_status,
+          actor_email,
+          note,
+          before_data,
+          after_data
+        ) values (
+          $1,$2,$3,$4,$5,nullif($6,''),$7::jsonb,$8::jsonb
+        )
+        `,
+        [
+          organizerId,
+          action,
+          existing.status,
+          nextStatus,
+          superAdminEmail(req),
+          reviewNote,
+          JSON.stringify(existing),
+          JSON.stringify({
+            status: nextStatus,
+            riskLevel: nextRiskLevel,
+            payoutStatus: nextPayoutStatus,
+            bankName,
+            bankAccountName,
+            bankAccountLast4,
+            verificationNotes,
+            requiredControls,
+          }),
+        ]
+      );
+      return row;
+    });
+
+    await recordSuperAudit(req, {
+      action: "form_organizer.review",
+      targetType: "form_organizer",
+      targetId: organizerId,
+      metadata: {
+        action,
+        fromStatus: existing.status,
+        toStatus: nextStatus,
+        payoutStatus: nextPayoutStatus,
+        riskLevel: nextRiskLevel,
+        organizer: existing.name || existing.slug || organizerId,
+      },
+    });
+
+    return res.json({
+      organizer: mapSuperFormOrganizer(updated),
+      message: "Organizer review updated.",
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Forms organizer review is not ready yet. Run migrations and retry." });
+    }
+    console.error("[super/form-organizers] update error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 

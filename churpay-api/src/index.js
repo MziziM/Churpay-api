@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import path from "path";
+import { readFile } from "node:fs/promises";
 import cors from "cors";
 import compression from "compression";
 import jwt from "jsonwebtoken";
@@ -470,6 +471,500 @@ if (exposeRouteInspector) {
 // NOTE: express.static ignores dotfiles by default, so serve `.well-known/*` explicitly.
 const WELL_KNOWN_DIR = path.join(process.cwd(), "public", ".well-known");
 const PUBLIC_DIR = path.join(process.cwd(), "public");
+const GIVE_PAGE_PATH = path.join(PUBLIC_DIR, "give.html");
+const EVENT_REGISTER_PAGE_PATH = path.join(PUBLIC_DIR, "event-register.html");
+const FORMS_PAGE_PATH = path.join(PUBLIC_DIR, "forms.html");
+const DEFAULT_SHARE_IMAGE_PATH = "/assets/brand/churpay-portal-splash-1024x500.png?v=20260514portalbrand1";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const JOB_EMPLOYMENT_TYPE_LABELS = {
+  FULL_TIME: "Full-time",
+  PART_TIME: "Part-time",
+  CONTRACT: "Contract",
+  INTERNSHIP: "Internship",
+  VOLUNTEER: "Volunteer",
+};
+
+function normalizeMetaText(value) {
+  return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+}
+
+function truncateMetaText(value, maxLength = 220) {
+  const text = normalizeMetaText(value);
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, Math.max(0, maxLength - 3)).trim()}...`;
+}
+
+function formatMetaDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-ZA", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function formatMetaMoney(value) {
+  const amount = Number(value || 0);
+  if (!Number.isFinite(amount) || amount <= 0) return "";
+  return `R${amount.toFixed(2)}`;
+}
+
+function formatJobEmploymentType(value) {
+  const key = normalizeMetaText(value).toUpperCase();
+  return JOB_EMPLOYMENT_TYPE_LABELS[key] || key.replaceAll("_", " ");
+}
+
+function escapeHtml(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function escapeRegExp(value) {
+  return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizePublicWebBaseUrl() {
+  const base = String(process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com").trim();
+  return base.replace(/\/+$/, "");
+}
+
+function normalizePublicApiBaseUrl() {
+  const explicit = String(process.env.PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "").trim();
+  const publicBase = String(process.env.PUBLIC_BASE_URL || "").trim();
+  const fallback = /\/\/api\./i.test(publicBase) ? publicBase : "https://api.churpay.com";
+  const base = explicit || fallback;
+  return base.replace(/\/+$/, "");
+}
+
+function absolutePublicUrl(pathOrUrl, baseUrl = normalizePublicApiBaseUrl()) {
+  const raw = String(pathOrUrl || "").trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (/^\/\//.test(raw)) return `https:${raw}`;
+  if (raw.startsWith("/")) return `${baseUrl}${raw}`;
+  return `${baseUrl}/${raw.replace(/^\/+/, "")}`;
+}
+
+function buildPublicRequestUrl(req) {
+  const base = normalizePublicWebBaseUrl();
+  const pathWithQuery = String(req.originalUrl || req.url || "/give");
+  return `${base}${pathWithQuery.startsWith("/") ? pathWithQuery : `/${pathWithQuery}`}`;
+}
+
+function isPublicImageUrl(value) {
+  return /^https?:\/\//i.test(String(value || "").trim()) || String(value || "").trim().startsWith("/");
+}
+
+function isDataImageUrl(value) {
+  return /^data:image\/(?:png|jpe?g|webp);base64,/i.test(String(value || "").trim());
+}
+
+function coerceImageUrls(value) {
+  if (Array.isArray(value)) return value;
+  if (!value) return [];
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  }
+  return [];
+}
+
+function resolveGiveMetaImage(project) {
+  if (project?.coverImageIsData && project?.id) {
+    return absolutePublicUrl(`/api/public/projects/${encodeURIComponent(project.id)}/cover-image`);
+  }
+
+  const candidates = [project?.coverImageUrl, ...coerceImageUrls(project?.imageUrls)];
+  for (const candidate of candidates) {
+    const url = String(candidate || "").trim();
+    if (!url) continue;
+    if (isPublicImageUrl(url)) return absolutePublicUrl(url);
+    if (isDataImageUrl(url) && project?.id) {
+      return absolutePublicUrl(`/api/public/projects/${encodeURIComponent(project.id)}/cover-image`);
+    }
+  }
+  return absolutePublicUrl(DEFAULT_SHARE_IMAGE_PATH);
+}
+
+function resolveEventMetaImage(event) {
+  if (event?.posterDataIsData && event?.id) {
+    return absolutePublicUrl(`/api/public/church-life/events/${encodeURIComponent(event.id)}/poster-image`);
+  }
+
+  const candidates = [event?.posterUrl, event?.posterDataUrl];
+  for (const candidate of candidates) {
+    const url = String(candidate || "").trim();
+    if (!url) continue;
+    if (isPublicImageUrl(url)) return absolutePublicUrl(url);
+    if (isDataImageUrl(url) && event?.id) {
+      return absolutePublicUrl(`/api/public/church-life/events/${encodeURIComponent(event.id)}/poster-image`);
+    }
+  }
+  return absolutePublicUrl(DEFAULT_SHARE_IMAGE_PATH);
+}
+
+function buildGiveMetaTags(meta) {
+  const title = truncateMetaText(meta?.title || "Give with Churpay", 110);
+  const description = truncateMetaText(meta?.description || "Secure church giving powered by Churpay", 220);
+  const url = meta?.url || normalizePublicWebBaseUrl();
+  const image = meta?.image || absolutePublicUrl(DEFAULT_SHARE_IMAGE_PATH);
+  const imageAlt = truncateMetaText(meta?.imageAlt || title, 120);
+
+  return [
+    `<title>${escapeHtml(title)}</title>`,
+    `<meta name="description" content="${escapeHtml(description)}" />`,
+    `<meta property="og:title" content="${escapeHtml(title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(description)}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:url" content="${escapeHtml(url)}" />`,
+    `<meta property="og:image" content="${escapeHtml(image)}" />`,
+    `<meta property="og:image:secure_url" content="${escapeHtml(image)}" />`,
+    `<meta property="og:image:alt" content="${escapeHtml(imageAlt)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+    `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
+  ].join("\n  ");
+}
+
+function injectGivePageMeta(html, meta) {
+  let nextHtml = String(html || "");
+  nextHtml = nextHtml.replace(/\s*<title>[\s\S]*?<\/title>/i, "");
+
+  const metaNames = ["description", "twitter:card", "twitter:title", "twitter:description", "twitter:image"];
+  const metaProperties = [
+    "og:title",
+    "og:description",
+    "og:type",
+    "og:url",
+    "og:image",
+    "og:image:secure_url",
+    "og:image:alt",
+  ];
+
+  for (const name of metaNames) {
+    nextHtml = nextHtml.replace(
+      new RegExp(`\\s*<meta\\s+[^>]*name=["']${escapeRegExp(name)}["'][^>]*>`, "gi"),
+      ""
+    );
+  }
+  for (const property of metaProperties) {
+    nextHtml = nextHtml.replace(
+      new RegExp(`\\s*<meta\\s+[^>]*property=["']${escapeRegExp(property)}["'][^>]*>`, "gi"),
+      ""
+    );
+  }
+
+  return nextHtml.replace(/<\/head>/i, `\n  ${buildGiveMetaTags(meta)}\n</head>`);
+}
+
+async function loadGivePageHtml() {
+  return readFile(GIVE_PAGE_PATH, "utf8");
+}
+
+async function loadEventRegisterPageHtml() {
+  return readFile(EVENT_REGISTER_PAGE_PATH, "utf8");
+}
+
+async function loadGivePageMeta(req) {
+  const joinCode = normalizeMetaText(req.params?.joinCode).toUpperCase();
+  const fundCode = normalizeMetaText(req.query?.fund).toLowerCase();
+  const projectKey = normalizeMetaText(req.query?.project).toLowerCase();
+  const url = buildPublicRequestUrl(req);
+  const defaultMeta = {
+    title: "Give with Churpay",
+    description: "Secure church giving powered by Churpay",
+    image: absolutePublicUrl(DEFAULT_SHARE_IMAGE_PATH),
+    imageAlt: "Churpay",
+    url,
+  };
+
+  if (!joinCode || ["launch", "app", "home"].includes(joinCode.toLowerCase())) return defaultMeta;
+
+  const church = await db.oneOrNone(
+    `
+    select id, name, join_code as "joinCode"
+    from churches
+    where upper(join_code)=upper($1)
+      and coalesce(active, true) = true
+    limit 1
+    `,
+    [joinCode]
+  );
+  if (!church) return defaultMeta;
+
+  if (projectKey) {
+    const project = await db.oneOrNone(
+      `
+      select
+        cp.id,
+        cp.title,
+        cp.slug,
+        cp.summary,
+        cp.story,
+        case
+          when cp.cover_image_url ilike 'data:image/%;base64,%' then ''
+          else cp.cover_image_url
+        end as "coverImageUrl",
+        (cp.cover_image_url ilike 'data:image/%;base64,%') as "coverImageIsData",
+        coalesce(cp.target_amount, 0)::numeric as "targetAmount",
+        c.name as "churchName",
+        f.name as "fundName",
+        f.code as "fundCode"
+      from church_projects cp
+      join churches c
+        on c.id = cp.church_id
+       and coalesce(c.active, true) = true
+      left join funds f
+        on f.id = cp.fund_id
+      where cp.church_id = $1
+        and upper(coalesce(cp.status, 'DRAFT')) = 'APPROVED'
+        and upper(coalesce(cp.visibility, 'PUBLIC')) = 'PUBLIC'
+        and (cp.starts_at is null or cp.starts_at <= now())
+        and (cp.ends_at is null or cp.ends_at >= now())
+        and (lower(cp.slug) = $2 or cp.id::text = $2)
+      limit 1
+      `,
+      [church.id, projectKey]
+    );
+
+    if (project) {
+      const title = `${project.title || "Church project"} | ${project.churchName || church.name}`;
+      const description =
+        project.summary ||
+        project.story ||
+        `Support ${project.title || "this church project"} with ${project.churchName || church.name}.`;
+      return {
+        title,
+        description,
+        image: resolveGiveMetaImage(project),
+        imageAlt: `${project.title || "Church project"} project photo`,
+        url,
+      };
+    }
+  }
+
+  let fund = null;
+  if (fundCode) {
+    fund = await db.oneOrNone(
+      `
+      select name, code
+      from funds
+      where church_id=$1
+        and lower(code)=lower($2)
+        and coalesce(active, true)=true
+      limit 1
+      `,
+      [church.id, fundCode]
+    );
+  }
+
+  return {
+    ...defaultMeta,
+    title: `Give to ${church.name} | Churpay`,
+    description: fund?.name
+      ? `Support ${fund.name} at ${church.name} through secure giving powered by Churpay.`
+      : `Support ${church.name} through secure giving powered by Churpay.`,
+    imageAlt: church.name,
+  };
+}
+
+async function loadEventRegistrationMeta(req) {
+  const eventId = normalizeMetaText(req.query?.eventId || req.params?.eventId);
+  const url = buildPublicRequestUrl(req);
+  const defaultMeta = {
+    title: "Church event registration | Churpay",
+    description: "Register for a church event securely through Churpay.",
+    image: absolutePublicUrl(DEFAULT_SHARE_IMAGE_PATH),
+    imageAlt: "Churpay",
+    url,
+  };
+
+  if (!UUID_RE.test(eventId)) return defaultMeta;
+
+  const event = await db.oneOrNone(
+    `
+    select
+      e.id,
+      e.title,
+      e.description,
+      e.starts_at as "startsAt",
+      e.ends_at as "endsAt",
+      e.venue,
+      case
+        when e.poster_url ilike 'data:image/%;base64,%' then ''
+        else e.poster_url
+      end as "posterUrl",
+      case
+        when e.poster_data_url ilike 'data:image/%;base64,%' then ''
+        else e.poster_data_url
+      end as "posterDataUrl",
+      (e.poster_url ilike 'data:image/%;base64,%' or e.poster_data_url ilike 'data:image/%;base64,%') as "posterDataIsData",
+      e.is_ticketed as "isTicketed",
+      e.price,
+      c.name as "churchName"
+    from church_events e
+    join churches c
+      on c.id = e.church_id
+     and coalesce(c.active, true) = true
+    where e.id = $1
+      and e.status = 'PUBLISHED'
+      and coalesce(e.ends_at, e.starts_at) >= now() - interval '1 day'
+    limit 1
+    `,
+    [eventId]
+  );
+  if (!event) return defaultMeta;
+
+  const date = formatMetaDate(event.startsAt);
+  const venue = normalizeMetaText(event.venue);
+  const price = event.isTicketed ? formatMetaMoney(event.price) : "Free registration";
+  const details = [date, venue, price].filter(Boolean).join(" - ");
+  const fallbackDescription = `${event.churchName || "A Churpay church"} invites you to ${event.title || "this church event"}${details ? `: ${details}.` : "."}`;
+
+  return {
+    title: `${event.title || "Church event"} | ${event.churchName || "Churpay"}`,
+    description: event.description || fallbackDescription,
+    image: resolveEventMetaImage(event),
+    imageAlt: `${event.title || "Church event"} poster`,
+    url,
+  };
+}
+
+async function loadJobShareMeta(req) {
+  const slug = normalizeMetaText(req.params?.slug).toLowerCase();
+  const url = buildPublicRequestUrl(req);
+  const defaultMeta = {
+    title: "Church jobs | Churpay",
+    description: "Browse church jobs posted by verified churches using Churpay.",
+    image: absolutePublicUrl(DEFAULT_SHARE_IMAGE_PATH),
+    imageAlt: "Churpay church jobs",
+    url,
+  };
+
+  if (!slug) return defaultMeta;
+
+  const job = await db.oneOrNone(
+    `
+    select
+      j.id,
+      j.title,
+      j.slug,
+      j.employment_type as "employmentType",
+      j.location,
+      j.department,
+      j.summary,
+      j.description,
+      c.name as "churchName"
+    from job_adverts j
+    left join churches c
+      on c.id = j.church_id
+    where lower(j.slug) = lower($1)
+      and j.status = 'PUBLISHED'
+      and (j.published_at is null or j.published_at <= now())
+      and (j.expires_at is null or j.expires_at > now())
+    limit 1
+    `,
+    [slug]
+  );
+  if (!job) return defaultMeta;
+
+  const details = [
+    job.churchName,
+    job.location,
+    job.department,
+    formatJobEmploymentType(job.employmentType),
+  ].filter(Boolean).join(" - ");
+
+  return {
+    title: `${job.title || "Church role"} | ${job.churchName || "Churpay"}`,
+    description: job.summary || job.description || `View this church role${details ? `: ${details}` : ""}.`,
+    image: absolutePublicUrl(DEFAULT_SHARE_IMAGE_PATH),
+    imageAlt: "Churpay church jobs",
+    url,
+    targetUrl: `${normalizePublicWebBaseUrl()}/jobs/${encodeURIComponent(job.slug || slug)}`,
+  };
+}
+
+async function sendGivePage(req, res) {
+  try {
+    const [html, meta] = await Promise.all([loadGivePageHtml(), loadGivePageMeta(req)]);
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=60");
+    return res.status(200).send(injectGivePageMeta(html, meta));
+  } catch (err) {
+    console.error("[give-page] metadata render failed", err?.message || err);
+    return res.sendFile(GIVE_PAGE_PATH);
+  }
+}
+
+async function sendEventRegistrationPage(req, res) {
+  try {
+    const [html, meta] = await Promise.all([loadEventRegisterPageHtml(), loadEventRegistrationMeta(req)]);
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=60");
+    return res.status(200).send(injectGivePageMeta(html, meta));
+  } catch (err) {
+    console.error("[event-register-page] metadata render failed", err?.message || err);
+    return res.sendFile(EVENT_REGISTER_PAGE_PATH);
+  }
+}
+
+function sendFormsPage(_req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  return res.sendFile(FORMS_PAGE_PATH, (err) => {
+    if (!err || res.headersSent) return;
+    return res.status(err.statusCode || 404).send("Churpay Forms page is unavailable.");
+  });
+}
+
+async function sendJobSharePage(req, res) {
+  try {
+    const meta = await loadJobShareMeta(req);
+    const targetUrl = meta.targetUrl || `${normalizePublicWebBaseUrl()}/jobs`;
+    const html = `<!doctype html>
+<html lang="en-ZA">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    ${buildGiveMetaTags(meta)}
+    <link rel="canonical" href="${escapeHtml(targetUrl)}" />
+    <meta http-equiv="refresh" content="0;url=${escapeHtml(targetUrl)}" />
+  </head>
+  <body>
+    <p><a href="${escapeHtml(targetUrl)}">Open this Churpay job</a></p>
+    <script>window.location.replace(${JSON.stringify(targetUrl)});</script>
+  </body>
+</html>`;
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=60");
+    return res.status(200).send(html);
+  } catch (err) {
+    console.error("[job-share-page] metadata render failed", err?.message || err);
+    return res.redirect(302, `${normalizePublicWebBaseUrl()}/jobs`);
+  }
+}
+
+function parseDataImage(value) {
+  const match = String(value || "").trim().match(/^data:(image\/(?:png|jpe?g|webp));base64,([\s\S]+)$/i);
+  if (!match) return null;
+  const mimeType = match[1].toLowerCase() === "image/jpg" ? "image/jpeg" : match[1].toLowerCase();
+  const base64 = match[2].replace(/\s+/g, "");
+  if (!base64 || base64.length > 12 * 1024 * 1024) return null;
+  return { mimeType, buffer: Buffer.from(base64, "base64") };
+}
 
 app.get("/.well-known/assetlinks.json", (_req, res) => {
   res.type("application/json");
@@ -486,8 +981,8 @@ app.get(["/.well-known/apple-app-site-association", "/apple-app-site-association
 });
 
 // Backward-compatible alias for previously shared event registration links.
-app.get("/public/event-register.html", (_req, res) => {
-  res.sendFile(path.join(process.cwd(), "public", "event-register.html"));
+app.get(["/event-register.html", "/public/event-register.html"], (req, res) => {
+  sendEventRegistrationPage(req, res);
 });
 
 // Backward-compatible alias for event ticket proof links.
@@ -525,6 +1020,24 @@ app.get("/public/stream-checkin.html", (_req, res) => {
   res.sendFile(path.join(process.cwd(), "public", "stream-checkin.html"));
 });
 
+// Sunday/member QR check-in links. The HTML performs the native app handoff.
+app.get(
+  [
+    "/check-in",
+    "/checkin",
+    "/check-in.html",
+    "/public/check-in.html",
+    "/church-life/check-in",
+    "/church-life/check-in.html",
+    "/public/church-life/check-in",
+    "/public/church-life/check-in.html",
+  ],
+  (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.sendFile(path.join(process.cwd(), "public", "check-in.html"));
+  }
+);
+
 // Serve static files from public directory.
 // Admin/super portals are no-store to prevent stale UI bundles in webviews.
 app.use(
@@ -535,8 +1048,11 @@ app.use(
       if (!isPortalAsset) return;
 
       const isHtml = relPath.endsWith(".html");
-      if (isHtml) {
-        // Keep HTML non-cacheable to ensure shell updates are always picked up.
+      const isAdminRuntimeAsset =
+        relPath === "admin/sw.js" ||
+        relPath === "admin/dashboard.css";
+      if (isHtml || isAdminRuntimeAsset) {
+        // Keep HTML, service workers, and fast-moving beta runtime CSS non-cacheable.
         res.setHeader("Cache-Control", "no-store");
         return;
       }
@@ -577,6 +1093,7 @@ app.get(
     "/admin/finance/statements",
     "/admin/finance/funds",
     "/admin/projects",
+    "/admin/forms",
     "/admin/finance/qr",
     "/admin/finance/reliability",
     "/admin/people",
@@ -664,10 +1181,96 @@ if (superRoutesEnabled) {
 
 // Serve the give landing page
 app.get("/give", (req, res) => {
-  res.sendFile(path.join(process.cwd(), "public", "give.html"));
+  sendGivePage(req, res);
 });
-app.get("/g/:joinCode", (_req, res) => {
-  res.sendFile(path.join(process.cwd(), "public", "give.html"));
+app.get("/g/:joinCode", (req, res) => {
+  sendGivePage(req, res);
+});
+
+app.get("/forms/organizers/start", sendFormsPage);
+app.get(/^\/forms\/o\/([^/]+)\/([^/]+)$/, sendFormsPage);
+app.get(/^\/forms\/([^/]+)\/([^/]+)$/, sendFormsPage);
+
+app.get("/jobs/:slug", (req, res) => {
+  sendJobSharePage(req, res);
+});
+
+app.get("/api/public/projects/:projectId/cover-image", async (req, res) => {
+  try {
+    const projectId = normalizeMetaText(req.params?.projectId);
+    if (!UUID_RE.test(projectId)) {
+      return res.status(404).send("Image not found");
+    }
+
+    const row = await db.oneOrNone(
+      `
+      select
+        cp.cover_image_url as "coverImageUrl",
+        coalesce(cp.image_urls, '[]'::jsonb) as "imageUrls"
+      from church_projects cp
+      join churches c
+        on c.id = cp.church_id
+       and coalesce(c.active, true) = true
+      where cp.id=$1
+        and upper(coalesce(cp.status, 'DRAFT')) = 'APPROVED'
+        and upper(coalesce(cp.visibility, 'PUBLIC')) = 'PUBLIC'
+        and (cp.starts_at is null or cp.starts_at <= now())
+        and (cp.ends_at is null or cp.ends_at >= now())
+      limit 1
+      `,
+      [projectId]
+    );
+
+    const image = [row?.coverImageUrl, ...coerceImageUrls(row?.imageUrls)]
+      .map((value) => parseDataImage(value))
+      .find((candidate) => candidate?.buffer?.length);
+    if (!image?.buffer?.length) return res.status(404).send("Image not found");
+
+    res.setHeader("Content-Type", image.mimeType);
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.status(200).send(image.buffer);
+  } catch (err) {
+    console.error("[public-project-cover-image]", err?.message || err);
+    return res.status(500).send("Image unavailable");
+  }
+});
+
+app.get("/api/public/church-life/events/:eventId/poster-image", async (req, res) => {
+  try {
+    const eventId = normalizeMetaText(req.params?.eventId);
+    if (!UUID_RE.test(eventId)) {
+      return res.status(404).send("Image not found");
+    }
+
+    const row = await db.oneOrNone(
+      `
+      select
+        e.poster_url as "posterUrl",
+        e.poster_data_url as "posterDataUrl"
+      from church_events e
+      join churches c
+        on c.id = e.church_id
+       and coalesce(c.active, true) = true
+      where e.id = $1
+        and e.status = 'PUBLISHED'
+        and coalesce(e.ends_at, e.starts_at) >= now() - interval '1 day'
+      limit 1
+      `,
+      [eventId]
+    );
+
+    const image = [row?.posterDataUrl, row?.posterUrl]
+      .map((value) => parseDataImage(value))
+      .find((candidate) => candidate?.buffer?.length);
+    if (!image?.buffer?.length) return res.status(404).send("Image not found");
+
+    res.setHeader("Content-Type", image.mimeType);
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.status(200).send(image.buffer);
+  } catch (err) {
+    console.error("[public-event-poster-image]", err?.message || err);
+    return res.status(500).send("Image unavailable");
+  }
 });
 
 // Shareable giving links page (payer flow)

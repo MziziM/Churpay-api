@@ -5,6 +5,8 @@ const SESSION_STORAGE_KEY = "churpay.member.session.v1";
 const NOTIFICATIONS_ENABLED_STORAGE_KEY = "churpay.member.notifications.enabled.v1";
 const PLATFORM_FEE_FIXED = 2.5;
 const PLATFORM_FEE_PCT = 0.015;
+const API_REQUEST_TIMEOUT_MS = 20000;
+const MAX_GIFT_AMOUNT = 1_000_000;
 const QUICK_AMOUNTS = [50, 100, 200, 500];
 const DEFAULT_FREQUENCY = "monthly";
 const DEFAULT_CYCLES = "0";
@@ -149,11 +151,8 @@ function readStoredSession() {
     const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
     const parsed = parseJsonSafe(raw);
     const token = typeof parsed?.token === "string" ? parsed.token.trim() : "";
-    const profile = parsed?.profile && typeof parsed.profile === "object"
-      ? normalizeProfileOrganizationAliases(parsed.profile)
-      : null;
     if (!token) return { token: "", profile: null };
-    return { token, profile };
+    return { token, profile: null };
   } catch (_err) {
     return { token: "", profile: null };
   }
@@ -167,10 +166,7 @@ function writeStoredSession(session) {
       window.localStorage.removeItem(SESSION_STORAGE_KEY);
       return;
     }
-    const profile = session?.profile && typeof session.profile === "object"
-      ? normalizeProfileOrganizationAliases(session.profile)
-      : null;
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token, profile }));
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token }));
   } catch (_err) {
     // Best-effort only.
   }
@@ -213,6 +209,12 @@ function normalizeCurrencyInput(raw) {
   const parts = next.split(".");
   if (parts.length > 2) next = `${parts[0]}.${parts.slice(1).join("")}`;
   return next;
+}
+
+function hasCurrencyPrecision(value) {
+  const normalized = normalizeCurrencyInput(value).trim();
+  if (!normalized) return false;
+  return /^\d+(?:\.\d{0,2})?$/.test(normalized);
 }
 
 function formatDateTime(value) {
@@ -399,13 +401,35 @@ async function apiRequest({ apiBase, path, method = "GET", token = "", body = nu
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== null) headers["Content-Type"] = "application/json";
 
-  const res = await fetch(`${apiBase}${path}`, {
-    method,
-    headers,
-    body: body !== null ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-    signal,
-  });
+  const controller = new AbortController();
+  let callerAbortHandler = null;
+  const timeout = setTimeout(() => controller.abort(), API_REQUEST_TIMEOUT_MS);
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else {
+      callerAbortHandler = () => controller.abort();
+      signal.addEventListener("abort", callerAbortHandler, { once: true });
+    }
+  }
+
+  let res;
+  try {
+    res = await fetch(`${apiBase}${path}`, {
+      method,
+      headers,
+      body: body !== null ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new Error(signal?.aborted ? "Request cancelled." : "Network is slow — please try again.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+    if (signal && callerAbortHandler) signal.removeEventListener("abort", callerAbortHandler);
+  }
 
   const raw = await res.text();
   const json = parseJsonSafe(raw);
@@ -643,11 +667,24 @@ export default function MemberPortalPage({ apiBase }) {
   }, [churchLifeEvents]);
   const churchLifeIsLocked = !churchLifeStatus.active;
 
-  const amount = Number.parseFloat(String(amountInput || ""));
-  const hasValidAmount = Number.isFinite(amount) && amount > 0;
+  const amountInputNormalized = normalizeCurrencyInput(amountInput).trim();
+  const amount = Number.parseFloat(String(amountInputNormalized || ""));
+  const hasValidAmount =
+    Number.isFinite(amount) &&
+    amount > 0 &&
+    amount <= MAX_GIFT_AMOUNT &&
+    hasCurrencyPrecision(amountInputNormalized);
+  const submitAmount = hasValidAmount ? roundCurrency(amount) : 0;
 
-  const checkoutPricing = useMemo(() => estimateCheckoutPricing(hasValidAmount ? amount : 0), [amount, hasValidAmount]);
-  const cashPricing = useMemo(() => estimateCashPricing(hasValidAmount ? amount : 0), [amount, hasValidAmount]);
+  const checkoutPricing = useMemo(() => estimateCheckoutPricing(submitAmount), [submitAmount]);
+  const cashPricing = useMemo(() => estimateCashPricing(submitAmount), [submitAmount]);
+  const amountValidationMessage = useMemo(() => {
+    if (!amountInputNormalized) return "Enter an amount";
+    if (!Number.isFinite(amount) || amount <= 0) return "Enter a valid amount";
+    if (!hasCurrencyPrecision(amountInputNormalized)) return "Use no more than 2 decimal places";
+    if (amount > MAX_GIFT_AMOUNT) return "Maximum gift amount is R 1,000,000";
+    return "";
+  }, [amount, amountInputNormalized]);
 
   const titheAmount = useMemo(() => {
     const income = Number.parseFloat(String(titheIncome || ""));
@@ -1708,7 +1745,7 @@ export default function MemberPortalPage({ apiBase }) {
       return;
     }
     if (!hasValidAmount) {
-      setGiveError("Enter a valid amount");
+      setGiveError(amountValidationMessage || "Enter a valid amount");
       return;
     }
     setGiveError("");
@@ -1725,7 +1762,7 @@ export default function MemberPortalPage({ apiBase }) {
 
   async function createPaystackIntent({ useSavedCard }) {
     if (!selectedFundId || !hasValidAmount) {
-      setGiveError("Choose a fund and amount first");
+      setGiveError(!selectedFundId ? "Choose a fund first" : amountValidationMessage || "Enter a valid amount");
       return;
     }
 
@@ -1738,7 +1775,7 @@ export default function MemberPortalPage({ apiBase }) {
           method: "POST",
           body: {
             fundId: selectedFundId,
-            amount,
+            amount: submitAmount,
             channel: "web_demo",
           },
         });
@@ -1756,7 +1793,7 @@ export default function MemberPortalPage({ apiBase }) {
         method: "POST",
         body: {
           fundId: selectedFundId,
-          amount,
+          amount: submitAmount,
           saveCard: !useSavedCard && saveCard,
           useSavedCard: !!useSavedCard,
         },
@@ -1772,7 +1809,7 @@ export default function MemberPortalPage({ apiBase }) {
 
   async function createRecurringPlan() {
     if (!selectedFundId || !hasValidAmount) {
-      setGiveError("Choose a fund and amount first");
+      setGiveError(!selectedFundId ? "Choose a fund first" : amountValidationMessage || "Enter a valid amount");
       return;
     }
 
@@ -1795,7 +1832,7 @@ export default function MemberPortalPage({ apiBase }) {
         method: "POST",
         body: {
           fundId: selectedFundId,
-          amount,
+          amount: submitAmount,
           frequency: recurringFrequency,
           billingDate: recurringBillingDate,
           cycles: cyclesValue,
@@ -1814,7 +1851,7 @@ export default function MemberPortalPage({ apiBase }) {
 
   async function createCashRecord(flow) {
     if (!selectedFundId || !hasValidAmount) {
-      setGiveError("Choose a fund and amount first");
+      setGiveError(!selectedFundId ? "Choose a fund first" : amountValidationMessage || "Enter a valid amount");
       return;
     }
 
@@ -1826,7 +1863,7 @@ export default function MemberPortalPage({ apiBase }) {
         method: "POST",
         body: {
           fundId: selectedFundId,
-          amount,
+          amount: submitAmount,
           flow,
           serviceDate,
           notes: String(notes || "").trim() || undefined,
@@ -1856,7 +1893,7 @@ export default function MemberPortalPage({ apiBase }) {
     }
 
     if (!givingLinkOpenAmount && !hasValidAmount) {
-      setGiveError("Enter an amount or enable open amount for giving link");
+      setGiveError(amountValidationMessage || "Enter an amount or enable open amount for giving link");
       return;
     }
 
@@ -1872,7 +1909,7 @@ export default function MemberPortalPage({ apiBase }) {
         body: {
           fundId: selectedFundId,
           amountType: givingLinkOpenAmount ? "OPEN" : "FIXED",
-          amountFixed: givingLinkOpenAmount ? undefined : amount,
+          amountFixed: givingLinkOpenAmount ? undefined : submitAmount,
           message: String(givingLinkMessage || "").trim() || undefined,
           expiresInHours: Number.isInteger(hours) && hours > 0 ? hours : undefined,
           maxUses: Number.isInteger(maxUses) && maxUses > 0 ? maxUses : undefined,

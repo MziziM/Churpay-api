@@ -14,3 +14,8 @@ export {
   listEnabledPaymentProviders,
   strictProviderRoutingEnabled,
 } from "./payment-provider-config.js";
+export {
+  buildCheckoutPaymentMethodCapabilities,
+  normalizeCheckoutPaymentMethod,
+  resolveCheckoutPaymentMethod,
+} from "./payment-methods.js";

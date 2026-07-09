@@ -16,6 +16,7 @@
     analytics: "/super/analytics",
     churches: "/super/churches",
     projects: "/super/projects",
+    formOrganizers: "/super/form-organizers",
     onboarding: "/super/onboarding",
     bookings: "/super/growth-ops",
     jobs: "/super/jobs",
@@ -33,6 +34,7 @@
     analytics: "Analytics",
     churches: "Churches",
     projects: "Projects",
+    formOrganizers: "Form Organizers",
     onboarding: "Onboarding",
     bookings: "Growth Ops",
     jobs: "Church Jobs",
@@ -50,6 +52,7 @@
     analytics: "Website Analytics",
     churches: "Church Network",
     projects: "Project Reviews",
+    formOrganizers: "Public Forms",
     onboarding: "Church Setup",
     bookings: "Growth Ops",
     jobs: "Church Jobs",
@@ -60,9 +63,9 @@
     audit: "Audit Logs",
   };
 
-  const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "qr", "members"];
+  const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "forms", "qr", "members"];
   const ACCOUNTANT_DEFAULT_TABS = ["dashboard", "transactions", "statements"];
-  const SUPPORT_TABS = new Set(["churches", "onboarding", "projects", "jobs", "payouts", "transactions", "members"]);
+  const SUPPORT_TABS = new Set(["churches", "onboarding", "projects", "formOrganizers", "jobs", "payouts", "transactions", "members"]);
 
   const state = {
     token: "",
@@ -91,6 +94,9 @@
     jobsRows: [],
     companyJobsRows: [],
     projects: [],
+    formOrganizers: [],
+    selectedFormOrganizerId: "",
+    selectedFormOrganizerDetail: null,
     selectedProjectId: "",
     selectedOnboardingId: "",
     selectedJobId: "",
@@ -105,6 +111,7 @@
       analytics: false,
       churches: false,
       projects: false,
+      formOrganizers: false,
       onboarding: false,
       bookings: false,
       jobs: false,
@@ -136,6 +143,12 @@
       churchId: "",
       search: "",
       limit: 50,
+      offset: 0,
+    },
+    formOrganizerFilters: {
+      status: "",
+      search: "",
+      limit: 100,
       offset: 0,
     },
     bookingsFilters: {
@@ -179,6 +192,11 @@
     pageKicker: $("pageKicker"),
     superName: $("superName"),
     superMeta: $("superMeta"),
+    superBetaSwitch: $("superBetaSwitch"),
+    superSidebarBetaSwitch: $("superSidebarBetaSwitch"),
+    superSidebarBetaTitle: $("superSidebarBetaTitle"),
+    superSidebarBetaSubtitle: $("superSidebarBetaSubtitle"),
+    superPortalVersion: $("superPortalVersion"),
     refreshBtn: $("refreshBtn"),
     logoutBtn: $("logoutBtn"),
     statusInline: $("statusInline"),
@@ -288,6 +306,7 @@
     churchDetailLastActivity: $("churchDetailLastActivity"),
     inviteChurchAdminBtn: $("inviteChurchAdminBtn"),
     startChurchGrowthTrialBtn: $("startChurchGrowthTrialBtn"),
+    grantChurchPlusDiscountBtn: $("grantChurchPlusDiscountBtn"),
     markChurchGrowthPastDueBtn: $("markChurchGrowthPastDueBtn"),
     cancelChurchGrowthBtn: $("cancelChurchGrowthBtn"),
     churchGrowthActionMeta: $("churchGrowthActionMeta"),
@@ -311,6 +330,7 @@
     churchAccTabTransactions: $("churchAccTabTransactions"),
     churchAccTabStatements: $("churchAccTabStatements"),
     churchAccTabFunds: $("churchAccTabFunds"),
+    churchAccTabForms: $("churchAccTabForms"),
     churchAccTabQr: $("churchAccTabQr"),
     churchAccTabMembers: $("churchAccTabMembers"),
     saveChurchAccountantAccessBtn: $("saveChurchAccountantAccessBtn"),
@@ -345,6 +365,33 @@
     projectReviewRejectBtn: $("projectReviewRejectBtn"),
     projectReviewArchiveBtn: $("projectReviewArchiveBtn"),
     projectReviewApproveBtn: $("projectReviewApproveBtn"),
+
+    formOrganizerStatusSelect: $("formOrganizerStatusSelect"),
+    formOrganizerSearchInput: $("formOrganizerSearchInput"),
+    formOrganizerLimitInput: $("formOrganizerLimitInput"),
+    applyFormOrganizerFiltersBtn: $("applyFormOrganizerFiltersBtn"),
+    formOrganizersMeta: $("formOrganizersMeta"),
+    formOrganizersBody: $("formOrganizersBody"),
+    formOrganizerDetailTitle: $("formOrganizerDetailTitle"),
+    formOrganizerDetailMeta: $("formOrganizerDetailMeta"),
+    formOrganizerPublicLink: $("formOrganizerPublicLink"),
+    formOrganizerStatusBadge: $("formOrganizerStatusBadge"),
+    formOrganizerPayoutBadge: $("formOrganizerPayoutBadge"),
+    formOrganizerRiskBadge: $("formOrganizerRiskBadge"),
+    formOrganizerContactSummary: $("formOrganizerContactSummary"),
+    formOrganizerBankSummary: $("formOrganizerBankSummary"),
+    formOrganizerActivitySummary: $("formOrganizerActivitySummary"),
+    formOrganizerRiskSelect: $("formOrganizerRiskSelect"),
+    formOrganizerPayoutSelect: $("formOrganizerPayoutSelect"),
+    formOrganizerVerificationNotes: $("formOrganizerVerificationNotes"),
+    formOrganizerRequiredControls: $("formOrganizerRequiredControls"),
+    saveFormOrganizerReviewBtn: $("saveFormOrganizerReviewBtn"),
+    approveFormOrganizerBtn: $("approveFormOrganizerBtn"),
+    pauseFormOrganizerBtn: $("pauseFormOrganizerBtn"),
+    rejectFormOrganizerBtn: $("rejectFormOrganizerBtn"),
+    formOrganizerFormsBody: $("formOrganizerFormsBody"),
+    formOrganizerSubmissionsBody: $("formOrganizerSubmissionsBody"),
+    formOrganizerAuditBody: $("formOrganizerAuditBody"),
 
     onboardingStatusSelect: $("onboardingStatusSelect"),
     onboardingSearchInput: $("onboardingSearchInput"),
@@ -443,6 +490,7 @@
     churchDialogModuleVolunteers: $("churchDialogModuleVolunteers"),
     churchDialogModuleProjects: $("churchDialogModuleProjects"),
     churchDialogModulePayroll: $("churchDialogModulePayroll"),
+    churchDialogClassicCutoverNudge: $("churchDialogClassicCutoverNudge"),
     churchDialogSaveBtn: $("churchDialogSaveBtn"),
 
     adminInviteDialog: $("adminInviteDialog"),
@@ -1084,6 +1132,7 @@
     if (el.churchAccTabTransactions) el.churchAccTabTransactions.checked = enabled.has("transactions");
     if (el.churchAccTabStatements) el.churchAccTabStatements.checked = enabled.has("statements");
     if (el.churchAccTabFunds) el.churchAccTabFunds.checked = enabled.has("funds");
+    if (el.churchAccTabForms) el.churchAccTabForms.checked = enabled.has("forms");
     if (el.churchAccTabQr) el.churchAccTabQr.checked = enabled.has("qr");
     if (el.churchAccTabMembers) el.churchAccTabMembers.checked = enabled.has("members");
   }
@@ -1094,6 +1143,7 @@
     if (el.churchAccTabTransactions?.checked) chosen.push("transactions");
     if (el.churchAccTabStatements?.checked) chosen.push("statements");
     if (el.churchAccTabFunds?.checked) chosen.push("funds");
+    if (el.churchAccTabForms?.checked) chosen.push("forms");
     if (el.churchAccTabQr?.checked) chosen.push("qr");
     if (el.churchAccTabMembers?.checked) chosen.push("members");
     return normalizeAccountantTabs(chosen);
@@ -1586,6 +1636,7 @@
       return { tab: "churches", churchId };
     }
     if (clean === "/super/projects") return { tab: "projects", churchId: "" };
+    if (clean === "/super/form-organizers") return { tab: "formOrganizers", churchId: "" };
     if (clean === "/super/onboarding") return { tab: "onboarding", churchId: "" };
     if (clean === "/super/growth-ops") return { tab: "bookings", churchId: "" };
     if (clean === "/super/jobs") return { tab: "jobs", churchId: "" };
@@ -1648,9 +1699,73 @@
     return Array.from(document.querySelectorAll("dialog[open]")).some((node) => node !== dialogEl);
   }
 
+  function confirmActionOverlay({ title, body, okLabel = "Confirm", okVariant = "danger" }) {
+    if (typeof document === "undefined" || !document.body) {
+      return Promise.resolve(window.confirm(body || title || "Are you sure?"));
+    }
+
+    return new Promise((resolve) => {
+      const overlay = document.createElement("div");
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.style.position = "fixed";
+      overlay.style.inset = "0";
+      overlay.style.zIndex = "2147483000";
+      overlay.style.display = "grid";
+      overlay.style.placeItems = "center";
+      overlay.style.padding = "18px";
+      overlay.style.background = "rgba(0, 0, 0, 0.48)";
+      overlay.style.backdropFilter = "blur(3px)";
+
+      const card = document.createElement("div");
+      card.className = "confirm-card dialog-form";
+      card.style.width = "min(560px, calc(100vw - 28px))";
+      card.style.maxHeight = "calc(100vh - 36px)";
+      card.style.overflow = "auto";
+
+      const head = document.createElement("div");
+      head.className = "dialog-head";
+      const heading = document.createElement("h3");
+      heading.textContent = title || "Confirm action";
+      const copy = document.createElement("p");
+      copy.className = "confirm-copy";
+      copy.textContent = body || "Are you sure?";
+      head.append(heading, copy);
+
+      const foot = document.createElement("div");
+      foot.className = "dialog-foot";
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "btn ghost";
+      cancelBtn.textContent = "Cancel";
+      const okBtn = document.createElement("button");
+      okBtn.type = "button";
+      okBtn.className = `btn ${okVariant === "primary" ? "primary" : "danger"}`;
+      okBtn.textContent = okLabel || "Confirm";
+      foot.append(cancelBtn, okBtn);
+      card.append(head, foot);
+      overlay.appendChild(card);
+
+      const cleanup = (accepted) => {
+        document.removeEventListener("keydown", onKeyDown);
+        overlay.remove();
+        resolve(accepted);
+      };
+      const onKeyDown = (event) => {
+        if (event.key === "Escape") cleanup(false);
+      };
+
+      cancelBtn.addEventListener("click", () => cleanup(false), { once: true });
+      okBtn.addEventListener("click", () => cleanup(true), { once: true });
+      document.addEventListener("keydown", onKeyDown);
+      document.body.appendChild(overlay);
+      window.setTimeout(() => okBtn.focus(), 0);
+    });
+  }
+
   async function confirmAction({ title, body, okLabel = "Confirm", okVariant = "danger" }) {
     if (!el.confirmDialog || typeof el.confirmDialog.showModal !== "function" || hasBlockingDialogOpen(el.confirmDialog)) {
-      return window.confirm(body || title || "Are you sure?");
+      return confirmActionOverlay({ title, body, okLabel, okVariant });
     }
 
     return new Promise((resolve) => {
@@ -1739,6 +1854,141 @@
       el.promptDialog.addEventListener("close", onClose);
       el.promptDialog.showModal();
       window.setTimeout(() => activeInput.focus(), 20);
+    });
+  }
+
+  function createSuperFormField(field, values) {
+    const label = document.createElement("label");
+    label.className = `field${field.wide ? " field-wide" : ""}`;
+    const caption = document.createElement("span");
+    caption.textContent = `${field.label || field.name || "Value"}${field.required ? " *" : ""}`;
+    label.appendChild(caption);
+
+    let control;
+    if (field.type === "select") {
+      control = document.createElement("select");
+      (field.options || []).forEach((option) => {
+        const opt = document.createElement("option");
+        if (Array.isArray(option)) {
+          opt.value = String(option[0] || "");
+          opt.textContent = String(option[1] || option[0] || "");
+        } else {
+          opt.value = String(option?.value || "");
+          opt.textContent = String(option?.label || option?.value || "");
+        }
+        control.appendChild(opt);
+      });
+    } else if (field.type === "textarea") {
+      control = document.createElement("textarea");
+      control.rows = field.rows || 4;
+    } else {
+      control = document.createElement("input");
+      control.type = field.inputType || "text";
+      if (field.inputMode) control.inputMode = field.inputMode;
+    }
+
+    control.name = field.name || "";
+    control.placeholder = field.placeholder || "";
+    control.value = values[field.name] == null ? "" : String(values[field.name]);
+    if (field.required) control.required = true;
+    label.appendChild(control);
+    if (field.help) {
+      const help = document.createElement("small");
+      help.className = "finance-entry-field-help";
+      help.textContent = field.help;
+      label.appendChild(help);
+    }
+    return { label, control, field };
+  }
+
+  function promptFormAction({ title, body, fields, values = {}, okLabel = "Save", mode = "Super admin" } = {}) {
+    if (typeof HTMLDialogElement === "undefined" || Array.from(document.querySelectorAll("dialog[open]")).some(Boolean)) {
+      toast("Close the open form first.", "error");
+      return Promise.resolve(null);
+    }
+
+    return new Promise((resolve) => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "confirm-dialog confirm-dialog-wide portal-form-dialog finance-entry-dialog";
+      dialog.setAttribute("aria-labelledby", "superFormActionTitle");
+
+      const form = document.createElement("form");
+      form.className = "confirm-card dialog-form portal-form-card finance-entry-card";
+      form.noValidate = true;
+
+      const head = document.createElement("div");
+      head.className = "dialog-head portal-form-head finance-entry-head";
+      const copy = document.createElement("div");
+      const kicker = document.createElement("p");
+      kicker.className = "meta-line";
+      kicker.textContent = mode;
+      const heading = document.createElement("h3");
+      heading.id = "superFormActionTitle";
+      heading.textContent = title || "Edit";
+      const message = document.createElement("p");
+      message.className = "confirm-copy";
+      message.textContent = body || "Complete the form and save.";
+      copy.append(kicker, heading, message);
+      head.appendChild(copy);
+
+      const bodyNode = document.createElement("div");
+      bodyNode.className = "dialog-body portal-form-body finance-entry-body";
+      const grid = document.createElement("div");
+      grid.className = "finance-entry-grid";
+      const controls = (fields || []).map((field) => createSuperFormField(field, values));
+      controls.forEach(({ label }) => grid.appendChild(label));
+      bodyNode.appendChild(grid);
+
+      const foot = document.createElement("menu");
+      foot.className = "dialog-foot portal-form-foot finance-entry-foot";
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "btn ghost";
+      cancel.textContent = "Cancel";
+      const save = document.createElement("button");
+      save.type = "submit";
+      save.className = "btn primary";
+      save.textContent = okLabel || "Save";
+      foot.append(cancel, save);
+
+      form.append(head, bodyNode, foot);
+      dialog.appendChild(form);
+      document.body.appendChild(dialog);
+
+      let settled = false;
+      const done = (value) => {
+        if (settled) return;
+        settled = true;
+        dialog.removeEventListener("close", onClose);
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        resolve(value);
+      };
+      const onClose = () => done(null);
+      dialog.addEventListener("close", onClose);
+      cancel.addEventListener("click", () => done(null));
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const payload = {};
+        let firstInvalid = null;
+        controls.forEach(({ control, field }) => {
+          const value = String(control.value || "").trim();
+          payload[field.name] = value;
+          const invalid = !!field.required && !value;
+          control.closest(".field")?.classList.toggle("is-invalid", invalid);
+          control.setAttribute("aria-invalid", invalid ? "true" : "false");
+          if (invalid && !firstInvalid) firstInvalid = control;
+        });
+        if (firstInvalid) {
+          toast("Please complete the required fields.", "error");
+          firstInvalid.focus();
+          return;
+        }
+        done(payload);
+      });
+
+      dialog.showModal();
+      window.setTimeout(() => controls[0]?.control?.focus(), 20);
     });
   }
 
@@ -1895,6 +2145,16 @@
   function applySuperRoleUi() {
     const owner = isSuperOwner();
     document.body.dataset.superRole = currentSuperRole().toLowerCase();
+    const betaHref = owner ? "/super/beta.html?v=super-beta" : "/super/support-beta.html?v=support-beta";
+    const betaLabel = owner ? "Open super beta portal" : "Open support beta portal";
+    [el.superBetaSwitch, el.superSidebarBetaSwitch].forEach((node) => {
+      if (!node) return;
+      node.href = betaHref;
+      node.setAttribute("aria-label", betaLabel);
+      node.title = betaLabel;
+    });
+    if (el.superSidebarBetaTitle) el.superSidebarBetaTitle.textContent = owner ? "Beta portal" : "Support beta";
+    if (el.superSidebarBetaSubtitle) el.superSidebarBetaSubtitle.textContent = owner ? "New super experience" : "New support experience";
     $$(".nav-link[data-tab]").forEach((btn) => {
       const tab = btn.getAttribute("data-tab") || "";
       const allowed = canOpenTab(tab);
@@ -1905,13 +2165,12 @@
       btn.classList.toggle("hidden", !allowed);
       btn.disabled = !allowed;
     });
-    if (el.sidebar?.querySelector(".sidebar-footer span")) {
-      el.sidebar.querySelector(".sidebar-footer span").textContent = owner ? "v2.0 · Super Admin" : "v2.0 · Support";
-    }
+    if (el.superPortalVersion) el.superPortalVersion.textContent = owner ? "v2.0 · Super Admin" : "v2.0 · Support";
     [
       el.openCreateChurchBtn,
       el.inviteChurchAdminBtn,
       el.startChurchGrowthTrialBtn,
+      el.grantChurchPlusDiscountBtn,
       el.markChurchGrowthPastDueBtn,
       el.cancelChurchGrowthBtn,
       el.editChurchDetailsBtn,
@@ -1927,6 +2186,10 @@
       el.onboardingPauseChurchBtn,
       el.onboardingDeleteBtn,
       el.openCreateJobBtn,
+      el.saveFormOrganizerReviewBtn,
+      el.approveFormOrganizerBtn,
+      el.pauseFormOrganizerBtn,
+      el.rejectFormOrganizerBtn,
     ].forEach((node) => {
       if (!node) return;
       node.classList.toggle("hidden", !owner);
@@ -2690,6 +2953,7 @@
     if (el.churchDialogModuleVolunteers) el.churchDialogModuleVolunteers.checked = settings.volunteersEnabled === true;
     if (el.churchDialogModuleProjects) el.churchDialogModuleProjects.checked = settings.projectsEnabled !== false;
     if (el.churchDialogModulePayroll) el.churchDialogModulePayroll.checked = settings.payrollEnabled === true;
+    if (el.churchDialogClassicCutoverNudge) el.churchDialogClassicCutoverNudge.checked = settings.classicCutoverNudgeEnabled === true;
     syncChurchDialogTierFeatureLocks();
 
     if (el.churchDialog && typeof el.churchDialog.showModal === "function") {
@@ -2738,6 +3002,7 @@
       volunteersEnabled: !!el.churchDialogModuleVolunteers?.checked,
       projectsEnabled: !!el.churchDialogModuleProjects?.checked,
       payrollEnabled: payrollAllowed && !!el.churchDialogModulePayroll?.checked,
+      classicCutoverNudgeEnabled: !!el.churchDialogClassicCutoverNudge?.checked,
     };
 
     let changedChurchId = "";
@@ -3161,11 +3426,20 @@
     const visibleBankAccounts = bankAccounts.length ? bankAccounts : paystackSettlementRows;
     renderChurchPaystackSummary(paystackStatus);
     if (el.connectChurchPaystackBtn) {
-      const canConnectPaystack = !!church && !detailUnavailable && isSuperOwner() && bankAccounts.length > 0;
+      const primaryBankAccount = bankAccounts.find((acct) => acct?.isPrimary) || bankAccounts[0] || null;
+      const primaryVerificationStatus = String(primaryBankAccount?.verificationStatus || "pending").toLowerCase();
+      const primaryBankVerified = primaryVerificationStatus === "verified";
+      const canConnectPaystack = !!church && !detailUnavailable && isSuperOwner() && !!primaryBankAccount;
       el.connectChurchPaystackBtn.disabled = !canConnectPaystack;
-      el.connectChurchPaystackBtn.textContent = paystackStatus?.connected ? "Update Paystack" : "Connect Paystack";
+      el.connectChurchPaystackBtn.textContent = paystackStatus?.connected
+        ? "Update Paystack"
+        : primaryBankAccount && !primaryBankVerified
+          ? "Verify & Connect Paystack"
+          : "Connect Paystack";
       el.connectChurchPaystackBtn.title = canConnectPaystack
-        ? "Create or update the Paystack subaccount from the primary saved bank account."
+        ? primaryBankVerified
+          ? "Create or update the Paystack subaccount from the primary saved bank account."
+          : "Verify the primary saved bank account, then connect the Paystack subaccount."
         : isSuperOwner()
           ? "Add a primary bank account first."
           : "Only Super Owner can connect Paystack settlement.";
@@ -3284,13 +3558,23 @@
       el.startChurchGrowthTrialBtn.disabled = !church || growthStatus === "ACTIVE" || growthStatus === "TRIAL";
       el.startChurchGrowthTrialBtn.textContent = growthStatus === "TRIAL" ? "Growth trial active" : "Start 30-day trial";
     }
+    if (el.grantChurchPlusDiscountBtn) {
+      const discountActive = Boolean(growthSubscription?.priceOverrideActive);
+      el.grantChurchPlusDiscountBtn.disabled = !church;
+      el.grantChurchPlusDiscountBtn.textContent = discountActive ? "Church+ R499 active" : "Church+ R499 discount";
+    }
     if (el.markChurchGrowthPastDueBtn) {
       el.markChurchGrowthPastDueBtn.disabled = !church;
       el.markChurchGrowthPastDueBtn.textContent = "Start 30-day grace";
     }
     if (el.cancelChurchGrowthBtn) el.cancelChurchGrowthBtn.disabled = !church;
     if (el.churchGrowthActionMeta) {
-      const actionHint = detailUnavailable
+      const discountActive = Boolean(growthSubscription?.priceOverrideActive);
+      const discountPrice = Number(growthSubscription?.priceCents || 0) > 0 ? formatMoney(Number(growthSubscription.priceCents) / 100) : "R 499.00";
+      const discountUntil = growthSubscription?.priceOverrideEndsAt ? ` until ${formatDate(growthSubscription.priceOverrideEndsAt)}` : "";
+      const actionHint = discountActive
+        ? `Church+ discount active at ${discountPrice}/month${discountUntil}.`
+        : detailUnavailable
         ? `${unavailableMessage} Core Growth actions are still available.`
         : growthStatus === "ACTIVE"
         ? "Growth is active. Use manual actions only for intervention or support."
@@ -3397,6 +3681,40 @@
       method: "POST",
     });
     toast(options.successMessage || "30-day Growth trial started", "success");
+    await loadChurches();
+    if (state.selectedChurchId === churchId) {
+      await loadChurchDetail(churchId);
+    }
+  }
+
+  async function grantChurchPlusDiscount(churchId, options = {}) {
+    if (!churchId) {
+      toast("Select a church first", "error");
+      return;
+    }
+    const church = selectedChurchById(churchId);
+    const confirmed = await confirmAction({
+      title: options.title || "Grant Church+ discount",
+      body:
+        options.body ||
+        `Grant Church+ at R499/month for 6 months${church?.name ? ` to "${church.name}"` : ""}?\n\n` +
+          "This creates a subscription price override for the next six billing cycles.",
+      okLabel: options.okLabel || "Grant discount",
+      okVariant: options.okVariant || "primary",
+    });
+    if (!confirmed) return;
+
+    await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/operations-subscription/discount`, {
+      method: "POST",
+      body: {
+        planCode: "CHURCH_PLUS_MONTHLY",
+        priceCents: 49900,
+        months: 6,
+        cycleLimit: 6,
+        note: options.note || "Church+ launch discount: R499/month for 6 months.",
+      },
+    });
+    toast(options.successMessage || "Church+ R499 discount saved", "success");
     await loadChurches();
     if (state.selectedChurchId === churchId) {
       await loadChurchDetail(churchId);
@@ -4277,29 +4595,65 @@
       return;
     }
     const primary = bankAccounts.find((acct) => acct?.isPrimary) || bankAccounts[0];
+    const primaryVerificationStatus = String(primary?.verificationStatus || "pending").toLowerCase();
     const last4 = String(primary?.accountNumber || "").slice(-4);
     const churchName = state.selectedChurchDetail?.church?.name || selectedChurchById(churchId)?.name || "this church";
+    const bankCode = String(primary?.branchCode || "").trim();
+    if (primaryVerificationStatus !== "verified" && !String(primary?.id || "").trim()) {
+      toast("Save the primary bank account before verifying Paystack settlement.", "error");
+      return;
+    }
+    if (!bankCode) {
+      toast("Add the primary bank code before connecting Paystack.", "error");
+      return;
+    }
     const ok = await confirmAction({
-      title: "Connect Paystack",
-      body: `Connect ${churchName} to Paystack using ${primary?.bankName || "the primary bank"} account ending ${last4 || "----"}?`,
-      okLabel: "Connect Paystack",
+      title: primaryVerificationStatus === "verified" ? "Connect Paystack" : "Verify and connect Paystack",
+      body:
+        primaryVerificationStatus === "verified"
+          ? `Connect ${churchName} to Paystack using ${primary?.bankName || "the primary bank"} account ending ${last4 || "----"}?`
+          : `Verify ${churchName}'s primary bank account ending ${last4 || "----"} with Paystack, then connect the settlement subaccount if the account holder matches?`,
+      okLabel: primaryVerificationStatus === "verified" ? "Connect Paystack" : "Verify & Connect",
       okVariant: "primary",
     });
     if (!ok) return;
 
     const btn = el.connectChurchPaystackBtn;
-    if (btn) btn.disabled = true;
+    const originalText = btn?.textContent || "";
+    let detailReloaded = false;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = primaryVerificationStatus === "verified" ? "Connecting..." : "Verifying...";
+    }
     try {
+      if (primaryVerificationStatus !== "verified") {
+        await apiRequest(
+          `/api/super/churches/${encodeURIComponent(churchId)}/bank-accounts/${encodeURIComponent(primary.id)}/verify`,
+          {
+            method: "POST",
+            body: { bankCode },
+          }
+        );
+        if (btn) btn.textContent = "Connecting...";
+      }
       await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/paystack/connect`, {
         method: "POST",
       });
       toast("Paystack connected from primary bank account", "success");
       await loadChurchDetail(churchId);
+      detailReloaded = true;
     } catch (err) {
       toast(err?.message || "Could not connect Paystack", "error");
-      await loadChurchDetail(churchId).catch(() => null);
+      await loadChurchDetail(churchId)
+        .then(() => {
+          detailReloaded = true;
+        })
+        .catch(() => null);
     } finally {
-      if (btn) btn.disabled = false;
+      if (btn) {
+        btn.disabled = false;
+        if (!detailReloaded) btn.textContent = originalText || "Connect Paystack";
+      }
     }
   }
 
@@ -4794,7 +5148,7 @@
   function jobPublicUrl(job) {
     const slug = String(job?.slug || "").trim();
     if (!slug) return "";
-    return `${window.location.origin.replace(/api\./, "")}/jobs/${encodeURIComponent(slug)}`;
+    return `${window.location.origin.replace(/\/+$/, "")}/jobs/${encodeURIComponent(slug)}`;
   }
 
   function selectedJobById(jobId) {
@@ -5484,6 +5838,315 @@
     });
   }
 
+  function formOrganizerLabel(value) {
+    const text = String(value || "").trim();
+    if (!text) return "-";
+    return text.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+
+  function formOrganizerBadgeClass(value) {
+    const text = String(value || "").trim().toUpperCase();
+    if (text === "APPROVED" || text === "READY" || text === "LOW") return "active";
+    if (text === "REQUESTED" || text === "REVIEW_REQUIRED" || text === "MEDIUM") return "pending";
+    if (text === "PAUSED" || text === "HIGH") return "inactive";
+    return "failed";
+  }
+
+  function formOrganizerContactLine(organizer) {
+    return [organizer?.contactName, organizer?.contactEmail, organizer?.contactPhone].filter(Boolean).join(" | ") || "-";
+  }
+
+  function formOrganizerLocationLine(organizer) {
+    return [organizer?.city, organizer?.country].filter(Boolean).join(", ") || organizer?.country || "-";
+  }
+
+  function renderFormOrganizerDetailPlaceholder(message = "Select an organizer to review.") {
+    if (el.formOrganizerDetailTitle) el.formOrganizerDetailTitle.textContent = "Organizer review";
+    if (el.formOrganizerDetailMeta) el.formOrganizerDetailMeta.textContent = message;
+    [el.formOrganizerStatusBadge, el.formOrganizerPayoutBadge, el.formOrganizerRiskBadge].forEach((node) => {
+      if (!node) return;
+      node.className = "badge pending";
+      node.textContent = "-";
+    });
+    if (el.formOrganizerContactSummary) el.formOrganizerContactSummary.textContent = "-";
+    if (el.formOrganizerBankSummary) el.formOrganizerBankSummary.textContent = "-";
+    if (el.formOrganizerActivitySummary) el.formOrganizerActivitySummary.textContent = "-";
+    if (el.formOrganizerRiskSelect) el.formOrganizerRiskSelect.value = "MEDIUM";
+    if (el.formOrganizerPayoutSelect) el.formOrganizerPayoutSelect.value = "REVIEW_REQUIRED";
+    if (el.formOrganizerVerificationNotes) el.formOrganizerVerificationNotes.value = "";
+    if (el.formOrganizerRequiredControls) el.formOrganizerRequiredControls.value = "";
+    if (el.formOrganizerPublicLink) {
+      el.formOrganizerPublicLink.removeAttribute("href");
+      el.formOrganizerPublicLink.classList.add("hidden");
+    }
+    renderEmpty(el.formOrganizerFormsBody, 6, "No forms selected.");
+    renderEmpty(el.formOrganizerSubmissionsBody, 6, "No submissions selected.");
+    renderEmpty(el.formOrganizerAuditBody, 5, "No review history yet.");
+  }
+
+  function renderFormOrganizerDetail(data = {}) {
+    const organizer = data.organizer || null;
+    if (!organizer) {
+      renderFormOrganizerDetailPlaceholder();
+      return;
+    }
+
+    if (el.formOrganizerDetailTitle) el.formOrganizerDetailTitle.textContent = organizer.name || "Organizer review";
+    if (el.formOrganizerDetailMeta) {
+      el.formOrganizerDetailMeta.textContent = [
+        formOrganizerLabel(organizer.organizationType),
+        formOrganizerLocationLine(organizer),
+        organizer.slug ? `/${organizer.slug}` : "",
+      ].filter(Boolean).join(" | ");
+    }
+    const badgePairs = [
+      [el.formOrganizerStatusBadge, organizer.status],
+      [el.formOrganizerPayoutBadge, organizer.payoutStatus],
+      [el.formOrganizerRiskBadge, organizer.riskLevel],
+    ];
+    badgePairs.forEach(([node, value]) => {
+      if (!node) return;
+      node.className = `badge ${formOrganizerBadgeClass(value)}`;
+      node.textContent = formOrganizerLabel(value);
+    });
+    if (el.formOrganizerContactSummary) el.formOrganizerContactSummary.textContent = formOrganizerContactLine(organizer);
+    if (el.formOrganizerBankSummary) {
+      const bank = [
+        organizer.bankName || "",
+        organizer.bankAccountName ? `holder ${organizer.bankAccountName}` : "",
+        organizer.bankAccountLast4 ? `ending ${organizer.bankAccountLast4}` : "",
+      ].filter(Boolean);
+      el.formOrganizerBankSummary.textContent = bank.join(" | ") || "Bank account not captured";
+    }
+    if (el.formOrganizerActivitySummary) {
+      el.formOrganizerActivitySummary.textContent =
+        `${formatCount(organizer.formCount)} form${organizer.formCount === 1 ? "" : "s"} | ` +
+        `${formatCount(organizer.submissionCount)} submission${organizer.submissionCount === 1 ? "" : "s"} | ` +
+        `${formatCount(organizer.paymentReviewCount)} payment review`;
+    }
+    if (el.formOrganizerRiskSelect) el.formOrganizerRiskSelect.value = organizer.riskLevel || "MEDIUM";
+    if (el.formOrganizerPayoutSelect) el.formOrganizerPayoutSelect.value = organizer.payoutStatus || "REVIEW_REQUIRED";
+    if (el.formOrganizerVerificationNotes) el.formOrganizerVerificationNotes.value = organizer.verificationNotes || "";
+    if (el.formOrganizerRequiredControls) {
+      const controls = Array.isArray(organizer.requiredControls) ? organizer.requiredControls : [];
+      el.formOrganizerRequiredControls.value = controls.join("\n");
+    }
+    if (el.formOrganizerPublicLink) {
+      if (organizer.publicUrl) {
+        el.formOrganizerPublicLink.href = organizer.publicUrl;
+        el.formOrganizerPublicLink.classList.remove("hidden");
+      } else {
+        el.formOrganizerPublicLink.removeAttribute("href");
+        el.formOrganizerPublicLink.classList.add("hidden");
+      }
+    }
+
+    const forms = Array.isArray(data.forms) ? data.forms : [];
+    if (!forms.length) {
+      renderEmpty(el.formOrganizerFormsBody, 6, "No organizer forms yet.");
+    } else {
+      renderRowsWithFragment(
+        el.formOrganizerFormsBody,
+        forms.map((form) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(form.title || "-"));
+          tr.appendChild(createTableCell(form.slug || "-"));
+          tr.appendChild(createTableCell(formOrganizerLabel(form.status)));
+          tr.appendChild(createTableCell(`${form.currency || "ZAR"} ${Number(form.amount || 0).toFixed(2)}`));
+          tr.appendChild(createTableCell(formatCount(form.submissionCount || 0)));
+          tr.appendChild(createTableCell(formatDate(form.updatedAt)));
+          return tr;
+        })
+      );
+    }
+
+    const submissions = Array.isArray(data.submissions) ? data.submissions : [];
+    if (!submissions.length) {
+      renderEmpty(el.formOrganizerSubmissionsBody, 6, "No submissions yet.");
+    } else {
+      renderRowsWithFragment(
+        el.formOrganizerSubmissionsBody,
+        submissions.map((submission) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(submission.fullName || "-"));
+          tr.appendChild(createTableCell(submission.formTitle || "-"));
+          tr.appendChild(createTableCell(`${submission.currency || "ZAR"} ${Number(submission.amount || 0).toFixed(2)}`));
+          tr.appendChild(createTableCell(formOrganizerLabel(submission.paymentStatus || submission.status)));
+          tr.appendChild(createTableCell(submission.receiptReference || "-"));
+          tr.appendChild(createTableCell(formatDate(submission.createdAt)));
+          return tr;
+        })
+      );
+    }
+
+    const auditLogs = Array.isArray(data.auditLogs) ? data.auditLogs : [];
+    if (!auditLogs.length) {
+      renderEmpty(el.formOrganizerAuditBody, 5, "No review history yet.");
+    } else {
+      renderRowsWithFragment(
+        el.formOrganizerAuditBody,
+        auditLogs.map((log) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(formatDate(log.createdAt)));
+          tr.appendChild(createTableCell(log.actorEmail || "-"));
+          tr.appendChild(createTableCell(log.action || "-"));
+          tr.appendChild(createTableCell([log.fromStatus, log.toStatus].filter(Boolean).join(" -> ") || "-"));
+          tr.appendChild(createTableCell(log.note || "-"));
+          return tr;
+        })
+      );
+    }
+  }
+
+  async function loadFormOrganizerDetail(organizerId) {
+    const id = String(organizerId || state.selectedFormOrganizerId || "").trim();
+    if (!id) {
+      state.selectedFormOrganizerDetail = null;
+      renderFormOrganizerDetailPlaceholder();
+      return;
+    }
+    state.selectedFormOrganizerId = id;
+    renderSkeletonRows(el.formOrganizerFormsBody, 6, 3);
+    renderSkeletonRows(el.formOrganizerSubmissionsBody, 6, 3);
+    renderSkeletonRows(el.formOrganizerAuditBody, 5, 3);
+    const data = await apiRequest(`/api/super/form-organizers/${encodeURIComponent(id)}`);
+    state.selectedFormOrganizerDetail = data;
+    renderFormOrganizerDetail(data);
+  }
+
+  async function loadFormOrganizers() {
+    renderSkeletonRows(el.formOrganizersBody, 7, 6);
+    if (el.formOrganizersMeta) el.formOrganizersMeta.textContent = "Loading form organizers...";
+    const query = {
+      status: el.formOrganizerStatusSelect?.value || "",
+      search: el.formOrganizerSearchInput?.value || "",
+      limit: Number(el.formOrganizerLimitInput?.value || 100),
+      offset: 0,
+    };
+    state.formOrganizerFilters = query;
+    const data = await apiRequest("/api/super/form-organizers" + buildQuery(query));
+    const rows = Array.isArray(data.organizers) ? data.organizers : [];
+    const meta = data.meta || {};
+    state.formOrganizers = rows;
+    if (el.formOrganizersMeta) {
+      el.formOrganizersMeta.textContent = `Showing ${meta.returned || rows.length} of ${meta.count || rows.length} organizer${Number(meta.count || rows.length) === 1 ? "" : "s"}`;
+    }
+    if (!rows.length) {
+      renderEmpty(el.formOrganizersBody, 7, "No form organizers found.");
+      state.selectedFormOrganizerId = "";
+      renderFormOrganizerDetailPlaceholder("No organizer requests found.");
+      return;
+    }
+
+    if (!state.selectedFormOrganizerId || !rows.some((row) => row.id === state.selectedFormOrganizerId)) {
+      state.selectedFormOrganizerId = rows[0].id;
+    }
+
+    renderRowsWithFragment(
+      el.formOrganizersBody,
+      rows.map((organizer) => {
+        const tr = document.createElement("tr");
+        tr.className = organizer.id === state.selectedFormOrganizerId ? "is-selected" : "";
+        const nameTd = document.createElement("td");
+        const name = document.createElement("div");
+        name.className = "super-workspace-data-value";
+        name.textContent = organizer.name || "-";
+        const slug = document.createElement("div");
+        slug.className = "meta-line";
+        slug.textContent = organizer.slug ? `/${organizer.slug}` : "-";
+        nameTd.append(name, slug);
+        tr.appendChild(nameTd);
+        tr.appendChild(createTableCell(formOrganizerContactLine(organizer)));
+        tr.appendChild(createTableCell(`${formatCount(organizer.formCount)} forms | ${formatCount(organizer.submissionCount)} submissions`));
+        tr.appendChild(createTableCellWithBadge(formOrganizerBadgeClass(organizer.riskLevel), formOrganizerLabel(organizer.riskLevel)));
+        tr.appendChild(createTableCellWithBadge(formOrganizerBadgeClass(organizer.payoutStatus), formOrganizerLabel(organizer.payoutStatus)));
+        tr.appendChild(createTableCell(formatDate(organizer.createdAt)));
+        const actionsTd = document.createElement("td");
+        actionsTd.className = "actions-cell";
+        actionsTd.appendChild(createDatasetButton("Review", { formOrganizerAction: "review", id: organizer.id }, "btn ghost"));
+        tr.appendChild(actionsTd);
+        return tr;
+      })
+    );
+
+    await loadFormOrganizerDetail(state.selectedFormOrganizerId);
+  }
+
+  function readFormOrganizerReviewPayload(statusOverride = "", payoutOverride = "", note = "") {
+    const controls = String(el.formOrganizerRequiredControls?.value || "")
+      .split(/\n+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const body = {
+      riskLevel: el.formOrganizerRiskSelect?.value || "MEDIUM",
+      payoutStatus: payoutOverride || el.formOrganizerPayoutSelect?.value || "REVIEW_REQUIRED",
+      verificationNotes: String(el.formOrganizerVerificationNotes?.value || "").trim(),
+      requiredControls: controls,
+    };
+    if (statusOverride) body.status = statusOverride;
+    if (note) body.note = note;
+    return body;
+  }
+
+  async function submitFormOrganizerReview(statusOverride = "", options = {}) {
+    const id = String(state.selectedFormOrganizerId || "").trim();
+    if (!id) {
+      toast("Select an organizer first.", "error");
+      return;
+    }
+
+    let note = "";
+    if (options.prompt) {
+      note = await promptAction({
+        title: options.title || "Review organizer",
+        body: options.body || "Add a review note for the audit trail.",
+        label: options.label || "Review note",
+        value: options.value || el.formOrganizerVerificationNotes?.value || "",
+        okLabel: options.okLabel || "Continue",
+        okVariant: options.okVariant || "primary",
+        multiline: true,
+      });
+      if (note === null) return;
+      note = String(note || "").trim();
+      if (options.required && !note) {
+        toast("A review note is required.", "error");
+        return;
+      }
+    }
+
+    const body = readFormOrganizerReviewPayload(statusOverride, options.payoutStatus || "", note);
+    if (statusOverride === "APPROVED" && !body.verificationNotes) body.verificationNotes = note;
+    if (statusOverride === "PAUSED" && note && !body.requiredControls.length) body.requiredControls = [note];
+    if (statusOverride === "REJECTED" && note && !body.verificationNotes) body.verificationNotes = note;
+    body.action = options.action || (statusOverride ? `organizer_${statusOverride.toLowerCase()}` : "organizer_review_saved");
+
+    if (options.confirm) {
+      const confirmed = await confirmAction({
+        title: options.title || "Confirm organizer review",
+        body: options.confirmBody || "Update this organizer review?",
+        okLabel: options.confirmLabel || "Update",
+        okVariant: options.okVariant || "primary",
+      });
+      if (!confirmed) return;
+    }
+
+    await apiRequest(`/api/super/form-organizers/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body,
+    });
+    toast("Organizer review saved.", "success");
+    if (
+      statusOverride &&
+      statusOverride !== "REQUESTED" &&
+      el.formOrganizerStatusSelect &&
+      el.formOrganizerStatusSelect.value === "REQUESTED"
+    ) {
+      el.formOrganizerStatusSelect.value = "";
+    }
+    await loadFormOrganizers();
+    await loadFormOrganizerDetail(id);
+  }
+
   function findFund(id) {
     return state.funds.find((fund) => fund.id === id) || null;
   }
@@ -5521,33 +6184,28 @@
       return;
     }
 
-    const name = await promptAction({
+    const form = await promptFormAction({
       title: "Edit fund",
-      body: "Update the fund name.",
-      label: "Fund name",
-      placeholder: "Fund name",
-      value: fund.name || "",
-      okLabel: "Next",
-      okVariant: "primary",
+      body: "Update the fund name and code in one form.",
+      mode: "Funds",
+      okLabel: "Save fund",
+      values: {
+        name: fund.name || "",
+        code: fund.code || "",
+      },
+      fields: [
+        { label: "Fund name", name: "name", placeholder: "General Offering", required: true },
+        { label: "Fund code", name: "code", placeholder: "general", required: true },
+      ],
     });
-    if (name === null) return;
-    const trimmedName = String(name).trim();
+    if (!form) return;
+    const trimmedName = String(form.name || "").trim();
     if (!trimmedName) {
       toast("Fund name is required", "error");
       return;
     }
 
-    const code = await promptAction({
-      title: "Fund code",
-      body: "Update the fund code used across giving flows.",
-      label: "Fund code",
-      placeholder: "fund-code",
-      value: fund.code || "",
-      okLabel: "Save fund",
-      okVariant: "primary",
-    });
-    if (code === null) return;
-    const trimmedCode = String(code).trim().toLowerCase();
+    const trimmedCode = String(form.code || "").trim().toLowerCase();
     if (!trimmedCode) {
       toast("Fund code is required", "error");
       return;
@@ -6233,6 +6891,12 @@
         return;
       }
 
+      if (tab === "formOrganizers") {
+        await loadFormOrganizers();
+        state.loaded.formOrganizers = true;
+        return;
+      }
+
       if (tab === "onboarding") {
         await loadOnboardingRequests();
         state.loaded.onboarding = true;
@@ -6413,6 +7077,87 @@
     el.projectReviewRejectBtn?.addEventListener("click", () => submitProjectReview("reject"));
     el.projectReviewArchiveBtn?.addEventListener("click", () => submitProjectReview("archive"));
 
+    el.applyFormOrganizerFiltersBtn?.addEventListener("click", () => {
+      void loadFormOrganizers();
+    });
+    el.formOrganizerStatusSelect?.addEventListener("change", () => {
+      void loadFormOrganizers();
+    });
+    el.formOrganizersBody?.addEventListener("click", (event) => {
+      const actionEl = event.target.closest("button[data-form-organizer-action][data-id]");
+      if (!actionEl) return;
+      const id = actionEl.getAttribute("data-id");
+      if (!id) return;
+      state.selectedFormOrganizerId = id;
+      void (async () => {
+        try {
+          await loadFormOrganizerDetail(id);
+          if (el.formOrganizersBody) {
+            el.formOrganizersBody.querySelectorAll("tr").forEach((row) => row.classList.remove("is-selected"));
+            actionEl.closest("tr")?.classList.add("is-selected");
+          }
+        } catch (err) {
+          toast(err?.message || "Failed to load organizer", "error");
+        }
+      })();
+    });
+    el.saveFormOrganizerReviewBtn?.addEventListener("click", () => {
+      void submitFormOrganizerReview("", {
+        action: "organizer_review_saved",
+        confirm: true,
+        title: "Save organizer review",
+        confirmBody: "Save the risk, payout, and verification notes for this organizer?",
+        confirmLabel: "Save review",
+      });
+    });
+    el.approveFormOrganizerBtn?.addEventListener("click", () => {
+      void submitFormOrganizerReview("APPROVED", {
+        action: "organizer_approved",
+        payoutStatus: "READY",
+        prompt: true,
+        required: true,
+        title: "Approve organizer",
+        body: "Add the verification note that explains why this organizer is approved.",
+        label: "Verification note",
+        okLabel: "Approve",
+        confirm: true,
+        confirmBody: "Approve this organizer and mark payouts ready?",
+        confirmLabel: "Approve organizer",
+      });
+    });
+    el.pauseFormOrganizerBtn?.addEventListener("click", () => {
+      void submitFormOrganizerReview("PAUSED", {
+        action: "organizer_paused",
+        payoutStatus: "PAUSED",
+        prompt: true,
+        required: true,
+        title: "Pause organizer",
+        body: "What must be fixed before this organizer can receive payments?",
+        label: "Required control",
+        okLabel: "Pause",
+        okVariant: "danger",
+        confirm: true,
+        confirmBody: "Pause this organizer and hold payouts?",
+        confirmLabel: "Pause organizer",
+      });
+    });
+    el.rejectFormOrganizerBtn?.addEventListener("click", () => {
+      void submitFormOrganizerReview("REJECTED", {
+        action: "organizer_rejected",
+        payoutStatus: "REJECTED",
+        prompt: true,
+        required: true,
+        title: "Reject organizer",
+        body: "Add the rejection reason for the audit trail.",
+        label: "Rejection reason",
+        okLabel: "Reject",
+        okVariant: "danger",
+        confirm: true,
+        confirmBody: "Reject this organizer request?",
+        confirmLabel: "Reject organizer",
+      });
+    });
+
     el.churchesBody?.addEventListener("click", (event) => {
       const actionEl = event.target.closest("button[data-action][data-id]");
       if (!actionEl) return;
@@ -6585,6 +7330,20 @@
         okLabel: "Start trial",
         okVariant: "primary",
         successMessage: "30-day Growth trial started",
+      });
+    });
+
+    el.grantChurchPlusDiscountBtn?.addEventListener("click", () => {
+      const churchId = String(state.selectedChurchId || "").trim();
+      const church = selectedChurchById(churchId);
+      void grantChurchPlusDiscount(churchId, {
+        title: "Grant Church+ R499 discount",
+        body:
+          `Grant Church+ at R499/month for 6 months${church?.name ? ` to "${church.name}"` : ""}?\n\n` +
+          "This is for launch/support discounts and will apply only to this church subscription.",
+        okLabel: "Grant discount",
+        okVariant: "primary",
+        successMessage: "Church+ R499 discount saved",
       });
     });
 

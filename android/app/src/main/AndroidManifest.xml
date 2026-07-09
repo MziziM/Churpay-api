@@ -35,6 +35,7 @@
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="churpay"/>
         <data android:scheme="churpaydemo"/>
       </intent-filter>
       <intent-filter android:autoVerify="true">
@@ -43,11 +44,27 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="https" android:host="churpay.com" android:pathPrefix="/g"/>
         <data android:scheme="https" android:host="www.churpay.com" android:pathPrefix="/g"/>
+        <data android:scheme="https" android:host="churpay.com" android:pathPrefix="/check-in"/>
+        <data android:scheme="https" android:host="www.churpay.com" android:pathPrefix="/check-in"/>
+        <data android:scheme="https" android:host="api.churpay.com" android:pathPrefix="/check-in"/>
+        <data android:scheme="https" android:host="churpay.com" android:pathPrefix="/church-life/check-in"/>
+        <data android:scheme="https" android:host="www.churpay.com" android:pathPrefix="/church-life/check-in"/>
+        <data android:scheme="https" android:host="api.churpay.com" android:pathPrefix="/church-life/check-in"/>
+        <data android:scheme="https" android:host="api.churpay.com" android:pathPrefix="/public/check-in"/>
+        <data android:scheme="https" android:host="api.churpay.com" android:pathPrefix="/public/church-life/check-in"/>
       </intent-filter>
       <intent-filter android:autoVerify="true" data-generated="true">
         <action android:name="android.intent.action.VIEW"/>
         <data android:scheme="https" android:host="churpay.com" android:pathPrefix="/g"/>
         <data android:scheme="https" android:host="www.churpay.com" android:pathPrefix="/g"/>
+        <data android:scheme="https" android:host="churpay.com" android:pathPrefix="/check-in"/>
+        <data android:scheme="https" android:host="www.churpay.com" android:pathPrefix="/check-in"/>
+        <data android:scheme="https" android:host="api.churpay.com" android:pathPrefix="/check-in"/>
+        <data android:scheme="https" android:host="churpay.com" android:pathPrefix="/church-life/check-in"/>
+        <data android:scheme="https" android:host="www.churpay.com" android:pathPrefix="/church-life/check-in"/>
+        <data android:scheme="https" android:host="api.churpay.com" android:pathPrefix="/church-life/check-in"/>
+        <data android:scheme="https" android:host="api.churpay.com" android:pathPrefix="/public/check-in"/>
+        <data android:scheme="https" android:host="api.churpay.com" android:pathPrefix="/public/church-life/check-in"/>
         <category android:name="android.intent.category.BROWSABLE"/>
         <category android:name="android.intent.category.DEFAULT"/>
       </intent-filter>

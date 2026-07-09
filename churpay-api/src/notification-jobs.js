@@ -472,7 +472,7 @@ export async function runSaturdayCheckInApologyReminder({ tz } = {}) {
     join church_services s
       on s.church_id = m.church_id
      and s.published = true
-     and coalesce(s.service_category, $3) = $3
+     and coalesce(s.service_category, $3::text) = $3::text
      and s.service_date = $2::date
     left join church_checkins ci
       on ci.service_id = s.id
@@ -537,13 +537,13 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
     with reminder_window as (
       select
         now() as "nowUtc",
-        (now() + ($2::int * interval '1 minute')) as "leadUntilUtc"
+        (now() + ($1::int * interval '1 minute')) as "leadUntilUtc"
     )
     select count(*)::int as "serviceCount"
     from reminder_window rw
     join church_services s
       on s.published = true
-     and coalesce(s.service_category, $3) = $3
+     and coalesce(s.service_category, $2::text) = $2::text
      and s.starts_at is not null
      and s.starts_at > rw."nowUtc"
      and s.starts_at <= rw."leadUntilUtc"
@@ -551,7 +551,7 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
       on c.id = s.church_id
      and coalesce(c.active, true) = true
     `,
-    [timezone, leadMinutes, CHURCH_SERVICE_MAIN_CATEGORY]
+    [leadMinutes, CHURCH_SERVICE_MAIN_CATEGORY]
   );
 
   const members = await db.manyOrNone(
@@ -559,7 +559,7 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
     with reminder_window as (
       select
         now() as "nowUtc",
-        (now() + ($2::int * interval '1 minute')) as "leadUntilUtc"
+        (now() + ($1::int * interval '1 minute')) as "leadUntilUtc"
     )
     select distinct on (m.id, s.id)
       m.id,
@@ -580,7 +580,7 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
     join church_services s
       on s.church_id = m.church_id
      and s.published = true
-     and coalesce(s.service_category, $3) = $3
+     and coalesce(s.service_category, $2::text) = $2::text
      and s.starts_at is not null
      and s.starts_at > rw."nowUtc"
      and s.starts_at <= rw."leadUntilUtc"
@@ -603,7 +603,7 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
       )
     order by m.id, s.id, s.starts_at asc
     `,
-    [timezone, leadMinutes, CHURCH_SERVICE_MAIN_CATEGORY]
+    [leadMinutes, CHURCH_SERVICE_MAIN_CATEGORY]
   );
 
   let sent = 0;
@@ -669,13 +669,13 @@ export async function runConnectGroupServiceReminder({ tz } = {}) {
     with reminder_window as (
       select
         now() as "nowUtc",
-        (now() + ($2::int * interval '1 minute')) as "leadUntilUtc"
+        (now() + ($1::int * interval '1 minute')) as "leadUntilUtc"
     )
     select count(*)::int as "serviceCount"
     from reminder_window rw
     join church_services s
       on s.published = true
-     and coalesce(s.service_category, $3) = $3
+     and coalesce(s.service_category, $2::text) = $2::text
      and s.starts_at is not null
      and s.starts_at > rw."nowUtc"
      and s.starts_at <= rw."leadUntilUtc"
@@ -683,7 +683,7 @@ export async function runConnectGroupServiceReminder({ tz } = {}) {
       on c.id = s.church_id
      and coalesce(c.active, true) = true
     `,
-    [timezone, leadMinutes, CHURCH_SERVICE_CONNECT_GROUP_CATEGORY]
+    [leadMinutes, CHURCH_SERVICE_CONNECT_GROUP_CATEGORY]
   );
 
   const members = await db.manyOrNone(
@@ -691,7 +691,7 @@ export async function runConnectGroupServiceReminder({ tz } = {}) {
     with reminder_window as (
       select
         now() as "nowUtc",
-        (now() + ($2::int * interval '1 minute')) as "leadUntilUtc"
+        (now() + ($1::int * interval '1 minute')) as "leadUntilUtc"
     )
     select distinct on (m.id, s.id)
       m.id,
@@ -706,7 +706,7 @@ export async function runConnectGroupServiceReminder({ tz } = {}) {
     from reminder_window rw
     join church_services s
       on s.published = true
-     and coalesce(s.service_category, $3) = $3
+     and coalesce(s.service_category, $2::text) = $2::text
      and s.starts_at is not null
      and s.starts_at > rw."nowUtc"
      and s.starts_at <= rw."leadUntilUtc"
@@ -747,7 +747,7 @@ export async function runConnectGroupServiceReminder({ tz } = {}) {
       )
     order by m.id, s.id, coalesce(s.starts_at, s.created_at) asc
     `,
-    [timezone, leadMinutes, CHURCH_SERVICE_CONNECT_GROUP_CATEGORY]
+    [leadMinutes, CHURCH_SERVICE_CONNECT_GROUP_CATEGORY]
   );
 
   let sent = 0;
@@ -821,7 +821,7 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
     from live_window lw
     join church_services s
       on s.published = true
-     and coalesce(s.service_category, $3) = $3
+     and coalesce(s.service_category, $3::text) = $3::text
      and s.service_date = lw."localDate"
      and s.starts_at is not null
      and s.starts_at <= lw."leadUntilUtc"
@@ -857,7 +857,7 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
     join church_services s
       on s.church_id = m.church_id
      and s.published = true
-     and coalesce(s.service_category, $3) = $3
+     and coalesce(s.service_category, $3::text) = $3::text
      and s.service_date = lw."localDate"
      and s.starts_at is not null
      and s.starts_at <= lw."leadUntilUtc"

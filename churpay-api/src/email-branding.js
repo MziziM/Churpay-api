@@ -165,8 +165,8 @@ function renderShell({
     <meta name="color-scheme" content="light dark" />
     <meta name="supported-color-schemes" content="light dark" />
     <style>
-      @font-face { font-family: "Codec Pro"; font-style: normal; font-weight: 400; src: url("https://api.churpay.com/assets/fonts/CodecPro-Regular.ttf") format("truetype"); }
-      @font-face { font-family: "Codec Pro"; font-style: normal; font-weight: 800; src: url("https://api.churpay.com/assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); }
+      @font-face { font-family: "Codec Pro"; font-style: normal; font-weight: 400; src: url("https://api.churpay.com/assets/fonts/CodecPro-Regular.woff2") format("woff2"); }
+      @font-face { font-family: "Codec Pro"; font-style: normal; font-weight: 800; src: url("https://api.churpay.com/assets/fonts/CodecPro-ExtraBold.woff2") format("woff2"); }
       :root { color-scheme: light dark; supported-color-schemes: light dark; }
       body, table, td, div, p, a { font-family: ${FONT_BODY}; }
       .dark-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }

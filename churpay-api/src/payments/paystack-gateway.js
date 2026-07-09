@@ -11,6 +11,8 @@ import {
 import { processPaystackTransferEvent } from "../payouts.js";
 import { PaymentGateway, makeGatewayError, normalizeGatewayStatus } from "./payment-gateway.js";
 
+const CHURPAY_GROWTH_SUBSCRIPTION_SOURCE = "CHURPAY_GROWTH_SUBSCRIPTION";
+
 function normalize(value) {
   return String(value || "").trim();
 }
@@ -42,6 +44,65 @@ function mapPaystackStatus(data = {}) {
   return { status: "pending", type: "PAYMENT_UPDATED" };
 }
 
+function normalizeMetadataKey(value) {
+  return normalize(value).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+
+function metadataCustomField(metadata = {}, keys = []) {
+  const wanted = new Set(keys.map(normalizeMetadataKey).filter(Boolean));
+  const fields = Array.isArray(metadata?.custom_fields) ? metadata.custom_fields : [];
+  for (const field of fields) {
+    if (!field || typeof field !== "object") continue;
+    const names = [field.variable_name, field.display_name, field.name, field.label].map(normalizeMetadataKey);
+    if (names.some((name) => wanted.has(name))) return normalize(field.value);
+  }
+  return "";
+}
+
+function metadataValue(metadata = {}, keys = []) {
+  for (const key of keys) {
+    const raw = metadata?.[key];
+    if (raw && typeof raw === "object") continue;
+    const value = normalize(raw);
+    if (value) return value;
+  }
+  return metadataCustomField(metadata, keys);
+}
+
+function paystackPlanCodeFromData(data = {}, metadata = {}) {
+  const explicit = normalize(metadataValue(metadata, ["planCode", "plan_code"])).toUpperCase();
+  if (explicit) return explicit;
+  const plan = data?.plan && typeof data.plan === "object" ? data.plan : {};
+  const planText = normalize(
+    [
+      plan.name,
+      plan.description,
+      data?.description,
+      metadata?.planName,
+      metadata?.plan_name,
+      metadataCustomField(metadata, ["Plan", "Plan name"]),
+    ]
+      .filter(Boolean)
+      .join(" ")
+  ).toLowerCase();
+  const amountCents = Number(data?.amount ?? plan?.amount);
+  if (planText.includes("church+") || planText.includes("church plus")) {
+    return planText.includes("annual") || amountCents >= 1000000 ? "CHURCH_PLUS_ANNUAL" : "CHURCH_PLUS_MONTHLY";
+  }
+  if (planText.includes("growth") || amountCents === 49900 || amountCents === 499900) {
+    return planText.includes("annual") || amountCents === 499900 ? "GROWTH_ANNUAL" : "GROWTH_MONTHLY";
+  }
+  return "";
+}
+
+function isPaystackGrowthSubscriptionCharge(data = {}, metadata = {}) {
+  const source = normalize(metadataValue(metadata, ["source", "type"])).toUpperCase();
+  if (source === CHURPAY_GROWTH_SUBSCRIPTION_SOURCE) return true;
+  if (paystackPlanCodeFromData(data, metadata)) return true;
+  const invoiceAction = normalize(metadata?.invoice_action || metadata?.invoiceAction).toLowerCase();
+  return invoiceAction === "update" && !!metadataValue(metadata, ["churchId", "church_id", "Church ID"]);
+}
+
 function parseOccurredAt(data = {}) {
   const raw = normalize(data?.paid_at || data?.paidAt || data?.created_at || data?.createdAt);
   const ms = raw ? Date.parse(raw) : NaN;
@@ -60,7 +121,10 @@ function buildPaystackPaymentEvent({ payload = {}, data = {}, intent = null, pro
   const amountGross = Number.isFinite(Number(data.amount)) ? toCurrencyNumber(Number(data.amount) / 100) : null;
   const feeAmount = Number.isFinite(Number(data.fees)) ? toCurrencyNumber(Number(data.fees) / 100) : 0;
   const metadata = data.metadata && typeof data.metadata === "object" ? data.metadata : {};
-  const churchId = normalize(intent?.church_id || metadata.churchId || metadata.church_id);
+  const hostedGrowthCharge = !intent && isPaystackGrowthSubscriptionCharge(data, metadata);
+  const churchId = normalize(
+    intent?.church_id || metadataValue(metadata, ["churchId", "church_id", "Church ID"])
+  );
   if (!churchId) {
     throw makeGatewayPublicError("missing church context", { code: "PAYSTACK_CHURCH_CONTEXT_MISSING", statusCode: 400 });
   }
@@ -89,12 +153,13 @@ function buildPaystackPaymentEvent({ payload = {}, data = {}, intent = null, pro
     amount: amountGross,
     currency: rawParams.currency,
     churchId,
-    source: normalize(intent?.source || metadata.source).toUpperCase() || null,
+    source: normalize(intent?.source || metadata.source || (hostedGrowthCharge ? CHURPAY_GROWTH_SUBSCRIPTION_SOURCE : "")).toUpperCase() || null,
     metadata: {
       rawParams,
       intentSnapshot: intent || null,
       paystackEvent: normalize(payload?.event),
       paystackMetadata: metadata,
+      planCode: paystackPlanCodeFromData(data, metadata) || null,
     },
     occurredAt: parseOccurredAt(data),
     payload: rawParams,
@@ -147,10 +212,11 @@ async function buildPaystackSubscriptionLifecycleEvent({ payload = {}, data = {}
   const subscriptionCode = extractPaystackSubscriptionCode(data);
   const metadata = data?.metadata && typeof data.metadata === "object" ? data.metadata : {};
   const mappedEventType = mapPaystackSubscriptionEventType(eventName, data);
-  if (!mappedEventType || !subscriptionCode) return { kind: "IGNORED_WEBHOOK", provider: "paystack", reason: "unsupported_subscription_event" };
+  const planCode = paystackPlanCodeFromData(data, metadata);
+  if (!mappedEventType || (!subscriptionCode && !planCode)) return { kind: "IGNORED_WEBHOOK", provider: "paystack", reason: "unsupported_subscription_event" };
 
-  const row = await resolvePaystackSubscriptionChurch(subscriptionCode);
-  const churchId = normalize(metadata.churchId || metadata.church_id || row?.churchId);
+  const row = subscriptionCode ? await resolvePaystackSubscriptionChurch(subscriptionCode) : null;
+  const churchId = normalize(metadataValue(metadata, ["churchId", "church_id", "Church ID"]) || row?.churchId);
   if (!churchId) {
     return {
       kind: "IGNORED_WEBHOOK",
@@ -167,13 +233,257 @@ async function buildPaystackSubscriptionLifecycleEvent({ payload = {}, data = {}
     provider: "paystack",
     eventType: mappedEventType,
     churchId,
-    planCode: normalize(metadata.planCode || metadata.plan_code || row?.planCode || null),
+    planCode: normalize(planCode || row?.planCode || null),
     providerPaymentId,
     providerSubscriptionId: subscriptionCode,
     eventKey: ["paystack", eventName || "subscription", subscriptionCode, providerPaymentId || normalize(data?.status)].filter(Boolean).join(":"),
     amountCents,
     currency: normalize(data?.currency || "ZAR").toUpperCase() || "ZAR",
     payload,
+  };
+}
+
+function uniqueNormalized(values = []) {
+  return Array.from(new Set(values.map(normalize).filter(Boolean)));
+}
+
+function collectPaystackRefundReferences(data = {}) {
+  const transaction = data?.transaction && typeof data.transaction === "object" ? data.transaction : {};
+  const metadata = data?.metadata && typeof data.metadata === "object" ? data.metadata : {};
+  return {
+    refundRefs: uniqueNormalized([
+      data.id,
+      data.refund_id,
+      data.refundId,
+      data.reference,
+      data.refund_reference,
+      data.refundReference,
+      data.refund_code,
+      data.refundCode,
+    ]),
+    transactionRefs: uniqueNormalized([
+      data.reference,
+      data.transaction_reference,
+      data.transactionReference,
+      transaction.reference,
+      transaction.gateway_reference,
+      transaction.gatewayReference,
+      transaction.id,
+      typeof data.transaction === "object" ? "" : data.transaction,
+      metadata.providerIntentRef,
+      metadata.payment_reference,
+      metadata.reference,
+    ]),
+  };
+}
+
+function parsePaystackEventTimestamp(data = {}) {
+  const raw = normalize(
+    data.processed_at ||
+      data.processedAt ||
+      data.refunded_at ||
+      data.refundedAt ||
+      data.updated_at ||
+      data.updatedAt ||
+      data.created_at ||
+      data.createdAt
+  );
+  const ms = raw ? Date.parse(raw) : NaN;
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : new Date().toISOString();
+}
+
+function mapPaystackRefundLifecycle(eventName, data = {}) {
+  const key = normalize(eventName).toLowerCase();
+  const rawStatus = normalize(data.status).toLowerCase();
+  const statusText = `${key} ${rawStatus}`;
+  const occurredAt = parsePaystackEventTimestamp(data);
+  if (/\b(failed|failure|rejected|declined|cancelled|canceled)\b/.test(statusText)) {
+    return { status: "FAILED", ok: false, rawStatus, occurredAt, failedAt: occurredAt };
+  }
+  if (/\b(success|successful|processed|completed|complete|refunded)\b/.test(statusText)) {
+    return { status: "PROCESSED", ok: true, rawStatus, occurredAt, processedAt: occurredAt };
+  }
+  return { status: "PENDING", ok: false, rawStatus, occurredAt };
+}
+
+function paystackRefundAmount(data = {}, fallback = null) {
+  const value = Number(data.amount);
+  if (Number.isFinite(value) && value > 0) return toCurrencyNumber(value / 100);
+  const fallbackValue = Number(fallback);
+  return Number.isFinite(fallbackValue) && fallbackValue > 0 ? toCurrencyNumber(fallbackValue) : null;
+}
+
+function paystackPayloadHash(payload = {}) {
+  return crypto.createHash("sha256").update(JSON.stringify(payload || {})).digest("hex");
+}
+
+async function auditPaystackRefundEvent({ row, payload, refundRecord, eventName }) {
+  try {
+    await db.none(
+      `
+      insert into payment_events (
+        intent_id,
+        provider,
+        type,
+        status,
+        amount,
+        currency,
+        church_id,
+        source,
+        payload,
+        metadata,
+        payload_hash,
+        occurred_at
+      )
+      values (
+        $1::uuid,
+        'paystack',
+        $2,
+        $3,
+        $4,
+        $5,
+        $6::uuid,
+        'refund_webhook',
+        $7::jsonb,
+        $8::jsonb,
+        $9,
+        $10::timestamptz
+      )
+      `,
+      [
+        row.id,
+        eventName || "refund.updated",
+        refundRecord.status || "PENDING",
+        refundRecord.amount || null,
+        refundRecord.currency || row.currency || "ZAR",
+        row.churchId || null,
+        JSON.stringify({ paystackEvent: eventName, data: payload?.data || {}, paymentIntentId: row.id }),
+        JSON.stringify({ refund: refundRecord }),
+        paystackPayloadHash(payload),
+        refundRecord.statusUpdatedAt || refundRecord.processedAt || refundRecord.failedAt || new Date().toISOString(),
+      ]
+    );
+  } catch (err) {
+    console.warn("[paystack] refund webhook audit failed", err?.message || err);
+  }
+}
+
+async function processPaystackRefundEvent({ payload = {}, eventName = "" } = {}) {
+  const data = payload?.data && typeof payload.data === "object" ? payload.data : {};
+  const { refundRefs, transactionRefs } = collectPaystackRefundReferences(data);
+  if (!refundRefs.length && !transactionRefs.length) {
+    return { kind: "IGNORED_WEBHOOK", provider: "paystack", reason: "refund_reference_missing", eventName };
+  }
+
+  const rows = await db.manyOrNone(
+    `
+    select
+      id,
+      church_id as "churchId",
+      currency,
+      amount,
+      m_payment_id as "mPaymentId",
+      provider_intent_ref as "providerIntentRef",
+      coalesce(metadata, '{}'::jsonb) as metadata
+    from payment_intents
+    where exists (
+      select 1
+      from unnest($1::text[]) as ref(value)
+      where ref.value <> ''
+        and (
+          coalesce(metadata, '{}'::jsonb)->'refund'->>'refundId' = ref.value
+          or coalesce(metadata, '{}'::jsonb)->'refund'->>'refundReference' = ref.value
+          or coalesce(metadata, '{}'::jsonb)->'eventTicketRefund'->>'refundId' = ref.value
+          or coalesce(metadata, '{}'::jsonb)->'eventTicketRefund'->>'refundReference' = ref.value
+        )
+    )
+    or exists (
+      select 1
+      from unnest($2::text[]) as ref(value)
+      where ref.value <> ''
+        and (m_payment_id = ref.value or provider_intent_ref = ref.value)
+    )
+    limit 25
+    `,
+    [refundRefs, transactionRefs]
+  );
+
+  if (!rows.length) {
+    return {
+      kind: "IGNORED_WEBHOOK",
+      provider: "paystack",
+      reason: "refund_intent_not_found",
+      eventName,
+      refundRefs,
+      transactionRefs,
+    };
+  }
+
+  const lifecycle = mapPaystackRefundLifecycle(eventName, data);
+  let updatedCount = 0;
+  for (const row of rows) {
+    const metadata = row.metadata && typeof row.metadata === "object" ? { ...row.metadata } : {};
+    const keys = [];
+    if (metadata.refund && typeof metadata.refund === "object") keys.push("refund");
+    if (metadata.eventTicketRefund && typeof metadata.eventTicketRefund === "object") keys.push("eventTicketRefund");
+    if (!keys.length) {
+      const intentRefs = uniqueNormalized([row.mPaymentId, row.providerIntentRef]);
+      if (transactionRefs.some((ref) => intentRefs.includes(ref))) keys.push("refund");
+    }
+    if (!keys.length) continue;
+
+    let lastRecord = null;
+    for (const key of keys) {
+      const existing = metadata[key] && typeof metadata[key] === "object" ? metadata[key] : {};
+      const amount = paystackRefundAmount(data, existing.amount || row.amount);
+      const refundRecord = {
+        ...existing,
+        provider: "paystack",
+        ok: lifecycle.ok,
+        status: lifecycle.status,
+        amount: amount ?? existing.amount ?? null,
+        currency: normalize(data.currency || existing.currency || row.currency || "ZAR").toUpperCase() || "ZAR",
+        refundId: normalize(data.id || data.refund_id || data.refundId || existing.refundId) || null,
+        refundReference:
+          normalize(data.reference || data.refund_reference || data.refundReference || data.transaction_reference || existing.refundReference) ||
+          null,
+        paystackRefundStatus: lifecycle.rawStatus || existing.paystackRefundStatus || null,
+        statusUpdatedAt: lifecycle.occurredAt,
+      };
+      if (lifecycle.processedAt) {
+        refundRecord.processedAt = lifecycle.processedAt;
+        delete refundRecord.failedAt;
+      }
+      if (lifecycle.failedAt) {
+        refundRecord.failedAt = lifecycle.failedAt;
+        delete refundRecord.processedAt;
+      }
+      metadata[key] = refundRecord;
+      lastRecord = refundRecord;
+    }
+
+    await db.none(
+      `
+      update payment_intents
+      set metadata = $2::jsonb,
+          updated_at = now()
+      where id = $1::uuid
+      `,
+      [row.id, JSON.stringify(metadata)]
+    );
+    updatedCount += 1;
+    if (lastRecord) await auditPaystackRefundEvent({ row, payload, refundRecord: lastRecord, eventName });
+  }
+
+  return {
+    kind: "IGNORED_WEBHOOK",
+    provider: "paystack",
+    reason: "refund_event_recorded",
+    eventName,
+    matchedCount: rows.length,
+    updatedCount,
+    refundRefs,
+    transactionRefs,
   };
 }
 
@@ -576,6 +886,9 @@ export class PaystackGateway extends PaymentGateway {
     const eventName = normalize(payload?.event).toLowerCase();
     if (["transfer.success", "transfer.failed", "transfer.reversed"].includes(eventName)) {
       return processPaystackTransferEvent({ payload, eventName, source: "WEBHOOK" });
+    }
+    if (eventName.startsWith("refund.")) {
+      return processPaystackRefundEvent({ payload, eventName });
     }
     const reference = normalize(data.reference || data?.metadata?.providerIntentRef);
     const subscriptionCode = extractPaystackSubscriptionCode(data);

@@ -13,7 +13,12 @@ import {
 } from "./email-verification.js";
 import { encryptSecret, hasSecretEncryptionKey, maskSecret } from "./secrets-crypto.js";
 import { upsertChurchDonor } from "./church-donors.js";
-import { DEFAULT_PAYMENT_PROVIDER, PaymentGatewayFactory } from "./payments/index.js";
+import {
+  DEFAULT_PAYMENT_PROVIDER,
+  PaymentGatewayFactory,
+  buildCheckoutPaymentMethodCapabilities,
+  resolveCheckoutPaymentMethod,
+} from "./payments/index.js";
 import { readPlatformFeeConfig, resolveChurchPlatformFeeConfig } from "./platform-fees.js";
 import {
   buildBookDemoAdminEmail,
@@ -29,6 +34,7 @@ const router = express.Router();
 const DEFAULT_SUPERADMIN_CUT_PCT = 1.0;
 const DEFAULT_CASH_RECORD_FEE_ENABLED = false;
 const DEFAULT_CASH_RECORD_FEE_RATE = 0.0075;
+const FORM_PAYMENT_SOURCE = "FORM_PAYMENT";
 // Onboarding documents are base64-encoded in JSON, so payload size is larger than raw files.
 // Keep per-document size capped, but allow enough JSON headroom for two documents + metadata.
 const MAX_ONBOARDING_DOC_BYTES = 10 * 1024 * 1024;
@@ -520,6 +526,349 @@ function parseBool(value, fallback = false) {
   return ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
 }
 
+function normalizeSlug(value, fallback = "form") {
+  const slug = normalize(value || fallback)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || fallback;
+}
+
+function normalizeFormStatus(value, fallback = "SUBMITTED") {
+  const status = normalize(value).toUpperCase();
+  return ["SUBMITTED", "PAYMENT_REVIEW", "CONFIRMED", "REJECTED", "CANCELLED"].includes(status) ? status : fallback;
+}
+
+function normalizePaymentStatus(value, fallback = "NOT_REQUIRED") {
+  const status = normalize(value).toUpperCase();
+  return ["NOT_REQUIRED", "PENDING", "PROOF_UPLOADED", "PAID", "FAILED", "REFUNDED"].includes(status) ? status : fallback;
+}
+
+function normalizeFormCurrency(value) {
+  const currency = normalize(value).toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3);
+  return currency || "ZAR";
+}
+
+function normalizeFormFields(value) {
+  const rows = Array.isArray(value) ? value : [];
+  return rows
+    .map((field) => {
+      if (typeof field === "string") {
+        const label = normalize(field).slice(0, 80);
+        return label ? { name: normalizeSlug(label, "field"), label, type: "text", required: false } : null;
+      }
+      const label = normalize(field?.label || field?.name).slice(0, 80);
+      if (!label) return null;
+      const type = normalize(field?.type || "text").toLowerCase();
+      const safeType = ["text", "textarea", "select", "checkbox", "number", "date", "email", "phone"].includes(type) ? type : "text";
+      const options = Array.isArray(field?.options)
+        ? field.options.map((option) => normalize(option).slice(0, 80)).filter(Boolean).slice(0, 20)
+        : [];
+      return {
+        name: normalizeSlug(field?.name || label, "field"),
+        label,
+        type: safeType,
+        required: parseBool(field?.required, false),
+        options,
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 40);
+}
+
+function defaultFormFields(kind = "registration") {
+  if (kind === "pledge") {
+    return [
+      { name: "pledgeAmount", label: "Amount pledged", type: "number", required: false, options: [] },
+      { name: "serveArea", label: "Where would you like to serve?", type: "text", required: false, options: [] },
+      { name: "prayerNotes", label: "Prayer notes", type: "textarea", required: false, options: [] },
+    ];
+  }
+  return [
+    { name: "emergencyContact", label: "Emergency contact", type: "text", required: false, options: [] },
+    { name: "ticketType", label: "Ticket or fee type", type: "select", required: false, options: ["Full camp", "Student", "Day visit"] },
+    { name: "notes", label: "Notes", type: "textarea", required: false, options: [] },
+  ];
+}
+
+function normalizeFormRow(row) {
+  if (!row) return null;
+  const fields = normalizeFormFields(row.fields);
+  const amount = Number(row.amount || 0);
+  const depositPercent = Number(row.depositPercent ?? row.deposit_percent ?? 0);
+  return {
+    id: row.id,
+    ownerType: row.ownerType || row.owner_type,
+    slug: row.slug,
+    title: row.title,
+    description: row.description || "",
+    formType: row.formType || row.form_type || "REGISTRATION",
+    status: row.status || "PUBLISHED",
+    visibility: row.visibility || "PUBLIC",
+    currency: normalizeFormCurrency(row.currency),
+    amount: Number.isFinite(amount) ? amount : 0,
+    depositPercent: Number.isFinite(depositPercent) ? depositPercent : 0,
+    paymentMode: row.paymentMode || row.payment_mode || "NONE",
+    requirePaymentProof: Boolean(row.requirePaymentProof ?? row.require_payment_proof),
+    fields,
+    settings: row.settings || {},
+    startsAt: row.startsAt || row.starts_at || null,
+    endsAt: row.endsAt || row.ends_at || null,
+    owner: {
+      churchId: row.churchId || row.church_id || null,
+      churchName: row.churchName || row.church_name || "",
+      joinCode: row.joinCode || row.join_code || "",
+      organizerId: row.organizerId || row.organizer_id || null,
+      organizerName: row.organizerName || row.organizer_name || "",
+      organizerSlug: row.organizerSlug || row.organizer_slug || "",
+      organizerStatus: row.organizerStatus || row.organizer_status || "",
+      country: row.country || "South Africa",
+      city: row.city || "",
+    },
+  };
+}
+
+function formAmountDue(form) {
+  const amount = toCurrencyNumber(form?.amount || 0);
+  if (!amount) return null;
+  const depositPercent = Number(form?.depositPercent || 0);
+  const mode = normalize(form?.paymentMode || "").toUpperCase();
+  if ((mode === "DEPOSIT" || depositPercent > 0) && depositPercent > 0 && depositPercent < 100) {
+    return toCurrencyNumber((amount * depositPercent) / 100);
+  }
+  return amount;
+}
+
+function formPaymentRequired(form) {
+  return Number(formAmountDue(form) || 0) > 0 && normalize(form?.paymentMode || "").toUpperCase() !== "NONE";
+}
+
+function formPaymentReviewRequired(form) {
+  const mode = normalize(form?.paymentMode || "").toUpperCase();
+  return ["POP", "DEPOSIT", "MANUAL"].includes(mode) || Boolean(form?.requirePaymentProof);
+}
+
+function formPaystackCheckoutRequired(form) {
+  return formPaymentRequired(form) && normalize(form?.paymentMode || "").toUpperCase() === "PAYSTACK";
+}
+
+function makeFormReceiptReference() {
+  return `FORM-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+}
+
+async function resolveFormPaymentFund(form) {
+  const churchId = normalize(form?.owner?.churchId);
+  if (!isUuid(churchId)) return null;
+  await ensureRequiredChurchFunds(churchId);
+
+  const settings = form?.settings && typeof form.settings === "object" ? form.settings : {};
+  const fundId = normalize(settings.fundId || settings.fund_id);
+  const fundCode = normalize(settings.fundCode || settings.fund || settings.fund_code).toLowerCase();
+  let fund = null;
+  if (isUuid(fundId)) {
+    fund = await db.oneOrNone(
+      `select id, code, name, coalesce(active, true) as active
+       from funds
+       where id=$1 and church_id=$2
+       limit 1`,
+      [fundId, churchId]
+    );
+  }
+  if (!fund && fundCode) {
+    fund = await db.oneOrNone(
+      `select id, code, name, coalesce(active, true) as active
+       from funds
+       where church_id=$1 and lower(code)=lower($2)
+       limit 1`,
+      [churchId, fundCode]
+    );
+  }
+  if (!fund) {
+    fund = await db.oneOrNone(
+      `select id, code, name, coalesce(active, true) as active
+       from funds
+       where church_id=$1 and lower(code)='general'
+       limit 1`,
+      [churchId]
+    );
+  }
+  if (!fund) {
+    fund = await db.oneOrNone(
+      `select id, code, name, coalesce(active, true) as active
+       from funds
+       where church_id=$1 and coalesce(active, true)=true
+       order by name asc
+       limit 1`,
+      [churchId]
+    );
+  }
+  return fund?.active ? fund : null;
+}
+
+function builtInOrganizerForm(organizerSlug, formSlug) {
+  const owner = normalizeSlug(organizerSlug, "organizer");
+  const slug = normalizeSlug(formSlug, "form");
+  if (owner !== "raising-giant-eagles" || slug !== "prophetic-camp-2026") return null;
+  return {
+    ownerSlug: "raising-giant-eagles",
+    ownerName: "Raising Giant Eagles",
+    title: "Prophetic Camp 2026",
+    slug: "prophetic-camp-2026",
+    description:
+      "Registration for Prophetic Camp 2026 at Camp Zenith, Heidelberg, Gauteng. Deposit and proof of payment can be captured here for Churpay review.",
+    formType: "REGISTRATION",
+    paymentMode: "POP",
+    amount: 650,
+    depositPercent: 50,
+    requirePaymentProof: true,
+    fields: [
+      { name: "studentStatus", label: "Student status", type: "select", required: true, options: ["Standard", "Undergraduate student", "Day visitor"] },
+      { name: "attendance", label: "Attendance option", type: "select", required: true, options: ["Full camp", "Day visit"] },
+      { name: "emergencyContact", label: "Emergency contact", type: "text", required: false, options: [] },
+      { name: "notes", label: "Notes", type: "textarea", required: false, options: [] },
+    ],
+  };
+}
+
+async function ensureBuiltInOrganizerForm(organizerSlug, formSlug) {
+  const builtIn = builtInOrganizerForm(organizerSlug, formSlug);
+  if (!builtIn) return null;
+  const organizer = await db.one(
+    `
+    insert into churpay_form_organizers (
+      slug, name, organization_type, contact_name, contact_phone, country, city, status, metadata
+    ) values (
+      $1,$2,'MINISTRY',$2,'','South Africa','Heidelberg','REQUESTED',$3::jsonb
+    )
+    on conflict (slug) do update set
+      name = excluded.name,
+      updated_at = now()
+    returning id, slug, name, status, country, city
+    `,
+    [builtIn.ownerSlug, builtIn.ownerName, JSON.stringify({ source: "built_in_event_example" })]
+  );
+  return db.one(
+    `
+    insert into churpay_forms (
+      organizer_id, owner_type, slug, title, description, form_type, status, visibility,
+      currency, amount, deposit_percent, payment_mode, require_payment_proof, fields, settings
+    ) values (
+      $1,'ORGANIZER',$2,$3,$4,$5,'PUBLISHED','PUBLIC','ZAR',$6,$7,$8,$9,$10::jsonb,$11::jsonb
+    )
+    on conflict (organizer_id, slug) where organizer_id is not null do update set
+      title = excluded.title,
+      description = excluded.description,
+      status = 'PUBLISHED',
+      visibility = 'PUBLIC',
+      amount = excluded.amount,
+      deposit_percent = excluded.deposit_percent,
+      payment_mode = excluded.payment_mode,
+      require_payment_proof = excluded.require_payment_proof,
+      fields = excluded.fields,
+      updated_at = now()
+    returning
+      churpay_forms.*,
+      $12::text as "organizerName",
+      $13::text as "organizerSlug",
+      $14::text as "organizerStatus",
+      $15::text as country,
+      $16::text as city
+    `,
+    [
+      organizer.id,
+      builtIn.slug,
+      builtIn.title,
+      builtIn.description,
+      builtIn.formType,
+      builtIn.amount,
+      builtIn.depositPercent,
+      builtIn.paymentMode,
+      builtIn.requirePaymentProof,
+      JSON.stringify(builtIn.fields),
+      JSON.stringify({ venue: "Camp Zenith, Heidelberg, Gauteng", eventDates: "28-30 Aug 2026" }),
+      organizer.name,
+      organizer.slug,
+      organizer.status,
+      organizer.country,
+      organizer.city,
+    ]
+  );
+}
+
+async function ensureBuiltInChurchForm(joinCode, formSlug) {
+  const safeJoinCode = normalize(joinCode).toUpperCase();
+  const slug = normalizeSlug(formSlug, "form");
+  const church = await db.oneOrNone(
+    `select id, name, join_code as "joinCode" from churches where upper(join_code)=upper($1) and coalesce(active, true)=true limit 1`,
+    [safeJoinCode]
+  );
+  if (!church) return null;
+  let template = null;
+  if (slug === "youth-camp-registration" || slug === "church-camp-registration") {
+    template = {
+      slug,
+      title: "Youth camp registration",
+      description: "Capture camp attendance, contact details, consent notes, and payment proof in one Churpay form.",
+      formType: "REGISTRATION",
+      paymentMode: "POP",
+      amount: 650,
+      depositPercent: 50,
+      requirePaymentProof: true,
+      fields: defaultFormFields("registration"),
+    };
+  }
+  if (slug === "church-plant-volunteer-pledge" || slug === "church-project-pledge") {
+    template = {
+      slug,
+      title: "Church plant volunteer and pledge",
+      description: "Capture pledges, volunteer interest, and prayer notes for a church project.",
+      formType: "PLEDGE",
+      paymentMode: "NONE",
+      amount: 0,
+      depositPercent: 0,
+      requirePaymentProof: false,
+      fields: defaultFormFields("pledge"),
+    };
+  }
+  if (!template) return null;
+  return db.one(
+    `
+    insert into churpay_forms (
+      church_id, owner_type, slug, title, description, form_type, status, visibility,
+      currency, amount, deposit_percent, payment_mode, require_payment_proof, fields, settings
+    ) values (
+      $1,'CHURCH',$2,$3,$4,$5,'PUBLISHED','PUBLIC','ZAR',$6,$7,$8,$9,$10::jsonb,$11::jsonb
+    )
+    on conflict (church_id, slug) where church_id is not null do update set
+      title = excluded.title,
+      description = excluded.description,
+      status = 'PUBLISHED',
+      visibility = 'PUBLIC',
+      fields = excluded.fields,
+      updated_at = now()
+    returning
+      churpay_forms.*,
+      $12::text as "churchName",
+      $13::text as "joinCode"
+    `,
+    [
+      church.id,
+      template.slug,
+      template.title,
+      template.description,
+      template.formType,
+      template.amount,
+      template.depositPercent,
+      template.paymentMode,
+      template.requirePaymentProof,
+      JSON.stringify(template.fields),
+      JSON.stringify({ source: "built_in_church_form" }),
+      church.name,
+      church.joinCode,
+    ]
+  );
+}
+
 function decodeBase64Strict(value, errorMessage) {
   const base64 = normalize(value).replace(/\s+/g, "");
   if (!base64) return { buffer: null };
@@ -559,6 +908,11 @@ function parseUploadedDocument(raw, fallbackName) {
     mime = normalize(raw.mimeType || raw.mime || raw.contentType).toLowerCase();
     filename = sanitizeFilename(raw.filename || raw.name || fallbackName) || fallbackName;
     base64 = normalize(raw.base64 || raw.content || raw.data);
+    const match = base64.match(/^data:([^;]+);base64,(.+)$/i);
+    if (match) {
+      mime = mime || normalize(match[1]).toLowerCase();
+      base64 = normalize(match[2]);
+    }
   }
 
   if (!base64) return null;
@@ -866,6 +1220,19 @@ function getPayfastCallbackUrls(paymentIntentId, mPaymentId = null) {
   return getPaymentCallbackUrls(paymentIntentId, mPaymentId, "paystack");
 }
 
+function isCheckoutProviderUnavailableError(err) {
+  const code = normalize(err?.code).toUpperCase();
+  return [
+    "PAYMENT_PROVIDER_DISABLED",
+    "PAYMENT_PROVIDER_UNSUPPORTED",
+    "PAYMENT_PROVIDER_NOT_IMPLEMENTED",
+    "PAYMENT_PROVIDER_UNAVAILABLE",
+    "PAYSTACK_NOT_CONNECTED",
+    "PAYSTACK_SECRET_KEY_MISSING",
+    "PAYSTACK_EMAIL_REQUIRED",
+  ].includes(code);
+}
+
 async function createCheckoutWithGateway(churchId, payload) {
   const gateway = await PaymentGatewayFactory.get(churchId);
   const result = await gateway.createIntent({ churchId, ...payload });
@@ -881,6 +1248,46 @@ function makeMpaymentId() {
 
 function makeCashReference() {
   return "CASH-" + crypto.randomBytes(8).toString("hex").toUpperCase();
+}
+
+const CHURCH_PAUSED_GIVING_ERROR =
+  "Church paused. Payments and giving records are disabled while Churpay completes review.";
+
+async function ensureChurchAcceptsGiving(churchId, res) {
+  const normalizedChurchId = String(churchId || "").trim();
+  if (!normalizedChurchId) {
+    if (res) res.status(400).json({ error: "Church not found" });
+    return false;
+  }
+  const church = await db.oneOrNone(
+    "select id, coalesce(active, true) as active from churches where id=$1 limit 1",
+    [normalizedChurchId]
+  );
+  if (!church?.id) {
+    if (res) res.status(404).json({ error: "Church not found" });
+    return false;
+  }
+  if (church.active === false) {
+    if (res) {
+      res.status(423).json({
+        error: CHURCH_PAUSED_GIVING_ERROR,
+        code: "CHURCH_PAUSED",
+      });
+    }
+    return false;
+  }
+  return true;
+}
+
+async function resolvePublicGivingChurchByJoinCode(joinCode) {
+  const code = normalize(joinCode).toUpperCase();
+  if (!code) return null;
+  return db.oneOrNone(
+    `select id, name, join_code as "joinCode"
+     from churches
+     where upper(join_code)=upper($1)`,
+    [code]
+  );
 }
 
 function nextSundayIsoDate() {
@@ -3137,6 +3544,536 @@ router.get("/church-onboarding/:requestId", async (req, res) => {
   }
 });
 
+router.get("/forms/context", async (req, res) => {
+  try {
+    const joinCode = normalize(req.query?.joinCode).toUpperCase();
+    const organizerSlug = normalizeSlug(req.query?.organizerSlug || "", "");
+    const formSlug = normalizeSlug(req.query?.slug || req.query?.form || "", "");
+    if (!formSlug) return res.status(400).json({ error: "slug is required." });
+    if (!joinCode && !organizerSlug) {
+      return res.status(400).json({ error: "joinCode or organizerSlug is required." });
+    }
+
+    let row = null;
+    if (organizerSlug) {
+      row = await db.oneOrNone(
+        `
+        select
+          f.*,
+          o.name as "organizerName",
+          o.slug as "organizerSlug",
+          o.status as "organizerStatus",
+          o.country,
+          o.city
+        from churpay_forms f
+        join churpay_form_organizers o on o.id = f.organizer_id
+        where f.owner_type = 'ORGANIZER'
+          and lower(o.slug) = lower($1)
+          and lower(f.slug) = lower($2)
+          and f.status = 'PUBLISHED'
+          and f.visibility = 'PUBLIC'
+          and coalesce(o.status, 'REQUESTED') <> 'REJECTED'
+          and (f.starts_at is null or f.starts_at <= now())
+          and (f.ends_at is null or f.ends_at >= now())
+        limit 1
+        `,
+        [organizerSlug, formSlug]
+      );
+      if (!row) row = await ensureBuiltInOrganizerForm(organizerSlug, formSlug);
+    } else {
+      row = await db.oneOrNone(
+        `
+        select
+          f.*,
+          c.name as "churchName",
+          c.join_code as "joinCode"
+        from churpay_forms f
+        join churches c on c.id = f.church_id and coalesce(c.active, true) = true
+        where f.owner_type = 'CHURCH'
+          and upper(c.join_code) = upper($1)
+          and lower(f.slug) = lower($2)
+          and f.status = 'PUBLISHED'
+          and f.visibility = 'PUBLIC'
+          and (f.starts_at is null or f.starts_at <= now())
+          and (f.ends_at is null or f.ends_at >= now())
+        limit 1
+        `,
+        [joinCode, formSlug]
+      );
+      if (!row) row = await ensureBuiltInChurchForm(joinCode, formSlug);
+    }
+
+    const form = normalizeFormRow(row);
+    if (!form) return res.status(404).json({ error: "Form not found." });
+    const amountDue = formAmountDue(form);
+    const paymentRequired = formPaymentRequired(form);
+    const paymentReviewRequired = formPaymentReviewRequired(form);
+    return res.json({
+      data: {
+        form,
+        meta: {
+          publicUrl: organizerSlug
+            ? `${normalizeApiBaseUrl()}/forms/o/${encodeURIComponent(form.owner.organizerSlug || organizerSlug)}/${encodeURIComponent(form.slug)}`
+            : `${normalizeApiBaseUrl()}/forms/${encodeURIComponent(form.owner.joinCode || joinCode)}/${encodeURIComponent(form.slug)}`,
+          amountDue,
+          amountTotal: Number(form.amount || 0) > 0 ? toCurrencyNumber(form.amount) : null,
+          depositPercent: Number(form.depositPercent || 0),
+          paymentRequired,
+          paymentReviewRequired,
+        },
+      },
+    });
+  } catch (err) {
+    if (err?.code === "42P01") {
+      return res.status(503).json({ error: "Churpay Forms are not available yet. Run migrations and retry." });
+    }
+    console.error("[public/forms/context]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load form." });
+  }
+});
+
+router.get("/forms/organizers/:slug", async (req, res) => {
+  try {
+    const organizerSlug = normalizeSlug(req.params?.slug, "");
+    if (!organizerSlug) return res.status(400).json({ error: "Organizer slug is required." });
+
+    const organizer = await db.oneOrNone(
+      `
+      select
+        slug,
+        name,
+        organization_type as "organizationType",
+        status,
+        country,
+        city,
+        created_at as "createdAt",
+        updated_at as "updatedAt"
+      from churpay_form_organizers
+      where slug = $1
+        and coalesce(status, 'REQUESTED') <> 'REJECTED'
+      limit 1
+      `,
+      [organizerSlug]
+    );
+    if (!organizer) return res.status(404).json({ error: "Organizer not found." });
+
+    const forms = await db.any(
+      `
+      select
+        slug,
+        title,
+        description,
+        form_type as "formType",
+        currency,
+        coalesce(amount, 0)::numeric as amount,
+        coalesce(deposit_percent, 0)::numeric as "depositPercent",
+        payment_mode as "paymentMode",
+        updated_at as "updatedAt"
+      from churpay_forms
+      where organizer_id = (
+        select id from churpay_form_organizers where slug = $1 limit 1
+      )
+        and owner_type = 'ORGANIZER'
+        and status = 'PUBLISHED'
+        and visibility = 'PUBLIC'
+      order by updated_at desc
+      limit 30
+      `,
+      [organizerSlug]
+    );
+
+    return res.json({
+      data: {
+        organizer,
+        forms: forms.map((row) => ({
+          ...row,
+          amount: Number(row.amount || 0),
+          depositPercent: Number(row.depositPercent || 0),
+          url: `${normalizeApiBaseUrl()}/forms/o/${encodeURIComponent(organizer.slug)}/${encodeURIComponent(row.slug)}`,
+        })),
+        meta: {
+          verificationRequired: String(organizer.status || "").toUpperCase() !== "APPROVED",
+        },
+      },
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.status(404).json({ error: "Organizer not found." });
+    console.error("[public/forms/organizers]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load organizer." });
+  }
+});
+
+router.post("/forms/organizer-requests", async (req, res) => {
+  try {
+    const name = normalize(req.body?.name || req.body?.organizerName).slice(0, 160);
+    const contactName = normalize(req.body?.contactName || req.body?.fullName).slice(0, 160);
+    const contactEmail = validateEmail(req.body?.contactEmail || req.body?.email);
+    const contactPhone = normalizePhone(req.body?.contactPhone || req.body?.phone);
+    const organizationType = normalize(req.body?.organizationType || "MINISTRY")
+      .toUpperCase()
+      .replace(/[^A-Z_]/g, "_")
+      .slice(0, 40) || "MINISTRY";
+    const country = normalize(req.body?.country || "South Africa").slice(0, 120);
+    const city = normalize(req.body?.city).slice(0, 120);
+    const eventTitle = normalize(req.body?.eventTitle).slice(0, 180);
+    const notes = normalize(req.body?.notes).slice(0, 1000);
+    if (!name || !contactName || (!contactEmail && !contactPhone)) {
+      return res.status(400).json({ error: "Organizer name, contact name, and email or phone are required." });
+    }
+    const slug = normalizeSlug(req.body?.slug || name, "organizer");
+    const row = await db.one(
+      `
+      insert into churpay_form_organizers (
+        slug, name, organization_type, contact_name, contact_email, contact_phone, country, city, status, metadata
+      ) values (
+        $1,$2,$3,$4,nullif($5,''),nullif($6,''),$7,nullif($8,''),'REQUESTED',$9::jsonb
+      )
+      on conflict (slug) do update set
+        name = excluded.name,
+        organization_type = excluded.organization_type,
+        contact_name = excluded.contact_name,
+        contact_email = coalesce(excluded.contact_email, churpay_form_organizers.contact_email),
+        contact_phone = coalesce(excluded.contact_phone, churpay_form_organizers.contact_phone),
+        country = excluded.country,
+        city = coalesce(excluded.city, churpay_form_organizers.city),
+        metadata = churpay_form_organizers.metadata || excluded.metadata,
+        updated_at = now()
+      returning id, slug, name, status, created_at as "createdAt", updated_at as "updatedAt"
+      `,
+      [
+        slug,
+        name,
+        organizationType,
+        contactName,
+        contactEmail,
+        contactPhone,
+        country,
+        city,
+        JSON.stringify({ source: "public_organizer_request", eventTitle, notes }),
+      ]
+    );
+    return res.status(201).json({
+      data: {
+        organizer: row,
+        accessUrl: `${normalizeApiBaseUrl()}/forms/o/${encodeURIComponent(row.slug)}`,
+        nextStep: "Churpay will verify the organizer before enabling public payments.",
+      },
+    });
+  } catch (err) {
+    if (err?.code === "42P01") {
+      return res.status(503).json({ error: "Churpay Forms are not available yet. Run migrations and retry." });
+    }
+    console.error("[public/forms/organizer-requests]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to submit organizer request." });
+  }
+});
+
+router.post("/forms/:formId/submissions", async (req, res) => {
+  try {
+    const formId = normalize(req.params?.formId);
+    if (!isUuid(formId)) return res.status(400).json({ error: "Invalid formId." });
+
+    const formRow = await db.oneOrNone(
+      `
+      select
+        f.*,
+        c.name as "churchName",
+        c.join_code as "joinCode",
+        o.name as "organizerName",
+        o.slug as "organizerSlug",
+        o.status as "organizerStatus",
+        coalesce(o.country, 'South Africa') as country,
+        o.city
+      from churpay_forms f
+      left join churches c on c.id = f.church_id
+      left join churpay_form_organizers o on o.id = f.organizer_id
+      where f.id = $1
+        and f.status = 'PUBLISHED'
+        and f.visibility = 'PUBLIC'
+      limit 1
+      `,
+      [formId]
+    );
+    const form = normalizeFormRow(formRow);
+    if (!form) return res.status(404).json({ error: "Form not found." });
+
+    const fullName = normalize(req.body?.fullName || req.body?.name).slice(0, 160);
+    const email = validateEmail(req.body?.email);
+    const phone = normalizePhone(req.body?.phone);
+    const answers = req.body?.answers && typeof req.body.answers === "object" && !Array.isArray(req.body.answers) ? req.body.answers : {};
+    const proofDocument = parseUploadedDocument(req.body?.proofDocument || req.body?.proofFile || req.body?.popDocument, "payment-proof");
+    if (proofDocument?.error) return res.status(400).json({ error: proofDocument.error });
+    const proofFileName = proofDocument?.filename || sanitizeFilename(req.body?.proofFileName || "");
+    const proofUrl = normalize(req.body?.proofUrl || "").slice(0, 1000);
+    const amount = formAmountDue(form);
+    const paymentRequired = formPaymentRequired(form);
+
+    if (!fullName || (!email && !phone)) {
+      return res.status(400).json({ error: "Full name and email or phone are required." });
+    }
+    const missingRequired = form.fields
+      .filter((field) => field.required)
+      .filter((field) => !normalize(answers[field.name]))
+      .map((field) => field.label);
+    if (missingRequired.length) {
+      return res.status(400).json({ error: `Missing required field: ${missingRequired[0]}` });
+    }
+
+    const needsProof = formPaymentReviewRequired(form);
+    const needsCheckout = formPaystackCheckoutRequired(form) && !needsProof;
+    let checkoutFund = null;
+    let checkoutProvider = null;
+    if (needsCheckout) {
+      if (form.ownerType !== "CHURCH" || !isUuid(form.owner?.churchId)) {
+        return res.status(400).json({
+          error: "Secure checkout is only available for verified church forms right now. Use proof of payment review for standalone organizer forms.",
+        });
+      }
+      if (!email) {
+        return res.status(400).json({ error: "Email is required for secure checkout." });
+      }
+      checkoutFund = await resolveFormPaymentFund(form);
+      if (!checkoutFund) {
+        return res.status(503).json({ error: "This church needs an active fund before form payments can start." });
+      }
+      checkoutProvider = await PaymentGatewayFactory.resolveProvider(form.owner.churchId);
+    }
+
+    const hasProof = Boolean(proofFileName || proofUrl || proofDocument?.buffer);
+    const paymentStatus = needsProof && hasProof
+      ? "PROOF_UPLOADED"
+      : needsProof || paymentRequired
+        ? "PENDING"
+        : "NOT_REQUIRED";
+    const status = paymentStatus === "PROOF_UPLOADED" ? "PAYMENT_REVIEW" : "SUBMITTED";
+    const receiptReference = makeFormReceiptReference();
+    const row = await db.one(
+      `
+      insert into churpay_form_submissions (
+        form_id, full_name, email, phone, status, answers, currency, amount,
+        payment_status, payment_method, proof_file_name, proof_url, proof_document, proof_mime, receipt_reference, metadata
+      ) values (
+        $1,$2,nullif($3,''),nullif($4,''),$5,$6::jsonb,$7,$8,$9,$10,nullif($11,''),nullif($12,''),$13,$14,$15,$16::jsonb
+      )
+      returning
+        id, form_id as "formId", full_name as "fullName", email, phone, status, currency, amount,
+        payment_status as "paymentStatus", payment_method as "paymentMethod",
+        payment_intent_id as "paymentIntentId", receipt_reference as "receiptReference", created_at as "createdAt"
+      `,
+      [
+        form.id,
+        fullName,
+        email,
+        phone,
+        normalizeFormStatus(status),
+        JSON.stringify(answers),
+        form.currency || "ZAR",
+        amount,
+        normalizePaymentStatus(paymentStatus),
+        needsCheckout ? "PAYSTACK" : needsProof ? "POP" : null,
+        proofFileName,
+        proofUrl,
+        proofDocument?.buffer || null,
+        proofDocument?.mime || null,
+        receiptReference,
+        JSON.stringify({
+          source: "public_forms",
+          ownerType: form.ownerType,
+          paymentPlan: {
+            mode: form.paymentMode || "NONE",
+            amountTotal: Number(form.amount || 0) > 0 ? toCurrencyNumber(form.amount) : null,
+            amountDue: amount,
+            depositPercent: Number(form.depositPercent || 0),
+            proofReceived: hasProof,
+          },
+        }),
+      ]
+    );
+    let submission = row;
+    let checkout = null;
+    let checkoutError = null;
+
+    if (needsCheckout) {
+      const pricing = await buildFeeBreakdown(amount, form.owner.churchId);
+      const mPaymentId = makeMpaymentId();
+      const itemName = sanitizeItemName(`${form.title} - ${checkoutFund.name}`);
+      const metadata = {
+        source: FORM_PAYMENT_SOURCE,
+        formId: form.id,
+        formSlug: form.slug,
+        formTitle: form.title,
+        submissionId: row.id,
+        receiptReference,
+        churchId: form.owner.churchId,
+        churchName: form.owner.churchName,
+        joinCode: form.owner.joinCode,
+        fundId: checkoutFund.id,
+        fundName: checkoutFund.name,
+        ownerType: form.ownerType,
+        amountTotal: Number(form.amount || 0) > 0 ? toCurrencyNumber(form.amount) : null,
+        amountDue: amount,
+        depositPercent: Number(form.depositPercent || 0),
+      };
+      const intent = await db.one(
+        `
+        insert into payment_intents (
+          church_id, fund_id, amount, currency, status,
+          member_name, member_phone,
+          payer_name, payer_phone, payer_email, payer_type,
+          channel, provider, provider_payment_id, m_payment_id, item_name,
+          platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct,
+          source, service_date, notes, provider_intent_ref, metadata,
+          created_at, updated_at
+        ) values (
+          $1,$2,$3,'ZAR','PENDING',
+          $4,$5,
+          $4,$5,$6,'form_submitter',
+          'web',$7,null,$8,$9,
+          $10,$11,$12,$13,$14,$15,
+          $16,current_date,$17,$8,$18::jsonb,
+          now(),now()
+        )
+        returning
+          id,
+          m_payment_id as "mPaymentId",
+          amount,
+          amount_gross as "amountGross",
+          item_name as "itemName"
+        `,
+        [
+          form.owner.churchId,
+          checkoutFund.id,
+          pricing.amount,
+          fullName,
+          phone || null,
+          email || null,
+          checkoutProvider,
+          mPaymentId,
+          itemName,
+          pricing.platformFeeAmount,
+          pricing.platformFeePct,
+          pricing.platformFeeFixed,
+          pricing.amountGross,
+          pricing.superadminCutAmount,
+          pricing.superadminCutPct,
+          FORM_PAYMENT_SOURCE,
+          `Churpay form payment ${receiptReference}`,
+          JSON.stringify(metadata),
+        ]
+      );
+
+      submission = await db.one(
+        `
+        update churpay_form_submissions
+        set
+          payment_intent_id = $2,
+          payment_method = 'PAYSTACK',
+          metadata = coalesce(metadata, '{}'::jsonb) || $3::jsonb,
+          updated_at = now()
+        where id = $1
+        returning
+          id, form_id as "formId", full_name as "fullName", email, phone, status, currency, amount,
+          payment_status as "paymentStatus", payment_method as "paymentMethod",
+          payment_intent_id as "paymentIntentId", receipt_reference as "receiptReference", created_at as "createdAt"
+        `,
+        [
+          row.id,
+          intent.id,
+          JSON.stringify({
+            paystack: {
+              paymentIntentId: intent.id,
+              mPaymentId,
+              fundId: checkoutFund.id,
+              fundName: checkoutFund.name,
+            },
+          }),
+        ]
+      );
+
+      const callbacks = getPaymentCallbackUrls(intent.id, mPaymentId, checkoutProvider);
+      try {
+        const checkoutResult = await createCheckoutWithGateway(form.owner.churchId, {
+          amount: pricing.amountGross,
+          currency: "ZAR",
+          source: FORM_PAYMENT_SOURCE,
+          platformFeeAmount: pricing.platformFeeAmount,
+          metadata: {
+            ...metadata,
+            paymentIntentId: intent.id,
+            mPaymentId,
+          },
+          providerIntentRef: mPaymentId,
+          itemName,
+          churchName: form.owner.churchName,
+          fundName: checkoutFund.name,
+          returnUrl: callbacks.returnUrl,
+          cancelUrl: callbacks.cancelUrl,
+          notifyUrl: callbacks.notifyUrl,
+          reference1: form.owner.churchId,
+          reference2: form.id,
+          reference3: row.id,
+          reference4: FORM_PAYMENT_SOURCE,
+          payerName: fullName || undefined,
+          payerEmail: email || undefined,
+        });
+        checkout = {
+          checkoutUrl: checkoutResult.checkoutUrl,
+          paymentUrl: checkoutResult.checkoutUrl,
+          paymentIntentId: intent.id,
+          mPaymentId,
+          provider: checkoutResult.provider || checkoutProvider || DEFAULT_PAYMENT_PROVIDER,
+          pricing: {
+            formAmount: pricing.amount,
+            churpayFee: pricing.platformFeeAmount,
+            totalCharged: pricing.amountGross,
+            feeRate: pricing.platformFeePct,
+            feeFixed: pricing.platformFeeFixed,
+            tierCode: pricing.platformFeeTierCode,
+            tierLabel: pricing.platformFeeTierLabel,
+          },
+        };
+      } catch (err) {
+        if (!isCheckoutProviderUnavailableError(err)) throw err;
+        checkoutError = {
+          code: err?.code || "PAYMENT_PROVIDER_UNAVAILABLE",
+          message: err?.message || "Secure checkout is not available for this form right now.",
+        };
+      }
+    }
+
+    return res.status(201).json({
+      data: {
+        submission,
+        form: {
+          id: form.id,
+          title: form.title,
+          ownerType: form.ownerType,
+          ownerName: form.owner.churchName || form.owner.organizerName || "",
+        },
+        checkout,
+        checkoutUrl: checkout?.checkoutUrl || null,
+        paymentUrl: checkout?.paymentUrl || null,
+        checkoutError,
+        nextStep: checkout?.checkoutUrl
+          ? "Continue to secure checkout to complete payment."
+          : checkoutError
+            ? "Your details were saved, but secure checkout is not available right now. The host can review this payment from Churpay."
+            : submission.paymentStatus === "PROOF_UPLOADED"
+              ? "Churpay will show this submission for payment review."
+              : submission.paymentStatus === "PENDING"
+                ? "Payment is still pending before confirmation."
+                : "Submission received.",
+      },
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Churpay Forms are not available yet. Run migrations and retry." });
+    }
+    console.error("[public/forms/submissions]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to submit form." });
+  }
+});
+
 router.get("/give/context", async (req, res) => {
   try {
     const joinCode = normalize(req.query?.joinCode).toUpperCase();
@@ -3278,6 +4215,13 @@ router.get("/give/context", async (req, res) => {
     const parsedAmount = amount ? parseAmount(amount) : null;
 
     const pricing = await readFeeConfigForChurch(church.id);
+    const webLinkParams = new URLSearchParams();
+    if (selectedFund?.code) webLinkParams.set("fund", selectedFund.code);
+    if (selectedProject?.slug) {
+      webLinkParams.set("project", selectedProject.slug);
+      webLinkParams.set("story", "1");
+    }
+    const webLinkQuery = webLinkParams.toString();
 
     res.json({
       data: {
@@ -3288,7 +4232,7 @@ router.get("/give/context", async (req, res) => {
         pricing,
         cashPricing: readCashFeeConfig(),
         suggestedAmount: parsedAmount,
-        webLink: `${normalizeWebBaseUrl()}/g/${encodeURIComponent(church.joinCode)}${selectedFund ? `?fund=${encodeURIComponent(selectedFund.code)}` : ""}`,
+        webLink: `${normalizeWebBaseUrl()}/g/${encodeURIComponent(church.joinCode)}${webLinkQuery ? `?${webLinkQuery}` : ""}`,
       },
       meta: {
         joinCode: church.joinCode,
@@ -3588,11 +4532,36 @@ router.post("/giving-links/:token/pay", async (req, res) => {
   }
 });
 
+router.get("/give/payment-methods", async (req, res) => {
+  try {
+    const church = await resolvePublicGivingChurchByJoinCode(req.query?.joinCode || req.query?.church || "");
+    if (!church) return res.status(404).json({ error: "Church not found" });
+    if (!(await ensureChurchAcceptsGiving(church.id, res))) return;
+
+    const provider = await PaymentGatewayFactory.resolveProvider(church.id);
+    return res.json({
+      ok: true,
+      church: { id: church.id, name: church.name, joinCode: church.joinCode },
+      ...buildCheckoutPaymentMethodCapabilities({ provider }),
+    });
+  } catch (err) {
+    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 600) {
+      return res.status(Number(err.statusCode)).json({
+        error: err?.message || "Payment methods are not available.",
+        code: err?.code || "PAYMENT_METHODS_UNAVAILABLE",
+      });
+    }
+    console.error("[public/give/payment-methods]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load payment methods" });
+  }
+});
+
 router.post("/give/payment-intents", async (req, res) => {
   try {
     const joinCode = normalize(req.body?.joinCode).toUpperCase();
     const fundCode = normalize(req.body?.fundCode).toLowerCase();
     const fundId = normalize(req.body?.fundId);
+    const paymentMethod = req.body?.paymentMethod || req.body?.method || null;
     const anonymous = ["1", "true", "yes", "on"].includes(String(req.body?.anonymous || "").toLowerCase());
     const payerName = anonymous ? "Anonymous donor" : normalize(req.body?.payerName);
     const payerPhone = anonymous ? "anonymous" : normalize(req.body?.payerPhone);
@@ -3609,12 +4578,7 @@ router.post("/give/payment-intents", async (req, res) => {
       return res.status(400).json({ error: "Invalid fundId" });
     }
 
-    const church = await db.oneOrNone(
-      `select id, name, join_code as "joinCode"
-       from churches
-       where upper(join_code)=upper($1)`,
-      [joinCode]
-    );
+    const church = await resolvePublicGivingChurchByJoinCode(joinCode);
     if (!church) return res.status(404).json({ error: "Church not found" });
 
     await ensureRequiredChurchFunds(church.id);
@@ -3668,6 +4632,10 @@ router.post("/give/payment-intents", async (req, res) => {
     const itemName = sanitizeItemName(`${church.name} - ${fund.name}`);
     const nameFirst = payerName.split(/\s+/).filter(Boolean)[0] || "Guest";
     const checkoutProvider = await PaymentGatewayFactory.resolveProvider(church.id);
+    const checkoutMethod = resolveCheckoutPaymentMethod({
+      paymentMethod,
+      provider: checkoutProvider,
+    });
 
     const intent = await db.one(
       `insert into payment_intents (
@@ -3714,6 +4682,9 @@ router.post("/give/payment-intents", async (req, res) => {
           projectId: project?.id || null,
           projectSlug: project?.slug || null,
           projectTitle: project?.title || null,
+          paymentMethod: checkoutMethod.key || null,
+          requestedPaymentMethod: checkoutMethod.requested || null,
+          checkoutProvider,
         }),
         checkoutProvider,
         anonymous ? "anonymous" : "visitor",
@@ -3729,6 +4700,7 @@ router.post("/give/payment-intents", async (req, res) => {
         currency: "ZAR",
         source: "PUBLIC_GIVE",
         platformFeeAmount: pricing.platformFeeAmount,
+        channels: checkoutMethod.channels,
         metadata: {
           paymentIntentId: intent.id,
           fundId: fund.id,
@@ -3739,6 +4711,8 @@ router.post("/give/payment-intents", async (req, res) => {
           projectId: project?.id || undefined,
           projectSlug: project?.slug || undefined,
           projectTitle: project?.title || undefined,
+          paymentMethod: checkoutMethod.key || undefined,
+          requestedPaymentMethod: checkoutMethod.requested || undefined,
         },
         providerIntentRef: mPaymentId,
         itemName,
@@ -3787,11 +4761,18 @@ router.post("/give/payment-intents", async (req, res) => {
       meta: {
         payerType: anonymous ? "anonymous" : "visitor",
         provider: checkoutResult.provider || DEFAULT_PAYMENT_PROVIDER,
+        paymentMethod: checkoutMethod.key || null,
         mode: checkoutResult.mode || null,
         credentialSource: checkoutResult.credentialSource || "unknown",
       },
     });
   } catch (err) {
+    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 600) {
+      return res.status(Number(err.statusCode)).json({
+        error: err?.message || "Payment could not be started.",
+        code: err?.code || "PUBLIC_GIVE_PAYMENT_INVALID",
+      });
+    }
     console.error("[public/give/payment-intents]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Failed to start payment" });
   }

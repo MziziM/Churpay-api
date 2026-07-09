@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay admin — dashboard concept (5 tabs)</title>
+<link rel="stylesheet" href="/brand/tokens.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.20.0/dist/tabler-icons.min.css" />
+<link rel="stylesheet" href="/admin/dashboard.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topnav">
+    <img class="logo" src="/assets/churpay-logo.svg" alt="Churpay" />
+    <div class="search"><i class="ti ti-search" aria-hidden="true"></i><input id="portalSearch" type="search" placeholder="Search givers, funds, members…" aria-label="Search portal" /><button id="portalFilterBtn" class="filt" type="button" aria-label="Open filters"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i></button></div>
+    <nav class="nav" id="nav">
+      <button class="active" data-tab="home"><i class="ti ti-home" aria-hidden="true"></i> Home</button>
+      <button data-tab="giving"><i class="ti ti-heart-handshake" aria-hidden="true"></i> Giving</button>
+      <button data-tab="people"><i class="ti ti-users" aria-hidden="true"></i> People</button>
+      <button data-tab="life"><i class="ti ti-building-church" aria-hidden="true"></i> Church Life</button>
+      <button data-tab="admin"><i class="ti ti-adjustments" aria-hidden="true"></i> Admin</button>
+    </nav>
+    <button class="ic-btn" type="button" data-action="settings" aria-label="Settings"><i class="ti ti-settings" aria-hidden="true"></i></button>
+    <button class="ic-btn" type="button" data-action="notifications" aria-label="Notifications"><i class="ti ti-bell" aria-hidden="true"></i><b></b></button>
+    <div class="me"><span class="av">PM</span><span>Pastor M</span><i class="ti ti-chevron-down" aria-hidden="true"></i></div>
+  </div>
+
+  <div class="qa">
+    <button class="a primary" type="button" data-action="recordGiving"><span class="ci"><i class="ti ti-plus" aria-hidden="true"></i></span><span>Record giving</span></button>
+    <button class="a" type="button" data-action="payOut"><span class="ci"><i class="ti ti-cash" aria-hidden="true"></i></span><span>Pay out</span></button>
+    <button class="a" type="button" data-action="importBank"><span class="ci"><i class="ti ti-file-import" aria-hidden="true"></i></span><span>Import bank</span></button>
+    <button class="a" type="button" data-action="certs"><span class="ci"><i class="ti ti-certificate" aria-hidden="true"></i></span><span>18A certs</span></button>
+    <button class="a" type="button" data-action="broadcast"><span class="ci"><i class="ti ti-send" aria-hidden="true"></i></span><span>Broadcast</span></button>
+    <button class="a" type="button" data-action="addMember"><span class="ci"><i class="ti ti-user-plus" aria-hidden="true"></i></span><span>Add member</span></button>
+  </div>
+
+  <!-- HOME -->
+  <section class="panel active" data-panel="home">
+    <div class="grp"><div class="grp-row c-3">
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Giving per month</h3><div class="sub">Jan – Dec 2026</div>
+        <div class="lead"><b>R196,400</b><span class="up">▲ 14%</span></div>
+        <div class="cw"><canvas id="cpHomeArea" role="img" aria-label="Monthly giving rising to R196k">Giving area chart</canvas></div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Needs attention</h3>
+        <div id="homeAttentionList" class="attn">
+          <div class="a"><span class="pip" style="background:#D85A30"></span><div><b>4 cash gifts unconfirmed</b><span>finance report closes today</span></div></div>
+          <div class="a"><span class="pip" style="background:#BA7517"></span><div><b>2 statement rows unmatched</b><span>from yesterday's import</span></div></div>
+          <div class="a"><span class="pip" style="background:#BA7517"></span><div><b>May payroll awaiting approval</b><span>3 staff · R41,200</span></div></div>
+          <div class="a"><span class="pip" style="background:#1D9E75"></span><div><b>6 visitors to follow up</b><span>from Sunday service</span></div></div>
+        </div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Giving by fund</h3>
+        <div class="cw sm"><canvas id="cpHomeFunds" role="img" aria-label="Giving by fund bars">Funds bar chart</canvas></div></div>
+    </div></div>
+    <div class="row c-2">
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Recent giving</h3>
+        <div class="ctab"><span class="t on">Today</span><span class="t">This week</span><span class="s"><i class="ti ti-search"></i> Search</span><span class="f"><i class="ti ti-filter"></i> Filters</span></div>
+        <table><thead><tr><th><span class="ck"></span></th><th>Giver</th><th>Fund</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody id="homeRecentGivingBody">
+          <tr><td><span class="ck"></span></td><td>Thandi N.</td><td>Tithe</td><td>Card</td><td class="r"><b>R 1,200</b></td><td class="r"><span class="st ok"><i></i>Cleared</span></td></tr>
+          <tr><td><span class="ck"></span></td><td>Sipho M.</td><td>Building</td><td>EFT</td><td class="r"><b>R 5,000</b></td><td class="r"><span class="st warn"><i></i>Pending</span></td></tr>
+          <tr><td><span class="ck"></span></td><td>Anonymous</td><td>Offering</td><td>Cash</td><td class="r"><b>R 350</b></td><td class="r"><span class="st bad"><i></i>Confirm</span></td></tr>
+          <tr><td><span class="ck"></span></td><td>Grace K.</td><td>Missions</td><td>Recurring</td><td class="r"><b>R 800</b></td><td class="r"><span class="st ok"><i></i>Cleared</span></td></tr>
+        </tbody></table></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Reconciliation</h3>
+        <div class="donut"><div class="ring"><canvas id="cpHomeRecon" role="img" aria-label="78 percent reconciled">Reconciliation donut</canvas><div class="mid"><b>78%</b><span>reconciled</span></div></div>
+          <div class="legend"><span><i style="background:#09A895"></i>Reconciled <b>78%</b></span><span><i style="background:#9FE1CB"></i>Pending <b>14%</b></span><span><i style="background:#F0997B"></i>Flagged <b>8%</b></span></div></div></div>
+    </div>
+  </section>
+
+  <!-- GIVING -->
+  <section class="panel" data-panel="giving">
+    <div class="grp"><div class="grp-row c-3">
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Giving trend</h3><div class="sub">last 12 weeks</div>
+        <div class="lead"><b>R196,400</b><span class="up">▲ 14%</span></div>
+        <div class="cw"><canvas id="cpGivTrend" role="img" aria-label="Weekly giving trend">Giving trend</canvas></div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>By method</h3>
+        <div class="donut"><div class="ring"><canvas id="cpGivMethod" role="img" aria-label="Giving by method">Method donut</canvas><div class="mid"><b>312</b><span>gifts</span></div></div>
+          <div class="legend"><span><i style="background:#09A895"></i>Card <b>48%</b></span><span><i style="background:#087F73"></i>EFT <b>22%</b></span><span><i style="background:#5DCAA5"></i>Recurring <b>18%</b></span><span><i style="background:#9FE1CB"></i>Cash <b>12%</b></span></div></div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>This month</h3>
+        <div class="mini">
+          <div class="m"><span class="l">Platform fees</span><span class="v">R2,840</span></div>
+          <div class="m"><span class="l">Recurring active</span><span class="v">86</span></div>
+          <div class="m"><span class="l">Ready to settle</span><span class="v">R76,840</span></div>
+        </div></div>
+    </div></div>
+    <div class="row c-2">
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Active giving links</h3>
+        <div class="ctab"><span class="t on">Live</span><span class="t">Ended</span><span class="f" style="margin-left:auto"><i class="ti ti-plus"></i> New link</span></div>
+        <table><thead><tr><th>Link</th><th>Channel</th><th class="r">Raised</th><th class="r">Status</th></tr></thead><tbody>
+          <tr><td>Building fund 2026</td><td>QR · page</td><td class="r"><b>R44,600</b></td><td class="r"><span class="st ok"><i></i>Live</span></td></tr>
+          <tr><td>Missions trip</td><td>Link</td><td class="r"><b>R30,000</b></td><td class="r"><span class="st ok"><i></i>Live</span></td></tr>
+          <tr><td>Easter offering</td><td>Page</td><td class="r"><b>R18,200</b></td><td class="r"><span class="st warn"><i></i>Ended</span></td></tr>
+        </tbody></table></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Top givers</h3>
+        <div class="lst">
+          <div class="it"><span class="ic"><i class="ti ti-user"></i></span><div class="tx"><b>Sipho M.</b><span>monthly · building</span></div><span class="meta">R5,000</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-user"></i></span><div class="tx"><b>Thandi N.</b><span>weekly · tithe</span></div><span class="meta">R3,400</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-user"></i></span><div class="tx"><b>Grace K.</b><span>recurring · missions</span></div><span class="meta">R2,400</span></div>
+        </div></div>
+    </div>
+  </section>
+
+  <!-- PEOPLE -->
+  <section class="panel" data-panel="people">
+    <div class="grp"><div class="grp-row c-3">
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Attendance</h3><div class="sub">last 10 Sundays</div>
+        <div class="lead"><b>1,248</b><span class="up">▲ 23 members</span></div>
+        <div class="cw"><canvas id="cpPplAttend" role="img" aria-label="Sunday attendance trend">Attendance trend</canvas></div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Congregation</h3>
+        <div class="donut"><div class="ring"><canvas id="cpPplType" role="img" aria-label="Members by type">Member type donut</canvas><div class="mid"><b>1,248</b><span>people</span></div></div>
+          <div class="legend"><span><i style="background:#09A895"></i>Members <b>72%</b></span><span><i style="background:#5DCAA5"></i>Regulars <b>19%</b></span><span><i style="background:#9FE1CB"></i>Visitors <b>9%</b></span></div></div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>This month</h3>
+        <div class="mini">
+          <div class="m"><span class="l">First-time visitors</span><span class="v">18</span></div>
+          <div class="m"><span class="l">Follow-ups due</span><span class="v">6</span></div>
+          <div class="m"><span class="l">Active groups</span><span class="v">14</span></div>
+        </div></div>
+    </div></div>
+    <div class="row c-2">
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Visitor follow-up</h3>
+        <div class="ctab"><span class="t on">Open</span><span class="t">Contacted</span><span class="f" style="margin-left:auto"><i class="ti ti-user-check"></i> Assign all</span></div>
+        <table><thead><tr><th><span class="ck"></span></th><th>Name</th><th>First visit</th><th>Assigned to</th><th class="r">Status</th></tr></thead><tbody>
+          <tr><td><span class="ck"></span></td><td>Lerato D.</td><td>15 Jun</td><td>Care team</td><td class="r"><span class="st bad"><i></i>Overdue</span></td></tr>
+          <tr><td><span class="ck"></span></td><td>Bongani S.</td><td>15 Jun</td><td>Pastor M</td><td class="r"><span class="st warn"><i></i>Pending</span></td></tr>
+          <tr><td><span class="ck"></span></td><td>Naledi T.</td><td>08 Jun</td><td>Care team</td><td class="r"><span class="st ok"><i></i>Contacted</span></td></tr>
+        </tbody></table></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Groups</h3>
+        <div class="lst">
+          <div class="it"><span class="ic"><i class="ti ti-users-group"></i></span><div class="tx"><b>Sunday school</b><span>Lead: Naomi</span></div><span class="meta">48</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-users-group"></i></span><div class="tx"><b>Worship team</b><span>Lead: David</span></div><span class="meta">22</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-users-group"></i></span><div class="tx"><b>Prayer group</b><span>Lead: Esther</span></div><span class="meta">31</span></div>
+        </div></div>
+    </div>
+  </section>
+
+  <!-- CHURCH LIFE -->
+  <section class="panel" data-panel="life">
+    <div class="grp"><div class="grp-row c-3">
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Attendance by service</h3><div class="sub">last 6 weeks</div>
+        <div class="lead"><b>412</b><span class="up">▲ 4%</span></div>
+        <div class="cw"><canvas id="cpLifeAttend" role="img" aria-label="Attendance by service bars">Attendance bars</canvas></div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Upcoming events</h3>
+        <div class="lst">
+          <div class="it"><span class="ic"><i class="ti ti-calendar-event"></i></span><div class="tx"><b>Youth night</b><span>Fri 27 Jun · 18:00</span></div><span class="meta">64</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-calendar-event"></i></span><div class="tx"><b>Baptism Sunday</b><span>Sun 29 Jun</span></div><span class="meta">12</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-calendar-event"></i></span><div class="tx"><b>Men's breakfast</b><span>Sat 05 Jul</span></div><span class="meta">38</span></div>
+        </div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Sunday</h3>
+        <div class="mini">
+          <div class="m"><span class="l">Next service</span><span class="v">09:00</span></div>
+          <div class="m"><span class="l">Children checked in</span><span class="v">86</span></div>
+          <div class="m"><span class="l">Check-in</span><span class="v" style="color:var(--ok)">Ready</span></div>
+        </div></div>
+    </div></div>
+    <div class="row c-2">
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Groups</h3>
+        <div class="lst">
+          <div class="it"><span class="ic"><i class="ti ti-users-group"></i></span><div class="tx"><b>Sunday school</b><span>Lead: Naomi</span></div><span class="meta">48</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-users-group"></i></span><div class="tx"><b>Worship team</b><span>Lead: David</span></div><span class="meta">22</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-users-group"></i></span><div class="tx"><b>Prayer group</b><span>Lead: Esther</span></div><span class="meta">31</span></div>
+        </div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Recent broadcasts</h3>
+        <div class="lst">
+          <div class="it"><span class="ic"><i class="ti ti-brand-whatsapp"></i></span><div class="tx"><b>Sunday service notice</b><span>WhatsApp · 412 sent</span></div><span class="meta">98%</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-mail"></i></span><div class="tx"><b>Building fund update</b><span>Email · 1,180 sent</span></div><span class="meta">62%</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-message"></i></span><div class="tx"><b>Youth reminder</b><span>SMS · 96 sent</span></div><span class="meta">100%</span></div>
+        </div></div>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section class="panel" data-panel="admin">
+    <div class="grp"><div class="grp-row c-3">
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Budget vs actual</h3><div class="sub">this quarter</div>
+        <div class="lead"><b>R63,500</b><span class="up" style="color:var(--muted)">82% of budget</span></div>
+        <div class="cw"><canvas id="cpAdmBudget" role="img" aria-label="Budget versus actual by category">Budget vs actual</canvas></div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Compliance</h3>
+        <div class="attn">
+          <div class="a"><span class="pip" style="background:#1D9E75"></span><div><b>FICA / KYB verified</b><span>settlement active</span></div></div>
+          <div class="a"><span class="pip" style="background:#1D9E75"></span><div><b>Bank account confirmed</b><span>Paystack subaccount</span></div></div>
+          <div class="a"><span class="pip" style="background:#BA7517"></span><div><b>2 Section 18A certificates</b><span>need issuing</span></div></div>
+          <div class="a"><span class="pip" style="background:#BA7517"></span><div><b>EMP201 due</b><span>7 Jul</span></div></div>
+        </div></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>This month</h3>
+        <div class="mini">
+          <div class="m"><span class="l">Payroll (May)</span><span class="v">R41,200</span></div>
+          <div class="m"><span class="l">18A certs pending</span><span class="v">2</span></div>
+          <div class="m"><span class="l">Compliance</span><span class="v" style="color:var(--ok)">Good</span></div>
+        </div></div>
+    </div></div>
+    <div class="row c-2">
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Payroll — May 2026</h3>
+        <div class="ctab"><span class="t on">Pending</span><span class="t">Approved</span><span class="f" style="margin-left:auto"><i class="ti ti-check"></i> Approve all</span></div>
+        <table><thead><tr><th><span class="ck"></span></th><th>Staff</th><th>Role</th><th class="r">Net</th><th class="r">Status</th></tr></thead><tbody>
+          <tr><td><span class="ck"></span></td><td>Pastor M.</td><td>Senior pastor</td><td class="r"><b>R18,400</b></td><td class="r"><span class="st warn"><i></i>Pending</span></td></tr>
+          <tr><td><span class="ck"></span></td><td>Naomi P.</td><td>Admin</td><td class="r"><b>R10,900</b></td><td class="r"><span class="st warn"><i></i>Pending</span></td></tr>
+          <tr><td><span class="ck"></span></td><td>David S.</td><td>Worship (honorarium)</td><td class="r"><b>R6,700</b></td><td class="r"><span class="st ok"><i></i>Approved</span></td></tr>
+        </tbody></table></div>
+      <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Tax certificates</h3>
+        <div class="lst">
+          <div class="it"><span class="ic"><i class="ti ti-certificate"></i></span><div class="tx"><b>Section 18A · Thandi N.</b><span>2026 · R40,800 given</span></div><span class="meta" style="color:var(--warn)">Issue</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-certificate"></i></span><div class="tx"><b>Section 18A · Sipho M.</b><span>2026 · R60,000 given</span></div><span class="meta" style="color:var(--warn)">Issue</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-certificate"></i></span><div class="tx"><b>EMP201 · May</b><span>SARS submission</span></div><span class="meta" style="color:var(--muted)">Draft</span></div>
+        </div></div>
+    </div>
+  </section>
+
+  <p class="foot">Standalone HTML portal prototype · new simplified Churpay theme · no production app code paths touched.</p>
+</div>
+
+<div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+<aside id="actionDrawer" class="drawer" aria-hidden="true" aria-labelledby="drawerTitle">
+  <div class="drawer-head">
+    <div>
+      <h2 id="drawerTitle">Record giving</h2>
+      <p id="drawerCopy">Capture the minimum needed, then continue serving the person in front of you.</p>
+    </div>
+    <button id="drawerClose" class="drawer-close" type="button" aria-label="Close">×</button>
+  </div>
+  <form id="drawerForm" class="drawer-form">
+    <label>Person or reference <input name="person" placeholder="Name, phone, email, or member ID" /></label>
+    <label>Type <select name="type"><option>Tithe</option><option>Offering</option><option>Building</option><option>Missions</option></select></label>
+    <label>Amount <input name="amount" placeholder="R 0.00" inputmode="decimal" /></label>
+    <label>Note <textarea name="note" placeholder="Optional note"></textarea></label>
+  </form>
+  <div class="drawer-actions">
+    <button id="drawerCancel" class="btn" type="button">Cancel</button>
+    <button id="drawerSave" class="btn primary" type="button">Save draft</button>
+  </div>
+</aside>
+<div id="portalToast" class="toast" role="status" aria-live="polite">Ready</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+(function(){
+  function whenReady(fn){ if(window.Chart) fn(); else setTimeout(function(){whenReady(fn);},40); }
+  whenReady(function(){
+    Chart.defaults.font.family = "'Codec Pro',-apple-system,system-ui,sans-serif";
+    Chart.defaults.font.size = 11; Chart.defaults.color = '#98A2B3';
+    var built = {};
+    var chartRefs = {};
+    var T='#09A895', T7='#087F73', T3='#5DCAA5', T1='#9FE1CB', CO='#F0997B';
+    function grad(cv){var c=cv.getContext('2d'),g=c.createLinearGradient(0,0,0,172);g.addColorStop(0,'rgba(9,168,149,0.26)');g.addColorStop(1,'rgba(9,168,149,0)');return g;}
+    function line(id,labels,data,fmt){var e=document.getElementById(id);if(!e)return;chartRefs[id]=new Chart(e,{type:'line',data:{labels:labels,datasets:[{data:data,borderColor:T,backgroundColor:grad(e),fill:true,tension:0.4,borderWidth:2.5,pointRadius:0,pointHoverRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#0F172A',padding:8,displayColors:false,callbacks:{label:function(c){return fmt(c.parsed.y);}}}},scales:{x:{grid:{display:false},border:{display:false}},y:{grid:{color:'rgba(16,24,40,0.05)'},border:{display:false},ticks:{maxTicksLimit:5,callback:fmt}}}}});}
+    function hbar(id,labels,data,fmt){var e=document.getElementById(id);if(!e)return;fmt=fmt||function(v){return 'R'+Math.round(v/1000)+'k';};
+      chartRefs[id]=new Chart(e,{type:'bar',data:{labels:labels,datasets:[{data:data,backgroundColor:T,borderRadius:20,borderSkipped:false,barThickness:13}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,layout:{padding:{right:52}},
+        plugins:{legend:{display:false},tooltip:{enabled:false}},
+        scales:{x:{display:false,grace:'14%'},y:{grid:{display:false},border:{display:false},ticks:{color:'#667085',font:{size:11.5}}}}},
+      plugins:[{id:'bl'+id,afterDatasetsDraw:function(ch){var ctx=ch.ctx,m=ch.getDatasetMeta(0);ctx.save();ctx.font="600 11px 'Codec Pro',sans-serif";ctx.fillStyle='#475467';ctx.textBaseline='middle';m.data.forEach(function(bar,i){ctx.fillText(fmt(ch.data.datasets[0].data[i]),bar.x+9,bar.y);});ctx.restore();}}]});}
+    function vbar(id,labels,data){var e=document.getElementById(id);if(!e)return;chartRefs[id]=new Chart(e,{type:'bar',data:{labels:labels,datasets:[{label:'Budget',data:data[0],backgroundColor:T1,borderRadius:5,barThickness:12},{label:'Actual',data:data[1],backgroundColor:T,borderRadius:5,barThickness:12}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,position:'bottom',labels:{boxWidth:8,boxHeight:8,usePointStyle:true,pointStyle:'rectRounded',padding:14,font:{size:11}}},tooltip:{backgroundColor:'#0F172A',padding:8}},scales:{x:{grid:{display:false},border:{display:false}},y:{grid:{color:'rgba(16,24,40,0.05)'},border:{display:false},ticks:{maxTicksLimit:5,callback:function(v){return 'R'+(v/1000)+'k';}}}}}});}
+    function donut(id,data,colors){var e=document.getElementById(id);if(!e)return;chartRefs[id]=new Chart(e,{type:'doughnut',data:{labels:[''],datasets:[{data:data,backgroundColor:colors,borderWidth:0,borderRadius:6,spacing:3,cutout:'72%'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#0F172A',padding:8}}}});}
+
+    var charts = {
+      home:function(){
+        line('cpHomeArea',['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],[60,72,68,90,110,104,128,120,150,162,178,196],function(v){return 'R'+v+'k';});
+        hbar('cpHomeFunds',['Tithes','Building','Missions','Benevolence'],[121800,44600,30000,12000]);
+        donut('cpHomeRecon',[78,14,8],[T,T1,CO]);
+      },
+      giving:function(){
+        line('cpGivTrend',['W1','W2','W3','W4','W5','W6','W7','W8','W9','W10','W11','W12'],[34,46,38,60,55,78,70,82,76,96,90,110],function(v){return 'R'+v+'k';});
+        donut('cpGivMethod',[48,22,18,12],[T,T7,T3,T1]);
+      },
+      people:function(){
+        line('cpPplAttend',['S1','S2','S3','S4','S5','S6','S7','S8','S9','S10'],[360,372,358,390,402,388,410,398,412,420],function(v){return v;});
+        donut('cpPplType',[72,19,9],[T,T3,T1]);
+      },
+      life:function(){ hbar('cpLifeAttend',['Wk1','Wk2','Wk3','Wk4','Wk5','Wk6'],[388,402,410,398,412,420],function(v){return v;}); },
+      admin:function(){ vbar('cpAdmBudget',['Staff','Facilities','Outreach','Admin'],[[45000,30000,25000,15000],[41200,28400,21000,13900]]); }
+    };
+    var tabLabels = { home:'Search givers, funds, members...', giving:'Search transactions, funds, payouts...', people:'Search members, visitors, groups...', life:'Search services, events, broadcasts...', admin:'Search payroll, compliance, settings...' };
+    var actionCopy = {
+      recordGiving: ['Record giving','Capture a gift quickly without leaving the dashboard.','Save gift'],
+      payOut: ['Pay out','Prepare a payout or reimbursement for review.','Create payout'],
+      importBank: ['Import bank','Drop in statement lines and match them to giving.','Import'],
+      certs: ['18A certificates','Issue or queue tax certificates for eligible gifts.','Prepare certs'],
+      broadcast: ['Broadcast','Send a short update to members, visitors, or a group.','Send draft'],
+      addMember: ['Add member','Create a member or visitor profile from one simple form.','Create profile'],
+      settings: ['Portal settings','Adjust church profile, permissions, and operational defaults.','Save settings'],
+      notifications: ['Notifications','Review items that need attention today.','Mark reviewed'],
+      filters: ['Filters','Narrow the current workspace without adding more tabs.','Apply filters'],
+      tableAction: ['Table action','This is where the selected row opens a focused task instead of a full page jump.','Continue']
+    };
+    function showToast(message){
+      var toast = document.getElementById('portalToast');
+      if(!toast) return;
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(showToast.t);
+      showToast.t = setTimeout(function(){ toast.classList.remove('show'); }, 1800);
+    }
+
+    function setActiveTab(tab, button){
+      document.querySelectorAll('#nav button').forEach(function(x){x.classList.toggle('active',x===button);});
+      document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.getAttribute('data-panel')===tab);});
+      var search = document.getElementById('portalSearch');
+      if(search){ search.value=''; search.placeholder = tabLabels[tab] || tabLabels.home; filterCurrentPanel(''); }
+      build(tab);
+      showToast((button ? button.textContent.trim() : tab) + ' workspace');
+    }
+
+    function openDrawer(action){
+      var cfg = actionCopy[action] || actionCopy.tableAction;
+      var drawer = document.getElementById('actionDrawer');
+      var backdrop = document.getElementById('drawerBackdrop');
+      document.getElementById('drawerTitle').textContent = cfg[0];
+      document.getElementById('drawerCopy').textContent = cfg[1];
+      document.getElementById('drawerSave').textContent = cfg[2];
+      drawer.classList.add('open');
+      backdrop.classList.add('open');
+      drawer.setAttribute('aria-hidden','false');
+      backdrop.setAttribute('aria-hidden','false');
+    }
+
+    function closeDrawer(){
+      var drawer = document.getElementById('actionDrawer');
+      var backdrop = document.getElementById('drawerBackdrop');
+      drawer.classList.remove('open');
+      backdrop.classList.remove('open');
+      drawer.setAttribute('aria-hidden','true');
+      backdrop.setAttribute('aria-hidden','true');
+    }
+
+    function filterCurrentPanel(term){
+      var panel = document.querySelector('.panel.active');
+      if(!panel) return;
+      var q = String(term || '').trim().toLowerCase();
+      panel.querySelectorAll('tbody tr').forEach(function(row){
+        row.hidden = q && !row.textContent.toLowerCase().includes(q);
+      });
+    }
+
+    function build(tab){ if(built[tab])return; built[tab]=true; if(charts[tab]) charts[tab](); }
+    build('home');
+
+    document.getElementById('nav').addEventListener('click',function(ev){
+      var b = ev.target.closest('button[data-tab]'); if(!b) return;
+      setActiveTab(b.getAttribute('data-tab'), b);
+    });
+
+    document.querySelector('.qa').addEventListener('click',function(ev){
+      var action = ev.target.closest('[data-action]');
+      if(action) openDrawer(action.getAttribute('data-action'));
+    });
+
+    document.querySelector('.topnav').addEventListener('click',function(ev){
+      var action = ev.target.closest('[data-action]');
+      if(action) openDrawer(action.getAttribute('data-action'));
+    });
+
+    document.getElementById('portalFilterBtn').addEventListener('click',function(){ openDrawer('filters'); });
+    document.getElementById('portalSearch').addEventListener('input',function(ev){ filterCurrentPanel(ev.target.value); });
+    document.getElementById('drawerClose').addEventListener('click',closeDrawer);
+    document.getElementById('drawerCancel').addEventListener('click',closeDrawer);
+    document.getElementById('drawerBackdrop').addEventListener('click',closeDrawer);
+    document.getElementById('drawerSave').addEventListener('click',function(){
+      closeDrawer();
+      showToast('Prototype action saved');
+    });
+
+    document.querySelectorAll('.ctab').forEach(function(toolbar){
+      toolbar.addEventListener('click',function(ev){
+        var tab = ev.target.closest('.t');
+        var action = ev.target.closest('.s,.f');
+        if(tab){
+          toolbar.querySelectorAll('.t').forEach(function(t){ t.classList.toggle('on', t === tab); });
+          showToast(tab.textContent.trim() + ' selected');
+        }
+        if(action) openDrawer(action.classList.contains('s') ? 'filters' : 'tableAction');
+      });
+    });
+
+    document.querySelectorAll('tbody').forEach(function(body){
+      body.addEventListener('click',function(ev){
+        var row = ev.target.closest('tr');
+        if(!row) return;
+        row.classList.toggle('selected');
+        var firstText = row.children[1] ? row.children[1].textContent.trim() : 'Row';
+        showToast(firstText + (row.classList.contains('selected') ? ' selected' : ' cleared'));
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

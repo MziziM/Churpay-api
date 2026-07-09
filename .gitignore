@@ -10,3 +10,4 @@ credentials/
 *.jks
 *.keystore
 churpay-web/dist/
+dist/

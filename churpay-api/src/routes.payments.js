@@ -13,7 +13,12 @@ import {
   previewAutoFollowups,
 } from "./church-growth-jobs.js";
 import { upsertChurchDonor } from "./church-donors.js";
-import { DEFAULT_PAYMENT_PROVIDER, PaymentGatewayFactory } from "./payments/index.js";
+import {
+  DEFAULT_PAYMENT_PROVIDER,
+  PaymentGatewayFactory,
+  buildCheckoutPaymentMethodCapabilities,
+  resolveCheckoutPaymentMethod,
+} from "./payments/index.js";
 import { applyPaymentEvent } from "./payments/apply-payment-event.js";
 import {
   connectChurchPayfastCredentials,
@@ -116,12 +121,13 @@ const ADMIN_PORTAL_TABS = [
   "payroll",
   "projects",
   "jobs",
+  "forms",
   "qr",
   "members",
   "communications",
   "settings",
 ];
-const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "qr", "members"];
+const ACCOUNTANT_CONFIGURABLE_TABS = ["dashboard", "transactions", "statements", "funds", "forms", "qr", "members"];
 const PAYROLL_ENABLED_TIER_CODES = new Set(["GROWTH", "CHURCH_PLUS", "ENTERPRISE"]);
 const PAYROLL_TAX_RULES = Object.freeze({
   2027: {
@@ -175,10 +181,22 @@ const CHURCH_EVENT_EXTERNAL_REGISTRATION_SOURCE = "PUBLIC_LINK";
 const CHURCH_EVENT_EXTERNAL_REGISTRATION_STATUSES = new Set(["PENDING_PAYMENT", "REGISTERED", "CHECKED_IN", "CANCELLED"]);
 const CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES = ["PENDING_PAYMENT", "REGISTERED", "CHECKED_IN"];
 const CHURCH_LIFE_ACCESS_REQUIRED_CODE = "CHURPAY_GROWTH_ACTIVE_REQUIRED";
-const CHURCH_EXPENSE_APPROVED_STATUS_SQL = "coalesce(e.status,'ACTIVE') in ('ACTIVE','APPROVED')";
-const CHURCH_EXPENSE_APPROVED_STATUS_NO_ALIAS_SQL = "coalesce(status,'ACTIVE') in ('ACTIVE','APPROVED')";
+// Cash reporting counts an expense once it is approved OR once the bank statement confirms it
+// (pending review but reconciliation-cleared, e.g. statement imports). Approval gates the
+// legitimacy review, not whether the money already left the account.
+const CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL =
+  "(coalesce(e.status,'ACTIVE') in ('ACTIVE','APPROVED') or (upper(coalesce(e.status,'')) = 'PENDING' and upper(coalesce(e.reconciliation_status,'')) = 'CLEARED'))";
+const CHURCH_EXPENSE_CASH_COUNTED_STATUS_NO_ALIAS_SQL =
+  "(coalesce(status,'ACTIVE') in ('ACTIVE','APPROVED') or (upper(coalesce(status,'')) = 'PENDING' and upper(coalesce(reconciliation_status,'')) = 'CLEARED'))";
 const CHURCH_EXPENSE_VISIBLE_STATUS_NO_ALIAS_SQL = "coalesce(status,'ACTIVE') <> 'VOIDED'";
 const CHURCH_EXPENSE_MUTABLE_STATUS_NO_ALIAS_SQL = "coalesce(status,'ACTIVE') in ('ACTIVE','PENDING','APPROVED','REJECTED')";
+const CHURCH_ASSET_CONDITIONS = new Set(["NEW", "GOOD", "FAIR", "POOR", "BROKEN", "UNKNOWN"]);
+const CHURCH_ASSET_STATUSES = new Set(["ACTIVE", "MAINTENANCE", "RETIRED", "DISPOSED", "LOST"]);
+const CHURCH_ASSET_ACTIVE_STATUSES = ["ACTIVE", "MAINTENANCE"];
+const CHURCH_ASSET_DEPRECIATION_METHODS = new Set(["NONE", "STRAIGHT_LINE"]);
+const CHURCH_LIABILITY_TYPES = new Set(["LOAN", "UNPAID_BILL", "TAX", "PAYROLL", "DEPOSIT_HELD", "HIRE_PURCHASE", "SUPPLIER", "OTHER"]);
+const CHURCH_LIABILITY_STATUSES = new Set(["OPEN", "CURRENT", "OVERDUE", "PARTIAL", "PAID", "SETTLED", "WRITTEN_OFF"]);
+const CHURCH_LIABILITY_OPEN_STATUSES = ["OPEN", "CURRENT", "OVERDUE", "PARTIAL"];
 const CHURCH_SERVICE_CATEGORIES = new Set(["MAIN", "CONNECT_GROUP"]);
 const CHURCH_SERVICE_MAIN_CATEGORY = "MAIN";
 const CHURCH_SERVICE_CONNECT_GROUP_CATEGORY = "CONNECT_GROUP";
@@ -556,6 +574,8 @@ const CHURCH_MEMBER_IMPORT_TARGET_FIELDS = Object.freeze([
   { key: "province", label: "Province" },
   { key: "postalCode", label: "Postal Code" },
   { key: "country", label: "Country" },
+  { key: "taxReference", label: "Tax Reference" },
+  { key: "identificationNumber", label: "ID / Registration Number" },
   { key: "alternatePhone", label: "Alternate Phone" },
   { key: "whatsappNumber", label: "WhatsApp Number" },
   { key: "occupation", label: "Occupation" },
@@ -618,6 +638,17 @@ const CHURCH_MEMBER_IMPORT_FIELD_ALIASES = Object.freeze({
   province: ["province", "state", "region", "county"],
   postalCode: ["postalcode", "postcode", "zipcode", "zip", "pincode"],
   country: ["country", "nation"],
+  taxReference: ["taxreference", "taxnumber", "taxref", "sarsnumber", "incometaxnumber", "donortaxnumber"],
+  identificationNumber: [
+    "identificationnumber",
+    "idnumber",
+    "said",
+    "passportnumber",
+    "registrationnumber",
+    "companyregistration",
+    "entityregistration",
+    "donorid",
+  ],
   alternatePhone: ["alternatephone", "altphone", "secondaryphone", "phone2", "otherphone"],
   whatsappNumber: ["whatsappnumber", "whatsapp", "whatsappphone", "wanumber"],
   occupation: ["occupation", "job", "profession", "employment"],
@@ -1085,6 +1116,39 @@ function makeRecurringReference() {
 function toCurrencyNumber(value) {
   const rounded = Math.round(Number(value) * 100) / 100;
   return Number.isFinite(rounded) ? Number(rounded.toFixed(2)) : 0;
+}
+
+function normalizeChurchAssetCondition(value) {
+  const normalized = String(value || "").trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  return CHURCH_ASSET_CONDITIONS.has(normalized) ? normalized : "GOOD";
+}
+
+function normalizeChurchAssetStatus(value, fallback = "ACTIVE") {
+  const normalizedFallback = CHURCH_ASSET_STATUSES.has(String(fallback || "").trim().toUpperCase()) ? String(fallback || "").trim().toUpperCase() : "ACTIVE";
+  const normalized = String(value || "").trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  return CHURCH_ASSET_STATUSES.has(normalized) ? normalized : normalizedFallback;
+}
+
+function normalizeChurchAssetDepreciationMethod(value) {
+  const normalized = String(value || "").trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  return CHURCH_ASSET_DEPRECIATION_METHODS.has(normalized) ? normalized : "STRAIGHT_LINE";
+}
+
+function assetBookValue(row = {}) {
+  return toCurrencyNumber(Number(row.quantity || 0) * Number(row.unitCost || row.unit_cost || 0));
+}
+
+function normalizeChurchLiabilityType(value) {
+  const normalized = String(value || "").trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  return CHURCH_LIABILITY_TYPES.has(normalized) ? normalized : "OTHER";
+}
+
+function normalizeChurchLiabilityStatus(value, fallback = "OPEN") {
+  const normalizedFallback = CHURCH_LIABILITY_STATUSES.has(String(fallback || "").trim().toUpperCase())
+    ? String(fallback || "").trim().toUpperCase()
+    : "OPEN";
+  const normalized = String(value || "").trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+  return CHURCH_LIABILITY_STATUSES.has(normalized) ? normalized : normalizedFallback;
 }
 
 function parseRecurringFrequency(raw) {
@@ -3674,6 +3738,14 @@ function prepareMemberImportRows(tableRows, mapping, duplicateMode = "skip") {
         typeof mappedImportCell(sourceRow, mapping, "country") === "undefined"
           ? undefined
           : normalizeImportText(mappedImportCell(sourceRow, mapping, "country"), 120),
+      taxReference:
+        typeof mappedImportCell(sourceRow, mapping, "taxReference") === "undefined"
+          ? undefined
+          : normalizeImportText(mappedImportCell(sourceRow, mapping, "taxReference"), 80),
+      identificationNumber:
+        typeof mappedImportCell(sourceRow, mapping, "identificationNumber") === "undefined"
+          ? undefined
+          : normalizeImportText(mappedImportCell(sourceRow, mapping, "identificationNumber"), 80),
       alternatePhone:
         typeof mappedImportCell(sourceRow, mapping, "alternatePhone") === "undefined"
           ? undefined
@@ -3863,6 +3935,8 @@ async function upsertChurchMemberProfileFromImport({
       province,
       postal_code as "postalCode",
       country,
+      tax_reference as "taxReference",
+      identification_number as "identificationNumber",
       alternate_phone as "alternatePhone",
       whatsapp_number as "whatsappNumber",
       occupation,
@@ -3898,6 +3972,8 @@ async function upsertChurchMemberProfileFromImport({
     province: coalesceImportValue(profilePatch?.province, existing?.province, null),
     postalCode: coalesceImportValue(profilePatch?.postalCode, existing?.postalCode, null),
     country: coalesceImportValue(profilePatch?.country, existing?.country, null),
+    taxReference: coalesceImportValue(profilePatch?.taxReference, existing?.taxReference, null),
+    identificationNumber: coalesceImportValue(profilePatch?.identificationNumber, existing?.identificationNumber, null),
     alternatePhone: coalesceImportValue(profilePatch?.alternatePhone, existing?.alternatePhone, null),
     whatsappNumber: coalesceImportValue(profilePatch?.whatsappNumber, existing?.whatsappNumber, null),
     occupation: coalesceImportValue(profilePatch?.occupation, existing?.occupation, null),
@@ -3935,6 +4011,8 @@ async function upsertChurchMemberProfileFromImport({
       province,
       postal_code,
       country,
+      tax_reference,
+      identification_number,
       alternate_phone,
       whatsapp_number,
       occupation,
@@ -3952,7 +4030,7 @@ async function upsertChurchMemberProfileFromImport({
       updated_by
     )
     values (
-      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::jsonb,$20,$21,$22,$23,$24,$25,$26,$26
+      $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21::jsonb,$22,$23,$24,$25,$26,$27,$28,$28
     )
     on conflict (church_id, member_pk)
     do update set
@@ -3966,6 +4044,8 @@ async function upsertChurchMemberProfileFromImport({
       province = excluded.province,
       postal_code = excluded.postal_code,
       country = excluded.country,
+      tax_reference = excluded.tax_reference,
+      identification_number = excluded.identification_number,
       alternate_phone = excluded.alternate_phone,
       whatsapp_number = excluded.whatsapp_number,
       occupation = excluded.occupation,
@@ -3995,6 +4075,8 @@ async function upsertChurchMemberProfileFromImport({
       merged.province,
       merged.postalCode,
       merged.country,
+      merged.taxReference,
+      merged.identificationNumber,
       merged.alternatePhone,
       merged.whatsappNumber,
       merged.occupation,
@@ -4010,6 +4092,57 @@ async function upsertChurchMemberProfileFromImport({
       merged.baptismStatus,
       actorId || null,
     ]
+  );
+}
+
+async function upsertMemberMessageWhatsAppConsent({
+  tx,
+  churchId,
+  memberPk,
+  whatsappOptIn,
+  consentSource = "admin_beta",
+} = {}) {
+  if (typeof whatsappOptIn === "undefined") return null;
+  const client = tx || db;
+  const optIn = toBoolean(whatsappOptIn) === true;
+  const source = String(consentSource || "admin_beta").trim().slice(0, 80) || "admin_beta";
+  return client.one(
+    `
+    insert into member_message_consent (
+      member_id,
+      church_id,
+      whatsapp_opt_in,
+      consent_at,
+      consent_source,
+      created_at,
+      updated_at
+    )
+    values (
+      $1,
+      $2,
+      $3,
+      case when $3 then now() else null end,
+      $4,
+      now(),
+      now()
+    )
+    on conflict (member_id, church_id) do update set
+      whatsapp_opt_in = excluded.whatsapp_opt_in,
+      consent_at = case
+        when excluded.whatsapp_opt_in then coalesce(member_message_consent.consent_at, now())
+        else null
+      end,
+      consent_source = excluded.consent_source,
+      updated_at = now()
+    returning
+      member_id as "memberPk",
+      church_id as "churchId",
+      whatsapp_opt_in as "whatsappOptIn",
+      consent_at as "whatsappConsentAt",
+      consent_source as "whatsappConsentSource",
+      updated_at as "whatsappConsentUpdatedAt"
+    `,
+    [memberPk, churchId, optIn, source]
   );
 }
 
@@ -6960,8 +7093,13 @@ function normalizeChurchMemberProfileRow(row) {
     province: row?.province || null,
     postalCode: row?.postalCode || null,
     country: row?.country || null,
+    taxReference: row?.taxReference || null,
+    identificationNumber: row?.identificationNumber || null,
     alternatePhone: row?.alternatePhone || null,
     whatsappNumber: row?.whatsappNumber || null,
+    whatsappOptIn: row?.whatsappOptIn === true,
+    whatsappConsentAt: row?.whatsappConsentAt || null,
+    whatsappConsentSource: row?.whatsappConsentSource || null,
     occupation: row?.occupation || null,
     emergencyContactName: row?.emergencyContactName || null,
     emergencyContactPhone: row?.emergencyContactPhone || null,
@@ -7644,6 +7782,9 @@ function redactChurchMemberProfile(profile, access) {
     out.consentData = false;
     out.consentContact = false;
     out.consentUpdatedAt = null;
+    out.whatsappOptIn = false;
+    out.whatsappConsentAt = null;
+    out.whatsappConsentSource = null;
   }
   if (!hasChurchLifePermission(access, "profiles.notes.read")) {
     out.notes = null;
@@ -7877,6 +8018,8 @@ function buildChurchMemberProfileAuditSnapshot(row) {
     province: row?.province || null,
     postalCode: row?.postalCode || null,
     country: row?.country || null,
+    taxReference: row?.taxReference || null,
+    identificationNumber: row?.identificationNumber || null,
     alternatePhone: row?.alternatePhone || null,
     whatsappNumber: row?.whatsappNumber || null,
     occupation: row?.occupation || null,
@@ -9044,6 +9187,19 @@ async function buildFeeBreakdown(amountRaw, churchId = null) {
   };
 }
 
+function serializeFeeBreakdown(pricing) {
+  return {
+    donationAmount: pricing.amount,
+    churpayFee: pricing.platformFeeAmount,
+    totalCharged: pricing.amountGross,
+    feeRate: pricing.platformFeePct,
+    feeFixed: pricing.platformFeeFixed,
+    tierCode: pricing.platformFeeTierCode,
+    tierLabel: pricing.platformFeeTierLabel,
+    superadminCutAmount: pricing.superadminCutAmount,
+  };
+}
+
 function buildCashFeeBreakdown(amountRaw) {
   const amount = toCurrencyNumber(amountRaw);
   const cashCfg = readCashFeeConfig();
@@ -9347,7 +9503,8 @@ const UUID_REGEX = /^[0-9a-fA-F-]{36}$/;
 
 function csvEscape(value) {
   if (value === null || typeof value === "undefined") return "";
-  const str = String(value);
+  const raw = String(value);
+  const str = typeof value === "string" && /^[\s]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
   if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
   return str;
 }
@@ -9362,7 +9519,7 @@ const TX_STATUS_EXPR =
       case
         when lower(coalesce(${TX_REFUND_JSON_SQL}->>'ok', '')) = 'false' then 'REFUND_FAILED'
         when upper(coalesce(${TX_REFUND_JSON_SQL}->>'status', '')) in ('SUCCESS','SUCCESSFUL','PROCESSED','COMPLETED','COMPLETE','REFUNDED') then 'REFUNDED'
-        else 'REFUND_REQUESTED'
+        else ${TX_BASE_STATUS_EXPR}
       end
     else ${TX_BASE_STATUS_EXPR}
   end)`;
@@ -10139,6 +10296,1267 @@ function section18aCertificatePrefix(settings) {
   return prefix || "18A";
 }
 
+const SECTION18A_IT3D_EXPORT_VERSION = "churpay-it3d-brs-v4.0.0D-10.v1";
+const SECTION18A_IT3D_BRS_REQUIRED_FIELDS = [
+  { code: "tax_year", label: "Tax year", severity: "BLOCKER" },
+  { code: "period", label: "Reporting period", severity: "BLOCKER" },
+  { code: "institution_name", label: "Institution legal name", severity: "BLOCKER" },
+  { code: "institution_pbo_number", label: "Institution PBO number", severity: "BLOCKER" },
+  { code: "institution_tax_reference", label: "Institution tax reference", severity: "BLOCKER" },
+  { code: "institution_registered_address", label: "Institution registered address", severity: "BLOCKER" },
+  { code: "certificate_number", label: "Certificate number", severity: "BLOCKER" },
+  { code: "certificate_issued_at", label: "Certificate issue date", severity: "BLOCKER" },
+  { code: "donor_name", label: "Donor name", severity: "BLOCKER" },
+  { code: "donor_contact", label: "Donor contact", severity: "BLOCKER" },
+  { code: "donor_tax_reference", label: "Donor tax reference", severity: "WARNING" },
+  { code: "donor_identification_number", label: "Donor ID or registration number", severity: "BLOCKER" },
+  { code: "donor_address", label: "Donor address", severity: "BLOCKER" },
+  { code: "donation_amount", label: "Donation amount", severity: "BLOCKER" },
+  { code: "donation_count", label: "Donation count", severity: "BLOCKER" },
+];
+
+function section18aIt3dSubmissionWindow(taxYear) {
+  const year = normalizeSection18aTaxYear(taxYear);
+  return {
+    annual: {
+      opens: `${year}-04-01`,
+      closes: `${year}-05-31`,
+    },
+    biAnnual: {
+      opens: `${year - 1}-09-01`,
+      closes: `${year - 1}-10-31`,
+    },
+  };
+}
+
+function normalizeIt3dText(value, maxLen = 500) {
+  return String(value || "").trim().replace(/\s+/g, " ").slice(0, maxLen);
+}
+
+function normalizeIt3dAddress(row = {}) {
+  const savedAddress = normalizeIt3dText(row.donorAddress, 500);
+  if (savedAddress) return savedAddress;
+  const profileParts = [
+    row.donorAddressLine1,
+    row.donorAddressLine2,
+    row.donorSuburb,
+    row.donorCity,
+    row.donorProvince,
+    row.donorPostalCode,
+    row.donorCountry,
+  ];
+  const donorRecordParts = [
+    row.donorRecordAddressLine1,
+    row.donorRecordAddressLine2,
+    row.donorRecordSuburb,
+    row.donorRecordCity,
+    row.donorRecordProvince,
+    row.donorRecordPostalCode,
+    row.donorRecordCountry,
+  ];
+  const parts = profileParts.some((part) => normalizeIt3dText(part, 120)) ? profileParts : donorRecordParts;
+  return parts
+    .map((part) => normalizeIt3dText(part, 120))
+    .filter(Boolean)
+    .join(", ");
+}
+
+function normalizeSection18aDonorProfileText(value, maxLen = 180) {
+  return String(value || "").trim().replace(/\s+/g, " ").slice(0, maxLen) || null;
+}
+
+function section18aIt3dIssue(code, field, message, scope = "record", severity = "BLOCKER") {
+  return {
+    code,
+    field,
+    message,
+    scope,
+    severity: severity === "WARNING" ? "WARNING" : "BLOCKER",
+  };
+}
+
+function isSection18aIt3dBlockingIssue(issue = {}) {
+  return String(issue?.severity || "BLOCKER").toUpperCase() !== "WARNING";
+}
+
+function section18aIt3dValidationDetails(row = {}) {
+  const issues = [];
+  const donorAddress = normalizeIt3dAddress(row);
+  const taxYear = Number(row.taxYear || 0);
+  const donationAmount = Number(row.totalAmount ?? row.donationAmount ?? 0);
+  const donationCount = Number(row.givingCount ?? row.donationCount ?? 0);
+  if (!Number.isInteger(taxYear) || taxYear < 2020 || taxYear > 2100) {
+    issues.push(section18aIt3dIssue("tax_year", "taxYear", "Missing valid tax year", "submission"));
+  }
+  if (!normalizeIt3dText(row.periodStart, 20) || !normalizeIt3dText(row.periodEnd, 20)) {
+    issues.push(section18aIt3dIssue("period", "period", "Missing reporting period", "submission"));
+  }
+  if (!normalizeIt3dText(row.legalName || row.churchName || row.institutionName, 180)) {
+    issues.push(section18aIt3dIssue("institution_name", "institutionName", "Missing institution legal name", "institution"));
+  }
+  if (!normalizeIt3dText(row.pboNumber || row.institutionPboNumber, 80)) {
+    issues.push(section18aIt3dIssue("institution_pbo_number", "institutionPboNumber", "Missing institution PBO number", "institution"));
+  }
+  if (!normalizeIt3dText(row.taxReference || row.institutionTaxReference, 80)) {
+    issues.push(section18aIt3dIssue("institution_tax_reference", "institutionTaxReference", "Missing institution tax reference", "institution"));
+  }
+  if (!normalizeIt3dText(row.registeredAddress || row.institutionRegisteredAddress, 500)) {
+    issues.push(section18aIt3dIssue("institution_registered_address", "institutionRegisteredAddress", "Missing institution registered address", "institution"));
+  }
+  if (!normalizeIt3dText(row.certificateNumber, 120)) {
+    issues.push(section18aIt3dIssue("certificate_number", "certificateNumber", "Missing certificate number", "certificate"));
+  }
+  if (!normalizeIt3dText(row.issuedAt || row.certificateIssuedAt, 80)) {
+    issues.push(section18aIt3dIssue("certificate_issued_at", "certificateIssuedAt", "Missing certificate issue date", "certificate"));
+  }
+  if (!normalizeIt3dText(row.donorName, 180)) {
+    issues.push(section18aIt3dIssue("donor_name", "donorName", "Missing donor name", "donor"));
+  }
+  if (!normalizeIt3dText(row.donorEmail, 320) && !normalizeIt3dText(row.donorPhone, 40)) {
+    issues.push(section18aIt3dIssue("donor_contact", "donorContact", "Missing donor contact", "donor"));
+  }
+  if (!normalizeIt3dText(row.donorTaxReference, 80)) {
+    issues.push(
+      section18aIt3dIssue(
+        "donor_tax_reference",
+        "donorTaxReference",
+        "Missing donor tax reference (SARS field 414 warning)",
+        "donor",
+        "WARNING"
+      )
+    );
+  }
+  if (!normalizeIt3dText(row.donorIdentificationNumber, 80)) {
+    issues.push(section18aIt3dIssue("donor_identification_number", "donorIdentificationNumber", "Missing donor ID or registration number", "donor"));
+  }
+  if (!donorAddress) {
+    issues.push(section18aIt3dIssue("donor_address", "donorAddress", "Missing donor address", "donor"));
+  }
+  if (!(donationAmount > 0)) {
+    issues.push(section18aIt3dIssue("donation_amount", "donationAmount", "Donation amount must be greater than zero", "donation"));
+  }
+  if (!(donationCount > 0)) {
+    issues.push(section18aIt3dIssue("donation_count", "donationCount", "Donation count must be greater than zero", "donation"));
+  }
+  return issues;
+}
+
+function section18aIt3dValidationIssues(row = {}) {
+  return section18aIt3dValidationDetails(row).map((issue) => issue.message);
+}
+
+function serializeSection18aIt3dRecord(row = {}) {
+  const donorAddress = normalizeIt3dAddress(row);
+  const issueDetails = section18aIt3dValidationDetails(row);
+  const blockingIssues = issueDetails.filter(isSection18aIt3dBlockingIssue);
+  const warningIssues = issueDetails.filter((issue) => !isSection18aIt3dBlockingIssue(issue));
+  const issues = issueDetails.map((issue) => issue.message);
+  return {
+    exportVersion: SECTION18A_IT3D_EXPORT_VERSION,
+    dataType: "IT3(d)",
+    donorKey: row.donorKey || "",
+    recordStatus: "DRAFT",
+    validationStatus: blockingIssues.length ? "NEEDS_REVIEW" : warningIssues.length ? "READY_WITH_WARNINGS" : "READY",
+    brsReady: blockingIssues.length === 0,
+    validationIssueDetails: issueDetails,
+    validationIssues: issues,
+    validationIssueCodes: issueDetails.map((issue) => issue.code),
+    validationWarningCodes: warningIssues.map((issue) => issue.code),
+    validationBlockingIssueCodes: blockingIssues.map((issue) => issue.code),
+    taxYear: Number(row.taxYear || 0) || null,
+    periodStart: row.periodStart || null,
+    periodEnd: row.periodEnd || null,
+    certificateId: row.id || null,
+    certificateNumber: row.certificateNumber || "",
+    certificateSequence: row.certificateSequence || null,
+    certificateIssuedAt: row.issuedAt || null,
+    institutionName: row.legalName || row.churchName || "",
+    institutionPboNumber: row.pboNumber || "",
+    institutionTaxReference: row.taxReference || "",
+    institutionRegisteredAddress: row.registeredAddress || row.institutionRegisteredAddress || "",
+    institutionContactName: row.contactName || row.institutionContactName || row.pastorFullName || "",
+    institutionContactEmail: row.contactEmail || row.institutionContactEmail || row.pastorEmail || "",
+    institutionContactPhone: row.contactPhone || row.institutionContactPhone || row.pastorPhone || "",
+    institutionAddressLine1: row.churchAddressLine1 || row.institutionAddressLine1 || "",
+    institutionAddressLine2: row.churchAddressLine2 || row.institutionAddressLine2 || "",
+    institutionCity: row.churchCity || row.institutionCity || "",
+    institutionProvince: row.churchProvince || row.institutionProvince || "",
+    institutionPostalCode: row.churchPostalCode || row.institutionPostalCode || "",
+    institutionCountry: row.churchCountry || row.institutionCountry || "South Africa",
+    donorName: row.donorName || "",
+    donorEmail: row.donorEmail || "",
+    donorPhone: row.donorPhone || "",
+    donorTaxReference: row.donorTaxReference || "",
+    donorIdentificationNumber: row.donorIdentificationNumber || "",
+    donorAddress,
+    donationAmount: row.totalAmount || 0,
+    donationCount: row.givingCount || 0,
+  };
+}
+
+function buildSection18aIt3dPreflight(records = []) {
+  const issueMap = new Map();
+  const blockingIssueMap = new Map();
+  const warningIssueMap = new Map();
+  const missingDetails = [];
+  const warningDetails = [];
+  records.forEach((record) => {
+    const issues = Array.isArray(record.validationIssueDetails) ? record.validationIssueDetails : section18aIt3dValidationDetails(record);
+    const blockingIssues = issues.filter(isSection18aIt3dBlockingIssue);
+    const warningIssues = issues.filter((issue) => !isSection18aIt3dBlockingIssue(issue));
+    issues.forEach((issue) => {
+      const existing = issueMap.get(issue.code) || {
+        code: issue.code,
+        field: issue.field,
+        message: issue.message,
+        scope: issue.scope,
+        severity: issue.severity || "BLOCKER",
+        count: 0,
+      };
+      existing.count += 1;
+      issueMap.set(issue.code, existing);
+      const targetMap = isSection18aIt3dBlockingIssue(issue) ? blockingIssueMap : warningIssueMap;
+      const scopedExisting = targetMap.get(issue.code) || {
+        code: issue.code,
+        field: issue.field,
+        message: issue.message,
+        scope: issue.scope,
+        severity: issue.severity || "BLOCKER",
+        count: 0,
+      };
+      scopedExisting.count += 1;
+      targetMap.set(issue.code, scopedExisting);
+    });
+    if (blockingIssues.length) {
+      missingDetails.push({
+        donorKey: record.donorKey || "",
+        donorName: record.donorName || "Donor",
+        donorEmail: record.donorEmail || "",
+        donorPhone: record.donorPhone || "",
+        certificateId: record.certificateId || null,
+        certificateNumber: record.certificateNumber || "",
+        taxYear: record.taxYear || null,
+        donationAmount: record.donationAmount || 0,
+        issues: blockingIssues,
+      });
+    }
+    if (warningIssues.length) {
+      warningDetails.push({
+        donorKey: record.donorKey || "",
+        donorName: record.donorName || "Donor",
+        donorEmail: record.donorEmail || "",
+        donorPhone: record.donorPhone || "",
+        certificateId: record.certificateId || null,
+        certificateNumber: record.certificateNumber || "",
+        taxYear: record.taxYear || null,
+        donationAmount: record.donationAmount || 0,
+        issues: warningIssues,
+      });
+    }
+  });
+  const issueCounts = Array.from(issueMap.values()).sort((a, b) => b.count - a.count || a.message.localeCompare(b.message));
+  const blockingIssueCounts = Array.from(blockingIssueMap.values()).sort((a, b) => b.count - a.count || a.message.localeCompare(b.message));
+  const warningIssueCounts = Array.from(warningIssueMap.values()).sort((a, b) => b.count - a.count || a.message.localeCompare(b.message));
+  const blockingIssueCount = blockingIssueCounts.reduce((sum, issue) => sum + Number(issue.count || 0), 0);
+  const warningIssueCount = warningIssueCounts.reduce((sum, issue) => sum + Number(issue.count || 0), 0);
+  return {
+    status: blockingIssueCount ? "NEEDS_REVIEW" : warningIssueCount ? "READY_WITH_WARNINGS" : "READY",
+    canExport: blockingIssueCount === 0,
+    blockingIssueCount,
+    warningIssueCount,
+    rowsNeedingReview: missingDetails.length,
+    rowsWithWarnings: warningDetails.length,
+    issueCounts,
+    blockingIssueCounts,
+    warningIssueCounts,
+    missingDetails,
+    warningDetails,
+    requiredFields: SECTION18A_IT3D_BRS_REQUIRED_FIELDS,
+  };
+}
+
+function summarizeSection18aIt3dRecords(records = [], taxYear, period) {
+  const totalAmount = records.reduce((sum, record) => sum + Number(record.donationAmount || 0), 0);
+  const preflight = buildSection18aIt3dPreflight(records);
+  const readyCount = records.filter((record) => record.brsReady === true).length;
+  const needsReviewCount = records.filter((record) => record.validationStatus === "NEEDS_REVIEW").length;
+  const warningCount = records.filter((record) => record.validationStatus === "READY_WITH_WARNINGS").length;
+  return {
+    exportVersion: SECTION18A_IT3D_EXPORT_VERSION,
+    dataType: "IT3(d)",
+    mode: "brsPsv",
+    brsStatus: preflight.status,
+    canExport: preflight.canExport,
+    taxYear,
+    period,
+    submissionWindow: section18aIt3dSubmissionWindow(taxYear),
+    certificateCount: records.length,
+    readyCount,
+    needsReviewCount,
+    warningCount,
+    rowsNeedingReview: preflight.rowsNeedingReview,
+    rowsWithWarnings: preflight.rowsWithWarnings,
+    blockingIssueCount: preflight.blockingIssueCount,
+    warningIssueCount: preflight.warningIssueCount,
+    issueCounts: preflight.issueCounts,
+    blockingIssueCounts: preflight.blockingIssueCounts,
+    warningIssueCounts: preflight.warningIssueCounts,
+    requiredFields: preflight.requiredFields,
+    totalAmount,
+    nullDeclarationRequired: records.length === 0,
+    note:
+      "SARS IT3(d) preparation data aligned to External BRS v4.0.0D-10. Live HTTPS/CD submission requires the SARS-issued source identifier.",
+  };
+}
+
+function buildSection18aIt3dCsv(records = []) {
+  const header = [
+    "export_version",
+    "data_type",
+    "record_status",
+    "validation_status",
+    "brs_ready",
+    "validation_issue_codes",
+    "validation_warning_codes",
+    "validation_blocker_codes",
+    "validation_issues",
+    "tax_year",
+    "period_start",
+    "period_end",
+    "certificate_number",
+    "certificate_sequence",
+    "certificate_issued_at",
+    "institution_name",
+    "institution_pbo_number",
+    "institution_tax_reference",
+    "donor_name",
+    "donor_tax_reference",
+    "donor_id_or_registration",
+    "donor_email",
+    "donor_phone",
+    "donor_address",
+    "donation_amount",
+    "donation_count",
+  ];
+  const lines = [header.map(csvEscape).join(",")];
+  records.forEach((record) => {
+    lines.push([
+      record.exportVersion,
+      record.dataType,
+      record.recordStatus,
+      record.validationStatus,
+      record.brsReady ? "Y" : "N",
+      record.validationIssueCodes.join("; "),
+      record.validationWarningCodes.join("; "),
+      record.validationBlockingIssueCodes.join("; "),
+      record.validationIssues.join("; "),
+      record.taxYear,
+      record.periodStart,
+      record.periodEnd,
+      record.certificateNumber,
+      record.certificateSequence,
+      record.certificateIssuedAt,
+      record.institutionName,
+      record.institutionPboNumber,
+      record.institutionTaxReference,
+      record.donorName,
+      record.donorTaxReference,
+      record.donorIdentificationNumber,
+      record.donorEmail,
+      record.donorPhone,
+      record.donorAddress,
+      record.donationAmount,
+      record.donationCount,
+    ].map(csvEscape).join(","));
+  });
+  return `${lines.join("\n")}\n`;
+}
+
+function section18aPsvValue(value, maxLen = 1000) {
+  return String(value ?? "")
+    .replace(/\r?\n/g, " ")
+    .replace(/\|/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function section18aPsvLine(fields = []) {
+  return fields.map((field) => section18aPsvValue(field)).join("|");
+}
+
+function section18aIt3dIsoDate(value, fallback = "") {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  const dt = value instanceof Date ? value : value ? new Date(value) : null;
+  if (!dt || Number.isNaN(dt.getTime())) return fallback;
+  return dt.toISOString().slice(0, 10);
+}
+
+function section18aIt3dMessageDate(value = new Date()) {
+  const dt = value instanceof Date ? value : new Date(value);
+  const safe = Number.isNaN(dt.getTime()) ? new Date() : dt;
+  return safe.toISOString().slice(0, 19);
+}
+
+function section18aIt3dDigits(value, maxLen = 30) {
+  return String(value || "").replace(/\D/g, "").slice(0, maxLen);
+}
+
+function section18aIt3dTaxReference(value) {
+  const digits = section18aIt3dDigits(value, 10);
+  return digits.length === 10 ? digits : "";
+}
+
+function section18aIt3dPhone(value, { fallback = "999999999999999" } = {}) {
+  const digits = section18aIt3dDigits(value, 15);
+  if (digits.length >= 9) return digits;
+  return fallback;
+}
+
+function section18aIt3dEmail(value) {
+  const email = String(value || "").trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email.slice(0, 80) : "NO@EMAIL.COM";
+}
+
+function section18aIt3dMoney(value) {
+  const amount = Number(value || 0);
+  return (Number.isFinite(amount) ? amount : 0).toFixed(2);
+}
+
+function splitSection18aIt3dName(value) {
+  const parts = normalizeIt3dText(value, 180).split(/\s+/).filter(Boolean);
+  if (!parts.length) return { name: "Churpay", surname: "Contact", initials: "C", names: "Churpay" };
+  const surname = parts.length > 1 ? parts[parts.length - 1] : parts[0];
+  const names = parts.length > 1 ? parts.slice(0, -1).join(" ") : parts[0];
+  const initials = names
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 30);
+  return { name: parts.join(" "), surname, initials: initials || surname[0] || "C", names };
+}
+
+function splitSection18aIt3dAddress(address, fallback = {}) {
+  const seeded = [
+    fallback.addressLine1,
+    fallback.addressLine2,
+    fallback.suburb,
+    fallback.city,
+    fallback.province,
+    fallback.postalCode,
+    fallback.country,
+  ]
+    .map((part) => normalizeIt3dText(part, 100))
+    .filter(Boolean);
+  const parts = seeded.length
+    ? seeded
+    : normalizeIt3dText(address, 500)
+        .split(/[,;]/)
+        .map((part) => normalizeIt3dText(part, 100))
+        .filter(Boolean);
+  const postalCode =
+    section18aPsvValue(fallback.postalCode || "", 10) ||
+    (parts.find((part) => /\b\d{4}\b/.test(part)) || "").match(/\b\d{4}\b/)?.[0] ||
+    "0000";
+  return {
+    line1: parts[0] || section18aPsvValue(address, 100) || "Registered address",
+    line2: parts[1] || "",
+    line3: parts[2] || "",
+    line4: parts[3] || "",
+    streetName: parts[0] || "",
+    suburb: fallback.suburb || parts[1] || "",
+    city: fallback.city || parts[2] || fallback.province || "",
+    province: fallback.province || "",
+    postalCode,
+  };
+}
+
+function section18aIt3dUnique(prefix, value, maxLen = 100) {
+  const cleaned = String(value || "")
+    .trim()
+    .replace(/[^A-Za-z0-9_.-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${prefix}-${cleaned || crypto.randomUUID()}`.slice(0, maxLen);
+}
+
+function section18aIt3dDonorIdentity(record = {}) {
+  const raw = normalizeIt3dText(record.donorIdentificationNumber, 30);
+  const digits = section18aIt3dDigits(raw, 30);
+  if (/^\d{13}$/.test(digits)) {
+    return { type: "001", number: digits, nature: "INDIVIDUAL", birthDate: "0001-01-01", resident: "U" };
+  }
+  if (raw) {
+    return { type: "009", number: raw.slice(0, 30), nature: "OTHER_CO", birthDate: "", resident: "" };
+  }
+  return { type: "009", number: "NOIDNUMBER", nature: "OTHER_CO", birthDate: "", resident: "" };
+}
+
+function resolveSection18aIt3dSourceIdentifier(req = {}) {
+  return String(req.query?.sourceIdentifier || process.env.SARS_IT3D_SOURCE_IDENTIFIER || "").trim();
+}
+
+function assertSection18aIt3dSourceIdentifier(sourceIdentifier) {
+  if (String(sourceIdentifier || "").trim().length !== 144) {
+    const err = new Error("Configure the SARS IT3(d) 144-character source identifier before exporting a live BRS PSV.");
+    err.status = 409;
+    err.code = "SARS_IT3D_SOURCE_IDENTIFIER_REQUIRED";
+    throw err;
+  }
+}
+
+function buildSection18aIt3dBRSFile(records = [], options = {}) {
+  const preflight = buildSection18aIt3dPreflight(records);
+  if (!preflight.canExport) {
+    const err = new Error(formatSection18aIt3dBlockMessage(preflight));
+    err.status = 409;
+    err.preflight = preflight;
+    throw err;
+  }
+  const sourceIdentifier = String(options.sourceIdentifier || "").trim();
+  assertSection18aIt3dSourceIdentifier(sourceIdentifier);
+
+  const institution = records[0] || options.institution || {};
+  const taxYear = Number(options.taxYear || institution.taxYear || defaultSection18aTaxYear());
+  const period = options.period || {};
+  const periodStart = section18aIt3dIsoDate(period.start || institution.periodStart, `${taxYear - 1}-03-01`);
+  const periodEnd = section18aIt3dIsoDate(period.end || institution.periodEnd, `${taxYear}-02-28`);
+  const institutionName = normalizeIt3dText(institution.institutionName || institution.legalName || institution.churchName, 120);
+  const institutionTaxReference = section18aIt3dTaxReference(institution.institutionTaxReference || institution.taxReference);
+  const institutionPboNumber = normalizeIt3dText(institution.institutionPboNumber || institution.pboNumber, 100);
+  const institutionAddress = normalizeIt3dText(institution.institutionRegisteredAddress || institution.registeredAddress, 500);
+  if (!institutionName || !institutionTaxReference || !institutionPboNumber || !institutionAddress) {
+    const err = new Error("IT3(d) BRS export needs institution legal name, tax reference, PBO number, and registered address.");
+    err.status = 409;
+    err.code = "SARS_IT3D_INSTITUTION_DETAILS_REQUIRED";
+    throw err;
+  }
+
+  const now = options.createdAt instanceof Date ? options.createdAt : new Date();
+  const messageDate = section18aIt3dMessageDate(now);
+  const uniqueFileId = section18aIt3dUnique("CHURPAY-I3D", options.uniqueFileId || `${taxYear}-${now.getTime()}`, 64);
+  const testIndicator = String(options.testDataIndicator || options.testIndicator || "T").toUpperCase() === "L" ? "L" : "T";
+  const channelIdentifier = String(options.channelIdentifier || "HTTPS").toUpperCase() === "CD" ? "CD" : "HTTPS";
+  const contactName = splitSection18aIt3dName(institution.institutionContactName || institution.contactName || institutionName);
+  const contactPhone = institution.institutionContactPhone || institution.contactPhone || institution.pastorPhone || "";
+  const contactEmail = institution.institutionContactEmail || institution.contactEmail || institution.pastorEmail || "";
+  const institutionPostal = splitSection18aIt3dAddress(institutionAddress, {
+    addressLine1: institution.institutionAddressLine1,
+    addressLine2: institution.institutionAddressLine2,
+    suburb: institution.institutionProvince,
+    city: institution.institutionCity,
+    province: institution.institutionProvince,
+    postalCode: institution.institutionPostalCode,
+    country: institution.institutionCountry,
+  });
+  const reportingUnique = section18aIt3dUnique("RE", `${taxYear}-${institutionPboNumber || institutionTaxReference}`, 100);
+  const bodyLines = [];
+  let rowNumber = 1;
+  const nullDeclaration = records.length === 0 ? "Y" : "N";
+
+  const headerLines = [
+    section18aPsvLine([
+      "H",
+      "GH",
+      messageDate,
+      "1",
+      uniqueFileId,
+      "",
+      testIndicator,
+      "I3D",
+      channelIdentifier,
+      sourceIdentifier,
+      "Churpay",
+      "1.0",
+      contactName.names || contactName.name,
+      contactName.surname,
+      section18aIt3dPhone(contactPhone, { fallback: "" }),
+      "",
+      section18aIt3dPhone(contactPhone),
+      section18aIt3dEmail(contactEmail),
+    ]),
+    section18aPsvLine([
+      "H",
+      "SE",
+      taxYear,
+      periodStart,
+      periodEnd,
+      "OTHER_CO",
+      institutionName,
+      "",
+      "",
+      institutionName,
+      "009",
+      institutionPboNumber || institutionTaxReference,
+      "",
+      "",
+      "",
+      institutionTaxReference,
+      "",
+      institutionPostal.line1,
+      institutionPostal.line2,
+      institutionPostal.line3,
+      institutionPostal.line4,
+      institutionPostal.postalCode,
+      section18aIt3dPhone(contactPhone, { fallback: "" }),
+      section18aIt3dPhone(contactPhone),
+      section18aIt3dEmail(contactEmail),
+    ]),
+  ];
+
+  bodyLines.push(
+    section18aPsvLine([
+      "B",
+      "RE",
+      "N",
+      reportingUnique,
+      rowNumber++,
+      "OTHER_CO",
+      institutionName,
+      institutionName,
+      "",
+      "",
+      "",
+      institutionTaxReference,
+      institutionPboNumber,
+      "",
+      "",
+      "",
+      institutionPostal.streetName,
+      institutionPostal.suburb,
+      institutionPostal.city,
+      institutionPostal.postalCode,
+      institutionPostal.line1,
+      institutionPostal.line2,
+      institutionPostal.line3,
+      institutionPostal.line4,
+      institutionPostal.postalCode,
+      section18aIt3dPhone(contactPhone, { fallback: "" }),
+      section18aIt3dPhone(contactPhone),
+      section18aIt3dEmail(contactEmail),
+      nullDeclaration,
+    ])
+  );
+
+  records.forEach((record, index) => {
+    const donorIdentity = section18aIt3dDonorIdentity(record);
+    const donorName = splitSection18aIt3dName(record.donorName || `Donor ${index + 1}`);
+    const donorAddress = splitSection18aIt3dAddress(record.donorAddress);
+    const donorUnique = section18aIt3dUnique("DE", `${record.certificateNumber || record.donorKey || index + 1}`, 100);
+    const donationUnique = section18aIt3dUnique("DR", `${record.certificateNumber || index + 1}`, 100);
+    const isIndividual = donorIdentity.nature === "INDIVIDUAL";
+    bodyLines.push(
+      section18aPsvLine([
+        "B",
+        "DE",
+        "N",
+        donorUnique,
+        rowNumber++,
+        reportingUnique,
+        isIndividual ? donorName.surname : record.donorName || donorName.name,
+        isIndividual ? donorName.initials : "",
+        isIndividual ? donorName.names : "",
+        "",
+        donorIdentity.type,
+        donorIdentity.number,
+        "",
+        section18aIt3dTaxReference(record.donorTaxReference),
+        donorIdentity.birthDate,
+        donorIdentity.resident,
+        section18aPsvValue(record.donorKey || donorUnique, 30),
+        donorIdentity.nature,
+        "",
+        "",
+        "",
+        donorAddress.streetName,
+        donorAddress.suburb,
+        donorAddress.city,
+        donorAddress.postalCode,
+        donorAddress.line1,
+        donorAddress.line2,
+        donorAddress.line3,
+        donorAddress.line4,
+        donorAddress.postalCode,
+        section18aIt3dPhone(record.donorPhone, { fallback: "" }),
+        section18aIt3dPhone(record.donorPhone),
+        section18aIt3dEmail(record.donorEmail),
+      ])
+    );
+    bodyLines.push(
+      section18aPsvLine([
+        "B",
+        "DR",
+        "N",
+        donationUnique,
+        rowNumber++,
+        donorUnique,
+        record.certificateNumber,
+        "CASH",
+        section18aIt3dIsoDate(record.certificateIssuedAt || record.periodEnd, periodEnd),
+        section18aIt3dMoney(record.donationAmount),
+      ])
+    );
+  });
+
+  const bodyRecordCount = bodyLines.length;
+  const monetaryTotal = records.reduce((sum, record) => sum + Number(record.donationAmount || 0), 0);
+  const linesBeforeTrailer = [...headerLines, ...bodyLines];
+  const fileHash = crypto.createHash("md5").update(linesBeforeTrailer.join("\n")).digest("hex");
+  const trailer = section18aPsvLine(["T", bodyRecordCount, fileHash, section18aIt3dMoney(monetaryTotal)]);
+  return {
+    content: `${[...linesBeforeTrailer, trailer].join("\n")}\n`,
+    filename: `section18a-it3d-brs-${taxYear}.psv`,
+    fileHash,
+    uniqueFileId,
+    bodyRecordCount,
+    monetaryTotal: Number(section18aIt3dMoney(monetaryTotal)),
+  };
+}
+
+async function recordSection18aIt3dAuditLog({
+  churchId,
+  action,
+  donorKey = null,
+  certificateId = null,
+  taxYear = null,
+  actorId = null,
+  beforeData = null,
+  afterData = null,
+  metadata = {},
+} = {}) {
+  if (!churchId || !action) return;
+  try {
+    await db.none(
+      `
+      insert into church_it3d_audit_logs (
+        church_id,
+        action,
+        donor_key,
+        certificate_id,
+        tax_year,
+        actor_id,
+        before_data,
+        after_data,
+        metadata
+      )
+      values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb)
+      `,
+      [
+        churchId,
+        action,
+        donorKey || null,
+        certificateId || null,
+        taxYear || null,
+        actorId || null,
+        beforeData == null ? null : JSON.stringify(beforeData),
+        afterData == null ? null : JSON.stringify(afterData),
+        JSON.stringify(metadata || {}),
+      ]
+    );
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703" || err?.code === "23514") {
+      console.warn("[section18a/it3d/audit] skipped", err?.message || err);
+      return;
+    }
+    throw err;
+  }
+}
+
+function formatSection18aIt3dBlockMessage(preflight = {}) {
+  const rows = Number(preflight.rowsNeedingReview || 0);
+  const issues = Array.isArray(preflight.blockingIssueCounts) ? preflight.blockingIssueCounts : preflight.issueCounts || [];
+  const topIssues = issues
+    .slice(0, 4)
+    .map((issue) => `${issue.message} (${issue.count})`)
+    .join("; ");
+  return [
+    `IT3(d) export blocked: ${rows || "some"} certificate row(s) need BRS-required details.`,
+    topIssues ? `Fix ${topIssues}.` : "",
+    "Use the 18A Tax details action, then export again.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+async function loadSection18aIt3dInstitution(churchId) {
+  const row = await db.oneOrNone(
+    `
+    select
+      c.name as "churchName",
+      c.contact_name as "contactName",
+      c.contact_email as "contactEmail",
+      c.contact_phone as "contactPhone",
+      c.pastor_full_name as "pastorFullName",
+      c.pastor_email as "pastorEmail",
+      c.pastor_phone as "pastorPhone",
+      c.address_line1 as "churchAddressLine1",
+      c.address_line2 as "churchAddressLine2",
+      c.city as "churchCity",
+      c.province as "churchProvince",
+      c.postal_code as "churchPostalCode",
+      c.country as "churchCountry",
+      s.legal_name as "legalName",
+      s.pbo_number as "pboNumber",
+      s.tax_reference as "taxReference",
+      s.registered_address as "registeredAddress"
+    from churches c
+    left join church_tax_settings s on s.church_id = c.id
+    where c.id = $1
+    `,
+    [churchId]
+  );
+  if (!row) return null;
+  return serializeSection18aIt3dRecord({
+    taxYear: defaultSection18aTaxYear(),
+    periodStart: `${defaultSection18aTaxYear() - 1}-03-01`,
+    periodEnd: `${defaultSection18aTaxYear()}-02-28`,
+    certificateNumber: "NULL-DECLARATION",
+    issuedAt: new Date().toISOString(),
+    donorName: "Null declaration",
+    donorEmail: "NO@EMAIL.COM",
+    donorIdentificationNumber: "NOIDNUMBER",
+    donorAddress: row.registeredAddress || row.churchAddressLine1 || "Registered address",
+    totalAmount: 1,
+    givingCount: 1,
+    ...row,
+  });
+}
+
+async function loadSection18aIt3dRecords(churchId, taxYear) {
+  const period = section18aPeriodForTaxYear(taxYear);
+  const institution = await loadSection18aIt3dInstitution(churchId);
+  const rows = await db.manyOrNone(
+    `
+    select
+      cert.id,
+      cert.tax_year as "taxYear",
+      cert.donor_key as "donorKey",
+      cert.donor_name as "donorName",
+      cert.donor_email as "donorEmail",
+      cert.donor_phone as "donorPhone",
+      coalesce(nullif(cert.donor_tax_reference, ''), nullif(profile.tax_reference, ''), nullif(donor.tax_reference, '')) as "donorTaxReference",
+      coalesce(nullif(cert.donor_identification_number, ''), nullif(profile.identification_number, ''), nullif(donor.identification_number, '')) as "donorIdentificationNumber",
+      cert.donor_address as "donorAddress",
+      cert.total_amount as "totalAmount",
+      cert.giving_count as "givingCount",
+      cert.period_start as "periodStart",
+      cert.period_end as "periodEnd",
+      cert.certificate_sequence as "certificateSequence",
+      cert.certificate_number as "certificateNumber",
+      cert.issued_at as "issuedAt",
+      c.name as "churchName",
+      c.contact_name as "contactName",
+      c.contact_email as "contactEmail",
+      c.contact_phone as "contactPhone",
+      c.pastor_full_name as "pastorFullName",
+      c.pastor_email as "pastorEmail",
+      c.pastor_phone as "pastorPhone",
+      c.address_line1 as "churchAddressLine1",
+      c.address_line2 as "churchAddressLine2",
+      c.city as "churchCity",
+      c.province as "churchProvince",
+      c.postal_code as "churchPostalCode",
+      c.country as "churchCountry",
+      s.legal_name as "legalName",
+      s.pbo_number as "pboNumber",
+      s.tax_reference as "taxReference",
+      s.registered_address as "registeredAddress",
+      profile.address_line1 as "donorAddressLine1",
+      profile.address_line2 as "donorAddressLine2",
+      profile.suburb as "donorSuburb",
+      profile.city as "donorCity",
+      profile.province as "donorProvince",
+      profile.postal_code as "donorPostalCode",
+      profile.country as "donorCountry",
+      donor.address_line1 as "donorRecordAddressLine1",
+      donor.address_line2 as "donorRecordAddressLine2",
+      donor.suburb as "donorRecordSuburb",
+      donor.city as "donorRecordCity",
+      donor.province as "donorRecordProvince",
+      donor.postal_code as "donorRecordPostalCode",
+      donor.country as "donorRecordCountry"
+    from church_tax_certificates cert
+    join churches c on c.id = cert.church_id
+    left join church_tax_settings s on s.church_id = cert.church_id
+    left join lateral (
+      select
+        p.address_line1,
+        p.address_line2,
+        p.suburb,
+        p.city,
+        p.province,
+        p.postal_code,
+        p.country,
+        p.tax_reference,
+        p.identification_number
+      from members m
+      left join church_member_profiles p
+        on p.member_pk = m.id
+       and p.church_id = m.church_id
+      where m.church_id = cert.church_id
+        and (
+          (cert.donor_email is not null and lower(coalesce(m.email, '')) = lower(cert.donor_email))
+          or (cert.donor_phone is not null and regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g') = cert.donor_phone)
+        )
+      order by m.updated_at desc nulls last, m.created_at desc nulls last
+      limit 1
+    ) profile on true
+    left join lateral (
+      select
+        d.tax_reference,
+        d.identification_number,
+        d.address_line1,
+        d.address_line2,
+        d.suburb,
+        d.city,
+        d.province,
+        d.postal_code,
+        d.country
+      from church_donors d
+      where d.church_id = cert.church_id
+        and (
+          (cert.donor_email is not null and lower(coalesce(d.email, '')) = lower(cert.donor_email))
+          or (cert.donor_phone is not null and regexp_replace(coalesce(d.phone, ''), '[^0-9]', '', 'g') = cert.donor_phone)
+        )
+      order by d.updated_at desc nulls last, d.created_at desc nulls last
+      limit 1
+    ) donor on true
+    where cert.church_id = $1
+      and cert.tax_year = $2
+      and cert.status = 'ISSUED'
+    order by cert.certificate_sequence asc, cert.certificate_number asc
+    `,
+    [churchId, taxYear]
+  );
+  const records = rows.map(serializeSection18aIt3dRecord);
+  const preflight = buildSection18aIt3dPreflight(records);
+  return {
+    records,
+    institution,
+    preflight,
+    missingDetails: preflight.missingDetails,
+    summary: summarizeSection18aIt3dRecords(records, taxYear, {
+      taxYear: period.taxYear,
+      start: period.periodStart,
+      end: period.periodEnd,
+    }),
+  };
+}
+
+async function loadSection18aDonorTaxProfile(churchId, donorEmail, donorPhone) {
+  const email = String(donorEmail || "").trim().toLowerCase();
+  const phone = String(donorPhone || "").replace(/\D/g, "");
+  if (!email && !phone) {
+    return {
+      taxReference: null,
+      identificationNumber: null,
+      donorAddress: null,
+      source: null,
+      memberPk: null,
+      donorId: null,
+    };
+  }
+  const row = await db.oneOrNone(
+    `
+    select *
+    from (
+      select
+        0 as priority,
+        'member_profile'::text as source,
+        m.id as "memberPk",
+        null::uuid as "donorId",
+        nullif(p.tax_reference, '') as "taxReference",
+        nullif(p.identification_number, '') as "identificationNumber",
+        concat_ws(', ',
+          nullif(p.address_line1, ''),
+          nullif(p.address_line2, ''),
+          nullif(p.suburb, ''),
+          nullif(p.city, ''),
+          nullif(p.province, ''),
+          nullif(p.postal_code, ''),
+          nullif(p.country, '')
+        ) as "donorAddress"
+      from members m
+      left join church_member_profiles p
+        on p.member_pk = m.id
+       and p.church_id = m.church_id
+      where m.church_id = $1
+        and (
+          ($2::text <> '' and lower(coalesce(m.email, '')) = $2::text)
+          or ($3::text <> '' and regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g') = $3::text)
+        )
+      union all
+      select
+        1 as priority,
+        'external_donor'::text as source,
+        null::uuid as "memberPk",
+        d.id as "donorId",
+        nullif(d.tax_reference, '') as "taxReference",
+        nullif(d.identification_number, '') as "identificationNumber",
+        concat_ws(', ',
+          nullif(d.address_line1, ''),
+          nullif(d.address_line2, ''),
+          nullif(d.suburb, ''),
+          nullif(d.city, ''),
+          nullif(d.province, ''),
+          nullif(d.postal_code, ''),
+          nullif(d.country, '')
+        ) as "donorAddress"
+      from church_donors d
+      where d.church_id = $1
+        and (
+          ($2::text <> '' and lower(coalesce(d.email, '')) = $2::text)
+          or ($3::text <> '' and regexp_replace(coalesce(d.phone, ''), '[^0-9]', '', 'g') = $3::text)
+        )
+    ) matched
+    order by priority asc
+    limit 1
+    `,
+    [churchId, email, phone]
+  );
+  return {
+    taxReference: normalizeSection18aDonorProfileText(row?.taxReference, 80),
+    identificationNumber: normalizeSection18aDonorProfileText(row?.identificationNumber, 80),
+    donorAddress: normalizeSection18aDonorProfileText(row?.donorAddress, 500),
+    source: row?.source || null,
+    memberPk: row?.memberPk || null,
+    donorId: row?.donorId || null,
+  };
+}
+
+async function upsertSection18aDonorTaxProfile({
+  churchId,
+  donor,
+  taxReference,
+  identificationNumber,
+  addressLine1,
+  addressLine2,
+  suburb,
+  city,
+  province,
+  postalCode,
+  country,
+  actorId,
+} = {}) {
+  const donorEmail = String(donor?.donorEmail || "").trim().toLowerCase();
+  const donorPhone = String(donor?.donorPhone || "").replace(/\D/g, "");
+  if (!donorEmail && !donorPhone) {
+    const err = new Error("This donor has no email or phone to attach tax details to.");
+    err.status = 400;
+    throw err;
+  }
+
+  const member = await db.oneOrNone(
+    `
+    select id, member_id as "memberId"
+    from members
+    where church_id = $1
+      and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+      and (
+        ($2::text <> '' and lower(coalesce(email, '')) = $2::text)
+        or ($3::text <> '' and regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = $3::text)
+      )
+    order by updated_at desc nulls last, created_at desc nulls last
+    limit 1
+    `,
+    [churchId, donorEmail, donorPhone]
+  );
+
+  if (member?.id) {
+    const row = await db.one(
+      `
+      insert into church_member_profiles (
+        church_id,
+        member_pk,
+        member_id,
+        tax_reference,
+        identification_number,
+        address_line1,
+        address_line2,
+        suburb,
+        city,
+        province,
+        postal_code,
+        country,
+        created_by,
+        updated_by
+      )
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$13)
+      on conflict (church_id, member_pk)
+      do update set
+        tax_reference = excluded.tax_reference,
+        identification_number = excluded.identification_number,
+        address_line1 = excluded.address_line1,
+        address_line2 = excluded.address_line2,
+        suburb = excluded.suburb,
+        city = excluded.city,
+        province = excluded.province,
+        postal_code = excluded.postal_code,
+        country = excluded.country,
+        updated_by = excluded.updated_by,
+        updated_at = now()
+      returning
+        tax_reference as "taxReference",
+        identification_number as "identificationNumber",
+        concat_ws(', ',
+          nullif(address_line1, ''),
+          nullif(address_line2, ''),
+          nullif(suburb, ''),
+          nullif(city, ''),
+          nullif(province, ''),
+          nullif(postal_code, ''),
+          nullif(country, '')
+        ) as "donorAddress"
+      `,
+      [
+        churchId,
+        member.id,
+        member.memberId || null,
+        taxReference,
+        identificationNumber,
+        addressLine1,
+        addressLine2,
+        suburb,
+        city,
+        province,
+        postalCode,
+        country,
+        actorId || null,
+      ]
+    );
+    return {
+      source: "member_profile",
+      memberPk: member.id,
+      taxReference: row?.taxReference || null,
+      identificationNumber: row?.identificationNumber || null,
+      donorAddress: row?.donorAddress || null,
+    };
+  }
+
+  const existingDonor = await db.oneOrNone(
+    `
+    select id
+    from church_donors
+    where church_id = $1
+      and (
+        ($2::text <> '' and lower(coalesce(email, '')) = $2::text)
+        or ($3::text <> '' and regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = $3::text)
+      )
+    order by updated_at desc nulls last, created_at desc nulls last
+    limit 1
+    `,
+    [churchId, donorEmail, donorPhone]
+  );
+  const donorName = normalizeSection18aDonorProfileText(donor?.donorName, 180);
+  const row = existingDonor?.id
+    ? await db.one(
+        `
+        update church_donors
+           set full_name = coalesce($3, full_name),
+               email = coalesce($4, email),
+               phone = coalesce($5, phone),
+               tax_reference = $6,
+               identification_number = $7,
+               address_line1 = $8,
+               address_line2 = $9,
+               suburb = $10,
+               city = $11,
+               province = $12,
+               postal_code = $13,
+               country = $14,
+               updated_at = now()
+         where id = $1
+           and church_id = $2
+        returning
+          id,
+          tax_reference as "taxReference",
+          identification_number as "identificationNumber",
+          concat_ws(', ',
+            nullif(address_line1, ''),
+            nullif(address_line2, ''),
+            nullif(suburb, ''),
+            nullif(city, ''),
+            nullif(province, ''),
+            nullif(postal_code, ''),
+            nullif(country, '')
+          ) as "donorAddress"
+        `,
+        [
+          existingDonor.id,
+          churchId,
+          donorName,
+          donorEmail || null,
+          donorPhone || null,
+          taxReference,
+          identificationNumber,
+          addressLine1,
+          addressLine2,
+          suburb,
+          city,
+          province,
+          postalCode,
+          country,
+        ]
+      )
+    : await db.one(
+        `
+        insert into church_donors (
+          church_id,
+          full_name,
+          email,
+          phone,
+          tax_reference,
+          identification_number,
+          address_line1,
+          address_line2,
+          suburb,
+          city,
+          province,
+          postal_code,
+          country,
+          last_source
+        )
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'SECTION_18A_PROFILE')
+        returning
+          id,
+          tax_reference as "taxReference",
+          identification_number as "identificationNumber",
+          concat_ws(', ',
+            nullif(address_line1, ''),
+            nullif(address_line2, ''),
+            nullif(suburb, ''),
+            nullif(city, ''),
+            nullif(province, ''),
+            nullif(postal_code, ''),
+            nullif(country, '')
+          ) as "donorAddress"
+        `,
+        [
+          churchId,
+          donorName,
+          donorEmail || null,
+          donorPhone || null,
+          taxReference,
+          identificationNumber,
+          addressLine1,
+          addressLine2,
+          suburb,
+          city,
+          province,
+          postalCode,
+          country,
+        ]
+      );
+  return {
+    source: "external_donor",
+    donorId: row?.id || null,
+    taxReference: row?.taxReference || null,
+    identificationNumber: row?.identificationNumber || null,
+    donorAddress: row?.donorAddress || null,
+  };
+}
+
 async function loadSection18aDonorRollup(churchId, taxYear, donorKey) {
   const period = section18aPeriodForTaxYear(taxYear);
   return db.oneOrNone(
@@ -10548,7 +11966,14 @@ function adminPdfText(value, fallback = "-") {
 }
 
 function adminPdfGeneratedAt() {
-  return `${new Date().toISOString().replace("T", " ").slice(0, 19)} UTC`;
+  return `${new Date().toLocaleString("en-ZA", {
+    timeZone: "Africa/Johannesburg",
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  })} SAST`;
 }
 
 function sendInlinePdf(res, pdf, filename) {
@@ -11203,14 +12628,14 @@ async function buildStatementPdf({ church, data, fromIso, toIso, maxRows, allSta
   y = drawAdminPdfCards(
     doc,
     [
-      { label: "Gross giving", value: formatMoneyZar(summary?.donationTotal), large: true },
+      { label: "Gross giving", value: formatMoneyZar(summary?.givingIncomeTotal ?? summary?.donationTotal), large: true },
       { label: "Other income", value: formatMoneyZar(summary?.otherIncomeTotal), large: true },
       { label: "ChurPay fee", value: formatMoneyZar(summary?.feeTotal), large: true },
       { label: "Paystack fee", value: formatMoneyZar(summary?.payfastFeeTotal), large: true },
       { label: "Net to church", value: formatMoneyZar(summary?.netReceivedTotal), large: true },
       { label: "Expenses", value: formatMoneyZar(expenseSummary?.expenseTotal), large: true },
       { label: "Net after expenses", value: formatMoneyZar(expenseSummary?.netAfterExpenses), large: true, tone: Number(expenseSummary?.netAfterExpenses || 0) < 0 ? "danger" : "" },
-      { label: "Records", value: String(summary?.transactionCount || 0) },
+      { label: "Gifts", value: String(summary?.givingTransactionCount ?? summary?.transactionCount ?? 0) },
       { label: "Rows shown", value: String(rows.length || 0) },
     ],
     y,
@@ -11469,7 +12894,7 @@ async function loadAdminStatementData({
       where e.church_id = $1
         and e.expense_date >= $2::date
         and e.expense_date <= $4::date
-        and ${CHURCH_EXPENSE_APPROVED_STATUS_SQL}
+        and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
       `,
       [churchId, fromIso, Number(combinedSummary.netReceivedTotal || 0), toIso]
     );
@@ -11484,7 +12909,7 @@ async function loadAdminStatementData({
       where e.church_id = $1
         and e.expense_date >= $2::date
         and e.expense_date <= $3::date
-        and ${CHURCH_EXPENSE_APPROVED_STATUS_SQL}
+        and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
       group by coalesce(nullif(e.category,''), nullif(e.payee,''), 'Uncategorised')
       order by amount desc, category asc
       `,
@@ -11511,7 +12936,7 @@ async function loadAdminStatementData({
         where church_id = $1
           and expense_date >= $2::date
           and expense_date <= $3::date
-          and ${CHURCH_EXPENSE_APPROVED_STATUS_NO_ALIAS_SQL}
+          and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_NO_ALIAS_SQL}
         order by expense_date desc, created_at desc
         limit $4
         `,
@@ -11830,25 +13255,41 @@ function subscriptionPlanLabel(planConfig) {
   return planConfig?.interval === "year" ? "ChurPay Growth Annual" : "ChurPay Growth Monthly";
 }
 
-async function resolveHostedPaystackGrowthPlanCode(planConfig) {
+async function resolveHostedPaystackGrowthPlanCode(planConfig, { amountCents = null, currency = null, invoiceLimit = null } = {}) {
   if (!paystackHostedGrowthSubscriptionsEnabled()) return null;
+  const effectiveAmountCents = Math.max(0, Math.trunc(Number(amountCents || planConfig?.priceCents || 0)));
+  const safeInvoiceLimit = Math.trunc(Number(invoiceLimit || 0));
+  const hasInvoiceLimit = Number.isFinite(safeInvoiceLimit) && safeInvoiceLimit > 0;
+  const usesDefaultPlan =
+    effectiveAmountCents === Math.trunc(Number(planConfig?.priceCents || 0)) && !hasInvoiceLimit;
   const envKey = hostedPaystackPlanEnvKey(planConfig?.code);
   const configured = String(process.env[envKey] || "").trim();
-  if (configured) return configured;
-  if (hostedPaystackGrowthPlanCache.has(planConfig?.code)) {
-    return hostedPaystackGrowthPlanCache.get(planConfig?.code);
+  if (configured && usesDefaultPlan) return configured;
+  const cacheKey = [
+    planConfig?.code || "GROWTH_MONTHLY",
+    effectiveAmountCents || planConfig?.priceCents || 0,
+    String(currency || planConfig?.currency || "ZAR").trim().toUpperCase() || "ZAR",
+    hasInvoiceLimit ? safeInvoiceLimit : 0,
+  ].join(":");
+  if (hostedPaystackGrowthPlanCache.has(cacheKey)) {
+    return hostedPaystackGrowthPlanCache.get(cacheKey);
   }
 
   try {
+    const isDiscountPlan = !usesDefaultPlan;
+    const amountLabel = `R ${toCurrencyNumber(effectiveAmountCents / 100).toFixed(2)}`;
     const plan = await createPaystackPlan({
-      name: subscriptionPlanLabel(planConfig),
-      amountCents: Number(planConfig?.priceCents || 0),
+      name: isDiscountPlan ? `${subscriptionPlanLabel(planConfig)} ${amountLabel}` : subscriptionPlanLabel(planConfig),
+      amountCents: effectiveAmountCents,
       interval: paystackPlanInterval(planConfig),
-      currency: planConfig?.currency || "ZAR",
-      description: `${subscriptionPlanLabel(planConfig)} subscription for church operations.`,
+      currency: currency || planConfig?.currency || "ZAR",
+      description: isDiscountPlan
+        ? `${subscriptionPlanLabel(planConfig)} discounted subscription for church operations.`
+        : `${subscriptionPlanLabel(planConfig)} subscription for church operations.`,
+      invoiceLimit: hasInvoiceLimit ? safeInvoiceLimit : null,
     });
     const planCode = String(plan?.plan_code || plan?.planCode || "").trim() || null;
-    if (planCode) hostedPaystackGrowthPlanCache.set(planConfig?.code, planCode);
+    if (planCode) hostedPaystackGrowthPlanCache.set(cacheKey, planCode);
     return planCode;
   } catch (err) {
     console.error("[growth-subscription] Paystack hosted plan unavailable", err?.message || err);
@@ -11924,7 +13365,8 @@ function normalizeBaseUrl() {
 
 async function createGrowthSubscriptionCheckout({ churchId, member, subscription }) {
   const planConfig = churchSubscriptionPlanConfig(subscription?.planCode);
-  const amount = toCurrencyNumber(Number(subscription?.priceCents || planConfig.priceCents) / 100);
+  const effectivePriceCents = Math.max(0, Math.trunc(Number(subscription?.priceCents || planConfig.priceCents || 0)));
+  const amount = toCurrencyNumber(effectivePriceCents / 100);
   if (!Number.isFinite(amount) || amount <= 0) {
     const err = new Error("Invalid ChurPay subscription amount.");
     err.code = "INVALID_SUBSCRIPTION_AMOUNT";
@@ -11942,7 +13384,13 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
     .slice(0, 100);
   const checkoutGateway = PaymentGatewayFactory.getByProvider("paystack", { strict: true });
   const checkoutProvider = "paystack";
-  const hostedSubscriptionPlanCode = await resolveHostedPaystackGrowthPlanCode(planConfig);
+  const checkoutCurrency = String(subscription?.currency || planConfig.currency || "ZAR").trim().toUpperCase() || "ZAR";
+  const priceOverrideCycleLimit = Math.trunc(Number(subscription?.priceOverrideCycleLimit || 0));
+  const hostedSubscriptionPlanCode = await resolveHostedPaystackGrowthPlanCode(planConfig, {
+    amountCents: effectivePriceCents,
+    currency: checkoutCurrency,
+    invoiceLimit: Number.isFinite(priceOverrideCycleLimit) && priceOverrideCycleLimit > 0 ? priceOverrideCycleLimit : null,
+  });
 
   const intent = await db.one(
     `
@@ -11964,7 +13412,7 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
     [
       churchId,
       amount,
-      String(subscription?.currency || planConfig.currency || "ZAR").trim().toUpperCase() || "ZAR",
+      checkoutCurrency,
       mPaymentId,
       itemName || "ChurPay Growth Subscription",
       member?.full_name || null,
@@ -11976,6 +13424,11 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
         type: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
         planCode: planConfig.code,
         churchId,
+        subscriptionPriceCents: effectivePriceCents,
+        priceOverrideActive: !!subscription?.priceOverrideActive,
+        priceOverrideEndsAt: subscription?.priceOverrideEndsAt || null,
+        priceOverrideCycleLimit:
+          Number.isFinite(priceOverrideCycleLimit) && priceOverrideCycleLimit > 0 ? priceOverrideCycleLimit : null,
       }),
       checkoutProvider,
     ]
@@ -12008,6 +13461,11 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
           planCode: planConfig.code,
           paymentIntentId: intent.id,
           subscriptionKind: "church_growth",
+          subscriptionPriceCents: effectivePriceCents,
+          priceOverrideActive: !!subscription?.priceOverrideActive,
+          priceOverrideEndsAt: subscription?.priceOverrideEndsAt || null,
+          priceOverrideCycleLimit:
+            Number.isFinite(priceOverrideCycleLimit) && priceOverrideCycleLimit > 0 ? priceOverrideCycleLimit : null,
         },
         paystackPlanCode: hostedSubscriptionPlanCode,
         providerIntentRef: intent.m_payment_id,
@@ -12025,7 +13483,7 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
         billingDate,
         recurringAmount: intent.amount,
         frequency: Number(planConfig.recurringFrequency || 3),
-        cycles: RECURRING_DEFAULT_CYCLES,
+        cycles: Number.isFinite(priceOverrideCycleLimit) && priceOverrideCycleLimit > 0 ? priceOverrideCycleLimit : RECURRING_DEFAULT_CYCLES,
         useMainAccount: true,
         allowMainAccountSettlement: true,
         preferGlobalCredentials: true,
@@ -12065,6 +13523,16 @@ function normalizeWebBaseUrl() {
 function normalizeSharePageBaseUrl() {
   const base = process.env.PUBLIC_SHARE_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com";
   return String(base || "https://api.churpay.com")
+    .trim()
+    .replace(/\/api\/?$/i, "")
+    .replace(/\/+$/, "");
+}
+
+function normalizePublicApiPageBaseUrl() {
+  const explicit = String(process.env.PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "").trim();
+  const publicBase = String(process.env.PUBLIC_BASE_URL || "").trim();
+  const fallback = /\/\/api\./i.test(publicBase) ? publicBase : "https://api.churpay.com";
+  return String(explicit || fallback || "https://api.churpay.com")
     .trim()
     .replace(/\/api\/?$/i, "")
     .replace(/\/+$/, "");
@@ -12545,6 +14013,516 @@ function mapAdminJobApplication(row) {
   };
 }
 
+function adminFormJsonArray(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  }
+  return [];
+}
+
+function adminFormJsonObject(value) {
+  if (value && typeof value === "object" && !Array.isArray(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch (_err) {
+      return {};
+    }
+  }
+  return {};
+}
+
+function adminFormTitleFromCode(value, fallback = "Custom form") {
+  const text = normalizeProjectText(value, 80)
+    .toLowerCase()
+    .replace(/[_-]+/g, " ");
+  if (!text) return fallback;
+  return text.replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function adminFormStatusLabel(row) {
+  const status = normalizeProjectText(row?.status, 40).toUpperCase();
+  const organizerStatus = normalizeProjectText(row?.organizerStatus, 40).toUpperCase();
+  if (String(row?.ownerType || "").toUpperCase() === "ORGANIZER" && organizerStatus === "REQUESTED") {
+    return "Verification required";
+  }
+  if (status === "PUBLISHED") return "Ready";
+  if (status === "PAUSED") return "Paused";
+  if (status === "ARCHIVED") return "Archived";
+  return "Draft";
+}
+
+function adminFormPaymentModeLabel(row) {
+  const paymentMode = normalizeProjectText(row?.paymentMode || row?.payment_mode, 40).toUpperCase();
+  if (paymentMode === "PAYSTACK") return "Churpay checkout";
+  if (paymentMode === "POP") return "Proof of payment upload";
+  if (paymentMode === "DEPOSIT") return "Deposit first";
+  if (paymentMode === "MANUAL") return "Manual review";
+  return "No payment";
+}
+
+function adminFormPaymentStatusLabel(value) {
+  const status = normalizeProjectText(value, 40).toUpperCase();
+  if (status === "PAID") return "Cleared";
+  if (status === "PROOF_UPLOADED") return "POP uploaded";
+  if (status === "PENDING") return "Pending";
+  if (status === "FAILED") return "Failed";
+  if (status === "REFUNDED") return "Refunded";
+  return "No payment";
+}
+
+function mapAdminFormFields(fields) {
+  const labels = ["Name", "Phone"];
+  for (const field of adminFormJsonArray(fields)) {
+    const label = typeof field === "string" ? field : field?.label || field?.name;
+    const clean = normalizeProjectText(label, 80);
+    if (clean && !labels.some((existing) => existing.toLowerCase() === clean.toLowerCase())) {
+      labels.push(clean);
+    }
+  }
+  return labels.slice(0, 8);
+}
+
+function adminFormRawFields(fields) {
+  return adminFormJsonArray(fields)
+    .map((field, index) => {
+      if (typeof field === "string") {
+        const label = normalizeProjectText(field, 80);
+        return label ? { name: `field_${index + 1}`, label, type: "text", required: false } : null;
+      }
+      const label = normalizeProjectText(field?.label || field?.name, 80);
+      if (!label) return null;
+      return {
+        name: normalizeProjectText(field?.name, 60) || `field_${index + 1}`,
+        label,
+        type: normalizeProjectText(field?.type, 30) || "text",
+        required: Boolean(field?.required),
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 30);
+}
+
+function mapAdminForm(row) {
+  const settings = adminFormJsonObject(row?.settings);
+  const ownerType = normalizeProjectText(row?.ownerType, 20).toUpperCase() === "ORGANIZER" ? "ORGANIZER" : "CHURCH";
+  const amount = Number(row?.amount || 0);
+  const depositPercent = Number(row?.depositPercent || 0);
+  const statusCode = normalizeProjectText(row?.status, 40).toUpperCase() || "DRAFT";
+  const paymentModeCode = normalizeProjectText(row?.paymentMode, 40).toUpperCase() || "NONE";
+  const connectedTo =
+    ownerType === "ORGANIZER"
+      ? "Standalone organizer"
+      : normalizeProjectText(settings.projectTitle || settings.eventTitle || settings.connectedTo || "", 100) || "Church workspace";
+  let paymentStatus = "No payment";
+  if (amount > 0 || row?.requirePaymentProof) {
+    if (row?.requirePaymentProof || normalizeProjectText(row?.paymentMode, 40).toUpperCase() === "POP") paymentStatus = "POP review";
+    else paymentStatus = "Checkout ready";
+  }
+  return {
+    id: row.id,
+    ownerType,
+    ownerName: ownerType === "ORGANIZER" ? row.organizerName || "Organizer" : row.churchName || "Current church",
+    ownerSlug: row.organizerSlug || "",
+    joinCode: row.joinCode || "",
+    title: row.title,
+    slug: row.slug,
+    description: row.description || "",
+    formType: normalizeProjectText(row.formType, 80),
+    template: adminFormTitleFromCode(row.formType || "FORM"),
+    connectedTo,
+    fields: mapAdminFormFields(row.fields),
+    rawFields: adminFormRawFields(row.fields),
+    submissions: Number(row.submissions || 0),
+    paymentMode: adminFormPaymentModeLabel(row),
+    paymentModeCode,
+    fee: Number.isFinite(amount) ? amount : 0,
+    depositPercent: Number.isFinite(depositPercent) ? depositPercent : 0,
+    status: adminFormStatusLabel(row),
+    statusCode,
+    paymentStatus,
+    currency: normalizeProjectText(row.currency, 8).toUpperCase() || "ZAR",
+    visibility: normalizeProjectText(row.visibility, 20).toUpperCase() || "PUBLIC",
+    requirePaymentProof: Boolean(row?.requirePaymentProof),
+    settings,
+    fundId: normalizeProjectText(settings.fundId || settings.fund_id, 80),
+    fundCode: normalizeProjectText(settings.fundCode || settings.fund || settings.fund_code, 80),
+    fundName: normalizeProjectText(settings.fundName || settings.fund_name, 140),
+    updatedAt: row.updatedAt,
+  };
+}
+
+function normalizeAdminFormSlug(value, fallback = "form") {
+  const raw = normalizeProjectText(value || fallback, 120)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return (raw || "form").slice(0, 80);
+}
+
+function normalizeAdminFormStatus(value) {
+  const status = normalizeProjectText(value, 40).toUpperCase().replace(/[^A-Z_]/g, "_");
+  if (["DRAFT", "PUBLISHED", "PAUSED", "ARCHIVED"].includes(status)) return status;
+  return "DRAFT";
+}
+
+function normalizeAdminFormVisibility(value) {
+  const visibility = normalizeProjectText(value, 40).toUpperCase().replace(/[^A-Z_]/g, "_");
+  return visibility === "PRIVATE" ? "PRIVATE" : "PUBLIC";
+}
+
+function normalizeAdminFormType(value) {
+  const type = normalizeProjectText(value || "CUSTOM", 80).toUpperCase().replace(/[^A-Z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+  return type || "CUSTOM";
+}
+
+function normalizeAdminFormPaymentMode(value) {
+  const mode = normalizeProjectText(value, 40).toUpperCase().replace(/[^A-Z_]/g, "_");
+  if (["FULL", "CHECKOUT", "CHURPAY", "CARD"].includes(mode)) return "PAYSTACK";
+  if (["PAYSTACK", "POP", "MANUAL", "DEPOSIT", "NONE"].includes(mode)) return mode;
+  return "NONE";
+}
+
+function parseAdminFormAmount(value) {
+  if (value === null || typeof value === "undefined" || value === "") return 0;
+  const amount = Number(String(value).replace(/[^0-9.-]+/g, ""));
+  return Number.isFinite(amount) ? Math.max(0, Math.round(amount * 100) / 100) : 0;
+}
+
+function normalizeAdminFormFields(value) {
+  const raw = Array.isArray(value)
+    ? value
+    : String(value || "")
+        .split(/[\n,]+/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+  const seen = new Set();
+  const fields = [];
+  raw.forEach((item, index) => {
+    const label = normalizeProjectText(typeof item === "string" ? item : item?.label || item?.name, 80);
+    if (!label) return;
+    const key = label.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    const name =
+      normalizeProjectText(typeof item === "object" ? item?.name : "", 60)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "") ||
+      label
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 48) ||
+      `field_${index + 1}`;
+    fields.push({
+      name,
+      label,
+      type: normalizeProjectText(typeof item === "object" ? item?.type : "", 30) || "text",
+      required: typeof item === "object" ? Boolean(item?.required) : false,
+    });
+  });
+  return fields.slice(0, 30);
+}
+
+function buildAdminFormPayload(body = {}) {
+  const title = normalizeProjectText(body.title, 140);
+  const paymentMode = normalizeAdminFormPaymentMode(body.paymentMode);
+  const amount = parseAdminFormAmount(body.amount ?? body.fee ?? body.feeAmount);
+  const depositPercent = Math.min(100, parseAdminFormAmount(body.depositPercent));
+  const requirePaymentProof = typeof body.requirePaymentProof === "boolean"
+    ? body.requirePaymentProof
+    : paymentMode === "POP" || paymentMode === "DEPOSIT";
+  const settings = {
+    connectedTo: normalizeProjectText(body.connectedTo, 120),
+    fundId: normalizeProjectText(body.fundId || body.fund_id, 80),
+    fundCode: normalizeProjectText(body.fundCode || body.fund || body.fund_code, 80),
+    fundName: normalizeProjectText(body.fundName || body.fund_name, 140),
+    projectTitle: normalizeProjectText(body.projectTitle, 120),
+    eventTitle: normalizeProjectText(body.eventTitle, 120),
+    template: normalizeProjectText(body.template, 80),
+    notes: normalizeProjectText(body.notes, 500),
+  };
+  Object.keys(settings).forEach((key) => {
+    if (!settings[key]) delete settings[key];
+  });
+  return {
+    title,
+    slug: normalizeAdminFormSlug(body.slug || title, "form"),
+    description: normalizeProjectText(body.description, 1200),
+    formType: normalizeAdminFormType(body.formType || body.template),
+    status: normalizeAdminFormStatus(body.status),
+    visibility: normalizeAdminFormVisibility(body.visibility),
+    currency: normalizeProjectText(body.currency || "ZAR", 8).toUpperCase() || "ZAR",
+    amount,
+    depositPercent,
+    paymentMode,
+    requirePaymentProof,
+    fields: normalizeAdminFormFields(body.fields || body.requiredFields),
+    settings,
+  };
+}
+
+function adminSubmissionNote(row) {
+  const metadata = adminFormJsonObject(row?.metadata);
+  const reviewNote = normalizeProjectText(row?.reviewNote || metadata.reviewNote || metadata?.lastReview?.note, 160);
+  if (reviewNote) return reviewNote;
+  const answers = adminFormJsonObject(row?.answers);
+  const keys = ["notes", "note", "prayerNotes", "serveArea", "ticketType", "attendance", "studentStatus"];
+  for (const key of keys) {
+    const value = normalizeProjectText(answers[key], 160);
+    if (value) return value;
+  }
+  return normalizeProjectText(row?.receiptReference, 120);
+}
+
+function mapAdminFormSubmission(row) {
+  const amount = Number(row?.amount || 0);
+  const payment = amount > 0
+    ? `${row.currency || "ZAR"} ${amount.toFixed(2)} · ${adminFormPaymentStatusLabel(row.paymentStatus)}`
+    : adminFormPaymentStatusLabel(row.paymentStatus);
+  const proofBytes = Number(row?.proofBytes || 0);
+  return {
+    id: row.id,
+    formId: row.formId,
+    formTitle: row.formTitle,
+    name: row.fullName,
+    phone: row.phone,
+    email: row.email || "",
+    submittedAt: row.createdAt,
+    status: adminFormTitleFromCode(row.status, "Submitted"),
+    statusCode: normalizeProjectText(row.status, 40).toUpperCase(),
+    paymentStatusCode: normalizeProjectText(row.paymentStatus, 40).toUpperCase(),
+    payment,
+    amount: Number.isFinite(amount) ? amount : 0,
+    currency: row.currency || "ZAR",
+    paymentIntentId: row.paymentIntentId || null,
+    processorStatus: row.processorStatus || "",
+    processorProvider: row.processorProvider || "",
+    note: adminSubmissionNote(row),
+    proofFileName: row.proofFileName || "",
+    proofMime: row.proofMime || "",
+    proofBytes: Number.isFinite(proofBytes) ? proofBytes : 0,
+    proofUrl: row.proofUrl || "",
+    proofDownloadUrl: proofBytes > 0 ? `/api/admin/forms/submissions/${encodeURIComponent(row.id)}/proof` : "",
+    reviewedAt: row.reviewedAt || null,
+    confirmedAt: row.confirmedAt || null,
+  };
+}
+
+function mapAdminFormPayment(row) {
+  const amount = Number(row?.amount || 0);
+  const proofBytes = Number(row?.proofBytes || 0);
+  return {
+    id: row.id,
+    formId: row.formId,
+    payer: row.fullName,
+    amount: Number.isFinite(amount) ? amount : 0,
+    method: row.paymentMethod === "PAYSTACK"
+      ? "Paystack checkout"
+      : row.paymentMethod || (row.processorProvider ? adminFormTitleFromCode(row.processorProvider, "Processor") : row.proofUrl || row.proofFileName ? "POP upload" : "Form payment"),
+    status: adminFormPaymentStatusLabel(row.paymentStatus),
+    paymentStatusCode: normalizeProjectText(row.paymentStatus, 40).toUpperCase(),
+    reference: row.receiptReference,
+    receivedAt: row.createdAt,
+    paymentIntentId: row.paymentIntentId || null,
+    processorStatus: row.processorStatus || "",
+    processorProvider: row.processorProvider || "",
+    processorPaymentId: row.processorPaymentId || "",
+    proofDownloadUrl: proofBytes > 0 ? `/api/admin/forms/submissions/${encodeURIComponent(row.id)}/proof` : "",
+  };
+}
+
+function normalizeAdminFormSubmissionStatus(value) {
+  const status = normalizeProjectText(value, 40).toUpperCase().replace(/[^A-Z_]/g, "_");
+  if (["SUBMITTED", "PAYMENT_REVIEW", "CONFIRMED", "REJECTED", "CANCELLED"].includes(status)) return status;
+  return "";
+}
+
+function normalizeAdminFormPaymentStatus(value) {
+  const status = normalizeProjectText(value, 40).toUpperCase().replace(/[^A-Z_]/g, "_");
+  if (["NOT_REQUIRED", "PENDING", "PROOF_UPLOADED", "PAID", "FAILED", "REFUNDED"].includes(status)) return status;
+  return "";
+}
+
+async function listAdminFormsWorkspace(churchId) {
+  const forms = await db.any(
+    `
+    with submission_counts as (
+      select form_id, count(*)::int as submission_count
+      from churpay_form_submissions
+      group by form_id
+    )
+    select
+      f.id,
+      f.owner_type as "ownerType",
+      f.slug,
+      f.title,
+      f.description,
+      f.form_type as "formType",
+      f.status,
+      f.visibility,
+      f.currency,
+      coalesce(f.amount, 0)::numeric as amount,
+      coalesce(f.deposit_percent, 0)::numeric as "depositPercent",
+      f.payment_mode as "paymentMode",
+      f.require_payment_proof as "requirePaymentProof",
+      coalesce(f.fields, '[]'::jsonb) as fields,
+      coalesce(f.settings, '{}'::jsonb) as settings,
+      f.updated_at as "updatedAt",
+      c.name as "churchName",
+      c.join_code as "joinCode",
+      o.name as "organizerName",
+      o.slug as "organizerSlug",
+      o.status as "organizerStatus",
+      case
+        when f.owner_type = 'CHURCH' then coalesce(sc.submission_count, 0)
+        else 0
+      end as submissions
+    from churpay_forms f
+    left join churches c on c.id = f.church_id
+    left join churpay_form_organizers o on o.id = f.organizer_id
+    left join submission_counts sc on sc.form_id = f.id
+    where (
+        f.owner_type = 'CHURCH'
+        and f.church_id = $1
+      )
+      or (
+        f.owner_type = 'ORGANIZER'
+        and f.status = 'PUBLISHED'
+        and f.visibility = 'PUBLIC'
+        and coalesce(o.status, 'REQUESTED') <> 'REJECTED'
+      )
+    order by
+      case when f.owner_type = 'CHURCH' then 0 else 1 end,
+      coalesce(f.updated_at, f.created_at) desc
+    limit 80
+    `,
+    [churchId]
+  );
+
+  const submissions = await db.any(
+    `
+    select
+      s.id,
+      s.form_id as "formId",
+      f.title as "formTitle",
+      s.full_name as "fullName",
+      s.email,
+      s.phone,
+      s.status,
+      coalesce(s.answers, '{}'::jsonb) as answers,
+      coalesce(s.metadata, '{}'::jsonb) as metadata,
+      s.currency,
+      coalesce(s.amount, 0)::numeric as amount,
+      s.payment_status as "paymentStatus",
+      s.payment_method as "paymentMethod",
+      s.payment_intent_id as "paymentIntentId",
+      pi.status as "processorStatus",
+      pi.provider as "processorProvider",
+      pi.provider_payment_id as "processorPaymentId",
+      s.proof_file_name as "proofFileName",
+      s.proof_url as "proofUrl",
+      s.proof_mime as "proofMime",
+      octet_length(s.proof_document) as "proofBytes",
+      s.review_note as "reviewNote",
+      s.reviewed_at as "reviewedAt",
+      s.confirmed_at as "confirmedAt",
+      s.receipt_reference as "receiptReference",
+      s.created_at as "createdAt"
+    from churpay_form_submissions s
+    join churpay_forms f on f.id = s.form_id
+    left join payment_intents pi on pi.id = s.payment_intent_id
+    where f.owner_type = 'CHURCH'
+      and f.church_id = $1
+    order by s.created_at desc
+    limit 100
+    `,
+    [churchId]
+  );
+
+  const payments = await db.any(
+    `
+    select
+      s.id,
+      s.form_id as "formId",
+      f.title as "formTitle",
+      s.full_name as "fullName",
+      s.currency,
+      coalesce(s.amount, 0)::numeric as amount,
+      s.payment_status as "paymentStatus",
+      s.payment_method as "paymentMethod",
+      s.payment_intent_id as "paymentIntentId",
+      pi.status as "processorStatus",
+      pi.provider as "processorProvider",
+      pi.provider_payment_id as "processorPaymentId",
+      s.proof_url as "proofUrl",
+      s.proof_file_name as "proofFileName",
+      s.proof_mime as "proofMime",
+      octet_length(s.proof_document) as "proofBytes",
+      s.receipt_reference as "receiptReference",
+      s.created_at as "createdAt"
+    from churpay_form_submissions s
+    join churpay_forms f on f.id = s.form_id
+    left join payment_intents pi on pi.id = s.payment_intent_id
+    where f.owner_type = 'CHURCH'
+      and f.church_id = $1
+      and (
+        coalesce(s.amount, 0) > 0
+        or s.payment_status <> 'NOT_REQUIRED'
+        or s.proof_url is not null
+        or s.proof_file_name is not null
+        or s.proof_document is not null
+      )
+    order by s.created_at desc
+    limit 100
+    `,
+    [churchId]
+  );
+
+  const organizers = await db.any(
+    `
+    select
+      o.id,
+      o.slug,
+      o.name,
+      o.organization_type as "organizationType",
+      o.status,
+      o.country,
+      o.city,
+      count(f.id)::int as "formCount",
+      o.created_at as "createdAt"
+    from churpay_form_organizers o
+    left join churpay_forms f
+      on f.organizer_id = o.id
+     and f.status = 'PUBLISHED'
+     and f.visibility = 'PUBLIC'
+    where coalesce(o.status, 'REQUESTED') <> 'REJECTED'
+    group by o.id
+    order by max(coalesce(f.updated_at, f.created_at, o.created_at)) desc nulls last, o.created_at desc
+    limit 50
+    `
+  );
+
+  return {
+    forms: forms.map(mapAdminForm),
+    submissions: submissions.map(mapAdminFormSubmission),
+    payments: payments.map(mapAdminFormPayment),
+    organizers,
+    meta: {
+      churchId,
+      standaloneOrganizerFormsArePublicOnly: true,
+    },
+  };
+}
+
 async function listAdminChurchProjects(churchId) {
   const rows = await db.any(
     `
@@ -12611,6 +14589,379 @@ router.get("/admin/projects", requireStaff, requireAdminPortalTabsAny("projects"
   } catch (err) {
     if (err?.code === "42P01") return res.json({ projects: [] });
     console.error("[admin/projects] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/admin/forms/workspace", requireStaff, requireAdminPortalTabsAny("forms", "projects", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const workspace = await listAdminFormsWorkspace(churchId);
+    return res.json(workspace);
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.json({ forms: [], submissions: [], payments: [], organizers: [], meta: { unavailable: true } });
+    }
+    console.error("[admin/forms/workspace] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/forms", requireStaff, requireAdminPortalTabsAny("forms", "projects"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const payload = buildAdminFormPayload(req.body || {});
+    if (!payload.title) return res.status(400).json({ error: "Form title is required" });
+    const actorId = req.user?.id && UUID_REGEX.test(String(req.user.id)) ? String(req.user.id) : null;
+
+    const row = await db.one(
+      `
+      with inserted as (
+        insert into churpay_forms (
+          church_id, owner_type, slug, title, description, form_type, status, visibility,
+          currency, amount, deposit_percent, payment_mode, require_payment_proof,
+          fields, settings, created_by
+        )
+        values (
+          $1, 'CHURCH', $2, $3, nullif($4, ''), $5, $6, $7,
+          $8, $9, $10, $11, $12,
+          $13::jsonb, $14::jsonb, $15
+        )
+        returning *
+      )
+      select
+        f.id,
+        f.owner_type as "ownerType",
+        f.slug,
+        f.title,
+        f.description,
+        f.form_type as "formType",
+        f.status,
+        f.visibility,
+        f.currency,
+        coalesce(f.amount, 0)::numeric as amount,
+        coalesce(f.deposit_percent, 0)::numeric as "depositPercent",
+        f.payment_mode as "paymentMode",
+        f.require_payment_proof as "requirePaymentProof",
+        coalesce(f.fields, '[]'::jsonb) as fields,
+        coalesce(f.settings, '{}'::jsonb) as settings,
+        f.updated_at as "updatedAt",
+        c.name as "churchName",
+        c.join_code as "joinCode",
+        null::text as "organizerName",
+        null::text as "organizerSlug",
+        null::text as "organizerStatus",
+        0::int as submissions
+      from inserted f
+      join churches c on c.id = f.church_id
+      `,
+      [
+        churchId,
+        payload.slug,
+        payload.title,
+        payload.description,
+        payload.formType,
+        payload.status,
+        payload.visibility,
+        payload.currency,
+        payload.amount,
+        payload.depositPercent,
+        payload.paymentMode,
+        payload.requirePaymentProof,
+        JSON.stringify(payload.fields),
+        JSON.stringify(payload.settings),
+        actorId,
+      ]
+    );
+
+    return res.status(201).json({ form: mapAdminForm(row), message: "Form saved." });
+  } catch (err) {
+    if (err?.code === "23505") return res.status(409).json({ error: "A form with this title or slug already exists." });
+    if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Forms tables are not ready yet." });
+    console.error("[admin/forms] create error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/admin/forms/:id", requireStaff, requireAdminPortalTabsAny("forms", "projects"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const formId = normalizeProjectText(req.params?.id, 80);
+    if (!formId || !UUID_REGEX.test(formId)) return res.status(400).json({ error: "Valid form id is required" });
+
+    const existing = await db.oneOrNone(
+      `
+      select
+        id,
+        slug,
+        title,
+        description,
+        form_type as "formType",
+        status,
+        visibility,
+        currency,
+        coalesce(amount, 0)::numeric as amount,
+        coalesce(deposit_percent, 0)::numeric as "depositPercent",
+        payment_mode as "paymentMode",
+        require_payment_proof as "requirePaymentProof",
+        coalesce(fields, '[]'::jsonb) as fields,
+        coalesce(settings, '{}'::jsonb) as settings
+      from churpay_forms
+      where id = $1
+        and church_id = $2
+        and owner_type = 'CHURCH'
+      limit 1
+      `,
+      [formId, churchId]
+    );
+    if (!existing) return res.status(404).json({ error: "Form not found" });
+
+    const body = req.body || {};
+    const existingSettings = adminFormJsonObject(existing.settings);
+    const merged = {
+      title: Object.prototype.hasOwnProperty.call(body, "title") ? body.title : existing.title,
+      slug: Object.prototype.hasOwnProperty.call(body, "slug") ? body.slug : existing.slug,
+      description: Object.prototype.hasOwnProperty.call(body, "description") ? body.description : existing.description,
+      formType: Object.prototype.hasOwnProperty.call(body, "formType") ? body.formType : existing.formType,
+      template: Object.prototype.hasOwnProperty.call(body, "template") ? body.template : existingSettings.template,
+      status: Object.prototype.hasOwnProperty.call(body, "status") ? body.status : existing.status,
+      visibility: Object.prototype.hasOwnProperty.call(body, "visibility") ? body.visibility : existing.visibility,
+      currency: Object.prototype.hasOwnProperty.call(body, "currency") ? body.currency : existing.currency,
+      amount: Object.prototype.hasOwnProperty.call(body, "amount") ? body.amount : existing.amount,
+      fee: Object.prototype.hasOwnProperty.call(body, "fee") ? body.fee : existing.amount,
+      feeAmount: Object.prototype.hasOwnProperty.call(body, "feeAmount") ? body.feeAmount : existing.amount,
+      depositPercent: Object.prototype.hasOwnProperty.call(body, "depositPercent") ? body.depositPercent : existing.depositPercent,
+      paymentMode: Object.prototype.hasOwnProperty.call(body, "paymentMode") ? body.paymentMode : existing.paymentMode,
+      requirePaymentProof: Object.prototype.hasOwnProperty.call(body, "requirePaymentProof") ? body.requirePaymentProof : existing.requirePaymentProof,
+      fields: Object.prototype.hasOwnProperty.call(body, "fields") ? body.fields : adminFormRawFields(existing.fields),
+      connectedTo: Object.prototype.hasOwnProperty.call(body, "connectedTo") ? body.connectedTo : existingSettings.connectedTo,
+      fundId: Object.prototype.hasOwnProperty.call(body, "fundId") ? body.fundId : existingSettings.fundId,
+      fundCode: Object.prototype.hasOwnProperty.call(body, "fundCode") ? body.fundCode : existingSettings.fundCode,
+      fundName: Object.prototype.hasOwnProperty.call(body, "fundName") ? body.fundName : existingSettings.fundName,
+      projectTitle: Object.prototype.hasOwnProperty.call(body, "projectTitle") ? body.projectTitle : existingSettings.projectTitle,
+      eventTitle: Object.prototype.hasOwnProperty.call(body, "eventTitle") ? body.eventTitle : existingSettings.eventTitle,
+      notes: Object.prototype.hasOwnProperty.call(body, "notes") ? body.notes : existingSettings.notes,
+    };
+    const payload = buildAdminFormPayload(merged);
+    if (!payload.title) return res.status(400).json({ error: "Form title is required" });
+    const row = await db.one(
+      `
+      with updated as (
+        update churpay_forms
+        set
+          slug = $3,
+          title = $4,
+          description = nullif($5, ''),
+          form_type = $6,
+          status = $7,
+          visibility = $8,
+          currency = $9,
+          amount = $10,
+          deposit_percent = $11,
+          payment_mode = $12,
+          require_payment_proof = $13,
+          fields = $14::jsonb,
+          settings = $15::jsonb,
+          updated_at = now()
+        where id = $1
+          and church_id = $2
+          and owner_type = 'CHURCH'
+        returning *
+      )
+      select
+        f.id,
+        f.owner_type as "ownerType",
+        f.slug,
+        f.title,
+        f.description,
+        f.form_type as "formType",
+        f.status,
+        f.visibility,
+        f.currency,
+        coalesce(f.amount, 0)::numeric as amount,
+        coalesce(f.deposit_percent, 0)::numeric as "depositPercent",
+        f.payment_mode as "paymentMode",
+        f.require_payment_proof as "requirePaymentProof",
+        coalesce(f.fields, '[]'::jsonb) as fields,
+        coalesce(f.settings, '{}'::jsonb) as settings,
+        f.updated_at as "updatedAt",
+        c.name as "churchName",
+        c.join_code as "joinCode",
+        null::text as "organizerName",
+        null::text as "organizerSlug",
+        null::text as "organizerStatus",
+        (
+          select count(*)::int
+          from churpay_form_submissions s
+          where s.form_id = f.id
+        ) as submissions
+      from updated f
+      join churches c on c.id = f.church_id
+      `,
+      [
+        formId,
+        churchId,
+        payload.slug,
+        payload.title,
+        payload.description,
+        payload.formType,
+        payload.status,
+        payload.visibility,
+        payload.currency,
+        payload.amount,
+        payload.depositPercent,
+        payload.paymentMode,
+        payload.requirePaymentProof,
+        JSON.stringify(payload.fields),
+        JSON.stringify(payload.settings),
+      ]
+    );
+
+    return res.json({ form: mapAdminForm(row), message: "Form updated." });
+  } catch (err) {
+    if (err?.code === "23505") return res.status(409).json({ error: "A form with this title or slug already exists." });
+    if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Forms tables are not ready yet." });
+    console.error("[admin/forms] update error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/admin/forms/submissions/:id/proof", requireStaff, requireAdminPortalTabsAny("forms", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const submissionId = normalizeProjectText(req.params?.id, 80);
+    if (!submissionId || !UUID_REGEX.test(submissionId)) return res.status(400).json({ error: "Valid submission id is required" });
+
+    const row = await db.oneOrNone(
+      `
+      select
+        s.proof_document as "proofDocument",
+        s.proof_mime as "proofMime",
+        s.proof_file_name as "proofFileName",
+        s.receipt_reference as "receiptReference"
+      from churpay_form_submissions s
+      join churpay_forms f on f.id = s.form_id
+      where s.id = $1
+        and f.owner_type = 'CHURCH'
+        and f.church_id = $2
+      limit 1
+      `,
+      [submissionId, churchId]
+    );
+    if (!row?.proofDocument) return res.status(404).json({ error: "Proof document not found" });
+
+    const fallbackName = `form-proof-${normalizeProjectText(row.receiptReference, 80) || submissionId.slice(0, 8)}`;
+    const filename = (normalizeProjectText(row.proofFileName, 180) || fallbackName).replace(/"/g, "");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Content-Type", row.proofMime || "application/octet-stream");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    return res.send(Buffer.isBuffer(row.proofDocument) ? row.proofDocument : Buffer.from(row.proofDocument));
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.status(404).json({ error: "Proof document not found" });
+    console.error("[admin/forms/submissions] proof error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/admin/forms/submissions/:id/review", requireStaff, requireAdminPortalTabsAny("forms", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const submissionId = normalizeProjectText(req.params?.id, 80);
+    if (!submissionId || !UUID_REGEX.test(submissionId)) return res.status(400).json({ error: "Valid submission id is required" });
+
+    const action = normalizeProjectText(req.body?.action, 40).toUpperCase().replace(/[^A-Z_]/g, "_");
+    let status = normalizeAdminFormSubmissionStatus(req.body?.status);
+    let paymentStatus = normalizeAdminFormPaymentStatus(req.body?.paymentStatus);
+    if (!status && action === "CONFIRM") status = "CONFIRMED";
+    if (!status && action === "REJECT") status = "REJECTED";
+    if (!status && action === "REVIEW") status = "PAYMENT_REVIEW";
+    if (!paymentStatus && status === "CONFIRMED") paymentStatus = "PAID";
+    if (!paymentStatus && status === "REJECTED") paymentStatus = "FAILED";
+    if (!paymentStatus && status === "PAYMENT_REVIEW") paymentStatus = "PROOF_UPLOADED";
+
+    if (!status && !paymentStatus) {
+      return res.status(400).json({ error: "Choose Confirm, Reject, or Payment review." });
+    }
+    const note = normalizeProjectText(req.body?.note || req.body?.reviewNote, 1000);
+    const reviewerId = req.user?.id && UUID_REGEX.test(String(req.user.id)) ? String(req.user.id) : null;
+
+    const row = await db.oneOrNone(
+      `
+      with scoped as (
+        select s.id
+        from churpay_form_submissions s
+        join churpay_forms f on f.id = s.form_id
+        where s.id = $1
+          and f.owner_type = 'CHURCH'
+          and f.church_id = $2
+        limit 1
+      ),
+      updated as (
+        update churpay_form_submissions s
+        set
+          status = coalesce(nullif($3, ''), s.status),
+          payment_status = coalesce(nullif($4, ''), s.payment_status),
+          review_note = nullif($5, ''),
+          reviewed_at = now(),
+          reviewed_by = $6,
+          confirmed_at = case
+            when nullif($3, '') = 'CONFIRMED' then now()
+            when nullif($3, '') = 'REJECTED' then null
+            else s.confirmed_at
+          end,
+          metadata = coalesce(s.metadata, '{}'::jsonb) || jsonb_build_object(
+            'lastReview',
+            jsonb_build_object(
+              'status', coalesce(nullif($3, ''), s.status),
+              'paymentStatus', coalesce(nullif($4, ''), s.payment_status),
+              'note', nullif($5, ''),
+              'reviewedBy', $6::text,
+              'reviewedAt', now()
+            )
+          ),
+          updated_at = now()
+        from scoped
+        where s.id = scoped.id
+        returning s.*
+      )
+      select
+        u.id,
+        u.form_id as "formId",
+        f.title as "formTitle",
+        u.full_name as "fullName",
+        u.email,
+        u.phone,
+        u.status,
+        coalesce(u.answers, '{}'::jsonb) as answers,
+        coalesce(u.metadata, '{}'::jsonb) as metadata,
+        u.currency,
+        coalesce(u.amount, 0)::numeric as amount,
+        u.payment_status as "paymentStatus",
+        u.payment_method as "paymentMethod",
+        u.proof_file_name as "proofFileName",
+        u.proof_url as "proofUrl",
+        u.proof_mime as "proofMime",
+        octet_length(u.proof_document) as "proofBytes",
+        u.review_note as "reviewNote",
+        u.reviewed_at as "reviewedAt",
+        u.confirmed_at as "confirmedAt",
+        u.receipt_reference as "receiptReference",
+        u.created_at as "createdAt"
+      from updated u
+      join churpay_forms f on f.id = u.form_id
+      `,
+      [submissionId, churchId, status || "", paymentStatus || "", note, reviewerId]
+    );
+    if (!row) return res.status(404).json({ error: "Submission not found" });
+    return res.json({ submission: mapAdminFormSubmission(row), message: "Form submission reviewed." });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.status(404).json({ error: "Submission not found" });
+    console.error("[admin/forms/submissions] review error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -13724,9 +16075,97 @@ async function resolveMemberPaystackPaymentMethod(memberId, paymentMethodId) {
 }
 
 
+router.get("/payment-intents/pricing-preview", requireAuth, async (req, res) => {
+  try {
+    const amount = normalizePaymentIntentAmount(req.query?.amount);
+    const member = await loadMember(req.user.id);
+    if (!member.church_id) return res.status(400).json({ error: "Join a church first" });
+    if (!(await ensureChurchAcceptsGiving(member.church_id, res))) return;
+
+    const pricing = await buildFeeBreakdown(amount, member.church_id);
+    return res.json({ pricing: serializeFeeBreakdown(pricing) });
+  } catch (err) {
+    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 500) {
+      return res.status(Number(err.statusCode)).json({
+        error: err?.message || "Payment pricing could not be calculated.",
+        code: err?.code || "PAYMENT_PRICING_INVALID",
+      });
+    }
+    console.error("[payments] GET /payment-intents/pricing-preview error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to calculate payment pricing" });
+  }
+});
+
+router.get("/payment-methods", requireAuth, async (req, res) => {
+  try {
+    const member = await loadMember(req.user.id);
+    if (!member.church_id) return res.status(400).json({ error: "Join a church first" });
+    if (!(await ensureChurchAcceptsGiving(member.church_id, res))) return;
+
+    const provider = await PaymentGatewayFactory.resolveProvider(member.church_id);
+    return res.json({
+      ok: true,
+      churchId: member.church_id,
+      ...buildCheckoutPaymentMethodCapabilities({ provider }),
+    });
+  } catch (err) {
+    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 600) {
+      return res.status(Number(err.statusCode)).json({
+        error: err?.message || "Payment methods are not available.",
+        code: err?.code || "PAYMENT_METHODS_UNAVAILABLE",
+      });
+    }
+    console.error("[payments] GET /payment-methods error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load payment methods" });
+  }
+});
+
+router.get("/external-giving/pricing-preview", requireAuth, async (req, res) => {
+  try {
+    const member = await loadMember(req.user.id);
+    const joinCode = String(req.query?.joinCode || "").trim().toUpperCase();
+    const amount = normalizePaymentIntentAmount(req.query?.amount);
+    if (!joinCode) return res.status(400).json({ error: "joinCode is required" });
+
+    const recipientChurch = await db.oneOrNone(
+      `
+      select id, name, join_code as "joinCode", coalesce(active, true) as active
+      from churches
+      where upper(join_code) = upper($1)
+      limit 1
+      `,
+      [joinCode]
+    );
+    if (!recipientChurch) return res.status(404).json({ error: "Church not found" });
+    if (!(await ensureChurchAcceptsGiving(recipientChurch.id, res))) return;
+    if (member?.church_id && recipientChurch.id === member.church_id) {
+      return res.status(400).json({ error: "Use the standard giving flow for your church." });
+    }
+
+    const pricing = await buildFeeBreakdown(amount, recipientChurch.id);
+    return res.json({
+      pricing: serializeFeeBreakdown(pricing),
+      church: {
+        id: recipientChurch.id,
+        name: recipientChurch.name,
+        joinCode: recipientChurch.joinCode,
+      },
+    });
+  } catch (err) {
+    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 500) {
+      return res.status(Number(err.statusCode)).json({
+        error: err?.message || "External giving pricing could not be calculated.",
+        code: err?.code || "EXTERNAL_GIVING_PRICING_INVALID",
+      });
+    }
+    console.error("[external-giving] GET /external-giving/pricing-preview error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to calculate external giving pricing" });
+  }
+});
+
 router.post("/payment-intents", requireAuth, async (req, res) => {
   try {
-    let { fundId, amount, channel = "app", saveCard, useSavedCard, savedPaymentMethodId, paymentMethodId } = req.body || {};
+    let { fundId, amount, channel = "app", saveCard, useSavedCard, savedPaymentMethodId, paymentMethodId, paymentMethod } = req.body || {};
     const idempotencyKey = readPaymentIntentIdempotencyKey(req);
     const wantsSaveCard = ["1", "true", "yes"].includes(String(saveCard || "").toLowerCase()) || saveCard === true;
     const wantsUseSavedCard = ["1", "true", "yes"].includes(String(useSavedCard || "").toLowerCase()) || useSavedCard === true;
@@ -13899,6 +16338,14 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
 
     const checkoutGateway = await resolveCheckoutGateway(churchId);
     const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider);
+    const checkoutMethod = resolveCheckoutPaymentMethod({
+      paymentMethod: paymentMethod || req.body?.method,
+      provider: checkoutProvider,
+      forceCard: wantsSaveCard || wantsUseSavedCard,
+    });
+    memberGivingMetadata.paymentMethod = checkoutMethod.key || null;
+    memberGivingMetadata.requestedPaymentMethod = checkoutMethod.requested || null;
+    memberGivingMetadata.checkoutProvider = checkoutProvider;
     const intent = await db.one(
       `
       insert into payment_intents
@@ -13968,6 +16415,8 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
             useSavedCard: true,
             savedPaymentMethodId: paystackMethod?.id || selectedPaymentMethodId || null,
             anonymous: anonymousGiving,
+            paymentMethod: checkoutMethod.key || null,
+            requestedPaymentMethod: checkoutMethod.requested || null,
           },
           providerIntentRef: mPaymentId,
           returnUrl,
@@ -13987,7 +16436,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
           currency: intent.currency || "ZAR",
           source: wantsUseSavedCard ? "SAVED_CARD" : "DIRECT_APP",
           platformFeeAmount: pricing.platformFeeAmount,
-          channels: wantsSaveCard ? ["card"] : undefined,
+          channels: checkoutMethod.channels || (wantsSaveCard ? ["card"] : undefined),
           metadata: {
             paymentIntentId: intent.id,
             fundId,
@@ -13997,6 +16446,8 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
             wantsSaveCard,
             wantsUseSavedCard,
             anonymous: anonymousGiving,
+            paymentMethod: checkoutMethod.key || null,
+            requestedPaymentMethod: checkoutMethod.requested || null,
           },
           providerIntentRef: mPaymentId,
           itemName,
@@ -14055,6 +16506,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       mPaymentId: intent.m_payment_id || mPaymentId,
       checkoutUrl,
       provider: checkoutResult.provider || checkoutProvider,
+      paymentMethod: checkoutMethod.key || null,
       mode: checkoutResult.mode || null,
       credentialSource: checkoutResult.credentialSource || "unknown",
       pricing: {
@@ -14071,7 +16523,7 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       idempotent: false,
     });
   } catch (err) {
-    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 500) {
+    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 600) {
       return res.status(Number(err.statusCode)).json({
         error: err?.message || "Payment request could not be completed.",
         code: err?.code || "PAYMENT_REQUEST_INVALID",
@@ -14089,6 +16541,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
     const fundIdInput = typeof req.body?.fundId === "string" ? req.body.fundId.trim() : "";
     const fundCodeInput = typeof req.body?.fundCode === "string" ? req.body.fundCode.trim().toLowerCase() : "";
     const channel = typeof req.body?.channel === "string" && req.body.channel.trim() ? req.body.channel.trim() : "app";
+    const paymentMethod = req.body?.paymentMethod || req.body?.method || null;
     const amountRaw = Number(req.body?.amount);
     const anonymousGiving = readAnonymousGiving(req.body);
     if (!joinCode) return res.status(400).json({ error: "joinCode is required" });
@@ -14172,6 +16625,20 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
       .slice(0, 100);
     const checkoutGateway = await resolveCheckoutGateway(recipientChurch.id);
     const checkoutProvider = normalizeCheckoutProvider(checkoutGateway?.provider);
+    const checkoutMethod = resolveCheckoutPaymentMethod({
+      paymentMethod,
+      provider: checkoutProvider,
+    });
+    const externalGivingMetadata = buildMemberGivingMetadata(member, {
+      source: EXTERNAL_GIVING_SOURCE,
+      churchId: recipientChurch.id,
+      fundId: fund.id,
+      homeChurchId: member?.church_id || null,
+      payerType: payerFields.payerType,
+      paymentMethod: checkoutMethod.key || null,
+      requestedPaymentMethod: checkoutMethod.requested || null,
+      checkoutProvider,
+    }, anonymousGiving);
 
     const intent = await db.one(
       `
@@ -14212,13 +16679,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
         pricing.superadminCutAmount,
         pricing.superadminCutPct,
         EXTERNAL_GIVING_SOURCE,
-        JSON.stringify(buildMemberGivingMetadata(member, {
-          source: EXTERNAL_GIVING_SOURCE,
-          churchId: recipientChurch.id,
-          fundId: fund.id,
-          homeChurchId: member?.church_id || null,
-          payerType: payerFields.payerType,
-        }, anonymousGiving)),
+        JSON.stringify(externalGivingMetadata),
         checkoutProvider,
         payerFields.payerType,
       ]
@@ -14234,6 +16695,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
           currency: "ZAR",
           source: EXTERNAL_GIVING_SOURCE,
           platformFeeAmount: pricing.platformFeeAmount,
+          channels: checkoutMethod.channels,
           metadata: {
             paymentIntentId: intent.id,
             fundId: fund.id,
@@ -14242,6 +16704,8 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
             churchName: recipientChurch.name,
             homeChurchId: member?.church_id || null,
             anonymous: anonymousGiving,
+            paymentMethod: checkoutMethod.key || null,
+            requestedPaymentMethod: checkoutMethod.requested || null,
           },
           providerIntentRef: intent.mPaymentId || mPaymentId,
           itemName,
@@ -14300,12 +16764,19 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
         source: EXTERNAL_GIVING_SOURCE,
         payerType: payerFields.payerType,
         provider: checkoutResult.provider || checkoutProvider,
+        paymentMethod: checkoutMethod.key || null,
         mode: checkoutResult.mode || null,
         credentialSource: checkoutResult.credentialSource || "unknown",
         homeChurchId: member?.church_id || null,
       },
     });
   } catch (err) {
+    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 600) {
+      return res.status(Number(err.statusCode)).json({
+        error: err?.message || "External giving payment could not be started.",
+        code: err?.code || "EXTERNAL_GIVING_PAYMENT_INVALID",
+      });
+    }
     console.error("[external-giving] POST /external-giving/payment-intents error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Failed to start external giving payment" });
   }
@@ -15599,6 +18070,10 @@ router.post("/churches/paystack/resolve-account", requireAdmin, async (req, res)
     const resolved = await resolvePaystackBankAccount({
       accountNumber: req.body?.accountNumber,
       bankCode: req.body?.bankCode || req.body?.settlementBank,
+      accountName: req.body?.accountName || req.body?.accountHolderName || req.body?.accountHolder,
+      accountType: req.body?.accountType || req.body?.bankName,
+      documentType: req.body?.documentType,
+      documentNumber: req.body?.documentNumber,
     });
     return res.json({ ok: true, account: resolved });
   } catch (err) {
@@ -15726,6 +18201,7 @@ router.get("/admin/portal-settings", requireStaff, async (req, res) => {
     const access = await getAdminPortalAccess({ role, churchId });
     const accountantTabs = normalizeAdminPortalTabs(access.settings?.accountantTabs || []);
     const prayerPolicy = serializePrayerPolicyForResponse(access.settings || {});
+    const classicCutoverNudge = { enabled: access.settings?.classicCutoverNudgeEnabled === true };
     const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
     const platformTier = serializePlatformTierEntitlements(platformFee.tierCode);
     const memberCapacity = await readChurchMemberCapacity(db, churchId);
@@ -15734,7 +18210,7 @@ router.get("/admin/portal-settings", requireStaff, async (req, res) => {
       ok: true,
       role: access.role,
       allowedTabs: access.allowedTabs,
-      settings: { accountantTabs, prayerPolicy },
+      settings: { accountantTabs, prayerPolicy, classicCutoverNudge },
       churchOperations: access.churchOperations || { ...normalizeChurchOperationsSubscription(null), hasAccess: false },
       platformFee: {
         tierCode: platformFee.tierCode,
@@ -16024,35 +18500,368 @@ router.get(
           cert.status as "certificateStatus",
           cert.issued_at as "issuedAt",
           cert.voided_at as "voidedAt",
-          cert.void_reason as "voidReason"
+          cert.void_reason as "voidReason",
+          coalesce(nullif(cert.donor_tax_reference, ''), nullif(profile.tax_reference, ''), nullif(donor.tax_reference, '')) as "taxReference",
+          coalesce(nullif(cert.donor_identification_number, ''), nullif(profile.identification_number, ''), nullif(donor.identification_number, '')) as "identificationNumber",
+          coalesce(nullif(profile.address_line1, ''), nullif(donor.address_line1, '')) as "addressLine1",
+          coalesce(nullif(profile.address_line2, ''), nullif(donor.address_line2, '')) as "addressLine2",
+          coalesce(nullif(profile.suburb, ''), nullif(donor.suburb, '')) as "suburb",
+          coalesce(nullif(profile.city, ''), nullif(donor.city, '')) as "city",
+          coalesce(nullif(profile.province, ''), nullif(donor.province, '')) as "province",
+          coalesce(nullif(profile.postal_code, ''), nullif(donor.postal_code, '')) as "postalCode",
+          coalesce(nullif(profile.country, ''), nullif(donor.country, '')) as "country"
         from donor_rollup d
         left join church_tax_certificates cert
           on cert.church_id = $1
          and cert.tax_year = $5
          and cert.donor_key = d.donor_key
+        left join lateral (
+          select
+            p.tax_reference,
+            p.identification_number,
+            p.address_line1,
+            p.address_line2,
+            p.suburb,
+            p.city,
+            p.province,
+            p.postal_code,
+            p.country
+          from members m
+          left join church_member_profiles p
+            on p.member_pk = m.id
+           and p.church_id = m.church_id
+          where m.church_id = $1
+            and (
+              (d.donor_email is not null and lower(coalesce(m.email, '')) = lower(d.donor_email))
+              or (d.donor_phone is not null and regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g') = d.donor_phone)
+            )
+          order by m.updated_at desc nulls last, m.created_at desc nulls last
+          limit 1
+        ) profile on true
+        left join lateral (
+          select
+            x.tax_reference,
+            x.identification_number,
+            x.address_line1,
+            x.address_line2,
+            x.suburb,
+            x.city,
+            x.province,
+            x.postal_code,
+            x.country
+          from church_donors x
+          where x.church_id = $1
+            and (
+              (d.donor_email is not null and lower(coalesce(x.email, '')) = lower(d.donor_email))
+              or (d.donor_phone is not null and regexp_replace(coalesce(x.phone, ''), '[^0-9]', '', 'g') = d.donor_phone)
+            )
+          order by x.updated_at desc nulls last, x.created_at desc nulls last
+          limit 1
+        ) donor on true
         order by d.total_amount desc, d.donor_name asc
         limit 500
         `,
         [churchId, STATEMENT_DEFAULT_STATUSES, period.periodStart, period.periodEndExclusive, taxYear]
       );
 
-      const summary = rows.reduce(
+      const annotatedRows = rows.map((row) => {
+        const issued = !!row?.certificateId && String(row?.certificateStatus || "").toUpperCase() !== "VOIDED";
+        const issues = section18aIt3dValidationDetails({
+          taxYear,
+          periodStart: period.periodStart,
+          periodEnd: period.periodEnd,
+          legalName: settings.legalName,
+          churchName: null,
+          pboNumber: settings.pboNumber,
+          taxReference: settings.taxReference,
+          registeredAddress: settings.registeredAddress,
+          certificateNumber: issued ? row?.certificateNumber : null,
+          issuedAt: issued ? row?.issuedAt : null,
+          donorName: row?.donorName,
+          donorEmail: row?.donorEmail,
+          donorPhone: row?.donorPhone,
+          donorTaxReference: row?.taxReference,
+          donorIdentificationNumber: row?.identificationNumber,
+          donorAddressLine1: row?.addressLine1,
+          donorAddressLine2: row?.addressLine2,
+          donorSuburb: row?.suburb,
+          donorCity: row?.city,
+          donorProvince: row?.province,
+          donorPostalCode: row?.postalCode,
+          donorCountry: row?.country,
+          totalAmount: row?.totalAmount,
+          givingCount: row?.givingCount,
+        });
+        const blockingIssues = issues.filter(isSection18aIt3dBlockingIssue);
+        const warningIssues = issues.filter((issue) => !isSection18aIt3dBlockingIssue(issue));
+        return {
+          ...row,
+          it3dReady: blockingIssues.length === 0,
+          it3dValidationStatus: blockingIssues.length ? "NEEDS_REVIEW" : warningIssues.length ? "READY_WITH_WARNINGS" : "READY",
+          it3dValidationIssues: issues.map((issue) => issue.message),
+          it3dValidationIssueCodes: issues.map((issue) => issue.code),
+          it3dValidationWarningCodes: warningIssues.map((issue) => issue.code),
+          it3dValidationBlockingCodes: blockingIssues.map((issue) => issue.code),
+        };
+      });
+
+      const summary = annotatedRows.reduce(
         (acc, row) => {
           acc.donorCount += 1;
           acc.totalAmount += Number(row.totalAmount || 0);
           if (row.certificateId && String(row.certificateStatus || "").toUpperCase() !== "VOIDED") acc.issuedCount += 1;
+          if (row.it3dReady === true) acc.it3dReadyCount += 1;
+          if (row.it3dValidationStatus === "NEEDS_REVIEW") acc.it3dNeedsReviewCount += 1;
           return acc;
         },
-        { donorCount: 0, totalAmount: 0, issuedCount: 0, unissuedCount: 0 }
+        { donorCount: 0, totalAmount: 0, issuedCount: 0, unissuedCount: 0, it3dReadyCount: 0, it3dNeedsReviewCount: 0 }
       );
       summary.unissuedCount = Math.max(0, summary.donorCount - summary.issuedCount);
 
-      return res.json({ ok: true, enabled: true, settings, taxYear, period, donors: rows, summary });
+      return res.json({ ok: true, enabled: true, settings, taxYear, period, donors: annotatedRows, summary });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Section 18A certificates are not available yet. Run migrations and retry." });
       }
       console.error("[admin/section18a/certificates] GET error", err?.message || err, err?.stack);
+      return res.status(err?.status || 500).json({ error: err?.status ? err.message : "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/section18a/it3d",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireChurchPlusFinanceFeature,
+  async (req, res) => {
+    try {
+      const role = String(req.user?.role || "").toLowerCase();
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Finance access is required." });
+      }
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const taxYear = normalizeSection18aTaxYear(req.query?.taxYear);
+
+      const pack = await loadSection18aIt3dRecords(churchId, taxYear);
+      return res.json({ ok: true, ...pack });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "IT3(d) export is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/section18a/it3d] GET error", err?.message || err, err?.stack);
+      return res.status(err?.status || 500).json({ error: err?.status ? err.message : "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/section18a/it3d/export.csv",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireChurchPlusFinanceFeature,
+  async (req, res) => {
+    try {
+      const role = String(req.user?.role || "").toLowerCase();
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).send("Finance access is required.");
+      }
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const taxYear = normalizeSection18aTaxYear(req.query?.taxYear);
+      const { records, summary, preflight } = await loadSection18aIt3dRecords(churchId, taxYear);
+      const allowReviewCsv = toBoolean(req.query?.includeReview ?? req.query?.review ?? req.query?.allowDraft) === true;
+      if (!preflight.canExport && !allowReviewCsv) {
+        await recordSection18aIt3dAuditLog({
+          churchId,
+          action: "EXPORT_BLOCKED",
+          taxYear,
+          actorId: req.user?.id || null,
+          metadata: { format: "csv", preflight },
+        });
+        return res.status(409).json({
+          error: formatSection18aIt3dBlockMessage(preflight),
+          summary,
+          preflight,
+          missingDetails: preflight.missingDetails,
+        });
+      }
+      const filename = preflight.canExport
+        ? `section18a-it3d-draft-${taxYear}.csv`
+        : `section18a-it3d-review-${taxYear}.csv`;
+      await recordSection18aIt3dAuditLog({
+        churchId,
+        action: preflight.canExport ? "EXPORT_CSV" : "EXPORT_REVIEW_CSV",
+        taxYear,
+        actorId: req.user?.id || null,
+        metadata: {
+          format: "csv",
+          filename,
+          recordCount: records.length,
+          preflightStatus: preflight.status,
+          blockingIssueCount: preflight.blockingIssueCount,
+          warningIssueCount: preflight.warningIssueCount,
+        },
+      });
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      return res.send(buildSection18aIt3dCsv(records));
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).send("IT3(d) export is not available yet. Run migrations and retry.");
+      }
+      console.error("[admin/section18a/it3d/export.csv] GET error", err?.message || err, err?.stack);
+      return res.status(err?.status || 500).send(err?.status ? err.message : "Could not export IT3(d) draft.");
+    }
+  }
+);
+
+router.get(
+  "/admin/section18a/it3d/export.psv",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireChurchPlusFinanceFeature,
+  async (req, res) => {
+    try {
+      const role = String(req.user?.role || "").toLowerCase();
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).send("Finance access is required.");
+      }
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const taxYear = normalizeSection18aTaxYear(req.query?.taxYear);
+      const { records, summary, preflight, institution } = await loadSection18aIt3dRecords(churchId, taxYear);
+      if (!preflight.canExport) {
+        await recordSection18aIt3dAuditLog({
+          churchId,
+          action: "EXPORT_BLOCKED",
+          taxYear,
+          actorId: req.user?.id || null,
+          metadata: { format: "psv", preflight },
+        });
+        return res.status(409).json({
+          error: formatSection18aIt3dBlockMessage(preflight),
+          summary,
+          preflight,
+          missingDetails: preflight.missingDetails,
+        });
+      }
+      const period = section18aPeriodForTaxYear(taxYear);
+      const sourceIdentifier = resolveSection18aIt3dSourceIdentifier(req);
+      try {
+        assertSection18aIt3dSourceIdentifier(sourceIdentifier);
+      } catch (err) {
+        await recordSection18aIt3dAuditLog({
+          churchId,
+          action: "EXPORT_BLOCKED",
+          taxYear,
+          actorId: req.user?.id || null,
+          metadata: { format: "psv", code: err.code || "SARS_IT3D_SOURCE_IDENTIFIER_REQUIRED", message: err.message },
+        });
+        throw err;
+      }
+      const testDataIndicator = toBoolean(req.query?.live) === true ? "L" : "T";
+      const file = buildSection18aIt3dBRSFile(records, {
+        institution,
+        taxYear,
+        period: { start: period.periodStart, end: period.periodEnd },
+        sourceIdentifier,
+        testDataIndicator,
+        channelIdentifier: req.query?.channel || "HTTPS",
+      });
+      await recordSection18aIt3dAuditLog({
+        churchId,
+        action: "EXPORT_BRS_PSV",
+        taxYear,
+        actorId: req.user?.id || null,
+        metadata: {
+          format: "psv",
+          filename: file.filename,
+          recordCount: records.length,
+          bodyRecordCount: file.bodyRecordCount,
+          fileHash: file.fileHash,
+          uniqueFileId: file.uniqueFileId,
+          testDataIndicator,
+          preflightStatus: preflight.status,
+          warningIssueCount: preflight.warningIssueCount,
+        },
+      });
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+      return res.send(file.content);
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).send("IT3(d) export is not available yet. Run migrations and retry.");
+      }
+      if (err?.status === 409) {
+        return res.status(409).json({ error: err.message, code: err.code || "IT3D_EXPORT_BLOCKED", preflight: err.preflight || null });
+      }
+      console.error("[admin/section18a/it3d/export.psv] GET error", err?.message || err, err?.stack);
+      return res.status(err?.status || 500).send(err?.status ? err.message : "Could not export IT3(d) BRS PSV.");
+    }
+  }
+);
+
+router.patch(
+  "/admin/section18a/donors/:donorKey",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
+  requireChurchPlusFinanceFeature,
+  async (req, res) => {
+    try {
+      const role = String(req.user?.role || "").toLowerCase();
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Finance access is required." });
+      }
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const donorKey = String(req.params?.donorKey || "").trim();
+      if (!donorKey) return res.status(400).json({ error: "donorKey is required." });
+      const taxYear = normalizeSection18aTaxYear(req.body?.taxYear || req.query?.taxYear);
+      const donor = await loadSection18aDonorRollup(churchId, taxYear, donorKey);
+      if (!donor) return res.status(404).json({ error: "No eligible Section 18A donor found for this tax year." });
+      const beforeProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone);
+
+      const profile = await upsertSection18aDonorTaxProfile({
+        churchId,
+        donor,
+        taxReference: normalizeSection18aDonorProfileText(req.body?.taxReference, 80),
+        identificationNumber: normalizeSection18aDonorProfileText(
+          req.body?.identificationNumber || req.body?.idNumber || req.body?.registrationNumber,
+          80
+        ),
+        addressLine1: normalizeSection18aDonorProfileText(req.body?.addressLine1, 180),
+        addressLine2: normalizeSection18aDonorProfileText(req.body?.addressLine2, 180),
+        suburb: normalizeSection18aDonorProfileText(req.body?.suburb, 120),
+        city: normalizeSection18aDonorProfileText(req.body?.city, 120),
+        province: normalizeSection18aDonorProfileText(req.body?.province, 120),
+        postalCode: normalizeSection18aDonorProfileText(req.body?.postalCode, 40),
+        country: normalizeSection18aDonorProfileText(req.body?.country, 120),
+        actorId: req.user?.id || null,
+      });
+      await recordSection18aIt3dAuditLog({
+        churchId,
+        action: "DONOR_TAX_PROFILE_UPDATE",
+        donorKey,
+        taxYear,
+        actorId: req.user?.id || null,
+        beforeData: beforeProfile,
+        afterData: profile,
+        metadata: {
+          donorName: donor.donorName || null,
+          donorEmail: donor.donorEmail || null,
+          donorPhone: donor.donorPhone || null,
+          source: profile?.source || null,
+        },
+      });
+
+      return res.json({ ok: true, donorKey, taxYear, profile });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Section 18A donor tax profiles are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/section18a/donors/:donorKey] PATCH error", err?.message || err, err?.stack);
       return res.status(err?.status || 500).json({ error: err?.status ? err.message : "Internal server error" });
     }
   }
@@ -16133,6 +18942,7 @@ router.post(
       if (!donor || Number(donor.totalAmount || 0) <= 0) {
         return res.status(404).json({ error: "No eligible giving found for this donor and tax year." });
       }
+      const donorTaxProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone);
 
       const certificate = await db.tx(async (t) => {
         const existing = await t.oneOrNone(
@@ -16176,6 +18986,9 @@ router.post(
             donor_name,
             donor_email,
             donor_phone,
+            donor_tax_reference,
+            donor_identification_number,
+            donor_address,
             total_amount,
             giving_count,
             period_start,
@@ -16186,7 +18999,7 @@ router.post(
             issued_at,
             updated_at
           )
-          values ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10::date,$11,$12,$13,now(),now())
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::date,$13::date,$14,$15,$16,now(),now())
           returning
             id,
             certificate_number as "certificateNumber",
@@ -16200,6 +19013,9 @@ router.post(
             donor.donorName || null,
             donor.donorEmail || null,
             donor.donorPhone || null,
+            donorTaxProfile.taxReference || null,
+            donorTaxProfile.identificationNumber || null,
+            donorTaxProfile.donorAddress || null,
             donor.totalAmount,
             donor.givingCount,
             period.periodStart,
@@ -16320,6 +19136,7 @@ router.post(
       if (!donor || Number(donor.totalAmount || 0) <= 0) {
         return res.status(404).json({ error: "No eligible giving found for this donor and tax year." });
       }
+      const donorTaxProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone);
 
       const certificate = await db.one(
         `
@@ -16327,12 +19144,15 @@ router.post(
            set donor_name = $3,
                donor_email = $4,
                donor_phone = $5,
-               total_amount = $6,
-               giving_count = $7,
-               period_start = $8::date,
-               period_end = $9::date,
+               donor_tax_reference = $6,
+               donor_identification_number = $7,
+               donor_address = $8,
+               total_amount = $9,
+               giving_count = $10,
+               period_start = $11::date,
+               period_end = $12::date,
                status = 'ISSUED',
-               issued_by = $10,
+               issued_by = $13,
                issued_at = now(),
                voided_by = null,
                voided_at = null,
@@ -16352,6 +19172,9 @@ router.post(
           donor.donorName || null,
           donor.donorEmail || null,
           donor.donorPhone || null,
+          donorTaxProfile.taxReference || null,
+          donorTaxProfile.identificationNumber || null,
+          donorTaxProfile.donorAddress || null,
           donor.totalAmount,
           donor.givingCount,
           period.periodStart,
@@ -18383,7 +21206,7 @@ router.get(
             where church_id = $1
               and expense_date >= $2::date
               and expense_date <= $3::date
-              and ${CHURCH_EXPENSE_APPROVED_STATUS_NO_ALIAS_SQL}
+              and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_NO_ALIAS_SQL}
             `,
             [churchId, monthStart, today]
           )) || { total: 0, count: 0 };
@@ -18399,7 +21222,7 @@ router.get(
               expense_date as "expenseDate"
             from church_expenses
             where church_id = $1
-              and ${CHURCH_EXPENSE_APPROVED_STATUS_NO_ALIAS_SQL}
+              and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_NO_ALIAS_SQL}
             order by expense_date desc, created_at desc
             limit 10
             `,
@@ -24547,7 +27370,7 @@ router.get(
         return res.status(409).json(buildConnectGroupServiceManagedError(service));
       }
 
-      const baseUrl = resolvePublicBaseUrl();
+      const baseUrl = normalizePublicApiPageBaseUrl();
       const path = `/stream-checkin.html?serviceId=${encodeURIComponent(serviceId)}`;
       const link = `${baseUrl}${path}`;
 
@@ -24572,6 +27395,111 @@ router.get(
 );
 
 router.get(
+  "/admin/church-life/check-in-link",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("services.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+
+      let campusId = null;
+      try {
+        campusId = await resolveChurchCampusId(churchId, req.query?.campusId, { fieldName: "campusId" });
+      } catch (campusErr) {
+        return res.status(400).json({ error: campusErr?.message || "Invalid campusId" });
+      }
+
+      const baseUrl = normalizePublicApiPageBaseUrl();
+      const params = new URLSearchParams({
+        churchId,
+        action: "checkin",
+        method: "QR",
+        source: "church_qr",
+      });
+      if (campusId) params.set("campusId", campusId);
+      const query = params.toString();
+      const path = `/check-in.html?${query}`;
+      const link = `${baseUrl}${path}`;
+      const appLink = `churpaydemo://checkin?${query}`;
+      const qrImageUrl = buildEventTicketQrImageUrl(link);
+
+      return res.json({
+        ok: true,
+        checkIn: {
+          link,
+          webLink: link,
+          appLink,
+          path,
+          method: "QR",
+          scope: campusId ? "campus" : "church",
+          churchId,
+          campusId: campusId || null,
+          qrValue: link,
+          qrImageUrl,
+        },
+        qr: {
+          value: link,
+          imageUrl: qrImageUrl,
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church Life services are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/church-life] check-in-link error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/church-life/check-in-qr-download",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("services.read"),
+  async (req, res) => {
+    const value = String(req.query?.value || "").trim();
+    if (!value) return res.status(400).json({ error: "QR value is required." });
+    if (value.length > 3000) return res.status(400).json({ error: "QR value is too long." });
+
+    const rawFilename = String(req.query?.filename || "churpay-check-in-qr.png").trim();
+    const cleanedFilename =
+      rawFilename
+        .replace(/[^a-z0-9._-]+/gi, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 96) || "churpay-check-in-qr.png";
+    const filename = cleanedFilename.toLowerCase().endsWith(".png") ? cleanedFilename : `${cleanedFilename}.png`;
+    const qrImageUrl = buildEventTicketQrImageUrl(value);
+
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
+    try {
+      const qrRes = await fetch(qrImageUrl, {
+        headers: { Accept: "image/png" },
+        signal: controller?.signal,
+      });
+      if (!qrRes.ok) {
+        return res.status(502).json({ error: "Could not generate QR image." });
+      }
+      const arrayBuffer = await qrRes.arrayBuffer();
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Content-Type", qrRes.headers.get("content-type") || "image/png");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename.replace(/"/g, "")}"`);
+      return res.send(Buffer.from(arrayBuffer));
+    } catch (err) {
+      console.error("[admin/church-life] check-in-qr-download error", err?.message || err);
+      return res.status(502).json({ error: "Could not download QR image." });
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+  }
+);
+
+router.get(
   "/admin/church-life/services/:serviceId/check-in-link",
   requireChurchLifeStaff,
   requireAdminPortalTabsAny("operations"),
@@ -24589,8 +27517,14 @@ router.get(
       if (isConnectGroupService(service)) {
         return res.status(409).json(buildConnectGroupServiceManagedError(service));
       }
+      if (!service.published) {
+        return res.status(400).json({ error: "Publish this service before sharing its check-in QR." });
+      }
+      if (isChurchServiceClosed(service)) {
+        return res.status(409).json({ error: "This service is closed because its date has passed.", code: "SERVICE_CLOSED" });
+      }
 
-      const baseUrl = resolvePublicBaseUrl();
+      const baseUrl = normalizePublicApiPageBaseUrl();
       const path = `/check-in.html?serviceId=${encodeURIComponent(serviceId)}&action=checkin&method=QR&source=qr`;
       const link = `${baseUrl}${path}`;
       const appLink = `churpaydemo://checkin?serviceId=${encodeURIComponent(serviceId)}&action=checkin&method=QR&source=qr`;
@@ -25554,6 +28488,11 @@ router.post(
       const province = String(req.body?.province || req.body?.state || "").trim().slice(0, 120) || null;
       const postalCode = String(req.body?.postalCode || "").trim().slice(0, 40) || null;
       const country = normalizeImportText(req.body?.country, 120) || null;
+      const taxReference = normalizeSection18aDonorProfileText(req.body?.taxReference, 80);
+      const identificationNumber = normalizeSection18aDonorProfileText(
+        req.body?.identificationNumber || req.body?.idNumber || req.body?.registrationNumber,
+        80
+      );
       const emergencyContactName = normalizeImportText(req.body?.emergencyContactName, 140) || null;
       const emergencyContactRelation = normalizeImportText(req.body?.emergencyContactRelation, 60) || null;
       const occupation = normalizeImportText(req.body?.occupation, 120) || null;
@@ -25561,6 +28500,12 @@ router.post(
       const emergencyContactPhoneRaw = String(req.body?.emergencyContactPhone || "").trim();
       const whatsappNumberRaw = String(req.body?.whatsappNumber || "").trim();
       const alternatePhoneRaw = String(req.body?.alternatePhone || "").trim();
+      const hasWhatsappOptInInput = Object.prototype.hasOwnProperty.call(req.body || {}, "whatsappOptIn");
+      const hasConsentContactInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentContact");
+      const hasConsentDataInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentData");
+      const whatsappOptIn = hasWhatsappOptInInput ? toBoolean(req.body?.whatsappOptIn) === true : undefined;
+      const consentContact = hasConsentContactInput ? toBoolean(req.body?.consentContact) === true : undefined;
+      const consentData = hasConsentDataInput ? toBoolean(req.body?.consentData) === true : undefined;
 
       const phone = phoneRaw ? normalizeImportPhone(phoneRaw) : null;
       const email = emailRaw ? normalizeImportEmail(emailRaw) : null;
@@ -25654,6 +28599,8 @@ router.post(
               province,
               postalCode,
               country,
+              taxReference,
+              identificationNumber,
               whatsappNumber,
               alternatePhone,
               occupation,
@@ -25661,7 +28608,16 @@ router.post(
               emergencyContactPhone,
               emergencyContactRelation,
               baptismStatus,
+              ...(typeof consentContact === "undefined" ? {} : { consentContact }),
+              ...(typeof consentData === "undefined" ? {} : { consentData }),
             },
+          });
+          await upsertMemberMessageWhatsAppConsent({
+            tx: t,
+            churchId,
+            memberPk: existingMember.id,
+            whatsappOptIn,
+            consentSource: "admin_beta_member_form",
           });
         });
 
@@ -25699,6 +28655,8 @@ router.post(
             province,
             postalCode,
             country,
+            taxReference,
+            identificationNumber,
             whatsappNumber,
             alternatePhone,
             occupation,
@@ -25706,6 +28664,8 @@ router.post(
             emergencyContactPhone,
             emergencyContactRelation,
             baptismStatus,
+            ...(typeof consentContact === "undefined" ? {} : { consentContact }),
+            ...(typeof consentData === "undefined" ? {} : { consentData }),
             notes: "Captured from kiosk registration desk.",
           },
         },
@@ -25713,6 +28673,12 @@ router.post(
       if (!created?.id) {
         return res.status(500).json({ error: "Could not create member profile." });
       }
+      await upsertMemberMessageWhatsAppConsent({
+        churchId,
+        memberPk: created.id,
+        whatsappOptIn,
+        consentSource: "admin_beta_member_form",
+      });
 
       try {
         await ensureChurchMemberIdentifiers(churchId);
@@ -28518,8 +31484,13 @@ router.get(
           p.province,
           p.postal_code as "postalCode",
           p.country,
+          p.tax_reference as "taxReference",
+          p.identification_number as "identificationNumber",
           p.alternate_phone as "alternatePhone",
           p.whatsapp_number as "whatsappNumber",
+          coalesce(mmc.whatsapp_opt_in, false) as "whatsappOptIn",
+          mmc.consent_at as "whatsappConsentAt",
+          mmc.consent_source as "whatsappConsentSource",
           p.occupation,
           p.emergency_contact_name as "emergencyContactName",
           p.emergency_contact_phone as "emergencyContactPhone",
@@ -28536,6 +31507,8 @@ router.get(
         from members m
         left join church_member_profiles p
           on p.church_id = m.church_id and p.member_pk = m.id
+        left join member_message_consent mmc
+          on mmc.member_id = m.id and mmc.church_id = m.church_id
         where m.church_id = $1
           and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
           ${excludeLinkedChildrenSql}
@@ -28704,6 +31677,8 @@ router.put(
           province,
           postal_code as "postalCode",
           country,
+          tax_reference as "taxReference",
+          identification_number as "identificationNumber",
           alternate_phone as "alternatePhone",
           whatsapp_number as "whatsappNumber",
           occupation,
@@ -28735,6 +31710,8 @@ router.put(
       const provinceInput = req.body?.province;
       const postalCodeInput = req.body?.postalCode;
       const countryInput = req.body?.country;
+      const taxReferenceInput = req.body?.taxReference;
+      const identificationNumberInput = req.body?.identificationNumber ?? req.body?.idNumber ?? req.body?.registrationNumber;
       const alternatePhoneInput = req.body?.alternatePhone;
       const whatsappNumberInput = req.body?.whatsappNumber;
       const occupationInput = req.body?.occupation;
@@ -28746,6 +31723,8 @@ router.put(
       const joinDateInput = req.body?.joinDate;
       const consentDataInput = req.body?.consentData;
       const consentContactInput = req.body?.consentContact;
+      const hasWhatsappOptInInput = Object.prototype.hasOwnProperty.call(req.body || {}, "whatsappOptIn");
+      const whatsappOptInInput = req.body?.whatsappOptIn;
       const notesInput = req.body?.notes;
       const baptismStatusInput = req.body?.baptismStatus;
       const profilePhotoDataUrlInput =
@@ -28837,6 +31816,14 @@ router.put(
           : normalizeProfileText(postalCodeInput, 40);
       const country =
         typeof countryInput === "undefined" ? existing?.country || null : normalizeProfileText(countryInput, 120);
+      const taxReference =
+        typeof taxReferenceInput === "undefined"
+          ? existing?.taxReference || null
+          : normalizeProfileText(taxReferenceInput, 80);
+      const identificationNumber =
+        typeof identificationNumberInput === "undefined"
+          ? existing?.identificationNumber || null
+          : normalizeProfileText(identificationNumberInput, 80);
       const alternatePhone =
         typeof alternatePhoneInput === "undefined"
           ? existing?.alternatePhone || null
@@ -28897,7 +31884,8 @@ router.put(
         typeof baptismStatusInput === "undefined"
           ? normalizeChurchMemberBaptismStatus(existing?.baptismStatus, "UNKNOWN")
           : normalizeChurchMemberBaptismStatus(baptismStatusInput, "UNKNOWN");
-      const hasConsentFieldUpdate = typeof consentDataInput !== "undefined" || typeof consentContactInput !== "undefined";
+      const hasConsentFieldUpdate =
+        typeof consentDataInput !== "undefined" || typeof consentContactInput !== "undefined" || hasWhatsappOptInInput;
       if (hasConsentFieldUpdate && !hasChurchLifePermission(access, "profiles.consent.write")) {
         return res.status(403).json({
           error: "You do not have permission to update consent fields.",
@@ -28923,6 +31911,8 @@ router.put(
           province,
           postal_code,
           country,
+          tax_reference,
+          identification_number,
           alternate_phone,
           whatsapp_number,
           occupation,
@@ -28941,7 +31931,7 @@ router.put(
           updated_by
         )
         values (
-          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20::jsonb,$21,$22,$23,$24,$25,$26,$27,$27
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22::jsonb,$23,$24,$25,$26,$27,$28,$29,$29
         )
         on conflict (church_id, member_pk)
         do update set
@@ -28955,6 +31945,8 @@ router.put(
           province = excluded.province,
           postal_code = excluded.postal_code,
           country = excluded.country,
+          tax_reference = excluded.tax_reference,
+          identification_number = excluded.identification_number,
           alternate_phone = excluded.alternate_phone,
           whatsapp_number = excluded.whatsapp_number,
           occupation = excluded.occupation,
@@ -28984,6 +31976,8 @@ router.put(
           province,
           postal_code as "postalCode",
           country,
+          tax_reference as "taxReference",
+          identification_number as "identificationNumber",
           alternate_phone as "alternatePhone",
           whatsapp_number as "whatsappNumber",
           occupation,
@@ -29013,6 +32007,8 @@ router.put(
           province,
           postalCode,
           country,
+          taxReference,
+          identificationNumber,
           alternatePhone,
           whatsappNumber,
           occupation,
@@ -29030,6 +32026,12 @@ router.put(
           req.user?.id || null,
         ]
       );
+      await upsertMemberMessageWhatsAppConsent({
+        churchId,
+        memberPk,
+        whatsappOptIn: hasWhatsappOptInInput ? toBoolean(whatsappOptInInput) === true : undefined,
+        consentSource: "admin_beta_member_profile",
+      });
       const afterSnapshot = buildChurchMemberProfileAuditSnapshot(row);
       await writeChurchLifeAuditLog({
         churchId,
@@ -29091,8 +32093,13 @@ router.put(
           p.province,
           p.postal_code as "postalCode",
           p.country,
+          p.tax_reference as "taxReference",
+          p.identification_number as "identificationNumber",
           p.alternate_phone as "alternatePhone",
           p.whatsapp_number as "whatsappNumber",
+          coalesce(mmc.whatsapp_opt_in, false) as "whatsappOptIn",
+          mmc.consent_at as "whatsappConsentAt",
+          mmc.consent_source as "whatsappConsentSource",
           p.occupation,
           p.emergency_contact_name as "emergencyContactName",
           p.emergency_contact_phone as "emergencyContactPhone",
@@ -29109,6 +32116,8 @@ router.put(
         from members m
         left join church_member_profiles p
           on p.church_id = m.church_id and p.member_pk = m.id
+        left join member_message_consent mmc
+          on mmc.member_id = m.id and mmc.church_id = m.church_id
         where m.church_id = $1
           and m.id = $2
           and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
@@ -38836,7 +41845,7 @@ router.post(
           if (alreadyAllocated + amount > depositTotal + 0.005) {
             const remaining = Math.max(0, depositTotal - alreadyAllocated);
             throw Object.assign(
-              new Error(`Allocation exceeds the deposit. Remaining unallocated balance is R ${remaining.toFixed(2)}.`),
+              new Error(`Explanation amount is more than the remaining deposit balance. Still to explain is R ${remaining.toFixed(2)}.`),
               { status: 400 }
             );
           }
@@ -38862,8 +41871,8 @@ router.post(
             donorPhone,
             donorEmail,
             donationDate: requestedDonationDate || depositCoverageEnd || depositDate,
-            notes: description || `Cash deposit allocation ${deposit.bank_reference || deposit.id}`,
-            itemSuffix: allocationType === "DONOR_GIVING" ? "Mixed deposit giving" : "Cash deposit allocation",
+            notes: description || `Cash deposit explanation ${deposit.bank_reference || deposit.id}`,
+            itemSuffix: allocationType === "DONOR_GIVING" ? "Named cash from bank deposit" : "Loose cash from bank deposit",
           });
         }
 
@@ -39162,7 +42171,7 @@ async function calculateStatementBooksBalance(client, { churchId, throughDate } 
       from church_expenses
       where church_id = $1
         and expense_date <= $2::date
-        and ${CHURCH_EXPENSE_APPROVED_STATUS_NO_ALIAS_SQL}
+        and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_NO_ALIAS_SQL}
       `,
       [churchId, throughDate]
     );
@@ -41445,6 +44454,848 @@ router.get(
 );
 
 router.get(
+  "/admin/assets",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 1000);
+      const offset = Math.max(Number(req.query.offset || 0), 0);
+      const search = typeof req.query?.search === "string" ? req.query.search.trim() : "";
+      const includeRetired = toBoolean(req.query.includeRetired) === true;
+
+      const where = ["a.church_id = $1"];
+      const params = [churchId];
+      let idx = 2;
+      if (!includeRetired) {
+        where.push("a.status <> all($2)");
+        params.push(["RETIRED", "DISPOSED", "LOST"]);
+        idx += 1;
+      }
+      if (search) {
+        params.push(`%${search}%`);
+        where.push(`(coalesce(a.name, '') ilike $${idx} or coalesce(a.category, '') ilike $${idx} or coalesce(a.location, '') ilike $${idx} or coalesce(a.asset_tag, '') ilike $${idx} or coalesce(a.serial_number, '') ilike $${idx})`);
+        idx += 1;
+      }
+
+      const countRow = await db.one(
+        `select count(*)::int as count from church_assets a where ${where.join(" and ")}`,
+        params
+      );
+
+      const summaryRow = await db.one(
+        `
+        select
+          count(*)::int as count,
+          count(*) filter (where status = any($2))::int as "activeCount",
+          count(*) filter (where status = 'MAINTENANCE')::int as "maintenanceCount",
+          coalesce(sum(quantity * unit_cost) filter (where status = any($2)),0)::numeric(14,2) as "activeValue",
+          coalesce(sum(quantity * unit_cost),0)::numeric(14,2) as "totalValue"
+        from church_assets
+        where church_id = $1
+        `,
+        [churchId, CHURCH_ASSET_ACTIVE_STATUSES]
+      );
+
+      const rows = await db.manyOrNone(
+        `
+        select
+          a.id,
+          a.name,
+          a.category,
+          a.description,
+          a.location,
+          a.custodian_name as "custodianName",
+          a.asset_tag as "assetTag",
+          a.serial_number as "serialNumber",
+          a.quantity,
+          a.unit_cost as "unitCost",
+          (a.quantity * a.unit_cost)::numeric(14,2) as "bookValue",
+          a.purchase_date as "purchaseDate",
+          a.condition,
+          a.status,
+          a.useful_life_months as "usefulLifeMonths",
+          a.salvage_value as "salvageValue",
+          a.depreciation_method as "depreciationMethod",
+          a.notes,
+          a.created_by as "createdBy",
+          a.updated_by as "updatedBy",
+          a.retired_at as "retiredAt",
+          a.retired_by as "retiredBy",
+          a.retire_reason as "retireReason",
+          a.created_at as "createdAt",
+          a.updated_at as "updatedAt"
+        from church_assets a
+        where ${where.join(" and ")}
+        order by
+          case a.status when 'ACTIVE' then 1 when 'MAINTENANCE' then 2 when 'RETIRED' then 3 when 'DISPOSED' then 4 else 5 end,
+          lower(coalesce(a.category,'')),
+          lower(a.name),
+          a.created_at desc
+        limit $${idx} offset $${idx + 1}
+        `,
+        [...params, limit, offset]
+      );
+
+      return res.json({
+        assets: rows.map((row) => ({
+          ...row,
+          quantity: Number(row.quantity || 0),
+          unitCost: toCurrencyNumber(row.unitCost || 0),
+          bookValue: toCurrencyNumber(row.bookValue || 0),
+          salvageValue: toCurrencyNumber(row.salvageValue || 0),
+          usefulLifeMonths: row.usefulLifeMonths == null ? null : Number(row.usefulLifeMonths || 0),
+        })),
+        summary: {
+          count: Number(summaryRow.count || 0),
+          activeCount: Number(summaryRow.activeCount || 0),
+          maintenanceCount: Number(summaryRow.maintenanceCount || 0),
+          activeValue: toCurrencyNumber(summaryRow.activeValue || 0),
+          totalValue: toCurrencyNumber(summaryRow.totalValue || 0),
+        },
+        meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church assets are not available yet. Run migrations and retry.", code: "CHURCH_ASSETS_NOT_READY" });
+      }
+      console.error("[admin/assets] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/assets",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 180) : "";
+      const category = typeof req.body?.category === "string" ? req.body.category.trim().slice(0, 120) : "";
+      const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 1200) : "";
+      const location = typeof req.body?.location === "string" ? req.body.location.trim().slice(0, 180) : "";
+      const custodianName = typeof req.body?.custodianName === "string" ? req.body.custodianName.trim().slice(0, 180) : "";
+      const assetTag = typeof req.body?.assetTag === "string" ? req.body.assetTag.trim().slice(0, 120) : "";
+      const serialNumber = typeof req.body?.serialNumber === "string" ? req.body.serialNumber.trim().slice(0, 180) : "";
+      const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 1000) : "";
+      const quantity = Math.max(1, Math.min(100000, Math.floor(Number(req.body?.quantity || 1) || 1)));
+      const unitCost = toCurrencyNumber(req.body?.unitCost ?? req.body?.value ?? 0);
+      const salvageValue = toCurrencyNumber(req.body?.salvageValue || 0);
+      const usefulLifeMonthsRaw = Number(req.body?.usefulLifeMonths || 0);
+      const usefulLifeMonths = Number.isFinite(usefulLifeMonthsRaw) && usefulLifeMonthsRaw > 0 ? Math.floor(usefulLifeMonthsRaw) : null;
+      const purchaseDate =
+        typeof req.body?.purchaseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.purchaseDate.trim())
+          ? req.body.purchaseDate.trim()
+          : null;
+      const condition = normalizeChurchAssetCondition(req.body?.condition);
+      const status = normalizeChurchAssetStatus(req.body?.status, "ACTIVE");
+      const depreciationMethod = normalizeChurchAssetDepreciationMethod(req.body?.depreciationMethod);
+
+      if (!name) return res.status(400).json({ error: "Asset name is required." });
+      if (!Number.isFinite(unitCost) || unitCost < 0) return res.status(400).json({ error: "Asset unit value must be zero or more." });
+      if (salvageValue > unitCost * quantity) return res.status(400).json({ error: "Salvage value cannot exceed the total asset value." });
+
+      const row = await db.one(
+        `
+        insert into church_assets (
+          church_id, name, category, description, location, custodian_name, asset_tag, serial_number,
+          quantity, unit_cost, purchase_date, condition, status, useful_life_months, salvage_value,
+          depreciation_method, notes, created_by, updated_by
+        ) values (
+          $1,$2,nullif($3,''),nullif($4,''),nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,''),
+          $9,$10,$11,$12,$13,$14,$15,$16,nullif($17,''),$18,$18
+        )
+        returning
+          id, name, category, description, location, custodian_name as "custodianName", asset_tag as "assetTag",
+          serial_number as "serialNumber", quantity, unit_cost as "unitCost", (quantity * unit_cost)::numeric(14,2) as "bookValue",
+          purchase_date as "purchaseDate", condition, status, useful_life_months as "usefulLifeMonths",
+          salvage_value as "salvageValue", depreciation_method as "depreciationMethod", notes,
+          created_by as "createdBy", updated_by as "updatedBy", created_at as "createdAt", updated_at as "updatedAt"
+        `,
+        [
+          churchId,
+          name,
+          category,
+          description,
+          location,
+          custodianName,
+          assetTag,
+          serialNumber,
+          quantity,
+          unitCost,
+          purchaseDate,
+          condition,
+          status,
+          usefulLifeMonths,
+          salvageValue,
+          depreciationMethod,
+          notes,
+          req.user.id,
+        ]
+      );
+
+      await db.none(
+        `
+        insert into church_asset_audit_logs (
+          church_id, asset_id, action, actor_id, after_data
+        ) values (
+          $1,$2,'CREATE',$3,$4::jsonb
+        )
+        `,
+        [churchId, row.id, req.user.id, JSON.stringify(row)]
+      ).catch(() => null);
+
+      return res.status(201).json({
+        ok: true,
+        asset: {
+          ...row,
+          quantity: Number(row.quantity || 0),
+          unitCost: toCurrencyNumber(row.unitCost || 0),
+          bookValue: toCurrencyNumber(row.bookValue || 0),
+          salvageValue: toCurrencyNumber(row.salvageValue || 0),
+          usefulLifeMonths: row.usefulLifeMonths == null ? null : Number(row.usefulLifeMonths || 0),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "23505") return res.status(409).json({ error: "That asset tag is already used for this church." });
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church assets are not available yet. Run migrations and retry.", code: "CHURCH_ASSETS_NOT_READY" });
+      }
+      console.error("[admin/assets] create error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.patch(
+  "/admin/assets/:assetId",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const assetId = String(req.params?.assetId || "").trim();
+      if (!UUID_REGEX.test(assetId)) return res.status(400).json({ error: "Valid assetId is required." });
+
+      const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 180) : "";
+      const category = typeof req.body?.category === "string" ? req.body.category.trim().slice(0, 120) : "";
+      const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 1200) : "";
+      const location = typeof req.body?.location === "string" ? req.body.location.trim().slice(0, 180) : "";
+      const custodianName = typeof req.body?.custodianName === "string" ? req.body.custodianName.trim().slice(0, 180) : "";
+      const assetTag = typeof req.body?.assetTag === "string" ? req.body.assetTag.trim().slice(0, 120) : "";
+      const serialNumber = typeof req.body?.serialNumber === "string" ? req.body.serialNumber.trim().slice(0, 180) : "";
+      const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 1000) : "";
+      const quantity = Math.max(1, Math.min(100000, Math.floor(Number(req.body?.quantity || 1) || 1)));
+      const unitCost = toCurrencyNumber(req.body?.unitCost ?? req.body?.value ?? 0);
+      const salvageValue = toCurrencyNumber(req.body?.salvageValue || 0);
+      const usefulLifeMonthsRaw = Number(req.body?.usefulLifeMonths || 0);
+      const usefulLifeMonths = Number.isFinite(usefulLifeMonthsRaw) && usefulLifeMonthsRaw > 0 ? Math.floor(usefulLifeMonthsRaw) : null;
+      const purchaseDate =
+        typeof req.body?.purchaseDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.purchaseDate.trim())
+          ? req.body.purchaseDate.trim()
+          : null;
+      const condition = normalizeChurchAssetCondition(req.body?.condition);
+      const status = normalizeChurchAssetStatus(req.body?.status, "ACTIVE");
+      const depreciationMethod = normalizeChurchAssetDepreciationMethod(req.body?.depreciationMethod);
+
+      if (!name) return res.status(400).json({ error: "Asset name is required." });
+      if (!Number.isFinite(unitCost) || unitCost < 0) return res.status(400).json({ error: "Asset unit value must be zero or more." });
+      if (salvageValue > unitCost * quantity) return res.status(400).json({ error: "Salvage value cannot exceed the total asset value." });
+
+      const row = await db.tx(async (t) => {
+        const before = await t.oneOrNone(
+          `select * from church_assets where id = $1 and church_id = $2 for update`,
+          [assetId, churchId]
+        );
+        if (!before) return null;
+        const updated = await t.one(
+          `
+          update church_assets
+          set
+            name = $3,
+            category = nullif($4,''),
+            description = nullif($5,''),
+            location = nullif($6,''),
+            custodian_name = nullif($7,''),
+            asset_tag = nullif($8,''),
+            serial_number = nullif($9,''),
+            quantity = $10,
+            unit_cost = $11,
+            purchase_date = $12,
+            condition = $13,
+            status = $14,
+            useful_life_months = $15,
+            salvage_value = $16,
+            depreciation_method = $17,
+            notes = nullif($18,''),
+            updated_by = $19,
+            updated_at = now()
+          where id = $1
+            and church_id = $2
+          returning
+            id, name, category, description, location, custodian_name as "custodianName", asset_tag as "assetTag",
+            serial_number as "serialNumber", quantity, unit_cost as "unitCost", (quantity * unit_cost)::numeric(14,2) as "bookValue",
+            purchase_date as "purchaseDate", condition, status, useful_life_months as "usefulLifeMonths",
+            salvage_value as "salvageValue", depreciation_method as "depreciationMethod", notes,
+            retired_at as "retiredAt", retired_by as "retiredBy", retire_reason as "retireReason",
+            created_by as "createdBy", updated_by as "updatedBy", created_at as "createdAt", updated_at as "updatedAt"
+          `,
+          [
+            assetId,
+            churchId,
+            name,
+            category,
+            description,
+            location,
+            custodianName,
+            assetTag,
+            serialNumber,
+            quantity,
+            unitCost,
+            purchaseDate,
+            condition,
+            status,
+            usefulLifeMonths,
+            salvageValue,
+            depreciationMethod,
+            notes,
+            req.user.id,
+          ]
+        );
+        await t.none(
+          `
+          insert into church_asset_audit_logs (
+            church_id, asset_id, action, actor_id, before_data, after_data
+          ) values (
+            $1,$2,'UPDATE',$3,$4::jsonb,$5::jsonb
+          )
+          `,
+          [churchId, assetId, req.user.id, JSON.stringify(before), JSON.stringify(updated)]
+        ).catch(() => null);
+        return updated;
+      });
+
+      if (!row) return res.status(404).json({ error: "Asset not found." });
+      return res.json({
+        ok: true,
+        asset: {
+          ...row,
+          quantity: Number(row.quantity || 0),
+          unitCost: toCurrencyNumber(row.unitCost || 0),
+          bookValue: toCurrencyNumber(row.bookValue || 0),
+          salvageValue: toCurrencyNumber(row.salvageValue || 0),
+          usefulLifeMonths: row.usefulLifeMonths == null ? null : Number(row.usefulLifeMonths || 0),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "23505") return res.status(409).json({ error: "That asset tag is already used for this church." });
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church assets are not available yet. Run migrations and retry.", code: "CHURCH_ASSETS_NOT_READY" });
+      }
+      console.error("[admin/assets] update error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/assets/:assetId/retire",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const assetId = String(req.params?.assetId || "").trim();
+      if (!UUID_REGEX.test(assetId)) return res.status(400).json({ error: "Valid assetId is required." });
+      const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 1000) : "";
+      const status = normalizeChurchAssetStatus(req.body?.status, "RETIRED");
+      const retiredStatus = ["RETIRED", "DISPOSED", "LOST"].includes(status) ? status : "RETIRED";
+
+      const row = await db.tx(async (t) => {
+        const before = await t.oneOrNone(
+          `select * from church_assets where id = $1 and church_id = $2 for update`,
+          [assetId, churchId]
+        );
+        if (!before) return null;
+        const updated = await t.one(
+          `
+          update church_assets
+          set
+            status = $3,
+            retired_at = now(),
+            retired_by = $4,
+            retire_reason = nullif($5,''),
+            updated_by = $4,
+            updated_at = now()
+          where id = $1
+            and church_id = $2
+          returning
+            id, name, category, description, location, custodian_name as "custodianName", asset_tag as "assetTag",
+            serial_number as "serialNumber", quantity, unit_cost as "unitCost", (quantity * unit_cost)::numeric(14,2) as "bookValue",
+            purchase_date as "purchaseDate", condition, status, useful_life_months as "usefulLifeMonths",
+            salvage_value as "salvageValue", depreciation_method as "depreciationMethod", notes,
+            retired_at as "retiredAt", retired_by as "retiredBy", retire_reason as "retireReason",
+            created_by as "createdBy", updated_by as "updatedBy", created_at as "createdAt", updated_at as "updatedAt"
+          `,
+          [assetId, churchId, retiredStatus, req.user.id, reason]
+        );
+        await t.none(
+          `
+          insert into church_asset_audit_logs (
+            church_id, asset_id, action, actor_id, before_data, after_data, reason
+          ) values (
+            $1,$2,'RETIRE',$3,$4::jsonb,$5::jsonb,nullif($6,'')
+          )
+          `,
+          [churchId, assetId, req.user.id, JSON.stringify(before), JSON.stringify(updated), reason]
+        ).catch(() => null);
+        return updated;
+      });
+
+      if (!row) return res.status(404).json({ error: "Asset not found." });
+      return res.json({ ok: true, asset: { ...row, quantity: Number(row.quantity || 0), unitCost: toCurrencyNumber(row.unitCost || 0), bookValue: toCurrencyNumber(row.bookValue || 0) } });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church assets are not available yet. Run migrations and retry.", code: "CHURCH_ASSETS_NOT_READY" });
+      }
+      console.error("[admin/assets] retire error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/liabilities",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const limit = Math.min(Math.max(Number(req.query.limit || 100), 1), 1000);
+      const offset = Math.max(Number(req.query.offset || 0), 0);
+      const search = typeof req.query?.search === "string" ? req.query.search.trim() : "";
+      const includeSettled = toBoolean(req.query.includeSettled) === true;
+
+      const where = ["l.church_id = $1"];
+      const params = [churchId];
+      let idx = 2;
+      if (!includeSettled) {
+        where.push("l.status = any($2)");
+        params.push(CHURCH_LIABILITY_OPEN_STATUSES);
+        idx += 1;
+      }
+      if (search) {
+        params.push(`%${search}%`);
+        where.push(`(coalesce(l.name, '') ilike $${idx} or coalesce(l.category, '') ilike $${idx} or coalesce(l.creditor_name, '') ilike $${idx} or coalesce(l.reference, '') ilike $${idx})`);
+        idx += 1;
+      }
+
+      const countRow = await db.one(
+        `select count(*)::int as count from church_liabilities l where ${where.join(" and ")}`,
+        params
+      );
+
+      const summaryRow = await db.one(
+        `
+        select
+          count(*)::int as count,
+          count(*) filter (where status = any($2))::int as "openCount",
+          count(*) filter (where status = any($2) and due_date is not null and due_date < current_date)::int as "overdueCount",
+          coalesce(sum(outstanding_amount) filter (where status = any($2)),0)::numeric(14,2) as "outstandingTotal",
+          coalesce(sum(original_amount),0)::numeric(14,2) as "originalTotal"
+        from church_liabilities
+        where church_id = $1
+        `,
+        [churchId, CHURCH_LIABILITY_OPEN_STATUSES]
+      );
+
+      const rows = await db.manyOrNone(
+        `
+        select
+          l.id,
+          l.name,
+          l.category,
+          l.liability_type as "liabilityType",
+          l.creditor_name as "creditorName",
+          l.reference,
+          l.description,
+          l.original_amount as "originalAmount",
+          l.outstanding_amount as "outstandingAmount",
+          l.issue_date as "issueDate",
+          l.due_date as "dueDate",
+          l.status,
+          l.notes,
+          l.created_by as "createdBy",
+          l.updated_by as "updatedBy",
+          l.settled_at as "settledAt",
+          l.settled_by as "settledBy",
+          l.settle_reason as "settleReason",
+          l.created_at as "createdAt",
+          l.updated_at as "updatedAt"
+        from church_liabilities l
+        where ${where.join(" and ")}
+        order by
+          case
+            when l.status = any($${idx + 2}) and l.due_date is not null and l.due_date < current_date then 0
+            when l.status = 'OVERDUE' then 1
+            when l.status = 'PARTIAL' then 2
+            when l.status in ('OPEN','CURRENT') then 3
+            when l.status in ('PAID','SETTLED') then 4
+            else 5
+          end,
+          l.due_date nulls last,
+          lower(l.name),
+          l.created_at desc
+        limit $${idx} offset $${idx + 1}
+        `,
+        [...params, limit, offset, CHURCH_LIABILITY_OPEN_STATUSES]
+      );
+
+      return res.json({
+        liabilities: rows.map((row) => ({
+          ...row,
+          originalAmount: toCurrencyNumber(row.originalAmount || 0),
+          outstandingAmount: toCurrencyNumber(row.outstandingAmount || 0),
+          isOverdue:
+            CHURCH_LIABILITY_OPEN_STATUSES.includes(String(row.status || "").toUpperCase()) &&
+            row.dueDate &&
+            new Date(row.dueDate).toISOString().slice(0, 10) < new Date().toISOString().slice(0, 10),
+        })),
+        summary: {
+          count: Number(summaryRow.count || 0),
+          openCount: Number(summaryRow.openCount || 0),
+          overdueCount: Number(summaryRow.overdueCount || 0),
+          outstandingTotal: toCurrencyNumber(summaryRow.outstandingTotal || 0),
+          originalTotal: toCurrencyNumber(summaryRow.originalTotal || 0),
+        },
+        meta: { limit, offset, count: Number(countRow.count || 0), returned: rows.length },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church liabilities are not available yet. Run migrations and retry.", code: "CHURCH_LIABILITIES_NOT_READY" });
+      }
+      console.error("[admin/liabilities] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/liabilities",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 180) : "";
+      const category = typeof req.body?.category === "string" ? req.body.category.trim().slice(0, 120) : "";
+      const creditorName = typeof req.body?.creditorName === "string" ? req.body.creditorName.trim().slice(0, 180) : "";
+      const reference = typeof req.body?.reference === "string" ? req.body.reference.trim().slice(0, 160) : "";
+      const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 1200) : "";
+      const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 1000) : "";
+      const originalAmount = toCurrencyNumber(req.body?.originalAmount ?? req.body?.amount ?? 0);
+      const outstandingAmount = toCurrencyNumber(req.body?.outstandingAmount ?? req.body?.amount ?? originalAmount);
+      const issueDate =
+        typeof req.body?.issueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.issueDate.trim())
+          ? req.body.issueDate.trim()
+          : null;
+      const dueDate =
+        typeof req.body?.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.dueDate.trim())
+          ? req.body.dueDate.trim()
+          : null;
+      const liabilityType = normalizeChurchLiabilityType(req.body?.liabilityType ?? req.body?.type);
+      const status = normalizeChurchLiabilityStatus(req.body?.status, outstandingAmount > 0 ? "OPEN" : "SETTLED");
+
+      if (!name) return res.status(400).json({ error: "Liability name is required." });
+      if (!Number.isFinite(originalAmount) || originalAmount < 0) return res.status(400).json({ error: "Original amount must be zero or more." });
+      if (!Number.isFinite(outstandingAmount) || outstandingAmount < 0) return res.status(400).json({ error: "Outstanding amount must be zero or more." });
+      if (outstandingAmount > originalAmount && originalAmount > 0) return res.status(400).json({ error: "Outstanding amount cannot exceed the original amount." });
+
+      const row = await db.one(
+        `
+        insert into church_liabilities (
+          church_id, name, category, liability_type, creditor_name, reference, description,
+          original_amount, outstanding_amount, issue_date, due_date, status, notes, created_by, updated_by,
+          settled_at, settled_by
+        ) values (
+          $1,$2,nullif($3,''),$4,nullif($5,''),nullif($6,''),nullif($7,''),
+          $8,$9,$10,$11,$12,nullif($13,''),$14,$14,
+          case when $12 in ('PAID','SETTLED','WRITTEN_OFF') then now() else null end,
+          case when $12 in ('PAID','SETTLED','WRITTEN_OFF') then $14 else null end
+        )
+        returning
+          id, name, category, liability_type as "liabilityType", creditor_name as "creditorName", reference,
+          description, original_amount as "originalAmount", outstanding_amount as "outstandingAmount",
+          issue_date as "issueDate", due_date as "dueDate", status, notes,
+          created_by as "createdBy", updated_by as "updatedBy", settled_at as "settledAt", settled_by as "settledBy",
+          settle_reason as "settleReason", created_at as "createdAt", updated_at as "updatedAt"
+        `,
+        [
+          churchId,
+          name,
+          category,
+          liabilityType,
+          creditorName,
+          reference,
+          description,
+          originalAmount,
+          status === "PAID" || status === "SETTLED" || status === "WRITTEN_OFF" ? 0 : outstandingAmount,
+          issueDate,
+          dueDate,
+          status,
+          notes,
+          req.user.id,
+        ]
+      );
+
+      await db.none(
+        `
+        insert into church_liability_audit_logs (
+          church_id, liability_id, action, actor_id, after_data
+        ) values (
+          $1,$2,'CREATE',$3,$4::jsonb
+        )
+        `,
+        [churchId, row.id, req.user.id, JSON.stringify(row)]
+      ).catch(() => null);
+
+      return res.status(201).json({
+        ok: true,
+        liability: {
+          ...row,
+          originalAmount: toCurrencyNumber(row.originalAmount || 0),
+          outstandingAmount: toCurrencyNumber(row.outstandingAmount || 0),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church liabilities are not available yet. Run migrations and retry.", code: "CHURCH_LIABILITIES_NOT_READY" });
+      }
+      console.error("[admin/liabilities] create error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.patch(
+  "/admin/liabilities/:liabilityId",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const liabilityId = String(req.params?.liabilityId || "").trim();
+      if (!UUID_REGEX.test(liabilityId)) return res.status(400).json({ error: "Valid liabilityId is required." });
+
+      const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 180) : "";
+      const category = typeof req.body?.category === "string" ? req.body.category.trim().slice(0, 120) : "";
+      const creditorName = typeof req.body?.creditorName === "string" ? req.body.creditorName.trim().slice(0, 180) : "";
+      const reference = typeof req.body?.reference === "string" ? req.body.reference.trim().slice(0, 160) : "";
+      const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 1200) : "";
+      const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 1000) : "";
+      const originalAmount = toCurrencyNumber(req.body?.originalAmount ?? req.body?.amount ?? 0);
+      const outstandingAmount = toCurrencyNumber(req.body?.outstandingAmount ?? req.body?.amount ?? originalAmount);
+      const issueDate =
+        typeof req.body?.issueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.issueDate.trim())
+          ? req.body.issueDate.trim()
+          : null;
+      const dueDate =
+        typeof req.body?.dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.dueDate.trim())
+          ? req.body.dueDate.trim()
+          : null;
+      const liabilityType = normalizeChurchLiabilityType(req.body?.liabilityType ?? req.body?.type);
+      const status = normalizeChurchLiabilityStatus(req.body?.status, outstandingAmount > 0 ? "OPEN" : "SETTLED");
+      const closed = ["PAID", "SETTLED", "WRITTEN_OFF"].includes(status);
+
+      if (!name) return res.status(400).json({ error: "Liability name is required." });
+      if (!Number.isFinite(originalAmount) || originalAmount < 0) return res.status(400).json({ error: "Original amount must be zero or more." });
+      if (!Number.isFinite(outstandingAmount) || outstandingAmount < 0) return res.status(400).json({ error: "Outstanding amount must be zero or more." });
+      if (outstandingAmount > originalAmount && originalAmount > 0) return res.status(400).json({ error: "Outstanding amount cannot exceed the original amount." });
+
+      const row = await db.tx(async (t) => {
+        const before = await t.oneOrNone(
+          `select * from church_liabilities where id = $1 and church_id = $2 for update`,
+          [liabilityId, churchId]
+        );
+        if (!before) return null;
+        const updated = await t.one(
+          `
+          update church_liabilities
+          set
+            name = $3,
+            category = nullif($4,''),
+            liability_type = $5,
+            creditor_name = nullif($6,''),
+            reference = nullif($7,''),
+            description = nullif($8,''),
+            original_amount = $9,
+            outstanding_amount = case when $14 then 0 else $10 end,
+            issue_date = $11,
+            due_date = $12,
+            status = $13,
+            notes = nullif($15,''),
+            settled_at = case when $14 then coalesce(settled_at, now()) else null end,
+            settled_by = case when $14 then coalesce(settled_by, $16) else null end,
+            updated_by = $16,
+            updated_at = now()
+          where id = $1
+            and church_id = $2
+          returning
+            id, name, category, liability_type as "liabilityType", creditor_name as "creditorName", reference,
+            description, original_amount as "originalAmount", outstanding_amount as "outstandingAmount",
+            issue_date as "issueDate", due_date as "dueDate", status, notes,
+            created_by as "createdBy", updated_by as "updatedBy", settled_at as "settledAt", settled_by as "settledBy",
+            settle_reason as "settleReason", created_at as "createdAt", updated_at as "updatedAt"
+          `,
+          [
+            liabilityId,
+            churchId,
+            name,
+            category,
+            liabilityType,
+            creditorName,
+            reference,
+            description,
+            originalAmount,
+            outstandingAmount,
+            issueDate,
+            dueDate,
+            status,
+            closed,
+            notes,
+            req.user.id,
+          ]
+        );
+        await t.none(
+          `
+          insert into church_liability_audit_logs (
+            church_id, liability_id, action, actor_id, before_data, after_data
+          ) values (
+            $1,$2,'UPDATE',$3,$4::jsonb,$5::jsonb
+          )
+          `,
+          [churchId, liabilityId, req.user.id, JSON.stringify(before), JSON.stringify(updated)]
+        ).catch(() => null);
+        return updated;
+      });
+
+      if (!row) return res.status(404).json({ error: "Liability not found." });
+      return res.json({
+        ok: true,
+        liability: {
+          ...row,
+          originalAmount: toCurrencyNumber(row.originalAmount || 0),
+          outstandingAmount: toCurrencyNumber(row.outstandingAmount || 0),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church liabilities are not available yet. Run migrations and retry.", code: "CHURCH_LIABILITIES_NOT_READY" });
+      }
+      console.error("[admin/liabilities] update error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/liabilities/:liabilityId/settle",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const liabilityId = String(req.params?.liabilityId || "").trim();
+      if (!UUID_REGEX.test(liabilityId)) return res.status(400).json({ error: "Valid liabilityId is required." });
+      const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 1000) : "";
+      const status = normalizeChurchLiabilityStatus(req.body?.status, "SETTLED");
+      const settledStatus = status === "WRITTEN_OFF" ? "WRITTEN_OFF" : status === "PAID" ? "PAID" : "SETTLED";
+      const action = settledStatus === "WRITTEN_OFF" ? "WRITE_OFF" : "SETTLE";
+
+      const row = await db.tx(async (t) => {
+        const before = await t.oneOrNone(
+          `select * from church_liabilities where id = $1 and church_id = $2 for update`,
+          [liabilityId, churchId]
+        );
+        if (!before) return null;
+        const updated = await t.one(
+          `
+          update church_liabilities
+          set
+            status = $3,
+            outstanding_amount = 0,
+            settled_at = now(),
+            settled_by = $4,
+            settle_reason = nullif($5,''),
+            updated_by = $4,
+            updated_at = now()
+          where id = $1
+            and church_id = $2
+          returning
+            id, name, category, liability_type as "liabilityType", creditor_name as "creditorName", reference,
+            description, original_amount as "originalAmount", outstanding_amount as "outstandingAmount",
+            issue_date as "issueDate", due_date as "dueDate", status, notes,
+            created_by as "createdBy", updated_by as "updatedBy", settled_at as "settledAt", settled_by as "settledBy",
+            settle_reason as "settleReason", created_at as "createdAt", updated_at as "updatedAt"
+          `,
+          [liabilityId, churchId, settledStatus, req.user.id, reason]
+        );
+        await t.none(
+          `
+          insert into church_liability_audit_logs (
+            church_id, liability_id, action, actor_id, before_data, after_data, reason
+          ) values (
+            $1,$2,$3,$4,$5::jsonb,$6::jsonb,nullif($7,'')
+          )
+          `,
+          [churchId, liabilityId, action, req.user.id, JSON.stringify(before), JSON.stringify(updated), reason]
+        ).catch(() => null);
+        return updated;
+      });
+
+      if (!row) return res.status(404).json({ error: "Liability not found." });
+      return res.json({
+        ok: true,
+        liability: {
+          ...row,
+          originalAmount: toCurrencyNumber(row.originalAmount || 0),
+          outstandingAmount: toCurrencyNumber(row.outstandingAmount || 0),
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Church liabilities are not available yet. Run migrations and retry.", code: "CHURCH_LIABILITIES_NOT_READY" });
+      }
+      console.error("[admin/liabilities] settle error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
   "/admin/expenses",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
@@ -42567,6 +46418,1442 @@ router.patch(
 );
 
 router.get(
+  "/admin/reports/accounting-workbook",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const fromIso = (typeof req.query?.from === "string" && req.query.from.trim()) ? req.query.from.trim() : startOfUtcMonthIsoDate();
+      const toIso = (typeof req.query?.to === "string" && req.query.to.trim()) ? req.query.to.trim() : todayUtcIsoDate();
+      const isIsoDate = (value) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
+        const date = new Date(`${value}T00:00:00.000Z`);
+        return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+      };
+      if (!isIsoDate(fromIso) || !isIsoDate(toIso)) {
+        return res.status(400).json({ error: "from and to must be valid YYYY-MM-DD dates." });
+      }
+      if (fromIso > toIso) {
+        return res.status(400).json({ error: "from must be on or before to." });
+      }
+      const fundId = req.query?.fundId ? String(req.query.fundId).trim() : null;
+      if (fundId && !UUID_REGEX.test(fundId)) {
+        return res.status(400).json({ error: "Valid fund id is required." });
+      }
+      const isCsvExport = String(req.query?.format || "").trim().toLowerCase() === "csv";
+      const defaultLimit = isCsvExport ? 50000 : 5000;
+      const rawLimit = req.query?.limit;
+      const requestedLimit =
+        rawLimit === undefined || rawLimit === null || String(rawLimit).trim() === ""
+          ? defaultLimit
+          : Number(rawLimit);
+      const maxRows = Math.min(
+        Math.max(Number.isFinite(requestedLimit) ? requestedLimit : defaultLimit, 1),
+        isCsvExport ? 50000 : 10000
+      );
+      const warnings = [];
+      const cappedSections = [];
+      const generatedAt = new Date().toISOString();
+      const reportKey = "accounting-workbook";
+      const exportVersion = "accounting-workbook.v2";
+      const warnIfCapped = (label, rows) => {
+        if (Array.isArray(rows) && rows.length >= maxRows) {
+          cappedSections.push(label);
+          warnings.push(`${label} reached the ${maxRows} row limit. Export a narrower period before relying on closing balances.`);
+        }
+      };
+      const safeMany = async (label, fallback, fn) => {
+        try {
+          return await fn();
+        } catch (err) {
+          if (err?.code === "42P01" || err?.code === "42703") {
+            warnings.push(`${label} is not available yet.`);
+            return fallback;
+          }
+          throw err;
+        }
+      };
+      const safeOne = async (label, fallback, fn) => {
+        const rows = await safeMany(label, [fallback], async () => {
+          const row = await fn();
+          return [row || fallback];
+        });
+        return rows[0] || fallback;
+      };
+      const money = (value) => toCurrencyNumber(Number(value || 0));
+      const dateKey = (value) => {
+        if (!value) return "";
+        if (value instanceof Date) return value.toISOString().slice(0, 10);
+        return String(value).slice(0, 10);
+      };
+      const accountType = (code) => {
+        if (String(code || "") === "4200") return "Contra income";
+        const first = String(code || "").charAt(0);
+        if (first === "1") return "Asset";
+        if (first === "2") return "Liability";
+        if (first === "3") return "Fund balance";
+        if (first === "4") return "Income";
+        if (first === "5" || first === "6") return "Expense";
+        return "Control";
+      };
+      const refundAtSql = `(case
+        when coalesce(${TX_REFUND_JSON_SQL}->>'processedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'processedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'refundedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'refundedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'completedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'completedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'statusUpdatedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'statusUpdatedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'requestedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'requestedAt')::timestamptz
+        else coalesce(t.updated_at, t.created_at)
+      end)`;
+      const refundAmountSql = `(case
+        when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$' then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(14,2)
+        else coalesce(t.amount_gross, t.amount)
+      end)`;
+      const refundFundAmountSql = `(case
+        when coalesce(t.amount_gross, t.amount, 0) > 0
+          then (${refundAmountSql}) * coalesce(t.church_net_amount, t.amount, 0) / nullif(coalesce(t.amount_gross, t.amount), 0)
+        else ${refundAmountSql}
+      end)`;
+      const givingBankPostedSql = `(
+        lower(coalesce(t.provider, '')) in ('manual','cash')
+        or t.statement_import_row_id is not null
+        or ${PI_SOURCE_UPPER_SQL} in ('ADMIN_MANUAL','ADMIN_STATEMENT_IMPORT','CASH','CASH_GIVING','MANUAL','EXTERNAL_GIVE','STATEMENT_IMPORT')
+      )`;
+
+      const churchProfile = await safeOne("Church profile", { id: churchId, name: "Church", joinCode: "" }, () => db.oneOrNone(
+        `select id, name, join_code as "joinCode" from churches where id = $1`,
+        [churchId]
+      ));
+
+      const givingRows = await safeMany("Giving ledger", [], () => db.manyOrNone(
+        `
+        select
+          t.id,
+          ${TX_EFFECTIVE_DATE_SQL} as "entryDate",
+          ${TX_EFFECTIVE_AT_SQL} as "entryAt",
+          t.reference,
+          t.amount::numeric(14,2) as "grossGiving",
+          coalesce(t.platform_fee_amount,0)::numeric(14,2) as "platformFee",
+          coalesce(t.payfast_fee_amount,0)::numeric(14,2) as "providerFee",
+          coalesce(t.church_net_amount, t.amount)::numeric(14,2) as "netToChurch",
+          coalesce(t.provider, '') as provider,
+          ${PI_SOURCE_UPPER_SQL} as "paymentSource",
+          case when ${givingBankPostedSql} then true else false end as "postedToBank",
+          ${TX_STATUS_EXPR} as status,
+          coalesce(t.reconciliation_status, 'UNCLEARED') as "reconciliationStatus",
+          t.statement_import_row_id as "statementImportRowId",
+          f.id as "fundId",
+          ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+          ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
+          coalesce(pi.payer_name, pi.member_name, t.payer_name, 'Anonymous donor') as "payerName"
+        from transactions t
+        join funds f on f.id = t.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where t.church_id = $1
+          and upper(${TX_BASE_STATUS_EXPR}) = any($4)
+          and ${TX_EFFECTIVE_DATE_SQL} >= $2::date
+          and ${TX_EFFECTIVE_DATE_SQL} <= $3::date
+          and ($5::uuid is null or f.id = $5::uuid)
+        order by ${TX_EFFECTIVE_DATE_SQL} asc, ${TX_EFFECTIVE_AT_SQL} asc, t.created_at asc
+        limit $6
+        `,
+        [churchId, fromIso, toIso, STATEMENT_DEFAULT_STATUSES, fundId, maxRows]
+      ));
+      warnIfCapped("Giving ledger", givingRows);
+
+      const refundRows = await safeMany("Refund ledger", [], () => db.manyOrNone(
+        `
+        select
+          t.id,
+          ${refundAtSql} as "entryAt",
+          (${refundAtSql})::date as "entryDate",
+          t.reference,
+          ${refundAmountSql} as "refundAmount",
+          coalesce(${TX_REFUND_JSON_SQL}->>'refundReference', ${TX_REFUND_JSON_SQL}->>'refundId', '') as "refundReference",
+          coalesce(${TX_REFUND_JSON_SQL}->>'reason', ${TX_REFUND_JSON_SQL}->>'status', 'Refund') as reason,
+          f.id as "fundId",
+          ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+          ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
+          coalesce(pi.payer_name, pi.member_name, t.payer_name, 'Anonymous donor') as "payerName"
+        from transactions t
+        join funds f on f.id = t.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where t.church_id = $1
+          and ${TX_REFUND_JSON_SQL} ? 'requestedAt'
+          and lower(coalesce(${TX_REFUND_JSON_SQL}->>'ok', 'true')) <> 'false'
+          and upper(coalesce(${TX_REFUND_JSON_SQL}->>'status', '')) in ('SUCCESS','SUCCESSFUL','PROCESSED','COMPLETED','COMPLETE','REFUNDED')
+          and (${refundAtSql})::date >= $2::date
+          and (${refundAtSql})::date <= $3::date
+          and ($4::uuid is null or f.id = $4::uuid)
+        order by (${refundAtSql})::date asc, ${refundAtSql} asc
+        limit $5
+        `,
+        [churchId, fromIso, toIso, fundId, maxRows]
+      ));
+      warnIfCapped("Refund ledger", refundRows);
+
+      const otherIncomeRows = fundId ? [] : await safeMany("Other income ledger", [], () => db.manyOrNone(
+        `
+        select
+          i.id,
+          i.income_date as "entryDate",
+          i.created_at as "entryAt",
+          i.reference,
+          i.amount::numeric(14,2) as amount,
+          coalesce(nullif(trim(i.category), ''), 'Other income') as category,
+          coalesce(nullif(trim(i.payer), ''), 'Other income') as payer,
+          coalesce(nullif(trim(i.source), ''), 'MANUAL') as source,
+          i.description,
+          coalesce(sir.import_status, 'UNCLEARED') as "reconciliationStatus",
+          sir.id as "statementImportRowId"
+        from church_income i
+        left join statement_import_rows sir on sir.posted_income_id = i.id
+        where i.church_id = $1
+          and i.income_date >= $2::date
+          and i.income_date <= $3::date
+        order by i.income_date asc, i.created_at asc
+        limit $4
+        `,
+        [churchId, fromIso, toIso, maxRows]
+      ));
+      warnIfCapped("Other income ledger", otherIncomeRows);
+      if (fundId) warnings.push("Other income has no fund allocation yet, so it is excluded while a fund filter is active.");
+
+      const expenseRows = await safeMany("Expense ledger", [], () => db.manyOrNone(
+        `
+        select
+          e.id,
+          e.expense_date as "entryDate",
+          e.created_at as "entryAt",
+          e.reference,
+          e.amount::numeric(14,2) as amount,
+          coalesce(nullif(trim(e.category), ''), 'Uncategorised') as category,
+          coalesce(nullif(trim(e.payee), ''), 'Expense') as payee,
+          coalesce(nullif(trim(e.source), ''), 'MANUAL') as source,
+          e.description,
+          coalesce(e.status, 'ACTIVE') as status,
+          coalesce(e.reconciliation_status, 'UNCLEARED') as "reconciliationStatus",
+          sir.id as "statementImportRowId",
+          sir.fund_id as "fundId",
+          coalesce(f.name, sir.fund_name) as "fundName"
+        from church_expenses e
+        left join lateral (
+          select sir_inner.*
+          from statement_import_rows sir_inner
+          where sir_inner.church_id = e.church_id
+            and (sir_inner.id = e.statement_import_row_id or sir_inner.posted_expense_id = e.id)
+          order by
+            case when sir_inner.id = e.statement_import_row_id then 0 else 1 end,
+            sir_inner.updated_at desc
+          limit 1
+        ) sir on true
+        left join funds f on f.id = sir.fund_id
+        where e.church_id = $1
+          and e.expense_date >= $2::date
+          and e.expense_date <= $3::date
+          and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
+          and ($4::uuid is null or sir.fund_id = $4::uuid)
+        order by e.expense_date asc, e.created_at asc
+        limit $5
+        `,
+        [churchId, fromIso, toIso, fundId, maxRows]
+      ));
+      warnIfCapped("Expense ledger", expenseRows);
+
+      const payoutRows = fundId ? [] : await safeMany("Payout ledger", [], () => db.manyOrNone(
+        `
+        select
+          p.id,
+          coalesce(p.settlement_date, p.settled_at::date, p.created_at::date) as "entryDate",
+          coalesce(p.settled_at, p.initiated_at, p.created_at) as "entryAt",
+          p.paystack_transfer_code as reference,
+          coalesce(p.net_to_church_amount, p.amount_zar, 0)::numeric(14,2) as amount,
+          p.bank_name as "bankName",
+          p.bank_account_last4 as "bankAccountLast4",
+          p.recipient_name as "recipientName"
+        from church_payouts p
+        where p.church_id = $1
+          and p.status = 'SUCCESS'
+          and coalesce(p.settlement_date, p.settled_at::date, p.created_at::date) >= $2::date
+          and coalesce(p.settlement_date, p.settled_at::date, p.created_at::date) <= $3::date
+        order by coalesce(p.settlement_date, p.settled_at::date, p.created_at::date) asc, coalesce(p.settled_at, p.initiated_at, p.created_at) asc
+        limit $4
+        `,
+        [churchId, fromIso, toIso, maxRows]
+      ));
+      warnIfCapped("Payout ledger", payoutRows);
+
+      const openingGiving = await safeOne("Opening giving", { net: 0, bankNet: 0, fees: 0, gross: 0, count: 0 }, () => db.one(
+        `
+        select
+          coalesce(sum(t.amount),0)::numeric(14,2) as gross,
+          coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(14,2) as net,
+          coalesce(sum(case when ${givingBankPostedSql} then coalesce(t.church_net_amount, t.amount) else 0 end),0)::numeric(14,2) as "bankNet",
+          coalesce(sum(coalesce(t.platform_fee_amount,0) + coalesce(t.payfast_fee_amount,0)),0)::numeric(14,2) as fees,
+          count(*)::int as count
+        from transactions t
+        join funds f on f.id = t.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where t.church_id = $1
+          and upper(${TX_BASE_STATUS_EXPR}) = any($3)
+          and ${TX_EFFECTIVE_DATE_SQL} < $2::date
+          and ($4::uuid is null or f.id = $4::uuid)
+        `,
+        [churchId, fromIso, STATEMENT_DEFAULT_STATUSES, fundId]
+      ));
+
+      const openingIncome = fundId ? { amount: 0, count: 0 } : await safeOne("Opening other income", { amount: 0, count: 0 }, () => db.one(
+        `
+        select coalesce(sum(i.amount),0)::numeric(14,2) as amount, count(*)::int as count
+        from church_income i
+        where i.church_id = $1 and i.income_date < $2::date
+        `,
+        [churchId, fromIso]
+      ));
+
+      const openingExpenses = await safeOne("Opening expenses", { amount: 0, count: 0 }, () => db.one(
+        `
+        select coalesce(sum(e.amount),0)::numeric(14,2) as amount, count(*)::int as count
+        from church_expenses e
+        left join lateral (
+          select sir_inner.*
+          from statement_import_rows sir_inner
+          where sir_inner.church_id = e.church_id
+            and (sir_inner.id = e.statement_import_row_id or sir_inner.posted_expense_id = e.id)
+          order by
+            case when sir_inner.id = e.statement_import_row_id then 0 else 1 end,
+            sir_inner.updated_at desc
+          limit 1
+        ) sir on true
+        where e.church_id = $1
+          and e.expense_date < $2::date
+          and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
+          and ($3::uuid is null or sir.fund_id = $3::uuid)
+        `,
+        [churchId, fromIso, fundId]
+      ));
+
+      const openingPayouts = fundId ? { amount: 0, count: 0 } : await safeOne("Opening payouts", { amount: 0, count: 0 }, () => db.one(
+        `
+        select coalesce(sum(coalesce(p.net_to_church_amount, p.amount_zar, 0)),0)::numeric(14,2) as amount, count(*)::int as count
+        from church_payouts p
+        where p.church_id = $1
+          and p.status = 'SUCCESS'
+          and coalesce(p.settlement_date, p.settled_at::date, p.created_at::date) < $2::date
+        `,
+        [churchId, fromIso]
+      ));
+
+      const latestStatementBalance = fundId ? null : await safeOne("Statement balance", null, () => db.oneOrNone(
+        `
+        select
+          statement_date as "statementDate",
+          statement_balance::numeric(14,2) as "statementBalance",
+          books_balance::numeric(14,2) as "booksBalance",
+          variance::numeric(14,2) as variance
+        from statement_import_rows
+        where church_id = $1
+          and statement_date <= $2::date
+          and statement_balance is not null
+        order by statement_date desc, updated_at desc
+        limit 1
+        `,
+        [churchId, toIso]
+      ));
+
+      const reconciliationRows = fundId ? [] : await safeMany("Statement reconciliation", [], () => db.manyOrNone(
+        `
+        select
+          upper(coalesce(import_status, 'SKIPPED')) as status,
+          count(*)::int as count,
+          coalesce(sum(income_amount),0)::numeric(14,2) as "moneyIn",
+          coalesce(sum(expense_amount),0)::numeric(14,2) as "moneyOut"
+        from statement_import_rows
+        where church_id = $1
+          and statement_date >= $2::date
+          and statement_date <= $3::date
+        group by 1
+        order by count desc, status asc
+        `,
+        [churchId, fromIso, toIso]
+      ));
+
+      const fundBalances = await safeMany("Fund balances", [], () => db.manyOrNone(
+        `
+        with giving as (
+          select
+            f.id as fund_id,
+            coalesce(sum(coalesce(t.church_net_amount, t.amount)) filter (where ${TX_EFFECTIVE_DATE_SQL} < $2::date),0)::numeric(14,2) as opening_income,
+            coalesce(sum(coalesce(t.church_net_amount, t.amount)) filter (where ${TX_EFFECTIVE_DATE_SQL} >= $2::date and ${TX_EFFECTIVE_DATE_SQL} <= $3::date),0)::numeric(14,2) as period_income,
+            count(*) filter (where ${TX_EFFECTIVE_DATE_SQL} >= $2::date and ${TX_EFFECTIVE_DATE_SQL} <= $3::date)::int as period_count
+          from transactions t
+          join funds f on f.id = t.fund_id
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1
+            and upper(${TX_BASE_STATUS_EXPR}) = any($4)
+            and ${TX_EFFECTIVE_DATE_SQL} <= $3::date
+            and ($5::uuid is null or f.id = $5::uuid)
+          group by f.id
+        ),
+        expenses as (
+          select
+            sir.fund_id,
+            coalesce(sum(e.amount) filter (where e.expense_date < $2::date),0)::numeric(14,2) as opening_expenses,
+            coalesce(sum(e.amount) filter (where e.expense_date >= $2::date and e.expense_date <= $3::date),0)::numeric(14,2) as period_expenses,
+            count(*) filter (where e.expense_date >= $2::date and e.expense_date <= $3::date)::int as expense_count
+          from church_expenses e
+          join lateral (
+            select sir_inner.*
+            from statement_import_rows sir_inner
+            where sir_inner.church_id = e.church_id
+              and (sir_inner.id = e.statement_import_row_id or sir_inner.posted_expense_id = e.id)
+            order by
+              case when sir_inner.id = e.statement_import_row_id then 0 else 1 end,
+              sir_inner.updated_at desc
+            limit 1
+          ) sir on true
+          where e.church_id = $1
+            and e.expense_date <= $3::date
+            and sir.fund_id is not null
+            and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
+            and ($5::uuid is null or sir.fund_id = $5::uuid)
+          group by sir.fund_id
+        ),
+        refunds as (
+          select
+            f.id as fund_id,
+            coalesce(sum(${refundFundAmountSql}) filter (where (${refundAtSql})::date < $2::date),0)::numeric(14,2) as opening_refunds,
+            coalesce(sum(${refundFundAmountSql}) filter (where (${refundAtSql})::date >= $2::date and (${refundAtSql})::date <= $3::date),0)::numeric(14,2) as period_refunds,
+            count(*) filter (where (${refundAtSql})::date >= $2::date and (${refundAtSql})::date <= $3::date)::int as refund_count
+          from transactions t
+          join funds f on f.id = t.fund_id
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1
+            and ${TX_REFUND_JSON_SQL} ? 'requestedAt'
+            and lower(coalesce(${TX_REFUND_JSON_SQL}->>'ok', 'true')) <> 'false'
+            and upper(coalesce(${TX_REFUND_JSON_SQL}->>'status', '')) in ('SUCCESS','SUCCESSFUL','PROCESSED','COMPLETED','COMPLETE','REFUNDED')
+            and (${refundAtSql})::date <= $3::date
+            and ($5::uuid is null or f.id = $5::uuid)
+          group by f.id
+        )
+        select
+          f.id as "fundId",
+          f.code as "fundCode",
+          f.name as "fundName",
+          (coalesce(g.opening_income,0) - coalesce(r.opening_refunds,0) - coalesce(e.opening_expenses,0))::numeric(14,2) as opening,
+          coalesce(g.period_income,0)::numeric(14,2) as income,
+          (coalesce(e.period_expenses,0) + coalesce(r.period_refunds,0))::numeric(14,2) as expenses,
+          (coalesce(g.opening_income,0) - coalesce(r.opening_refunds,0) - coalesce(e.opening_expenses,0) + coalesce(g.period_income,0) - coalesce(r.period_refunds,0) - coalesce(e.period_expenses,0))::numeric(14,2) as closing,
+          coalesce(g.period_count,0)::int as "givingCount",
+          (coalesce(e.expense_count,0) + coalesce(r.refund_count,0))::int as "expenseCount"
+        from funds f
+        left join giving g on g.fund_id = f.id
+        left join expenses e on e.fund_id = f.id
+        left join refunds r on r.fund_id = f.id
+        where f.church_id = $1
+          and ($5::uuid is null or f.id = $5::uuid)
+          and (coalesce(g.opening_income,0) <> 0 or coalesce(e.opening_expenses,0) <> 0 or coalesce(r.opening_refunds,0) <> 0 or coalesce(g.period_income,0) <> 0 or coalesce(e.period_expenses,0) <> 0 or coalesce(r.period_refunds,0) <> 0)
+        order by closing desc, income desc, f.name asc
+        limit 50
+        `,
+        [churchId, fromIso, toIso, STATEMENT_DEFAULT_STATUSES, fundId]
+      ));
+      if (fundBalances.length >= 50) {
+        warnings.push("Fund balances reached the 50 row display limit. Use the CSV export or a fund filter before relying on every fund balance.");
+      }
+
+      const ledgerLines = [];
+      const cashbookRows = [];
+      const addCashbookRow = ({ entryDate, sourceType, reference = "", description = "", moneyIn = 0, moneyOut = 0, accountName = "", fundName = "", cleared = false }) => {
+        cashbookRows.push({
+          entryDate: dateKey(entryDate),
+          sourceType,
+          reference,
+          description,
+          moneyIn: money(moneyIn),
+          moneyOut: money(moneyOut),
+          accountName,
+          fundName,
+          cleared: !!cleared,
+        });
+      };
+      const addLine = ({ journalId, entryDate, sourceType, sourceId, reference, accountCode, accountName, debit = 0, credit = 0, memo = "", fundName = "", cleared = false }) => {
+        const debitAmount = money(debit);
+        const creditAmount = money(credit);
+        if (!debitAmount && !creditAmount) return;
+        ledgerLines.push({
+          journalId,
+          entryDate: dateKey(entryDate),
+          sourceType,
+          sourceId,
+          reference: reference || "",
+          accountCode,
+          accountName,
+          accountType: accountType(accountCode),
+          debit: debitAmount,
+          credit: creditAmount,
+          memo,
+          fundName: fundName || "",
+          cleared: !!cleared,
+        });
+      };
+
+      const isCleared = (row) => ["CLEARED", "POSTED"].includes(String(row.reconciliationStatus || "").toUpperCase()) || !!row.statementImportRowId;
+      for (const row of givingRows) {
+        const gross = money(row.grossGiving);
+        const net = money(row.netToChurch);
+        const fees = money(Number(row.platformFee || 0) + Number(row.providerFee || 0));
+        const journalId = `GIVING-${row.id}`;
+        const cleared = isCleared(row);
+        const postedToBank = row.postedToBank === true || String(row.postedToBank || "").toLowerCase() === "true";
+        const settlementAccountCode = postedToBank ? "1000" : "1100";
+        const settlementAccountName = postedToBank ? "Church bank account" : "Paystack clearing";
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "GIVING", sourceId: row.id, reference: row.reference, accountCode: settlementAccountCode, accountName: settlementAccountName, debit: net, memo: row.payerName, fundName: row.fundName, cleared });
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "GIVING", sourceId: row.id, reference: row.reference, accountCode: "6100", accountName: "Payment provider fees", debit: fees, memo: row.payerName, fundName: row.fundName, cleared });
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "GIVING", sourceId: row.id, reference: row.reference, accountCode: "4000", accountName: `Giving income${row.fundName ? ` - ${row.fundName}` : ""}`, credit: gross, memo: row.payerName, fundName: row.fundName, cleared });
+        const variance = money(gross - net - fees);
+        if (variance > 0) addLine({ journalId, entryDate: row.entryDate, sourceType: "GIVING", sourceId: row.id, reference: row.reference, accountCode: "9999", accountName: "Suspense / fee variance", debit: variance, memo: "Fees do not tie to net movement", fundName: row.fundName, cleared });
+        if (variance < 0) addLine({ journalId, entryDate: row.entryDate, sourceType: "GIVING", sourceId: row.id, reference: row.reference, accountCode: "9999", accountName: "Suspense / fee variance", credit: Math.abs(variance), memo: "Fees do not tie to net movement", fundName: row.fundName, cleared });
+        if (postedToBank) {
+          addCashbookRow({
+            entryDate: row.entryDate,
+            sourceType: "GIVING",
+            reference: row.reference || "",
+            description: row.payerName || "Giving",
+            moneyIn: net,
+            moneyOut: 0,
+            accountName: "Church bank account",
+            fundName: row.fundName || "",
+            cleared,
+          });
+        }
+      }
+
+      for (const row of refundRows) {
+        const amount = money(row.refundAmount);
+        const journalId = `REFUND-${row.id}-${dateKey(row.entryDate)}`;
+        const reference = row.refundReference || row.reference || "";
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "REFUND", sourceId: row.id, reference, accountCode: "4200", accountName: "Giving refunds and reversals", debit: amount, memo: row.reason || row.payerName, fundName: row.fundName, cleared: true });
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "REFUND", sourceId: row.id, reference, accountCode: "1100", accountName: "Paystack clearing", credit: amount, memo: row.reason || row.payerName, fundName: row.fundName, cleared: true });
+      }
+
+      for (const row of otherIncomeRows) {
+        const amount = money(row.amount);
+        const journalId = `INCOME-${row.id}`;
+        const cleared = isCleared(row);
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "OTHER_INCOME", sourceId: row.id, reference: row.reference, accountCode: "1000", accountName: "Church bank account", debit: amount, memo: row.payer || row.category, cleared });
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "OTHER_INCOME", sourceId: row.id, reference: row.reference, accountCode: "4100", accountName: `Other income - ${row.category || "General"}`, credit: amount, memo: row.payer || row.source, cleared });
+        addCashbookRow({
+          entryDate: row.entryDate,
+          sourceType: "OTHER_INCOME",
+          reference: row.reference || "",
+          description: row.payer || row.category || "Other income",
+          moneyIn: amount,
+          moneyOut: 0,
+          accountName: "Church bank account",
+          fundName: "",
+          cleared,
+        });
+      }
+
+      for (const row of payoutRows) {
+        const amount = money(row.amount);
+        const journalId = `PAYOUT-${row.id}`;
+        const bankLabel = [row.bankName, row.bankAccountLast4 ? `ending ${row.bankAccountLast4}` : ""].filter(Boolean).join(" ");
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "PAYOUT", sourceId: row.id, reference: row.reference, accountCode: "1000", accountName: "Church bank account", debit: amount, memo: bankLabel || "Paystack payout", cleared: true });
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "PAYOUT", sourceId: row.id, reference: row.reference, accountCode: "1100", accountName: "Paystack clearing", credit: amount, memo: bankLabel || "Paystack payout", cleared: true });
+        addCashbookRow({
+          entryDate: row.entryDate,
+          sourceType: "PAYOUT",
+          reference: row.reference || "",
+          description: bankLabel ? `Paystack payout · ${bankLabel}` : "Paystack payout to bank",
+          moneyIn: amount,
+          moneyOut: 0,
+          accountName: "Church bank account",
+          fundName: "",
+          cleared: true,
+        });
+      }
+
+      for (const row of expenseRows) {
+        const amount = money(row.amount);
+        const journalId = `EXPENSE-${row.id}`;
+        const cleared = isCleared(row);
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "EXPENSE", sourceId: row.id, reference: row.reference, accountCode: "5000", accountName: `Expenses - ${row.category || "Uncategorised"}`, debit: amount, memo: row.payee || row.description, fundName: row.fundName, cleared });
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "EXPENSE", sourceId: row.id, reference: row.reference, accountCode: "1000", accountName: "Church bank account", credit: amount, memo: row.payee || row.description, fundName: row.fundName, cleared });
+        addCashbookRow({
+          entryDate: row.entryDate,
+          sourceType: "EXPENSE",
+          reference: row.reference || "",
+          description: row.payee || row.category || "Expense",
+          moneyIn: 0,
+          moneyOut: amount,
+          accountName: "Church bank account",
+          fundName: row.fundName || "",
+          cleared,
+        });
+      }
+
+      cashbookRows.sort((a, b) => {
+        const dateCompare = String(a.entryDate || "").localeCompare(String(b.entryDate || ""));
+        if (dateCompare) return dateCompare;
+        return String(a.reference || "").localeCompare(String(b.reference || ""));
+      });
+      const openingBookBalance = money(
+        Number(openingPayouts.amount || 0) +
+          Number(openingGiving.bankNet || 0) +
+          Number(openingIncome.amount || 0) -
+          Number(openingExpenses.amount || 0)
+      );
+      let runningBalance = openingBookBalance;
+      for (const row of cashbookRows) {
+        runningBalance = money(runningBalance + Number(row.moneyIn || 0) - Number(row.moneyOut || 0));
+        row.bookBalance = runningBalance;
+      }
+
+      const accountMap = new Map();
+      for (const line of ledgerLines) {
+        const key = `${line.accountCode}|${line.accountName}`;
+        if (!accountMap.has(key)) {
+          accountMap.set(key, {
+            accountCode: line.accountCode,
+            accountName: line.accountName,
+            accountType: line.accountType,
+            debit: 0,
+            credit: 0,
+          });
+        }
+        const account = accountMap.get(key);
+        account.debit = money(Number(account.debit || 0) + Number(line.debit || 0));
+        account.credit = money(Number(account.credit || 0) + Number(line.credit || 0));
+      }
+      const trialBalance = Array.from(accountMap.values())
+        .map((row) => ({ ...row, balance: money(Number(row.debit || 0) - Number(row.credit || 0)) }))
+        .sort((a, b) => String(a.accountCode).localeCompare(String(b.accountCode)) || String(a.accountName).localeCompare(String(b.accountName)));
+      const debitTotal = money(trialBalance.reduce((sum, row) => sum + Number(row.debit || 0), 0));
+      const creditTotal = money(trialBalance.reduce((sum, row) => sum + Number(row.credit || 0), 0));
+      const ledgerBalanceDifference = money(debitTotal - creditTotal);
+      const suspenseTotal = money(trialBalance.filter((row) => row.accountCode === "9999").reduce((sum, row) => sum + Math.abs(Number(row.balance || 0)), 0));
+      const moneyIn = money(cashbookRows.reduce((sum, row) => sum + Number(row.moneyIn || 0), 0));
+      const moneyOut = money(cashbookRows.reduce((sum, row) => sum + Number(row.moneyOut || 0), 0));
+      const closingBookBalance = money(openingBookBalance + moneyIn - moneyOut);
+      const statementBalance = latestStatementBalance?.statementBalance == null ? null : money(latestStatementBalance.statementBalance);
+      const bankVariance = statementBalance == null ? null : money(statementBalance - closingBookBalance);
+      const unreconciledRows = cashbookRows.filter((row) => !row.cleared).length;
+      const mappedFundBalances = fundBalances.map((row) => ({
+        ...row,
+        opening: money(row.opening),
+        income: money(row.income),
+        expenses: money(row.expenses),
+        closing: money(row.closing),
+        givingCount: Number(row.givingCount || 0),
+        expenseCount: Number(row.expenseCount || 0),
+      }));
+      const mappedReconciliation = reconciliationRows.map((row) => ({
+        status: row.status || "UNKNOWN",
+        count: Number(row.count || 0),
+        moneyIn: money(row.moneyIn),
+        moneyOut: money(row.moneyOut),
+      }));
+      const reportFilters = { from: fromIso, to: toIso, fundId: fundId || "", status: "FINALIZED" };
+      const rowCounts = {
+        givingRows: givingRows.length,
+        refundRows: refundRows.length,
+        otherIncomeRows: otherIncomeRows.length,
+        payoutRows: payoutRows.length,
+        expenseRows: expenseRows.length,
+        cashbookRows: cashbookRows.length,
+        ledgerRows: ledgerLines.length,
+        trialBalanceRows: trialBalance.length,
+        fundBalanceRows: mappedFundBalances.length,
+        reconciliationRows: mappedReconciliation.reduce((sum, row) => sum + Number(row.count || 0), 0),
+      };
+      const rowLimitStatus = cappedSections.length
+        ? `Capped at ${maxRows} source rows for: ${cappedSections.join(", ")}`
+        : `Complete within ${maxRows} source-row limit`;
+      const actorId = req.user?.id && UUID_REGEX.test(String(req.user.id)) ? String(req.user.id) : null;
+      const actorLabel = [req.user?.full_name || req.user?.name || "", req.user?.email || req.user?.phone || ""]
+        .map((value) => String(value || "").trim())
+        .filter(Boolean)
+        .join(" · ");
+      const metadata = {
+        reportKey,
+        exportVersion,
+        generatedAt,
+        entityId: churchId,
+        entityName: churchProfile?.name || "Church",
+        joinCode: churchProfile?.joinCode || "",
+        generatedBy: actorLabel || actorId || "staff",
+        generatedById: actorId || "",
+        role: req.user?.role || "",
+        rowLimit: maxRows,
+        rowLimitStatus,
+        capped: cappedSections.length > 0,
+        cappedSections,
+        uiRows: {
+          cashbookRows: Math.min(cashbookRows.length, 50),
+          ledgerRows: Math.min(ledgerLines.length, 120),
+          expenseLedgerRows: Math.min(expenseRows.length, 120),
+        },
+        exportRows: rowCounts,
+        scope: "Derived period-movement workbook from Churpay operational registers.",
+        closeStatus: "Period movement only. Month close and opening journal controls are not enabled yet.",
+        feeTreatment: "Payment provider fees are exported as gross processor fees unless a provider VAT component is separately captured.",
+        complianceNote: "Supports accountant review and bookkeeping export; not an IFRS/statutory financial-statement sign-off by itself.",
+      };
+      const pendingReviewExpenseRows = expenseRows.filter((row) => String(row.status || "").toUpperCase() === "PENDING");
+      const pendingReviewExpenseTotal = money(pendingReviewExpenseRows.reduce((sum, row) => sum + Number(row.amount || 0), 0));
+      if (pendingReviewExpenseRows.length) {
+        warnings.push(`R ${pendingReviewExpenseTotal.toFixed(2)} across ${pendingReviewExpenseRows.length} bank-confirmed expense(s) is still awaiting approval review. These amounts are already counted in money out.`);
+      }
+      const summary = {
+        openingBalance: openingBookBalance,
+        moneyIn,
+        moneyOut,
+        closingBookBalance,
+        pendingReviewExpenseTotal,
+        pendingReviewExpenseCount: pendingReviewExpenseRows.length,
+        statementBalance,
+        statementBalanceDate: latestStatementBalance?.statementDate || null,
+        bankVariance,
+        debitTotal,
+        creditTotal,
+        ledgerBalanceDifference,
+        suspenseTotal,
+        ledgerBalanced: Math.abs(ledgerBalanceDifference) < 0.01,
+        trialBalanceRows: trialBalance.length,
+        cashbookRows: cashbookRows.length,
+        ledgerRows: ledgerLines.length,
+        unreconciledRows,
+        periodClosed: false,
+        closeStatus: "Period movement only",
+        workbookScope: metadata.scope,
+        rowLimitStatus,
+      };
+      const payload = {
+        filters: reportFilters,
+        metadata,
+        warnings,
+        summary,
+        chartOfAccounts: [
+          { accountCode: "1000", accountName: "Church bank account", accountType: "Asset" },
+          { accountCode: "1100", accountName: "Paystack clearing", accountType: "Asset" },
+          { accountCode: "4000", accountName: "Giving income", accountType: "Income" },
+          { accountCode: "4100", accountName: "Other income", accountType: "Income" },
+          { accountCode: "4200", accountName: "Giving refunds and reversals", accountType: "Contra income" },
+          { accountCode: "5000", accountName: "Church expenses", accountType: "Expense" },
+          { accountCode: "6100", accountName: "Payment provider fees", accountType: "Expense" },
+          { accountCode: "9999", accountName: "Suspense / fee variance", accountType: "Control" },
+        ],
+        trialBalance,
+        cashbookRows: cashbookRows.slice(-50).reverse(),
+        ledgerEntries: ledgerLines.slice(-120).reverse(),
+        expenseLedgerRows: expenseRows.slice(-120).reverse().map((row) => ({
+          id: row.id,
+          entryDate: dateKey(row.entryDate),
+          reference: row.reference || "",
+          amount: money(row.amount),
+          category: row.category || "Uncategorised",
+          payee: row.payee || "Expense",
+          source: row.source || "MANUAL",
+          description: row.description || "",
+          status: row.status || "ACTIVE",
+          reconciliationStatus: row.reconciliationStatus || "UNCLEARED",
+          statementImportRowId: row.statementImportRowId || null,
+          fundId: row.fundId || null,
+          fundName: row.fundName || "",
+        })),
+        fundBalances: mappedFundBalances,
+        reconciliation: mappedReconciliation,
+      };
+
+      if (isCsvExport) {
+        const lines = [];
+        const addSection = (title, headers, rows, mapper) => {
+          lines.push([title].map(csvEscape).join(","));
+          lines.push(headers.map(csvEscape).join(","));
+          rows.forEach((row) => lines.push(mapper(row).map(csvEscape).join(",")));
+          lines.push("");
+        };
+        addSection("Metadata", ["Field", "Value"], [
+          ["Report key", metadata.reportKey],
+          ["Export version", metadata.exportVersion],
+          ["Entity", metadata.entityName],
+          ["Church ID", metadata.entityId],
+          ["Join code", metadata.joinCode],
+          ["Generated at", metadata.generatedAt],
+          ["Generated by", metadata.generatedBy],
+          ["Generated by ID", metadata.generatedById],
+          ["Role", metadata.role],
+          ["From", fromIso],
+          ["To", toIso],
+          ["Fund filter", fundId || "All funds"],
+          ["Status filter", "FINALIZED"],
+          ["Requested source-row limit", maxRows],
+          ["Row limit status", metadata.rowLimitStatus],
+          ["Capped sections", cappedSections.join("; ") || "None"],
+          ["Export completeness", cappedSections.length ? "Capped - narrow the date range before accountant reliance" : "Complete within requested source-row limit"],
+          ["UI display limit", `Cashbook ${metadata.uiRows.cashbookRows} row(s), ledger ${metadata.uiRows.ledgerRows} row(s), expenses ${metadata.uiRows.expenseLedgerRows} row(s)`],
+          ["Exported source counts", JSON.stringify(rowCounts)],
+          ["Scope", metadata.scope],
+          ["Close status", metadata.closeStatus],
+          ["Fee treatment", metadata.feeTreatment],
+          ["Compliance note", metadata.complianceNote],
+        ], (row) => row);
+        addSection("Summary", ["Metric", "Value"], [
+          ["From", fromIso],
+          ["To", toIso],
+          ["Opening bank balance", openingBookBalance],
+          ["Money in", moneyIn],
+          ["Money out", moneyOut],
+          ["Pending review bank-confirmed expense total", pendingReviewExpenseTotal],
+          ["Pending review bank-confirmed expense count", pendingReviewExpenseRows.length],
+          ["Closing bank books", closingBookBalance],
+          ["Latest statement balance", statementBalance == null ? "" : statementBalance],
+          ["Bank variance", bankVariance == null ? "" : bankVariance],
+          ["Debit total", debitTotal],
+          ["Credit total", creditTotal],
+          ["Ledger difference", ledgerBalanceDifference],
+          ["Suspense total", suspenseTotal],
+          ["Unreconciled cashbook rows", unreconciledRows],
+        ], (row) => row);
+        if (warnings.length) {
+          addSection("Warnings", ["Warning"], warnings.map((warning) => [warning]), (row) => row);
+        }
+        addSection("Cashbook", ["Date", "Account", "Source", "Reference", "Description", "Fund", "Money in", "Money out", "Book balance", "Cleared"], cashbookRows, (row) => [
+          row.entryDate,
+          row.accountName,
+          row.sourceType,
+          row.reference,
+          row.description,
+          row.fundName,
+          row.moneyIn,
+          row.moneyOut,
+          row.bookBalance,
+          row.cleared ? "YES" : "NO",
+        ]);
+        addSection("Trial balance", ["Account code", "Account", "Type", "Debit", "Credit", "Balance"], trialBalance, (row) => [
+          row.accountCode,
+          row.accountName,
+          row.accountType,
+          row.debit,
+          row.credit,
+          row.balance,
+        ]);
+        addSection("Fund balances", ["Fund code", "Fund", "Opening", "Income", "Expenses", "Closing", "Giving rows", "Expense rows"], mappedFundBalances, (row) => [
+          row.fundCode,
+          row.fundName,
+          row.opening,
+          row.income,
+          row.expenses,
+          row.closing,
+          row.givingCount,
+          row.expenseCount,
+        ]);
+        addSection("Ledger entries", ["Date", "Journal", "Source", "Reference", "Account code", "Account", "Type", "Debit", "Credit", "Fund", "Memo", "Cleared"], ledgerLines, (row) => [
+          row.entryDate,
+          row.journalId,
+          row.sourceType,
+          row.reference,
+          row.accountCode,
+          row.accountName,
+          row.accountType,
+          row.debit,
+          row.credit,
+          row.fundName,
+          row.memo,
+          row.cleared ? "YES" : "NO",
+        ]);
+        addSection("Expense ledger", ["Date", "Status", "Reconciliation status", "Reference", "Payee", "Category", "Fund", "Source", "Description", "Amount", "Statement import row ID"], expenseRows, (row) => [
+          dateKey(row.entryDate),
+          row.status || "ACTIVE",
+          row.reconciliationStatus || "UNCLEARED",
+          row.reference || "",
+          row.payee || "Expense",
+          row.category || "Uncategorised",
+          row.fundName || "",
+          row.source || "MANUAL",
+          row.description || "",
+          money(row.amount),
+          row.statementImportRowId || "",
+        ]);
+        addSection("Bank reconciliation", ["Status", "Rows", "Money in", "Money out"], mappedReconciliation, (row) => [
+          row.status,
+          row.count,
+          row.moneyIn,
+          row.moneyOut,
+        ]);
+        const ipAddress = String(req.headers?.["x-forwarded-for"] || req.ip || req.socket?.remoteAddress || "")
+          .split(",")[0]
+          .trim()
+          .slice(0, 120) || null;
+        const userAgent = String(req.headers?.["user-agent"] || "").slice(0, 500) || null;
+        await db.none(
+          `
+          insert into church_finance_report_export_logs (
+            church_id, actor_id, actor_role, report_key, export_format,
+            filters, row_counts, summary, warnings, capped_sections, ip_address, user_agent
+          ) values (
+            $1,$2,$3,$4,'csv',$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11
+          )
+          `,
+          [
+            churchId,
+            actorId,
+            req.user?.role || null,
+            reportKey,
+            JSON.stringify(reportFilters),
+            JSON.stringify(rowCounts),
+            JSON.stringify({
+              openingBalance: openingBookBalance,
+              moneyIn,
+              moneyOut,
+              closingBookBalance,
+              statementBalance,
+              bankVariance,
+              debitTotal,
+              creditTotal,
+              ledgerBalanceDifference,
+              suspenseTotal,
+              pendingReviewExpenseTotal,
+              pendingReviewExpenseCount: pendingReviewExpenseRows.length,
+              unreconciledRows,
+              rowLimitStatus,
+            }),
+            JSON.stringify(warnings),
+            JSON.stringify(cappedSections),
+            ipAddress,
+            userAgent,
+          ]
+        ).catch((err) => {
+          if (err?.code !== "42P01" && err?.code !== "42703") {
+            console.error("[admin/reports/accounting-workbook] export audit write error", err?.message || err);
+          }
+        });
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Content-Disposition", `attachment; filename=\"accounting-workbook-${fromIso}-to-${toIso}-${stamp}.csv\"`);
+        return res.status(200).send(lines.join("\n"));
+      }
+
+      return res.json(payload);
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Accounting workbook is not available yet. Run migrations and retry.", code: "ACCOUNTING_WORKBOOK_NOT_READY" });
+      }
+      console.error("[admin/reports/accounting-workbook] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/reports/finance-pack",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+
+      const fromIso = (typeof req.query?.from === "string" && req.query.from.trim()) ? req.query.from.trim() : startOfUtcMonthIsoDate();
+      const toIso = (typeof req.query?.to === "string" && req.query.to.trim()) ? req.query.to.trim() : todayUtcIsoDate();
+      const from = /^\d{4}-\d{2}-\d{2}$/.test(fromIso) ? new Date(`${fromIso}T00:00:00.000Z`) : new Date(`${startOfUtcMonthIsoDate()}T00:00:00.000Z`);
+      const to = /^\d{4}-\d{2}-\d{2}$/.test(toIso) ? new Date(`${toIso}T23:59:59.999Z`) : new Date(`${todayUtcIsoDate()}T23:59:59.999Z`);
+      const fundId = req.query?.fundId || null;
+      const rawStatus = String(req.query?.status || "FINALIZED").trim().toUpperCase();
+      const status = rawStatus && !["ALL", "FINALIZED"].includes(rawStatus) ? rawStatus : null;
+      const finalizedOnly = !status && rawStatus !== "ALL";
+
+      const baseFilter = buildTransactionFilter({
+        churchId,
+        fundId,
+        status,
+        search: req.query?.search || null,
+        from,
+        to,
+        dateExpression: TX_EFFECTIVE_AT_SQL,
+      });
+      const txWhere = [...baseFilter.where];
+      const txParams = [...baseFilter.params];
+      let txParamIndex = baseFilter.nextParamIndex;
+      if (finalizedOnly) {
+        txWhere.push(`upper(${TX_BASE_STATUS_EXPR}) = any($${txParamIndex})`);
+        txParams.push(STATEMENT_DEFAULT_STATUSES);
+        txParamIndex++;
+      }
+
+      const warnings = [];
+      const safeMany = async (label, fallback, fn) => {
+        try {
+          return await fn();
+        } catch (err) {
+          if (err?.code === "42P01" || err?.code === "42703") {
+            warnings.push(`${label} is not available yet.`);
+            return fallback;
+          }
+          throw err;
+        }
+      };
+      const safeOne = async (label, fallback, fn) => {
+        const rows = await safeMany(label, [fallback], async () => {
+          const row = await fn();
+          return [row || fallback];
+        });
+        return rows[0] || fallback;
+      };
+
+      const donorKeySql = `
+        lower(coalesce(
+          nullif(pi.payer_email, ''),
+          nullif(pi.payer_phone, ''),
+          nullif(pi.member_phone, ''),
+          nullif(t.payer_phone, ''),
+          nullif(t.payer_name, ''),
+          t.id::text
+        ))
+      `;
+      const refundAtSql = `(case
+        when coalesce(${TX_REFUND_JSON_SQL}->>'processedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'processedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'refundedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'refundedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'completedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'completedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'statusUpdatedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'statusUpdatedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'requestedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'requestedAt')::timestamptz
+        else coalesce(t.updated_at, t.created_at)
+      end)`;
+      const refundAmountSql = `(case
+        when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$' then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(14,2)
+        else coalesce(t.amount_gross, t.amount)
+      end)`;
+      const refundGivingAmountSql = `(case
+        when coalesce(t.amount_gross, t.amount, 0) > 0
+          then (${refundAmountSql}) * coalesce(t.amount, 0) / nullif(coalesce(t.amount_gross, t.amount), 0)
+        else ${refundAmountSql}
+      end)`;
+      const refundNetAmountSql = `(case
+        when coalesce(t.amount_gross, t.amount, 0) > 0
+          then (${refundAmountSql}) * coalesce(t.church_net_amount, t.amount, 0) / nullif(coalesce(t.amount_gross, t.amount), 0)
+        else ${refundAmountSql}
+      end)`;
+      const includeRefundTotals = !status || rawStatus === "ALL" || status === "REFUNDED";
+
+      const summary = await safeOne(
+        "Giving summary",
+        {
+          transactionCount: 0,
+          uniqueGivers: 0,
+          grossGiving: 0,
+          memberPaid: 0,
+          platformFees: 0,
+          providerFees: 0,
+          netToChurch: 0,
+          superadminCut: 0,
+        },
+        () => db.one(
+          `
+          select
+            count(*)::int as "transactionCount",
+            count(distinct ${donorKeySql})::int as "uniqueGivers",
+            coalesce(sum(t.amount),0)::numeric(14,2) as "grossGiving",
+            coalesce(sum(coalesce(t.amount_gross, t.amount)),0)::numeric(14,2) as "memberPaid",
+            coalesce(sum(coalesce(t.platform_fee_amount,0)),0)::numeric(14,2) as "platformFees",
+            coalesce(sum(coalesce(t.payfast_fee_amount,0)),0)::numeric(14,2) as "providerFees",
+            coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(14,2) as "netToChurch",
+            coalesce(sum(coalesce(t.superadmin_cut_amount,0)),0)::numeric(14,2) as "superadminCut"
+          from transactions t
+          join funds f on f.id = t.fund_id
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where ${txWhere.join(" and ")}
+          `,
+          txParams
+        )
+      );
+
+      const refundWhere = [
+        "t.church_id = $1",
+        `${TX_REFUND_JSON_SQL} ? 'requestedAt'`,
+        `lower(coalesce(${TX_REFUND_JSON_SQL}->>'ok', 'true')) <> 'false'`,
+        `upper(coalesce(${TX_REFUND_JSON_SQL}->>'status', '')) in ('SUCCESS','SUCCESSFUL','PROCESSED','COMPLETED','COMPLETE','REFUNDED')`,
+        `(${refundAtSql})::date >= $2::date`,
+        `(${refundAtSql})::date <= $3::date`,
+      ];
+      const refundParams = [churchId, fromIso, toIso];
+      let refundParamIndex = 4;
+      if (fundId) {
+        refundWhere.push(`f.id = $${refundParamIndex}::uuid`);
+        refundParams.push(fundId);
+        refundParamIndex += 1;
+      }
+      if (typeof req.query?.search === "string" && req.query.search.trim()) {
+        refundWhere.push(`(t.reference ilike $${refundParamIndex} or coalesce(pi.payer_name, pi.member_name, '') ilike $${refundParamIndex} or coalesce(pi.payer_phone, pi.member_phone, '') ilike $${refundParamIndex})`);
+        refundParams.push(`%${req.query.search.trim()}%`);
+        refundParamIndex += 1;
+      }
+
+      const refundSummary = includeRefundTotals
+        ? await safeOne(
+            "Refund summary",
+            { refundCount: 0, refundMemberPaid: 0, refundGiving: 0, refundNetToChurch: 0 },
+            () => db.one(
+              `
+              select
+                count(*)::int as "refundCount",
+                coalesce(sum(${refundAmountSql}),0)::numeric(14,2) as "refundMemberPaid",
+                coalesce(sum(${refundGivingAmountSql}),0)::numeric(14,2) as "refundGiving",
+                coalesce(sum(${refundNetAmountSql}),0)::numeric(14,2) as "refundNetToChurch"
+              from transactions t
+              join funds f on f.id = t.fund_id
+              left join payment_intents pi on pi.id = t.payment_intent_id
+              where ${refundWhere.join(" and ")}
+              `,
+              refundParams
+            )
+          )
+        : { refundCount: 0, refundMemberPaid: 0, refundGiving: 0, refundNetToChurch: 0 };
+
+      const byFund = await safeMany("Fund report", [], () => db.manyOrNone(
+        `
+        select
+          f.id as "fundId",
+          ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
+          ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
+          count(*)::int as count,
+          coalesce(sum(t.amount),0)::numeric(14,2) as gross,
+          coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(14,2) as net,
+          coalesce(sum(coalesce(t.platform_fee_amount,0) + coalesce(t.payfast_fee_amount,0)),0)::numeric(14,2) as fees
+        from transactions t
+        join funds f on f.id = t.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where ${txWhere.join(" and ")}
+        group by f.id, ${TX_FUND_CODE_DISPLAY_SQL}, ${TX_FUND_NAME_DISPLAY_SQL}
+        order by gross desc, "fundName" asc
+        limit 20
+        `,
+        txParams
+      ));
+
+      const bySource = await safeMany("Payment source report", [], () => db.manyOrNone(
+        `
+        select
+          coalesce(nullif(lower(t.provider), ''), nullif(lower(t.channel), ''), 'unknown') as source,
+          ${PI_SOURCE_TEXT_SQL} as "paymentSource",
+          count(*)::int as count,
+          coalesce(sum(t.amount),0)::numeric(14,2) as gross,
+          coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(14,2) as net,
+          coalesce(sum(coalesce(t.platform_fee_amount,0) + coalesce(t.payfast_fee_amount,0)),0)::numeric(14,2) as fees
+        from transactions t
+        join funds f on f.id = t.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where ${txWhere.join(" and ")}
+        group by 1, 2
+        order by gross desc, count desc
+        limit 20
+        `,
+        txParams
+      ));
+
+      const byStatus = await safeMany("Status report", [], () => db.manyOrNone(
+        `
+        select
+          ${TX_STATUS_EXPR} as status,
+          count(*)::int as count,
+          coalesce(sum(t.amount),0)::numeric(14,2) as gross,
+          coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(14,2) as net
+        from transactions t
+        join funds f on f.id = t.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where ${txWhere.join(" and ")}
+        group by 1
+        order by gross desc, count desc
+        `,
+        txParams
+      ));
+
+      const projects = await safeMany("Project report", [], () => db.manyOrNone(
+        `
+        select
+          cp.id,
+          cp.title,
+          cp.slug,
+          cp.target_amount as "targetAmount",
+          count(t.id)::int as count,
+          coalesce(sum(t.amount),0)::numeric(14,2) as gross,
+          coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(14,2) as net
+        from transactions t
+        join funds f on f.id = t.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        join church_projects cp on cp.id = t.project_id and cp.church_id = t.church_id
+        where ${txWhere.join(" and ")}
+        group by cp.id, cp.title, cp.slug, cp.target_amount
+        order by gross desc, cp.title asc
+        limit 20
+        `,
+        txParams
+      ));
+
+      const forms = await safeMany("Forms report", [], () => db.manyOrNone(
+        `
+        select
+          f.id,
+          f.title,
+          f.slug,
+          f.payment_mode as "paymentMode",
+          count(s.id)::int as submissions,
+          count(*) filter (where upper(coalesce(s.payment_status,'NOT_REQUIRED')) = 'PAID')::int as paid,
+          count(*) filter (where upper(coalesce(s.payment_status,'NOT_REQUIRED')) = 'PROOF_UPLOADED')::int as "proofUploaded",
+          count(*) filter (where upper(coalesce(s.payment_status,'NOT_REQUIRED')) in ('PENDING','FAILED'))::int as pending,
+          coalesce(sum(coalesce(s.amount, f.amount, 0)),0)::numeric(14,2) as "amountDue",
+          coalesce(sum(case when upper(coalesce(s.payment_status,'NOT_REQUIRED')) = 'PAID' then coalesce(s.amount, f.amount, 0) else 0 end),0)::numeric(14,2) as "paidAmount",
+          coalesce(sum(case when upper(coalesce(s.payment_status,'NOT_REQUIRED')) not in ('PAID','NOT_REQUIRED','REFUNDED') then coalesce(s.amount, f.amount, 0) else 0 end),0)::numeric(14,2) as outstanding
+        from churpay_forms f
+        join churpay_form_submissions s on s.form_id = f.id
+        where f.church_id = $1
+          and s.created_at >= $2
+          and s.created_at <= $3
+          and ($4::text is null or coalesce(f.settings->>'fundId', '') = $4::text)
+        group by f.id, f.title, f.slug, f.payment_mode
+        order by "amountDue" desc, submissions desc, f.title asc
+        limit 20
+        `,
+        [churchId, from, to, fundId ? String(fundId) : null]
+      ));
+
+      const expenseSummary = await safeOne(
+        "Expense summary",
+        { expenseTotal: 0, expenseCount: 0, pendingReviewExpenseTotal: 0, pendingReviewExpenseCount: 0 },
+        () => db.one(
+          `
+          select
+            coalesce(sum(e.amount),0)::numeric(14,2) as "expenseTotal",
+            count(*)::int as "expenseCount",
+            coalesce(sum(e.amount) filter (where upper(coalesce(e.status,'')) = 'PENDING'),0)::numeric(14,2) as "pendingReviewExpenseTotal",
+            (count(*) filter (where upper(coalesce(e.status,'')) = 'PENDING'))::int as "pendingReviewExpenseCount"
+          from church_expenses e
+          where e.church_id = $1
+            and e.expense_date >= $2::date
+            and e.expense_date <= $3::date
+            and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
+          `,
+          [churchId, fromIso, toIso]
+        )
+      );
+
+      const expensesByCategory = await safeMany("Expense category report", [], () => db.manyOrNone(
+        `
+        select
+          coalesce(nullif(trim(e.category), ''), 'Uncategorised') as category,
+          coalesce(sum(e.amount),0)::numeric(14,2) as amount,
+          count(*)::int as count
+        from church_expenses e
+        where e.church_id = $1
+          and e.expense_date >= $2::date
+          and e.expense_date <= $3::date
+          and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
+        group by 1
+        order by amount desc, category asc
+        limit 20
+        `,
+        [churchId, fromIso, toIso]
+      ));
+
+      const assets = await safeMany("Asset register", [], () => db.manyOrNone(
+        `
+        select
+          a.id,
+          a.name,
+          coalesce(nullif(trim(a.category), ''), 'Uncategorised') as category,
+          a.location,
+          a.quantity,
+          a.unit_cost as "unitCost",
+          (a.quantity * a.unit_cost)::numeric(14,2) as "bookValue",
+          a.purchase_date as "purchaseDate",
+          a.condition,
+          a.status
+        from church_assets a
+        where a.church_id = $1
+          and a.status = any($2)
+        order by "bookValue" desc, lower(a.name)
+        limit 100
+        `,
+        [churchId, CHURCH_ASSET_ACTIVE_STATUSES]
+      ));
+
+      const liabilities = await safeMany("Liability register", [], () => db.manyOrNone(
+        `
+        select
+          l.id,
+          l.name,
+          coalesce(nullif(trim(l.category), ''), 'Uncategorised') as category,
+          l.liability_type as "liabilityType",
+          l.creditor_name as "creditorName",
+          l.reference,
+          l.original_amount as "originalAmount",
+          l.outstanding_amount as "outstandingAmount",
+          l.issue_date as "issueDate",
+          l.due_date as "dueDate",
+          l.status,
+          (l.status = any($2) and l.due_date is not null and l.due_date < current_date) as "isOverdue"
+        from church_liabilities l
+        where l.church_id = $1
+          and l.status = any($2)
+        order by "isOverdue" desc, l.due_date nulls last, "outstandingAmount" desc, lower(l.name)
+        limit 100
+        `,
+        [churchId, CHURCH_LIABILITY_OPEN_STATUSES]
+      ));
+
+      const recentRows = await safeMany("Recent giving rows", [], () => db.manyOrNone(
+        `
+        select
+          t.id,
+          t.reference,
+          t.amount,
+          coalesce(t.amount_gross, t.amount)::numeric(14,2) as "amountGross",
+          coalesce(t.platform_fee_amount,0)::numeric(14,2) as "platformFeeAmount",
+          coalesce(t.payfast_fee_amount,0)::numeric(14,2) as "providerFeeAmount",
+          coalesce(t.church_net_amount, t.amount)::numeric(14,2) as "churchNetAmount",
+          ${TX_STATUS_EXPR} as status,
+          ${PI_SOURCE_TEXT_SQL} as "paymentSource",
+          coalesce(pi.payer_name, pi.member_name, t.payer_name, 'Anonymous donor') as "payerName",
+          ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
+          ${TX_EFFECTIVE_AT_SQL} as "createdAt"
+        from transactions t
+        join funds f on f.id = t.fund_id
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where ${txWhere.join(" and ")}
+        order by ${TX_EFFECTIVE_AT_SQL} desc, t.created_at desc
+        limit 20
+        `,
+        txParams
+      ));
+
+      const formTotals = forms.reduce(
+        (acc, row) => {
+          acc.submissions += Number(row.submissions || 0);
+          acc.amountDue += Number(row.amountDue || 0);
+          acc.paidAmount += Number(row.paidAmount || 0);
+          acc.outstanding += Number(row.outstanding || 0);
+          return acc;
+        },
+        { submissions: 0, amountDue: 0, paidAmount: 0, outstanding: 0 }
+      );
+
+      return res.json({
+        filters: {
+          from: fromIso,
+          to: toIso,
+          fundId: fundId || "",
+          status: rawStatus || "FINALIZED",
+        },
+        warnings,
+        summary: {
+          transactionCount: Number(summary.transactionCount || 0),
+          uniqueGivers: Number(summary.uniqueGivers || 0),
+          grossGiving: toCurrencyNumber(summary.grossGiving || 0),
+          memberPaid: toCurrencyNumber(summary.memberPaid || 0),
+          platformFees: toCurrencyNumber(summary.platformFees || 0),
+          providerFees: toCurrencyNumber(summary.providerFees || 0),
+          netToChurch: toCurrencyNumber(summary.netToChurch || 0),
+          refundCount: Number(refundSummary.refundCount || 0),
+          refundMemberPaid: toCurrencyNumber(refundSummary.refundMemberPaid || 0),
+          refundGiving: toCurrencyNumber(refundSummary.refundGiving || 0),
+          refundNetToChurch: toCurrencyNumber(refundSummary.refundNetToChurch || 0),
+          netToChurchAfterRefunds: toCurrencyNumber(Number(summary.netToChurch || 0) - Number(refundSummary.refundNetToChurch || 0)),
+          superadminCut: toCurrencyNumber(summary.superadminCut || 0),
+          expenseTotal: toCurrencyNumber(expenseSummary.expenseTotal || 0),
+          expenseCount: Number(expenseSummary.expenseCount || 0),
+          pendingReviewExpenseTotal: toCurrencyNumber(expenseSummary.pendingReviewExpenseTotal || 0),
+          pendingReviewExpenseCount: Number(expenseSummary.pendingReviewExpenseCount || 0),
+          assetBookValue: toCurrencyNumber(assets.reduce((sum, row) => sum + Number(row.bookValue || 0), 0)),
+          assetCount: assets.reduce((sum, row) => sum + Number(row.quantity || 0), 0),
+          liabilityOutstanding: toCurrencyNumber(liabilities.reduce((sum, row) => sum + Number(row.outstandingAmount || 0), 0)),
+          liabilityCount: liabilities.length,
+          overdueLiabilityCount: liabilities.filter((row) => row.isOverdue).length,
+          surplus: toCurrencyNumber(Number(summary.netToChurch || 0) - Number(refundSummary.refundNetToChurch || 0) - Number(expenseSummary.expenseTotal || 0)),
+          formSubmissions: formTotals.submissions,
+          formAmountDue: toCurrencyNumber(formTotals.amountDue),
+          formPaidAmount: toCurrencyNumber(formTotals.paidAmount),
+          formOutstanding: toCurrencyNumber(formTotals.outstanding),
+        },
+        byFund: byFund.map((row) => ({
+          ...row,
+          count: Number(row.count || 0),
+          gross: toCurrencyNumber(row.gross || 0),
+          net: toCurrencyNumber(row.net || 0),
+          fees: toCurrencyNumber(row.fees || 0),
+        })),
+        bySource: bySource.map((row) => ({
+          ...row,
+          count: Number(row.count || 0),
+          gross: toCurrencyNumber(row.gross || 0),
+          net: toCurrencyNumber(row.net || 0),
+          fees: toCurrencyNumber(row.fees || 0),
+        })),
+        byStatus: byStatus.map((row) => ({
+          ...row,
+          count: Number(row.count || 0),
+          gross: toCurrencyNumber(row.gross || 0),
+          net: toCurrencyNumber(row.net || 0),
+        })),
+        projects: projects.map((row) => ({
+          ...row,
+          targetAmount: row.targetAmount == null ? null : toCurrencyNumber(row.targetAmount || 0),
+          count: Number(row.count || 0),
+          gross: toCurrencyNumber(row.gross || 0),
+          net: toCurrencyNumber(row.net || 0),
+          remaining: row.targetAmount == null ? null : toCurrencyNumber(Number(row.targetAmount || 0) - Number(row.gross || 0)),
+        })),
+        forms: forms.map((row) => ({
+          ...row,
+          submissions: Number(row.submissions || 0),
+          paid: Number(row.paid || 0),
+          proofUploaded: Number(row.proofUploaded || 0),
+          pending: Number(row.pending || 0),
+          amountDue: toCurrencyNumber(row.amountDue || 0),
+          paidAmount: toCurrencyNumber(row.paidAmount || 0),
+          outstanding: toCurrencyNumber(row.outstanding || 0),
+        })),
+        expensesByCategory: expensesByCategory.map((row) => ({
+          ...row,
+          count: Number(row.count || 0),
+          amount: toCurrencyNumber(row.amount || 0),
+        })),
+        assets: assets.map((row) => ({
+          ...row,
+          quantity: Number(row.quantity || 0),
+          unitCost: toCurrencyNumber(row.unitCost || 0),
+          bookValue: toCurrencyNumber(row.bookValue || 0),
+        })),
+        liabilities: liabilities.map((row) => ({
+          ...row,
+          originalAmount: toCurrencyNumber(row.originalAmount || 0),
+          outstandingAmount: toCurrencyNumber(row.outstandingAmount || 0),
+          isOverdue: Boolean(row.isOverdue),
+        })),
+        recentRows: recentRows.map((row) => ({
+          ...row,
+          amount: toCurrencyNumber(row.amount || 0),
+          amountGross: toCurrencyNumber(row.amountGross || 0),
+          platformFeeAmount: toCurrencyNumber(row.platformFeeAmount || 0),
+          providerFeeAmount: toCurrencyNumber(row.providerFeeAmount || 0),
+          churchNetAmount: toCurrencyNumber(row.churchNetAmount || 0),
+        })),
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Finance reports are not available yet. Run migrations and retry.", code: "FINANCE_PACK_NOT_READY" });
+      }
+      console.error("[admin/reports/finance-pack] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
   "/admin/reports/annual-summary",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
@@ -42579,6 +47866,23 @@ router.get(
       const rawYear = Number(req.query?.year || new Date().getUTCFullYear());
       const year = Number.isInteger(rawYear) && rawYear >= 2000 && rawYear <= 2100 ? rawYear : new Date().getUTCFullYear();
       const yearStart = `${year}-01-01`;
+      const refundAtSql = `(case
+        when coalesce(${TX_REFUND_JSON_SQL}->>'processedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'processedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'refundedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'refundedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'completedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'completedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'statusUpdatedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'statusUpdatedAt')::timestamptz
+        when coalesce(${TX_REFUND_JSON_SQL}->>'requestedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'requestedAt')::timestamptz
+        else coalesce(t.updated_at, t.created_at)
+      end)`;
+      const refundAmountSql = `(case
+        when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$' then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(14,2)
+        else coalesce(t.amount_gross, t.amount)
+      end)`;
+      const refundNetAmountSql = `(case
+        when coalesce(t.amount_gross, t.amount, 0) > 0
+          then (${refundAmountSql}) * coalesce(t.church_net_amount, t.amount, 0) / nullif(coalesce(t.amount_gross, t.amount), 0)
+        else ${refundAmountSql}
+      end)`;
 
       const rows = await db.manyOrNone(
         `
@@ -42593,12 +47897,13 @@ router.get(
           select
             date_trunc('month', ${TX_EFFECTIVE_DATE_SQL})::date as month_start,
             coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)::numeric(12,2) as amount,
-            count(*)::int as count
+            coalesce(sum(case when ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}' then coalesce(t.church_net_amount, t.amount) else 0 end),0)::numeric(12,2) as ticket_amount,
+            count(*)::int as count,
+            count(*) filter (where ${PI_SOURCE_UPPER_SQL} = '${CHURCH_EVENT_TICKET_SOURCE}')::int as ticket_count
           from transactions t
           left join payment_intents pi on pi.id = t.payment_intent_id
           where t.church_id = $1
-            and ${TX_STATUS_EXPR} = any($3)
-            and ${NON_TICKET_INTENT_SQL}
+            and upper(${TX_BASE_STATUS_EXPR}) = any($3)
             and ${TX_EFFECTIVE_DATE_SQL} >= date_trunc('year', $2::date)
             and ${TX_EFFECTIVE_DATE_SQL} < date_trunc('year', $2::date) + interval '1 year'
           group by 1
@@ -42614,6 +47919,21 @@ router.get(
             and i.income_date < (date_trunc('year', $2::date) + interval '1 year')::date
           group by 1
         ),
+        refunds as (
+          select
+            date_trunc('month', (${refundAtSql})::date)::date as month_start,
+            coalesce(sum(${refundNetAmountSql}),0)::numeric(12,2) as amount,
+            count(*)::int as count
+          from transactions t
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1
+            and ${TX_REFUND_JSON_SQL} ? 'requestedAt'
+            and lower(coalesce(${TX_REFUND_JSON_SQL}->>'ok', 'true')) <> 'false'
+            and upper(coalesce(${TX_REFUND_JSON_SQL}->>'status', '')) in ('SUCCESS','SUCCESSFUL','PROCESSED','COMPLETED','COMPLETE','REFUNDED')
+            and (${refundAtSql})::date >= date_trunc('year', $2::date)::date
+            and (${refundAtSql})::date < (date_trunc('year', $2::date) + interval '1 year')::date
+          group by 1
+        ),
         expenses as (
           select
             date_trunc('month', e.expense_date)::date as month_start,
@@ -42623,20 +47943,29 @@ router.get(
           where e.church_id = $1
             and e.expense_date >= date_trunc('year', $2::date)::date
             and e.expense_date < (date_trunc('year', $2::date) + interval '1 year')::date
-            and ${CHURCH_EXPENSE_APPROVED_STATUS_SQL}
+            and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
           group by 1
         )
         select
           m.month_start as "monthStart",
           to_char(m.month_start, 'Mon') as label,
-          (coalesce(g.amount,0) + coalesce(oi.amount,0))::numeric(12,2) as income,
+          coalesce(g.amount,0)::numeric(12,2) as "givingIncome",
+          coalesce(g.ticket_amount,0)::numeric(12,2) as "ticketIncome",
+          coalesce(oi.amount,0)::numeric(12,2) as "otherIncome",
+          coalesce(r.amount,0)::numeric(12,2) as refunds,
+          (coalesce(g.amount,0) + coalesce(oi.amount,0) - coalesce(r.amount,0))::numeric(12,2) as income,
           coalesce(e.amount,0)::numeric(12,2) as expenses,
-          (coalesce(g.amount,0) + coalesce(oi.amount,0) - coalesce(e.amount,0))::numeric(12,2) as net,
+          (coalesce(g.amount,0) + coalesce(oi.amount,0) - coalesce(r.amount,0) - coalesce(e.amount,0))::numeric(12,2) as net,
+          coalesce(g.count,0)::int as "givingCount",
+          coalesce(g.ticket_count,0)::int as "ticketCount",
+          coalesce(oi.count,0)::int as "otherIncomeCount",
+          coalesce(r.count,0)::int as "refundCount",
           (coalesce(g.count,0) + coalesce(oi.count,0))::int as "incomeCount",
           coalesce(e.count,0)::int as "expenseCount"
         from months m
         left join giving g on g.month_start = m.month_start
         left join other_income oi on oi.month_start = m.month_start
+        left join refunds r on r.month_start = m.month_start
         left join expenses e on e.month_start = m.month_start
         order by m.month_start
         `,
@@ -42646,21 +47975,37 @@ router.get(
       const months = rows.map((row) => ({
         ...row,
         income: Number(row.income || 0),
+        givingIncome: Number(row.givingIncome || 0),
+        ticketIncome: Number(row.ticketIncome || 0),
+        otherIncome: Number(row.otherIncome || 0),
+        refunds: Number(row.refunds || 0),
         expenses: Number(row.expenses || 0),
         net: Number(row.net || 0),
+        givingCount: Number(row.givingCount || 0),
+        ticketCount: Number(row.ticketCount || 0),
+        otherIncomeCount: Number(row.otherIncomeCount || 0),
+        refundCount: Number(row.refundCount || 0),
         incomeCount: Number(row.incomeCount || 0),
         expenseCount: Number(row.expenseCount || 0),
       }));
       const summary = months.reduce(
         (acc, row) => {
           acc.income += Number(row.income || 0);
+          acc.givingIncome += Number(row.givingIncome || 0);
+          acc.ticketIncome += Number(row.ticketIncome || 0);
+          acc.otherIncome += Number(row.otherIncome || 0);
+          acc.refunds += Number(row.refunds || 0);
           acc.expenses += Number(row.expenses || 0);
           acc.net += Number(row.net || 0);
+          acc.givingCount += Number(row.givingCount || 0);
+          acc.ticketCount += Number(row.ticketCount || 0);
+          acc.otherIncomeCount += Number(row.otherIncomeCount || 0);
+          acc.refundCount += Number(row.refundCount || 0);
           acc.incomeCount += Number(row.incomeCount || 0);
           acc.expenseCount += Number(row.expenseCount || 0);
           return acc;
         },
-        { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 }
+        { income: 0, givingIncome: 0, ticketIncome: 0, otherIncome: 0, refunds: 0, expenses: 0, net: 0, givingCount: 0, ticketCount: 0, otherIncomeCount: 0, refundCount: 0, incomeCount: 0, expenseCount: 0 }
       );
 
       return res.json({
@@ -42668,8 +48013,16 @@ router.get(
         months,
         summary: {
           income: toCurrencyNumber(summary.income),
+          givingIncome: toCurrencyNumber(summary.givingIncome),
+          ticketIncome: toCurrencyNumber(summary.ticketIncome),
+          otherIncome: toCurrencyNumber(summary.otherIncome),
+          refunds: toCurrencyNumber(summary.refunds),
           expenses: toCurrencyNumber(summary.expenses),
           net: toCurrencyNumber(summary.net),
+          givingCount: summary.givingCount,
+          ticketCount: summary.ticketCount,
+          otherIncomeCount: summary.otherIncomeCount,
+          refundCount: summary.refundCount,
           incomeCount: summary.incomeCount,
           expenseCount: summary.expenseCount,
         },
@@ -42787,7 +48140,7 @@ router.get(
           where e.church_id = $1
             and e.expense_date >= sm.period_month
             and e.expense_date < sm.next_month
-            and ${CHURCH_EXPENSE_APPROVED_STATUS_SQL}
+            and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
           group by 1
         )
         select
@@ -43064,7 +48417,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
         from church_expenses e
         cross join bounds b
         where e.church_id = $1
-          and ${CHURCH_EXPENSE_APPROVED_STATUS_SQL}
+          and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
         `,
         [churchId]
       );
@@ -43088,7 +48441,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
         where e.church_id = $1
           and e.expense_date >= b.this_start::date
           and e.expense_date < b.next_start::date
-          and ${CHURCH_EXPENSE_APPROVED_STATUS_SQL}
+          and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
         group by 1
         order by amount desc, category asc
         limit 8
@@ -43131,7 +48484,7 @@ router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabs
           from church_expenses e
           where e.church_id = $1
             and e.expense_date >= (select min(month_start) from series)
-            and ${CHURCH_EXPENSE_APPROVED_STATUS_SQL}
+            and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
           group by 1
         ),
         other_income as (
@@ -43946,6 +49299,12 @@ router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("
       "",
     ].join(","));
 
+    const otherIncomeTotal = Number(data.summary?.otherIncomeTotal || 0);
+    const otherIncomeCount = Number(data.summary?.otherIncomeCount || 0);
+    lines.push("");
+    lines.push(["rowType", "amount", "records"].join(","));
+    lines.push(["OTHER_INCOME_TOTAL", otherIncomeTotal.toFixed(2), String(otherIncomeCount)].join(","));
+
     lines.push("");
     lines.push([
       "rowType",
@@ -43983,14 +49342,12 @@ router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("
       "",
       "",
       "",
-      "",
       Number(expenseSummary.expenseTotal || 0).toFixed(2),
       "",
       "",
     ].join(","));
     lines.push([
       "NET_AFTER_EXPENSES",
-      "",
       "",
       "",
       "",
@@ -44093,12 +49450,13 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
     const autoprint = ["1", "true", "yes"].includes(String(req.query.autoprint || "").toLowerCase());
 
     const totalsRow = {
-      donationTotal: Number(summary.donationTotal || 0),
+      donationTotal: Number(summary.givingIncomeTotal ?? summary.donationTotal ?? 0),
+      otherIncomeTotal: Number(summary.otherIncomeTotal || 0),
       churpayFeeTotal: Number(summary.feeTotal || 0),
       payfastFeeTotal: Number(summary.payfastFeeTotal || 0),
       netReceivedTotal: Number(summary.netReceivedTotal || 0),
-      totalCharged: Number(summary.totalCharged || 0),
-      transactionCount: Number(summary.transactionCount || 0),
+      totalCharged: Number(summary.totalCharged || 0) - Number(summary.otherIncomeTotal || 0),
+      transactionCount: Number(summary.givingTransactionCount ?? summary.transactionCount ?? 0),
       expenseTotal: Number(expenseSummary.expenseTotal || 0),
       expenseCount: Number(expenseSummary.expenseCount || 0),
       netAfterExpenses: Number(expenseSummary.netAfterExpenses || 0),
@@ -44173,7 +49531,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
         <div class="label">Period</div>
         <div class="value">${escapeHtml(fromIso)} to ${escapeHtml(toIso)}</div>
         <div class="label" style="margin-top:6px;">Generated</div>
-        <div class="value" style="font-size:12px;font-weight:700;">${escapeHtml(new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC")}</div>
+        <div class="value" style="font-size:12px;font-weight:700;">${escapeHtml(adminPdfGeneratedAt())}</div>
       </div>
     </header>
 
@@ -44182,11 +49540,12 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
         <h2>Summary</h2>
         <div class="stats">
           <div class="stat"><div class="k">Gross giving</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.donationTotal))}</div></div>
+          <div class="stat"><div class="k">Other income</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.otherIncomeTotal))}</div></div>
           <div class="stat"><div class="k">ChurPay platform fee</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.churpayFeeTotal))}</div></div>
           <div class="stat"><div class="k">Paystack fee deducted</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.payfastFeeTotal))}</div></div>
           <div class="stat"><div class="k">Net to church</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.netReceivedTotal))}</div></div>
           <div class="stat"><div class="k">Member paid</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.totalCharged))}</div></div>
-          <div class="stat"><div class="k">Transactions</div><div class="v">${escapeHtml(String(totalsRow.transactionCount || 0))}</div></div>
+          <div class="stat"><div class="k">Gifts</div><div class="v">${escapeHtml(String(totalsRow.transactionCount || 0))}</div></div>
           <div class="stat"><div class="k">Expenses</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.expenseTotal))}</div></div>
           <div class="stat"><div class="k">Net after expenses</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.netAfterExpenses))}</div></div>
         </div>
@@ -44372,7 +49731,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
                     <td>${escapeHtml(r.fundName || r.fundCode || "-")}</td>
                     <td>${escapeHtml(r.memberName || r.memberPhone || "-")}</td>
                     <td>${escapeHtml(formatDateIsoLike(r.serviceDate))}</td>
-                    <td>${escapeHtml(new Date(r.createdAt).toISOString().replace("T", " ").slice(0, 19) + " UTC")}</td>
+                    <td>${escapeHtml(new Date(r.createdAt).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" }))}</td>
                   </tr>
                 `).join("") : `<tr><td colspan="12" class="muted">No records for this period.</td></tr>`}
               </tbody>
@@ -44605,6 +49964,8 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
             p.province,
             p.postal_code as "postalCode",
             p.country,
+            p.tax_reference as "taxReference",
+            p.identification_number as "identificationNumber",
             p.alternate_phone as "alternatePhone",
             p.whatsapp_number as "whatsappNumber",
             p.occupation,
@@ -45031,6 +50392,8 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
         p.province,
         p.postal_code as "postalCode",
         p.country,
+        p.tax_reference as "taxReference",
+        p.identification_number as "identificationNumber",
         p.whatsapp_number as "whatsappNumber",
         p.occupation,
         p.emergency_contact_name as "emergencyContactName",
@@ -45049,6 +50412,8 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
         null::text as province,
         null::text as "postalCode",
         null::text as country,
+        null::text as "taxReference",
+        null::text as "identificationNumber",
         null::text as "whatsappNumber",
         null::text as occupation,
         null::text as "emergencyContactName",
@@ -48243,5 +53608,12 @@ router.post(
   }
   }
 );
+
+export {
+  buildSection18aIt3dBRSFile,
+  buildSection18aIt3dPreflight,
+  section18aIt3dValidationDetails,
+  serializeSection18aIt3dRecord,
+};
 
 export default router;

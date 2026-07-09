@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Oasis Hardware Design Bible v1.0</title>
+<style>
+  :root {
+    --ink: #111514;
+    --muted: #5f6d6a;
+    --teal: #09A895;
+    --line: #d9e4e2;
+    --paper: #ffffff;
+    --soft: #f5faf8;
+  }
+  @page { size: A4; margin: 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: #eef3f1;
+    font-family: Arial, Helvetica, sans-serif;
+    line-height: 1.48;
+  }
+  .document {
+    width: min(1120px, calc(100% - 40px));
+    margin: 24px auto;
+    padding: 56px;
+    background: var(--paper);
+    box-shadow: 0 24px 80px rgba(17, 21, 20, 0.12);
+  }
+  h1, h2, h3, h4 { page-break-after: avoid; line-height: 1.12; }
+  h1 { margin: 0 0 18px; font-size: 38px; letter-spacing: -0.02em; }
+  h2 { margin: 34px 0 12px; font-size: 25px; border-top: 1px solid var(--line); padding-top: 22px; }
+  h3 { margin: 24px 0 8px; font-size: 18px; }
+  p { margin: 0 0 12px; }
+  a { color: var(--teal); text-decoration: none; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0 22px;
+    font-size: 13px;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 8px 9px;
+    vertical-align: top;
+  }
+  th { background: var(--soft); text-align: left; }
+  code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #eef5f3;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.92em;
+  }
+  pre {
+    overflow: auto;
+    white-space: pre-wrap;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f7faf9;
+    font-size: 12px;
+  }
+  pre.mermaid {
+    background: #fbfdfc;
+    text-align: center;
+  }
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 16px 0 24px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .page-break {
+    break-before: page;
+    page-break-before: always;
+    height: 1px;
+  }
+  @media print {
+    body { background: #fff; }
+    .document { width: auto; margin: 0; padding: 0; box-shadow: none; }
+    a { color: inherit; }
+  }
+</style>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { primaryColor: "#f5faf8", primaryBorderColor: "#09A895", primaryTextColor: "#111514", lineColor: "#09A895" } });
+</script>
+</head>
+<body>
+<main class="document">
+<h1>Project Oasis Hardware Design Bible v1.0</h1>
+<p>ChurPay hardware ecosystem</p>
+<p>Generated: 2026-06-28T17:13:48.625Z</p>
+<h2>Table Of Contents</h2>
+<ol><li>Cover - <code>docs/project_oasis/01_cover.md</code></li><li>Executive Summary - <code>docs/project_oasis/02_executive_summary.md</code></li><li>Product Family - <code>docs/project_oasis/03_product_family.md</code></li><li>Industrial Design - <code>docs/project_oasis/04_industrial_design.md</code></li><li>Engineering - <code>docs/project_oasis/05_engineering.md</code></li><li>PCB - <code>docs/project_oasis/06_pcb.md</code></li><li>Electronics - <code>docs/project_oasis/07_electronics.md</code></li><li>Manufacturing - <code>docs/project_oasis/08_manufacturing.md</code></li><li>Assembly - <code>docs/project_oasis/09_assembly.md</code></li><li>Packaging - <code>docs/project_oasis/10_packaging.md</code></li><li>Factory Requirements - <code>docs/project_oasis/11_factory_requirements.md</code></li><li>BOM - <code>docs/project_oasis/12_bom.md</code></li><li>Cost Analysis - <code>docs/project_oasis/13_cost_analysis.md</code></li><li>Quality Control - <code>docs/project_oasis/14_quality_control.md</code></li><li>Shipping - <code>docs/project_oasis/15_shipping.md</code></li><li>Warranty - <code>docs/project_oasis/16_warranty.md</code></li><li>ChurPay Software - <code>docs/project_oasis/17_churpay_software.md</code></li><li>Investor Deck - <code>docs/project_oasis/18_investor_deck.md</code></li></ol>
+<div class="page-break"></div>
+<h1>1. Cover</h1>
+<p>_Source: <code>docs/project_oasis/01_cover.md</code>_</p>
+<h1>01 Cover</h1>
+<p>Project Oasis by ChurPay Hardware Design Bible v1.0 PDF-ready manufacturer and investor pack</p>
+<h2>Document Control</h2>
+<table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Project</td><td>Project Oasis</td></tr><tr><td>Company</td><td>ChurPay</td></tr><tr><td>Product family</td><td>oBasket Lite, oBasket Pro, oStand, oBox, oMini, oDock, oCarry</td></tr><tr><td>Version</td><td>v1.0</td></tr><tr><td>Status</td><td>Concept and MVP engineering package</td></tr><tr><td>Date</td><td>2026-06-28</td></tr><tr><td>Primary audience</td><td>Manufacturers, electronics engineers, investors, ChurPay product team</td></tr></tbody></table>
+<h2>Brand Colors</h2>
+<ul><li>Matte black</li><li>Teal</li><li>White</li></ul>
+<h2>Primary MVP</h2>
+<p>oBasket Lite is the first recommended MVP. It is a portable smart offering basket carried by ushers during church services. It supports cash intake, QR/NFC/member lookup, offline sync, tamper logging, battery monitoring, and ChurPay cloud connection.</p>
+<h2>Visual Direction</h2>
+<p>The visual pack should feel like a premium manufacturer brief: matte black product boards, teal status accents, white engineering panels, and direct callouts for dimensions, access points, BOM, materials, suppliers, and commercial model.</p>
+<p><img src="../../Design/Renders/obasket_master_pack_cover.svg" alt="oBasket Design and Engineering Master Pack Cover"></p>
+<p><img src="../../Design/Renders/obasket_master_pack_board.svg" alt="oBasket Design and Engineering Master Pack Board"></p>
+<h2>Important Note</h2>
+<p>This package is not a certification claim, final manufacturing drawing, or purchase order. All certifications, supplier claims, final tooling choices, payment provider support, and battery compliance requirements are TBD until verified with qualified partners.</p>
+<div class="page-break"></div>
+<h1>2. Executive Summary</h1>
+<p>_Source: <code>docs/project_oasis/02_executive_summary.md</code>_</p>
+<h1>02 Executive Summary</h1>
+<p>Project Oasis brings ChurPay into the physical spaces where churches already receive giving. The system combines smart offering hardware, kiosk hardware, wall terminals, child-safe giving stations, charging/storage accessories, and ChurPay cloud software.</p>
+<h2>Problem</h2>
+<p>Churches often collect giving through multiple disconnected methods:</p>
+<ul><li>Cash baskets</li><li>EFT references</li><li>QR codes</li><li>Card machines</li><li>Spreadsheets</li><li>Manual finance counts</li></ul>
+<p>This creates slow reconciliation, fragmented donor records, weak service-level reporting, and unnecessary finance admin.</p>
+<h2>Solution</h2>
+<p>Project Oasis turns physical giving moments into structured ChurPay records. It does not force churches to abandon familiar worship flows. Instead, it adds hardware that connects those flows to finance, member records, service sessions, and audit logs.</p>
+<h2>Product Family</h2>
+<table><thead><tr><th>Product</th><th>Role</th></tr></thead><tbody><tr><td>oBasket Lite</td><td>Portable smart offering basket for ushers</td></tr><tr><td>oBasket Pro</td><td>Premium portable version for larger churches and events</td></tr><tr><td>oStand</td><td>Foyer self-service giving kiosk</td></tr><tr><td>oBox</td><td>Wall-mounted giving terminal</td></tr><tr><td>oMini</td><td>Children's giving station</td></tr><tr><td>oDock</td><td>Charging and storage dock</td></tr><tr><td>oCarry</td><td>Protective carry case</td></tr></tbody></table>
+<h2>Recommended MVP Path</h2>
+<ol><li>Build oBasket Lite alpha prototype.</li><li>Pilot QR, NFC/member lookup, cash session tracking, offline sync, tamper logging, and battery monitoring.</li><li>Keep full card-present payment and full coin validation as later-stage features until provider and supplier paths are verified.</li><li>Build oStand next using more available kiosk manufacturing methods.</li><li>Add oBox, oMini, oDock, and oCarry after core device management is stable.</li></ol>
+<h2>Commercial Model</h2>
+<p>Possible models:</p>
+<ul><li>Once-off hardware purchase</li><li>Monthly hardware rental</li><li>Device management subscription</li><li>ChurPay Growth/Church+ bundle</li><li>Premium support and replacement plan</li></ul>
+<h2>Key Unknowns</h2>
+<ul><li>Final payment certification path</li><li>Final card/NFC provider integration</li><li>Final note validator model for South African Rand</li><li>Final battery pack and transport requirements</li><li>Final tooling and enclosure cost</li><li>Final supplier selection</li></ul>
+<h2>Success Criteria</h2>
+<p>The first oBasket Lite pilot should prove:</p>
+<ul><li>Ushers can carry the device comfortably.</li><li>Givers understand how to give without training.</li><li>Cash can be handled securely.</li><li>Offline mode works during real services.</li><li>Device events sync to ChurPay without duplicates.</li><li>Finance teams can reconcile faster than their current process.</li></ul>
+<div class="page-break"></div>
+<h1>3. Product Family</h1>
+<p>_Source: <code>docs/project_oasis/03_product_family.md</code>_</p>
+<h1>03 Product Family</h1>
+<p>Project Oasis is a family, not one device. The products share brand, software, device management, and reporting infrastructure.</p>
+<p><img src="../../Design/Renders/obasket_master_pack_board.svg" alt="oBasket Product Family Master Pack Board"></p>
+<h2>Family Map</h2>
+<table><thead><tr><th>Product</th><th>Placement</th><th>Primary User</th><th>Primary Job</th><th>MVP Priority</th></tr></thead><tbody><tr><td>oBasket Lite</td><td>Sanctuary rows</td><td>Ushers and members</td><td>Portable offering collection</td><td>1</td></tr><tr><td>oBasket Pro</td><td>Sanctuary/events</td><td>Larger church teams</td><td>Premium portable collection</td><td>6</td></tr><tr><td>oStand</td><td>Foyer</td><td>Members and visitors</td><td>Self-service giving kiosk</td><td>2</td></tr><tr><td>oBox</td><td>Wall</td><td>Members and visitors</td><td>Permanent digital giving point</td><td>3</td></tr><tr><td>oMini</td><td>Children's ministry</td><td>Children, parents, teachers</td><td>Child-safe giving education</td><td>4</td></tr><tr><td>oDock</td><td>Finance room</td><td>Finance/facilities team</td><td>Charging and storage</td><td>5</td></tr><tr><td>oCarry</td><td>Transport/storage</td><td>Ushers and support teams</td><td>Protective movement and storage</td><td>5</td></tr></tbody></table>
+<h2>oBasket Lite</h2>
+<p>Purpose: portable smart offering basket for ushers.</p>
+<p>Core features:</p>
+<ul><li>Carry handle</li><li>Top display</li><li>Pour-style coin tray</li><li>Note validator path</li><li>QR/NFC/member lookup</li><li>Removable locked cash drawer</li><li>Offline event queue</li><li>Teal LED feedback</li><li>Battery monitoring</li></ul>
+<h2>oBasket Pro</h2>
+<p>Purpose: premium portable version for larger churches, conferences, and events.</p>
+<p>Potential upgrades:</p>
+<ul><li>Larger display</li><li>Stronger enclosure</li><li>Larger battery</li><li>Better scanner</li><li>Optional printer</li><li>Optional cellular</li><li>Stronger tamper system</li></ul>
+<h2>oStand</h2>
+<p>Purpose: foyer self-service kiosk.</p>
+<p>Use cases:</p>
+<ul><li>Giving</li><li>Projects</li><li>Event payments</li><li>Pledges</li><li>Member lookup</li><li>Visitor giving</li></ul>
+<h2>oBox</h2>
+<p>Purpose: wall-mounted giving terminal.</p>
+<p>MVP direction:</p>
+<ul><li>Avoid open cash handling.</li><li>Focus on QR, NFC/member lookup, and digital giving.</li><li>Use tamper detection and wall mounting.</li></ul>
+<h2>oMini</h2>
+<p>Purpose: child-friendly giving station for children's ministry.</p>
+<p>Rules:</p>
+<ul><li>Parent/teacher controlled.</li><li>No unsupervised card payments.</li><li>Locked coin area.</li><li>Gentle feedback.</li><li>Clear child safety review before launch.</li></ul>
+<h2>oDock</h2>
+<p>Purpose: charge and store multiple portable devices.</p>
+<p>Core requirements:</p>
+<ul><li>Per-slot charging</li><li>Per-slot status LED</li><li>Heat management</li><li>Optional lock bar</li><li>Optional overnight sync</li></ul>
+<h2>oCarry</h2>
+<p>Purpose: protect devices during transport and storage.</p>
+<p>Core requirements:</p>
+<ul><li>Foam insert</li><li>Accessory pouch</li><li>Label window</li><li>Lock loop</li><li>Durable handle</li></ul>
+<div class="page-break"></div>
+<h1>4. Industrial Design</h1>
+<p>_Source: <code>docs/project_oasis/04_industrial_design.md</code>_</p>
+<h1>04 Industrial Design</h1>
+<p>Project Oasis hardware should look trustworthy, calm, and church-appropriate. It must not feel like a toy, generic POS terminal, or overdesigned gadget.</p>
+<h2>Design Language</h2>
+<p><img src="../../Design/Renders/obasket_lite_annotated.svg" alt="oBasket Lite Annotated Industrial Design Sheet"></p>
+<table><thead><tr><th>Attribute</th><th>Direction</th></tr></thead><tbody><tr><td>Body</td><td>Matte black</td></tr><tr><td>Accent</td><td>Teal LED and brand signal</td></tr><tr><td>Contrast</td><td>White display and instruction areas</td></tr><tr><td>Surfaces</td><td>Fine matte texture</td></tr><tr><td>Edges</td><td>Soft radius, easy to carry and clean</td></tr><tr><td>Hardware</td><td>Satin dark metal or brushed metal where required</td></tr></tbody></table>
+<h2>Brand Rules</h2>
+<ul><li>Matte black is the main product body.</li><li>Teal is used for status, success, active states, and brand accents.</li><li>White is used for readable display areas and high-contrast labels.</li><li>Avoid excessive lighting.</li><li>Avoid glossy high-touch surfaces.</li><li>Avoid decorative panels that complicate cleaning.</li></ul>
+<h2>oBasket Lite Form</h2>
+<p>Target envelope:</p>
+<ul><li>Width: 260 mm</li><li>Depth: 260 mm</li><li>Height: 315 mm excluding raised handle</li><li>Target weight: under 2 kg if possible</li></ul>
+<p>Key form elements:</p>
+<ul><li>Rounded cube body</li><li>Raised carry handle</li><li>Recessed top display</li><li>Coin tray sized for poured coins</li><li>Note slot similar to vending machine note intake</li><li>Teal LED line or status bar</li><li>Bottom removable locked drawer</li></ul>
+<h2>Human Factors</h2>
+<p>The device must work for volunteers, elderly members, visitors, and finance teams.</p>
+<p>Design checks:</p>
+<ul><li>One-hand carry</li><li>Two-hand pass</li><li>Table placement</li><li>Top screen readability</li><li>Note insertion angle</li><li>Coin pouring angle</li><li>Drawer removal by finance team</li><li>Cleaning after coin/cash use</li></ul>
+<h2>Accessibility</h2>
+<ul><li>Large touch targets</li><li>High contrast display</li><li>Text confirmation, not only color</li><li>Low-volume sound feedback</li><li>Clear offline and low battery states</li><li>No small removable parts on public surfaces</li></ul>
+<h2>Product Consistency</h2>
+<p>All Project Oasis devices should share:</p>
+<ul><li>Matte black body</li><li>Teal status cue</li><li>ChurPay/oBasket mark placement</li><li>Simple screen language</li><li>Durable serviceable hardware</li></ul>
+<div class="page-break"></div>
+<h1>5. Engineering</h1>
+<p>_Source: <code>docs/project_oasis/05_engineering.md</code>_</p>
+<h1>05 Engineering</h1>
+<p>Engineering goal: build hardware that is simple for churches, serviceable for ChurPay, and realistic for manufacturers.</p>
+<p><img src="../../Design/Renders/obasket_lite_annotated.svg" alt="oBasket Lite Annotated Engineering Sheet"></p>
+<h2>System Architecture</h2>
+<pre class="mermaid">flowchart TD
+  A[Church admin creates service session] --&gt; B[Device downloads session config]
+  B --&gt; C[Usher or user starts giving flow]
+  C --&gt; D{Input type}
+  D -- Cash --&gt; E[Coin tray or note validator event]
+  D -- QR --&gt; F[ChurPay QR flow]
+  D -- NFC --&gt; G[NFC/member lookup]
+  D -- Card TBD --&gt; H[Provider payment flow]
+  E --&gt; I[Local event queue]
+  F --&gt; I
+  G --&gt; I
+  H --&gt; I
+  I --&gt; J{Online?}
+  J -- Yes --&gt; K[Sync to ChurPay]
+  J -- No --&gt; L[Encrypted offline queue]
+  L --&gt; K
+  K --&gt; M[Admin dashboard and reconciliation]</pre>
+<h2>Engineering Requirements</h2>
+<table><thead><tr><th>Area</th><th>Requirement</th></tr></thead><tbody><tr><td>Device identity</td><td>Each device must be uniquely identified and paired to one church</td></tr><tr><td>Offline mode</td><td>Events must continue when internet is unavailable</td></tr><tr><td>Event sync</td><td>Events must be idempotent and safe to replay</td></tr><tr><td>Battery</td><td>Portable devices need visible battery state</td></tr><tr><td>Tamper</td><td>Enclosure and drawer tamper events must be logged</td></tr><tr><td>Cash</td><td>Cash must be physically isolated from electronics</td></tr><tr><td>Serviceability</td><td>Battery, display, scanner, lock, and drawer should be replaceable</td></tr><tr><td>Security</td><td>Device credentials must be revocable</td></tr></tbody></table>
+<h2>oBasket Lite Engineering Focus</h2>
+<ul><li>Keep the top electronics bay separate from the cash path.</li><li>Keep drawer removal separate from electronics access.</li><li>Protect display and scanner from coin debris.</li><li>Use keyed internal connectors.</li><li>Use service panels with threaded inserts.</li><li>Add clear manufacturing test points.</li></ul>
+<h2>Reliability Targets</h2>
+<p>Initial targets:</p>
+<ul><li>8 to 12 hour service-day battery life</li><li>100 percent event persistence during offline mode</li><li>No event duplication after replay</li><li>Tamper event generated within one second of trigger</li><li>Drawer removal event generated reliably</li></ul>
+<p>Final production targets: TBD after pilot data.</p>
+<h2>Engineering Risks</h2>
+<ul><li>Device weight exceeds usher comfort.</li><li>Note validator increases depth and cost.</li><li>Coin counting is unreliable in MVP.</li><li>Battery pack certification adds time.</li><li>Card-present payment path creates compliance dependency.</li><li>Church Wi-Fi causes delayed sync.</li></ul>
+<h2>Risk Reduction</h2>
+<ul><li>Pilot QR-first and cash-tracking-first.</li><li>Use finance cash count as source of truth for anonymous cash.</li><li>Add card-present payments only after provider path is confirmed.</li><li>Start with 3D printed and CNC prototypes before tooling.</li></ul>
+<div class="page-break"></div>
+<h1>6. PCB</h1>
+<p>_Source: <code>docs/project_oasis/06_pcb.md</code>_</p>
+<h1>06 PCB</h1>
+<p>PCB work should be staged. Do not design a final custom board until component choices and enclosure layout are stable.</p>
+<h2>PCB Strategy</h2>
+<table><thead><tr><th>Stage</th><th>PCB Approach</th></tr></thead><tbody><tr><td>Bench prototype</td><td>Development boards and breakout modules</td></tr><tr><td>Alpha prototype</td><td>Small interface PCB for sensors, LEDs, and power distribution</td></tr><tr><td>Pilot build</td><td>Custom controller/interface PCB with test points</td></tr><tr><td>Production</td><td>DFM-reviewed PCB with manufacturing test fixture</td></tr></tbody></table>
+<h2>Recommended Boards</h2>
+<h3>Main Controller Board</h3>
+<p>Purpose:</p>
+<ul><li>Host controller or interface to controller module</li><li>Local storage</li><li>Secure element TBD</li><li>Communication buses</li><li>Sensor inputs</li><li>LED/speaker outputs</li></ul>
+<h3>Power Board</h3>
+<p>Purpose:</p>
+<ul><li>Battery input</li><li>BMS/fuel gauge interface</li><li>Charging input</li><li>Dock charging input TBD</li><li>Protected power rails</li></ul>
+<h3>Sensor Interface Board</h3>
+<p>Purpose:</p>
+<ul><li>Drawer switch</li><li>Enclosure tamper switch</li><li>Coin tray sensor</li><li>Note validator signal interface</li><li>Optional shock sensor TBD</li></ul>
+<h3>LED/Status Board</h3>
+<p>Purpose:</p>
+<ul><li>Teal LED feedback</li><li>Status points</li><li>Cable reduction around top lid</li></ul>
+<h2>PCB Design Requirements</h2>
+<ul><li>Use keyed connectors.</li><li>Include clear silkscreen labels.</li><li>Include test pads for factory QC.</li><li>Keep high-current traces separate from signal lines.</li><li>Protect exposed external interfaces.</li><li>Add reverse polarity and overcurrent protection where practical.</li><li>Use mounting holes and strain relief support.</li></ul>
+<h2>Test Points</h2>
+<p>Required test points:</p>
+<ul><li>Battery voltage</li><li>5V rail</li><li>3.3V rail</li><li>Charge status</li><li>Tamper input</li><li>Drawer sensor input</li><li>LED output</li><li>NFC communication</li><li>QR scanner communication</li><li>Note validator communication</li></ul>
+<h2>Unknowns</h2>
+<ul><li>Final controller architecture</li><li>Final secure element</li><li>Final note validator interface</li><li>Final NFC/payment provider interface</li><li>Final dock charging strategy</li><li>Final PCB stackup</li><li>Final compliance requirements</li></ul>
+<div class="page-break"></div>
+<h1>7. Electronics</h1>
+<p>_Source: <code>docs/project_oasis/07_electronics.md</code>_</p>
+<h1>07 Electronics</h1>
+<p>Electronics must support reliable weekly use, offline behavior, cash security, and clear serviceability.</p>
+<h2>Electronics Blocks</h2>
+<pre class="mermaid">flowchart LR
+  BAT[Battery Pack] --&gt; BMS[BMS and Fuel Gauge]
+  USB[USB-C Charging] --&gt; BMS
+  BMS --&gt; MCU[Main Controller]
+  MCU --&gt; DISP[Display]
+  MCU --&gt; QR[QR Scanner or Camera]
+  MCU --&gt; NFC[NFC Reader]
+  MCU --&gt; NOTE[Note Validator]
+  MCU --&gt; COIN[Coin Tray Sensor]
+  MCU --&gt; DRAWER[Drawer Sensor]
+  MCU --&gt; TAMPER[Tamper Switch]
+  MCU --&gt; LED[Teal LED Feedback]
+  MCU --&gt; SPK[Speaker or Buzzer]
+  MCU --&gt; STORE[Local Event Storage]
+  MCU &lt;--&gt; CLOUD[ChurPay Device API]</pre>
+<h2>Controller Options</h2>
+<table><thead><tr><th>Option</th><th>Best For</th><th>Notes</th></tr></thead><tbody><tr><td>ESP32-class MCU</td><td>oBasket Lite MVP, oMini, simple oBox</td><td>Low cost, wireless included, limited rich UI</td></tr><tr><td>Linux SBC</td><td>oStand, oBasket Pro</td><td>Better UI and camera support, higher power</td></tr><tr><td>Commercial Android terminal</td><td>Payment-heavy version</td><td>Faster payment path, less industrial design control</td></tr></tbody></table>
+<p>Final controller choice: TBD.</p>
+<h2>Power</h2>
+<p>Portable devices:</p>
+<ul><li>Rechargeable lithium battery</li><li>BMS and fuel gauge</li><li>USB-C charging</li><li>Low battery warning</li><li>Critical battery shutdown</li><li>Dock charging path TBD</li></ul>
+<p>Fixed devices:</p>
+<ul><li>Mains power supply</li><li>Optional UPS/battery backup</li><li>Concealed power routing</li></ul>
+<p>Battery compliance and shipping requirements: TBD.</p>
+<h2>Inputs</h2>
+<ul><li>Touch display</li><li>QR scanner or camera</li><li>NFC reader</li><li>Note validator</li><li>Coin tray sensor</li><li>Drawer sensor</li><li>Tamper switch</li><li>Optional shock sensor TBD</li></ul>
+<h2>Outputs</h2>
+<ul><li>Teal LED feedback</li><li>Display confirmation</li><li>Speaker or buzzer</li><li>Admin dashboard event</li></ul>
+<h2>Cash Handling Notes</h2>
+<ul><li>Coin tray should support pouring coins.</li><li>Full coin validation is optional and likely later-stage.</li><li>Note validator should support South African Rand if selected.</li><li>MVP may use note/cash intake events plus finance count as source of truth.</li></ul>
+<h2>Connectivity</h2>
+<p>Minimum:</p>
+<ul><li>Wi-Fi</li><li>Bluetooth for setup/pairing</li></ul>
+<p>Optional:</p>
+<ul><li>4G/LTE</li><li>Ethernet for fixed devices</li></ul>
+<h2>Electronics Risks</h2>
+<ul><li>Note validator power requirements</li><li>Battery heat during charging</li><li>Weak Wi-Fi in church buildings</li><li>NFC/payment provider constraints</li><li>Cable damage from drawer movement</li><li>Coin debris entering connectors</li></ul>
+<div class="page-break"></div>
+<h1>8. Manufacturing</h1>
+<p>_Source: <code>docs/project_oasis/08_manufacturing.md</code>_</p>
+<h1>08 Manufacturing</h1>
+<p>Manufacturing should start with learning, not tooling. Project Oasis has cash handling, electronics, battery, and church workflow risk. Those must be validated before committing to injection mould tooling.</p>
+<h2>Recommended Manufacturing Stages</h2>
+<table><thead><tr><th>Stage</th><th>Quantity</th><th>Purpose</th></tr></thead><tbody><tr><td>Bench prototype</td><td>1 - 2</td><td>Prove electronics and sync</td></tr><tr><td>Form prototype</td><td>1 - 3</td><td>Prove size, handle, drawer, cash path</td></tr><tr><td>Alpha prototype</td><td>3 - 5</td><td>Integrated device testing</td></tr><tr><td>Church pilot</td><td>10 - 20</td><td>Real service validation</td></tr><tr><td>EVT</td><td>25 - 50</td><td>Engineering validation</td></tr><tr><td>DVT</td><td>50 - 100</td><td>Design validation</td></tr><tr><td>PVT</td><td>TBD</td><td>Production validation</td></tr></tbody></table>
+<h2>Prototype Process</h2>
+<p>Recommended:</p>
+<ul><li>3D printed enclosure</li><li>CNC or laser-cut internal brackets</li><li>Off-the-shelf handle, lock, and drawer hardware</li><li>Off-the-shelf display, NFC, QR, and battery modules</li><li>Optional off-the-shelf note validator</li></ul>
+<p>Avoid:</p>
+<ul><li>Injection tooling before alpha pilot</li><li>Custom PCB before component layout stabilizes</li><li>Custom battery pack before runtime requirements are measured</li></ul>
+<h2>Production Process Options</h2>
+<table><thead><tr><th>Part</th><th>Prototype</th><th>Production</th></tr></thead><tbody><tr><td>Main shell</td><td>3D print/CNC</td><td>Injection moulded ABS or PC-ABS</td></tr><tr><td>Internal frame</td><td>Laser-cut metal</td><td>Stamped or CNC metal</td></tr><tr><td>Cash drawer</td><td>Fabricated box</td><td>Metal or reinforced moulded drawer</td></tr><tr><td>Top lens</td><td>CNC polycarbonate</td><td>Tool-cut polycarbonate</td></tr><tr><td>Handle</td><td>Off-the-shelf</td><td>Custom or semi-custom metal/silicone</td></tr><tr><td>Kiosk body</td><td>Off-the-shelf stand</td><td>Powder-coated steel fabrication</td></tr></tbody></table>
+<h2>Material Notes</h2>
+<ul><li>Matte black finish must be consistent across batches.</li><li>PC-ABS may be preferred for durability, final selection TBD.</li><li>Cash drawer material should resist bending and tampering.</li><li>LED diffuser should not create harsh glare in dark sanctuary settings.</li></ul>
+<h2>DFM Priorities</h2>
+<ul><li>Reduce part count.</li><li>Keep cash path serviceable.</li><li>Use screws and threaded inserts in service areas.</li><li>Avoid glue for repairable parts.</li><li>Keep electronics away from dust and coins.</li><li>Add factory test access.</li><li>Standardize connectors across product family where possible.</li></ul>
+<h2>Manufacturing Risks</h2>
+<ul><li>Note validator dimensions change late.</li><li>Battery pack lead time delays pilot.</li><li>Matte finish inconsistency.</li><li>Cash drawer tolerance issues.</li><li>Handle boss cracking.</li><li>Tooling before church workflow is proven.</li></ul>
+<div class="page-break"></div>
+<h1>9. Assembly</h1>
+<p>_Source: <code>docs/project_oasis/09_assembly.md</code>_</p>
+<h1>09 Assembly</h1>
+<p>Assembly instructions must be simple enough for repeatable small-batch builds and strict enough for factory QC.</p>
+<h2>oBasket Lite Assembly Sequence</h2>
+<ol><li>Inspect enclosure parts and internal brackets.</li><li>Install threaded inserts.</li><li>Install handle bosses and handle assembly.</li><li>Install top display and display lens.</li><li>Install QR scanner/camera.</li><li>Install NFC reader.</li><li>Install note validator and validate note path.</li><li>Install coin tray and sensor.</li><li>Install LED diffuser and LED board.</li><li>Install speaker/buzzer.</li><li>Install battery pack, BMS, and power board.</li><li>Install main controller board.</li><li>Connect sensor harnesses.</li><li>Install drawer rails and drawer sensor.</li><li>Fit lockable cash drawer.</li><li>Close service panels.</li><li>Flash firmware.</li><li>Run functional QC.</li><li>Apply serial number label.</li><li>Package device.</li></ol>
+<h2>Assembly Principles</h2>
+<ul><li>Use keyed connectors.</li><li>Label internal harnesses.</li><li>Keep power wiring away from moving drawer parts.</li><li>Keep cash path separate from electronics bay.</li><li>Use torque guidance for handle and bracket screws, final values TBD.</li><li>Record serial number and firmware version at final test.</li></ul>
+<h2>Serviceable Parts</h2>
+<p>Design for replacement of:</p>
+<ul><li>Battery</li><li>Display</li><li>QR scanner</li><li>NFC reader</li><li>Note validator</li><li>Lock</li><li>Drawer</li><li>Handle</li><li>LED board</li><li>Speaker/buzzer</li></ul>
+<h2>Factory Test During Assembly</h2>
+<p>Minimum tests:</p>
+<ul><li>Power-on</li><li>Charging</li><li>Battery percentage reporting</li><li>Display</li><li>QR scan</li><li>NFC read</li><li>Note validator accept signal where fitted</li><li>Coin tray sensor</li><li>Drawer inserted/removed</li><li>Tamper switch</li><li>LED states</li><li>Speaker/buzzer</li><li>Wi-Fi connection</li><li>Offline queue</li><li>Sync to test server</li></ul>
+<h2>Assembly Risks</h2>
+<ul><li>Wrong connector orientation</li><li>Display cable damage</li><li>Drawer sensor misalignment</li><li>Note validator jam due to poor alignment</li><li>Handle weakness</li><li>Battery cable strain</li></ul>
+<div class="page-break"></div>
+<h1>10. Packaging</h1>
+<p>_Source: <code>docs/project_oasis/10_packaging.md</code>_</p>
+<h1>10 Packaging</h1>
+<p>Packaging must protect hardware in local transport, courier delivery, storage rooms, and event movement.</p>
+<h2>Packaging Goals</h2>
+<ul><li>Protect display, handle, lock, and drawer.</li><li>Keep accessories organized.</li><li>Show model and serial number clearly.</li><li>Include safe setup instructions.</li><li>Support returns and warranty inspections.</li></ul>
+<h2>oBasket Lite Packaging</h2>
+<p>Recommended contents:</p>
+<ul><li>oBasket Lite device</li><li>Charger or power supply</li><li>Quick start guide</li><li>Admin pairing card</li><li>Drawer key or key management envelope</li><li>Cleaning guidance</li><li>Warranty/support card</li><li>Serial number label</li></ul>
+<p>Protective design:</p>
+<ul><li>Molded pulp or foam inserts</li><li>Handle protection</li><li>Screen protection film</li><li>Drawer locked during transport</li><li>Separate accessory pocket</li></ul>
+<h2>oStand Packaging</h2>
+<p>oStand is larger and may require:</p>
+<ul><li>Split packaging for base and head unit</li><li>Corner protection</li><li>Screen protection</li><li>Bolt/fastener pack</li><li>Assembly instructions</li><li>Installation checklist</li></ul>
+<h2>Label Requirements</h2>
+<p>Labels should include:</p>
+<ul><li>Product name</li><li>Serial number</li><li>Model</li><li>ChurPay support contact</li><li>Power input</li><li>Battery warning if applicable</li><li>Certification marks only if verified</li></ul>
+<p>Final regulatory text: TBD.</p>
+<h2>Packaging Test Ideas</h2>
+<ul><li>Drop test procedure TBD</li><li>Vibration/courier handling simulation TBD</li><li>Screen protection test</li><li>Handle protection test</li><li>Accessory retention check</li></ul>
+<h2>Packaging Risks</h2>
+<ul><li>Heavy kiosk shipping cost</li><li>Battery shipping restrictions</li><li>Drawer key loss</li><li>Screen damage</li><li>Accessories separated from device</li></ul>
+<div class="page-break"></div>
+<h1>11. Factory Requirements</h1>
+<p>_Source: <code>docs/project_oasis/11_factory_requirements.md</code>_</p>
+<h1>11 Factory Requirements</h1>
+<p>This section defines what ChurPay should expect from a manufacturing partner.</p>
+<h2>Required Capabilities</h2>
+<table><thead><tr><th>Capability</th><th>Required For</th></tr></thead><tbody><tr><td>Electronics enclosure DFM</td><td>oBasket Lite, oBox, oMini</td></tr><tr><td>3D printed/CNC prototypes</td><td>Alpha builds</td></tr><tr><td>Plastic injection moulding</td><td>Production enclosures</td></tr><tr><td>Sheet metal fabrication</td><td>oStand, internal brackets, drawers</td></tr><tr><td>PCB assembly</td><td>Controller and sensor boards</td></tr><tr><td>Cable harness assembly</td><td>All connected devices</td></tr><tr><td>Battery sourcing</td><td>Portable devices</td></tr><tr><td>Functional test fixture</td><td>Production QC</td></tr><tr><td>Box-build assembly</td><td>Final hardware</td></tr><tr><td>Packaging design</td><td>All products</td></tr></tbody></table>
+<h2>Factory Documentation Required</h2>
+<p>Supplier should provide:</p>
+<ul><li>Quote assumptions</li><li>Lead times</li><li>MOQ</li><li>Material recommendations</li><li>Tooling estimate</li><li>Sample photos</li><li>Datasheets for modules</li><li>Battery documents</li><li>QC procedure</li><li>Warranty terms</li><li>Packaging proposal</li></ul>
+<h2>RFQ Questions</h2>
+<p>Ask every factory:</p>
+<ol><li>Can you build prototypes before tooling?</li><li>Can you support matte black PC-ABS or ABS?</li><li>Can you source note validators supporting South African Rand?</li><li>Can you support QR/NFC module integration?</li><li>Can you assemble and test battery-powered devices?</li><li>Can you export to South Africa?</li><li>Can you provide replacement parts?</li><li>Can you support serial number tracking?</li><li>Can you provide functional test records per device?</li><li>What certifications can you document?</li></ol>
+<h2>Factory Acceptance Criteria</h2>
+<p>Before pilot production, factory must demonstrate:</p>
+<ul><li>Working sample unit</li><li>Repeatable assembly process</li><li>Functional test pass records</li><li>Stable matte finish sample</li><li>Drawer and lock alignment</li><li>Battery charge test</li><li>Sensor test</li><li>Packaging sample</li></ul>
+<h2>Red Flags</h2>
+<ul><li>Claims of certification without documents</li><li>Refusal to provide datasheets</li><li>No sample process</li><li>Unclear lead times</li><li>High MOQ before prototype</li><li>No support for service parts</li><li>Poor communication on engineering risks</li></ul>
+<div class="page-break"></div>
+<h1>12. BOM</h1>
+<p>_Source: <code>docs/project_oasis/12_bom.md</code>_</p>
+<h1>12 BOM</h1>
+<p>The bill of materials is currently estimate-level. It should be updated after supplier quotes, prototype builds, and component selection.</p>
+<h2>Source BOM Files</h2>
+<ul><li><code>bom/obasket_lite_bom.csv</code></li><li><code>bom/ostand_bom.csv</code></li></ul>
+<h2>oBasket Lite BOM Summary</h2>
+<table><thead><tr><th>Category</th><th>Major Items</th><th>Cost Risk</th></tr></thead><tbody><tr><td>Enclosure</td><td>Main shell, top lid, LED diffuser</td><td>Medium to high until tooling known</td></tr><tr><td>Cash handling</td><td>Coin tray, note validator, drawer, lock</td><td>High</td></tr><tr><td>Electronics</td><td>Controller, display, QR, NFC, storage</td><td>Medium</td></tr><tr><td>Power</td><td>Battery, BMS, USB-C charging</td><td>Medium to high</td></tr><tr><td>Security</td><td>Tamper switch, drawer sensor, secure element TBD</td><td>Medium</td></tr><tr><td>Feedback</td><td>Teal LED, speaker/buzzer</td><td>Low</td></tr><tr><td>Assembly</td><td>Harnesses, screws, inserts, labor, QC</td><td>Medium</td></tr></tbody></table>
+<h2>oStand BOM Summary</h2>
+<table><thead><tr><th>Category</th><th>Major Items</th><th>Cost Risk</th></tr></thead><tbody><tr><td>Structure</td><td>Kiosk stand, base plate, head unit</td><td>High due to metalwork/shipping</td></tr><tr><td>Display</td><td>Tablet or touchscreen</td><td>High</td></tr><tr><td>Payment/input</td><td>QR, NFC/card reader</td><td>Medium to high</td></tr><tr><td>Power</td><td>Mains PSU, optional UPS</td><td>Medium</td></tr><tr><td>Security</td><td>Locking panel, cable routing, tamper switch</td><td>Medium</td></tr><tr><td>Assembly</td><td>Kiosk assembly and test</td><td>Medium</td></tr></tbody></table>
+<h2>BOM Control Rules</h2>
+<ul><li>Every component must have a supplier, part number, or TBD marker.</li><li>Avoid single-source parts where possible.</li><li>Separate prototype BOM from production BOM.</li><li>Keep payment-provider parts in a separate category.</li><li>Track lead time and MOQ.</li><li>Track replacement parts separately.</li></ul>
+<h2>Open BOM Decisions</h2>
+<ul><li>Final note validator model</li><li>Coin validation vs coin intake sensor</li><li>Controller architecture</li><li>Battery pack</li><li>Display size</li><li>Secure element</li><li>Cellular module</li><li>Cash drawer material</li><li>Injection moulding approach</li></ul>
+<div class="page-break"></div>
+<h1>13. Cost Analysis</h1>
+<p>_Source: <code>docs/project_oasis/13_cost_analysis.md</code>_</p>
+<h1>13 Cost Analysis</h1>
+<p>Currency: South African Rand (ZAR) Status: Estimate only</p>
+<h2>Cost Principles</h2>
+<ul><li>Prototype costs are not production costs.</li><li>Final pricing requires supplier quotes.</li><li>Hardware rental must include warranty, support, replacement, and financing risk.</li><li>Payment-provider costs are not included unless explicitly stated.</li><li>Certifications and tooling are TBD.</li></ul>
+<h2>Product Cost Summary</h2>
+<table><thead><tr><th>Product</th><th>Estimated MVP Build Cost</th><th>Possible Retail Price</th><th>Possible Rental</th></tr></thead><tbody><tr><td>oBasket Lite</td><td>R3,300 - R5,500</td><td>R3,999 - R6,999</td><td>R199 - R399/mo</td></tr><tr><td>oBasket Pro</td><td>R6,500 - R11,000</td><td>R9,999 - R16,999</td><td>R499 - R899/mo</td></tr><tr><td>oStand</td><td>R7,500 - R18,000</td><td>R14,999 - R29,999</td><td>R799 - R1,999/mo</td></tr><tr><td>oBox</td><td>R2,800 - R6,500</td><td>R5,999 - R11,999</td><td>R299 - R699/mo</td></tr><tr><td>oMini</td><td>R1,200 - R3,000</td><td>R2,499 - R5,999</td><td>R149 - R299/mo</td></tr><tr><td>oDock</td><td>R1,800 - R4,500</td><td>R3,999 - R8,999</td><td>R199 - R499/mo</td></tr><tr><td>oCarry</td><td>R450 - R1,500</td><td>R999 - R2,499</td><td>Bundled</td></tr></tbody></table>
+<h2>oBasket Lite Cost Drivers</h2>
+<p>High:</p>
+<ul><li>Note validator</li><li>Custom enclosure</li><li>Battery and BMS</li><li>Display</li><li>Lockable drawer</li></ul>
+<p>Medium:</p>
+<ul><li>QR/NFC hardware</li><li>Assembly labor</li><li>QC testing</li><li>Packaging</li></ul>
+<p>Low:</p>
+<ul><li>LED feedback</li><li>Buzzer</li><li>Labels</li></ul>
+<h2>Cost Reduction Levers</h2>
+<ul><li>QR-first MVP</li><li>Manual cash count instead of full coin validation</li><li>Off-the-shelf battery during prototype</li><li>Smaller display</li><li>No printer in early builds</li><li>Optional cellular instead of standard cellular</li><li>Delay injection tooling until pilot success</li></ul>
+<h2>Pricing Risks</h2>
+<ul><li>Import duties and shipping</li><li>Warranty replacements</li><li>Battery documentation</li><li>Payment-provider hardware</li><li>Tooling amortization</li><li>Support labor</li><li>Low-volume assembly cost</li></ul>
+<div class="page-break"></div>
+<h1>14. Quality Control</h1>
+<p>_Source: <code>docs/project_oasis/14_quality_control.md</code>_</p>
+<h1>14 Quality Control</h1>
+<p>Quality control must be built into the device process before pilot deployment.</p>
+<h2>Incoming QC</h2>
+<p>Check:</p>
+<ul><li>Enclosure finish</li><li>Display modules</li><li>Battery packs</li><li>Locks and drawers</li><li>Note validators</li><li>QR scanner/camera modules</li><li>NFC modules</li><li>PCB assemblies</li><li>Cable harnesses</li></ul>
+<h2>In-Process QC</h2>
+<p>During assembly:</p>
+<ul><li>Verify connector orientation.</li><li>Verify cable strain relief.</li><li>Verify drawer sensor alignment.</li><li>Verify tamper switch contact.</li><li>Verify handle mount strength.</li><li>Verify display fit and lens cleanliness.</li></ul>
+<h2>Final Functional QC</h2>
+<p>Minimum final test:</p>
+<ul><li>Power on</li><li>Charge</li><li>Battery percent</li><li>Display</li><li>QR scan</li><li>NFC read</li><li>Note validator signal where fitted</li><li>Coin tray sensor</li><li>Drawer open/remove</li><li>Tamper switch</li><li>Teal LED states</li><li>Speaker/buzzer</li><li>Wi-Fi</li><li>Offline queue</li><li>Sync to test server</li><li>Serial number record</li></ul>
+<h2>Pilot Acceptance Test</h2>
+<p>Before sending a pilot device to a church:</p>
+<ul><li>Run a simulated full service session.</li><li>Queue events offline and replay them.</li><li>Confirm no duplicate events.</li><li>Remove and reinsert drawer.</li><li>Trigger tamper event.</li><li>Charge to full and discharge under normal use.</li><li>Confirm dashboard shows battery, network, and last sync.</li></ul>
+<h2>Quality Records</h2>
+<p>Each device should have:</p>
+<ul><li>Serial number</li><li>Assembly date</li><li>Firmware version</li><li>QC operator</li><li>Test result</li><li>Battery test result</li><li>Known deviations</li><li>Shipped date</li></ul>
+<h2>Failure Categories</h2>
+<ul><li>Dead on arrival</li><li>Power/charging failure</li><li>Sync failure</li><li>Sensor failure</li><li>Drawer/lock failure</li><li>Display failure</li><li>Physical damage</li><li>User workflow issue</li></ul>
+<div class="page-break"></div>
+<h1>15. Shipping</h1>
+<p>_Source: <code>docs/project_oasis/15_shipping.md</code>_</p>
+<h1>15 Shipping</h1>
+<p>Shipping strategy must account for batteries, fragile displays, locks, keys, and heavy kiosk hardware.</p>
+<h2>Shipping Modes</h2>
+<table><thead><tr><th>Product</th><th>Likely Shipping Method</th></tr></thead><tbody><tr><td>oBasket Lite</td><td>Courier parcel with protective inserts</td></tr><tr><td>oBasket Pro</td><td>Courier parcel or small freight</td></tr><tr><td>oStand</td><td>Freight or split cartons</td></tr><tr><td>oBox</td><td>Courier parcel</td></tr><tr><td>oMini</td><td>Courier parcel</td></tr><tr><td>oDock</td><td>Courier parcel</td></tr><tr><td>oCarry</td><td>Courier parcel</td></tr></tbody></table>
+<h2>South Africa Deployment Notes</h2>
+<ul><li>Confirm plug type and power adapter requirements.</li><li>Confirm battery transport requirements.</li><li>Keep serial number visible on carton and device.</li><li>Include setup and support card.</li><li>Track device assignment before shipping to church.</li></ul>
+<h2>China To South Africa Notes</h2>
+<p>If manufacturing in China:</p>
+<ul><li>Confirm Incoterms: TBD.</li><li>Confirm battery documentation.</li><li>Confirm export packaging.</li><li>Confirm spare parts shipment plan.</li><li>Confirm customs classification.</li><li>Confirm landed cost estimate.</li><li>Inspect samples before bulk shipment.</li></ul>
+<h2>Shipping Checklist</h2>
+<ul><li>Device serial number recorded</li><li>Firmware version recorded</li><li>QC passed</li><li>Accessories included</li><li>Drawer locked</li><li>Keys included in controlled envelope</li><li>Charger included</li><li>Printed quick start included</li><li>Packaging photos stored</li><li>Tracking number stored</li></ul>
+<h2>Shipping Risks</h2>
+<ul><li>Battery shipping delays</li><li>Screen damage</li><li>Handle impact damage</li><li>Missing drawer keys</li><li>Kiosk freight damage</li><li>Customs delay</li><li>Supplier packaging below courier standard</li></ul>
+<div class="page-break"></div>
+<h1>16. Warranty</h1>
+<p>_Source: <code>docs/project_oasis/16_warranty.md</code>_</p>
+<h1>16 Warranty</h1>
+<p>Warranty terms are TBD. This section defines practical warranty planning for pilots and production.</p>
+<h2>Warranty Goals</h2>
+<ul><li>Protect churches from early hardware failures.</li><li>Protect ChurPay from misuse and unmanaged repair cost.</li><li>Keep replacement and repair workflows clear.</li><li>Track failure patterns for design improvement.</li></ul>
+<h2>Suggested Pilot Warranty</h2>
+<p>For pilot devices:</p>
+<ul><li>ChurPay-managed support</li><li>Replacement or repair for manufacturing defects</li><li>Manual review for damage, misuse, or loss</li><li>Support period: TBD</li></ul>
+<h2>Suggested Production Warranty</h2>
+<p>TBD after pilot data.</p>
+<p>Potential coverage:</p>
+<ul><li>Manufacturing defect</li><li>Battery failure within normal use</li><li>Display failure not caused by impact</li><li>Lock/drawer failure under normal use</li><li>Charging failure</li></ul>
+<p>Potential exclusions:</p>
+<ul><li>Water damage</li><li>Unauthorized repair</li><li>Physical abuse</li><li>Lost keys</li><li>Lost/stolen device</li><li>Damage from unsupported power supply</li></ul>
+<h2>RMA Flow</h2>
+<ol><li>Church reports issue.</li><li>ChurPay captures device serial number.</li><li>Admin dashboard logs are reviewed.</li><li>ChurPay determines remote fix, replacement, or return.</li><li>Device is returned with accessories where required.</li><li>Failure reason is recorded.</li><li>Repaired/replaced device is assigned back to church.</li></ol>
+<h2>Spare Parts</h2>
+<p>Recommended spares:</p>
+<ul><li>Battery packs</li><li>Displays</li><li>QR scanner modules</li><li>NFC modules</li><li>Locks</li><li>Drawers</li><li>Handles</li><li>LED boards</li><li>Chargers</li></ul>
+<h2>Warranty Risks</h2>
+<ul><li>High failure rate from early prototypes</li><li>Churches using wrong chargers</li><li>Drawer/lock wear</li><li>Battery degradation</li><li>No local repair process</li><li>Supplier does not provide replacement parts</li></ul>
+<div class="page-break"></div>
+<h1>17. ChurPay Software</h1>
+<p>_Source: <code>docs/project_oasis/17_churpay_software.md</code>_</p>
+<h1>17 ChurPay Software</h1>
+<p>Project Oasis hardware depends on ChurPay software for device pairing, sessions, sync, reconciliation, reporting, and support.</p>
+<h2>Core Software Jobs</h2>
+<ul><li>Register device</li><li>Pair device to church</li><li>Assign device to service session</li><li>Configure active funds</li><li>Receive device events</li><li>Handle offline replay</li><li>Reconcile cash and digital giving</li><li>Show device health</li><li>Log tamper events</li><li>Disable lost devices</li></ul>
+<h2>Sync Flow</h2>
+<pre class="mermaid">sequenceDiagram
+  participant Device as Oasis Device
+  participant API as ChurPay Device API
+  participant Cloud as ChurPay Cloud
+  participant Admin as Admin Dashboard
+
+  Device-&gt;&gt;API: Heartbeat with battery, network, sensors
+  API--&gt;&gt;Device: Config and remote actions
+  Admin-&gt;&gt;Cloud: Create offering session
+  Device-&gt;&gt;API: Fetch assigned session
+  API--&gt;&gt;Device: Funds and feature flags
+  Device-&gt;&gt;Device: Record cash, QR, NFC, lookup events
+  alt Online
+    Device-&gt;&gt;API: Sync event batch
+    API-&gt;&gt;Cloud: Validate and store
+    Cloud--&gt;&gt;Admin: Update live totals
+  else Offline
+    Device-&gt;&gt;Device: Store signed local queue
+    Device-&gt;&gt;API: Replay on reconnect
+    API-&gt;&gt;Cloud: Deduplicate by event ID
+    Cloud--&gt;&gt;Admin: Update sync status
+  end
+  Admin-&gt;&gt;Cloud: Submit cash count
+  Cloud--&gt;&gt;Admin: Reconciled report</pre>
+<h2>Device Entities</h2>
+<p>Recommended backend entities:</p>
+<ul><li><code>hardware_devices</code></li><li><code>hardware_device_events</code></li><li><code>hardware_device_assignments</code></li><li><code>offering_sessions</code></li><li><code>offering_session_devices</code></li><li><code>offering_cash_counts</code></li><li><code>device_sync_batches</code></li><li><code>device_tamper_incidents</code></li><li><code>device_firmware_versions</code></li></ul>
+<h2>Device Health Fields</h2>
+<ul><li>Device ID</li><li>Serial number</li><li>Model</li><li>Firmware version</li><li>Church</li><li>Campus</li><li>Battery percent</li><li>Charging state</li><li>Network state</li><li>Last sync</li><li>Queued events</li><li>Tamper state</li><li>Drawer state</li><li>Assigned session</li></ul>
+<h2>Cash Attribution Rule</h2>
+<p>Cash must only sync to a member profile when the giver is explicitly identified.</p>
+<p>Accepted methods:</p>
+<ul><li>Member QR</li><li>Phone lookup</li><li>NFC member token</li><li>Admin/usher lookup with permission</li></ul>
+<p>Anonymous cash remains service-level cash until manually reconciled.</p>
+<h2>API Reference</h2>
+<p>Detailed draft API: <code>api/device_api_spec.md</code></p>
+<h2>Software Risks</h2>
+<ul><li>Duplicate offline events</li><li>Device clock drift</li><li>Weak Wi-Fi</li><li>Token compromise</li><li>Lost device</li><li>Member privacy issues</li><li>Firmware update failure</li></ul>
+<div class="page-break"></div>
+<h1>18. Investor Deck</h1>
+<p>_Source: <code>docs/project_oasis/18_investor_deck.md</code>_</p>
+<h1>18 Investor Deck</h1>
+<p>This section is a practical investor deck outline that can become slides.</p>
+<h2>Slide 1 - Project Oasis</h2>
+<p>ChurPay hardware for connected church giving.</p>
+<p>Products:</p>
+<ul><li>oBasket Lite</li><li>oBasket Pro</li><li>oStand</li><li>oBox</li><li>oMini</li><li>oDock</li><li>oCarry</li></ul>
+<h2>Slide 2 - Problem</h2>
+<p>Church giving is fragmented across cash, EFT, QR codes, card machines, spreadsheets, and manual reports. Churches need better records without disrupting worship.</p>
+<h2>Slide 3 - Solution</h2>
+<p>Project Oasis connects physical giving points to ChurPay cloud software. Churches keep familiar giving flows while gaining structured records, reconciliation, device health, and audit history.</p>
+<h2>Slide 4 - Flagship Product</h2>
+<p>oBasket Lite is a portable smart offering basket carried by ushers.</p>
+<p>Core features:</p>
+<ul><li>Cash intake</li><li>Locked drawer</li><li>QR/NFC/member lookup</li><li>Offline sync</li><li>Tamper logging</li><li>Battery monitoring</li><li>Teal LED feedback</li></ul>
+<h2>Slide 5 - Product Family</h2>
+<table><thead><tr><th>Product</th><th>Use</th></tr></thead><tbody><tr><td>oBasket Lite</td><td>Offering collection</td></tr><tr><td>oStand</td><td>Foyer giving</td></tr><tr><td>oBox</td><td>Wall giving</td></tr><tr><td>oMini</td><td>Children's ministry</td></tr><tr><td>oDock</td><td>Charging/storage</td></tr><tr><td>oCarry</td><td>Transport</td></tr></tbody></table>
+<h2>Slide 6 - Why ChurPay Can Win</h2>
+<ul><li>Existing church giving platform</li><li>Existing finance and member context</li><li>Natural extension from software to hardware</li><li>Hardware increases retention</li><li>Device data improves reconciliation</li></ul>
+<h2>Slide 7 - MVP Plan</h2>
+<ol><li>Build 3 - 5 oBasket Lite alpha prototypes.</li><li>Pilot with selected churches.</li><li>Validate service flow and reconciliation.</li><li>Launch rental/fleet model.</li><li>Add oStand and oBox.</li></ol>
+<h2>Slide 8 - Business Model</h2>
+<ul><li>Hardware purchase</li><li>Monthly rental</li><li>Device management subscription</li><li>Support/replacement plan</li><li>Growth/Church+ bundle</li></ul>
+<h2>Slide 9 - Indicative Economics</h2>
+<table><thead><tr><th>Product</th><th>Build Cost</th><th>Retail</th><th>Rental</th></tr></thead><tbody><tr><td>oBasket Lite</td><td>R3,300 - R5,500</td><td>R3,999 - R6,999</td><td>R199 - R399/mo</td></tr><tr><td>oStand</td><td>R7,500 - R18,000</td><td>R14,999 - R29,999</td><td>R799 - R1,999/mo</td></tr><tr><td>oBox</td><td>R2,800 - R6,500</td><td>R5,999 - R11,999</td><td>R299 - R699/mo</td></tr></tbody></table>
+<p>Figures are estimates pending supplier quotes.</p>
+<h2>Slide 10 - Risks</h2>
+<ul><li>Hardware weight</li><li>Note validator reliability</li><li>Battery compliance</li><li>Payment provider certification</li><li>Supplier quality</li><li>Field support</li></ul>
+<h2>Slide 11 - Risk Reduction</h2>
+<ul><li>QR-first MVP</li><li>Cash tracking before full coin validation</li><li>Pilot before tooling</li><li>Keep certifications marked TBD</li><li>Use ChurPay cloud for device control</li></ul>
+<h2>Slide 12 - Funding Use</h2>
+<p>Funding supports:</p>
+<ul><li>Industrial design</li><li>Electronics engineering</li><li>Prototype builds</li><li>Supplier samples</li><li>Firmware</li><li>Backend integration</li><li>Pilot deployments</li><li>Manufacturing readiness</li></ul>
+<h2>Slide 13 - Ask</h2>
+<p>Investment ask: TBD Use of funds: TBD Pilot churches: TBD Manufacturing partner: TBD</p>
+</main>
+</body>
+</html>

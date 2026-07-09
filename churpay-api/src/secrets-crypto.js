@@ -46,7 +46,7 @@ export function hasSecretEncryptionKey() {
 export function requireSecretEncryptionKey() {
   const key = getKeyBuffer();
   if (key) return key;
-  const err = new Error(`${ENCRYPTION_ENV_KEY} is required to encrypt/decrypt church PayFast credentials`);
+  const err = new Error(`${ENCRYPTION_ENV_KEY} is required to encrypt/decrypt church payment provider credentials`);
   err.code = "PAYFAST_CREDENTIAL_ENCRYPTION_KEY_MISSING";
   throw err;
 }

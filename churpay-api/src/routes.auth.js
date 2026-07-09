@@ -12,6 +12,7 @@ import {
   requireAdmin,
   signSuperToken,
   signUserToken,
+  verifyRefreshableUserToken,
 } from "./auth.js";
 import { ensureUniqueJoinCode, normalizeJoinCode } from "./join-code.js";
 import { sendEmail } from "./email-delivery.js";
@@ -33,7 +34,10 @@ import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform
 
 const router = express.Router();
 const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
-const GOOGLE_MEMBER_AUTH_MODES = new Set(["login", "register"]);
+const GOOGLE_MEMBER_AUTH_MODES = new Set(["login", "register", "continue"]);
+const APPLE_KEYS_URL = "https://appleid.apple.com/auth/keys";
+const APPLE_ISSUER = "https://appleid.apple.com";
+const DEFAULT_APPLE_AUDIENCE = "com.churgroup.churpaydemo";
 const VISITOR_PROFILE_TAG_KEYS = new Set(["visitor", "visitors"]);
 const CHURCH_MEMBER_BAPTISM_STATUSES = new Set(["YES", "NO", "UNKNOWN"]);
 const MEMBER_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
@@ -75,6 +79,7 @@ const CHURCH_PROFILE_SELECT_COLUMNS = `
   coalesce(active, true) as active,
   created_at
 `;
+let appleJwksCache = { keys: [], expiresAt: 0 };
 
 function sendMemberCapacityError(res, err) {
   return res.status(Number(err?.statusCode || 402)).json({
@@ -89,6 +94,161 @@ function normalizeEmail(email) {
   const trimmed = String(email).trim().toLowerCase();
   if (!trimmed) return null;
   return MEMBER_EMAIL_REGEX.test(trimmed) ? trimmed : null;
+}
+
+function decodeJwtSegment(segment) {
+  try {
+    return JSON.parse(Buffer.from(String(segment || ""), "base64url").toString("utf8"));
+  } catch (_err) {
+    return null;
+  }
+}
+
+function getAppleAllowedAudiences() {
+  const raw = [
+    process.env.APPLE_SIGN_IN_AUDIENCES,
+    process.env.APPLE_CLIENT_ID,
+    process.env.IOS_BUNDLE_IDENTIFIER,
+    process.env.IOS_BUNDLE_ID,
+    DEFAULT_APPLE_AUDIENCE,
+  ]
+    .filter(Boolean)
+    .join(",");
+  return new Set(
+    raw
+      .split(",")
+      .map((value) => String(value || "").trim())
+      .filter(Boolean)
+  );
+}
+
+async function fetchAppleJwks() {
+  if (appleJwksCache.expiresAt > Date.now() && appleJwksCache.keys.length) {
+    return appleJwksCache.keys;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(APPLE_KEYS_URL, { signal: controller.signal });
+    if (!response.ok) {
+      throw Object.assign(new Error(`Apple keys request failed (${response.status})`), {
+        statusCode: 503,
+      });
+    }
+    const payload = await response.json();
+    const keys = Array.isArray(payload?.keys) ? payload.keys : [];
+    if (!keys.length) {
+      throw Object.assign(new Error("Apple keys response was empty"), { statusCode: 503 });
+    }
+    appleJwksCache = { keys, expiresAt: Date.now() + 6 * 60 * 60 * 1000 };
+    return keys;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function verifyAppleJwtSignature({ token, header, jwk }) {
+  if (!token || !header || !jwk) return false;
+  const parts = String(token).split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const publicKey = crypto.createPublicKey({ key: jwk, format: "jwk" });
+    const verifier = crypto.createVerify("RSA-SHA256");
+    verifier.update(`${parts[0]}.${parts[1]}`);
+    verifier.end();
+    return verifier.verify(publicKey, Buffer.from(parts[2], "base64url"));
+  } catch (_err) {
+    return false;
+  }
+}
+
+async function verifyAppleIdentityToken(identityToken) {
+  const token = String(identityToken || "").trim();
+  if (!token) {
+    throw Object.assign(new Error("Apple credential is required"), {
+      statusCode: 400,
+      code: "APPLE_CREDENTIAL_REQUIRED",
+    });
+  }
+
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    throw Object.assign(new Error("Invalid Apple credential"), {
+      statusCode: 401,
+      code: "APPLE_CREDENTIAL_INVALID",
+    });
+  }
+
+  const header = decodeJwtSegment(parts[0]);
+  const payload = decodeJwtSegment(parts[1]);
+  if (!header || !payload || header.alg !== "RS256") {
+    throw Object.assign(new Error("Invalid Apple credential"), {
+      statusCode: 401,
+      code: "APPLE_CREDENTIAL_INVALID",
+    });
+  }
+
+  const keys = await fetchAppleJwks();
+  const key = keys.find((candidate) => String(candidate?.kid || "") === String(header.kid || ""));
+  if (!key || !verifyAppleJwtSignature({ token, header, jwk: key })) {
+    appleJwksCache = { keys: [], expiresAt: 0 };
+    throw Object.assign(new Error("Could not verify Apple credential"), {
+      statusCode: 401,
+      code: "APPLE_CREDENTIAL_INVALID",
+    });
+  }
+
+  const issuer = String(payload.iss || "").trim();
+  if (issuer !== APPLE_ISSUER) {
+    throw Object.assign(new Error("Apple credential issuer is invalid"), {
+      statusCode: 401,
+      code: "APPLE_CREDENTIAL_INVALID",
+    });
+  }
+
+  const allowedAudiences = getAppleAllowedAudiences();
+  const tokenAudiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  const audienceAllowed = tokenAudiences.some((audience) => allowedAudiences.has(String(audience || "").trim()));
+  if (!audienceAllowed) {
+    throw Object.assign(new Error("Apple account is not allowed for this app."), {
+      statusCode: 403,
+      code: "APPLE_AUDIENCE_NOT_ALLOWED",
+    });
+  }
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const exp = Number(payload.exp || 0);
+  if (!Number.isFinite(exp) || exp <= nowSeconds - 60) {
+    throw Object.assign(new Error("Apple credential expired. Please sign in again."), {
+      statusCode: 401,
+      code: "APPLE_CREDENTIAL_EXPIRED",
+    });
+  }
+
+  const appleUserId = String(payload.sub || "").trim();
+  if (!appleUserId) {
+    throw Object.assign(new Error("Apple credential did not include a user id."), {
+      statusCode: 401,
+      code: "APPLE_CREDENTIAL_INVALID",
+    });
+  }
+
+  const normalizedEmail = normalizeEmail(payload.email);
+  const emailVerified = payload.email_verified === true || String(payload.email_verified || "").toLowerCase() === "true";
+  if (normalizedEmail && !emailVerified) {
+    throw Object.assign(new Error("Apple email is not verified."), {
+      statusCode: 403,
+      code: "APPLE_EMAIL_NOT_VERIFIED",
+    });
+  }
+
+  return {
+    appleUserId,
+    email: normalizedEmail,
+    emailVerified,
+    isPrivateEmail: payload.is_private_email === true || String(payload.is_private_email || "").toLowerCase() === "true",
+  };
 }
 
 function normalizePhone(phone) {
@@ -665,6 +825,8 @@ function toProfile(row) {
     organizationId: organizationId || null,
     churchName: row.church_name || null,
     organizationName: row.organization_name || row.organizationName || row.church_name || null,
+    churchJoinCode: row.church_join_code || row.churchJoinCode || row.join_code || row.joinCode || null,
+    joinCode: row.church_join_code || row.churchJoinCode || row.join_code || row.joinCode || null,
     churchLogoUrl: row.church_logo_url || row.churchLogoUrl || row.logo_url || row.logoUrl || null,
     organizationLogoUrl: row.church_logo_url || row.churchLogoUrl || row.logo_url || row.logoUrl || null,
     dateOfBirth: dob,
@@ -698,6 +860,8 @@ function toProfile(row) {
     paystackCardLast4: row.paystack_card_last4 || row.paystackCardLast4 || null,
     accountType: accountType || null,
     deviceMode: deviceMode || null,
+    appleUserId: row.apple_user_id || row.appleUserId || null,
+    deletedAt: row.deleted_at || row.deletedAt || null,
     capabilities,
   };
 }
@@ -750,6 +914,7 @@ function twoFactorResponsePayload(challenge) {
       challengeId: challenge.challengeId,
       channel: challenge.channel,
       emailMasked: challenge.emailMasked,
+      whatsappMasked: challenge.whatsappMasked || null,
       expiresAt: challenge.expiresAt,
       role: challenge.role,
     },
@@ -775,6 +940,8 @@ const MEMBER_PASSWORD_RESET_COLUMNS = [
   "password_reset_used_at",
 ];
 const MEMBER_ACTIVITY_COLUMNS = ["last_active_at"];
+const MEMBER_APPLE_AUTH_COLUMNS = ["apple_user_id"];
+const MEMBER_ACCOUNT_DELETION_COLUMNS = ["deleted_at"];
 
 function normalizeAuthRow(row, source) {
   if (!row) return null;
@@ -790,6 +957,8 @@ function normalizeAuthRow(row, source) {
     password: row.password || null,
     account_type: row.account_type || row.accountType || null,
     device_mode: row.device_mode || row.deviceMode || null,
+    apple_user_id: row.apple_user_id || row.appleUserId || null,
+    deleted_at: row.deleted_at || row.deletedAt || null,
     profile_claimed_at: row.profile_claimed_at || null,
     profile_claim_source: row.profile_claim_source || null,
     terms_accepted_at: row.terms_accepted_at || null,
@@ -862,6 +1031,65 @@ async function findAuthMember({ normalizedPhone, normalizedEmail }) {
   return null;
 }
 
+async function findAuthMemberByAppleUserId(appleUserId) {
+  const normalizedAppleUserId = String(appleUserId || "").trim();
+  if (!normalizedAppleUserId) return null;
+
+  let columns = new Set();
+  try {
+    columns = await getMembersTableColumns();
+  } catch (_err) {
+    return null;
+  }
+  if (!columns.has("apple_user_id")) return null;
+
+  const deletedFilter = columns.has("deleted_at") ? "and deleted_at is null" : "";
+  const selectDeletedAt = columns.has("deleted_at") ? ", deleted_at" : "";
+  const row = await db.oneOrNone(
+    `select id, full_name, phone, email, role, church_id, password_hash, account_type, device_mode, apple_user_id${selectDeletedAt}
+     from members
+     where apple_user_id = $1
+       ${deletedFilter}
+     limit 1`,
+    [normalizedAppleUserId]
+  );
+  return row ? normalizeAuthRow(row, "members") : null;
+}
+
+async function attachAppleUserIdToMember(memberId, appleUserId) {
+  const normalizedMemberId = String(memberId || "").trim();
+  const normalizedAppleUserId = String(appleUserId || "").trim();
+  if (!normalizedMemberId || !normalizedAppleUserId) return false;
+
+  try {
+    if (!(await supportsAppleMemberAuth())) return false;
+  } catch (_err) {
+    return false;
+  }
+
+  const columns = await getMembersTableColumns();
+  const deletedFilter = columns.has("deleted_at") ? "and deleted_at is null" : "";
+  const existing = await db.oneOrNone(
+    `select id from members where apple_user_id=$1 and id<>$2 ${deletedFilter} limit 1`,
+    [normalizedAppleUserId, normalizedMemberId]
+  );
+  if (existing) {
+    throw Object.assign(new Error("This Apple account is already linked to another ChurPay account."), {
+      statusCode: 409,
+      code: "APPLE_ACCOUNT_LINKED",
+    });
+  }
+
+  await db.none(
+    `update members
+     set apple_user_id=$1, updated_at=now()
+     where id=$2
+       and (apple_user_id is null or apple_user_id = '' or apple_user_id = $1)`,
+    [normalizedAppleUserId, normalizedMemberId]
+  );
+  return true;
+}
+
 async function checkPassword(member, plainPassword) {
   if (!member || typeof plainPassword !== "string" || !plainPassword) return false;
 
@@ -925,6 +1153,16 @@ async function supportsMemberActivityTracking() {
   return MEMBER_ACTIVITY_COLUMNS.every((name) => columns.has(name));
 }
 
+async function supportsAppleMemberAuth() {
+  const columns = await getMembersTableColumns();
+  return MEMBER_APPLE_AUTH_COLUMNS.every((name) => columns.has(name));
+}
+
+async function supportsMemberAccountDeletionStatus() {
+  const columns = await getMembersTableColumns();
+  return MEMBER_ACCOUNT_DELETION_COLUMNS.every((name) => columns.has(name));
+}
+
 async function supportsMemberProfileClaiming() {
   const columns = await getMembersTableColumns();
   return MEMBER_PROFILE_CLAIM_COLUMNS.every((name) => columns.has(name));
@@ -938,7 +1176,7 @@ function canClaimMemberProfile(memberRow) {
   if (!memberRow.profile_claimed_at) return true;
   const claimSource = String(memberRow.profile_claim_source || memberRow.profileClaimSource || "").trim().toUpperCase();
   const hasPersonalLoginHistory = !!(memberRow.terms_accepted_at || memberRow.cookie_consent_at || memberRow.last_active_at);
-  if (!hasPersonalLoginHistory && !["CLAIMED", "SELF_REGISTERED", "GOOGLE"].includes(claimSource)) return true;
+  if (!hasPersonalLoginHistory && !["CLAIMED", "SELF_REGISTERED", "GOOGLE", "APPLE"].includes(claimSource)) return true;
   return false;
 }
 
@@ -1308,6 +1546,8 @@ async function createAuthMember({
   termsVersion = null,
   cookieConsentAt = null,
   cookieConsentVersion = null,
+  appleUserId = null,
+  profileClaimSource = "SELF_REGISTERED",
 }) {
   try {
     if (church_id) {
@@ -1336,20 +1576,24 @@ async function createAuthMember({
       insertColumns.push("cookie_consent_version");
       values.push(Number(cookieConsentVersion));
     }
+    if (appleUserId && columns.has("apple_user_id")) {
+      insertColumns.push("apple_user_id");
+      values.push(String(appleUserId).trim());
+    }
     if (columns.has("profile_claimed_at")) {
       insertColumns.push("profile_claimed_at");
       values.push(new Date());
     }
     if (columns.has("profile_claim_source")) {
       insertColumns.push("profile_claim_source");
-      values.push("SELF_REGISTERED");
+      values.push(String(profileClaimSource || "SELF_REGISTERED").trim().toUpperCase());
     }
 
     const placeholders = values.map((_, index) => `$${index + 1}`);
     const row = await db.one(
       `insert into members (${insertColumns.join(", ")})
        values (${placeholders.join(", ")})
-       returning id, full_name, phone, email, role, church_id${columns.has("date_of_birth") ? ", date_of_birth" : ""}`,
+       returning id, full_name, phone, email, role, church_id${columns.has("apple_user_id") ? ", apple_user_id" : ""}${columns.has("date_of_birth") ? ", date_of_birth" : ""}`,
       values
     );
     return normalizeAuthRow(row, "members");
@@ -1466,6 +1710,8 @@ async function claimExistingChurchMemberFromRegister({
   termsVersion = null,
   cookieConsentAt = null,
   cookieConsentVersion = null,
+  appleUserId = null,
+  profileClaimSource = "CLAIMED",
 }) {
   const scopedChurchId = String(churchId || "").trim();
   const scopedMemberId = String(memberId || "").trim();
@@ -1514,6 +1760,11 @@ async function claimExistingChurchMemberFromRegister({
     params.push(Number(cookieConsentVersion));
   }
 
+  if (appleUserId && columns.has("apple_user_id")) {
+    updates.push(`apple_user_id = $${idx++}`);
+    params.push(String(appleUserId).trim());
+  }
+
   if (columns.has("profile_claimed_at")) {
     updates.push(`profile_claimed_at = $${idx++}`);
     params.push(new Date());
@@ -1521,7 +1772,7 @@ async function claimExistingChurchMemberFromRegister({
 
   if (columns.has("profile_claim_source")) {
     updates.push(`profile_claim_source = $${idx++}`);
-    params.push("CLAIMED");
+    params.push(String(profileClaimSource || "CLAIMED").trim().toUpperCase());
   }
 
   updates.push("updated_at = now()");
@@ -1555,6 +1806,7 @@ async function claimExistingChurchMemberFromRegister({
       role,
       church_id,
       password_hash,
+      ${columns.has("apple_user_id") ? "apple_user_id," : ""}
       ${returnDateOfBirth},
       ${returnProfileClaimedAt},
       ${returnProfileClaimSource}
@@ -1843,6 +2095,8 @@ async function fetchMember(memberId) {
         m.email,
         m.role,
         m.church_id,
+        m.apple_user_id,
+        m.deleted_at,
         m.date_of_birth,
         m.terms_accepted_at,
         m.cookie_consent_at,
@@ -1873,6 +2127,7 @@ async function fetchMember(memberId) {
         p.consent_updated_at,
         p.baptism_status,
         c.name as church_name,
+        c.join_code as church_join_code,
         c.logo_url as church_logo_url
       from members m
       left join church_member_profiles p
@@ -1914,7 +2169,7 @@ async function fetchMember(memberId) {
     // Backward compatible fallback if saved-card/profile columns aren't migrated yet.
     if (err?.code === "42703" || err?.code === "42P01") {
       const sql = `
-        select m.id, m.full_name, m.phone, m.email, m.role, m.church_id, m.date_of_birth, c.name as church_name
+        select m.id, m.full_name, m.phone, m.email, m.role, m.church_id, m.date_of_birth, c.name as church_name, c.join_code as church_join_code
         from members m
         left join churches c on c.id = m.church_id
         where m.id = $1
@@ -2011,6 +2266,7 @@ async function handleLogin(req, res, expectedRole = null) {
       memberId: row.id,
       identifier: normalizedEmail || normalizedPhone || destinationEmail,
       email: destinationEmail,
+      phone: row.phone || null,
       recipientName: row.full_name || "there",
     });
 
@@ -2025,6 +2281,43 @@ async function handleLogin(req, res, expectedRole = null) {
   const token = signUserToken(row);
   return res.json({ token, profile, member: profile });
 }
+
+// Exchange a member access token (typically expired) for a fresh one. Used by biometric
+// unlock so a returning user is not forced to re-enter their password every 12 hours.
+// The presented token's signature must be valid and issued within the refresh window;
+// the member is reloaded from the database so role/church changes take effect immediately.
+router.post("/refresh", async (req, res) => {
+  try {
+    const bearer = String(req.headers["authorization"] || "")
+      .replace(/^bearer\s+/i, "")
+      .trim();
+    const presented = bearer || (typeof req.body?.token === "string" ? req.body.token.trim() : "");
+
+    let payload;
+    try {
+      payload = verifyRefreshableUserToken(presented);
+    } catch (err) {
+      return res.status(401).json({
+        error: "Your saved session has expired. Sign in once to continue.",
+        code: err?.code || "INVALID_REFRESH_TOKEN",
+      });
+    }
+
+    const member = await fetchMember(payload.id);
+    if (!member) {
+      return res.status(401).json({ error: "Account not found", code: "ACCOUNT_NOT_FOUND" });
+    }
+
+    if (member.id) await touchMemberLastActive(member.id).catch(() => {});
+
+    const profile = toProfile(member);
+    const token = signUserToken(member);
+    return res.json({ token, profile, member: profile });
+  } catch (err) {
+    console.error("[auth/refresh]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
 
 router.post("/register", async (req, res) => {
   try {
@@ -2237,7 +2530,7 @@ router.post("/google/member", async (req, res) => {
       .trim()
       .toLowerCase();
     if (!GOOGLE_MEMBER_AUTH_MODES.has(mode)) {
-      return res.status(400).json({ error: "mode must be login or register" });
+      return res.status(400).json({ error: "mode must be login, register, or continue" });
     }
 
     const googleIdentity = await verifyGoogleIdToken(req.body?.idToken);
@@ -2493,6 +2786,283 @@ router.post("/google/member", async (req, res) => {
       return res.status(409).json({ error: "Phone or email already registered" });
     }
     console.error("[auth/google/member]", err?.message || err, err?.stack);
+    return res.status(500).json(internalErrorPayload(err));
+  }
+});
+
+router.post("/apple/member", async (req, res) => {
+  try {
+    const mode = String(req.body?.mode || "login").trim().toLowerCase();
+    if (!GOOGLE_MEMBER_AUTH_MODES.has(mode)) {
+      return res.status(400).json({ error: "mode must be login, register, or continue" });
+    }
+
+    const appleIdentity = await verifyAppleIdentityToken(req.body?.identityToken);
+    const normalizedEmail = appleIdentity.email;
+    const rawPhoneInput = typeof req.body?.phone === "string" ? req.body.phone.trim() : "";
+    const normalizedPhone = mode === "register" ? normalizePhone(req.body?.phone) : null;
+    const identifierKey = normalizeLoginIdentifierKey(normalizedPhone, normalizedEmail || appleIdentity.appleUserId);
+
+    if (mode === "login") {
+      const lockState = await getAuthIdentifierAttemptState(identifierKey);
+      if (lockState.locked) {
+        res.setHeader("Retry-After", String(lockState.retryAfterSeconds));
+        return res.status(429).json({
+          error: "Too many login attempts for this account. Try again shortly.",
+          code: "LOGIN_RATE_LIMITED",
+          retryAfterSeconds: lockState.retryAfterSeconds,
+        });
+      }
+    }
+
+    if (mode === "register" && rawPhoneInput && !normalizedPhone) {
+      return res.status(400).json({ error: "Enter a valid phone number" });
+    }
+
+    const appleLinkedMember = await findAuthMemberByAppleUserId(appleIdentity.appleUserId);
+    const emailMatchedMember = !appleLinkedMember && normalizedEmail
+      ? await findAuthMember({
+          normalizedPhone: mode === "register" ? normalizedPhone : null,
+          normalizedEmail,
+        })
+      : null;
+    const existing = appleLinkedMember || emailMatchedMember;
+
+    if (existing) {
+      const existingEmail = normalizeEmail(existing.email);
+      const existingPhone = normalizePhone(existing.phone);
+      const existingAppleUserId = String(existing.apple_user_id || existing.appleUserId || "").trim();
+
+      if (normalizedPhone && existingPhone === normalizedPhone && existingEmail && normalizedEmail && existingEmail !== normalizedEmail) {
+        return res.status(409).json({ error: "Phone already registered" });
+      }
+      if (existingEmail && normalizedEmail && existingEmail !== normalizedEmail && !appleLinkedMember) {
+        return res.status(409).json({ error: "Phone or email already registered" });
+      }
+      if (existingAppleUserId && existingAppleUserId !== appleIdentity.appleUserId) {
+        return res.status(409).json({
+          error: "This account is already linked to a different Apple account.",
+          code: "APPLE_ACCOUNT_LINKED",
+        });
+      }
+      if (isAdminRole(existing.role)) {
+        return res.status(403).json({ error: "Use admin login" });
+      }
+
+      if (mode === "register") {
+        return res.status(409).json({
+          error: "Account already exists for this Apple email. Sign in instead.",
+          code: "ACCOUNT_EXISTS",
+          email: existingEmail || normalizedEmail || null,
+        });
+      }
+
+      await clearAuthIdentifierFailures(identifierKey);
+
+      if (existing.auth_source === "members" && existing.id) {
+        await attachAppleUserIdToMember(existing.id, appleIdentity.appleUserId);
+        if (normalizedEmail) await markMemberEmailVerified(existing.id);
+        await touchMemberLastActive(existing.id);
+      }
+
+      const authRow =
+        existing.auth_source === "members" && existing.id
+          ? await fetchMember(existing.id).catch(() => existing)
+          : existing;
+      const profile = toProfile(authRow);
+      const token = signUserToken(authRow);
+      return res.json({
+        ok: true,
+        token,
+        profile,
+        member: profile,
+        oauthProvider: "apple",
+        existingAccount: true,
+      });
+    }
+
+    if (mode === "login") {
+      await registerAuthIdentifierFailure(identifierKey);
+      return res.status(404).json({
+        error: "No account found for this Apple email. Create an account first.",
+        code: "ACCOUNT_NOT_FOUND",
+        email: normalizedEmail || null,
+      });
+    }
+
+    const {
+      fullName,
+      joinCode,
+      churchJoinCode,
+      churchCode,
+      dateOfBirth,
+      birthDate,
+      dob,
+      acceptTerms,
+      termsAccepted,
+      acceptedTerms,
+      acceptCookies,
+      cookiesAccepted,
+      acceptedCookies,
+      cookieConsent,
+    } = req.body || {};
+
+    const requestedFullName =
+      normalizeProfileText(fullName, 140) ||
+      normalizeProfileText(normalizedEmail ? normalizedEmail.split("@")[0] : "", 140) ||
+      "Apple Member";
+    const requestedJoinCode = normalizeJoinCode(joinCode || churchJoinCode || churchCode);
+    const requestedDateOfBirth = normalizeDateOfBirth(dateOfBirth || birthDate || dob);
+    const didAcceptTerms = parseBool(acceptTerms ?? termsAccepted ?? acceptedTerms, false);
+    const didAcceptCookies = parseBool(
+      acceptCookies ?? cookiesAccepted ?? acceptedCookies ?? cookieConsent,
+      false
+    );
+    const registerProfileInput = normalizeRegisterProfileInput(req.body || {});
+
+    let church = null;
+    let churchMatch = null;
+    if (requestedJoinCode) {
+      church = await db.oneOrNone(
+        "select id, name, join_code from churches where upper(join_code)=upper($1) limit 1",
+        [requestedJoinCode]
+      );
+      if (!church) return res.status(404).json({ error: "Invalid join code" });
+
+      churchMatch = await findChurchMemberForRegister({
+        churchId: church.id,
+        normalizedPhone,
+        normalizedEmail,
+      });
+      if (churchMatch?.conflict) {
+        return res.status(409).json({ error: churchMatch.reason || "Phone or email already registered" });
+      }
+    }
+
+    const matchedMember = churchMatch?.member || null;
+    const matchedName = String(matchedMember?.full_name || "").trim();
+    const matchedDateOfBirth = normalizeDateOfBirth(matchedMember?.date_of_birth || "");
+    const resolvedFullName = requestedFullName || matchedName || "Member";
+    const resolvedDateOfBirth = requestedDateOfBirth || matchedDateOfBirth;
+
+    const termsVersion = (await getLegalDocumentVersion("terms")) || 1;
+    const cookieConsentVersion = (await getLegalDocumentVersion("privacy")) || termsVersion || 1;
+    const termsAcceptedAt = didAcceptTerms ? new Date() : null;
+    const cookieConsentAt = didAcceptCookies ? new Date() : null;
+    const acceptedTermsVersion = didAcceptTerms ? termsVersion : null;
+    const acceptedCookieConsentVersion = didAcceptCookies ? cookieConsentVersion : null;
+    const generatedPassword = `${crypto.randomUUID()}${crypto.randomBytes(18).toString("hex")}`;
+    const password_hash = await bcrypt.hash(generatedPassword, 10);
+
+    let row = null;
+    let claimedProfile = false;
+    let claimColumnsSupported = false;
+
+    if (matchedMember) {
+      claimColumnsSupported = await supportsMemberProfileClaiming().catch(() => false);
+    }
+
+    if (churchMatch?.member) {
+      if (isAdminRole(churchMatch.member.role)) {
+        return res.status(409).json({ error: "This phone/email is linked to a staff account. Use admin login." });
+      }
+      if (!claimColumnsSupported) {
+        return res.status(409).json({ error: "Phone or email already registered" });
+      }
+      if (!canClaimMemberProfile(churchMatch.member)) {
+        return res.status(409).json({ error: "Account already claimed. Sign in instead." });
+      }
+
+      row = await claimExistingChurchMemberFromRegister({
+        churchId: church.id,
+        memberId: churchMatch.member.id,
+        fullName: resolvedFullName,
+        normalizedPhone,
+        normalizedEmail,
+        passwordHash: password_hash,
+        normalizedDateOfBirth: resolvedDateOfBirth,
+        termsAcceptedAt,
+        termsVersion: acceptedTermsVersion,
+        cookieConsentAt,
+        cookieConsentVersion: acceptedCookieConsentVersion,
+        appleUserId: appleIdentity.appleUserId,
+        profileClaimSource: "APPLE",
+      });
+      claimedProfile = true;
+    } else {
+      const duplicate = await findAuthMember({ normalizedPhone, normalizedEmail });
+      if (duplicate) {
+        if (normalizedPhone && duplicate.phone === normalizedPhone) return res.status(409).json({ error: "Phone already registered" });
+        if (normalizedEmail && duplicate.email && String(duplicate.email).toLowerCase() === normalizedEmail) {
+          return res.status(409).json({ error: "Email already registered" });
+        }
+        return res.status(409).json({ error: "Phone or email already registered" });
+      }
+
+      row = await createAuthMember({
+        full_name: resolvedFullName,
+        normalizedPhone,
+        normalizedEmail,
+        password_hash,
+        church_id: church?.id || null,
+        normalizedDateOfBirth: resolvedDateOfBirth,
+        termsAcceptedAt,
+        termsVersion: acceptedTermsVersion,
+        cookieConsentAt,
+        cookieConsentVersion: acceptedCookieConsentVersion,
+        appleUserId: appleIdentity.appleUserId,
+        profileClaimSource: "APPLE",
+      });
+    }
+
+    if (!row?.id) throw new Error("Failed to create user record");
+
+    if (row.auth_source === "members") {
+      await attachAppleUserIdToMember(row.id, appleIdentity.appleUserId);
+      try {
+        if (row.church_id) {
+          await upsertChurchMemberProfileFromRegister({
+            churchId: row.church_id,
+            memberId: row.id,
+            actorMemberId: row.id,
+            profileInput: registerProfileInput,
+          });
+          await promoteChurchMemberProfileTagAfterRegister({
+            churchId: row.church_id,
+            memberId: row.id,
+          });
+        }
+      } catch (err) {
+        console.warn("[auth/apple/member] profile upsert skipped", err?.message || err);
+      }
+      if (normalizedEmail) await markMemberEmailVerified(row.id);
+      await touchMemberLastActive(row.id);
+    }
+
+    const created = row.auth_source === "members" ? await fetchMember(row.id) : row;
+    const profile = toProfile(created);
+    if (profile && !profile.churchName) profile.churchName = church?.name || null;
+    const token = signUserToken(created);
+    return res.status(claimedProfile ? 200 : 201).json({
+      ok: true,
+      token,
+      profile,
+      member: profile,
+      claimedProfile,
+      oauthProvider: "apple",
+      existingAccount: false,
+    });
+  } catch (err) {
+    if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
+    if (err?.statusCode) {
+      const payload = { error: err.message || "Apple sign-in failed" };
+      if (err?.code) payload.code = err.code;
+      return res.status(err.statusCode).json(payload);
+    }
+    if (isUniqueViolation(err)) {
+      return res.status(409).json({ error: "Phone or email already registered" });
+    }
+    console.error("[auth/apple/member]", err?.message || err, err?.stack);
     return res.status(500).json(internalErrorPayload(err));
   }
 });
@@ -3062,8 +3632,157 @@ async function handleGetMe(req, res) {
   }
 }
 
+async function deleteCurrentMemberAccount(memberId) {
+  const id = String(memberId || "").trim();
+  if (!id) {
+    throw Object.assign(new Error("Missing member id"), { statusCode: 400 });
+  }
+
+  const columns = await getMembersTableColumns();
+  const anonymizedPasswordHash = await bcrypt.hash(`${crypto.randomUUID()}${crypto.randomBytes(18).toString("hex")}`, 10);
+  const deletedAt = new Date();
+
+  await db.tx(async (t) => {
+    const safeNone = async (sql, params = []) => {
+      try {
+        await t.none(sql, params);
+      } catch (err) {
+        if (!isRecoverableSqlError(err)) throw err;
+      }
+    };
+
+    await safeNone("delete from push_tokens where member_id=$1", [id]);
+    await safeNone("delete from notifications where member_id=$1", [id]);
+    await safeNone("delete from notification_outbox where member_id=$1", [id]);
+    await safeNone("delete from member_payment_methods where member_id=$1", [id]);
+    await safeNone("delete from auth_login_challenges where member_id=$1", [id]);
+    await safeNone("delete from church_member_profiles where member_pk=$1", [id]);
+    await safeNone("delete from church_family_relationships where member_pk=$1 or related_member_pk=$1", [id]);
+    await safeNone("delete from church_group_members where member_pk=$1", [id]);
+
+    await safeNone(
+      `
+      update recurring_givings
+      set
+        status='CANCELLED',
+        cancelled_at=coalesce(cancelled_at, now()),
+        payfast_token=null,
+        paystack_authorization_code=null,
+        paystack_authorization_email=null,
+        paystack_authorization_signature=null,
+        last_error='Cancelled because member deleted their account',
+        updated_at=now()
+      where member_id=$1
+        and status not in ('CANCELLED','COMPLETED')
+      `,
+      [id]
+    );
+    await safeNone(
+      `
+      update recurring_givings
+      set status='CANCELLED', cancelled_at=coalesce(cancelled_at, now()), updated_at=now()
+      where member_id=$1
+        and status not in ('CANCELLED','COMPLETED')
+      `,
+      [id]
+    );
+
+    const updates = [
+      "full_name = $1",
+      "phone = null",
+      "email = null",
+      "password_hash = $2",
+      "role = 'member'",
+      "church_id = null",
+    ];
+    const params = ["Deleted ChurPay account", anonymizedPasswordHash];
+    let idx = params.length + 1;
+
+    const nullMemberColumns = [
+      "date_of_birth",
+      "apple_user_id",
+      "account_type",
+      "device_mode",
+      "payfast_adhoc_token",
+      "payfast_adhoc_token_revoked_at",
+      "paystack_authorization_code",
+      "paystack_authorization_email",
+      "paystack_authorization_signature",
+      "paystack_card_type",
+      "paystack_card_brand",
+      "paystack_card_last4",
+      "paystack_card_exp_month",
+      "paystack_card_exp_year",
+      "paystack_authorization_created_at",
+      "last_active_at",
+      "email_verification_token_hash",
+      "email_verification_code_hash",
+      "email_verification_expires_at",
+      "email_verification_sent_at",
+      "password_reset_token_hash",
+      "password_reset_code_hash",
+      "password_reset_expires_at",
+      "password_reset_sent_at",
+      "password_reset_used_at",
+    ];
+    for (const column of nullMemberColumns) {
+      if (columns.has(column)) updates.push(`${column} = null`);
+    }
+
+    if (columns.has("paystack_authorization_revoked_at")) updates.push("paystack_authorization_revoked_at = now()");
+    if (columns.has("email_verified")) updates.push("email_verified = false");
+    if (columns.has("email_verified_at")) updates.push("email_verified_at = null");
+    if (columns.has("profile_claimed_at")) updates.push("profile_claimed_at = null");
+    if (columns.has("profile_claim_source")) updates.push("profile_claim_source = 'ACCOUNT_DELETED'");
+    if (columns.has("deleted_at")) {
+      updates.push(`deleted_at = $${idx++}`);
+      params.push(deletedAt);
+    }
+    if (columns.has("updated_at")) updates.push("updated_at = now()");
+
+    params.push(id);
+    const memberIdParam = idx;
+    const result = await t.result(
+      `update members set ${updates.join(", ")} where id = $${memberIdParam}`,
+      params
+    );
+    if (!result.rowCount) {
+      throw Object.assign(new Error("Account not found"), { statusCode: 404 });
+    }
+  });
+
+  return {
+    ok: true,
+    deletedAt: deletedAt.toISOString(),
+    retainedRecords:
+      "Donation, receipt, reconciliation, audit, dispute, and legally required finance records may be retained.",
+  };
+}
+
 router.get("/me", requireAuth, handleGetMe);
 router.get("/profile/me", requireAuth, handleGetMe);
+
+router.delete("/me", requireAuth, async (req, res) => {
+  try {
+    const result = await deleteCurrentMemberAccount(req.user.id);
+    return res.json(result);
+  } catch (err) {
+    if (err?.statusCode) return res.status(err.statusCode).json({ error: err.message });
+    console.error("[profile/delete]", err?.message || err, err?.stack);
+    return res.status(500).json(internalErrorPayload(err));
+  }
+});
+
+router.delete("/profile/me", requireAuth, async (req, res) => {
+  try {
+    const result = await deleteCurrentMemberAccount(req.user.id);
+    return res.json(result);
+  } catch (err) {
+    if (err?.statusCode) return res.status(err.statusCode).json({ error: err.message });
+    console.error("[profile/delete]", err?.message || err, err?.stack);
+    return res.status(500).json(internalErrorPayload(err));
+  }
+});
 
 router.patch("/profile/me", requireAuth, async (req, res) => {
   try {

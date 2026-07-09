@@ -102,6 +102,25 @@ function parseContentSidMap() {
 
 const TEMPLATE_CONTENT_SIDS = parseContentSidMap();
 
+function contentSidCandidates(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return [];
+  const normalized = raw.replace(/\s+/g, "_");
+  const lower = normalized.toLowerCase();
+  const withoutPrefix = lower.startsWith("churpay_") ? lower.slice("churpay_".length) : lower;
+  return [...new Set([raw, normalized, lower, normalized.toUpperCase(), withoutPrefix])].filter(Boolean);
+}
+
+export function resolveTwilioContentSid(value) {
+  const raw = String(value || "").trim();
+  if (/^HX[a-f0-9]{32}$/i.test(raw)) return raw;
+  for (const candidate of contentSidCandidates(raw)) {
+    const sid = String(TEMPLATE_CONTENT_SIDS[candidate] || "").trim();
+    if (sid) return sid;
+  }
+  return "";
+}
+
 function statusCallbackUrl() {
   const explicit = String(process.env.TWILIO_STATUS_CALLBACK_URL || "").trim();
   if (explicit) return explicit;
@@ -155,6 +174,34 @@ export function isKnownMessageTemplateKey(value) {
   return KNOWN_MESSAGE_TEMPLATE_KEYS.includes(String(value || "").trim());
 }
 
+export async function sendWhatsAppContentViaTwilio({ to, templateKey, contentSid, vars = {} } = {}) {
+  const resolvedContentSid = resolveTwilioContentSid(contentSid) || resolveTwilioContentSid(templateKey);
+  const normalizedTemplateKey = String(templateKey || "").trim();
+  const conversationType = TEMPLATE_CONVERSATION_TYPES[normalizedTemplateKey] || null;
+  try {
+    if (!resolvedContentSid) {
+      return failure(`Missing Twilio Content SID for template "${normalizedTemplateKey || contentSid || "missing"}".`, conversationType);
+    }
+    const from = String(process.env.TWILIO_WHATSAPP_FROM || "").trim();
+    if (!from) return failure("TWILIO_WHATSAPP_FROM is not configured.", conversationType);
+    const target = normalizePhone(to);
+    if (!target) return failure("WhatsApp recipient phone is required.", conversationType);
+    const variables = isKnownMessageTemplateKey(normalizedTemplateKey)
+      ? contentVariablesForTemplate(normalizedTemplateKey, vars)
+      : vars || {};
+    const message = await client().messages.create({
+      from,
+      to: target.startsWith("whatsapp:") ? target : `whatsapp:${target}`,
+      contentSid: resolvedContentSid,
+      contentVariables: JSON.stringify(variables),
+      ...(statusCallbackUrl() ? { statusCallback: statusCallbackUrl() } : {}),
+    });
+    return { ok: true, providerMessageId: message?.sid || null, error: null, conversationType };
+  } catch (err) {
+    return failure(err, conversationType);
+  }
+}
+
 export async function sendViaTwilio({ channel, to, template, vars = {}, templateLanguage = "en" } = {}) {
   const normalizedChannel = String(channel || "").trim().toUpperCase();
   const templateKey = String(template || "").trim();
@@ -166,20 +213,7 @@ export async function sendViaTwilio({ channel, to, template, vars = {}, template
     }
 
     if (normalizedChannel === "WHATSAPP") {
-      const contentSid = String(TEMPLATE_CONTENT_SIDS[templateKey] || "").trim();
-      if (!contentSid) return failure(`Missing Twilio Content SID for template "${templateKey}".`, conversationType);
-      const from = String(process.env.TWILIO_WHATSAPP_FROM || "").trim();
-      if (!from) return failure("TWILIO_WHATSAPP_FROM is not configured.", conversationType);
-      const target = normalizePhone(to);
-      if (!target) return failure("WhatsApp recipient phone is required.", conversationType);
-      const message = await client().messages.create({
-        from,
-        to: target.startsWith("whatsapp:") ? target : `whatsapp:${target}`,
-        contentSid,
-        contentVariables: JSON.stringify(contentVariablesForTemplate(templateKey, vars)),
-        ...(statusCallbackUrl() ? { statusCallback: statusCallbackUrl() } : {}),
-      });
-      return { ok: true, providerMessageId: message?.sid || null, error: null, conversationType };
+      return sendWhatsAppContentViaTwilio({ to, templateKey, vars });
     }
 
     if (normalizedChannel === "SMS") {

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ChurPay Check-in</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f7faf9;
+        --panel: #ffffff;
+        --text: #101010;
+        --muted: #667085;
+        --border: #e4ebe9;
+        --primary: #09a895;
+        --primary-dark: #078879;
+        --soft: #eefbf8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      main {
+        width: min(560px, 100%);
+        display: grid;
+        gap: 14px;
+      }
+      .card {
+        display: grid;
+        gap: 18px;
+        padding: 24px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--panel);
+        box-shadow: 0 16px 36px rgba(16, 16, 16, 0.06);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        letter-spacing: 0;
+      }
+      .brand-logo {
+        width: min(190px, 62vw);
+        height: auto;
+        display: block;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(28px, 7vw, 42px);
+        line-height: 1.02;
+        letter-spacing: 0;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      .actions,
+      .secondary-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      a,
+      button {
+        min-height: 44px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 0 18px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text);
+        background: #ffffff;
+        font: inherit;
+        font-weight: 750;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .primary {
+        border-color: var(--primary);
+        background: var(--primary);
+        color: #ffffff;
+      }
+      .secondary-actions a {
+        min-height: 40px;
+        font-size: 14px;
+      }
+      .meta {
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: #f9fbfd;
+        color: var(--muted);
+        font-size: 13px;
+        word-break: break-word;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="card">
+        <div class="brand">
+          <img class="brand-logo" src="/assets/brand/churpay-logo.png?v=20260627b" alt="ChurPay" />
+        </div>
+        <h1>Sunday check-in</h1>
+        <p id="status">Opening ChurPay so you can check in.</p>
+        <div class="actions">
+          <a id="openApp" class="primary" href="#">Open ChurPay</a>
+          <a id="installApp" href="https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo&pcampaignid=checkin_qr">Get Android app</a>
+          <button id="copyLink" type="button">Copy link</button>
+        </div>
+        <div class="secondary-actions">
+          <a href="https://www.churpay.com/" rel="noopener">About ChurPay</a>
+        </div>
+        <div id="serviceMeta" class="meta">Preparing secure check-in link...</div>
+        <p id="fallbackHint" class="hint">If the app does not open automatically, tap Open ChurPay.</p>
+      </section>
+    </main>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search || "");
+        var serviceId = String(params.get("serviceId") || params.get("service") || "").trim();
+        var churchId = String(params.get("churchId") || params.get("organizationId") || "").trim();
+        var campusId = String(params.get("campusId") || "").trim();
+        var action = String(params.get("action") || params.get("openAction") || "checkin").trim() || "checkin";
+        var playStoreUrl = "https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo&pcampaignid=checkin_qr";
+        var appParams = new URLSearchParams();
+        if (serviceId) appParams.set("serviceId", serviceId);
+        if (churchId) appParams.set("churchId", churchId);
+        if (campusId) appParams.set("campusId", campusId);
+        appParams.set("action", action);
+        appParams.set("method", "QR");
+        appParams.set("source", serviceId ? "qr" : "church_qr");
+        var appLink = "churpaydemo://checkin?" + appParams.toString();
+        var intentLink =
+          "intent://checkin?" +
+          appParams.toString() +
+          "#Intent;scheme=churpaydemo;package=com.churgroup.churpaydemo;S.browser_fallback_url=" +
+          encodeURIComponent(playStoreUrl) +
+          ";end";
+        var isAndroid = /Android/i.test(navigator.userAgent || "");
+        var openTarget = isAndroid ? intentLink : appLink;
+        var openApp = document.getElementById("openApp");
+        var status = document.getElementById("status");
+        var meta = document.getElementById("serviceMeta");
+        var copy = document.getElementById("copyLink");
+        var hint = document.getElementById("fallbackHint");
+
+        openApp.href = openTarget;
+        if (serviceId) {
+          meta.textContent = "Service: " + serviceId;
+        } else if (churchId) {
+          meta.textContent = campusId ? "Church check-in QR - Campus: " + campusId : "Church check-in QR";
+        } else if (campusId) {
+          meta.textContent = "Campus check-in QR";
+        } else {
+          meta.textContent = "This QR code is missing a church or service reference.";
+        }
+        if (!serviceId && !churchId && !campusId) {
+          status.textContent = "This check-in QR code is missing its church or service reference. Please ask the church team for a fresh code.";
+          openApp.setAttribute("aria-disabled", "true");
+          openApp.classList.remove("primary");
+          hint.textContent = "The church team can generate a permanent QR from Admin > Church Life > Services.";
+          return;
+        }
+
+        copy.addEventListener("click", function () {
+          if (!navigator.clipboard) return;
+          navigator.clipboard.writeText(window.location.href).then(function () {
+            copy.textContent = "Copied";
+            window.setTimeout(function () {
+              copy.textContent = "Copy link";
+            }, 1800);
+          });
+        });
+
+        window.setTimeout(function () {
+          window.location.href = openTarget;
+        }, 450);
+        window.setTimeout(function () {
+          status.textContent = "Still here? Tap Open ChurPay to continue check-in, or install the Android app first.";
+        }, 1800);
+      })();
+    </script>
+  </body>
+</html>

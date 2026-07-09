@@ -1,0 +1,126 @@
+# Churpay admin dashboard — build spec (for Codex)
+
+**Author:** Claude (design) · **For:** Codex (implementation)
+**Design source of truth:** `churpay-api/public/admin/concept-dashboard.html`
+(serve the API and open `/admin/concept-dashboard.html`, or `python3 -m http.server` from `churpay-api/public`)
+
+This is a **phased** build. **Do Phase 1 (HTML/CSS) only and stop for review.** Do not wire data or touch live portal code until the static build is signed off.
+
+---
+
+## 0. Goal
+
+Replace the admin portal's 10-tab IA with a clean, uniform 5-tab dashboard matching the concept file pixel-for-pixel. No features are removed — they regroup under 5 sections.
+
+**5-tab IA:** Home · Giving · People · Church Life · Admin
+(was: dashboard, finance, payouts, payroll, projects, jobs, members, operations, communications, settings)
+
+| New tab | Absorbs |
+|---|---|
+| Home | dashboard / overview |
+| Giving | finance · payouts/settlement · giving links · donors · recurring |
+| People | members · attendance · groups · visitor follow-up |
+| Church Life | services · events · children check-in · groups · communications/broadcasts |
+| Admin | payroll · expenses/budget · 18A certificates · EMP201 · FICA/KYB · settings |
+
+---
+
+## 1. Design system (use the real tokens — do not hardcode)
+
+- **Font:** Codec Pro via `/brand/tokens.css` (`--font`). Already WOFF2.
+- **Logo:** `/assets/churpay-logo.svg` (header).
+- **Brand:** teal `#09A895`, deep `#087F73`. Light theme only (`data-theme="light"`).
+- **Concept palette (already in the file `:root`):** page `#F6F7F9`, grouped panel `#ECEEF2`, card `#FFFFFF`, line `#E4E7EC`, ink `#0F172A`, muted `#667085`, faint `#98A2B3`; status ok `#1D9E75`, warn `#BA7517`, bad `#D85A30`.
+- **Radius:** card 14px, grouped panel 20px. **Shadow:** `0 1px 2px rgba(16,24,40,0.04)` only.
+- **Type:** card title 15px/700, lead number 25px/800, labels 11–12px. Sentence case everywhere.
+
+---
+
+## 2. Layout anatomy (every tab is identical chrome)
+
+1. **Flush header** (no card): logo · search pill (with filter circle) · nav pills (active = dark `--ink` pill) · settings + bell icon-circles · dark avatar pill. Sits directly on the page.
+2. **Grouped panel** (`--grp` surface, one continuous rounded block):
+   - top: **quick-action circles** (56px, flat `#E4E6EB`, primary `Record giving` = teal-filled) — Record giving · Pay out · Import bank · 18A certs · Broadcast · Add member.
+   - below: **3 cards** (`grp-row c-3`, columns `1.3fr 1fr 1.15fr`).
+3. **Secondary row** (`row c-2`, `1.55fr 1fr`): a wide card (table) + a side card (donut or list), on the page (white cards).
+
+**Card chrome:** every card has a `circle-plus` ⊕ top-right (`.exp`, `#C4CAD4`, 22px). Optional `.lead` (big number + `▲%`). Optional `.sub` under the title.
+
+**Per-tab card contents:** see the concept file — copy verbatim. Summary:
+
+- **Home:** [giving area · needs-attention · giving-by-fund pill-bars] / [recent giving table · reconciliation donut]
+- **Giving:** [giving trend area · by-method donut · this-month mini-stats] / [active giving links table · top givers list]
+- **People:** [attendance area · congregation donut · this-month mini-stats] / [visitor follow-up table · groups list]
+- **Church Life:** [attendance pill-bars · upcoming events list · Sunday mini-stats] / [groups list · broadcasts list]
+- **Admin:** [budget-vs-actual grouped bars · compliance list · this-month mini-stats] / [payroll table · tax certificates list]
+
+---
+
+## 3. Charts (Chart.js 4.x — match the concept exactly)
+
+- **Area/line** (`giving`, `attendance`): teal stroke `#09A895`, vertical gradient fill `rgba(9,168,149,0.26)→0`, `tension 0.4`, no points (hover only), x grid off, y light grid, `maxTicksLimit 5`.
+- **Horizontal pill-bars** (`giving by fund`, `attendance by service`): single teal, `borderRadius:20` (pill), `barThickness:13`, **x-axis hidden**, value printed at the bar end via an `afterDatasetsDraw` plugin (R-k for money, plain int for counts), `layout.padding.right:52`, `grace:'14%'`.
+- **Donut** (`reconciliation`, `by method`, `congregation`): `cutout:'72%'`, `borderRadius:6`, `spacing:3` (rounded segments + gaps), center label overlaid via absolutely-positioned `.mid`.
+- Teal ramp for series: `#09A895 #087F73 #5DCAA5 #9FE1CB`; coral `#F0997B` for the "flagged/alert" slice only.
+
+(The exact, working Chart.js config is in the concept `<script>` — reuse it.)
+
+---
+
+## 4. PHASE 1 — static HTML/CSS  ⟵ DELIVER THIS FIRST, THEN STOP
+
+**Deliverable:** a static, reviewable page (no live data) that reproduces the concept across all 5 tabs.
+
+- Extract the concept's inline `<style>` into a stylesheet (e.g. `admin/dashboard.css`); keep class names.
+- Tab switching: plain JS, `data-tab` buttons toggle `.panel.active` + lazy-init that tab's charts once (pattern is in the concept).
+- Use placeholder data (the concept's numbers are fine) so layout is verifiable.
+- Must render with real Codec Pro + logo (link `/brand/tokens.css`, `/assets/churpay-logo.svg`).
+- **Acceptance:** open in a browser at ~1320px wide; all 5 tabs match the concept; charts render; no console errors; responsive collapse works ≤920px.
+
+**STOP. Request review here.** Do not proceed to Phase 2 until approved.
+
+---
+
+## 5. PHASE 2 — data binding (after sign-off)
+
+Wire each card to existing endpoints (all mounted under `/api`; **verify exact path + query params in the route files before use** — do not invent endpoints). Reference files: `churpay-api/src/routes.payments.js`, `routes.super.js`, `routes.public.js`.
+
+| Card | Likely endpoint (verify) |
+|---|---|
+| Home KPIs / giving totals | `/api/admin/dashboard/totals` |
+| Giving area, recent giving | church transactions (`/api/churches/me/transactions`) |
+| Giving by fund | `/api/funds`, `/api/churches/:id/funds` |
+| Payouts / ready to settle | `/api/payouts`, `/api/payouts/anomalies` |
+| Reconciliation | `/api/admin/statements/summary` |
+| Giving links | `/api/giving-links` |
+| Recurring active | `/api/recurring-givings` |
+| Members / congregation | `/api/admin/members` |
+| Events / groups | `/api/church-life/events`, `/api/church-life/groups` |
+| Payroll | payroll routes in `routes.payments.js` (search `payroll`) |
+| 18A / EMP201 / compliance | certificate + `settlement-kyb` routes |
+| Super analytics (if reused) | `/api/super/analytics/overview` |
+
+- Keep auth/role guards identical to current portal. Add empty/loading/error states per card.
+
+---
+
+## 6. PHASE 3 — integrate into the live portal
+
+- Map onto the existing mechanism in `churpay-api/public/admin/`: nav `.nav-link[data-tab]` → panel `#panel-<tab>` toggled by `.hidden`; `switchTab(tab, pushHistory, opts)` at `app.js:4635`; reuse the in-panel sub-view pattern (`.operations-view` / `.finance-view`).
+- **Alias old tab names** (finance, payouts, payroll, jobs, projects, operations, communications, settings) → `{section, subview}` so existing deep links, history, and shortcut tiles keep working. Do not delete old names.
+- Preserve the recent `.hidden`-override fix, accessibility (aria-current, skip link, focus), and light theme.
+
+---
+
+## 7. Constraints
+
+- No feature/panel deletion. No design reinvention — reuse the concept's components, classes, tokens.
+- No new heavy deps (Chart.js is the only addition; confirm it's acceptable or use the portal's existing chart approach if one exists).
+- Surgical, reviewable diffs. Run `npm --prefix churpay-web run build` and the admin `smoke:*-read` guards before finishing Phase 3.
+- The concept file `concept-dashboard.html` is a reference only — move it out of `public/` or delete before production.
+
+## 8. Report back (each phase)
+
+Phase 1: link to the static build + screenshot of each tab.
+Phase 2: the card→endpoint map you actually used (with verified paths).
+Phase 3: old→new tab alias map, and which sub-view each old tab landed in.

@@ -31,6 +31,7 @@ import { readPlatformFeeConfig } from "../platform-fees.js";
 const DEFAULT_SUPERADMIN_CUT_PCT = 1.0;
 const CHURPAY_GROWTH_SUBSCRIPTION_SOURCE = "CHURPAY_GROWTH_SUBSCRIPTION";
 const CHURCH_EVENT_TICKET_SOURCE = "EVENT_TICKET";
+const FORM_PAYMENT_SOURCE = "FORM_PAYMENT";
 const CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES = new Set(["REGISTERED", "CHECKED_IN"]);
 const CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES = new Set(["PENDING_PAYMENT", "REGISTERED", "CHECKED_IN"]);
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -153,6 +154,15 @@ function toCurrencyNumber(value) {
   return Number.isFinite(rounded) ? Number(rounded.toFixed(2)) : 0;
 }
 
+function moneyLabel(value) {
+  return `R ${toCurrencyNumber(value).toFixed(2)}`;
+}
+
+function firstName(value) {
+  const clean = normalize(value);
+  return clean.split(/\s+/)[0] || "there";
+}
+
 function makeRecurringMpaymentId() {
   return "SUB-" + crypto.randomBytes(8).toString("hex").toUpperCase();
 }
@@ -203,6 +213,145 @@ function extractPaystackSubscriptionCode(params) {
 
 function isGrowthSubscriptionSource(value) {
   return normalize(value).toUpperCase() === CHURPAY_GROWTH_SUBSCRIPTION_SOURCE;
+}
+
+async function upsertGrowthSubscriptionPaymentIntentTx(
+  t,
+  {
+    churchId,
+    planCode,
+    provider,
+    providerRef,
+    mPaymentId,
+    amount,
+    currency,
+    payloadParams = {},
+    event = {},
+  }
+) {
+  const safeChurchId = normalize(churchId);
+  if (!safeChurchId) return null;
+  const reference = normalize(mPaymentId || event?.providerIntentRef || event?.providerEventId);
+  if (!reference) return null;
+
+  const plan = churchSubscriptionPlanConfig(planCode);
+  const safeProvider = normalize(provider).toLowerCase() || "paystack";
+  const safeCurrency = normalize(currency || payloadParams?.currency || plan.currency || "ZAR").toUpperCase() || "ZAR";
+  const safeAmount = toCurrencyNumber(amount || Number(plan.priceCents || 0) / 100);
+  const customer = payloadParams?.customer && typeof payloadParams.customer === "object" ? payloadParams.customer : {};
+  const payerEmail = normalize(customer.email || payloadParams?.customer_email || payloadParams?.email || event?.metadata?.paystackMetadata?.customer_email);
+  const payerName = normalize(
+    [
+      customer.first_name || customer.firstName,
+      customer.last_name || customer.lastName,
+    ].filter(Boolean).join(" ")
+  ) || null;
+  const occurredAtRaw = normalize(event?.occurredAt);
+  const occurredAtMs = occurredAtRaw ? Date.parse(occurredAtRaw) : NaN;
+  const occurredAt = Number.isFinite(occurredAtMs) ? new Date(occurredAtMs).toISOString() : null;
+  const providerPaymentId = normalize(providerRef || payloadParams?.id || event?.providerRef) || null;
+  const ledgerMetadata = {
+    type: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
+    source: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
+    churchId: safeChurchId,
+    planCode: plan.code,
+    webhookSource: safeProvider,
+    providerEventId: event?.providerEventId || null,
+    paystackReference: reference,
+    paystackTransactionId: providerPaymentId,
+  };
+
+  const existing = await t.oneOrNone(
+    `
+    select id
+    from payment_intents
+    where m_payment_id = $1
+       or provider_intent_ref = $1
+       or ($2 <> '' and provider_payment_id = $2)
+    limit 1
+    `,
+    [reference, providerPaymentId || ""]
+  );
+
+  if (existing?.id) {
+    return t.one(
+      `
+      update payment_intents
+      set
+        church_id = $2,
+        amount = $3,
+        amount_gross = $3,
+        currency = $4,
+        status = 'PAID',
+        provider = $5,
+        channel = coalesce(channel, 'subscription'),
+        provider_payment_id = coalesce(nullif($6, ''), provider_payment_id),
+        provider_intent_ref = coalesce(provider_intent_ref, $7),
+        source = $8,
+        notes = coalesce(notes, $9),
+        payer_name = coalesce(payer_name, $10),
+        payer_email = coalesce(payer_email, $11),
+        payer_type = coalesce(payer_type, 'admin'),
+        item_name = coalesce(item_name, $12),
+        metadata = coalesce(metadata, '{}'::jsonb) || $13::jsonb,
+        updated_at = now()
+      where id = $1
+      returning *
+      `,
+      [
+        existing.id,
+        safeChurchId,
+        safeAmount,
+        safeCurrency,
+        safeProvider,
+        providerPaymentId,
+        reference,
+        CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
+        `ChurPay Growth subscription renewal (${plan.code})`,
+        payerName,
+        payerEmail || null,
+        `ChurPay Growth Subscription (${plan.code})`,
+        JSON.stringify(ledgerMetadata),
+      ]
+    );
+  }
+
+  return t.one(
+    `
+    insert into payment_intents (
+      church_id, amount, currency, status, provider, channel,
+      m_payment_id, provider_intent_ref, provider_payment_id, item_name,
+      payer_name, payer_phone, payer_email, payer_type,
+      platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
+      superadmin_cut_amount, superadmin_cut_pct,
+      source, notes, service_date, metadata, created_at, updated_at
+    ) values (
+      $1, $2, $3, 'PAID', $4, 'subscription',
+      $5, $5, $6, $7,
+      $8, null, $9, 'admin',
+      0, 0, 0, $2,
+      0, 0,
+      $10, $11, coalesce($13::timestamptz, now())::date, $12::jsonb,
+      coalesce($13::timestamptz, now()), now()
+    )
+    returning *
+    `,
+    [
+      safeChurchId,
+      safeAmount,
+      safeCurrency,
+      safeProvider,
+      reference,
+      providerPaymentId,
+      `ChurPay Growth Subscription (${plan.code})`,
+      payerName,
+      payerEmail || null,
+      CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
+      `ChurPay Growth subscription renewal (${plan.code})`,
+      JSON.stringify(ledgerMetadata),
+      occurredAt,
+    ]
+  );
 }
 
 function readFeeConfig() {
@@ -1215,7 +1364,7 @@ async function sendPostCommitNotifications(result) {
         });
       }
     } catch (err) {
-      console.error("[payment-events] ticket message failed", err?.message || err);
+      console.error("[payment-events] message delivery failed", err?.message || err);
     }
   }
 }
@@ -1243,6 +1392,8 @@ export async function applyPaymentEvent(event) {
     payloadParams?.custom_str2 ||
       event?.metadata?.paystackMetadata?.planCode ||
       event?.metadata?.paystackMetadata?.plan_code ||
+      event?.metadata?.planCode ||
+      event?.metadata?.plan_code ||
       null
   );
 
@@ -1376,6 +1527,21 @@ export async function applyPaymentEvent(event) {
             ? "PAYMENT_FAILED"
             : "CANCELED";
 
+        const ledgerIntent =
+          normalizedStatus === "PAID"
+            ? await upsertGrowthSubscriptionPaymentIntentTx(t, {
+                churchId: fallbackChurchId,
+                planCode,
+                provider,
+                providerRef,
+                mPaymentId: mPaymentId || event?.providerIntentRef || providerRef || event?.providerEventId || null,
+                amount: incomingAmount,
+                currency: event?.currency || payloadParams?.currency || "ZAR",
+                payloadParams,
+                event,
+              })
+            : null;
+
         await applySubscriptionPaymentEvent({
           churchId: fallbackChurchId,
           eventType: subscriptionEventType,
@@ -1407,6 +1573,7 @@ export async function applyPaymentEvent(event) {
           fallbackApplied: true,
           churchId: fallbackChurchId,
           status: normalizedStatus,
+          intentId: ledgerIntent?.id || null,
           paymentEventId: eventRow.paymentEventId,
         };
       }
@@ -1535,7 +1702,6 @@ export async function applyPaymentEvent(event) {
         transactionProjectId = project?.id || null;
       }
 
-      const intentMetadata = parseJsonObject(intent.metadata);
       const intentPayerType = normalize(intent.payer_type || "member").toLowerCase() || "member";
       const metadataAnonymous = ["1", "true", "yes", "on"].includes(String(intentMetadata?.anonymous || "").trim().toLowerCase());
       const isAnonymousIntent = intentPayerType === "anonymous" || metadataAnonymous;
@@ -1682,6 +1848,7 @@ export async function applyPaymentEvent(event) {
             [intent.giving_link_id, intent.id]
           );
         }
+
       } else {
         await t.none(
           `
@@ -1694,6 +1861,43 @@ export async function applyPaymentEvent(event) {
           `,
           [intent.id, providerRef, payfastFeeAmount, churchNetAmount]
         );
+      }
+
+      const paidSource = normalize(intent.source || intentMetadata.source).toUpperCase();
+      if (paidSource === FORM_PAYMENT_SOURCE) {
+        const formSubmissionId = normalize(intentMetadata.submissionId || intentMetadata.formSubmissionId);
+        if (UUID_REGEX.test(formSubmissionId)) {
+          await t.none(
+            `
+            update churpay_form_submissions
+            set
+              payment_status = 'PAID',
+              status = case
+                when status in ('REJECTED', 'CANCELLED') then status
+                else 'CONFIRMED'
+              end,
+              payment_method = coalesce(payment_method, 'PAYSTACK'),
+              payment_intent_id = coalesce(payment_intent_id, $2::uuid),
+              confirmed_at = coalesce(confirmed_at, now()),
+              metadata = coalesce(metadata, '{}'::jsonb) || $3::jsonb,
+              updated_at = now()
+            where id = $1
+            `,
+            [
+              formSubmissionId,
+              intent.id,
+              JSON.stringify({
+                paystack: {
+                  paidAt: new Date().toISOString(),
+                  paymentIntentId: intent.id,
+                  provider,
+                  providerPaymentId: providerRef || null,
+                  transactionId: createdTransactionId || existing?.id || null,
+                },
+              }),
+            ]
+          );
+        }
       }
 
       let privateMemberForIntent = null;
@@ -1792,11 +1996,28 @@ export async function applyPaymentEvent(event) {
         if (email || phone) {
           await t.none(
             `
-            update members
+            with target_member as (
+              select m.id
+              from members m
+              where ($1 <> '' and lower(m.email) = lower($1))
+                 or ($2 <> '' and m.phone = $2)
+              order by m.updated_at desc nulls last
+              limit 1
+            )
+            update members m
             set
               paystack_authorization_code = nullif($3, ''),
               paystack_authorization_email = nullif($4, ''),
-              paystack_authorization_signature = nullif($5, ''),
+              paystack_authorization_signature = case
+                when nullif($5, '') is null then null
+                when exists (
+                  select 1
+                  from members existing
+                  where existing.paystack_authorization_signature = $5
+                    and existing.id <> m.id
+                ) then m.paystack_authorization_signature
+                else nullif($5, '')
+              end,
               paystack_card_type = nullif($6, ''),
               paystack_card_brand = nullif($7, ''),
               paystack_card_last4 = nullif($8, ''),
@@ -1809,9 +2030,8 @@ export async function applyPaymentEvent(event) {
               end,
               paystack_authorization_revoked_at = null,
               updated_at = now()
-            where
-              ($1 <> '' and lower(email) = lower($1))
-              or ($2 <> '' and phone = $2)
+            from target_member tm
+            where m.id = tm.id
             `,
             [
               email,
@@ -2012,10 +2232,13 @@ export async function applyPaymentEvent(event) {
             email: intent.payer_email,
             phone: intent.payer_phone || intent.member_phone,
           }));
+        const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
+        const church = await t.oneOrNone("select name from churches where id=$1", [intent.church_id]);
+        const amountValue = toCurrencyNumber(intent.amount || 0);
+        const amountText = moneyLabel(amountValue);
+        const fundName = normalize(fund?.name) || "your church fund";
+        const churchName = normalize(church?.name) || "your church";
         if (member?.id) {
-          const fund = await t.oneOrNone("select name from funds where id=$1", [transactionFundId]);
-          const amountValue = toCurrencyNumber(intent.amount || 0);
-          const fundName = normalize(fund?.name) || "your church fund";
           result.extraNotifications = [
             ...(result.extraNotifications || []),
             {
@@ -2023,7 +2246,7 @@ export async function applyPaymentEvent(event) {
               churchId: intent.church_id,
               type: "GIVING_CONFIRMED",
               title: "Giving confirmed",
-              body: `Your ${providerDisplayName} gift of R ${amountValue.toFixed(2)} to ${fundName} was confirmed.`,
+              body: `Your ${providerDisplayName} gift of ${amountText} to ${fundName} was confirmed.`,
               data: {
                 paymentIntentId: intent.id,
                 transactionId: createdTransactionId,
@@ -2031,12 +2254,55 @@ export async function applyPaymentEvent(event) {
                 churchId: intent.church_id,
                 fundId: transactionFundId,
                 amount: amountValue,
+                amountLabel: amountText,
+                churchName,
+                fundName,
                 provider,
                 source: intent.source || null,
                 senderType: "payment",
                 senderName: "ChurPay",
               },
               sendPush: true,
+              sendWhatsApp: false,
+            },
+          ];
+          result.messages = [
+            ...(result.messages || []),
+            {
+              churchId: intent.church_id,
+              memberPk: member.id,
+              templateKey: "giving_receipt",
+              vars: {
+                firstName: firstName(member.fullName || transactionPayerName || intent.payer_name || intent.member_name),
+                churchName,
+                amount: amountText,
+                fundName,
+                reference: normalize(intent.m_payment_id),
+                provider: providerDisplayName,
+              },
+              preferredChannels: ["WHATSAPP"],
+              title: "Giving confirmed",
+              body: `${churchName} received your gift of ${amountText}. Thank you.`,
+            },
+          ];
+        } else if (transactionPayerPhone) {
+          result.messages = [
+            ...(result.messages || []),
+            {
+              churchId: intent.church_id,
+              toPhone: transactionPayerPhone,
+              templateKey: "giving_receipt",
+              vars: {
+                firstName: firstName(transactionPayerName || intent.payer_name || intent.member_name),
+                churchName,
+                amount: amountText,
+                fundName,
+                reference: normalize(intent.m_payment_id),
+                provider: providerDisplayName,
+              },
+              preferredChannels: ["WHATSAPP"],
+              title: "Giving confirmed",
+              body: `${churchName} received your gift of ${amountText}. Thank you.`,
             },
           ];
         }

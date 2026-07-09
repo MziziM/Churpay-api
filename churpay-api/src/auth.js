@@ -270,6 +270,48 @@ export function signUserToken(member) {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: "12h" });
 }
 
+// How long after issue an access token may still be exchanged for a fresh one.
+// Access tokens live 12h, but biometric unlock re-presents a stored (often expired)
+// token to mint a new one. We accept an expired token as long as it was originally
+// issued within this window — each refresh resets the window for active users, while
+// an inactive device is forced back to password login after this many days.
+const REFRESH_WINDOW_DAYS = Math.max(1, Number(process.env.AUTH_REFRESH_WINDOW_DAYS || 30));
+
+// Verify a member access token for the purpose of refreshing it. The signature must be
+// valid (so it is a token we issued and was not tampered with), but expiration is allowed
+// — that is the whole point of refresh. Throws with a stable `code` on any failure.
+export function verifyRefreshableUserToken(token) {
+  const raw = String(token || "").trim();
+  if (!raw) {
+    const err = new Error("Missing token");
+    err.code = "MISSING_REFRESH_TOKEN";
+    throw err;
+  }
+  let payload;
+  try {
+    payload = jwt.verify(raw, JWT_SECRET, { ignoreExpiration: true });
+  } catch (_e) {
+    const err = new Error("Invalid token");
+    err.code = "INVALID_REFRESH_TOKEN";
+    throw err;
+  }
+  if (!payload || !payload.id) {
+    const err = new Error("Invalid token");
+    err.code = "INVALID_REFRESH_TOKEN";
+    throw err;
+  }
+  const issuedAt = Number(payload.iat || 0);
+  if (issuedAt > 0) {
+    const ageSeconds = Math.floor(Date.now() / 1000) - issuedAt;
+    if (ageSeconds > REFRESH_WINDOW_DAYS * 24 * 60 * 60) {
+      const err = new Error("Session too old to refresh");
+      err.code = "REFRESH_WINDOW_EXPIRED";
+      throw err;
+    }
+  }
+  return payload;
+}
+
 function extractAuthToken(authHeader) {
   const raw = String(authHeader || "").trim();
   if (!raw) return "";
@@ -286,12 +328,27 @@ function extractAuthToken(authHeader) {
   return String(parts[1] || "").trim();
 }
 
-export function requireAuth(req, res, next) {
+async function loadActiveTokenMember(memberId) {
+  const id = String(memberId || "").trim();
+  if (!id) return null;
+  try {
+    return await db.oneOrNone("select id, deleted_at from members where id=$1 limit 1", [id]);
+  } catch (err) {
+    if (err?.code !== "42703") throw err;
+    return await db.oneOrNone("select id from members where id=$1 limit 1", [id]);
+  }
+}
+
+export async function requireAuth(req, res, next) {
   try {
     const token = extractAuthToken(req.headers["authorization"]);
     if (!token) return res.status(401).json({ error: "Missing token" });
     const payload = jwt.verify(token, JWT_SECRET);
     if (!payload || !payload.id) return res.status(401).json({ error: "Unauthorized" });
+    const activeMember = await loadActiveTokenMember(payload.id);
+    if (!activeMember || activeMember.deleted_at) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
     const resolvedOrganizationId =
       payload?.organization_id || payload?.organizationId || payload?.church_id || payload?.churchId || null;
     if (!payload.church_id && resolvedOrganizationId) payload.church_id = resolvedOrganizationId;

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Project Oasis product family placeholder render</title>
+  <desc id="desc">Matte black and teal schematic product silhouettes for oBasket Lite, oStand, oBox, oMini, oDock, and oCarry.</desc>
+  <rect width="1600" height="900" fill="#050706"/>
+  <text x="80" y="90" fill="#ffffff" font-family="Arial, sans-serif" font-size="44" font-weight="700">Project Oasis Hardware Family</text>
+  <text x="80" y="130" fill="#09A895" font-family="Arial, sans-serif" font-size="22">ChurPay hardware design bible v1.0 placeholder render sheet</text>
+  <g transform="translate(90 210)">
+    <rect x="0" y="120" width="260" height="250" rx="34" fill="#111514" stroke="#252b2a" stroke-width="4"/>
+    <path d="M45 120 C45 20 215 20 215 120" fill="none" stroke="#d9e4e2" stroke-width="16" stroke-linecap="round"/>
+    <rect x="38" y="145" width="184" height="52" rx="10" fill="#0a0f0e" stroke="#09A895"/>
+    <rect x="0" y="220" width="260" height="10" fill="#09A895"/>
+    <text x="0" y="420" fill="#ffffff" font-family="Arial, sans-serif" font-size="28" font-weight="700">oBasket Lite</text>
+    <text x="0" y="452" fill="#91a4a0" font-family="Arial, sans-serif" font-size="18">Portable offering basket</text>
+  </g>
+  <g transform="translate(410 160)">
+    <rect x="70" y="40" width="170" height="480" rx="28" fill="#111514" stroke="#252b2a" stroke-width="4"/>
+    <rect x="96" y="70" width="118" height="190" rx="10" fill="#eff7f5"/>
+    <rect x="116" y="286" width="78" height="42" rx="10" fill="#09A895"/>
+    <rect x="30" y="520" width="250" height="42" rx="20" fill="#101312"/>
+    <text x="40" y="630" fill="#ffffff" font-family="Arial, sans-serif" font-size="28" font-weight="700">oStand</text>
+    <text x="40" y="662" fill="#91a4a0" font-family="Arial, sans-serif" font-size="18">Foyer giving kiosk</text>
+  </g>
+  <g transform="translate(745 220)">
+    <rect x="0" y="0" width="190" height="290" rx="26" fill="#111514" stroke="#252b2a" stroke-width="4"/>
+    <rect x="28" y="34" width="134" height="120" rx="12" fill="#eff7f5"/>
+    <rect x="50" y="190" width="90" height="10" fill="#09A895"/>
+    <circle cx="95" cy="230" r="20" fill="#09A895"/>
+    <text x="0" y="360" fill="#ffffff" font-family="Arial, sans-serif" font-size="28" font-weight="700">oBox</text>
+    <text x="0" y="392" fill="#91a4a0" font-family="Arial, sans-serif" font-size="18">Wall terminal</text>
+  </g>
+  <g transform="translate(1030 285)">
+    <rect x="0" y="65" width="220" height="160" rx="35" fill="#111514" stroke="#252b2a" stroke-width="4"/>
+    <rect x="42" y="92" width="136" height="54" rx="14" fill="#eff7f5"/>
+    <circle cx="110" cy="182" r="24" fill="#09A895"/>
+    <text x="0" y="295" fill="#ffffff" font-family="Arial, sans-serif" font-size="28" font-weight="700">oMini</text>
+    <text x="0" y="327" fill="#91a4a0" font-family="Arial, sans-serif" font-size="18">Children's giving station</text>
+  </g>
+  <g transform="translate(1300 330)">
+    <rect x="0" y="110" width="230" height="72" rx="24" fill="#111514" stroke="#252b2a" stroke-width="4"/>
+    <rect x="24" y="82" width="42" height="70" rx="12" fill="#0b0e0d" stroke="#09A895"/>
+    <rect x="94" y="82" width="42" height="70" rx="12" fill="#0b0e0d" stroke="#09A895"/>
+    <rect x="164" y="82" width="42" height="70" rx="12" fill="#0b0e0d" stroke="#09A895"/>
+    <text x="0" y="252" fill="#ffffff" font-family="Arial, sans-serif" font-size="28" font-weight="700">oDock</text>
+    <text x="0" y="284" fill="#91a4a0" font-family="Arial, sans-serif" font-size="18">Charging and storage</text>
+  </g>
+  <line x1="80" y1="790" x2="1520" y2="790" stroke="#17201e"/>
+  <text x="80" y="835" fill="#91a4a0" font-family="Arial, sans-serif" font-size="20">Matte black body. Teal feedback. White display contrast. Final CAD and product renders TBD.</text>
+</svg>
+

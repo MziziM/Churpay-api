@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Churpay · Command — Claude concept</title>
+  <style>
+    @font-face { font-family: "Codec Pro"; src: url("assets/fonts/CodecPro-ExtraLight.ttf") format("truetype"); font-weight: 200; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("assets/fonts/CodecPro-Light.ttf") format("truetype"); font-weight: 300; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("assets/fonts/CodecPro-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("assets/fonts/CodecPro-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("assets/fonts/CodecPro-ExtraBold.ttf") format("truetype"); font-weight: 800; font-display: swap; }
+
+    :root {
+      --ink: #15171c;
+      --ink-2: #4a5159;
+      --muted: #7b848c;
+      --faint: #aab2b8;
+      --page: #f5f6f4;
+      --paper: #ffffff;
+      --line: rgba(21, 23, 28, 0.08);
+      --line-2: rgba(21, 23, 28, 0.14);
+      --teal: #09a895;
+      --teal-ink: #06776a;
+      --teal-soft: #e7f7f4;
+      --amber: #bd7c0c;
+      --amber-soft: #fcf3df;
+      --radius: 14px;
+      color: var(--ink);
+      font-family: "Codec Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--page);
+      color: var(--ink);
+      font-family: inherit;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font: inherit; cursor: default; border: 0; background: none; color: inherit; }
+    svg { display: block; }
+
+    .app {
+      min-height: 100svh;
+      display: grid;
+      grid-template-columns: 70px minmax(0, 1fr);
+    }
+
+    /* ---- slim icon rail ---- */
+    .rail {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 20px 0;
+      border-right: 1px solid var(--line);
+      background: var(--paper);
+    }
+
+    .mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      background: var(--ink);
+      color: #fff;
+      margin-bottom: 14px;
+    }
+    .mark svg { width: 20px; height: 20px; }
+
+    .rail-btn {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      color: var(--muted);
+      transition: color 160ms ease, background 160ms ease;
+    }
+    .rail-btn svg { width: 21px; height: 21px; }
+    .rail-btn:hover { color: var(--ink); background: var(--page); }
+    .rail-btn.active { color: var(--teal-ink); background: var(--teal-soft); }
+    .rail-btn .pip {
+      position: absolute;
+      top: 8px; right: 8px;
+      width: 7px; height: 7px;
+      border-radius: 999px;
+      background: var(--amber);
+    }
+    .rail-foot { margin-top: auto; }
+    .avatar {
+      width: 38px; height: 38px;
+      display: grid; place-items: center;
+      border-radius: 999px;
+      background: var(--teal);
+      color: #fff;
+      font-size: 13px; font-weight: 800;
+    }
+
+    /* ---- canvas ---- */
+    .canvas {
+      min-width: 0;
+      padding: 30px clamp(22px, 5vw, 70px) 130px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+
+    /* ---- masthead ---- */
+    .masthead {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 26px;
+      margin-bottom: 30px;
+      border-bottom: 1px solid var(--line);
+    }
+    .eyebrow {
+      margin: 0 0 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 999px;
+      background: var(--teal);
+      box-shadow: 0 0 0 4px rgba(9,168,149,0.16);
+    }
+    .masthead h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 40px);
+      font-weight: 300;
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+    }
+    .masthead h1 b { font-weight: 700; }
+    .actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .ghost {
+      height: 42px;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1px solid var(--line-2);
+      color: var(--ink);
+      font-size: 13.5px; font-weight: 700;
+      transition: border-color 150ms ease;
+    }
+    .ghost:hover { border-color: var(--ink); }
+    .ghost svg { width: 17px; height: 17px; }
+    .solid {
+      height: 42px;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 0 18px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 13.5px; font-weight: 700;
+      transition: transform 150ms ease;
+    }
+    .solid:hover { transform: translateY(-1px); }
+    .solid svg { width: 17px; height: 17px; }
+
+    /* ---- hero ---- */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      overflow: hidden;
+      animation: rise 480ms ease both;
+    }
+    .hero-main { padding: 26px 28px 0; display: flex; flex-direction: column; }
+    .label-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px;
+    }
+    .label { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+    .delta {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--teal-soft);
+      color: var(--teal-ink);
+      font-size: 12px; font-weight: 800;
+    }
+    .delta svg { width: 13px; height: 13px; }
+    .figure {
+      margin: 14px 0 2px;
+      font-size: clamp(44px, 6.4vw, 68px);
+      font-weight: 200;
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+    .figure i { font-style: normal; font-size: 0.5em; color: var(--muted); font-weight: 400; margin-right: 6px; }
+    .sub { margin: 8px 0 0; color: var(--ink-2); font-size: 13.5px; }
+
+    .spark { margin-top: 18px; height: 138px; position: relative; }
+    .spark svg { width: 100%; height: 100%; display: block; }
+    .spark .area { fill: url(#g); opacity: 0; animation: fade 700ms ease 480ms both; }
+    .spark .line {
+      fill: none; stroke: var(--teal); stroke-width: 2.5;
+      stroke-linecap: round; stroke-linejoin: round;
+      stroke-dasharray: 820; animation: draw 1000ms ease both;
+    }
+    .spark .tip { fill: #fff; stroke: var(--teal); stroke-width: 2.5; }
+    .spark-x {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      margin-top: 6px;
+      color: var(--faint); font-size: 11px; font-weight: 700;
+    }
+    .spark-x span:nth-child(2) { text-align: center; }
+    .spark-x span:nth-child(3) { text-align: center; }
+    .spark-x span:last-child { text-align: right; }
+
+    /* hero side: editorial divided list */
+    .hero-side {
+      border-left: 1px solid var(--line);
+      background: #fbfcfb;
+      display: flex; flex-direction: column;
+    }
+    .stat {
+      padding: 19px 24px;
+      border-bottom: 1px solid var(--line);
+    }
+    .stat:last-child { border-bottom: 0; }
+    .stat .k { margin: 0; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+    .stat .v { margin: 7px 0 0; font-size: 25px; font-weight: 300; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+    .stat .n { margin: 4px 0 0; color: var(--ink-2); font-size: 12.5px; }
+    .stat .v b { font-weight: 700; }
+
+    /* ---- settlement band (the one dark moment) ---- */
+    .band {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: auto minmax(0,1fr) auto auto;
+      align-items: center;
+      gap: 26px;
+      padding: 20px 24px;
+      border-radius: var(--radius);
+      background: var(--ink);
+      color: #fff;
+      animation: rise 480ms ease 80ms both;
+    }
+    .band .when { display: grid; gap: 5px; }
+    .band .when small { color: #aeb6bd; font-size: 11.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+    .band .when strong { font-size: 18px; font-weight: 700; }
+    .band .when em { font-style: normal; color: #c9d0d6; font-size: 13px; }
+    .track { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
+    .track > i { display: block; height: 100%; width: 82%; border-radius: 999px; background: linear-gradient(90deg, var(--teal), #2fd3bf); }
+    .band .amt { text-align: right; }
+    .band .amt strong { display: block; font-size: 24px; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .band .amt small { color: #aeb6bd; font-size: 12px; font-weight: 700; }
+    .band-cta {
+      height: 40px; padding: 0 17px;
+      display: inline-flex; align-items: center; gap: 7px;
+      border-radius: 999px;
+      background: #fff; color: var(--ink);
+      font-size: 13px; font-weight: 800;
+      white-space: nowrap;
+    }
+    .band-cta svg { width: 15px; height: 15px; }
+
+    /* ---- health strip: text-forward, no boxes ---- */
+    .strip {
+      margin-top: 30px;
+      padding-top: 4px;
+    }
+    .strip-head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .strip-head h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .strip-head a { color: var(--muted); font-size: 12.5px; font-weight: 700; }
+    .grid3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .cell {
+      padding: 22px 26px 22px 0;
+      margin-right: 26px;
+      border-right: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: auto minmax(0,1fr);
+      align-items: center;
+      gap: 16px;
+    }
+    .grid3 .cell:last-child { border-right: 0; margin-right: 0; padding-right: 0; }
+    .dial {
+      width: 54px; height: 54px;
+      border-radius: 999px;
+      display: grid; place-items: center;
+      background:
+        radial-gradient(circle at center, #fff 0 65%, transparent 66%),
+        conic-gradient(var(--dc) var(--p), #eaecea 0);
+      font-size: 13px; font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+    .cell .ct b { display: block; font-size: 26px; font-weight: 300; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+    .cell .ct .t { margin: 2px 0 0; font-size: 13px; font-weight: 700; }
+    .cell .ct .d { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.35; }
+
+    /* ---- docked ask omnibox ---- */
+    .dock {
+      position: fixed;
+      left: 70px; right: 0; bottom: 0;
+      padding: 16px clamp(22px, 5vw, 70px) 20px;
+      background: linear-gradient(to top, var(--page) 62%, rgba(245,246,244,0));
+      pointer-events: none;
+    }
+    .dock-inner { max-width: 1120px; margin: 0 auto; pointer-events: auto; }
+    .chips { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .chips button {
+      height: 30px; padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--line-2);
+      background: var(--paper);
+      color: var(--ink-2);
+      font-size: 12.5px; font-weight: 700;
+      transition: border-color 150ms ease, color 150ms ease;
+    }
+    .chips button:hover { border-color: var(--teal); color: var(--teal-ink); }
+    .omni {
+      display: grid;
+      grid-template-columns: auto minmax(0,1fr) auto;
+      align-items: center;
+      gap: 12px;
+      height: 60px;
+      padding: 0 10px 0 18px;
+      border-radius: 16px;
+      background: var(--paper);
+      border: 1px solid var(--line-2);
+      box-shadow: 0 14px 40px rgba(15,23,42,0.10);
+    }
+    .omni .spark-ico { width: 20px; height: 20px; color: var(--teal); }
+    .omni input {
+      width: 100%; min-width: 0;
+      border: 0; outline: 0; background: none;
+      font-size: 14.5px; color: var(--ink);
+      font-family: inherit;
+    }
+    .omni input::placeholder { color: var(--faint); }
+    .omni .go {
+      width: 42px; height: 42px;
+      display: grid; place-items: center;
+      border-radius: 11px;
+      background: var(--ink); color: #fff;
+    }
+    .omni .go svg { width: 18px; height: 18px; }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes draw { from { stroke-dashoffset: 820; } to { stroke-dashoffset: 0; } }
+    @keyframes fade { to { opacity: 1; } }
+
+    @media (max-width: 920px) {
+      .app { grid-template-columns: 1fr; }
+      .rail {
+        position: relative; height: auto; width: 100%;
+        flex-direction: row; gap: 4px;
+        padding: 10px 14px;
+        border-right: 0; border-bottom: 1px solid var(--line);
+      }
+      .mark { margin: 0 8px 0 0; }
+      .rail-foot { margin-top: 0; margin-left: auto; }
+      .canvas { padding: 22px 18px 150px; }
+      .hero { grid-template-columns: 1fr; }
+      .hero-side { border-left: 0; border-top: 1px solid var(--line); }
+      .band { grid-template-columns: 1fr; gap: 16px; text-align: left; }
+      .band .amt { text-align: left; }
+      .grid3 { grid-template-columns: 1fr; }
+      .cell { border-right: 0; margin-right: 0; padding-right: 0; border-bottom: 1px solid var(--line); }
+      .grid3 .cell:last-child { border-bottom: 0; }
+      .dock { left: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M20 12v8H4v-8M2.5 8h19v4h-19zM12 8v12M12 8H8.5A2.5 2.5 0 1 1 12 5.5V8Zm0 0h3.5A2.5 2.5 0 1 0 12 5.5V8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 19c0-2.5 2.7-4 6-4s6 1.5 6 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 9h16M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1a7.8 7.8 0 0 0-1.7-1L14.5 3h-5l-.3 3.1a7.8 7.8 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a7.8 7.8 0 0 0 1.7 1l.3 3.1h5l.3-3.1a7.8 7.8 0 0 0 1.7-1l2.4 1 2-3.4-2-1.5c.1-.3.1-.7.1-1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <div class="app">
+    <!-- slim icon rail -->
+    <aside class="rail" aria-label="Churpay">
+      <div class="mark" title="Churpay"><svg><use href="#i-spark"/></svg></div>
+      <button class="rail-btn active" title="Command"><svg><use href="#i-grid"/></svg></button>
+      <button class="rail-btn" title="Giving"><svg><use href="#i-gift"/></svg><span class="pip"></span></button>
+      <button class="rail-btn" title="People"><svg><use href="#i-users"/></svg></button>
+      <button class="rail-btn" title="Church Life"><svg><use href="#i-cal"/></svg></button>
+      <button class="rail-btn" title="Admin"><svg><use href="#i-cog"/></svg></button>
+      <div class="rail-foot"><div class="avatar">GC</div></div>
+    </aside>
+
+    <main class="canvas">
+      <div class="wrap">
+        <!-- masthead -->
+        <header class="masthead">
+          <div>
+            <p class="eyebrow"><span class="live-dot"></span> Grace Chapel · Live · Last 30 days</p>
+            <h1>Good evening, <b>Pastor John</b></h1>
+          </div>
+          <div class="actions">
+            <button class="ghost"><svg><use href="#i-cog"/></svg> Settings</button>
+            <button class="solid"><svg><use href="#i-gift"/></svg> Record giving</button>
+          </div>
+        </header>
+
+        <!-- hero -->
+        <section class="hero" aria-label="Giving this month">
+          <div class="hero-main">
+            <div class="label-row">
+              <span class="label">Giving · this month</span>
+              <span class="delta"><svg><use href="#i-up"/></svg> 12% vs last 30 days</span>
+            </div>
+            <p class="figure"><i>R</i>84,260</p>
+            <p class="sub">Across 318 gifts from 204 givers. Sunday the 15th was your strongest service.</p>
+
+            <div class="spark" aria-hidden="true">
+              <svg viewBox="0 0 760 138" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="rgba(9,168,149,0.22)"/>
+                    <stop offset="100%" stop-color="rgba(9,168,149,0)"/>
+                  </linearGradient>
+                </defs>
+                <path class="area" d="M0 104 C60 98 80 92 120 92 C170 92 185 100 230 100 C285 100 300 64 350 64 C405 64 420 78 470 78 C520 78 540 40 600 40 C660 40 710 22 760 18 L760 138 L0 138 Z"/>
+                <path class="line" d="M0 104 C60 98 80 92 120 92 C170 92 185 100 230 100 C285 100 300 64 350 64 C405 64 420 78 470 78 C520 78 540 40 600 40 C660 40 710 22 760 18"/>
+                <circle class="tip" cx="760" cy="18" r="4.5"/>
+              </svg>
+              <div class="spark-x"><span>May 21</span><span>May 31</span><span>Jun 10</span><span>Jun 19</span></div>
+            </div>
+          </div>
+
+          <div class="hero-side">
+            <div class="stat">
+              <p class="k">Pending settlement</p>
+              <p class="v">R 76,840</p>
+              <p class="n">Lands tomorrow 16:00</p>
+            </div>
+            <div class="stat">
+              <p class="k">Average gift</p>
+              <p class="v">R 265</p>
+              <p class="n">Up R18 on last month</p>
+            </div>
+            <div class="stat">
+              <p class="k">Recurring givers</p>
+              <p class="v">142 <b>active</b></p>
+              <p class="n">68% of total giving</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- settlement band: the single dark moment -->
+        <section class="band" aria-label="Next settlement">
+          <div class="when">
+            <small>Next settlement</small>
+            <strong>Tomorrow · 16:00</strong>
+            <em>4 cash gifts left to confirm before payout</em>
+          </div>
+          <div class="track"><i></i></div>
+          <div class="amt">
+            <strong>R 76,840</strong>
+            <small>82% ready</small>
+          </div>
+          <button class="band-cta">Confirm gifts <svg><use href="#i-arrow"/></svg></button>
+        </section>
+
+        <!-- health strip -->
+        <section class="strip" aria-label="Church health">
+          <div class="strip-head">
+            <h2>This week at a glance</h2>
+            <a href="#">Full report →</a>
+          </div>
+          <div class="grid3">
+            <article class="cell">
+              <div class="dial" style="--p:100%;--dc:var(--teal)">100%</div>
+              <div class="ct">
+                <b>17 / 17</b>
+                <p class="t">Payment success</p>
+                <p class="d">Every gift cleared, no errors.</p>
+              </div>
+            </article>
+            <article class="cell">
+              <div class="dial" style="--p:76%;--dc:var(--teal)">▲</div>
+              <div class="ct">
+                <b>412</b>
+                <p class="t">Sunday attendance</p>
+                <p class="d">Up 9% on the prior service.</p>
+              </div>
+            </article>
+            <article class="cell">
+              <div class="dial" style="--p:40%;--dc:var(--amber)">8</div>
+              <div class="ct">
+                <b>8 open</b>
+                <p class="t">Care to follow up</p>
+                <p class="d">6 new visitors, 2 prayer requests.</p>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- docked ask omnibox -->
+  <div class="dock">
+    <div class="dock-inner">
+      <div class="chips">
+        <button>What needs my attention?</button>
+        <button>Why did giving rise?</button>
+        <button>Who hasn't given this month?</button>
+        <button>Is Sunday ready?</button>
+      </div>
+      <div class="omni">
+        <svg class="spark-ico"><use href="#i-spark"/></svg>
+        <input placeholder="Ask Churpay anything about giving, people, or Sunday…" />
+        <button class="go" title="Ask"><svg><use href="#i-send"/></svg></button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

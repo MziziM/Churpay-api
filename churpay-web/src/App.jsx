@@ -4,8 +4,11 @@ import { Link, Route, Routes, useLocation, useParams } from "react-router-dom";
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://api.churpay.com";
 const ADMIN_PORTAL_URL = "https://api.churpay.com/admin/";
 const APP_LINK = (import.meta.env.VITE_APP_LINK || "").trim();
-const IOS_APP_LINK = (import.meta.env.VITE_IOS_APP_LINK || "").trim() || APP_LINK;
-const ANDROID_APP_LINK = (import.meta.env.VITE_ANDROID_APP_LINK || "").trim() || APP_LINK;
+const APP_STORE_APP_LINK = "https://apps.apple.com/app/id6759453825";
+const GOOGLE_PLAY_APP_LINK = "https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo&pcampaignid=web_share";
+const RAW_IOS_APP_LINK = (import.meta.env.VITE_IOS_APP_LINK || "").trim();
+const IOS_APP_LINK = RAW_IOS_APP_LINK && !RAW_IOS_APP_LINK.includes("idYOUR_APP_ID") ? RAW_IOS_APP_LINK : APP_STORE_APP_LINK;
+const ANDROID_APP_LINK = (import.meta.env.VITE_ANDROID_APP_LINK || "").trim() || APP_LINK || GOOGLE_PLAY_APP_LINK;
 const WHATSAPP_NUMBER_DISPLAY = "+27 60 870 6840";
 const WHATSAPP_LINK = "https://wa.me/27608706840?text=Hi%20Churpay%2C%20I%20want%20to%20onboard%20my%20church";
 const JOB_EMPLOYMENT_TYPE_LABELS = {
@@ -161,21 +164,15 @@ function planCodeForChurchSizeCategory(category) {
 const LANDING_NAV_SECTIONS = {
   giving: [
     { id: "products", label: "Products" },
-    { id: "growth-features", label: "Growth" },
-    { id: "giving-features", label: "Giving" },
     { to: "/projects", page: "projects", label: "Projects" },
     { to: "/events", page: "events", label: "Events" },
-    { to: "/jobs", page: "jobs", label: "Church Jobs" },
     { id: "pricing", label: "Pricing" },
     { id: "security", label: "Security" },
   ],
   growth: [
     { id: "products", label: "Products" },
-    { id: "growth-features", label: "Growth" },
-    { id: "giving-features", label: "Giving" },
     { to: "/projects", page: "projects", label: "Projects" },
     { to: "/events", page: "events", label: "Events" },
-    { to: "/jobs", page: "jobs", label: "Church Jobs" },
     { id: "pricing", label: "Pricing" },
     { id: "security", label: "Security" },
   ],
@@ -347,7 +344,6 @@ function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen =
           ))}
         </div>
         <div className="vm-nav-cta">
-          <a href={ADMIN_PORTAL_URL} className="btn btn-ghost vm-desktop-only" onClick={closeMenu}>Log In</a>
           <Link to="/book-demo" className="btn btn-ghost vm-desktop-only" onClick={closeMenu}>Book Demo</Link>
           <Link to="/onboarding" className="btn btn-primary" onClick={closeMenu}>Get Started</Link>
           <button
@@ -372,7 +368,6 @@ function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen =
           ))}
           <Link to="/book-demo" onClick={closeMenu}>Book Demo</Link>
           <Link to="/onboarding" onClick={closeMenu}>Get Started</Link>
-          <a href={ADMIN_PORTAL_URL} onClick={closeMenu}>Open admin portal</a>
         </div>
       ) : null}
     </nav>
@@ -558,28 +553,18 @@ function formatRand(value) {
 function buildJobShareUrl(job) {
   const slug = String(job?.slug || "").trim();
   const path = slug ? `/jobs/${encodeURIComponent(slug)}` : "/jobs";
-  const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://churpay.com";
-  return `${origin}${path}`;
+  const base = String(API_BASE || "https://api.churpay.com").replace(/\/+$/, "");
+  return `${base}${path}`;
 }
 
-async function shareJob(job) {
-  const url = buildJobShareUrl(job);
-  const title = job?.title || "ChurPay church job";
-  const text = [title, job?.churchName, job?.location].filter(Boolean).join(" · ");
-  try {
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      await navigator.share({ title, text, url });
-      return;
-    }
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url);
-      window.alert("Job link copied.");
-      return;
-    }
-  } catch (_err) {
-    return;
-  }
-  window.prompt("Copy this job link", url);
+function buildEventShareUrl(event) {
+  const id = String(event?.id || "").trim();
+  const base = String(API_BASE || "https://api.churpay.com").replace(/\/+$/, "");
+  if (id) return `${base}/event-register.html?eventId=${encodeURIComponent(id)}`;
+  const explicit = String(event?.publicRegistrationUrl || "").trim();
+  if (/^https?:\/\//i.test(explicit)) return explicit;
+  if (explicit) return `${base}${explicit.startsWith("/") ? "" : "/"}${explicit}`;
+  return `${base}/event-register.html`;
 }
 
 let googleAnalyticsScriptPromise = null;
@@ -705,19 +690,43 @@ function useAnalyticsIntegrations() {
   }, []);
 }
 
-function ExternalCta({ href, className, children }) {
+function ExternalCta({ href, className, children, ...props }) {
   if (!href) {
     return (
-      <span className={`${className} is-disabled`} role="link" aria-disabled="true" title="Download link coming soon">
+      <span
+        {...props}
+        className={`${className} is-disabled`}
+        role="link"
+        aria-disabled="true"
+        title={props.title || "Download link coming soon"}
+      >
         {children}
       </span>
     );
   }
 
   return (
-    <a href={href} className={className} target="_blank" rel="noreferrer">
+    <a {...props} href={href} className={className} target="_blank" rel="noreferrer">
       {children}
     </a>
+  );
+}
+
+function StoreBadgeLinks({ className = "" }) {
+  return (
+    <div className={`store-badge-row ${className}`.trim()} aria-label="Download Churpay">
+      <ExternalCta href={ANDROID_APP_LINK} className="store-badge-link" aria-label="Get Churpay on Google Play">
+        <img src="/assets/app/google-play-badge.png" alt="Get it on Google Play" />
+      </ExternalCta>
+      <ExternalCta
+        href={IOS_APP_LINK}
+        className="store-badge-link store-badge-link--ios"
+        aria-label={IOS_APP_LINK ? "Download Churpay on the App Store" : "Churpay on the App Store coming soon"}
+      >
+        <img src="/assets/app/app-store-badge.png" alt="Download on the App Store" />
+        {!IOS_APP_LINK ? <span className="store-badge-status">Coming soon</span> : null}
+      </ExternalCta>
+    </div>
   );
 }
 
@@ -1620,9 +1629,9 @@ const PLATFORM_STATS_FLOORS = {
 };
 
 const PLATFORM_LIVE_STATS = [
-  { key: "givingProcessed", value: "—", amount: null, format: "zarCompact", label: "Giving processed" },
-  { key: "membersManaged", value: "—", amount: null, format: "compact", label: "Members managed" },
-  { key: "avgWeeklyAttendance", value: "—", amount: null, format: "compact", label: "Avg. weekly attendance" },
+  { key: "givingProcessed", value: "R 100k+", amount: PLATFORM_STATS_FLOORS.givingProcessed, format: "zarCompact", label: "Giving processed" },
+  { key: "membersManaged", value: "100+", amount: PLATFORM_STATS_FLOORS.membersManaged, format: "compactPlus", label: "People managed" },
+  { key: "avgWeeklyAttendance", value: "100+", amount: PLATFORM_STATS_FLOORS.avgWeeklyAttendance, format: "compactPlus", label: "Avg. weekly attendance" },
   { key: "southAfricanBuilt", value: "100%", amount: 100, format: "percent", label: "South African built" },
 ];
 
@@ -1650,7 +1659,9 @@ function formatAnimatedStatValue(value, format, fallback) {
     return `R ${Math.round(amount).toLocaleString("en-ZA")}`;
   }
   if (format === "percent") return `${Math.round(Number(value))}%`;
-  return formatCompactStatNumber(value);
+  const formatted = formatCompactStatNumber(value);
+  if (format === "compactPlus" && formatted !== "0" && !formatted.endsWith("+")) return `${formatted}+`;
+  return formatted;
 }
 
 function normalizePlatformStats(stats) {
@@ -1660,24 +1671,27 @@ function normalizePlatformStats(stats) {
     const item = byKey.get(fallback.key);
     const value = String(item?.value || "").trim();
     const label = String(item?.label || "").trim();
-    const amount = fallback.key === "southAfricanBuilt" ? 100 : Number(item?.amount);
+    const liveAmount = Number(item?.amount);
+    const floor = PLATFORM_STATS_FLOORS[fallback.key];
+    const amount = fallback.key === "southAfricanBuilt"
+      ? 100
+      : Number.isFinite(liveAmount)
+        ? Math.max(liveAmount, floor || 0)
+        : fallback.amount;
     return {
       key: fallback.key,
       value: value || fallback.value,
       amount: Number.isFinite(amount) ? amount : fallback.amount,
-      format: String(item?.format || fallback.format || "compact"),
+      format: String(fallback.format || item?.format || "compact"),
       label: label || fallback.label,
     };
   });
-  const meetsFloors = normalized.every((item) => {
-    const floor = PLATFORM_STATS_FLOORS[item.key];
-    return floor == null || Number(item.amount) >= floor;
-  });
-  return meetsFloors ? normalized : null;
+  return normalized;
 }
 
 function AnimatedPlatformStatValue({ stat, active }) {
-  const target = Number(stat.amount);
+  const isTextStat = stat.format === "text";
+  const target = isTextStat ? NaN : Number(stat.amount);
   const [displayValue, setDisplayValue] = useState(() => (
     Number.isFinite(target)
       ? formatAnimatedStatValue(target, stat.format, stat.value)
@@ -1685,7 +1699,7 @@ function AnimatedPlatformStatValue({ stat, active }) {
   ));
 
   useEffect(() => {
-    if (!Number.isFinite(target)) {
+    if (isTextStat || !Number.isFinite(target)) {
       setDisplayValue(stat.value);
       return undefined;
     }
@@ -1710,7 +1724,7 @@ function AnimatedPlatformStatValue({ stat, active }) {
     };
     frame = window.requestAnimationFrame(animate);
     return () => window.cancelAnimationFrame(frame);
-  }, [active, stat.format, stat.value, target]);
+  }, [active, isTextStat, stat.format, stat.value, target]);
 
   return <span className="vm-stat-value">{displayValue}</span>;
 }
@@ -1736,6 +1750,7 @@ function buildProjectGivePath(project, options = false) {
   const params = new URLSearchParams();
   if (fundCode) params.set("fund", fundCode);
   if (project?.slug) params.set("project", String(project.slug));
+  if (settings.story) params.set("story", "1");
   if (settings.anonymous) params.set("anonymous", "1");
   if (settings.amount) params.set("amount", String(settings.amount));
   if (settings.frequency && settings.frequency !== "once") params.set("frequency", settings.frequency);
@@ -1745,30 +1760,10 @@ function buildProjectGivePath(project, options = false) {
 }
 
 function buildProjectShareUrl(project) {
-  const path = buildProjectGivePath(project, false);
+  const path = buildProjectGivePath(project, { story: true });
   if (/^https?:\/\//i.test(path)) return path;
   const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://churpay.com";
   return `${origin}${path}`;
-}
-
-async function shareProject(project) {
-  const url = buildProjectShareUrl(project);
-  const title = project?.title || "ChurPay project";
-  const text = [title, project?.churchName, project?.summary].filter(Boolean).join(" · ");
-  try {
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      await navigator.share({ title, text, url });
-      return;
-    }
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(url);
-      window.alert("Project link copied.");
-      return;
-    }
-  } catch (_err) {
-    return;
-  }
-  window.prompt("Copy this project link", url);
 }
 
 function getProjectImageUrl(project) {
@@ -2006,44 +2001,111 @@ function ProjectGiveModal({ project, onClose }) {
   );
 }
 
-function ProjectShareModal({ project, onClose }) {
+function ContentShareModal({
+  modalTitle,
+  heading,
+  body,
+  url,
+  inputLabel,
+  qrAlt,
+  shareText,
+  emailSubject,
+  copyPromptLabel,
+  onClose,
+}) {
   const [copied, setCopied] = useState(false);
-  const url = buildProjectShareUrl(project);
   const encodedUrl = encodeURIComponent(url);
-  const shareText = encodeURIComponent(`Support ${project?.title || "this church project"} with ${project?.churchName || "Churpay"}`);
+  const text = String(shareText || heading || "Churpay").trim();
+  const encodedText = encodeURIComponent(text);
+  const encodedTextWithUrl = encodeURIComponent(`${text} ${url}`);
+  const encodedEmailBody = encodeURIComponent(`${text}\n\n${url}`);
   const copy = async () => {
     try {
-      await navigator.clipboard?.writeText(url);
+      if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch (_err) {
-      window.prompt("Copy this project link", url);
+      window.prompt(copyPromptLabel || "Copy this link", url);
     }
   };
 
   return (
-    <ProjectModalShell title="Share this project" onClose={onClose}>
+    <ProjectModalShell title={modalTitle || heading || "Share"} onClose={onClose}>
       <div className="pjm-share-pad">
         <div className="pjm-modal-mark">Churpay</div>
-        <h3>Share this project</h3>
-        <p>Scan in church or send the link. Anyone can give in seconds.</p>
+        <h3>{heading || modalTitle || "Share this link"}</h3>
+        <p>{body || "Scan or send the link."}</p>
         <img
           className="pjm-qr"
           src={`https://quickchart.io/qr?size=180&margin=1&text=${encodedUrl}`}
-          alt={`QR code for ${project?.title || "project"}`}
+          alt={qrAlt || "QR code for this Churpay link"}
         />
         <div className="pjm-copy-field">
-          <input value={url} readOnly aria-label="Project share URL" />
+          <input value={url} readOnly aria-label={inputLabel || "Share URL"} />
           <button type="button" className={copied ? "done" : ""} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
         </div>
         <div className="pjm-share-targets">
-          <a href={`https://wa.me/?text=${shareText}%20${encodedUrl}`} target="_blank" rel="noreferrer">WhatsApp</a>
+          <a href={`https://wa.me/?text=${encodedTextWithUrl}`} target="_blank" rel="noreferrer">WhatsApp</a>
           <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`} target="_blank" rel="noreferrer">Facebook</a>
-          <a href={`https://twitter.com/intent/tweet?text=${shareText}&url=${encodedUrl}`} target="_blank" rel="noreferrer">X</a>
-          <a href={`mailto:?subject=${encodeURIComponent(project?.title || "Church project")}&body=${shareText}%0A%0A${encodedUrl}`}>Email</a>
+          <a href={`https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`} target="_blank" rel="noreferrer">X</a>
+          <a href={`mailto:?subject=${encodeURIComponent(emailSubject || heading || "Churpay")}&body=${encodedEmailBody}`}>Email</a>
         </div>
       </div>
     </ProjectModalShell>
+  );
+}
+
+function ProjectShareModal({ project, onClose }) {
+  return (
+    <ContentShareModal
+      modalTitle="Share this project"
+      heading="Share this project"
+      body="Scan in church or send the link. Anyone can give in seconds."
+      url={buildProjectShareUrl(project)}
+      inputLabel="Project share URL"
+      qrAlt={`QR code for ${project?.title || "project"}`}
+      shareText={`Support ${project?.title || "this church project"} with ${project?.churchName || "Churpay"}`}
+      emailSubject={project?.title || "Church project"}
+      copyPromptLabel="Copy this project link"
+      onClose={onClose}
+    />
+  );
+}
+
+function EventShareModal({ event, onClose }) {
+  const title = event?.title || "Church event";
+  return (
+    <ContentShareModal
+      modalTitle="Share this event"
+      heading="Share this event"
+      body={event?.isTicketed ? "Share the ticket link or let someone scan the QR code." : "Share the registration link or let someone scan the QR code."}
+      url={buildEventShareUrl(event)}
+      inputLabel="Event share URL"
+      qrAlt={`QR code for ${title}`}
+      shareText={`${event?.isTicketed ? "Buy tickets for" : "Register for"} ${title} with ${event?.churchName || "Churpay"}`}
+      emailSubject={title}
+      copyPromptLabel="Copy this event link"
+      onClose={onClose}
+    />
+  );
+}
+
+function JobShareModal({ job, onClose }) {
+  const title = job?.title || "Church role";
+  return (
+    <ContentShareModal
+      modalTitle="Share this role"
+      heading="Share this role"
+      body="Send the role link or let someone scan the QR code."
+      url={buildJobShareUrl(job)}
+      inputLabel="Job share URL"
+      qrAlt={`QR code for ${title}`}
+      shareText={`View ${title} at ${job?.churchName || "Churpay"}`}
+      emailSubject={title}
+      copyPromptLabel="Copy this job link"
+      onClose={onClose}
+    />
   );
 }
 
@@ -2426,38 +2488,45 @@ function ProjectsPage() {
   );
 }
 
-function EventPosterGrid({ events = [] }) {
+function EventPosterGrid({ events = [], onShare }) {
   return (
     <div className="events-grid">
       {events.map((event, index) => {
         const poster = String(event?.posterDataUrl || event?.posterUrl || "").trim();
-        const registerUrl = `${API_BASE}/event-register.html?eventId=${encodeURIComponent(String(event?.id || ""))}`;
+        const registerUrl = buildEventShareUrl(event);
         const description = String(event?.description || "").trim();
         const venue = String(event?.venue || event?.churchName || "").trim();
         return (
-          <a key={event?.id} className={`event-card${index === 0 ? " event-card--featured" : ""}`} href={registerUrl}>
-            <div className="event-poster">
-              {poster ? (
-                <img src={poster} alt={`${event?.title || "Church event"} poster`} loading="lazy" />
-              ) : (
-                <div className={`event-poster-fallback slide-bg-${(index % 3) + 1}`}>{event?.title || "Event"}</div>
-              )}
-              <span className={`event-badge ${event?.isTicketed ? "badge-ticketed" : "badge-free"}`}>
-                {event?.isTicketed ? "Ticketed" : "Free"}
-              </span>
-            </div>
-            <div className="event-body">
-              <span className="event-church">{event?.churchName || "Churpay church event"}</span>
-              <h3 className="event-title">{event?.title || "Church event"}</h3>
-              <p className="event-meta">{formatEventDate(event?.startsAt)}</p>
-              {venue ? <p className="event-meta">{venue}</p> : null}
-              {description ? <p className="event-desc">{description.length > 130 ? `${description.slice(0, 127)}...` : description}</p> : null}
-              <div className="event-footer">
-                <span className="event-price">{event?.isTicketed ? formatRand(event?.price) : "Free"}</span>
-                <span className="event-cta-chip">{event?.isTicketed ? "Buy ticket" : "Register"}</span>
+          <article key={event?.id} className={`event-card${index === 0 ? " event-card--featured" : ""}`}>
+            <a className="event-card-main" href={registerUrl}>
+              <div className="event-poster">
+                {poster ? (
+                  <img src={poster} alt={`${event?.title || "Church event"} poster`} loading="lazy" />
+                ) : (
+                  <div className={`event-poster-fallback slide-bg-${(index % 3) + 1}`}>{event?.title || "Event"}</div>
+                )}
+                <span className={`event-badge ${event?.isTicketed ? "badge-ticketed" : "badge-free"}`}>
+                  {event?.isTicketed ? "Ticketed" : "Free"}
+                </span>
               </div>
+              <div className="event-body">
+                <span className="event-church">{event?.churchName || "Churpay church event"}</span>
+                <h3 className="event-title">{event?.title || "Church event"}</h3>
+                <p className="event-meta">{formatEventDate(event?.startsAt)}</p>
+                {venue ? <p className="event-meta">{venue}</p> : null}
+                {description ? <p className="event-desc">{description.length > 130 ? `${description.slice(0, 127)}...` : description}</p> : null}
+                <div className="event-footer">
+                  <span className="event-price">{event?.isTicketed ? formatRand(event?.price) : "Free"}</span>
+                  <span className="event-cta-chip">{event?.isTicketed ? "Buy ticket" : "Register"}</span>
+                </div>
+              </div>
+            </a>
+            <div className="event-share-row">
+              <button type="button" className="event-share-btn" onClick={() => onShare?.(event)}>
+                Share
+              </button>
             </div>
-          </a>
+          </article>
         );
       })}
     </div>
@@ -2492,7 +2561,7 @@ function EventPosterCarousel({ events = [] }) {
         <div className="carousel-track">
           {featured.map((event, i) => {
             const poster = String(event?.posterDataUrl || event?.posterUrl || "").trim();
-            const registerUrl = `${API_BASE}/event-register.html?eventId=${encodeURIComponent(String(event?.id || ""))}`;
+            const registerUrl = buildEventShareUrl(event);
             const venue = String(event?.venue || event?.churchName || "").trim();
             return (
               <a
@@ -2581,6 +2650,7 @@ function EventsPage() {
   const [error, setError] = useState("");
   const [eventFilter, setEventFilter] = useState("ALL");
   const [eventSearch, setEventSearch] = useState("");
+  const [shareEvent, setShareEvent] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -2684,7 +2754,7 @@ function EventsPage() {
                 <div className="events-inner">
                   <p className="section-label">Featured &amp; upcoming</p>
                   {filteredEvents.length ? (
-                    <EventPosterGrid events={filteredEvents} />
+                    <EventPosterGrid events={filteredEvents} onShare={setShareEvent} />
                   ) : (
                     <p className="vm-projects-state">No events match this filter.</p>
                   )}
@@ -2692,7 +2762,8 @@ function EventsPage() {
               </section>
             </>
         ) : null}
-      </main>
+          </main>
+      {shareEvent ? <EventShareModal event={shareEvent} onClose={() => setShareEvent(null)} /> : null}
     </div>
   );
 }
@@ -2700,7 +2771,7 @@ function EventsPage() {
 function VesselMarketingPage({ initialSection = "" }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [platformStats, setPlatformStats] = useState(PLATFORM_TRUST_STATS);
+  const [platformStats, setPlatformStats] = useState(PLATFORM_LIVE_STATS);
   const [featuredChurchLogos, setFeaturedChurchLogos] = useState([]);
   const [statsInView, setStatsInView] = useState(false);
   const statsSectionRef = useRef(null);
@@ -2729,10 +2800,10 @@ function VesselMarketingPage({ initialSection = "" }) {
         .then((payload) => {
           if (cancelled) return;
           const nextStats = normalizePlatformStats(payload?.stats);
-          setPlatformStats(nextStats || PLATFORM_TRUST_STATS);
+          setPlatformStats(nextStats || PLATFORM_LIVE_STATS);
         })
         .catch(() => {
-          if (!cancelled) setPlatformStats(PLATFORM_TRUST_STATS);
+          if (!cancelled) setPlatformStats(PLATFORM_LIVE_STATS);
         });
     };
     loadStats();
@@ -2804,13 +2875,15 @@ function VesselMarketingPage({ initialSection = "" }) {
               <span className="vm-hero-kicker">Church giving, made simple</span>
               <h1>Give fast. Run church smarter.</h1>
               <p className="vm-hero-lead">ChurPay gives members a clean app for tithes, offerings, and receipts. ChurPay Growth gives leaders one workspace for finance, people, services, and care.</p>
+              <StoreBadgeLinks className="vm-hero-store" />
               <div className="vm-hero-actions">
                 <Link to="/onboarding" className="btn btn-ghost">Start 30-Day Trial</Link>
-                <a href={ADMIN_PORTAL_URL} className="btn btn-primary">Open ChurPay</a>
+                <a href={ADMIN_PORTAL_URL} className="btn btn-ghost">Open ChurPay</a>
               </div>
               <div className="vm-hero-trust">
                 <span>Secure checkout</span>
-                <span>iOS &amp; Android</span>
+                <span>Android live now</span>
+                <span>iPhone live now</span>
                 <span>Church records</span>
                 <span>Growth workspace</span>
               </div>
@@ -5059,6 +5132,7 @@ function JobsPage({
   const [searchDraft, setSearchDraft] = useState("");
   const [search, setSearch] = useState("");
   const [employmentType, setEmploymentType] = useState("");
+  const [shareJobRecord, setShareJobRecord] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -5163,12 +5237,13 @@ function JobsPage({
                   <Link to={`/jobs/${encodeURIComponent(job.slug)}#apply`} className="btn btn-primary">Apply</Link>
                 )}
                 <Link to={`/jobs/${encodeURIComponent(job.slug)}`} className="btn btn-ghost">View role</Link>
-                <button type="button" className="btn btn-ghost" onClick={() => shareJob(job)}>Share</button>
+                <button type="button" className="btn btn-ghost" onClick={() => setShareJobRecord(job)}>Share</button>
               </div>
             </article>
           ))}
         </div>
       ) : null}
+      {shareJobRecord ? <JobShareModal job={shareJobRecord} onClose={() => setShareJobRecord(null)} /> : null}
     </VesselContentPage>
   );
 }
@@ -5180,6 +5255,7 @@ function JobDetailPage() {
   const [error, setError] = useState("");
   const [applyStatus, setApplyStatus] = useState({ type: "", message: "" });
   const [applying, setApplying] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -5187,6 +5263,7 @@ function JobDetailPage() {
     setError("");
     setJob(null);
     setApplyStatus({ type: "", message: "" });
+    setShareOpen(false);
 
     fetch(`${API_BASE}/api/public/jobs/${encodeURIComponent(slug)}`, { cache: "no-store" })
       .then(async (response) => {
@@ -5314,7 +5391,7 @@ function JobDetailPage() {
           {job.applicationEmail ? (
             <a href={`mailto:${job.applicationEmail}`} className="btn btn-ghost">Apply by email</a>
           ) : null}
-          <button type="button" className="btn btn-ghost" onClick={() => shareJob(job)}>Share</button>
+          <button type="button" className="btn btn-ghost" onClick={() => setShareOpen(true)}>Share</button>
         </div>
       </article>
 
@@ -5348,6 +5425,7 @@ function JobDetailPage() {
           {applyStatus.message ? <p className={`form-status ${applyStatus.type}`}>{applyStatus.message}</p> : null}
         </form>
       </article>
+      {shareOpen ? <JobShareModal job={job} onClose={() => setShareOpen(false)} /> : null}
     </VesselContentPage>
   );
 }
@@ -5356,38 +5434,97 @@ function AboutPage() {
   return (
     <VesselContentPage
       eyebrow="Company"
-      title="About Churpay"
-      lead="Our mission is to make church giving simple, transparent, and accountable."
+      title="Churpay helps churches receive giving, serve members, and run cleaner operations."
+      lead="Built for South African churches, Churpay connects the member app, QR giving, church finance, attendance, communication, and admin records in one trusted workspace."
+      actions={(
+        <>
+          <a href={ANDROID_APP_LINK} className="btn btn-primary" target="_blank" rel="noreferrer">Get the Android app</a>
+          <Link to="/onboarding" className="btn btn-ghost">Onboard your church</Link>
+        </>
+      )}
+      className="about-page"
     >
-      <div className="grid-2">
-        <article className="card">
+      <section className="about-story">
+        <div className="about-story-copy">
+          <p className="about-kicker">What Churpay does</p>
+          <h2>Members give in seconds. Churches keep the record.</h2>
           <p>
-            Churpay is purpose-built for churches in South Africa. We focus on practical tools that help ministry teams run
-            reliable giving operations while keeping member experience clear and fast.
+            A church creates funds like Tithe, General Offering, Building Fund, projects, or events. Members give from the app
+            or by scanning a QR code, receive receipts, and the church sees every transaction with the fund, giver, status,
+            method, and payout trail.
           </p>
-        </article>
+        </div>
+        <figure className="about-image-panel">
+          <picture>
+            <source srcSet="/assets/marketing/churpay-hero-member.webp?v=20260529webp1" type="image/webp" />
+            <img src="/assets/marketing/churpay-hero-member.jpg?v=20260509web1" alt="A member using Churpay on a phone" />
+          </picture>
+          <figcaption>Made for Sunday giving, weekly admin, and month-end reporting.</figcaption>
+        </figure>
+      </section>
 
-        <article className="card app-download-card">
-          <h3>Get the Churpay app</h3>
-          <p>Available for iPhone and Android. Download and start giving in minutes.</p>
-          <div className="store-buttons">
-            <ExternalCta href={IOS_APP_LINK} className="store-btn">
-              <span className="store-icon" aria-hidden="true">iOS</span>
-              <span>
-                <strong>Download on the</strong>
-                <small>App Store</small>
-              </span>
-            </ExternalCta>
-            <ExternalCta href={ANDROID_APP_LINK} className="store-btn">
-              <span className="store-icon" aria-hidden="true">▶</span>
-              <span>
-                <strong>Get it on</strong>
-                <small>Google Play</small>
-              </span>
-            </ExternalCta>
-          </div>
+      <section className="about-pillar-grid" aria-label="Who Churpay serves">
+        <article className="card">
+          <p className="about-kicker">For members</p>
+          <h3>Simple giving</h3>
+          <p>Give to the right fund, keep receipts, view giving history, and use church QR links without asking the finance team for banking details.</p>
         </article>
-      </div>
+        <article className="card">
+          <p className="about-kicker">For leaders</p>
+          <h3>One church workspace</h3>
+          <p>Manage funds, members, check-ins, projects, jobs, events, communications, expenses, budgets, and staff tools from the admin portal.</p>
+        </article>
+        <article className="card">
+          <p className="about-kicker">For finance teams</p>
+          <h3>Clear records</h3>
+          <p>Track income by fund, review payment status, reconcile cash and online giving, export reports, and follow settlement activity with less spreadsheet work.</p>
+        </article>
+      </section>
+
+      <section className="about-flow">
+        <div>
+          <p className="about-kicker">How it works</p>
+          <h2>From QR code to clean report.</h2>
+        </div>
+        <ol>
+          <li>
+            <strong>Church joins</strong>
+            <span>We verify church details, admins, documents, and settlement setup.</span>
+          </li>
+          <li>
+            <strong>Funds go live</strong>
+            <span>The church creates giving funds and shares QR links in services, posters, and WhatsApp groups.</span>
+          </li>
+          <li>
+            <strong>Members give</strong>
+            <span>People give by app, QR, card, EFT, cash record, or approved church workflow.</span>
+          </li>
+          <li>
+            <strong>Leaders reconcile</strong>
+            <span>The admin portal keeps transactions, receipts, payouts, budgets, and exports in one place.</span>
+          </li>
+        </ol>
+      </section>
+
+      <section className="about-operating-system">
+        <div>
+          <p className="about-kicker">Beyond payments</p>
+          <h2>Churpay is growing into the operating system for church life.</h2>
+        </div>
+        <p>
+          Giving is the foundation, but the platform also supports member visibility, Sunday check-ins, projects, church jobs,
+          events, volunteers, communications, payroll, statements, and support workflows. The goal is simple: help churches
+          spend less time chasing admin and more time serving people.
+        </p>
+      </section>
+
+      <section className="about-download-panel">
+        <div>
+          <h2>Download Churpay</h2>
+          <p>Churpay is live on Google Play and the iPhone App Store.</p>
+        </div>
+        <StoreBadgeLinks />
+      </section>
     </VesselContentPage>
   );
 }
@@ -6086,7 +6223,23 @@ function LegacyApiRedirectPage() {
   const location = useLocation();
 
   useEffect(() => {
-    const target = new URL(`${location.pathname}${location.search}${location.hash}`, API_BASE).toString();
+    const legacyPath = String(location.pathname || "");
+    const checkInPaths = new Set([
+      "/check-in",
+      "/checkin",
+      "/check-in.html",
+      "/church-life/check-in",
+      "/church-life/check-in.html",
+      "/public/check-in.html",
+      "/public/church-life/check-in",
+      "/public/church-life/check-in.html",
+    ]);
+    const streamCheckInPaths = new Set(["/stream-checkin.html", "/public/stream-checkin.html"]);
+    let path = legacyPath;
+    if (legacyPath === "/give" || legacyPath === "/give/") path = "/g/launch";
+    if (checkInPaths.has(legacyPath)) path = "/check-in.html";
+    if (streamCheckInPaths.has(legacyPath)) path = "/stream-checkin.html";
+    const target = new URL(`${path}${location.search}${location.hash}`, API_BASE).toString();
     window.location.replace(target);
   }, [location.hash, location.pathname, location.search]);
 
@@ -6120,6 +6273,17 @@ export default function App() {
         <Route path="/growth" element={<VesselMarketingPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/events" element={<EventsPage />} />
+        <Route path="/give" element={<LegacyApiRedirectPage />} />
+        <Route path="/check-in" element={<LegacyApiRedirectPage />} />
+        <Route path="/checkin" element={<LegacyApiRedirectPage />} />
+        <Route path="/check-in.html" element={<LegacyApiRedirectPage />} />
+        <Route path="/church-life/check-in" element={<LegacyApiRedirectPage />} />
+        <Route path="/church-life/check-in.html" element={<LegacyApiRedirectPage />} />
+        <Route path="/public/check-in.html" element={<LegacyApiRedirectPage />} />
+        <Route path="/public/church-life/check-in" element={<LegacyApiRedirectPage />} />
+        <Route path="/public/church-life/check-in.html" element={<LegacyApiRedirectPage />} />
+        <Route path="/stream-checkin.html" element={<LegacyApiRedirectPage />} />
+        <Route path="/public/stream-checkin.html" element={<LegacyApiRedirectPage />} />
         <Route path="/g/:joinCode" element={<LegacyApiRedirectPage />} />
         <Route path="/l/:token" element={<LegacyApiRedirectPage />} />
         <Route path="/app" element={<AppHubPage />} />

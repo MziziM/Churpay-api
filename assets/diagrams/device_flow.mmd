@@ -1,0 +1,25 @@
+flowchart TD
+  A[Finance creates offering session in ChurPay] --> B[Assign device to service and active funds]
+  B --> C[Usher powers on oBasket Lite]
+  C --> D{Device online?}
+  D -- Yes --> E[Download session config]
+  D -- No --> F[Use cached assigned session]
+  E --> G[Basket ready for offering]
+  F --> G
+  G --> H{Giver action}
+  H -- Cash --> I[Coin tray or note validator event]
+  H -- QR --> J[Show or scan ChurPay QR flow]
+  H -- NFC --> K[Read member token or supported tap flow]
+  H -- Member lookup --> L[Identify member explicitly]
+  I --> M[Store local event with sequence number]
+  J --> M
+  K --> M
+  L --> M
+  M --> N{Network available?}
+  N -- Yes --> O[Sync event batch to ChurPay]
+  N -- No --> P[Queue encrypted offline event]
+  P --> Q[Retry sync when online]
+  Q --> O
+  O --> R[Admin dashboard updates]
+  R --> S[Finance closes session and counts drawer]
+

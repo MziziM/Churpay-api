@@ -108,7 +108,9 @@
       box-shadow: 0 0 0 2px rgba(9, 168, 149, .2);
     }
     .amount-selector {
-      margin: 18px 0 20px;
+      display: grid;
+      gap: 14px;
+      margin: 18px 0 18px;
       padding: 0;
     }
     .form-label {
@@ -119,55 +121,165 @@
       letter-spacing: .12em;
       text-transform: uppercase;
     }
-    .amount-grid {
+    .fund-panel {
+      display: grid;
+      gap: 8px;
+      margin-top: 0;
+    }
+    .fund-panel span {
+      display: block;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      margin: 0;
+      text-transform: uppercase;
+      color: var(--cp-text-faint, rgba(10,10,10,.54));
+    }
+    .fund-select-shell {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      min-height: 58px;
+      border: 1.5px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 15px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+    .fund-select-shell select {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      min-height: 58px;
+      border: 0;
+      background: transparent;
+      color: var(--cp-text, #0a0a0a);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 900;
+      outline: none;
+      padding: 0 44px 0 16px;
+    }
+    .fund-select-shell::after {
+      content: "⌄";
+      position: absolute;
+      right: 17px;
+      top: 50%;
+      transform: translateY(-55%);
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 20px;
+      pointer-events: none;
+    }
+    .amount-stage {
+      min-height: 148px;
+      display: grid;
+      place-items: center;
+      gap: 6px;
+      padding: 18px 12px 14px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 22px;
+      background: linear-gradient(180deg, #ffffff 0%, rgba(9,168,149,.045) 100%);
+    }
+    .amount-caption {
+      margin: 0;
+      color: var(--cp-text-faint, rgba(10,10,10,.54));
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .amount-display {
+      width: 100%;
+      min-height: 62px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 7px;
+      color: var(--cp-text, #0a0a0a);
+      font-weight: 950;
+      letter-spacing: 0;
+      line-height: .95;
+      overflow: hidden;
+      text-align: center;
+    }
+    .amount-display .currency {
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 22px;
+      line-height: 34px;
+      font-weight: 900;
+    }
+    .amount-display .amount-value {
+      max-width: 92%;
+      font-size: clamp(44px, 14vw, 66px);
+      line-height: .95;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .amount-hint {
+      min-height: 18px;
+      margin: 0;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .frequency-tabs {
+      min-height: 48px;
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 999px;
+      background: #ffffff;
+    }
+    .frequency-tab {
+      flex: 1;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      cursor: default;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .frequency-tab.is-active {
+      background: var(--cp-text, #0a0a0a);
+      color: #ffffff;
+    }
+    .amount-keypad {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 9px;
     }
-    .amount-preset {
-      min-height: 48px;
-      border: 1.5px solid var(--cp-line, rgba(10,10,10,.12));
-      border-radius: 13px;
+    .amount-key {
+      min-height: 62px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 16px;
       background: #ffffff;
       color: var(--cp-text, #0a0a0a);
       cursor: pointer;
       font: inherit;
-      font-size: 15px;
-      font-weight: 900;
+      font-size: 23px;
+      font-weight: 800;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
     }
-    .amount-preset.is-active {
+    .amount-key:active {
+      transform: translateY(1px) scale(.99);
       border-color: var(--cp-primary, #09A895);
-      background: rgba(9,168,149,.11);
-      color: #057264;
-      box-shadow: 0 0 0 2px rgba(9,168,149,.12);
+      background: rgba(9,168,149,.08);
     }
-    .custom-amount {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      align-items: center;
-      gap: 8px;
-      margin-top: 14px;
-      padding: 0 16px;
-      border: 1.5px solid var(--cp-line, rgba(10,10,10,.12));
-      border-radius: 13px;
-      background: #ffffff;
-    }
-    .custom-amount span {
+    .amount-key.is-delete {
       color: var(--cp-text-muted, rgba(10,10,10,.64));
-      font-size: 18px;
-      font-weight: 900;
-    }
-    .custom-amount input {
-      width: 100%;
-      min-height: 0;
-      padding: 14px 0;
-      border: 0;
-      outline: 0;
-      background: transparent;
-      color: var(--cp-text, #0a0a0a);
-      font: inherit;
       font-size: 20px;
-      font-weight: 900;
+    }
+    .native-amount-input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
     }
     .checkbox-field {
       display: flex;
@@ -396,6 +508,112 @@
     .project-details p {
       margin: 0;
     }
+    .project-story-intro {
+      display: none;
+      gap: 12px;
+      margin: 14px 0 18px;
+      padding: 16px;
+      border: 1px solid rgba(9, 168, 149, 0.18);
+      border-radius: 18px;
+      background: rgba(9, 168, 149, 0.07);
+    }
+    .story-first .project-story-intro.is-visible {
+      display: grid;
+    }
+    .project-story-media {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border: 1px solid var(--cp-line);
+      border-radius: 16px;
+      background: rgba(9, 168, 149, 0.1);
+      overflow: hidden;
+    }
+    .project-story-media.has-image {
+      cursor: zoom-in;
+    }
+    .project-story-media img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+    .project-story-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+      gap: 8px;
+    }
+    .project-story-gallery button {
+      appearance: none;
+      aspect-ratio: 1;
+      border: 1px solid var(--cp-line);
+      border-radius: 12px;
+      background: var(--cp-surface);
+      cursor: pointer;
+      overflow: hidden;
+      padding: 0;
+    }
+    .project-story-gallery button.is-active {
+      border-color: var(--cp-primary);
+      box-shadow: 0 0 0 2px rgba(9, 168, 149, 0.16);
+    }
+    .project-story-gallery img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+    .project-story-meta {
+      color: var(--cp-primary);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .project-story-intro h2 {
+      margin: 0;
+      color: var(--cp-text);
+      font-size: 22px;
+      line-height: 1.12;
+    }
+    .project-story-intro p {
+      margin: 0;
+      color: var(--cp-text-muted);
+      line-height: 1.55;
+    }
+    .project-story-body {
+      white-space: pre-line;
+    }
+    .project-story-progress {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(9, 168, 149, 0.12);
+      overflow: hidden;
+    }
+    .project-story-progress span {
+      display: block;
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--cp-primary);
+      transition: width .25s ease;
+    }
+    .project-story-numbers {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--cp-text-muted);
+      font-size: 13px;
+    }
+    .project-story-numbers strong {
+      color: var(--cp-text);
+      font-size: 15px;
+    }
+    .project-story-intro .btn {
+      width: max-content;
+      min-width: 180px;
+      margin-top: 2px;
+      padding-inline: 18px;
+    }
     .project-progress {
       height: 10px;
       border-radius: 999px;
@@ -496,7 +714,7 @@
         border-radius: 20px;
         padding: 20px 16px 24px;
       }
-      .project-mode .amount-grid {
+      .project-mode .amount-keypad {
         gap: 8px;
       }
     }
@@ -533,6 +751,368 @@
         background: rgba(15, 23, 42, 0.02);
       }
     }
+    .project-trust-strip {
+      display: none;
+    }
+    .project-sticky-cta {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 12px 12px 16px;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 18px 50px rgba(15, 23, 42, 0.18);
+      backdrop-filter: blur(18px);
+    }
+    .project-sticky-cta div {
+      min-width: 0;
+      display: grid;
+      gap: 2px;
+    }
+    .project-sticky-cta span {
+      color: var(--cp-primary);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .project-sticky-cta strong {
+      color: var(--cp-text);
+      font-size: 14px;
+      line-height: 1.15;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .project-sticky-cta button {
+      flex: 0 0 auto;
+      border: 0;
+      border-radius: 999px;
+      background: var(--cp-primary);
+      color: #ffffff;
+      cursor: pointer;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 900;
+      min-height: 44px;
+      padding: 0 20px;
+    }
+    body.project-mode {
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.96) 48%, #f8fafc 100%),
+        var(--cp-bg);
+    }
+    .project-mode .wrap {
+      max-width: 1180px;
+      padding: 22px 18px 92px;
+    }
+    .project-mode .header {
+      max-width: none;
+      margin: 0 0 28px;
+      justify-content: space-between;
+    }
+    .project-mode .header small {
+      max-width: 48ch;
+      text-align: right;
+    }
+    .project-mode .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.16fr) minmax(350px, .84fr);
+      gap: clamp(22px, 4vw, 44px);
+      align-items: start;
+      max-width: none;
+      margin: 0;
+    }
+    .project-mode .summary-card {
+      display: block;
+      grid-column: 1;
+      grid-row: 1;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+    .project-mode .summary-card > #summaryTitle,
+    .project-mode .summary-card > #churchMeta,
+    .project-mode .summary-card > #fundMeta,
+    .project-mode .summary-card > .meta {
+      display: none;
+    }
+    .project-mode .grid > .card:first-child {
+      grid-column: 2;
+      grid-row: 1;
+      border-color: rgba(15, 23, 42, 0.10);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 24px 70px rgba(15, 23, 42, 0.14);
+    }
+    .project-mode .project-panel {
+      display: grid;
+      gap: 22px;
+      animation: projectPageRise .42s ease-out both;
+    }
+    .project-mode .project-media {
+      min-height: clamp(360px, 48vw, 560px);
+      aspect-ratio: 5 / 4;
+      border: 0;
+      border-radius: 30px;
+      background: #d9efe8;
+      box-shadow: 0 28px 90px rgba(15, 23, 42, 0.16);
+      transform: translateZ(0);
+      transition: transform .28s ease, box-shadow .28s ease;
+    }
+    .project-mode .project-media.has-image:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 34px 100px rgba(15, 23, 42, 0.20);
+    }
+    .project-mode .project-media img {
+      transform: scale(1.01);
+      transition: transform .5s ease;
+    }
+    .project-mode .project-media.has-image:hover img {
+      transform: scale(1.045);
+    }
+    .project-mode .project-gallery {
+      max-width: 640px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: -10px;
+    }
+    .project-mode .project-gallery button {
+      border-radius: 14px;
+      border-color: rgba(15, 23, 42, 0.10);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+    }
+    .project-mode .project-gallery button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(9, 168, 149, 0.38);
+    }
+    .project-mode .project-gallery button.is-active {
+      border-color: var(--cp-primary);
+      box-shadow: 0 0 0 3px rgba(9, 168, 149, 0.15), 0 10px 24px rgba(15, 23, 42, 0.10);
+    }
+    .project-mode .project-chip {
+      width: max-content;
+      margin-top: 4px;
+      background: rgba(9, 168, 149, 0.10);
+      color: #087d70;
+      letter-spacing: .12em;
+    }
+    .project-mode .project-title {
+      max-width: 920px;
+      font-size: clamp(42px, 7vw, 76px);
+      line-height: .95;
+      letter-spacing: 0;
+    }
+    .project-mode .project-summary {
+      max-width: 760px;
+      color: rgba(15, 23, 42, 0.72);
+      font-size: clamp(18px, 2.1vw, 24px);
+      line-height: 1.36;
+    }
+    .project-mode .project-details {
+      max-width: 760px;
+      padding: 0 0 0 18px;
+      border-top: 0;
+      border-left: 3px solid rgba(9, 168, 149, 0.32);
+      color: rgba(15, 23, 42, 0.68);
+      font-size: 16px;
+      line-height: 1.65;
+    }
+    .project-mode .project-details h3 {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .project-mode .project-progress {
+      max-width: 760px;
+      height: 14px;
+      background: rgba(9, 168, 149, 0.14);
+    }
+    .project-mode .project-progress span {
+      background: linear-gradient(90deg, #09A895, #087d70);
+      transition: width .55s ease;
+    }
+    .project-mode .project-numbers {
+      max-width: 760px;
+      justify-content: flex-start;
+      gap: clamp(28px, 8vw, 86px);
+      padding: 18px 0;
+      border-top: 1px solid rgba(15, 23, 42, 0.10);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.10);
+      color: rgba(15, 23, 42, 0.60);
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .project-mode .project-numbers strong {
+      display: inline-block;
+      margin-bottom: 5px;
+      color: var(--cp-text);
+      font-size: clamp(24px, 3.5vw, 42px);
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    .project-mode .project-trust-strip {
+      max-width: 760px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .project-mode .project-trust-strip span {
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.10);
+      color: rgba(15, 23, 42, 0.70);
+      font-size: 12px;
+      font-weight: 900;
+      padding: 9px 12px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    .project-mode .giving-heading {
+      margin-bottom: 18px;
+    }
+    .project-mode .giving-kicker {
+      color: var(--cp-primary);
+      letter-spacing: .12em;
+    }
+    .project-mode #title {
+      order: 1;
+      margin-bottom: 8px;
+      font-size: 30px;
+      line-height: 1.02;
+    }
+    .project-mode #subtitle {
+      order: 2;
+      color: rgba(15, 23, 42, 0.62);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    .project-mode .project-story-intro {
+      display: none !important;
+    }
+    .project-mode .amount-selector {
+      margin-top: 16px;
+    }
+    .project-mode .amount-stage {
+      min-height: 138px;
+      border-radius: 20px;
+      background: #f8fafc;
+      border-color: rgba(15, 23, 42, 0.10);
+    }
+    .project-mode .amount-display .amount-value {
+      font-size: clamp(44px, 7vw, 66px);
+    }
+    .project-mode .fee-list {
+      background: #f8fafc;
+      border-color: rgba(15, 23, 42, 0.10);
+    }
+    .project-mode .btn {
+      min-height: 50px;
+      font-weight: 900;
+    }
+    .project-mode .btn.ghost {
+      color: rgba(15, 23, 42, 0.78);
+    }
+    @keyframes projectPageRise {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    @media (max-width: 900px) {
+      .project-mode .wrap {
+        padding: 16px 12px 104px;
+      }
+      .project-mode .header {
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+      .project-mode .header small {
+        max-width: 26ch;
+        text-align: right;
+      }
+      .project-mode .grid {
+        grid-template-columns: 1fr;
+        gap: 22px;
+      }
+      .project-mode .summary-card {
+        grid-column: 1;
+        grid-row: 1;
+      }
+      .project-mode .grid > .card:first-child {
+        grid-column: 1;
+        grid-row: 2;
+        border-radius: 22px;
+        padding: 20px 16px 22px;
+      }
+      .project-mode .project-media {
+        min-height: 300px;
+        border-radius: 24px;
+      }
+      .project-mode .project-title {
+        font-size: clamp(38px, 12vw, 54px);
+      }
+      .project-mode .project-summary {
+        font-size: 18px;
+      }
+      .project-mode .project-gallery {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .project-mode .project-numbers {
+        gap: 26px;
+      }
+      .project-mode .project-sticky-cta:not(.hidden) {
+        display: flex;
+      }
+    }
+    @media (max-width: 520px) {
+      .project-mode .header small {
+        display: none;
+      }
+      .project-mode .project-media {
+        min-height: 260px;
+        aspect-ratio: 4 / 3;
+      }
+      .project-mode .project-gallery {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .project-mode .project-numbers {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .project-mode .project-trust-strip span {
+        flex: 1 1 auto;
+        text-align: center;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .project-mode .project-panel,
+      .project-mode .project-media,
+      .project-mode .project-media img,
+      .project-mode .project-gallery button,
+      .project-mode .project-progress span {
+        animation: none;
+        transition: none;
+      }
+    }
   </style>
 </head>
 <body>
@@ -567,34 +1147,76 @@
         </div>
 
         <form id="giveForm">
-          <div class="amount-selector" id="amountSelector">
-            <p class="form-label">Choose an amount</p>
-            <div class="amount-grid" aria-label="Suggested giving amounts">
-              <button class="amount-preset" type="button" data-amount="50">R 50</button>
-              <button class="amount-preset" type="button" data-amount="100">R 100</button>
-              <button class="amount-preset" type="button" data-amount="250">R 250</button>
-              <button class="amount-preset" type="button" data-amount="500">R 500</button>
-              <button class="amount-preset" type="button" data-amount="1000">R 1 000</button>
-              <button class="amount-preset" type="button" data-amount="">Other</button>
+          <section id="projectStoryIntro" class="project-story-intro" aria-label="Project">
+            <div id="projectIntroMedia" class="project-story-media hidden">
+              <img id="projectIntroImage" alt="" />
             </div>
-            <label class="custom-amount">
-              <span>R</span>
-              <input id="amount" type="number" step="0.01" min="1" required aria-label="Custom amount" />
+            <div id="projectIntroGallery" class="project-story-gallery hidden"></div>
+            <span class="project-story-meta">Project</span>
+            <h2 id="projectStoryIntroTitle"></h2>
+            <p id="projectStoryIntroSummary"></p>
+            <p id="projectStoryIntroText" class="project-story-body"></p>
+            <div class="project-story-progress" aria-hidden="true"><span id="projectIntroProgressBar"></span></div>
+            <div class="project-story-numbers">
+              <span><strong id="projectIntroRaised"></strong><br />raised</span>
+              <span><strong id="projectIntroTarget"></strong><br />target</span>
+            </div>
+            <button id="projectStoryContinueBtn" class="btn" type="button">Give to this project</button>
+          </section>
+
+          <div class="amount-selector" id="amountSelector">
+            <label class="fund-panel fund-field">
+              <span>Fund</span>
+              <div class="fund-select-shell">
+                <select id="fundSelect" required>
+                  <option value="">Loading funds...</option>
+                </select>
+              </div>
+            </label>
+
+            <div class="amount-stage" aria-live="polite">
+              <p class="amount-caption">Amount</p>
+              <div class="amount-display">
+                <span class="currency">R</span>
+                <span class="amount-value" id="amountDisplay">0</span>
+              </div>
+              <p class="amount-hint" id="amountHint">Minimum gift amount applies</p>
+              <input id="amount" class="native-amount-input" type="text" inputmode="decimal" autocomplete="off" aria-label="Gift amount" />
+            </div>
+
+            <div class="frequency-tabs" aria-label="Giving frequency">
+              <button class="frequency-tab is-active" type="button" aria-pressed="true">Once</button>
+            </div>
+
+            <div class="amount-keypad" aria-label="Amount keypad">
+              <button class="amount-key" type="button" data-key="1">1</button>
+              <button class="amount-key" type="button" data-key="2">2</button>
+              <button class="amount-key" type="button" data-key="3">3</button>
+              <button class="amount-key" type="button" data-key="4">4</button>
+              <button class="amount-key" type="button" data-key="5">5</button>
+              <button class="amount-key" type="button" data-key="6">6</button>
+              <button class="amount-key" type="button" data-key="7">7</button>
+              <button class="amount-key" type="button" data-key="8">8</button>
+              <button class="amount-key" type="button" data-key="9">9</button>
+              <button class="amount-key" type="button" data-key=".">.</button>
+              <button class="amount-key" type="button" data-key="0">0</button>
+              <button class="amount-key is-delete" type="button" data-key="delete" aria-label="Delete amount digit">⌫</button>
+            </div>
+
+            <label class="checkbox-field">
+              <input id="anonymousInput" type="checkbox" />
+              <span>Give anonymously</span>
             </label>
           </div>
 
           <label class="field">
             <span>Payment method</span>
             <select id="methodSelect">
-              <option value="paystack">Paystack (card / EFT / local methods)</option>
+              <option value="paystack">Paystack recommended methods</option>
+              <option value="card">Card</option>
+              <option value="eft">Instant EFT</option>
+              <option value="payshap" disabled>PayShap (coming soon)</option>
               <option value="cash">Cash (record only)</option>
-            </select>
-          </label>
-
-          <label class="field fund-field">
-            <span>Fund</span>
-            <select id="fundSelect" required>
-              <option value="">Loading funds...</option>
             </select>
           </label>
 
@@ -611,11 +1233,6 @@
           <label class="field">
             <span>Email (optional)</span>
             <input id="payerEmail" type="email" autocomplete="email" />
-          </label>
-
-          <label class="checkbox-field">
-            <input id="anonymousInput" type="checkbox" />
-            <span>Give anonymously</span>
           </label>
 
           <ul class="fee-list" aria-label="Fee breakdown">
@@ -650,6 +1267,11 @@
             <span><strong id="projectRaised"></strong><br />raised</span>
             <span><strong id="projectTarget"></strong><br />target</span>
           </div>
+          <div class="project-trust-strip" aria-label="Giving reassurance">
+            <span>Secure checkout</span>
+            <span>Receipt-ready giving</span>
+            <span>Church reconciled</span>
+          </div>
         </div>
         <h2 id="summaryTitle" style="margin:0 0 10px;font-size:20px;">Payment summary</h2>
         <p class="muted" id="churchMeta">Fetching church details...</p>
@@ -657,6 +1279,14 @@
         <p class="meta">You will be redirected to Paystack for secure processing. We store your reference details for church reconciliation.</p>
       </aside>
     </div>
+  </div>
+
+  <div id="projectStickyCta" class="project-sticky-cta hidden" aria-live="polite">
+    <div>
+      <span id="projectStickyChurch">Project giving</span>
+      <strong id="projectStickyTitle">Church project</strong>
+    </div>
+    <button id="projectStickyButton" type="button">Give</button>
   </div>
 
   <script>
@@ -668,7 +1298,9 @@
       var payerPhoneInput = document.getElementById("payerPhone");
       var payerEmailInput = document.getElementById("payerEmail");
       var anonymousInput = document.getElementById("anonymousInput");
-      var amountPresetButtons = Array.prototype.slice.call(document.querySelectorAll(".amount-preset"));
+      var amountKeyButtons = Array.prototype.slice.call(document.querySelectorAll(".amount-key"));
+      var amountDisplayNode = document.getElementById("amountDisplay");
+      var amountHintNode = document.getElementById("amountHint");
       var payBtn = document.getElementById("payBtn");
       var openAppBtn = document.getElementById("openAppBtn");
       var amountLabel = document.getElementById("amountLabel");
@@ -692,6 +1324,18 @@
       var projectSummary = document.getElementById("projectSummary");
       var projectDetails = document.getElementById("projectDetails");
       var projectDetailsText = document.getElementById("projectDetailsText");
+      var projectStoryIntro = document.getElementById("projectStoryIntro");
+      var projectIntroMedia = document.getElementById("projectIntroMedia");
+      var projectIntroImage = document.getElementById("projectIntroImage");
+      var projectIntroGallery = document.getElementById("projectIntroGallery");
+      var projectStoryIntroTitle = document.getElementById("projectStoryIntroTitle");
+      var projectStoryIntroSummary = document.getElementById("projectStoryIntroSummary");
+      var projectStoryIntroText = document.getElementById("projectStoryIntroText");
+      var projectIntroProgressBar = document.getElementById("projectIntroProgressBar");
+      var projectIntroRaised = document.getElementById("projectIntroRaised");
+      var projectIntroTarget = document.getElementById("projectIntroTarget");
+      var projectStoryContinueBtn = document.getElementById("projectStoryContinueBtn");
+      var amountSelector = document.getElementById("amountSelector");
       var projectProgressBar = document.getElementById("projectProgressBar");
       var projectRaised = document.getElementById("projectRaised");
       var projectTarget = document.getElementById("projectTarget");
@@ -699,7 +1343,12 @@
       var joinLauncher = document.getElementById("joinLauncher");
       var launcherJoinCodeInput = document.getElementById("launcherJoinCode");
       var launcherOpenBtn = document.getElementById("launcherOpenBtn");
+      var projectStickyCta = document.getElementById("projectStickyCta");
+      var projectStickyTitle = document.getElementById("projectStickyTitle");
+      var projectStickyChurch = document.getElementById("projectStickyChurch");
+      var projectStickyButton = document.getElementById("projectStickyButton");
       var pricingCfg = { fixed: 2.5, pct: 0.015, cashEnabled: false, cashRate: 0 };
+      var MINIMUM_GIFT_AMOUNT = 5;
       var currentProject = null;
 
       function showError(message) {
@@ -790,13 +1439,116 @@
         });
       }
 
+      function queryFlag(name) {
+        var value = new URLSearchParams(window.location.search).get(name);
+        if (value === null) return false;
+        var normalized = String(value || "").trim().toLowerCase();
+        return !normalized || ["1", "true", "yes", "story"].indexOf(normalized) !== -1;
+      }
+
+      function projectStoryCopy(project, church) {
+        return String(
+          (project && (project.story || project.summary)) ||
+          ("Support this project from " + ((church && church.name) || "this church") + ".")
+        ).trim();
+      }
+
+      function setProjectIntroImage(url, project, index) {
+        if (!url || !projectIntroImage || !projectIntroMedia) return;
+        projectIntroImage.src = url;
+        projectIntroImage.alt = project.title || "Church project";
+        projectIntroMedia.classList.remove("hidden");
+        projectIntroMedia.classList.add("has-image");
+        Array.prototype.forEach.call(projectIntroGallery.querySelectorAll("button"), function (button) {
+          button.classList.toggle("is-active", Number(button.dataset.index) === index);
+        });
+      }
+
+      function renderProjectIntroMedia(project) {
+        if (!projectIntroGallery || !projectIntroMedia || !projectIntroImage) return;
+        var imageUrls = projectImageUrls(project);
+        projectIntroGallery.innerHTML = "";
+        if (!imageUrls.length) {
+          projectIntroImage.removeAttribute("src");
+          projectIntroImage.alt = "";
+          projectIntroMedia.classList.add("hidden");
+          projectIntroMedia.classList.remove("has-image");
+          projectIntroGallery.classList.add("hidden");
+          return;
+        }
+
+        setProjectIntroImage(imageUrls[0], project, 0);
+        if (imageUrls.length <= 1) {
+          projectIntroGallery.classList.add("hidden");
+          return;
+        }
+
+        imageUrls.forEach(function (url, index) {
+          var button = document.createElement("button");
+          var img = document.createElement("img");
+          button.type = "button";
+          button.dataset.index = String(index);
+          button.setAttribute("aria-label", "View project picture " + (index + 1));
+          img.src = url;
+          img.alt = "";
+          button.appendChild(img);
+          if (index === 0) button.classList.add("is-active");
+          button.addEventListener("click", function () {
+            setProjectIntroImage(url, project, index);
+          });
+          projectIntroGallery.appendChild(button);
+        });
+        projectIntroGallery.classList.remove("hidden");
+      }
+
+      function renderProjectStoryIntro(project, church) {
+        var shouldShow = !!project && queryFlag("story");
+        document.body.classList.toggle("story-first", shouldShow);
+        if (!projectStoryIntro) return;
+        if (!shouldShow) {
+          projectStoryIntro.classList.remove("is-visible");
+          if (projectIntroGallery) projectIntroGallery.innerHTML = "";
+          if (projectIntroMedia) projectIntroMedia.classList.add("hidden");
+          projectStoryIntroTitle.textContent = "";
+          projectStoryIntroSummary.textContent = "";
+          projectStoryIntroText.textContent = "";
+          projectIntroProgressBar.style.width = "0%";
+          projectIntroRaised.textContent = "";
+          projectIntroTarget.textContent = "";
+          return;
+        }
+
+        var summary = String(project.summary || "").trim();
+        var story = String(project.story || "").trim();
+        var progress = Number(project.progressPercent || 0);
+        renderProjectIntroMedia(project);
+        projectStoryIntroTitle.textContent = project.title || "Church project";
+        projectStoryIntroSummary.textContent = summary || projectStoryCopy(project, church);
+        if (story && story !== summary) {
+          projectStoryIntroText.textContent = story;
+          projectStoryIntroText.classList.remove("hidden");
+        } else {
+          projectStoryIntroText.textContent = "";
+          projectStoryIntroText.classList.add("hidden");
+        }
+        projectIntroProgressBar.style.width = Math.max(0, Math.min(100, progress)) + "%";
+        projectIntroRaised.textContent = money(project.raisedAmount || 0);
+        projectIntroTarget.textContent = Number(project.targetAmount || 0) > 0 ? money(project.targetAmount) : "Open-ended";
+        projectStoryIntro.classList.add("is-visible");
+      }
+
       function renderProject(project, church) {
         currentProject = project || null;
         if (!project) {
           document.body.classList.remove("project-mode");
+          document.body.classList.remove("story-first");
+          renderProjectStoryIntro(null, church);
           modeTabs.classList.add("hidden");
           projectPanel.classList.add("hidden");
           summaryTitleNode.style.marginTop = "0";
+          if (projectStickyCta) projectStickyCta.classList.add("hidden");
+          if (projectStickyTitle) projectStickyTitle.textContent = "Church project";
+          if (projectStickyChurch) projectStickyChurch.textContent = "Project giving";
           return;
         }
 
@@ -804,6 +1556,11 @@
         modeTabs.classList.add("hidden");
         projectPanel.classList.remove("hidden");
         summaryTitleNode.style.marginTop = "18px";
+        if (projectStickyCta) projectStickyCta.classList.remove("hidden");
+        if (projectStickyTitle) projectStickyTitle.textContent = project.title || "Church project";
+        if (projectStickyChurch) projectStickyChurch.textContent = (church && church.name) || "Project giving";
+
+        renderProjectStoryIntro(project, church);
 
         var imageUrls = projectImageUrls(project);
         projectGallery.innerHTML = "";
@@ -872,23 +1629,48 @@
         };
       }
 
-      function updateAmountPresetState() {
-        var value = Number(amountInput.value || 0);
-        amountPresetButtons.forEach(function (button) {
-          var preset = Number(button.dataset.amount || 0);
-          button.classList.toggle("is-active", Boolean(button.dataset.amount) && Number.isFinite(value) && Math.abs(value - preset) < 0.01);
-        });
+      function normalizeAmountInput(raw) {
+        var value = String(raw || "").replace(/[^0-9.,]/g, "").replace(/,/g, ".");
+        if (!value) return "";
+        var dotIndex = value.indexOf(".");
+        var hasDecimal = dotIndex !== -1;
+        var integerRaw = hasDecimal ? value.slice(0, dotIndex) : value;
+        var decimalRaw = hasDecimal ? value.slice(dotIndex + 1).replace(/\./g, "") : "";
+        var integerPart = integerRaw.replace(/^0+(?=\d)/, "");
+        if (hasDecimal) return (integerPart || "0") + "." + decimalRaw.slice(0, 2);
+        return integerPart;
       }
 
       function setAmount(value) {
-        var numeric = Number(value || 0);
-        if (!Number.isFinite(numeric) || numeric <= 0) {
-          amountInput.value = "";
-        } else {
-          amountInput.value = numeric.toFixed(2);
-        }
+        var normalized = normalizeAmountInput(value);
+        amountInput.value = normalized;
         updateBreakdown();
-        amountInput.focus();
+      }
+
+      function appendAmountKey(key) {
+        var current = normalizeAmountInput(amountInput.value);
+        if (key === "delete") {
+          setAmount(String(current || "").slice(0, -1));
+          return;
+        }
+        if (key === "." || key === ",") {
+          if (current.indexOf(".") !== -1) return;
+          setAmount((current || "0") + ".");
+          return;
+        }
+        setAmount((current || "") + String(key || "").replace(/\D/g, ""));
+      }
+
+      function amountDisplayText(value) {
+        var normalized = normalizeAmountInput(value);
+        if (!normalized) return "0";
+        if (normalized.charAt(normalized.length - 1) === ".") return normalized;
+        var numeric = Number(normalized);
+        if (!Number.isFinite(numeric) || numeric <= 0) return "0";
+        return numeric.toLocaleString("en-ZA", {
+          minimumFractionDigits: normalized.indexOf(".") === -1 ? 0 : 2,
+          maximumFractionDigits: 2,
+        });
       }
 
       function updateBreakdown() {
@@ -896,7 +1678,14 @@
         amountLabel.textContent = money(p.amount);
         feeLabel.textContent = money(p.fee);
         totalLabel.textContent = money(p.total);
-        updateAmountPresetState();
+        amountDisplayNode.textContent = amountDisplayText(amountInput.value);
+        if (p.amount > 0 && p.amount < MINIMUM_GIFT_AMOUNT) {
+          amountHintNode.textContent = "Minimum gift amount is R " + MINIMUM_GIFT_AMOUNT + ".00";
+        } else if (p.amount > 0) {
+          amountHintNode.textContent = "Receipt details are captured after amount";
+        } else {
+          amountHintNode.textContent = "Tap the amount you want to give";
+        }
       }
 
       function getJoinCodeFromPath() {
@@ -946,6 +1735,13 @@
         window.location.assign(target);
       }
 
+      function scrollToGivingForm() {
+        var target = amountSelector || form;
+        if (target && target.scrollIntoView) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
       function buildDeepLink(joinCode, fundCode, amount, projectSlug) {
         var base = "churpaydemo://give";
         var u = new URL("https://placeholder.local");
@@ -958,6 +1754,10 @@
 
       function isMobile() {
         return /iphone|ipad|ipod|android/i.test(window.navigator.userAgent || "");
+      }
+
+      function isIosDevice() {
+        return /iphone|ipad|ipod/i.test(window.navigator.userAgent || "");
       }
 
       async function loadContext(joinCode) {
@@ -976,6 +1776,45 @@
         if (!response.ok) throw new Error((json && json.error) || "Could not load giving page");
         if (!json || !json.data) throw new Error("Unexpected response from server");
         return json.data || {};
+      }
+
+      async function loadPaymentMethods(joinCode) {
+        var response = await fetch(toApiUrl("/api/public/give/payment-methods?joinCode=" + encodeURIComponent(joinCode)));
+        var raw = await response.text();
+        var json = parseJsonSafe(raw);
+        if (!response.ok) throw new Error((json && json.error) || "Could not load payment methods");
+        return json || {};
+      }
+
+      function methodOption(value) {
+        return methodSelect.querySelector('option[value="' + value + '"]');
+      }
+
+      function setMethodAvailability(value, available, label) {
+        var option = methodOption(value);
+        if (!option) return;
+        option.disabled = !available;
+        if (label) option.textContent = label;
+        if (!available && methodSelect.value === value) methodSelect.value = "paystack";
+      }
+
+      function applyPaymentMethods(payload) {
+        var methods = Array.isArray(payload && payload.methods) ? payload.methods : [];
+        var byKey = {};
+        methods.forEach(function (method) {
+          byKey[String(method.key || "")] = method;
+        });
+        setMethodAvailability("card", !byKey.card || byKey.card.available !== false, "Card");
+        setMethodAvailability(
+          "eft",
+          !!(byKey.eft && byKey.eft.available),
+          byKey.eft && byKey.eft.available ? "Instant EFT" : "Instant EFT (not available)"
+        );
+        setMethodAvailability(
+          "payshap",
+          !!(byKey.payshap && byKey.payshap.available),
+          byKey.payshap && byKey.payshap.available ? "PayShap" : "PayShap (coming soon)"
+        );
       }
 
       function fillFunds(funds, selectedFundId) {
@@ -1030,6 +1869,11 @@
         }
 
         var context = await loadContext(joinCode);
+        try {
+          applyPaymentMethods(await loadPaymentMethods(joinCode));
+        } catch (err) {
+          console.warn("[give] payment methods unavailable", err && err.message ? err.message : err);
+        }
         var pageSearch = new URLSearchParams(window.location.search);
         var returnProject = pageSearch.get("returnProject") || pageSearch.get("projectBack") || "";
         if (!context.church || !context.fund) {
@@ -1044,8 +1888,8 @@
         fundMetaNode.textContent = "Selected fund: " + context.fund.name + " (" + context.fund.code + ")";
         renderProject(context.project, context.church);
         if (context.project) {
-          titleNode.textContent = context.project.title;
-          subtitleNode.textContent = context.church.name;
+          titleNode.textContent = "Give now";
+          subtitleNode.textContent = "Secure giving for " + context.church.name;
           churchMetaNode.textContent = context.church.name + " • Project giving";
           fundMetaNode.textContent = "Project fund: " + context.fund.name + " (" + context.fund.code + ")";
         } else if (returnProject) {
@@ -1068,9 +1912,9 @@
 
         fillFunds(context.funds || [context.fund], context.fund.id);
         if (context.suggestedAmount) {
-          amountInput.value = Number(context.suggestedAmount).toFixed(2);
-        } else if (!amountInput.value) {
-          amountInput.value = "100.00";
+          amountInput.value = normalizeAmountInput(String(context.suggestedAmount));
+        } else {
+          amountInput.value = "";
         }
         anonymousInput.checked = new URLSearchParams(window.location.search).get("anonymous") === "1";
         updateAnonymousUi();
@@ -1080,10 +1924,15 @@
         function updateMethodUi() {
           var method = String(methodSelect.value || "paystack");
           if (method === "cash") {
+            anonymousInput.checked = false;
+            anonymousInput.disabled = true;
+            updateAnonymousUi();
             payBtn.textContent = "Record cash gift";
             setStatus("Cash record only. No card will be charged.");
           } else {
-            payBtn.textContent = "Continue to Paystack";
+            anonymousInput.disabled = false;
+            updateAnonymousUi();
+            payBtn.textContent = method === "eft" ? "Continue with Instant EFT" : "Continue to secure checkout";
           }
           updateBreakdown();
         }
@@ -1118,13 +1967,18 @@
         });
 
         var autoOpenApp = new URLSearchParams(window.location.search).get("openApp") === "1";
-        if (isMobile() && autoOpenApp) {
+        if (isMobile() && !isIosDevice() && autoOpenApp) {
           attemptDeepLink(joinCode, selectedFundCode(), amountInput.value);
           return;
         }
 
         if (isMobile()) {
-          setStatus("Prefer the app? Tap 'Open in Churpay App' or continue with web checkout.");
+          if (isIosDevice()) {
+            openAppBtn.style.display = "none";
+            setStatus("Continue with secure web checkout.");
+          } else {
+            setStatus("Prefer the app? Tap 'Open in Churpay App' or continue with web checkout.");
+          }
         }
 
         form.addEventListener("submit", async function (event) {
@@ -1134,8 +1988,8 @@
           setStatus("");
 
           var amount = Number(amountInput.value);
-          if (!Number.isFinite(amount) || amount <= 0) {
-            showError("Enter a valid amount.");
+          if (!Number.isFinite(amount) || amount < MINIMUM_GIFT_AMOUNT) {
+            showError("Enter an amount of at least R" + MINIMUM_GIFT_AMOUNT + ".");
             return;
           }
           var anonymous = !!anonymousInput.checked;
@@ -1147,10 +2001,11 @@
           payBtn.disabled = true;
           payBtn.textContent = "Preparing checkout...";
           var method = String(methodSelect.value || "paystack");
-          setStatus(method === "cash" ? "Recording cash gift..." : "Preparing Paystack checkout...");
+          setStatus(method === "cash" ? "Recording cash gift..." : (method === "eft" ? "Preparing Instant EFT checkout..." : "Preparing secure checkout..."));
 
           try {
             var endpoint = method === "cash" ? "/api/public/give/cash-givings" : "/api/public/give/payment-intents";
+            var paymentMethod = method === "cash" || method === "paystack" ? "" : method;
             var response = await fetch(toApiUrl(endpoint), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -1162,6 +2017,7 @@
                 projectSlug: currentProject && currentProject.slug ? currentProject.slug : undefined,
                 amount: amount,
                 anonymous: anonymous,
+                paymentMethod: paymentMethod || undefined,
                 payerName: anonymous ? "" : payerNameInput.value.trim(),
                 payerPhone: anonymous ? "" : payerPhoneInput.value.trim(),
                 payerEmail: payerEmailInput.value.trim(),
@@ -1192,25 +2048,26 @@
             showError(err && err.message ? err.message : "Payment failed");
             setStatus("");
             payBtn.disabled = false;
-            payBtn.textContent = String(methodSelect.value || "paystack") === "cash" ? "Record cash gift" : "Continue to Paystack";
+            payBtn.textContent = String(methodSelect.value || "paystack") === "cash" ? "Record cash gift" : "Continue to secure checkout";
           }
         });
 
         updateMethodUi();
       }
 
-      amountPresetButtons.forEach(function (button) {
+      amountKeyButtons.forEach(function (button) {
         button.addEventListener("click", function () {
-          if (button.dataset.amount) {
-            setAmount(button.dataset.amount);
-          } else {
-            amountInput.value = "";
-            updateBreakdown();
-            amountInput.focus();
-          }
+          appendAmountKey(button.dataset.key || "");
         });
       });
       amountInput.addEventListener("input", updateBreakdown);
+      projectStoryContinueBtn.addEventListener("click", function () {
+        scrollToGivingForm();
+      });
+      projectStickyButton.addEventListener("click", scrollToGivingForm);
+      projectIntroMedia.addEventListener("click", function () {
+        if (projectIntroImage.src) window.open(projectIntroImage.src, "_blank", "noopener");
+      });
       launcherOpenBtn.addEventListener("click", openJoinCodeRoute);
       launcherJoinCodeInput.addEventListener("keydown", function (event) {
         if (event.key === "Enter") {

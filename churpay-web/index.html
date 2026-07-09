@@ -24,10 +24,14 @@
     />
     <meta name="twitter:image" content="/assets/churpay-logo.png" />
     <meta name="theme-color" content="#000000" />
-    <!-- Brand — Codec Pro full family. @font-face blocks live in src/styles.css.
-         Local files only — no external font request on the critical path. -->
-    <link rel="preload" href="/assets/fonts/CodecPro-Regular.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="preload" href="/assets/fonts/CodecPro-Heavy.ttf" as="font" type="font/ttf" crossorigin />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://accounts.google.com; connect-src 'self' https://api.churpay.com https://www.google-analytics.com https://region1.google-analytics.com https://accounts.google.com https://api.paystack.co https://checkout.paystack.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; frame-src https://accounts.google.com https://checkout.paystack.com; form-action 'self' https://checkout.paystack.com; frame-ancestors 'self';"
+    />
+    <!-- Brand - Codec Pro web weights. @font-face blocks live in src/styles.css.
+         Local files only - no external font request on the critical path. -->
+    <link rel="preload" href="/assets/fonts/CodecPro-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/CodecPro-Heavy.woff2" as="font" type="font/woff2" crossorigin />
     <script>
       (function initGoogleAnalytics() {
         var gaId = String(window.__CHURPAY_GA_MEASUREMENT_ID || "G-6G183QD42S").trim();

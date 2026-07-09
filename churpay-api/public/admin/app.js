@@ -4,6 +4,7 @@
   const TOKEN_KEY = "churpay.admin.token";
   const THEME_KEY = "churpay.admin.theme";
   const LAST_ACTIVITY_KEY = "churpay.admin.lastActivityAt";
+  const CLASSIC_CUTOVER_NUDGE_DISMISS_PREFIX = "churpay.admin.classicCutoverNudge.dismissed.";
   const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
   const INACTIVITY_WARNING_BEFORE_MS = 60 * 1000;
   const API_REQUEST_TIMEOUT_MS = 20000;
@@ -35,6 +36,7 @@
     "Sponsorship",
     "Transfers",
   ];
+  const dismissedClassicCutoverNudges = new Set();
   const ADMIN_MEMBER_ROLE_OPTIONS = [
     ["admin", "Admin"],
     ["pastor", "Pastor"],
@@ -53,7 +55,7 @@
     token: "",
     profile: null,
     allowedTabs: [],
-    portalSettings: { accountantTabs: [] },
+    portalSettings: { accountantTabs: [], classicCutoverNudge: { enabled: false } },
     portalSettingsLoaded: false,
     adminUnreadNotificationCount: 0,
     adminNotifications: [],
@@ -73,8 +75,11 @@
     jobs: [],
     jobApplications: [],
     jobEditingId: "",
+    forms: { forms: [], submissions: [], payments: [], organizers: [], loaded: false, loading: false, error: "" },
+    formsView: "overview",
+    formsEditingId: "",
     totals: [],
-    totalsSummary: { allTimeTotal: 0, currentMonthTotal: 0 },
+    totalsSummary: { allTimeTotal: null, currentMonthTotal: null },
     dashboardTransactions: [],
     homeVisitorFollowupPreview: null,
     homePrayerRequests: null,
@@ -96,11 +101,24 @@
     financeDonorMeta: { count: 0, returned: 0, limit: 12, offset: 0 },
     financeExpenseRows: [],
     financeExpenseMeta: { count: 0, returned: 0, limit: 8, offset: 0 },
+    financeAssetRows: [],
+    financeAssetSummary: { count: 0, activeCount: 0, maintenanceCount: 0, activeValue: 0, totalValue: 0 },
+    financeLiabilityRows: [],
+    financeLiabilitySummary: { count: 0, openCount: 0, overdueCount: 0, outstandingTotal: 0, originalTotal: 0 },
     pendingExpenseReceiptId: "",
     financeCashRows: [],
     financeCashMeta: { count: 0, returned: 0, limit: 20, offset: 0 },
     financeCashDepositRows: [],
     financeCashDepositMeta: { count: 0, returned: 0, limit: 12, offset: 0 },
+    financePack: null,
+    accountingWorkbook: null,
+    financeReportView: "cover",
+    financeReportFilters: {
+      from: "",
+      to: "",
+      fundId: "",
+      status: "FINALIZED",
+    },
     financeAnnualRows: [],
     financeAnnualYear: new Date().getFullYear(),
     financeAnnualSummary: { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 },
@@ -232,6 +250,7 @@
     payroll: "/admin/payroll",
     projects: "/admin/projects",
     jobs: "/admin/jobs",
+    forms: "/admin/forms",
     qr: "/admin/finance/qr",
     members: "/admin/people",
     operations: "/admin/church-life",
@@ -251,6 +270,7 @@
     payroll: "Payroll",
     projects: "Projects",
     jobs: "Church Jobs",
+    forms: "Forms",
     qr: "QR Codes",
     members: "People",
     operations: "Church Life",
@@ -313,15 +333,18 @@
     ...(ENABLE_VOLUNTEERS_TIER ? { volunteers: ["operationsViewVolunteers"] } : {}),
     children: ["operationsViewChildren"],
   };
-  const FINANCE_VIEWS = ["overview", "donors", "cash", "expenses", "reports"];
+  const FINANCE_VIEWS = ["overview", "donors", "cash", "expenses", "assets", "liabilities", "reports"];
+  const FORMS_VIEWS = ["overview", "church", "organizers", "submissions", "payments"];
   const FINANCE_VIEW_PANELS = {
     overview: ["financeViewOverview"],
     donors: ["financeViewDonors", "financeViewPlans"],
     cash: ["financeViewCash"],
     expenses: ["financeViewExpenses"],
+    assets: ["financeViewAssets"],
+    liabilities: ["financeViewLiabilities"],
     reports: ["financeViewReports"],
   };
-  const ADVANCED_FINANCE_VIEWS = new Set(["cash", "expenses", "reports"]);
+  const ADVANCED_FINANCE_VIEWS = new Set(["cash", "expenses", "assets", "liabilities", "reports"]);
   const ADVANCED_FINANCE_TABS = new Set(["budget"]);
   const ADVANCED_FINANCE_TIER_CODES = new Set(["GROWTH", "CHURCH_PLUS", "ENTERPRISE"]);
   const CHURCH_PLUS_FINANCE_TIER_CODES = new Set(["CHURCH_PLUS", "ENTERPRISE"]);
@@ -412,6 +435,8 @@
     logoutBtn: $("logoutBtn"),
     churchPausedBanner: $("churchPausedBanner"),
     churchPausedBannerText: $("churchPausedBannerText"),
+    classicCutoverNudge: $("classicCutoverNudge"),
+    classicCutoverDismissBtn: $("classicCutoverDismissBtn"),
     statusInline: $("statusInline"),
     workspaceDock: $("workspaceDock"),
     workspaceDockLabel: $("workspaceDockLabel"),
@@ -497,6 +522,8 @@
     recordManualDonationBtn: $("recordManualDonationBtn"),
     recordOtherIncomeBtn: $("recordOtherIncomeBtn"),
     recordExpenseBtn: $("recordExpenseBtn"),
+    recordAssetBtn: $("recordAssetBtn"),
+    recordLiabilityBtn: $("recordLiabilityBtn"),
     recordPledgeBtn: $("recordPledgeBtn"),
     importStatementBtn: $("importStatementBtn"),
     statementImportFileInput: $("statementImportFileInput"),
@@ -539,6 +566,16 @@
     financeDonorsBody: $("financeDonorsBody"),
     financeExpensesMeta: $("financeExpensesMeta"),
     financeExpensesBody: $("financeExpensesBody"),
+    financeAssetsMeta: $("financeAssetsMeta"),
+    financeAssetsValue: $("financeAssetsValue"),
+    financeAssetsCount: $("financeAssetsCount"),
+    financeAssetsMaintenance: $("financeAssetsMaintenance"),
+    financeAssetsBody: $("financeAssetsBody"),
+    financeLiabilitiesMeta: $("financeLiabilitiesMeta"),
+    financeLiabilitiesOutstanding: $("financeLiabilitiesOutstanding"),
+    financeLiabilitiesCount: $("financeLiabilitiesCount"),
+    financeLiabilitiesOverdue: $("financeLiabilitiesOverdue"),
+    financeLiabilitiesBody: $("financeLiabilitiesBody"),
     financeCashMeta: $("financeCashMeta"),
     confirmAllCashGivingsBtn: $("confirmAllCashGivingsBtn"),
     rejectAllCashGivingsBtn: $("rejectAllCashGivingsBtn"),
@@ -553,8 +590,56 @@
     financeCashDepositSourceInput: $("financeCashDepositSourceInput"),
     createFinanceCashDepositBtn: $("createFinanceCashDepositBtn"),
     financeCashDepositsBody: $("financeCashDepositsBody"),
+    financeReportFromInput: $("financeReportFromInput"),
+    financeReportToInput: $("financeReportToInput"),
+    financeReportPeriodSelect: $("financeReportPeriodSelect"),
+    financeReportYearStartSelect: $("financeReportYearStartSelect"),
+    financeReportFundSelect: $("financeReportFundSelect"),
+    financeReportStatusSelect: $("financeReportStatusSelect"),
+    financeReportCover: $("financeReportCover"),
+    financeReportScheduleHeader: $("financeReportScheduleHeader"),
+    financeReportFilterPanel: $("financeReportFilterPanel"),
+    applyFinanceReportFiltersBtn: $("applyFinanceReportFiltersBtn"),
+    exportFinancePackCsvBtn: $("exportFinancePackCsvBtn"),
+    printFinancePackBtn: $("printFinancePackBtn"),
+    financePackMeta: $("financePackMeta"),
+    financePackGrossTotal: $("financePackGrossTotal"),
+    financePackNetTotal: $("financePackNetTotal"),
+    financePackRefundTotal: $("financePackRefundTotal"),
+    financePackFeesTotal: $("financePackFeesTotal"),
+    financePackExpenseTotal: $("financePackExpenseTotal"),
+    financePackAssetTotal: $("financePackAssetTotal"),
+    financePackLiabilityTotal: $("financePackLiabilityTotal"),
+    financePackSurplusTotal: $("financePackSurplusTotal"),
+    financePackOutstandingTotal: $("financePackOutstandingTotal"),
+    financePackFundBody: $("financePackFundBody"),
+    financePackSourceBody: $("financePackSourceBody"),
+    financePackProjectBody: $("financePackProjectBody"),
+    financePackFormBody: $("financePackFormBody"),
+    financePackExpenseBody: $("financePackExpenseBody"),
+    financePackRecentBody: $("financePackRecentBody"),
+    printFinancialStatementsBtn: $("printFinancialStatementsBtn"),
+    exportAccountingWorkbookCsvBtn: $("exportAccountingWorkbookCsvBtn"),
+    accountingWorkbookMeta: $("accountingWorkbookMeta"),
+    accountingWorkbookWarnings: $("accountingWorkbookWarnings"),
+    accountingLedgerStatus: $("accountingLedgerStatus"),
+    accountingTrialStatus: $("accountingTrialStatus"),
+    accountingCloseStatus: $("accountingCloseStatus"),
+    accountingOpeningBalance: $("accountingOpeningBalance"),
+    accountingMoneyIn: $("accountingMoneyIn"),
+    accountingMoneyOut: $("accountingMoneyOut"),
+    accountingClosingBalance: $("accountingClosingBalance"),
+    accountingStatementBalance: $("accountingStatementBalance"),
+    accountingVariance: $("accountingVariance"),
+    accountingCashbookBody: $("accountingCashbookBody"),
+    accountingTrialBalanceBody: $("accountingTrialBalanceBody"),
+    accountingFundBalanceBody: $("accountingFundBalanceBody"),
+    accountingLedgerBody: $("accountingLedgerBody"),
+    accountingReconcileBody: $("accountingReconcileBody"),
     financeAnnualYearSelect: $("financeAnnualYearSelect"),
     financeAnnualMeta: $("financeAnnualMeta"),
+    financeAnnualSummaryGrid: $("financeAnnualSummaryGrid"),
+    financeAnnualTableWrap: $("financeAnnualTableWrap"),
     financeAnnualIncomeTotal: $("financeAnnualIncomeTotal"),
     financeAnnualExpenseTotal: $("financeAnnualExpenseTotal"),
     financeAnnualNetTotal: $("financeAnnualNetTotal"),
@@ -634,6 +719,8 @@
     financeSection18aBody: $("financeSection18aBody"),
     financeSection18aTaxYearInput: $("financeSection18aTaxYearInput"),
     refreshSection18aBtn: $("refreshSection18aBtn"),
+    exportSection18aIt3dBtn: $("exportSection18aIt3dBtn"),
+    exportSection18aIt3dBrsBtn: $("exportSection18aIt3dBrsBtn"),
     financeRecurringForm: $("financeRecurringForm"),
     financeRecurringFundSelect: $("financeRecurringFundSelect"),
     financeRecurringAmountInput: $("financeRecurringAmountInput"),
@@ -687,6 +774,7 @@
     openStatementPrintBtn: $("openStatementPrintBtn"),
     downloadStatementBtn: $("downloadStatementBtn"),
     statementDonationTotal: $("statementDonationTotal"),
+    statementOtherIncomeTotal: $("statementOtherIncomeTotal"),
     statementFeeTotal: $("statementFeeTotal"),
     statementProviderFeeTotal: $("statementProviderFeeTotal"),
     statementNetReceivedTotal: $("statementNetReceivedTotal"),
@@ -733,6 +821,8 @@
     projectCoverImageInput: $("projectCoverImageInput"),
     projectCoverFileInput: $("projectCoverFileInput"),
     projectGalleryInput: $("projectGalleryInput"),
+    projectUploadDropzone: $("projectUploadDropzone"),
+    projectImageCount: $("projectImageCount"),
     projectImageHelp: $("projectImageHelp"),
     projectSummaryInput: $("projectSummaryInput"),
     projectStoryInput: $("projectStoryInput"),
@@ -757,6 +847,26 @@
     resetJobBtn: $("resetJobBtn"),
     jobsBody: $("jobsBody"),
     jobApplicationsBody: $("jobApplicationsBody"),
+    formsOverviewBody: $("formsOverviewBody"),
+    formsChurchBody: $("formsChurchBody"),
+    formsOrganizerBody: $("formsOrganizerBody"),
+    formsSubmissionsBody: $("formsSubmissionsBody"),
+    formsPaymentsBody: $("formsPaymentsBody"),
+    formsBuilderForm: $("formsBuilderForm"),
+    formsBuilderIdInput: $("formsBuilderIdInput"),
+    formsBuilderTitleLabel: $("formsBuilderTitleLabel"),
+    formsBuilderTitleInput: $("formsBuilderTitleInput"),
+    formsBuilderSlugInput: $("formsBuilderSlugInput"),
+    formsBuilderTypeSelect: $("formsBuilderTypeSelect"),
+    formsBuilderStatusSelect: $("formsBuilderStatusSelect"),
+    formsBuilderConnectedToInput: $("formsBuilderConnectedToInput"),
+    formsBuilderPaymentModeSelect: $("formsBuilderPaymentModeSelect"),
+    formsBuilderFundSelect: $("formsBuilderFundSelect"),
+    formsBuilderAmountInput: $("formsBuilderAmountInput"),
+    formsBuilderDepositInput: $("formsBuilderDepositInput"),
+    formsBuilderDescriptionInput: $("formsBuilderDescriptionInput"),
+    formsBuilderFieldsInput: $("formsBuilderFieldsInput"),
+    formsBuilderSubmitBtn: $("formsBuilderSubmitBtn"),
 
     qrForm: $("qrForm"),
     qrFundSelect: $("qrFundSelect"),
@@ -896,6 +1006,7 @@
     operationsServicesDeskOpenBtn: $("operationsServicesDeskOpenBtn"),
     operationsServicesStreamBtn: $("operationsServicesStreamBtn"),
     operationsServicesCheckInQrBtn: $("operationsServicesCheckInQrBtn"),
+    operationsServicesPermanentQrBtn: $("operationsServicesPermanentQrBtn"),
     operationsServicesQrPanel: $("operationsServicesQrPanel"),
     operationsServicesQrCard: $("operationsServicesQrCard"),
     operationsServicesQrWebLink: $("operationsServicesQrWebLink"),
@@ -1382,12 +1493,38 @@
   function formatMoney(value) {
     const n = Number(value || 0);
     if (!Number.isFinite(n)) return "R 0.00";
-    return `R ${n.toFixed(2)}`;
+    return `R ${n.toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
   function formatOptionalMoney(value) {
     if (value === null || typeof value === "undefined" || String(value).trim() === "") return "—";
     return formatMoney(value);
+  }
+
+  function hasPresentValue(source, key) {
+    if (!source || !Object.prototype.hasOwnProperty.call(source, key)) return false;
+    const value = source[key];
+    return value !== null && typeof value !== "undefined" && String(value).trim() !== "";
+  }
+
+  function formatOptionalMoneyField(source, keys) {
+    const list = Array.isArray(keys) ? keys : [keys];
+    for (const key of list) {
+      if (hasPresentValue(source, key)) return formatMoney(source[key]);
+    }
+    return "—";
+  }
+
+  function formatOptionalMoneySum(source, keys) {
+    let hasAny = false;
+    const total = keys.reduce((sum, key) => {
+      if (!hasPresentValue(source, key)) return sum;
+      const amount = Number(source[key]);
+      if (!Number.isFinite(amount)) return sum;
+      hasAny = true;
+      return sum + amount;
+    }, 0);
+    return hasAny ? formatMoney(total) : "—";
   }
 
   function createTransactionFundNode(tx) {
@@ -2440,7 +2577,7 @@
   }
 
   function firstAllowedTab() {
-    const preferred = ["dashboard", "finance", "payroll", "members", "operations", "settings"];
+    const preferred = ["dashboard", "finance", "payroll", "projects", "forms", "members", "operations", "settings"];
     const match = preferred.find((tab) => isTabAllowed(tab));
     return match || (state.allowedTabs && state.allowedTabs[0]) || "dashboard";
   }
@@ -2493,6 +2630,7 @@
     if (path === "/admin/payroll") return "payroll";
     if (path === "/admin/projects") return "projects";
     if (path === "/admin/jobs") return "jobs";
+    if (path === "/admin/forms") return "forms";
     if (path === "/admin/finance/qr") return "qr";
     if (path === "/admin/people") return "members";
     if (path === "/admin/church-life") return "operations";
@@ -2606,6 +2744,18 @@
     return plainMatch?.[1]?.trim()?.replace(/^"|"$/g, "") || fallback;
   }
 
+  function safeFilenamePart(value, fallback = "download") {
+    return (
+      String(value || "")
+        .trim()
+        .toLowerCase()
+        .replace(/&/g, " and ")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 64) || fallback
+    );
+  }
+
   async function fetchAuthenticatedText(path, { accept = "text/plain" } = {}) {
     const headers = { Accept: accept };
     if (state.token) headers.Authorization = `Bearer ${state.token}`;
@@ -2706,6 +2856,18 @@
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  }
+
+  async function downloadAuthenticatedBlobFile(path, { accept = "application/octet-stream", fallbackFilename = "download.bin" } = {}) {
+    const { res, blob } = await fetchAuthenticatedBlob(path, { accept });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filenameFromContentDisposition(res.headers.get("content-disposition"), fallbackFilename);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function confirmAction({ title, body, okLabel = "Confirm", okVariant = "primary" }) {
@@ -3536,6 +3698,8 @@
       donors: "Giving",
       cash: "Cash",
       expenses: "Expenses",
+      assets: "Assets",
+      liabilities: "Liabilities",
       reports: "Reports",
     };
     if (el.financeTitle) el.financeTitle.textContent = titles[currentView] || titles.overview;
@@ -3565,6 +3729,20 @@
         title: `Expenses are locked on ${tier}`,
         message: "Upgrade this church to Growth to record expenses, attach receipts, approve, reject, and void expense lines.",
         features: ["Expenses", "Receipts", "Approvals", "Audit trail"],
+      };
+    }
+    if (view === "assets") {
+      return {
+        title: `Assets are locked on ${tier}`,
+        message: "Upgrade this church to Growth to track chairs, sound equipment, instruments, furniture, devices, vehicles, and other owned items.",
+        features: ["Asset register", "Book value", "Condition tracking", "Audit trail"],
+      };
+    }
+    if (view === "liabilities") {
+      return {
+        title: `Liabilities are locked on ${tier}`,
+        message: "Upgrade this church to Growth to track loans, unpaid bills, payroll obligations, deposits held, and supplier balances.",
+        features: ["Liability register", "Due dates", "Outstanding balances", "Audit trail"],
       };
     }
     if (view === "reports") {
@@ -3626,6 +3804,8 @@
       ["donors", "Giving"],
       ["cash", "Cash"],
       ["expenses", "Expenses"],
+      ["assets", "Assets"],
+      ["liabilities", "Liabilities"],
       ["reports", "Reports"],
     ];
     $$(".admin-finance-subnav").forEach((nav) => {
@@ -4028,6 +4208,7 @@
     if (navTab === "payroll") return "Payroll";
     if (navTab === "projects") return "Church Projects";
     if (navTab === "jobs") return "Church Jobs";
+    if (navTab === "forms") return "Forms";
     if (navTab === "members") return "People & Roles";
     if (navTab === "operations") return "Church Life";
     if (navTab === "communications") return "Comms & Follow-up";
@@ -4660,6 +4841,10 @@
       await Promise.all([loadJobs(), loadJobApplications()]);
       return;
     }
+    if (tabName === "forms") {
+      loadFormsWorkspace();
+      return;
+    }
     if (tabName === "qr") {
       await loadFunds();
       return;
@@ -4828,21 +5013,33 @@
     ensureAdminProfile(profile);
     state.profile = profile;
 
-    el.churchName.textContent = profile.fullName || profile.email || profile.phone || "Admin";
     el.adminFullNameInput.value = profile.fullName || "";
     el.adminPhoneInput.value = profile.phone || "";
     el.adminEmailInput.value = profile.email || "";
 
-    if (profile.churchName) {
-      el.adminIdentity.textContent = profile.churchName;
-    } else {
-      el.adminIdentity.textContent = "No church linked";
-    }
+    renderTopbarIdentity();
 
     const canManageFunds = isChurchAdminRole(profile.role);
     if (el.createFundForm) el.createFundForm.classList.toggle("hidden", !canManageFunds);
     if (el.createProjectForm) el.createProjectForm.classList.toggle("hidden", !canManageFunds);
     if (el.createJobForm) el.createJobForm.classList.toggle("hidden", !canManageFunds);
+  }
+
+  function profileIdentityLabel(profile = state.profile) {
+    const name = String(profile?.fullName || profile?.name || "").trim();
+    const contact = String(profile?.email || profile?.phone || "").trim();
+    return [name, contact].filter(Boolean).join(" · ");
+  }
+
+  function renderTopbarIdentity() {
+    const churchName = String(state.church?.name || state.profile?.churchName || "").trim();
+    const adminLabel = profileIdentityLabel();
+    if (el.churchName) el.churchName.textContent = churchName || adminLabel || "Admin";
+    if (!el.adminIdentity) return;
+    const shouldShowAdmin =
+      adminLabel && (!churchName || adminLabel.toLowerCase() !== churchName.toLowerCase());
+    el.adminIdentity.textContent = shouldShowAdmin ? adminLabel : "";
+    el.adminIdentity.hidden = !shouldShowAdmin;
   }
 
   function renderChurchPausedBanner() {
@@ -4859,6 +5056,44 @@
       el.recordManualDonationBtn.disabled = isPaused;
       el.recordManualDonationBtn.title = isPaused ? "Paused churches cannot record donations." : "";
     }
+  }
+
+  function isClassicCutoverNudgeEnabled() {
+    const nudge = state.portalSettings?.classicCutoverNudge;
+    if (nudge && typeof nudge === "object" && !Array.isArray(nudge)) return nudge.enabled === true;
+    return state.portalSettings?.classicCutoverNudgeEnabled === true;
+  }
+
+  function classicCutoverNudgeDismissKey() {
+    const churchId = String(state.church?.id || state.profile?.churchId || state.profile?.church_id || "global").trim() || "global";
+    return `${CLASSIC_CUTOVER_NUDGE_DISMISS_PREFIX}${churchId}`;
+  }
+
+  function isClassicCutoverNudgeDismissed() {
+    const key = classicCutoverNudgeDismissKey();
+    if (dismissedClassicCutoverNudges.has(key)) return true;
+    try {
+      return window.localStorage.getItem(key) === "1";
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function renderClassicCutoverNudge() {
+    if (!el.classicCutoverNudge) return;
+    const show = !!state.token && isClassicCutoverNudgeEnabled() && !isClassicCutoverNudgeDismissed();
+    el.classicCutoverNudge.classList.toggle("hidden", !show);
+  }
+
+  function dismissClassicCutoverNudge() {
+    const key = classicCutoverNudgeDismissKey();
+    dismissedClassicCutoverNudges.add(key);
+    try {
+      window.localStorage.setItem(key, "1");
+    } catch (err) {
+      // Dismiss visually for this session even when storage is unavailable.
+    }
+    renderClassicCutoverNudge();
   }
 
   function isChurchPausedForGiving() {
@@ -4936,7 +5171,7 @@
       const data = await apiRequest("/api/admin/portal-settings");
       state.portalSettingsLoaded = true;
       setAllowedTabs(data?.allowedTabs || []);
-      state.portalSettings = Object.assign({ accountantTabs: [], churchOperations: null }, data?.settings || {}, {
+      state.portalSettings = Object.assign({ accountantTabs: [], churchOperations: null, classicCutoverNudge: { enabled: false } }, data?.settings || {}, {
         churchOperations: data?.churchOperations || null,
         platformFee: data?.platformFee || null,
         platformTier: data?.platformTier || null,
@@ -4954,13 +5189,15 @@
       if (data?.churchOperations) {
         renderGrowthSubscription({ subscription: data.churchOperations, hasAccess: data.churchOperations?.hasAccess });
       }
+      renderClassicCutoverNudge();
     } catch (err) {
       // Fallback for early bootstrap or older deploys.
       state.portalSettingsLoaded = false;
       setAllowedTabs(ADMIN_PORTAL_TABS);
-      state.portalSettings = { accountantTabs: [], churchOperations: null };
+      state.portalSettings = { accountantTabs: [], churchOperations: null, classicCutoverNudge: { enabled: false } };
       renderPlatformFeeTierMeta(null);
       applyTabVisibility();
+      renderClassicCutoverNudge();
 
       // If church isn't linked yet, hide the config card to avoid confusion.
       const msg = String(err?.message || "");
@@ -5005,7 +5242,7 @@
       if (el.churchPastorEmailInput) el.churchPastorEmailInput.value = state.church.pastorEmail || "";
       renderChurchLogoSetupPreview(state.church.logoUrl || "");
       el.saveChurchBtn.textContent = "Update church";
-      el.churchName.textContent = state.church.name || el.churchName.textContent;
+      renderTopbarIdentity();
       if (el.churchGivingLinkInput) el.churchGivingLinkInput.value = publicGivingUrl;
       if (el.copyChurchGivingLinkBtn) el.copyChurchGivingLinkBtn.disabled = !publicGivingUrl || churchPaused;
       if (el.openChurchGivingLinkBtn) el.openChurchGivingLinkBtn.disabled = !publicGivingUrl || churchPaused;
@@ -5028,11 +5265,13 @@
       if (el.churchPastorEmailInput) el.churchPastorEmailInput.value = "";
       renderChurchLogoSetupPreview("");
       el.saveChurchBtn.textContent = "Create church";
+      renderTopbarIdentity();
       if (el.churchGivingLinkInput) el.churchGivingLinkInput.value = "";
       if (el.copyChurchGivingLinkBtn) el.copyChurchGivingLinkBtn.disabled = true;
       if (el.openChurchGivingLinkBtn) el.openChurchGivingLinkBtn.disabled = true;
     }
     renderChurchPausedBanner();
+    renderClassicCutoverNudge();
   }
 
   function renderChurchLogoSetupPreview(logoUrl) {
@@ -5122,10 +5361,12 @@
   function updateFundSelects() {
     const targets = [
       { select: el.txFundSelect, placeholder: "All funds" },
+      { select: el.financeReportFundSelect, placeholder: "All funds" },
       { select: el.qrFundSelect, placeholder: "Select a fund" },
       { select: el.financeRecurringFundSelect, placeholder: "Select a fund" },
       { select: el.financeGivingLinkFundSelect, placeholder: "Select a fund" },
       { select: el.projectFundSelect, placeholder: "Select project fund" },
+      { select: el.formsBuilderFundSelect, placeholder: "General Offering" },
     ];
     targets.forEach(({ select, placeholder }) => {
       if (!select) return;
@@ -5317,7 +5558,7 @@
   function publicJobUrl(job) {
     const slug = String(job?.slug || "").trim();
     if (!slug) return "";
-    return `https://churpay.com/jobs/${encodeURIComponent(slug)}`;
+    return `${window.location.origin.replace(/\/+$/, "")}/jobs/${encodeURIComponent(slug)}`;
   }
 
   async function loadJobs() {
@@ -5431,6 +5672,602 @@
     }
   }
 
+  function formsPublicBase() {
+    const host = String(window.location.hostname || "");
+    if (host === "api.churpay.com" || host.endsWith(".api.churpay.com")) return "https://api.churpay.com";
+    if (host === "churpay.com" || host === "www.churpay.com") return "https://api.churpay.com";
+    return String(window.location.origin || "").replace(/\/+$/, "");
+  }
+
+  function formsSlug(value, fallback = "form") {
+    return String(value || fallback)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "form";
+  }
+
+  function formsStatusCode(row) {
+    const raw = String(row?.statusCode || row?.status || "DRAFT").trim().toUpperCase();
+    if (raw === "READY") return "PUBLISHED";
+    if (["DRAFT", "PUBLISHED", "PAUSED", "ARCHIVED"].includes(raw)) return raw;
+    return "DRAFT";
+  }
+
+  function formsPaymentModeCode(row) {
+    const raw = String(row?.paymentModeCode || row?.paymentMode || "NONE").trim().toUpperCase();
+    if (raw.includes("CHECKOUT") || raw.includes("CHURPAY")) return "PAYSTACK";
+    if (raw.includes("PROOF") || raw.includes("POP")) return "POP";
+    if (raw.includes("DEPOSIT")) return "DEPOSIT";
+    if (raw.includes("MANUAL")) return "MANUAL";
+    if (["PAYSTACK", "POP", "DEPOSIT", "MANUAL", "NONE"].includes(raw)) return raw;
+    return "NONE";
+  }
+
+  function formsTypeCode(row) {
+    const raw = String(row?.formType || row?.template || "CUSTOM").trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    return raw || "CUSTOM";
+  }
+
+  function formsBuilderFieldText(row) {
+    const source = Array.isArray(row?.rawFields) && row.rawFields.length ? row.rawFields : row?.fields;
+    return (Array.isArray(source) ? source : [])
+      .map((field) => typeof field === "string" ? field : field?.label || field?.name)
+      .map((value) => String(value || "").trim())
+      .filter((value) => value && !["name", "phone"].includes(value.toLowerCase()))
+      .join(", ");
+  }
+
+  function formsRows() {
+    const liveRows = Array.isArray(state.forms?.forms) ? state.forms.forms : [];
+    if (state.forms?.loaded && !state.forms?.error) return liveRows;
+    if (liveRows.length) return liveRows;
+    const churchName = state.church?.name || "Current church";
+    const joinCode = state.church?.joinCode || "CHURCH";
+    return [
+      {
+        id: "church-camp-registration",
+        ownerType: "CHURCH",
+        ownerName: churchName,
+        joinCode,
+        title: "Youth camp registration",
+        slug: "youth-camp-registration",
+        template: "Trip or camp",
+        connectedTo: "Church Life event",
+        fields: ["Name", "Phone", "Age", "Emergency contact", "Transport", "Consent"],
+        submissions: 42,
+        paymentMode: "Deposit first",
+        fee: 650,
+        depositPercent: 50,
+        status: "Draft",
+        paymentStatus: "Deposits open",
+      },
+      {
+        id: "church-project-pledge",
+        ownerType: "CHURCH",
+        ownerName: churchName,
+        joinCode,
+        title: "Church plant volunteer and pledge",
+        slug: "church-plant-volunteer-pledge",
+        template: "Project pledge",
+        connectedTo: "2027 Church Launch",
+        fields: ["Name", "Phone", "Amount pledged", "Serve area", "Prayer notes"],
+        submissions: 18,
+        paymentMode: "No payment",
+        fee: 0,
+        depositPercent: 0,
+        status: "Ready",
+        paymentStatus: "No payment",
+      },
+      {
+        id: "organizer-prophetic-camp",
+        ownerType: "ORGANIZER",
+        ownerName: "Raising Giant Eagles",
+        ownerSlug: "raising-giant-eagles",
+        title: "Prophetic Camp 2026",
+        slug: "prophetic-camp-2026",
+        template: "Camp registration",
+        connectedTo: "Standalone organizer",
+        fields: ["Name", "Surname", "Phone", "Student status", "Day visit or full camp", "POP upload"],
+        submissions: 86,
+        paymentMode: "Proof of payment upload",
+        fee: 650,
+        depositPercent: 50,
+        status: "Verification required",
+        paymentStatus: "POP review",
+      },
+      {
+        id: "organizer-conference",
+        ownerType: "ORGANIZER",
+        ownerName: "Independent ministry host",
+        ownerSlug: "independent-ministry-host",
+        title: "Women in ministry conference",
+        slug: "women-in-ministry-conference",
+        template: "Conference registration",
+        connectedTo: "Standalone organizer",
+        fields: ["Name", "Phone", "Church name", "Ticket type", "Dietary notes"],
+        submissions: 29,
+        paymentMode: "Full fee",
+        fee: 250,
+        depositPercent: 0,
+        status: "Draft",
+        paymentStatus: "Checkout planned",
+      },
+    ];
+  }
+
+  function formsSubmissionsRows() {
+    const liveRows = Array.isArray(state.forms?.submissions) ? state.forms.submissions : [];
+    if (state.forms?.loaded && !state.forms?.error) return liveRows;
+    if (liveRows.length) return liveRows;
+    return [
+      { id: "submission-001", formId: "organizer-prophetic-camp", name: "Lerato Mokoena", phone: "082 000 0192", submittedAt: "2026-07-06T09:30:00+02:00", status: "Payment review", payment: "POP uploaded", note: "Undergraduate fee selected" },
+      { id: "submission-002", formId: "church-camp-registration", name: "Thabo Nkosi", phone: "073 555 0102", submittedAt: "2026-07-05T18:15:00+02:00", status: "Confirmed", payment: "R 325 deposit", note: "Needs transport from church" },
+      { id: "submission-003", formId: "church-project-pledge", name: "Anonymous donor", phone: "", submittedAt: "2026-07-04T12:10:00+02:00", status: "Follow-up", payment: "No payment", note: "Wants to serve on media team" },
+      { id: "submission-004", formId: "organizer-conference", name: "Nomsa Dlamini", phone: "071 222 2030", submittedAt: "2026-07-03T08:45:00+02:00", status: "Incomplete", payment: "Not started", note: "Missing ticket type" },
+    ];
+  }
+
+  function formsPaymentsRows() {
+    const liveRows = Array.isArray(state.forms?.payments) ? state.forms.payments : [];
+    if (state.forms?.loaded && !state.forms?.error) return liveRows;
+    if (liveRows.length) return liveRows;
+    return [
+      { id: "form-pay-001", formId: "organizer-prophetic-camp", payer: "Lerato Mokoena", amount: 325, method: "POP upload", status: "Review", reference: "RGE CAMP deposit", receivedAt: "2026-07-06T09:32:00+02:00" },
+      { id: "form-pay-002", formId: "church-camp-registration", payer: "Thabo Nkosi", amount: 325, method: "Churpay checkout", status: "Cleared", reference: "CAMP-THABO", receivedAt: "2026-07-05T18:18:00+02:00" },
+      { id: "form-pay-003", formId: "organizer-prophetic-camp", payer: "Sizwe Dube", amount: 650, method: "POP upload", status: "Missing POP", reference: "RGE CAMP full", receivedAt: "2026-07-05T12:42:00+02:00" },
+    ];
+  }
+
+  function formById(id) {
+    return formsRows().find((row) => String(row.id || "") === String(id || "")) || null;
+  }
+
+  function formsPublicLink(row) {
+    if (!row) return "";
+    const base = formsPublicBase();
+    const slug = formsSlug(row.slug || row.title, row.id);
+    if (String(row.ownerType || "").toUpperCase() === "ORGANIZER") {
+      return `${base}/forms/o/${encodeURIComponent(formsSlug(row.ownerSlug || row.ownerName, "organizer"))}/${encodeURIComponent(slug)}`;
+    }
+    return `${base}/forms/${encodeURIComponent(row.joinCode || state.church?.joinCode || "CHURCH")}/${encodeURIComponent(slug)}`;
+  }
+
+  function organizerFormsAccessLink() {
+    return `${formsPublicBase()}/forms/organizers/start`;
+  }
+
+  function formsOwnerLabel(row) {
+    return String(row?.ownerType || "").toUpperCase() === "ORGANIZER" ? `Organizer - ${row?.ownerName || "Host"}` : `Church - ${row?.ownerName || "Current church"}`;
+  }
+
+  function formsPaymentLabel(row) {
+    const amount = Number(row?.fee || 0);
+    const fund = formsFundLabel(row);
+    if (!amount) return row?.paymentMode || "No payment";
+    const deposit = Number(row?.depositPercent || 0);
+    return `${formatMoney(amount)}${deposit ? ` / ${deposit}% deposit` : ""} - ${row?.paymentMode || "Payment"}${fund ? ` · ${fund}` : ""}`;
+  }
+
+  function formsSettings(row) {
+    return row?.settings && typeof row.settings === "object" && !Array.isArray(row.settings) ? row.settings : {};
+  }
+
+  function formsFundId(row) {
+    const settings = formsSettings(row);
+    return String(row?.fundId || settings.fundId || settings.fund_id || "").trim();
+  }
+
+  function formsFundLabel(row) {
+    const settings = formsSettings(row);
+    const fundId = formsFundId(row);
+    const fund = fundId ? state.funds.find((item) => String(item?.id || "") === fundId) : null;
+    return String(row?.fundName || settings.fundName || fund?.name || "").trim();
+  }
+
+  function formsBadge(rowOrStatus) {
+    const status = typeof rowOrStatus === "string" ? rowOrStatus : rowOrStatus?.status;
+    const raw = String(status || "").toLowerCase();
+    const cls = raw.includes("ready") || raw.includes("confirmed") || raw.includes("cleared") ? "paid" : raw.includes("missing") || raw.includes("incomplete") ? "failed" : "pending";
+    return createBadgeNode(cls, status || "Draft");
+  }
+
+  function formsChipList(values = []) {
+    const wrap = document.createElement("div");
+    wrap.className = "forms-chip-list";
+    values.forEach((value) => {
+      const chip = document.createElement("span");
+      chip.textContent = String(value || "");
+      wrap.appendChild(chip);
+    });
+    return wrap;
+  }
+
+  function resetFormsBuilder() {
+    state.formsEditingId = "";
+    if (el.formsBuilderForm) {
+      el.formsBuilderForm.reset();
+      el.formsBuilderForm.classList.add("hidden");
+    }
+    if (el.formsBuilderIdInput) el.formsBuilderIdInput.value = "";
+    if (el.formsBuilderTitleLabel) el.formsBuilderTitleLabel.textContent = "New church form";
+    if (el.formsBuilderTypeSelect) el.formsBuilderTypeSelect.value = "EVENT_REGISTRATION";
+    if (el.formsBuilderStatusSelect) el.formsBuilderStatusSelect.value = "DRAFT";
+    if (el.formsBuilderPaymentModeSelect) el.formsBuilderPaymentModeSelect.value = "NONE";
+    if (el.formsBuilderFundSelect) el.formsBuilderFundSelect.value = "";
+    if (el.formsBuilderSubmitBtn) el.formsBuilderSubmitBtn.textContent = "Save form";
+  }
+
+  function openFormsBuilder(row = null) {
+    setFormsView("church");
+    const editing = !!row?.id && UUID_REGEX.test(String(row.id || "")) && String(row.ownerType || "").toUpperCase() !== "ORGANIZER";
+    state.formsEditingId = editing ? String(row.id) : "";
+    if (el.formsBuilderForm) el.formsBuilderForm.classList.remove("hidden");
+    if (el.formsBuilderIdInput) el.formsBuilderIdInput.value = editing ? String(row.id) : "";
+    if (el.formsBuilderTitleLabel) el.formsBuilderTitleLabel.textContent = editing ? "Edit church form" : "New church form";
+    if (el.formsBuilderTitleInput) el.formsBuilderTitleInput.value = row?.title || "";
+    if (el.formsBuilderSlugInput) el.formsBuilderSlugInput.value = row?.slug || "";
+    if (el.formsBuilderTypeSelect) el.formsBuilderTypeSelect.value = row ? formsTypeCode(row) : "EVENT_REGISTRATION";
+    if (el.formsBuilderStatusSelect) el.formsBuilderStatusSelect.value = formsStatusCode(row);
+    if (el.formsBuilderConnectedToInput) el.formsBuilderConnectedToInput.value = row?.connectedTo === "Church workspace" ? "" : row?.connectedTo || "";
+    if (el.formsBuilderPaymentModeSelect) el.formsBuilderPaymentModeSelect.value = formsPaymentModeCode(row);
+    if (el.formsBuilderFundSelect) el.formsBuilderFundSelect.value = formsFundId(row);
+    if (el.formsBuilderAmountInput) el.formsBuilderAmountInput.value = Number(row?.fee || 0) ? String(row.fee) : "";
+    if (el.formsBuilderDepositInput) el.formsBuilderDepositInput.value = Number(row?.depositPercent || 0) ? String(row.depositPercent) : "";
+    if (el.formsBuilderDescriptionInput) el.formsBuilderDescriptionInput.value = row?.description || "";
+    if (el.formsBuilderFieldsInput) el.formsBuilderFieldsInput.value = formsBuilderFieldText(row);
+    if (el.formsBuilderSubmitBtn) el.formsBuilderSubmitBtn.textContent = editing ? "Save changes" : "Save form";
+    window.setTimeout(() => el.formsBuilderTitleInput?.focus(), 20);
+    el.formsBuilderForm?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function buildFormsPayloadFromBuilder(statusOverride = "") {
+    const title = String(el.formsBuilderTitleInput?.value || "").trim();
+    if (!title) throw new Error("Form title is required.");
+    const paymentMode = String(el.formsBuilderPaymentModeSelect?.value || "NONE").trim().toUpperCase();
+    const fundId = String(el.formsBuilderFundSelect?.value || "").trim();
+    const selectedFund = fundId ? state.funds.find((fund) => String(fund?.id || "") === fundId) : null;
+    const amount = Number(el.formsBuilderAmountInput?.value || 0);
+    const depositPercent = Number(el.formsBuilderDepositInput?.value || 0);
+    return {
+      title,
+      slug: String(el.formsBuilderSlugInput?.value || "").trim() || undefined,
+      formType: String(el.formsBuilderTypeSelect?.value || "CUSTOM").trim().toUpperCase(),
+      status: statusOverride || String(el.formsBuilderStatusSelect?.value || "DRAFT").trim().toUpperCase(),
+      connectedTo: String(el.formsBuilderConnectedToInput?.value || "").trim() || undefined,
+      fundId: fundId || undefined,
+      fundCode: selectedFund?.code || undefined,
+      fundName: selectedFund?.name || undefined,
+      paymentMode,
+      amount: Number.isFinite(amount) ? Math.max(0, amount) : 0,
+      depositPercent: Number.isFinite(depositPercent) ? Math.max(0, Math.min(100, depositPercent)) : 0,
+      requirePaymentProof: paymentMode === "POP" || paymentMode === "DEPOSIT",
+      description: String(el.formsBuilderDescriptionInput?.value || "").trim() || undefined,
+      fields: String(el.formsBuilderFieldsInput?.value || "")
+        .split(/[\n,]+/)
+        .map((item) => item.trim())
+        .filter(Boolean),
+      currency: "ZAR",
+      visibility: "PUBLIC",
+    };
+  }
+
+  function buildFormsPayloadFromRow(row, statusOverride = "") {
+    if (!row?.id) throw new Error("No form selected.");
+    return {
+      title: row.title || "Church form",
+      slug: row.slug || undefined,
+      formType: formsTypeCode(row),
+      status: statusOverride || formsStatusCode(row),
+      connectedTo: row.connectedTo === "Church workspace" ? undefined : row.connectedTo || undefined,
+      fundId: formsFundId(row) || undefined,
+      fundName: formsFundLabel(row) || undefined,
+      paymentMode: formsPaymentModeCode(row),
+      amount: Number(row.fee || 0),
+      depositPercent: Number(row.depositPercent || 0),
+      requirePaymentProof: !!row.requirePaymentProof || formsPaymentModeCode(row) === "POP" || formsPaymentModeCode(row) === "DEPOSIT",
+      description: row.description || undefined,
+      fields: formsBuilderFieldText(row)
+        .split(/[\n,]+/)
+        .map((item) => item.trim())
+        .filter(Boolean),
+      currency: row.currency || "ZAR",
+      visibility: row.visibility || "PUBLIC",
+    };
+  }
+
+  function saveChurchForm(formId, payload) {
+    const id = String(formId || "").trim();
+    if (id) {
+      return apiRequest(`/api/admin/forms/${encodeURIComponent(id)}`, { method: "PATCH", body: payload });
+    }
+    return apiRequest("/api/admin/forms", { method: "POST", body: payload });
+  }
+
+  async function submitFormsBuilder(event) {
+    event?.preventDefault?.();
+    const editingId = String(state.formsEditingId || el.formsBuilderIdInput?.value || "").trim();
+    const editing = !!editingId;
+    try {
+      setBusy(el.formsBuilderSubmitBtn, true, editing ? "Saving..." : "Creating...", editing ? "Save changes" : "Save form");
+      await saveChurchForm(editingId, buildFormsPayloadFromBuilder());
+      resetFormsBuilder();
+      await loadFormsWorkspace();
+      setFormsView("church");
+      toast(editing ? "Form updated." : "Form created.", "success");
+    } catch (err) {
+      toast(err.message || "Could not save form.", "error");
+    } finally {
+      setBusy(el.formsBuilderSubmitBtn, false, editing ? "Saving..." : "Creating...", state.formsEditingId ? "Save changes" : "Save form");
+    }
+  }
+
+  async function updateChurchFormStatus(row, status) {
+    if (!row?.id || !UUID_REGEX.test(String(row.id || ""))) {
+      toast("Load a saved church form before changing status.", "info");
+      return;
+    }
+    const nextStatus = String(status || "").toUpperCase();
+    await saveChurchForm(row.id, buildFormsPayloadFromRow(row, nextStatus));
+    await loadFormsWorkspace();
+    toast(nextStatus === "PUBLISHED" ? "Form published." : "Form paused.", "success");
+  }
+
+  function formsActionCell(row) {
+    const wrap = document.createElement("div");
+    wrap.className = "forms-table-actions";
+    const actions = [
+      ["copy-link", "Copy link"],
+      ["preview", "Preview"],
+    ];
+    const editable = UUID_REGEX.test(String(row?.id || "")) && String(row?.ownerType || "").toUpperCase() !== "ORGANIZER";
+    if (editable) {
+      actions.push(["edit-form", "Edit"]);
+      actions.push([formsStatusCode(row) === "PUBLISHED" ? "pause-form" : "publish-form", formsStatusCode(row) === "PUBLISHED" ? "Pause" : "Publish"]);
+    }
+    actions.forEach(([action, label]) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn ghost";
+      btn.dataset.classicFormAction = action;
+      btn.dataset.id = String(row?.id || "");
+      btn.textContent = label;
+      wrap.appendChild(btn);
+    });
+    return wrap;
+  }
+
+  function formSubmissionById(id) {
+    return formsSubmissionsRows().find((row) => String(row.id || "") === String(id || "")) || null;
+  }
+
+  function formsReviewActionCell(row) {
+    const wrap = document.createElement("div");
+    wrap.className = "forms-table-actions";
+    [
+      ["download-proof", "Proof", !row?.proofDownloadUrl],
+      ["confirm-submission", "Confirm", String(row?.statusCode || row?.status || "").toUpperCase() === "CONFIRMED"],
+      ["reject-submission", "Reject", String(row?.statusCode || row?.status || "").toUpperCase() === "REJECTED"],
+    ].forEach(([action, label, disabled]) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn ghost";
+      btn.dataset.classicFormAction = action;
+      btn.dataset.id = String(row?.id || "");
+      btn.textContent = label;
+      btn.disabled = !!disabled;
+      wrap.appendChild(btn);
+    });
+    return wrap;
+  }
+
+  function formsPaymentActionCell(row) {
+    const wrap = document.createElement("div");
+    wrap.className = "forms-table-actions";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn ghost";
+    btn.dataset.classicFormAction = "download-proof";
+    btn.dataset.id = String(row?.id || "");
+    btn.textContent = "Proof";
+    btn.disabled = !row?.proofDownloadUrl;
+    wrap.appendChild(btn);
+    return wrap;
+  }
+
+  async function downloadFormSubmissionProof(row) {
+    if (!row?.proofDownloadUrl) {
+      toast("No proof document on this submission.", "info");
+      return;
+    }
+    const fallback = row.proofFileName || `form-proof-${String(row.id || "").slice(0, 8)}.pdf`;
+    await downloadAuthenticatedBlobFile(row.proofDownloadUrl, { fallbackFilename: fallback });
+    toast("Proof downloaded.", "success");
+  }
+
+  async function reviewFormSubmission(row, action) {
+    if (!row?.id) {
+      toast("No submission selected.", "error");
+      return;
+    }
+    const normalizedAction = String(action || "").trim();
+    const note =
+      normalizedAction === "reject-submission"
+        ? window.prompt("Reason for rejecting this form submission?", "") || ""
+        : "";
+    if (normalizedAction === "reject-submission" && !note.trim()) {
+      toast("Rejection reason is required.", "info");
+      return;
+    }
+    const body =
+      normalizedAction === "confirm-submission"
+        ? { action: "CONFIRM", note }
+        : normalizedAction === "reject-submission"
+          ? { action: "REJECT", note }
+          : { action: "REVIEW", note };
+    await apiRequest(`/api/admin/forms/submissions/${encodeURIComponent(row.id)}/review`, {
+      method: "PATCH",
+      body,
+    });
+    toast(normalizedAction === "confirm-submission" ? "Form submission confirmed." : "Form submission rejected.", "success");
+    await loadFormsWorkspace();
+  }
+
+  function renderFormsTable(tbody, rows, columns, emptyMessage) {
+    if (!tbody) return;
+    if (!rows.length) {
+      renderEmpty(tbody, columns.length, emptyMessage || "No forms yet.");
+      return;
+    }
+    renderRowsWithFragment(
+      tbody,
+      rows.map((row) => {
+        const tr = document.createElement("tr");
+        columns.forEach((column) => {
+          const content = typeof column.render === "function" ? column.render(row) : row[column.key];
+          tr.appendChild(createTableCell(content, column.className || ""));
+        });
+        return tr;
+      })
+    );
+  }
+
+  function renderFormsWorkspace() {
+    const rows = formsRows();
+    renderFormsTable(el.formsOverviewBody, rows, [
+      { render: (row) => row.title },
+      { render: formsOwnerLabel },
+      { render: (row) => row.template },
+      { render: (row) => formatCount(row.submissions) },
+      { render: formsPaymentLabel },
+      { render: formsBadge },
+      { render: formsActionCell },
+    ], "No forms prepared yet.");
+
+    renderFormsTable(el.formsChurchBody, rows.filter((row) => String(row.ownerType || "").toUpperCase() !== "ORGANIZER"), [
+      { render: (row) => row.title },
+      { render: (row) => row.connectedTo || "-" },
+      { render: (row) => formsChipList(row.fields || []) },
+      { render: (row) => formatCount(row.submissions) },
+      { render: formsPaymentLabel },
+      { render: formsBadge },
+      { render: formsActionCell },
+    ], "No church forms yet.");
+
+    renderFormsTable(el.formsOrganizerBody, rows.filter((row) => String(row.ownerType || "").toUpperCase() === "ORGANIZER"), [
+      { render: (row) => row.ownerName || "Organizer" },
+      { render: (row) => row.title },
+      { render: (row) => formsChipList(row.fields || []) },
+      { render: formsPaymentLabel },
+      { render: (row) => row.status === "Verification required" ? "Host + bank holder" : "Before payout" },
+      { render: formsBadge },
+      { render: formsActionCell },
+    ], "No organizer forms yet.");
+
+    renderFormsTable(el.formsSubmissionsBody, formsSubmissionsRows(), [
+      { render: (row) => row.name || "-" },
+      { render: (row) => formById(row.formId)?.title || row.formId || "-" },
+      { render: (row) => row.phone || "-" },
+      { render: (row) => formatDate(row.submittedAt) },
+      { render: (row) => row.payment || "-" },
+      { render: (row) => formsBadge(row.status) },
+      { render: (row) => row.note || "-" },
+      { render: formsReviewActionCell },
+    ], "No form submissions yet.");
+
+    renderFormsTable(el.formsPaymentsBody, formsPaymentsRows(), [
+      { render: (row) => row.payer || "-" },
+      { render: (row) => formById(row.formId)?.title || row.formId || "-" },
+      { render: (row) => formatMoney(row.amount || 0) },
+      { render: (row) => row.method || "-" },
+      { render: (row) => row.reference || "-" },
+      { render: (row) => formatDate(row.receivedAt) },
+      { render: (row) => formsBadge(row.status) },
+      { render: formsPaymentActionCell },
+    ], "No form payments yet.");
+  }
+
+  function setFormsView(viewName) {
+    const view = FORMS_VIEWS.includes(String(viewName || "")) ? String(viewName) : "overview";
+    state.formsView = view;
+    $$("#panel-forms .forms-view").forEach((node) => node.classList.add("hidden"));
+    const panel = $(`formsView${view.charAt(0).toUpperCase()}${view.slice(1)}`);
+    if (panel) panel.classList.remove("hidden");
+    $$("#panel-forms [data-forms-view]").forEach((btn) => {
+      const active = btn.getAttribute("data-forms-view") === view;
+      btn.classList.toggle("is-active", active);
+      btn.classList.toggle("a", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    renderFormsWorkspace();
+  }
+
+  function openFormsPreview(row) {
+    if (!row) {
+      toast("No form found.", "error");
+      return;
+    }
+    const activeView = document.querySelector("#panel-forms .forms-view:not(.hidden)") || $("formsViewOverview");
+    const host = activeView?.querySelector(".admin-forms-surface-card") || activeView;
+    if (!host) return;
+    const old = host.querySelector(".forms-preview-panel");
+    if (old) old.remove();
+    const panel = document.createElement("div");
+    panel.className = "forms-preview-panel";
+    const title = document.createElement("h3");
+    title.textContent = row.title || "Form preview";
+    const copy = document.createElement("p");
+    copy.textContent = `${formsOwnerLabel(row)}. Public links, saved submissions, and payment review are connected to Churpay Forms.`;
+    const grid = document.createElement("div");
+    grid.className = "forms-preview-grid";
+    [
+      ["Template", row.template || "Custom"],
+      ["Connected to", row.connectedTo || "Standalone"],
+      ["Payment fund", formsFundLabel(row) || "General Offering"],
+      ["Payment", formsPaymentLabel(row)],
+      ["Share link", formsPublicLink(row)],
+    ].forEach(([label, value]) => {
+      const item = document.createElement("div");
+      const key = document.createElement("span");
+      key.textContent = label;
+      const val = document.createElement("strong");
+      val.textContent = value;
+      item.append(key, val);
+      grid.appendChild(item);
+    });
+    panel.append(title, copy, grid, formsChipList(row.fields || []));
+    host.appendChild(panel);
+    panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function loadFormsWorkspace() {
+    state.forms = Object.assign({ forms: [], submissions: [], payments: [], organizers: [] }, state.forms || {}, {
+      loading: true,
+      error: "",
+    });
+    setFormsView(state.formsView || "overview");
+    const fundsPromise = loadFinanceFundOptions({ force: false }).catch(() => []);
+    return Promise.all([apiRequest("/api/admin/forms/workspace"), fundsPromise])
+      .then(([json]) => {
+        state.forms = Object.assign({ forms: [], submissions: [], payments: [], organizers: [] }, json || {}, {
+          loaded: true,
+          loading: false,
+          error: "",
+        });
+        setFormsView(state.formsView || "overview");
+      })
+      .catch((err) => {
+        state.forms = Object.assign({ forms: [], submissions: [], payments: [], organizers: [] }, state.forms || {}, {
+          loaded: true,
+          loading: false,
+          error: err?.message || "Could not load forms workspace.",
+        });
+        setFormsView(state.formsView || "overview");
+        toast(state.forms.error, "error");
+        return null;
+      });
+  }
+
   async function downloadJobApplicationCv(applicationId) {
     const id = String(applicationId || "").trim();
     if (!id) return;
@@ -5468,6 +6305,9 @@
     const limited = clean.slice(0, 6);
     if (el.projectCoverImageInput) el.projectCoverImageInput.value = limited[0] || "";
     if (el.projectGalleryInput) el.projectGalleryInput.value = limited.slice(1).join("\n");
+    if (el.projectImageCount) {
+      el.projectImageCount.textContent = limited.length ? `${limited.length} of 6 photos` : "No photos";
+    }
     if (el.projectImageHelp) {
       el.projectImageHelp.textContent = limited.length
         ? `${limited.length} picture${limited.length === 1 ? "" : "s"} ready. Uploaded order is kept; the first picture is the cover.`
@@ -5537,11 +6377,14 @@
     if (!el.projectImagePreview) return;
     const urls = getProjectImageUrls();
     const url = urls[0] || "";
+    if (el.projectImageCount) {
+      el.projectImageCount.textContent = urls.length ? `${urls.length} of 6 photos` : "No photos";
+    }
     el.projectImagePreview.classList.toggle("has-image", !!url);
     el.projectImagePreview.replaceChildren();
     if (!url) {
       const label = document.createElement("span");
-      label.textContent = "Project picture preview";
+      label.textContent = "Drag photos here, paste, or browse";
       el.projectImagePreview.appendChild(label);
       return;
     }
@@ -5557,10 +6400,11 @@
     const strip = document.createElement("div");
     strip.className = "project-image-strip";
     urls.slice(0, 6).forEach((item, index) => {
-      const thumb = document.createElement("button");
-      thumb.type = "button";
+      const thumb = document.createElement("div");
       thumb.className = `project-image-thumb${index === 0 ? " is-cover" : ""}`;
       thumb.dataset.projectImageIndex = String(index);
+      thumb.tabIndex = 0;
+      thumb.setAttribute("role", "button");
       thumb.title = index === 0 ? "Cover picture" : `Project picture ${index + 1}`;
       thumb.setAttribute("aria-label", index === 0 ? "Cover picture" : `Project picture ${index + 1}`);
       const thumbImg = document.createElement("img");
@@ -5568,13 +6412,37 @@
       thumbImg.alt = index === 0 ? "Cover picture" : `Project picture ${index + 1}`;
       thumbImg.loading = "lazy";
       thumb.appendChild(thumbImg);
-      const remove = document.createElement("span");
-      remove.className = "project-image-remove";
+      const badge = document.createElement("span");
+      badge.className = "project-image-badge";
+      badge.textContent = index === 0 ? "Cover" : String(index + 1);
+      thumb.appendChild(badge);
+      const actions = document.createElement("span");
+      actions.className = "project-image-actions";
+      if (index > 0) {
+        const coverBtn = document.createElement("button");
+        coverBtn.type = "button";
+        coverBtn.className = "project-image-action";
+        coverBtn.dataset.projectImageCover = String(index);
+        coverBtn.textContent = "Make cover";
+        actions.appendChild(coverBtn);
+      }
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "project-image-action remove";
       remove.dataset.projectImageRemove = String(index);
       remove.textContent = "×";
-      thumb.appendChild(remove);
+      remove.setAttribute("aria-label", `Remove project picture ${index + 1}`);
+      actions.appendChild(remove);
+      thumb.appendChild(actions);
       strip.appendChild(thumb);
     });
+    if (urls.length < 6) {
+      const add = document.createElement("label");
+      add.className = "project-image-add-tile";
+      add.setAttribute("for", "projectCoverFileInput");
+      add.textContent = "+ Add";
+      strip.appendChild(add);
+    }
     el.projectImagePreview.appendChild(strip);
   }
 
@@ -5678,12 +6546,15 @@
     }
   }
 
-  async function onProjectCoverFileChange() {
+  async function addProjectImageFiles(filesInput) {
     const existing = getProjectImageUrls();
-    const files = Array.from(el.projectCoverFileInput?.files || [])
+    const files = Array.from(filesInput || [])
       .filter((file) => file instanceof File)
       .slice(0, Math.max(0, 6 - existing.length));
-    if (!files.length) return;
+    if (!files.length) {
+      if (existing.length >= 6) toast("Project photo limit reached. Remove a photo before adding another.", "info");
+      return;
+    }
     try {
       const dataUrls = [];
       for (const file of files) {
@@ -5703,16 +6574,77 @@
     }
   }
 
+  async function onProjectCoverFileChange() {
+    await addProjectImageFiles(el.projectCoverFileInput?.files || []);
+  }
+
+  function setProjectDropActive(active) {
+    el.projectImagePreview?.classList.toggle("is-dragging", !!active);
+    el.projectUploadDropzone?.classList.toggle("is-dragging", !!active);
+  }
+
+  function projectImageFilesFromDataTransfer(dataTransfer) {
+    const files = Array.from(dataTransfer?.files || []);
+    Array.from(dataTransfer?.items || []).forEach((item) => {
+      if (!item || item.kind !== "file" || !/^image\//i.test(String(item.type || ""))) return;
+      const file = item.getAsFile && item.getAsFile();
+      if (file) files.push(file);
+    });
+    const seen = new Set();
+    return files.filter((file) => {
+      if (!/^image\/(png|jpe?g|webp)$/i.test(String(file?.type || ""))) return false;
+      const key = [file.name, file.size, file.lastModified, file.type].join(":");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  async function onProjectImageDrop(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    setProjectDropActive(false);
+    const files = projectImageFilesFromDataTransfer(event.dataTransfer);
+    if (!files.length) {
+      toast("Drop JPG, PNG, or WebP project photos.", "info");
+      return;
+    }
+    await addProjectImageFiles(files);
+  }
+
+  async function onProjectImagePaste(event) {
+    if (!el.createProjectForm || el.createProjectForm.closest(".hidden")) return;
+    const files = projectImageFilesFromDataTransfer(event.clipboardData);
+    if (!files.length) return;
+    event.preventDefault();
+    await addProjectImageFiles(files);
+  }
+
   function onProjectImagePreviewClick(event) {
     const removeEl = event.target.closest("[data-project-image-remove]");
+    const coverEl = event.target.closest("[data-project-image-cover]");
     const thumbEl = event.target.closest("[data-project-image-index]");
     const urls = getProjectImageUrls();
     if (removeEl) {
+      event.preventDefault();
+      event.stopPropagation();
       const rawIndex = removeEl.getAttribute("data-project-image-remove");
       const index = Number(rawIndex);
       if (!Number.isInteger(index)) return;
       urls.splice(index, 1);
       setProjectImageUrls(urls);
+      return;
+    }
+    if (coverEl) {
+      event.preventDefault();
+      event.stopPropagation();
+      const index = Number(coverEl.getAttribute("data-project-image-cover"));
+      if (!Number.isInteger(index) || index <= 0 || index >= urls.length) return;
+      const next = urls.slice();
+      const [cover] = next.splice(index, 1);
+      next.unshift(cover);
+      setProjectImageUrls(next);
+      toast("Cover photo updated.", "success");
       return;
     }
     if (thumbEl) {
@@ -5725,12 +6657,27 @@
     }
   }
 
+  function onProjectImagePreviewKeydown(event) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const thumbEl = event.target.closest("[data-project-image-index]");
+    if (!thumbEl) return;
+    event.preventDefault();
+    const urls = getProjectImageUrls();
+    const index = Number(thumbEl.getAttribute("data-project-image-index"));
+    openProjectPicturePreview(String(el.projectTitleInput?.value || "Project pictures").trim(), urls, Number.isInteger(index) ? index : 0);
+  }
+
   async function loadTotals() {
     const data = await apiRequest("/api/admin/dashboard/totals");
     state.totals = (data && data.totals) || [];
+    const summary = data?.summary || {};
     state.totalsSummary = {
-      allTimeTotal: Number(data?.summary?.allTimeTotal || data?.grandTotal || 0),
-      currentMonthTotal: Number(data?.summary?.currentMonthTotal || 0),
+      allTimeTotal: hasPresentValue(summary, "allTimeTotal")
+        ? summary.allTimeTotal
+        : hasPresentValue(data, "grandTotal")
+          ? data.grandTotal
+          : null,
+      currentMonthTotal: hasPresentValue(summary, "currentMonthTotal") ? summary.currentMonthTotal : null,
     };
     if (!state.totals.length) {
       renderEmpty(el.dashboardTotalsBody, 3, "No totals yet.");
@@ -5892,15 +6839,13 @@
   }
 
   function renderDashboardStats(stats = calculateDashboardStats()) {
-    const allTimeTotal = Number(state.totalsSummary?.allTimeTotal || 0);
-    const currentMonthTotal = Number(state.totalsSummary?.currentMonthTotal || 0);
     const activeFunds = Array.isArray(state.funds) && state.funds.length
       ? state.funds.filter((row) => row?.active !== false).length
       : state.totals.length;
     const memberCount = Number(state.dashboardMemberCount || state.memberMeta?.count || 0);
 
-    if (el.statMonthTotal) el.statMonthTotal.textContent = currentMonthTotal > 0 ? formatMoney(currentMonthTotal) : "No data yet";
-    el.statWeekTotal.textContent = allTimeTotal > 0 ? formatMoney(allTimeTotal) : "No data yet";
+    if (el.statMonthTotal) el.statMonthTotal.textContent = formatOptionalMoneyField(state.totalsSummary, "currentMonthTotal");
+    el.statWeekTotal.textContent = formatOptionalMoneyField(state.totalsSummary, "allTimeTotal");
     el.statDonors.textContent = memberCount > 0 ? formatCount(memberCount) : "No data yet";
     el.statTransactions.textContent = activeFunds > 0 ? formatCount(activeFunds) : "No data yet";
   }
@@ -7198,6 +8143,198 @@
     }
   }
 
+  function createAssetStatusNode(row) {
+    const status = String(row?.status || "ACTIVE").trim().toUpperCase();
+    const node = document.createElement("span");
+    node.className = "finance-expense-status";
+    if (status === "ACTIVE") node.classList.add("approved");
+    if (status === "MAINTENANCE") node.classList.add("pending");
+    if (["RETIRED", "DISPOSED", "LOST"].includes(status)) node.classList.add("voided");
+    node.textContent = labelizeToken(status || "ACTIVE");
+    return node;
+  }
+
+  function createAssetActionsNode(row) {
+    const td = document.createElement("td");
+    const status = String(row?.status || "ACTIVE").trim().toUpperCase();
+    if (!row?.id || ["RETIRED", "DISPOSED", "LOST"].includes(status)) {
+      const note = document.createElement("span");
+      note.className = "table-note";
+      note.textContent = status ? labelizeToken(status) : "-";
+      td.appendChild(note);
+      return td;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "actions-cell";
+    const editBtn = document.createElement("button");
+    editBtn.className = "btn ghost";
+    editBtn.type = "button";
+    editBtn.dataset.financeAssetAction = "edit";
+    editBtn.dataset.id = row.id;
+    editBtn.textContent = "Edit";
+    const retireBtn = document.createElement("button");
+    retireBtn.className = "btn danger";
+    retireBtn.type = "button";
+    retireBtn.dataset.financeAssetAction = "retire";
+    retireBtn.dataset.id = row.id;
+    retireBtn.textContent = "Retire";
+    wrap.append(editBtn, retireBtn);
+    td.appendChild(wrap);
+    return td;
+  }
+
+  function renderFinanceAssets(assetData) {
+    const assets = Array.isArray(assetData?.assets) ? assetData.assets : [];
+    const summary = assetData?.summary || {};
+    state.financeAssetRows = assets;
+    state.financeAssetSummary = summary;
+    if (el.financeAssetsMeta) {
+      if (assetData?.unavailable) {
+        el.financeAssetsMeta.textContent = assetData?.error || "Assets are unavailable right now.";
+      } else {
+        el.financeAssetsMeta.textContent = assets.length
+          ? `${formatCount(summary.activeCount || assets.length)} active · ${formatOptionalMoneyField(summary, "activeValue")}`
+          : "0 assets";
+      }
+    }
+    if (el.financeAssetsValue) el.financeAssetsValue.textContent = assetData?.unavailable ? "—" : formatOptionalMoneyField(summary, "activeValue");
+    if (el.financeAssetsCount) el.financeAssetsCount.textContent = formatCount(summary.activeCount || 0);
+    if (el.financeAssetsMaintenance) el.financeAssetsMaintenance.textContent = formatCount(summary.maintenanceCount || 0);
+    if (!el.financeAssetsBody) return;
+    if (!assets.length) {
+      renderEmpty(
+        el.financeAssetsBody,
+        7,
+        assetData?.unavailable ? assetData?.error || "Assets are unavailable right now." : "No assets recorded yet. Add chairs, sound equipment, instruments, laptops, and furniture here."
+      );
+      return;
+    }
+    renderRowsWithFragment(
+      el.financeAssetsBody,
+      assets.map((row) => {
+        const tr = document.createElement("tr");
+        const itemTd = document.createElement("td");
+        const strong = document.createElement("strong");
+        strong.textContent = row?.name || "Asset";
+        const note = document.createElement("div");
+        note.className = "table-note";
+        note.textContent = [row?.category, row?.assetTag ? `Tag: ${row.assetTag}` : "", row?.serialNumber ? `Serial: ${row.serialNumber}` : ""].filter(Boolean).join(" · ") || "Church asset";
+        itemTd.append(strong, note);
+        if (row?.description) {
+          const desc = document.createElement("div");
+          desc.className = "table-note";
+          desc.textContent = row.description;
+          itemTd.appendChild(desc);
+        }
+        tr.appendChild(itemTd);
+        tr.appendChild(createTableCell(formatCount(row?.quantity || 0)));
+        tr.appendChild(createTableCell(formatMoney(row?.bookValue || 0)));
+        tr.appendChild(createTableCell(row?.location || "-"));
+        tr.appendChild(createTableCell(labelizeToken(row?.condition || "GOOD")));
+        tr.appendChild(createTableCell(createAssetStatusNode(row)));
+        tr.appendChild(createAssetActionsNode(row));
+        return tr;
+      })
+    );
+  }
+
+  function createLiabilityStatusNode(row) {
+    const status = String(row?.status || "OPEN").trim().toUpperCase();
+    const node = document.createElement("span");
+    node.className = "finance-expense-status";
+    if (row?.isOverdue || status === "OVERDUE") node.classList.add("rejected");
+    else if (["OPEN", "CURRENT", "PARTIAL"].includes(status)) node.classList.add("pending");
+    else if (["PAID", "SETTLED"].includes(status)) node.classList.add("approved");
+    else if (status === "WRITTEN_OFF") node.classList.add("voided");
+    node.textContent = row?.isOverdue && !["PAID", "SETTLED", "WRITTEN_OFF"].includes(status) ? "Overdue" : labelizeToken(status || "OPEN");
+    return node;
+  }
+
+  function createLiabilityActionsNode(row) {
+    const td = document.createElement("td");
+    const status = String(row?.status || "OPEN").trim().toUpperCase();
+    if (!row?.id || ["PAID", "SETTLED", "WRITTEN_OFF"].includes(status)) {
+      const note = document.createElement("span");
+      note.className = "table-note";
+      note.textContent = status ? labelizeToken(status) : "-";
+      td.appendChild(note);
+      return td;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "actions-cell";
+    const editBtn = document.createElement("button");
+    editBtn.className = "btn ghost";
+    editBtn.type = "button";
+    editBtn.dataset.financeLiabilityAction = "edit";
+    editBtn.dataset.id = row.id;
+    editBtn.textContent = "Edit";
+    const settleBtn = document.createElement("button");
+    settleBtn.className = "btn primary";
+    settleBtn.type = "button";
+    settleBtn.dataset.financeLiabilityAction = "settle";
+    settleBtn.dataset.id = row.id;
+    settleBtn.textContent = "Settle";
+    const writeOffBtn = document.createElement("button");
+    writeOffBtn.className = "btn danger";
+    writeOffBtn.type = "button";
+    writeOffBtn.dataset.financeLiabilityAction = "write-off";
+    writeOffBtn.dataset.id = row.id;
+    writeOffBtn.textContent = "Write off";
+    wrap.append(editBtn, settleBtn, writeOffBtn);
+    td.appendChild(wrap);
+    return td;
+  }
+
+  function renderFinanceLiabilities(liabilityData) {
+    const liabilities = Array.isArray(liabilityData?.liabilities) ? liabilityData.liabilities : [];
+    const summary = liabilityData?.summary || {};
+    state.financeLiabilityRows = liabilities;
+    state.financeLiabilitySummary = summary;
+    if (el.financeLiabilitiesMeta) {
+      if (liabilityData?.unavailable) {
+        el.financeLiabilitiesMeta.textContent = liabilityData?.error || "Liabilities are unavailable right now.";
+      } else {
+        el.financeLiabilitiesMeta.textContent = liabilities.length
+          ? `${formatCount(summary.openCount || liabilities.length)} open · ${formatOptionalMoneyField(summary, "outstandingTotal")}`
+          : "0 liabilities";
+      }
+    }
+    if (el.financeLiabilitiesOutstanding) el.financeLiabilitiesOutstanding.textContent = liabilityData?.unavailable ? "—" : formatOptionalMoneyField(summary, "outstandingTotal");
+    if (el.financeLiabilitiesCount) el.financeLiabilitiesCount.textContent = formatCount(summary.openCount || 0);
+    if (el.financeLiabilitiesOverdue) el.financeLiabilitiesOverdue.textContent = formatCount(summary.overdueCount || 0);
+    if (!el.financeLiabilitiesBody) return;
+    if (!liabilities.length) {
+      renderEmpty(
+        el.financeLiabilitiesBody,
+        7,
+        liabilityData?.unavailable ? liabilityData?.error || "Liabilities are unavailable right now." : "No liabilities recorded yet. Add unpaid bills, loans, supplier balances, payroll obligations, and other money owed here."
+      );
+      return;
+    }
+    renderRowsWithFragment(
+      el.financeLiabilitiesBody,
+      liabilities.map((row) => {
+        const tr = document.createElement("tr");
+        if (row?.isOverdue) tr.classList.add("finance-expense-row-rejected");
+        const itemTd = document.createElement("td");
+        const strong = document.createElement("strong");
+        strong.textContent = row?.name || "Liability";
+        const note = document.createElement("div");
+        note.className = "table-note";
+        note.textContent = [row?.category, row?.reference ? `Ref: ${row.reference}` : "", row?.description].filter(Boolean).join(" · ") || "Church obligation";
+        itemTd.append(strong, note);
+        tr.appendChild(itemTd);
+        tr.appendChild(createTableCell(row?.creditorName || "-"));
+        tr.appendChild(createTableCell(formatMoney(row?.outstandingAmount || 0)));
+        tr.appendChild(createTableCell(row?.dueDate ? formatDateOnly(row.dueDate) : "-"));
+        tr.appendChild(createTableCell(labelizeToken(row?.liabilityType || "OTHER")));
+        tr.appendChild(createTableCell(createLiabilityStatusNode(row)));
+        tr.appendChild(createLiabilityActionsNode(row));
+        return tr;
+      })
+    );
+  }
+
   function renderPayrollWorkspace(data = {}) {
     const employees = Array.isArray(data.employees) ? data.employees : [];
     const runs = Array.isArray(data.runs) ? data.runs : [];
@@ -7212,8 +8349,8 @@
     };
 
     if (el.payrollActiveEmployees) el.payrollActiveEmployees.textContent = formatCount(summary.activeEmployees || 0);
-    if (el.payrollGrossMonth) el.payrollGrossMonth.textContent = formatMoney(summary.grossThisMonth || 0);
-    if (el.payrollNetMonth) el.payrollNetMonth.textContent = formatMoney(summary.netThisMonth || 0);
+    if (el.payrollGrossMonth) el.payrollGrossMonth.textContent = formatOptionalMoneyField(summary, "grossThisMonth");
+    if (el.payrollNetMonth) el.payrollNetMonth.textContent = formatOptionalMoneyField(summary, "netThisMonth");
     if (el.payrollApprovedRuns) el.payrollApprovedRuns.textContent = formatCount(summary.approvedRuns || 0);
 
     if (el.payrollEmployeesMeta) {
@@ -7643,33 +8780,70 @@
   async function editPayrollEmployee(employeeId) {
     const row = state.payroll.employees.find((item) => String(item.id || "") === String(employeeId || ""));
     if (!row) return;
-    const fullName = await promptAction({ title: "Edit employee", body: "Update the employee name.", label: "Name", value: row.fullName || "", okLabel: "Next" });
-    if (fullName === null) return;
-    const roleTitle = await promptAction({ title: "Payroll role / title", body: "Update their payroll title or leave blank.", label: "Payroll title", value: displayPayrollRoleTitle(row), okLabel: "Next" });
-    if (roleTitle === null) return;
-    const salaryRaw = await promptAction({ title: "Salary", body: "Update the salary or stipend amount.", label: "Amount", value: String(Number(row.baseSalary || 0)), inputType: "number", okLabel: "Next" });
-    if (salaryRaw === null) return;
-    const status = await promptAction({ title: "Status", body: "Use ACTIVE or INACTIVE.", label: "Status", value: row.status || "ACTIVE", okLabel: "Save" });
-    if (status === null) return;
-    await apiRequest(`/api/admin/payroll/employees/${encodeURIComponent(row.id)}`, {
-      method: "PATCH",
-      body: {
-        fullName,
-        roleTitle,
-        baseSalary: Number(salaryRaw || 0),
+    const form = await financeFormDialog({
+      title: "Edit employee",
+      body: "Update the payroll profile in one place.",
+      mode: "Payroll",
+      okLabel: "Save employee",
+      values: {
+        fullName: row.fullName || "",
+        roleTitle: displayPayrollRoleTitle(row),
+        baseSalary: String(Number(row.baseSalary || 0) || ""),
         payType: row.payType || "MONTHLY",
-        idNumber: row.idNumber || "",
-        dateOfBirth: row.dateOfBirth || "",
-        taxNumber: row.taxNumber || "",
-        uifNumber: row.uifNumber || "",
-        medicalDependants: Number(row.medicalDependants || 0),
-        retirementEmployee: Number(row.retirementEmployee || 0),
+        status: row.status || "ACTIVE",
         email: row.email || "",
         phone: row.phone || "",
         bankName: row.bankName || "",
         bankAccountHolder: row.bankAccountHolder || "",
         bankAccountNumber: row.bankAccountNumber || "",
         bankBranchCode: row.bankBranchCode || "",
+      },
+      fields: [
+        { label: "Employee name", name: "fullName", placeholder: "Full name", required: true, wide: true },
+        { label: "Payroll role / title", name: "roleTitle", placeholder: "Pastor / Administrator / Cleaner" },
+        { label: "Base salary", name: "baseSalary", inputType: "number", inputMode: "decimal", placeholder: "0", required: true },
+        { label: "Pay type", name: "payType", type: "select", options: [["MONTHLY", "Monthly"], ["STIPEND", "Stipend"], ["HONORARIUM", "Honorarium"], ["HOURLY", "Hourly"]] },
+        { label: "Status", name: "status", type: "select", options: [["ACTIVE", "Active"], ["INACTIVE", "Inactive"]] },
+        { label: "Email", name: "email", inputType: "email", placeholder: "employee@example.com" },
+        { label: "Phone", name: "phone", placeholder: "0710000000" },
+        { label: "Bank", name: "bankName", placeholder: "Bank name" },
+        { label: "Account holder", name: "bankAccountHolder", placeholder: "Account holder name" },
+        { label: "Account number", name: "bankAccountNumber", placeholder: "Account number" },
+        { label: "Branch code", name: "bankBranchCode", placeholder: "Branch code" },
+      ],
+    });
+    if (!form) return;
+    const fullName = String(form.fullName || "").trim();
+    const salaryRaw = String(form.baseSalary || "").trim();
+    const status = String(form.status || "ACTIVE").trim().toUpperCase();
+    if (!fullName) {
+      toast("Employee name is required.", "error");
+      return;
+    }
+    const baseSalary = Number(salaryRaw || 0);
+    if (!Number.isFinite(baseSalary) || baseSalary < 0) {
+      toast("Enter a valid salary.", "error");
+      return;
+    }
+    await apiRequest(`/api/admin/payroll/employees/${encodeURIComponent(row.id)}`, {
+      method: "PATCH",
+      body: {
+        fullName,
+        roleTitle: String(form.roleTitle || "").trim(),
+        baseSalary,
+        payType: String(form.payType || row.payType || "MONTHLY").trim().toUpperCase(),
+        idNumber: row.idNumber || "",
+        dateOfBirth: row.dateOfBirth || "",
+        taxNumber: row.taxNumber || "",
+        uifNumber: row.uifNumber || "",
+        medicalDependants: Number(row.medicalDependants || 0),
+        retirementEmployee: Number(row.retirementEmployee || 0),
+        email: String(form.email || "").trim(),
+        phone: String(form.phone || "").trim(),
+        bankName: String(form.bankName || "").trim(),
+        bankAccountHolder: String(form.bankAccountHolder || "").trim(),
+        bankAccountNumber: String(form.bankAccountNumber || "").trim(),
+        bankBranchCode: String(form.bankBranchCode || "").trim(),
         bankAccountType: row.bankAccountType || "CURRENT",
         payeExempt: row.payeExempt === true,
         uifExempt: row.uifExempt === true,
@@ -7987,6 +9161,45 @@
     }
   }
 
+  function createCashDepositAmountCell(amount, noteText = "") {
+    const td = document.createElement("td");
+    const strong = document.createElement("strong");
+    strong.textContent = formatMoney(amount || 0);
+    td.appendChild(strong);
+    if (noteText) {
+      const note = document.createElement("div");
+      note.className = "table-note";
+      note.textContent = noteText;
+      td.appendChild(note);
+    }
+    return td;
+  }
+
+  function createCashDepositBalanceCell(row) {
+    const depositAmount = Number(row?.amount || 0);
+    const recordedAmount = Number(row?.matchedCashAmount || 0);
+    const explainedAmount = Number(row?.allocationAmount || 0);
+    const diff = Number(row?.differenceAmount ?? depositAmount - recordedAmount - explainedAmount);
+    const td = document.createElement("td");
+    const strong = document.createElement("strong");
+    strong.textContent = formatMoney(Math.abs(diff));
+    const note = document.createElement("div");
+    note.className = "table-note";
+    note.textContent =
+      Math.abs(diff) < 0.005
+        ? "Deposit fully explained"
+        : diff > 0
+        ? "Deposit is higher than recorded cash"
+        : "Recorded cash is higher than the deposit";
+    const formula = document.createElement("div");
+    formula.className = "table-note finance-cash-formula";
+    formula.textContent = `${formatMoney(depositAmount)} deposit - ${formatMoney(recordedAmount)} recorded - ${formatMoney(
+      explainedAmount
+    )} explained`;
+    td.append(strong, note, formula);
+    return td;
+  }
+
   function renderFinanceCashDeposits(depositData) {
     const rows = Array.isArray(depositData?.deposits) ? depositData.deposits : [];
     const pausedForGiving = isChurchPausedForGiving();
@@ -8023,7 +9236,9 @@
         note.className = "table-note";
         const coverageLabel =
           row?.coverageStart || row?.coverageEnd
-            ? `Giving ${row?.coverageStart ? formatDateOnly(row.coverageStart) : "start"} to ${row?.coverageEnd ? formatDateOnly(row.coverageEnd) : "deposit"}`
+            ? `Giving dates ${row?.coverageStart ? formatDateOnly(row.coverageStart) : "start"} to ${
+                row?.coverageEnd ? formatDateOnly(row.coverageEnd) : "deposit"
+              }`
             : "";
         note.textContent = [
           formatDateOnly(row?.depositDate),
@@ -8033,16 +9248,10 @@
         ].filter(Boolean).join(" · ") || "Bank deposit";
         depositTd.append(strong, note);
         tr.appendChild(depositTd);
-        tr.appendChild(createTableCell(formatMoney(row?.matchedCashAmount || 0)));
-        tr.appendChild(createTableCell(formatMoney(row?.allocationAmount || 0)));
         const diff = Number(row?.differenceAmount || 0);
-        const diffTd = document.createElement("td");
-        diffTd.append(document.createTextNode(formatMoney(Math.abs(diff))));
-        const diffNote = document.createElement("div");
-        diffNote.className = "table-note";
-        diffNote.textContent = Math.abs(diff) < 0.005 ? "Balanced" : diff > 0 ? "Still unallocated" : "Variance / short deposit";
-        diffTd.appendChild(diffNote);
-        tr.appendChild(diffTd);
+        tr.appendChild(createCashDepositAmountCell(row?.matchedCashAmount || 0, "Accepted cash records"));
+        tr.appendChild(createCashDepositAmountCell(row?.allocationAmount || 0, "Loose, named, or correction"));
+        tr.appendChild(createCashDepositBalanceCell(row));
         const status = String(row?.status || "DRAFT").trim().toUpperCase();
         const statusTd = document.createElement("td");
         statusTd.appendChild(createBadgeNode(status === "RECONCILED" ? "success" : status === "VOID" ? "danger" : "warning", status));
@@ -8055,9 +9264,13 @@
         addBtn.type = "button";
         addBtn.dataset.cashDepositAction = "allocate";
         addBtn.dataset.id = String(row?.id || "");
-        addBtn.textContent = "Add split";
-        addBtn.disabled = pausedForGiving || status === "RECONCILED" || status === "VOID";
-        addBtn.title = pausedForGiving ? "Paused churches cannot add donation splits." : "";
+        addBtn.textContent = "Explain balance";
+        addBtn.disabled = pausedForGiving || status === "RECONCILED" || status === "VOID" || Math.abs(diff) < 0.005;
+        addBtn.title = pausedForGiving
+          ? "Paused churches cannot explain cash deposits."
+          : Math.abs(diff) < 0.005
+          ? "This deposit is fully explained."
+          : "Add loose cash, named cash, or a shortage/correction.";
         const reconcileBtn = document.createElement("button");
         reconcileBtn.className = "btn primary";
         reconcileBtn.type = "button";
@@ -8065,6 +9278,7 @@
         reconcileBtn.dataset.id = String(row?.id || "");
         reconcileBtn.textContent = "Reconcile";
         reconcileBtn.disabled = status === "RECONCILED" || Math.abs(diff) >= 0.005;
+        reconcileBtn.title = status === "RECONCILED" ? "Already reconciled." : Math.abs(diff) >= 0.005 ? "Explain the balance first." : "";
         wrap.append(addBtn, reconcileBtn);
         actionsTd.appendChild(wrap);
         tr.appendChild(actionsTd);
@@ -8252,7 +9466,9 @@
       } else if (sectionData?.enabled === false) {
         el.financeSection18aMeta.textContent = "Enable Section 18A in Setup first.";
       } else {
-        el.financeSection18aMeta.textContent = `${sectionData?.taxYear || state.financeSection18aTaxYear} · ${formatCount(summary.issuedCount)} issued · ${formatCount(summary.unissuedCount)} pending`;
+        const readyCount = Number(summary.it3dReadyCount || 0);
+        const needsReviewCount = Number(summary.it3dNeedsReviewCount || 0);
+        el.financeSection18aMeta.textContent = `${sectionData?.taxYear || state.financeSection18aTaxYear} · ${formatCount(summary.issuedCount)} issued · ${formatCount(summary.unissuedCount)} pending · ${formatCount(readyCount)} IT3(d) ready · ${formatCount(needsReviewCount)} need details`;
       }
     }
 
@@ -8263,7 +9479,7 @@
         : sectionData?.enabled === false
           ? "Section 18A is not enabled for this church yet."
           : "No eligible donor giving found for this tax year.";
-      renderEmpty(el.financeSection18aBody, 5, emptyMessage);
+      renderEmpty(el.financeSection18aBody, 6, emptyMessage);
       return;
     }
 
@@ -8304,10 +9520,29 @@
         }
         tr.appendChild(certTd);
 
+        const it3dTd = document.createElement("td");
+        const it3dReady = row?.it3dReady === true;
+        const issueCount = Array.isArray(row?.it3dValidationIssues) ? row.it3dValidationIssues.length : 0;
+        it3dTd.appendChild(createBadgeNode(it3dReady ? "active" : "warning", it3dReady ? "Ready" : "Needs details"));
+        if (!it3dReady) {
+          const issueNote = document.createElement("div");
+          issueNote.className = "table-note";
+          issueNote.textContent = issueCount ? row.it3dValidationIssues.slice(0, 2).join(" · ") : "Missing BRS-required details";
+          it3dTd.appendChild(issueNote);
+        }
+        tr.appendChild(it3dTd);
+
         const actionsTd = document.createElement("td");
         actionsTd.className = "member-actions-cell";
         const wrap = document.createElement("div");
         wrap.className = "actions-cell";
+        const taxDetailsButton = document.createElement("button");
+        taxDetailsButton.className = "btn ghost";
+        taxDetailsButton.type = "button";
+        taxDetailsButton.dataset.financeSection18aAction = "tax-details";
+        taxDetailsButton.dataset.donorKey = String(row?.donorKey || "");
+        taxDetailsButton.textContent = "Tax details";
+        wrap.appendChild(taxDetailsButton);
         if (issued) {
           const viewButton = document.createElement("button");
           viewButton.className = "btn ghost";
@@ -8359,9 +9594,1205 @@
     );
   }
 
+  function financePackDefaultFilters() {
+    const saved = readFinanceReportPeriodPrefs();
+    return {
+      from: isoStartOfMonthLocal(),
+      to: isoTodayLocal(),
+      fundId: "",
+      status: "FINALIZED",
+      periodType: saved.periodType || "MONTH",
+      financialYearStartMonth: saved.financialYearStartMonth || 1,
+    };
+  }
+
+  function readFinanceReportPeriodPrefs() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem("churpay.financeReports.period");
+      const parsed = raw ? JSON.parse(raw) : {};
+      const periodType = ["MONTH", "QUARTER", "FINANCIAL_YEAR", "CUSTOM"].includes(parsed.periodType) ? parsed.periodType : "MONTH";
+      const financialYearStartMonth = Math.min(12, Math.max(1, Number(parsed.financialYearStartMonth || 1) || 1));
+      return { periodType, financialYearStartMonth };
+    } catch (_err) {
+      return { periodType: "MONTH", financialYearStartMonth: 1 };
+    }
+  }
+
+  function saveFinanceReportPeriodPrefs(filters) {
+    try {
+      const periodType = ["MONTH", "QUARTER", "FINANCIAL_YEAR", "CUSTOM"].includes(filters?.periodType) ? filters.periodType : "MONTH";
+      const financialYearStartMonth = Math.min(12, Math.max(1, Number(filters?.financialYearStartMonth || 1) || 1));
+      window.localStorage && window.localStorage.setItem("churpay.financeReports.period", JSON.stringify({ periodType, financialYearStartMonth }));
+    } catch (_err) {
+      // Local preference storage is best effort only.
+    }
+  }
+
+  function isoDateFromParts(year, monthIndex, day) {
+    return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+
+  function lastDayOfMonth(year, monthIndex) {
+    return new Date(year, monthIndex + 1, 0).getDate();
+  }
+
+  function financeReportPresetRange(periodType, financialYearStartMonth) {
+    const now = new Date();
+    const monthIndex = now.getMonth();
+    const year = now.getFullYear();
+    const startMonthIndex = Math.min(12, Math.max(1, Number(financialYearStartMonth || 1) || 1)) - 1;
+    if (periodType === "FINANCIAL_YEAR") {
+      const startYear = monthIndex >= startMonthIndex ? year : year - 1;
+      const endMonthIndex = (startMonthIndex + 11) % 12;
+      const endYear = startMonthIndex === 0 ? startYear : startYear + 1;
+      return {
+        from: isoDateFromParts(startYear, startMonthIndex, 1),
+        to: isoDateFromParts(endYear, endMonthIndex, lastDayOfMonth(endYear, endMonthIndex)),
+      };
+    }
+    if (periodType === "QUARTER") {
+      const monthsSinceFyStart = (monthIndex - startMonthIndex + 12) % 12;
+      const quarterStartMonthIndex = (startMonthIndex + Math.floor(monthsSinceFyStart / 3) * 3) % 12;
+      const quarterStartYear = quarterStartMonthIndex <= monthIndex ? year : year - 1;
+      const quarterEndMonthIndex = (quarterStartMonthIndex + 2) % 12;
+      const quarterEndYear = quarterEndMonthIndex >= quarterStartMonthIndex ? quarterStartYear : quarterStartYear + 1;
+      return {
+        from: isoDateFromParts(quarterStartYear, quarterStartMonthIndex, 1),
+        to: isoDateFromParts(quarterEndYear, quarterEndMonthIndex, lastDayOfMonth(quarterEndYear, quarterEndMonthIndex)),
+      };
+    }
+    return {
+      from: isoStartOfMonthLocal(),
+      to: isoDateFromParts(year, monthIndex, lastDayOfMonth(year, monthIndex)),
+    };
+  }
+
+  function applyFinanceReportPeriodPreset(filters) {
+    const next = Object.assign({}, filters || {});
+    next.periodType = ["MONTH", "QUARTER", "FINANCIAL_YEAR", "CUSTOM"].includes(next.periodType) ? next.periodType : "MONTH";
+    next.financialYearStartMonth = Math.min(12, Math.max(1, Number(next.financialYearStartMonth || 1) || 1));
+    if (next.periodType !== "CUSTOM") {
+      Object.assign(next, financeReportPresetRange(next.periodType, next.financialYearStartMonth));
+    }
+    return next;
+  }
+
+  function ensureFinanceReportFilters() {
+    const defaults = financePackDefaultFilters();
+    state.financeReportFilters = Object.assign({}, defaults, state.financeReportFilters || {});
+    state.financeReportFilters.periodType = state.financeReportFilters.periodType || defaults.periodType;
+    state.financeReportFilters.financialYearStartMonth = Number(state.financeReportFilters.financialYearStartMonth || defaults.financialYearStartMonth || 1);
+    state.financeReportFilters = applyFinanceReportPeriodPreset(state.financeReportFilters);
+    if (!state.financeReportFilters.from) state.financeReportFilters.from = defaults.from;
+    if (!state.financeReportFilters.to) state.financeReportFilters.to = defaults.to;
+    if (!state.financeReportFilters.status) state.financeReportFilters.status = "FINALIZED";
+    return state.financeReportFilters;
+  }
+
+  function syncFinanceReportFilterInputs() {
+    const filters = ensureFinanceReportFilters();
+    if (el.financeReportPeriodSelect) el.financeReportPeriodSelect.value = filters.periodType || "MONTH";
+    if (el.financeReportYearStartSelect) el.financeReportYearStartSelect.value = String(filters.financialYearStartMonth || 1);
+    if (el.financeReportFromInput) el.financeReportFromInput.value = filters.from || "";
+    if (el.financeReportToInput) el.financeReportToInput.value = filters.to || "";
+    if (el.financeReportFundSelect) el.financeReportFundSelect.value = filters.fundId || "";
+    if (el.financeReportStatusSelect) el.financeReportStatusSelect.value = filters.status || "FINALIZED";
+  }
+
+  function readFinanceReportFiltersFromInputs() {
+    const defaults = financePackDefaultFilters();
+    state.financeReportFilters = applyFinanceReportPeriodPreset({
+      from: el.financeReportFromInput?.value || defaults.from,
+      to: el.financeReportToInput?.value || defaults.to,
+      periodType: el.financeReportPeriodSelect?.value || defaults.periodType,
+      financialYearStartMonth: Number(el.financeReportYearStartSelect?.value || defaults.financialYearStartMonth || 1),
+      fundId: el.financeReportFundSelect?.value || "",
+      status: el.financeReportStatusSelect?.value || "FINALIZED",
+    });
+    saveFinanceReportPeriodPrefs(state.financeReportFilters);
+    syncFinanceReportFilterInputs();
+    return state.financeReportFilters;
+  }
+
+  function financeReportQuery() {
+    const filters = ensureFinanceReportFilters();
+    return {
+      from: filters.from,
+      to: filters.to,
+      fundId: filters.fundId || "",
+      status: filters.status || "FINALIZED",
+    };
+  }
+
+  function financePackSourceLabel(row = {}) {
+    const source = String(row.paymentSource || row.source || "Giving").replace(/[_-]+/g, " ").trim();
+    const provider = String(row.source || "").replace(/[_-]+/g, " ").trim();
+    const label = source || provider || "Giving";
+    return label.replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+
+  function financePackRows(data, key) {
+    return Array.isArray(data?.[key]) ? data[key] : [];
+  }
+
+  function accountingWorkbookRows(data, key) {
+    return Array.isArray(data?.[key]) ? data[key] : [];
+  }
+
+  function setAccountingStatus(node, text, tone = "") {
+    if (!node) return;
+    node.hidden = !text;
+    node.textContent = text;
+    node.className = `finance-accounting-status${tone ? ` is-${tone}` : ""}`;
+  }
+
+  function financeReportPeriodTitle() {
+    const filters = ensureFinanceReportFilters();
+    if (filters.periodType === "MONTH") return formatMonthLabel(filters.from || isoTodayLocal());
+    if (filters.periodType === "QUARTER") return `Quarter ending ${formatDateOnly(filters.to)}`;
+    if (filters.periodType === "FINANCIAL_YEAR") return `Financial year ending ${formatDateOnly(filters.to)}`;
+    return `${formatDateOnly(filters.from)} to ${formatDateOnly(filters.to)}`;
+  }
+
+  function financeReportMetaText() {
+    const filters = financeReportQuery();
+    const fund = filters.fundId && Array.isArray(state.funds)
+      ? state.funds.find((row) => String(row.id) === String(filters.fundId) || String(row.code) === String(filters.fundId))
+      : null;
+    const fundText = fund ? fund.name || fund.code || "Selected fund" : "All funds";
+    const statusText = filters.status === "FINALIZED" ? "Paid and confirmed" : labelizeToken(filters.status || "All statuses", "All statuses");
+    return `${formatDateOnly(filters.from)} to ${formatDateOnly(filters.to)} · ${fundText} · ${statusText}`;
+  }
+
+  function financeReportMoneyOrDash(value, { hideZero = false } = {}) {
+    const amount = Number(value || 0);
+    if (hideZero && Math.abs(amount) < 0.005) return "—";
+    return formatMoney(amount);
+  }
+
+  function financeReportOptionalMoney(source, key) {
+    return hasPresentValue(source, key) ? formatMoney(source[key]) : "—";
+  }
+
+  function financeReportCashbookUnclearedCount(workbook = state.accountingWorkbook || {}) {
+    return accountingWorkbookRows(workbook, "cashbookRows").filter((row) => !row?.cleared).length;
+  }
+
+  function financeReportFundBalanceTotal(workbook = state.accountingWorkbook || {}) {
+    return accountingWorkbookRows(workbook, "fundBalances").reduce((sum, row) => sum + Number(row?.closing || 0), 0);
+  }
+
+  function financeReportCallout() {
+    const workbook = state.accountingWorkbook || {};
+    const summary = workbook.summary || {};
+    const difference = Number(summary.ledgerBalanceDifference || 0);
+    const hasLedgerSummary =
+      Object.prototype.hasOwnProperty.call(summary, "ledgerBalanced") ||
+      Object.prototype.hasOwnProperty.call(summary, "ledgerBalanceDifference");
+    const ledgerUnbalanced = hasLedgerSummary && (summary.ledgerBalanced === false || Math.abs(difference) >= 0.01);
+    const suspense = Number(summary.suspenseTotal || 0);
+    const hasStatement = summary.bankVariance !== null && typeof summary.bankVariance !== "undefined";
+    const variance = Number(summary.bankVariance || 0);
+    if (suspense) return { tone: "warn", text: `${formatMoney(Math.abs(suspense))} is sitting in suspense.`, action: "Open trial balance", schedule: "07" };
+    if (ledgerUnbalanced) return { tone: "warn", text: `The ledger is out by ${formatMoney(Math.abs(difference))}.`, action: "Open trial balance", schedule: "07" };
+    if (hasStatement && Math.abs(variance) >= 0.01) {
+      return { tone: "warn", text: `Bank shows ${formatMoney(Math.abs(variance))} ${variance < 0 ? "less" : "more"} than the books.`, action: "Open bank reconciliation", schedule: "09" };
+    }
+    if (!hasStatement) return { tone: "muted", text: "No bank statement imported for this period.", action: "Open bank reconciliation", schedule: "09" };
+    return { tone: "ok", text: "Books match the bank.", action: "", schedule: "" };
+  }
+
+  function financeReportScheduleFigure(id) {
+    const pack = state.financePack || {};
+    const workbook = state.accountingWorkbook || {};
+    const packSummary = pack.summary || {};
+    const workbookSummary = workbook.summary || {};
+    if (id === "01") return { text: financeReportMoneyOrDash(packSummary.netToChurch), tone: "" };
+    if (id === "02") {
+      const count = financePackRows(pack, "byFund").length;
+      return { text: count ? `${formatCount(count)} ${count === 1 ? "fund" : "funds"}` : "Nothing this period", tone: count ? "" : "muted" };
+    }
+    if (id === "03") {
+      const count = financePackRows(pack, "bySource").length;
+      return { text: count ? `${formatCount(count)} ${count === 1 ? "method" : "methods"}` : "Nothing this period", tone: count ? "" : "muted" };
+    }
+    if (id === "04") {
+      const outstanding = Number(packSummary.formOutstanding || 0);
+      return { text: outstanding ? financeReportMoneyOrDash(outstanding) : "No outstanding", tone: outstanding ? "" : "muted" };
+    }
+    if (id === "05") {
+      const expenses = Number(packSummary.expenseTotal || 0);
+      return { text: expenses ? financeReportMoneyOrDash(expenses) : "No approved expenses", tone: expenses ? "" : "muted" };
+    }
+    if (id === "06") {
+      const uncleared = financeReportCashbookUnclearedCount(workbook);
+      return { text: uncleared ? `${formatCount(uncleared)} uncleared` : "Clear", tone: uncleared ? "warn" : "" };
+    }
+    if (id === "07") {
+      const suspense = Number(workbookSummary.suspenseTotal || 0);
+      const difference = Number(workbookSummary.ledgerBalanceDifference || 0);
+      if (suspense) return { text: `${formatMoney(Math.abs(suspense))} to review`, tone: "warn" };
+      if (Math.abs(difference) >= 0.01) return { text: `${formatMoney(Math.abs(difference))} difference`, tone: "warn" };
+      return { text: "Balanced", tone: "" };
+    }
+    if (id === "08") {
+      const held = financeReportFundBalanceTotal(workbook);
+      return { text: held ? financeReportMoneyOrDash(held) : "No restricted funds", tone: held ? "" : "muted" };
+    }
+    if (id === "09") {
+      if (workbookSummary.bankVariance === null || typeof workbookSummary.bankVariance === "undefined") return { text: "No statement", tone: "muted" };
+      const variance = Number(workbookSummary.bankVariance || 0);
+      return { text: Math.abs(variance) >= 0.01 ? formatMoney(variance) : "Clear", tone: Math.abs(variance) >= 0.01 ? "warn" : "" };
+    }
+    return { text: "Not ready", tone: "muted" };
+  }
+
+  function financeReportSchedules() {
+    return [
+      { id: "01", group: "board", title: "Giving summary", detail: "Gross giving, fees, net to church, and surplus.", figure: financeReportScheduleFigure("01") },
+      { id: "02", group: "board", title: "Giving by fund", detail: "Fund totals for board review.", figure: financeReportScheduleFigure("02") },
+      { id: "03", group: "board", title: "Giving by method", detail: "Provider and source totals.", figure: financeReportScheduleFigure("03") },
+      { id: "04", group: "board", title: "Projects & form payments", detail: "Project giving plus form and event balances.", figure: financeReportScheduleFigure("04") },
+      { id: "05", group: "board", title: "Expenses by category", detail: "Approved expenses grouped by category.", figure: financeReportScheduleFigure("05") },
+      { id: "06", group: "accountant", title: "Cashbook", detail: "Money in, money out, and running book balance.", figure: financeReportScheduleFigure("06") },
+      { id: "07", group: "accountant", title: "Trial balance & ledger", detail: "Account movement and double-entry lines.", figure: financeReportScheduleFigure("07") },
+      { id: "08", group: "accountant", title: "Fund balances", detail: "Restricted fund opening, movement, and closing balances.", figure: financeReportScheduleFigure("08") },
+      { id: "09", group: "accountant", title: "Bank reconciliation", detail: "Imported statement match status.", figure: financeReportScheduleFigure("09") },
+    ];
+  }
+
+  const FINANCE_REPORT_SCHEDULE_TARGETS = {
+    "01": { blocks: ["classic-report-giving-summary"], details: [] },
+    "02": { blocks: ["classic-report-pack-grid"], details: ["classic-report-funds"] },
+    "03": { blocks: ["classic-report-pack-grid"], details: ["classic-report-methods"] },
+    "04": { blocks: ["classic-report-pack-grid"], details: ["classic-report-projects", "classic-report-forms"] },
+    "05": { blocks: ["classic-report-pack-grid"], details: ["classic-report-expenses"] },
+    "06": { blocks: ["classic-report-working-papers"], details: ["classic-report-cashbook"] },
+    "07": { blocks: ["classic-report-working-papers"], details: ["classic-report-trial-balance", "classic-report-ledger"] },
+    "08": { blocks: ["classic-report-working-papers"], details: ["classic-report-fund-balances"] },
+    "09": { blocks: ["classic-report-working-papers"], details: ["classic-report-reconciliation"] },
+  };
+
+  const FINANCE_REPORT_SCHEDULE_BLOCK_IDS = Array.from(
+    new Set(Object.values(FINANCE_REPORT_SCHEDULE_TARGETS).flatMap((target) => target.blocks))
+  );
+
+  const FINANCE_REPORT_SCHEDULE_DETAIL_IDS = Array.from(
+    new Set(Object.values(FINANCE_REPORT_SCHEDULE_TARGETS).flatMap((target) => target.details))
+  );
+
+  function financeReportCurrentSchedule() {
+    const id = state.financeReportView && state.financeReportView !== "cover" ? String(state.financeReportView) : "";
+    return financeReportSchedules().find((schedule) => schedule.id === id) || null;
+  }
+
+  function createFinanceReportLine(schedule) {
+    const button = document.createElement("button");
+    button.className = "finance-report-line";
+    button.type = "button";
+    button.dataset.financeReportSchedule = schedule.id;
+    const num = document.createElement("span");
+    num.className = "finance-report-line__num";
+    num.textContent = schedule.id;
+    const title = document.createElement("span");
+    title.className = "finance-report-line__title";
+    title.textContent = schedule.title;
+    const dots = document.createElement("span");
+    dots.className = "finance-report-line__dots";
+    const figure = document.createElement("span");
+    figure.className = `finance-report-line__figure${schedule.figure?.tone ? ` is-${schedule.figure.tone}` : ""}`;
+    figure.textContent = schedule.figure?.text || "Not ready";
+    button.append(num, title, dots, figure);
+    return button;
+  }
+
+  function appendFinanceReportContentsGroup(parent, title, rows) {
+    const group = document.createElement("section");
+    group.className = "finance-report-contents__group";
+    const heading = document.createElement("h4");
+    heading.textContent = title;
+    group.appendChild(heading);
+    rows.forEach((schedule) => group.appendChild(createFinanceReportLine(schedule)));
+    parent.appendChild(group);
+  }
+
+  function createFinanceReportStoryLine(label, value, danger = false) {
+    const row = document.createElement("div");
+    row.className = "finance-report-story__line";
+    const labelNode = document.createElement("span");
+    labelNode.textContent = label;
+    const valueNode = document.createElement("strong");
+    valueNode.textContent = value;
+    if (danger) valueNode.classList.add("danger-text");
+    row.append(labelNode, valueNode);
+    return row;
+  }
+
+  function renderFinanceReportCalloutNode() {
+    const callout = financeReportCallout();
+    const node = document.createElement("article");
+    node.className = `finance-report-callout is-${callout.tone || "muted"}`;
+    const label = document.createElement("span");
+    label.textContent = callout.tone === "ok" ? "All clear" : callout.tone === "warn" ? "Needs attention" : "For review";
+    const text = document.createElement("p");
+    text.textContent = callout.text || "";
+    node.append(label, text);
+    if (callout.action && callout.schedule) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn ghost";
+      button.dataset.financeReportSchedule = callout.schedule;
+      button.textContent = callout.action;
+      node.appendChild(button);
+    }
+    return node;
+  }
+
+  function renderFinanceReportCover() {
+    if (!el.financeReportCover) return;
+    const pack = state.financePack || {};
+    const workbook = state.accountingWorkbook || {};
+    const packSummary = pack.summary || {};
+    const workbookSummary = workbook.summary || {};
+    const schedules = financeReportSchedules();
+    const cover = document.createDocumentFragment();
+    const left = document.createElement("section");
+    left.className = "finance-report-cover__story";
+    const eyebrow = document.createElement("p");
+    eyebrow.className = "finance-report-cover__eyebrow";
+    eyebrow.textContent = "Finance pack";
+    const title = document.createElement("h3");
+    title.className = "finance-report-cover__title";
+    title.textContent = financeReportPeriodTitle();
+    const meta = document.createElement("p");
+    meta.className = "finance-report-cover__meta";
+    meta.textContent = financeReportMetaText();
+    const story = document.createElement("div");
+    story.className = "finance-report-story";
+    const variance = Number(workbookSummary.bankVariance || 0);
+    story.append(
+      createFinanceReportStoryLine("Opened with", financeReportOptionalMoney(workbookSummary, "openingBalance")),
+      createFinanceReportStoryLine("Money in", financeReportMoneyOrDash(workbookSummary.moneyIn || packSummary.netToChurch || 0)),
+      createFinanceReportStoryLine("Money out", financeReportMoneyOrDash(workbookSummary.moneyOut || packSummary.expenseTotal || 0)),
+      createFinanceReportStoryLine("Closing books", financeReportOptionalMoney(workbookSummary, "closingBookBalance"), hasPresentValue(workbookSummary, "closingBookBalance") && Number(workbookSummary.closingBookBalance) < 0),
+      createFinanceReportStoryLine("Bank variance", workbookSummary.bankVariance == null ? "No statement" : formatMoney(variance), workbookSummary.bankVariance != null && Math.abs(variance) >= 0.01)
+    );
+    left.append(eyebrow, title, meta, story, renderFinanceReportCalloutNode());
+
+    const right = document.createElement("section");
+    right.className = "finance-report-contents";
+    const contentsTitle = document.createElement("h3");
+    contentsTitle.textContent = "Contents";
+    const contentsMeta = document.createElement("p");
+    contentsMeta.textContent = "Open one schedule at a time for board or accountant review.";
+    right.append(contentsTitle, contentsMeta);
+    appendFinanceReportContentsGroup(right, "Board schedules", schedules.filter((schedule) => schedule.group === "board"));
+    appendFinanceReportContentsGroup(right, "Accountant schedules", schedules.filter((schedule) => schedule.group === "accountant"));
+    cover.append(left, right);
+    el.financeReportCover.replaceChildren(cover);
+  }
+
+  function setFinanceReportSummaryItemVisible(node, visible) {
+    const item = node?.closest(".finance-annual-summary-item");
+    if (item) item.classList.toggle("hidden", !visible);
+  }
+
+  function hideFinanceReportZeroSummaryItems() {
+    const packSummary = state.financePack?.summary || {};
+    [
+      { node: el.financePackRefundTotal, keys: ["refundNetToChurch", "refundGiving"] },
+      { node: el.financePackExpenseTotal, keys: ["expenseTotal"] },
+      { node: el.financePackAssetTotal, keys: ["assetBookValue"] },
+      { node: el.financePackLiabilityTotal, keys: ["liabilityOutstanding"] },
+      { node: el.financePackOutstandingTotal, keys: ["formOutstanding"] },
+    ].forEach(({ node, keys }) => {
+      const hasNonZero = keys.some((key) => hasPresentValue(packSummary, key) && Math.abs(Number(packSummary[key] || 0)) >= 0.005);
+      setFinanceReportSummaryItemVisible(node, hasNonZero);
+    });
+  }
+
+  function renderFinanceReportScheduleHeader() {
+    if (!el.financeReportScheduleHeader) return;
+    const schedule = financeReportCurrentSchedule();
+    el.financeReportScheduleHeader.classList.toggle("hidden", !schedule);
+    if (!schedule) {
+      el.financeReportScheduleHeader.replaceChildren();
+      return;
+    }
+    const back = document.createElement("button");
+    back.className = "finance-report-back";
+    back.type = "button";
+    back.dataset.financeReportBack = "true";
+    back.textContent = "Back to report pack";
+    const titleWrap = document.createElement("div");
+    const title = document.createElement("h3");
+    title.textContent = `Schedule ${schedule.id} - ${schedule.title}`;
+    const meta = document.createElement("p");
+    meta.textContent = `${schedule.detail} ${financeReportMetaText()}`;
+    titleWrap.append(title, meta);
+    el.financeReportScheduleHeader.replaceChildren(back, titleWrap);
+  }
+
+  function renderFinanceReportScheduleVisibility() {
+    const schedule = financeReportCurrentSchedule();
+    const showingCover = !schedule;
+    if (el.financeReportCover) el.financeReportCover.classList.toggle("hidden", !showingCover);
+    renderFinanceReportScheduleHeader();
+    FINANCE_REPORT_SCHEDULE_BLOCK_IDS.forEach((id) => {
+      document.getElementById(id)?.classList.add("hidden");
+    });
+    FINANCE_REPORT_SCHEDULE_DETAIL_IDS.forEach((id) => {
+      const detail = document.getElementById(id);
+      if (!detail) return;
+      detail.classList.add("hidden");
+      if ("open" in detail) detail.open = false;
+    });
+    if (showingCover) {
+      syncFinanceReportDetailLabels();
+      return;
+    }
+    const target = FINANCE_REPORT_SCHEDULE_TARGETS[schedule.id] || { blocks: [], details: [] };
+    target.blocks.forEach((id) => document.getElementById(id)?.classList.remove("hidden"));
+    target.details.forEach((id) => {
+      const detail = document.getElementById(id);
+      if (!detail) return;
+      detail.classList.remove("hidden");
+      if ("open" in detail) detail.open = true;
+    });
+    hideFinanceReportZeroSummaryItems();
+    syncFinanceReportDetailLabels();
+  }
+
+  function setFinanceReportView(view) {
+    const schedule = financeReportSchedules().find((row) => row.id === String(view));
+    state.financeReportView = schedule ? schedule.id : "cover";
+    renderFinanceReportCover();
+    renderFinanceReportScheduleVisibility();
+  }
+
+  function renderAccountingWorkbookWarnings(workbook) {
+    const target = el.accountingWorkbookWarnings;
+    if (!target) return;
+    const internalPattern = /(export|source.*limit|row.*limit|refund ledger|fund balances|migration|retry)/i;
+    const rows = (Array.isArray(workbook?.warnings) ? workbook.warnings : [])
+      .map((warning) => String(warning || "").trim())
+      .filter((warning) => warning && !internalPattern.test(warning));
+    const uniqueRows = Array.from(new Set(rows));
+    target.classList.toggle("hidden", uniqueRows.length === 0);
+    if (!uniqueRows.length) {
+      target.replaceChildren();
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    uniqueRows.forEach((warning) => {
+      const item = document.createElement("span");
+      item.textContent = warning;
+      fragment.appendChild(item);
+    });
+    target.replaceChildren(fragment);
+  }
+
+  function renderFinancePackMoneyCell(value, dangerWhenNegative = false) {
+    const td = createTableCell(formatMoney(value || 0));
+    if (dangerWhenNegative && Number(value || 0) < 0) td.classList.add("danger-text");
+    return td;
+  }
+
+  function renderAccountingWorkbook(data) {
+    const workbook = data || { summary: {}, cashbookRows: [], trialBalance: [], fundBalances: [], ledgerEntries: [], reconciliation: [], warnings: [] };
+    state.accountingWorkbook = workbook;
+    if (workbook.filters) {
+      state.financeReportFilters = Object.assign({}, ensureFinanceReportFilters(), workbook.filters || {});
+      syncFinanceReportFilterInputs();
+    }
+    const summary = workbook.summary || {};
+    const warnings = Array.isArray(workbook.warnings) ? workbook.warnings.length : 0;
+    const variance = summary.bankVariance;
+    const hasStatement = variance !== null && variance !== undefined;
+    const varianceAmount = Number(variance || 0);
+    const ledgerDifference = Number(summary.ledgerBalanceDifference || 0);
+    const hasLedgerSummary =
+      Object.prototype.hasOwnProperty.call(summary, "ledgerBalanced") ||
+      Object.prototype.hasOwnProperty.call(summary, "ledgerBalanceDifference");
+    const ledgerBalanced = hasLedgerSummary && summary.ledgerBalanced !== false && Math.abs(ledgerDifference) < 0.01;
+    const suspense = Number(summary.suspenseTotal || 0);
+
+    if (el.accountingWorkbookMeta) {
+      const rowsLabel = `${formatCount(summary.ledgerRows || 0)} ledger lines · ${formatCount(summary.cashbookRows || 0)} cashbook entries`;
+      el.accountingWorkbookMeta.textContent = warnings ? `${rowsLabel} · ${formatCount(warnings)} warnings` : rowsLabel;
+    }
+    renderAccountingWorkbookWarnings(workbook);
+    if (el.accountingOpeningBalance) el.accountingOpeningBalance.textContent = formatOptionalMoneyField(summary, "openingBalance");
+    if (el.accountingMoneyIn) el.accountingMoneyIn.textContent = formatOptionalMoneyField(summary, "moneyIn");
+    if (el.accountingMoneyOut) el.accountingMoneyOut.textContent = formatOptionalMoneyField(summary, "moneyOut");
+    if (el.accountingClosingBalance) {
+      el.accountingClosingBalance.textContent = formatOptionalMoneyField(summary, "closingBookBalance");
+      el.accountingClosingBalance.classList.toggle(
+        "danger-text",
+        hasPresentValue(summary, "closingBookBalance") && Number(summary.closingBookBalance) < 0
+      );
+    }
+    if (el.accountingStatementBalance) {
+      el.accountingStatementBalance.textContent = hasStatement
+        ? `${formatMoney(summary.statementBalance || 0)}${summary.statementBalanceDate ? ` · ${formatDateOnly(summary.statementBalanceDate)}` : ""}`
+        : "No statement";
+    }
+    if (el.accountingVariance) {
+      el.accountingVariance.textContent = hasStatement ? formatMoney(varianceAmount) : "No statement";
+      el.accountingVariance.classList.toggle("danger-text", hasStatement && Math.abs(varianceAmount) >= 0.01);
+    }
+
+    setAccountingStatus(
+      el.accountingLedgerStatus,
+      !hasLedgerSummary ? "" : ledgerBalanced ? "" : `Entry difference ${formatMoney(ledgerDifference)}`,
+      ledgerBalanced ? "" : "bad"
+    );
+    setAccountingStatus(
+      el.accountingTrialStatus,
+      suspense ? `${formatMoney(Math.abs(suspense))} to review` : "",
+      suspense ? "warn" : ""
+    );
+    setAccountingStatus(
+      el.accountingCloseStatus,
+      summary.periodClosed ? "Period closed" : "",
+      summary.periodClosed ? "good" : ""
+    );
+
+    const cashbookRows = accountingWorkbookRows(workbook, "cashbookRows");
+    if (el.accountingCashbookBody) {
+      if (!cashbookRows.length) {
+        renderEmpty(el.accountingCashbookBody, 6, "No cashbook movement in this period.");
+      } else {
+        renderRowsWithFragment(el.accountingCashbookBody, cashbookRows.map((row) => {
+          const tr = document.createElement("tr");
+          const detail = [row.description || labelizeToken(row.sourceType, "Movement"), row.accountName || "", row.reference ? `Ref ${row.reference}` : "", row.fundName || ""].filter(Boolean).join(" · ");
+          tr.appendChild(createTableCell(formatDateOnly(row.entryDate)));
+          tr.appendChild(createTableCell(detail));
+          tr.appendChild(renderFinancePackMoneyCell(row.moneyIn || 0));
+          tr.appendChild(renderFinancePackMoneyCell(row.moneyOut || 0));
+          tr.appendChild(renderFinancePackMoneyCell(row.bookBalance || 0, true));
+          const statusTd = document.createElement("td");
+          statusTd.appendChild(createBadgeNode(row.cleared ? "paid" : "pending", row.cleared ? "Cleared" : "Uncleared"));
+          tr.appendChild(statusTd);
+          return tr;
+        }));
+      }
+    }
+
+    const trialRows = accountingWorkbookRows(workbook, "trialBalance");
+    if (el.accountingTrialBalanceBody) {
+      if (!trialRows.length) {
+        renderEmpty(el.accountingTrialBalanceBody, 5, "No ledger accounts in this period.");
+      } else {
+        renderRowsWithFragment(el.accountingTrialBalanceBody, trialRows.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(`${row.accountCode || ""} ${row.accountName || "Account"}`.trim()));
+          tr.appendChild(createTableCell(row.accountType || "-"));
+          tr.appendChild(renderFinancePackMoneyCell(row.debit || 0));
+          tr.appendChild(renderFinancePackMoneyCell(row.credit || 0));
+          tr.appendChild(renderFinancePackMoneyCell(row.balance || 0, true));
+          return tr;
+        }));
+      }
+    }
+
+    const fundRows = accountingWorkbookRows(workbook, "fundBalances");
+    if (el.accountingFundBalanceBody) {
+      if (!fundRows.length) {
+        renderEmpty(el.accountingFundBalanceBody, 5, "No restricted fund movement yet.");
+      } else {
+        renderRowsWithFragment(el.accountingFundBalanceBody, fundRows.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(row.fundName || row.fundCode || "Fund"));
+          tr.appendChild(renderFinancePackMoneyCell(row.opening || 0, true));
+          tr.appendChild(renderFinancePackMoneyCell(row.income || 0));
+          tr.appendChild(renderFinancePackMoneyCell(row.expenses || 0));
+          tr.appendChild(renderFinancePackMoneyCell(row.closing || 0, true));
+          return tr;
+        }));
+      }
+    }
+
+    const ledgerRows = accountingWorkbookRows(workbook, "ledgerEntries");
+    if (el.accountingLedgerBody) {
+      if (!ledgerRows.length) {
+        renderEmpty(el.accountingLedgerBody, 5, "No ledger lines in this period.");
+      } else {
+        renderRowsWithFragment(el.accountingLedgerBody, ledgerRows.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(formatDateOnly(row.entryDate)));
+          tr.appendChild(createTableCell(`${row.accountCode || ""} ${row.accountName || "Account"}`.trim()));
+          tr.appendChild(renderFinancePackMoneyCell(row.debit || 0));
+          tr.appendChild(renderFinancePackMoneyCell(row.credit || 0));
+          tr.appendChild(createTableCell(labelizeToken(row.sourceType, "Record")));
+          return tr;
+        }));
+      }
+    }
+
+    const reconcileRows = accountingWorkbookRows(workbook, "reconciliation");
+    if (el.accountingReconcileBody) {
+      if (!reconcileRows.length) {
+        renderEmpty(el.accountingReconcileBody, 4, "No imported statement rows for this period.");
+      } else {
+        renderRowsWithFragment(el.accountingReconcileBody, reconcileRows.map((row) => {
+          const tr = document.createElement("tr");
+          const statusTd = document.createElement("td");
+          statusTd.appendChild(createBadgeNode(statusBadgeClass(row.status), labelizeToken(row.status, "Status")));
+          tr.appendChild(statusTd);
+          tr.appendChild(createTableCell(formatCount(row.count || 0)));
+          tr.appendChild(renderFinancePackMoneyCell(row.moneyIn || 0));
+          tr.appendChild(renderFinancePackMoneyCell(row.moneyOut || 0));
+          return tr;
+        }));
+      }
+    }
+    renderFinanceReportCover();
+    renderFinanceReportScheduleVisibility();
+  }
+
+  function renderFinancePack(data) {
+    const pack = data || { summary: {}, byFund: [], bySource: [], projects: [], forms: [], expensesByCategory: [], assets: [], liabilities: [], recentRows: [] };
+    state.financePack = pack;
+    if (pack.filters) {
+      state.financeReportFilters = Object.assign({}, ensureFinanceReportFilters(), pack.filters || {});
+      syncFinanceReportFilterInputs();
+    }
+    const summary = pack.summary || {};
+    const fees = formatOptionalMoneySum(summary, ["platformFees", "providerFees"]);
+    if (el.financePackMeta) {
+      const warnings = Array.isArray(pack.warnings) && pack.warnings.length ? ` · ${pack.warnings.length} warning(s)` : "";
+      const refunds = Number(summary.refundCount || 0) ? ` · ${formatCount(summary.refundCount || 0)} refund(s)` : "";
+      el.financePackMeta.textContent = `${summary.transactionCount || 0} gifts · ${summary.uniqueGivers || 0} giver(s)${refunds}${warnings}`;
+    }
+    if (el.financePackGrossTotal) el.financePackGrossTotal.textContent = formatOptionalMoneyField(summary, "grossGiving");
+    if (el.financePackNetTotal) el.financePackNetTotal.textContent = formatOptionalMoneyField(summary, "netToChurch");
+    if (el.financePackRefundTotal) {
+      el.financePackRefundTotal.textContent = formatOptionalMoneyField(summary, ["refundNetToChurch", "refundGiving"]);
+      el.financePackRefundTotal.classList.toggle("danger-text", Number(summary.refundNetToChurch || summary.refundGiving || 0) > 0);
+    }
+    if (el.financePackFeesTotal) el.financePackFeesTotal.textContent = fees;
+    if (el.financePackExpenseTotal) el.financePackExpenseTotal.textContent = formatOptionalMoneyField(summary, "expenseTotal");
+    if (el.financePackAssetTotal) el.financePackAssetTotal.textContent = formatOptionalMoneyField(summary, "assetBookValue");
+    if (el.financePackLiabilityTotal) el.financePackLiabilityTotal.textContent = formatOptionalMoneyField(summary, "liabilityOutstanding");
+    if (el.financePackSurplusTotal) {
+      el.financePackSurplusTotal.textContent = formatOptionalMoneyField(summary, "surplus");
+      el.financePackSurplusTotal.classList.toggle("danger-text", hasPresentValue(summary, "surplus") && Number(summary.surplus) < 0);
+    }
+    if (el.financePackOutstandingTotal) el.financePackOutstandingTotal.textContent = formatOptionalMoneyField(summary, "formOutstanding");
+    hideFinanceReportZeroSummaryItems();
+
+    const fundRows = financePackRows(pack, "byFund");
+    if (el.financePackFundBody) {
+      if (!fundRows.length) {
+        renderEmpty(el.financePackFundBody, 5, "No fund giving in this report period.");
+      } else {
+        renderRowsWithFragment(el.financePackFundBody, fundRows.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(row.fundName || row.fundCode || "Fund"));
+          tr.appendChild(renderFinancePackMoneyCell(row.gross));
+          tr.appendChild(renderFinancePackMoneyCell(row.fees));
+          tr.appendChild(renderFinancePackMoneyCell(row.net));
+          tr.appendChild(createTableCell(formatCount(row.count || 0)));
+          return tr;
+        }));
+      }
+    }
+
+    const sourceRows = financePackRows(pack, "bySource");
+    if (el.financePackSourceBody) {
+      if (!sourceRows.length) {
+        renderEmpty(el.financePackSourceBody, 5, "No payment methods in this report period.");
+      } else {
+        renderRowsWithFragment(el.financePackSourceBody, sourceRows.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(financePackSourceLabel(row)));
+          tr.appendChild(renderFinancePackMoneyCell(row.gross));
+          tr.appendChild(renderFinancePackMoneyCell(row.fees));
+          tr.appendChild(renderFinancePackMoneyCell(row.net));
+          tr.appendChild(createTableCell(formatCount(row.count || 0)));
+          return tr;
+        }));
+      }
+    }
+
+    const projectRows = financePackRows(pack, "projects");
+    if (el.financePackProjectBody) {
+      if (!projectRows.length) {
+        renderEmpty(el.financePackProjectBody, 5, "No project giving in this report period.");
+      } else {
+        renderRowsWithFragment(el.financePackProjectBody, projectRows.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(row.title || "Project"));
+          tr.appendChild(renderFinancePackMoneyCell(row.gross));
+          tr.appendChild(createTableCell(row.targetAmount == null ? "-" : formatMoney(row.targetAmount)));
+          tr.appendChild(createTableCell(row.remaining == null ? "-" : formatMoney(row.remaining)));
+          tr.appendChild(createTableCell(formatCount(row.count || 0)));
+          return tr;
+        }));
+      }
+    }
+
+    const formRows = financePackRows(pack, "forms");
+    if (el.financePackFormBody) {
+      if (!formRows.length) {
+        renderEmpty(el.financePackFormBody, 5, "No form payments in this report period.");
+      } else {
+        renderRowsWithFragment(el.financePackFormBody, formRows.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(row.title || "Form"));
+          tr.appendChild(renderFinancePackMoneyCell(row.amountDue));
+          tr.appendChild(renderFinancePackMoneyCell(row.paidAmount));
+          tr.appendChild(renderFinancePackMoneyCell(row.outstanding));
+          tr.appendChild(createTableCell(formatCount(row.submissions || 0)));
+          return tr;
+        }));
+      }
+    }
+
+    const expenseRows = financePackRows(pack, "expensesByCategory");
+    if (el.financePackExpenseBody) {
+      if (!expenseRows.length) {
+        renderEmpty(el.financePackExpenseBody, 3, "No approved expenses in this report period.");
+      } else {
+        renderRowsWithFragment(el.financePackExpenseBody, expenseRows.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(row.category || "Uncategorised"));
+          tr.appendChild(renderFinancePackMoneyCell(row.amount));
+          tr.appendChild(createTableCell(formatCount(row.count || 0)));
+          return tr;
+        }));
+      }
+    }
+
+    const recentRows = financePackRows(pack, "recentRows");
+    if (el.financePackRecentBody) {
+      if (!recentRows.length) {
+        renderEmpty(el.financePackRecentBody, 6, "No matching giving rows.");
+      } else {
+        renderRowsWithFragment(el.financePackRecentBody, recentRows.map((row) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(row.reference || "-"));
+          tr.appendChild(createTableCell(row.payerName || "Anonymous donor"));
+          tr.appendChild(createTableCell(row.fundName || "-"));
+          tr.appendChild(renderFinancePackMoneyCell(row.amountGross || row.amount));
+          tr.appendChild(renderFinancePackMoneyCell(row.churchNetAmount || row.amount));
+          const statusTd = document.createElement("td");
+          statusTd.appendChild(createBadgeNode(statusBadgeClass(row.status), row.status || "-"));
+          tr.appendChild(statusTd);
+          return tr;
+        }));
+      }
+    }
+    renderFinanceReportCover();
+    renderFinanceReportScheduleVisibility();
+  }
+
+  function syncFinanceReportDetailLabels(root = document) {
+    root.querySelectorAll(".finance-report-detail").forEach((detail) => {
+      const label = detail.querySelector("summary b");
+      if (label) label.textContent = detail.open ? "Close" : "Open";
+    });
+  }
+
+  function openFinanceReportDetail(targetId) {
+    const detail = targetId ? document.getElementById(targetId) : null;
+    if (!detail) return;
+    if ("open" in detail) detail.open = true;
+    syncFinanceReportDetailLabels(detail);
+    detail.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function loadFinancePack() {
+    syncFinanceReportFilterInputs();
+    renderSkeletonRows(el.financePackFundBody, 3, 5);
+    renderSkeletonRows(el.financePackSourceBody, 3, 5);
+    renderSkeletonRows(el.financePackProjectBody, 3, 5);
+    renderSkeletonRows(el.financePackFormBody, 3, 5);
+    renderSkeletonRows(el.financePackExpenseBody, 3, 3);
+    renderSkeletonRows(el.financePackRecentBody, 4, 6);
+    const data = await safeWorkspaceRequest(
+      () => apiRequest("/api/admin/reports/finance-pack" + buildQuery(financeReportQuery())),
+      { summary: {}, byFund: [], bySource: [], byStatus: [], projects: [], forms: [], expensesByCategory: [], assets: [], liabilities: [], recentRows: [], warnings: ["Finance pack unavailable."] }
+    );
+    renderFinancePack(data);
+    return data;
+  }
+
+  async function loadAccountingWorkbook() {
+    syncFinanceReportFilterInputs();
+    renderSkeletonRows(el.accountingCashbookBody, 4, 6);
+    renderSkeletonRows(el.accountingTrialBalanceBody, 4, 5);
+    renderSkeletonRows(el.accountingFundBalanceBody, 4, 5);
+    renderSkeletonRows(el.accountingLedgerBody, 5, 5);
+    renderSkeletonRows(el.accountingReconcileBody, 4, 4);
+    const data = await safeWorkspaceRequest(
+      () => apiRequest("/api/admin/reports/accounting-workbook" + buildQuery(financeReportQuery())),
+      { summary: {}, cashbookRows: [], trialBalance: [], fundBalances: [], ledgerEntries: [], reconciliation: [], warnings: ["Accounting workbook unavailable."] }
+    );
+    renderAccountingWorkbook(data);
+    return data;
+  }
+
+  async function downloadAccountingWorkbookCsv() {
+    readFinanceReportFiltersFromInputs();
+    const filters = financeReportQuery();
+    const query = Object.assign({}, filters, { format: "csv", limit: "50000" });
+    const from = filters.from || "from";
+    const to = filters.to || "to";
+    await downloadAuthenticatedTextFile("/api/admin/reports/accounting-workbook" + buildQuery(query), {
+      accept: "text/csv",
+      fallbackFilename: `accounting-workbook-${from}-to-${to}.csv`,
+    });
+    toast("Accounting workbook export started.", "success");
+  }
+
+  function financePackCsvEscape(value) {
+    const raw = value == null ? "" : String(value);
+    const text = typeof value === "string" && /^[\s]*[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }
+
+  function openGeneratedPrintWindow(html, blockedMessage) {
+    const popup = window.open("about:blank", "_blank");
+    if (!popup) {
+      toast(blockedMessage || "Allow popups to print this report.", "error");
+      return false;
+    }
+    try {
+      popup.document.open();
+      popup.document.write(html);
+      popup.document.close();
+      popup.opener = null;
+      return true;
+    } catch (err) {
+      try {
+        popup.close();
+      } catch (_closeErr) {
+        // Nothing useful to do if the browser already detached the window.
+      }
+      toast("Could not prepare the printable report. Please allow popups and try again.", "error");
+      return false;
+    }
+  }
+
+  function downloadFinancePackCsv() {
+    const pack = state.financePack || {};
+    const lines = [];
+    const addSection = (title, headers, rows, mapper) => {
+      lines.push([title].map(financePackCsvEscape).join(","));
+      lines.push(headers.map(financePackCsvEscape).join(","));
+      rows.forEach((row) => lines.push(mapper(row).map(financePackCsvEscape).join(",")));
+      lines.push("");
+    };
+    const summary = pack.summary || {};
+    addSection("Summary", ["Metric", "Value"], [
+      ["Gross giving", summary.grossGiving || 0],
+      ["Net to church", summary.netToChurch || 0],
+      ["Giving refunds", summary.refundNetToChurch || summary.refundGiving || 0],
+      ["Net to church after refunds", summary.netToChurchAfterRefunds ?? Number(summary.netToChurch || 0) - Number(summary.refundNetToChurch || 0)],
+      ["Fees", Number(summary.platformFees || 0) + Number(summary.providerFees || 0)],
+      ["Expenses", summary.expenseTotal || 0],
+      ["Active asset value", summary.assetBookValue || 0],
+      ["Liability outstanding", summary.liabilityOutstanding || 0],
+      ["Surplus / deficit", summary.surplus || 0],
+      ["Forms outstanding", summary.formOutstanding || 0],
+    ], (row) => row);
+    addSection("Funds", ["Fund", "Gross", "Fees", "Net", "Count"], financePackRows(pack, "byFund"), (row) => [row.fundName || row.fundCode || "Fund", row.gross, row.fees, row.net, row.count]);
+    addSection("Methods", ["Source", "Gross", "Fees", "Net", "Count"], financePackRows(pack, "bySource"), (row) => [financePackSourceLabel(row), row.gross, row.fees, row.net, row.count]);
+    addSection("Projects", ["Project", "Raised", "Target", "Remaining", "Count"], financePackRows(pack, "projects"), (row) => [row.title || "Project", row.gross, row.targetAmount ?? "", row.remaining ?? "", row.count]);
+    addSection("Forms", ["Form", "Due", "Paid", "Outstanding", "Submissions"], financePackRows(pack, "forms"), (row) => [row.title || "Form", row.amountDue, row.paidAmount, row.outstanding, row.submissions]);
+    addSection("Expenses", ["Category", "Amount", "Rows"], financePackRows(pack, "expensesByCategory"), (row) => [row.category || "Uncategorised", row.amount, row.count]);
+    addSection("Assets", ["Asset", "Category", "Quantity", "Unit value", "Book value", "Location", "Condition", "Status"], financePackRows(pack, "assets"), (row) => [row.name || "Asset", row.category || "", row.quantity || 0, row.unitCost || 0, row.bookValue || 0, row.location || "", row.condition || "", row.status || ""]);
+    addSection("Liabilities", ["Name", "Category", "Creditor", "Original", "Outstanding", "Due", "Type", "Status"], financePackRows(pack, "liabilities"), (row) => [row.name || "Liability", row.category || "", row.creditorName || "", row.originalAmount || 0, row.outstandingAmount || 0, row.dueDate || "", row.liabilityType || "", row.isOverdue ? "OVERDUE" : row.status || ""]);
+    addSection("Recent giving", ["Reference", "Giver", "Fund", "Gross", "Net", "Status"], financePackRows(pack, "recentRows"), (row) => [row.reference, row.payerName, row.fundName, row.amountGross || row.amount, row.churchNetAmount || row.amount, row.status]);
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `church-finance-pack-${isoTodayLocal()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast("Finance pack export downloaded.", "success");
+  }
+
+  function printFinancePack() {
+    const pack = state.financePack || {};
+    const summary = pack.summary || {};
+    const filters = ensureFinanceReportFilters();
+    const churchName = state.church?.name || state.profile?.churchName || "Church";
+    const tableHtml = (title, headers, rows, mapper) => `
+      <h2>${escapeHtml(title)}</h2>
+      <table>
+        <thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.length ? rows.map((row) => `<tr>${mapper(row).map((cell) => `<td>${escapeHtml(cell == null ? "" : String(cell))}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${headers.length}">No rows.</td></tr>`}</tbody>
+      </table>`;
+    const html = `<!doctype html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>${escapeHtml(churchName)} finance pack</title>
+          <style>
+            @page{margin:12mm;background:#fff}
+            *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+            html,body{margin:0;background:#fff!important;color:#111827!important;color-scheme:light}
+            body{font-family:Inter,Arial,sans-serif;padding:28px}
+            h1{margin:0;font-size:24px}
+            h2{margin:24px 0 8px;font-size:15px}
+            p{margin:6px 0 18px;color:#64748b}
+            .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+            .stat{border:1px solid #e5e7eb;border-radius:10px;padding:10px}
+            .stat span{display:block;color:#64748b;font-size:10px;text-transform:uppercase;font-weight:800}
+            .stat strong{display:block;margin-top:5px;font-size:17px}
+            table{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:11px}
+            th,td{border-bottom:1px solid #e5e7eb;padding:7px;text-align:left}
+            th{background:#f8fafc;color:#64748b;text-transform:uppercase;font-size:9px}
+            .no-print{margin-top:18px;border:1px solid #d1d5db;border-radius:999px;background:#fff;color:#111827;padding:9px 14px;font-weight:800}
+            @media print{body{padding:0}.no-print{display:none!important}}
+          </style>
+        </head>
+        <body>
+          <h1>${escapeHtml(churchName)} finance pack</h1>
+          <p>${escapeHtml(filters.from)} to ${escapeHtml(filters.to)} · ${escapeHtml(filters.status || "FINALIZED")}</p>
+          <div class="stats">
+            <div class="stat"><span>Gross giving</span><strong>${escapeHtml(formatMoney(summary.grossGiving || 0))}</strong></div>
+            <div class="stat"><span>Net to church</span><strong>${escapeHtml(formatMoney(summary.netToChurch || 0))}</strong></div>
+            <div class="stat"><span>Giving refunds</span><strong>${escapeHtml(formatMoney(summary.refundNetToChurch || summary.refundGiving || 0))}</strong></div>
+            <div class="stat"><span>Net after refunds</span><strong>${escapeHtml(formatMoney(summary.netToChurchAfterRefunds ?? Number(summary.netToChurch || 0) - Number(summary.refundNetToChurch || 0)))}</strong></div>
+            <div class="stat"><span>Fees</span><strong>${escapeHtml(formatMoney(Number(summary.platformFees || 0) + Number(summary.providerFees || 0)))}</strong></div>
+            <div class="stat"><span>Expenses</span><strong>${escapeHtml(formatMoney(summary.expenseTotal || 0))}</strong></div>
+            <div class="stat"><span>Active assets</span><strong>${escapeHtml(formatMoney(summary.assetBookValue || 0))}</strong></div>
+            <div class="stat"><span>Liabilities</span><strong>${escapeHtml(formatMoney(summary.liabilityOutstanding || 0))}</strong></div>
+            <div class="stat"><span>Surplus / deficit</span><strong>${escapeHtml(formatMoney(summary.surplus || 0))}</strong></div>
+            <div class="stat"><span>Forms outstanding</span><strong>${escapeHtml(formatMoney(summary.formOutstanding || 0))}</strong></div>
+          </div>
+          ${tableHtml("Funds", ["Fund", "Gross", "Fees", "Net", "Count"], financePackRows(pack, "byFund"), (row) => [row.fundName || row.fundCode || "Fund", formatMoney(row.gross), formatMoney(row.fees), formatMoney(row.net), formatCount(row.count || 0)])}
+          ${tableHtml("Projects", ["Project", "Raised", "Target", "Remaining", "Count"], financePackRows(pack, "projects"), (row) => [row.title || "Project", formatMoney(row.gross), row.targetAmount == null ? "-" : formatMoney(row.targetAmount), row.remaining == null ? "-" : formatMoney(row.remaining), formatCount(row.count || 0)])}
+          ${tableHtml("Forms and events", ["Form", "Due", "Paid", "Outstanding", "Submissions"], financePackRows(pack, "forms"), (row) => [row.title || "Form", formatMoney(row.amountDue), formatMoney(row.paidAmount), formatMoney(row.outstanding), formatCount(row.submissions || 0)])}
+          ${tableHtml("Expense categories", ["Category", "Amount", "Rows"], financePackRows(pack, "expensesByCategory"), (row) => [row.category || "Uncategorised", formatMoney(row.amount), formatCount(row.count || 0)])}
+          ${tableHtml("Church assets", ["Asset", "Category", "Qty", "Book value", "Location", "Condition"], financePackRows(pack, "assets"), (row) => [row.name || "Asset", row.category || "-", formatCount(row.quantity || 0), formatMoney(row.bookValue || 0), row.location || "-", labelizeToken(row.condition || "GOOD")])}
+          ${tableHtml("Church liabilities", ["Name", "Creditor", "Outstanding", "Due", "Type", "Status"], financePackRows(pack, "liabilities"), (row) => [row.name || "Liability", row.creditorName || "-", formatMoney(row.outstandingAmount || 0), row.dueDate ? formatDateOnly(row.dueDate) : "-", labelizeToken(row.liabilityType || "OTHER"), row.isOverdue ? "Overdue" : labelizeToken(row.status || "OPEN")])}
+          <button class="no-print" onclick="window.print()">Print</button>
+          <script>
+            window.addEventListener("load", function(){
+              window.setTimeout(function(){ window.focus(); window.print(); }, 350);
+            });
+          </script>
+        </body>
+      </html>`;
+    openGeneratedPrintWindow(html, "Allow popups to print the finance pack.");
+  }
+
+  function statementAmountCell(value) {
+    return value == null ? "-" : formatMoney(Number(value || 0));
+  }
+
+  function accountingTrialRows(workbook) {
+    return accountingWorkbookRows(workbook, "trialBalance");
+  }
+
+  function accountingTrialBalanceAmount(row) {
+    return Number(row?.balance || 0);
+  }
+
+  function accountingTrialExact(workbook, accountCode) {
+    return accountingTrialRows(workbook)
+      .filter((row) => String(row?.accountCode || "") === String(accountCode || ""))
+      .reduce((sum, row) => sum + accountingTrialBalanceAmount(row), 0);
+  }
+
+  function accountingDebitMovement(workbook, accountCode) {
+    return Math.max(0, accountingTrialExact(workbook, accountCode));
+  }
+
+  function accountingCreditMovement(workbook, accountCode) {
+    return Math.max(0, -accountingTrialExact(workbook, accountCode));
+  }
+
+  function sumStatementRows(rows) {
+    return (Array.isArray(rows) ? rows : []).reduce((sum, row) => sum + Number(row?.amount || 0), 0);
+  }
+
+  function buildFinancialStatementData(pack, workbook) {
+    pack = pack || {};
+    workbook = workbook || {};
+    const packSummary = pack.summary || {};
+    const accountingSummary = workbook.summary || {};
+    const feesFallback = Number(packSummary.platformFees || 0) + Number(packSummary.providerFees || 0);
+    const givingIncome = accountingCreditMovement(workbook, "4000") || Number(packSummary.grossGiving || 0);
+    const otherIncome = accountingCreditMovement(workbook, "4100");
+    const refundReversals = accountingDebitMovement(workbook, "4200");
+    const churchExpenses = accountingDebitMovement(workbook, "5000") || Number(packSummary.expenseTotal || 0);
+    const providerFees = accountingDebitMovement(workbook, "6100") || feesFallback;
+    const totalIncome = givingIncome + otherIncome;
+    const totalExpenditure = refundReversals + providerFees + churchExpenses;
+    const surplus = totalIncome - totalExpenditure;
+    const bankBook = Number(accountingSummary.closingBookBalance || 0);
+    const bankAsset = Math.max(0, bankBook);
+    const bankOverdraft = Math.max(0, -bankBook);
+    const clearing = accountingTrialExact(workbook, "1100");
+    const clearingAsset = Math.max(0, clearing);
+    const clearingLiability = Math.max(0, -clearing);
+    const liabilityRows = accountingTrialRows(workbook)
+      .filter((row) => /^2/.test(String(row?.accountCode || "")) || /liability/i.test(String(row?.accountType || "")))
+      .map((row) => ({
+        label: [row?.accountCode, row?.accountName || "Liability"].filter(Boolean).join(" "),
+        amount: Math.max(0, -accountingTrialBalanceAmount(row)),
+      }))
+      .filter((row) => row.amount > 0);
+    const registeredLiabilityRows = financePackRows(pack, "liabilities")
+      .map((row) => ({
+        label: [row.category, row.name || "Registered liability", row.creditorName ? `(${row.creditorName})` : ""].filter(Boolean).join(" "),
+        amount: Number(row.outstandingAmount || 0),
+      }))
+      .filter((row) => row.amount > 0);
+    if (bankOverdraft > 0) liabilityRows.unshift({ label: "Bank overdraft / negative bank book balance", amount: bankOverdraft });
+    if (clearingLiability > 0) liabilityRows.unshift({ label: "Paystack clearing payable / negative clearing", amount: clearingLiability });
+    const statementLiabilityRows = registeredLiabilityRows.concat(liabilityRows);
+    const assetRows = [
+      { label: "Church bank account - book balance", amount: bankAsset },
+      { label: "Paystack clearing - funds awaiting payout", amount: clearingAsset },
+    ].concat(
+      financePackRows(pack, "assets").map((row) => ({
+        label: [row.category, row.name || "Church asset", row.location ? `(${row.location})` : ""].filter(Boolean).join(" "),
+        amount: Number(row.bookValue || 0),
+      }))
+    );
+    const totalAssets = sumStatementRows(assetRows);
+    const totalLiabilities = sumStatementRows(statementLiabilityRows);
+    const netAssets = totalAssets - totalLiabilities;
+    const fundRows = accountingWorkbookRows(workbook, "fundBalances").map((row) => ({
+      label: row?.fundName || row?.fundCode || "Fund",
+      amount: Number(row?.closing || 0),
+    }));
+    const restrictedFunds = sumStatementRows(fundRows);
+    const generalReserve = netAssets - restrictedFunds;
+    if (Math.abs(generalReserve) >= 0.01 || !fundRows.length) {
+      fundRows.push({ label: "General reserve / unrestricted net assets", amount: generalReserve });
+    }
+    return {
+      incomeRows: [
+        { label: "Giving income", amount: givingIncome },
+        { label: "Other income", amount: otherIncome },
+        { label: "Total income", amount: totalIncome },
+        { label: "Giving refunds and reversals", amount: refundReversals },
+        { label: "Payment provider fees", amount: providerFees },
+        { label: "Church expenses", amount: churchExpenses },
+        { label: "Total expenditure", amount: totalExpenditure },
+        { label: "Surplus / deficit for the period", amount: surplus },
+      ],
+      assetRows: assetRows.concat([{ label: "Total assets", amount: totalAssets }]),
+      liabilityRows: (statementLiabilityRows.length ? statementLiabilityRows : [{ label: "Captured liabilities", amount: 0 }]).concat([{ label: "Total liabilities", amount: totalLiabilities }]),
+      netAssetRows: [
+        { label: "Total assets", amount: totalAssets },
+        { label: "Less total liabilities", amount: totalLiabilities },
+        { label: "Net assets", amount: netAssets },
+      ],
+      fundRows: fundRows.concat([{ label: "Total fund balances / net assets", amount: netAssets }]),
+      cashRows: [
+        { label: "Opening bank book balance", amount: Number(accountingSummary.openingBalance || 0) },
+        { label: "Money in", amount: Number(accountingSummary.moneyIn || 0) },
+        { label: "Money out", amount: Number(accountingSummary.moneyOut || 0) },
+        { label: "Closing bank book balance", amount: bankBook },
+        { label: "Latest imported statement balance", amount: accountingSummary.statementBalance == null ? null : Number(accountingSummary.statementBalance || 0) },
+        { label: "Bank variance", amount: accountingSummary.bankVariance == null ? null : Number(accountingSummary.bankVariance || 0) },
+      ],
+      totals: { surplus, totalAssets, totalLiabilities, netAssets },
+      notes: [
+        "Assets include bank book balance, positive Paystack clearing, and active items captured in the church asset register.",
+        "Liabilities include open items captured in the church liability register plus 2xxx liability accounts and negative bank or Paystack clearing balances.",
+        "Loans, unpaid bills, PAYE/UIF/VAT, staff accruals, deposits held, supplier balances, and other obligations should be captured in the liability register for a complete statement of financial position.",
+        "This pack is management accounts for church leadership and accountant review, not audited or statutory financial statements by itself.",
+      ],
+    };
+  }
+
+  function printFinancialStatements() {
+    const pack = state.financePack || null;
+    const workbook = state.accountingWorkbook || null;
+    if (!pack || !workbook) {
+      toast("Load reports first, then open financial statements.", "error");
+      return;
+    }
+    const filters = ensureFinanceReportFilters();
+    const churchName = state.church?.name || state.profile?.churchName || "Church";
+    const statements = buildFinancialStatementData(pack, workbook);
+    const tableHtml = (title, rows) => `
+      <h2>${escapeHtml(title)}</h2>
+      <table>
+        <thead><tr><th>Line</th><th>Amount</th></tr></thead>
+        <tbody>${rows.map((row) => `<tr><td>${escapeHtml(row.label || "-")}</td><td>${escapeHtml(statementAmountCell(row.amount))}</td></tr>`).join("")}</tbody>
+      </table>`;
+    const notesHtml = statements.notes.map((note) => `<li>${escapeHtml(note)}</li>`).join("");
+    const html = `<!doctype html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <title>${escapeHtml(churchName)} financial statements</title>
+          <style>
+            @page{margin:12mm;background:#fff}
+            *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+            html,body{margin:0;background:#fff!important;color:#111827!important;color-scheme:light}
+            body{font-family:Inter,Arial,sans-serif;padding:28px}
+            .eyebrow{margin:0 0 6px;color:#09a895;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+            h1{margin:0;font-size:25px}
+            h2{margin:24px 0 8px;font-size:15px}
+            p{margin:6px 0 18px;color:#64748b}
+            .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+            .stat{border:1px solid #e5e7eb;border-radius:10px;padding:10px}
+            .stat span{display:block;color:#64748b;font-size:10px;text-transform:uppercase;font-weight:800}
+            .stat strong{display:block;margin-top:5px;font-size:17px}
+            table{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:11px}
+            th,td{border-bottom:1px solid #e5e7eb;padding:7px;text-align:left}
+            th{background:#f8fafc;color:#64748b;text-transform:uppercase;font-size:9px}
+            td:last-child{text-align:right;font-weight:800}
+            ul{margin:8px 0 0 18px;padding:0;color:#475569;font-size:11px;line-height:1.55}
+            .no-print{margin-top:18px;border:1px solid #d1d5db;border-radius:999px;background:#fff;color:#111827;padding:9px 14px;font-weight:800}
+            @media print{body{padding:0}.no-print{display:none!important}}
+          </style>
+        </head>
+        <body>
+          <p class="eyebrow">Management financial statements</p>
+          <h1>${escapeHtml(churchName)}</h1>
+          <p>${escapeHtml(filters.from)} to ${escapeHtml(filters.to)} · ${escapeHtml(filters.status || "FINALIZED")}</p>
+          <div class="stats">
+            <div class="stat"><span>Surplus / deficit</span><strong>${escapeHtml(formatMoney(statements.totals.surplus))}</strong></div>
+            <div class="stat"><span>Total assets</span><strong>${escapeHtml(formatMoney(statements.totals.totalAssets))}</strong></div>
+            <div class="stat"><span>Total liabilities</span><strong>${escapeHtml(formatMoney(statements.totals.totalLiabilities))}</strong></div>
+            <div class="stat"><span>Net assets</span><strong>${escapeHtml(formatMoney(statements.totals.netAssets))}</strong></div>
+          </div>
+          ${tableHtml("Statement of income and expenditure", statements.incomeRows)}
+          ${tableHtml("Statement of financial position - assets", statements.assetRows)}
+          ${tableHtml("Statement of financial position - liabilities", statements.liabilityRows)}
+          ${tableHtml("Net assets", statements.netAssetRows)}
+          ${tableHtml("Fund movement and reserves", statements.fundRows)}
+          ${tableHtml("Cash flow / cashbook summary", statements.cashRows)}
+          <h2>Notes</h2>
+          <ul>${notesHtml}</ul>
+          <button class="no-print" onclick="window.print()">Print / Save PDF</button>
+          <script>
+            window.addEventListener("load", function(){
+              window.setTimeout(function(){ window.focus(); window.print(); }, 350);
+            });
+          </script>
+        </body>
+      </html>`;
+    openGeneratedPrintWindow(html, "Allow popups to open the financial statements.");
+  }
+
+  function financeAnnualUnavailableText(year, message = "") {
+    const raw = String(message || "");
+    if (/run migrations|retry|migration|internal|sql|database/i.test(raw)) {
+      return `The annual summary for ${year} isn't ready yet.`;
+    }
+    return raw || `The annual summary for ${year} isn't ready yet.`;
+  }
+
   function renderFinanceAnnualSummary(summaryData) {
     const rows = Array.isArray(summaryData?.months) ? summaryData.months : [];
-    const summary = summaryData?.summary || { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 };
+    const summary = summaryData?.summary || {};
     state.financeAnnualRows = rows;
     state.financeAnnualYear = summaryData?.year || new Date().getFullYear();
     state.financeAnnualSummary = summary;
@@ -8369,16 +10800,26 @@
 
     if (el.financeAnnualMeta) {
       if (summaryData?.unavailable) {
-        el.financeAnnualMeta.textContent = summaryData?.error || "Annual summary is unavailable.";
+        el.financeAnnualMeta.textContent = financeAnnualUnavailableText(state.financeAnnualYear, summaryData?.error);
       } else {
-        el.financeAnnualMeta.textContent = `${summaryData?.year || new Date().getFullYear()} · ${formatMoney(summary.income || 0)} net to church · ${formatMoney(summary.expenses || 0)} out`;
+        el.financeAnnualMeta.textContent = `${summaryData?.year || new Date().getFullYear()} · ${formatOptionalMoneyField(summary, "income")} net to church · ${formatOptionalMoneyField(summary, "expenses")} out`;
       }
     }
-    if (el.financeAnnualIncomeTotal) el.financeAnnualIncomeTotal.textContent = formatMoney(summary.income || 0);
-    if (el.financeAnnualExpenseTotal) el.financeAnnualExpenseTotal.textContent = formatMoney(summary.expenses || 0);
+    if (summaryData?.unavailable) {
+      el.financeAnnualSummaryGrid?.classList.add("hidden");
+      el.financeAnnualTableWrap?.classList.add("hidden");
+      if (el.financeAnnualBody) {
+        renderEmpty(el.financeAnnualBody, 4, financeAnnualUnavailableText(state.financeAnnualYear, summaryData?.error));
+      }
+      return;
+    }
+    el.financeAnnualSummaryGrid?.classList.toggle("hidden", rows.length === 0);
+    el.financeAnnualTableWrap?.classList.toggle("hidden", rows.length === 0);
+    if (el.financeAnnualIncomeTotal) el.financeAnnualIncomeTotal.textContent = formatOptionalMoneyField(summary, "income");
+    if (el.financeAnnualExpenseTotal) el.financeAnnualExpenseTotal.textContent = formatOptionalMoneyField(summary, "expenses");
     if (el.financeAnnualNetTotal) {
-      el.financeAnnualNetTotal.textContent = formatMoney(summary.net || 0);
-      el.financeAnnualNetTotal.classList.toggle("danger-text", Number(summary.net || 0) < 0);
+      el.financeAnnualNetTotal.textContent = formatOptionalMoneyField(summary, "net");
+      el.financeAnnualNetTotal.classList.toggle("danger-text", hasPresentValue(summary, "net") && Number(summary.net) < 0);
     }
     if (el.financeAnnualBestMonth) {
       const bestMonth = rows.reduce((best, row) => {
@@ -8394,11 +10835,7 @@
 
     if (el.financeAnnualBody) {
       if (!rows.length) {
-        renderEmpty(
-          el.financeAnnualBody,
-          4,
-          summaryData?.unavailable ? summaryData?.error || "Annual summary is unavailable." : "No annual summary yet."
-        );
+        renderEmpty(el.financeAnnualBody, 4, `No annual summary yet for ${state.financeAnnualYear}.`);
       } else {
         renderRowsWithFragment(
           el.financeAnnualBody,
@@ -8440,8 +10877,10 @@
           <meta charset="utf-8" />
           <title>${escapeHtml(churchName)} Annual Finance Report ${escapeHtml(year)}</title>
           <style>
-            @page { margin: 22mm; }
-            body { font-family: Arial, sans-serif; color: #0a0a0a; margin: 0; }
+            @page { margin: 22mm; background: #fff; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            html, body { background: #fff !important; color: #0a0a0a !important; color-scheme: light; margin: 0; }
+            body { font-family: Arial, sans-serif; padding: 0; }
             .brand { color: #0ba896; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
             h1 { margin: 8px 0 4px; font-size: 28px; }
             .meta { color: #666; margin: 0 0 24px; }
@@ -8455,6 +10894,8 @@
             td:not(:first-child), th:not(:first-child) { text-align: right; }
             .negative { color: #b91c1c; }
             .note { margin-top: 18px; color: #666; font-size: 12px; line-height: 1.45; }
+            .no-print { margin-top: 18px; border: 1px solid #d1d5db; border-radius: 999px; background: #fff; color: #111827; padding: 9px 14px; font-weight: 800; }
+            @media print { .no-print { display: none !important; } }
           </style>
         </head>
         <body>
@@ -8471,14 +10912,15 @@
             <tbody>${rowHtml}</tbody>
           </table>
           <p class="note">This report includes finalized net-to-church giving, other income, and approved expenses only. Pending, rejected, duplicate, and protected statement rows are excluded until reviewed.</p>
+          <button class="no-print" onclick="window.print()">Print</button>
+          <script>
+            window.addEventListener("load", function(){
+              window.setTimeout(function(){ window.focus(); window.print(); }, 350);
+            });
+          </script>
         </body>
       </html>`;
-
-    const reportWindow = window.open("", "_blank", "noopener,noreferrer");
-    if (!reportWindow) {
-      toast("Allow pop-ups to print the annual report.", "error");
-      return;
-    }
+    openGeneratedPrintWindow(html, "Allow pop-ups to print the annual report.");
   }
 
   function auditExpenseLabel(row) {
@@ -8641,6 +11083,26 @@
       { expenses: [], meta: { count: 0, returned: 0, limit: 250, offset: 0 } }
     );
     renderFinanceExpenses(data);
+    return data;
+  }
+
+  async function loadFinanceAssets() {
+    renderSkeletonRows(el.financeAssetsBody, 4, 7);
+    const data = await safeFinanceParityRequest(
+      () => apiRequest("/api/admin/assets" + buildQuery({ limit: 250, offset: 0 })),
+      { assets: [], summary: { count: 0, activeCount: 0, maintenanceCount: 0, activeValue: 0, totalValue: 0 }, meta: { count: 0, returned: 0, limit: 250, offset: 0 } }
+    );
+    renderFinanceAssets(data);
+    return data;
+  }
+
+  async function loadFinanceLiabilities() {
+    renderSkeletonRows(el.financeLiabilitiesBody, 4, 7);
+    const data = await safeFinanceParityRequest(
+      () => apiRequest("/api/admin/liabilities" + buildQuery({ limit: 250, offset: 0 })),
+      { liabilities: [], summary: { count: 0, openCount: 0, overdueCount: 0, outstandingTotal: 0, originalTotal: 0 }, meta: { count: 0, returned: 0, limit: 250, offset: 0 } }
+    );
+    renderFinanceLiabilities(data);
     return data;
   }
 
@@ -9629,56 +12091,53 @@
       return;
     }
 
-    const modeRaw = await promptAction({
+    const fundHint = state.funds
+      .slice(0, 8)
+      .map((row) => row?.code || row?.name || "")
+      .filter(Boolean)
+      .join(", ");
+    const form = await financeFormDialog({
       title: "Record donation",
-      body: "Choose the donation mode: anonymous, unattributed, or named.",
-      label: "Donation mode",
-      placeholder: "anonymous",
-      value: "anonymous",
-      okLabel: "Next",
+      body: "Capture one or more giving lines without stepping through alerts.",
+      mode: "Giving",
+      okLabel: "Record donation",
+      values: {
+        donorMode: "ANONYMOUS",
+        donorName: "",
+        lines: "",
+        notes: "",
+        donationDate: isoTodayLocal(),
+      },
+      fields: [
+        { label: "Donation mode", name: "donorMode", type: "select", options: [["ANONYMOUS", "Anonymous"], ["UNATTRIBUTED", "Unattributed"], ["NAMED", "Named donor"]] },
+        { label: "Donor name", name: "donorName", placeholder: "Required only for named donations" },
+        {
+          label: "Giving lines",
+          name: "lines",
+          type: "textarea",
+          placeholder: "Tithe 500\nGeneral Offering 200",
+          help: fundHint ? `Available funds: ${fundHint}` : "One fund and amount per line.",
+          required: true,
+          wide: true,
+        },
+        { label: "Giving date", name: "donationDate", inputType: "date", required: true },
+        { label: "Note", name: "notes", placeholder: "Sunday cash total", wide: true },
+      ],
     });
-    if (modeRaw === null) return;
-    const donorMode = String(modeRaw || "").trim().toUpperCase();
+    if (!form) return;
+    const donorMode = String(form.donorMode || "").trim().toUpperCase();
     if (!["ANONYMOUS", "UNATTRIBUTED", "NAMED"].includes(donorMode)) {
       toast("Use anonymous, unattributed, or named.", "error");
       return;
     }
 
-    let donorName = "";
-    if (donorMode === "NAMED") {
-      donorName = String(
-        (await promptAction({
-          title: "Donor name",
-          body: "Enter the giver's full name.",
-          label: "Donor name",
-          placeholder: "Sphesihle Zulu",
-          okLabel: "Next",
-        })) || ""
-      ).trim();
-      if (!donorName) {
-        toast("Donor name is required for named donations.", "error");
-        return;
-      }
+    const donorName = String(form.donorName || "").trim();
+    if (donorMode === "NAMED" && !donorName) {
+      toast("Donor name is required for named donations.", "error");
+      return;
     }
 
-    const fundHint = state.funds
-      .slice(0, 6)
-      .map((row) => row?.code || row?.name || "")
-      .filter(Boolean)
-      .join(", ");
-    const lineValue = await promptAction({
-      title: "Giving lines",
-      body: fundHint
-        ? `Enter each fund and amount on its own line. Available funds: ${fundHint}`
-        : "Enter each fund and amount on its own line.",
-      detail: "Example:\nTithe 500\nGeneral Offering 200",
-      label: "Fund amounts",
-      placeholder: "Tithe 500\nGeneral Offering 200",
-      multiline: true,
-      okLabel: "Next",
-    });
-    if (lineValue === null) return;
-    const donationLines = parseManualDonationLines(lineValue);
+    const donationLines = parseManualDonationLines(form.lines);
     if (!donationLines.length) {
       toast("Add at least one fund and amount, for example: Tithe 500.", "error");
       return;
@@ -9689,27 +12148,8 @@
       return;
     }
 
-    const noteValue = await promptAction({
-      title: "Optional note",
-      body: "Add a note or leave it blank.",
-      label: "Note",
-      placeholder: "Sunday cash total",
-      okLabel: "Next",
-    });
-    if (noteValue === null) return;
-
-    const note = String(noteValue || "").trim();
-    const donationDateValue = await promptAction({
-      title: "Giving date",
-      body: "Use the service/giving date, not the day you are recording it.",
-      label: "Giving date",
-      placeholder: "YYYY-MM-DD",
-      value: isoTodayLocal(),
-      inputType: "date",
-      okLabel: "Record donation",
-    });
-    if (donationDateValue === null) return;
-    const donationDate = toDateInputValue(donationDateValue) || isoTodayLocal();
+    const note = String(form.notes || "").trim();
+    const donationDate = toDateInputValue(form.donationDate) || isoTodayLocal();
     await Promise.all(
       donationLines.map((line) =>
         apiRequest("/api/admin/manual-donations", {
@@ -9760,7 +12200,7 @@
       if (el.financeCashDepositAmountInput) el.financeCashDepositAmountInput.value = "";
       if (el.financeCashDepositReferenceInput) el.financeCashDepositReferenceInput.value = "";
       applyCashDepositDefaultGivingRange({ force: true });
-      toast("Cash deposit created and matched to cash giving dates where possible.", "success");
+      toast("Cash deposit created. Recorded cash for the giving dates was subtracted automatically.", "success");
       await Promise.all([loadFinanceCashDeposits(), loadFinanceDonors(), loadDashboard()]);
     } finally {
       setBusy(el.createFinanceCashDepositBtn, false, "Creating...", "Create deposit");
@@ -9772,76 +12212,59 @@
       toast(pausedChurchGivingMessage(), "error", 6000);
       return;
     }
-    await loadFunds();
-    if (!state.funds.length) {
-      toast("Create a fund first before splitting a deposit into giving lines.", "error");
-      return;
-    }
     const deposit = state.financeCashDepositRows.find((row) => String(row?.id || "") === String(depositId)) || null;
     const remaining = Number(deposit?.differenceAmount || 0);
-    const typeRaw = await promptAction({
-      title: "Add deposit split",
-      body: "Type donor for personal/family offering, unrecorded for loose cash, or variance for shortage/correction.",
-      label: "Split type",
-      placeholder: "donor",
-      value: remaining < 0 ? "variance" : "donor",
-      okLabel: "Next",
-    });
-    if (typeRaw === null) return;
-    const typeKey = String(typeRaw || "").trim().toLowerCase();
-    const allocationType =
-      typeKey.startsWith("var") || typeKey.startsWith("short") || typeKey.startsWith("adjust")
-        ? "ADJUSTMENT"
-        : typeKey.startsWith("donor") || typeKey.startsWith("named")
-        ? "DONOR_GIVING"
-        : "UNRECORDED_CASH";
-    let donorName = "";
-    if (allocationType === "DONOR_GIVING") {
-      donorName = String(
-        (await promptAction({
-          title: "Donor name",
-          body: "Enter the giver's name for this part of the mixed deposit.",
-          label: "Donor name",
-          placeholder: "Mzwakhe Mzizi",
-          okLabel: "Next",
-        })) || ""
-      ).trim();
-      if (!donorName) {
-        toast("Donor name is required for donor giving splits.", "error");
-        return;
-      }
+    if (Math.abs(remaining) < 0.005) {
+      toast("This deposit is fully explained. You can reconcile it now.", "info");
+      return;
     }
-    const amountRaw = await promptAction({
-      title: "Split amount",
-      body: remaining ? `Current difference is ${formatMoney(remaining)}. Use a negative amount for shortages.` : "Enter the amount for this split.",
-      label: "Amount",
-      placeholder: "150.00",
-      value: remaining ? String(remaining.toFixed(2)) : "",
-      inputType: "number",
-      okLabel: "Next",
+    const balanceText = formatMoney(Math.abs(remaining));
+    const defaultAllocationType = remaining < 0 ? "ADJUSTMENT" : "UNRECORDED_CASH";
+    const form = await financeFormDialog({
+      title: "Explain deposit balance",
+      body:
+        remaining < 0
+          ? `Recorded cash is ${balanceText} higher than the bank deposit. Use shortage for the correction.`
+          : `The bank deposit is ${balanceText} higher than recorded cash. Use loose, donor, or correction.`,
+      mode: "Cash deposit",
+      okLabel: "Save explanation",
+      values: {
+        allocationType: defaultAllocationType,
+        donorName: "",
+        amount: remaining ? String(remaining.toFixed(2)) : "",
+        fund: "",
+        donationDate: toDateInputValue(deposit?.coverageEnd || deposit?.depositDate || isoTodayLocal()) || isoTodayLocal(),
+        description: "",
+      },
+      fields: [
+        { label: "Explanation type", name: "allocationType", type: "select", options: [["UNRECORDED_CASH", "Loose cash"], ["DONOR_GIVING", "Named donor cash"], ["ADJUSTMENT", "Shortage / correction"]] },
+        { label: "Amount", name: "amount", inputType: "number", inputMode: "decimal", placeholder: "150.00", required: true },
+        { label: "Fund", name: "fund", placeholder: "Tithe / General Offering", help: "Required for loose or named donor cash." },
+        { label: "Giving date", name: "donationDate", inputType: "date", help: "Required for loose or named donor cash." },
+        { label: "Donor name", name: "donorName", placeholder: "Required for named donor cash" },
+        { label: "Note", name: "description", placeholder: "Cash shortage, correction, or loose offering", wide: true },
+      ],
     });
-    if (amountRaw === null) return;
-    const amount = Number(amountRaw);
+    if (!form) return;
+    const allocationType = String(form.allocationType || defaultAllocationType).trim().toUpperCase();
+    const donorName = String(form.donorName || "").trim();
+    if (allocationType === "DONOR_GIVING" && !donorName) {
+      toast("Donor name is required for named cash.", "error");
+      return;
+    }
+    const amount = Number(form.amount || 0);
     if (!Number.isFinite(amount) || (allocationType === "ADJUSTMENT" ? amount === 0 : amount <= 0)) {
-      toast("Enter a valid split amount.", "error");
+      toast("Enter a valid amount.", "error");
       return;
     }
     let fund = null;
     if (allocationType !== "ADJUSTMENT") {
-      const fundHint = state.funds
-        .slice(0, 6)
-        .map((row) => row?.code || row?.name || "")
-        .filter(Boolean)
-        .join(", ");
-      const fundRaw = await promptAction({
-        title: "Fund",
-        body: fundHint ? `Choose the fund for this split. Available: ${fundHint}` : "Choose the fund for this split.",
-        label: "Fund name or code",
-        placeholder: "Tithe",
-        okLabel: "Next",
-      });
-      if (fundRaw === null) return;
-      fund = resolveFundInput(fundRaw);
+      await loadFunds();
+      if (!state.funds.length) {
+        toast("Create a fund first before adding loose or named cash from a deposit.", "error");
+        return;
+      }
+      fund = resolveFundInput(form.fund);
       if (!fund?.id) {
         toast("Could not find that fund. Use the fund name or code exactly.", "error");
         return;
@@ -9849,36 +12272,12 @@
     }
     let donationDate = "";
     if (allocationType !== "ADJUSTMENT") {
-      const defaultDate = toDateInputValue(deposit?.coverageEnd || deposit?.depositDate || isoTodayLocal()) || isoTodayLocal();
-      const donationDateRaw = await promptAction({
-        title: "Giving date",
-        body: "Use the service/giving date this unrecorded cash belongs to.",
-        label: "Giving date",
-        placeholder: "YYYY-MM-DD",
-        value: defaultDate,
-        inputType: "date",
-        okLabel: "Next",
-      });
-      if (donationDateRaw === null) return;
-      donationDate = toDateInputValue(donationDateRaw);
+      donationDate = toDateInputValue(form.donationDate);
       if (!donationDate) {
         toast("Enter a valid giving date.", "error");
         return;
       }
     }
-    const descriptionRaw = await promptAction({
-      title: "Split note",
-      body: "Add a short note for audit.",
-      label: "Note",
-      placeholder:
-        allocationType === "ADJUSTMENT"
-          ? "Cash shortage / correction / still to deposit"
-          : allocationType === "DONOR_GIVING"
-          ? "Part of mixed deposit"
-          : "Loose offering not individually captured",
-      okLabel: "Add split",
-    });
-    if (descriptionRaw === null) return;
     await apiRequest(`/api/admin/cash-deposits/${encodeURIComponent(depositId)}/allocations`, {
       method: "POST",
       body: {
@@ -9887,17 +12286,17 @@
         ...(fund?.id ? { fundId: fund.id } : {}),
         ...(donorName ? { donorName } : {}),
         ...(donationDate ? { donationDate } : {}),
-        description: String(descriptionRaw || "").trim(),
+        description: String(form.description || "").trim(),
       },
     });
-    toast("Deposit split added.", "success");
+    toast("Deposit balance explanation saved.", "success");
     await refreshFinanceAndTransactions();
   }
 
   async function reconcileFinanceCashDeposit(depositId) {
     const ok = await confirmAction({
       title: "Reconcile cash deposit",
-      body: "Mark this deposit as reconciled? This confirms the recorded cash and split lines equal the bank deposit.",
+      body: "Confirm this deposit is reconciled? This means the bank deposit is fully explained by recorded cash plus saved explanations.",
       okLabel: "Reconcile",
     });
     if (!ok) return;
@@ -9912,85 +12311,63 @@
     const action = String(button.getAttribute("data-cash-deposit-action") || "").trim();
     const depositId = String(button.getAttribute("data-id") || "").trim();
     if (!depositId) return;
+    const busyLabel = action === "reconcile" ? "Reconciling..." : "Saving...";
+    const idleLabel = action === "reconcile" ? "Reconcile" : "Explain balance";
     try {
-      setBusy(button, true, action === "reconcile" ? "Reconciling..." : "Adding...", button.textContent || "Action");
+      setBusy(button, true, busyLabel, button.textContent || "Action");
       if (action === "allocate") await addFinanceCashDepositAllocation(depositId);
       if (action === "reconcile") await reconcileFinanceCashDeposit(depositId);
     } catch (err) {
       toast(err.message || "Could not update cash deposit", "error");
     } finally {
-      setBusy(button, false, action === "reconcile" ? "Reconciling..." : "Adding...", action === "reconcile" ? "Reconcile" : "Add split");
+      setBusy(button, false, busyLabel, idleLabel);
     }
   }
 
   async function recordOtherIncome() {
-    const category = await promptAction({
+    const form = await financeFormDialog({
       title: "Record other income",
       body: "Use this for hall hire, grants, book sales, refunds, interest, or any non-donation income.",
-      label: "Category",
-      placeholder: "Rental income / Grant / Book sales",
-      okLabel: "Next",
+      mode: "Other income",
+      okLabel: "Record income",
+      values: {
+        category: "",
+        payer: "",
+        amount: "",
+        incomeDate: isoTodayLocal(),
+        description: "",
+      },
+      fields: [
+        { label: "Category", name: "category", placeholder: "Rental income / Grant / Book sales", required: true },
+        { label: "Payer", name: "payer", placeholder: "Community hall tenant" },
+        { label: "Amount", name: "amount", inputType: "number", inputMode: "decimal", placeholder: "1250", required: true },
+        { label: "Income date", name: "incomeDate", inputType: "date", required: true },
+        { label: "Description", name: "description", placeholder: "Hall hire for Saturday event", wide: true },
+      ],
     });
-    if (category === null) return;
-    const categoryText = String(category || "").trim();
+    if (!form) return;
+    const categoryText = String(form.category || "").trim();
     if (!categoryText) {
       toast("Add an income category.", "error");
       return;
     }
 
-    const payer = await promptAction({
-      title: "Income payer",
-      body: "Who paid this income? Leave blank if unknown.",
-      label: "Payer",
-      placeholder: "Community hall tenant",
-      okLabel: "Next",
-    });
-    if (payer === null) return;
-
-    const amountRaw = await promptAction({
-      title: "Income amount",
-      body: "Enter the amount received.",
-      label: "Amount",
-      placeholder: "1250",
-      inputType: "number",
-      okLabel: "Next",
-    });
-    if (amountRaw === null) return;
-    const amount = Number(amountRaw || 0);
+    const amount = Number(form.amount || 0);
     if (!Number.isFinite(amount) || amount <= 0) {
       toast("Enter an amount greater than zero.", "error");
       return;
     }
 
-    const incomeDate = await promptAction({
-      title: "Income date",
-      body: "Use the date money was received.",
-      label: "Date",
-      placeholder: isoTodayLocal(),
-      value: isoTodayLocal(),
-      inputType: "date",
-      okLabel: "Next",
-    });
-    if (incomeDate === null) return;
-    const incomeDateText = String(incomeDate || "").trim().slice(0, 10);
-
-    const description = await promptAction({
-      title: "Income description",
-      body: "Add a description or leave it blank.",
-      label: "Description",
-      placeholder: "Hall hire for Saturday event",
-      okLabel: "Record income",
-    });
-    if (description === null) return;
+    const incomeDateText = String(form.incomeDate || "").trim().slice(0, 10);
 
     await apiRequest("/api/admin/other-income", {
       method: "POST",
       body: {
         category: categoryText,
-        payer: String(payer || "").trim(),
+        payer: String(form.payer || "").trim(),
         amount,
         incomeDate: /^\d{4}-\d{2}-\d{2}$/.test(incomeDateText) ? incomeDateText : isoTodayLocal(),
-        description: String(description || "").trim(),
+        description: String(form.description || "").trim(),
       },
     });
     toast("Income recorded.", "success");
@@ -9998,64 +12375,66 @@
   }
 
   async function recordExpense() {
-    const payee = await promptAction({
+    const form = await financeFormDialog({
       title: "Record expense",
-      body: "Who was paid or what is this expense for?",
-      label: "Payee or category",
-      placeholder: "Electricity / Municipality",
-      okLabel: "Next",
+      body: "Submit an expense with the details finance needs.",
+      mode: "Expenses",
+      okLabel: "Record expense",
+      values: {
+        payee: "",
+        category: "",
+        amount: "",
+        vatAmount: "",
+        expenseDate: isoTodayLocal(),
+        reference: "",
+        description: "",
+        notes: "",
+      },
+      fields: [
+        { label: "Payee", name: "payee", placeholder: "Municipality / Supplier" },
+        { label: "Category", name: "category", placeholder: "Electricity / Rent / Transport" },
+        { label: "Amount", name: "amount", inputType: "number", inputMode: "decimal", placeholder: "1250", required: true },
+        { label: "VAT amount", name: "vatAmount", inputType: "number", inputMode: "decimal", placeholder: "0.00" },
+        { label: "Expense date", name: "expenseDate", inputType: "date", required: true },
+        { label: "Reference", name: "reference", placeholder: "Invoice / statement reference" },
+        { label: "Description", name: "description", type: "textarea", placeholder: "April utilities payment", wide: true },
+        { label: "Notes", name: "notes", type: "textarea", placeholder: "Internal approval or receipt note", wide: true },
+      ],
     });
-    if (payee === null) return;
-    const payeeText = String(payee || "").trim();
-    if (!payeeText) {
-      toast("Add a payee or category.", "error");
+    if (!form) return;
+    const payeeText = String(form.payee || "").trim();
+    const categoryText = String(form.category || "").trim();
+    const descriptionText = String(form.description || "").trim();
+    if (!payeeText && !categoryText && !descriptionText) {
+      toast("Add a payee, category, or description.", "error");
       return;
     }
 
-    const amountRaw = await promptAction({
-      title: "Expense amount",
-      body: "Enter the amount spent.",
-      label: "Amount",
-      placeholder: "1250",
-      inputType: "number",
-      okLabel: "Next",
-    });
-    if (amountRaw === null) return;
-    const amount = Number(amountRaw || 0);
+    const amount = Number(form.amount || 0);
     if (!Number.isFinite(amount) || amount <= 0) {
       toast("Enter an amount greater than zero.", "error");
       return;
     }
 
-    const vatRaw = await promptAction({
-      title: "VAT input",
-      body: "Optional. If this expense has claimable VAT, enter the VAT portion. Leave blank for none.",
-      label: "VAT amount",
-      placeholder: "0.00",
-      inputType: "number",
-      okLabel: "Next",
-    });
-    if (vatRaw === null) return;
+    const vatRaw = String(form.vatAmount || "").trim();
     const vatAmount = vatRaw === "" ? 0 : Number(vatRaw || 0);
     if (!Number.isFinite(vatAmount) || vatAmount < 0 || vatAmount > amount) {
       toast("VAT amount must be zero or less than the expense amount.", "error");
       return;
     }
 
-    const details = await promptAction({
-      title: "Optional description",
-      body: "Add a short description or leave it blank.",
-      label: "Description",
-      placeholder: "April utilities payment",
-      okLabel: "Record expense",
-    });
-    if (details === null) return;
+    const expenseDateText = String(form.expenseDate || "").trim().slice(0, 10);
 
     await apiRequest("/api/admin/expenses", {
       method: "POST",
       body: {
         payee: payeeText,
-        description: String(details || "").trim(),
+        category: categoryText,
+        description: descriptionText,
+        reference: String(form.reference || "").trim(),
+        source: "MANUAL",
+        expenseDate: /^\d{4}-\d{2}-\d{2}$/.test(expenseDateText) ? expenseDateText : isoTodayLocal(),
+        notes: String(form.notes || "").trim(),
         amount,
         vatAmount,
       },
@@ -10064,88 +12443,502 @@
     await refreshFinanceAndTransactions();
   }
 
+  function createFinanceFormField(field, values) {
+    const label = document.createElement("label");
+    label.className = `field${field.wide ? " field-wide" : ""}`;
+    label.dataset.fieldName = field.name || "";
+    const caption = document.createElement("span");
+    caption.textContent = `${field.label || field.name || "Value"}${field.required ? " *" : ""}`;
+    label.appendChild(caption);
+
+    let control;
+    if (field.type === "select") {
+      control = document.createElement("select");
+      (field.options || []).forEach((option) => {
+        const opt = document.createElement("option");
+        if (Array.isArray(option)) {
+          opt.value = String(option[0] || "");
+          opt.textContent = String(option[1] || option[0] || "");
+        } else {
+          opt.value = String(option?.value || "");
+          opt.textContent = String(option?.label || option?.value || "");
+        }
+        control.appendChild(opt);
+      });
+    } else if (field.type === "textarea") {
+      control = document.createElement("textarea");
+      control.rows = field.rows || 4;
+    } else {
+      control = document.createElement("input");
+      control.type = field.inputType || "text";
+      if (field.inputMode) control.inputMode = field.inputMode;
+    }
+
+    control.name = field.name || "";
+    control.placeholder = field.placeholder || "";
+    control.value = values[field.name] == null ? "" : String(values[field.name]);
+    if (field.required) control.required = true;
+    label.appendChild(control);
+    if (field.help) {
+      const help = document.createElement("small");
+      help.className = "finance-entry-field-help";
+      help.textContent = field.help;
+      label.appendChild(help);
+    }
+    return { label, control, field };
+  }
+
+  function financeFormDialog({ title, body, fields, values = {}, okLabel = "Save", mode = "Finance register" } = {}) {
+    const blockingDialogOpen = !!Array.from(document.querySelectorAll("dialog[open]")).find(Boolean);
+    if (blockingDialogOpen || typeof HTMLDialogElement === "undefined") {
+      toast("Close the open form first.", "error");
+      return Promise.resolve(null);
+    }
+
+    return new Promise((resolve) => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "confirm-dialog confirm-dialog-wide portal-form-dialog finance-entry-dialog";
+      dialog.setAttribute("aria-labelledby", "financeEntryDialogTitle");
+
+      const form = document.createElement("form");
+      form.className = "confirm-card dialog-form portal-form-card finance-entry-card";
+      form.noValidate = true;
+
+      const head = document.createElement("div");
+      head.className = "dialog-head portal-form-head finance-entry-head";
+      const headCopy = document.createElement("div");
+      const kicker = document.createElement("p");
+      kicker.className = "meta-line";
+      kicker.textContent = mode;
+      const heading = document.createElement("h3");
+      heading.id = "financeEntryDialogTitle";
+      heading.textContent = title || "Finance form";
+      const copy = document.createElement("p");
+      copy.className = "confirm-copy";
+      copy.textContent = body || "Complete the form and save.";
+      headCopy.appendChild(kicker);
+      headCopy.appendChild(heading);
+      headCopy.appendChild(copy);
+      head.appendChild(headCopy);
+
+      const bodyNode = document.createElement("div");
+      bodyNode.className = "dialog-body portal-form-body finance-entry-body";
+      const grid = document.createElement("div");
+      grid.className = "finance-entry-grid";
+      const controls = fields.map((field) => createFinanceFormField(field, values));
+      controls.forEach(({ label }) => grid.appendChild(label));
+      bodyNode.appendChild(grid);
+
+      const foot = document.createElement("menu");
+      foot.className = "dialog-foot portal-form-foot finance-entry-foot";
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "btn ghost";
+      cancel.textContent = "Cancel";
+      const save = document.createElement("button");
+      save.type = "submit";
+      save.className = "btn primary";
+      save.textContent = okLabel || "Save";
+      foot.appendChild(cancel);
+      foot.appendChild(save);
+
+      form.appendChild(head);
+      form.appendChild(bodyNode);
+      form.appendChild(foot);
+      dialog.appendChild(form);
+      document.body.appendChild(dialog);
+
+      let settled = false;
+      const done = (value) => {
+        if (settled) return;
+        settled = true;
+        dialog.removeEventListener("close", onClose);
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        resolve(value);
+      };
+      const onClose = () => done(null);
+      dialog.addEventListener("close", onClose);
+      cancel.addEventListener("click", () => done(null));
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const payload = {};
+        let firstInvalid = null;
+        controls.forEach(({ control, field }) => {
+          const value = String(control.value || "").trim();
+          payload[field.name] = value;
+          const invalid = !!field.required && !value;
+          control.setAttribute("aria-invalid", invalid ? "true" : "false");
+          control.closest(".field")?.classList.toggle("is-invalid", invalid);
+          if (invalid && !firstInvalid) firstInvalid = control;
+        });
+        if (firstInvalid) {
+          toast("Please complete the required fields.", "error");
+          firstInvalid.focus();
+          return;
+        }
+        done(payload);
+      });
+
+      dialog.showModal();
+      window.setTimeout(() => {
+        const first = controls.find(({ control }) => !control.disabled)?.control;
+        if (first) first.focus();
+      }, 30);
+    });
+  }
+
+  function parseFinanceMoney(value) {
+    return parseStatementAmount(value);
+  }
+
+  async function promptAssetPayload(existing = {}) {
+    const form = await financeFormDialog({
+      title: existing.id ? "Edit church asset" : "Add church asset",
+      body: "Capture the item once so it appears in the asset register and financial position.",
+      okLabel: existing.id ? "Save asset" : "Add asset",
+      mode: "Asset register",
+      values: {
+        name: existing.name || "",
+        category: existing.category || "",
+        quantity: existing.quantity ? String(existing.quantity) : "1",
+        unitCost: existing.unitCost ? String(Number(existing.unitCost || 0)) : "",
+        location: existing.location || "",
+        custodianName: existing.custodianName || "",
+        assetTag: existing.assetTag || "",
+        serialNumber: existing.serialNumber || "",
+        condition: existing.condition || "GOOD",
+        status: existing.status || "ACTIVE",
+        purchaseDate: existing.purchaseDate ? String(existing.purchaseDate).slice(0, 10) : "",
+        usefulLifeMonths: existing.usefulLifeMonths ? String(existing.usefulLifeMonths) : "",
+        salvageValue: existing.salvageValue ? String(Number(existing.salvageValue || 0)) : "",
+        depreciationMethod: existing.depreciationMethod || "NONE",
+        description: existing.description || "",
+        notes: existing.notes || "",
+      },
+      fields: [
+        { label: "Asset name", name: "name", placeholder: "Plastic chairs / Sound system / Projector", required: true, wide: true },
+        { label: "Category", name: "category", placeholder: "Furniture / Sound / Media / Instruments" },
+        { label: "Quantity", name: "quantity", inputType: "number", inputMode: "numeric", placeholder: "100", required: true },
+        { label: "Unit value", name: "unitCost", inputType: "number", inputMode: "decimal", placeholder: "120" },
+        { label: "Location", name: "location", placeholder: "Main auditorium / Media room / Office" },
+        { label: "Custodian", name: "custodianName", placeholder: "Media team / Pastor / Office admin" },
+        { label: "Asset tag", name: "assetTag", placeholder: "CHAIR-001 / SOUND-01" },
+        { label: "Serial number", name: "serialNumber", placeholder: "Optional serial number" },
+        { label: "Condition", name: "condition", type: "select", options: [["NEW", "New"], ["GOOD", "Good"], ["FAIR", "Fair"], ["POOR", "Poor"], ["BROKEN", "Broken"], ["UNKNOWN", "Unknown"]] },
+        { label: "Status", name: "status", type: "select", options: [["ACTIVE", "Active"], ["MAINTENANCE", "Maintenance"], ["RETIRED", "Retired"], ["DISPOSED", "Disposed"], ["LOST", "Lost"]] },
+        { label: "Purchase date", name: "purchaseDate", inputType: "date" },
+        { label: "Useful life", name: "usefulLifeMonths", inputType: "number", inputMode: "numeric", placeholder: "36", help: "Optional, in months." },
+        { label: "Salvage value", name: "salvageValue", inputType: "number", inputMode: "decimal", placeholder: "0" },
+        { label: "Depreciation", name: "depreciationMethod", type: "select", options: [["NONE", "None"], ["STRAIGHT_LINE", "Straight line"]] },
+        { label: "Description", name: "description", type: "textarea", placeholder: "What is included in this asset?", wide: true },
+        { label: "Notes", name: "notes", type: "textarea", placeholder: "Supplier, warranty, insurance note, board approval...", wide: true },
+      ],
+    });
+    if (!form) return null;
+    const nameText = String(form.name || "").trim();
+    if (!nameText) {
+      toast("Asset name is required.", "error");
+      return null;
+    }
+
+    const quantity = Math.max(1, Math.floor(Number(form.quantity || 1) || 1));
+    const unitCost = parseFinanceMoney(form.unitCost);
+    if (!Number.isFinite(unitCost) || unitCost < 0) {
+      toast("Unit value must be zero or more.", "error");
+      return null;
+    }
+    const salvageValue = parseFinanceMoney(form.salvageValue);
+    if (!Number.isFinite(salvageValue) || salvageValue < 0) {
+      toast("Salvage value must be zero or more.", "error");
+      return null;
+    }
+    if (salvageValue > unitCost * quantity) {
+      toast("Salvage value cannot exceed the total asset value.", "error");
+      return null;
+    }
+    const usefulLifeMonths = Math.floor(Number(form.usefulLifeMonths || 0) || 0);
+
+    return {
+      name: nameText,
+      category: String(form.category || "").trim(),
+      description: String(form.description || "").trim(),
+      location: String(form.location || "").trim(),
+      custodianName: String(form.custodianName || "").trim(),
+      assetTag: String(form.assetTag || "").trim(),
+      serialNumber: String(form.serialNumber || "").trim(),
+      quantity,
+      unitCost,
+      condition: String(form.condition || "GOOD").trim().toUpperCase(),
+      status: String(form.status || existing.status || "ACTIVE").trim().toUpperCase(),
+      purchaseDate: /^\d{4}-\d{2}-\d{2}$/.test(String(form.purchaseDate || "").trim()) ? String(form.purchaseDate).trim() : null,
+      usefulLifeMonths: usefulLifeMonths > 0 ? usefulLifeMonths : null,
+      salvageValue,
+      depreciationMethod: String(form.depreciationMethod || "NONE").trim().toUpperCase(),
+      notes: String(form.notes || "").trim(),
+    };
+  }
+
+  async function recordAsset() {
+    const payload = await promptAssetPayload();
+    if (!payload) return;
+    await apiRequest("/api/admin/assets", {
+      method: "POST",
+      body: payload,
+    });
+    toast("Asset added.", "success");
+    await loadFinanceAssets();
+    await loadFinancePack().catch(() => null);
+  }
+
+  async function editFinanceAsset(assetId) {
+    const id = String(assetId || "").trim();
+    const row = state.financeAssetRows.find((item) => String(item?.id || "") === id);
+    if (!id || !row) return;
+    const payload = await promptAssetPayload(row);
+    if (!payload) return;
+    await apiRequest(`/api/admin/assets/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: payload,
+    });
+    toast("Asset updated.", "success");
+    await loadFinanceAssets();
+    await loadFinancePack().catch(() => null);
+  }
+
+  async function retireFinanceAsset(assetId) {
+    const id = String(assetId || "").trim();
+    const row = state.financeAssetRows.find((item) => String(item?.id || "") === id);
+    if (!id || !row) return;
+    const reason = await promptAction({
+      title: "Retire asset",
+      body: `Remove ${row.name || "this asset"} from active church assets? The history remains for audit.`,
+      label: "Reason",
+      placeholder: "Broken / sold / donated / lost",
+      okLabel: "Retire asset",
+      okVariant: "danger",
+    });
+    if (reason === null) return;
+    const confirmed = await confirmAction({
+      title: "Retire asset?",
+      body: "This will remove the item from active asset totals and financial-position assets.",
+      okLabel: "Retire",
+    });
+    if (!confirmed) return;
+    await apiRequest(`/api/admin/assets/${encodeURIComponent(id)}/retire`, {
+      method: "POST",
+      body: { reason: String(reason || "").trim(), status: "RETIRED" },
+    });
+    toast("Asset retired.", "success");
+    await loadFinanceAssets();
+    await loadFinancePack().catch(() => null);
+  }
+
+  async function onFinanceAssetAction(event) {
+    const button = event.target.closest("button[data-finance-asset-action]");
+    if (!button) return;
+    const action = String(button.dataset.financeAssetAction || "").trim();
+    const id = String(button.dataset.id || "").trim();
+    try {
+      if (action === "edit") await editFinanceAsset(id);
+      if (action === "retire") await retireFinanceAsset(id);
+    } catch (err) {
+      toast(err?.message || "Asset action failed.", "error");
+    }
+  }
+
+  async function promptLiabilityPayload(existing = {}) {
+    const form = await financeFormDialog({
+      title: existing.id ? "Edit church liability" : "Add church liability",
+      body: "Capture what the church owes so reports can show liabilities and net assets clearly.",
+      okLabel: existing.id ? "Save liability" : "Add liability",
+      mode: "Liability register",
+      values: {
+        name: existing.name || "",
+        creditorName: existing.creditorName || "",
+        category: existing.category || "",
+        liabilityType: existing.liabilityType || "UNPAID_BILL",
+        originalAmount: existing.originalAmount ? String(Number(existing.originalAmount || 0)) : "",
+        outstandingAmount: existing.outstandingAmount ? String(Number(existing.outstandingAmount || 0)) : "",
+        dueDate: existing.dueDate ? String(existing.dueDate).slice(0, 10) : "",
+        reference: existing.reference || "",
+        notes: existing.notes || existing.description || "",
+      },
+      fields: [
+        { label: "Liability name", name: "name", placeholder: "Sound system loan / Unpaid rent / Supplier invoice", required: true, wide: true },
+        { label: "Creditor", name: "creditorName", placeholder: "Supplier / Landlord / SARS / Staff member" },
+        { label: "Category", name: "category", placeholder: "Rent / Supplier / Payroll / Tax / Loan" },
+        { label: "Type", name: "liabilityType", type: "select", options: [["UNPAID_BILL", "Unpaid bill"], ["SUPPLIER", "Supplier"], ["LOAN", "Loan"], ["HIRE_PURCHASE", "Hire purchase"], ["PAYROLL", "Payroll"], ["TAX", "Tax"], ["DEPOSIT_HELD", "Deposit held"], ["OTHER", "Other"]] },
+        { label: "Original amount", name: "originalAmount", inputType: "number", inputMode: "decimal", placeholder: "2500", required: true },
+        { label: "Outstanding amount", name: "outstandingAmount", inputType: "number", inputMode: "decimal", placeholder: "2500", required: true },
+        { label: "Due date", name: "dueDate", inputType: "date" },
+        { label: "Reference", name: "reference", placeholder: "INV-1024 / Account no." },
+        { label: "Notes", name: "notes", type: "textarea", placeholder: "Payment terms, agreement details, board approval note...", wide: true },
+      ],
+    });
+    if (!form) return null;
+    const nameText = String(form.name || "").trim();
+    if (!nameText) {
+      toast("Liability name is required.", "error");
+      return null;
+    }
+
+    const originalAmount = parseFinanceMoney(form.originalAmount);
+    if (!Number.isFinite(originalAmount) || originalAmount < 0) {
+      toast("Original amount must be zero or more.", "error");
+      return null;
+    }
+
+    const outstandingAmount = parseFinanceMoney(form.outstandingAmount);
+    if (!Number.isFinite(outstandingAmount) || outstandingAmount < 0) {
+      toast("Outstanding amount must be zero or more.", "error");
+      return null;
+    }
+    if (originalAmount > 0 && outstandingAmount > originalAmount) {
+      toast("Outstanding amount cannot exceed the original amount.", "error");
+      return null;
+    }
+
+    let status = String(existing.status || "OPEN").trim().toUpperCase();
+    if (outstandingAmount <= 0) status = "SETTLED";
+    else if (!status || ["PAID", "SETTLED", "WRITTEN_OFF"].includes(status)) status = "OPEN";
+    return {
+      name: nameText,
+      creditorName: String(form.creditorName || "").trim(),
+      category: String(form.category || "").trim(),
+      liabilityType: String(form.liabilityType || "OTHER").trim().toUpperCase(),
+      originalAmount,
+      outstandingAmount,
+      dueDate: /^\d{4}-\d{2}-\d{2}$/.test(String(form.dueDate || "").trim()) ? String(form.dueDate).trim() : null,
+      reference: String(form.reference || "").trim(),
+      description: String(form.notes || "").trim(),
+      notes: String(form.notes || "").trim(),
+      status,
+    };
+  }
+
+  async function recordLiability() {
+    const payload = await promptLiabilityPayload();
+    if (!payload) return;
+    await apiRequest("/api/admin/liabilities", {
+      method: "POST",
+      body: payload,
+    });
+    toast("Liability added.", "success");
+    await loadFinanceLiabilities();
+    await loadFinancePack().catch(() => null);
+  }
+
+  async function editFinanceLiability(liabilityId) {
+    const id = String(liabilityId || "").trim();
+    const row = state.financeLiabilityRows.find((item) => String(item?.id || "") === id);
+    if (!id || !row) return;
+    const payload = await promptLiabilityPayload(row);
+    if (!payload) return;
+    await apiRequest(`/api/admin/liabilities/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: payload,
+    });
+    toast("Liability updated.", "success");
+    await loadFinanceLiabilities();
+    await loadFinancePack().catch(() => null);
+  }
+
+  async function settleFinanceLiability(liabilityId, writeOff = false) {
+    const id = String(liabilityId || "").trim();
+    const row = state.financeLiabilityRows.find((item) => String(item?.id || "") === id);
+    if (!id || !row) return;
+    const reason = await promptAction({
+      title: writeOff ? "Write off liability" : "Settle liability",
+      body: writeOff
+        ? `Write off ${row.name || "this liability"} and remove it from outstanding obligations?`
+        : `Mark ${row.name || "this liability"} as settled and remove it from outstanding obligations?`,
+      label: "Reason",
+      placeholder: writeOff ? "Board approved write-off / incorrect record" : "Paid in full / settled by agreement",
+      okLabel: writeOff ? "Write off" : "Settle",
+      okVariant: writeOff ? "danger" : "primary",
+    });
+    if (reason === null) return;
+    const confirmed = await confirmAction({
+      title: writeOff ? "Write off liability?" : "Settle liability?",
+      body: writeOff ? "This sets the outstanding amount to zero and records a write-off audit entry." : "This sets the outstanding amount to zero and records a settlement audit entry.",
+      okLabel: writeOff ? "Write off" : "Settle",
+    });
+    if (!confirmed) return;
+    await apiRequest(`/api/admin/liabilities/${encodeURIComponent(id)}/settle`, {
+      method: "POST",
+      body: { reason: String(reason || "").trim(), status: writeOff ? "WRITTEN_OFF" : "SETTLED" },
+    });
+    toast(writeOff ? "Liability written off." : "Liability settled.", "success");
+    await loadFinanceLiabilities();
+    await loadFinancePack().catch(() => null);
+  }
+
+  async function onFinanceLiabilityAction(event) {
+    const button = event.target.closest("button[data-finance-liability-action]");
+    if (!button) return;
+    const action = String(button.dataset.financeLiabilityAction || "").trim();
+    const id = String(button.dataset.id || "").trim();
+    try {
+      if (action === "edit") await editFinanceLiability(id);
+      if (action === "settle") await settleFinanceLiability(id, false);
+      if (action === "write-off") await settleFinanceLiability(id, true);
+    } catch (err) {
+      toast(err?.message || "Liability action failed.", "error");
+    }
+  }
+
   async function editFinanceExpense(expenseId) {
     const id = String(expenseId || "").trim();
     const row = state.financeExpenseRows.find((item) => String(item?.id || "") === id);
     if (!id || !row) return;
 
-    const payee = await promptAction({
+    const form = await financeFormDialog({
       title: "Edit expense",
-      body: "Update who was paid or what this expense is for.",
-      label: "Payee",
-      placeholder: "Electricity / Municipality",
-      value: row.payee || row.category || "",
-      okLabel: "Next",
+      body: "Update the expense details in one place.",
+      mode: "Expenses",
+      okLabel: "Save expense",
+      values: {
+        payee: row.payee || "",
+        category: row.category || "",
+        amount: String(Number(row.amount || 0) || ""),
+        vatAmount: Number(row.vatAmount || 0) ? String(Number(row.vatAmount || 0)) : "",
+        expenseDate: String(row.expenseDate || row.createdAt || isoTodayLocal()).slice(0, 10),
+        reference: row.reference || "",
+        description: row.description || "",
+        notes: row.notes || "",
+      },
+      fields: [
+        { label: "Payee", name: "payee", placeholder: "Electricity / Municipality" },
+        { label: "Category", name: "category", placeholder: "Utilities" },
+        { label: "Amount", name: "amount", inputType: "number", inputMode: "decimal", placeholder: "1250", required: true },
+        { label: "VAT amount", name: "vatAmount", inputType: "number", inputMode: "decimal", placeholder: "0.00" },
+        { label: "Expense date", name: "expenseDate", inputType: "date", required: true },
+        { label: "Reference", name: "reference", placeholder: "Invoice / statement reference" },
+        { label: "Description", name: "description", type: "textarea", placeholder: "April utilities payment", wide: true },
+        { label: "Notes", name: "notes", type: "textarea", placeholder: "Internal approval or receipt note", wide: true },
+      ],
     });
-    if (payee === null) return;
-    const payeeText = String(payee || "").trim();
-
-    const category = await promptAction({
-      title: "Expense category",
-      body: "Choose or enter the category used for budgets and expense reports.",
-      label: "Category",
-      placeholder: "Utilities",
-      value: row.category || row.payee || "",
-      okLabel: "Next",
-    });
-    if (category === null) return;
-    const categoryText = String(category || "").trim();
-
-    const amountRaw = await promptAction({
-      title: "Expense amount",
-      body: "Update the amount spent.",
-      label: "Amount",
-      placeholder: "1250",
-      value: String(Number(row.amount || 0) || ""),
-      inputType: "number",
-      okLabel: "Next",
-    });
-    if (amountRaw === null) return;
-    const amount = Number(amountRaw || 0);
+    if (!form) return;
+    const payeeText = String(form.payee || "").trim();
+    const categoryText = String(form.category || "").trim();
+    const descriptionText = String(form.description || "").trim();
+    const amount = Number(form.amount || 0);
     if (!Number.isFinite(amount) || amount <= 0) {
       toast("Enter an amount greater than zero.", "error");
       return;
     }
 
-    const vatRaw = await promptAction({
-      title: "VAT input",
-      body: "Optional. If this expense has claimable VAT, enter the VAT portion. Leave blank for none.",
-      label: "VAT amount",
-      placeholder: "0.00",
-      value: Number(row.vatAmount || 0) ? String(Number(row.vatAmount || 0)) : "",
-      inputType: "number",
-      okLabel: "Next",
-    });
-    if (vatRaw === null) return;
+    const vatRaw = String(form.vatAmount || "").trim();
     const vatAmount = vatRaw === "" ? 0 : Number(vatRaw || 0);
     if (!Number.isFinite(vatAmount) || vatAmount < 0 || vatAmount > amount) {
       toast("VAT amount must be zero or less than the expense amount.", "error");
       return;
     }
 
-    const expenseDate = await promptAction({
-      title: "Expense date",
-      body: "Use the bank statement or receipt date.",
-      label: "Date",
-      placeholder: isoTodayLocal(),
-      value: String(row.expenseDate || row.createdAt || isoTodayLocal()).slice(0, 10),
-      inputType: "date",
-      okLabel: "Next",
-    });
-    if (expenseDate === null) return;
-    const expenseDateText = String(expenseDate || "").trim().slice(0, 10);
+    const expenseDateText = String(form.expenseDate || "").trim().slice(0, 10);
 
-    const description = await promptAction({
-      title: "Expense description",
-      body: "Add details for the accountant or leave it blank.",
-      label: "Description",
-      placeholder: "April utilities payment",
-      value: row.description || "",
-      okLabel: "Save expense",
-    });
-    if (description === null) return;
-
-    if (!payeeText && !categoryText && !String(description || "").trim()) {
+    if (!payeeText && !categoryText && !descriptionText) {
       toast("Add a payee, category, or description.", "error");
       return;
     }
@@ -10155,11 +12948,11 @@
       body: {
         payee: payeeText,
         category: categoryText,
-        description: String(description || "").trim(),
-        reference: row.reference || "",
+        description: descriptionText,
+        reference: String(form.reference || "").trim(),
         source: row.source || "MANUAL",
         expenseDate: /^\d{4}-\d{2}-\d{2}$/.test(expenseDateText) ? expenseDateText : isoTodayLocal(),
-        notes: row.notes || "",
+        notes: String(form.notes || "").trim(),
         amount,
         vatAmount,
       },
@@ -10461,7 +13254,7 @@
   }
 
   async function loadFinanceSection18a() {
-    renderSkeletonRows(el.financeSection18aBody, 5, 5);
+    renderSkeletonRows(el.financeSection18aBody, 5, 6);
     return safeWorkspaceRequest(
       () => apiRequest("/api/admin/section18a/certificates" + buildQuery({ taxYear: state.financeSection18aTaxYear })),
       {
@@ -10471,6 +13264,24 @@
         taxYear: state.financeSection18aTaxYear,
       }
     );
+  }
+
+  async function exportFinanceSection18aIt3d() {
+    const taxYear = Number(state.financeSection18aTaxYear || el.financeSection18aTaxYearInput?.value || 0);
+    const year = Number.isInteger(taxYear) && taxYear >= 2020 && taxYear <= 2100 ? taxYear : new Date().getFullYear();
+    await downloadAuthenticatedTextFile(`/api/admin/section18a/it3d/export.csv${buildQuery({ taxYear: year })}`, {
+      fallbackFilename: `section18a-it3d-draft-${year}.csv`,
+      accept: "text/csv",
+    });
+  }
+
+  async function exportFinanceSection18aIt3dBrs() {
+    const taxYear = Number(state.financeSection18aTaxYear || el.financeSection18aTaxYearInput?.value || 0);
+    const year = Number.isInteger(taxYear) && taxYear >= 2020 && taxYear <= 2100 ? taxYear : new Date().getFullYear();
+    await downloadAuthenticatedTextFile(`/api/admin/section18a/it3d/export.psv${buildQuery({ taxYear: year })}`, {
+      fallbackFilename: `section18a-it3d-brs-${year}.psv`,
+      accept: "text/plain",
+    });
   }
 
   function financeAnnualSelectedYear() {
@@ -10674,92 +13485,53 @@
       return;
     }
 
-    const fundHint = state.funds
-      .slice(0, 8)
-      .map((fund) => fund?.code || fund?.name || "")
-      .filter(Boolean)
-      .join(", ");
-    const fundInput = await promptAction({
+    const fundOptions = state.funds.map((fund) => [fund.id, fund.name || fund.code || "Fund"]);
+    const form = await financeFormDialog({
       title: "Record pledge",
-      body: "Choose the fund this pledge belongs to.",
-      detail: fundHint ? `Available funds: ${fundHint}` : "",
-      label: "Fund code or name",
-      placeholder: "building",
-      okLabel: "Next",
+      body: "Capture the donor commitment and target in one form.",
+      mode: "Pledges",
+      okLabel: "Save pledge",
+      values: {
+        fundId: state.funds[0]?.id || "",
+        donorName: "",
+        donorEmail: "",
+        donorPhone: "",
+        pledgedAmount: "",
+        targetDate: "",
+        notes: "",
+      },
+      fields: [
+        { label: "Fund", name: "fundId", type: "select", options: fundOptions, required: true },
+        { label: "Donor name", name: "donorName", placeholder: "Molemo family", required: true },
+        { label: "Donor email", name: "donorEmail", inputType: "email", placeholder: "member@example.com" },
+        { label: "Donor phone", name: "donorPhone", placeholder: "0820000000" },
+        { label: "Pledge amount", name: "pledgedAmount", inputType: "number", inputMode: "decimal", placeholder: "5000", required: true },
+        { label: "Target date", name: "targetDate", inputType: "date" },
+        { label: "Notes", name: "notes", type: "textarea", placeholder: "Building campaign commitment", wide: true },
+      ],
     });
-    if (fundInput === null) return;
-    const fund = findFinanceFundByInput(fundInput);
+    if (!form) return;
+    const fund = state.funds.find((item) => String(item?.id || "") === String(form.fundId || "")) || findFinanceFundByInput(form.fundId);
     if (!fund) {
-      toast("Fund not found. Use the fund code or exact fund name.", "error");
+      toast("Select a fund first.", "error");
       return;
     }
 
-    const donorName = String(
-      (await promptAction({
-        title: "Donor",
-        body: "Enter the donor or family name.",
-        label: "Donor name",
-        placeholder: "Molemo family",
-        okLabel: "Next",
-      })) || ""
-    ).trim();
+    const donorName = String(form.donorName || "").trim();
     if (!donorName) {
       toast("Donor name is required.", "error");
       return;
     }
 
-    const donorEmail = String(
-      (await promptAction({
-        title: "Donor email",
-        body: "Optional. Add an email if you want ChurPay to match payments to this pledge.",
-        label: "Email",
-        placeholder: "member@example.com",
-        okLabel: "Next",
-      })) || ""
-    ).trim();
-    const donorPhone = String(
-      (await promptAction({
-        title: "Donor phone",
-        body: "Optional. Add a phone number if email is not available.",
-        label: "Phone",
-        placeholder: "0820000000",
-        okLabel: "Next",
-      })) || ""
-    ).trim();
-    const amountRaw = await promptAction({
-      title: "Pledge amount",
-      body: `How much did ${donorName} pledge to ${fund.name || "this fund"}?`,
-      label: "Amount",
-      placeholder: "5000",
-      inputType: "number",
-      okLabel: "Next",
-    });
-    if (amountRaw === null) return;
-    const pledgedAmount = Number(amountRaw);
+    const donorEmail = String(form.donorEmail || "").trim();
+    const donorPhone = String(form.donorPhone || "").trim();
+    const pledgedAmount = Number(form.pledgedAmount || 0);
     if (!Number.isFinite(pledgedAmount) || pledgedAmount <= 0) {
       toast("Enter a pledge amount greater than zero.", "error");
       return;
     }
-    const targetDate = String(
-      (await promptAction({
-        title: "Target date",
-        body: "Optional. Add the date they hope to complete the pledge.",
-        label: "Target date",
-        placeholder: "2026-12-31",
-        inputType: "date",
-        okLabel: "Next",
-      })) || ""
-    ).trim();
-    const notes = String(
-      (await promptAction({
-        title: "Pledge notes",
-        body: "Optional notes for finance review.",
-        label: "Notes",
-        placeholder: "Building campaign commitment",
-        okLabel: "Save pledge",
-        multiline: true,
-      })) || ""
-    ).trim();
+    const targetDate = String(form.targetDate || "").trim();
+    const notes = String(form.notes || "").trim();
 
     await apiRequest("/api/admin/pledges", {
       method: "POST",
@@ -10814,12 +13586,93 @@
     }
   }
 
+  async function promptSection18aDonorTaxPayload(row = {}) {
+    return financeFormDialog({
+      title: "18A tax details",
+      body: `Capture the donor identity and address used by the IT3(d) export for ${row?.donorName || row?.donorEmail || "this donor"}.`,
+      okLabel: "Save tax details",
+      mode: "Section 18A",
+      values: {
+        taxReference: row?.taxReference || "",
+        identificationNumber: row?.identificationNumber || "",
+        addressLine1: row?.addressLine1 || "",
+        addressLine2: row?.addressLine2 || "",
+        suburb: row?.suburb || "",
+        city: row?.city || "",
+        province: row?.province || "",
+        postalCode: row?.postalCode || "",
+        country: row?.country || "South Africa",
+      },
+      fields: [
+        {
+          name: "taxReference",
+          label: "Donor tax reference",
+          inputMode: "numeric",
+          help: "Optional for SARS field 414; missing values export with a warning.",
+        },
+        {
+          name: "identificationNumber",
+          label: "ID or registration number",
+          required: true,
+          help: "Use SA ID, company registration, trust registration, or the best donor identifier on file.",
+        },
+        { name: "addressLine1", label: "Address line 1", required: true, wide: true },
+        { name: "addressLine2", label: "Address line 2", wide: true },
+        { name: "suburb", label: "Suburb / district" },
+        { name: "city", label: "City / town" },
+        { name: "province", label: "Province" },
+        { name: "postalCode", label: "Postal code", inputMode: "numeric" },
+        { name: "country", label: "Country" },
+      ],
+    });
+  }
+
+  async function saveFinanceSection18aDonorTaxDetails(row, button) {
+    if (!row?.donorKey) return;
+    const form = await promptSection18aDonorTaxPayload(row);
+    if (!form) return;
+    const idleLabel = button?.textContent || "Tax details";
+    try {
+      setBusy(button, true, "Saving...", idleLabel);
+      await apiRequest(`/api/admin/section18a/donors/${encodeURIComponent(row.donorKey)}`, {
+        method: "PATCH",
+        body: {
+          taxYear: state.financeSection18aTaxYear,
+          taxReference: String(form.taxReference || "").trim(),
+          identificationNumber: String(form.identificationNumber || "").trim(),
+          addressLine1: String(form.addressLine1 || "").trim(),
+          addressLine2: String(form.addressLine2 || "").trim(),
+          suburb: String(form.suburb || "").trim(),
+          city: String(form.city || "").trim(),
+          province: String(form.province || "").trim(),
+          postalCode: String(form.postalCode || "").trim(),
+          country: String(form.country || "").trim(),
+        },
+      });
+      toast("18A donor tax details saved.", "success");
+      const data = await loadFinanceSection18a();
+      renderFinanceSection18a(data);
+    } finally {
+      setBusy(button, false, "Saving...", idleLabel);
+    }
+  }
+
   async function handleFinanceSection18aAction(event) {
     const origin = event.target;
     if (!(origin instanceof Element)) return;
     const button = origin.closest("[data-finance-section18a-action]");
     if (!(button instanceof HTMLButtonElement)) return;
     const action = String(button.getAttribute("data-finance-section18a-action") || "").trim();
+    const donorKey = String(button.getAttribute("data-donor-key") || "").trim();
+    if (action === "tax-details") {
+      const row = state.financeSection18aRows.find((item) => String(item?.donorKey || "") === donorKey) || null;
+      if (!row) {
+        toast("Could not find that donor. Refresh Section 18A and try again.", "error");
+        return;
+      }
+      await saveFinanceSection18aDonorTaxDetails(row, button);
+      return;
+    }
     if (action === "view") {
       const certificateId = String(button.getAttribute("data-certificate-id") || "").trim();
       if (!certificateId) return;
@@ -10899,7 +13752,6 @@
       }
       return;
     }
-    const donorKey = String(button.getAttribute("data-donor-key") || "").trim();
     if (action !== "issue" || !donorKey) return;
 
     const row = state.financeSection18aRows.find((item) => String(item?.donorKey || "") === donorKey) || null;
@@ -11088,21 +13940,23 @@
     const recentRows = Array.isArray(recentData?.transactions) ? recentData.transactions : [];
 
     if (el.financeWeeksSelect) el.financeWeeksSelect.value = String(state.financeWeeks || 12);
-    if (el.financeTodayAmount) el.financeTodayAmount.textContent = formatMoney(calculateDashboardStats().todayTotal || 0);
-    if (el.financeThisMonthAmount) el.financeThisMonthAmount.textContent = formatMoney(overview.thisMonthAmount || 0);
-    if (el.financePreviousMonthAmount) el.financePreviousMonthAmount.textContent = formatMoney(overview.previousMonthAmount || 0);
+    if (el.financeTodayAmount) {
+      el.financeTodayAmount.textContent = recentData?.unavailable ? "—" : formatMoney(calculateDashboardStats().todayTotal || 0);
+    }
+    if (el.financeThisMonthAmount) el.financeThisMonthAmount.textContent = formatOptionalMoney(overview.thisMonthAmount);
+    if (el.financePreviousMonthAmount) el.financePreviousMonthAmount.textContent = formatOptionalMoney(overview.previousMonthAmount);
     if (el.financeThisMonthDonors) el.financeThisMonthDonors.textContent = formatCount(overview.thisMonthDonors || 0);
     if (el.financeThisMonthTransactions) {
       el.financeThisMonthTransactions.textContent = formatCount(overview.thisMonthTransactions || 0);
     }
     if (el.financeThisMonthExpenses) {
-      el.financeThisMonthExpenses.textContent = formatMoney(overview.thisMonthExpenses || 0);
+      el.financeThisMonthExpenses.textContent = formatOptionalMoney(overview.thisMonthExpenses);
     }
     if (el.financePreviousMonthExpenses) {
-      el.financePreviousMonthExpenses.textContent = formatMoney(overview.previousMonthExpenses || 0);
+      el.financePreviousMonthExpenses.textContent = formatOptionalMoney(overview.previousMonthExpenses);
     }
     if (el.financeThisMonthNet) {
-      el.financeThisMonthNet.textContent = formatMoney(overview.thisMonthNet || 0);
+      el.financeThisMonthNet.textContent = formatOptionalMoney(overview.thisMonthNet);
     }
 
     if (el.financeAmountChange) {
@@ -11148,7 +14002,7 @@
 
     if (el.financeRecurringGross) {
       const recurringCount = Number(overview.activeRecurringCount || 0);
-      const recurringAmount = formatMoney(overview.monthlyRecurringGross || 0);
+      const recurringAmount = formatOptionalMoney(overview.monthlyRecurringGross);
       el.financeRecurringGross.textContent = recurringCount
         ? `Recurring monthly: ${recurringAmount} across ${formatCount(recurringCount)} active plan${
             recurringCount === 1 ? "" : "s"
@@ -11350,14 +14204,14 @@
     const stack = document.createElement("div");
     stack.className = "payout-amount-stack";
     const rows = [
-      ["Gross", formatMoney(payout.grossProcessedAmount || payout.amountZar)],
+      ["Gross", formatOptionalMoneyField(payout, ["grossProcessedAmount", "amountZar"])],
       ["Net", formatOptionalMoney(payout.netToChurchAmount)],
     ];
     if (payout.feeBreakdownPending) {
-      rows.push(["Fees pending link", formatMoney(payout.unallocatedFeeAmount || 0), true]);
+      rows.push(["Fees pending link", formatOptionalMoneyField(payout, "unallocatedFeeAmount"), true]);
     } else {
-      rows.push(["Paystack", formatMoney(payout.providerFeeAmount || 0)]);
-      rows.push(["ChurPay", formatMoney(payout.platformFeeAmount || 0)]);
+      rows.push(["Paystack", formatOptionalMoneyField(payout, "providerFeeAmount")]);
+      rows.push(["ChurPay", formatOptionalMoneyField(payout, "platformFeeAmount")]);
     }
     rows.forEach(([label, value, muted]) => {
       const line = document.createElement("span");
@@ -11385,19 +14239,20 @@
 
     const payouts = Array.isArray(payoutData?.payouts) ? payoutData.payouts : [];
     const summary = payoutData?.summary || {};
-    const thisMonth = summary?.thisMonth || { count: 0, totalZar: 0 };
+    const thisMonth = summary?.thisMonth || {};
     const lastPayout = payouts.find((row) => String(row?.status || "").toUpperCase() === "SUCCESS") || payouts[0] || null;
     const pendingPayout = estimateData?.pendingPayout || null;
     const pendingSummary = estimateData?.pendingSummary || {};
     const pendingCount = Number(pendingSummary?.count || 0);
-    const estimate = Number(estimateData?.estimateZar || 0);
+    const estimateValue = estimateData?.unavailable ? null : estimateData?.estimateZar;
+    const estimate = Number(estimateValue || 0);
     const estimateCount = Number(estimateData?.transactionCount || 0);
 
     if (el.financePayoutsMeta) {
       el.financePayoutsMeta.textContent = "";
       el.financePayoutsMeta.hidden = true;
     }
-    if (el.financeNextPayoutAmount) el.financeNextPayoutAmount.textContent = formatMoney(estimate);
+    if (el.financeNextPayoutAmount) el.financeNextPayoutAmount.textContent = formatOptionalMoney(estimateValue);
     if (el.financeNextPayoutMeta) {
       const expected = estimateData?.expectedSettlementDate ? formatDateOnly(estimateData.expectedSettlementDate) : "-";
       if (pendingCount > 1) {
@@ -11411,13 +14266,15 @@
           : "No pending Paystack estimate yet";
       }
     }
-    if (el.financeLastPayoutAmount) el.financeLastPayoutAmount.textContent = lastPayout ? formatOptionalMoney(lastPayout.netToChurchAmount) : "R 0.00";
+    if (el.financeLastPayoutAmount) el.financeLastPayoutAmount.textContent = lastPayout ? formatOptionalMoney(lastPayout.netToChurchAmount) : "—";
     if (el.financeLastPayoutMeta) {
       el.financeLastPayoutMeta.textContent = lastPayout
-        ? `${String(lastPayout.status || "UNKNOWN")} · ${payoutDateLabel(lastPayout)} · Paystack fees ${formatMoney(lastPayout.providerFeeAmount || 0)} · ChurPay fees ${formatMoney(lastPayout.platformFeeAmount || 0)}`
+        ? `${String(lastPayout.status || "UNKNOWN")} · ${payoutDateLabel(lastPayout)} · Paystack fees ${formatOptionalMoneyField(lastPayout, "providerFeeAmount")} · ChurPay fees ${formatOptionalMoneyField(lastPayout, "platformFeeAmount")}`
         : "No settled payouts yet";
     }
-    if (el.financeMonthPayoutAmount) el.financeMonthPayoutAmount.textContent = formatMoney(thisMonth.totalZar || 0);
+    if (el.financeMonthPayoutAmount) {
+      el.financeMonthPayoutAmount.textContent = payoutData?.unavailable ? "—" : formatOptionalMoney(thisMonth.totalZar);
+    }
     if (el.financeMonthPayoutMeta) el.financeMonthPayoutMeta.textContent = `${formatCount(thisMonth.count || 0)} payouts`;
 
     if (el.financePayoutsEmpty) el.financePayoutsEmpty.classList.toggle("hidden", payouts.length > 0);
@@ -11536,9 +14393,9 @@
       summary.className = "finance-payout-detail-stats";
       [
         ["Status", payout.status || "UNKNOWN"],
-        ["Gross processed", formatMoney(payout.grossProcessedAmount || payout.amountZar)],
-        ["Paystack fees", formatMoney(payout.providerFeeAmount || 0)],
-        ["ChurPay fees", formatMoney(payout.platformFeeAmount || 0)],
+        ["Gross processed", formatOptionalMoneyField(payout, ["grossProcessedAmount", "amountZar"])],
+        ["Paystack fees", formatOptionalMoneyField(payout, "providerFeeAmount")],
+        ["ChurPay fees", formatOptionalMoneyField(payout, "platformFeeAmount")],
         ["Net paid", formatOptionalMoney(payout.netToChurchAmount)],
         ["Transactions", formatCount(transactions.length)],
       ].forEach(([label, value]) => {
@@ -11595,6 +14452,7 @@
     updateFinanceHeroCopy();
     const advancedFinance = canUseAdvancedFinanceWorkspace();
     const churchPlusFinance = canUseChurchPlusFinanceWorkspace();
+    loadFinanceFundOptions({ force: false }).catch(() => []);
     if (el.financeMonthlyGraph) {
       const loading = document.createElement("div");
       loading.className = "empty-state finance-monthly-empty";
@@ -11607,6 +14465,8 @@
     renderSkeletonRows(el.financeDonorsBody, 4, 4);
     if (advancedFinance) {
       renderSkeletonRows(el.financeExpensesBody, 4, 6);
+      renderSkeletonRows(el.financeAssetsBody, 4, 7);
+      renderSkeletonRows(el.financeLiabilitiesBody, 4, 7);
       renderSkeletonRows(el.financeCashBody, 4, 6);
       renderSkeletonRows(el.financeCashDepositsBody, 4, 6);
       renderSkeletonRows(el.financeRecurringBody, 4, 6);
@@ -11617,10 +14477,21 @@
       renderSkeletonRows(el.financeExpenseAuditBody, 6, 4);
     }
     if (advancedFinance) {
+      renderSkeletonRows(el.accountingCashbookBody, 4, 6);
+      renderSkeletonRows(el.accountingTrialBalanceBody, 4, 5);
+      renderSkeletonRows(el.accountingFundBalanceBody, 4, 5);
+      renderSkeletonRows(el.accountingLedgerBody, 5, 5);
+      renderSkeletonRows(el.accountingReconcileBody, 4, 4);
+      renderSkeletonRows(el.financePackFundBody, 3, 5);
+      renderSkeletonRows(el.financePackSourceBody, 3, 5);
+      renderSkeletonRows(el.financePackProjectBody, 3, 5);
+      renderSkeletonRows(el.financePackFormBody, 3, 5);
+      renderSkeletonRows(el.financePackExpenseBody, 3, 3);
+      renderSkeletonRows(el.financePackRecentBody, 4, 6);
       renderSkeletonRows(el.financeAnnualBody, 4, 4);
     }
 
-    const [growthData, recentData, donorsData, expenseData, cashData, cashDepositData, recurringData, pledgeData, section18aData, annualData, auditData, paystackStatus] = await Promise.all([
+    const [growthData, recentData, donorsData, expenseData, assetData, liabilityData, cashData, cashDepositData, recurringData, accountingData, financePackData, pledgeData, section18aData, annualData, auditData, paystackStatus] = await Promise.all([
       safeWorkspaceRequest(
         () => apiRequest("/api/admin/reports/digital-growth" + buildQuery({ weeks: state.financeWeeks || 12 })),
         { overview: {}, labels: {}, weeklyTrend: [] }
@@ -11631,9 +14502,13 @@
       ),
       loadFinanceDonors(),
       advancedFinance ? loadFinanceExpenses() : Promise.resolve({ expenses: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      advancedFinance ? loadFinanceAssets() : Promise.resolve({ assets: [], summary: { count: 0, activeCount: 0, maintenanceCount: 0, activeValue: 0, totalValue: 0 }, meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      advancedFinance ? loadFinanceLiabilities() : Promise.resolve({ liabilities: [], summary: { count: 0, openCount: 0, overdueCount: 0, outstandingTotal: 0, originalTotal: 0 }, meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
       advancedFinance ? loadFinanceCashGivings() : Promise.resolve({ cashGivings: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
       advancedFinance ? loadFinanceCashDeposits() : Promise.resolve({ deposits: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
       advancedFinance ? loadFinanceRecurring() : Promise.resolve({ recurringGivings: [], meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
+      advancedFinance ? loadAccountingWorkbook() : Promise.resolve({ summary: {}, cashbookRows: [], trialBalance: [], fundBalances: [], ledgerEntries: [], reconciliation: [] }),
+      advancedFinance ? loadFinancePack() : Promise.resolve({ summary: {}, byFund: [], bySource: [], projects: [], forms: [], expensesByCategory: [], assets: [], liabilities: [], recentRows: [] }),
       churchPlusFinance ? loadFinancePledges() : Promise.resolve({ pledges: [], summary: { active: 0, pledged: 0, received: 0, remaining: 0 }, meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
       churchPlusFinance ? loadFinanceSection18a() : Promise.resolve({ enabled: false, donors: [], summary: { donorCount: 0, totalAmount: 0, issuedCount: 0, unissuedCount: 0 }, meta: { count: 0, returned: 0, limit: 0, offset: 0 } }),
       advancedFinance ? loadFinanceAnnualSummary() : Promise.resolve({ summary: { income: 0, expenses: 0, net: 0, incomeCount: 0, expenseCount: 0 }, rows: [] }),
@@ -11648,9 +14523,13 @@
     renderFinanceDonors(donorsData);
     if (advancedFinance) {
       renderFinanceExpenses(expenseData);
+      renderFinanceAssets(assetData);
+      renderFinanceLiabilities(liabilityData);
       renderFinanceCashGivings(cashData);
       renderFinanceCashDeposits(cashDepositData);
       renderFinanceRecurring(recurringData);
+      renderAccountingWorkbook(accountingData);
+      renderFinancePack(financePackData);
       renderFinanceAnnualSummary(annualData);
     }
     if (churchPlusFinance) {
@@ -12033,11 +14912,19 @@
     if (el.statementTicketsMeta) {
       el.statementTicketsMeta.textContent = `${formatCount(ticketsRow.transactionCount || 0)} ticket payment(s) in this statement range.`;
     }
-    if (el.statementTicketsDonationTotal) el.statementTicketsDonationTotal.textContent = formatMoney(ticketsRow.donationTotal || 0);
-    if (el.statementTicketsFeeTotal) el.statementTicketsFeeTotal.textContent = formatMoney(ticketsRow.feeTotal || 0);
-    if (el.statementTicketsProviderFeeTotal) el.statementTicketsProviderFeeTotal.textContent = formatMoney(providerFeeTotalFrom(ticketsRow));
-    if (el.statementTicketsNetReceivedTotal) el.statementTicketsNetReceivedTotal.textContent = formatMoney(ticketsRow.netReceivedTotal || 0);
-    if (el.statementTicketsTotalCharged) el.statementTicketsTotalCharged.textContent = formatMoney(ticketsRow.totalCharged || 0);
+    if (el.statementTicketsDonationTotal) el.statementTicketsDonationTotal.textContent = formatOptionalMoneyField(ticketsRow, "donationTotal");
+    if (el.statementTicketsFeeTotal) el.statementTicketsFeeTotal.textContent = formatOptionalMoneyField(ticketsRow, "feeTotal");
+    if (el.statementTicketsProviderFeeTotal) {
+      el.statementTicketsProviderFeeTotal.textContent = formatOptionalMoneyField(ticketsRow, [
+        "providerFeeTotal",
+        "paystackFeeTotal",
+        "gatewayFeeTotal",
+        "paymentProviderFeeTotal",
+        "payfastFeeTotal",
+      ]);
+    }
+    if (el.statementTicketsNetReceivedTotal) el.statementTicketsNetReceivedTotal.textContent = formatOptionalMoneyField(ticketsRow, "netReceivedTotal");
+    if (el.statementTicketsTotalCharged) el.statementTicketsTotalCharged.textContent = formatOptionalMoneyField(ticketsRow, "totalCharged");
     if (el.statementTicketsTxCount) el.statementTicketsTxCount.textContent = String(ticketsRow.transactionCount || 0);
   }
 
@@ -12066,14 +14953,23 @@
     const summary = data?.summary || {};
     const expenseSummary = data?.expenses?.summary || {};
     const importSummary = data?.statementImports?.summary || {};
-    if (el.statementDonationTotal) el.statementDonationTotal.textContent = formatMoney(summary.donationTotal || 0);
-    if (el.statementFeeTotal) el.statementFeeTotal.textContent = formatMoney(summary.feeTotal || 0);
-    if (el.statementProviderFeeTotal) el.statementProviderFeeTotal.textContent = formatMoney(providerFeeTotalFrom(summary));
-    if (el.statementNetReceivedTotal) el.statementNetReceivedTotal.textContent = formatMoney(summary.netReceivedTotal || 0);
-    if (el.statementTotalCharged) el.statementTotalCharged.textContent = formatMoney(summary.totalCharged || 0);
-    if (el.statementTxCount) el.statementTxCount.textContent = String(summary.transactionCount || 0);
-    if (el.statementExpenseTotal) el.statementExpenseTotal.textContent = formatMoney(expenseSummary.expenseTotal || 0);
-    if (el.statementNetAfterExpenses) el.statementNetAfterExpenses.textContent = formatMoney(expenseSummary.netAfterExpenses || 0);
+    if (el.statementDonationTotal) el.statementDonationTotal.textContent = formatOptionalMoneyField(summary, ["givingIncomeTotal", "donationTotal"]);
+    if (el.statementOtherIncomeTotal) el.statementOtherIncomeTotal.textContent = formatOptionalMoneyField(summary, "otherIncomeTotal");
+    if (el.statementFeeTotal) el.statementFeeTotal.textContent = formatOptionalMoneyField(summary, "feeTotal");
+    if (el.statementProviderFeeTotal) {
+      el.statementProviderFeeTotal.textContent = formatOptionalMoneyField(summary, [
+        "providerFeeTotal",
+        "paystackFeeTotal",
+        "gatewayFeeTotal",
+        "paymentProviderFeeTotal",
+        "payfastFeeTotal",
+      ]);
+    }
+    if (el.statementNetReceivedTotal) el.statementNetReceivedTotal.textContent = formatOptionalMoneyField(summary, "netReceivedTotal");
+    if (el.statementTotalCharged) el.statementTotalCharged.textContent = formatOptionalMoneyField(summary, "totalCharged");
+    if (el.statementTxCount) el.statementTxCount.textContent = String(summary.givingTransactionCount ?? summary.transactionCount ?? 0);
+    if (el.statementExpenseTotal) el.statementExpenseTotal.textContent = formatOptionalMoneyField(expenseSummary, "expenseTotal");
+    if (el.statementNetAfterExpenses) el.statementNetAfterExpenses.textContent = formatOptionalMoneyField(expenseSummary, "netAfterExpenses");
     if (el.statementExpenseCount) el.statementExpenseCount.textContent = String(expenseSummary.expenseCount || 0);
 
     const meta = data?.meta || {};
@@ -12305,6 +15201,7 @@
     if (el.createProjectForm) el.createProjectForm.reset();
     if (el.projectPublicInput) el.projectPublicInput.checked = true;
     if (el.projectCoverFileInput) el.projectCoverFileInput.value = "";
+    if (el.projectCoverImageInput) el.projectCoverImageInput.value = "";
     if (el.projectGalleryInput) el.projectGalleryInput.value = "";
     if (el.projectImageHelp) el.projectImageHelp.textContent = "Add up to 6 clear pictures. ChurPay optimizes uploads before publishing.";
     if (el.createProjectBtn) el.createProjectBtn.textContent = "Submit project";
@@ -12733,6 +15630,7 @@
     const slug = String(project?.slug || "").trim();
     if (fundCode) params.set("fund", fundCode);
     if (slug) params.set("project", slug);
+    if (slug) params.set("story", "1");
     const qs = params.toString();
     return `https://churpay.com/g/${encodeURIComponent(joinCode)}${qs ? `?${qs}` : ""}`;
   }
@@ -13730,7 +16628,9 @@
       createLabeledField("City", createInputControl({ name: "city", value: profile.city || "" })),
       createLabeledField("Province", createInputControl({ name: "province", value: profile.province || "" })),
       createLabeledField("Postal code", createInputControl({ name: "postalCode", value: profile.postalCode || "" })),
-      createLabeledField("Country", createInputControl({ name: "country", value: profile.country || "" }))
+      createLabeledField("Country", createInputControl({ name: "country", value: profile.country || "" })),
+      createLabeledField("Tax reference", createInputControl({ name: "taxReference", value: profile.taxReference || "" })),
+      createLabeledField("ID / registration number", createInputControl({ name: "identificationNumber", value: profile.identificationNumber || "" }))
     );
     homeSection.append(homeHead, homeFields);
 
@@ -13894,6 +16794,8 @@
       province: nullableTextValue("province"),
       postalCode: nullableTextValue("postalCode"),
       country: nullableTextValue("country"),
+      taxReference: nullableTextValue("taxReference"),
+      identificationNumber: nullableTextValue("identificationNumber"),
       whatsappNumber: nullableTextValue("whatsappNumber"),
       alternatePhone: nullableTextValue("alternatePhone"),
       occupation: nullableTextValue("occupation"),
@@ -20092,50 +22994,40 @@
   }
 
   async function createFollowupFromPrompt() {
-    const title = await promptAction({
+    const form = await financeFormDialog({
       title: "New follow-up",
-      body: "Start with the follow-up title.",
-      label: "Title",
-      placeholder: "First-time visitor welcome call",
-      okLabel: "Next",
+      body: "Create the care task and link it to a member or visitor.",
+      mode: "Church Life",
+      okLabel: "Create follow-up",
+      values: {
+        title: "",
+        memberRef: "",
+        visitorName: "",
+        dueDate: "",
+      },
+      fields: [
+        { label: "Title", name: "title", placeholder: "First-time visitor welcome call", required: true, wide: true },
+        { label: "Member ref", name: "memberRef", placeholder: "Member ID, phone, or email" },
+        { label: "Visitor name", name: "visitorName", placeholder: "Required if no member ref is supplied" },
+        { label: "Due date", name: "dueDate", inputType: "date" },
+      ],
     });
-    if (title === null) return;
-    const memberRef = await promptAction({
-      title: "Member Ref",
-      body: "Enter a member ID/phone/email if this follow-up is for an existing member, or leave blank for a visitor.",
-      label: "Member ref",
-      placeholder: "Optional",
-      okLabel: "Next",
-    });
-    if (memberRef === null) return;
+    if (!form) return;
+    const title = String(form.title || "").trim();
+    const memberRef = String(form.memberRef || "").trim();
+    const visitorName = String(form.visitorName || "").trim();
 
-    let visitorName = "";
-    if (!String(memberRef || "").trim()) {
-      const visitor = await promptAction({
-        title: "Visitor Name",
-        body: "A visitor name is required when there is no member ref.",
-        label: "Visitor name",
-        placeholder: "Guest name",
-        okLabel: "Next",
-      });
-      if (visitor === null) return;
-      visitorName = String(visitor || "").trim();
-      if (!visitorName) {
-        toast("Visitor name is required if no member ref is supplied.", "error");
-        return;
-      }
+    if (!title) {
+      toast("Follow-up title is required.", "error");
+      return;
+    }
+    if (!memberRef && !visitorName) {
+      toast("Visitor name is required if no member ref is supplied.", "error");
+      return;
     }
 
-    const dueDate = await promptAction({
-      title: "Due Date",
-      body: "Optional. Use YYYY-MM-DD or YYYY-MM-DD HH:MM.",
-      label: "Due date",
-      placeholder: "2026-03-20",
-      okLabel: "Create follow-up",
-    });
-    if (dueDate === null) return;
-    const dueAt = parsePromptDateToIsoDateTime(dueDate);
-    if (dueDate && dueAt === "") {
+    const dueAt = parsePromptDateToIsoDateTime(form.dueDate);
+    if (form.dueDate && dueAt === "") {
       toast("Due date must be YYYY-MM-DD or YYYY-MM-DD HH:MM.", "error");
       return;
     }
@@ -20143,9 +23035,9 @@
     const data = await apiRequest("/api/admin/church-life/followups", {
       method: "POST",
       body: {
-        title: String(title || "").trim(),
+        title,
         followupType: "CARE",
-        memberRef: String(memberRef || "").trim() || null,
+        memberRef: memberRef || null,
         visitorName: visitorName || null,
         dueAt: dueAt || null,
       },
@@ -20559,42 +23451,60 @@
   }
 
   async function createBroadcastAudienceFromPrompt() {
-    const name = await promptAction({
+    const segmentOptions = [
+      ["ALL_MEMBERS", "All members"],
+      ["FIRST_TIME_VISITORS", "First-time visitors"],
+      ["MISSED_3_WEEKS", "Missed 3 weeks"],
+      ["AT_RISK_PREDICTED_HIGH", "At risk"],
+      ["NEW_MEMBERS_30D", "New members"],
+      ["CHILDREN", "Children"],
+      ["YOUTH", "Youth"],
+      ["ADULTS", "Adults"],
+      ["SENIORS", "Seniors"],
+      ["MEN", "Men"],
+      ["WOMEN", "Women"],
+      ["PARENTS", "Parents"],
+      ["HOUSEHOLDS", "Households"],
+      ["TAG", "Tag"],
+    ];
+    const form = await financeFormDialog({
       title: "New audience",
       body: "Create a reusable audience for broadcast sending and follow-up workflows.",
-      label: "Audience name",
-      placeholder: "First-time visitors",
-      okLabel: "Next",
+      mode: "Broadcasts",
+      okLabel: "Save audience",
+      values: {
+        name: "",
+        description: "",
+        segmentKey: "ALL_MEMBERS",
+        segmentTag: "",
+      },
+      fields: [
+        { label: "Audience name", name: "name", placeholder: "First-time visitors", required: true, wide: true },
+        { label: "Description", name: "description", placeholder: "People who visited in the last 30 days", wide: true },
+        { label: "Segment", name: "segmentKey", type: "select", options: segmentOptions },
+        { label: "Tag", name: "segmentTag", placeholder: "Required only when Segment is Tag" },
+      ],
     });
-    if (name === null) return;
-    const trimmedName = String(name || "").trim();
+    if (!form) return;
+    const trimmedName = String(form.name || "").trim();
     if (!trimmedName) {
       toast("Audience name is required.", "error");
       return;
     }
-
-    const description = await promptAction({
-      title: "Audience description",
-      body: "Optional internal note so staff know when to use this audience.",
-      label: "Description",
-      placeholder: "People who visited in the last 30 days",
-      okLabel: "Next",
-    });
-    if (description === null) return;
-
-    const segment = await promptBroadcastSegment({
-      title: "Audience segment",
-      body: "Choose who should be included when this audience is used.",
-    });
-    if (!segment) return;
+    const segmentKey = String(form.segmentKey || "ALL_MEMBERS").trim().toUpperCase();
+    const segmentTag = String(form.segmentTag || "").trim();
+    if (segmentKey === "TAG" && !segmentTag) {
+      toast("Tag is required when using the Tag segment.", "error");
+      return;
+    }
 
     await apiRequest("/api/admin/church-life/broadcast-audiences", {
       method: "POST",
       body: {
         name: trimmedName,
-        description: String(description || "").trim(),
-        segmentKey: segment.segmentKey,
-        segmentTag: segment.segmentTag || undefined,
+        description: String(form.description || "").trim(),
+        segmentKey,
+        segmentTag: segmentTag || undefined,
       },
     });
     toast("Audience saved.", "success");
@@ -20603,53 +23513,67 @@
   }
 
   async function createBroadcastTemplateFromPrompt() {
-    const name = await promptAction({
+    const segmentOptions = [
+      ["ALL_MEMBERS", "All members"],
+      ["FIRST_TIME_VISITORS", "First-time visitors"],
+      ["MISSED_3_WEEKS", "Missed 3 weeks"],
+      ["AT_RISK_PREDICTED_HIGH", "At risk"],
+      ["NEW_MEMBERS_30D", "New members"],
+      ["CHILDREN", "Children"],
+      ["YOUTH", "Youth"],
+      ["ADULTS", "Adults"],
+      ["SENIORS", "Seniors"],
+      ["MEN", "Men"],
+      ["WOMEN", "Women"],
+      ["PARENTS", "Parents"],
+      ["HOUSEHOLDS", "Households"],
+      ["TAG", "Tag"],
+    ];
+    const form = await financeFormDialog({
       title: "New template",
       body: "Create a reusable broadcast template for repeat communication.",
-      label: "Template name",
-      placeholder: "Sunday reminder",
-      okLabel: "Next",
+      mode: "Broadcasts",
+      okLabel: "Save template",
+      values: {
+        name: "",
+        title: "",
+        body: "",
+        segmentKey: "ALL_MEMBERS",
+        segmentTag: "",
+      },
+      fields: [
+        { label: "Template name", name: "name", placeholder: "Sunday reminder", required: true, wide: true },
+        { label: "Message title", name: "title", placeholder: "See you this Sunday", required: true, wide: true },
+        { label: "Message", name: "body", type: "textarea", placeholder: "Join us this Sunday at 09:00. We would love to worship with you.", required: true, wide: true },
+        { label: "Default audience", name: "segmentKey", type: "select", options: segmentOptions },
+        { label: "Tag", name: "segmentTag", placeholder: "Required only when Default audience is Tag" },
+      ],
     });
-    if (name === null) return;
-    const trimmedName = String(name || "").trim();
+    if (!form) return;
+    const trimmedName = String(form.name || "").trim();
     if (!trimmedName) {
       toast("Template name is required.", "error");
       return;
     }
 
-    const title = await promptAction({
-      title: "Template title",
-      body: "This becomes the broadcast title when the template is used.",
-      label: "Title",
-      placeholder: "See you this Sunday",
-      okLabel: "Next",
-    });
-    if (title === null) return;
-    const trimmedTitle = String(title || "").trim();
+    const trimmedTitle = String(form.title || "").trim();
     if (!trimmedTitle) {
       toast("Template title is required.", "error");
       return;
     }
 
-    const body = await promptAction({
-      title: "Template body",
-      body: "Write the reusable message body for this template.",
-      label: "Message",
-      placeholder: "Join us this Sunday at 09:00. We would love to worship with you.",
-      okLabel: "Next",
-    });
-    if (body === null) return;
-    const trimmedBody = String(body || "").trim();
+    const trimmedBody = String(form.body || "").trim();
     if (!trimmedBody) {
       toast("Template body is required.", "error");
       return;
     }
 
-    const segment = await promptBroadcastSegment({
-      title: "Default template audience",
-      body: "Choose the default audience this template should target.",
-    });
-    if (!segment) return;
+    const segmentKey = String(form.segmentKey || "ALL_MEMBERS").trim().toUpperCase();
+    const segmentTag = String(form.segmentTag || "").trim();
+    if (segmentKey === "TAG" && !segmentTag) {
+      toast("Tag is required when using the Tag audience.", "error");
+      return;
+    }
 
     await apiRequest("/api/admin/church-life/broadcast-templates", {
       method: "POST",
@@ -20657,8 +23581,8 @@
         name: trimmedName,
         title: trimmedTitle,
         body: trimmedBody,
-        defaultSegmentKey: segment.segmentKey,
-        defaultSegmentTag: segment.segmentTag || undefined,
+        defaultSegmentKey: segmentKey,
+        defaultSegmentTag: segmentTag || undefined,
       },
     });
     toast("Template saved.", "success");
@@ -21777,7 +24701,11 @@
     const webLink = String(data?.checkIn?.webLink || data?.checkIn?.link || data?.qr?.value || "").trim();
     const appLink = String(data?.checkIn?.appLink || "").trim();
     const qrImageUrl = String(data?.checkIn?.qrImageUrl || data?.qr?.imageUrl || "").trim();
-    const serviceName = String(data?.service?.serviceName || "Sunday service").trim() || "Sunday service";
+    const qrScope = String(data?.checkIn?.scope || "").trim().toLowerCase();
+    const serviceName = String(
+      data?.service?.serviceName || (qrScope === "church" ? "Church check-in" : qrScope === "campus" ? "Campus check-in" : "Sunday service")
+    ).trim() || "Sunday service";
+    const downloadFilename = `churpay-${safeFilenamePart(serviceName, "check-in")}-qr.png`;
 
     if (el.operationsServicesQrPanel) {
       el.operationsServicesQrPanel.classList.toggle("hidden", !webLink);
@@ -21787,8 +24715,14 @@
     if (el.operationsServicesQrDownloadBtn) {
       if (qrImageUrl) {
         el.operationsServicesQrDownloadBtn.href = qrImageUrl;
+        el.operationsServicesQrDownloadBtn.download = downloadFilename;
+        el.operationsServicesQrDownloadBtn.dataset.qrValue = webLink;
+        el.operationsServicesQrDownloadBtn.dataset.qrFilename = downloadFilename;
       } else {
         el.operationsServicesQrDownloadBtn.removeAttribute("href");
+        el.operationsServicesQrDownloadBtn.removeAttribute("download");
+        delete el.operationsServicesQrDownloadBtn.dataset.qrValue;
+        delete el.operationsServicesQrDownloadBtn.dataset.qrFilename;
       }
     }
     if (el.operationsServicesQrCard) {
@@ -21814,6 +24748,33 @@
     renderServiceCheckInQr(data);
     await copyToClipboard(webLink, "Sunday check-in QR link copied.");
     toast("Check-in QR ready.", "success");
+  }
+
+  async function openPermanentCheckInQr() {
+    const data = await apiRequest("/api/admin/church-life/check-in-link");
+    const webLink = String(data?.checkIn?.webLink || data?.checkIn?.link || "").trim();
+    if (!webLink) throw new Error("Permanent check-in QR link is not available.");
+    renderServiceCheckInQr(data);
+    await copyToClipboard(webLink, "Permanent check-in QR link copied.");
+    toast("Permanent check-in QR ready.", "success");
+  }
+
+  async function downloadServiceCheckInQrImage() {
+    const button = el.operationsServicesQrDownloadBtn;
+    const qrValue = String(button?.dataset?.qrValue || el.operationsServicesQrWebLink?.value || "").trim();
+    if (!qrValue) {
+      toast("Generate the QR first.", "info");
+      return;
+    }
+    const fallbackFilename = String(button?.dataset?.qrFilename || "churpay-check-in-qr.png").trim() || "churpay-check-in-qr.png";
+    const url = `/api/admin/church-life/check-in-qr-download?value=${encodeURIComponent(qrValue)}&filename=${encodeURIComponent(fallbackFilename)}`;
+    setBusy(button, true, "Downloading...", "Download PNG");
+    try {
+      await downloadAuthenticatedBlobFile(url, { accept: "image/png", fallbackFilename });
+      toast("QR image downloaded.", "success");
+    } finally {
+      setBusy(button, false, "Downloading...", "Download PNG");
+    }
   }
 
   async function checkInMemberToServiceFromPrompt(serviceId = "") {
@@ -21852,46 +24813,32 @@
     if (!service?.id) throw new Error("Add and publish a service first.");
     if (isConnectGroupServiceRow(service)) throw new Error("This service is managed from Groups.");
 
-    const visitorName = await promptAction({
+    const form = await financeFormDialog({
       title: "Visitor check-in",
       body: `Capture the visitor for ${service.serviceName || "this service"} on ${formatDateOnly(service.serviceDate)}.`,
-      label: "Visitor name",
-      placeholder: "Guest name",
-      okLabel: "Next",
+      mode: "Check-in",
+      okLabel: "Check in visitor",
+      values: { visitorName: "", visitorPhone: "", visitorEmail: "" },
+      fields: [
+        { label: "Visitor name", name: "visitorName", placeholder: "Guest name", required: true, wide: true },
+        { label: "Phone", name: "visitorPhone", placeholder: "0710000000" },
+        { label: "Email", name: "visitorEmail", inputType: "email", placeholder: "guest@example.com" },
+      ],
     });
-    if (visitorName === null) return;
-    if (!String(visitorName || "").trim()) {
+    if (!form) return;
+    if (!String(form.visitorName || "").trim()) {
       toast("Visitor name is required.", "error");
       return;
     }
-
-    const visitorPhone = await promptAction({
-      title: "Visitor phone",
-      body: "Optional, but helpful for follow-up.",
-      label: "Phone",
-      placeholder: "0710000000",
-      okLabel: "Next",
-    });
-    if (visitorPhone === null) return;
-
-    const visitorEmail = await promptAction({
-      title: "Visitor email",
-      body: "Optional. Leave blank if you do not have it.",
-      label: "Email",
-      placeholder: "guest@example.com",
-      okLabel: "Check in visitor",
-      inputType: "email",
-    });
-    if (visitorEmail === null) return;
 
     await apiRequest("/api/admin/church-life/check-ins/usher", {
       method: "POST",
       body: {
         serviceId: service.id,
         checkInSubject: "VISITOR",
-        visitorName: String(visitorName || "").trim(),
-        visitorPhone: String(visitorPhone || "").trim() || null,
-        visitorEmail: String(visitorEmail || "").trim() || null,
+        visitorName: String(form.visitorName || "").trim(),
+        visitorPhone: String(form.visitorPhone || "").trim() || null,
+        visitorEmail: String(form.visitorEmail || "").trim() || null,
       },
     });
 
@@ -21901,51 +24848,33 @@
   }
 
   async function registerDoorPersonFromPrompt() {
-    const fullName = await promptAction({
+    const form = await financeFormDialog({
       title: "Register member",
       body: "Create or refresh the member profile before check-in.",
-      label: "Full name",
-      placeholder: "Member full name",
-      okLabel: "Next",
+      mode: "Check-in",
+      okLabel: "Register member",
+      values: { fullName: "", phone: "", email: "", dateOfBirth: "" },
+      fields: [
+        { label: "Full name", name: "fullName", placeholder: "Member full name", required: true, wide: true },
+        { label: "Phone", name: "phone", placeholder: "0710000000" },
+        { label: "Email", name: "email", inputType: "email", placeholder: "member@example.com" },
+        { label: "Date of birth", name: "dateOfBirth", inputType: "date", required: true },
+      ],
     });
-    if (fullName === null) return;
-    if (!String(fullName || "").trim()) {
+    if (!form) return;
+    const fullName = String(form.fullName || "").trim();
+    const phone = String(form.phone || "").trim();
+    const email = String(form.email || "").trim();
+    const dateOfBirth = String(form.dateOfBirth || "").trim();
+    if (!fullName) {
       toast("Full name is required.", "error");
       return;
     }
-
-    const phone = await promptAction({
-      title: "Phone",
-      body: "Phone or email is required.",
-      label: "Phone",
-      placeholder: "0710000000",
-      okLabel: "Next",
-    });
-    if (phone === null) return;
-
-    const email = await promptAction({
-      title: "Email",
-      body: "Optional if phone is provided.",
-      label: "Email",
-      placeholder: "member@example.com",
-      okLabel: "Next",
-      inputType: "email",
-    });
-    if (email === null) return;
-    if (!String(phone || "").trim() && !String(email || "").trim()) {
+    if (!phone && !email) {
       toast("Phone or email is required.", "error");
       return;
     }
-
-    const dateOfBirth = await promptAction({
-      title: "Date of birth",
-      body: "This is required to complete the member record.",
-      label: "Date of birth",
-      okLabel: "Register member",
-      inputType: "date",
-    });
-    if (dateOfBirth === null) return;
-    if (!String(dateOfBirth || "").trim()) {
+    if (!dateOfBirth) {
       toast("Date of birth is required.", "error");
       return;
     }
@@ -21953,10 +24882,10 @@
     const data = await apiRequest("/api/admin/church-life/check-ins/register-member", {
       method: "POST",
       body: {
-        fullName: String(fullName || "").trim(),
-        phone: String(phone || "").trim() || null,
-        email: String(email || "").trim() || null,
-        dateOfBirth: String(dateOfBirth || "").trim(),
+        fullName,
+        phone: phone || null,
+        email: email || null,
+        dateOfBirth,
       },
     });
 
@@ -21991,54 +24920,34 @@
   }
 
   async function addChildProfileFromPrompt() {
-    const parentRef = await promptAction({
+    const form = await financeFormDialog({
       title: "Add child profile",
-      body: "Use the parent phone, email, or member ID already in ChurPay.",
-      label: "Parent lookup",
-      placeholder: "Phone, email, or member ID",
-      okLabel: "Next",
+      body: "Link a child profile to an existing parent or guardian.",
+      mode: "Children",
+      okLabel: "Add child",
+      values: { parentRef: "", childName: "", dateOfBirth: "", schoolGrade: "" },
+      fields: [
+        { label: "Parent lookup", name: "parentRef", placeholder: "Phone, email, or member ID", required: true, wide: true },
+        { label: "Child name", name: "childName", placeholder: "Child full name", required: true, wide: true },
+        { label: "Date of birth", name: "dateOfBirth", inputType: "date" },
+        { label: "School grade", name: "schoolGrade", placeholder: "Grade 4" },
+      ],
     });
-    if (parentRef === null) return;
+    if (!form) return;
 
-    const parent = await resolveOperationsParentMember(parentRef);
-
-    const childName = await promptAction({
-      title: "Child name",
-      body: `Create a child profile under ${parent.fullName || "this parent"}.`,
-      label: "Child name",
-      placeholder: "Child full name",
-      okLabel: "Next",
-    });
-    if (childName === null) return;
-    if (!String(childName || "").trim()) {
+    const parent = await resolveOperationsParentMember(form.parentRef);
+    const childName = String(form.childName || "").trim();
+    if (!childName) {
       toast("Child name is required.", "error");
       return;
     }
 
-    const dateOfBirth = await promptAction({
-      title: "Date of birth",
-      body: "Optional, but helpful for age grouping.",
-      label: "Date of birth",
-      okLabel: "Next",
-      inputType: "date",
-    });
-    if (dateOfBirth === null) return;
-
-    const schoolGrade = await promptAction({
-      title: "School grade",
-      body: "Optional. Leave blank if you do not have it.",
-      label: "School grade",
-      placeholder: "Grade 4",
-      okLabel: "Add child",
-    });
-    if (schoolGrade === null) return;
-
     await apiRequest(`/api/admin/church-life/member-profiles/${encodeURIComponent(parent.memberPk)}/children`, {
       method: "POST",
       body: {
-        childName: String(childName || "").trim(),
-        dateOfBirth: String(dateOfBirth || "").trim() || null,
-        schoolGrade: String(schoolGrade || "").trim() || null,
+        childName,
+        dateOfBirth: String(form.dateOfBirth || "").trim() || null,
+        schoolGrade: String(form.schoolGrade || "").trim() || null,
         relationship: "CHILD",
         shareAddress: true,
       },
@@ -22196,60 +25105,39 @@
         throw new Error("This returning child needs a saved household profile. Use Add child profile first.");
       }
 
-      const childName = await promptAction({
+      const form = await financeFormDialog({
         title: "Edit walk-in child",
         body: "Update the walk-in record so tomorrow's data is clean.",
-        label: "Child name",
-        placeholder: "Child name",
-        value: row?.childName || row?.childMemberName || "",
-        okLabel: "Next",
+        mode: "Children",
+        okLabel: "Save child",
+        values: {
+          childName: row?.childName || row?.childMemberName || "",
+          parentName: row?.parentMemberName || row?.parentName || "",
+          parentPhone: row?.parentPhone || "",
+          parentEmail: row?.parentEmail || "",
+        },
+        fields: [
+          { label: "Child name", name: "childName", placeholder: "Child name", required: true, wide: true },
+          { label: "Parent name", name: "parentName", placeholder: "Parent name" },
+          { label: "Parent phone", name: "parentPhone", placeholder: "0710000000" },
+          { label: "Parent email", name: "parentEmail", inputType: "email", placeholder: "parent@example.com" },
+        ],
       });
-      if (childName === null) return;
-      if (!String(childName || "").trim()) {
+      if (!form) return;
+      if (!String(form.childName || "").trim()) {
         toast("Child name is required.", "error");
         return;
       }
-
-      const parentName = await promptAction({
-        title: "Parent name",
-        body: "Optional, but recommended.",
-        label: "Parent name",
-        placeholder: "Parent name",
-        value: row?.parentMemberName || row?.parentName || "",
-        okLabel: "Next",
-      });
-      if (parentName === null) return;
-
-      const parentPhone = await promptAction({
-        title: "Parent phone",
-        body: "Optional.",
-        label: "Parent phone",
-        placeholder: "0710000000",
-        value: row?.parentPhone || "",
-        okLabel: "Next",
-      });
-      if (parentPhone === null) return;
-
-      const parentEmail = await promptAction({
-        title: "Parent email",
-        body: "Optional.",
-        label: "Parent email",
-        placeholder: "parent@example.com",
-        value: row?.parentEmail || "",
-        okLabel: "Save child",
-        inputType: "email",
-      });
-      if (parentEmail === null) return;
 
       await apiRequest(
         `/api/admin/church-life/children-household/walk-ins/${encodeURIComponent(String(row.selectionKey || "").trim())}`,
         {
           method: "PATCH",
           body: {
-            childName: String(childName || "").trim(),
-            parentName: String(parentName || "").trim() || null,
-            parentPhone: String(parentPhone || "").trim() || null,
-            parentEmail: String(parentEmail || "").trim() || null,
+            childName: String(form.childName || "").trim(),
+            parentName: String(form.parentName || "").trim() || null,
+            parentPhone: String(form.parentPhone || "").trim() || null,
+            parentEmail: String(form.parentEmail || "").trim() || null,
           },
         }
       );
@@ -22260,48 +25148,36 @@
         throw new Error("This child profile cannot be edited from the current record.");
       }
 
-      const childName = await promptAction({
+      const form = await financeFormDialog({
         title: "Edit child profile",
         body: `Update ${row?.childName || row?.childMemberName || "this child"} for tomorrow's service.`,
-        label: "Child name",
-        placeholder: "Child name",
-        value: row?.childName || row?.childMemberName || "",
-        okLabel: "Next",
+        mode: "Children",
+        okLabel: "Save child",
+        values: {
+          childName: row?.childName || row?.childMemberName || "",
+          dateOfBirth: toDateInputValue(row?.dateOfBirth),
+          schoolGrade: row?.schoolGrade || "",
+        },
+        fields: [
+          { label: "Child name", name: "childName", placeholder: "Child name", required: true, wide: true },
+          { label: "Date of birth", name: "dateOfBirth", inputType: "date" },
+          { label: "School grade", name: "schoolGrade", placeholder: "Grade 4" },
+        ],
       });
-      if (childName === null) return;
-      if (!String(childName || "").trim()) {
+      if (!form) return;
+      if (!String(form.childName || "").trim()) {
         toast("Child name is required.", "error");
         return;
       }
-
-      const dateOfBirth = await promptAction({
-        title: "Date of birth",
-        body: "Optional.",
-        label: "Date of birth",
-        value: toDateInputValue(row?.dateOfBirth),
-        okLabel: "Next",
-        inputType: "date",
-      });
-      if (dateOfBirth === null) return;
-
-      const schoolGrade = await promptAction({
-        title: "School grade",
-        body: "Optional.",
-        label: "School grade",
-        placeholder: "Grade 4",
-        value: row?.schoolGrade || "",
-        okLabel: "Save child",
-      });
-      if (schoolGrade === null) return;
 
       await apiRequest(
         `/api/admin/church-life/member-profiles/${encodeURIComponent(parentMemberPk)}/children/${encodeURIComponent(childId)}`,
         {
           method: "PATCH",
           body: {
-            childName: String(childName || "").trim(),
-            dateOfBirth: String(dateOfBirth || "").trim() || null,
-            schoolGrade: String(schoolGrade || "").trim() || null,
+            childName: String(form.childName || "").trim(),
+            dateOfBirth: String(form.dateOfBirth || "").trim() || null,
+            schoolGrade: String(form.schoolGrade || "").trim() || null,
           },
         }
       );
@@ -22351,55 +25227,33 @@
       : await pickOperationalService();
     if (!service?.id) throw new Error("Add and publish a service first.");
 
-    const childName = await promptAction({
+    const form = await financeFormDialog({
       title: "Walk-in child check-in",
       body: `Capture a walk-in child for ${service.serviceName || "the next service"} on ${formatDateOnly(service.serviceDate)}.`,
-      label: "Child name",
-      placeholder: "Child name",
-      okLabel: "Next",
+      mode: "Children",
+      okLabel: "Check in child",
+      values: { childName: "", parentName: "", parentPhone: "", parentEmail: "" },
+      fields: [
+        { label: "Child name", name: "childName", placeholder: "Child name", required: true, wide: true },
+        { label: "Parent name", name: "parentName", placeholder: "Parent name" },
+        { label: "Parent phone", name: "parentPhone", placeholder: "0710000000" },
+        { label: "Parent email", name: "parentEmail", inputType: "email", placeholder: "parent@example.com" },
+      ],
     });
-    if (childName === null) return;
-    if (!String(childName || "").trim()) {
+    if (!form) return;
+    if (!String(form.childName || "").trim()) {
       toast("Child name is required.", "error");
       return;
     }
-
-    const parentName = await promptAction({
-      title: "Parent name",
-      body: "Optional, but recommended.",
-      label: "Parent name",
-      placeholder: "Parent name",
-      okLabel: "Next",
-    });
-    if (parentName === null) return;
-
-    const parentPhone = await promptAction({
-      title: "Parent phone",
-      body: "Optional.",
-      label: "Parent phone",
-      placeholder: "0710000000",
-      okLabel: "Next",
-    });
-    if (parentPhone === null) return;
-
-    const parentEmail = await promptAction({
-      title: "Parent email",
-      body: "Optional.",
-      label: "Parent email",
-      placeholder: "parent@example.com",
-      okLabel: "Check in child",
-      inputType: "email",
-    });
-    if (parentEmail === null) return;
 
     await apiRequest("/api/admin/church-life/children-check-ins", {
       method: "POST",
       body: {
         serviceId: service.id,
-        childName: String(childName || "").trim(),
-        parentName: String(parentName || "").trim() || null,
-        parentPhone: String(parentPhone || "").trim() || null,
-        parentEmail: String(parentEmail || "").trim() || null,
+        childName: String(form.childName || "").trim(),
+        parentName: String(form.parentName || "").trim() || null,
+        parentPhone: String(form.parentPhone || "").trim() || null,
+        parentEmail: String(form.parentEmail || "").trim() || null,
       },
     });
 
@@ -22632,11 +25486,14 @@
     state.church = null;
     state.funds = [];
     state.totals = [];
+    state.totalsSummary = { allTimeTotal: null, currentMonthTotal: null };
     state.dashboardTransactions = [];
     state.txRows = [];
     state.members = [];
     state.memberRecordCache = {};
     state.selectedMemberId = "";
+    state.portalSettings = { accountantTabs: [], classicCutoverNudge: { enabled: false } };
+    state.portalSettingsLoaded = false;
     state.growthSubscription = null;
     state.operationsView = "overview";
     state.financeView = "overview";
@@ -22649,6 +25506,7 @@
     showAuth(true);
     showInlineStatus("");
     showAuthError("");
+    renderClassicCutoverNudge();
     if (reason) {
       toast(reason, "info", 4200);
     } else if (!silent) {
@@ -22854,6 +25712,9 @@
       });
     }
     el.logoutBtn.addEventListener("click", onLogout);
+    if (el.classicCutoverDismissBtn) {
+      el.classicCutoverDismissBtn.addEventListener("click", dismissClassicCutoverNudge);
+    }
 
     el.refreshBtn.addEventListener("click", async () => {
       try {
@@ -22924,6 +25785,63 @@
         const view = String(operationsTrigger.getAttribute("data-operations-view") || "").trim();
         if (view) {
           setOperationsView(view);
+          return;
+        }
+      }
+      const formsViewTrigger = origin.closest("[data-forms-view]");
+      if (formsViewTrigger) {
+        const view = String(formsViewTrigger.getAttribute("data-forms-view") || "").trim();
+        if (view) {
+          setFormsView(view);
+          return;
+        }
+      }
+      const classicFormAction = origin.closest("[data-classic-form-action]");
+      if (classicFormAction) {
+        const action = String(classicFormAction.getAttribute("data-classic-form-action") || "").trim();
+        const id = String(classicFormAction.getAttribute("data-id") || "").trim();
+        const form = id ? formById(id) : null;
+        const formSubmission = id ? formSubmissionById(id) || formsPaymentsRows().find((row) => String(row.id || "") === id) || null : null;
+        if (action === "download-proof") {
+          downloadFormSubmissionProof(formSubmission).catch((err) => toast(err.message || "Could not download proof.", "error"));
+          return;
+        }
+        if (action === "confirm-submission" || action === "reject-submission") {
+          reviewFormSubmission(formSubmission, action).catch((err) => toast(err.message || "Could not review submission.", "error"));
+          return;
+        }
+        if (action === "copy-link") {
+          copyToClipboard(formsPublicLink(form), "Form link copied.");
+          return;
+        }
+        if (action === "preview") {
+          openFormsPreview(form);
+          return;
+        }
+        if (action === "edit-form") {
+          openFormsBuilder(form);
+          return;
+        }
+        if (action === "publish-form" || action === "pause-form") {
+          updateChurchFormStatus(form, action === "publish-form" ? "PUBLISHED" : "PAUSED").catch((err) => toast(err.message || "Could not update form status.", "error"));
+          return;
+        }
+        if (action === "copy-organizer-access") {
+          copyToClipboard(organizerFormsAccessLink(), "Organizer access link copied.");
+          return;
+        }
+        if (action === "create-church-form") {
+          openFormsBuilder();
+          return;
+        }
+        if (action === "cancel-builder") {
+          resetFormsBuilder();
+          return;
+        }
+        if (action === "create-organizer-form") {
+          setFormsView("organizers");
+          copyToClipboard(organizerFormsAccessLink(), "Organizer access link copied.");
+          toast("Standalone hosts can request organizer access from the copied link. Churpay verifies them before payments.", "info", 5200);
           return;
         }
       }
@@ -23001,6 +25919,108 @@
 
     if (el.printAnnualReportBtn) {
       el.printAnnualReportBtn.addEventListener("click", printAnnualFinanceReport);
+    }
+
+    if (el.applyFinanceReportFiltersBtn) {
+      el.applyFinanceReportFiltersBtn.addEventListener("click", async () => {
+        try {
+          readFinanceReportFiltersFromInputs();
+          setBusy(el.applyFinanceReportFiltersBtn, true, "Applying...", "Apply");
+          await Promise.all([loadAccountingWorkbook(), loadFinancePack()]);
+        } catch (err) {
+          toast(err.message || "Could not load finance report.", "error");
+        } finally {
+          setBusy(el.applyFinanceReportFiltersBtn, false, "Applying...", "Apply");
+        }
+      });
+    }
+
+    document.querySelectorAll(".finance-report-detail").forEach((detail) => {
+      detail.addEventListener("toggle", () => syncFinanceReportDetailLabels(detail));
+    });
+    syncFinanceReportDetailLabels();
+    renderFinanceReportScheduleVisibility();
+    if (el.financeReportCover) {
+      el.financeReportCover.addEventListener("click", (event) => {
+        const trigger = event.target.closest("[data-finance-report-schedule]");
+        if (!trigger) return;
+        setFinanceReportView(trigger.getAttribute("data-finance-report-schedule"));
+      });
+    }
+    if (el.financeReportScheduleHeader) {
+      el.financeReportScheduleHeader.addEventListener("click", (event) => {
+        const trigger = event.target.closest("[data-finance-report-back]");
+        if (!trigger) return;
+        setFinanceReportView("cover");
+      });
+    }
+    document.querySelectorAll("[data-finance-report-target]").forEach((button) => {
+      button.addEventListener("click", () => openFinanceReportDetail(button.getAttribute("data-finance-report-target")));
+    });
+
+    [el.financeReportPeriodSelect, el.financeReportYearStartSelect].forEach((select) => {
+      if (!select) return;
+      select.addEventListener("change", () => {
+        const current = ensureFinanceReportFilters();
+        state.financeReportFilters = applyFinanceReportPeriodPreset({
+          ...current,
+          periodType: el.financeReportPeriodSelect?.value || current.periodType || "MONTH",
+          financialYearStartMonth: Number(el.financeReportYearStartSelect?.value || current.financialYearStartMonth || 1),
+        });
+        saveFinanceReportPeriodPrefs(state.financeReportFilters);
+        syncFinanceReportFilterInputs();
+      });
+    });
+
+    [el.financeReportFromInput, el.financeReportToInput].forEach((input) => {
+      if (!input) return;
+      input.addEventListener("change", () => {
+        const defaults = financePackDefaultFilters();
+        state.financeReportFilters = {
+          from: el.financeReportFromInput?.value || defaults.from,
+          to: el.financeReportToInput?.value || defaults.to,
+          periodType: "CUSTOM",
+          financialYearStartMonth: Number(el.financeReportYearStartSelect?.value || defaults.financialYearStartMonth || 1),
+          fundId: el.financeReportFundSelect?.value || "",
+          status: el.financeReportStatusSelect?.value || "FINALIZED",
+        };
+        saveFinanceReportPeriodPrefs(state.financeReportFilters);
+        syncFinanceReportFilterInputs();
+      });
+    });
+
+    if (el.exportFinancePackCsvBtn) {
+      el.exportFinancePackCsvBtn.addEventListener("click", () => {
+        try {
+          setBusy(el.exportFinancePackCsvBtn, true, "Exporting...", "Export pack");
+          downloadFinancePackCsv();
+        } catch (err) {
+          toast(err.message || "Could not export finance pack.", "error");
+        } finally {
+          setBusy(el.exportFinancePackCsvBtn, false, "Exporting...", "Export pack");
+        }
+      });
+    }
+
+    if (el.exportAccountingWorkbookCsvBtn) {
+      el.exportAccountingWorkbookCsvBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.exportAccountingWorkbookCsvBtn, true, "Exporting...", "Export workbook");
+          await downloadAccountingWorkbookCsv();
+        } catch (err) {
+          toast(err.message || "Could not export accounting workbook.", "error");
+        } finally {
+          setBusy(el.exportAccountingWorkbookCsvBtn, false, "Exporting...", "Export workbook");
+        }
+      });
+    }
+
+    if (el.printFinancePackBtn) {
+      el.printFinancePackBtn.addEventListener("click", printFinancePack);
+    }
+
+    if (el.printFinancialStatementsBtn) {
+      el.printFinancialStatementsBtn.addEventListener("click", printFinancialStatements);
     }
 
     if (el.financeAnnualYearSelect) {
@@ -23158,6 +26178,32 @@
       });
     }
 
+    if (el.recordAssetBtn) {
+      el.recordAssetBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.recordAssetBtn, true, "Adding...", "Add asset");
+          await recordAsset();
+        } catch (err) {
+          toast(err.message || "Could not add asset", "error");
+        } finally {
+          setBusy(el.recordAssetBtn, false, "Adding...", "Add asset");
+        }
+      });
+    }
+
+    if (el.recordLiabilityBtn) {
+      el.recordLiabilityBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.recordLiabilityBtn, true, "Adding...", "Add liability");
+          await recordLiability();
+        } catch (err) {
+          toast(err.message || "Could not add liability", "error");
+        } finally {
+          setBusy(el.recordLiabilityBtn, false, "Adding...", "Add liability");
+        }
+      });
+    }
+
     if (el.recordPledgeBtn) {
       el.recordPledgeBtn.addEventListener("click", async () => {
         try {
@@ -23174,6 +26220,18 @@
     if (el.financeExpensesBody) {
       el.financeExpensesBody.addEventListener("click", (event) => {
         void onFinanceExpenseAction(event);
+      });
+    }
+
+    if (el.financeAssetsBody) {
+      el.financeAssetsBody.addEventListener("click", (event) => {
+        void onFinanceAssetAction(event);
+      });
+    }
+
+    if (el.financeLiabilitiesBody) {
+      el.financeLiabilitiesBody.addEventListener("click", (event) => {
+        void onFinanceLiabilityAction(event);
       });
     }
 
@@ -23378,6 +26436,34 @@
           toast(err.message || "Could not refresh Section 18A certificates", "error");
         } finally {
           setBusy(el.refreshSection18aBtn, false, "Refreshing...", "Refresh");
+        }
+      });
+    }
+
+    if (el.exportSection18aIt3dBtn) {
+      el.exportSection18aIt3dBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.exportSection18aIt3dBtn, true, "Exporting...", "Export IT3(d)");
+          await exportFinanceSection18aIt3d();
+          toast("IT3(d) draft export downloaded.", "success");
+        } catch (err) {
+          toast(err.message || "Could not export IT3(d) draft.", "error");
+        } finally {
+          setBusy(el.exportSection18aIt3dBtn, false, "Exporting...", "Export IT3(d)");
+        }
+      });
+    }
+
+    if (el.exportSection18aIt3dBrsBtn) {
+      el.exportSection18aIt3dBrsBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.exportSection18aIt3dBrsBtn, true, "Exporting...", "Export BRS PSV");
+          await exportFinanceSection18aIt3dBrs();
+          toast("IT3(d) BRS PSV downloaded.", "success");
+        } catch (err) {
+          toast(err.message || "Could not export IT3(d) BRS PSV.", "error", 6000);
+        } finally {
+          setBusy(el.exportSection18aIt3dBrsBtn, false, "Exporting...", "Export BRS PSV");
         }
       });
     }
@@ -23607,8 +26693,18 @@
     if (el.createJobForm) {
       el.createJobForm.addEventListener("submit", onCreateJobSubmit);
     }
+    if (el.formsBuilderForm) {
+      el.formsBuilderForm.addEventListener("submit", submitFormsBuilder);
+    }
     if (el.resetJobBtn) {
       el.resetJobBtn.addEventListener("click", resetJobForm);
+    }
+    if (el.formsBuilderTitleInput && el.formsBuilderSlugInput) {
+      el.formsBuilderTitleInput.addEventListener("input", () => {
+        if (!state.formsEditingId && !String(el.formsBuilderSlugInput.value || "").trim()) {
+          el.formsBuilderSlugInput.value = formsSlug(el.formsBuilderTitleInput.value || "");
+        }
+      });
     }
     if (el.projectCoverImageInput) {
       el.projectCoverImageInput.addEventListener("input", syncProjectImagePreview);
@@ -23620,9 +26716,40 @@
     if (el.projectCoverFileInput) {
       el.projectCoverFileInput.addEventListener("change", onProjectCoverFileChange);
     }
+    if (el.projectUploadDropzone) {
+      el.projectUploadDropzone.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        el.projectCoverFileInput?.click();
+      });
+      ["dragenter", "dragover"].forEach((type) => {
+        el.projectUploadDropzone.addEventListener(type, (event) => {
+          event.preventDefault();
+          setProjectDropActive(true);
+        });
+      });
+      ["dragleave", "dragend"].forEach((type) => {
+        el.projectUploadDropzone.addEventListener(type, () => setProjectDropActive(false));
+      });
+      el.projectUploadDropzone.addEventListener("drop", onProjectImageDrop);
+    }
     if (el.projectImagePreview) {
       el.projectImagePreview.addEventListener("click", onProjectImagePreviewClick);
+      el.projectImagePreview.addEventListener("keydown", onProjectImagePreviewKeydown);
+      ["dragenter", "dragover"].forEach((type) => {
+        el.projectImagePreview.addEventListener(type, (event) => {
+          event.preventDefault();
+          setProjectDropActive(true);
+        });
+      });
+      ["dragleave", "dragend"].forEach((type) => {
+        el.projectImagePreview.addEventListener(type, () => setProjectDropActive(false));
+      });
+      el.projectImagePreview.addEventListener("drop", onProjectImageDrop);
     }
+    document.addEventListener("paste", (event) => {
+      void onProjectImagePaste(event);
+    });
     if (el.projectsBody) {
       el.projectsBody.addEventListener("click", (event) => {
         const button = event.target.closest("button[data-action][data-id]");
@@ -24667,6 +27794,12 @@
       });
     }
 
+    if (el.operationsServicesPermanentQrBtn) {
+      el.operationsServicesPermanentQrBtn.addEventListener("click", () => {
+        void openPermanentCheckInQr().catch((err) => toast(err?.message || "Could not prepare permanent check-in QR.", "error"));
+      });
+    }
+
     if (el.operationsServicesQrCopyBtn) {
       el.operationsServicesQrCopyBtn.addEventListener("click", () => {
         const link = String(el.operationsServicesQrWebLink?.value || "").trim();
@@ -24685,6 +27818,13 @@
         if (!popup) {
           toast("Open failed. Copy the link and paste it into a browser.", "info", 4200);
         }
+      });
+    }
+
+    if (el.operationsServicesQrDownloadBtn) {
+      el.operationsServicesQrDownloadBtn.addEventListener("click", (event) => {
+        event.preventDefault();
+        void downloadServiceCheckInQrImage().catch((err) => toast(err?.message || "Could not download QR image.", "error"));
       });
     }
 

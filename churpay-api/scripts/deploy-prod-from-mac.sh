@@ -21,6 +21,7 @@ REMOTE_SCHEMA_CHECKS="${REMOTE_SCHEMA_CHECKS:-1}"
 REQUIRE_CLEAN_GIT="${REQUIRE_CLEAN_GIT:-1}"
 REQUIRE_TAGGED_RELEASE="${REQUIRE_TAGGED_RELEASE:-1}"
 DRY_RUN="${DRY_RUN:-0}"
+SYNC_PORTAL_STATIC="${SYNC_PORTAL_STATIC:-0}"
 SSH_CONTROL_PATH="${SSH_CONTROL_PATH:-${TMPDIR:-/tmp}/churpay-deploy-%r@%h:%p}"
 
 REQUIRED_LOCAL_FILES=(
@@ -124,6 +125,14 @@ RSYNC_ARGS=(
   --exclude "node_modules"
   --exclude ".env"
 )
+if [[ "${SYNC_PORTAL_STATIC}" != "1" ]]; then
+  echo "[mac-deploy] preserving portal static assets; set SYNC_PORTAL_STATIC=1 to deploy public/admin, public/super, and public/support"
+  RSYNC_ARGS+=(
+    --exclude "public/admin/***"
+    --exclude "public/super/***"
+    --exclude "public/support/***"
+  )
+fi
 if [[ "${DRY_RUN}" == "1" ]]; then
   RSYNC_ARGS+=(--dry-run)
 fi
