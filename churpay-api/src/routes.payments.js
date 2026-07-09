@@ -1,7 +1,7 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
-import { requireAuth, requireAdmin, requireStaff, normalizeAccountType, normalizeDeviceMode } from "./auth.js";
+import { requireAuth, requireAdmin, requireStaff, normalizeAccountType, normalizeDeviceMode, signGivingHandoffToken } from "./auth.js";
 import { handlePayfastItn, payfastItnRawParser } from "./routes.webhooks.js";
 import { createNotification } from "./notifications.js";
 import {
@@ -16813,6 +16813,18 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
     }
     console.error("[external-giving] POST /external-giving/payment-intents error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Failed to start external giving payment" });
+  }
+});
+
+router.post("/external-giving/handoff", requireAuth, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const token = signGivingHandoffToken({ memberId: req.user.id, churchId });
+    return res.json({ token, expiresInSeconds: 600 });
+  } catch (err) {
+    console.error("[external-giving/handoff] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 

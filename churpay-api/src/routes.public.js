@@ -3,6 +3,7 @@ import { db } from "./db.js";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { ensureUniqueJoinCode, joinCodePrefixFromChurchName, normalizeJoinCode } from "./join-code.js";
+import { verifyGivingHandoffToken } from "./auth.js";
 import { sendEmail } from "./email-delivery.js";
 import { createNotification } from "./notifications.js";
 import {
@@ -4556,6 +4557,34 @@ router.get("/give/payment-methods", async (req, res) => {
   }
 });
 
+router.get("/give/handoff-context", async (req, res) => {
+  try {
+    const payload = verifyGivingHandoffToken(req.query?.token || req.query?.s);
+    if (!payload) return res.status(404).json({ error: "Handoff expired or invalid" });
+    const member = await db.oneOrNone(
+      `
+      select m.id, m.full_name as "fullName", m.email, m.phone, c.join_code as "joinCode"
+      from members m
+      join churches c on c.id = m.church_id
+      where m.id = $1 and m.church_id = $2
+      `,
+      [payload.memberId, payload.churchId]
+    );
+    if (!member) return res.status(404).json({ error: "Handoff expired or invalid" });
+    return res.json({
+      prefill: {
+        name: member.fullName || "",
+        email: member.email || "",
+        phone: member.phone || "",
+      },
+      churchJoinCode: member.joinCode || "",
+    });
+  } catch (err) {
+    console.error("[public/give/handoff-context]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/give/payment-intents", async (req, res) => {
   try {
     const joinCode = normalize(req.body?.joinCode).toUpperCase();
@@ -4563,9 +4592,26 @@ router.post("/give/payment-intents", async (req, res) => {
     const fundId = normalize(req.body?.fundId);
     const paymentMethod = req.body?.paymentMethod || req.body?.method || null;
     const anonymous = ["1", "true", "yes", "on"].includes(String(req.body?.anonymous || "").toLowerCase());
-    const payerName = anonymous ? "Anonymous donor" : normalize(req.body?.payerName);
-    const payerPhone = anonymous ? "anonymous" : normalize(req.body?.payerPhone);
-    const payerEmail = validateEmail(req.body?.payerEmail);
+    let payerName = anonymous ? "Anonymous donor" : normalize(req.body?.payerName);
+    let payerPhone = anonymous ? "anonymous" : normalize(req.body?.payerPhone);
+    let payerEmail = validateEmail(req.body?.payerEmail);
+
+    // App → web handoff: a valid token means an authenticated app member started this
+    // gift. Their record supplies identity so the gift links to their statements/18A,
+    // regardless of what was typed in the form.
+    let handoffMember = null;
+    const handoffPayload = anonymous ? null : verifyGivingHandoffToken(req.body?.handoffToken);
+    if (handoffPayload) {
+      handoffMember = await db.oneOrNone(
+        `select id, church_id as "churchId", full_name as "fullName", email, phone from members where id = $1`,
+        [handoffPayload.memberId]
+      );
+      if (handoffMember) {
+        payerName = normalize(handoffMember.fullName) || payerName;
+        payerPhone = normalize(handoffMember.phone) || payerPhone || "app-member";
+        payerEmail = validateEmail(handoffMember.email) || payerEmail;
+      }
+    }
     const projectIdInput = normalize(req.body?.projectId);
     const projectSlugInput = normalize(req.body?.projectSlug).toLowerCase();
     const channel = "web";
@@ -4685,9 +4731,10 @@ router.post("/give/payment-intents", async (req, res) => {
           paymentMethod: checkoutMethod.key || null,
           requestedPaymentMethod: checkoutMethod.requested || null,
           checkoutProvider,
+          handoffMemberId: handoffMember && handoffMember.churchId === church.id ? handoffMember.id : null,
         }),
         checkoutProvider,
-        anonymous ? "anonymous" : "visitor",
+        anonymous ? "anonymous" : (handoffMember && handoffMember.churchId === church.id ? "member" : "visitor"),
       ]
     );
 

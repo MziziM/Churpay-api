@@ -244,6 +244,22 @@ export function buildAccountCapabilities(member) {
   };
 }
 
+// Short-lived opaque token for the iOS app → web giving handoff. Carries only ids —
+// the web side exchanges it server-side for prefill, so no personal data rides the URL.
+export function signGivingHandoffToken({ memberId, churchId }) {
+  return jwt.sign({ purpose: "giving-handoff", memberId, churchId }, JWT_SECRET, { expiresIn: "10m" });
+}
+
+export function verifyGivingHandoffToken(token) {
+  try {
+    const payload = jwt.verify(String(token || "").trim(), JWT_SECRET);
+    if (!payload || payload.purpose !== "giving-handoff" || !payload.memberId) return null;
+    return payload;
+  } catch (_err) {
+    return null;
+  }
+}
+
 export function signUserToken(member) {
   const accountType = normalizeAccountType(member?.account_type || member?.accountType);
   const deviceMode = normalizeDeviceMode(member?.device_mode || member?.deviceMode);

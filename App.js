@@ -814,9 +814,32 @@ const getProfileJoinCode = (value) => {
     .toUpperCase();
 };
 
+async function appendGivingHandoffToken(url) {
+  // Signed-in members get a short-lived handoff token so the web giving page can
+  // greet them and link the gift to their record. Any failure falls back to the
+  // plain anonymous URL — giving must never block on this.
+  try {
+    const sessionToken = getToken();
+    if (!sessionToken) return url;
+    const response = await fetch(`${API_BASE_URL}/external-giving/handoff`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${sessionToken}`, "Content-Type": "application/json" },
+    });
+    if (!response.ok) return url;
+    const data = await response.json();
+    if (!data?.token) return url;
+    const target = new URL(url);
+    target.searchParams.set("s", data.token);
+    return target.toString();
+  } catch (_err) {
+    return url;
+  }
+}
+
 async function openExternalDonationCheckout(url) {
-  const checkoutUrl = String(url || "").trim();
+  let checkoutUrl = String(url || "").trim();
   if (!checkoutUrl) throw new Error("Public giving link missing");
+  checkoutUrl = await appendGivingHandoffToken(checkoutUrl);
   try {
     await WebBrowser.openBrowserAsync(checkoutUrl, {
       showTitle: true,
