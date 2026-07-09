@@ -42255,6 +42255,14 @@ router.post(
       let importedExpenseCount = 0;
       let matchedCount = 0;
       let skippedCount = 0;
+      // Same-day/same-amount guard: a re-imported statement can lose its reference column,
+      // which changes the row fingerprint and slips past the fingerprint duplicate check.
+      // Count what this batch posts per (date|amount) key so rows already imported by a
+      // PREVIOUS import are skipped as duplicates, while two genuinely distinct same-day
+      // same-amount rows within this batch still both post.
+      const importedIncomeKeyCounts = new Map();
+      const importedOtherIncomeKeyCounts = new Map();
+      const importedExpenseKeyCounts = new Map();
 
       await db.tx(async (t) => {
         for (const rawRow of rows) {
@@ -42436,6 +42444,23 @@ router.post(
                 skippedCount += 1;
                 await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "ALREADY_POSTED", postedIncomeId: existingIncome.id });
               } else {
+                const otherIncomeKey = `${date}|${incomeAmount.toFixed(2)}`;
+                const alreadyImportedIncome = await t.one(
+                  `
+                  select count(*)::int as n
+                  from church_income
+                  where church_id = $1
+                    and upper(coalesce(source,'')) = $2
+                    and income_date = $3::date
+                    and abs(amount - $4::numeric) < 0.005
+                  `,
+                  [churchId, ADMIN_STATEMENT_IMPORT_SOURCE, date, incomeAmount]
+                );
+                if (Number(alreadyImportedIncome.n || 0) > (importedOtherIncomeKeyCounts.get(otherIncomeKey) || 0)) {
+                  skippedCount += 1;
+                  await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "SAME_DAY_AMOUNT_ALREADY_IMPORTED" });
+                  continue;
+                }
                 const income = await t.one(
                   `
                   insert into church_income (
@@ -42459,6 +42484,7 @@ router.post(
                   ]
                 );
                 importedOtherIncomeCount += 1;
+                importedOtherIncomeKeyCounts.set(otherIncomeKey, (importedOtherIncomeKeyCounts.get(otherIncomeKey) || 0) + 1);
                 await recordImportAuditRow({ importStatus: "POSTED", postedIncomeId: income.id });
               }
               continue;
@@ -42498,6 +42524,25 @@ router.post(
               skippedCount += 1;
               await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "ALREADY_POSTED", postedPaymentIntentId: existingIntent.id });
             } else {
+              const givingKey = `${date}|${incomeAmount.toFixed(2)}`;
+              const alreadyImportedGiving = await t.one(
+                `
+                select count(*)::int as n
+                from transactions t2
+                join payment_intents pi2 on pi2.id = t2.payment_intent_id
+                where t2.church_id = $1
+                  and pi2.source = $2
+                  and upper(coalesce(pi2.status,'')) in ('PAID','CONFIRMED')
+                  and abs(coalesce(t2.church_net_amount, t2.amount, 0) - $3::numeric) < 0.005
+                  and coalesce(pi2.service_date::date, t2.created_at::date) = $4::date
+                `,
+                [churchId, ADMIN_STATEMENT_IMPORT_SOURCE, incomeAmount, date]
+              );
+              if (Number(alreadyImportedGiving.n || 0) > (importedIncomeKeyCounts.get(givingKey) || 0)) {
+                skippedCount += 1;
+                await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "SAME_DAY_AMOUNT_ALREADY_IMPORTED" });
+                continue;
+              }
               const incomeMatch = await findStatementIncomeMatch(t, { churchId, amount: incomeAmount, date });
               if (incomeMatch?.id) {
                 const auditRow = await recordImportAuditRow({
@@ -42604,6 +42649,7 @@ router.post(
                 ]
               );
               importedIncomeCount += 1;
+              importedIncomeKeyCounts.set(givingKey, (importedIncomeKeyCounts.get(givingKey) || 0) + 1);
               const auditRow = await recordImportAuditRow({ importStatus: "POSTED", postedPaymentIntentId: intent.id });
               await t.none(
                 `
@@ -42649,6 +42695,24 @@ router.post(
               skippedCount += 1;
               await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "ALREADY_POSTED", postedExpenseId: existingExpense.id });
             } else {
+              const expenseKey = `${date}|${expenseAmount.toFixed(2)}`;
+              const alreadyImportedExpense = await t.one(
+                `
+                select count(*)::int as n
+                from church_expenses
+                where church_id = $1
+                  and upper(coalesce(source,'')) = $2
+                  and upper(coalesce(status,'ACTIVE')) not in ('VOIDED','REJECTED')
+                  and expense_date = $3::date
+                  and abs(amount - $4::numeric) < 0.005
+                `,
+                [churchId, ADMIN_STATEMENT_IMPORT_SOURCE, date, expenseAmount]
+              );
+              if (Number(alreadyImportedExpense.n || 0) > (importedExpenseKeyCounts.get(expenseKey) || 0)) {
+                skippedCount += 1;
+                await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "SAME_DAY_AMOUNT_ALREADY_IMPORTED" });
+                continue;
+              }
               const expenseMatch = await findStatementExpenseMatch(t, { churchId, amount: expenseAmount, date });
               if (expenseMatch?.id) {
                 const auditRow = await recordImportAuditRow({
@@ -42693,6 +42757,7 @@ router.post(
                 ]
               );
               importedExpenseCount += 1;
+              importedExpenseKeyCounts.set(expenseKey, (importedExpenseKeyCounts.get(expenseKey) || 0) + 1);
               const auditRow = await recordImportAuditRow({ importStatus: "POSTED", postedExpenseId: expense.id });
               await t.none(
                 `
@@ -46577,7 +46642,8 @@ router.get(
           f.id as "fundId",
           ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
           ${TX_FUND_NAME_DISPLAY_SQL} as "fundName",
-          coalesce(pi.payer_name, pi.member_name, t.payer_name, 'Anonymous donor') as "payerName"
+          coalesce(pi.payer_name, pi.member_name, t.payer_name, 'Anonymous donor') as "payerName",
+          case when ${givingBankPostedSql} then true else false end as "postedToBank"
         from transactions t
         join funds f on f.id = t.fund_id
         left join payment_intents pi on pi.id = t.payment_intent_id
@@ -46936,8 +47002,24 @@ router.get(
         const amount = money(row.refundAmount);
         const journalId = `REFUND-${row.id}-${dateKey(row.entryDate)}`;
         const reference = row.refundReference || row.reference || "";
+        const refundedFromBank = row.postedToBank === true || String(row.postedToBank || "").toLowerCase() === "true";
         addLine({ journalId, entryDate: row.entryDate, sourceType: "REFUND", sourceId: row.id, reference, accountCode: "4200", accountName: "Giving refunds and reversals", debit: amount, memo: row.reason || row.payerName, fundName: row.fundName, cleared: true });
-        addLine({ journalId, entryDate: row.entryDate, sourceType: "REFUND", sourceId: row.id, reference, accountCode: "1100", accountName: "Paystack clearing", credit: amount, memo: row.reason || row.payerName, fundName: row.fundName, cleared: true });
+        addLine({ journalId, entryDate: row.entryDate, sourceType: "REFUND", sourceId: row.id, reference, accountCode: refundedFromBank ? "1000" : "1100", accountName: refundedFromBank ? "Church bank account" : "Paystack clearing", credit: amount, memo: row.reason || row.payerName, fundName: row.fundName, cleared: true });
+        if (refundedFromBank) {
+          // Digital refunds come out of the Paystack float (smaller future payouts already
+          // reflect them); only bank-posted gifts refund out of the church bank account.
+          addCashbookRow({
+            entryDate: row.entryDate,
+            sourceType: "REFUND",
+            reference,
+            description: `Refund · ${row.payerName || "Giving"}`,
+            moneyIn: 0,
+            moneyOut: amount,
+            accountName: "Church bank account",
+            fundName: row.fundName || "",
+            cleared: true,
+          });
+        }
       }
 
       for (const row of otherIncomeRows) {
