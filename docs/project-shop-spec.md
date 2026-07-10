@@ -81,7 +81,7 @@ Paxi fee constants (v1): standard R 59.95 / large R 109.95, env-overridable
 free text + town (no Paxi API exists; keep it a label).
 
 ## Money flow
-1. `POST /api/give/shop-orders` (public) — payload: joinCode, itemId, variantKey, quantity,
+1. `POST /api/public/give/shop-orders` (public) — payload: joinCode, itemId, variantKey, quantity,
    deliveryMethod (+ pepStore when PAXI), buyer {name, phone, email}, optional
    `handoffToken` (reuses giving handoff → member_id + identity override), optional
    anonymous=false always (shop orders are never anonymous).
@@ -117,9 +117,9 @@ Admin (requireStaff, `requireAdminPortalTabsAny("dashboard","transactions")`):
   qty, status, destination)
 - `POST /admin/project-orders/:id/refund` → wraps existing refund rail
 Public:
-- `GET /api/give/shop-context?joinCode=&project=` → active items (+variants, stock>0 flags,
+- `GET /api/public/give/shop-context?joinCode=&project=` → active items (+variants, stock>0 flags,
   fulfilment, prices incl. buyer-fee preview)
-- `POST /api/give/shop-orders` (above)
+- `POST /api/public/give/shop-orders` (above)
 - `GET /api/public/orders/:orderRef?c=<joinCode>` → status timeline JSON (no PII beyond
   first name + item; requires ref which is unguessable-enough at 6 chars, plus joinCode)
 - Page `churpay.com/o/<orderRef>` (churpay-web) renders the timeline.

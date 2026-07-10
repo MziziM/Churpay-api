@@ -5,12 +5,12 @@ iOS members are sent to the public giving page (`churpay.com/g/<joinCode>`) for 
 
 ## Backend + app (already shipped by Claude — commit pending deploy)
 - `POST /api/external-giving/handoff` (authed, app calls it): returns `{ token, expiresInSeconds: 600 }` — signed JWT, 10-min TTL, carries only member/church ids.
-- `GET /api/give/handoff-context?token=<t>`: exchanges the token for `{ prefill: { name, email, phone }, churchJoinCode }`. 404 when expired/invalid.
-- `POST /api/give/payment-intents` now accepts `handoffToken`; when valid it overrides payer identity from the member record server-side, sets `payer_type='member'`, and stamps `metadata.handoffMemberId` (same-church only). Client-typed values are ignored for identity when the token is valid.
+- `GET /api/public/give/handoff-context?token=<t>`: exchanges the token for `{ prefill: { name, email, phone }, churchJoinCode }`. 404 when expired/invalid.
+- `POST /api/public/give/payment-intents` now accepts `handoffToken`; when valid it overrides payer identity from the member record server-side, sets `payer_type='member'`, and stamps `metadata.handoffMemberId` (same-church only). Client-typed values are ignored for identity when the token is valid.
 - App (App.js): appends `?s=<token>` to the public giving URL for signed-in members; falls back silently to the plain URL.
 
 ## churpay-web work (this brief) — src/App.jsx `/g/:joinCode` flow
-1. On load, read `s` from the query string. If present, call `GET /api/give/handoff-context?token=<s>`.
+1. On load, read `s` from the query string. If present, call `GET /api/public/give/handoff-context?token=<s>`.
    - 200 → store `{ prefill, token }` in state.
    - 404/error → ignore silently; behave exactly as today. Never show an error for a stale token.
 2. When prefill is present:
@@ -18,7 +18,7 @@ iOS members are sent to the public giving page (`churpay.com/g/<joinCode>`) for 
    - "Not you?" clears the prefill + token and reveals the normal details fields.
    - Hide the name/phone/email inputs (values submitted from prefill); keep fund/amount/frequency as-is.
    - Sanity check: if `churchJoinCode` from the exchange ≠ the page's joinCode, ignore the prefill entirely.
-3. Submit: include `handoffToken: s` in the `POST /api/give/payment-intents` body (only while prefill is active). The server re-verifies — the client values are display-only.
+3. Submit: include `handoffToken: s` in the `POST /api/public/give/payment-intents` body (only while prefill is active). The server re-verifies — the client values are display-only.
 4. Anonymous toggle: if the giver picks anonymous, drop the token from the request (server ignores it for anonymous anyway).
 5. Style with the existing giving-page components/tokens — teal chip background `#f0fdf9`, border `#99f6e4`, per the mockup. No new palette.
 
