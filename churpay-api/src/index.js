@@ -24,6 +24,7 @@ import { runPayoutPoller } from "./jobs/payout-poller.js";
 import { runPayoutReconciliation, runSuperPayoutDigestJob } from "./jobs/payout-reconciliation.js";
 import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
 import { db } from "./db.js";
+import { shouldSkipAuthRateLimit } from "./auth-rate-limit-policy.js";
 
 process.on("unhandledRejection", (e) => console.error("UNHANDLED REJECTION", e));
 process.on("uncaughtException", (e) => console.error("UNCAUGHT EXCEPTION", e));
@@ -419,6 +420,7 @@ const authRateLimiter = createRateLimiter({
   max: authRateMax,
   keyPrefix: "auth:",
   maxBuckets: authRateBucketMax,
+  skip: (req) => shouldSkipAuthRateLimit(req, resolveRateLimitIdentity(req, Date.now())),
 });
 
 app.use("/api/auth", authRateLimiter);

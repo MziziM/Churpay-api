@@ -45,7 +45,7 @@
           adminSwRefreshing = true;
           window.location.reload();
         });
-        navigator.serviceWorker.register("/admin/sw.js?v=20260628adminrestore1", { scope: "/admin/", updateViaCache: "none" }).then(function (registration) {
+        navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/", updateViaCache: "none" }).then(function (registration) {
           if (registration.waiting) registration.waiting.postMessage({ type: "SKIP_WAITING" });
           return registration.update();
         }).catch(function () {
@@ -2601,8 +2601,77 @@
           <div class="card">
             <div class="card-head">
               <div>
+                <h2>Project shop items</h2>
+                <p class="meta-line">Fundraising items sold on a project's public page. Sales fill the project target and are never counted as donations or 18A giving.</p>
+              </div>
+              <span id="shopItemsMeta" class="home-table-count">—</span>
+            </div>
+            <form id="shopItemForm" class="onboarding-grid" autocomplete="off">
+              <label class="field">
+                <span>Project</span>
+                <select id="shopItemProject" required></select>
+              </label>
+              <label class="field">
+                <span>Item name</span>
+                <input id="shopItemName" type="text" placeholder="Church Hoodie" maxlength="120" required />
+              </label>
+              <label class="field">
+                <span>Selling price</span>
+                <input id="shopItemPrice" type="text" inputmode="decimal" placeholder="R 350.00" required />
+              </label>
+              <label class="field">
+                <span>Cost per unit (optional)</span>
+                <input id="shopItemCost" type="text" inputmode="decimal" placeholder="R 205.00" />
+              </label>
+              <label class="field">
+                <span>Sizes and stock</span>
+                <input id="shopItemVariants" type="text" placeholder="S x10, M x20, L x15 — empty for one size" />
+              </label>
+              <label class="field">
+                <span>Fulfilment</span>
+                <select id="shopItemFulfilment">
+                  <option value="COLLECT">Collect at church</option>
+                  <option value="COLLECT,PAXI">Collect or Paxi to a PEP store</option>
+                  <option value="COLLECT,PAXI,COURIER">Collect, Paxi, or courier</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Who carries the fees?</span>
+                <select id="shopItemFeeBearer">
+                  <option value="BAKED">Baked into the price (recommended)</option>
+                  <option value="BUYER">Buyer pays fees on top at checkout</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Collection note</span>
+                <input id="shopItemCollectNote" type="text" placeholder="Sundays after service at the merch table" maxlength="200" />
+              </label>
+              <div class="onboarding-actions">
+                <button id="shopItemAddBtn" class="btn primary" type="submit">Add item</button>
+              </div>
+            </form>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Project</th>
+                    <th>Price</th>
+                    <th>Sizes / stock</th>
+                    <th>Fulfilment</th>
+                    <th>Sold</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="shopItemsBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div>
                 <h2>Project shop orders</h2>
-                <p class="meta-line">Fundraising items sold on public project pages. Add and edit items in the Beta portal; fulfil orders here. Sales fill project targets and are never counted as donations.</p>
+                <p class="meta-line">Paid orders move Ready → Shipped/Collected. Shipping asks for the Paxi or courier code from the slip.</p>
               </div>
               <span id="shopOrdersMeta" class="home-table-count">—</span>
             </div>

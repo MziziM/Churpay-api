@@ -832,6 +832,18 @@
     projectsBody: $("projectsBody"),
     shopOrdersBody: $("shopOrdersBody"),
     shopOrdersMeta: $("shopOrdersMeta"),
+    shopItemsBody: $("shopItemsBody"),
+    shopItemsMeta: $("shopItemsMeta"),
+    shopItemForm: $("shopItemForm"),
+    shopItemProject: $("shopItemProject"),
+    shopItemName: $("shopItemName"),
+    shopItemPrice: $("shopItemPrice"),
+    shopItemCost: $("shopItemCost"),
+    shopItemVariants: $("shopItemVariants"),
+    shopItemFulfilment: $("shopItemFulfilment"),
+    shopItemFeeBearer: $("shopItemFeeBearer"),
+    shopItemCollectNote: $("shopItemCollectNote"),
+    shopItemAddBtn: $("shopItemAddBtn"),
     refreshJobsBtn: $("refreshJobsBtn"),
     createJobForm: $("createJobForm"),
     adminJobIdInput: $("adminJobIdInput"),
@@ -4836,7 +4848,7 @@
       return;
     }
     if (tabName === "projects") {
-      await Promise.all([loadFunds(), loadProjects(), loadShopOrders()]);
+      await Promise.all([loadFunds(), loadProjects(), loadShopItems(), loadShopOrders()]);
       return;
     }
     if (tabName === "jobs") {
@@ -5460,6 +5472,145 @@
     );
 
     updateFundSelects();
+  }
+
+  function parseShopMoney(value) {
+    return Number(String(value == null ? "" : value).replace(/[^0-9.]/g, "")) || 0;
+  }
+
+  function parseShopVariantsText(text) {
+    return String(text || "")
+      .split(",")
+      .map((part) => {
+        const bits = part.trim().split(/\s*x\s*/i);
+        if (!bits[0]) return null;
+        return { key: bits[0].trim(), label: bits[0].trim(), stock: bits[1] ? Number(bits[1]) : null };
+      })
+      .filter(Boolean);
+  }
+
+  function shopVariantsLabel(variants) {
+    const list = Array.isArray(variants) ? variants : [];
+    if (!list.length) return "One size";
+    return list.map((v) => `${v.label}${v.stock === null || typeof v.stock === "undefined" ? "" : ` ×${v.stock}`}`).join(" · ");
+  }
+
+  function syncShopItemProjectOptions() {
+    if (!el.shopItemProject) return;
+    const projects = Array.isArray(state.projects) ? state.projects.filter((p) => String(p.status || "").toUpperCase() === "APPROVED") : [];
+    const current = el.shopItemProject.value;
+    el.shopItemProject.innerHTML = "";
+    if (!projects.length) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "No approved projects yet";
+      el.shopItemProject.appendChild(opt);
+      return;
+    }
+    projects.forEach((p) => {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = p.title || "Project";
+      el.shopItemProject.appendChild(opt);
+    });
+    if (current) el.shopItemProject.value = current;
+  }
+
+  async function loadShopItems() {
+    if (!el.shopItemsBody) return;
+    syncShopItemProjectOptions();
+    const projects = Array.isArray(state.projects) ? state.projects.filter((p) => String(p.status || "").toUpperCase() === "APPROVED") : [];
+    if (!projects.length) {
+      renderEmpty(el.shopItemsBody, 7, "Approve a project first, then add items to sell.");
+      if (el.shopItemsMeta) el.shopItemsMeta.textContent = "—";
+      return;
+    }
+    renderSkeletonRows(el.shopItemsBody, 7, 3);
+    try {
+      const results = await Promise.all(
+        projects.map((p) =>
+          apiRequest(`/api/admin/projects/${encodeURIComponent(p.id)}/shop`)
+            .then((data) => ({ project: p, items: Array.isArray(data?.items) ? data.items : [] }))
+            .catch(() => ({ project: p, items: [] }))
+        )
+      );
+      const rows = [];
+      results.forEach(({ project, items }) => items.forEach((item) => rows.push({ project, item })));
+      if (el.shopItemsMeta) el.shopItemsMeta.textContent = rows.length ? `${formatCount(rows.length)} ${rows.length === 1 ? "item" : "items"}` : "No items yet";
+      if (!rows.length) {
+        renderEmpty(el.shopItemsBody, 7, "No items yet. Add the first fundraising item above.");
+        return;
+      }
+      const archiveItem = async (item) => {
+        if (!window.confirm("Archive this item? It disappears from the public page; past orders stay.")) return;
+        try {
+          await apiRequest(`/api/admin/project-items/${encodeURIComponent(item.id)}`, { method: "PATCH", body: { status: "ARCHIVED" } });
+          toast("Item archived.", "success");
+          await loadShopItems();
+        } catch (err) {
+          toast(err?.message || "Could not archive the item.", "error");
+        }
+      };
+      renderRowsWithFragment(
+        el.shopItemsBody,
+        rows.map(({ project, item }) => {
+          const tr = document.createElement("tr");
+          tr.appendChild(createTableCell(item.name || "-"));
+          tr.appendChild(createTableCell(project.title || "-"));
+          tr.appendChild(createTableCell(formatMoney(Number(item.price || 0))));
+          tr.appendChild(createTableCell(shopVariantsLabel(item.variants)));
+          tr.appendChild(createTableCell((Array.isArray(item.fulfilment) ? item.fulfilment : ["COLLECT"]).join(" · ")));
+          tr.appendChild(createTableCell(formatCount(Number(item.soldCount || 0))));
+          const actionsCell = document.createElement("td");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn ghost";
+          btn.textContent = "Archive";
+          btn.addEventListener("click", () => archiveItem(item));
+          actionsCell.appendChild(btn);
+          tr.appendChild(actionsCell);
+          return tr;
+        })
+      );
+    } catch (err) {
+      if (el.shopItemsMeta) el.shopItemsMeta.textContent = "Unavailable";
+      renderEmpty(el.shopItemsBody, 7, "Shop items could not load. Refresh to retry.");
+    }
+  }
+
+  async function submitShopItem(event) {
+    if (event) event.preventDefault();
+    const projectId = el.shopItemProject && el.shopItemProject.value;
+    if (!projectId) { toast("Pick an approved project first.", "warning"); return; }
+    const price = parseShopMoney(el.shopItemPrice ? el.shopItemPrice.value : "");
+    if (!(price > 0)) { toast("Selling price must be more than zero.", "warning"); return; }
+    const costRaw = el.shopItemCost ? el.shopItemCost.value.trim() : "";
+    if (el.shopItemAddBtn) { el.shopItemAddBtn.disabled = true; el.shopItemAddBtn.textContent = "Adding…"; }
+    try {
+      await apiRequest(`/api/admin/projects/${encodeURIComponent(projectId)}/items`, {
+        method: "POST",
+        body: {
+          name: el.shopItemName ? el.shopItemName.value.trim() : "",
+          price,
+          unitCost: costRaw ? parseShopMoney(costRaw) : null,
+          variants: parseShopVariantsText(el.shopItemVariants ? el.shopItemVariants.value : ""),
+          fulfilment: String(el.shopItemFulfilment ? el.shopItemFulfilment.value : "COLLECT").split(","),
+          feeBearer: el.shopItemFeeBearer ? el.shopItemFeeBearer.value : "BAKED",
+          collectNote: el.shopItemCollectNote ? el.shopItemCollectNote.value.trim() : "",
+        },
+      });
+      toast("Item added to the project shop.", "success");
+      if (el.shopItemName) el.shopItemName.value = "";
+      if (el.shopItemPrice) el.shopItemPrice.value = "";
+      if (el.shopItemCost) el.shopItemCost.value = "";
+      if (el.shopItemVariants) el.shopItemVariants.value = "";
+      if (el.shopItemCollectNote) el.shopItemCollectNote.value = "";
+      await loadShopItems();
+    } catch (err) {
+      toast(err?.message || "Could not add the item.", "error");
+    } finally {
+      if (el.shopItemAddBtn) { el.shopItemAddBtn.disabled = false; el.shopItemAddBtn.textContent = "Add item"; }
+    }
   }
 
   async function loadShopOrders() {
@@ -26133,6 +26284,12 @@
       });
     }
 
+    if (el.shopItemForm) {
+      el.shopItemForm.addEventListener("submit", (event) => {
+        submitShopItem(event).catch((err) => toast(err?.message || "Could not add the item.", "error"));
+      });
+    }
+
     if (el.refreshPayrollBtn) {
       el.refreshPayrollBtn.addEventListener("click", async () => {
         try {
@@ -26877,7 +27034,7 @@
     if (el.refreshProjectsBtn) {
       el.refreshProjectsBtn.addEventListener("click", async () => {
         try {
-          await Promise.all([loadFunds(), loadProjects(), loadShopOrders()]);
+          await Promise.all([loadFunds(), loadProjects(), loadShopItems(), loadShopOrders()]);
           toast("Projects refreshed.", "info");
         } catch (err) {
           toast(err.message || "Could not refresh projects", "error");

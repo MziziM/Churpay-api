@@ -10959,7 +10959,7 @@
 	          betaSwRefreshing = true;
 	          window.location.reload();
 	        });
-	        navigator.serviceWorker.register('/admin/sw.js?v=20260624searchbutton1', { scope:'/admin/', updateViaCache:'none' })
+	        navigator.serviceWorker.register('/admin/sw.js', { scope:'/admin/', updateViaCache:'none' })
 	          .then(function(registration){
 	            if(registration.waiting) registration.waiting.postMessage({ type:'SKIP_WAITING' });
 	            return registration.update();
