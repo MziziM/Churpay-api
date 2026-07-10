@@ -41,7 +41,18 @@ function periodMonthSql() {
 
 async function sendExternalMessage({ channel, to, templateKey, vars }) {
   if (channel === "SMS" && String(process.env.SMS_PROVIDER || "twilio").trim().toLowerCase() === "bulksms") {
-    return sendViaBulkSms({ to, template: templateKey, vars });
+    const bulkSmsResult = await sendViaBulkSms({ to, template: templateKey, vars });
+    const fallbackEnabled = !["0", "false", "no", "off"].includes(
+      String(process.env.SMS_BULKSMS_TWILIO_FALLBACK_ENABLED || "true").trim().toLowerCase()
+    );
+    if (bulkSmsResult?.ok || !fallbackEnabled) return bulkSmsResult;
+
+    const twilioResult = await sendViaTwilio({ channel, to, template: templateKey, vars });
+    if (twilioResult?.ok) return twilioResult;
+    return {
+      ...twilioResult,
+      error: `BulkSMS: ${bulkSmsResult?.error || "failed"}; Twilio: ${twilioResult?.error || "failed"}`,
+    };
   }
   return sendViaTwilio({ channel, to, template: templateKey, vars });
 }

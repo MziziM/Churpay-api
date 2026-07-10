@@ -1,4 +1,4 @@
-import { MESSAGE_TEMPLATE_BODIES, isKnownMessageTemplateKey } from "./messaging-twilio.js";
+import { isKnownMessageTemplateKey, renderSmsTemplate } from "./messaging-twilio.js";
 
 const BULKSMS_MESSAGES_URL = "https://api.bulksms.com/v1/messages";
 const BULKSMS_STATUS_SETTLE_MS = Number(process.env.BULKSMS_STATUS_SETTLE_MS || 10000);
@@ -9,10 +9,6 @@ function normalizePhone(value) {
   if (phone.startsWith("+")) return phone;
   if (phone.startsWith("0")) return `+27${phone.slice(1)}`;
   return phone;
-}
-
-function renderTemplate(template, vars = {}) {
-  return String(template || "").replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_match, key) => String(vars?.[key] ?? ""));
 }
 
 function failure(error) {
@@ -41,8 +37,7 @@ export async function sendViaBulkSms({ to, template, vars = {} } = {}) {
     if (!isKnownMessageTemplateKey(templateKey)) {
       return failure(`Unknown messaging template: ${templateKey || "missing"}`);
     }
-    const body = renderTemplate(MESSAGE_TEMPLATE_BODIES[templateKey], vars);
-    if (body.length > 160) return failure("SMS template is longer than 160 characters.");
+    const body = renderSmsTemplate(templateKey, vars);
     const target = normalizePhone(to);
     if (!target) return failure("SMS recipient phone is required.");
 

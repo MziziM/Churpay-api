@@ -143,6 +143,22 @@ function renderTemplate(template, vars = {}) {
   return String(template || "").replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_match, key) => String(vars?.[key] ?? ""));
 }
 
+function truncateSmsBody(value, maxLength = 160) {
+  const body = String(value || "").replace(/\s+/g, " ").trim();
+  if (body.length <= maxLength) return body;
+  const limit = Math.max(1, maxLength - 3);
+  const candidate = body.slice(0, limit);
+  const lastSpace = candidate.lastIndexOf(" ");
+  const cutoff = lastSpace >= Math.floor(limit * 0.7) ? lastSpace : limit;
+  return `${candidate.slice(0, cutoff).trimEnd()}...`;
+}
+
+export function renderSmsTemplate(templateKey, vars = {}, maxLength = 160) {
+  const key = String(templateKey || "").trim();
+  if (!isKnownMessageTemplateKey(key)) throw new Error(`Unknown messaging template: ${key || "missing"}`);
+  return truncateSmsBody(renderTemplate(SMS_TEMPLATES[key], vars), maxLength);
+}
+
 function contentVariablesForTemplate(templateKey, vars = {}) {
   if (templateKey === "otp_code") {
     const code = String(vars?.code || "").trim();
@@ -219,8 +235,7 @@ export async function sendViaTwilio({ channel, to, template, vars = {}, template
     if (normalizedChannel === "SMS") {
       const from = String(process.env.TWILIO_SMS_FROM || "").trim();
       if (!from) return failure("TWILIO_SMS_FROM is not configured.", null);
-      const body = renderTemplate(SMS_TEMPLATES[templateKey], vars);
-      if (body.length > 160) return failure("SMS template is longer than 160 characters.", null);
+      const body = renderSmsTemplate(templateKey, vars);
       const target = normalizePhone(to);
       if (!target) return failure("SMS recipient phone is required.", null);
       const message = await client().messages.create({
