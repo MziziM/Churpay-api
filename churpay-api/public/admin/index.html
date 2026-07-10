@@ -35,7 +35,7 @@
     @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260620woff2fonts1" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260710projectshop1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260710projectshop2" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -2646,6 +2646,10 @@
                 <span>Collection note</span>
                 <input id="shopItemCollectNote" type="text" placeholder="Sundays after service at the merch table" maxlength="200" />
               </label>
+              <label class="field">
+                <span>Photo (optional)</span>
+                <input id="shopItemPhoto" type="file" accept="image/*" />
+              </label>
               <div class="onboarding-actions">
                 <button id="shopItemAddBtn" class="btn primary" type="submit">Add item</button>
               </div>
@@ -2654,6 +2658,7 @@
               <table>
                 <thead>
                   <tr>
+                    <th>Photo</th>
                     <th>Item</th>
                     <th>Project</th>
                     <th>Price</th>
@@ -5144,6 +5149,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260706forms1"></script>
-  <script src="/admin/app.js?v=20260710projectshop1"></script>
+  <script src="/admin/app.js?v=20260710projectshop2"></script>
 </body>
 </html>

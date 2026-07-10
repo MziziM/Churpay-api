@@ -843,6 +843,7 @@
     shopItemFulfilment: $("shopItemFulfilment"),
     shopItemFeeBearer: $("shopItemFeeBearer"),
     shopItemCollectNote: $("shopItemCollectNote"),
+    shopItemPhoto: $("shopItemPhoto"),
     shopItemAddBtn: $("shopItemAddBtn"),
     refreshJobsBtn: $("refreshJobsBtn"),
     createJobForm: $("createJobForm"),
@@ -5521,7 +5522,7 @@
     syncShopItemProjectOptions();
     const projects = Array.isArray(state.projects) ? state.projects.filter((p) => String(p.status || "").toUpperCase() === "APPROVED") : [];
     if (!projects.length) {
-      renderEmpty(el.shopItemsBody, 7, "Approve a project first, then add items to sell.");
+      renderEmpty(el.shopItemsBody, 8, "Approve a project first, then add items to sell.");
       if (el.shopItemsMeta) el.shopItemsMeta.textContent = "—";
       return;
     }
@@ -5538,7 +5539,7 @@
       results.forEach(({ project, items }) => items.forEach((item) => rows.push({ project, item })));
       if (el.shopItemsMeta) el.shopItemsMeta.textContent = rows.length ? `${formatCount(rows.length)} ${rows.length === 1 ? "item" : "items"}` : "No items yet";
       if (!rows.length) {
-        renderEmpty(el.shopItemsBody, 7, "No items yet. Add the first fundraising item above.");
+        renderEmpty(el.shopItemsBody, 8, "No items yet. Add the first fundraising item above.");
         return;
       }
       const archiveItem = async (item) => {
@@ -5555,6 +5556,19 @@
         el.shopItemsBody,
         rows.map(({ project, item }) => {
           const tr = document.createElement("tr");
+          const photoCell = document.createElement("td");
+          const thumb = document.createElement("span");
+          thumb.className = "project-thumb" + (item.photoUrl ? "" : " is-missing");
+          if (item.photoUrl) {
+            const img = document.createElement("img");
+            img.src = item.photoUrl;
+            img.alt = item.name || "Item";
+            thumb.appendChild(img);
+          } else {
+            thumb.textContent = "No photo";
+          }
+          photoCell.appendChild(thumb);
+          tr.appendChild(photoCell);
           tr.appendChild(createTableCell(item.name || "-"));
           tr.appendChild(createTableCell(project.title || "-"));
           tr.appendChild(createTableCell(formatMoney(Number(item.price || 0))));
@@ -5574,7 +5588,7 @@
       );
     } catch (err) {
       if (el.shopItemsMeta) el.shopItemsMeta.textContent = "Unavailable";
-      renderEmpty(el.shopItemsBody, 7, "Shop items could not load. Refresh to retry.");
+      renderEmpty(el.shopItemsBody, 8, "Shop items could not load. Refresh to retry.");
     }
   }
 
@@ -5587,6 +5601,13 @@
     const costRaw = el.shopItemCost ? el.shopItemCost.value.trim() : "";
     if (el.shopItemAddBtn) { el.shopItemAddBtn.disabled = true; el.shopItemAddBtn.textContent = "Adding…"; }
     try {
+      let photoUrl = "";
+      const photoFile = el.shopItemPhoto && el.shopItemPhoto.files && el.shopItemPhoto.files[0];
+      if (photoFile) {
+        photoUrl = await readFileAsDataUrl(photoFile, { label: "photo", maxBytes: 800 * 1024 }).catch(() => {
+          throw new Error("Photo must be an image under 800KB.");
+        });
+      }
       await apiRequest(`/api/admin/projects/${encodeURIComponent(projectId)}/items`, {
         method: "POST",
         body: {
@@ -5597,6 +5618,7 @@
           fulfilment: String(el.shopItemFulfilment ? el.shopItemFulfilment.value : "COLLECT").split(","),
           feeBearer: el.shopItemFeeBearer ? el.shopItemFeeBearer.value : "BAKED",
           collectNote: el.shopItemCollectNote ? el.shopItemCollectNote.value.trim() : "",
+          photoUrl,
         },
       });
       toast("Item added to the project shop.", "success");
@@ -5605,6 +5627,7 @@
       if (el.shopItemCost) el.shopItemCost.value = "";
       if (el.shopItemVariants) el.shopItemVariants.value = "";
       if (el.shopItemCollectNote) el.shopItemCollectNote.value = "";
+      if (el.shopItemPhoto) el.shopItemPhoto.value = "";
       await loadShopItems();
     } catch (err) {
       toast(err?.message || "Could not add the item.", "error");

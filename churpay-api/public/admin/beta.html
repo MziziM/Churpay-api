@@ -2970,7 +2970,8 @@
           {label:'Buyer pays fees on top at checkout', value:'BUYER'}
         ]},
         {label:'Collection note', name:'collectNote', placeholder:'Sundays after service at the merch table'},
-        {label:'Impact note (optional)', name:'impactNote', placeholder:'= half a roof sheet'}
+        {label:'Impact note (optional)', name:'impactNote', placeholder:'= half a roof sheet'},
+        {label:'Photo (optional)', name:'photo', type:'file', accept:'image/*'}
       ] },
       saveBudget:{ title:'Save budget', detail:'Create or update a monthly budget line for finance reporting.', cta:'Save budget', mode:'Live posting', modeClass:'live', fields:[
         {label:'Month', name:'month', inputType:'month', value:defaultBudgetMonth, required:true},
@@ -5968,6 +5969,12 @@
       ]);
       appendPageSubhead(mount, 'Items for sale', 'What buyers see on the public project page.');
       appendGeneratedTable(mount, [
+        {label:'Photo', render:function(row){
+          var wrap = make('span','project-thumb' + (row.photoUrl ? '' : ' is-missing'));
+          if(row.photoUrl){ var img = make('img'); img.src = row.photoUrl; img.alt = row.name || 'Item'; wrap.appendChild(img); }
+          else { wrap.appendChild(make('span','','No photo')); }
+          return wrap;
+        }},
         {label:'Item', render:function(row){ return row.name || '-'; }},
         {label:'Price', align:'right', render:function(row){ return formatMoney(firstNumber([row.price],0)); }},
         {label:'Sizes / stock', render:function(row){ return betaShopVariantsLabel(row.variants); }},
@@ -8226,18 +8233,24 @@
           if(!bits[0]) return null;
           return { key:bits[0].trim(), label:bits[0].trim(), stock:bits[1] ? Number(bits[1]) : null };
         }).filter(Boolean);
-        return apiRequest('/api/admin/projects/' + encodeURIComponent(shopState.projectId) + '/items', {
-          method:'POST',
-          body:{
-            name:requirePayload(payload, 'name', 'Item name'),
-            price:price,
-            unitCost:unitCostRaw ? parseMoneyInput(unitCostRaw) : null,
-            variants:variants,
-            fulfilment:String(payload.fulfilment || 'COLLECT').split(','),
-            feeBearer:payload.feeBearer || 'BAKED',
-            collectNote:String(payload.collectNote || '').trim(),
-            impactNote:String(payload.impactNote || '').trim()
-          }
+        var photoPromise = payload.photo
+          ? readFileAsDataUrl(payload.photo, 800 * 1024).catch(function(){ throw new Error('Photo must be an image under 800KB.'); })
+          : Promise.resolve('');
+        return photoPromise.then(function(photoUrl){
+          return apiRequest('/api/admin/projects/' + encodeURIComponent(shopState.projectId) + '/items', {
+            method:'POST',
+            body:{
+              name:requirePayload(payload, 'name', 'Item name'),
+              price:price,
+              unitCost:unitCostRaw ? parseMoneyInput(unitCostRaw) : null,
+              variants:variants,
+              fulfilment:String(payload.fulfilment || 'COLLECT').split(','),
+              feeBearer:payload.feeBearer || 'BAKED',
+              collectNote:String(payload.collectNote || '').trim(),
+              impactNote:String(payload.impactNote || '').trim(),
+              photoUrl:photoUrl || ''
+            }
+          });
         }).then(function(){
           betaShopRefresh();
           return 'Item added to the project shop.';

@@ -15414,7 +15414,7 @@ router.post("/admin/projects/:projectId/items", requireStaff, requireAdminPortal
       [
         churchId, projectId, name,
         String(req.body?.description || "").trim().slice(0, 500),
-        String(req.body?.photoUrl || "").trim().slice(0, 500),
+        String(req.body?.photoUrl || "").trim().slice(0, 1200000),
         price, unitCost,
         String(req.body?.feeBearer || "BAKED").toUpperCase() === "BUYER" ? "BUYER" : "BAKED",
         JSON.stringify(normalizeShopVariants(req.body?.variants)),
@@ -15458,7 +15458,7 @@ router.patch("/admin/project-items/:itemId", requireStaff, requireAdminPortalTab
         itemId, churchId,
         has("name") ? String(req.body.name || "").trim().slice(0, 120) || current.name : current.name,
         has("description") ? String(req.body.description || "").trim().slice(0, 500) || null : current.description,
-        has("photoUrl") ? String(req.body.photoUrl || "").trim().slice(0, 500) || null : current.photo_url,
+        has("photoUrl") ? String(req.body.photoUrl || "").trim().slice(0, 1200000) || null : current.photo_url,
         price,
         has("unitCost") ? (req.body.unitCost === null || req.body.unitCost === "" ? null : Number(req.body.unitCost)) : current.unit_cost,
         has("feeBearer") ? (String(req.body.feeBearer || "BAKED").toUpperCase() === "BUYER" ? "BUYER" : "BAKED") : current.fee_bearer,
