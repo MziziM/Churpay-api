@@ -2955,6 +2955,23 @@
       payOut:{ title:'Payouts', detail:'Refresh payout records and the next payout estimate.', cta:'Refresh payouts', mode:'Live data', modeClass:'live', fields:[
         {label:'View', name:'view', type:'select', options:['Recent payouts','Next payout estimate']}
       ] },
+      shopAddItem:{ title:'Add shop item', detail:'Sell a fundraising item on the public project page. Sales fill the project target but never count as donations.', cta:'Add item', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Item name', name:'name', placeholder:'Church Hoodie', required:true},
+        {label:'Selling price', name:'price', placeholder:'R 350.00', inputmode:'decimal', required:true},
+        {label:'Cost per unit (optional)', name:'unitCost', placeholder:'R 205.00', inputmode:'decimal'},
+        {label:'Sizes and stock', name:'variantsText', placeholder:'S x10, M x20, L x15 — leave empty for one size'},
+        {label:'Fulfilment', name:'fulfilment', type:'select', options:[
+          {label:'Collect at church', value:'COLLECT'},
+          {label:'Collect or Paxi to a PEP store', value:'COLLECT,PAXI'},
+          {label:'Collect, Paxi, or courier', value:'COLLECT,PAXI,COURIER'}
+        ]},
+        {label:'Who carries the fees?', name:'feeBearer', type:'select', options:[
+          {label:'Baked into the price (recommended)', value:'BAKED'},
+          {label:'Buyer pays fees on top at checkout', value:'BUYER'}
+        ]},
+        {label:'Collection note', name:'collectNote', placeholder:'Sundays after service at the merch table'},
+        {label:'Impact note (optional)', name:'impactNote', placeholder:'= half a roof sheet'}
+      ] },
       saveBudget:{ title:'Save budget', detail:'Create or update a monthly budget line for finance reporting.', cta:'Save budget', mode:'Live posting', modeClass:'live', fields:[
         {label:'Month', name:'month', inputType:'month', value:defaultBudgetMonth, required:true},
         {label:'Category', name:'category', placeholder:'Utilities, payroll, missions...', required:true},
@@ -5882,6 +5899,104 @@
       var map = { FULL_TIME:'Full-time', PART_TIME:'Part-time', CONTRACT:'Contract', INTERNSHIP:'Internship', VOLUNTEER:'Volunteer' };
       return map[key] || labelize(key || 'Full-time');
     }
+    var shopState = { projectId:null, projectTitle:'', data:null, orders:null, loading:false, error:'' };
+    function betaShopStatusTone(status){
+      var s = String(status || '').toUpperCase();
+      if(s === 'PAID') return 'warn';
+      if(s === 'READY' || s === 'SHIPPED') return 'info';
+      if(s === 'COLLECTED' || s === 'DELIVERED') return 'ok';
+      return 'bad';
+    }
+    function betaShopVariantsLabel(variants){
+      var list = Array.isArray(variants) ? variants : [];
+      if(!list.length) return 'One size';
+      return list.map(function(v){
+        return v.label + (v.stock === null || typeof v.stock === 'undefined' ? '' : ' ×' + v.stock);
+      }).join(' · ');
+    }
+    function betaShopRefresh(){
+      if(!shopState.projectId) return Promise.resolve();
+      shopState.loading = true;
+      renderShopPanel();
+      return Promise.all([
+        apiRequest('/api/admin/projects/' + encodeURIComponent(shopState.projectId) + '/shop'),
+        apiRequest('/api/admin/project-orders' + buildQuery({ projectId:shopState.projectId, limit:200 }))
+      ]).then(function(results){
+        shopState.data = results[0] || { items:[], summary:null };
+        shopState.orders = (results[1] && results[1].orders) || [];
+        shopState.loading = false;
+        shopState.error = '';
+        renderShopPanel();
+      }).catch(function(err){
+        shopState.loading = false;
+        shopState.error = (err && err.message) || 'Could not load the shop.';
+        renderShopPanel();
+      });
+    }
+    function renderShopPanel(){
+      var mount = document.getElementById('betaProjectShopMount');
+      if(!mount) return;
+      clear(mount);
+      if(!shopState.projectId) return;
+      var head = make('div','page-head');
+      var titleWrap = make('div');
+      titleWrap.appendChild(make('h3','', 'Shop · ' + (shopState.projectTitle || 'Project')));
+      titleWrap.appendChild(make('p','', 'Fundraising items sold on the public project page. Sales fill the project target and are never counted as donations or 18A giving.'));
+      head.appendChild(titleWrap);
+      var headActions = make('div','page-head-actions');
+      var addBtn = make('button','btn primary','Add item');
+      addBtn.type = 'button';
+      addBtn.addEventListener('click', function(){ openActionPage('shopAddItem'); });
+      var closeBtn = make('button','btn ghost','Close shop view');
+      closeBtn.type = 'button';
+      closeBtn.addEventListener('click', function(){ shopState.projectId = null; renderShopPanel(); });
+      headActions.appendChild(addBtn);
+      headActions.appendChild(closeBtn);
+      head.appendChild(headActions);
+      mount.appendChild(head);
+      if(shopState.loading){ mount.appendChild(make('p','sub','Loading shop...')); return; }
+      if(shopState.error){ mount.appendChild(make('p','finance-report-note is-error', shopState.error)); return; }
+      var data = shopState.data || {};
+      if(data.notReady){ mount.appendChild(make('p','sub','Project shop is not available yet. Run migrations and retry.')); return; }
+      var summary = data.summary || {};
+      renderMiniCard(mount, [
+        ['Sales total', formatMoney(firstNumber([summary.salesTotal],0))],
+        ['To fulfil', formatCount(firstNumber([summary.toFulfil],0))],
+        ['Ready', formatCount(firstNumber([summary.ready],0))],
+        ['Shipped', formatCount(firstNumber([summary.shipped],0))],
+        ['Done', formatCount(firstNumber([summary.fulfilled],0))]
+      ]);
+      appendPageSubhead(mount, 'Items for sale', 'What buyers see on the public project page.');
+      appendGeneratedTable(mount, [
+        {label:'Item', render:function(row){ return row.name || '-'; }},
+        {label:'Price', align:'right', render:function(row){ return formatMoney(firstNumber([row.price],0)); }},
+        {label:'Sizes / stock', render:function(row){ return betaShopVariantsLabel(row.variants); }},
+        {label:'Fulfilment', render:function(row){ return (Array.isArray(row.fulfilment) ? row.fulfilment : ['COLLECT']).map(function(m){ return labelize(m); }).join(' · '); }},
+        {label:'Sold', align:'right', render:function(row){ return formatCount(firstNumber([row.soldCount],0)); }},
+        {label:'Sales', align:'right', render:function(row){ return formatMoney(firstNumber([row.soldTotal],0)); }},
+        {label:'Actions', render:function(row){ return actionButtons([
+          {label:'Archive', action:'shop-item-archive', id:row.id, cls:'danger'}
+        ]); }}
+      ], arrayOf(data.items), 'No items yet. Add the first item to open the shop.');
+      appendPageSubhead(mount, 'Orders', 'Paid orders move Ready → Shipped/Collected. Shipping asks for the Paxi or courier code.');
+      appendGeneratedTable(mount, [
+        {label:'Ref', render:function(row){ return row.orderRef || '-'; }},
+        {label:'Buyer', render:function(row){ return row.buyerName || '-'; }},
+        {label:'Item', render:function(row){ return [row.itemName, row.variantKey].filter(Boolean).join(' · ') + (row.quantity > 1 ? ' ×' + row.quantity : ''); }},
+        {label:'Total', align:'right', render:function(row){ return formatMoney(firstNumber([row.totalDue],0)); }},
+        {label:'Fulfilment', render:function(row){ return labelize(row.deliveryMethod || 'COLLECT') + (row.deliveryDestination ? ' · ' + row.deliveryDestination : ''); }},
+        {label:'Status', render:function(row){ return statusNode({ label:labelize(row.status || '-'), cls:betaShopStatusTone(row.status) }); }},
+        {label:'Actions', render:function(row){
+          var s = String(row.status || '').toUpperCase();
+          return actionButtons([
+            {label:'Mark ready', action:'shop-order-ready', id:row.id, hidden:s !== 'PAID'},
+            {label:'Ship', action:'shop-order-ship', id:row.id, hidden:['PAID','READY'].indexOf(s) < 0 || (row.deliveryMethod || 'COLLECT') === 'COLLECT'},
+            {label:(row.deliveryMethod || 'COLLECT') === 'COLLECT' ? 'Collected' : 'Delivered', action:'shop-order-fulfil', id:row.id, hidden:['PAID','READY','SHIPPED'].indexOf(s) < 0}
+          ]);
+        }}
+      ], arrayOf(shopState.orders), 'No orders yet. Share the project page to start selling.');
+      enhanceResponsiveTables(mount);
+    }
     function renderProjectsPage(card){
       var rows = arrayOf(live.projects);
       renderMiniCard(card, [
@@ -5901,11 +6016,16 @@
         {label:'Visibility', render:function(row){ return String(row.visibility || '').toUpperCase() === 'PUBLIC' ? 'Public' : 'Church'; }},
         {label:'Target date', render:function(row){ return row.endsAt ? formatDateOnly(row.endsAt) : '-'; }},
         {label:'Actions', render:function(row){ return actionButtons([
+          {label:'Shop', action:'project-shop', id:row.id},
           {label:'Edit', action:'project-edit', id:row.id},
           {label:'Share link', action:'project-share', id:row.id},
           {label:'Preview', action:'project-preview', id:row.id}
         ]); }}
       ], rows.slice(0,40), 'No projects submitted yet.');
+      var shopMount = make('div');
+      shopMount.id = 'betaProjectShopMount';
+      card.appendChild(shopMount);
+      if(shopState.projectId) renderShopPanel();
     }
     function renderJobsPage(card){
       var jobs = arrayOf(live.jobs);
@@ -8096,6 +8216,33 @@
           };
         });
       },
+      shopAddItem:function(payload){
+        if(!shopState.projectId) throw new Error('Open a project shop first (Projects → Shop).');
+        var price = parseMoneyInput(requirePayload(payload, 'price', 'Selling price'));
+        if(!(price > 0)) throw new Error('Selling price must be more than zero.');
+        var unitCostRaw = String(payload.unitCost || '').trim();
+        var variants = String(payload.variantsText || '').split(',').map(function(part){
+          var bits = part.trim().split(/\s*x\s*/i);
+          if(!bits[0]) return null;
+          return { key:bits[0].trim(), label:bits[0].trim(), stock:bits[1] ? Number(bits[1]) : null };
+        }).filter(Boolean);
+        return apiRequest('/api/admin/projects/' + encodeURIComponent(shopState.projectId) + '/items', {
+          method:'POST',
+          body:{
+            name:requirePayload(payload, 'name', 'Item name'),
+            price:price,
+            unitCost:unitCostRaw ? parseMoneyInput(unitCostRaw) : null,
+            variants:variants,
+            fulfilment:String(payload.fulfilment || 'COLLECT').split(','),
+            feeBearer:payload.feeBearer || 'BAKED',
+            collectNote:String(payload.collectNote || '').trim(),
+            impactNote:String(payload.impactNote || '').trim()
+          }
+        }).then(function(){
+          betaShopRefresh();
+          return 'Item added to the project shop.';
+        });
+      },
       saveBudget:function(payload){
         var budgetAmount = parseMoneyInput(payload.budgetAmount);
         if(budgetAmount < 0) throw new Error('Budget amount must be zero or more.');
@@ -9752,6 +9899,42 @@
         }else if(action === 'cash-deposit-reconcile'){
           if(!await betaConfirm('Reconcile this cash deposit? This confirms the bank deposit is fully explained by recorded cash plus saved explanations.', { title:'Reconcile cash deposit', confirmText:'Reconcile' })) return;
           resultPromise = apiRequest('/api/admin/cash-deposits/' + encodeURIComponent(id) + '/reconcile', { method:'POST', body:{} }).then(function(){ return 'Cash deposit reconciled.'; });
+        }else if(action === 'project-shop'){
+          var shopProject = arrayOf(live.projects).filter(function(row){ return String(row.id) === String(id); })[0] || null;
+          shopState.projectId = id;
+          shopState.projectTitle = (shopProject && shopProject.title) || 'Project';
+          shopState.data = null; shopState.orders = null; shopState.error = '';
+          betaShopRefresh();
+          var shopMountNode = document.getElementById('betaProjectShopMount');
+          if(shopMountNode && shopMountNode.scrollIntoView) shopMountNode.scrollIntoView({ behavior:'smooth', block:'start' });
+          return;
+        }else if(action === 'shop-item-archive'){
+          if(!await betaConfirm('Archive this item? It disappears from the public page; past orders stay.', { title:'Archive shop item', confirmText:'Archive', danger:true })) return;
+          resultPromise = apiRequest('/api/admin/project-items/' + encodeURIComponent(id), { method:'PATCH', body:{ status:'ARCHIVED' } }).then(function(){
+            betaShopRefresh();
+            return 'Item archived.';
+          });
+        }else if(action === 'shop-order-ready'){
+          if(!await betaConfirm('Mark this order ready for collection?', { title:'Mark order ready', confirmText:'Mark ready' })) return;
+          resultPromise = apiRequest('/api/admin/project-orders/' + encodeURIComponent(id) + '/status', { method:'POST', body:{ action:'READY' } }).then(function(){
+            betaShopRefresh();
+            return 'Order marked ready.';
+          });
+        }else if(action === 'shop-order-ship'){
+          var shipCode = await betaPrompt('Paxi or courier tracking code (from the slip):', { title:'Ship order', confirmText:'Mark shipped', placeholder:'P84 3TX 91', required:true, requiredMessage:'The tracking code is required so the buyer can collect.' });
+          if(shipCode === null) return;
+          shipCode = String(shipCode || '').trim();
+          if(!shipCode) throw new Error('The tracking code is required so the buyer can collect.');
+          resultPromise = apiRequest('/api/admin/project-orders/' + encodeURIComponent(id) + '/status', { method:'POST', body:{ action:'SHIP', trackingCode:shipCode } }).then(function(){
+            betaShopRefresh();
+            return 'Order marked shipped.';
+          });
+        }else if(action === 'shop-order-fulfil'){
+          if(!await betaConfirm('Mark this order as handed over?', { title:'Complete order', confirmText:'Complete' })) return;
+          resultPromise = apiRequest('/api/admin/project-orders/' + encodeURIComponent(id) + '/status', { method:'POST', body:{ action:'FULFIL' } }).then(function(){
+            betaShopRefresh();
+            return 'Order completed.';
+          });
         }else if(action === 'recurring-cancel'){
           if(!await betaConfirm('Cancel this recurring giving plan?', { title:'Cancel recurring giving', confirmText:'Cancel plan', danger:true })) return;
           resultPromise = apiRequest('/api/recurring-givings/' + encodeURIComponent(id) + '/cancel', { method:'POST', body:{} }).then(function(data){

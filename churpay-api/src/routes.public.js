@@ -4585,6 +4585,276 @@ router.get("/give/handoff-context", async (req, res) => {
   }
 });
 
+const SHOP_ORDER_REF_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+function makeShopOrderRef() {
+  let out = "";
+  for (let i = 0; i < 6; i += 1) {
+    out += SHOP_ORDER_REF_ALPHABET[crypto.randomInt(SHOP_ORDER_REF_ALPHABET.length)];
+  }
+  return out;
+}
+
+function shopPaxiFee(size) {
+  const large = Number(process.env.SHOP_PAXI_FEE_LARGE || 109.95);
+  const standard = Number(process.env.SHOP_PAXI_FEE_STANDARD || 59.95);
+  return String(size || "").toUpperCase() === "LARGE" ? large : standard;
+}
+
+router.get("/give/shop-context", async (req, res) => {
+  try {
+    const joinCode = normalize(req.query?.joinCode).toUpperCase();
+    if (!joinCode) return res.status(400).json({ error: "joinCode is required" });
+    const church = await resolvePublicGivingChurchByJoinCode(joinCode);
+    if (!church) return res.status(404).json({ error: "Church not found" });
+    const projectFilter = normalize(req.query?.project);
+    const items = await db.manyOrNone(
+      `
+      select
+        i.id, i.project_id as "projectId", i.name, i.description, i.photo_url as "photoUrl",
+        i.price, i.fee_bearer as "feeBearer", i.variants, i.fulfilment, i.collect_note as "collectNote",
+        i.impact_note as "impactNote",
+        p.title as "projectTitle", p.slug as "projectSlug",
+        (select count(*)::int from project_orders o
+          where o.item_id = i.id and o.status not in ('PENDING_PAYMENT','CANCELLED','REFUNDED')) as "soldCount"
+      from project_items i
+      join church_projects p on p.id = i.project_id
+      where i.church_id = $1
+        and i.status = 'ACTIVE'
+        and upper(coalesce(p.status, 'DRAFT')) = 'APPROVED'
+        and ($2 = '' or p.slug = lower($2) or p.id::text = $2)
+      order by i.sort_order asc, i.created_at asc
+      `,
+      [church.id, projectFilter.toLowerCase()]
+    );
+    return res.json({
+      church: { name: church.name, joinCode },
+      items: items.map((row) => ({ ...row, price: Number(row.price || 0), paxiFee: shopPaxiFee() })),
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.json({ church: null, items: [] });
+    console.error("[public/give/shop-context]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/give/shop-orders", async (req, res) => {
+  try {
+    const joinCode = normalize(req.body?.joinCode).toUpperCase();
+    const itemId = normalize(req.body?.itemId);
+    const variantKey = normalize(req.body?.variantKey);
+    const quantity = Math.min(Math.max(Number(req.body?.quantity || 1), 1), 20);
+    const deliveryMethod = ["COLLECT", "PAXI", "COURIER"].includes(String(req.body?.deliveryMethod || "").toUpperCase())
+      ? String(req.body.deliveryMethod).toUpperCase()
+      : "COLLECT";
+    const deliveryDestination = normalize(req.body?.deliveryDestination).slice(0, 200);
+    let buyerName = normalize(req.body?.buyerName).slice(0, 120);
+    let buyerPhone = normalize(req.body?.buyerPhone).slice(0, 30);
+    let buyerEmail = validateEmail(req.body?.buyerEmail);
+    if (!joinCode || !itemId || !isUuid(itemId)) {
+      return res.status(400).json({ error: "joinCode and itemId are required" });
+    }
+    const church = await resolvePublicGivingChurchByJoinCode(joinCode);
+    if (!church) return res.status(404).json({ error: "Church not found" });
+
+    // Member handoff: same token as giving — identity comes from the member record.
+    let handoffMemberId = null;
+    const handoffPayload = verifyGivingHandoffToken(req.body?.handoffToken);
+    if (handoffPayload?.memberId) {
+      const member = await db.oneOrNone(
+        `select id, church_id as "churchId", full_name as "fullName", email, phone from members where id = $1`,
+        [handoffPayload.memberId]
+      );
+      if (member) {
+        buyerName = normalize(member.fullName) || buyerName;
+        buyerPhone = normalize(member.phone) || buyerPhone;
+        buyerEmail = validateEmail(member.email) || buyerEmail;
+        if (member.churchId === church.id) handoffMemberId = member.id;
+      }
+    }
+    if (!buyerName || (!buyerPhone && !buyerEmail)) {
+      return res.status(400).json({ error: "buyerName and a phone or email are required" });
+    }
+    if (deliveryMethod !== "COLLECT" && !deliveryDestination) {
+      return res.status(400).json({ error: "deliveryDestination is required for delivery orders" });
+    }
+
+    const item = await db.oneOrNone(
+      `
+      select i.*, p.title as "projectTitle", p.fund_id as "fundId"
+      from project_items i
+      join church_projects p on p.id = i.project_id
+      where i.id = $1 and i.church_id = $2 and i.status = 'ACTIVE'
+      `,
+      [itemId, church.id]
+    );
+    if (!item) return res.status(404).json({ error: "Item not found" });
+    const variants = Array.isArray(item.variants) ? item.variants : [];
+    const variant = variants.length ? variants.find((v) => String(v?.key || "") === variantKey) : null;
+    if (variants.length && !variant) return res.status(400).json({ error: "Pick a size/variant" });
+    if (variant && variant.stock !== null && typeof variant.stock !== "undefined" && Number(variant.stock) < quantity) {
+      return res.status(409).json({ error: "That size is sold out" });
+    }
+    const fulfilment = Array.isArray(item.fulfilment) ? item.fulfilment : ["COLLECT"];
+    if (!fulfilment.includes(deliveryMethod)) {
+      return res.status(400).json({ error: "That delivery option is not available for this item" });
+    }
+
+    const fund = await db.oneOrNone(`select id, name from funds where id = $1 and church_id = $2`, [item.fundId, church.id]);
+    if (!fund) return res.status(409).json({ error: "This project cannot take payments yet" });
+
+    const unitPrice = toCurrencyNumber(item.price);
+    const itemsTotal = toCurrencyNumber(unitPrice * quantity);
+    const deliveryFee = deliveryMethod === "PAXI" ? shopPaxiFee(req.body?.paxiSize) : 0;
+    const totalDue = toCurrencyNumber(itemsTotal + deliveryFee);
+
+    // BAKED: buyer pays exactly totalDue; the platform fee comes out of it.
+    // BUYER: fee is added on top at checkout, like fee-on-top giving.
+    let pricing;
+    if (String(item.fee_bearer || "BAKED").toUpperCase() === "BUYER") {
+      pricing = await buildFeeBreakdown(totalDue, church.id);
+    } else {
+      const probe = await buildFeeBreakdown(totalDue, church.id);
+      const baseAmount = toCurrencyNumber((totalDue - probe.platformFeeFixed) / (1 + probe.platformFeePct));
+      pricing = await buildFeeBreakdown(baseAmount, church.id);
+    }
+
+    const orderRef = makeShopOrderRef();
+    const order = await db.one(
+      `
+      insert into project_orders (
+        church_id, project_id, item_id, order_ref, buyer_name, buyer_phone, buyer_email, member_id,
+        variant_key, quantity, unit_price, items_total, delivery_method, delivery_fee,
+        delivery_destination, total_due, status
+      ) values ($1,$2,$3,$4,$5,nullif($6,''),nullif($7,''),$8,$9,$10,$11,$12,$13,$14,nullif($15,''),$16,'PENDING_PAYMENT')
+      returning id, order_ref as "orderRef"
+      `,
+      [
+        church.id, item.project_id, item.id, orderRef, buyerName, buyerPhone, buyerEmail || "",
+        handoffMemberId, variant ? variantKey : null, quantity, unitPrice, itemsTotal,
+        deliveryMethod, deliveryFee, deliveryDestination, pricing.amountGross,
+      ]
+    );
+
+    const mPaymentId = makeMpaymentId();
+    const itemName = sanitizeItemName(`${church.name} - ${item.name}`);
+    const checkoutProvider = await PaymentGatewayFactory.resolveProvider(church.id);
+    const intent = await db.one(
+      `
+      insert into payment_intents (
+        church_id, fund_id, amount, currency, status,
+        member_name, member_phone,
+        payer_name, payer_phone, payer_email, payer_type,
+        channel, provider, provider_payment_id, m_payment_id, item_name,
+        platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct,
+        source, provider_intent_ref, metadata,
+        created_at, updated_at
+      ) values (
+        $1,$2,$3,'ZAR','PENDING',
+        $4,$5,
+        $4,$5,$6,$17,
+        'web',$16,null,$7,$8,
+        $9,$10,$11,$12,$13,$14,
+        'PROJECT_SHOP_SALE',$7,$15::jsonb,
+        now(),now()
+      ) returning id
+      `,
+      [
+        church.id, fund.id, pricing.amount,
+        buyerName, buyerPhone || null, buyerEmail || null,
+        mPaymentId, itemName,
+        pricing.platformFeeAmount, pricing.platformFeePct, pricing.platformFeeFixed,
+        pricing.amountGross, pricing.superadminCutAmount, pricing.superadminCutPct,
+        JSON.stringify({
+          source: "PROJECT_SHOP_SALE",
+          shopOrderId: order.id,
+          orderRef: order.orderRef,
+          projectId: item.project_id,
+          itemId: item.id,
+          variantKey: variant ? variantKey : null,
+          quantity,
+          deliveryMethod,
+          deliveryFee,
+          handoffMemberId,
+        }),
+        checkoutProvider,
+        handoffMemberId ? "member" : "visitor",
+      ]
+    );
+
+    await db.none(`update project_orders set payment_intent_id = $2, updated_at = now() where id = $1`, [order.id, intent.id]);
+
+    const callbacks = getPaymentCallbackUrls(intent.id, mPaymentId, checkoutProvider);
+    const checkoutResult = await createCheckoutWithGateway(church.id, {
+      amount: pricing.amountGross,
+      currency: "ZAR",
+      reference: mPaymentId,
+      email: buyerEmail || `${mPaymentId}@guest.churpay.com`,
+      itemName,
+      nameFirst: buyerName.split(/\s+/).filter(Boolean)[0] || "Guest",
+      callbackUrl: callbacks.returnUrl,
+      cancelUrl: callbacks.cancelUrl,
+      notifyUrl: callbacks.notifyUrl,
+      metadata: { paymentIntentId: intent.id, shopOrderId: order.id },
+    });
+
+    return res.status(201).json({
+      orderRef: order.orderRef,
+      trackingUrl: `https://churpay.com/o/${order.orderRef}?c=${encodeURIComponent(joinCode)}`,
+      totals: { itemsTotal, deliveryFee, totalCharged: pricing.amountGross },
+      checkoutUrl: checkoutResult?.checkoutUrl || checkoutResult?.authorizationUrl || null,
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Project shop is not available yet. Run migrations and retry.", code: "PROJECT_SHOP_NOT_READY" });
+    }
+    console.error("[public/give/shop-orders]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/orders/:orderRef", async (req, res) => {
+  try {
+    const orderRef = normalize(req.params?.orderRef).toUpperCase();
+    const joinCode = normalize(req.query?.c).toUpperCase();
+    if (!orderRef || !joinCode) return res.status(400).json({ error: "Order reference and church code are required" });
+    const church = await resolvePublicGivingChurchByJoinCode(joinCode);
+    if (!church) return res.status(404).json({ error: "Order not found" });
+    const order = await db.oneOrNone(
+      `
+      select
+        o.order_ref as "orderRef", o.status, o.quantity, o.variant_key as "variantKey",
+        o.items_total as "itemsTotal", o.delivery_fee as "deliveryFee", o.total_due as "totalDue",
+        o.delivery_method as "deliveryMethod", o.delivery_destination as "deliveryDestination",
+        o.tracking_code as "trackingCode",
+        o.created_at as "paidAtApprox", o.ready_at as "readyAt", o.shipped_at as "shippedAt",
+        o.fulfilled_at as "fulfilledAt",
+        split_part(o.buyer_name, ' ', 1) as "buyerFirstName",
+        i.name as "itemName", i.collect_note as "collectNote",
+        p.title as "projectTitle"
+      from project_orders o
+      join project_items i on i.id = o.item_id
+      join church_projects p on p.id = o.project_id
+      where o.church_id = $1 and o.order_ref = $2
+      `,
+      [church.id, orderRef]
+    );
+    if (!order) return res.status(404).json({ error: "Order not found" });
+    return res.json({
+      church: { name: church.name },
+      order: {
+        ...order,
+        itemsTotal: Number(order.itemsTotal || 0),
+        deliveryFee: Number(order.deliveryFee || 0),
+        totalDue: Number(order.totalDue || 0),
+      },
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.status(404).json({ error: "Order not found" });
+    console.error("[public/orders]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/give/payment-intents", async (req, res) => {
   try {
     const joinCode = normalize(req.body?.joinCode).toUpperCase();

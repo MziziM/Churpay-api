@@ -2194,6 +2194,47 @@ export async function applyPaymentEvent(event) {
         console.error("[payment-events] event ticket finalize failed", ticketErr?.message || ticketErr);
       }
 
+      // Project shop: flip the order to PAID and take stock when this intent carries one.
+      try {
+        const intentMeta = parseJsonObject(intent?.metadata);
+        const shopOrderId = normalize(intentMeta?.shopOrderId);
+        if (UUID_REGEX.test(shopOrderId)) {
+          const orderRow = await t.oneOrNone(
+            `
+            update project_orders
+            set status = 'PAID', payment_intent_id = $2, updated_at = now()
+            where id = $1 and status = 'PENDING_PAYMENT'
+            returning id, item_id as "itemId", variant_key as "variantKey", quantity
+            `,
+            [shopOrderId, intent.id]
+          );
+          if (orderRow?.itemId && orderRow.variantKey) {
+            await t.none(
+              `
+              update project_items
+              set variants = (
+                select coalesce(jsonb_agg(
+                  case
+                    when v->>'key' = $2 and (v->>'stock') is not null
+                    then jsonb_set(v, '{stock}', to_jsonb(greatest((v->>'stock')::int - $3::int, 0)))
+                    else v
+                  end
+                ), '[]'::jsonb)
+                from jsonb_array_elements(variants) v
+              ),
+              updated_at = now()
+              where id = $1
+              `,
+              [orderRow.itemId, orderRow.variantKey, Number(orderRow.quantity || 1)]
+            );
+          }
+        }
+      } catch (shopErr) {
+        if (shopErr?.code !== "42P01" && shopErr?.code !== "42703") {
+          console.error("[payment-events] project shop order finalize failed", shopErr?.message || shopErr);
+        }
+      }
+
       const result = {
         ok: true,
         idempotent: false,

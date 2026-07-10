@@ -830,6 +830,8 @@
     createProjectBtn: $("createProjectBtn"),
     projectImagePreview: $("projectImagePreview"),
     projectsBody: $("projectsBody"),
+    shopOrdersBody: $("shopOrdersBody"),
+    shopOrdersMeta: $("shopOrdersMeta"),
     refreshJobsBtn: $("refreshJobsBtn"),
     createJobForm: $("createJobForm"),
     adminJobIdInput: $("adminJobIdInput"),
@@ -4834,7 +4836,7 @@
       return;
     }
     if (tabName === "projects") {
-      await Promise.all([loadFunds(), loadProjects()]);
+      await Promise.all([loadFunds(), loadProjects(), loadShopOrders()]);
       return;
     }
     if (tabName === "jobs") {
@@ -5458,6 +5460,74 @@
     );
 
     updateFundSelects();
+  }
+
+  async function loadShopOrders() {
+    if (!el.shopOrdersBody) return;
+    renderSkeletonRows(el.shopOrdersBody, 8, 3);
+    try {
+      const data = await apiRequest("/api/admin/project-orders?limit=200");
+      const orders = Array.isArray(data?.orders) ? data.orders : [];
+      if (el.shopOrdersMeta) {
+        const open = orders.filter((row) => ["PAID", "READY", "SHIPPED"].includes(String(row.status || "").toUpperCase())).length;
+        el.shopOrdersMeta.textContent = orders.length
+          ? `${formatCount(orders.length)} ${orders.length === 1 ? "order" : "orders"} · ${formatCount(open)} open`
+          : "No orders yet";
+      }
+      if (!orders.length) {
+        renderEmpty(el.shopOrdersBody, 8, "No shop orders yet. Add items to a project in the Beta portal to start selling.");
+        return;
+      }
+      const shopAction = async (order, action) => {
+        try {
+          const body = { action };
+          if (action === "SHIP") {
+            const code = window.prompt("Paxi or courier tracking code (from the slip):", "");
+            if (code === null) return;
+            body.trackingCode = String(code).trim();
+            if (!body.trackingCode) { toast("The tracking code is required so the buyer can collect.", "warning"); return; }
+          }
+          await apiRequest(`/api/admin/project-orders/${encodeURIComponent(order.id)}/status`, { method: "POST", body });
+          toast(action === "READY" ? "Order marked ready." : action === "SHIP" ? "Order marked shipped." : "Order completed.", "success");
+          await loadShopOrders();
+        } catch (err) {
+          toast(err?.message || "Could not update the order.", "error");
+        }
+      };
+      renderRowsWithFragment(
+        el.shopOrdersBody,
+        orders.map((order) => {
+          const tr = document.createElement("tr");
+          const status = String(order.status || "").toUpperCase();
+          tr.appendChild(createTableCell(order.orderRef || "-"));
+          tr.appendChild(createTableCell(order.buyerName || "-"));
+          tr.appendChild(createTableCell([order.itemName, order.variantKey].filter(Boolean).join(" · ") + (Number(order.quantity) > 1 ? ` ×${order.quantity}` : "")));
+          tr.appendChild(createTableCell(order.projectTitle || "-"));
+          tr.appendChild(createTableCell(formatMoney(Number(order.totalDue || 0))));
+          tr.appendChild(createTableCell(`${order.deliveryMethod || "COLLECT"}${order.deliveryDestination ? ` · ${order.deliveryDestination}` : ""}${order.trackingCode ? ` · ${order.trackingCode}` : ""}`));
+          tr.appendChild(createTableCell(status.charAt(0) + status.slice(1).toLowerCase()));
+          const actionsCell = document.createElement("td");
+          const addBtn = (label, action, visible) => {
+            if (!visible) return;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn ghost";
+            btn.textContent = label;
+            btn.addEventListener("click", () => shopAction(order, action));
+            actionsCell.appendChild(btn);
+          };
+          addBtn("Mark ready", "READY", status === "PAID");
+          addBtn("Ship", "SHIP", ["PAID", "READY"].includes(status) && (order.deliveryMethod || "COLLECT") !== "COLLECT");
+          addBtn((order.deliveryMethod || "COLLECT") === "COLLECT" ? "Collected" : "Delivered", "FULFIL", ["PAID", "READY", "SHIPPED"].includes(status));
+          if (!actionsCell.childNodes.length) actionsCell.textContent = "—";
+          tr.appendChild(actionsCell);
+          return tr;
+        })
+      );
+    } catch (err) {
+      if (el.shopOrdersMeta) el.shopOrdersMeta.textContent = "Unavailable";
+      renderEmpty(el.shopOrdersBody, 8, "Shop orders could not load. Refresh to retry.");
+    }
   }
 
   async function loadProjects() {
@@ -26807,7 +26877,7 @@
     if (el.refreshProjectsBtn) {
       el.refreshProjectsBtn.addEventListener("click", async () => {
         try {
-          await Promise.all([loadFunds(), loadProjects()]);
+          await Promise.all([loadFunds(), loadProjects(), loadShopOrders()]);
           toast("Projects refreshed.", "info");
         } catch (err) {
           toast(err.message || "Could not refresh projects", "error");

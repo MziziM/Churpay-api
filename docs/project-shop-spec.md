@@ -1,5 +1,14 @@
 # Project Shop — fundraising merchandise on projects — build spec (2026-07-10)
 
+> **Status 2026-07-10:** P1 (migration, public shop-context/shop-orders/tracking endpoints,
+> admin CRUD + orders + status actions, webhook PAID + stock decrement) and P2 (beta
+> Projects → Shop panel; classic Projects → shop orders card) are BUILT. P3 (churpay-web
+> public shop + /o/:ref tracking page) is Codex's — see "Public UI" below; the shop-context /
+> shop-orders / orders endpoints are live contracts. WhatsApp templates (shop_order_paid/
+> ready/shipped) still need Twilio console registration before notifications send — until
+> then buyers rely on the tracking link returned at checkout. P4 (app card, pickup QR,
+> merch-desk scan) not started.
+
 Churches sell fundraising merch (t-shirts, hoodies, anything) through a project. Every sale
 fills the project target. Buyers can be anyone — member, other church, stranger — and track
 orders on the web with WhatsApp/SMS updates. The app stays uncluttered. Mockups shown in

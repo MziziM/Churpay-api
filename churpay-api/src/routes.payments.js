@@ -15321,6 +15321,239 @@ router.patch("/admin/jobs/:id", requireStaff, requireAdmin, async (req, res) => 
   }
 });
 
+const PROJECT_SHOP_TABS = ["projects", "funds", "dashboard", "transactions"];
+
+function normalizeShopVariants(input) {
+  if (!Array.isArray(input)) return [];
+  return input
+    .slice(0, 12)
+    .map((v) => ({
+      key: String(v?.key || v?.label || "").trim().slice(0, 40),
+      label: String(v?.label || v?.key || "").trim().slice(0, 40),
+      stock:
+        v?.stock === null || typeof v?.stock === "undefined" || v?.stock === ""
+          ? null
+          : Math.max(0, Math.min(100000, Number(v.stock) || 0)),
+    }))
+    .filter((v) => v.key);
+}
+
+function normalizeShopFulfilment(input) {
+  const allowed = ["COLLECT", "PAXI", "COURIER"];
+  const list = Array.isArray(input) ? input.map((v) => String(v || "").toUpperCase()).filter((v) => allowed.includes(v)) : [];
+  return list.length ? Array.from(new Set(list)) : ["COLLECT"];
+}
+
+router.get("/admin/projects/:projectId/shop", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const projectId = String(req.params?.projectId || "").trim();
+    if (!UUID_REGEX.test(projectId)) return res.status(400).json({ error: "Invalid projectId" });
+    const items = await db.manyOrNone(
+      `
+      select
+        i.id, i.name, i.description, i.photo_url as "photoUrl", i.price, i.unit_cost as "unitCost",
+        i.fee_bearer as "feeBearer", i.variants, i.fulfilment, i.collect_note as "collectNote",
+        i.impact_note as "impactNote", i.status, i.sort_order as "sortOrder",
+        (select count(*)::int from project_orders o
+          where o.item_id = i.id and o.status not in ('PENDING_PAYMENT','CANCELLED','REFUNDED')) as "soldCount",
+        (select coalesce(sum(o.items_total),0)::numeric(14,2) from project_orders o
+          where o.item_id = i.id and o.status not in ('PENDING_PAYMENT','CANCELLED','REFUNDED')) as "soldTotal"
+      from project_items i
+      where i.church_id = $1 and i.project_id = $2 and i.status <> 'ARCHIVED'
+      order by i.sort_order asc, i.created_at asc
+      `,
+      [churchId, projectId]
+    );
+    const orderSummary = await db.one(
+      `
+      select
+        count(*) filter (where status = 'PAID')::int as "toFulfil",
+        count(*) filter (where status = 'READY')::int as "ready",
+        count(*) filter (where status = 'SHIPPED')::int as "shipped",
+        count(*) filter (where status in ('COLLECTED','DELIVERED'))::int as "fulfilled",
+        count(*) filter (where status = 'REFUNDED')::int as "refunded",
+        coalesce(sum(items_total) filter (where status not in ('PENDING_PAYMENT','CANCELLED','REFUNDED')),0)::numeric(14,2) as "salesTotal"
+      from project_orders
+      where church_id = $1 and project_id = $2
+      `,
+      [churchId, projectId]
+    );
+    return res.json({
+      items: items.map((row) => ({ ...row, price: Number(row.price || 0), unitCost: row.unitCost == null ? null : Number(row.unitCost), soldTotal: Number(row.soldTotal || 0) })),
+      summary: { ...orderSummary, salesTotal: Number(orderSummary.salesTotal || 0) },
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.json({ items: [], summary: null, notReady: true });
+    console.error("[admin/project-shop] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/projects/:projectId/items", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const projectId = String(req.params?.projectId || "").trim();
+    if (!UUID_REGEX.test(projectId)) return res.status(400).json({ error: "Invalid projectId" });
+    const project = await db.oneOrNone(`select id from church_projects where id = $1 and church_id = $2`, [projectId, churchId]);
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    const name = String(req.body?.name || "").trim().slice(0, 120);
+    const price = Number(req.body?.price);
+    if (!name || !Number.isFinite(price) || price <= 0) return res.status(400).json({ error: "name and a positive price are required" });
+    const unitCost = req.body?.unitCost === null || typeof req.body?.unitCost === "undefined" || req.body?.unitCost === "" ? null : Number(req.body.unitCost);
+    const row = await db.one(
+      `
+      insert into project_items (
+        church_id, project_id, name, description, photo_url, price, unit_cost, fee_bearer,
+        variants, fulfilment, collect_note, impact_note, created_by, updated_by
+      ) values ($1,$2,$3,nullif($4,''),nullif($5,''),$6,$7,$8,$9::jsonb,$10::jsonb,nullif($11,''),nullif($12,''),$13,$13)
+      returning id
+      `,
+      [
+        churchId, projectId, name,
+        String(req.body?.description || "").trim().slice(0, 500),
+        String(req.body?.photoUrl || "").trim().slice(0, 500),
+        price, unitCost,
+        String(req.body?.feeBearer || "BAKED").toUpperCase() === "BUYER" ? "BUYER" : "BAKED",
+        JSON.stringify(normalizeShopVariants(req.body?.variants)),
+        JSON.stringify(normalizeShopFulfilment(req.body?.fulfilment)),
+        String(req.body?.collectNote || "").trim().slice(0, 200),
+        String(req.body?.impactNote || "").trim().slice(0, 200),
+        req.user.id,
+      ]
+    );
+    return res.status(201).json({ ok: true, id: row.id });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Project shop is not available yet. Run migrations and retry.", code: "PROJECT_SHOP_NOT_READY" });
+    }
+    console.error("[admin/project-shop] item create error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/admin/project-items/:itemId", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const itemId = String(req.params?.itemId || "").trim();
+    if (!UUID_REGEX.test(itemId)) return res.status(400).json({ error: "Invalid itemId" });
+    const current = await db.oneOrNone(`select * from project_items where id = $1 and church_id = $2`, [itemId, churchId]);
+    if (!current) return res.status(404).json({ error: "Item not found" });
+    const has = (key) => Object.prototype.hasOwnProperty.call(req.body || {}, key);
+    const price = has("price") ? Number(req.body.price) : Number(current.price);
+    if (!Number.isFinite(price) || price <= 0) return res.status(400).json({ error: "price must be positive" });
+    await db.none(
+      `
+      update project_items set
+        name = $3, description = $4, photo_url = $5, price = $6, unit_cost = $7,
+        fee_bearer = $8, variants = $9::jsonb, fulfilment = $10::jsonb,
+        collect_note = $11, impact_note = $12,
+        status = $13, updated_by = $14, updated_at = now()
+      where id = $1 and church_id = $2
+      `,
+      [
+        itemId, churchId,
+        has("name") ? String(req.body.name || "").trim().slice(0, 120) || current.name : current.name,
+        has("description") ? String(req.body.description || "").trim().slice(0, 500) || null : current.description,
+        has("photoUrl") ? String(req.body.photoUrl || "").trim().slice(0, 500) || null : current.photo_url,
+        price,
+        has("unitCost") ? (req.body.unitCost === null || req.body.unitCost === "" ? null : Number(req.body.unitCost)) : current.unit_cost,
+        has("feeBearer") ? (String(req.body.feeBearer || "BAKED").toUpperCase() === "BUYER" ? "BUYER" : "BAKED") : current.fee_bearer,
+        has("variants") ? JSON.stringify(normalizeShopVariants(req.body.variants)) : JSON.stringify(current.variants || []),
+        has("fulfilment") ? JSON.stringify(normalizeShopFulfilment(req.body.fulfilment)) : JSON.stringify(current.fulfilment || ["COLLECT"]),
+        has("collectNote") ? String(req.body.collectNote || "").trim().slice(0, 200) || null : current.collect_note,
+        has("impactNote") ? String(req.body.impactNote || "").trim().slice(0, 200) || null : current.impact_note,
+        has("status") ? (String(req.body.status || "").toUpperCase() === "ARCHIVED" ? "ARCHIVED" : "ACTIVE") : current.status,
+        req.user.id,
+      ]
+    );
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("[admin/project-shop] item update error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/admin/project-orders", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const projectId = String(req.query?.projectId || "").trim();
+    const status = String(req.query?.status || "").trim().toUpperCase();
+    const limit = Math.min(Math.max(Number(req.query?.limit || 100), 1), 500);
+    const params = [churchId];
+    const where = ["o.church_id = $1", "o.status <> 'PENDING_PAYMENT'"];
+    if (UUID_REGEX.test(projectId)) { params.push(projectId); where.push(`o.project_id = $${params.length}`); }
+    if (["PAID", "READY", "SHIPPED", "COLLECTED", "DELIVERED", "REFUNDED", "CANCELLED"].includes(status)) {
+      params.push(status); where.push(`o.status = $${params.length}`);
+    }
+    params.push(limit);
+    const rows = await db.manyOrNone(
+      `
+      select
+        o.id, o.order_ref as "orderRef", o.status, o.buyer_name as "buyerName", o.buyer_phone as "buyerPhone",
+        o.buyer_email as "buyerEmail", o.variant_key as "variantKey", o.quantity,
+        o.items_total as "itemsTotal", o.delivery_fee as "deliveryFee", o.total_due as "totalDue",
+        o.delivery_method as "deliveryMethod", o.delivery_destination as "deliveryDestination",
+        o.tracking_code as "trackingCode", o.created_at as "createdAt",
+        o.ready_at as "readyAt", o.shipped_at as "shippedAt", o.fulfilled_at as "fulfilledAt",
+        i.name as "itemName", p.title as "projectTitle", p.id as "projectId"
+      from project_orders o
+      join project_items i on i.id = o.item_id
+      join church_projects p on p.id = o.project_id
+      where ${where.join(" and ")}
+      order by o.created_at desc
+      limit $${params.length}
+      `,
+      params
+    );
+    return res.json({
+      orders: rows.map((row) => ({ ...row, itemsTotal: Number(row.itemsTotal || 0), deliveryFee: Number(row.deliveryFee || 0), totalDue: Number(row.totalDue || 0) })),
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.json({ orders: [], notReady: true });
+    console.error("[admin/project-orders] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/project-orders/:orderId/status", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const orderId = String(req.params?.orderId || "").trim();
+    if (!UUID_REGEX.test(orderId)) return res.status(400).json({ error: "Invalid orderId" });
+    const action = String(req.body?.action || "").trim().toUpperCase();
+    const trackingCode = String(req.body?.trackingCode || "").trim().slice(0, 60);
+    const order = await db.oneOrNone(`select id, status, delivery_method as "deliveryMethod" from project_orders where id = $1 and church_id = $2`, [orderId, churchId]);
+    if (!order) return res.status(404).json({ error: "Order not found" });
+
+    let update = null;
+    if (action === "READY" && ["PAID"].includes(order.status)) {
+      update = { sql: `status = 'READY', ready_at = now()`, params: [] };
+    } else if (action === "SHIP" && ["PAID", "READY"].includes(order.status)) {
+      if (!trackingCode) return res.status(400).json({ error: "trackingCode is required to ship (the Paxi/courier code on the slip)" });
+      update = { sql: `status = 'SHIPPED', shipped_at = now(), tracking_code = $3`, params: [trackingCode] };
+    } else if (action === "FULFIL" && ["PAID", "READY", "SHIPPED"].includes(order.status)) {
+      const finalStatus = order.deliveryMethod === "COLLECT" ? "COLLECTED" : "DELIVERED";
+      update = { sql: `status = '${finalStatus}', fulfilled_at = now(), fulfilled_by = $3`, params: [req.user.id] };
+    } else {
+      return res.status(400).json({ error: `Cannot ${action.toLowerCase() || "update"} an order that is ${order.status.toLowerCase()}.` });
+    }
+    const row = await db.one(
+      `update project_orders set ${update.sql}, updated_at = now() where id = $1 and church_id = $2 returning id, status, order_ref as "orderRef"`,
+      [orderId, churchId, ...update.params]
+    );
+    return res.json({ ok: true, order: row });
+  } catch (err) {
+    console.error("[admin/project-orders] status error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/admin/projects", requireStaff, requireAdmin, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
