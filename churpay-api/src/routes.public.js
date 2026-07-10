@@ -4787,14 +4787,27 @@ router.post("/give/shop-orders", async (req, res) => {
     const checkoutResult = await createCheckoutWithGateway(church.id, {
       amount: pricing.amountGross,
       currency: "ZAR",
-      reference: mPaymentId,
-      email: buyerEmail || `${mPaymentId}@guest.churpay.com`,
+      source: "PROJECT_SHOP_SALE",
+      platformFeeAmount: pricing.platformFeeAmount,
+      metadata: {
+        paymentIntentId: intent.id,
+        shopOrderId: order.id,
+        orderRef: order.orderRef,
+        churchId: church.id,
+        churchName: church.name,
+        joinCode,
+      },
+      providerIntentRef: mPaymentId,
       itemName,
-      nameFirst: buyerName.split(/\s+/).filter(Boolean)[0] || "Guest",
-      callbackUrl: callbacks.returnUrl,
+      churchName: church.name,
+      fundName: fund.name,
+      returnUrl: callbacks.returnUrl,
       cancelUrl: callbacks.cancelUrl,
       notifyUrl: callbacks.notifyUrl,
-      metadata: { paymentIntentId: intent.id, shopOrderId: order.id },
+      reference1: church.id,
+      reference2: fund.id,
+      payerName: buyerName.split(/\s+/).filter(Boolean)[0] || "Guest",
+      payerEmail: buyerEmail || undefined,
     });
 
     return res.status(201).json({
