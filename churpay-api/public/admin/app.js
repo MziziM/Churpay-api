@@ -4848,7 +4848,8 @@
       return;
     }
     if (tabName === "projects") {
-      await Promise.all([loadFunds(), loadProjects(), loadShopItems(), loadShopOrders()]);
+      await Promise.all([loadFunds(), loadProjects(), loadShopOrders()]);
+      await loadShopItems();
       return;
     }
     if (tabName === "jobs") {
@@ -27034,7 +27035,8 @@
     if (el.refreshProjectsBtn) {
       el.refreshProjectsBtn.addEventListener("click", async () => {
         try {
-          await Promise.all([loadFunds(), loadProjects(), loadShopItems(), loadShopOrders()]);
+          await Promise.all([loadFunds(), loadProjects(), loadShopOrders()]);
+      await loadShopItems();
           toast("Projects refreshed.", "info");
         } catch (err) {
           toast(err.message || "Could not refresh projects", "error");
