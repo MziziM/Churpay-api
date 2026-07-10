@@ -552,7 +552,14 @@ export default function MemberPortalPage({ apiBase }) {
   const [notificationsUnavailable, setNotificationsUnavailable] = useState(false);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
-  const [profileForm, setProfileForm] = useState({ fullName: "", phone: "", email: "", dateOfBirth: "", password: "" });
+  const [profileForm, setProfileForm] = useState({
+    fullName: "",
+    phone: "",
+    email: "",
+    dateOfBirth: "",
+    password: "",
+    whatsappOptIn: false,
+  });
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMessage, setProfileMessage] = useState({ type: "", text: "" });
 
@@ -1009,7 +1016,7 @@ export default function MemberPortalPage({ apiBase }) {
 
   useEffect(() => {
     if (!profile) {
-      setProfileForm({ fullName: "", phone: "", email: "", dateOfBirth: "", password: "" });
+      setProfileForm({ fullName: "", phone: "", email: "", dateOfBirth: "", password: "", whatsappOptIn: false });
       return;
     }
 
@@ -1019,6 +1026,7 @@ export default function MemberPortalPage({ apiBase }) {
       email: String(profile.email || ""),
       dateOfBirth: normalizeBirthDateInput(profile.dateOfBirth) || String(profile.dateOfBirth || ""),
       password: "",
+      whatsappOptIn: profile.whatsappOptIn === true,
     });
   }, [profile]);
 
@@ -1649,7 +1657,10 @@ export default function MemberPortalPage({ apiBase }) {
       fullName: String(profileForm.fullName || "").trim(),
       phone: String(profileForm.phone || "").trim(),
       email: String(profileForm.email || "").trim(),
+      whatsappOptIn: profileForm.whatsappOptIn === true,
     };
+
+    if (payload.whatsappOptIn) payload.consentContact = true;
 
     payload.dateOfBirth = normalizedDateOfBirth || null;
 
@@ -3300,6 +3311,20 @@ export default function MemberPortalPage({ apiBase }) {
                 onChange={(event) => setProfileForm((prev) => ({ ...prev, password: event.target.value }))}
               />
             </label>
+            <label className="member-checkbox member-portal__full-row">
+              <input
+                type="checkbox"
+                checked={profileForm.whatsappOptIn === true}
+                onChange={(event) =>
+                  setProfileForm((prev) => ({ ...prev, whatsappOptIn: event.target.checked }))
+                }
+              />
+              <span>Send me church service and giving reminders on WhatsApp</span>
+            </label>
+            <p className="form-hint member-portal__full-row">
+              By enabling this, you agree to receive WhatsApp notifications from your church through ChurPay. You can
+              turn them off here at any time.
+            </p>
             <div className="member-portal__actions member-portal__full-row">
               <button type="submit" className="btn btn-primary" disabled={profileSaving}>
                 {profileSaving ? "Saving..." : "Save changes"}

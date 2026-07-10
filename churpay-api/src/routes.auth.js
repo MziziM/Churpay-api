@@ -839,6 +839,8 @@ function toProfile(row) {
     country: row.country || null,
     alternatePhone: row.alternate_phone || row.alternatePhone || null,
     whatsappNumber: row.whatsapp_number || row.whatsappNumber || null,
+    whatsappOptIn: row.whatsapp_opt_in === true || row.whatsappOptIn === true,
+    whatsappConsentAt: row.whatsapp_consent_at || row.whatsappConsentAt || null,
     occupation: row.occupation || null,
     emergencyContactName: row.emergency_contact_name || row.emergencyContactName || null,
     emergencyContactPhone: row.emergency_contact_phone || row.emergencyContactPhone || null,
@@ -2117,6 +2119,8 @@ async function fetchMember(memberId) {
         p.country,
         p.alternate_phone,
         p.whatsapp_number,
+        coalesce(mmc.whatsapp_opt_in, false) as whatsapp_opt_in,
+        mmc.consent_at as whatsapp_consent_at,
         p.occupation,
         p.emergency_contact_name,
         p.emergency_contact_phone,
@@ -2133,6 +2137,9 @@ async function fetchMember(memberId) {
       left join church_member_profiles p
         on p.church_id = m.church_id
        and p.member_pk = m.id
+      left join member_message_consent mmc
+        on mmc.church_id = m.church_id
+       and mmc.member_id = m.id
       left join churches c on c.id = m.church_id
       where m.id = $1
     `;
@@ -3814,11 +3821,20 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
     }
     const hasConsentContactInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentContact");
     const hasConsentDataInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentData");
+    const hasWhatsappOptInInput = Object.prototype.hasOwnProperty.call(req.body || {}, "whatsappOptIn");
+    const whatsappOptInInput = hasWhatsappOptInInput ? parseOptionalBooleanInput(req.body?.whatsappOptIn) : null;
     if (hasConsentContactInput && profileDetailsInput.consentContact === null) {
       return res.status(400).json({ error: "consentContact must be true or false." });
     }
     if (hasConsentDataInput && profileDetailsInput.consentData === null) {
       return res.status(400).json({ error: "consentData must be true or false." });
+    }
+    if (hasWhatsappOptInInput && whatsappOptInInput === null) {
+      return res.status(400).json({ error: "whatsappOptIn must be true or false." });
+    }
+    const whatsappMember = hasWhatsappOptInInput ? await fetchMember(req.user.id) : null;
+    if (hasWhatsappOptInInput && !whatsappMember?.church_id) {
+      return res.status(400).json({ error: "Join a church before changing WhatsApp notifications." });
     }
     const hasProfileDetailsInput = Object.values(profileDetailsInput).some((value) => {
       if (value === null || typeof value === "undefined") return false;
@@ -3909,7 +3925,9 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
       }
     }
 
-    if (!updates.length && !profileDetailsTouched) return res.status(400).json({ error: "No updates supplied" });
+    if (!updates.length && !profileDetailsTouched && !hasWhatsappOptInInput) {
+      return res.status(400).json({ error: "No updates supplied" });
+    }
 
     if (updates.length) {
       if (membersColumns.has("updated_at")) updates.push("updated_at = now()");
@@ -3917,7 +3935,7 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
       await db.none(`update members set ${updates.join(", ")} where id = $${idx}`, params);
     }
 
-    const baseMember = await fetchMember(req.user.id);
+    const baseMember = whatsappMember || (await fetchMember(req.user.id));
     if (profileDetailsTouched && baseMember?.church_id) {
       await upsertChurchMemberProfileFromRegister({
         churchId: baseMember.church_id,
@@ -3929,6 +3947,32 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
         churchId: baseMember.church_id,
         memberId: req.user.id,
       });
+    }
+
+    if (hasWhatsappOptInInput) {
+      await db.none(
+        `
+        insert into member_message_consent (
+          member_id,
+          church_id,
+          whatsapp_opt_in,
+          consent_at,
+          consent_source,
+          created_at,
+          updated_at
+        )
+        values ($1,$2,$3,case when $3 then now() else null end,'member_profile',now(),now())
+        on conflict (member_id, church_id) do update set
+          whatsapp_opt_in=excluded.whatsapp_opt_in,
+          consent_at=case
+            when excluded.whatsapp_opt_in then coalesce(member_message_consent.consent_at, now())
+            else null
+          end,
+          consent_source=excluded.consent_source,
+          updated_at=now()
+        `,
+        [req.user.id, baseMember.church_id, whatsappOptInInput === true]
+      );
     }
 
     const fresh = await fetchMember(req.user.id);
