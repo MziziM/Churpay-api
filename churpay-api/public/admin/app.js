@@ -4848,8 +4848,7 @@
       return;
     }
     if (tabName === "projects") {
-      await Promise.all([loadFunds(), loadProjects(), loadShopOrders()]);
-      await loadShopItems();
+      await Promise.all([loadFunds(), loadProjects()]);
       return;
     }
     if (tabName === "jobs") {
@@ -5688,6 +5687,10 @@
     try {
       const data = await apiRequest("/api/admin/projects");
       state.projects = Array.isArray(data?.projects) ? data.projects : [];
+      // Shop items/orders depend only on state.projects being set — refresh them on
+      // every projects load so the add-item dropdown is populated on tab navigation too.
+      if (el.shopItemsBody) loadShopItems();
+      if (el.shopOrdersBody) loadShopOrders();
       if (!state.projects.length) {
         renderEmpty(el.projectsBody, 9, "No projects submitted yet.");
         return;
@@ -27035,8 +27038,7 @@
     if (el.refreshProjectsBtn) {
       el.refreshProjectsBtn.addEventListener("click", async () => {
         try {
-          await Promise.all([loadFunds(), loadProjects(), loadShopOrders()]);
-      await loadShopItems();
+          await Promise.all([loadFunds(), loadProjects()]);
           toast("Projects refreshed.", "info");
         } catch (err) {
           toast(err.message || "Could not refresh projects", "error");
