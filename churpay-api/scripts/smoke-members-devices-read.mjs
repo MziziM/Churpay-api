@@ -322,73 +322,73 @@ const checks = [
     token: ADMIN_TOKEN,
     method: "POST",
     expectedStatus: 400,
-    body: { fullName: "Smoke Device", deviceMode: "NOPE", email: "smoke-device@example.invalid", password: "secret123" },
+    body: { fullName: "Smoke Device", deviceMode: "NOPE", username: "smoke.device", pin: "1234" },
     assert(json) {
       assertString(json.error, "invalid device mode response missing error");
     },
   },
   {
-    name: "device create rejects missing contact",
+    name: "device create rejects missing username",
     path: "/api/admin/device-accounts",
     token: ADMIN_TOKEN,
     method: "POST",
     expectedStatus: 400,
-    body: { fullName: "Smoke Device", deviceMode: "DOOR", password: "secret123" },
+    body: { fullName: "Smoke Device", deviceMode: "DOOR", pin: "1234" },
     assert(json) {
-      assertString(json.error, "missing device contact response missing error");
+      assertString(json.error, "missing device username response missing error");
     },
   },
   {
-    name: "device create rejects nondigit phone",
+    name: "device create rejects invalid username",
     path: "/api/admin/device-accounts",
     token: ADMIN_TOKEN,
     method: "POST",
     expectedStatus: 400,
-    body: { fullName: "Smoke Device", deviceMode: "DOOR", phone: "not-a-phone", password: "secret123" },
+    body: { fullName: "Smoke Device", deviceMode: "DOOR", username: "not a username", pin: "1234" },
     assert(json) {
-      assertString(json.error, "nondigit device phone response missing error");
+      assertString(json.error, "invalid device username response missing error");
     },
   },
   {
-    name: "device create rejects short password",
+    name: "device create rejects short PIN",
     path: "/api/admin/device-accounts",
     token: ADMIN_TOKEN,
     method: "POST",
     expectedStatus: 400,
-    body: { fullName: "Smoke Device", deviceMode: "DOOR", email: "smoke-device@example.invalid", password: "123" },
+    body: { fullName: "Smoke Device", deviceMode: "DOOR", username: "smoke.device", pin: "123" },
     assert(json) {
-      assertString(json.error, "short device password response missing error");
+      assertString(json.error, "short device PIN response missing error");
     },
   },
   {
     name: "device reset rejects invalid id",
-    path: "/api/admin/device-accounts/not-a-uuid/reset-password",
+    path: "/api/admin/device-accounts/not-a-uuid/reset-pin",
     token: ADMIN_TOKEN,
     method: "POST",
     expectedStatus: 400,
-    body: { password: "secret123" },
+    body: { pin: "1234" },
     assert(json) {
       assertString(json.error, "invalid device reset id response missing error");
     },
   },
   {
-    name: "device reset rejects short password",
-    path: `/api/admin/device-accounts/${UNKNOWN_UUID}/reset-password`,
+    name: "device reset rejects short PIN",
+    path: `/api/admin/device-accounts/${UNKNOWN_UUID}/reset-pin`,
     token: ADMIN_TOKEN,
     method: "POST",
     expectedStatus: 400,
-    body: { password: "123" },
+    body: { pin: "123" },
     assert(json) {
-      assertString(json.error, "short device reset password response missing error");
+      assertString(json.error, "short device reset PIN response missing error");
     },
   },
   {
     name: "device reset handles unknown id",
-    path: `/api/admin/device-accounts/${UNKNOWN_UUID}/reset-password`,
+    path: `/api/admin/device-accounts/${UNKNOWN_UUID}/reset-pin`,
     token: ADMIN_TOKEN,
     method: "POST",
     expectedStatus: 404,
-    body: { password: "secret123" },
+    body: { pin: "1234" },
     assert(json) {
       assertString(json.error, "unknown device reset response missing error");
     },

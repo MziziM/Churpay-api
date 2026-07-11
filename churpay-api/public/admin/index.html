@@ -849,12 +849,12 @@
       <form id="loginForm" class="form-grid">
         <div id="credentialFields" class="form-grid">
           <label class="field">
-            <span>Phone or email</span>
-            <input id="identifierInput" type="text" autocomplete="username" placeholder="0712345678 or admin@church.org" required />
+            <span>Phone, email or username</span>
+            <input id="identifierInput" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="admin@church.org or kids.desk" required />
           </label>
           <label class="field">
-            <span>Password</span>
-            <input id="passwordInput" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+            <span>Password or PIN</span>
+            <input id="passwordInput" type="password" autocomplete="current-password" placeholder="Enter your password or PIN" required />
           </label>
           <button id="forgotPasswordBtn" type="button" class="btn ghost full auth-secondary-action">Forgot password?</button>
         </div>
@@ -4904,19 +4904,19 @@
             <section>
               <div class="card-head settings-alerts-head">
                 <div>
-                  <h2>Door, kids &amp; visitor devices</h2>
-                  <p id="deviceAccountsMeta" class="meta-line">Create dedicated desk logins for Door, Kids, and Visitor flows. These are device accounts, not member records.</p>
+                  <h2>Kiosk &amp; children access</h2>
+                  <p id="deviceAccountsMeta" class="meta-line">Create restricted usernames and PINs for kiosk, children, and visitor desks. No separate member account is needed.</p>
                 </div>
                 <div class="settings-alerts-actions">
-                  <button id="refreshDeviceAccountsBtn" class="btn ghost" type="button">Refresh devices</button>
+                  <button id="refreshDeviceAccountsBtn" class="btn ghost" type="button">Refresh access</button>
                 </div>
               </div>
               <form id="deviceAccountForm" class="form-grid">
                 <label class="field">
                   <span>Desk</span>
                   <select id="deviceAccountModeSelect">
-                    <option value="DOOR">Door desk</option>
-                    <option value="KIDS">Kids desk</option>
+                    <option value="DOOR">Church kiosk</option>
+                    <option value="KIDS">Children's desk</option>
                     <option value="VISITOR">Visitor desk</option>
                   </select>
                 </label>
@@ -4925,23 +4925,19 @@
                   <input id="deviceAccountNameInput" type="text" placeholder="Front door tablet" required />
                 </label>
                 <label class="field">
-                  <span>Phone (optional)</span>
-                  <input id="deviceAccountPhoneInput" type="text" placeholder="0710000000" />
+                  <span>Username</span>
+                  <input id="deviceAccountUsernameInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="kids.desk" minlength="3" maxlength="32" pattern="[A-Za-z][A-Za-z0-9._-]{2,31}" required />
                 </label>
                 <label class="field">
-                  <span>Email (optional)</span>
-                  <input id="deviceAccountEmailInput" type="email" placeholder="door@church.org" />
-                </label>
-                <label class="field">
-                  <span>Password</span>
-                  <input id="deviceAccountPasswordInput" type="password" placeholder="6+ characters" required />
+                  <span>PIN</span>
+                  <input id="deviceAccountPinInput" type="password" inputmode="numeric" autocomplete="new-password" placeholder="4-6 digits" minlength="4" maxlength="6" pattern="[0-9]{4,6}" required />
                 </label>
                 <div class="filter-actions">
-                  <button id="saveDeviceAccountBtn" class="btn primary" type="submit">Save device account</button>
+                  <button id="saveDeviceAccountBtn" class="btn primary" type="submit">Create access</button>
                 </div>
               </form>
               <div id="deviceAccountsList" class="settings-device-list">
-                <div class="empty-state">Desk device accounts will appear here once loaded.</div>
+                <div class="empty-state">Kiosk and children access will appear here once created.</div>
               </div>
             </section>
 

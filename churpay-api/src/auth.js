@@ -278,6 +278,7 @@ export function signUserToken(member) {
     organizationId: organizationId || null,
     phone: member.phone || null,
     email: member.email || null,
+    username: member.username || null,
     fullName: member.full_name || member.fullName || null,
     accountType: accountType || null,
     deviceMode: deviceMode || null,

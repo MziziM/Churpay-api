@@ -94,6 +94,12 @@ import PDFDocument from "pdfkit";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import {
+  DEVICE_PIN_HINT,
+  DEVICE_USERNAME_HINT,
+  normalizeDevicePin,
+  normalizeDeviceUsername,
+} from "./device-credentials.js";
 
 const router = express.Router();
 const isProduction = (process.env.NODE_ENV || "").toLowerCase() === "production";
@@ -11615,6 +11621,7 @@ function mapKioskDeviceAccountRow(row) {
     id: String(row?.id || "").trim() || null,
     memberId: String(row?.memberId || row?.member_id || "").trim() || null,
     fullName: String(row?.fullName || row?.full_name || "").trim() || "",
+    username: normalizeDeviceUsername(row?.username || "") || null,
     phone: String(row?.phone || "").trim() || null,
     email: normalizeEmailIdentity(row?.email || "") || null,
     role: normalizeChurchStaffRole(row?.role || "member"),
@@ -19837,6 +19844,7 @@ router.get(
           id,
           member_id as "memberId",
           full_name as "fullName",
+          username,
           phone,
           email,
           role,
@@ -19881,12 +19889,8 @@ router.post(
       const fullName = String(body.fullName || "")
         .trim()
         .slice(0, 160);
-      const email = normalizeEmailIdentity(body.email || "");
-      const phoneRaw = String(body.phone || "")
-        .trim()
-        .slice(0, 40);
-      const phoneIdentity = normalizePhoneIdentity(phoneRaw);
-      const password = String(body.password || "");
+      const username = normalizeDeviceUsername(body.username);
+      const pin = normalizeDevicePin(body.pin);
       const deviceMode = normalizeKioskDeviceMode(body.deviceMode);
       const role = roleForKioskDeviceMode(deviceMode);
 
@@ -19894,41 +19898,31 @@ router.post(
       if (!deviceMode || !role) {
         return res.status(400).json({ error: "deviceMode must be DOOR, KIDS, or VISITOR." });
       }
-      if (!email && !phoneIdentity) {
-        return res.status(400).json({ error: "Provide at least email or phone." });
-      }
-      if (phoneRaw && !phoneIdentity) {
-        return res.status(400).json({ error: "Phone must contain at least one digit." });
-      }
-      if (password.length < 6 || password.length > 120) {
-        return res.status(400).json({ error: "Password must be 6-120 characters." });
-      }
+      if (!username) return res.status(400).json({ error: DEVICE_USERNAME_HINT });
+      if (!pin) return res.status(400).json({ error: DEVICE_PIN_HINT });
 
-      const passwordHash = await bcrypt.hash(password, 10);
+      const passwordHash = await bcrypt.hash(pin, 10);
 
       const result = await db.tx(async (t) => {
         const existing = await t.oneOrNone(
           `
           select
             id,
+            church_id as "churchId",
             role,
             account_type as "accountType",
             device_mode as "deviceMode"
           from members
-          where church_id = $1
-            and (
-              ($2::text <> '' and lower(coalesce(email, '')) = $2)
-              or ($3::text <> '' and regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') = $3)
-            )
+          where lower(coalesce(username, '')) = $1
           order by created_at asc
           limit 1
           `,
-          [churchId, email, phoneIdentity]
+          [username]
         );
 
         if (existing?.id) {
           const existingAccountType = normalizeAccountType(existing.accountType);
-          if (existingAccountType && existingAccountType !== "DEVICE") {
+          if (existingAccountType !== "DEVICE" || String(existing.churchId || "") !== String(churchId)) {
             return { conflict: true };
           }
 
@@ -19937,12 +19931,13 @@ router.post(
             update members
             set
               full_name = $3,
-              phone = $4,
-              email = $5,
-              password_hash = $6,
-              role = $7,
+              username = $4,
+              phone = null,
+              email = null,
+              password_hash = $5,
+              role = $6,
               account_type = 'DEVICE',
-              device_mode = $8,
+              device_mode = $7,
               updated_at = now()
             where id = $1
               and church_id = $2
@@ -19950,6 +19945,7 @@ router.post(
               id,
               member_id as "memberId",
               full_name as "fullName",
+              username,
               phone,
               email,
               role,
@@ -19958,7 +19954,7 @@ router.post(
               created_at as "createdAt",
               updated_at as "updatedAt"
             `,
-            [existing.id, churchId, fullName, phoneRaw || null, email || null, passwordHash, role, deviceMode]
+            [existing.id, churchId, fullName, username, passwordHash, role, deviceMode]
           );
           return { created: false, row: updated };
         }
@@ -19967,8 +19963,7 @@ router.post(
           `
           insert into members (
             full_name,
-            phone,
-            email,
+            username,
             password_hash,
             role,
             church_id,
@@ -19976,11 +19971,12 @@ router.post(
             device_mode,
             updated_at
           )
-          values ($1,$2,$3,$4,$5,$6,'DEVICE',$7,now())
+          values ($1,$2,$3,$4,$5,'DEVICE',$6,now())
           returning
             id,
             member_id as "memberId",
             full_name as "fullName",
+            username,
             phone,
             email,
             role,
@@ -19989,14 +19985,14 @@ router.post(
             created_at as "createdAt",
             updated_at as "updatedAt"
           `,
-          [fullName, phoneRaw || null, email || null, passwordHash, role, churchId, deviceMode]
+          [fullName, username, passwordHash, role, churchId, deviceMode]
         );
         return { created: true, row: created };
       });
 
       if (result?.conflict) {
         return res.status(409).json({
-          error: "A personal member already uses that email/phone. Use a dedicated kiosk email/phone.",
+          error: "That username is already in use. Choose another username for this church device.",
         });
       }
 
@@ -20015,6 +20011,7 @@ router.post(
               id,
               member_id as "memberId",
               full_name as "fullName",
+              username,
               phone,
               email,
               role,
@@ -20040,7 +20037,7 @@ router.post(
         return res.status(503).json({ error: "Device account controls are not enabled yet. Run latest migrations and retry." });
       }
       if (err?.code === "23505") {
-        return res.status(409).json({ error: "Email or phone already exists for another member account." });
+        return res.status(409).json({ error: "That username is already in use." });
       }
       console.error("[admin/device-accounts] POST error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
@@ -20049,7 +20046,7 @@ router.post(
 );
 
 router.post(
-  "/admin/device-accounts/:memberId/reset-password",
+  ["/admin/device-accounts/:memberId/reset-pin", "/admin/device-accounts/:memberId/reset-password"],
   requireAdmin,
   requireAdminPortalTabsAny("settings"),
   async (req, res) => {
@@ -20061,12 +20058,10 @@ router.post(
       const memberId = String(req.params?.memberId || "").trim();
       if (!UUID_REGEX.test(memberId)) return res.status(400).json({ error: "Invalid member id." });
 
-      const password = String(req.body?.password || "");
-      if (password.length < 6 || password.length > 120) {
-        return res.status(400).json({ error: "Password must be 6-120 characters." });
-      }
+      const pin = normalizeDevicePin(req.body?.pin ?? req.body?.password);
+      if (!pin) return res.status(400).json({ error: DEVICE_PIN_HINT });
 
-      const passwordHash = await bcrypt.hash(password, 10);
+      const passwordHash = await bcrypt.hash(pin, 10);
       const updated = await db.oneOrNone(
         `
         update members
@@ -20081,6 +20076,7 @@ router.post(
           id,
           member_id as "memberId",
           full_name as "fullName",
+          username,
           phone,
           email,
           role,
@@ -20098,7 +20094,7 @@ router.post(
       if (err?.code === "42703") {
         return res.status(503).json({ error: "Device account controls are not enabled yet. Run latest migrations and retry." });
       }
-      console.error("[admin/device-accounts] reset-password error", err?.message || err, err?.stack);
+      console.error("[admin/device-accounts] reset-pin error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -20116,14 +20112,19 @@ router.delete(
 
       const memberId = String(req.params?.memberId || "").trim();
       if (!UUID_REGEX.test(memberId)) return res.status(400).json({ error: "Invalid member id." });
+      const disabledPasswordHash = await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10);
 
       const updated = await db.oneOrNone(
         `
         update members
         set
           role = 'member',
-          account_type = 'PERSONAL',
+          phone = null,
+          email = null,
+          password_hash = $3,
+          account_type = 'DEVICE',
           device_mode = null,
+          username = null,
           updated_at = now()
         where id = $1
           and church_id = $2
@@ -20132,7 +20133,7 @@ router.delete(
         returning
           id
         `,
-        [memberId, churchId]
+        [memberId, churchId, disabledPasswordHash]
       );
       if (!updated?.id) return res.status(404).json({ error: "Device account not found." });
 

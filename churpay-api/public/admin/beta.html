@@ -3389,12 +3389,11 @@
         {label:'Registered address', name:'registeredAddress', type:'textarea', value:function(){ return live.section18aSettings.registeredAddress || ''; }},
         {label:'Notes', name:'notes', type:'textarea', value:function(){ return live.section18aSettings.notes || ''; }}
       ] },
-      saveDeviceAccount:{ title:'Save desk device account', detail:'Create a door, kids, or visitor desk login.', cta:'Save device account', mode:'Live posting', modeClass:'live', fields:[
-        {label:'Mode', name:'deviceMode', type:'select', options:[{label:'Door', value:'DOOR'}, {label:'Kids', value:'KIDS'}, {label:'Visitor', value:'VISITOR'}], required:true},
-        {label:'Full name', name:'fullName', placeholder:'Door desk phone', required:true},
-        {label:'Phone', name:'phone', placeholder:'0710000000'},
-        {label:'Email', name:'email', inputType:'email', placeholder:'desk@church.org'},
-        {label:'Password', name:'password', inputType:'password', placeholder:'Temporary password', required:true}
+      saveDeviceAccount:{ title:'Create kiosk or children access', detail:'Create a restricted username and PIN without a separate member account.', cta:'Create access', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Access type', name:'deviceMode', type:'select', options:[{label:'Church kiosk', value:'DOOR'}, {label:"Children's desk", value:'KIDS'}, {label:'Visitor desk', value:'VISITOR'}], required:true},
+        {label:'Display name', name:'fullName', placeholder:'Main entrance kiosk', required:true},
+        {label:'Username', name:'username', placeholder:'main.kiosk', required:true},
+        {label:'PIN', name:'pin', inputType:'password', placeholder:'4-6 digits', required:true}
       ] },
       saveWhatsAppConsent:{ title:'Save WhatsApp consent', detail:'Update the signed-in admin WhatsApp messaging consent.', cta:'Save consent', mode:'Live posting', modeClass:'live', fields:[
         {label:'WhatsApp opt-in', name:'whatsappOptIn', inputType:'checkbox', value:true},
@@ -3649,7 +3648,7 @@
       },
       admin:{
         'church-profile':{ title:'Church profile', detail:'Live church profile and campuses with update controls.', render:renderChurchProfilePage, actions:['saveChurchProfile'] },
-        users:{ title:'Users', detail:'Check-in desk device accounts for doors and kids desks. Staff sign-in is managed under Roles.', render:renderUsersPage, actions:['saveDeviceAccount'] },
+        users:{ title:'Users', detail:'Restricted usernames and PINs for kiosk, children, and visitor desks. Staff sign-in is managed under Roles.', render:renderUsersPage, actions:['saveDeviceAccount'] },
         roles:{ title:'Roles', detail:'Live portal role settings and accountant access controls.', render:renderRolesPage, action:'saveAccountantAccess' },
         branding:{ title:'Branding', detail:'Church branding status and portal theme state.', render:renderBrandingPage, actions:['saveChurchProfile'] },
         integrations:{ title:'Integrations', detail:'Live payment reliability, Paystack setup, messaging usage, WhatsApp consent, templates, and compliance settings.', render:renderIntegrationsPage, actions:['verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate'] },
@@ -6150,16 +6149,15 @@
         ['Visitor desks', formatCount(rows.filter(function(row){ return String(row.deviceMode || '').toUpperCase() === 'VISITOR'; }).length)]
       ]);
       appendGeneratedTable(card, [
-        {label:'Account', render:function(row){ return row.fullName || row.name || row.email || row.phone || 'Desk account'; }},
+        {label:'Access', render:function(row){ return row.fullName || row.name || row.username || 'Desk access'; }},
         {label:'Mode', render:function(row){ return labelize(row.deviceMode || row.mode || '-'); }},
-        {label:'Phone', render:function(row){ return row.phone || '-'; }},
-        {label:'Email', render:function(row){ return row.email || '-'; }},
+        {label:'Username', render:function(row){ return row.username || 'Legacy login'; }},
         {label:'Last active', render:function(row){ return formatDateTime(row.lastSeenAt || row.updatedAt || row.createdAt); }},
         {label:'Actions', render:function(row){ return actionButtons([
-          {label:'Reset password', action:'device-reset', id:row.memberId || row.id},
-          {label:'Delete', action:'device-delete', id:row.memberId || row.id, cls:'danger'}
+          {label:'Reset PIN', action:'device-reset', id:row.id || row.memberId},
+          {label:'Delete', action:'device-delete', id:row.id || row.memberId, cls:'danger'}
         ]); }}
-      ], rows, 'No device accounts yet.');
+      ], rows, 'No kiosk or children access yet.');
     }
     function renderRolesPage(card){
       var settings = live.portalSettings || {};
@@ -9354,17 +9352,13 @@
         }).then(function(){ return 'Section 18A settings saved.'; });
       },
       saveDeviceAccount:function(payload){
-        var phone = String(payload.phone || '').trim();
-        var email = String(payload.email || '').trim();
-        if(!phone && !email) throw new Error('Phone or email is required.');
         return apiRequest('/api/admin/device-accounts', {
           method:'POST',
           body:{
             deviceMode:requirePayload(payload, 'deviceMode', 'Mode'),
             fullName:requirePayload(payload, 'fullName', 'Full name'),
-            phone:phone || undefined,
-            email:email || undefined,
-            password:requirePayload(payload, 'password', 'Password')
+            username:String(requirePayload(payload, 'username', 'Username')).trim().toLowerCase(),
+            pin:requirePayload(payload, 'pin', 'PIN')
           }
         }).then(function(data){
           return data && data.created ? 'Device account created.' : 'Device account updated.';
@@ -10059,12 +10053,12 @@
           if(reply === null) return;
           resultPromise = apiRequest('/api/admin/church-life/apologies/' + encodeURIComponent(id), { method:'PATCH', body:{ message:String(reply || '').trim() } }).then(function(){ return 'Apology acknowledged.'; });
         }else if(action === 'device-reset'){
-          var password = await betaPrompt('New temporary password for this device account:', { title:'Reset device password', confirmText:'Reset password', placeholder:'At least 6 characters', required:true, requiredMessage:'Password is required.' });
-          if(password === null) return;
-          if(String(password).length < 6) throw new Error('Password must be at least 6 characters.');
-          resultPromise = apiRequest('/api/admin/device-accounts/' + encodeURIComponent(id) + '/reset-password', { method:'POST', body:{ password:String(password) } }).then(function(){ return 'Device password reset.'; });
+          var pin = await betaPrompt('New 4-6 digit PIN:', { title:'Reset access PIN', confirmText:'Reset PIN', placeholder:'4-6 digits', required:true, requiredMessage:'PIN is required.' });
+          if(pin === null) return;
+          if(!/^\d{4,6}$/.test(String(pin).trim())) throw new Error('PIN must contain 4-6 digits.');
+          resultPromise = apiRequest('/api/admin/device-accounts/' + encodeURIComponent(id) + '/reset-pin', { method:'POST', body:{ pin:String(pin).trim() } }).then(function(){ return 'Access PIN reset.'; });
         }else if(action === 'device-delete'){
-          if(!await betaConfirm('Delete this device account?', { title:'Delete device account', confirmText:'Delete', danger:true })) return;
+          if(!await betaConfirm('Remove this access login?', { title:'Remove access', confirmText:'Remove', danger:true })) return;
           resultPromise = apiRequest('/api/admin/device-accounts/' + encodeURIComponent(id), { method:'DELETE' }).then(function(){ return 'Device account deleted.'; });
         }else if(action === 'webhook-retry'){
           if(!await betaConfirm('Retry this webhook inbox row?', { title:'Retry webhook row', confirmText:'Retry' })) return;

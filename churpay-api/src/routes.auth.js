@@ -31,6 +31,7 @@ import {
   verifyLoginTwoFactorChallenge,
 } from "./login-two-factor.js";
 import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
+import { normalizeDeviceUsername } from "./device-credentials.js";
 
 const router = express.Router();
 const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
@@ -393,9 +394,10 @@ const authIdentifierDbFallbackWarnOnce = { emitted: false };
 const authIdentifierAttempts = new Map();
 let authIdentifierAttemptsDbAvailablePromise = null;
 
-function normalizeLoginIdentifierKey(normalizedPhone, normalizedEmail) {
+function normalizeLoginIdentifierKey(normalizedPhone, normalizedEmail, normalizedUsername = null) {
   if (normalizedEmail) return `email:${normalizedEmail}`;
   if (normalizedPhone) return `phone:${normalizedPhone}`;
+  if (normalizedUsername) return `username:${normalizedUsername}`;
   return "";
 }
 
@@ -820,6 +822,7 @@ function toProfile(row) {
     fullName: row.full_name || row.fullName || row.name || null,
     phone: row.phone,
     email: row.email,
+    username: row.username || null,
     role: row.role,
     churchId: row.church_id || row.churchId || organizationId || null,
     organizationId: organizationId || null,
@@ -950,6 +953,7 @@ function normalizeAuthRow(row, source) {
     full_name: row.full_name || row.name || null,
     phone: row.phone || null,
     email: row.email || null,
+    username: row.username || null,
     role: row.role || "member",
     church_id: row.church_id || null,
     date_of_birth: row.date_of_birth || null,
@@ -968,13 +972,14 @@ function normalizeAuthRow(row, source) {
   };
 }
 
-async function findAuthMember({ normalizedPhone, normalizedEmail }) {
+async function findAuthMember({ normalizedPhone, normalizedEmail, normalizedUsername = null }) {
   try {
     const row = await db.oneOrNone(
-      `select id, full_name, phone, email, role, church_id, password_hash, account_type, device_mode
+      `select id, full_name, phone, email, username, role, church_id, password_hash, account_type, device_mode
        from members
        where (coalesce($1::text, '') <> '' and phone::text = $1::text)
           or (coalesce($2::text, '') <> '' and lower(email::text) = lower($2::text))
+          or (coalesce($3::text, '') <> '' and account_type = 'DEVICE' and lower(username::text) = lower($3::text))
        order by
          case
            when lower(coalesce(role, 'member')) in (
@@ -984,7 +989,7 @@ async function findAuthMember({ normalizedPhone, normalizedEmail }) {
          end,
          id desc
        limit 1`,
-      [normalizedPhone, normalizedEmail]
+      [normalizedPhone, normalizedEmail, normalizedUsername]
     );
     if (row) return normalizeAuthRow(row, "members");
   } catch (err) {
@@ -2093,6 +2098,7 @@ async function fetchMember(memberId) {
         m.full_name,
         m.phone,
         m.email,
+        m.username,
         m.role,
         m.church_id,
         m.apple_user_id,
@@ -2190,16 +2196,18 @@ async function fetchChurch(churchId) {
 }
 
 async function handleLogin(req, res, expectedRole = null) {
-  const { phone, email, password, identifier } = req.body || {};
-  const normalizedPhone = normalizePhone(phone || (identifier && !String(identifier).includes("@") ? identifier : null));
-  const normalizedEmail = normalizeEmail(email || (identifier && String(identifier).includes("@") ? identifier : null));
-  const pwd = typeof password === "string" ? password : "";
+  const { phone, email, password, pin, identifier } = req.body || {};
+  const rawIdentifier = String(identifier || "").trim();
+  const normalizedPhone = normalizePhone(phone || (rawIdentifier && !rawIdentifier.includes("@") ? rawIdentifier : null));
+  const normalizedEmail = normalizeEmail(email || (rawIdentifier && rawIdentifier.includes("@") ? rawIdentifier : null));
+  const normalizedUsername = normalizeDeviceUsername(req.body?.username || rawIdentifier);
+  const pwd = typeof password === "string" ? password : typeof pin === "string" ? pin : "";
 
-  if (!normalizedPhone && !normalizedEmail) {
-    return res.status(400).json({ error: "Phone or email is required" });
+  if (!normalizedPhone && !normalizedEmail && !normalizedUsername) {
+    return res.status(400).json({ error: "Phone, email, or username is required" });
   }
-  if (!pwd) return res.status(400).json({ error: "Password is required" });
-  const identifierKey = normalizeLoginIdentifierKey(normalizedPhone, normalizedEmail);
+  if (!pwd) return res.status(400).json({ error: "Password or PIN is required" });
+  const identifierKey = normalizeLoginIdentifierKey(normalizedPhone, normalizedEmail, normalizedUsername);
   const lockState = await getAuthIdentifierAttemptState(identifierKey);
   if (lockState.locked) {
     res.setHeader("Retry-After", String(lockState.retryAfterSeconds));
@@ -2210,7 +2218,7 @@ async function handleLogin(req, res, expectedRole = null) {
     });
   }
 
-  const row = await findAuthMember({ normalizedPhone, normalizedEmail });
+  const row = await findAuthMember({ normalizedPhone, normalizedEmail, normalizedUsername });
   if (!row) {
     await registerAuthIdentifierFailure(identifierKey);
     return res.status(401).json({ error: "Invalid credentials" });
@@ -3703,6 +3711,7 @@ async function deleteCurrentMemberAccount(memberId) {
       "apple_user_id",
       "account_type",
       "device_mode",
+      "username",
       "payfast_adhoc_token",
       "payfast_adhoc_token_revoked_at",
       "paystack_authorization_code",

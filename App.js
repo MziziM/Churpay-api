@@ -5388,17 +5388,16 @@ function LoginScreen({ navigation, route }) {
             </View>
             <View style={{ gap: 12 }}>
               <AuthField
-                label="Email"
+                label="Email, phone or username"
                 value={identifier}
                 onChangeText={setIdentifier}
-                placeholder="you@church.org"
-                keyboardType="email-address"
+                placeholder="you@church.org or kids.desk"
               />
               <AuthField
-                label="Password"
+                label="Password or PIN"
                 value={password}
                 onChangeText={setPassword}
-                placeholder="Your password"
+                placeholder="Your password or kiosk PIN"
                 secureTextEntry
                 showPasswordToggle
               />

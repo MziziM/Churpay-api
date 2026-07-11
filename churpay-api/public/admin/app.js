@@ -1417,9 +1417,8 @@
     deviceAccountForm: $("deviceAccountForm"),
     deviceAccountModeSelect: $("deviceAccountModeSelect"),
     deviceAccountNameInput: $("deviceAccountNameInput"),
-    deviceAccountPhoneInput: $("deviceAccountPhoneInput"),
-    deviceAccountEmailInput: $("deviceAccountEmailInput"),
-    deviceAccountPasswordInput: $("deviceAccountPasswordInput"),
+    deviceAccountUsernameInput: $("deviceAccountUsernameInput"),
+    deviceAccountPinInput: $("deviceAccountPinInput"),
     saveDeviceAccountBtn: $("saveDeviceAccountBtn"),
     deviceAccountsList: $("deviceAccountsList"),
     adminAlertsMeta: $("adminAlertsMeta"),
@@ -4390,8 +4389,8 @@
 
   function labelizeDeviceMode(mode) {
     const key = String(mode || "").trim().toUpperCase();
-    if (key === "DOOR") return "Door desk";
-    if (key === "KIDS") return "Kids desk";
+    if (key === "DOOR") return "Church kiosk";
+    if (key === "KIDS") return "Children's desk";
     if (key === "VISITOR") return "Visitor desk";
     return labelizeToken(key || "device");
   }
@@ -4423,18 +4422,17 @@
       if (unavailable) {
         el.deviceAccountsMeta.textContent = state.settingsDeviceAccountsError || "Desk device controls are unavailable on this deploy right now.";
       } else if (rows.length) {
-        el.deviceAccountsMeta.textContent = `${formatCount(rows.length)} desk device(s): ${formatCount(counts.door)} door, ${formatCount(counts.kids)} kids, ${formatCount(counts.visitor)} visitor. These stay outside the member directory.`;
+        el.deviceAccountsMeta.textContent = `${formatCount(rows.length)} access login(s): ${formatCount(counts.door)} kiosk, ${formatCount(counts.kids)} children, ${formatCount(counts.visitor)} visitor. No separate member accounts are used.`;
       } else {
-        el.deviceAccountsMeta.textContent = "Create dedicated Door, Kids, and Visitor desk logins here. These are device accounts, not member records.";
+        el.deviceAccountsMeta.textContent = "Create restricted usernames and PINs for kiosk, children, and visitor desks. No separate member account is needed.";
       }
     }
 
     const inputs = [
       el.deviceAccountModeSelect,
       el.deviceAccountNameInput,
-      el.deviceAccountPhoneInput,
-      el.deviceAccountEmailInput,
-      el.deviceAccountPasswordInput,
+      el.deviceAccountUsernameInput,
+      el.deviceAccountPinInput,
       el.saveDeviceAccountBtn,
       el.refreshDeviceAccountsBtn,
     ].filter(Boolean);
@@ -4448,7 +4446,7 @@
       return;
     }
     if (!rows.length) {
-      el.deviceAccountsList.replaceChildren(createEmptyStateNode("No desk devices configured yet."));
+      el.deviceAccountsList.replaceChildren(createEmptyStateNode("No kiosk or children access configured yet."));
       return;
     }
 
@@ -4456,7 +4454,7 @@
     rows.forEach((row) => {
       const accountId = String(row?.id || "").trim();
       const memberId = String(row?.memberId || "").trim();
-      const identity = [String(row?.phone || "").trim(), String(row?.email || "").trim()].filter(Boolean).join(" | ") || "No phone or email";
+      const username = String(row?.username || "").trim();
       const updatedAt = row?.updatedAt || row?.createdAt || "";
       const article = document.createElement("article");
       article.className = "settings-device-item";
@@ -4467,7 +4465,7 @@
       strong.textContent = labelizeDeviceMode(row?.deviceMode);
       const note = document.createElement("div");
       note.className = "table-note";
-      note.textContent = String(row?.fullName || "").trim() || "Unnamed desk device";
+      note.textContent = String(row?.fullName || "").trim() || "Unnamed access login";
       headCopy.append(strong, note);
       const badge = document.createElement("span");
       badge.className = "badge inactive";
@@ -4475,21 +4473,30 @@
       head.append(headCopy, badge);
       const meta = document.createElement("div");
       meta.className = "table-note";
-      meta.textContent = `${identity}${memberId ? ` | ${memberId}` : ""}${updatedAt ? ` | Updated ${formatDate(updatedAt)}` : ""}`;
+      meta.textContent = `${username ? `Username: ${username}` : "Legacy login — recreate to add a username"}${memberId ? ` | ${memberId}` : ""}${updatedAt ? ` | Updated ${formatDate(updatedAt)}` : ""}`;
       const actions = document.createElement("div");
       actions.className = "settings-device-item-actions";
+      if (username) {
+        const copyBtn = document.createElement("button");
+        copyBtn.className = "btn ghost";
+        copyBtn.type = "button";
+        copyBtn.dataset.deviceAccountAction = "copy";
+        copyBtn.dataset.id = accountId;
+        copyBtn.textContent = "Copy username";
+        actions.append(copyBtn);
+      }
       const resetBtn = document.createElement("button");
       resetBtn.className = "btn ghost";
       resetBtn.type = "button";
       resetBtn.dataset.deviceAccountAction = "reset";
       resetBtn.dataset.id = accountId;
-      resetBtn.textContent = "Reset password";
+      resetBtn.textContent = "Reset PIN";
       const removeBtn = document.createElement("button");
       removeBtn.className = "btn ghost";
       removeBtn.type = "button";
       removeBtn.dataset.deviceAccountAction = "remove";
       removeBtn.dataset.id = accountId;
-      removeBtn.textContent = "Remove device";
+      removeBtn.textContent = "Remove access";
       actions.append(resetBtn, removeBtn);
       article.append(head, meta, actions);
       fragment.appendChild(article);
@@ -4611,15 +4618,14 @@
   function clearDeviceAccountForm({ keepMode = true } = {}) {
     if (el.deviceAccountModeSelect && !keepMode) el.deviceAccountModeSelect.value = "DOOR";
     if (el.deviceAccountNameInput) el.deviceAccountNameInput.value = "";
-    if (el.deviceAccountPhoneInput) el.deviceAccountPhoneInput.value = "";
-    if (el.deviceAccountEmailInput) el.deviceAccountEmailInput.value = "";
-    if (el.deviceAccountPasswordInput) el.deviceAccountPasswordInput.value = "";
+    if (el.deviceAccountUsernameInput) el.deviceAccountUsernameInput.value = "";
+    if (el.deviceAccountPinInput) el.deviceAccountPinInput.value = "";
   }
 
   async function loadSettingsDeviceAccounts() {
-    if (el.deviceAccountsMeta) el.deviceAccountsMeta.textContent = "Loading desk devices...";
+    if (el.deviceAccountsMeta) el.deviceAccountsMeta.textContent = "Loading kiosk and children access...";
     if (el.deviceAccountsList) {
-      el.deviceAccountsList.replaceChildren(createEmptyStateNode("Loading desk devices..."));
+      el.deviceAccountsList.replaceChildren(createEmptyStateNode("Loading kiosk and children access..."));
     }
 
     const data = await safeSettingsDeviceAccountsRequest(() => apiRequest("/api/admin/device-accounts"), {
@@ -4637,52 +4643,51 @@
     event.preventDefault();
     if (!el.saveDeviceAccountBtn) return;
     if (!isChurchAdminRole(state.profile?.role)) {
-      toast("Only church admins can manage desk devices.", "error");
+      toast("Only church admins can manage kiosk and children access.", "error");
       return;
     }
 
-    setBusy(el.saveDeviceAccountBtn, true, "Saving...", "Save device account");
+    setBusy(el.saveDeviceAccountBtn, true, "Creating...", "Create access");
     try {
       const body = {
         deviceMode: String(el.deviceAccountModeSelect?.value || "DOOR").trim().toUpperCase(),
         fullName: String(el.deviceAccountNameInput?.value || "").trim(),
-        phone: String(el.deviceAccountPhoneInput?.value || "").trim(),
-        email: String(el.deviceAccountEmailInput?.value || "").trim(),
-        password: String(el.deviceAccountPasswordInput?.value || ""),
+        username: String(el.deviceAccountUsernameInput?.value || "").trim().toLowerCase(),
+        pin: String(el.deviceAccountPinInput?.value || "").trim(),
       };
       const data = await apiRequest("/api/admin/device-accounts", { method: "POST", body });
       clearDeviceAccountForm();
       await loadSettingsDeviceAccounts();
-      toast(`${labelizeDeviceMode(data?.account?.deviceMode || body.deviceMode)} saved.`, "success");
+      toast(`${labelizeDeviceMode(data?.account?.deviceMode || body.deviceMode)} access created.`, "success");
     } catch (err) {
-      toast(err?.message || "Could not save desk device.", "error");
+      toast(err?.message || "Could not create access.", "error");
     } finally {
-      setBusy(el.saveDeviceAccountBtn, false, "Saving...", "Save device account");
+      setBusy(el.saveDeviceAccountBtn, false, "Creating...", "Create access");
     }
   }
 
-  async function resetSettingsDeviceAccountPassword(accountId) {
+  async function resetSettingsDeviceAccountPin(accountId) {
     const row = findSettingsDeviceAccount(accountId);
     if (!row?.id) return;
-    const password = await promptAction({
-      title: `Reset ${labelizeDeviceMode(row.deviceMode)} password`,
-      body: `Set a new password for ${row.fullName || labelizeDeviceMode(row.deviceMode)}.`,
-      label: "New password",
-      placeholder: "6+ characters",
+    const pin = await promptAction({
+      title: `Reset ${labelizeDeviceMode(row.deviceMode)} PIN`,
+      body: `Set a new 4-6 digit PIN for ${row.fullName || labelizeDeviceMode(row.deviceMode)}.`,
+      label: "New PIN",
+      placeholder: "4-6 digits",
       inputType: "password",
-      okLabel: "Save password",
+      okLabel: "Save PIN",
     });
-    if (password === null) return;
-    if (String(password || "").length < 6) {
-      toast("Password must be at least 6 characters.", "error");
+    if (pin === null) return;
+    if (!/^\d{4,6}$/.test(String(pin || "").trim())) {
+      toast("PIN must contain 4-6 digits.", "error");
       return;
     }
-    await apiRequest(`/api/admin/device-accounts/${encodeURIComponent(row.id)}/reset-password`, {
+    await apiRequest(`/api/admin/device-accounts/${encodeURIComponent(row.id)}/reset-pin`, {
       method: "POST",
-      body: { password: String(password || "") },
+      body: { pin: String(pin || "").trim() },
     });
     await loadSettingsDeviceAccounts();
-    toast("Desk device password updated.", "success");
+    toast("Access PIN updated.", "success");
   }
 
   async function removeSettingsDeviceAccount(accountId) {
@@ -4690,8 +4695,8 @@
     if (!row?.id) return;
     const confirmed = await confirmAction({
       title: `Remove ${labelizeDeviceMode(row.deviceMode)}`,
-      body: `Remove device access for ${row.fullName || labelizeDeviceMode(row.deviceMode)}? This device will stop working until recreated.`,
-      okLabel: "Remove device",
+      body: `Remove access for ${row.fullName || labelizeDeviceMode(row.deviceMode)}? That username and PIN will stop working.`,
+      okLabel: "Remove access",
       okVariant: "danger",
     });
     if (!confirmed) return;
@@ -25798,7 +25803,7 @@
       } else {
         const identifier = (el.identifierInput.value || "").trim();
         const password = el.passwordInput.value || "";
-        if (!identifier || !password) throw new Error("Phone/email and password are required");
+        if (!identifier || !password) throw new Error("Phone, email, or username and a password or PIN are required");
 
         data = await loginAdmin(identifier, password);
         if (data && data.requiresTwoFactor) {
@@ -28543,7 +28548,7 @@
         try {
           await onSaveDeviceAccount(event);
         } catch (err) {
-          toast(err?.message || "Could not save desk device.", "error");
+          toast(err?.message || "Could not create access.", "error");
         }
       });
     }
@@ -28551,12 +28556,12 @@
     if (el.refreshDeviceAccountsBtn) {
       el.refreshDeviceAccountsBtn.addEventListener("click", async () => {
         try {
-          setBusy(el.refreshDeviceAccountsBtn, true, "Refreshing...", "Refresh devices");
+          setBusy(el.refreshDeviceAccountsBtn, true, "Refreshing...", "Refresh access");
           await loadSettingsDeviceAccounts();
         } catch (err) {
-          toast(err?.message || "Could not refresh desk devices.", "error");
+          toast(err?.message || "Could not refresh kiosk and children access.", "error");
         } finally {
-          setBusy(el.refreshDeviceAccountsBtn, false, "Refreshing...", "Refresh devices");
+          setBusy(el.refreshDeviceAccountsBtn, false, "Refreshing...", "Refresh access");
         }
       });
     }
@@ -28571,15 +28576,20 @@
         const action = String(button.getAttribute("data-device-account-action") || "").trim().toLowerCase();
         if (!accountId || !action) return;
         try {
+          if (action === "copy") {
+            const row = findSettingsDeviceAccount(accountId);
+            await copyToClipboard(String(row?.username || "").trim(), "Username copied.");
+            return;
+          }
           if (action === "reset") {
-            await resetSettingsDeviceAccountPassword(accountId);
+            await resetSettingsDeviceAccountPin(accountId);
             return;
           }
           if (action === "remove") {
             await removeSettingsDeviceAccount(accountId);
           }
         } catch (err) {
-          toast(err?.message || "Could not update desk device.", "error");
+          toast(err?.message || "Could not update access.", "error");
         }
       });
     }
