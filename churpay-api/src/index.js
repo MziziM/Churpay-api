@@ -474,6 +474,7 @@ if (exposeRouteInspector) {
 const WELL_KNOWN_DIR = path.join(process.cwd(), "public", ".well-known");
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 const GIVE_PAGE_PATH = path.join(PUBLIC_DIR, "give.html");
+const ORDER_PAGE_PATH = path.join(PUBLIC_DIR, "order.html");
 const EVENT_REGISTER_PAGE_PATH = path.join(PUBLIC_DIR, "event-register.html");
 const FORMS_PAGE_PATH = path.join(PUBLIC_DIR, "forms.html");
 const DEFAULT_SHARE_IMAGE_PATH = "/assets/brand/churpay-portal-splash-1024x500.png?v=20260514portalbrand1";
@@ -1187,6 +1188,10 @@ app.get("/give", (req, res) => {
 });
 app.get("/g/:joinCode", (req, res) => {
   sendGivePage(req, res);
+});
+// Project shop order tracking (trackingUrl in /api/public/give/shop-orders)
+app.get("/o/:orderRef", (_req, res) => {
+  res.sendFile(ORDER_PAGE_PATH);
 });
 
 app.get("/forms/organizers/start", sendFormsPage);

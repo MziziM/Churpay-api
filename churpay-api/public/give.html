@@ -317,6 +317,12 @@
       font-weight: 700;
       font-size: 15px;
     }
+    .fee-note {
+      margin: -4px 2px 14px;
+      color: var(--cp-text-muted, #5f7189);
+      font-size: 12px;
+      line-height: 1.45;
+    }
     .btn {
       width: 100%;
       margin-top: 8px;
@@ -1113,6 +1119,202 @@
         transition: none;
       }
     }
+    .shop-section {
+      margin-top: 16px;
+      display: grid;
+      gap: 14px;
+    }
+    .shop-heading {
+      display: grid;
+      gap: 8px;
+      justify-items: start;
+    }
+    .shop-heading h2 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.12;
+    }
+    .shop-grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    }
+    .shop-item {
+      display: grid;
+      gap: 10px;
+      align-content: start;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 16px;
+      background: #ffffff;
+      padding: 12px;
+    }
+    .shop-item-photo {
+      aspect-ratio: 4 / 3;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 12px;
+      background: var(--cp-focus, rgba(9,168,149,.10));
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      color: var(--cp-primary, #09A895);
+      font-size: 24px;
+      font-weight: 900;
+    }
+    .shop-item-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .shop-item h3 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.2;
+    }
+    .shop-item-project {
+      margin: -6px 0 0;
+      color: var(--cp-text-faint, rgba(10,10,10,.54));
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .shop-item-impact {
+      margin: 0;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .shop-item-price {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .shop-item-price strong {
+      font-size: 18px;
+    }
+    .shop-item-sold {
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .shop-item .btn {
+      margin-top: 0;
+    }
+    .shop-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(15, 23, 42, 0.5);
+    }
+    .shop-sheet-backdrop.is-open {
+      display: flex;
+    }
+    @media (min-width: 640px) {
+      .shop-sheet-backdrop {
+        align-items: center;
+      }
+    }
+    .shop-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+      background: var(--cp-surface, #ffffff);
+      border: 1px solid var(--cp-card-border, rgba(10,10,10,.10));
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 24px 70px rgba(15, 23, 42, 0.3);
+    }
+    .shop-sheet-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .shop-sheet-head h3 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.15;
+    }
+    .shop-sheet-close {
+      flex: 0 0 auto;
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.14));
+      border-radius: 999px;
+      background: transparent;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      cursor: pointer;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .shop-label {
+      margin: 16px 0 8px;
+      color: var(--cp-text-faint, rgba(10,10,10,.54));
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .shop-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .shop-chip {
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 999px;
+      background: #ffffff;
+      color: var(--cp-text, #0a0a0a);
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 9px 14px;
+    }
+    .shop-chip.is-active {
+      border-color: var(--cp-primary, #09A895);
+      background: var(--cp-focus, rgba(9,168,149,.10));
+      color: var(--cp-primary, #09A895);
+    }
+    .shop-chip:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+      text-decoration: line-through;
+    }
+    .shop-qty {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .shop-qty button {
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 12px;
+      background: #ffffff;
+      color: var(--cp-text, #0a0a0a);
+      cursor: pointer;
+      font: inherit;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .shop-qty strong {
+      min-width: 26px;
+      text-align: center;
+      font-size: 16px;
+    }
+    .shop-note {
+      margin: 8px 0 0;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 12px;
+      line-height: 1.45;
+    }
   </style>
 </head>
 <body>
@@ -1237,9 +1439,10 @@
 
           <ul class="fee-list" aria-label="Fee breakdown">
             <li><span>Amount</span><strong id="amountLabel">R 0.00</strong></li>
-            <li><span>Processing fee</span><strong id="feeLabel">R 0.00</strong></li>
+            <li><span>Churpay platform fee</span><strong id="feeLabel">R 0.00</strong></li>
             <li class="total"><span>Total charged</span><strong id="totalLabel">R 0.00</strong></li>
           </ul>
+          <p class="fee-note">Payment-provider fees are separate and are disclosed by the secure payment provider before approval.</p>
 
           <button id="payBtn" class="btn" type="submit">Continue to Paystack</button>
           <button id="openAppBtn" class="btn ghost" type="button">Open in Churpay App</button>
@@ -1278,6 +1481,67 @@
         <p class="meta" id="fundMeta"></p>
         <p class="meta">You will be redirected to Paystack for secure processing. We store your reference details for church reconciliation.</p>
       </aside>
+    </div>
+
+    <section id="shopSection" class="card shop-section hidden" aria-label="Fundraising shop">
+      <div class="shop-heading">
+        <span class="project-chip">Fundraising shop</span>
+        <h2>Buy &amp; support</h2>
+        <p class="muted" id="shopSubtitle">Every purchase supports this church's project.</p>
+      </div>
+      <div id="shopGrid" class="shop-grid"></div>
+    </section>
+  </div>
+
+  <div id="shopSheetBackdrop" class="shop-sheet-backdrop" role="dialog" aria-modal="true" aria-label="Buy item">
+    <div class="shop-sheet">
+      <div class="shop-sheet-head">
+        <div>
+          <h3 id="shopSheetName"></h3>
+          <p class="shop-item-project" id="shopSheetProject" style="margin-top:4px;"></p>
+        </div>
+        <button id="shopSheetClose" class="shop-sheet-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <p class="shop-note" id="shopSheetDescription"></p>
+      <div id="shopVariantsWrap" class="hidden">
+        <p class="shop-label">Size / option</p>
+        <div id="shopVariants" class="shop-chips"></div>
+      </div>
+      <p class="shop-label">Quantity</p>
+      <div class="shop-qty">
+        <button id="shopQtyMinus" type="button" aria-label="Decrease quantity">−</button>
+        <strong id="shopQtyValue">1</strong>
+        <button id="shopQtyPlus" type="button" aria-label="Increase quantity">+</button>
+      </div>
+      <p class="shop-label">Delivery</p>
+      <div id="shopFulfilment" class="shop-chips"></div>
+      <p id="shopCollectNote" class="shop-note hidden"></p>
+      <label class="field hidden" id="shopDestinationField">
+        <span id="shopDestinationLabel">PEP store + town (Paxi)</span>
+        <input id="shopDestinationInput" type="text" autocomplete="off" />
+      </label>
+      <p class="shop-label">Your details</p>
+      <label class="field" style="margin-top:0;">
+        <span>Full name (required)</span>
+        <input id="shopBuyerName" type="text" autocomplete="name" />
+      </label>
+      <label class="field">
+        <span>Phone number</span>
+        <input id="shopBuyerPhone" type="tel" autocomplete="tel" />
+      </label>
+      <label class="field">
+        <span>Email</span>
+        <input id="shopBuyerEmail" type="email" autocomplete="email" />
+      </label>
+      <ul class="fee-list" aria-label="Order total">
+        <li><span id="shopItemsLine">Items</span><strong id="shopItemsTotal">R 0.00</strong></li>
+        <li id="shopDeliveryRow" class="hidden"><span>Delivery (Paxi)</span><strong id="shopDeliveryFee">R 0.00</strong></li>
+        <li class="total"><span>Total</span><strong id="shopTotal">R 0.00</strong></li>
+      </ul>
+      <p class="fee-note" id="shopFeeNote"></p>
+      <button id="shopBuyBtn" class="btn" type="button">Continue to secure checkout</button>
+      <div class="success" id="shopSuccess"></div>
+      <div class="error" id="shopError"></div>
     </div>
   </div>
 
@@ -1350,6 +1614,8 @@
       var pricingCfg = { fixed: 2.5, pct: 0.015, cashEnabled: false, cashRate: 0 };
       var MINIMUM_GIFT_AMOUNT = 5;
       var currentProject = null;
+      var memberHandoffToken = "";
+      var memberHandoffActive = false;
 
       function showError(message) {
         showSuccess("");
@@ -1703,6 +1969,7 @@
             search.set(key, String(value).trim());
           }
         });
+        if (memberHandoffToken) search.set("s", memberHandoffToken);
         var query = search.toString();
         return query ? target + "?" + query : target;
       }
@@ -1786,6 +2053,36 @@
         return json || {};
       }
 
+      async function loadHandoffContext(token) {
+        var response = await fetch(
+          toApiUrl("/api/public/give/handoff-context?token=" + encodeURIComponent(token))
+        );
+        var raw = await response.text();
+        var json = parseJsonSafe(raw);
+        if (!response.ok) throw new Error((json && json.error) || "Member handoff unavailable");
+        return json || {};
+      }
+
+      function applyMemberHandoff(token, payload) {
+        var prefill = payload && payload.prefill ? payload.prefill : {};
+        var name = String(prefill.name || "").trim();
+        var phone = String(prefill.phone || "").trim();
+        var email = String(prefill.email || "").trim();
+        if (!name && !phone && !email) return false;
+
+        memberHandoffToken = String(token || "").trim();
+        memberHandoffActive = !!memberHandoffToken;
+        if (name) payerNameInput.value = name;
+        if (phone) payerPhoneInput.value = phone;
+        if (email) payerEmailInput.value = email;
+        payerNameInput.readOnly = !!name;
+        payerPhoneInput.readOnly = !!phone;
+        payerEmailInput.readOnly = !!email;
+        anonymousInput.checked = false;
+        anonymousInput.disabled = true;
+        return memberHandoffActive;
+      }
+
       function methodOption(value) {
         return methodSelect.querySelector('option[value="' + value + '"]');
       }
@@ -1815,6 +2112,10 @@
           !!(byKey.payshap && byKey.payshap.available),
           byKey.payshap && byKey.payshap.available ? "PayShap" : "PayShap (coming soon)"
         );
+        var requestedMethod = String(new URLSearchParams(window.location.search).get("method") || "").trim().toLowerCase();
+        var preferredMethod = requestedMethod || String(payload && payload.defaultMethod || "").trim().toLowerCase();
+        var preferredOption = methodOption(preferredMethod);
+        if (preferredOption && !preferredOption.disabled) methodSelect.value = preferredMethod;
       }
 
       function fillFunds(funds, selectedFundId) {
@@ -1835,14 +2136,17 @@
       }
 
       function updateAnonymousUi() {
+        if (memberHandoffActive) anonymousInput.checked = false;
         var anonymous = !!anonymousInput.checked;
         payerNameInput.required = !anonymous;
         payerPhoneInput.required = !anonymous;
         payerNameInput.disabled = anonymous;
         payerPhoneInput.disabled = anonymous;
+        payerEmailInput.disabled = anonymous;
         if (anonymous) {
           payerNameInput.value = "";
           payerPhoneInput.value = "";
+          payerEmailInput.value = "";
         }
       }
 
@@ -1916,10 +2220,19 @@
         } else {
           amountInput.value = "";
         }
-        anonymousInput.checked = new URLSearchParams(window.location.search).get("anonymous") === "1";
+        var requestedAnonymous = pageSearch.get("anonymous") === "1";
+        anonymousInput.checked = requestedAnonymous;
+        var requestedHandoffToken = requestedAnonymous ? "" : String(pageSearch.get("s") || "").trim();
+        if (requestedHandoffToken) {
+          try {
+            applyMemberHandoff(requestedHandoffToken, await loadHandoffContext(requestedHandoffToken));
+          } catch (err) {
+            console.warn("[give] member handoff unavailable", err && err.message ? err.message : err);
+          }
+        }
         updateAnonymousUi();
         updateBreakdown();
-        setStatus("");
+        setStatus(memberHandoffActive ? "Your member details are linked for this gift." : "");
 
         function updateMethodUi() {
           var method = String(methodSelect.value || "paystack");
@@ -1930,7 +2243,7 @@
             payBtn.textContent = "Record cash gift";
             setStatus("Cash record only. No card will be charged.");
           } else {
-            anonymousInput.disabled = false;
+            anonymousInput.disabled = memberHandoffActive;
             updateAnonymousUi();
             payBtn.textContent = method === "eft" ? "Continue with Instant EFT" : "Continue to secure checkout";
           }
@@ -2017,6 +2330,7 @@
                 projectSlug: currentProject && currentProject.slug ? currentProject.slug : undefined,
                 amount: amount,
                 anonymous: anonymous,
+                handoffToken: !anonymous && memberHandoffActive ? memberHandoffToken : undefined,
                 paymentMethod: paymentMethod || undefined,
                 payerName: anonymous ? "" : payerNameInput.value.trim(),
                 payerPhone: anonymous ? "" : payerPhoneInput.value.trim(),
@@ -2053,7 +2367,330 @@
         });
 
         updateMethodUi();
+
+        try {
+          await initShop(joinCode);
+        } catch (err) {
+          console.warn("[give] shop unavailable", err && err.message ? err.message : err);
+        }
       }
+
+      var shopSection = document.getElementById("shopSection");
+      var shopSubtitle = document.getElementById("shopSubtitle");
+      var shopGrid = document.getElementById("shopGrid");
+      var shopSheetBackdrop = document.getElementById("shopSheetBackdrop");
+      var shopSheetName = document.getElementById("shopSheetName");
+      var shopSheetProject = document.getElementById("shopSheetProject");
+      var shopSheetDescription = document.getElementById("shopSheetDescription");
+      var shopSheetClose = document.getElementById("shopSheetClose");
+      var shopVariantsWrap = document.getElementById("shopVariantsWrap");
+      var shopVariants = document.getElementById("shopVariants");
+      var shopQtyMinus = document.getElementById("shopQtyMinus");
+      var shopQtyPlus = document.getElementById("shopQtyPlus");
+      var shopQtyValue = document.getElementById("shopQtyValue");
+      var shopFulfilment = document.getElementById("shopFulfilment");
+      var shopCollectNote = document.getElementById("shopCollectNote");
+      var shopDestinationField = document.getElementById("shopDestinationField");
+      var shopDestinationLabel = document.getElementById("shopDestinationLabel");
+      var shopDestinationInput = document.getElementById("shopDestinationInput");
+      var shopBuyerName = document.getElementById("shopBuyerName");
+      var shopBuyerPhone = document.getElementById("shopBuyerPhone");
+      var shopBuyerEmail = document.getElementById("shopBuyerEmail");
+      var shopItemsLine = document.getElementById("shopItemsLine");
+      var shopItemsTotal = document.getElementById("shopItemsTotal");
+      var shopDeliveryRow = document.getElementById("shopDeliveryRow");
+      var shopDeliveryFee = document.getElementById("shopDeliveryFee");
+      var shopTotal = document.getElementById("shopTotal");
+      var shopFeeNote = document.getElementById("shopFeeNote");
+      var shopBuyBtn = document.getElementById("shopBuyBtn");
+      var shopSuccess = document.getElementById("shopSuccess");
+      var shopError = document.getElementById("shopError");
+      var shopJoinCode = "";
+      var shopState = { item: null, variantKey: "", quantity: 1, delivery: "COLLECT", busy: false };
+      var SHOP_DELIVERY_LABELS = { COLLECT: "Collect at church", PAXI: "Paxi (PEP store)", COURIER: "Courier" };
+
+      function shopShowError(message) {
+        shopError.style.display = message ? "block" : "none";
+        shopError.textContent = message || "";
+      }
+
+      function shopShowSuccess(message) {
+        shopSuccess.style.display = message ? "block" : "none";
+        shopSuccess.textContent = message || "";
+      }
+
+      async function initShop(joinCode) {
+        shopJoinCode = joinCode;
+        var url = toApiUrl("/api/public/give/shop-context?joinCode=" + encodeURIComponent(joinCode));
+        var requestedProject = new URLSearchParams(window.location.search).get("project");
+        if (requestedProject) url += "&project=" + encodeURIComponent(requestedProject);
+        var response = await fetch(url);
+        var json = parseJsonSafe(await response.text());
+        if (!response.ok) throw new Error((json && json.error) || "Shop unavailable");
+        var items = json && Array.isArray(json.items) ? json.items : [];
+        if (!items.length) return;
+
+        if (currentProject) {
+          shopSubtitle.textContent = "Every purchase supports " + (currentProject.title || "this project") + ".";
+        }
+        shopGrid.innerHTML = "";
+        items.forEach(function (item) {
+          shopGrid.appendChild(buildShopItemCard(item));
+        });
+        shopSection.classList.remove("hidden");
+      }
+
+      function buildShopItemCard(item) {
+        var card = document.createElement("article");
+        card.className = "shop-item";
+
+        var photo = document.createElement("div");
+        photo.className = "shop-item-photo";
+        var photoUrl = resolveAssetUrl(item.photoUrl);
+        if (photoUrl) {
+          var img = document.createElement("img");
+          img.src = photoUrl;
+          img.alt = item.name || "Shop item";
+          img.loading = "lazy";
+          photo.appendChild(img);
+        } else {
+          photo.textContent = String(item.name || "?").trim().charAt(0).toUpperCase();
+        }
+        card.appendChild(photo);
+
+        var name = document.createElement("h3");
+        name.textContent = item.name || "Item";
+        card.appendChild(name);
+
+        if (!currentProject && item.projectTitle) {
+          var project = document.createElement("p");
+          project.className = "shop-item-project";
+          project.textContent = item.projectTitle;
+          card.appendChild(project);
+        }
+
+        if (item.impactNote) {
+          var impact = document.createElement("p");
+          impact.className = "shop-item-impact";
+          impact.textContent = item.impactNote;
+          card.appendChild(impact);
+        }
+
+        var priceRow = document.createElement("div");
+        priceRow.className = "shop-item-price";
+        var price = document.createElement("strong");
+        price.textContent = money(item.price);
+        priceRow.appendChild(price);
+        if (Number(item.soldCount) > 0) {
+          var sold = document.createElement("span");
+          sold.className = "shop-item-sold";
+          sold.textContent = Number(item.soldCount) + " sold";
+          priceRow.appendChild(sold);
+        }
+        card.appendChild(priceRow);
+
+        var buyBtn = document.createElement("button");
+        buyBtn.className = "btn";
+        buyBtn.type = "button";
+        buyBtn.textContent = "Buy & support";
+        buyBtn.addEventListener("click", function () {
+          openShopSheet(item);
+        });
+        card.appendChild(buyBtn);
+        return card;
+      }
+
+      function shopItemVariants(item) {
+        return item && Array.isArray(item.variants) ? item.variants : [];
+      }
+
+      function shopItemFulfilment(item) {
+        var options = item && Array.isArray(item.fulfilment) ? item.fulfilment : [];
+        var known = options.filter(function (option) {
+          return !!SHOP_DELIVERY_LABELS[String(option || "").toUpperCase()];
+        }).map(function (option) {
+          return String(option).toUpperCase();
+        });
+        return known.length ? known : ["COLLECT"];
+      }
+
+      function openShopSheet(item) {
+        shopState.item = item;
+        shopState.variantKey = "";
+        shopState.quantity = 1;
+        shopState.delivery = shopItemFulfilment(item)[0];
+        shopShowError("");
+        shopShowSuccess("");
+        shopBuyBtn.disabled = false;
+        shopBuyBtn.textContent = "Continue to secure checkout";
+
+        shopSheetName.textContent = item.name || "Item";
+        shopSheetProject.textContent = item.projectTitle || "";
+        shopSheetDescription.textContent = item.description || "";
+
+        var variants = shopItemVariants(item);
+        shopVariants.innerHTML = "";
+        if (variants.length) {
+          variants.forEach(function (variant) {
+            var chip = document.createElement("button");
+            chip.className = "shop-chip";
+            chip.type = "button";
+            chip.textContent = variant.label || variant.key;
+            var soldOut = variant.stock !== null && typeof variant.stock !== "undefined" && Number(variant.stock) <= 0;
+            chip.disabled = soldOut;
+            chip.addEventListener("click", function () {
+              shopState.variantKey = String(variant.key || "");
+              Array.prototype.forEach.call(shopVariants.querySelectorAll(".shop-chip"), function (node) {
+                node.classList.toggle("is-active", node === chip);
+              });
+            });
+            shopVariants.appendChild(chip);
+          });
+          shopVariantsWrap.classList.remove("hidden");
+        } else {
+          shopVariantsWrap.classList.add("hidden");
+        }
+
+        shopFulfilment.innerHTML = "";
+        shopItemFulfilment(item).forEach(function (option) {
+          var chip = document.createElement("button");
+          chip.className = "shop-chip" + (option === shopState.delivery ? " is-active" : "");
+          chip.type = "button";
+          chip.textContent = SHOP_DELIVERY_LABELS[option];
+          chip.addEventListener("click", function () {
+            shopState.delivery = option;
+            Array.prototype.forEach.call(shopFulfilment.querySelectorAll(".shop-chip"), function (node) {
+              node.classList.toggle("is-active", node === chip);
+            });
+            updateShopSheet();
+          });
+          shopFulfilment.appendChild(chip);
+        });
+
+        if (!shopBuyerName.value && payerNameInput.value) shopBuyerName.value = payerNameInput.value;
+        if (!shopBuyerPhone.value && payerPhoneInput.value) shopBuyerPhone.value = payerPhoneInput.value;
+        if (!shopBuyerEmail.value && payerEmailInput.value) shopBuyerEmail.value = payerEmailInput.value;
+        shopBuyerName.readOnly = memberHandoffActive && !!shopBuyerName.value;
+        shopBuyerPhone.readOnly = memberHandoffActive && !!shopBuyerPhone.value;
+        shopBuyerEmail.readOnly = memberHandoffActive && !!shopBuyerEmail.value;
+
+        shopDestinationInput.value = "";
+        updateShopSheet();
+        shopSheetBackdrop.classList.add("is-open");
+      }
+
+      function closeShopSheet() {
+        shopSheetBackdrop.classList.remove("is-open");
+      }
+
+      function updateShopSheet() {
+        var item = shopState.item;
+        if (!item) return;
+        shopQtyValue.textContent = String(shopState.quantity);
+
+        var isPaxi = shopState.delivery === "PAXI";
+        var isCourier = shopState.delivery === "COURIER";
+        shopCollectNote.classList.toggle("hidden", shopState.delivery !== "COLLECT" || !item.collectNote);
+        shopCollectNote.textContent = item.collectNote || "";
+        shopDestinationField.classList.toggle("hidden", !isPaxi && !isCourier);
+        shopDestinationLabel.textContent = isPaxi
+          ? "PEP store + town (Paxi) — take your ID; parcels are kept 8 days"
+          : "Delivery address";
+
+        var itemsTotal = Math.round(Number(item.price || 0) * shopState.quantity * 100) / 100;
+        var deliveryFee = isPaxi ? Number(item.paxiFee || 0) : 0;
+        var total = Math.round((itemsTotal + deliveryFee) * 100) / 100;
+        shopItemsLine.textContent = shopState.quantity + " × " + (item.name || "Item");
+        shopItemsTotal.textContent = money(itemsTotal);
+        shopDeliveryRow.classList.toggle("hidden", !isPaxi);
+        shopDeliveryFee.textContent = money(deliveryFee);
+        shopTotal.textContent = money(total);
+        shopFeeNote.textContent = String(item.feeBearer || "BAKED").toUpperCase() === "BUYER"
+          ? "A small processing fee is added at secure checkout."
+          : "Fees are included in the price. Every purchase supports the project.";
+      }
+
+      async function submitShopOrder() {
+        var item = shopState.item;
+        if (!item || shopState.busy) return;
+        shopShowError("");
+        shopShowSuccess("");
+
+        if (shopItemVariants(item).length && !shopState.variantKey) {
+          shopShowError("Pick a size/option first.");
+          return;
+        }
+        var buyerName = shopBuyerName.value.trim();
+        var buyerPhone = shopBuyerPhone.value.trim();
+        var buyerEmail = shopBuyerEmail.value.trim();
+        if (!buyerName || (!buyerPhone && !buyerEmail)) {
+          shopShowError("Enter your full name and a phone number or email.");
+          return;
+        }
+        var deliveryDestination = shopDestinationInput.value.trim();
+        if (shopState.delivery !== "COLLECT" && !deliveryDestination) {
+          shopShowError(shopState.delivery === "PAXI" ? "Enter your PEP store and town." : "Enter your delivery address.");
+          return;
+        }
+
+        shopState.busy = true;
+        shopBuyBtn.disabled = true;
+        shopBuyBtn.textContent = "Preparing checkout...";
+        try {
+          var response = await fetch(toApiUrl("/api/public/give/shop-orders"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              joinCode: shopJoinCode,
+              itemId: item.id,
+              variantKey: shopState.variantKey || undefined,
+              quantity: shopState.quantity,
+              deliveryMethod: shopState.delivery,
+              deliveryDestination: deliveryDestination || undefined,
+              buyerName: buyerName,
+              buyerPhone: buyerPhone,
+              buyerEmail: buyerEmail || undefined,
+              handoffToken: memberHandoffActive ? memberHandoffToken : undefined,
+            }),
+          });
+          var json = parseJsonSafe(await response.text());
+          if (!response.ok) throw new Error((json && json.error) || "Could not start checkout");
+
+          var checkoutUrl = json && json.checkoutUrl;
+          var orderRef = (json && json.orderRef) || "";
+          if (checkoutUrl) {
+            shopShowSuccess("Order " + orderRef + " created. Taking you to secure checkout...");
+            window.setTimeout(function () {
+              window.location.assign(checkoutUrl);
+            }, 900);
+            return;
+          }
+          var trackingUrl = (json && json.trackingUrl) || "";
+          shopShowSuccess("Order " + orderRef + " created. Track it at " + (trackingUrl || "your order link") + ".");
+          shopBuyBtn.disabled = false;
+          shopBuyBtn.textContent = "Continue to secure checkout";
+          shopState.busy = false;
+        } catch (err) {
+          shopShowError(err && err.message ? err.message : "Could not start checkout");
+          shopBuyBtn.disabled = false;
+          shopBuyBtn.textContent = "Continue to secure checkout";
+          shopState.busy = false;
+        }
+      }
+
+      shopQtyMinus.addEventListener("click", function () {
+        shopState.quantity = Math.max(1, shopState.quantity - 1);
+        updateShopSheet();
+      });
+      shopQtyPlus.addEventListener("click", function () {
+        shopState.quantity = Math.min(20, shopState.quantity + 1);
+        updateShopSheet();
+      });
+      shopSheetClose.addEventListener("click", closeShopSheet);
+      shopSheetBackdrop.addEventListener("click", function (event) {
+        if (event.target === shopSheetBackdrop && !shopState.busy) closeShopSheet();
+      });
+      shopBuyBtn.addEventListener("click", submitShopOrder);
 
       amountKeyButtons.forEach(function (button) {
         button.addEventListener("click", function () {
