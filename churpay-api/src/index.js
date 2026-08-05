@@ -13,6 +13,7 @@ import publicRoutes from "./routes.public.js";
 import authRoutes from "./routes.auth.js";
 import receiptRoutes from "./routes.receipts.js";
 import notificationRoutes from "./routes.notifications.js";
+import aiRoutes from "./routes.ai.js";
 import { runNotificationJobs, runNotificationOutboxJobs } from "./notification-jobs.js";
 import { runChurchGrowthJobs } from "./church-growth-jobs.js";
 import { runSubscriptionReconcileJobs } from "./subscription-jobs.js";
@@ -474,6 +475,7 @@ if (exposeRouteInspector) {
 const WELL_KNOWN_DIR = path.join(process.cwd(), "public", ".well-known");
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 const GIVE_PAGE_PATH = path.join(PUBLIC_DIR, "give.html");
+const ORDER_PAGE_PATH = path.join(PUBLIC_DIR, "order.html");
 const EVENT_REGISTER_PAGE_PATH = path.join(PUBLIC_DIR, "event-register.html");
 const FORMS_PAGE_PATH = path.join(PUBLIC_DIR, "forms.html");
 const DEFAULT_SHARE_IMAGE_PATH = "/assets/brand/churpay-portal-splash-1024x500.png?v=20260514portalbrand1";
@@ -1188,6 +1190,10 @@ app.get("/give", (req, res) => {
 app.get("/g/:joinCode", (req, res) => {
   sendGivePage(req, res);
 });
+// Project shop order tracking (trackingUrl in /api/public/give/shop-orders)
+app.get("/o/:orderRef", (_req, res) => {
+  res.sendFile(ORDER_PAGE_PATH);
+});
 
 app.get("/forms/organizers/start", sendFormsPage);
 app.get(/^\/forms\/o\/([^/]+)\/([^/]+)$/, sendFormsPage);
@@ -1286,6 +1292,7 @@ app.use("/api/auth", authRoutes);
 app.use("/auth", authRoutes);
 app.use("/api/public", publicRoutes);
 app.use("/api", notificationRoutes);
+app.use("/api/admin/ai", aiRoutes);
 app.use("/api", receiptRoutes);
 
 // Development preview routes (root level for easier access)

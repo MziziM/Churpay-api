@@ -20,7 +20,12 @@ import {
   buildCheckoutPaymentMethodCapabilities,
   resolveCheckoutPaymentMethod,
 } from "./payments/index.js";
-import { readPlatformFeeConfig, resolveChurchPlatformFeeConfig } from "./platform-fees.js";
+import { applyPaymentEvent } from "./payments/apply-payment-event.js";
+import {
+  readPlatformFeeConfig,
+  readPlatformFeeConfigForTier,
+  resolveChurchPlatformFeeConfig,
+} from "./platform-fees.js";
 import {
   buildBookDemoAdminEmail,
   buildBookDemoCustomerEmail,
@@ -29,6 +34,9 @@ import {
 import { buildBrandedCodeEmail, buildBrandedInfoEmail } from "./email-branding.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { listPaystackBanks } from "./paystack-church.js";
+import { resolveExistingChurchMemberByContact } from "./public-giving-member-link.js";
+import { platformTierSupportsAdvancedFinance } from "./platform-features.js";
+import { normalizeChurchServiceSchedule } from "./church-service-schedule.js";
 
 const router = express.Router();
 
@@ -1965,6 +1973,80 @@ router.get("/projects", async (req, res) => {
   }
 });
 
+router.get(["/fundraising-shop/items", "/project-shop/items"], async (req, res) => {
+  try {
+    const limitRaw = Number(req.query?.limit || 60);
+    const offsetRaw = Number(req.query?.offset || 0);
+    const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(100, Math.floor(limitRaw))) : 60;
+    const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+    const hasItems = await hasTable("project_items").catch(() => false);
+
+    if (!hasItems) {
+      res.set("Cache-Control", "public, max-age=60");
+      return res.json({ items: [], meta: { limit, offset, returned: 0 } });
+    }
+
+    const rows = await db.any(
+      `
+      select
+        i.id,
+        i.fund_id as "fundId",
+        i.name,
+        i.description,
+        i.photo_url as "photoUrl",
+        coalesce(i.photo_urls, '[]'::jsonb) as "photoUrls",
+        i.price,
+        i.variants,
+        i.fulfilment,
+        i.collect_note as "collectNote",
+        i.impact_note as "impactNote",
+        c.name as "churchName",
+        c.join_code as "joinCode",
+        c.platform_fee_tier as "platformFeeTier",
+        f.name as "fundName",
+        f.code as "fundCode",
+        (select count(*)::int
+          from project_orders o
+          where o.item_id = i.id
+            and o.status not in ('PENDING_PAYMENT', 'CANCELLED', 'REFUNDED')) as "soldCount"
+      from project_items i
+      join churches c
+        on c.id = i.church_id
+       and coalesce(c.active, true) = true
+      join funds f
+        on f.id = i.fund_id
+       and f.church_id = i.church_id
+       and coalesce(f.active, true) = true
+      where i.status = 'ACTIVE'
+      order by i.sort_order asc, i.created_at desc
+      limit $1 offset $2
+      `,
+      [limit, offset]
+    );
+
+    const items = rows.map((row) => {
+      const basePrice = Number(row.price || 0);
+      const fee = readPlatformFeeConfigForTier(row.platformFeeTier, process.env, { allowEnvOverride: false });
+      const customerPrice = toCurrencyNumber(basePrice + fee.fixed + basePrice * fee.pct);
+      const { platformFeeTier: _platformFeeTier, ...publicRow } = row;
+      return {
+        ...publicRow,
+        price: basePrice,
+        customerPrice,
+        soldCount: Number(row.soldCount || 0),
+      };
+    });
+    res.set("Cache-Control", "public, max-age=120");
+    return res.json({ items, meta: { limit, offset, returned: items.length } });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.json({ items: [], meta: { limit: 60, offset: 0, returned: 0 } });
+    }
+    console.error("[public/fundraising-shop/items]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load fundraising shop" });
+  }
+});
+
 router.get("/jobs", async (req, res) => {
   try {
     const search = normalize(req.query?.search);
@@ -2386,6 +2468,12 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     const pastorFullName = normalize(req.body?.pastorFullName);
     const pastorPhone = normalizePhone(req.body?.pastorPhone);
     const pastorEmail = validateEmail(req.body?.pastorEmail);
+    let serviceSchedule = [];
+    try {
+      serviceSchedule = normalizeChurchServiceSchedule(req.body?.serviceSchedule, { requireOne: true });
+    } catch (err) {
+      return res.status(400).json({ error: err?.message || "Add at least one weekly service time." });
+    }
     const requestedJoinCodeRaw = normalizeJoinCode(req.body?.requestedJoinCode);
     const adminFullName = normalize(req.body?.adminFullName);
     const adminPhone = normalizePhone(req.body?.adminPhone);
@@ -2535,6 +2623,10 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     const hasOnboardingBankAccounts = await hasTable("church_onboarding_bank_accounts").catch(() => false);
     const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
+    const hasOnboardingServiceSchedule = await hasColumn(
+      "church_onboarding_requests",
+      "service_schedule"
+    ).catch(() => false);
     const hasOnboardingProfileDetails = await hasColumn(
       "church_onboarding_requests",
       "church_address_line1"
@@ -2579,6 +2671,9 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     }
     if (!hasOnboardingProfileDetails) {
       return res.status(503).json({ error: "Onboarding profile details upgrade in progress. Please retry shortly." });
+    }
+    if (!hasOnboardingServiceSchedule) {
+      return res.status(503).json({ error: "Onboarding service schedule upgrade in progress. Please retry shortly." });
     }
     if (!hasOnboardingComplianceDocuments) {
       return res.status(503).json({ error: "Onboarding compliance document upgrade in progress. Please retry shortly." });
@@ -2978,6 +3073,15 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
           [inserted.id, JSON.stringify(launchFunds)]
         );
       }
+
+      await t.none(
+        `
+        update church_onboarding_requests
+        set service_schedule = $2::jsonb, updated_at = now()
+        where id = $1
+        `,
+        [inserted.id, JSON.stringify(serviceSchedule)]
+      );
 
       if (hasBankProofFreshnessConfirmed && paystackConnectRequested && bankProofFreshnessConfirmed) {
         await t.none(
@@ -4557,33 +4661,180 @@ router.get("/give/payment-methods", async (req, res) => {
   }
 });
 
+async function loadGivingHandoffMember(token) {
+  const payload = verifyGivingHandoffToken(token);
+  if (!payload) return null;
+  const member = await db.oneOrNone(
+    `
+    select
+      m.id,
+      m.church_id as "churchId",
+      m.full_name as "fullName",
+      m.email,
+      m.phone,
+      m.paystack_authorization_code as "legacyAuthorizationCode",
+      m.paystack_authorization_email as "legacyAuthorizationEmail",
+      m.paystack_card_type as "legacyCardType",
+      m.paystack_card_brand as "legacyCardBrand",
+      m.paystack_card_last4 as "legacyCardLast4",
+      m.paystack_card_exp_month as "legacyCardExpMonth",
+      m.paystack_card_exp_year as "legacyCardExpYear",
+      m.paystack_authorization_revoked_at as "legacyAuthorizationRevokedAt",
+      c.name as "homeChurchName",
+      c.join_code as "homeChurchJoinCode"
+    from members m
+    join churches c on c.id = m.church_id
+    where m.id = $1 and m.church_id = $2
+    limit 1
+    `,
+    [payload.memberId, payload.churchId]
+  );
+  return member || null;
+}
+
+async function listGivingHandoffPaymentMethods(member) {
+  if (!member?.id) return [];
+  let rows = [];
+  try {
+    rows = await db.manyOrNone(
+      `
+      select
+        id,
+        provider,
+        authorization_code as "authorizationCode",
+        authorization_email as "authorizationEmail",
+        card_type as "cardType",
+        card_brand as "cardBrand",
+        card_last4 as "cardLast4",
+        card_exp_month as "cardExpMonth",
+        card_exp_year as "cardExpYear",
+        is_default as "isDefault"
+      from member_payment_methods
+      where member_id=$1
+        and provider='paystack'
+        and revoked_at is null
+        and coalesce(authorization_code, '') <> ''
+      order by is_default desc, created_at desc
+      `,
+      [member.id]
+    );
+  } catch (err) {
+    if (err?.code !== "42P01" && err?.code !== "42703") throw err;
+  }
+
+  if (
+    rows.length === 0 &&
+    member.legacyAuthorizationCode &&
+    !member.legacyAuthorizationRevokedAt
+  ) {
+    rows.push({
+      id: "legacy",
+      provider: "paystack",
+      authorizationCode: member.legacyAuthorizationCode,
+      authorizationEmail: member.legacyAuthorizationEmail || member.email || "",
+      cardType: member.legacyCardType || "",
+      cardBrand: member.legacyCardBrand || "",
+      cardLast4: member.legacyCardLast4 || "",
+      cardExpMonth: member.legacyCardExpMonth || "",
+      cardExpYear: member.legacyCardExpYear || "",
+      isDefault: true,
+    });
+  }
+  return rows;
+}
+
+function serializeGivingHandoffPaymentMethod(method) {
+  return {
+    id: String(method?.id || ""),
+    provider: "paystack",
+    cardType: method?.cardType || "",
+    cardBrand: method?.cardBrand || "",
+    cardLast4: method?.cardLast4 || "",
+    cardExpMonth: method?.cardExpMonth || "",
+    cardExpYear: method?.cardExpYear || "",
+    isDefault: Boolean(method?.isDefault),
+  };
+}
+
+async function resolveGivingHandoffPaymentMethod(member, paymentMethodId) {
+  const methods = await listGivingHandoffPaymentMethods(member);
+  const requestedId = String(paymentMethodId || "").trim();
+  if (!requestedId) return methods[0] || null;
+  return methods.find((method) => String(method.id || "") === requestedId) || null;
+}
+
 router.get("/give/handoff-context", async (req, res) => {
   try {
-    const payload = verifyGivingHandoffToken(req.query?.token || req.query?.s);
-    if (!payload) return res.status(404).json({ error: "Handoff expired or invalid" });
-    const member = await db.oneOrNone(
-      `
-      select m.id, m.full_name as "fullName", m.email, m.phone, c.join_code as "joinCode"
-      from members m
-      join churches c on c.id = m.church_id
-      where m.id = $1 and m.church_id = $2
-      `,
-      [payload.memberId, payload.churchId]
-    );
-    if (!member) return res.status(404).json({ error: "Handoff expired or invalid" });
+    const member = await loadGivingHandoffMember(req.query?.token || req.query?.s);
+    if (!member) return res.status(401).json({ error: "Your secure giving session expired. Return to the Churpay app and try again." });
+
+    const recipientChurch = await resolvePublicGivingChurchByJoinCode(req.query?.joinCode || "");
+    if (!recipientChurch) return res.status(404).json({ error: "Church not found" });
+    if (!(await ensureChurchAcceptsGiving(recipientChurch.id, res))) return;
+
+    const provider = await PaymentGatewayFactory.resolveProvider(recipientChurch.id);
+    const pricing = await resolveChurchPlatformFeeConfig(db, recipientChurch.id);
+    const savedPaymentMethods = provider === "paystack"
+      ? (await listGivingHandoffPaymentMethods(member)).map(serializeGivingHandoffPaymentMethod)
+      : [];
+    const recurringAvailable =
+      provider === "paystack" &&
+      Boolean(member.email) &&
+      platformTierSupportsAdvancedFinance(pricing?.tierCode);
+
     return res.json({
+      ok: true,
+      member: {
+        fullName: member.fullName || "",
+        email: member.email || "",
+        phone: member.phone || "",
+      },
       prefill: {
         name: member.fullName || "",
         email: member.email || "",
         phone: member.phone || "",
       },
-      churchJoinCode: member.joinCode || "",
+      homeChurch: {
+        id: member.churchId,
+        name: member.homeChurchName || "",
+        joinCode: member.homeChurchJoinCode || "",
+      },
+      recipientChurch: {
+        id: recipientChurch.id,
+        name: recipientChurch.name,
+        joinCode: recipientChurch.joinCode,
+        isHomeChurch: recipientChurch.id === member.churchId,
+      },
+      savedPaymentMethods,
+      capabilities: {
+        identityLinked: true,
+        saveCard: provider === "paystack" && Boolean(member.email),
+        savedCard: provider === "paystack" && savedPaymentMethods.length > 0,
+        recurring: recurringAvailable,
+      },
+      churchJoinCode: member.homeChurchJoinCode || "",
     });
   } catch (err) {
     console.error("[public/give/handoff-context]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
+
+function parsePublicRecurringFrequency(value) {
+  const normalized = String(value || "").trim().toLowerCase();
+  if (normalized === "weekly" || normalized === "1") return 1;
+  if (normalized === "monthly" || normalized === "3") return 3;
+  return null;
+}
+
+function nextPublicRecurringDate() {
+  const now = new Date();
+  const day = now.getUTCDay();
+  const daysUntilSunday = (7 - day) % 7 || 7;
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  next.setUTCDate(next.getUTCDate() + daysUntilSunday);
+  return next.toISOString().slice(0, 10);
+}
 
 const SHOP_ORDER_REF_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 function makeShopOrderRef() {
@@ -4606,29 +4857,37 @@ router.get("/give/shop-context", async (req, res) => {
     if (!joinCode) return res.status(400).json({ error: "joinCode is required" });
     const church = await resolvePublicGivingChurchByJoinCode(joinCode);
     if (!church) return res.status(404).json({ error: "Church not found" });
-    const projectFilter = normalize(req.query?.project);
     const items = await db.manyOrNone(
       `
       select
-        i.id, i.project_id as "projectId", i.name, i.description, i.photo_url as "photoUrl",
-        i.price, i.fee_bearer as "feeBearer", i.variants, i.fulfilment, i.collect_note as "collectNote",
+        i.id, i.fund_id as "fundId", i.name, i.description, i.photo_url as "photoUrl",
+        i.photo_urls as "photoUrls",
+        i.price, 'BAKED' as "feeBearer", i.variants, i.fulfilment, i.collect_note as "collectNote",
         i.impact_note as "impactNote",
-        p.title as "projectTitle", p.slug as "projectSlug",
+        f.name as "fundName", f.code as "fundCode",
         (select count(*)::int from project_orders o
           where o.item_id = i.id and o.status not in ('PENDING_PAYMENT','CANCELLED','REFUNDED')) as "soldCount"
       from project_items i
-      join church_projects p on p.id = i.project_id
+      join funds f on f.id = i.fund_id and f.church_id = i.church_id and coalesce(f.active, true) = true
       where i.church_id = $1
         and i.status = 'ACTIVE'
-        and upper(coalesce(p.status, 'DRAFT')) = 'APPROVED'
-        and ($2 = '' or p.slug = lower($2) or p.id::text = $2)
       order by i.sort_order asc, i.created_at asc
       `,
-      [church.id, projectFilter.toLowerCase()]
+      [church.id]
     );
+    const pricing = await readFeeConfigForChurch(church.id);
     return res.json({
       church: { name: church.name, joinCode },
-      items: items.map((row) => ({ ...row, price: Number(row.price || 0), paxiFee: shopPaxiFee() })),
+      pricing,
+      items: items.map((row) => {
+        const price = Number(row.price || 0);
+        return {
+          ...row,
+          price,
+          customerPrice: toCurrencyNumber(price + pricing.fixed + price * pricing.pct),
+          paxiFee: shopPaxiFee(),
+        };
+      }),
     });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") return res.json({ church: null, items: [] });
@@ -4680,10 +4939,12 @@ router.post("/give/shop-orders", async (req, res) => {
 
     const item = await db.oneOrNone(
       `
-      select i.*, p.title as "projectTitle", p.fund_id as "fundId"
+      select i.*, i.fund_id as "fundId", f.name as "fundName"
       from project_items i
-      join church_projects p on p.id = i.project_id
-      where i.id = $1 and i.church_id = $2 and i.status = 'ACTIVE'
+      join funds f on f.id = i.fund_id and f.church_id = i.church_id and coalesce(f.active, true) = true
+      where i.id = $1
+        and i.church_id = $2
+        and i.status = 'ACTIVE'
       `,
       [itemId, church.id]
     );
@@ -4700,23 +4961,16 @@ router.post("/give/shop-orders", async (req, res) => {
     }
 
     const fund = await db.oneOrNone(`select id, name from funds where id = $1 and church_id = $2`, [item.fundId, church.id]);
-    if (!fund) return res.status(409).json({ error: "This project cannot take payments yet" });
+    if (!fund) return res.status(409).json({ error: "This shop item cannot take payments yet" });
 
     const unitPrice = toCurrencyNumber(item.price);
     const itemsTotal = toCurrencyNumber(unitPrice * quantity);
     const deliveryFee = deliveryMethod === "PAXI" ? shopPaxiFee(req.body?.paxiSize) : 0;
     const totalDue = toCurrencyNumber(itemsTotal + deliveryFee);
 
-    // BAKED: buyer pays exactly totalDue; the platform fee comes out of it.
-    // BUYER: fee is added on top at checkout, like fee-on-top giving.
-    let pricing;
-    if (String(item.fee_bearer || "BAKED").toUpperCase() === "BUYER") {
-      pricing = await buildFeeBreakdown(totalDue, church.id);
-    } else {
-      const probe = await buildFeeBreakdown(totalDue, church.id);
-      const baseAmount = toCurrencyNumber((totalDue - probe.platformFeeFixed) / (1 + probe.platformFeePct));
-      pricing = await buildFeeBreakdown(baseAmount, church.id);
-    }
+    // The church enters the product amount it wants to charge before Churpay's fee.
+    // The customer sees and pays one final fee-inclusive amount.
+    const pricing = await buildFeeBreakdown(totalDue, church.id);
 
     const orderRef = makeShopOrderRef();
     const order = await db.one(
@@ -4724,14 +4978,14 @@ router.post("/give/shop-orders", async (req, res) => {
       insert into project_orders (
         church_id, project_id, item_id, order_ref, buyer_name, buyer_phone, buyer_email, member_id,
         variant_key, quantity, unit_price, items_total, delivery_method, delivery_fee,
-        delivery_destination, total_due, status
-      ) values ($1,$2,$3,$4,$5,nullif($6,''),nullif($7,''),$8,$9,$10,$11,$12,$13,$14,nullif($15,''),$16,'PENDING_PAYMENT')
+        delivery_destination, total_due, fund_id, status
+      ) values ($1,$2,$3,$4,$5,nullif($6,''),nullif($7,''),$8,$9,$10,$11,$12,$13,$14,nullif($15,''),$16,$17,'PENDING_PAYMENT')
       returning id, order_ref as "orderRef"
       `,
       [
         church.id, item.project_id, item.id, orderRef, buyerName, buyerPhone, buyerEmail || "",
         handoffMemberId, variant ? variantKey : null, quantity, unitPrice, itemsTotal,
-        deliveryMethod, deliveryFee, deliveryDestination, pricing.amountGross,
+        deliveryMethod, deliveryFee, deliveryDestination, pricing.amountGross, fund.id,
       ]
     );
 
@@ -4768,7 +5022,7 @@ router.post("/give/shop-orders", async (req, res) => {
           source: "PROJECT_SHOP_SALE",
           shopOrderId: order.id,
           orderRef: order.orderRef,
-          projectId: item.project_id,
+          fundId: fund.id,
           itemId: item.id,
           variantKey: variant ? variantKey : null,
           quantity,
@@ -4843,10 +5097,10 @@ router.get("/orders/:orderRef", async (req, res) => {
         o.fulfilled_at as "fulfilledAt",
         split_part(o.buyer_name, ' ', 1) as "buyerFirstName",
         i.name as "itemName", i.collect_note as "collectNote",
-        p.title as "projectTitle"
+        f.name as "fundName"
       from project_orders o
       join project_items i on i.id = o.item_id
-      join church_projects p on p.id = o.project_id
+      join funds f on f.id = o.fund_id and f.church_id = o.church_id
       where o.church_id = $1 and o.order_ref = $2
       `,
       [church.id, orderRef]
@@ -4874,26 +5128,33 @@ router.post("/give/payment-intents", async (req, res) => {
     const fundCode = normalize(req.body?.fundCode).toLowerCase();
     const fundId = normalize(req.body?.fundId);
     const paymentMethod = req.body?.paymentMethod || req.body?.method || null;
+    const wantsSaveCard = ["1", "true", "yes", "on"].includes(String(req.body?.saveCard || "").toLowerCase()) || req.body?.saveCard === true;
+    const wantsUseSavedCard =
+      ["1", "true", "yes", "on"].includes(String(req.body?.useSavedCard || "").toLowerCase()) ||
+      req.body?.useSavedCard === true;
+    const savedPaymentMethodId = normalize(req.body?.savedPaymentMethodId || req.body?.paymentMethodId);
     const anonymous = ["1", "true", "yes", "on"].includes(String(req.body?.anonymous || "").toLowerCase());
+    if (wantsSaveCard && wantsUseSavedCard) {
+      return res.status(400).json({ error: "Choose either a saved card or save a new card, not both." });
+    }
     let payerName = anonymous ? "Anonymous donor" : normalize(req.body?.payerName);
     let payerPhone = anonymous ? "anonymous" : normalize(req.body?.payerPhone);
-    let payerEmail = validateEmail(req.body?.payerEmail);
+    let payerEmail = anonymous ? "" : validateEmail(req.body?.payerEmail);
 
     // App → web handoff: a valid token means an authenticated app member started this
     // gift. Their record supplies identity so the gift links to their statements/18A,
     // regardless of what was typed in the form.
-    let handoffMember = null;
-    const handoffPayload = anonymous ? null : verifyGivingHandoffToken(req.body?.handoffToken);
-    if (handoffPayload) {
-      handoffMember = await db.oneOrNone(
-        `select id, church_id as "churchId", full_name as "fullName", email, phone from members where id = $1`,
-        [handoffPayload.memberId]
-      );
-      if (handoffMember) {
-        payerName = normalize(handoffMember.fullName) || payerName;
-        payerPhone = normalize(handoffMember.phone) || payerPhone || "app-member";
-        payerEmail = validateEmail(handoffMember.email) || payerEmail;
-      }
+    const handoffMember = anonymous ? null : await loadGivingHandoffMember(req.body?.handoffToken);
+    if (handoffMember) {
+      payerName = normalize(handoffMember.fullName) || payerName;
+      payerPhone = normalize(handoffMember.phone) || payerPhone || "app-member";
+      payerEmail = validateEmail(handoffMember.email) || payerEmail;
+    }
+    if ((wantsSaveCard || wantsUseSavedCard) && !handoffMember) {
+      return res.status(401).json({ error: "Return to the Churpay app to use or save a card securely." });
+    }
+    if ((wantsSaveCard || wantsUseSavedCard) && !payerEmail) {
+      return res.status(400).json({ error: "Add an email to your Churpay profile to use saved cards." });
     }
     const projectIdInput = normalize(req.body?.projectId);
     const projectSlugInput = normalize(req.body?.projectSlug).toLowerCase();
@@ -4909,6 +5170,26 @@ router.post("/give/payment-intents", async (req, res) => {
 
     const church = await resolvePublicGivingChurchByJoinCode(joinCode);
     if (!church) return res.status(404).json({ error: "Church not found" });
+
+    // A signed-in Churpay member remains the giver even when the recipient is
+    // another church. The recipient church never receives account credentials.
+    let linkedMember = handoffMember || null;
+    let memberMatchSource = linkedMember ? "handoff" : null;
+    if (!anonymous && !linkedMember) {
+      linkedMember = await resolveExistingChurchMemberByContact({
+        executor: db,
+        churchId: church.id,
+        payerEmail,
+        payerPhone,
+      });
+      if (linkedMember) {
+        memberMatchSource = "contact";
+        payerName = normalize(linkedMember.fullName) || payerName;
+        payerPhone = normalize(linkedMember.phone) || payerPhone;
+        payerEmail = validateEmail(linkedMember.email) || payerEmail;
+      }
+    }
+    const payerType = anonymous ? "anonymous" : linkedMember ? "member" : "visitor";
 
     await ensureRequiredChurchFunds(church.id);
 
@@ -4960,11 +5241,21 @@ router.post("/give/payment-intents", async (req, res) => {
     const mPaymentId = makeMpaymentId();
     const itemName = sanitizeItemName(`${church.name} - ${fund.name}`);
     const nameFirst = payerName.split(/\s+/).filter(Boolean)[0] || "Guest";
-    const checkoutProvider = await PaymentGatewayFactory.resolveProvider(church.id);
+    const checkoutGateway = await PaymentGatewayFactory.get(church.id);
+    const checkoutProvider = String(checkoutGateway?.provider || DEFAULT_PAYMENT_PROVIDER).trim().toLowerCase();
     const checkoutMethod = resolveCheckoutPaymentMethod({
       paymentMethod,
       provider: checkoutProvider,
+      forceCard: wantsSaveCard || wantsUseSavedCard,
     });
+    let savedMethod = null;
+    if (wantsUseSavedCard) {
+      if (checkoutProvider !== "paystack") {
+        return res.status(400).json({ error: "Saved cards are not available for this church’s payment provider." });
+      }
+      savedMethod = await resolveGivingHandoffPaymentMethod(handoffMember, savedPaymentMethodId);
+      if (!savedMethod) return res.status(404).json({ error: "Saved card was not found for this account." });
+    }
 
     const intent = await db.one(
       `insert into payment_intents (
@@ -4973,7 +5264,7 @@ router.post("/give/payment-intents", async (req, res) => {
         payer_name, payer_phone, payer_email, payer_type,
         channel, provider, provider_payment_id, m_payment_id, item_name,
         platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross, superadmin_cut_amount, superadmin_cut_pct,
-        source, provider_intent_ref, metadata,
+        source, save_card_requested, provider_intent_ref, metadata,
         created_at, updated_at
       ) values (
         $1,$2,$3,'ZAR','PENDING',
@@ -4981,9 +5272,9 @@ router.post("/give/payment-intents", async (req, res) => {
         $6,$7,$8,$20,
         $9,$19,null,$10,$11,
         $12,$13,$14,$15,$16,$17,
-        'PUBLIC_GIVE',$10,$18::jsonb,
+        'PUBLIC_GIVE',$21,$10,$18::jsonb,
         now(),now()
-      ) returning id`,
+      ) returning *`,
       [
         church.id,
         fund.id,
@@ -5014,10 +5305,17 @@ router.post("/give/payment-intents", async (req, res) => {
           paymentMethod: checkoutMethod.key || null,
           requestedPaymentMethod: checkoutMethod.requested || null,
           checkoutProvider,
-          handoffMemberId: handoffMember && handoffMember.churchId === church.id ? handoffMember.id : null,
+          saveCardRequested: wantsSaveCard,
+          useSavedCard: wantsUseSavedCard,
+          savedPaymentMethodId: savedMethod?.id || savedPaymentMethodId || null,
+          handoffMemberId: handoffMember?.id || null,
+          linkedMemberId: linkedMember?.id || null,
+          memberId: linkedMember?.id || null,
+          memberMatchSource,
         }),
         checkoutProvider,
-        anonymous ? "anonymous" : (handoffMember && handoffMember.churchId === church.id ? "member" : "visitor"),
+        payerType,
+        wantsSaveCard,
       ]
     );
 
@@ -5025,37 +5323,79 @@ router.post("/give/payment-intents", async (req, res) => {
 
     let checkoutResult = null;
     try {
-      checkoutResult = await createCheckoutWithGateway(church.id, {
-        amount: pricing.amountGross,
-        currency: "ZAR",
-        source: "PUBLIC_GIVE",
-        platformFeeAmount: pricing.platformFeeAmount,
-        channels: checkoutMethod.channels,
-        metadata: {
-          paymentIntentId: intent.id,
-          fundId: fund.id,
-          fundName: fund.name,
+      if (wantsUseSavedCard && checkoutProvider === "paystack") {
+        checkoutResult = await checkoutGateway.chargeAuthorization({
           churchId: church.id,
+          intent,
+          amount: pricing.amountGross,
+          currency: "ZAR",
+          source: "PUBLIC_GIVE",
+          platformFeeAmount: pricing.platformFeeAmount,
+          authorizationCode: savedMethod.authorizationCode,
+          payerEmail: savedMethod.authorizationEmail || payerEmail,
+          metadata: {
+            paymentIntentId: intent.id,
+            fundId: fund.id,
+            fundName: fund.name,
+            churchId: church.id,
+            churchName: church.name,
+            joinCode,
+            projectId: project?.id || undefined,
+            projectSlug: project?.slug || undefined,
+            projectTitle: project?.title || undefined,
+            memberId: linkedMember?.id || undefined,
+            useSavedCard: true,
+            savedPaymentMethodId: savedMethod.id || savedPaymentMethodId || undefined,
+          },
+          providerIntentRef: mPaymentId,
+          returnUrl: callbacks.returnUrl,
+          cancelUrl: callbacks.cancelUrl,
+        });
+        if (savedMethod?.id && savedMethod.id !== "legacy") {
+          await db.none(
+            "update member_payment_methods set last_used_at=now(), updated_at=now() where id=$1 and member_id=$2",
+            [savedMethod.id, handoffMember.id]
+          ).catch(() => null);
+        }
+        if (!checkoutResult?.checkoutUrl && checkoutResult?.event) {
+          await applyPaymentEvent(checkoutResult.event);
+        }
+      } else {
+        checkoutResult = await createCheckoutWithGateway(church.id, {
+          amount: pricing.amountGross,
+          currency: "ZAR",
+          source: "PUBLIC_GIVE",
+          platformFeeAmount: pricing.platformFeeAmount,
+          channels: wantsSaveCard ? ["card"] : checkoutMethod.channels,
+          metadata: {
+            paymentIntentId: intent.id,
+            fundId: fund.id,
+            fundName: fund.name,
+            churchId: church.id,
+            churchName: church.name,
+            joinCode,
+            projectId: project?.id || undefined,
+            projectSlug: project?.slug || undefined,
+            projectTitle: project?.title || undefined,
+            paymentMethod: checkoutMethod.key || undefined,
+            requestedPaymentMethod: checkoutMethod.requested || undefined,
+            memberId: linkedMember?.id || undefined,
+            saveCardRequested: wantsSaveCard,
+          },
+          providerIntentRef: mPaymentId,
+          itemName,
           churchName: church.name,
-          joinCode,
-          projectId: project?.id || undefined,
-          projectSlug: project?.slug || undefined,
-          projectTitle: project?.title || undefined,
-          paymentMethod: checkoutMethod.key || undefined,
-          requestedPaymentMethod: checkoutMethod.requested || undefined,
-        },
-        providerIntentRef: mPaymentId,
-        itemName,
-        churchName: church.name,
-        fundName: fund.name,
-        returnUrl: callbacks.returnUrl,
-        cancelUrl: callbacks.cancelUrl,
-        notifyUrl: callbacks.notifyUrl,
-        reference1: church.id,
-        reference2: fund.id,
-        payerName: anonymous ? "Anonymous" : nameFirst,
-        payerEmail: payerEmail || undefined,
-      });
+          fundName: fund.name,
+          returnUrl: callbacks.returnUrl,
+          cancelUrl: callbacks.cancelUrl,
+          notifyUrl: callbacks.notifyUrl,
+          reference1: church.id,
+          reference2: fund.id,
+          payerName: anonymous ? "Anonymous" : nameFirst,
+          payerEmail: payerEmail || undefined,
+          subscriptionType: wantsSaveCard ? 2 : undefined,
+        });
+      }
     } catch (err) {
       if (err?.code === "PAYFAST_NOT_CONNECTED" || err?.code === "PAYSTACK_NOT_CONNECTED") {
         return res.status(503).json({
@@ -5087,13 +5427,17 @@ router.post("/give/payment-intents", async (req, res) => {
         currency: "ZAR",
         church: { id: church.id, name: church.name, joinCode: church.joinCode },
         fund: { id: fund.id, code: fund.code, name: fund.name },
+        completed: wantsUseSavedCard && !checkoutUrl,
       },
       meta: {
+        // Do not expose whether typed contact details matched a member account.
         payerType: anonymous ? "anonymous" : "visitor",
         provider: checkoutResult.provider || DEFAULT_PAYMENT_PROVIDER,
         paymentMethod: checkoutMethod.key || null,
         mode: checkoutResult.mode || null,
         credentialSource: checkoutResult.credentialSource || "unknown",
+        memberLinked: Boolean(handoffMember),
+        usedSavedCard: wantsUseSavedCard,
       },
     });
   } catch (err) {
@@ -5108,15 +5452,278 @@ router.post("/give/payment-intents", async (req, res) => {
   }
 });
 
-// Visitor cash records (no processor): visitor records a cash gift for admin confirmation.
+router.post("/give/recurring-givings", async (req, res) => {
+  try {
+    const member = await loadGivingHandoffMember(req.body?.handoffToken);
+    if (!member) {
+      return res.status(401).json({ error: "Your secure giving session expired. Return to the Churpay app and try again." });
+    }
+    if (!member.email) {
+      return res.status(400).json({ error: "Add an email to your Churpay profile before setting up recurring giving." });
+    }
+
+    const joinCode = normalize(req.body?.joinCode).toUpperCase();
+    const fundId = normalize(req.body?.fundId);
+    const amount = parseAmount(req.body?.amount);
+    const frequency = parsePublicRecurringFrequency(req.body?.frequency);
+    const billingDate = parseIsoDate(req.body?.billingDate) || nextPublicRecurringDate();
+    const savedPaymentMethodId = normalize(req.body?.savedPaymentMethodId || req.body?.paymentMethodId);
+    const useSavedCard =
+      ["1", "true", "yes", "on"].includes(String(req.body?.useSavedCard || "").toLowerCase()) ||
+      req.body?.useSavedCard === true;
+
+    if (!joinCode) return res.status(400).json({ error: "joinCode is required" });
+    if (!fundId || !isUuid(fundId)) return res.status(400).json({ error: "Valid fundId is required" });
+    if (!amount) return res.status(400).json({ error: "Invalid amount" });
+    if (!frequency) return res.status(400).json({ error: "Choose weekly or monthly recurring giving." });
+
+    const church = await resolvePublicGivingChurchByJoinCode(joinCode);
+    if (!church) return res.status(404).json({ error: "Church not found" });
+    if (!(await ensureChurchAcceptsGiving(church.id, res))) return;
+
+    const platformFee = await resolveChurchPlatformFeeConfig(db, church.id);
+    if (!platformTierSupportsAdvancedFinance(platformFee?.tierCode)) {
+      return res.status(403).json({
+        error: "Recurring giving is available when the receiving church is on Growth or Church+.",
+        code: "ADVANCED_FINANCE_TIER_REQUIRED",
+      });
+    }
+
+    const fund = await db.oneOrNone(
+      `
+      select id, code, name, coalesce(active, true) as active
+      from funds
+      where id=$1 and church_id=$2
+      limit 1
+      `,
+      [fundId, church.id]
+    );
+    if (!fund || !fund.active) return res.status(404).json({ error: "Fund not found" });
+
+    const checkoutGateway = await PaymentGatewayFactory.get(church.id);
+    const checkoutProvider = String(checkoutGateway?.provider || DEFAULT_PAYMENT_PROVIDER).trim().toLowerCase();
+    if (checkoutProvider !== "paystack") {
+      return res.status(400).json({ error: "Recurring giving is not available for this church’s payment provider." });
+    }
+
+    let savedMethod = null;
+    if (useSavedCard) {
+      savedMethod = await resolveGivingHandoffPaymentMethod(member, savedPaymentMethodId);
+      if (!savedMethod) return res.status(404).json({ error: "Saved card was not found for this account." });
+    }
+
+    const pricing = await buildFeeBreakdown(amount, church.id);
+    const mPaymentId = makeMpaymentId();
+    const itemName = sanitizeItemName(`${church.name} - ${fund.name} (Recurring)`);
+    const created = await db.tx(async (t) => {
+      const recurring = await t.one(
+        `
+        insert into recurring_givings (
+          member_id, church_id, fund_id, provider, status,
+          frequency, cycles, cycles_completed, billing_date,
+          donation_amount, platform_fee_amount, gross_amount,
+          currency, setup_m_payment_id, notes, created_at, updated_at
+        ) values (
+          $1,$2,$3,$4,'PENDING_SETUP',
+          $5,0,0,$6,
+          $7,$8,$9,
+          'ZAR',$10,$11,now(),now()
+        ) returning
+          id, member_id as "memberId", church_id as "churchId", fund_id as "fundId",
+          provider, status, frequency, cycles, cycles_completed as "cyclesCompleted",
+          billing_date as "billingDate", donation_amount as "donationAmount",
+          platform_fee_amount as "platformFeeAmount", gross_amount as "grossAmount",
+          currency, setup_m_payment_id as "setupMPaymentId",
+          next_billing_date as "nextBillingDate", created_at as "createdAt"
+        `,
+        [
+          member.id,
+          church.id,
+          fund.id,
+          checkoutProvider,
+          frequency,
+          billingDate,
+          pricing.amount,
+          pricing.platformFeeAmount,
+          pricing.amountGross,
+          mPaymentId,
+          normalize(req.body?.notes).slice(0, 500) || null,
+        ]
+      );
+
+      const metadata = {
+        source: "RECURRING",
+        memberId: member.id,
+        homeChurchId: member.churchId,
+        churchId: church.id,
+        fundId: fund.id,
+        recurringGivingId: recurring.id,
+        billingDate,
+        useSavedCard,
+        savedPaymentMethodId: savedMethod?.id || savedPaymentMethodId || null,
+      };
+      const intent = await t.one(
+        `
+        insert into payment_intents (
+          church_id, fund_id, amount, currency, status,
+          member_name, member_phone, payer_name, payer_phone, payer_email, payer_type,
+          channel, provider, m_payment_id, item_name,
+          platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
+          superadmin_cut_amount, superadmin_cut_pct,
+          source, recurring_giving_id, recurring_cycle_no, service_date,
+          provider_intent_ref, metadata, save_card_requested, created_at, updated_at
+        ) values (
+          $1,$2,$3,'ZAR','PENDING',
+          $4,$5,$4,$5,$6,'member',
+          'ios_hosted',$7,$8,$9,
+          $10,$11,$12,$13,
+          $14,$15,
+          'RECURRING',$16,1,$17,
+          $8,$18::jsonb,true,now(),now()
+        ) returning *
+        `,
+        [
+          church.id,
+          fund.id,
+          pricing.amount,
+          member.fullName || "",
+          member.phone || "",
+          member.email,
+          checkoutProvider,
+          mPaymentId,
+          itemName,
+          pricing.platformFeeAmount,
+          pricing.platformFeePct,
+          pricing.platformFeeFixed,
+          pricing.amountGross,
+          pricing.superadminCutAmount,
+          pricing.superadminCutPct,
+          recurring.id,
+          billingDate,
+          JSON.stringify(metadata),
+        ]
+      );
+
+      await t.none(
+        "update recurring_givings set setup_payment_intent_id=$2, updated_at=now() where id=$1",
+        [recurring.id, intent.id]
+      );
+      return { recurring, intent };
+    });
+
+    const callbacks = getPaymentCallbackUrls(created.intent.id, mPaymentId, checkoutProvider);
+    let checkoutResult = null;
+    if (useSavedCard) {
+      checkoutResult = await checkoutGateway.chargeAuthorization({
+        churchId: church.id,
+        intent: created.intent,
+        amount: pricing.amountGross,
+        currency: "ZAR",
+        source: "RECURRING",
+        platformFeeAmount: pricing.platformFeeAmount,
+        authorizationCode: savedMethod.authorizationCode,
+        payerEmail: savedMethod.authorizationEmail || member.email,
+        metadata: {
+          paymentIntentId: created.intent.id,
+          recurringGivingId: created.recurring.id,
+          memberId: member.id,
+          fundId: fund.id,
+          churchId: church.id,
+          useSavedCard: true,
+          savedPaymentMethodId: savedMethod.id || savedPaymentMethodId || undefined,
+        },
+        providerIntentRef: mPaymentId,
+        returnUrl: callbacks.returnUrl,
+        cancelUrl: callbacks.cancelUrl,
+      });
+      if (savedMethod?.id && savedMethod.id !== "legacy") {
+        await db.none(
+          "update member_payment_methods set last_used_at=now(), updated_at=now() where id=$1 and member_id=$2",
+          [savedMethod.id, member.id]
+        ).catch(() => null);
+      }
+      if (!checkoutResult?.checkoutUrl && checkoutResult?.event) {
+        await applyPaymentEvent(checkoutResult.event);
+      }
+    } else {
+      checkoutResult = await createCheckoutWithGateway(church.id, {
+        amount: pricing.amountGross,
+        currency: "ZAR",
+        source: "RECURRING",
+        platformFeeAmount: pricing.platformFeeAmount,
+        channels: ["card"],
+        metadata: {
+          paymentIntentId: created.intent.id,
+          recurringGivingId: created.recurring.id,
+          memberId: member.id,
+          homeChurchId: member.churchId,
+          fundId: fund.id,
+          churchId: church.id,
+        },
+        providerIntentRef: mPaymentId,
+        itemName,
+        churchName: church.name,
+        fundName: fund.name,
+        returnUrl: callbacks.returnUrl,
+        cancelUrl: callbacks.cancelUrl,
+        notifyUrl: callbacks.notifyUrl,
+        reference1: church.id,
+        reference2: fund.id,
+        reference3: created.recurring.id,
+        payerName: member.fullName || undefined,
+        payerEmail: member.email,
+        subscriptionType: 1,
+        billingDate,
+        recurringAmount: pricing.amountGross,
+        frequency,
+        cycles: 0,
+      });
+    }
+
+    return res.status(201).json({
+      data: {
+        recurringGiving: created.recurring,
+        setupPaymentIntentId: created.intent.id,
+        mPaymentId,
+        checkoutUrl: checkoutResult?.checkoutUrl || null,
+        completed: useSavedCard && !checkoutResult?.checkoutUrl,
+        pricing: {
+          donationAmount: pricing.amount,
+          churpayFee: pricing.platformFeeAmount,
+          totalCharged: pricing.amountGross,
+        },
+        church: { id: church.id, name: church.name, joinCode: church.joinCode },
+        fund: { id: fund.id, code: fund.code, name: fund.name },
+      },
+      meta: {
+        provider: checkoutResult?.provider || checkoutProvider,
+        mode: checkoutResult?.mode || null,
+        memberLinked: true,
+        homeChurchId: member.churchId,
+        usedSavedCard: useSavedCard,
+      },
+    });
+  } catch (err) {
+    if (Number(err?.statusCode || 0) >= 400 && Number(err?.statusCode || 0) < 600) {
+      return res.status(Number(err.statusCode)).json({
+        error: err?.message || "Recurring giving could not be started.",
+        code: err?.code || "PUBLIC_RECURRING_GIVING_INVALID",
+      });
+    }
+    console.error("[public/give/recurring-givings]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to start recurring giving" });
+  }
+});
+
+// Public cash records (no processor): a giver records cash for admin confirmation.
 router.post("/give/cash-givings", async (req, res) => {
   try {
     const joinCode = normalize(req.body?.joinCode).toUpperCase();
     const fundCode = normalize(req.body?.fundCode).toLowerCase();
     const fundId = normalize(req.body?.fundId);
-    const payerName = normalize(req.body?.payerName);
-    const payerPhone = normalizePhone(req.body?.payerPhone);
-    const payerEmail = validateEmail(req.body?.payerEmail);
+    let payerName = normalize(req.body?.payerName);
+    let payerPhone = normalizePhone(req.body?.payerPhone);
+    let payerEmail = validateEmail(req.body?.payerEmail);
     const projectIdInput = normalize(req.body?.projectId);
     const projectSlugInput = normalize(req.body?.projectSlug).toLowerCase();
     const notes = normalize(req.body?.notes).slice(0, 500);
@@ -5138,6 +5745,19 @@ router.post("/give/cash-givings", async (req, res) => {
       [joinCode]
     );
     if (!church) return res.status(404).json({ error: "Church not found" });
+
+    const linkedMember = await resolveExistingChurchMemberByContact({
+      executor: db,
+      churchId: church.id,
+      payerEmail,
+      payerPhone,
+    });
+    if (linkedMember) {
+      payerName = normalize(linkedMember.fullName) || payerName;
+      payerPhone = normalizePhone(linkedMember.phone) || payerPhone;
+      payerEmail = validateEmail(linkedMember.email) || payerEmail;
+    }
+    const payerType = linkedMember ? "member" : "visitor";
 
     await ensureRequiredChurchFunds(church.id);
 
@@ -5202,7 +5822,7 @@ router.post("/give/cash-givings", async (req, res) => {
       ) values (
         $1,$2,$3,'ZAR','PREPARED',
         $4,$5,
-        $6,$7,$8,'visitor',
+        $6,$7,$8,$21,
         $9,'cash',null,$10,$11,
         $12,$13,$14,$15,$16,$17,
         'CASH',
@@ -5237,7 +5857,11 @@ router.post("/give/cash-givings", async (req, res) => {
           projectId: project?.id || null,
           projectSlug: project?.slug || null,
           projectTitle: project?.title || null,
+          linkedMemberId: linkedMember?.id || null,
+          memberId: linkedMember?.id || null,
+          memberMatchSource: linkedMember ? "contact" : null,
         }),
+        payerType,
       ]
     );
 
@@ -5251,7 +5875,7 @@ router.post("/give/cash-givings", async (req, res) => {
       ) values (
         $1,$2,$3,
         $4,$5,$6,$7,$8,$9,$10,
-        $11,$12,$13,'visitor',
+        $11,$12,$13,$17,
         $14,$15,'cash',null,$16,now()
       ) returning id, reference, created_at
       `,
@@ -5272,22 +5896,25 @@ router.post("/give/cash-givings", async (req, res) => {
         reference,
         channel,
         project?.id || null,
+        payerType,
       ]
     );
 
-    try {
-      await upsertChurchDonor({
-        churchId: church.id,
-        payerName,
-        payerEmail: payerEmail || null,
-        payerPhone,
-        amount: pricing.amount,
-        paymentIntentId: intent.id,
-        transactionId: txRow.id,
-        source: "CASH",
-      });
-    } catch (err) {
-      console.error("[public/give/cash-givings] donor upsert failed", err?.message || err);
+    if (!linkedMember) {
+      try {
+        await upsertChurchDonor({
+          churchId: church.id,
+          payerName,
+          payerEmail: payerEmail || null,
+          payerPhone,
+          amount: pricing.amount,
+          paymentIntentId: intent.id,
+          transactionId: txRow.id,
+          source: "CASH",
+        });
+      } catch (err) {
+        console.error("[public/give/cash-givings] donor upsert failed", err?.message || err);
+      }
     }
 
     // Best-effort: notify church staff to confirm the cash record.
@@ -5316,7 +5943,7 @@ router.post("/give/cash-givings", async (req, res) => {
             amount,
             status: "PREPARED",
             provider: "cash",
-            payerType: "visitor",
+            payerType,
             serviceDate,
             requiresAdminConfirmation: true,
           },
@@ -5348,6 +5975,7 @@ router.post("/give/cash-givings", async (req, res) => {
         createdAt: txRow.created_at,
       },
       meta: {
+        // Keep public responses neutral to avoid member-account enumeration.
         payerType: "visitor",
         provider: "cash",
         requiresAdminConfirmation: true,

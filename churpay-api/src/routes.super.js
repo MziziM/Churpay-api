@@ -4011,7 +4011,9 @@ router.post("/churches/:churchId/operations-subscription/trial", requireSuperOwn
       churchId,
       trialDays: DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
       actorType: "SUPER",
-      actorId: req.superAdmin?.email || null,
+      // Super tokens identify the actor by email and intentionally have no member UUID.
+      // The general super audit records that email; subscription actor_id must stay null.
+      actorId: null,
     });
     const subscription = normalizeChurchOperationsSubscriptionFromCanonical(result);
     return res.json({ ok: true, churchId, subscription });
@@ -4055,7 +4057,7 @@ router.post("/churches/:churchId/operations-subscription/discount", requireSuper
       cycleLimit: Number.isFinite(cycleLimit) && cycleLimit > 0 ? cycleLimit : months,
       note,
       actorType: "SUPER",
-      actorId: req.superAdmin?.email || null,
+      actorId: null,
     });
     const subscription = normalizeChurchOperationsSubscriptionFromCanonical(result);
     return res.json({ ok: true, churchId, subscription });
@@ -5462,6 +5464,11 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     const hasChurchBankAccounts = await hasTable("church_bank_accounts");
     const hasOnboardingLogo = await hasColumn("church_onboarding_requests", "church_logo_document").catch(() => false);
     const hasOnboardingLaunchFunds = await hasColumn("church_onboarding_requests", "launch_funds").catch(() => false);
+    const hasOnboardingServiceSchedule = await hasColumn(
+      "church_onboarding_requests",
+      "service_schedule"
+    ).catch(() => false);
+    const hasChurchAdminPortalSettings = await hasColumn("churches", "admin_portal_settings").catch(() => false);
     const hasChurchLogoUrl = await hasColumn("churches", "logo_url").catch(() => false);
     const hasChurchPlatformFeeTier = await hasColumn("churches", "platform_fee_tier").catch(() => false);
     const hasChurchMessagingTier = await hasColumn("churches", "messaging_tier").catch(() => false);
@@ -5546,6 +5553,11 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
             hasOnboardingLaunchFunds
               ? "r.launch_funds,"
               : `'["general","tithe"]'::jsonb as launch_funds,`
+          }
+          ${
+            hasOnboardingServiceSchedule
+              ? "r.service_schedule,"
+              : "'[]'::jsonb as service_schedule,"
           }
           ${
             hasOnboardingProfileDetails
@@ -5818,6 +5830,24 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
             normalizePhone(request.pastor_phone) || normalize(request.pastor_phone),
             normalizeEmail(request.pastor_email) || normalize(request.pastor_email),
           ]
+        );
+      }
+
+      if (hasChurchAdminPortalSettings && hasOnboardingServiceSchedule) {
+        await t.none(
+          `
+          update churches
+          set
+            admin_portal_settings = jsonb_set(
+              coalesce(admin_portal_settings, '{}'::jsonb),
+              '{serviceSchedule}',
+              coalesce($2::jsonb, '[]'::jsonb),
+              true
+            ),
+            updated_at = now()
+          where id = $1
+          `,
+          [churchId, JSON.stringify(request.service_schedule || [])]
         );
       }
 
@@ -6115,7 +6145,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           planCode: approvedPlanCode,
           trialDays: DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
           actorType: "SUPER",
-          actorId: req.superAdmin?.email || null,
+          actorId: null,
         });
       } catch (err) {
         if (err?.code === "SUBSCRIPTION_NOT_READY" || err?.code === "42P01" || err?.code === "42703") {

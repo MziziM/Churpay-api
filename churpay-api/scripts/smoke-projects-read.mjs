@@ -199,19 +199,15 @@ async function archiveCreatedProject() {
   if (!createdProjectId || createdProjectArchived) return;
   const projectId = createdProjectId;
   await runJsonCheck({
-    name: "cleanup archive temporary project",
-    path: `/api/super/projects/${encodeURIComponent(projectId)}`,
-    token: SUPER_TOKEN,
+    name: "church admin archive approved project",
+    path: `/api/admin/projects/${encodeURIComponent(projectId)}`,
+    token: ADMIN_TOKEN,
     method: "PATCH",
-    body: {
-      action: "ARCHIVE",
-      reviewComment: "Automated smoke cleanup",
-      reviewCriteria: { pictures: true, details: true, target: true, fund: true, publicFit: true },
-    },
+    body: { action: "ARCHIVE" },
     assert(json) {
-      assertReviewedProject(json.project, "project archive cleanup");
-      if (json.project.id !== projectId) throw new Error("project archive cleanup returned unexpected project");
-      if (json.project.status !== "ARCHIVED") throw new Error(`project archive cleanup status was ${json.project.status}`);
+      assertReviewedProject(json.project, "church admin project archive");
+      if (json.project.id !== projectId) throw new Error("church admin project archive returned unexpected project");
+      if (json.project.status !== "ARCHIVED") throw new Error(`church admin project archive status was ${json.project.status}`);
     },
   });
   createdProjectArchived = true;

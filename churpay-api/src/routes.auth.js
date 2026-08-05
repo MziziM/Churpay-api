@@ -32,6 +32,7 @@ import {
 } from "./login-two-factor.js";
 import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
 import { normalizeDeviceUsername } from "./device-credentials.js";
+import { normalizeChurchServiceSchedule } from "./church-service-schedule.js";
 
 const router = express.Router();
 const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
@@ -77,6 +78,7 @@ const CHURCH_PROFILE_SELECT_COLUMNS = `
   pastor_full_name,
   pastor_phone,
   pastor_email,
+  admin_portal_settings,
   coalesce(active, true) as active,
   created_at
 `;
@@ -264,6 +266,49 @@ function normalizePhone(phone) {
 
 function normalizeChurchProfileText(value, maxLen = 180) {
   return String(value == null ? "" : value).trim().slice(0, maxLen);
+}
+
+async function syncUpcomingAutoCreatedChurchServices(churchId, serviceSchedule) {
+  if (!churchId || !Array.isArray(serviceSchedule) || !serviceSchedule.length) return;
+  try {
+    await db.none(
+      `
+      with configured as (
+        select
+          left(item ->> 'serviceName', 120) as service_name,
+          (item ->> 'dayOfWeek')::int as day_of_week,
+          item ->> 'startTime' as start_time,
+          greatest(15, least(360, (item ->> 'durationMinutes')::int)) as duration_minutes,
+          coalesce(nullif(item ->> 'timezone', ''), 'Africa/Johannesburg') as timezone,
+          count(*) over (
+            partition by lower(item ->> 'serviceName'), (item ->> 'dayOfWeek')::int
+          ) as matching_name_day_count
+        from jsonb_array_elements($2::jsonb) item
+      )
+      update church_services s
+      set
+        starts_at = ((s.service_date::text || ' ' || configured.start_time)::timestamp at time zone configured.timezone),
+        ends_at = (
+          ((s.service_date::text || ' ' || configured.start_time)::timestamp
+            + (configured.duration_minutes * interval '1 minute')) at time zone configured.timezone
+        ),
+        notes = 'Auto-created from the church weekly service schedule',
+        updated_at = now()
+      from configured
+      where s.church_id = $1
+        and s.service_date >= (now() at time zone configured.timezone)::date
+        and extract(dow from s.service_date)::int = configured.day_of_week
+        and lower(s.service_name) = lower(configured.service_name)
+        and configured.matching_name_day_count = 1
+        and s.notes like 'Auto-created%'
+        and not exists (select 1 from church_checkins ci where ci.service_id = s.id)
+        and not exists (select 1 from church_apologies ap where ap.service_id = s.id)
+      `,
+      [churchId, JSON.stringify(serviceSchedule)]
+    );
+  } catch (err) {
+    console.warn("[church/service-schedule] upcoming service sync skipped", err?.message || err);
+  }
 }
 
 async function ensureRequiredChurchFunds(churchId) {
@@ -780,6 +825,9 @@ function toChurchProfile(row) {
     pastorFullName: row.pastor_full_name || row.pastorFullName || null,
     pastorPhone: row.pastor_phone || row.pastorPhone || null,
     pastorEmail: row.pastor_email || row.pastorEmail || null,
+    serviceSchedule: normalizeChurchServiceSchedule(
+      row.admin_portal_settings?.serviceSchedule || row.adminPortalSettings?.serviceSchedule || []
+    ),
     active: row.active !== false,
     createdAt: row.created_at || null,
   };
@@ -4018,6 +4066,12 @@ router.post("/church/me", requireAdmin, async (req, res) => {
     const logoUrl = typeof req.body?.logoUrl === "string" ? req.body.logoUrl.trim() : "";
     if (!name) return res.status(400).json({ error: "Church name is required" });
     if (!logoUrl) return res.status(400).json({ error: "Church logo is required" });
+    let serviceSchedule = [];
+    try {
+      serviceSchedule = normalizeChurchServiceSchedule(req.body?.serviceSchedule, { requireOne: true });
+    } catch (err) {
+      return res.status(400).json({ error: err?.message || "Add at least one weekly service time." });
+    }
 
     const member = await fetchMember(req.user.id);
     if (member?.church_id) {
@@ -4036,11 +4090,18 @@ router.post("/church/me", requireAdmin, async (req, res) => {
       desiredJoinCode: requestedJoinCode,
       churchName: name,
     });
-    const columns = ["name", "join_code", "logo_url", ...CHURCH_PROFILE_DETAIL_FIELDS.map((field) => field.column)];
+    const columns = [
+      "name",
+      "join_code",
+      "logo_url",
+      "admin_portal_settings",
+      ...CHURCH_PROFILE_DETAIL_FIELDS.map((field) => field.column),
+    ];
     const params = [
       name,
       joinCode,
       logoUrl || null,
+      JSON.stringify({ serviceSchedule }),
       ...CHURCH_PROFILE_DETAIL_FIELDS.map((field) => normalizeChurchProfileText(req.body?.[field.key], field.maxLen) || null),
     ];
     const values = params.map((_, index) => `$${index + 1}`).join(", ");
@@ -4079,6 +4140,7 @@ router.patch("/church/me", requireAdmin, async (req, res) => {
 
     const updates = [];
     const params = [];
+    let savedServiceSchedule = null;
     let idx = 1;
 
     if (typeof req.body?.name === "string") {
@@ -4108,6 +4170,20 @@ router.patch("/church/me", requireAdmin, async (req, res) => {
       params.push(normalizeChurchProfileText(req.body[field.key], field.maxLen));
     }
 
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, "serviceSchedule")) {
+      let serviceSchedule = [];
+      try {
+        serviceSchedule = normalizeChurchServiceSchedule(req.body.serviceSchedule, { requireOne: true });
+      } catch (err) {
+        return res.status(400).json({ error: err?.message || "Add at least one weekly service time." });
+      }
+      updates.push(
+        `admin_portal_settings = jsonb_set(coalesce(admin_portal_settings, '{}'::jsonb), '{serviceSchedule}', $${idx++}::jsonb, true)`
+      );
+      params.push(JSON.stringify(serviceSchedule));
+      savedServiceSchedule = serviceSchedule;
+    }
+
     if (!updates.length) {
       return res.status(400).json({ error: "No updates supplied" });
     }
@@ -4120,6 +4196,9 @@ router.patch("/church/me", requireAdmin, async (req, res) => {
        returning ${CHURCH_PROFILE_SELECT_COLUMNS}`,
       params
     );
+    if (savedServiceSchedule) {
+      await syncUpcomingAutoCreatedChurchServices(member.church_id, savedServiceSchedule);
+    }
 
     return res.json(toOrganizationPayload(church));
   } catch (err) {

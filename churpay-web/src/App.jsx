@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { normalizePlatformStats } from "./platformStats.js";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "https://api.churpay.com";
 const ADMIN_PORTAL_URL = "https://api.churpay.com/admin/";
@@ -152,6 +153,26 @@ const ONBOARDING_LAUNCH_FUNDS = Object.freeze([
   { code: "missions", label: "Missions" },
   { code: "welfare", label: "Welfare" },
 ]);
+const CHURCH_SERVICE_DAYS = Object.freeze([
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+]);
+const DEFAULT_CHURCH_SERVICE_SCHEDULE = Object.freeze([
+  {
+    serviceName: "Sunday Main Service",
+    dayOfWeek: 0,
+    startTime: "09:00",
+    durationMinutes: 120,
+    timezone: "Africa/Johannesburg",
+    active: true,
+    autoCreate: true,
+  },
+]);
 function normalizeOnboardingPlanCode(value) {
   return ONBOARDING_GROWTH_PLAN_OPTIONS.some((plan) => plan.code === value) ? value : "GROWTH_MONTHLY";
 }
@@ -165,6 +186,7 @@ const LANDING_NAV_SECTIONS = {
   giving: [
     { id: "products", label: "Products" },
     { to: "/projects", page: "projects", label: "Projects" },
+    { to: "/shop", page: "shop", label: "Fundraising shop" },
     { to: "/events", page: "events", label: "Events" },
     { id: "pricing", label: "Pricing" },
     { id: "security", label: "Security" },
@@ -172,6 +194,7 @@ const LANDING_NAV_SECTIONS = {
   growth: [
     { id: "products", label: "Products" },
     { to: "/projects", page: "projects", label: "Projects" },
+    { to: "/shop", page: "shop", label: "Fundraising shop" },
     { to: "/events", page: "events", label: "Events" },
     { id: "pricing", label: "Pricing" },
     { id: "security", label: "Security" },
@@ -181,7 +204,7 @@ const HEADER_SCROLL_OFFSET = 84;
 
 function isLandingRoutePath(pathname) {
   const path = String(pathname || "").trim();
-  return path === "/" || path === "/growth" || path === "/pricing" || path === "/security" || path === "/projects" || path === "/events";
+  return path === "/" || path === "/growth" || path === "/pricing" || path === "/security" || path === "/projects" || path === "/shop" || path === "/events";
 }
 
 function getShellProductForPath(pathname) {
@@ -192,6 +215,7 @@ function getShellProductForPath(pathname) {
     path.startsWith("/app/") ||
     path === "/members" ||
     path === "/projects" ||
+    path === "/shop" ||
     path === "/events" ||
     path === "/about" ||
     path.startsWith("/g/") ||
@@ -218,9 +242,11 @@ function isLandingNavActive(section, activeSection, pathname) {
 
 function getPageTitleForPath(pathname) {
   const path = String(pathname || "").trim();
-  if (path === "/" || path === "/app" || path.startsWith("/app/")) return "Churpay | Giving App";
+  if (path === "/") return "Churpay | Tomorrow's Bank";
+  if (path === "/app" || path.startsWith("/app/")) return "Churpay | Giving App";
   if (path === "/growth" || path === "/pricing" || path === "/security") return "Churpay | Church Operating System";
   if (path === "/projects") return "Churpay | Projects";
+  if (path === "/shop") return "Churpay | Fundraising shop";
   if (path === "/events") return "Churpay | Events";
   if (path === "/about") return "Churpay | About";
   if (path === "/contact") return "Churpay | Contact";
@@ -241,6 +267,7 @@ function getPageTitleForPath(pathname) {
 function getMarketingHeaderTitle(pathname) {
   const path = String(pathname || "").trim();
   if (path === "/projects") return "Projects";
+  if (path === "/shop") return "Fundraising shop";
   if (path === "/events") return "Events";
   if (path === "/book-demo") return "Book a demo";
   if (path === "/jobs" || path.startsWith("/jobs/")) return "Church Jobs";
@@ -265,8 +292,10 @@ function getPageDescriptionForPath(pathname) {
     return "Onboard your church to Churpay with church details, admin email verification, bank proof review, launch funds, and Growth plan selection.";
   }
   if (path === "/pricing") return "Churpay pricing for church giving and Growth operations, including monthly and annual plan options.";
+  if (path === "/") return "Churpay is building Africa's Christian financial home—starting with giving, payments, records, and church operations.";
   if (path === "/security") return "Churpay security, access control, payment review, and operational safeguards for churches.";
   if (path === "/projects") return "Browse approved Churpay Projects and support verified church projects with your details or anonymously.";
+  if (path === "/shop") return "Shop products sold by verified Churpay churches and help fund their approved projects.";
   if (path === "/events") return "Browse upcoming church events, view posters, and register or buy tickets securely through Churpay.";
   if (path === "/jobs" || path.startsWith("/jobs/")) return "Browse church jobs posted by verified churches using Churpay.";
   if (path === "/careers") return "Explore open roles at Churpay.";
@@ -1606,7 +1635,7 @@ const VESSEL_FAQS = [
   },
   {
     question: "Do members use the website?",
-    answer: "No. Members use the native iOS and Android apps. The web experience is for church teams inside the admin portal.",
+    answer: "Members can give from a secure church link in their browser without installing the app or creating an account. The iOS and Android apps add saved history, recurring giving, receipts, and the wider member experience. Church teams use the web admin portal.",
   },
   {
     question: "How does payment security work?",
@@ -1620,19 +1649,6 @@ const VESSEL_FAQS = [
     question: "Is ChurPay built for South African churches?",
     answer: "Yes. ChurPay supports Rand-based giving, Paystack processing, and local church workflows from giving through operations.",
   },
-];
-
-const PLATFORM_STATS_FLOORS = {
-  givingProcessed: 100000,
-  membersManaged: 100,
-  avgWeeklyAttendance: 100,
-};
-
-const PLATFORM_LIVE_STATS = [
-  { key: "givingProcessed", value: "R 100k+", amount: PLATFORM_STATS_FLOORS.givingProcessed, format: "zarCompact", label: "Giving processed" },
-  { key: "membersManaged", value: "100+", amount: PLATFORM_STATS_FLOORS.membersManaged, format: "compactPlus", label: "People managed" },
-  { key: "avgWeeklyAttendance", value: "100+", amount: PLATFORM_STATS_FLOORS.avgWeeklyAttendance, format: "compactPlus", label: "Avg. weekly attendance" },
-  { key: "southAfricanBuilt", value: "100%", amount: 100, format: "percent", label: "South African built" },
 ];
 
 const PLATFORM_TRUST_STATS = [
@@ -1662,31 +1678,6 @@ function formatAnimatedStatValue(value, format, fallback) {
   const formatted = formatCompactStatNumber(value);
   if (format === "compactPlus" && formatted !== "0" && !formatted.endsWith("+")) return `${formatted}+`;
   return formatted;
-}
-
-function normalizePlatformStats(stats) {
-  if (!Array.isArray(stats)) return null;
-  const byKey = new Map(stats.map((item) => [String(item?.key || ""), item]));
-  const normalized = PLATFORM_LIVE_STATS.map((fallback) => {
-    const item = byKey.get(fallback.key);
-    const value = String(item?.value || "").trim();
-    const label = String(item?.label || "").trim();
-    const liveAmount = Number(item?.amount);
-    const floor = PLATFORM_STATS_FLOORS[fallback.key];
-    const amount = fallback.key === "southAfricanBuilt"
-      ? 100
-      : Number.isFinite(liveAmount)
-        ? Math.max(liveAmount, floor || 0)
-        : fallback.amount;
-    return {
-      key: fallback.key,
-      value: value || fallback.value,
-      amount: Number.isFinite(amount) ? amount : fallback.amount,
-      format: String(fallback.format || item?.format || "compact"),
-      label: label || fallback.label,
-    };
-  });
-  return normalized;
 }
 
 function AnimatedPlatformStatValue({ stat, active }) {
@@ -1751,6 +1742,7 @@ function buildProjectGivePath(project, options = false) {
   if (fundCode) params.set("fund", fundCode);
   if (project?.slug) params.set("project", String(project.slug));
   if (settings.story) params.set("story", "1");
+  if (settings.itemId) params.set("item", String(settings.itemId));
   if (settings.anonymous) params.set("anonymous", "1");
   if (settings.amount) params.set("amount", String(settings.amount));
   if (settings.frequency && settings.frequency !== "once") params.set("frequency", settings.frequency);
@@ -1777,6 +1769,25 @@ function getProjectGallery(project) {
     .map((url) => String(url || "").trim())
     .filter(Boolean)
     .filter((url, index, list) => list.indexOf(url) === index);
+}
+
+function getShopItemPhotos(item) {
+  const photos = Array.isArray(item?.photoUrls) ? item.photoUrls : [];
+  return [...photos, item?.photoUrl]
+    .map((url) => String(url || "").trim())
+    .filter(Boolean)
+    .filter((url, index, list) => list.indexOf(url) === index)
+    .slice(0, 3);
+}
+
+function getShopItemStockSummary(item) {
+  const variants = Array.isArray(item?.variants) ? item.variants : [];
+  return variants.map((variant) => {
+    const label = String(variant?.label || variant?.key || "Option");
+    if (variant?.stock === null || typeof variant?.stock === "undefined") return label;
+    const stock = Math.max(0, Number(variant.stock) || 0);
+    return stock > 0 ? `${label} (${stock} left)` : `${label} (sold out)`;
+  }).join(" · ");
 }
 
 function getProjectProgress(project) {
@@ -2488,6 +2499,153 @@ function ProjectsPage() {
   );
 }
 
+function FundraisingShopPage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [requestId, setRequestId] = useState(0);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    fetch(`${API_BASE}/api/public/fundraising-shop/items?limit=60`, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("shop"))))
+      .then((payload) => {
+        if (cancelled) return;
+        const rows = Array.isArray(payload?.items) ? payload.items : [];
+        setItems(rows.filter((item) => item?.id && item?.name && item?.joinCode));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setItems([]);
+          setError("We could not load the fundraising shop right now.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [requestId]);
+
+  const filteredItems = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return items;
+    return items.filter((item) => [item?.name, item?.description, item?.churchName]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(query));
+  }, [items, search]);
+
+  const openItem = (item) => {
+    const joinCode = encodeURIComponent(String(item?.joinCode || "").trim());
+    const itemId = encodeURIComponent(String(item?.id || "").trim());
+    window.location.href = `/g/${joinCode}?shop=1&item=${itemId}&v=20260717shop4`;
+  };
+
+  return (
+    <div className="vm-page pj-page fs-page">
+      <MarketingNav
+        pageBasePath="/"
+        activeSection="shop"
+        mobileMenuOpen={mobileMenuOpen}
+        setMobileMenuOpen={setMobileMenuOpen}
+      />
+      <main>
+        <section className="pj-wrap fs-head">
+          <div className="fs-head-copy">
+            <p className="pj-eyebrow">Fundraising shop · Verified churches</p>
+            <h1>Buy something.<br /><span>Build something.</span></h1>
+            <p className="pj-lead">Buy directly from church fundraising shops. The product price you see already includes Churpay processing fees.</p>
+          </div>
+          <div className="fs-head-note">
+            <strong>{items.length || "—"}</strong>
+            <span>products sold by verified churches</span>
+            <small>Secure checkout powered by Churpay</small>
+          </div>
+        </section>
+
+        <div className="fs-switch-wrap">
+          <nav className="pj-wrap fs-switch" aria-label="Projects and fundraising shop">
+            <Link to="/projects">Projects</Link>
+            <Link to="/shop" className="active" aria-current="page">Fundraising shop</Link>
+          </nav>
+        </div>
+
+        <section className="fs-catalogue">
+          <div className="pj-wrap">
+            <div className="fs-toolbar">
+              <div>
+                <p className="pj-eyebrow">Available now</p>
+                <h2>Shop by impact</h2>
+              </div>
+              {items.length ? (
+                <label className="fs-search">
+                  <span className="sr-only">Search the fundraising shop</span>
+                  <svg width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                  <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Product or church" />
+                  {search ? <button type="button" onClick={() => setSearch("")} aria-label="Clear shop search">×</button> : null}
+                </label>
+              ) : null}
+            </div>
+
+            {loading ? <p className="vm-projects-state">Loading products...</p> : null}
+            {!loading && error ? (
+              <div className="pj-error-card" role="status">
+                <span className="pj-error-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 9v4" /><path d="M12 17h.01" /><circle cx="12" cy="12" r="9" /></svg>
+                </span>
+                <p>{error}</p>
+                <button type="button" className="btn btn-primary" onClick={() => setRequestId((current) => current + 1)}>Try again</button>
+              </div>
+            ) : null}
+            {!loading && !error && !items.length ? <p className="vm-projects-state">No fundraising products are live yet.</p> : null}
+            {!loading && !error && items.length && !filteredItems.length ? <p className="vm-projects-state">No products match your search.</p> : null}
+
+            {filteredItems.length ? (
+              <div className="fs-grid">
+                {filteredItems.map((item, index) => {
+                  const photos = getShopItemPhotos(item);
+                  const stock = getShopItemStockSummary(item);
+                  return (
+                    <article className="fs-product" key={item.id}>
+                      <button type="button" className="fs-product-open" onClick={() => openItem(item)} aria-label={`View and buy ${item.name}`}>
+                        <span className="fs-product-media">
+                          {photos[0] ? <img src={photos[0]} alt={item.name} loading="lazy" /> : <span className={`fs-product-fallback slide-bg-${(index % 3) + 1}`}>{item.name}</span>}
+                          {photos.length > 1 ? <small>{photos.length} photos</small> : null}
+                        </span>
+                        <span className="fs-product-copy">
+                          <span className="fs-product-project">Fundraising product</span>
+                          <strong>{item.name}</strong>
+                          <span className="fs-product-church">{item.churchName || "Churpay church"}</span>
+                          {item.description ? <span className="fs-product-description">{item.description}</span> : null}
+                          {stock ? <span className="fs-product-stock">{stock}</span> : <span className="fs-product-stock">One size</span>}
+                          <span className="fs-product-foot">
+                            <b>{formatProjectMoney(item.customerPrice ?? item.price)}</b>
+                            <i>View &amp; buy <span aria-hidden="true">→</span></i>
+                          </span>
+                        </span>
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
 function EventPosterGrid({ events = [], onShare }) {
   return (
     <div className="events-grid">
@@ -2771,7 +2929,7 @@ function EventsPage() {
 function VesselMarketingPage({ initialSection = "" }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [platformStats, setPlatformStats] = useState(PLATFORM_LIVE_STATS);
+  const [platformStats, setPlatformStats] = useState([]);
   const [featuredChurchLogos, setFeaturedChurchLogos] = useState([]);
   const [statsInView, setStatsInView] = useState(false);
   const statsSectionRef = useRef(null);
@@ -2800,10 +2958,10 @@ function VesselMarketingPage({ initialSection = "" }) {
         .then((payload) => {
           if (cancelled) return;
           const nextStats = normalizePlatformStats(payload?.stats);
-          setPlatformStats(nextStats || PLATFORM_LIVE_STATS);
+          setPlatformStats(nextStats);
         })
         .catch(() => {
-          if (!cancelled) setPlatformStats(PLATFORM_LIVE_STATS);
+          if (!cancelled) setPlatformStats([]);
         });
     };
     loadStats();
@@ -2844,7 +3002,7 @@ function VesselMarketingPage({ initialSection = "" }) {
             logoUrl: String(church?.logoUrl || "").trim(),
           }))
           .filter((church) => church.id && church.logoUrl);
-        setFeaturedChurchLogos(logos.length >= 3 ? logos : []);
+        setFeaturedChurchLogos(logos);
       })
       .catch(() => {
         if (!cancelled) setFeaturedChurchLogos([]);
@@ -2857,7 +3015,8 @@ function VesselMarketingPage({ initialSection = "" }) {
   const activeMarketingSection = String(location.hash || "").replace(/^#/, "").trim()
     || String(initialSection || "").trim()
     || (location.pathname === "/pricing" ? "pricing" : location.pathname === "/security" ? "security" : "products");
-  const showChurchLogoStrip = featuredChurchLogos.length >= 3;
+  const showChurchLogoStrip = featuredChurchLogos.length > 0;
+  const showBankVision = location.pathname === "/";
 
   return (
     <div className="vm-page">
@@ -2868,61 +3027,129 @@ function VesselMarketingPage({ initialSection = "" }) {
         setMobileMenuOpen={setMobileMenuOpen}
       />
 
-      <section className="vm-hero">
-        <div className="vm-container">
-          <div className="vm-hero-grid">
-            <div className="vm-hero-copy">
-              <span className="vm-hero-kicker">Church giving, made simple</span>
-              <h1>Give fast. Run church smarter.</h1>
-              <p className="vm-hero-lead">ChurPay gives members a clean app for tithes, offerings, and receipts. ChurPay Growth gives leaders one workspace for finance, people, services, and care.</p>
-              <StoreBadgeLinks className="vm-hero-store" />
-              <div className="vm-hero-actions">
-                <Link to="/onboarding" className="btn btn-ghost">Start 30-Day Trial</Link>
-                <a href={ADMIN_PORTAL_URL} className="btn btn-ghost">Open ChurPay</a>
+      {showBankVision ? (
+        <section className="vm-hero vm-bank-hero" id="top">
+          <div className="vm-bank-hero-media" aria-hidden="true">
+            <picture>
+              <source srcSet="/assets/marketing/churpay-hero-member.webp?v=20260529webp1" type="image/webp" />
+              <img src="/assets/marketing/churpay-hero-member.jpg?v=20260509web1" alt="" />
+            </picture>
+          </div>
+          <div className="vm-bank-hero-orbits" aria-hidden="true"></div>
+          <div className="vm-container">
+            <div className="vm-bank-hero-copy">
+              <span className="vm-hero-kicker">Churpay · The vision</span>
+              <h1>Tomorrow&apos;s <span>bank.</span></h1>
+              <p className="vm-bank-hero-lead">Building Africa&apos;s Christian financial home—starting with churches.</p>
+              <p className="vm-bank-hero-detail">Today, Churpay simplifies giving, payments, records and church operations. Every church that joins helps lay the foundation for something bigger.</p>
+              <div className="vm-bank-hero-actions">
+                <Link to="/onboarding" className="btn btn-primary">Join the vision</Link>
+                <a href="#vision" className="vm-bank-text-link">See what we&apos;re building <span aria-hidden="true">→</span></a>
               </div>
-              <div className="vm-hero-trust">
-                <span>Secure checkout</span>
-                <span>Android live now</span>
-                <span>iPhone live now</span>
-                <span>Church records</span>
-                <span>Growth workspace</span>
-              </div>
+              <StoreBadgeLinks className="vm-bank-hero-store" />
             </div>
-            <div className="vm-hero-visual vm-hero-visual--photo" aria-label="A member using ChurPay on a phone">
-              <picture>
-                <source srcSet="/assets/marketing/churpay-hero-member.webp?v=20260529webp1" type="image/webp" />
-                <img
-                  src="/assets/marketing/churpay-hero-member.jpg?v=20260509web1"
-                  alt="A smiling member using ChurPay on a phone"
-                  className="vm-hero-person"
-                />
-              </picture>
-              <div className="vm-hero-payment-card vm-card-received">
-                <span>Giving received</span>
-                <strong>R 2,400</strong>
-                <em>General Tithe · Today</em>
+          </div>
+          <p className="vm-bank-hero-disclosure">Long-term vision. Future regulated financial services would be subject to applicable licences and partnerships.</p>
+        </section>
+      ) : (
+        <section className="vm-hero">
+          <div className="vm-container">
+            <div className="vm-hero-grid">
+              <div className="vm-hero-copy">
+                <span className="vm-hero-kicker">Church giving, made simple</span>
+                <h1>Give fast. Run church smarter.</h1>
+                <p className="vm-hero-lead">ChurPay gives members a clean app for tithes, offerings, and receipts. ChurPay Growth gives leaders one workspace for finance, people, services, and care.</p>
+                <StoreBadgeLinks className="vm-hero-store" />
+                <div className="vm-hero-actions">
+                  <Link to="/onboarding" className="btn btn-ghost">Start 30-Day Trial</Link>
+                  <a href={ADMIN_PORTAL_URL} className="btn btn-ghost">Open ChurPay</a>
+                </div>
+                <div className="vm-hero-trust">
+                  <span>Secure checkout</span>
+                  <span>Android live now</span>
+                  <span>iPhone live now</span>
+                  <span>Church records</span>
+                  <span>Growth workspace</span>
+                </div>
               </div>
-              <div className="vm-hero-payment-card vm-card-users">
-                <strong>175</strong>
-                <span>Checked in this Sunday</span>
-              </div>
-              <div className="vm-hero-voucher">
-                <strong>30 days</strong>
-                <span>free Growth trial</span>
+              <div className="vm-hero-visual vm-hero-visual--photo" aria-label="A member using ChurPay on a phone">
+                <picture>
+                  <source srcSet="/assets/marketing/churpay-hero-member.webp?v=20260529webp1" type="image/webp" />
+                  <img
+                    src="/assets/marketing/churpay-hero-member.jpg?v=20260509web1"
+                    alt="A smiling member using ChurPay on a phone"
+                    className="vm-hero-person"
+                  />
+                </picture>
+                <div className="vm-hero-payment-card vm-card-received">
+                  <span>Giving received</span>
+                  <strong>R 2,400</strong>
+                  <em>General Tithe · Today</em>
+                </div>
+                <div className="vm-hero-payment-card vm-card-users">
+                  <strong>175</strong>
+                  <span>Checked in this Sunday</span>
+                </div>
+                <div className="vm-hero-voucher">
+                  <strong>30 days</strong>
+                  <span>free Growth trial</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
+
+      {showBankVision ? (
+        <section className="vm-bank-vision" id="vision">
+          <div className="vm-container">
+            <div className="vm-bank-vision-story">
+              <div className="vm-bank-vision-copy">
+                <div className="vm-bank-vision-head">
+                  <span className="vm-bank-vision-label">Why this matters</span>
+                  <h2>The Church already banks. It rarely gets banking built for it.</h2>
+                </div>
+                <p className="vm-bank-vision-intro">Churches entrust financial institutions with their deposits every month, yet many still struggle to access assistance. We believe stewardship, consistency and community impact should count.</p>
+              </div>
+              <figure className="vm-bank-vision-figure">
+                <img
+                  src="/assets/marketing/churpay-vision-stewardship.png?v=20260721vision1"
+                  alt="A pastor and church treasurer reviewing financial records and plans for a community project"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </figure>
+            </div>
+            <div className="vm-bank-vision-steps" aria-label="The Churpay vision journey">
+              <article>
+                <span>01 · Today</span>
+                <h3>Build the financial foundation</h3>
+                <p>Giving, payments, records and church operations in one trusted platform.</p>
+              </article>
+              <article>
+                <span>02 · Next</span>
+                <h3>Make churches finance-ready</h3>
+                <p>Better records, clearer visibility and stronger financial readiness.</p>
+              </article>
+              <article>
+                <span>03 · Tomorrow</span>
+                <h3>Serve the whole Christian community</h3>
+                <p>A trusted financial ecosystem built responsibly around churches and their people.</p>
+              </article>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {showChurchLogoStrip ? (
-        <section className="vm-church-logo-strip" aria-label="Churches using Churpay">
+        <section className="vm-church-logo-strip" aria-label="Churches use Churpay">
           <div className="vm-container">
-            <p>Churches using Churpay</p>
+            <p>Churches use Churpay</p>
             <div className="vm-church-logo-row">
               {featuredChurchLogos.map((church) => (
                 <div key={church.id} className="vm-church-logo-item" title={church.name || "Churpay church"}>
                   <img src={church.logoUrl} alt={church.name || "Churpay church"} loading="lazy" />
+                  <span>{church.name || "Churpay church"}</span>
                 </div>
               ))}
             </div>
@@ -3036,18 +3263,20 @@ function VesselMarketingPage({ initialSection = "" }) {
         </div>
       </section>
 
-      <section className="vm-stats-section" ref={statsSectionRef}>
-        <div className="vm-container">
-          <div className="vm-stats-grid">
-            {platformStats.map((item) => (
-              <div key={item.key} className="vm-stat-item">
-                <AnimatedPlatformStatValue stat={item} active={statsInView} />
-                <span className="vm-stat-label">{item.label}</span>
-              </div>
-            ))}
+      {platformStats.length ? (
+        <section className="vm-stats-section" ref={statsSectionRef}>
+          <div className="vm-container">
+            <div className="vm-stats-grid">
+              {platformStats.map((item) => (
+                <div key={item.key} className="vm-stat-item">
+                  <AnimatedPlatformStatValue stat={item} active={statsInView} />
+                  <span className="vm-stat-label">{item.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       <section className="vm-section" id="giving-features">
         <div className="vm-container">
@@ -3517,6 +3746,9 @@ function ChurchOnboardingPage() {
   const [pastorFullName, setPastorFullName] = useState("");
   const [pastorPhone, setPastorPhone] = useState("");
   const [pastorEmail, setPastorEmail] = useState("");
+  const [serviceSchedule, setServiceSchedule] = useState(() =>
+    DEFAULT_CHURCH_SERVICE_SCHEDULE.map((row) => ({ ...row }))
+  );
   const [requestedJoinCode, setRequestedJoinCode] = useState("");
   const [joinCodeLoading, setJoinCodeLoading] = useState(false);
   const [joinCodeError, setJoinCodeError] = useState("");
@@ -3660,6 +3892,7 @@ function ChurchOnboardingPage() {
     apply(d.pastorFullName, setPastorFullName);
     apply(d.pastorPhone, setPastorPhone);
     apply(d.pastorEmail, setPastorEmail);
+    apply(Array.isArray(d.serviceSchedule) && d.serviceSchedule.length ? d.serviceSchedule : undefined, setServiceSchedule);
     apply(d.adminFullName, setAdminFullName);
     apply(d.adminPhone, setAdminPhone);
     apply(d.adminEmail, setAdminEmail);
@@ -3694,6 +3927,15 @@ function ChurchOnboardingPage() {
     const normalizedPastorFullName = pastorFullName.trim();
     const normalizedPastorPhone = pastorPhone.trim();
     const normalizedPastorEmail = pastorEmail.trim().toLowerCase();
+    const normalizedServiceSchedule = serviceSchedule.map((row) => ({
+      serviceName: String(row?.serviceName || "").trim(),
+      dayOfWeek: Number(row?.dayOfWeek),
+      startTime: String(row?.startTime || "").trim(),
+      durationMinutes: Number(row?.durationMinutes || 120),
+      timezone: "Africa/Johannesburg",
+      active: true,
+      autoCreate: true,
+    }));
     const normalizedJoinCode = requestedJoinCode.trim();
     const normalizedAdminFullName = adminFullName.trim();
     const normalizedAdminPhone = adminPhone.trim();
@@ -3742,6 +3984,20 @@ function ChurchOnboardingPage() {
       !normalizedPastorEmail
     ) {
       setStatus({ type: "error", message: "Complete the church address, church contact, and pastor details.", requestId: "" });
+      return;
+    }
+    if (
+      !normalizedServiceSchedule.length ||
+      normalizedServiceSchedule.some(
+        (row) =>
+          !row.serviceName ||
+          !Number.isInteger(row.dayOfWeek) ||
+          row.dayOfWeek < 0 ||
+          row.dayOfWeek > 6 ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.startTime)
+      )
+    ) {
+      setStatus({ type: "error", message: "Add a valid name, day, and time for every weekly service.", requestId: "" });
       return;
     }
     if (!normalizedJoinCode) {
@@ -3882,6 +4138,7 @@ function ChurchOnboardingPage() {
         pastorFullName: normalizedPastorFullName,
         pastorPhone: normalizedPastorPhone,
         pastorEmail: normalizedPastorEmail,
+        serviceSchedule: normalizedServiceSchedule,
         requestedJoinCode: normalizedJoinCode,
         adminFullName: normalizedAdminFullName,
         adminPhone: normalizedAdminPhone,
@@ -4218,6 +4475,31 @@ function ChurchOnboardingPage() {
     });
   }
 
+  function updateServiceScheduleRow(index, patch) {
+    setServiceSchedule((current) =>
+      current.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row))
+    );
+  }
+
+  function addServiceScheduleRow() {
+    setServiceSchedule((current) => [
+      ...current,
+      {
+        serviceName: "Weekly service",
+        dayOfWeek: 0,
+        startTime: "11:00",
+        durationMinutes: 120,
+        timezone: "Africa/Johannesburg",
+        active: true,
+        autoCreate: true,
+      },
+    ]);
+  }
+
+  function removeServiceScheduleRow(index) {
+    setServiceSchedule((current) => current.filter((_, rowIndex) => rowIndex !== index));
+  }
+
   const ONBOARDING_WIZARD_STEPS = [
     { title: "Church", note: "Profile and join code" },
     { title: "You", note: "Pastor and admin access" },
@@ -4262,6 +4544,7 @@ function ChurchOnboardingPage() {
       pastorFullName,
       pastorPhone,
       pastorEmail,
+      serviceSchedule,
       adminFullName,
       adminPhone,
       adminEmail,
@@ -4460,6 +4743,76 @@ function ChurchOnboardingPage() {
                       Selected: {selectedChurchSizeOption.plan} ({selectedChurchSizeOption.price}) with {selectedChurchSizeOption.fee} Churpay platform fee.
                     </p>
                   ) : null}
+                  <div className="vo-service-schedule vo-span-full">
+                    <div className="vo-section-head">
+                      <h3>Weekly service times</h3>
+                      <p>Churpay uses these times to create services and send check-in reminders for your church.</p>
+                    </div>
+                    <div className="vo-service-schedule-list">
+                      {serviceSchedule.map((service, index) => (
+                        <div className="vo-service-schedule-row" key={`${index}-${service.dayOfWeek}-${service.startTime}`}>
+                          <label className="vo-service-name">
+                            Service name{req}
+                            <input
+                              type="text"
+                              required
+                              maxLength={120}
+                              value={service.serviceName}
+                              onChange={(event) => updateServiceScheduleRow(index, { serviceName: event.target.value })}
+                              placeholder="Sunday Main Service"
+                            />
+                          </label>
+                          <label>
+                            Day{req}
+                            <select
+                              required
+                              value={service.dayOfWeek}
+                              onChange={(event) => updateServiceScheduleRow(index, { dayOfWeek: Number(event.target.value) })}
+                            >
+                              {CHURCH_SERVICE_DAYS.map((day, dayIndex) => (
+                                <option key={day} value={dayIndex}>{day}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Starts{req}
+                            <input
+                              type="time"
+                              required
+                              value={service.startTime}
+                              onChange={(event) => updateServiceScheduleRow(index, { startTime: event.target.value })}
+                            />
+                          </label>
+                          <label>
+                            Duration
+                            <select
+                              value={service.durationMinutes}
+                              onChange={(event) => updateServiceScheduleRow(index, { durationMinutes: Number(event.target.value) })}
+                            >
+                              <option value={60}>1 hour</option>
+                              <option value={90}>1½ hours</option>
+                              <option value={120}>2 hours</option>
+                              <option value={150}>2½ hours</option>
+                              <option value={180}>3 hours</option>
+                            </select>
+                          </label>
+                          <button
+                            type="button"
+                            className="btn btn-ghost vo-service-remove"
+                            onClick={() => removeServiceScheduleRow(index)}
+                            disabled={serviceSchedule.length === 1}
+                            aria-label={`Remove ${service.serviceName || "service"}`}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <button type="button" className="btn btn-ghost vo-service-add" onClick={addServiceScheduleRow}>
+                      Add another service
+                    </button>
+                    <p className="form-hint">Times use South African time (Africa/Johannesburg). You can change them later in Admin → Setup.</p>
+                  </div>
                   <div className="vo-form-grid vo-form-grid--2">
                     <label>
                       Church contact person{req}
@@ -6272,6 +6625,7 @@ export default function App() {
         <Route path="/" element={<VesselMarketingPage />} />
         <Route path="/growth" element={<VesselMarketingPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/shop" element={<FundraisingShopPage />} />
         <Route path="/events" element={<EventsPage />} />
         <Route path="/give" element={<LegacyApiRedirectPage />} />
         <Route path="/check-in" element={<LegacyApiRedirectPage />} />
@@ -6285,6 +6639,7 @@ export default function App() {
         <Route path="/stream-checkin.html" element={<LegacyApiRedirectPage />} />
         <Route path="/public/stream-checkin.html" element={<LegacyApiRedirectPage />} />
         <Route path="/g/:joinCode" element={<LegacyApiRedirectPage />} />
+        <Route path="/o/:orderRef" element={<LegacyApiRedirectPage />} />
         <Route path="/l/:token" element={<LegacyApiRedirectPage />} />
         <Route path="/app" element={<AppHubPage />} />
         <Route path="/app/member" element={<AppHubPage />} />

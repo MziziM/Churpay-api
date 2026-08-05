@@ -35,7 +35,7 @@
     @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260620woff2fonts1" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260710projectshop2" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260730serviceschedule1" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -62,7 +62,7 @@
 
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <dialog id="confirmDialog" class="confirm-dialog confirm-dialog-wide workspace-prompt-dialog" aria-labelledby="confirmTitle">
+  <dialog id="confirmDialog" class="confirm-dialog admin-confirm-dialog" aria-labelledby="confirmTitle">
     <form method="dialog" class="confirm-card dialog-form">
       <div class="dialog-head">
         <h3 id="confirmTitle">Confirm action</h3>
@@ -840,7 +840,7 @@
   <section id="authView" class="auth-view">
     <div class="auth-card">
       <div class="auth-brand-lockup">
-        <img src="/assets/brand/churpay-brandheader.png?v=20260510header2" alt="Churpay" class="auth-logo auth-logo-lockup" data-logo />
+        <img src="/assets/brand/churpay-logo.png?v=20260729auth1" alt="Churpay" class="auth-logo auth-logo-lockup" data-logo />
       </div>
       <div class="auth-copy">
         <h1>Sign in</h1>
@@ -898,14 +898,6 @@
         <button class="nav-link ni" data-tab="communications" data-icon="comms" type="button">Comms</button>
         <button class="nav-link ni" data-tab="settings" data-icon="setup" type="button">Setup</button>
       </nav>
-      <div class="sidebar-footer sb-ft">
-        <a class="sidebar-beta-switch" href="/admin/beta.html" data-icon="growth" aria-label="Open beta portal">
-          <span class="sidebar-beta-copy">
-            <span>Beta portal</span>
-            <small>New admin experience</small>
-          </span>
-        </a>
-      </div>
     </aside>
 
     <div class="main-shell">
@@ -921,7 +913,6 @@
             <div id="churchName" class="identity-main">-</div>
             <div id="adminIdentity" class="identity-sub">-</div>
           </div>
-          <a class="btn ghost admin-beta-switch" href="/admin/beta.html" aria-label="Open beta portal">Beta</a>
           <button id="refreshBtn" class="btn ghost" type="button">Refresh</button>
           <button id="logoutBtn" class="btn ghost" type="button">Log out</button>
         </div>
@@ -936,12 +927,20 @@
       </div>
 
       <div id="classicCutoverNudge" class="classic-cutover-nudge hidden" role="status" aria-live="polite">
+        <span class="classic-cutover-preview" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </span>
         <div class="classic-cutover-copy">
-          <strong>New portal ready</strong>
-          <span>The new portal now does everything this one does — switch anytime, switch back anytime.</span>
+          <span class="classic-cutover-kicker">Available in beta</span>
+          <span class="classic-cutover-message">
+            <strong>Meet the new Churpay admin.</strong>
+            <span>Test the new Finance, People, Church Life, Forms, and Admin workspaces. You can return to Classic anytime.</span>
+          </span>
         </div>
         <div class="classic-cutover-actions">
-          <a class="btn primary" href="/admin/beta.html">Open new portal</a>
+          <a class="btn primary" href="/admin/beta.html">Try beta</a>
           <button id="classicCutoverDismissBtn" class="btn ghost" type="button">Dismiss</button>
         </div>
       </div>
@@ -989,6 +988,11 @@
               <p>ACTIVE FUNDS</p>
               <h3 id="statTransactions">0</h3>
             </article>
+            <button class="stat-card stat-card-action" type="button" data-home-launch="operations:new-converts">
+              <p>NEW CONVERTS</p>
+              <h3 id="statNewConverts">No data yet</h3>
+              <span id="statNewConvertsMeta" class="stat-card-action-label">Open care queue</span>
+            </button>
           </div>
 
           <div class="admin-churpay-action-grid">
@@ -1465,6 +1469,16 @@
                 <p class="meta-line">Enter the bank deposit. Churpay subtracts accepted cash records, then shows what still needs an explanation. Defaults to the last four Sundays ending on the deposit date.</p>
               </div>
               <span id="financeCashDepositsMeta" class="home-table-count">0 deposits</span>
+            </div>
+            <div class="finance-cash-count-picker">
+              <div class="finance-cash-count-picker-head">
+                <div>
+                  <strong>Approved service counts ready to deposit</strong>
+                  <span>Select the complete Sunday count that this bank deposit represents.</span>
+                </div>
+                <span id="financeCashCountCandidatesMeta" class="home-table-count">0 ready</span>
+              </div>
+              <div id="financeCashCountCandidates" class="finance-cash-count-candidates"></div>
             </div>
             <form id="financeCashDepositForm" class="fb finance-sample-filter-bar">
               <label class="fl">
@@ -2485,14 +2499,19 @@
               <span class="super-workspace-chip">Church projects</span>
               <div class="card-head super-workspace-header">
                 <div>
-                  <h2>Projects</h2>
-                  <p class="meta-line super-workspace-summary">Create public church projects with pictures, details, targets, and a linked giving fund.</p>
+                  <h2 id="projectsWorkspaceTitle">Projects</h2>
+                  <p id="projectsWorkspaceSummary" class="meta-line super-workspace-summary">Create public church projects with pictures, details, targets, and a linked giving fund.</p>
                 </div>
                 <button id="refreshProjectsBtn" class="btn ghost" type="button">Refresh</button>
+              </div>
+              <div class="workspace-tab-strip admin-projects-subnav" role="tablist" aria-label="Projects workspace">
+                <button class="btn ghost workspace-tab is-active a" type="button" data-projects-view="projects" role="tab" aria-selected="true">Projects</button>
+                <button class="btn ghost workspace-tab" type="button" data-projects-view="shop" role="tab" aria-selected="false">Fundraising shop</button>
               </div>
             </div>
           </div>
 
+          <div id="projectsManagementView" class="admin-projects-view">
           <div class="card super-workspace-surface-card admin-projects-surface-card">
             <div class="card-head super-workspace-section-head">
               <div>
@@ -2598,26 +2617,31 @@
               </table>
             </div>
           </div>
-          <div class="card">
+          </div>
+
+          <div id="projectsShopView" class="admin-projects-view hidden">
+          <div class="card super-workspace-surface-card admin-projects-surface-card">
             <div class="card-head">
               <div>
-                <h2>Project shop items</h2>
-                <p class="meta-line">Fundraising items sold on a project's public page. Sales fill the project target and are never counted as donations or 18A giving.</p>
+                <h2 id="shopItemFormTitle">Products for sale</h2>
+                <p id="shopItemFormHelp" class="meta-line">Create products for your standalone fundraising shop and choose where the sales are paid.</p>
               </div>
               <span id="shopItemsMeta" class="home-table-count">—</span>
             </div>
             <form id="shopItemForm" class="onboarding-grid" autocomplete="off">
+              <input id="shopItemId" type="hidden" />
               <label class="field">
-                <span>Project</span>
-                <select id="shopItemProject" required></select>
+                <span>Sales fund</span>
+                <select id="shopItemFund" required></select>
               </label>
               <label class="field">
                 <span>Item name</span>
                 <input id="shopItemName" type="text" placeholder="Church Hoodie" maxlength="120" required />
               </label>
               <label class="field">
-                <span>Selling price</span>
+                <span>Church selling price (before Churpay fee)</span>
                 <input id="shopItemPrice" type="text" inputmode="decimal" placeholder="R 350.00" required />
+                <small id="shopItemPriceHelp">Enter the product amount. Churpay calculates and displays the final customer price automatically.</small>
               </label>
               <label class="field">
                 <span>Cost per unit (optional)</span>
@@ -2625,7 +2649,7 @@
               </label>
               <label class="field">
                 <span>Sizes and stock</span>
-                <input id="shopItemVariants" type="text" placeholder="S x10, M x20, L x15 — empty for one size" />
+                <input id="shopItemVariants" type="text" placeholder="S x10, M x10, L x10, XL x10, XXL x10 — empty for one size" />
               </label>
               <label class="field">
                 <span>Fulfilment</span>
@@ -2636,21 +2660,17 @@
                 </select>
               </label>
               <label class="field">
-                <span>Who carries the fees?</span>
-                <select id="shopItemFeeBearer">
-                  <option value="BAKED">Baked into the price (recommended)</option>
-                  <option value="BUYER">Buyer pays fees on top at checkout</option>
-                </select>
-              </label>
-              <label class="field">
                 <span>Collection note</span>
                 <input id="shopItemCollectNote" type="text" placeholder="Sundays after service at the merch table" maxlength="200" />
               </label>
-              <label class="field">
-                <span>Photo (optional)</span>
-                <input id="shopItemPhoto" type="file" accept="image/*" />
+              <label class="field shop-photo-field">
+                <span>Product photos (1–3)</span>
+                <input id="shopItemPhoto" type="file" accept="image/*" multiple />
+                <small id="shopItemPhotoHelp">Add photos together or one at a time. The first photo is the cover.</small>
               </label>
+              <div id="shopItemPhotoPreview" class="shop-photo-preview" aria-live="polite"></div>
               <div class="onboarding-actions">
+                <button id="shopItemCancelEditBtn" class="btn ghost hidden" type="button">Cancel edit</button>
                 <button id="shopItemAddBtn" class="btn primary" type="submit">Add item</button>
               </div>
             </form>
@@ -2660,8 +2680,8 @@
                   <tr>
                     <th>Photo</th>
                     <th>Item</th>
-                    <th>Project</th>
-                    <th>Price</th>
+                    <th>Fund</th>
+                    <th>Church / customer price</th>
                     <th>Sizes / stock</th>
                     <th>Fulfilment</th>
                     <th>Sold</th>
@@ -2672,10 +2692,10 @@
               </table>
             </div>
           </div>
-          <div class="card">
+          <div class="card super-workspace-surface-card admin-projects-surface-card">
             <div class="card-head">
               <div>
-                <h2>Project shop orders</h2>
+                <h2>Fundraising shop orders</h2>
                 <p class="meta-line">Paid orders move Ready → Shipped/Collected. Shipping asks for the Paxi or courier code from the slip.</p>
               </div>
               <span id="shopOrdersMeta" class="home-table-count">—</span>
@@ -2687,7 +2707,7 @@
                     <th>Ref</th>
                     <th>Buyer</th>
                     <th>Item</th>
-                    <th>Project</th>
+                    <th>Fund</th>
                     <th>Total</th>
                     <th>Fulfilment</th>
                     <th>Status</th>
@@ -2697,6 +2717,7 @@
                 <tbody id="shopOrdersBody"></tbody>
               </table>
             </div>
+          </div>
           </div>
         </section>
 
@@ -3125,6 +3146,10 @@
 	                <span>Visitors</span>
 	                <strong id="peopleVisitorsCount">0</strong>
 	              </button>
+	              <button class="people-profile-block" type="button" data-member-profile-block="NEW_CONVERT">
+	                <span>New converts</span>
+	                <strong id="peopleNewConvertsCount">0</strong>
+	              </button>
 	            </div>
 
 	            <div class="fb people-sample-filter-bar">
@@ -3138,6 +3163,7 @@
                   <option value="">All people</option>
                   <option value="MEMBER">Members</option>
                   <option value="VISITOR">Visitors</option>
+                  <option value="NEW_CONVERT">New converts</option>
                 </select>
               </label>
               <label class="fl">
@@ -3276,6 +3302,11 @@
                 <h3 id="operationsVisitorFollowups">No data yet</h3>
                 <p id="operationsVisitorFollowupsMeta" class="meta-line hidden">Open visitor calls will show here</p>
               </article>
+              <button class="stat-card stat-card-action" type="button" data-home-launch="operations:new-converts">
+                <p>NEW CONVERTS</p>
+                <h3 id="operationsNewConverts">No data yet</h3>
+                <span id="operationsNewConvertsMeta" class="stat-card-action-label">Open care queue</span>
+              </button>
             </div>
 
             <div class="finance-two-col-grid operations-overview-table-grid">
@@ -4052,6 +4083,7 @@
                 </div>
                 <div id="operationsFollowupFilterStrip" class="admin-churpay-pill-row operations-followup-filter-strip">
                   <button id="operationsFollowupFilterOpenBtn" class="btn ghost workspace-tab is-active" type="button">Open</button>
+                  <button id="operationsFollowupFilterNewConvertsBtn" class="btn ghost workspace-tab" type="button">New Converts</button>
                   <button id="operationsFollowupFilterClosedBtn" class="btn ghost workspace-tab" type="button">Closed</button>
                   <button id="operationsFollowupFilterAllBtn" class="btn ghost workspace-tab" type="button">All</button>
                 </div>
@@ -4838,6 +4870,17 @@
                   <span>Country</span>
                   <input id="churchCountryInput" type="text" placeholder="South Africa" autocomplete="country-name" />
                 </label>
+                <div class="church-service-schedule field-full-span">
+                  <div class="church-service-schedule-head">
+                    <div>
+                      <strong>Weekly service times</strong>
+                      <p class="meta-line">Automated services and check-in reminders use this church’s schedule.</p>
+                    </div>
+                    <button id="addChurchServiceTimeBtn" class="btn ghost" type="button">Add service</button>
+                  </div>
+                  <div id="churchServiceScheduleList" class="church-service-schedule-list"></div>
+                  <p class="meta-line">Times use Africa/Johannesburg. Saving replaces any shared default with this church’s own schedule.</p>
+                </div>
                 <label class="field">
                   <span>Church contact person</span>
                   <input id="churchContactNameInput" type="text" placeholder="Office contact or administrator" />
@@ -4938,6 +4981,19 @@
               </form>
               <div id="deviceAccountsList" class="settings-device-list">
                 <div class="empty-state">Kiosk and children access will appear here once created.</div>
+              </div>
+              <div class="card-head settings-alerts-head" style="margin-top: 28px;">
+                <div>
+                  <h3>Offering counters</h3>
+                  <p id="cashCountersMeta" class="meta-line">Choose any trusted church person and give them a counter-only 4-digit PIN. This does not grant portal access.</p>
+                </div>
+                <div class="settings-alerts-actions">
+                  <input id="cashCounterSearchInput" class="fi" type="search" placeholder="Search people" aria-label="Search offering counters" />
+                  <button id="refreshCashCountersBtn" class="btn ghost" type="button">Refresh counters</button>
+                </div>
+              </div>
+              <div id="cashCountersList" class="settings-device-list">
+                <div class="empty-state">Eligible staff and volunteers will appear here.</div>
               </div>
             </section>
 
@@ -5145,6 +5201,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260706forms1"></script>
-  <script src="/admin/app.js?v=20260710projectshop2"></script>
+  <script src="/admin/app.js?v=20260804betalogin1"></script>
 </body>
 </html>

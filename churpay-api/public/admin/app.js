@@ -4,10 +4,12 @@
   const TOKEN_KEY = "churpay.admin.token";
   const THEME_KEY = "churpay.admin.theme";
   const LAST_ACTIVITY_KEY = "churpay.admin.lastActivityAt";
-  const CLASSIC_CUTOVER_NUDGE_DISMISS_PREFIX = "churpay.admin.classicCutoverNudge.dismissed.";
   const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
   const INACTIVITY_WARNING_BEFORE_MS = 60 * 1000;
   const API_REQUEST_TIMEOUT_MS = 20000;
+  const SHOP_ITEM_SAVE_TIMEOUT_MS = 60000;
+  const SHOP_ITEM_PHOTO_SOURCE_MAX_BYTES = 12 * 1024 * 1024;
+  const SHOP_ITEM_PHOTO_DATA_URL_MAX_LENGTH = 180000;
   const ACTIVITY_EVENTS = ["pointerdown", "click", "keydown", "touchstart", "input", "wheel"];
   const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";
   const STATEMENT_IMPORT_RULES_KEY = "churpay.admin.statementImportRules.v1";
@@ -50,12 +52,24 @@
     ["member", "Member"],
     ["accountant", "Account"],
   ];
+  const CHURCH_SERVICE_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const DEFAULT_CHURCH_SERVICE_SCHEDULE = [
+    {
+      serviceName: "Sunday Main Service",
+      dayOfWeek: 0,
+      startTime: "09:00",
+      durationMinutes: 120,
+      timezone: "Africa/Johannesburg",
+      active: true,
+      autoCreate: true,
+    },
+  ];
 
   const state = {
     token: "",
     profile: null,
     allowedTabs: [],
-    portalSettings: { accountantTabs: [], classicCutoverNudge: { enabled: false } },
+    portalSettings: { accountantTabs: [], classicCutoverNudge: { enabled: true } },
     portalSettingsLoaded: false,
     adminUnreadNotificationCount: 0,
     adminNotifications: [],
@@ -68,10 +82,17 @@
     settingsDeviceAccounts: [],
     settingsDeviceAccountsUnavailable: false,
     settingsDeviceAccountsError: "",
+    settingsCashCounters: [],
+    settingsCashCountersUnavailable: false,
+    settingsCashCountersError: "",
     church: null,
+    churchServiceScheduleDraft: DEFAULT_CHURCH_SERVICE_SCHEDULE.map((row) => ({ ...row })),
     funds: [],
     projects: [],
     projectEditingId: "",
+    projectEditingStatus: "",
+    projectsView: "projects",
+    shopItemPhotoUrls: [],
     jobs: [],
     jobApplications: [],
     jobEditingId: "",
@@ -84,6 +105,7 @@
     homeVisitorFollowupPreview: null,
     homePrayerRequests: null,
     homeOperationsOverview: null,
+    homeNewConvertFollowups: null,
     homeServicesData: null,
     homeChildrenCheckins: null,
     homeAttendanceData: null,
@@ -110,6 +132,8 @@
     financeCashMeta: { count: 0, returned: 0, limit: 20, offset: 0 },
     financeCashDepositRows: [],
     financeCashDepositMeta: { count: 0, returned: 0, limit: 12, offset: 0 },
+    financeCashCountCandidates: [],
+    selectedFinanceCashCountIds: [],
     financePack: null,
     accountingWorkbook: null,
     financeReportView: "cover",
@@ -154,7 +178,7 @@
     selectedMemberId: "",
     pendingMemberRecordOpen: false,
     memberMeta: { count: 0, returned: 0, limit: 50, offset: 0 },
-    memberProfileCounts: { all: 0, members: 0, visitors: 0 },
+    memberProfileCounts: { all: 0, members: 0, visitors: 0, newConverts: 0 },
     memberFilters: {
       search: "",
       profileType: "",
@@ -449,6 +473,8 @@
     statMonthTotal: $("statMonthTotal"),
     statDonors: $("statDonors"),
     statTransactions: $("statTransactions"),
+    statNewConverts: $("statNewConverts"),
+    statNewConvertsMeta: $("statNewConvertsMeta"),
     homeGrowthStatusBadge: $("homeGrowthStatusBadge"),
     homeHeroTitle: $("homeHeroTitle"),
     homeHeroContext: $("homeHeroContext"),
@@ -581,6 +607,8 @@
     rejectAllCashGivingsBtn: $("rejectAllCashGivingsBtn"),
     financeCashBody: $("financeCashBody"),
     financeCashDepositsMeta: $("financeCashDepositsMeta"),
+    financeCashCountCandidatesMeta: $("financeCashCountCandidatesMeta"),
+    financeCashCountCandidates: $("financeCashCountCandidates"),
     financeCashDepositForm: $("financeCashDepositForm"),
     financeCashDepositAmountInput: $("financeCashDepositAmountInput"),
     financeCashDepositDateInput: $("financeCashDepositDateInput"),
@@ -813,6 +841,10 @@
     createFundBtn: $("createFundBtn"),
     fundsBody: $("fundsBody"),
     refreshProjectsBtn: $("refreshProjectsBtn"),
+    projectsWorkspaceTitle: $("projectsWorkspaceTitle"),
+    projectsWorkspaceSummary: $("projectsWorkspaceSummary"),
+    projectsManagementView: $("projectsManagementView"),
+    projectsShopView: $("projectsShopView"),
     createProjectForm: $("createProjectForm"),
     projectTitleInput: $("projectTitleInput"),
     projectFundSelect: $("projectFundSelect"),
@@ -835,15 +867,21 @@
     shopItemsBody: $("shopItemsBody"),
     shopItemsMeta: $("shopItemsMeta"),
     shopItemForm: $("shopItemForm"),
-    shopItemProject: $("shopItemProject"),
+    shopItemId: $("shopItemId"),
+    shopItemFormTitle: $("shopItemFormTitle"),
+    shopItemFormHelp: $("shopItemFormHelp"),
+    shopItemFund: $("shopItemFund"),
     shopItemName: $("shopItemName"),
     shopItemPrice: $("shopItemPrice"),
+    shopItemPriceHelp: $("shopItemPriceHelp"),
     shopItemCost: $("shopItemCost"),
     shopItemVariants: $("shopItemVariants"),
     shopItemFulfilment: $("shopItemFulfilment"),
-    shopItemFeeBearer: $("shopItemFeeBearer"),
     shopItemCollectNote: $("shopItemCollectNote"),
     shopItemPhoto: $("shopItemPhoto"),
+    shopItemPhotoHelp: $("shopItemPhotoHelp"),
+    shopItemPhotoPreview: $("shopItemPhotoPreview"),
+    shopItemCancelEditBtn: $("shopItemCancelEditBtn"),
     shopItemAddBtn: $("shopItemAddBtn"),
     refreshJobsBtn: $("refreshJobsBtn"),
     createJobForm: $("createJobForm"),
@@ -910,6 +948,7 @@
     peopleAllCount: $("peopleAllCount"),
     peopleMembersCount: $("peopleMembersCount"),
     peopleVisitorsCount: $("peopleVisitorsCount"),
+    peopleNewConvertsCount: $("peopleNewConvertsCount"),
     memberSortButtons: $$("[data-member-sort]"),
     refreshMembersBtn: $("refreshMembersBtn"),
     memberMeta: $("memberMeta"),
@@ -984,6 +1023,7 @@
     operationsFollowupsCount: $("operationsFollowupsCount"),
     operationsFollowupFilterStrip: $("operationsFollowupFilterStrip"),
     operationsFollowupFilterOpenBtn: $("operationsFollowupFilterOpenBtn"),
+    operationsFollowupFilterNewConvertsBtn: $("operationsFollowupFilterNewConvertsBtn"),
     operationsFollowupFilterClosedBtn: $("operationsFollowupFilterClosedBtn"),
     operationsFollowupFilterAllBtn: $("operationsFollowupFilterAllBtn"),
     operationsFollowupsVisibleMeta: $("operationsFollowupsVisibleMeta"),
@@ -1335,6 +1375,8 @@
     operationsVisitorsDelta: $("operationsVisitorsDelta"),
     operationsVisitorFollowups: $("operationsVisitorFollowups"),
     operationsVisitorFollowupsMeta: $("operationsVisitorFollowupsMeta"),
+    operationsNewConverts: $("operationsNewConverts"),
+    operationsNewConvertsMeta: $("operationsNewConvertsMeta"),
     operationsTrendChart: $("operationsTrendChart"),
     operationsTrendBody: $("operationsTrendBody"),
     operationsQueueBody: $("operationsQueueBody"),
@@ -1388,6 +1430,8 @@
     churchPastorFullNameInput: $("churchPastorFullNameInput"),
     churchPastorPhoneInput: $("churchPastorPhoneInput"),
     churchPastorEmailInput: $("churchPastorEmailInput"),
+    churchServiceScheduleList: $("churchServiceScheduleList"),
+    addChurchServiceTimeBtn: $("addChurchServiceTimeBtn"),
     copyChurchGivingLinkBtn: $("copyChurchGivingLinkBtn"),
     openChurchGivingLinkBtn: $("openChurchGivingLinkBtn"),
     saveChurchBtn: $("saveChurchBtn"),
@@ -1421,6 +1465,10 @@
     deviceAccountPinInput: $("deviceAccountPinInput"),
     saveDeviceAccountBtn: $("saveDeviceAccountBtn"),
     deviceAccountsList: $("deviceAccountsList"),
+    cashCountersMeta: $("cashCountersMeta"),
+    cashCounterSearchInput: $("cashCounterSearchInput"),
+    refreshCashCountersBtn: $("refreshCashCountersBtn"),
+    cashCountersList: $("cashCountersList"),
     adminAlertsMeta: $("adminAlertsMeta"),
     adminUnreadAlertsBadge: $("adminUnreadAlertsBadge"),
     refreshAdminAlertsBtn: $("refreshAdminAlertsBtn"),
@@ -1622,6 +1670,23 @@
     const direct = String(value).trim();
     if (/^\d{2}:\d{2}$/.test(direct)) return direct;
     if (/^\d{2}:\d{2}:\d{2}$/.test(direct)) return direct.slice(0, 5);
+    if (/(?:z|[+-]\d{2}:?\d{2})$/i.test(direct)) {
+      const absolute = new Date(direct);
+      if (!Number.isNaN(absolute.getTime())) {
+        const parts = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Africa/Johannesburg",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        })
+          .formatToParts(absolute)
+          .reduce((result, part) => {
+            if (part.type !== "literal") result[part.type] = part.value;
+            return result;
+          }, {});
+        if (parts.hour && parts.minute) return `${parts.hour}:${parts.minute}`;
+      }
+    }
     const match = direct.match(/[T\s](\d{2}:\d{2})(?::\d{2})?/);
     if (match?.[1]) return match[1];
     const parsed = new Date(direct);
@@ -1633,7 +1698,7 @@
     const dateText = toDateInputValue(dateValue);
     if (!dateText) return "";
     const timeText = toTimeInputValue(timeValue) || fallbackTime;
-    return `${dateText}T${timeText}:00`;
+    return `${dateText}T${timeText}:00+02:00`;
   }
 
   function daysRemaining(value) {
@@ -2642,7 +2707,7 @@
     if (path === "/admin/finance/payouts") return "payouts";
     if (path === "/admin/finance/budget") return "budget";
     if (path === "/admin/payroll") return "payroll";
-    if (path === "/admin/projects") return "projects";
+    if (path === "/admin/projects" || path === "/admin/projects/shop") return "projects";
     if (path === "/admin/jobs") return "jobs";
     if (path === "/admin/forms") return "forms";
     if (path === "/admin/finance/qr") return "qr";
@@ -2658,6 +2723,50 @@
     const queryTab = normalizePortalTabKey(params.get("tab"));
     if (queryTab && isTabAllowed(queryTab)) return queryTab;
     return pathToTab(window.location.pathname);
+  }
+
+  function normalizeProjectsView(value) {
+    return String(value || "").trim().toLowerCase() === "shop" ? "shop" : "projects";
+  }
+
+  function projectsViewFromLocation(pathname = window.location.pathname) {
+    const path = String(pathname || "").replace(/\/+$/, "");
+    return path === "/admin/projects/shop" ? "shop" : "projects";
+  }
+
+  function setProjectsView(view, { pushHistory = false } = {}) {
+    const nextView = normalizeProjectsView(view);
+    state.projectsView = nextView;
+    el.projectsManagementView?.classList.toggle("hidden", nextView !== "projects");
+    el.projectsShopView?.classList.toggle("hidden", nextView !== "shop");
+    $$('[data-projects-view]').forEach((button) => {
+      const active = normalizeProjectsView(button.dataset.projectsView) === nextView;
+      button.classList.toggle("is-active", active);
+      button.classList.toggle("a", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    if (el.projectsWorkspaceTitle) el.projectsWorkspaceTitle.textContent = nextView === "shop" ? "Fundraising shop" : "Projects";
+    if (el.projectsWorkspaceSummary) {
+      el.projectsWorkspaceSummary.textContent = nextView === "shop"
+        ? "Manage products, stock, fulfilment, and orders in your church fundraising shop."
+        : "Create public church projects with pictures, details, targets, and a linked giving fund.";
+    }
+    if (state.currentTab === "projects" && el.pageTitle) {
+      el.pageTitle.textContent = nextView === "shop" ? "Fundraising shop" : "Projects";
+    }
+    if (pushHistory) {
+      const nextPath = nextView === "shop" ? "/admin/projects/shop" : "/admin/projects";
+      if (window.location.pathname !== nextPath) window.history.pushState({ tab: "projects", projectsView: nextView }, "", nextPath);
+    }
+  }
+
+  async function loadProjectsViewData(view = state.projectsView) {
+    const nextView = normalizeProjectsView(view);
+    if (!state.projects.length) {
+      await Promise.all([loadFunds(), loadProjects()]);
+      return;
+    }
+    if (nextView === "shop") await Promise.all([loadShopItems(), loadShopOrders()]);
   }
 
   function requestedBetaReturnUrl() {
@@ -4169,6 +4278,16 @@
       switchTab("communications", true);
       return;
     }
+    if (target === "operations:new-converts") {
+      state.operationsFollowupFilter = "NEW_CONVERTS";
+      state.operationsFollowupPage = 1;
+      state.operationsFollowupSelectedId = "";
+      state.operationsFollowupLastClosedRecord = null;
+      state.operationsFollowupPinnedRecord = null;
+      state.operationsView = "followups";
+      switchTab("operations", true);
+      return;
+    }
     if (target.startsWith("operations:")) {
       const viewName = target.split(":")[1] || "overview";
       state.operationsView = normalizeChurchLifeView(viewName);
@@ -4504,6 +4623,81 @@
     el.deviceAccountsList.replaceChildren(fragment);
   }
 
+  function findSettingsCashCounter(memberId) {
+    const id = String(memberId || "").trim();
+    return (Array.isArray(state.settingsCashCounters) ? state.settingsCashCounters : []).find(
+      (row) => String(row?.id || "").trim() === id
+    ) || null;
+  }
+
+  function renderSettingsCashCounters() {
+    const rows = Array.isArray(state.settingsCashCounters) ? state.settingsCashCounters : [];
+    const search = String(el.cashCounterSearchInput?.value || "").trim().toLowerCase();
+    const visibleRows = search
+      ? rows.filter((row) => [row?.fullName, row?.memberId, row?.role].some((value) => String(value || "").toLowerCase().includes(search)))
+      : rows;
+    const unavailable = state.settingsCashCountersUnavailable === true;
+    const configured = rows.filter((row) => row?.hasCounterPin === true).length;
+    if (el.cashCountersMeta) {
+      el.cashCountersMeta.textContent = unavailable
+        ? state.settingsCashCountersError || "Offering counter controls are unavailable on this deploy."
+        : `${formatCount(configured)} people have a counter PIN · ${formatCount(rows.length)} church people available.`;
+    }
+    if (el.refreshCashCountersBtn) el.refreshCashCountersBtn.disabled = unavailable || !isChurchAdminRole(state.profile?.role);
+    if (!el.cashCountersList) return;
+    if (unavailable) {
+      el.cashCountersList.replaceChildren(createEmptyStateNode("Offering counter controls are unavailable on this deploy."));
+      return;
+    }
+    if (!rows.length) {
+      el.cashCountersList.replaceChildren(createEmptyStateNode("No personal church members are available."));
+      return;
+    }
+    if (!visibleRows.length) {
+      el.cashCountersList.replaceChildren(createEmptyStateNode("No people match that search."));
+      return;
+    }
+    const fragment = document.createDocumentFragment();
+    visibleRows.forEach((row) => {
+      const article = document.createElement("article");
+      article.className = "settings-device-item";
+      const head = document.createElement("div");
+      head.className = "settings-device-item-head";
+      const copy = document.createElement("div");
+      const strong = document.createElement("strong");
+      strong.textContent = String(row?.fullName || row?.memberId || "Church member");
+      const note = document.createElement("div");
+      note.className = "table-note";
+      note.textContent = `${labelizeToken(row?.role || "staff")} · ${row?.hasCounterPin ? "Counter PIN ready" : "No counter PIN"}`;
+      copy.append(strong, note);
+      const badge = document.createElement("span");
+      badge.className = `badge ${row?.hasCounterPin ? "active" : "inactive"}`;
+      badge.textContent = row?.hasCounterPin ? "Ready" : "Setup";
+      head.append(copy, badge);
+      const actions = document.createElement("div");
+      actions.className = "settings-device-item-actions";
+      const setBtn = document.createElement("button");
+      setBtn.className = "btn ghost";
+      setBtn.type = "button";
+      setBtn.dataset.cashCounterAction = "set";
+      setBtn.dataset.id = String(row?.id || "");
+      setBtn.textContent = row?.hasCounterPin ? "Reset counter PIN" : "Set counter PIN";
+      actions.append(setBtn);
+      if (row?.hasCounterPin) {
+        const removeBtn = document.createElement("button");
+        removeBtn.className = "btn ghost";
+        removeBtn.type = "button";
+        removeBtn.dataset.cashCounterAction = "remove";
+        removeBtn.dataset.id = String(row?.id || "");
+        removeBtn.textContent = "Remove counter access";
+        actions.append(removeBtn);
+      }
+      article.append(head, actions);
+      fragment.appendChild(article);
+    });
+    el.cashCountersList.replaceChildren(fragment);
+  }
+
   function renderAdminWhatsAppConsent() {
     const consent = state.adminWhatsAppConsent || createInitialAdminWhatsAppConsentState();
     const unavailable = state.adminWhatsAppConsentUnavailable === true;
@@ -4639,6 +4833,58 @@
     renderSettingsDeviceAccounts();
   }
 
+  async function loadSettingsCashCounters() {
+    if (el.cashCountersMeta) el.cashCountersMeta.textContent = "Loading eligible offering counters...";
+    if (el.cashCountersList) el.cashCountersList.replaceChildren(createEmptyStateNode("Loading eligible offering counters..."));
+    const data = await safeSettingsDeviceAccountsRequest(() => apiRequest("/api/admin/counter-members"), {
+      ok: false,
+      counters: [],
+    });
+    state.settingsCashCounters = Array.isArray(data?.counters) ? data.counters : [];
+    state.settingsCashCountersUnavailable = data?.unavailable === true;
+    state.settingsCashCountersError = String(data?.error || "").trim();
+    renderSettingsCashCounters();
+  }
+
+  async function setSettingsCashCounterPin(memberId) {
+    const row = findSettingsCashCounter(memberId);
+    if (!row?.id) return;
+    const pin = await promptAction({
+      title: `${row.hasCounterPin ? "Reset" : "Set"} counter PIN`,
+      body: `Set a personal 4-digit PIN for ${row.fullName || "this counter"}. They will enter it after the service as recorder or witness.`,
+      label: "Personal counter PIN",
+      placeholder: "4 digits",
+      inputType: "password",
+      okLabel: "Save counter PIN",
+    });
+    if (pin === null) return;
+    if (!/^\d{4}$/.test(String(pin || "").trim())) {
+      toast("Counter PIN must contain exactly 4 digits.", "error");
+      return;
+    }
+    await apiRequest(`/api/admin/members/${encodeURIComponent(row.id)}/counter-pin`, {
+      method: "POST",
+      body: { pin: String(pin).trim() },
+    });
+    await loadSettingsCashCounters();
+    toast("Personal counter PIN saved.", "success");
+  }
+
+  async function removeSettingsCashCounterPin(memberId) {
+    const row = findSettingsCashCounter(memberId);
+    if (!row?.id) return;
+    const confirmed = await confirmAction({
+      title: "Remove counter access",
+      body: `${row.fullName || "This person"} will no longer be selectable as an offering recorder or witness.`,
+      okLabel: "Remove access",
+      okVariant: "danger",
+    });
+    if (!confirmed) return;
+    await apiRequest(`/api/admin/members/${encodeURIComponent(row.id)}/counter-pin`, { method: "DELETE" });
+    await loadSettingsCashCounters();
+    toast("Offering counter access removed.", "info");
+  }
+
   async function onSaveDeviceAccount(event) {
     event.preventDefault();
     if (!el.saveDeviceAccountBtn) return;
@@ -4712,6 +4958,7 @@
       loadAdminWhatsAppConsent(),
       loadAdminPushTokens(),
       loadSettingsDeviceAccounts(),
+      loadSettingsCashCounters(),
     ];
     if (canUseChurchPlusFinanceWorkspace()) tasks.push(loadSection18aSettings());
     if (isChurchAdminRole(state.profile?.role)) {
@@ -4915,6 +5162,7 @@
     }
 
     state.currentTab = resolved;
+    if (resolved === "projects") setProjectsView(pushHistory ? "projects" : projectsViewFromLocation(), { pushHistory: false });
     if (resolved === "finance") syncFinanceViewUi();
     syncCommunicationsEntryForView(state.operationsView);
     syncChurchLifeViewUi();
@@ -4941,7 +5189,9 @@
     });
     syncFinancePayoutPlacement(resolved);
 
-    el.pageTitle.textContent = TAB_TITLE[resolved] || "Admin";
+    el.pageTitle.textContent = resolved === "projects" && state.projectsView === "shop"
+      ? "Fundraising shop"
+      : TAB_TITLE[resolved] || "Admin";
     el.pageKicker.textContent = kickerForTab(resolved);
     renderWorkspaceDock(resolved);
 
@@ -5080,23 +5330,13 @@
 
   function isClassicCutoverNudgeEnabled() {
     const nudge = state.portalSettings?.classicCutoverNudge;
-    if (nudge && typeof nudge === "object" && !Array.isArray(nudge)) return nudge.enabled === true;
-    return state.portalSettings?.classicCutoverNudgeEnabled === true;
-  }
-
-  function classicCutoverNudgeDismissKey() {
-    const churchId = String(state.church?.id || state.profile?.churchId || state.profile?.church_id || "global").trim() || "global";
-    return `${CLASSIC_CUTOVER_NUDGE_DISMISS_PREFIX}${churchId}`;
+    if (nudge && typeof nudge === "object" && !Array.isArray(nudge)) return nudge.enabled !== false;
+    return state.portalSettings?.classicCutoverNudgeEnabled !== false;
   }
 
   function isClassicCutoverNudgeDismissed() {
-    const key = classicCutoverNudgeDismissKey();
-    if (dismissedClassicCutoverNudges.has(key)) return true;
-    try {
-      return window.localStorage.getItem(key) === "1";
-    } catch (err) {
-      return false;
-    }
+    const churchId = String(state.church?.id || state.profile?.churchId || state.profile?.church_id || "global").trim() || "global";
+    return dismissedClassicCutoverNudges.has(churchId);
   }
 
   function renderClassicCutoverNudge() {
@@ -5106,13 +5346,8 @@
   }
 
   function dismissClassicCutoverNudge() {
-    const key = classicCutoverNudgeDismissKey();
-    dismissedClassicCutoverNudges.add(key);
-    try {
-      window.localStorage.setItem(key, "1");
-    } catch (err) {
-      // Dismiss visually for this session even when storage is unavailable.
-    }
+    const churchId = String(state.church?.id || state.profile?.churchId || state.profile?.church_id || "global").trim() || "global";
+    dismissedClassicCutoverNudges.add(churchId);
     renderClassicCutoverNudge();
   }
 
@@ -5184,6 +5419,41 @@
         lastAttemptError: err?.message || "Could not load Paystack status.",
       });
     }
+
+    if (el.refreshCashCountersBtn) {
+      el.refreshCashCountersBtn.addEventListener("click", async () => {
+        try {
+          setBusy(el.refreshCashCountersBtn, true, "Refreshing...", "Refresh counters");
+          await loadSettingsCashCounters();
+        } catch (err) {
+          toast(err?.message || "Could not refresh offering counters.", "error");
+        } finally {
+          setBusy(el.refreshCashCountersBtn, false, "Refreshing...", "Refresh counters");
+        }
+      });
+    }
+
+    if (el.cashCounterSearchInput) {
+      el.cashCounterSearchInput.addEventListener("input", () => renderSettingsCashCounters());
+    }
+
+    if (el.cashCountersList) {
+      el.cashCountersList.addEventListener("click", async (event) => {
+        const origin = event.target;
+        if (!(origin instanceof Element)) return;
+        const button = origin.closest("[data-cash-counter-action][data-id]");
+        if (!(button instanceof HTMLButtonElement)) return;
+        const memberId = String(button.getAttribute("data-id") || "").trim();
+        const action = String(button.getAttribute("data-cash-counter-action") || "").trim().toLowerCase();
+        if (!memberId || !action) return;
+        try {
+          if (action === "set") await setSettingsCashCounterPin(memberId);
+          if (action === "remove") await removeSettingsCashCounterPin(memberId);
+        } catch (err) {
+          toast(err?.message || "Could not update offering counter access.", "error");
+        }
+      });
+    }
   }
 
   async function loadPortalSettings() {
@@ -5191,7 +5461,7 @@
       const data = await apiRequest("/api/admin/portal-settings");
       state.portalSettingsLoaded = true;
       setAllowedTabs(data?.allowedTabs || []);
-      state.portalSettings = Object.assign({ accountantTabs: [], churchOperations: null, classicCutoverNudge: { enabled: false } }, data?.settings || {}, {
+      state.portalSettings = Object.assign({ accountantTabs: [], churchOperations: null, classicCutoverNudge: { enabled: true } }, data?.settings || {}, {
         churchOperations: data?.churchOperations || null,
         platformFee: data?.platformFee || null,
         platformTier: data?.platformTier || null,
@@ -5214,7 +5484,7 @@
       // Fallback for early bootstrap or older deploys.
       state.portalSettingsLoaded = false;
       setAllowedTabs(ADMIN_PORTAL_TABS);
-      state.portalSettings = { accountantTabs: [], churchOperations: null, classicCutoverNudge: { enabled: false } };
+      state.portalSettings = { accountantTabs: [], churchOperations: null, classicCutoverNudge: { enabled: true } };
       renderPlatformFeeTierMeta(null);
       applyTabVisibility();
       renderClassicCutoverNudge();
@@ -5226,6 +5496,102 @@
         showGrowthSubscriptionCard(false);
       }
     }
+  }
+
+  function normalizeChurchServiceScheduleForUi(value) {
+    const rows = Array.isArray(value) ? value : [];
+    return rows
+      .slice(0, 12)
+      .map((row) => ({
+        serviceName: String(row?.serviceName || "").trim() || "Main service",
+        dayOfWeek: Math.max(0, Math.min(6, Number(row?.dayOfWeek) || 0)),
+        startTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(row?.startTime || ""))
+          ? String(row.startTime)
+          : "09:00",
+        durationMinutes: Math.max(15, Math.min(360, Number(row?.durationMinutes) || 120)),
+        timezone: "Africa/Johannesburg",
+        active: row?.active !== false,
+        autoCreate: row?.autoCreate !== false,
+      }))
+      .filter((row) => row.active && row.autoCreate);
+  }
+
+  function renderChurchServiceSchedule(value) {
+    if (!el.churchServiceScheduleList) return;
+    const normalized = normalizeChurchServiceScheduleForUi(value);
+    state.churchServiceScheduleDraft = normalized.length
+      ? normalized
+      : DEFAULT_CHURCH_SERVICE_SCHEDULE.map((row) => ({ ...row }));
+    el.churchServiceScheduleList.innerHTML = state.churchServiceScheduleDraft
+      .map(
+        (row, index) => `
+          <div class="church-service-schedule-row" data-service-schedule-row="${index}">
+            <label class="field church-service-name-field">
+              <span>Service name</span>
+              <input type="text" data-service-schedule-field="serviceName" maxlength="120" required value="${escapeHtml(row.serviceName)}" placeholder="Sunday Main Service" />
+            </label>
+            <label class="field">
+              <span>Day</span>
+              <select data-service-schedule-field="dayOfWeek">
+                ${CHURCH_SERVICE_DAYS.map(
+                  (day, dayIndex) => `<option value="${dayIndex}"${dayIndex === row.dayOfWeek ? " selected" : ""}>${day}</option>`
+                ).join("")}
+              </select>
+            </label>
+            <label class="field">
+              <span>Starts</span>
+              <input type="time" data-service-schedule-field="startTime" required value="${escapeHtml(row.startTime)}" />
+            </label>
+            <label class="field">
+              <span>Duration</span>
+              <select data-service-schedule-field="durationMinutes">
+                ${[
+                  [60, "1 hour"],
+                  [90, "1½ hours"],
+                  [120, "2 hours"],
+                  [150, "2½ hours"],
+                  [180, "3 hours"],
+                ]
+                  .map(
+                    ([minutes, label]) =>
+                      `<option value="${minutes}"${Number(row.durationMinutes) === minutes ? " selected" : ""}>${label}</option>`
+                  )
+                  .join("")}
+              </select>
+            </label>
+            <button class="btn ghost church-service-remove-btn" type="button" data-remove-service-time="${index}"${
+              state.churchServiceScheduleDraft.length === 1 ? " disabled" : ""
+            }>Remove</button>
+          </div>
+        `
+      )
+      .join("");
+  }
+
+  function readChurchServiceScheduleFromUi() {
+    if (!el.churchServiceScheduleList) return [];
+    const rows = Array.from(el.churchServiceScheduleList.querySelectorAll("[data-service-schedule-row]"));
+    const schedule = rows.map((row) => ({
+      serviceName: String(row.querySelector('[data-service-schedule-field="serviceName"]')?.value || "").trim(),
+      dayOfWeek: Number(row.querySelector('[data-service-schedule-field="dayOfWeek"]')?.value || 0),
+      startTime: String(row.querySelector('[data-service-schedule-field="startTime"]')?.value || "").trim(),
+      durationMinutes: Number(row.querySelector('[data-service-schedule-field="durationMinutes"]')?.value || 120),
+      timezone: "Africa/Johannesburg",
+      active: true,
+      autoCreate: true,
+    }));
+    if (
+      !schedule.length ||
+      schedule.some(
+        (row) =>
+          !row.serviceName ||
+          !Number.isInteger(row.dayOfWeek) ||
+          !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.startTime)
+      )
+    ) {
+      throw new Error("Add a valid name, day, and time for every weekly service.");
+    }
+    return schedule;
   }
 
   async function loadChurch() {
@@ -5260,6 +5626,7 @@
       if (el.churchPastorFullNameInput) el.churchPastorFullNameInput.value = state.church.pastorFullName || "";
       if (el.churchPastorPhoneInput) el.churchPastorPhoneInput.value = state.church.pastorPhone || "";
       if (el.churchPastorEmailInput) el.churchPastorEmailInput.value = state.church.pastorEmail || "";
+      renderChurchServiceSchedule(state.church.serviceSchedule || []);
       renderChurchLogoSetupPreview(state.church.logoUrl || "");
       el.saveChurchBtn.textContent = "Update church";
       renderTopbarIdentity();
@@ -5283,6 +5650,7 @@
       if (el.churchPastorFullNameInput) el.churchPastorFullNameInput.value = "";
       if (el.churchPastorPhoneInput) el.churchPastorPhoneInput.value = "";
       if (el.churchPastorEmailInput) el.churchPastorEmailInput.value = "";
+      renderChurchServiceSchedule(DEFAULT_CHURCH_SERVICE_SCHEDULE);
       renderChurchLogoSetupPreview("");
       el.saveChurchBtn.textContent = "Create church";
       renderTopbarIdentity();
@@ -5488,9 +5856,12 @@
     return String(text || "")
       .split(",")
       .map((part) => {
-        const bits = part.trim().split(/\s*x\s*/i);
-        if (!bits[0]) return null;
-        return { key: bits[0].trim(), label: bits[0].trim(), stock: bits[1] ? Number(bits[1]) : null };
+        const value = part.trim();
+        if (!value) return null;
+        const stockMatch = value.match(/^(.*?)(?:\s*[x×]\s*(\d+))$/i);
+        const label = String(stockMatch ? stockMatch[1] : value).trim();
+        if (!label) return null;
+        return { key: label, label, stock: stockMatch ? Number(stockMatch[2]) : null };
       })
       .filter(Boolean);
   }
@@ -5501,54 +5872,281 @@
     return list.map((v) => `${v.label}${v.stock === null || typeof v.stock === "undefined" ? "" : ` ×${v.stock}`}`).join(" · ");
   }
 
-  function syncShopItemProjectOptions() {
-    if (!el.shopItemProject) return;
-    const projects = Array.isArray(state.projects) ? state.projects.filter((p) => String(p.status || "").toUpperCase() === "APPROVED") : [];
-    const current = el.shopItemProject.value;
-    el.shopItemProject.innerHTML = "";
-    if (!projects.length) {
-      const opt = document.createElement("option");
-      opt.value = "";
-      opt.textContent = "No approved projects yet";
-      el.shopItemProject.appendChild(opt);
+  function shopVariantsInputValue(variants) {
+    const list = Array.isArray(variants) ? variants : [];
+    return list
+      .map((variant) => {
+        const label = String(variant?.label || variant?.key || "").trim();
+        if (!label) return "";
+        return variant?.stock === null || typeof variant?.stock === "undefined"
+          ? label
+          : `${label} x${Number(variant.stock)}`;
+      })
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  function shopItemPhotoUrls(item) {
+    const urls = Array.isArray(item?.photoUrls) ? item.photoUrls : [];
+    const legacyCover = String(item?.photoUrl || "").trim();
+    return Array.from(new Set([...urls, legacyCover].map((url) => String(url || "").trim()).filter(Boolean))).slice(0, 3);
+  }
+
+  function renderShopItemPhotoPreview() {
+    if (!el.shopItemPhotoPreview) return;
+    const urls = Array.isArray(state.shopItemPhotoUrls) ? state.shopItemPhotoUrls.slice(0, 3) : [];
+    el.shopItemPhotoPreview.innerHTML = "";
+    el.shopItemPhotoPreview.classList.toggle("has-photos", urls.length > 0);
+    if (el.shopItemPhotoHelp) {
+      el.shopItemPhotoHelp.textContent = urls.length
+        ? `${urls.length} of 3 photos added. The first photo is the cover.`
+        : "Add photos together or one at a time. The first photo is the cover.";
+    }
+    urls.forEach((url, index) => {
+      const tile = document.createElement("div");
+      tile.className = "shop-photo-tile" + (index === 0 ? " is-cover" : "");
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = index === 0 ? "Product cover preview" : `Product photo ${index + 1} preview`;
+      const badge = document.createElement("span");
+      badge.className = "shop-photo-badge";
+      badge.textContent = index === 0 ? "Cover" : String(index + 1);
+      const actions = document.createElement("div");
+      actions.className = "shop-photo-actions";
+      if (index > 0) {
+        const coverBtn = document.createElement("button");
+        coverBtn.type = "button";
+        coverBtn.className = "btn ghost";
+        coverBtn.textContent = "Make cover";
+        coverBtn.addEventListener("click", () => {
+          state.shopItemPhotoUrls = [url, ...urls.filter((_, photoIndex) => photoIndex !== index)];
+          renderShopItemPhotoPreview();
+        });
+        actions.appendChild(coverBtn);
+      }
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "btn ghost danger";
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", () => {
+        state.shopItemPhotoUrls = urls.filter((_, photoIndex) => photoIndex !== index);
+        if (el.shopItemPhoto) el.shopItemPhoto.value = "";
+        renderShopItemPhotoPreview();
+      });
+      actions.appendChild(removeBtn);
+      tile.append(img, badge, actions);
+      el.shopItemPhotoPreview.appendChild(tile);
+    });
+  }
+
+  async function loadShopItemPhotoSource(source) {
+    if (source instanceof File) return loadImageElementFromFile(source);
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("Could not prepare the product photo."));
+      image.src = String(source || "");
+    });
+  }
+
+  async function compressShopItemPhoto(source) {
+    if (source instanceof File) {
+      if (!/^image\/(png|jpe?g|webp)$/i.test(String(source.type || ""))) {
+        throw new Error("Use a PNG, JPG, or WebP product photo.");
+      }
+      if (source.size > SHOP_ITEM_PHOTO_SOURCE_MAX_BYTES) {
+        throw new Error("Each product photo must be 12MB or smaller.");
+      }
+    } else {
+      const value = String(source || "").trim();
+      if (!value.startsWith("data:image/") || value.length <= SHOP_ITEM_PHOTO_DATA_URL_MAX_LENGTH) return value;
+    }
+
+    const image = await loadShopItemPhotoSource(source);
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser cannot prepare the product photo.");
+    const naturalWidth = Math.max(1, Number(image.naturalWidth || image.width || 1));
+    const naturalHeight = Math.max(1, Number(image.naturalHeight || image.height || 1));
+    const strategies = [
+      { maxWidth: 1200, quality: 0.82 },
+      { maxWidth: 960, quality: 0.78 },
+      { maxWidth: 800, quality: 0.74 },
+      { maxWidth: 640, quality: 0.7 },
+      { maxWidth: 480, quality: 0.66 },
+    ];
+    for (const strategy of strategies) {
+      const scale = Math.min(1, strategy.maxWidth / naturalWidth);
+      canvas.width = Math.max(1, Math.round(naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(naturalHeight * scale));
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", strategy.quality);
+      if (dataUrl.length <= SHOP_ITEM_PHOTO_DATA_URL_MAX_LENGTH) return dataUrl;
+    }
+    throw new Error("This product photo is too large to prepare. Choose a smaller image.");
+  }
+
+  async function selectShopItemPhotos() {
+    const files = Array.from(el.shopItemPhoto?.files || []);
+    if (!files.length) return;
+    const existingUrls = Array.isArray(state.shopItemPhotoUrls) ? state.shopItemPhotoUrls.slice(0, 3) : [];
+    const availableSlots = Math.max(0, 3 - existingUrls.length);
+    if (!availableSlots) {
+      if (el.shopItemPhoto) el.shopItemPhoto.value = "";
+      toast("This item already has 3 product photos.", "warning");
       return;
     }
-    projects.forEach((p) => {
+    if (files.length > availableSlots) {
+      if (el.shopItemPhoto) el.shopItemPhoto.value = "";
+      toast(`You can add ${availableSlots} more ${availableSlots === 1 ? "photo" : "photos"}.`, "warning");
+      return;
+    }
+    try {
+      if (el.shopItemPhotoHelp) el.shopItemPhotoHelp.textContent = `Preparing ${files.length} ${files.length === 1 ? "photo" : "photos"}…`;
+      const urls = [];
+      for (const file of files) urls.push(await compressShopItemPhoto(file));
+      state.shopItemPhotoUrls = Array.from(new Set([...existingUrls, ...urls.filter(Boolean)])).slice(0, 3);
+      if (el.shopItemPhoto) el.shopItemPhoto.value = "";
+      renderShopItemPhotoPreview();
+    } catch (_err) {
+      if (el.shopItemPhoto) el.shopItemPhoto.value = "";
+      renderShopItemPhotoPreview();
+      toast(_err?.message || "Could not prepare the product photo.", "error");
+    }
+  }
+
+  function resetShopItemForm() {
+    if (el.shopItemForm) el.shopItemForm.reset();
+    state.shopItemPhotoUrls = [];
+    renderShopItemPhotoPreview();
+    if (el.shopItemId) el.shopItemId.value = "";
+    if (el.shopItemFund) {
+      el.shopItemFund.disabled = false;
+      syncShopItemFundOptions();
+    }
+    if (el.shopItemFormTitle) el.shopItemFormTitle.textContent = "Products for sale";
+    if (el.shopItemFormHelp) {
+      el.shopItemFormHelp.textContent = "Create products for your standalone fundraising shop and choose where the sales are paid.";
+    }
+    if (el.shopItemCancelEditBtn) el.shopItemCancelEditBtn.classList.add("hidden");
+    if (el.shopItemAddBtn) el.shopItemAddBtn.textContent = "Add item";
+    updateShopItemCustomerPrice();
+  }
+
+  function shopCustomerPriceFromBase(baseRaw) {
+    const base = Number(baseRaw || 0);
+    const platformFee = state.portalSettings?.platformFee || {};
+    const tierCode = currentPlatformTierCode();
+    const tierDefaults = {
+      STARTER: { fixed: 2.5, pct: 0.015 },
+      GROWTH: { fixed: 2.5, pct: 0.0125 },
+      CHURCH_PLUS: { fixed: 2.5, pct: 0.01 },
+      ENTERPRISE: { fixed: 2.5, pct: 0.0075 },
+    }[tierCode] || { fixed: 2.5, pct: 0.015 };
+    const fixed = Number.isFinite(Number(platformFee.fixed)) ? Number(platformFee.fixed) : tierDefaults.fixed;
+    const pct = Number.isFinite(Number(platformFee.pct)) ? Number(platformFee.pct) : tierDefaults.pct;
+    const fee = Math.round((fixed + base * pct) * 100) / 100;
+    return { fee, total: Math.round((base + fee) * 100) / 100 };
+  }
+
+  function updateShopItemCustomerPrice() {
+    if (!el.shopItemPriceHelp) return;
+    const base = parseShopMoney(el.shopItemPrice?.value || "");
+    if (!(base > 0)) {
+      el.shopItemPriceHelp.textContent = "Enter the product amount. Churpay calculates and displays the final customer price automatically.";
+      return;
+    }
+    const customer = shopCustomerPriceFromBase(base);
+    el.shopItemPriceHelp.textContent = `${formatMoney(base)} church price + ${formatMoney(customer.fee)} Churpay fee = ${formatMoney(customer.total)} final customer price.`;
+  }
+
+  function openShopItemForEdit(item) {
+    if (!item?.id || !el.shopItemForm) return;
+    if (el.shopItemId) el.shopItemId.value = String(item.id);
+    if (el.shopItemFund) el.shopItemFund.value = String(item.fundId || "");
+    if (el.shopItemName) el.shopItemName.value = String(item.name || "");
+    if (el.shopItemPrice) el.shopItemPrice.value = Number(item.price || 0).toFixed(2);
+    updateShopItemCustomerPrice();
+    if (el.shopItemCost) el.shopItemCost.value = item.unitCost == null ? "" : Number(item.unitCost).toFixed(2);
+    if (el.shopItemVariants) el.shopItemVariants.value = shopVariantsInputValue(item.variants);
+    if (el.shopItemFulfilment) {
+      const fulfilment = Array.isArray(item.fulfilment) && item.fulfilment.length ? item.fulfilment : ["COLLECT"];
+      el.shopItemFulfilment.value = fulfilment.join(",");
+    }
+    if (el.shopItemCollectNote) el.shopItemCollectNote.value = String(item.collectNote || "");
+    if (el.shopItemPhoto) el.shopItemPhoto.value = "";
+    state.shopItemPhotoUrls = shopItemPhotoUrls(item);
+    renderShopItemPhotoPreview();
+    if (el.shopItemFormTitle) el.shopItemFormTitle.textContent = `Edit ${item.name || "shop item"}`;
+    if (el.shopItemFormHelp) {
+      el.shopItemFormHelp.textContent = "Update the item below. You can keep, remove, reorder, or replace its product photos.";
+    }
+    if (el.shopItemCancelEditBtn) el.shopItemCancelEditBtn.classList.remove("hidden");
+    if (el.shopItemAddBtn) el.shopItemAddBtn.textContent = "Save changes";
+    el.shopItemForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.setTimeout(() => el.shopItemName?.focus(), 220);
+  }
+
+  function buildShopItemPreviewUrl(item) {
+    const joinCode = String(state.church?.joinCode || "").trim().toUpperCase();
+    if (!joinCode || !item?.id) return "";
+    const url = new URL(`https://churpay.com/g/${encodeURIComponent(joinCode)}`);
+    url.searchParams.set("shop", "1");
+    url.searchParams.set("item", String(item.id));
+    url.searchParams.set("v", "20260717shop4");
+    return url.toString();
+  }
+
+  function syncShopItemFundOptions() {
+    if (!el.shopItemFund) return;
+    const funds = Array.isArray(state.funds) ? state.funds.filter((fund) => fund?.active !== false && fund?.id) : [];
+    const current = el.shopItemFund.value;
+    el.shopItemFund.innerHTML = "";
+    if (!funds.length) {
       const opt = document.createElement("option");
-      opt.value = p.id;
-      opt.textContent = p.title || "Project";
-      el.shopItemProject.appendChild(opt);
+      opt.value = "";
+      opt.textContent = "No active funds yet";
+      el.shopItemFund.appendChild(opt);
+      return;
+    }
+    funds.forEach((fund) => {
+      const opt = document.createElement("option");
+      opt.value = fund.id;
+      opt.textContent = fund.name || fund.code || "Fund";
+      el.shopItemFund.appendChild(opt);
     });
-    if (current) el.shopItemProject.value = current;
+    if (current) el.shopItemFund.value = current;
   }
 
   async function loadShopItems() {
     if (!el.shopItemsBody) return;
-    syncShopItemProjectOptions();
-    const projects = Array.isArray(state.projects) ? state.projects.filter((p) => String(p.status || "").toUpperCase() === "APPROVED") : [];
-    if (!projects.length) {
-      renderEmpty(el.shopItemsBody, 8, "Approve a project first, then add items to sell.");
+    await loadFinanceFundOptions().catch(() => []);
+    syncShopItemFundOptions();
+    const funds = Array.isArray(state.funds) ? state.funds.filter((fund) => fund?.active !== false && fund?.id) : [];
+    if (!funds.length) {
+      renderEmpty(el.shopItemsBody, 8, "Create an active fund first, then add products to the shop.");
       if (el.shopItemsMeta) el.shopItemsMeta.textContent = "—";
       return;
     }
     renderSkeletonRows(el.shopItemsBody, 7, 3);
     try {
-      const results = await Promise.all(
-        projects.map((p) =>
-          apiRequest(`/api/admin/projects/${encodeURIComponent(p.id)}/shop`)
-            .then((data) => ({ project: p, items: Array.isArray(data?.items) ? data.items : [] }))
-            .catch(() => ({ project: p, items: [] }))
-        )
-      );
-      const rows = [];
-      results.forEach(({ project, items }) => items.forEach((item) => rows.push({ project, item })));
+      const data = await apiRequest("/api/admin/shop");
+      const rows = Array.isArray(data?.items) ? data.items : [];
       if (el.shopItemsMeta) el.shopItemsMeta.textContent = rows.length ? `${formatCount(rows.length)} ${rows.length === 1 ? "item" : "items"}` : "No items yet";
       if (!rows.length) {
         renderEmpty(el.shopItemsBody, 8, "No items yet. Add the first fundraising item above.");
         return;
       }
       const archiveItem = async (item) => {
-        if (!window.confirm("Archive this item? It disappears from the public page; past orders stay.")) return;
+        const confirmed = await confirmAction({
+          title: "Archive shop item?",
+          body: `${item?.name || "This item"} will disappear from the public page. Past orders and sales history will stay available.`,
+          okLabel: "Archive item",
+          okVariant: "danger",
+        });
+        if (!confirmed) return;
         try {
           await apiRequest(`/api/admin/project-items/${encodeURIComponent(item.id)}`, { method: "PATCH", body: { status: "ARCHIVED" } });
           toast("Item archived.", "success");
@@ -5559,34 +6157,64 @@
       };
       renderRowsWithFragment(
         el.shopItemsBody,
-        rows.map(({ project, item }) => {
+        rows.map((item) => {
           const tr = document.createElement("tr");
           const photoCell = document.createElement("td");
           const thumb = document.createElement("span");
-          thumb.className = "project-thumb" + (item.photoUrl ? "" : " is-missing");
-          if (item.photoUrl) {
+          const photoUrls = shopItemPhotoUrls(item);
+          thumb.className = "project-thumb" + (photoUrls.length ? "" : " is-missing");
+          if (photoUrls.length) {
             const img = document.createElement("img");
-            img.src = item.photoUrl;
+            img.src = photoUrls[0];
             img.alt = item.name || "Item";
             thumb.appendChild(img);
+            if (photoUrls.length > 1) {
+              const count = document.createElement("span");
+              count.className = "shop-photo-count";
+              count.textContent = `+${photoUrls.length - 1}`;
+              thumb.appendChild(count);
+            }
           } else {
             thumb.textContent = "No photo";
           }
           photoCell.appendChild(thumb);
           tr.appendChild(photoCell);
           tr.appendChild(createTableCell(item.name || "-"));
-          tr.appendChild(createTableCell(project.title || "-"));
-          tr.appendChild(createTableCell(formatMoney(Number(item.price || 0))));
+          tr.appendChild(createTableCell(item.fundName || item.fundCode || "-"));
+          const customerPrice = shopCustomerPriceFromBase(Number(item.price || 0));
+          tr.appendChild(createTableCell(`${formatMoney(Number(item.price || 0))} · ${formatMoney(customerPrice.total)} final`));
           tr.appendChild(createTableCell(shopVariantsLabel(item.variants)));
           tr.appendChild(createTableCell((Array.isArray(item.fulfilment) ? item.fulfilment : ["COLLECT"]).join(" · ")));
           tr.appendChild(createTableCell(formatCount(Number(item.soldCount || 0))));
           const actionsCell = document.createElement("td");
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "btn ghost";
-          btn.textContent = "Archive";
-          btn.addEventListener("click", () => archiveItem(item));
-          actionsCell.appendChild(btn);
+          actionsCell.className = "actions-cell";
+          const previewUrl = buildShopItemPreviewUrl(item);
+          const previewLink = document.createElement("a");
+          previewLink.className = "btn ghost";
+          previewLink.textContent = "Preview";
+          previewLink.href = previewUrl || "#";
+          previewLink.target = "_blank";
+          previewLink.rel = "noopener noreferrer";
+          previewLink.setAttribute("aria-label", `Preview ${item.name || "shop item"} in the public fundraising shop`);
+          if (!previewUrl) {
+            previewLink.classList.add("disabled");
+            previewLink.setAttribute("aria-disabled", "true");
+            previewLink.addEventListener("click", (event) => {
+              event.preventDefault();
+              toast("The public preview link is not ready yet.", "error");
+            });
+          }
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "btn ghost";
+          editBtn.textContent = "Edit";
+          editBtn.addEventListener("click", () => openShopItemForEdit(item));
+          const archiveBtn = document.createElement("button");
+          archiveBtn.type = "button";
+          archiveBtn.className = "btn ghost danger";
+          archiveBtn.textContent = "Archive";
+          archiveBtn.addEventListener("click", () => archiveItem(item));
+          actionsCell.append(previewLink, editBtn, archiveBtn);
           tr.appendChild(actionsCell);
           return tr;
         })
@@ -5599,45 +6227,57 @@
 
   async function submitShopItem(event) {
     if (event) event.preventDefault();
-    const projectId = el.shopItemProject && el.shopItemProject.value;
-    if (!projectId) { toast("Pick an approved project first.", "warning"); return; }
+    const editingItemId = String(el.shopItemId?.value || "").trim();
+    const fundId = el.shopItemFund && el.shopItemFund.value;
+    if (!fundId) { toast("Choose the fund that receives shop sales.", "warning"); return; }
     const price = parseShopMoney(el.shopItemPrice ? el.shopItemPrice.value : "");
     if (!(price > 0)) { toast("Selling price must be more than zero.", "warning"); return; }
     const costRaw = el.shopItemCost ? el.shopItemCost.value.trim() : "";
-    if (el.shopItemAddBtn) { el.shopItemAddBtn.disabled = true; el.shopItemAddBtn.textContent = "Adding…"; }
+    if (el.shopItemAddBtn) {
+      el.shopItemAddBtn.disabled = true;
+      el.shopItemAddBtn.textContent = editingItemId ? "Saving…" : "Adding…";
+    }
     try {
-      let photoUrl = "";
-      const photoFile = el.shopItemPhoto && el.shopItemPhoto.files && el.shopItemPhoto.files[0];
-      if (photoFile) {
-        photoUrl = await readFileAsDataUrl(photoFile, { label: "photo", maxBytes: 800 * 1024 }).catch(() => {
-          throw new Error("Photo must be an image under 800KB.");
+      let photoUrls = Array.isArray(state.shopItemPhotoUrls) ? state.shopItemPhotoUrls.slice(0, 3) : [];
+      if (!photoUrls.length) throw new Error("Add at least one product photo.");
+      photoUrls = await Promise.all(photoUrls.map((url) => compressShopItemPhoto(url)));
+      state.shopItemPhotoUrls = photoUrls;
+      renderShopItemPhotoPreview();
+      const body = {
+        fundId,
+        name: el.shopItemName ? el.shopItemName.value.trim() : "",
+        price,
+        unitCost: costRaw ? parseShopMoney(costRaw) : null,
+        variants: parseShopVariantsText(el.shopItemVariants ? el.shopItemVariants.value : ""),
+        fulfilment: String(el.shopItemFulfilment ? el.shopItemFulfilment.value : "COLLECT").split(","),
+        feeBearer: "BAKED",
+        collectNote: el.shopItemCollectNote ? el.shopItemCollectNote.value.trim() : "",
+        photoUrls,
+      };
+      if (editingItemId) {
+        await apiRequest(`/api/admin/project-items/${encodeURIComponent(editingItemId)}`, {
+          method: "PATCH",
+          body,
+          timeoutMs: SHOP_ITEM_SAVE_TIMEOUT_MS,
         });
+        toast("Shop item updated.", "success");
+      } else {
+        await apiRequest("/api/admin/shop/items", {
+          method: "POST",
+          body,
+          timeoutMs: SHOP_ITEM_SAVE_TIMEOUT_MS,
+        });
+        toast("Item added to the fundraising shop.", "success");
       }
-      await apiRequest(`/api/admin/projects/${encodeURIComponent(projectId)}/items`, {
-        method: "POST",
-        body: {
-          name: el.shopItemName ? el.shopItemName.value.trim() : "",
-          price,
-          unitCost: costRaw ? parseShopMoney(costRaw) : null,
-          variants: parseShopVariantsText(el.shopItemVariants ? el.shopItemVariants.value : ""),
-          fulfilment: String(el.shopItemFulfilment ? el.shopItemFulfilment.value : "COLLECT").split(","),
-          feeBearer: el.shopItemFeeBearer ? el.shopItemFeeBearer.value : "BAKED",
-          collectNote: el.shopItemCollectNote ? el.shopItemCollectNote.value.trim() : "",
-          photoUrl,
-        },
-      });
-      toast("Item added to the project shop.", "success");
-      if (el.shopItemName) el.shopItemName.value = "";
-      if (el.shopItemPrice) el.shopItemPrice.value = "";
-      if (el.shopItemCost) el.shopItemCost.value = "";
-      if (el.shopItemVariants) el.shopItemVariants.value = "";
-      if (el.shopItemCollectNote) el.shopItemCollectNote.value = "";
-      if (el.shopItemPhoto) el.shopItemPhoto.value = "";
+      resetShopItemForm();
       await loadShopItems();
     } catch (err) {
-      toast(err?.message || "Could not add the item.", "error");
+      toast(err?.message || "Could not save the item.", "error");
     } finally {
-      if (el.shopItemAddBtn) { el.shopItemAddBtn.disabled = false; el.shopItemAddBtn.textContent = "Add item"; }
+      if (el.shopItemAddBtn) {
+        el.shopItemAddBtn.disabled = false;
+        el.shopItemAddBtn.textContent = el.shopItemId?.value ? "Save changes" : "Add item";
+      }
     }
   }
 
@@ -5654,7 +6294,7 @@
           : "No orders yet";
       }
       if (!orders.length) {
-        renderEmpty(el.shopOrdersBody, 8, "No shop orders yet. Add items to a project in the Beta portal to start selling.");
+        renderEmpty(el.shopOrdersBody, 8, "No shop orders yet. Add products to the fundraising shop to start selling.");
         return;
       }
       const shopAction = async (order, action) => {
@@ -5681,7 +6321,7 @@
           tr.appendChild(createTableCell(order.orderRef || "-"));
           tr.appendChild(createTableCell(order.buyerName || "-"));
           tr.appendChild(createTableCell([order.itemName, order.variantKey].filter(Boolean).join(" · ") + (Number(order.quantity) > 1 ? ` ×${order.quantity}` : "")));
-          tr.appendChild(createTableCell(order.projectTitle || "-"));
+          tr.appendChild(createTableCell(order.fundName || order.fundCode || "-"));
           tr.appendChild(createTableCell(formatMoney(Number(order.totalDue || 0))));
           tr.appendChild(createTableCell(`${order.deliveryMethod || "COLLECT"}${order.deliveryDestination ? ` · ${order.deliveryDestination}` : ""}${order.trackingCode ? ` · ${order.trackingCode}` : ""}`));
           tr.appendChild(createTableCell(status.charAt(0) + status.slice(1).toLowerCase()));
@@ -5715,8 +6355,7 @@
     try {
       const data = await apiRequest("/api/admin/projects");
       state.projects = Array.isArray(data?.projects) ? data.projects : [];
-      // Shop items/orders depend only on state.projects being set — refresh them on
-      // every projects load so the add-item dropdown is populated on tab navigation too.
+      // Refresh the standalone shop whenever this workspace loads.
       if (el.shopItemsBody) loadShopItems();
       if (el.shopOrdersBody) loadShopOrders();
       if (!state.projects.length) {
@@ -5747,10 +6386,11 @@
             previewButton.className = "btn ghost";
             previewButton.dataset.action = "preview-project-pictures";
             previewButton.dataset.id = project.id;
-            previewButton.textContent = "Preview";
+            previewButton.textContent = "Photos";
             actionsTd.appendChild(previewButton);
           }
-          if (["pending", "rejected", "draft"].includes(status)) {
+          const editableStatuses = ["pending", "rejected", "draft", "approved"];
+          if (editableStatuses.includes(status)) {
             const editButton = document.createElement("button");
             editButton.type = "button";
             editButton.className = "btn ghost";
@@ -5758,15 +6398,36 @@
             editButton.dataset.id = project.id;
             editButton.textContent = "Edit";
             actionsTd.appendChild(editButton);
-          } else if (String(project.visibility || "").toUpperCase() === "PUBLIC") {
-            const shareButton = document.createElement("button");
-            shareButton.type = "button";
-            shareButton.className = "btn ghost";
-            shareButton.dataset.action = "share-project";
-            shareButton.dataset.id = project.id;
-            shareButton.textContent = "Share";
-            actionsTd.appendChild(shareButton);
-          } else {
+          }
+          if (status === "approved") {
+            if (String(project.visibility || "").toUpperCase() === "PUBLIC") {
+              const previewUrl = buildProjectShareUrl(project);
+              if (previewUrl) {
+                const previewLink = document.createElement("a");
+                previewLink.className = "btn ghost";
+                previewLink.href = previewUrl;
+                previewLink.target = "_blank";
+                previewLink.rel = "noopener noreferrer";
+                previewLink.textContent = "Preview";
+                previewLink.setAttribute("aria-label", `Preview ${project.title || "project"} on the public page`);
+                actionsTd.appendChild(previewLink);
+              }
+              const shareButton = document.createElement("button");
+              shareButton.type = "button";
+              shareButton.className = "btn ghost";
+              shareButton.dataset.action = "share-project";
+              shareButton.dataset.id = project.id;
+              shareButton.textContent = "Share";
+              actionsTd.appendChild(shareButton);
+            }
+            const archiveButton = document.createElement("button");
+            archiveButton.type = "button";
+            archiveButton.className = "btn ghost danger";
+            archiveButton.dataset.action = "archive-project";
+            archiveButton.dataset.id = project.id;
+            archiveButton.textContent = "Archive";
+            actionsTd.appendChild(archiveButton);
+          } else if (!editableStatuses.includes(status)) {
             const locked = document.createElement("span");
             locked.className = "meta-line";
             locked.textContent = "Locked";
@@ -7016,6 +7677,15 @@
     return data;
   }
 
+  async function loadHomeNewConvertFollowups() {
+    const data = await safeWorkspaceRequest(
+      () => apiRequest("/api/admin/church-life/followups" + buildQuery({ type: "NEW_CONVERTS", limit: 400 })),
+      { followups: [] }
+    );
+    state.homeNewConvertFollowups = data;
+    return data;
+  }
+
   async function loadHomeServices() {
     const data = await safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/services" + buildQuery({ limit: 40 })), {
       services: [],
@@ -7101,6 +7771,28 @@
     el.statWeekTotal.textContent = formatOptionalMoneyField(state.totalsSummary, "allTimeTotal");
     el.statDonors.textContent = memberCount > 0 ? formatCount(memberCount) : "No data yet";
     el.statTransactions.textContent = activeFunds > 0 ? formatCount(activeFunds) : "No data yet";
+  }
+
+  function newConvertFollowupMetrics(followupsData) {
+    const rows = Array.isArray(followupsData?.followups)
+      ? followupsData.followups.filter(
+          (row) => String(row?.followupType || "").trim().toUpperCase() === "NEW_CONVERTS"
+        )
+      : [];
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const thisMonth = rows.filter((row) => {
+      const createdAt = row?.createdAt ? new Date(row.createdAt) : null;
+      return (
+        createdAt &&
+        !Number.isNaN(createdAt.getTime()) &&
+        createdAt >= monthStart &&
+        createdAt < nextMonthStart
+      );
+    });
+    const open = rows.filter((row) => !isDoneLikeStatus(row?.status));
+    return { rows, thisMonth, open };
   }
 
   function formatHomeLongDate(value) {
@@ -7270,6 +7962,7 @@
     const attendanceData = state.homeAttendanceData || {};
     const visitorPreview = state.homeVisitorFollowupPreview || {};
     const prayerPreview = state.homePrayerRequests || {};
+    const newConvertFollowups = state.homeNewConvertFollowups || {};
     const growthSubscription = resolveHomeGrowthSubscription();
     const attention = overviewData?.attention || {};
     const snapshot = overviewData?.snapshot || {};
@@ -7282,6 +7975,7 @@
     const atRiskRows = Array.isArray(visitorPreview?.atRiskPredicted) ? visitorPreview.atRiskPredicted : [];
     const prayerRows = Array.isArray(prayerPreview?.prayerRequests) ? prayerPreview.prayerRequests : [];
     const urgentPrayerRows = prayerRows.filter((row) => String(row?.status || "").trim().toUpperCase() === "NEW");
+    const newConverts = newConvertFollowupMetrics(newConvertFollowups);
     const childrenCheckIns = Array.isArray(childrenData?.checkIns) ? childrenData.checkIns : [];
     const topFund = state.totals
       .map((row) => ({
@@ -7588,6 +8282,8 @@
       childrenOpenCheckins: childrenOverviewCount,
       firstTimeGuests: latestRecordedVisitors,
       followupsDue,
+      newConvertsThisMonth: newConverts.thisMonth.length,
+      newConvertsOpen: newConverts.open.length,
       queueItems,
       healthSignals,
       growthSnapshotNote,
@@ -7740,6 +8436,19 @@
 
   function renderHomeDashboard(stats = calculateDashboardStats()) {
     const model = buildHomeDashboardModel(stats);
+    const newConvertDataReady = state.homeNewConvertFollowups != null;
+    if (el.statNewConverts) {
+      el.statNewConverts.textContent = !newConvertDataReady || state.homeNewConvertFollowups?.unavailable
+        ? "No data yet"
+        : formatCount(model.newConvertsThisMonth || 0);
+    }
+    if (el.statNewConvertsMeta) {
+      el.statNewConvertsMeta.textContent = !newConvertDataReady
+        ? "Loading care queue"
+        : state.homeNewConvertFollowups?.unavailable
+        ? "Care queue unavailable"
+        : `${formatCount(model.newConvertsOpen || 0)} need follow-up`;
+    }
     renderHomeHero(model);
     renderHomeReadiness(model);
     renderHomeMinistryOverview(model);
@@ -7898,6 +8607,7 @@
         loadHomeVisitorFollowupPreview(),
         loadHomePrayerRequests(),
         loadHomeOperationsOverview(),
+        loadHomeNewConvertFollowups(),
         loadHomeServices(),
         loadHomeChildrenCheckins(),
         loadHomeAttendanceData(),
@@ -9366,12 +10076,16 @@
           rows.map((row) => {
             const tr = document.createElement("tr");
             const donorTd = document.createElement("td");
-            const donorName = row?.payerName || row?.payerPhone || row?.payerEmail || "Cash donor";
+            const donorName = row?.cashCountId
+              ? "After-service cash count"
+              : row?.payerName || row?.payerPhone || row?.payerEmail || "Cash donor";
             const strong = document.createElement("strong");
             strong.textContent = donorName;
             const note = document.createElement("div");
             note.className = "table-note";
-            note.textContent = row?.reference || row?.payerType || "Cash record";
+            note.textContent = row?.cashCountId
+              ? `Recorded by ${row?.recordedByMemberName || "-"} · Witnessed by ${row?.witnessedByMemberName || "-"}${row?.cashCountDeviceLabel ? ` · ${row.cashCountDeviceLabel}` : ""}`
+              : row?.reference || row?.payerType || "Cash record";
             donorTd.append(strong, note);
             tr.appendChild(donorTd);
             const fundTd = document.createElement("td");
@@ -9453,6 +10167,89 @@
     return td;
   }
 
+  function selectedFinanceCashCountRows() {
+    const selected = new Set((state.selectedFinanceCashCountIds || []).map((id) => String(id || "")));
+    return (Array.isArray(state.financeCashCountCandidates) ? state.financeCashCountCandidates : []).filter((row) =>
+      selected.has(String(row?.id || ""))
+    );
+  }
+
+  function updateFinanceCashCountCandidatesMeta() {
+    if (!el.financeCashCountCandidatesMeta) return;
+    const selectedRows = selectedFinanceCashCountRows();
+    if (selectedRows.length) {
+      const selectedTotal = selectedRows.reduce((sum, row) => sum + Number(row?.totalAmountCents || 0), 0) / 100;
+      el.financeCashCountCandidatesMeta.textContent = `${formatCount(selectedRows.length)} selected · ${formatMoney(selectedTotal)}`;
+      return;
+    }
+    const readyCount = (Array.isArray(state.financeCashCountCandidates) ? state.financeCashCountCandidates : []).length;
+    el.financeCashCountCandidatesMeta.textContent = readyCount ? `${formatCount(readyCount)} ready` : "0 ready";
+  }
+
+  function applySelectedFinanceCashCountsToDepositForm() {
+    const rows = selectedFinanceCashCountRows();
+    updateFinanceCashCountCandidatesMeta();
+    if (!rows.length) return;
+    const totalCents = rows.reduce((sum, row) => sum + Number(row?.totalAmountCents || 0), 0);
+    const serviceDates = rows
+      .map((row) => toDateInputValue(row?.serviceDate))
+      .filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value))
+      .sort();
+    if (el.financeCashDepositAmountInput) el.financeCashDepositAmountInput.value = (totalCents / 100).toFixed(2);
+    if (serviceDates.length) {
+      if (el.financeCashDepositStartInput) el.financeCashDepositStartInput.value = serviceDates[0];
+      if (el.financeCashDepositEndInput) el.financeCashDepositEndInput.value = serviceDates[serviceDates.length - 1];
+    }
+  }
+
+  function renderFinanceCashCountCandidates(candidateData) {
+    const rows = Array.isArray(candidateData?.cashCounts) ? candidateData.cashCounts : [];
+    const availableIds = new Set(rows.map((row) => String(row?.id || "")).filter(Boolean));
+    state.financeCashCountCandidates = rows;
+    state.selectedFinanceCashCountIds = (state.selectedFinanceCashCountIds || []).filter((id) => availableIds.has(String(id || "")));
+    updateFinanceCashCountCandidatesMeta();
+    if (!el.financeCashCountCandidates) return;
+    if (!rows.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = candidateData?.unavailable
+        ? candidateData?.error || "Approved service counts are unavailable right now."
+        : "No approved service counts are waiting for a bank deposit.";
+      el.financeCashCountCandidates.replaceChildren(empty);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    rows.forEach((row) => {
+      const id = String(row?.id || "");
+      const option = document.createElement("label");
+      option.className = "finance-cash-count-option";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.dataset.cashCountId = id;
+      checkbox.checked = state.selectedFinanceCashCountIds.includes(id);
+      const copy = document.createElement("span");
+      copy.className = "finance-cash-count-option-copy";
+      const title = document.createElement("strong");
+      title.textContent = [row?.serviceName || "Church service", row?.serviceDate ? formatDateOnly(row.serviceDate) : ""]
+        .filter(Boolean)
+        .join(" · ");
+      const detail = document.createElement("span");
+      detail.textContent = [
+        row?.recorderName ? `Recorder ${row.recorderName}` : "",
+        row?.witnessName ? `Witness ${row.witnessName}` : "",
+        row?.entryCount ? `${formatCount(row.entryCount)} fund line(s)` : "",
+      ].filter(Boolean).join(" · ");
+      copy.append(title, detail);
+      const amount = document.createElement("strong");
+      amount.className = "finance-cash-count-option-amount";
+      amount.textContent = formatMoney(Number(row?.totalAmountCents || 0) / 100);
+      option.append(checkbox, copy, amount);
+      fragment.appendChild(option);
+    });
+    el.financeCashCountCandidates.replaceChildren(fragment);
+  }
+
   function renderFinanceCashDeposits(depositData) {
     const rows = Array.isArray(depositData?.deposits) ? depositData.deposits : [];
     const pausedForGiving = isChurchPausedForGiving();
@@ -9495,6 +10292,7 @@
             : "";
         note.textContent = [
           formatDateOnly(row?.depositDate),
+          ...(Array.isArray(row?.cashCountServices) ? row.cashCountServices.slice(0, 2) : []),
           coverageLabel,
           row?.bankReference || "",
           row?.sourceAccountName || "",
@@ -9502,7 +10300,11 @@
         depositTd.append(strong, note);
         tr.appendChild(depositTd);
         const diff = Number(row?.differenceAmount || 0);
-        tr.appendChild(createCashDepositAmountCell(row?.matchedCashAmount || 0, "Accepted cash records"));
+        const cashCountCount = Number(row?.cashCountCount || 0);
+        const matchedNote = cashCountCount
+          ? `${formatCount(cashCountCount)} approved service count${cashCountCount === 1 ? "" : "s"}`
+          : "Accepted cash records";
+        tr.appendChild(createCashDepositAmountCell(row?.matchedCashAmount || 0, matchedNote));
         tr.appendChild(createCashDepositAmountCell(row?.allocationAmount || 0, "Loose, named, or correction"));
         tr.appendChild(createCashDepositBalanceCell(row));
         const status = String(row?.status || "DRAFT").trim().toUpperCase();
@@ -11371,11 +12173,24 @@
 
   async function loadFinanceCashDeposits() {
     renderSkeletonRows(el.financeCashDepositsBody, 4, 6);
-    const data = await safeFinanceParityRequest(
-      () => apiRequest("/api/admin/cash-deposits" + buildQuery({ limit: 12, offset: 0 })),
-      { deposits: [], meta: { count: 0, returned: 0, limit: 12, offset: 0 } }
-    );
+    if (el.financeCashCountCandidates) {
+      const loading = document.createElement("div");
+      loading.className = "empty-state";
+      loading.textContent = "Loading approved service counts...";
+      el.financeCashCountCandidates.replaceChildren(loading);
+    }
+    const [data, candidateData] = await Promise.all([
+      safeFinanceParityRequest(
+        () => apiRequest("/api/admin/cash-deposits" + buildQuery({ limit: 12, offset: 0 })),
+        { deposits: [], meta: { count: 0, returned: 0, limit: 12, offset: 0 } }
+      ),
+      safeFinanceParityRequest(
+        () => apiRequest("/api/admin/cash-deposits/count-candidates" + buildQuery({ limit: 50 })),
+        { cashCounts: [], meta: { limit: 50, returned: 0, includeLinked: false } }
+      ),
+    ]);
     renderFinanceCashDeposits(data);
+    renderFinanceCashCountCandidates(candidateData);
     return data;
   }
 
@@ -12432,6 +13247,7 @@
     const coverageEnd = String(el.financeCashDepositEndInput?.value || defaultRange.end).trim();
     const bankReference = String(el.financeCashDepositReferenceInput?.value || "").trim();
     const sourceAccountName = String(el.financeCashDepositSourceInput?.value || "").trim();
+    const cashCountIds = Array.from(new Set((state.selectedFinanceCashCountIds || []).map((id) => String(id || "").trim()).filter(Boolean)));
     if (!Number.isFinite(amount) || amount <= 0) {
       toast("Enter a valid deposit amount.", "error");
       return;
@@ -12447,13 +13263,20 @@
           coverageEnd,
           ...(bankReference ? { bankReference } : {}),
           ...(sourceAccountName ? { sourceAccountName } : {}),
-          autoMatch: true,
+          ...(cashCountIds.length ? { cashCountIds } : {}),
+          autoMatch: cashCountIds.length === 0,
         },
       });
       if (el.financeCashDepositAmountInput) el.financeCashDepositAmountInput.value = "";
       if (el.financeCashDepositReferenceInput) el.financeCashDepositReferenceInput.value = "";
+      state.selectedFinanceCashCountIds = [];
       applyCashDepositDefaultGivingRange({ force: true });
-      toast("Cash deposit created. Recorded cash for the giving dates was subtracted automatically.", "success");
+      toast(
+        cashCountIds.length
+          ? `Cash deposit linked to ${formatCount(cashCountIds.length)} approved service count${cashCountIds.length === 1 ? "" : "s"}.`
+          : "Cash deposit created. Recorded cash for the giving dates was subtracted automatically.",
+        "success"
+      );
       await Promise.all([loadFinanceCashDeposits(), loadFinanceDonors(), loadDashboard()]);
     } finally {
       setBusy(el.createFinanceCashDepositBtn, false, "Creating...", "Create deposit");
@@ -15337,6 +16160,10 @@
     });
   }
 
+  async function archiveProject(projectId) {
+    return patchProject(projectId, { action: "ARCHIVE" });
+  }
+
   async function createJob(payload) {
     return apiRequest("/api/admin/jobs", {
       method: "POST",
@@ -15451,6 +16278,7 @@
 
   function resetProjectForm() {
     state.projectEditingId = "";
+    state.projectEditingStatus = "";
     if (el.createProjectForm) el.createProjectForm.reset();
     if (el.projectPublicInput) el.projectPublicInput.checked = true;
     if (el.projectCoverFileInput) el.projectCoverFileInput.value = "";
@@ -15468,11 +16296,12 @@
       return;
     }
     const status = String(project.status || "").toUpperCase();
-    if (["APPROVED", "ARCHIVED"].includes(status)) {
-      toast("Approved projects are locked. Submit a new project if details change.", "info");
+    if (status === "ARCHIVED") {
+      toast("Archived projects are locked.", "info");
       return;
     }
     state.projectEditingId = project.id;
+    state.projectEditingStatus = status;
     if (el.projectTitleInput) el.projectTitleInput.value = project.title || "";
     if (el.projectFundSelect) el.projectFundSelect.value = project.fundId || "";
     if (el.projectTargetInput) el.projectTargetInput.value = Number(project.targetAmount || 0) ? String(project.targetAmount) : "";
@@ -15483,7 +16312,7 @@
     if (el.projectPublicInput) el.projectPublicInput.checked = String(project.visibility || "PUBLIC").toUpperCase() === "PUBLIC";
     if (el.createProjectBtn) el.createProjectBtn.textContent = "Save project";
     el.createProjectForm?.scrollIntoView({ behavior: "smooth", block: "start" });
-    toast("Project opened for edits. Save to send it back as pending.", "info");
+    toast(status === "APPROVED" ? "Live project opened for edits." : "Project opened for edits. Save to send it back as pending.", "info");
   }
 
   async function patchFund(fundId, payload) {
@@ -15521,6 +16350,7 @@
   async function onCreateProjectSubmit(event) {
     event.preventDefault();
     const editing = !!state.projectEditingId;
+    const editingLiveProject = editing && state.projectEditingStatus === "APPROVED";
     setBusy(el.createProjectBtn, true, editing ? "Saving..." : "Submitting...", editing ? "Save project" : "Submit project");
     try {
       const payload = buildProjectPayloadFromForm();
@@ -15531,7 +16361,14 @@
       }
       resetProjectForm();
       await loadProjects();
-      toast(editing ? "Project saved and sent back as pending." : "Project submitted for Super approval.", "success");
+      toast(
+        editingLiveProject
+          ? "Live project updated."
+          : editing
+            ? "Project saved and sent back as pending."
+            : "Project submitted for Super approval.",
+        "success"
+      );
     } catch (err) {
       if (err.status === 401) return;
       toast(err.message || "Could not submit project.", "error");
@@ -15939,15 +16776,20 @@
     return memberProfileTags(row).some((tag) => ["visitor", "visitors"].includes(tag.toLowerCase()));
   }
 
+  function isNewConvertProfileRecord(row = {}) {
+    return memberProfileTags(row).some((tag) => tag.toLowerCase() === "new_convert");
+  }
+
   function normalizeMemberProfileFilter(value) {
     const key = String(value || "").trim().toUpperCase();
-    return key === "MEMBER" || key === "VISITOR" ? key : "";
+    return key === "MEMBER" || key === "VISITOR" || key === "NEW_CONVERT" ? key : "";
   }
 
   function memberProfileFilterLabel(value = state.memberFilters.profileType) {
     const key = normalizeMemberProfileFilter(value);
     if (key === "VISITOR") return "visitors";
     if (key === "MEMBER") return "members";
+    if (key === "NEW_CONVERT") return "new converts";
     return "people";
   }
 
@@ -15957,17 +16799,20 @@
       all: Number(counts.all ?? counts.allCount ?? state.memberProfileCounts.all ?? 0),
       members: Number(counts.members ?? counts.memberCount ?? state.memberProfileCounts.members ?? 0),
       visitors: Number(counts.visitors ?? counts.visitorCount ?? state.memberProfileCounts.visitors ?? 0),
+      newConverts: Number(counts.newConverts ?? counts.newConvertCount ?? state.memberProfileCounts.newConverts ?? 0),
     };
     const activeType = normalizeMemberProfileFilter(state.memberFilters.profileType);
     const currentCount = Number(meta?.count || 0);
     if (activeType === "") nextCounts.all = currentCount || nextCounts.all;
     if (activeType === "MEMBER") nextCounts.members = currentCount || nextCounts.members;
     if (activeType === "VISITOR") nextCounts.visitors = currentCount || nextCounts.visitors;
+    if (activeType === "NEW_CONVERT") nextCounts.newConverts = currentCount;
     state.memberProfileCounts = nextCounts;
 
     if (el.peopleAllCount) el.peopleAllCount.textContent = formatCount(nextCounts.all);
     if (el.peopleMembersCount) el.peopleMembersCount.textContent = formatCount(nextCounts.members);
     if (el.peopleVisitorsCount) el.peopleVisitorsCount.textContent = formatCount(nextCounts.visitors);
+    if (el.peopleNewConvertsCount) el.peopleNewConvertsCount.textContent = formatCount(nextCounts.newConverts);
     (el.memberProfileBlocks || []).forEach((button) => {
       const buttonType = normalizeMemberProfileFilter(button.getAttribute("data-member-profile-block"));
       const active = buttonType === activeType;
@@ -15983,7 +16828,8 @@
           "/api/admin/church-life/member-profiles" +
             buildQuery({
               search: query.search || "",
-              profileType: normalizeMemberProfileFilter(query.profileType),
+              profileType: normalizeMemberProfileFilter(query.profileType) === "NEW_CONVERT" ? "" : normalizeMemberProfileFilter(query.profileType),
+              tag: normalizeMemberProfileFilter(query.profileType) === "NEW_CONVERT" ? "new_convert" : "",
               limit: query.limit || 50,
               offset: query.offset || 0,
             })
@@ -15997,6 +16843,7 @@
       if (role && String(row?.role || "").trim().toLowerCase() !== role) return false;
       if (profileType === "VISITOR") return isVisitorProfileRecord(row);
       if (profileType === "MEMBER") return !isVisitorProfileRecord(row);
+      if (profileType === "NEW_CONVERT") return isNewConvertProfileRecord(row);
       return true;
     });
     return {
@@ -16029,11 +16876,24 @@
       let rows = applyMemberSort((data && data.members) || []);
       let meta = (data && data.meta) || { count: rows.length, returned: rows.length, limit: query.limit, offset: query.offset };
       if (data?.unavailable) {
-        data = await apiRequest("/api/admin/members" + buildQuery(query));
+        data = await apiRequest(
+          "/api/admin/members" +
+            buildQuery({
+              ...query,
+              profileType: query.profileType === "NEW_CONVERT" ? "" : query.profileType,
+              tag: query.profileType === "NEW_CONVERT" ? "new_convert" : "",
+            })
+        );
         rows = applyMemberSort((data && data.members) || []);
         meta = (data && data.meta) || { count: rows.length, returned: rows.length, limit: query.limit, offset: query.offset };
         if (query.profileType) {
-          rows = rows.filter((row) => (query.profileType === "VISITOR" ? isVisitorProfileRecord(row) : !isVisitorProfileRecord(row)));
+          rows = rows.filter((row) =>
+            query.profileType === "VISITOR"
+              ? isVisitorProfileRecord(row)
+              : query.profileType === "NEW_CONVERT"
+                ? isNewConvertProfileRecord(row)
+                : !isVisitorProfileRecord(row)
+          );
           meta = { ...meta, count: rows.length, returned: rows.length, source: "members-fallback" };
         }
       }
@@ -16058,6 +16918,7 @@
             const memberId = String(member.memberId || member.member_id || "").trim();
             const memberKey = memberRowKey(member);
             const isVisitorProfile = isVisitorProfileRecord(member);
+            const isNewConvertProfile = isNewConvertProfileRecord(member);
             const canRemoveMember =
               canEditRoles &&
               memberKey &&
@@ -16076,7 +16937,7 @@
             if (memberId) {
               const sub = document.createElement("div");
               sub.className = "member-row-subline";
-              sub.textContent = `${isVisitorProfile ? "Visitor" : "Member"} ID ${memberId}`;
+              sub.textContent = `${isNewConvertProfile ? "New convert" : isVisitorProfile ? "Visitor" : "Member"} ID ${memberId}`;
               cell.appendChild(sub);
             }
             nameTd.appendChild(cell);
@@ -16084,6 +16945,7 @@
             tr.appendChild(createTableCell(member.phone || "-"));
             tr.appendChild(createTableCell(member.email || "-"));
             const profileBits = joinWorkspaceBits([
+              isNewConvertProfile ? "New convert" : "",
               isVisitorProfile ? "Visitor profile" : "",
               member.memberId || member.member_id ? `ID ${member.memberId || member.member_id}` : "",
               member.dateOfBirth || member.date_of_birth ? `DOB ${formatDateOnly(member.dateOfBirth || member.date_of_birth)}` : "",
@@ -16137,6 +16999,16 @@
               markMemberBtn.title = "Mark as member";
               markMemberBtn.textContent = "Mark member";
               actionTd.appendChild(markMemberBtn);
+            }
+            if (canEditRoles && isNewConvertProfile && memberKey) {
+              const moveToMembersBtn = document.createElement("button");
+              moveToMembersBtn.type = "button";
+              moveToMembersBtn.className = "btn primary member-manage-btn member-profile-type-btn";
+              moveToMembersBtn.setAttribute("data-member-profile-type-action", "MEMBER");
+              moveToMembersBtn.setAttribute("aria-label", "Move new convert to members");
+              moveToMembersBtn.title = "Move to members";
+              moveToMembersBtn.textContent = "Move to members";
+              actionTd.appendChild(moveToMembersBtn);
             }
             if (canRemoveMember) {
               const deleteBtn = document.createElement("button");
@@ -16211,7 +17083,14 @@
 
       if (el.membersTableTitle) {
         const typeLabel = normalizeMemberProfileFilter(query.profileType);
-        el.membersTableTitle.textContent = typeLabel === "VISITOR" ? "Visitors" : typeLabel === "MEMBER" ? "Members" : "People";
+        el.membersTableTitle.textContent =
+          typeLabel === "VISITOR"
+            ? "Visitors"
+            : typeLabel === "MEMBER"
+              ? "Members"
+              : typeLabel === "NEW_CONVERT"
+                ? "New converts"
+                : "People";
       }
       el.memberMeta.textContent = !rows.length
         ? `0 ${memberProfileFilterLabel(query.profileType)}`
@@ -16245,10 +17124,23 @@
     let data = await loadChurchLifePeopleFallback(query);
     let rows = applyMemberSort((data && data.members) || []);
     if (data?.unavailable) {
-      data = await apiRequest("/api/admin/members" + buildQuery(query));
+      data = await apiRequest(
+        "/api/admin/members" +
+          buildQuery({
+            ...query,
+            profileType: query.profileType === "NEW_CONVERT" ? "" : query.profileType,
+            tag: query.profileType === "NEW_CONVERT" ? "new_convert" : "",
+          })
+      );
       rows = applyMemberSort((data && data.members) || []);
       if (query.profileType) {
-        rows = rows.filter((row) => (query.profileType === "VISITOR" ? isVisitorProfileRecord(row) : !isVisitorProfileRecord(row)));
+        rows = rows.filter((row) =>
+          query.profileType === "VISITOR"
+            ? isVisitorProfileRecord(row)
+            : query.profileType === "NEW_CONVERT"
+              ? isNewConvertProfileRecord(row)
+              : !isVisitorProfileRecord(row)
+        );
       }
     }
     const header = ["Name", "Profile type", "Member ID", "Phone", "Email", "Role", "Date of birth", "Suburb", "City", "WhatsApp", "Occupation", "Joined"];
@@ -16669,12 +17561,15 @@
     const profile = cached?.record?.profile || {};
     const subject = row.fullName || row.memberId || row.email || row.phone || "this person";
     const isMemberTarget = targetType === "MEMBER";
+    const isNewConvertTransition = isMemberTarget && isNewConvertProfileRecord({ ...row, ...profile });
     const confirmed = await confirmAction({
-      title: isMemberTarget ? "Mark as member" : "Mark as visitor",
-      body: isMemberTarget
-        ? `Move ${subject} out of the visitor list and keep their check-in history?`
-        : `Move ${subject} into the visitor list and keep their check-in history?`,
-      okLabel: isMemberTarget ? "Mark member" : "Mark visitor",
+      title: isNewConvertTransition ? "Move to members" : isMemberTarget ? "Mark as member" : "Mark as visitor",
+      body: isNewConvertTransition
+        ? `Move ${subject} from New Converts to Members and keep their profile, care history, and check-ins?`
+        : isMemberTarget
+          ? `Move ${subject} out of the visitor list and keep their check-in history?`
+          : `Move ${subject} into the visitor list and keep their check-in history?`,
+      okLabel: isNewConvertTransition ? "Move to members" : isMemberTarget ? "Mark member" : "Mark visitor",
     });
     if (!confirmed) return;
 
@@ -16684,10 +17579,17 @@
         method: "PUT",
         body: {
           profileType: targetType,
-          ministryTags: memberProfileTagsForType({ ...row, ...profile }, targetType),
+          ministryTags: memberProfileTagsForType({ ...row, ...profile }, targetType).filter(
+            (tag) => !isNewConvertTransition || tag.toLowerCase() !== "new_convert"
+          ),
         },
       });
-      toast(`${subject} marked as ${isMemberTarget ? "member" : "visitor"}.`, "success");
+      toast(
+        isNewConvertTransition
+          ? `${subject} moved to Members.`
+          : `${subject} marked as ${isMemberTarget ? "member" : "visitor"}.`,
+        "success"
+      );
       state.selectedMemberId = targetId;
       await loadMembers();
     } catch (err) {
@@ -17627,6 +18529,7 @@
     const openPrayerRows = Array.isArray(prayerData?.prayerRequests)
       ? prayerData.prayerRequests.filter((row) => String(row?.status || "").trim().toUpperCase() !== "CLOSED")
       : [];
+    const newConverts = newConvertFollowupMetrics(followupsData);
     const primaryService = pickHomePrimaryService(servicesData);
     const primaryServiceStatus = primaryService ? churchLifeServiceStatus(primaryService) : null;
     const attendanceValue =
@@ -17663,6 +18566,16 @@
         : prayerValue === 0
           ? "No active prayer requests right now"
           : `${formatCount(prayerValue)} active`;
+    }
+    if (el.operationsNewConverts) {
+      el.operationsNewConverts.textContent = followupsData?.unavailable
+        ? "No data yet"
+        : formatCount(newConverts.thisMonth.length);
+    }
+    if (el.operationsNewConvertsMeta) {
+      el.operationsNewConvertsMeta.textContent = followupsData?.unavailable
+        ? "Care queue unavailable"
+        : `${formatCount(newConverts.open.length)} need follow-up`;
     }
 
     if (el.operationsOverviewServiceTitle) {
@@ -18643,7 +19556,7 @@
   }
 
   function setOperationsFollowupFilter(filterName) {
-    const nextFilter = ["OPEN", "CLOSED", "ALL"].includes(String(filterName || "").toUpperCase())
+    const nextFilter = ["OPEN", "NEW_CONVERTS", "CLOSED", "ALL"].includes(String(filterName || "").toUpperCase())
       ? String(filterName || "").toUpperCase()
       : "OPEN";
     state.operationsFollowupFilter = nextFilter;
@@ -19109,6 +20022,9 @@
       }
     }
     const openRows = followups.filter((row) => !isDoneLikeStatus(row.status));
+    const newConvertRows = followups.filter(
+      (row) => String(row?.followupType || "").trim().toUpperCase() === "NEW_CONVERTS"
+    );
     const overdueRows = openRows.filter((row) => {
       const dueAt = row?.dueAt ? new Date(row.dueAt) : null;
       return dueAt && !Number.isNaN(dueAt.getTime()) && dueAt.getTime() < Date.now();
@@ -19143,7 +20059,14 @@
       ...(Array.isArray(autoPreviewData?.atRiskPredicted) ? autoPreviewData.atRiskPredicted.map((row) => ({ rule: "At risk", ...row })) : []),
     ];
     const filterMode = commsActive ? "OPEN" : String(state.operationsFollowupFilter || "OPEN").toUpperCase();
-    const filteredRows = filterMode === "CLOSED" ? closedRows : filterMode === "ALL" ? followups : openRows;
+    const filteredRows =
+      filterMode === "NEW_CONVERTS"
+        ? newConvertRows
+        : filterMode === "CLOSED"
+          ? closedRows
+          : filterMode === "ALL"
+            ? followups
+            : openRows;
     const totalPages = Math.max(1, Math.ceil(filteredRows.length / visibleLimit));
     state.operationsFollowupPage = Math.min(Math.max(Number(state.operationsFollowupPage) || 1, 1), totalPages);
     const startIndex = (state.operationsFollowupPage - 1) * visibleLimit;
@@ -19158,25 +20081,34 @@
     if (el.operationsFollowupsTableTitle) {
       el.operationsFollowupsTableTitle.textContent = commsActive
         ? "Member follow-ups"
-        : filterMode === "CLOSED"
-          ? "Closed care cases"
-          : filterMode === "ALL"
-            ? "All care cases"
-            : "Open care cases";
+        : filterMode === "NEW_CONVERTS"
+          ? "New converts"
+          : filterMode === "CLOSED"
+            ? "Closed care cases"
+            : filterMode === "ALL"
+              ? "All care cases"
+              : "Open care cases";
     }
     if (el.operationsFollowupsCount) {
       el.operationsFollowupsCount.textContent =
-        filterMode === "CLOSED"
-          ? `${formatCount(closedRows.length)} closed`
-          : filterMode === "ALL"
-            ? `${formatCount(followups.length)} total`
-            : `${formatCount(openRows.length)} open`;
+        filterMode === "NEW_CONVERTS"
+          ? `${formatCount(newConvertRows.length)} total • ${formatCount(
+              newConvertRows.filter((row) => !isDoneLikeStatus(row?.status)).length
+            )} open`
+          : filterMode === "CLOSED"
+            ? `${formatCount(closedRows.length)} closed`
+            : filterMode === "ALL"
+              ? `${formatCount(followups.length)} total`
+              : `${formatCount(openRows.length)} open`;
     }
     if (el.operationsFollowupFilterStrip) {
       el.operationsFollowupFilterStrip.classList.toggle("hidden", commsActive);
     }
     if (el.operationsFollowupFilterOpenBtn) {
       el.operationsFollowupFilterOpenBtn.classList.toggle("is-active", filterMode === "OPEN");
+    }
+    if (el.operationsFollowupFilterNewConvertsBtn) {
+      el.operationsFollowupFilterNewConvertsBtn.classList.toggle("is-active", filterMode === "NEW_CONVERTS");
     }
     if (el.operationsFollowupFilterClosedBtn) {
       el.operationsFollowupFilterClosedBtn.classList.toggle("is-active", filterMode === "CLOSED");
@@ -19188,18 +20120,22 @@
       el.operationsFollowupsVisibleMeta.textContent = followupsData?.unavailable
         ? followupsData?.error || "Care queue visibility is unavailable right now."
         : !filteredRows.length
-          ? filterMode === "CLOSED"
-            ? "No closed care cases yet."
-            : filterMode === "ALL"
-              ? "No care cases yet."
-              : "No active care cases are waiting right now."
-          : filteredRows.length > visibleLimit
-            ? `Showing page ${formatCount(state.operationsFollowupPage)} of ${formatCount(totalPages)}. Use the arrows to browse the rest of the ${filterMode === "CLOSED" ? "closed" : filterMode === "ALL" ? "care" : "open"} case list.`
+          ? filterMode === "NEW_CONVERTS"
+            ? "No new converts have been recorded yet."
             : filterMode === "CLOSED"
-              ? `Showing all ${formatCount(closedRows.length)} closed care case(s).`
+              ? "No closed care cases yet."
               : filterMode === "ALL"
-                ? `Showing all ${formatCount(followups.length)} care case(s).`
-                : `Showing all ${formatCount(openRows.length)} open care case(s).`;
+                ? "No care cases yet."
+                : "No active care cases are waiting right now."
+          : filteredRows.length > visibleLimit
+            ? `Showing page ${formatCount(state.operationsFollowupPage)} of ${formatCount(totalPages)}. Use the arrows to browse the rest of the ${filterMode === "NEW_CONVERTS" ? "new convert" : filterMode === "CLOSED" ? "closed" : filterMode === "ALL" ? "care" : "open"} case list.`
+            : filterMode === "NEW_CONVERTS"
+              ? `Showing all ${formatCount(newConvertRows.length)} new convert record(s).`
+              : filterMode === "CLOSED"
+                ? `Showing all ${formatCount(closedRows.length)} closed care case(s).`
+                : filterMode === "ALL"
+                  ? `Showing all ${formatCount(followups.length)} care case(s).`
+                  : `Showing all ${formatCount(openRows.length)} open care case(s).`;
     }
     if (el.operationsFollowupsPager) {
       el.operationsFollowupsPager.classList.toggle("hidden", followupsData?.unavailable || filteredRows.length <= visibleLimit);
@@ -19237,11 +20173,13 @@
             ? followupsData?.error || "Follow-ups are unavailable."
             : isCommunicationsTab()
             ? "No follow-up tasks waiting right now."
-            : filterMode === "CLOSED"
-              ? "No closed care cases right now."
-              : filterMode === "ALL"
-                ? "No care cases right now."
-                : "No active care cases right now."
+            : filterMode === "NEW_CONVERTS"
+              ? "No new converts have been recorded yet."
+              : filterMode === "CLOSED"
+                ? "No closed care cases right now."
+                : filterMode === "ALL"
+                  ? "No care cases right now."
+                  : "No active care cases right now."
         );
         renderLastClosedFollowupDetail();
       } else {
@@ -23016,7 +23954,7 @@
           snapshot: {},
           trend: { weeks: [], retention4w: 0 },
         }),
-        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 200 })), {
+        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 400 })), {
           followups: [],
         }),
         safeWorkspaceRequest(() => apiRequest("/api/admin/operations/attendance" + buildQuery({ limit: 6 })), {
@@ -23101,7 +24039,7 @@
       renderSkeletonRows(el.operationsAutoFollowupsBody, 4, 6);
 
       const baseRequests = [
-        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 200 })), {
+        safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/followups" + buildQuery({ limit: 400 })), {
           followups: [],
         }),
         safeWorkspaceRequest(() => apiRequest("/api/admin/church-life/auto-followups/preview" + buildQuery({ sampleLimit: 24 })), {
@@ -25542,6 +26480,7 @@
         pastorFullName: String(el.churchPastorFullNameInput?.value || "").trim(),
         pastorPhone: String(el.churchPastorPhoneInput?.value || "").trim(),
         pastorEmail: String(el.churchPastorEmailInput?.value || "").trim(),
+        serviceSchedule: readChurchServiceScheduleFromUi(),
       };
       if (joinCode) body.joinCode = joinCode;
 
@@ -25745,7 +26684,7 @@
     state.members = [];
     state.memberRecordCache = {};
     state.selectedMemberId = "";
-    state.portalSettings = { accountantTabs: [], classicCutoverNudge: { enabled: false } };
+    state.portalSettings = { accountantTabs: [], classicCutoverNudge: { enabled: true } };
     state.portalSettingsLoaded = false;
     state.growthSubscription = null;
     state.operationsView = "overview";
@@ -25816,6 +26755,7 @@
 
       if (!data?.token) throw new Error("Sign-in failed");
       setToken(data.token);
+      writeSharedLastActivity(Date.now());
       if (redirectToBetaIfRequested()) return;
       setAuthStep(null);
       showAuth(false);
@@ -25850,6 +26790,16 @@
       node.addEventListener("click", () => {
         const tab = node.getAttribute("data-tab") || "dashboard";
         switchTab(tab, true, { resetOperationsView: tab === "operations" });
+      });
+    });
+    $$('[data-projects-view]').forEach((node) => {
+      node.addEventListener("click", () => {
+        const view = normalizeProjectsView(node.dataset.projectsView);
+        setProjectsView(view, { pushHistory: true });
+        if (!state.token) return;
+        loadProjectsViewData(view).catch((err) => {
+          handlePortalLoadError(err, view === "shop" ? "Could not load the fundraising shop." : "Could not load projects.");
+        });
       });
     });
   }
@@ -26318,7 +27268,18 @@
 
     if (el.shopItemForm) {
       el.shopItemForm.addEventListener("submit", (event) => {
-        submitShopItem(event).catch((err) => toast(err?.message || "Could not add the item.", "error"));
+        submitShopItem(event).catch((err) => toast(err?.message || "Could not save the item.", "error"));
+      });
+    }
+    if (el.shopItemPrice) {
+      el.shopItemPrice.addEventListener("input", updateShopItemCustomerPrice);
+    }
+    if (el.shopItemCancelEditBtn) {
+      el.shopItemCancelEditBtn.addEventListener("click", () => resetShopItemForm());
+    }
+    if (el.shopItemPhoto) {
+      el.shopItemPhoto.addEventListener("change", () => {
+        selectShopItemPhotos().catch((err) => toast(err?.message || "Could not read the photos.", "error"));
       });
     }
 
@@ -26525,6 +27486,17 @@
     if (el.financeCashDepositDateInput) {
       el.financeCashDepositDateInput.addEventListener("change", () => {
         applyCashDepositDefaultGivingRange({ force: true });
+      });
+    }
+    if (el.financeCashCountCandidates) {
+      el.financeCashCountCandidates.addEventListener("change", (event) => {
+        const origin = event.target;
+        if (!(origin instanceof HTMLInputElement) || origin.type !== "checkbox" || !origin.dataset.cashCountId) return;
+        const selected = new Set((state.selectedFinanceCashCountIds || []).map((id) => String(id || "")));
+        if (origin.checked) selected.add(origin.dataset.cashCountId);
+        else selected.delete(origin.dataset.cashCountId);
+        state.selectedFinanceCashCountIds = Array.from(selected);
+        applySelectedFinanceCashCountsToDepositForm();
       });
     }
     if (el.financeCashDepositForm) {
@@ -27030,6 +28002,31 @@
             return;
           }
           void copyToClipboard(link, "Project link copied for sharing.");
+          return;
+        }
+        if (button.dataset.action === "archive-project") {
+          const project = state.projects.find((item) => String(item.id || "") === String(button.dataset.id || ""));
+          if (!project) return;
+          void (async () => {
+            const confirmed = await confirmAction({
+              title: "Archive project?",
+              body: `${project.title || "This project"} will disappear from public and member project pages. Its giving and order history will remain available.`,
+              okLabel: "Archive project",
+              okVariant: "danger",
+            });
+            if (!confirmed) return;
+            try {
+              setBusy(button, true, "Archiving...", "Archive");
+              await archiveProject(project.id);
+              await loadProjects();
+              toast("Project archived.", "success");
+            } catch (err) {
+              if (err.status === 401) return;
+              toast(err.message || "Could not archive project.", "error");
+            } finally {
+              setBusy(button, false, "Archiving...", "Archive");
+            }
+          })();
         }
       });
     }
@@ -27066,10 +28063,11 @@
     if (el.refreshProjectsBtn) {
       el.refreshProjectsBtn.addEventListener("click", async () => {
         try {
-          await Promise.all([loadFunds(), loadProjects()]);
-          toast("Projects refreshed.", "info");
+          if (state.projectsView === "shop") await Promise.all([loadShopItems(), loadShopOrders()]);
+          else await Promise.all([loadFunds(), loadProjects()]);
+          toast(state.projectsView === "shop" ? "Fundraising shop refreshed." : "Projects refreshed.", "info");
         } catch (err) {
-          toast(err.message || "Could not refresh projects", "error");
+          toast(err.message || (state.projectsView === "shop" ? "Could not refresh the fundraising shop" : "Could not refresh projects"), "error");
         }
       });
     }
@@ -27695,6 +28693,12 @@
     if (el.operationsFollowupFilterOpenBtn) {
       el.operationsFollowupFilterOpenBtn.addEventListener("click", () => {
         setOperationsFollowupFilter("OPEN");
+      });
+    }
+
+    if (el.operationsFollowupFilterNewConvertsBtn) {
+      el.operationsFollowupFilterNewConvertsBtn.addEventListener("click", () => {
+        setOperationsFollowupFilter("NEW_CONVERTS");
       });
     }
 
@@ -28539,6 +29543,44 @@
     if (el.churchLogoUrlInput) {
       el.churchLogoUrlInput.addEventListener("input", () => {
         renderChurchLogoSetupPreview(el.churchLogoUrlInput.value || "");
+      });
+    }
+    if (el.addChurchServiceTimeBtn) {
+      el.addChurchServiceTimeBtn.addEventListener("click", () => {
+        try {
+          const current = readChurchServiceScheduleFromUi();
+          renderChurchServiceSchedule([
+            ...current,
+            {
+              serviceName: "Weekly service",
+              dayOfWeek: 0,
+              startTime: "11:00",
+              durationMinutes: 120,
+              timezone: "Africa/Johannesburg",
+              active: true,
+              autoCreate: true,
+            },
+          ]);
+        } catch (err) {
+          toast(err?.message || "Complete the current service time first.", "error");
+        }
+      });
+    }
+    if (el.churchServiceScheduleList) {
+      el.churchServiceScheduleList.addEventListener("click", (event) => {
+        const origin = event.target;
+        if (!(origin instanceof Element)) return;
+        const button = origin.closest("[data-remove-service-time]");
+        if (!(button instanceof HTMLButtonElement)) return;
+        const index = Number(button.getAttribute("data-remove-service-time"));
+        if (!Number.isInteger(index)) return;
+        try {
+          const current = readChurchServiceScheduleFromUi();
+          if (current.length <= 1) return;
+          renderChurchServiceSchedule(current.filter((_, rowIndex) => rowIndex !== index));
+        } catch (err) {
+          toast(err?.message || "Complete the service schedule first.", "error");
+        }
       });
     }
     el.adminProfileForm.addEventListener("submit", onSaveAdminProfile);

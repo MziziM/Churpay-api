@@ -92,7 +92,11 @@ export function buildCheckoutPaymentMethodCapabilities({ provider = DEFAULT_PAYM
     unavailableReason: method.available ? null : makeUnavailableReason(method.key, providerKey, channelSet),
   }));
 
-  const defaultMethod = specs.find((method) => method.available)?.key || null;
+  // Prefer the lower-cost one-time bank rail when it is available. Card remains
+  // available and is still required for saved methods and recurring giving.
+  const defaultMethod = specs.find((method) => method.key === "eft" && method.available)?.key
+    || specs.find((method) => method.available)?.key
+    || null;
   return {
     provider: providerKey,
     checkoutChannels: channels,

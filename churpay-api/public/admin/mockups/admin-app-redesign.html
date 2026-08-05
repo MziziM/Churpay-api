@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Churpay Admin App Redesign Mockup</title>
+  <style>
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-News.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+
+    :root {
+      --bg: #f4f4f3; --paper: #fff; --ink: #0b0b0b;
+      --muted: rgba(0,0,0,0.52); --soft: rgba(0,0,0,0.32); --line: rgba(0,0,0,0.07);
+      --teal: #09A895; --teal-deep: #078575; --teal-soft: #e3f6f3;
+      --danger: #E5463A; --amber: #a4680f;
+      --font: "Codec Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); }
+
+    .review-bar { max-width: 1280px; margin: 26px auto 20px; padding: 0 20px; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+    .review-bar h1 { font-size: 17px; font-weight: 800; margin: 0; }
+    .review-bar .hint { font-size: 13px; color: var(--muted); font-weight: 500; }
+    .grid { max-width: 1280px; margin: 0 auto 60px; padding: 0 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; }
+    .cell .caption { font-size: 13px; color: var(--muted); font-weight: 500; margin: 12px 6px 0; line-height: 1.5; }
+    .cell .caption b { color: var(--ink); font-weight: 700; }
+
+    .phone {
+      background: var(--paper); border: 1px solid var(--line); border-radius: 38px;
+      box-shadow: 0 20px 44px rgba(0,0,0,0.10); overflow: hidden;
+      height: 780px; display: flex; flex-direction: column; position: relative;
+    }
+    .status { display: flex; justify-content: space-between; padding: 14px 26px 6px; font-size: 12px; font-weight: 700; }
+    .scroll { flex: 1; overflow: hidden; padding: 14px 24px 0; display: flex; flex-direction: column; }
+
+    .h-greet { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.08; margin: 6px 0 0; }
+    .pagehead { display: flex; align-items: flex-start; justify-content: space-between; margin: 4px 0 8px; }
+    .avatar-sm { width: 38px; height: 38px; border-radius: 50%; background: var(--teal-soft); color: var(--teal-deep); display: grid; place-items: center; font-size: 13px; font-weight: 800; flex: 0 0 auto; }
+    .when { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); margin: 26px 2px 12px; }
+
+    .hero { background: var(--ink); color: #fff; border-radius: 20px; padding: 22px; }
+    .hero .hk { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.6; }
+    .hero .hn { font-size: 26px; font-weight: 800; letter-spacing: -0.01em; margin-top: 8px; }
+    .hero .hm { font-size: 13px; font-weight: 500; opacity: 0.65; margin-top: 4px; }
+    .hero .ready { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 13.5px; font-weight: 700; color: #5DCAA5; }
+
+    .item { display: flex; align-items: center; gap: 12px; padding: 15px 2px; border-bottom: 1px solid var(--line); }
+    .item:last-child { border-bottom: 0; }
+    .item .rt { font-size: 15.5px; font-weight: 700; }
+    .item .rm { font-size: 12.5px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+    .item .go { margin-left: auto; color: var(--soft); font-size: 17px; }
+    .pill { margin-left: auto; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 4px 10px; flex: 0 0 auto; }
+    .pill.ok { background: var(--teal-soft); color: var(--teal-deep); }
+    .pill.warn { background: #f7ebd8; color: var(--amber); }
+
+    .trio { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .stat { border-radius: 16px; padding: 14px 14px 12px; }
+    .stat .sv { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+    .stat .sv em { font-style: normal; font-size: 12px; font-weight: 700; }
+    .stat .sl { font-size: 11.5px; font-weight: 700; margin-top: 6px; }
+    .stat.att { background: var(--teal-soft); color: var(--teal-deep); }
+    .stat.vis { background: #f7ebd8; color: var(--amber); }
+    .stat.nc { background: var(--teal); color: #fff; }
+
+    .monthrow { display: flex; gap: 12px; }
+    .month { flex: 1; }
+    .month .mv { font-size: 27px; font-weight: 800; letter-spacing: -0.02em; }
+    .month .mv em { font-style: normal; font-size: 14px; color: var(--teal-deep); font-weight: 700; }
+    .month .ml { font-size: 12.5px; color: var(--muted); font-weight: 500; margin-top: 3px; }
+
+    .fin .fv { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; }
+    .fin .fm { font-size: 13px; color: var(--teal-deep); font-weight: 700; margin-top: 4px; }
+    .bars { display: flex; align-items: flex-end; gap: 6px; height: 84px; margin: 22px 0 4px; }
+    .bars i { flex: 1; background: var(--teal-soft); border-radius: 4px 4px 0 0; display: block; }
+    .bars i.hot { background: var(--teal); }
+
+    .search { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--line); border-radius: 13px; padding: 13px 14px; margin-top: 14px; color: var(--soft); font-size: 14.5px; font-weight: 500; }
+
+    .live { display: flex; gap: 10px; margin-top: 4px; }
+    .livebox { flex: 1; border-radius: 16px; padding: 16px 14px; }
+    .livebox .lv { font-size: 28px; font-weight: 800; line-height: 1; }
+    .livebox .ll { font-size: 11.5px; font-weight: 700; margin-top: 6px; }
+
+    .bigbtn { border: 0; border-radius: 13px; background: var(--teal); color: #fff; font-size: 15px; font-weight: 800; padding: 15px; width: 100%; font-family: var(--font); }
+
+    .churchcard { display: flex; align-items: center; gap: 14px; background: var(--ink); color: #fff; border-radius: 18px; padding: 18px; }
+    .churchcard .pa { width: 52px; height: 52px; border-radius: 14px; background: var(--teal); display: grid; place-items: center; font-weight: 800; font-size: 17px; }
+    .churchcard .pn { font-size: 17px; font-weight: 800; }
+    .churchcard .pm { font-size: 12px; opacity: 0.65; font-weight: 500; margin-top: 2px; }
+
+    .tabs { display: flex; border-top: 1px solid var(--line); padding: 10px 6px 18px; background: var(--paper); }
+    .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 700; color: var(--soft); }
+    .tab.on { color: var(--teal-deep); }
+  </style>
+</head>
+<body>
+  <div class="review-bar">
+    <h1>Admin app redesign — five tabs, phone (390pt)</h1>
+    <span class="hint">Replaces the scattered Admin Workspace screens. Same calm rule as the pastors app: this week / last Sunday / this month.</span>
+  </div>
+
+  <div class="grid">
+
+    <!-- HOME -->
+    <div class="cell">
+      <div class="phone">
+        <div class="status"><span>08:12</span><span>●●●</span></div>
+        <div class="scroll">
+          <div class="pagehead">
+            <div class="h-greet">Morning,<br />Thandi.</div>
+            <span class="avatar-sm">TN</span>
+          </div>
+
+          <div class="when">This week</div>
+          <div class="hero">
+            <span class="hk">Given so far</span>
+            <div class="hn">R 12 480</div>
+            <div class="hm">63 gifts · Sunday + app giving</div>
+            <div class="ready">Sunday’s cash count is waiting — approve →</div>
+          </div>
+          <div class="item"><span><span class="rt">Approve Sunday’s cash count</span><br /><span class="rm">R 9 570 · Sarah + James</span></span><span class="pill warn">Review</span></div>
+          <div class="item"><span><span class="rt">Payout on Friday</span><br /><span class="rm">R 61 400 ready · Standard Bank ··· 4021</span></span><span class="pill ok">On track</span></div>
+
+          <div class="when">Last Sunday</div>
+          <div class="trio">
+            <div class="stat att"><div class="sv">214 <em>▲12</em></div><div class="sl">Attended</div></div>
+            <div class="stat vis"><div class="sv">9</div><div class="sl">Visitors</div></div>
+            <div class="stat nc"><div class="sv">3</div><div class="sl">New converts →</div></div>
+          </div>
+
+          <div class="when">This month</div>
+          <div class="monthrow">
+            <div class="month"><div class="mv">R 42k <em>▲ 8%</em></div><div class="ml">Given in July</div></div>
+            <div class="month"><div class="mv">6</div><div class="ml">New members</div></div>
+          </div>
+        </div>
+        <div class="tabs">
+          <div class="tab on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7h-6v7H5a2 2 0 0 1-2-2z"/></svg>Home</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H6"/></svg>Money</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9.5" cy="7" r="4"/></svg>People</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/></svg>Sunday</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Setup</div>
+        </div>
+      </div>
+      <p class="caption"><b>Home.</b> Money leads: the week's giving in the black card, then the two things waiting on the admin — the kiosk cash count and Friday's payout. Same Last Sunday trio as the pastors app, same two month numbers.</p>
+    </div>
+
+    <!-- MONEY -->
+    <div class="cell">
+      <div class="phone">
+        <div class="status"><span>08:12</span><span>●●●</span></div>
+        <div class="scroll">
+          <div class="pagehead">
+            <div class="h-greet">Money.</div>
+            <span class="avatar-sm">TN</span>
+          </div>
+
+          <div class="when">This month</div>
+          <div class="fin">
+            <div class="fv">R 42 380</div>
+            <div class="fm">▲ 8% vs June · given so far</div>
+          </div>
+          <div class="bars">
+            <i style="height:40%;"></i><i style="height:47%;"></i><i style="height:43%;"></i><i style="height:55%;"></i><i style="height:50%;"></i><i style="height:61%;"></i><i style="height:57%;"></i><i style="height:65%;"></i><i style="height:60%;"></i><i style="height:69%;"></i><i style="height:64%;"></i><i class="hot" style="height:76%;"></i>
+          </div>
+
+          <div class="when">Waiting on you</div>
+          <div class="item"><span><span class="rt">Sunday’s cash count</span><br /><span class="rm">R 9 570 · Sarah + James · Door Tablet</span></span><span class="pill warn">Approve</span></div>
+          <div class="item"><span><span class="rt">Payout on Friday</span><br /><span class="rm">R 61 400 · Standard Bank ··· 4021</span></span><span class="pill ok">On track</span></div>
+
+          <div class="when">More</div>
+          <div class="item"><span><span class="rt">All transactions</span></span><span class="go">›</span></div>
+          <div class="item"><span><span class="rt">Funds</span><br /><span class="rm">5 active · Tithes, Building, Missions…</span></span><span class="go">›</span></div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7h-6v7H5a2 2 0 0 1-2-2z"/></svg>Home</div>
+          <div class="tab on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H6"/></svg>Money</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9.5" cy="7" r="4"/></svg>People</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/></svg>Sunday</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Setup</div>
+        </div>
+      </div>
+      <p class="caption"><b>Money.</b> One number, one chart, then "waiting on you" — approvals and the payout. Transactions and funds are two calm rows, not tables on the main screen.</p>
+    </div>
+
+    <!-- PEOPLE -->
+    <div class="cell">
+      <div class="phone">
+        <div class="status"><span>08:12</span><span>●●●</span></div>
+        <div class="scroll">
+          <div class="pagehead">
+            <div class="h-greet">People.</div>
+            <span class="avatar-sm">TN</span>
+          </div>
+
+          <div class="when">This month</div>
+          <div class="monthrow">
+            <div class="month"><div class="mv">412</div><div class="ml">Members</div></div>
+            <div class="month"><div class="mv">6 <em>new</em></div><div class="ml">Joined in July</div></div>
+          </div>
+
+          <div class="search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+            Find a member…
+          </div>
+
+          <div class="when">This week</div>
+          <div class="item"><span class="avatar-sm">BD</span><span><span class="rt">Bongani Dlamini</span><br /><span class="rm">New convert · welcome follow-up open</span></span><span class="pill ok">New</span></div>
+          <div class="item"><span class="avatar-sm">NP</span><span><span class="rt">Naledi Phiri</span><br /><span class="rm">Joined via app · Tuesday</span></span><span class="go">›</span></div>
+          <div class="item"><span class="avatar-sm">SK</span><span><span class="rt">Sello Khoza</span><br /><span class="rm">Visitor · second Sunday in a row</span></span><span class="go">›</span></div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7h-6v7H5a2 2 0 0 1-2-2z"/></svg>Home</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H6"/></svg>Money</div>
+          <div class="tab on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9.5" cy="7" r="4"/></svg>People</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/></svg>Sunday</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Setup</div>
+        </div>
+      </div>
+      <p class="caption"><b>People.</b> Two month numbers, a search box, and this week's arrivals — new converts first, then joins and returning visitors. The full member directory is behind search, not on the screen.</p>
+    </div>
+
+    <!-- SUNDAY -->
+    <div class="cell">
+      <div class="phone">
+        <div class="status"><span>08:12</span><span>●●●</span></div>
+        <div class="scroll">
+          <div class="pagehead">
+            <div class="h-greet">Sunday.</div>
+            <span class="avatar-sm">TN</span>
+          </div>
+
+          <div class="when">Live now · 09:00 Celebration</div>
+          <div class="live">
+            <div class="livebox" style="background:var(--teal-soft); color:var(--teal-deep);"><div class="lv">184</div><div class="ll">Checked in</div></div>
+            <div class="livebox" style="background:var(--ink); color:#fff;"><div class="lv">44</div><div class="ll">Kids in · 12 out</div></div>
+          </div>
+
+          <div class="when">Desks</div>
+          <div class="item"><span><span class="rt">Door desk</span><br /><span class="rm">Check-in, visitors, new people</span></span><span class="go">›</span></div>
+          <div class="item"><span><span class="rt">Kids desk</span><br /><span class="rm">Check-in, pickup, roster</span></span><span class="go">›</span></div>
+          <div class="item"><span><span class="rt">QR posters</span><br /><span class="rm">Self check-in codes for the foyer</span></span><span class="go">›</span></div>
+
+          <div class="when">Tablets</div>
+          <div class="item"><span><span class="rt">Door Tablet</span><br /><span class="rm">Main entrance</span></span><span class="pill ok">Online</span></div>
+          <div class="item"><span><span class="rt">Kids Tablet</span><br /><span class="rm">Kids wing</span></span><span class="pill ok">Online</span></div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7h-6v7H5a2 2 0 0 1-2-2z"/></svg>Home</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H6"/></svg>Money</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9.5" cy="7" r="4"/></svg>People</div>
+          <div class="tab on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/></svg>Sunday</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Setup</div>
+        </div>
+      </div>
+      <p class="caption"><b>Sunday.</b> Live attendance and kids counts on top, the three desks as rows, and the kiosk tablets with their online state. On a weekday this screen shows last Sunday's recap instead of live numbers.</p>
+    </div>
+
+    <!-- SETUP -->
+    <div class="cell">
+      <div class="phone">
+        <div class="status"><span>08:12</span><span>●●●</span></div>
+        <div class="scroll">
+          <div class="pagehead">
+            <div class="h-greet">Setup.</div>
+          </div>
+          <div class="churchcard" style="margin-top:14px;">
+            <span class="pa">GF</span>
+            <span><span class="pn">Grace Family Church</span><br /><span class="pm">Johannesburg · 412 members</span></span>
+          </div>
+
+          <div class="when">Money</div>
+          <div class="item"><span><span class="rt">Get paid</span><br /><span class="rm">Paystack · Standard Bank ··· 4021</span></span><span class="pill ok">Connected</span></div>
+          <div class="item"><span><span class="rt">Funds</span><br /><span class="rm">5 active</span></span><span class="go">›</span></div>
+
+          <div class="when">Church</div>
+          <div class="item"><span><span class="rt">Profile &amp; logo</span></span><span class="go">›</span></div>
+          <div class="item"><span><span class="rt">Team &amp; roles</span><br /><span class="rm">Pastors, finance, ushers, kids team</span></span><span class="go">›</span></div>
+          <div class="item"><span><span class="rt">Devices &amp; access</span><br /><span class="rm">Kiosk logins, counter PINs</span></span><span class="go">›</span></div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7h-6v7H5a2 2 0 0 1-2-2z"/></svg>Home</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H6"/></svg>Money</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9.5" cy="7" r="4"/></svg>People</div>
+          <div class="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M22 4L12 14l-3-3"/></svg>Sunday</div>
+          <div class="tab on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Setup</div>
+        </div>
+      </div>
+      <p class="caption"><b>Setup.</b> The old Admin Workspace form becomes calm rows: get-paid status first (it's the reason churches sign up), then profile, team, and the kiosk devices with their counter PINs.</p>
+    </div>
+
+  </div>
+</body>
+</html>

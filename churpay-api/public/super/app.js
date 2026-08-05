@@ -2953,7 +2953,7 @@
     if (el.churchDialogModuleVolunteers) el.churchDialogModuleVolunteers.checked = settings.volunteersEnabled === true;
     if (el.churchDialogModuleProjects) el.churchDialogModuleProjects.checked = settings.projectsEnabled !== false;
     if (el.churchDialogModulePayroll) el.churchDialogModulePayroll.checked = settings.payrollEnabled === true;
-    if (el.churchDialogClassicCutoverNudge) el.churchDialogClassicCutoverNudge.checked = settings.classicCutoverNudgeEnabled === true;
+    if (el.churchDialogClassicCutoverNudge) el.churchDialogClassicCutoverNudge.checked = settings.classicCutoverNudgeEnabled !== false;
     syncChurchDialogTierFeatureLocks();
 
     if (el.churchDialog && typeof el.churchDialog.showModal === "function") {

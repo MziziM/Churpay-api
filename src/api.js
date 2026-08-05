@@ -792,6 +792,14 @@ export function getChurchPaystackStatus() {
   return request("/churches/paystack/status");
 }
 
+export function getAdminNextPayoutEstimate() {
+  return request("/admin/payouts/next-estimate");
+}
+
+export function listAdminDeviceAccounts() {
+  return request("/admin/device-accounts");
+}
+
 export function listChurchPaystackBanks({ country = "south africa" } = {}) {
   const params = new URLSearchParams();
   if (country) params.append("country", String(country));
@@ -1522,6 +1530,7 @@ export function createAdminChurchLifeUsherCheckIn({
   visitorHeardAbout,
   notes,
   givingCapture,
+  checkInMethod,
 } = {}) {
   const body = { serviceId };
   if (memberRef) body.memberRef = memberRef;
@@ -1535,6 +1544,7 @@ export function createAdminChurchLifeUsherCheckIn({
   if (visitorHeardAbout) body.visitorHeardAbout = visitorHeardAbout;
   if (notes) body.notes = notes;
   if (givingCapture && typeof givingCapture === "object") body.givingCapture = givingCapture;
+  if (checkInMethod) body.checkInMethod = String(checkInMethod).trim().toUpperCase();
   return request("/admin/church-life/check-ins/usher", { method: "POST", body });
 }
 
@@ -1556,6 +1566,9 @@ export function registerAdminChurchLifeMember({
   emergencyContactPhone,
   emergencyContactRelation,
   baptismStatus,
+  newConvert,
+  decisionDate,
+  serviceId,
 } = {}) {
   const body = {
     fullName,
@@ -1575,8 +1588,42 @@ export function registerAdminChurchLifeMember({
     emergencyContactPhone,
     emergencyContactRelation,
     baptismStatus,
+    newConvert: newConvert === true,
+    decisionDate,
+    serviceId,
   };
   return request("/admin/church-life/check-ins/register-member", { method: "POST", body });
+}
+
+export function listChurchLifeCashCounters({ search, limit = 80 } = {}) {
+  const params = new URLSearchParams();
+  if (search) params.append("search", String(search).trim());
+  if (limit) params.append("limit", String(limit));
+  const qs = params.toString();
+  return request(`/church-life/cash-counts/counters${qs ? `?${qs}` : ""}`);
+}
+
+export function createChurchLifeCashCount({
+  serviceId,
+  entries,
+  recorderMemberId,
+  recorderPin,
+  witnessMemberId,
+  witnessPin,
+  deviceLabel,
+} = {}) {
+  return request("/church-life/cash-counts", {
+    method: "POST",
+    body: { serviceId, entries, recorderMemberId, recorderPin, witnessMemberId, witnessPin, deviceLabel },
+  });
+}
+
+export function listAdminChurchLifeCashCounts({ status = "PENDING", limit = 50 } = {}) {
+  const params = new URLSearchParams();
+  if (status) params.append("status", String(status).trim().toUpperCase());
+  if (limit) params.append("limit", String(limit));
+  const qs = params.toString();
+  return request(`/admin/church-life/cash-counts${qs ? `?${qs}` : ""}`);
 }
 
 export function listAdminChurchLifeLiveCheckIns({ serviceId, limit = 120 } = {}) {
@@ -1655,6 +1702,7 @@ export function createAdminChurchLifeChildCheckIn({
   parentName,
   parentPhone,
   parentEmail,
+  pickupToken,
   checkInMethod = "TEACHER",
   checkInNotes,
 } = {}) {
@@ -1665,6 +1713,7 @@ export function createAdminChurchLifeChildCheckIn({
   if (parentName) body.parentName = parentName;
   if (parentPhone) body.parentPhone = parentPhone;
   if (parentEmail) body.parentEmail = parentEmail;
+  if (pickupToken) body.pickupToken = String(pickupToken).trim().toUpperCase();
   if (checkInNotes) body.checkInNotes = checkInNotes;
   return request("/admin/church-life/children-check-ins", { method: "POST", body });
 }
@@ -1696,6 +1745,7 @@ export function verifyAdminChurchLifeChildPickupToken(token) {
   if (collectorMemberPk) body.collectorMemberPk = collectorMemberPk;
   const qrPayload = String(input.qrPayload || "").trim();
   if (qrPayload) body.qrPayload = qrPayload;
+  if (input.verifyOnly === true) body.verifyOnly = true;
   return request("/admin/church-life/children-check-ins/verify-pickup", {
     method: "POST",
     body,
@@ -1728,6 +1778,16 @@ export function createCashGiving({ fundId, amount, flow, serviceDate, notes, ano
   if (notes) body.notes = notes;
   if (anonymous) body.anonymous = true;
   return request("/cash-givings", { method: "POST", body });
+}
+
+export function listAdminCashGivings({ limit = 50, offset = 0, fundId, status, includeVerified = false } = {}) {
+  const params = new URLSearchParams();
+  params.append("limit", String(limit));
+  params.append("offset", String(offset));
+  if (fundId) params.append("fundId", String(fundId));
+  if (status) params.append("status", String(status));
+  if (includeVerified) params.append("includeVerified", "true");
+  return request(`/admin/cash-givings?${params.toString()}`);
 }
 
 export function confirmAdminCashGiving(paymentIntentId) {
@@ -1869,6 +1929,13 @@ export function listTransactions({ limit = 50, offset = 0, fundId, channel, from
 
 export function getAdminDashboardTotals() {
   return request("/admin/dashboard/totals");
+}
+
+export function getAdminDigitalGrowthReport({ weeks = 12 } = {}) {
+  const params = new URLSearchParams();
+  if (weeks) params.append("weeks", String(weeks));
+  const qs = params.toString();
+  return request(`/admin/reports/digital-growth${qs ? `?${qs}` : ""}`);
 }
 
 export function listAdminDonors({ limit = 50, offset = 0, search, source } = {}) {

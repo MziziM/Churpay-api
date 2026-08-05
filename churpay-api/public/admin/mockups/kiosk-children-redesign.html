@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Churpay Kiosk + Children Redesign Mockup</title>
+  <style>
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-News.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-ExtraBold.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+    @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
+
+    :root {
+      --bg: #f4f4f3;
+      --paper: #ffffff;
+      --ink: #0b0b0b;
+      --muted: rgba(0,0,0,0.56);
+      --soft: rgba(0,0,0,0.34);
+      --line: rgba(0,0,0,0.08);
+      --teal: #09A895;
+      --teal-deep: #078575;
+      --teal-soft: #e3f6f3;
+      --teal-wash: #f0fbf9;
+      --danger: #E5463A;
+      --r-sm: 12px;
+      --r-md: 16px;
+      --r-lg: 20px;
+      --font: "Codec Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); }
+    button, input { font: inherit; color: inherit; }
+
+    /* ---- review chrome (not part of the design) ---- */
+    .review-bar {
+      max-width: 1240px; margin: 26px auto 14px; padding: 0 20px;
+      display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap;
+    }
+    .review-bar h1 { font-size: 17px; font-weight: 800; margin: 0; }
+    .review-bar .hint { font-size: 13px; color: var(--muted); font-weight: 500; }
+    .switcher { max-width: 1240px; margin: 0 auto 18px; padding: 0 20px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .switcher button {
+      border: 1px solid var(--line); background: var(--paper); border-radius: 999px;
+      padding: 8px 16px; font-size: 13.5px; font-weight: 700; cursor: pointer;
+    }
+    .switcher button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .frame-wrap { max-width: 1240px; margin: 0 auto 60px; padding: 0 20px; }
+    .frame {
+      width: 1200px; height: 834px; background: var(--paper); border-radius: 28px;
+      border: 1px solid var(--line); overflow: hidden; position: relative;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.10);
+      display: none;
+    }
+    .frame.on { display: flex; flex-direction: column; }
+    .caption { font-size: 13px; color: var(--muted); font-weight: 500; margin: 12px 4px 0; max-width: 1200px; }
+
+    /* ---- kiosk top bar ---- */
+    .topbar {
+      display: flex; align-items: center; gap: 16px;
+      padding: 18px 28px; border-bottom: 1px solid var(--line); flex: 0 0 auto;
+    }
+    .brandmark {
+      display: block; width: 112px; height: 34px; flex: 0 0 auto;
+      background: url("/assets/brand/churpay-logo.png") left center / contain no-repeat;
+    }
+    .brandmark i { display: none; }
+    .topbar .church { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+    .topbar .svc { font-size: 14px; color: var(--muted); font-weight: 500; padding-left: 14px; border-left: 1px solid var(--line); }
+    .topbar .spacer { flex: 1; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px;
+      border-radius: 999px; font-size: 13px; font-weight: 700;
+      background: var(--teal-soft); color: var(--teal-deep);
+    }
+    .chip.neutral { background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); }
+
+    /* ---- generic kiosk pieces ---- */
+    .kicker { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--teal-deep); }
+    .display { font-weight: 800; letter-spacing: -0.02em; line-height: 1.04; }
+    .bigbtn {
+      border: 0; border-radius: var(--r-md); background: var(--teal); color: #fff;
+      font-size: 21px; font-weight: 800; padding: 22px; cursor: pointer; width: 100%;
+    }
+    .bigbtn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); font-weight: 700; }
+    .bigbtn:disabled { background: var(--line); color: var(--soft); }
+
+    /* =========== 1. IDLE =========== */
+    #idle .body { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; }
+    #idle .left { padding: 84px 72px; display: flex; flex-direction: column; }
+    #idle .left .display { font-size: 76px; margin: 26px 0 18px; }
+    #idle .left p { font-size: 21px; color: var(--muted); font-weight: 500; margin: 0 0 auto; max-width: 420px; line-height: 1.45; }
+    #idle .tap {
+      display: flex; align-items: center; gap: 18px; margin-top: 40px;
+      background: var(--ink); color: #fff; border-radius: var(--r-lg);
+      padding: 30px 34px; font-size: 25px; font-weight: 800; width: fit-content; cursor: pointer;
+    }
+    .tap-pulse { width: 16px; height: 16px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 8px rgba(9,168,149,0.22); }
+    #idle .right {
+      background: var(--teal); color: #fff; padding: 84px 60px;
+      display: flex; flex-direction: column; justify-content: flex-end; gap: 8px;
+    }
+    #idle .right .k { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.75; }
+    #idle .right .v { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 26px; line-height: 1.05; }
+
+    /* =========== 2. DOOR CHECK-IN =========== */
+    .split { flex: 1; display: grid; grid-template-columns: 1.5fr 1fr; min-height: 0; }
+    .split .main { padding: 44px 52px; display: flex; flex-direction: column; min-height: 0; }
+    .split .side { border-left: 1px solid var(--line); background: var(--bg); padding: 44px 40px; display: flex; flex-direction: column; }
+
+    .search {
+      display: flex; align-items: center; gap: 16px; margin-top: 22px;
+      border: 2px solid var(--ink); border-radius: var(--r-md); padding: 22px 24px;
+    }
+    .search svg { flex: 0 0 auto; }
+    .search input { border: 0; outline: 0; width: 100%; font-size: 27px; font-weight: 500; background: transparent; }
+    .search input::placeholder { color: var(--soft); }
+
+    .results { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+    .person {
+      display: flex; align-items: center; gap: 18px; text-align: left;
+      border: 1.5px solid var(--line); background: var(--paper); border-radius: var(--r-md);
+      padding: 16px 20px; cursor: pointer;
+    }
+    .person.sel { border-color: var(--teal); background: var(--teal-wash); }
+    .avatar {
+      width: 56px; height: 56px; border-radius: 50%; flex: 0 0 auto;
+      background: var(--teal-soft); color: var(--teal-deep);
+      display: grid; place-items: center; font-size: 19px; font-weight: 800;
+    }
+    .person .nm { font-size: 21px; font-weight: 700; }
+    .person .mt { font-size: 14.5px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+    .person .go { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--teal-deep); }
+
+    .side .who { margin: 18px 0 6px; font-size: 33px; font-weight: 800; letter-spacing: -0.02em; }
+    .side .meta { font-size: 15.5px; color: var(--muted); font-weight: 500; margin-bottom: 26px; }
+    .fieldlabel { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); margin: 18px 0 10px; }
+    .segs { display: flex; gap: 8px; }
+    .seg {
+      flex: 1; border: 1.5px solid var(--line); background: var(--paper); border-radius: var(--r-sm);
+      padding: 14px 10px; font-size: 16px; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .seg.on { border-color: var(--teal); background: var(--teal-soft); color: var(--teal-deep); }
+    .linkrow { margin-top: 16px; font-size: 15.5px; font-weight: 700; color: var(--muted); background: none; border: 0; text-align: left; padding: 6px 0; cursor: pointer; }
+    .linkrow b { color: var(--teal-deep); }
+    .side .cta { margin-top: auto; }
+
+    /* confirmation overlay */
+    .confirm {
+      position: absolute; inset: 0; background: var(--teal); color: #fff;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    }
+    .confirm .ring {
+      width: 128px; height: 128px; border-radius: 50%; background: rgba(255,255,255,0.16);
+      display: grid; place-items: center; margin-bottom: 22px;
+    }
+    .confirm .display { font-size: 58px; }
+    .confirm p { font-size: 21px; font-weight: 500; opacity: 0.85; margin: 6px 0 0; }
+    .confirm .auto { position: absolute; bottom: 34px; font-size: 14px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.65; }
+
+    /* =========== 3. KIDS CHECK-IN =========== */
+    .steps { display: flex; gap: 26px; align-items: center; margin-top: 6px; }
+    .step { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--soft); }
+    .step .n {
+      width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+      border: 1.5px solid var(--line); font-size: 14px; font-weight: 800;
+    }
+    .step.on { color: var(--ink); }
+    .step.on .n { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .step.done { color: var(--teal-deep); }
+    .step.done .n { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .steps .sep { width: 34px; height: 1.5px; background: var(--line); }
+
+    .kidgrid { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; overflow: hidden; }
+    .kid {
+      display: flex; align-items: center; gap: 16px; text-align: left;
+      border: 1.5px solid var(--line); background: var(--paper); border-radius: var(--r-md);
+      padding: 18px 20px; cursor: pointer; position: relative;
+    }
+    .kid.sel { border-color: var(--teal); background: var(--teal-wash); }
+    .kid .nm { font-size: 20px; font-weight: 700; }
+    .kid .mt { font-size: 14px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+    .kid .tick {
+      margin-left: auto; width: 30px; height: 30px; border-radius: 50%;
+      border: 1.5px solid var(--line); display: grid; place-items: center; color: transparent;
+    }
+    .kid.sel .tick { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .allergy {
+      display: inline-block; margin-top: 6px; font-size: 12.5px; font-weight: 700;
+      color: #a4450f; background: #f9e9de; border-radius: 999px; padding: 3px 10px;
+    }
+    .parentcard {
+      display: flex; align-items: center; gap: 16px; background: var(--paper);
+      border: 1.5px solid var(--teal); border-radius: var(--r-md); padding: 14px 18px; margin-top: 22px;
+    }
+    .parentcard .swap { margin-left: auto; background: none; border: 0; font-size: 14.5px; font-weight: 700; color: var(--teal-deep); cursor: pointer; }
+
+    .side .roomrow { display: flex; align-items: center; justify-content: space-between; padding: 15px 0; border-bottom: 1px solid var(--line); }
+    .side .roomrow .rk { font-size: 16.5px; font-weight: 700; }
+    .side .roomrow .rv { font-size: 16.5px; font-weight: 500; color: var(--muted); }
+
+    /* =========== 4. KIDS DONE / PICKUP CODE =========== */
+    .done-body { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+    .done-left { padding: 60px 64px; display: flex; flex-direction: column; }
+    .codecard {
+      margin-top: 30px; background: var(--ink); color: #fff; border-radius: var(--r-lg);
+      padding: 44px 48px 40px;
+    }
+    .codecard .k { font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.6; }
+    .codecard .code { font-size: 82px; font-weight: 800; letter-spacing: 0.10em; line-height: 1; margin: 18px 0 10px; white-space: nowrap; }
+    .codecard .sub { font-size: 16.5px; font-weight: 500; opacity: 0.72; line-height: 1.5; }
+    .printrow { display: flex; align-items: center; gap: 12px; margin-top: 28px; font-size: 16.5px; font-weight: 700; color: var(--teal-deep); }
+    .done-right { border-left: 1px solid var(--line); background: var(--bg); padding: 60px 52px; display: flex; flex-direction: column; }
+    .labelmock {
+      background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-sm);
+      padding: 26px 28px; box-shadow: 0 10px 26px rgba(0,0,0,0.07); transform: rotate(-1.2deg);
+      margin-top: 24px;
+    }
+    .labelmock .lnm { font-size: 30px; font-weight: 800; letter-spacing: -0.01em; }
+    .labelmock .lmt { font-size: 14.5px; color: var(--muted); font-weight: 500; margin-top: 5px; }
+    .labelmock .lcode { font-size: 42px; font-weight: 800; margin-top: 16px; letter-spacing: 0.08em; }
+    .labelmock .lroom { display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 700; background: var(--teal-soft); color: var(--teal-deep); border-radius: 999px; padding: 5px 12px; }
+
+    /* =========== 5. PICKUP =========== */
+    .pick-body { flex: 1; display: grid; grid-template-columns: 1fr 1.25fr; min-height: 0; }
+    .pick-left { padding: 48px 52px; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+    .codeboxes { display: flex; gap: 12px; margin-top: 20px; }
+    .codebox {
+      width: 74px; height: 92px; border: 2px solid var(--ink); border-radius: var(--r-sm);
+      display: grid; place-items: center; font-size: 44px; font-weight: 800;
+    }
+    .codebox.empty { border-color: var(--line); color: var(--soft); }
+    .scanbtn {
+      margin-top: 26px; display: flex; align-items: center; gap: 14px; justify-content: center;
+      border: 1.5px solid var(--line); border-radius: var(--r-md); background: var(--paper);
+      padding: 20px; font-size: 18px; font-weight: 700; cursor: pointer;
+    }
+    .pick-right { padding: 48px 52px; background: var(--bg); display: flex; flex-direction: column; }
+    .matchcard { background: var(--paper); border: 1.5px solid var(--teal); border-radius: var(--r-lg); padding: 28px 30px; margin-top: 20px; }
+    .matchcard .mnm { font-size: 30px; font-weight: 800; letter-spacing: -0.01em; }
+    .matchcard .mmt { font-size: 15.5px; color: var(--muted); font-weight: 500; margin-top: 4px; }
+    .matchcard .grow { display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
+    .matchcard .grow .gk { font-size: 12.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); }
+    .matchcard .grow .gv { font-size: 18px; font-weight: 700; margin-top: 3px; }
+    .warnnote { margin-top: 14px; font-size: 14.5px; font-weight: 500; color: var(--muted); line-height: 1.5; }
+    .warnnote b { color: var(--danger); font-weight: 700; }
+
+    /* =========== 7. VISITOR / NEW CONVERT =========== */
+    .field { margin-top: 16px; }
+    .field .fl { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); margin-bottom: 8px; }
+    .field .fl b { color: var(--danger); font-weight: 700; letter-spacing: 0; }
+    .textbox {
+      border: 1.5px solid var(--line); border-radius: var(--r-sm); background: var(--paper);
+      padding: 16px 18px; font-size: 19px; font-weight: 500; width: 100%;
+    }
+    .textbox.filled { border-color: var(--ink); }
+    .fieldrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .decision {
+      margin-top: 22px; display: flex; align-items: center; gap: 16px; text-align: left; width: 100%;
+      border: 1.5px solid var(--line); background: var(--paper); border-radius: var(--r-md);
+      padding: 18px 20px; cursor: pointer;
+    }
+    .decision.on { border-color: var(--teal); background: var(--teal-wash); }
+    .decision .dn { font-size: 18px; font-weight: 700; }
+    .decision .dm { font-size: 14px; color: var(--muted); font-weight: 500; margin-top: 3px; }
+    .decision .tick {
+      margin-left: auto; width: 30px; height: 30px; border-radius: 50%; flex: 0 0 auto;
+      border: 1.5px solid var(--line); display: grid; place-items: center; color: transparent;
+    }
+    .decision.on .tick { background: var(--teal); border-color: var(--teal); color: #fff; }
+
+    /* =========== 8. CASH COUNT =========== */
+    .counterrow { display: flex; gap: 12px; margin-top: 8px; }
+    .counter {
+      flex: 1; display: flex; align-items: center; gap: 14px;
+      border: 1.5px solid var(--line); background: var(--paper); border-radius: var(--r-md); padding: 14px 16px;
+    }
+    .counter.set { border-color: var(--teal); background: var(--teal-wash); }
+    .counter .ck { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--soft); }
+    .counter .cv { font-size: 17px; font-weight: 700; margin-top: 2px; }
+    .fundrow { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+    .fundrow .fn { font-size: 18px; font-weight: 700; flex: 1; }
+    .amountbox {
+      width: 190px; border: 1.5px solid var(--line); border-radius: var(--r-sm); background: var(--paper);
+      padding: 13px 16px; font-size: 21px; font-weight: 700; text-align: right;
+    }
+    .amountbox.filled { border-color: var(--ink); }
+    .totalrow { display: flex; align-items: baseline; justify-content: space-between; margin-top: 26px; }
+    .totalrow .tk { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+    .totalrow .tv { font-size: 52px; font-weight: 800; letter-spacing: -0.02em; }
+    .trail { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 18px 20px; margin-top: 18px; }
+    .trail .ti { display: flex; gap: 12px; align-items: baseline; padding: 9px 0; font-size: 14.5px; font-weight: 500; color: var(--muted); }
+    .trail .ti b { color: var(--ink); font-weight: 700; }
+    .trail .ti .tt { margin-left: auto; font-size: 13px; color: var(--soft); }
+
+    /* =========== COMPLETED STATES + DEMO PIN =========== */
+    .receipt-screen {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 52px; text-align: center; background: var(--teal); color: #fff;
+    }
+    .receipt-screen .ring {
+      width: 116px; height: 116px; border-radius: 58px; display: grid; place-items: center;
+      background: rgba(255,255,255,0.16); margin-bottom: 22px;
+    }
+    .receipt-screen .display { font-size: 54px; }
+    .receipt-screen .amount { margin: 12px 0 2px; font-size: 72px; font-weight: 800; letter-spacing: -0.035em; }
+    .receipt-screen .sub { font-size: 20px; font-weight: 500; opacity: 0.84; }
+    .receipt-details {
+      width: min(560px, 100%); margin: 28px 0 24px; padding: 18px 22px;
+      border-radius: var(--r-md); background: rgba(255,255,255,0.14);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; text-align: left;
+      font-size: 15px; font-weight: 500;
+    }
+    .receipt-details b { display: block; margin-bottom: 2px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.68; }
+    .receipt-actions { display: flex; gap: 10px; width: min(560px, 100%); }
+    .receipt-actions .bigbtn { background: var(--ink); }
+    .receipt-actions .bigbtn.ghost { color: #fff; border-color: rgba(255,255,255,0.38); }
+    .demo-modal {
+      position: fixed; inset: 0; z-index: 20; display: none; place-items: center; padding: 24px;
+      background: rgba(0,0,0,0.58); backdrop-filter: blur(5px);
+    }
+    .demo-modal.on { display: grid; animation: modalIn 180ms ease-out; }
+    .pin-panel { width: min(500px, 100%); padding: 30px; border-radius: var(--r-lg); background: var(--paper); box-shadow: 0 30px 80px rgba(0,0,0,0.24); }
+    .pin-panel .display { margin: 8px 0 6px; font-size: 34px; }
+    .pin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 24px 0; }
+    .pin-grid .textbox { text-align: center; letter-spacing: 0.35em; font-size: 25px; font-weight: 800; }
+    @keyframes modalIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+  <div class="review-bar">
+    <h1>Kiosk + Children redesign — tablet landscape (1200×834)</h1>
+    <span class="hint">Same shell for Door &amp; Kids tablets. Big type, one job per screen, teal only for state.</span>
+  </div>
+  <div class="switcher" id="sw">
+    <button data-f="idle" class="on">1 · Idle / attract</button>
+    <button data-f="door">2 · Door check-in</button>
+    <button data-f="doorok">3 · Door confirmed</button>
+    <button data-f="kids">4 · Kids check-in</button>
+    <button data-f="kidsdone">5 · Kids code + label</button>
+    <button data-f="pickup">6 · Pickup / release</button>
+    <button data-f="visitor">7 · Visitor / new convert</button>
+    <button data-f="visitorok">7A · New person saved</button>
+    <button data-f="cashcount">8 · After-service cash count</button>
+    <button data-f="cashok">8A · Count saved</button>
+  </div>
+
+  <!-- ================= 1. IDLE ================= -->
+  <div class="frame-wrap">
+    <div class="frame on" id="idle">
+      <div class="topbar">
+        <span class="brandmark"><i></i><i></i><i></i></span>
+        <span class="church">Grace Family Church</span>
+        <span class="spacer"></span>
+        <span class="chip neutral">Door Tablet · Locked after 15 min idle</span>
+      </div>
+      <div class="body">
+        <div class="left">
+          <span class="kicker">Sunday · 09:00 Celebration Service</span>
+          <div class="display">Welcome<br />home.</div>
+          <p>Check in for today’s service, register a visitor, or scan your event ticket.</p>
+          <button class="tap" data-go="door"><span class="tap-pulse"></span> Tap anywhere to begin</button>
+        </div>
+        <div class="right">
+          <span class="k">Checked in so far</span>
+          <span class="v">184</span>
+          <span class="k">Now serving</span>
+          <span class="v">09:00 Celebration<br />Main Auditorium</span>
+        </div>
+      </div>
+    </div>
+    <p class="caption">Idle screen replaces the current dead login form between families. One tap starts a flow; the tablet re-locks itself on the existing 15-minute timer.</p>
+  </div>
+
+  <!-- ================= 2. DOOR CHECK-IN ================= -->
+  <div class="frame-wrap">
+    <div class="frame" id="door">
+      <div class="topbar">
+        <span class="brandmark"><i></i><i></i><i></i></span>
+        <span class="church">Grace Family Church</span>
+        <span class="svc">09:00 Celebration Service</span>
+        <span class="spacer"></span>
+        <span class="chip"><span class="dot"></span>184 checked in</span>
+        <span class="chip neutral">Door Tablet</span>
+      </div>
+      <div class="split">
+        <div class="main">
+          <span class="kicker">Member check-in</span>
+          <div class="display" style="font-size:40px; margin-top:10px;">Who’s checking in?</div>
+          <div class="search">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b0b0b" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+            <input value="tha" placeholder="Type a name or surname…" />
+          </div>
+          <div class="results">
+            <button class="person sel">
+              <span class="avatar">TN</span>
+              <span><span class="nm">Thabo Nkosi</span><br /><span class="mt">Member · Last seen 2 weeks ago</span></span>
+              <span class="go">Selected</span>
+            </button>
+            <button class="person">
+              <span class="avatar">TM</span>
+              <span><span class="nm">Thandi Mahlangu</span><br /><span class="mt">Member · Checked in last Sunday</span></span>
+              <span class="go">Tap to select</span>
+            </button>
+            <button class="person">
+              <span class="avatar">NT</span>
+              <span><span class="nm">Nomsa Thusi</span><br /><span class="mt">Visitor · First seen 4 Jun</span></span>
+              <span class="go">Tap to select</span>
+            </button>
+          </div>
+          <button class="linkrow" data-go="visitor" style="margin-top:auto;">Can’t find them? <b>Register a new person →</b></button>
+        </div>
+        <div class="side">
+          <span class="kicker">Ready to check in</span>
+          <div class="who">Thabo Nkosi</div>
+          <div class="meta">09:00 Celebration Service · Main Auditorium</div>
+          <div class="fieldlabel">Entry</div>
+          <div class="segs">
+            <button class="seg on">Tap</button>
+            <button class="seg">QR</button>
+            <button class="seg">Usher</button>
+          </div>
+          <button class="linkrow">+ Add cash or terminal giving <b>(optional)</b></button>
+          <div class="cta">
+            <button class="bigbtn">Check in Thabo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="caption">One job per screen: search fills the left, the right panel is the single confirm step. Giving is collapsed behind one line instead of always-visible cash fields.</p>
+  </div>
+
+  <!-- ================= 3. DOOR CONFIRMED ================= -->
+  <div class="frame-wrap">
+    <div class="frame" id="doorok">
+      <div class="confirm">
+        <div class="ring">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
+        </div>
+        <div class="display">Welcome, Thabo!</div>
+        <p>Checked in to 09:00 Celebration Service · 08:42</p>
+        <span class="auto">Ready for the next person in 4…</span>
+      </div>
+    </div>
+    <p class="caption">Full-screen confirmation, auto-returns to search in a few seconds — no toast buried in a form.</p>
+  </div>
+
+  <!-- ================= 4. KIDS CHECK-IN ================= -->
+  <div class="frame-wrap">
+    <div class="frame" id="kids">
+      <div class="topbar">
+        <span class="brandmark"><i></i><i></i><i></i></span>
+        <span class="church">Grace Family Church</span>
+        <span class="svc">Kids Church · 09:00</span>
+        <span class="spacer"></span>
+        <span class="chip"><span class="dot"></span>42 kids in</span>
+        <span class="chip neutral">Kids Tablet</span>
+      </div>
+      <div class="split">
+        <div class="main">
+          <div class="steps">
+            <span class="step done"><span class="n">✓</span> Parent</span>
+            <span class="sep"></span>
+            <span class="step on"><span class="n">2</span> Children</span>
+            <span class="sep"></span>
+            <span class="step"><span class="n">3</span> Done</span>
+          </div>
+          <div class="parentcard">
+            <span class="avatar">LM</span>
+            <span><span style="font-size:19px; font-weight:700;">Lerato Mokoena</span><br /><span style="font-size:14px; color:var(--muted); font-weight:500;">Parent · 072 431 8890</span></span>
+            <button class="swap">Change parent</button>
+          </div>
+          <div class="display" style="font-size:33px; margin-top:26px;">Who’s staying with us today?</div>
+          <div class="kidgrid">
+            <button class="kid sel">
+              <span class="avatar">AM</span>
+              <span><span class="nm">Amahle Mokoena</span><br /><span class="mt">6 yrs · Sunbeams room</span><br /><span class="allergy">Peanut allergy</span></span>
+              <span class="tick">✓</span>
+            </button>
+            <button class="kid sel">
+              <span class="avatar">SM</span>
+              <span><span class="nm">Sipho Mokoena</span><br /><span class="mt">9 yrs · Trailblazers room</span></span>
+              <span class="tick">✓</span>
+            </button>
+            <button class="kid">
+              <span class="avatar">ZM</span>
+              <span><span class="nm">Zinhle Mokoena</span><br /><span class="mt">13 yrs · Youth (checks in at Door)</span></span>
+              <span class="tick">✓</span>
+            </button>
+          </div>
+          <button class="linkrow" style="margin-top:auto;">+ Add a child not on this list (walk-in)</button>
+        </div>
+        <div class="side">
+          <span class="kicker">Checking in · 2 children</span>
+          <div class="roomrow"><span class="rk">Amahle</span><span class="rv">Sunbeams room</span></div>
+          <div class="roomrow"><span class="rk">Sipho</span><span class="rv">Trailblazers room</span></div>
+          <div class="fieldlabel" style="margin-top:24px;">Checked in by</div>
+          <div class="segs">
+            <button class="seg on">Usher</button>
+            <button class="seg">Teacher</button>
+          </div>
+          <div class="cta">
+            <button class="bigbtn">Check in 2 children</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="caption">Kids flow becomes 3 explicit steps. Household children appear as tap cards with room + allergy badges; the walk-in path is one link, not a parallel form.</p>
+  </div>
+
+  <!-- ================= 5. KIDS DONE ================= -->
+  <div class="frame-wrap">
+    <div class="frame" id="kidsdone">
+      <div class="topbar">
+        <span class="brandmark"><i></i><i></i><i></i></span>
+        <span class="church">Grace Family Church</span>
+        <span class="svc">Kids Church · 09:00</span>
+        <span class="spacer"></span>
+        <span class="chip"><span class="dot"></span>44 kids in</span>
+        <span class="chip neutral">Kids Tablet</span>
+      </div>
+      <div class="done-body">
+        <div class="done-left">
+          <div class="steps">
+            <span class="step done"><span class="n">✓</span> Parent</span>
+            <span class="sep"></span>
+            <span class="step done"><span class="n">✓</span> Children</span>
+            <span class="sep"></span>
+            <span class="step on"><span class="n">3</span> Done</span>
+          </div>
+          <div class="codecard">
+            <span class="k">Pickup code · Mokoena family</span>
+            <div class="code">K-4829</div>
+            <span class="sub">Show this code (or the printed label) to collect Amahle and Sipho after the service.</span>
+          </div>
+          <div class="printrow">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#078575" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>
+            2 labels printing on Brother QL-820…
+          </div>
+          <div style="margin-top:auto; display:flex; gap:12px;">
+            <button class="bigbtn" style="flex:1.4;">Next family</button>
+            <button class="bigbtn ghost" style="flex:1;">Reprint labels</button>
+          </div>
+        </div>
+        <div class="done-right">
+          <span class="kicker">What prints</span>
+          <div class="labelmock">
+            <div class="lnm">Amahle Mokoena</div>
+            <div class="lmt">Parent: Lerato Mokoena · 072 431 8890 · Peanut allergy</div>
+            <div class="lcode">K-4829</div>
+            <span class="lroom">Sunbeams room</span>
+          </div>
+          <div class="warnnote" style="margin-top:auto;">Code + guardian phone also appears in the parent’s Churpay app under <b style="color:var(--teal-deep);">Church Life → Children</b>, so a lost label never blocks pickup.</div>
+        </div>
+      </div>
+    </div>
+    <p class="caption">The pickup code is the hero — readable from a metre away. Printing is a status line, not a settings detour; reprint is right there.</p>
+  </div>
+
+  <!-- ================= 6. PICKUP ================= -->
+  <div class="frame-wrap">
+    <div class="frame" id="pickup">
+      <div class="topbar">
+        <span class="brandmark"><i></i><i></i><i></i></span>
+        <span class="church">Grace Family Church</span>
+        <span class="svc">Kids Church · 09:00</span>
+        <span class="spacer"></span>
+        <span class="chip"><span class="dot"></span>44 in · 12 collected</span>
+        <span class="chip neutral">Kids Tablet</span>
+      </div>
+      <div class="pick-body">
+        <div class="pick-left">
+          <span class="kicker">Pickup</span>
+          <div class="display" style="font-size:36px; margin-top:10px;">Enter the pickup code</div>
+          <div class="codeboxes">
+            <span class="codebox">K</span>
+            <span class="codebox">4</span>
+            <span class="codebox">8</span>
+            <span class="codebox">2</span>
+            <span class="codebox empty">·</span>
+          </div>
+          <button class="scanbtn">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0b0b0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
+            or scan the label / parent app QR
+          </button>
+          <div class="warnnote" style="margin-top:auto;">Release is only enabled when the code matches an open check-in. Wrong guardian? <b>Call the kids lead — never override here.</b></div>
+        </div>
+        <div class="pick-right">
+          <span class="kicker">Match found</span>
+          <div class="matchcard">
+            <div class="mnm">Amahle Mokoena</div>
+            <div class="mmt">Sunbeams room · Checked in 08:44 by Usher desk</div>
+            <div class="grow">
+              <span class="avatar">LM</span>
+              <span><span class="gk">Registered guardian</span><br /><span class="gv">Lerato Mokoena · 072 431 8890</span></span>
+            </div>
+          </div>
+          <div class="matchcard" style="border-color:var(--line);">
+            <div class="mnm" style="font-size:22px;">Sipho Mokoena</div>
+            <div class="mmt">Trailblazers room · Same code — collect together?</div>
+          </div>
+          <div class="cta" style="margin-top:auto;">
+            <button class="bigbtn">Release Amahle + Sipho to Lerato</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="caption">Code entry is five big boxes, not a text field. The match card shows the registered guardian before release, and sibling check-ins on the same code are offered together.</p>
+  </div>
+
+  <!-- ================= 7. VISITOR / NEW CONVERT ================= -->
+  <div class="frame-wrap">
+    <div class="frame" id="visitor">
+      <div class="topbar">
+        <span class="brandmark"><i></i><i></i><i></i></span>
+        <span class="church">Grace Family Church</span>
+        <span class="svc">09:00 Celebration Service</span>
+        <span class="spacer"></span>
+        <span class="chip"><span class="dot"></span>184 checked in</span>
+        <span class="chip neutral">Door Tablet</span>
+      </div>
+      <div class="split">
+        <div class="main">
+          <span class="kicker">New person</span>
+          <div class="display" style="font-size:38px; margin-top:10px;">Welcome! Tell us who you are.</div>
+          <div class="field">
+            <div class="fl">Full name <b>*</b></div>
+            <input class="textbox filled" value="Bongani Dlamini" />
+          </div>
+          <div class="fieldrow">
+            <div class="field">
+              <div class="fl">Phone <b>*</b></div>
+              <input class="textbox filled" value="083 555 2201" />
+            </div>
+            <div class="field">
+              <div class="fl">Came with</div>
+              <input class="textbox" placeholder="Member's name (optional)" />
+            </div>
+          </div>
+          <button class="decision on">
+            <span class="avatar" style="background:var(--teal); color:#fff;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 10h14"/></svg>
+            </span>
+            <span><span class="dn">Made a first-time decision today</span><br /><span class="dm">Marks Bongani as a new convert and starts the follow-up journey.</span></span>
+            <span class="tick">✓</span>
+          </button>
+          <button class="linkrow" style="margin-top:auto;">+ More details — email, birthday, address, how they heard about us</button>
+        </div>
+        <div class="side">
+          <span class="kicker">What happens next</span>
+          <div class="who" style="font-size:26px;">Bongani Dlamini</div>
+          <div class="meta">Visitor · New convert · 09:00 Celebration Service</div>
+          <div class="roomrow"><span class="rk">Checked in</span><span class="rv">Today, on save</span></div>
+          <div class="roomrow"><span class="rk">Follow-up</span><span class="rv">New converts team</span></div>
+          <div class="roomrow"><span class="rk">Appears in</span><span class="rv">First-time visitors (30d)</span></div>
+          <div class="cta">
+            <button class="bigbtn" data-go="visitorok">Register &amp; check in Bongani</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="caption">One screen for visitors and new converts: two required fields, the decision toggle is the hero, everything else lives behind "More details". Registering also checks them in — no second step.</p>
+  </div>
+
+  <!-- ================= 7A. NEW PERSON SAVED ================= -->
+  <div class="frame-wrap">
+    <div class="frame" id="visitorok">
+      <div class="topbar">
+        <span class="brandmark"><i></i><i></i><i></i></span>
+        <span class="church">Grace Family Church</span>
+        <span class="svc">09:00 Celebration Service</span>
+        <span class="spacer"></span>
+        <span class="chip"><span class="dot"></span>185 checked in</span>
+        <span class="chip neutral">Door Tablet</span>
+      </div>
+      <div class="receipt-screen">
+        <div class="ring">
+          <svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
+        </div>
+        <span class="kicker" style="color:rgba(255,255,255,0.72);">New person saved</span>
+        <div class="display">Welcome, Bongani!</div>
+        <div class="sub">Registered and checked in to 09:00 Celebration Service</div>
+        <div class="receipt-details">
+          <span><b>Profile</b>Bongani Dlamini · 083 555 2201</span>
+          <span><b>Member status</b>New person · profile ready</span>
+          <span><b>Follow-up</b>New converts team · open</span>
+          <span><b>Attendance</b>Checked in today · 09:06</span>
+        </div>
+        <div class="receipt-actions">
+          <button class="bigbtn" data-go="visitor">Register another person</button>
+          <button class="bigbtn ghost" data-go="door">Back to door</button>
+        </div>
+      </div>
+    </div>
+    <p class="caption">Registration now has a full, persistent result: the person, check-in, member status, and new-convert follow-up are all visible before the desk moves on.</p>
+  </div>
+
+  <!-- ================= 8. AFTER-SERVICE CASH COUNT ================= -->
+  <div class="frame-wrap">
+    <div class="frame" id="cashcount">
+      <div class="topbar">
+        <span class="brandmark"><i></i><i></i><i></i></span>
+        <span class="church">Grace Family Church</span>
+        <span class="svc">09:00 Celebration Service · ended 10:47</span>
+        <span class="spacer"></span>
+        <span class="chip neutral">Door Tablet</span>
+      </div>
+      <div class="split" style="grid-template-columns: 1.25fr 1fr;">
+        <div class="main">
+          <span class="kicker">After service · Offering count</span>
+          <div class="display" style="font-size:38px; margin-top:10px;">Count today’s cash offering</div>
+          <div class="field">
+            <div class="fl">Counted by <b>*</b></div>
+            <div class="counterrow">
+              <div class="counter set">
+                <span class="avatar" style="width:44px; height:44px; font-size:16px;">SP</span>
+                <span><span class="ck">Recorder</span><br /><span class="cv">Sarah Pillay</span></span>
+              </div>
+              <div class="counter set">
+                <span class="avatar" style="width:44px; height:44px; font-size:16px;">JK</span>
+                <span><span class="ck">Witness</span><br /><span class="cv">James Khumalo</span></span>
+              </div>
+            </div>
+          </div>
+          <div class="field" style="margin-top:24px;">
+            <div class="fl">Amount per fund</div>
+            <div class="fundrow"><span class="fn">Tithes &amp; offerings</span><input class="amountbox filled" value="R 8 420.00" /></div>
+            <div class="fundrow"><span class="fn">Building fund</span><input class="amountbox filled" value="R 1 150.00" /></div>
+            <div class="fundrow"><span class="fn">Missions</span><input class="amountbox" placeholder="R 0.00" /></div>
+          </div>
+          <div class="totalrow">
+            <span class="tk">Total counted</span>
+            <span class="tv">R 9 570.00</span>
+          </div>
+        </div>
+        <div class="side">
+          <span class="kicker">Audit trail</span>
+          <div class="trail">
+            <div class="ti"><b>Recorded by</b> Sarah Pillay <span class="tt">Usher team</span></div>
+            <div class="ti"><b>Witnessed by</b> James Khumalo <span class="tt">Finance team</span></div>
+            <div class="ti"><b>Device</b> Door Tablet <span class="tt">Main entrance</span></div>
+            <div class="ti"><b>Service</b> 09:00 Celebration <span class="tt">Sun 12 Jul</span></div>
+          </div>
+          <div class="warnnote">Both counters confirm with their own PIN. The count goes to the <b style="color:var(--teal-deep);">admin confirm queue</b> — it only becomes a giving record once an admin approves it.</div>
+          <div class="warnnote">Envelope gifts noted at the door this morning: <b style="color:var(--ink);">6 expected · R 2 300</b>. Reconcile against the count in the portal.</div>
+          <div class="cta">
+            <button class="bigbtn" data-open-pin>Submit count — both PINs</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="caption">Cash is recorded after service, not per person at the door. Two named counters (recorder + witness) confirm with their own PINs; the kiosk device account alone never books money. Submits into the existing admin confirm/reject queue.</p>
+  </div>
+
+  <!-- ================= 8A. COUNT SAVED ================= -->
+  <div class="frame-wrap">
+    <div class="frame" id="cashok">
+      <div class="topbar">
+        <span class="brandmark"><i></i><i></i><i></i></span>
+        <span class="church">Grace Family Church</span>
+        <span class="svc">09:00 Celebration Service · ended 10:47</span>
+        <span class="spacer"></span>
+        <span class="chip neutral">Door Tablet</span>
+      </div>
+      <div class="receipt-screen">
+        <div class="ring">
+          <svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
+        </div>
+        <span class="kicker" style="color:rgba(255,255,255,0.72);">Submitted for admin review</span>
+        <div class="display">Count saved</div>
+        <div class="amount">R 9 570.00</div>
+        <div class="sub">09:00 Celebration Service · Reference 8F3A19C2</div>
+        <div class="receipt-details">
+          <span><b>Recorded by</b>Sarah Pillay</span>
+          <span><b>Witnessed by</b>James Khumalo</span>
+          <span><b>Funds counted</b>2 funds · 3rd left at zero</span>
+          <span><b>Admin status</b>Pending approval · Money tab</span>
+        </div>
+        <div class="receipt-actions">
+          <button class="bigbtn" data-go="idle">Done — return to tablet</button>
+          <button class="bigbtn ghost" data-go="cashcount">View count again</button>
+        </div>
+      </div>
+    </div>
+    <p class="caption">The completed count no longer disappears. This receipt remains until the operator taps Done, and the same pending record is visible to admins under Home and Money.</p>
+  </div>
+
+  <div class="demo-modal" id="pinModal" aria-hidden="true">
+    <div class="pin-panel">
+      <span class="kicker">Two-person verification</span>
+      <div class="display">Confirm the count</div>
+      <div style="color:var(--muted); font-size:15px; line-height:1.45;">Each counter enters their own personal PIN. For this mockup, the fields are prefilled.</div>
+      <div class="pin-grid">
+        <label><span class="fieldlabel" style="display:block; margin-top:0;">Sarah · Recorder</span><input class="textbox" value="••••" readonly /></label>
+        <label><span class="fieldlabel" style="display:block; margin-top:0;">James · Witness</span><input class="textbox" value="••••" readonly /></label>
+      </div>
+      <button class="bigbtn" data-confirm-count>Verify both &amp; submit R 9 570.00</button>
+      <button class="linkrow" data-close-pin style="width:100%; text-align:center; margin-top:10px;">Cancel</button>
+    </div>
+  </div>
+
+  <script>
+    const sw = document.getElementById("sw");
+    const showFrame = (id) => {
+      const activeButton = sw.querySelector(`button[data-f="${id}"]`);
+      sw.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === activeButton));
+      document.querySelectorAll(".frame").forEach((f) => f.classList.toggle("on", f.id === id));
+      document.querySelectorAll(".frame-wrap").forEach((w) => {
+        w.style.display = w.querySelector(".frame").id === id ? "block" : "none";
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    sw.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-f]"); if (!btn) return;
+      showFrame(btn.dataset.f);
+    });
+    document.addEventListener("click", (e) => {
+      const go = e.target.closest("[data-go]");
+      if (go) showFrame(go.dataset.go);
+    });
+    const pinModal = document.getElementById("pinModal");
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("[data-open-pin]")) { pinModal.classList.add("on"); pinModal.setAttribute("aria-hidden", "false"); }
+      if (e.target.closest("[data-close-pin]")) { pinModal.classList.remove("on"); pinModal.setAttribute("aria-hidden", "true"); }
+      if (e.target.closest("[data-confirm-count]")) { pinModal.classList.remove("on"); pinModal.setAttribute("aria-hidden", "true"); showFrame("cashok"); }
+    });
+    document.querySelectorAll(".frame-wrap").forEach((w, i) => { w.style.display = i === 0 ? "block" : "none"; });
+  </script>
+</body>
+</html>

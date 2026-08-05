@@ -5,6 +5,10 @@
       {
         "appID": "BH4AT32T9W.com.churgroup.churpaydemo",
         "paths": [
+          "/api/paystack/return*",
+          "/api/paystack/cancel*",
+          "/paystack/return*",
+          "/paystack/cancel*",
           "/check-in",
           "/check-in.html",
           "/public/check-in.html",

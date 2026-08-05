@@ -1,7 +1,6 @@
 import { db } from "./db.js";
 
-const EXTERNAL_DONOR_SOURCES = new Set(["PUBLIC_GIVE", "SHARE_LINK", "EXTERNAL_GIVE"]);
-const EXTERNAL_DONOR_PAYER_TYPES = new Set(["visitor", "on_behalf", "donor"]);
+export { shouldTrackExternalDonorIntent } from "./church-donor-policy.js";
 
 function normalizeText(value, max = 255) {
   const text = String(value || "").trim();
@@ -36,13 +35,6 @@ function isRelationMissing(err) {
 
 function isUniqueViolation(err) {
   return err?.code === "23505";
-}
-
-export function shouldTrackExternalDonorIntent(intent) {
-  const source = normalizeSource(intent?.source);
-  const payerType = String(intent?.payer_type || "").trim().toLowerCase();
-  if (payerType === "anonymous" || payerType === "unattributed") return false;
-  return EXTERNAL_DONOR_SOURCES.has(source) || EXTERNAL_DONOR_PAYER_TYPES.has(payerType);
 }
 
 export async function upsertChurchDonor(

@@ -1,6 +1,7 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
+import { parseChurchLifeDateTime } from "./church-life-datetime.js";
 import { requireAuth, requireAdmin, requireStaff, normalizeAccountType, normalizeDeviceMode, signGivingHandoffToken } from "./auth.js";
 import { handlePayfastItn, payfastItnRawParser } from "./routes.webhooks.js";
 import { createNotification } from "./notifications.js";
@@ -100,6 +101,13 @@ import {
   normalizeDevicePin,
   normalizeDeviceUsername,
 } from "./device-credentials.js";
+import {
+  buildNewConvertProfileTags,
+  normalizeCashCountEntries,
+  normalizeCounterPin,
+  normalizeDecisionDate,
+  validateCashCountPeople,
+} from "./church-kiosk-policy.js";
 
 const router = express.Router();
 const isProduction = (process.env.NODE_ENV || "").toLowerCase() === "production";
@@ -112,6 +120,73 @@ function sendMemberCapacityError(res, err) {
     code: "MEMBER_LIMIT_REACHED",
     memberCapacity: err?.memberCapacity || null,
   });
+}
+
+async function requirePersonalCashReviewer(req, res, next) {
+  try {
+    const actorId = String(req.user?.id || "").trim();
+    if (!UUID_REGEX.test(actorId)) return res.status(403).json({ error: "Personal staff sign-in required." });
+    const actor = await db.oneOrNone(
+      `select account_type as "accountType" from members where id=$1 limit 1`,
+      [actorId]
+    );
+    if (normalizeAccountType(actor?.accountType) === "DEVICE") {
+      return res.status(403).json({ error: "Kiosk devices cannot confirm or reject cash counts." });
+    }
+    return next();
+  } catch (err) {
+    console.error("[cash-review] actor check failed", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+}
+
+async function syncChurchCashCountReviewStatuses(churchId, actorId, rejectionNote = null) {
+  if (!UUID_REGEX.test(String(churchId || ""))) return;
+  await db.none(
+    `
+    update church_cash_counts cc
+    set
+      status = case
+        when exists (
+          select 1 from payment_intents pi
+          where pi.cash_count_id=cc.id and upper(coalesce(pi.status,''))='REJECTED'
+        ) then 'REJECTED'
+        when not exists (
+          select 1 from payment_intents pi
+          where pi.cash_count_id=cc.id and upper(coalesce(pi.status,'')) <> 'CONFIRMED'
+        ) then 'CONFIRMED'
+        else 'PENDING'
+      end,
+      confirmed_by = case
+        when not exists (
+          select 1 from payment_intents pi
+          where pi.cash_count_id=cc.id and upper(coalesce(pi.status,'')) <> 'CONFIRMED'
+        ) then $2::uuid else null end,
+      confirmed_at = case
+        when not exists (
+          select 1 from payment_intents pi
+          where pi.cash_count_id=cc.id and upper(coalesce(pi.status,'')) <> 'CONFIRMED'
+        ) then now() else null end,
+      rejected_by = case
+        when exists (
+          select 1 from payment_intents pi
+          where pi.cash_count_id=cc.id and upper(coalesce(pi.status,''))='REJECTED'
+        ) then $2::uuid else null end,
+      rejected_at = case
+        when exists (
+          select 1 from payment_intents pi
+          where pi.cash_count_id=cc.id and upper(coalesce(pi.status,''))='REJECTED'
+        ) then now() else null end,
+      rejection_note = case
+        when exists (
+          select 1 from payment_intents pi
+          where pi.cash_count_id=cc.id and upper(coalesce(pi.status,''))='REJECTED'
+        ) then coalesce($3, rejection_note) else null end,
+      updated_at=now()
+    where cc.church_id=$1 and cc.status='PENDING'
+    `,
+    [churchId, parseUuidOrNull(actorId), rejectionNote ? String(rejectionNote).slice(0, 500) : null]
+  );
 }
 const STATEMENT_IMPORT_READY_TYPES = new Set(["GIVING_INCOME", "OTHER_INCOME", "EXPENSE"]);
 const STATEMENT_IMPORT_MAX_FILE_BYTES = 12 * 1024 * 1024;
@@ -288,7 +363,7 @@ const CHILDREN_CHURCH_EXCLUDED_RELATIONSHIPS = new Set([
   "IN_LAW",
   "STEP_PARENT",
 ]);
-const CHURCH_FOLLOWUP_TYPES = new Set(["VISITOR_CALL", "PRAYER", "COUNSELING", "CARE", "GENERAL"]);
+const CHURCH_FOLLOWUP_TYPES = new Set(["VISITOR_CALL", "NEW_CONVERTS", "PRAYER", "COUNSELING", "CARE", "GENERAL"]);
 const CHURCH_FOLLOWUP_STATUSES = new Set(["OPEN", "IN_PROGRESS", "CLOSED", "CANCELLED"]);
 const CHURCH_FOLLOWUP_PRIORITIES = new Set(["LOW", "MEDIUM", "HIGH", "URGENT"]);
 const CHURCH_FOLLOWUP_TASK_STATUSES = new Set(["TODO", "IN_PROGRESS", "DONE", "CANCELLED"]);
@@ -329,6 +404,7 @@ const CHURCH_LIFE_AUDIT_ACTIONS = new Set([
   "CHILD_CHECKIN_CREATED",
   "CHILD_PICKUP_COMPLETED",
   "CHILD_PICKUP_QR_INVALID",
+  "CHILD_PICKUP_QR_VERIFIED",
   "CHILD_PICKUP_QR_REUSED",
   "CHILD_PICKUP_ALREADY_COMPLETED",
   "ATTENDANCE_AUTO_MARK",
@@ -1481,10 +1557,8 @@ function parseChurchLifeDate(value) {
 }
 
 function parseChurchLifeDateTimeOrNull(value) {
-  if (value == null || value === "") return null;
-  const parsed = new Date(String(value));
-  if (Number.isNaN(parsed.getTime())) return null;
-  return parsed.toISOString();
+  const parsed = parseChurchLifeDateTime(value);
+  return parsed ? parsed.toISOString() : null;
 }
 
 function normalizeConnectGroupMeetingDay(value) {
@@ -4787,6 +4861,84 @@ async function upsertVisitorIntakeFollowupFromDoorCheckIn({
   return created?.id || null;
 }
 
+async function upsertNewConvertFollowup({
+  tx = db,
+  churchId,
+  serviceId = null,
+  member,
+  decisionDate,
+  actorId = null,
+} = {}) {
+  const safeChurchId = String(churchId || "").trim();
+  const memberPk = String(member?.id || "").trim();
+  if (!UUID_REGEX.test(safeChurchId) || !UUID_REGEX.test(memberPk)) return null;
+  const safeServiceId = UUID_REGEX.test(String(serviceId || "").trim()) ? String(serviceId).trim() : null;
+  const safeDecisionDate = normalizeDecisionDate(decisionDate, todayUtcIsoDate());
+  const actorMemberId = parseUuidOrNull(actorId);
+  const memberName = String(member?.fullName || member?.full_name || "New convert").trim().slice(0, 160);
+  const existing = await tx.oneOrNone(
+    `
+    select id
+    from church_followups
+    where church_id=$1
+      and member_pk=$2
+      and followup_type='NEW_CONVERTS'
+      and status in ('OPEN','IN_PROGRESS')
+    order by created_at desc
+    limit 1
+    `,
+    [safeChurchId, memberPk]
+  );
+  if (existing?.id) {
+    await tx.none(
+      `
+      update church_followups
+      set
+        service_id=coalesce($3::uuid, service_id),
+        title=$4,
+        details=$5,
+        priority='HIGH',
+        due_at=($6::date + interval '1 day'),
+        updated_by=$7::uuid,
+        updated_at=now()
+      where id=$1 and church_id=$2
+      `,
+      [
+        existing.id,
+        safeChurchId,
+        safeServiceId,
+        `New-convert follow-up: ${memberName}`.slice(0, 200),
+        `First-time decision recorded on ${safeDecisionDate}. Contact, welcome, and connect to the new-converts team.`,
+        safeDecisionDate,
+        actorMemberId,
+      ]
+    );
+    return existing.id;
+  }
+  const created = await tx.one(
+    `
+    insert into church_followups (
+      church_id, member_pk, member_id, service_id, followup_type, status, priority,
+      title, details, due_at, created_by, updated_by
+    ) values (
+      $1,$2,$3,$4,'NEW_CONVERTS','OPEN','HIGH',$5,$6,($7::date + interval '1 day'),$8::uuid,$8::uuid
+    )
+    returning id
+    `,
+    [
+      safeChurchId,
+      memberPk,
+      member?.memberId || member?.member_id || null,
+      safeServiceId,
+      `New-convert follow-up: ${memberName}`.slice(0, 200),
+      `First-time decision recorded on ${safeDecisionDate}. Contact, welcome, and connect to the new-converts team.`,
+      safeDecisionDate,
+      actorMemberId,
+    ]
+  );
+  return created?.id || null;
+}
+
 async function upsertChurchAttendanceByService({
   tx = db,
   churchId,
@@ -7389,7 +7541,8 @@ function normalizeChurchChildCheckoutMethod(value, fallback = "PARENT") {
 }
 
 const CHILD_PICKUP_TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const CHILD_PICKUP_TOKEN_LENGTH = 12;
+const CHILD_PICKUP_TOKEN_LENGTH = 5;
+const LEGACY_CHILD_PICKUP_TOKEN_LENGTH = 12;
 
 function generateChurchChildPickupToken() {
   let token = "";
@@ -7416,7 +7569,7 @@ function normalizeChurchChildPickupToken(value) {
   const token = String(urlMatch?.[1] || raw)
     .replace(/[\s-]+/g, "")
     .toUpperCase();
-  if (token.length !== CHILD_PICKUP_TOKEN_LENGTH) return "";
+  if (![CHILD_PICKUP_TOKEN_LENGTH, LEGACY_CHILD_PICKUP_TOKEN_LENGTH].includes(token.length)) return "";
   for (const char of token) {
     if (!CHILD_PICKUP_TOKEN_ALPHABET.includes(char)) return "";
   }
@@ -13751,7 +13904,6 @@ function renderPayfastBridgePage({ title, message, deepLink, fallbackUrl }) {
   const safeTitle = String(title || "Redirecting");
   const safeMessage = String(message || "Opening the app...");
   const link = String(deepLink || "");
-  const fallback = String(fallbackUrl || "https://www.churpay.com");
 
   return `<!doctype html>
 <html lang="en">
@@ -13760,24 +13912,26 @@ function renderPayfastBridgePage({ title, message, deepLink, fallbackUrl }) {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${safeTitle}</title>
   <style>
-    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:24px;color:#222}
-    .card{max-width:560px;margin:32px auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px}
-    a{color:#0b57d0}
+    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#fff;color:#000}
+    .wrap{min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box}
+    .card{width:min(420px,100%);text-align:center}
+    h2{margin:0 0 8px;font-size:24px}
+    p{margin:0;color:rgba(0,0,0,.58);line-height:1.5}
+    .button{display:flex;align-items:center;justify-content:center;min-height:50px;margin-top:22px;border-radius:999px;background:#09A895;color:#fff;font-size:16px;font-weight:800;text-decoration:none}
   </style>
 </head>
 <body>
-  <div class="card">
-    <h2>${safeTitle}</h2>
-    <p>${safeMessage}</p>
-    <p><a href="${link}">Tap here if the app does not open</a></p>
-    <p><a href="${fallback}">Continue in browser</a></p>
-  </div>
+  <main class="wrap">
+    <div class="card">
+      <h2>${safeTitle}</h2>
+      <p>${safeMessage}</p>
+      <a class="button" href="${link}">Open Churpay</a>
+    </div>
+  </main>
   <script>
     (function () {
       var appUrl = ${JSON.stringify(link)};
-      var fallbackUrl = ${JSON.stringify(fallback)};
       if (appUrl) window.location.replace(appUrl);
-      setTimeout(function () { if (fallbackUrl) window.location.href = fallbackUrl; }, 1800);
     })();
   </script>
 </body>
@@ -15351,27 +15505,39 @@ function normalizeShopFulfilment(input) {
   return list.length ? Array.from(new Set(list)) : ["COLLECT"];
 }
 
-router.get("/admin/projects/:projectId/shop", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+function normalizeShopPhotoUrls(input, fallback = "") {
+  const source = Array.isArray(input) ? input : input ? [input] : fallback ? [fallback] : [];
+  return Array.from(
+    new Set(
+      source
+        .map((value) => String(value || "").trim().slice(0, 1200000))
+        .filter(Boolean)
+    )
+  ).slice(0, 3);
+}
+
+router.get("/admin/shop", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
-    const projectId = String(req.params?.projectId || "").trim();
-    if (!UUID_REGEX.test(projectId)) return res.status(400).json({ error: "Invalid projectId" });
     const items = await db.manyOrNone(
       `
       select
-        i.id, i.name, i.description, i.photo_url as "photoUrl", i.price, i.unit_cost as "unitCost",
+        i.id, i.name, i.description, i.photo_url as "photoUrl", i.photo_urls as "photoUrls",
+        i.price, i.unit_cost as "unitCost",
         i.fee_bearer as "feeBearer", i.variants, i.fulfilment, i.collect_note as "collectNote",
         i.impact_note as "impactNote", i.status, i.sort_order as "sortOrder",
+        i.fund_id as "fundId", f.name as "fundName", f.code as "fundCode",
         (select count(*)::int from project_orders o
           where o.item_id = i.id and o.status not in ('PENDING_PAYMENT','CANCELLED','REFUNDED')) as "soldCount",
         (select coalesce(sum(o.items_total),0)::numeric(14,2) from project_orders o
           where o.item_id = i.id and o.status not in ('PENDING_PAYMENT','CANCELLED','REFUNDED')) as "soldTotal"
       from project_items i
-      where i.church_id = $1 and i.project_id = $2 and i.status <> 'ARCHIVED'
+      join funds f on f.id = i.fund_id and f.church_id = i.church_id
+      where i.church_id = $1 and i.status <> 'ARCHIVED'
       order by i.sort_order asc, i.created_at asc
       `,
-      [churchId, projectId]
+      [churchId]
     );
     const orderSummary = await db.one(
       `
@@ -15383,9 +15549,9 @@ router.get("/admin/projects/:projectId/shop", requireStaff, requireAdminPortalTa
         count(*) filter (where status = 'REFUNDED')::int as "refunded",
         coalesce(sum(items_total) filter (where status not in ('PENDING_PAYMENT','CANCELLED','REFUNDED')),0)::numeric(14,2) as "salesTotal"
       from project_orders
-      where church_id = $1 and project_id = $2
+      where church_id = $1
       `,
-      [churchId, projectId]
+      [churchId]
     );
     return res.json({
       items: items.map((row) => ({ ...row, price: Number(row.price || 0), unitCost: row.unitCost == null ? null : Number(row.unitCost), soldTotal: Number(row.soldTotal || 0) })),
@@ -15398,32 +15564,37 @@ router.get("/admin/projects/:projectId/shop", requireStaff, requireAdminPortalTa
   }
 });
 
-router.post("/admin/projects/:projectId/items", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
+router.post("/admin/shop/items", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHOP_TABS), async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
-    const projectId = String(req.params?.projectId || "").trim();
-    if (!UUID_REGEX.test(projectId)) return res.status(400).json({ error: "Invalid projectId" });
-    const project = await db.oneOrNone(`select id from church_projects where id = $1 and church_id = $2`, [projectId, churchId]);
-    if (!project) return res.status(404).json({ error: "Project not found" });
+    const fundId = String(req.body?.fundId || "").trim();
+    if (!UUID_REGEX.test(fundId)) return res.status(400).json({ error: "A valid sales fund is required" });
+    const fund = await db.oneOrNone(
+      `select id from funds where id = $1 and church_id = $2 and coalesce(active, true) = true`,
+      [fundId, churchId]
+    );
+    if (!fund) return res.status(404).json({ error: "Sales fund not found" });
     const name = String(req.body?.name || "").trim().slice(0, 120);
     const price = Number(req.body?.price);
     if (!name || !Number.isFinite(price) || price <= 0) return res.status(400).json({ error: "name and a positive price are required" });
+    const photoUrls = normalizeShopPhotoUrls(req.body?.photoUrls, req.body?.photoUrl);
+    if (!photoUrls.length) return res.status(400).json({ error: "Add at least one product photo." });
     const unitCost = req.body?.unitCost === null || typeof req.body?.unitCost === "undefined" || req.body?.unitCost === "" ? null : Number(req.body.unitCost);
     const row = await db.one(
       `
       insert into project_items (
-        church_id, project_id, name, description, photo_url, price, unit_cost, fee_bearer,
+        church_id, project_id, fund_id, name, description, photo_url, photo_urls, price, unit_cost, fee_bearer,
         variants, fulfilment, collect_note, impact_note, created_by, updated_by
-      ) values ($1,$2,$3,nullif($4,''),nullif($5,''),$6,$7,$8,$9::jsonb,$10::jsonb,nullif($11,''),nullif($12,''),$13,$13)
+      ) values ($1,null,$2,$3,nullif($4,''),nullif($5,''),$6::jsonb,$7,$8,'BAKED',$9::jsonb,$10::jsonb,nullif($11,''),nullif($12,''),$13,$13)
       returning id
       `,
       [
-        churchId, projectId, name,
+        churchId, fund.id, name,
         String(req.body?.description || "").trim().slice(0, 500),
-        String(req.body?.photoUrl || "").trim().slice(0, 1200000),
+        photoUrls[0],
+        JSON.stringify(photoUrls),
         price, unitCost,
-        String(req.body?.feeBearer || "BAKED").toUpperCase() === "BUYER" ? "BUYER" : "BAKED",
         JSON.stringify(normalizeShopVariants(req.body?.variants)),
         JSON.stringify(normalizeShopFulfilment(req.body?.fulfilment)),
         String(req.body?.collectNote || "").trim().slice(0, 200),
@@ -15434,7 +15605,7 @@ router.post("/admin/projects/:projectId/items", requireStaff, requireAdminPortal
     return res.status(201).json({ ok: true, id: row.id });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {
-      return res.status(503).json({ error: "Project shop is not available yet. Run migrations and retry.", code: "PROJECT_SHOP_NOT_READY" });
+      return res.status(503).json({ error: "Fundraising shop is not available yet. Run migrations and retry.", code: "FUNDRAISING_SHOP_NOT_READY" });
     }
     console.error("[admin/project-shop] item create error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
@@ -15452,23 +15623,38 @@ router.patch("/admin/project-items/:itemId", requireStaff, requireAdminPortalTab
     const has = (key) => Object.prototype.hasOwnProperty.call(req.body || {}, key);
     const price = has("price") ? Number(req.body.price) : Number(current.price);
     if (!Number.isFinite(price) || price <= 0) return res.status(400).json({ error: "price must be positive" });
+    const fundId = has("fundId") ? String(req.body.fundId || "").trim() : String(current.fund_id || "").trim();
+    if (!UUID_REGEX.test(fundId)) return res.status(400).json({ error: "A valid sales fund is required" });
+    const fund = await db.oneOrNone(
+      `select id from funds where id = $1 and church_id = $2 and coalesce(active, true) = true`,
+      [fundId, churchId]
+    );
+    if (!fund) return res.status(404).json({ error: "Sales fund not found" });
+    const currentPhotoUrls = normalizeShopPhotoUrls(current.photo_urls, current.photo_url);
+    const photoUrls = has("photoUrls") || has("photoUrl")
+      ? normalizeShopPhotoUrls(has("photoUrls") ? req.body.photoUrls : req.body.photoUrl)
+      : currentPhotoUrls;
+    const nextStatus = has("status") && String(req.body.status || "").toUpperCase() === "ARCHIVED" ? "ARCHIVED" : current.status;
+    if (!photoUrls.length && nextStatus !== "ARCHIVED") return res.status(400).json({ error: "Add at least one product photo." });
     await db.none(
       `
       update project_items set
-        name = $3, description = $4, photo_url = $5, price = $6, unit_cost = $7,
-        fee_bearer = $8, variants = $9::jsonb, fulfilment = $10::jsonb,
-        collect_note = $11, impact_note = $12,
-        status = $13, updated_by = $14, updated_at = now()
+        name = $3, description = $4, photo_url = $5, photo_urls = $6::jsonb,
+        price = $7, unit_cost = $8,
+        fund_id = $9, project_id = null, fee_bearer = 'BAKED', variants = $10::jsonb, fulfilment = $11::jsonb,
+        collect_note = $12, impact_note = $13,
+        status = $14, updated_by = $15, updated_at = now()
       where id = $1 and church_id = $2
       `,
       [
         itemId, churchId,
         has("name") ? String(req.body.name || "").trim().slice(0, 120) || current.name : current.name,
         has("description") ? String(req.body.description || "").trim().slice(0, 500) || null : current.description,
-        has("photoUrl") ? String(req.body.photoUrl || "").trim().slice(0, 1200000) || null : current.photo_url,
+        photoUrls[0],
+        JSON.stringify(photoUrls),
         price,
         has("unitCost") ? (req.body.unitCost === null || req.body.unitCost === "" ? null : Number(req.body.unitCost)) : current.unit_cost,
-        has("feeBearer") ? (String(req.body.feeBearer || "BAKED").toUpperCase() === "BUYER" ? "BUYER" : "BAKED") : current.fee_bearer,
+        fund.id,
         has("variants") ? JSON.stringify(normalizeShopVariants(req.body.variants)) : JSON.stringify(current.variants || []),
         has("fulfilment") ? JSON.stringify(normalizeShopFulfilment(req.body.fulfilment)) : JSON.stringify(current.fulfilment || ["COLLECT"]),
         has("collectNote") ? String(req.body.collectNote || "").trim().slice(0, 200) || null : current.collect_note,
@@ -15507,10 +15693,10 @@ router.get("/admin/project-orders", requireStaff, requireAdminPortalTabsAny(...P
         o.delivery_method as "deliveryMethod", o.delivery_destination as "deliveryDestination",
         o.tracking_code as "trackingCode", o.created_at as "createdAt",
         o.ready_at as "readyAt", o.shipped_at as "shippedAt", o.fulfilled_at as "fulfilledAt",
-        i.name as "itemName", p.title as "projectTitle", p.id as "projectId"
+        i.name as "itemName", f.name as "fundName", f.code as "fundCode", f.id as "fundId"
       from project_orders o
       join project_items i on i.id = o.item_id
-      join church_projects p on p.id = o.project_id
+      join funds f on f.id = o.fund_id and f.church_id = o.church_id
       where ${where.join(" and ")}
       order by o.created_at desc
       limit $${params.length}
@@ -15658,9 +15844,39 @@ router.patch("/admin/projects/:id", requireStaff, requireAdmin, async (req, res)
     );
     if (!current) return res.status(404).json({ error: "Project not found" });
     const currentStatus = String(current.status || "").toUpperCase();
-    if (["APPROVED", "ARCHIVED"].includes(currentStatus)) {
-      return res.status(409).json({ error: "Approved projects are locked. Submit a new project if details need to change." });
+    const action = normalizeProjectText(req.body?.action, 40).toUpperCase();
+    if (action) {
+      if (action !== "ARCHIVE") {
+        return res.status(400).json({ error: "Project action must be archive" });
+      }
+      if (currentStatus !== "APPROVED") {
+        return res.status(409).json({ error: "Only approved projects can be archived." });
+      }
+      const row = await db.one(
+        `
+        update church_projects
+        set status = 'ARCHIVED', updated_at = now()
+        where id = $1
+          and church_id = $2
+          and upper(coalesce(status, 'DRAFT')) = 'APPROVED'
+        returning
+          id,
+          title,
+          status,
+          visibility,
+          review_comment as "reviewComment",
+          created_at as "createdAt",
+          updated_at as "updatedAt"
+        `,
+        [projectId, churchId]
+      );
+      console.info("[admin/projects] archived", { projectId, churchId, actorId: req.user?.id || null });
+      return res.json({ project: row });
     }
+    if (currentStatus === "ARCHIVED") {
+      return res.status(409).json({ error: "Archived projects are locked." });
+    }
+    const nextStatus = currentStatus === "APPROVED" ? "APPROVED" : "PENDING";
 
     const title = normalizeProjectText(req.body?.title, 120);
     const summary = normalizeProjectText(req.body?.summary, 500);
@@ -15694,10 +15910,10 @@ router.patch("/admin/projects/:id", requireStaff, requireAdmin, async (req, res)
         image_urls = $8::jsonb,
         target_amount = $9,
         ends_at = $10,
-        status = 'PENDING',
+        status = $12,
         visibility = $11,
-        approved_at = null,
-        approved_by = null,
+        approved_at = case when $12 = 'APPROVED' then approved_at else null end,
+        approved_by = case when $12 = 'APPROVED' then approved_by else null end,
         updated_at = now()
       where id = $1
         and church_id = $2
@@ -15731,6 +15947,7 @@ router.patch("/admin/projects/:id", requireStaff, requireAdmin, async (req, res)
         targetAmount,
         endsAt,
         visibility,
+        nextStatus,
       ]
     );
 
@@ -17570,8 +17787,6 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
 
 router.get("/recurring-givings", requireAuth, async (req, res) => {
   try {
-    const churchId = requireChurch(req, res);
-    if (!churchId) return;
     const limit = Math.min(Math.max(Number(req.query.limit || 50), 1), 200);
     const offset = Math.max(Number(req.query.offset || 0), 0);
 
@@ -17601,19 +17816,23 @@ router.get("/recurring-givings", requireAuth, async (req, res) => {
         rg.updated_at as "updatedAt",
         f.id as "fundId",
         f.code as "fundCode",
-        f.name as "fundName"
+        f.name as "fundName",
+        c.id as "churchId",
+        c.name as "churchName",
+        c.join_code as "churchJoinCode"
       from recurring_givings rg
       join funds f on f.id = rg.fund_id
-      where rg.member_id=$1 and rg.church_id=$2
+      join churches c on c.id = rg.church_id
+      where rg.member_id=$1
       order by rg.created_at desc
-      limit $3 offset $4
+      limit $2 offset $3
       `,
-      [req.user.id, churchId, limit, offset]
+      [req.user.id, limit, offset]
     );
 
     const count = await db.one(
-      "select count(*)::int as count from recurring_givings where member_id=$1 and church_id=$2",
-      [req.user.id, churchId]
+      "select count(*)::int as count from recurring_givings where member_id=$1",
+      [req.user.id]
     );
 
     return res.json({
@@ -17704,8 +17923,9 @@ router.post("/recurring-givings/:id/cancel", requireAuth, async (req, res) => {
       [recurringId]
     );
     if (!row) return res.status(404).json({ error: "Recurring giving not found" });
-    if (row.churchId !== churchId) return res.status(403).json({ error: "Forbidden" });
-    if (!isAdminRole(req.user?.role) && row.memberId !== req.user.id) {
+    const ownsRecurringGiving = row.memberId === req.user.id;
+    const canAdministerReceivingChurch = isAdminRole(req.user?.role) && row.churchId === churchId;
+    if (!ownsRecurringGiving && !canAdministerReceivingChurch) {
       return res.status(403).json({ error: "Forbidden" });
     }
     if (["CANCELLED", "COMPLETED"].includes(String(row.status || "").toUpperCase())) {
@@ -18543,7 +18763,7 @@ router.get("/admin/portal-settings", requireStaff, async (req, res) => {
     const access = await getAdminPortalAccess({ role, churchId });
     const accountantTabs = normalizeAdminPortalTabs(access.settings?.accountantTabs || []);
     const prayerPolicy = serializePrayerPolicyForResponse(access.settings || {});
-    const classicCutoverNudge = { enabled: access.settings?.classicCutoverNudgeEnabled === true };
+    const classicCutoverNudge = { enabled: access.settings?.classicCutoverNudgeEnabled !== false };
     const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
     const platformTier = serializePlatformTierEntitlements(platformFee.tierCode);
     const memberCapacity = await readChurchMemberCapacity(db, churchId);
@@ -20148,6 +20368,107 @@ router.delete(
   }
 );
 
+router.post(
+  "/admin/members/:memberId/counter-pin",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const memberId = String(req.params?.memberId || "").trim();
+      const pin = normalizeCounterPin(req.body?.pin);
+      if (!UUID_REGEX.test(memberId)) return res.status(400).json({ error: "Invalid member id." });
+      if (!pin) return res.status(400).json({ error: "Counter PIN must contain exactly 4 digits." });
+      const member = await db.oneOrNone(
+        `
+        select id, full_name as "fullName", role
+        from members
+        where id=$1 and church_id=$2 and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        limit 1
+        `,
+        [memberId, churchId]
+      );
+      if (!member?.id) return res.status(404).json({ error: "Person not found." });
+      const pinHash = await bcrypt.hash(pin, 10);
+      await db.none(
+        `update members set counter_pin_hash=$3, updated_at=now() where id=$1 and church_id=$2`,
+        [memberId, churchId, pinHash]
+      );
+      return res.json({ ok: true, member: { id: member.id, fullName: member.fullName, role: member.role, hasCounterPin: true } });
+    } catch (err) {
+      if (err?.code === "42703") {
+        return res.status(503).json({ error: "Counter PINs are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/members/counter-pin] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/counter-members",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const rows = await db.manyOrNone(
+        `
+        select
+          id,
+          member_id as "memberId",
+          full_name as "fullName",
+          role,
+          (counter_pin_hash is not null) as "hasCounterPin"
+        from members
+        where church_id=$1
+          and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        order by full_name asc
+        `,
+        [churchId]
+      );
+      return res.json({ ok: true, counters: rows });
+    } catch (err) {
+      if (err?.code === "42703") {
+        return res.status(503).json({ error: "Counter PINs are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/counter-members] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.delete(
+  "/admin/members/:memberId/counter-pin",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  async (req, res) => {
+    try {
+      if (!requireChurchAdminRole(req, res)) return;
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const memberId = String(req.params?.memberId || "").trim();
+      if (!UUID_REGEX.test(memberId)) return res.status(400).json({ error: "Invalid member id." });
+      const result = await db.result(
+        `update members set counter_pin_hash=null, updated_at=now() where id=$1 and church_id=$2 and coalesce(account_type, 'PERSONAL') <> 'DEVICE'`,
+        [memberId, churchId]
+      );
+      if (!result.rowCount) return res.status(404).json({ error: "Person not found." });
+      return res.json({ ok: true, memberId, hasCounterPin: false });
+    } catch (err) {
+      if (err?.code === "42703") {
+        return res.status(503).json({ error: "Counter PINs are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/members/counter-pin] delete error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 router.get(
   "/admin/church-life/whatsapp/settings",
   requireAdmin,
@@ -21109,8 +21430,27 @@ router.get(
           [churchId, urgentCategories]
         );
 
+        const newConvertProfilesRow = await tx.oneOrNone(
+          `
+          select count(distinct m.id)::int as count
+          from members m
+          join church_member_profiles p
+            on p.church_id = m.church_id
+           and p.member_pk = m.id
+          where m.church_id = $1
+            and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+            and exists (
+              select 1
+              from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) as new_convert_tag(value)
+              where lower(new_convert_tag.value) = 'new_convert'
+            )
+          `,
+          [churchId]
+        );
+
         let attendanceRow = { count: 0 };
         let firstTimeRow = { count: 0 };
+        let newConvertsLastSundayRow = { count: 0 };
         let streamSummaryRow = { total: 0, members: 0, visitors: 0 };
         let streamPlatformRows = [];
         let streamLocationRows = [];
@@ -21161,6 +21501,20 @@ router.get(
             select count(*)::int as count
             from first_seen fs
             where fs.first_service_date = $2::date
+            `,
+            [churchId, lastServiceDate]
+          );
+
+          newConvertsLastSundayRow = await tx.oneOrNone(
+            `
+            select count(distinct coalesce(f.member_pk::text, f.id::text))::int as count
+            from church_followups f
+            left join church_services s
+              on s.id = f.service_id
+             and s.church_id = f.church_id
+            where f.church_id = $1
+              and f.followup_type = 'NEW_CONVERTS'
+              and coalesce(s.service_date, f.created_at::date) = $2::date
             `,
             [churchId, lastServiceDate]
           );
@@ -21365,6 +21719,8 @@ router.get(
           followupsDueRow,
           missedThreeWeeksRow,
           urgentPrayerRow,
+          newConvertProfilesRow,
+          newConvertsLastSundayRow,
           attendanceRow,
           firstTimeRow,
           givingHealthRow,
@@ -21416,6 +21772,8 @@ router.get(
         snapshot: {
           attendanceThisSunday: Number(results?.attendanceRow?.count || 0),
           newPeopleThisSunday: Number(results?.firstTimeRow?.count || 0),
+          newConvertsThisSunday: Number(results?.newConvertsLastSundayRow?.count || 0),
+          newConverts: Number(results?.newConvertProfilesRow?.count || 0),
           servicesToday: Number(results?.servicesTodayRow?.count || 0),
           givingHealth,
         },
@@ -21469,6 +21827,10 @@ router.get(
 
       const today = todayChurchLifeIsoDate();
       const monthStart = today.slice(0, 7) + "-01";
+      const churchTodayUtc = new Date(`${today}T00:00:00.000Z`);
+      const weekStartDate = new Date(churchTodayUtc);
+      weekStartDate.setUTCDate(weekStartDate.getUTCDate() - weekStartDate.getUTCDay());
+      const weekStart = weekStartDate.toISOString().slice(0, 10);
 
       const results = await db.tx(async (tx) => {
         const todayRow = await tx.one(
@@ -21482,6 +21844,20 @@ router.get(
             and (t.created_at at time zone 'UTC')::date = $3::date
           `,
           [churchId, STATEMENT_DEFAULT_STATUSES, today]
+        );
+
+        const weekRow = await tx.one(
+          `
+          select coalesce(sum(t.amount), 0)::numeric(12,2) as total
+          from transactions t
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1
+            and ${TX_STATUS_EXPR} = any($2)
+            and ${NON_TICKET_INTENT_SQL}
+            and (t.created_at at time zone 'UTC')::date >= $3::date
+            and (t.created_at at time zone 'UTC')::date <= $4::date
+          `,
+          [churchId, STATEMENT_DEFAULT_STATUSES, weekStart, today]
         );
 
         const monthRow = await tx.one(
@@ -21568,12 +21944,14 @@ router.get(
           // expenses table may not exist yet
         }
 
-        return { todayRow, monthRow, monthlyRows, expenseMonthRow, recentExpenses };
+        return { todayRow, weekRow, monthRow, monthlyRows, expenseMonthRow, recentExpenses };
       });
 
       return res.json({
         todayGiving: Number(results.todayRow?.total || 0),
+        thisWeekGiving: Number(results.weekRow?.total || 0),
         thisMonthGiving: Number(results.monthRow?.total || 0),
+        lastMonthGiving: Number(results.monthlyRows?.[Math.max((results.monthlyRows?.length || 1) - 2, 0)]?.total || 0),
         thisMonthExpenses: Number(results.expenseMonthRow?.total || 0),
         thisMonthExpenseCount: Number(results.expenseMonthRow?.count || 0),
         monthlyGiving: (results.monthlyRows || []).map((r) => ({
@@ -28272,6 +28650,8 @@ router.post(
       );
       const givingCapture = req.body?.givingCapture && typeof req.body.givingCapture === "object" ? req.body.givingCapture : null;
       const givingCaptureMode = String(givingCapture?.mode || "").trim().toUpperCase();
+      const requestedCheckInMethod = String(req.body?.checkInMethod || req.body?.method || "USHER").trim().toUpperCase();
+      const checkInMethod = ["TAP", "QR", "USHER"].includes(requestedCheckInMethod) ? requestedCheckInMethod : "USHER";
       const givingAlreadyDigital = toBoolean(givingCapture?.alreadyGaveDigitally) === true || givingCaptureMode === "ALREADY_DIGITAL";
       const givingCashRequested = givingCaptureMode === "CASH_RECEIVED" || givingCaptureMode === "CASH_EXPECTED";
       let givingAmount = 0;
@@ -28358,7 +28738,7 @@ router.post(
           insert into church_checkins (
             church_id, campus_id, service_id, member_pk, member_id, method, checked_in_at, created_by, notes
           )
-          values ($1,$2,$3,$4,$5,'USHER',now(),$6,$7)
+          values ($1,$2,$3,$4,$5,$8,now(),$6,$7)
           on conflict (church_id, service_id, member_pk) do nothing
           returning
             id,
@@ -28390,7 +28770,7 @@ router.post(
           and not exists (select 1 from inserted)
         limit 1
         `,
-        [churchId, finalCampusId, serviceId, member.id, member.member_id || null, req.user.id, notes]
+        [churchId, finalCampusId, serviceId, member.id, member.member_id || null, req.user.id, notes, checkInMethod]
       );
       if (!row) {
         return res.status(500).json({ error: "Could not resolve check-in state." });
@@ -28803,6 +29183,285 @@ router.get(
   }
 );
 
+router.get(
+  "/church-life/cash-counts/counters",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifeAnyPermission(["checkins.usher.write", "giving.cash.write"]),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const search = String(req.query?.search || "").trim().slice(0, 120);
+      const limit = parseChurchLifeLimit(req.query?.limit, 80, 200);
+      const params = [churchId];
+      let searchSql = "";
+      if (search) {
+        params.push(`%${search.replace(/[%_\\]/g, "\\$&")}%`);
+        searchSql = `and (m.full_name ilike $2 escape '\\' or coalesce(m.member_id,'') ilike $2 escape '\\')`;
+      }
+      params.push(limit);
+      const rows = await db.manyOrNone(
+        `
+        select
+          m.id,
+          m.member_id as "memberId",
+          m.full_name as "fullName",
+          m.role,
+          (m.counter_pin_hash is not null) as "hasCounterPin"
+        from members m
+        where m.church_id=$1
+          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and m.counter_pin_hash is not null
+          ${searchSql}
+        order by m.full_name asc
+        limit $${params.length}
+        `,
+        params
+      );
+      return res.json({
+        ok: true,
+        counters: rows,
+      });
+    } catch (err) {
+      if (err?.code === "42703") {
+        return res.status(503).json({ error: "Cash counters are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[church-life/cash-counts/counters] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/church-life/cash-counts",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifeAnyPermission(["checkins.usher.write", "giving.cash.write"]),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const serviceId = String(req.body?.serviceId || "").trim();
+      if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "serviceId must be a UUID." });
+
+      let people;
+      let entries;
+      try {
+        people = validateCashCountPeople(req.body);
+        entries = normalizeCashCountEntries(req.body?.entries);
+      } catch (validationErr) {
+        return res.status(400).json({ error: validationErr?.message || "Invalid cash count." });
+      }
+      const deviceLabel = String(req.body?.deviceLabel || "Door tablet").trim().slice(0, 120) || "Door tablet";
+      const service = await findChurchServiceById(churchId, serviceId);
+      if (!service?.id) return res.status(404).json({ error: "Service not found." });
+
+      const counterRows = await db.manyOrNone(
+        `
+        select id, member_id as "memberId", full_name as "fullName", role, counter_pin_hash as "counterPinHash"
+        from members
+        where church_id=$1
+          and id = any($2::uuid[])
+          and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        `,
+        [churchId, [people.recorderMemberId, people.witnessMemberId]]
+      );
+      const recorder = counterRows.find((row) => String(row.id) === people.recorderMemberId);
+      const witness = counterRows.find((row) => String(row.id) === people.witnessMemberId);
+      if (!recorder || !witness) {
+        return res.status(400).json({ error: "Recorder and witness must be personal church members." });
+      }
+      if (!recorder.counterPinHash || !witness.counterPinHash) {
+        return res.status(400).json({ error: "Recorder and witness must each have a personal counter PIN." });
+      }
+      const [recorderPinValid, witnessPinValid] = await Promise.all([
+        bcrypt.compare(people.recorderPin, recorder.counterPinHash),
+        bcrypt.compare(people.witnessPin, witness.counterPinHash),
+      ]);
+      if (!recorderPinValid || !witnessPinValid) {
+        return res.status(401).json({ error: "Recorder or witness PIN is incorrect." });
+      }
+
+      const funds = await db.manyOrNone(
+        `select id, code, name, active from funds where church_id=$1 and id = any($2::uuid[])`,
+        [churchId, entries.map((entry) => entry.fundId)]
+      );
+      const fundById = new Map(funds.filter((fund) => fund.active !== false).map((fund) => [String(fund.id), fund]));
+      if (fundById.size !== entries.length) return res.status(400).json({ error: "Every cash-count fund must be active." });
+      const church = await db.oneOrNone(`select id, name from churches where id=$1`, [churchId]);
+      const serviceDate =
+        formatDateIsoLike(service?.serviceDate || service?.service_date) || todayUtcIsoDate();
+
+      const result = await db.tx(async (t) => {
+        const cashCount = await t.one(
+          `
+          insert into church_cash_counts (
+            church_id, service_id, recorder_member_id, witness_member_id, device_member_id, device_label, status
+          ) values ($1,$2,$3,$4,$5,$6,'PENDING')
+          returning id, status, submitted_at as "submittedAt"
+          `,
+          [churchId, serviceId, recorder.id, witness.id, req.user?.id || null, deviceLabel]
+        );
+        const createdEntries = [];
+        for (const entry of entries) {
+          const fund = fundById.get(entry.fundId);
+          const amount = Number((entry.amountCents / 100).toFixed(2));
+          const reference = makeCashReference();
+          const itemName = `${church?.name || "Church"} - ${fund?.name || fund?.code || "Fund"} (Counted cash)`
+            .normalize("NFKD")
+            .replace(/[^\x20-\x7E]/g, "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 100);
+          const metadata = {
+            source: "CASH_COUNT",
+            cashCountId: cashCount.id,
+            recorderMemberId: recorder.id,
+            witnessMemberId: witness.id,
+            deviceLabel,
+            requiresAdminConfirmation: true,
+          };
+          const intent = await t.one(
+            `
+            insert into payment_intents (
+              church_id, fund_id, amount, currency, status, provider,
+              payer_name, payer_type, channel, item_name, m_payment_id,
+              platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
+              superadmin_cut_amount, superadmin_cut_pct, service_date, notes,
+              cash_verified_by_admin, metadata, cash_count_id
+            ) values (
+              $1,$2,$3,'ZAR','PREPARED','cash',$4,'guest','kiosk-cash-count',$5,$6,
+              0,0,0,$3,0,0,$7,$8,false,$9::jsonb,$10
+            )
+            returning id, status, amount
+            `,
+            [
+              churchId,
+              fund.id,
+              amount,
+              "After-service cash count",
+              itemName,
+              reference,
+              serviceDate,
+              `Counted by ${recorder.fullName}; witnessed by ${witness.fullName}; ${deviceLabel}.`,
+              JSON.stringify(metadata),
+              cashCount.id,
+            ]
+          );
+          const transaction = await t.one(
+            `
+            insert into transactions (
+              church_id, fund_id, payment_intent_id, amount,
+              platform_fee_amount, platform_fee_pct, platform_fee_fixed, amount_gross,
+              superadmin_cut_amount, superadmin_cut_pct, payer_name, payer_type,
+              reference, channel, provider, provider_payment_id, created_at
+            ) values ($1,$2,$3,$4,0,0,0,$4,0,0,$5,'guest',$6,'kiosk-cash-count','cash',null,now())
+            returning id
+            `,
+            [churchId, fund.id, intent.id, amount, "After-service cash count", reference]
+          );
+          await t.none(
+            `
+            insert into church_cash_count_entries (
+              cash_count_id, church_id, fund_id, amount_cents, payment_intent_id
+            ) values ($1,$2,$3,$4,$5)
+            `,
+            [cashCount.id, churchId, fund.id, entry.amountCents, intent.id]
+          );
+          createdEntries.push({ fundId: fund.id, fundName: fund.name, amountCents: entry.amountCents, paymentIntentId: intent.id, transactionId: transaction.id, status: intent.status });
+        }
+        return { cashCount, entries: createdEntries };
+      });
+
+      return res.status(201).json({
+        ok: true,
+        cashCount: {
+          ...result.cashCount,
+          serviceId,
+          serviceName: service?.serviceName || service?.name || "Service",
+          recorder: { id: recorder.id, fullName: recorder.fullName },
+          witness: { id: witness.id, fullName: witness.fullName },
+          deviceLabel,
+          totalAmountCents: entries.reduce((sum, entry) => sum + entry.amountCents, 0),
+          entries: result.entries,
+        },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Cash counts are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[church-life/cash-counts] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
+  "/admin/church-life/cash-counts",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifeAnyPermission(["checkins.live.read", "giving.cash.write"]),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const limit = parseChurchLifeLimit(req.query?.limit, 50, 200);
+      const requestedStatus = String(req.query?.status || "PENDING").trim().toUpperCase();
+      const allowedStatuses = new Set(["PENDING", "CONFIRMED", "REJECTED", "ALL"]);
+      if (!allowedStatuses.has(requestedStatus)) {
+        return res.status(400).json({ error: "status must be PENDING, CONFIRMED, REJECTED, or ALL." });
+      }
+      const params = [churchId];
+      const statusSql = requestedStatus === "ALL" ? "" : `and upper(cc.status)=$${params.push(requestedStatus)}`;
+      params.push(limit);
+      const rows = await db.manyOrNone(
+        `
+        select
+          cc.id,
+          cc.service_id as "serviceId",
+          s.service_name as "serviceName",
+          s.service_date as "serviceDate",
+          cc.status,
+          cc.device_label as "deviceLabel",
+          cc.submitted_at as "submittedAt",
+          cc.confirmed_at as "confirmedAt",
+          cc.rejected_at as "rejectedAt",
+          recorder.full_name as "recorderName",
+          witness.full_name as "witnessName",
+          coalesce(sum(entry.amount_cents), 0)::bigint as "totalAmountCents",
+          count(entry.id)::int as "entryCount"
+        from church_cash_counts cc
+        join church_services s on s.id=cc.service_id and s.church_id=cc.church_id
+        join members recorder on recorder.id=cc.recorder_member_id and recorder.church_id=cc.church_id
+        join members witness on witness.id=cc.witness_member_id and witness.church_id=cc.church_id
+        left join church_cash_count_entries entry on entry.cash_count_id=cc.id and entry.church_id=cc.church_id
+        where cc.church_id=$1
+          ${statusSql}
+        group by cc.id, s.id, recorder.id, witness.id
+        order by cc.submitted_at desc
+        limit $${params.length}
+        `,
+        params
+      );
+      return res.json({
+        ok: true,
+        cashCounts: rows.map((row) => ({ ...row, totalAmountCents: Number(row.totalAmountCents || 0) })),
+        meta: { limit, returned: rows.length, status: requestedStatus },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Cash counts are not enabled yet. Run latest migrations and retry." });
+      }
+      console.error("[admin/church-life/cash-counts] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 router.post(
   "/admin/church-life/check-ins/register-member",
   requireChurchLifeStaff,
@@ -28836,6 +29495,9 @@ router.post(
       const emergencyContactPhoneRaw = String(req.body?.emergencyContactPhone || "").trim();
       const whatsappNumberRaw = String(req.body?.whatsappNumber || "").trim();
       const alternatePhoneRaw = String(req.body?.alternatePhone || "").trim();
+      const newConvert = toBoolean(req.body?.newConvert) === true;
+      const decisionDate = normalizeDecisionDate(req.body?.decisionDate, todayUtcIsoDate());
+      const serviceId = String(req.body?.serviceId || "").trim();
       const hasWhatsappOptInInput = Object.prototype.hasOwnProperty.call(req.body || {}, "whatsappOptIn");
       const hasConsentContactInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentContact");
       const hasConsentDataInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentData");
@@ -28853,15 +29515,10 @@ router.post(
       const alternatePhone = alternatePhoneRaw ? normalizeImportPhone(alternatePhoneRaw) : null;
 
       if (!fullName) return res.status(400).json({ error: "fullName is required." });
-      if (!phone && !email) return res.status(400).json({ error: "phone or email is required." });
       if (phoneRaw && !phone) return res.status(400).json({ error: "phone must be a valid phone number." });
       if (emailRaw && !email) return res.status(400).json({ error: "email must be a valid email address." });
-      if (!dateOfBirth) return res.status(400).json({ error: "dateOfBirth must be YYYY-MM-DD." });
-      if (!country) return res.status(400).json({ error: "country is required." });
-      if (!emergencyContactName) return res.status(400).json({ error: "emergencyContactName is required." });
-      if (!emergencyContactRelation) return res.status(400).json({ error: "emergencyContactRelation is required." });
-      if (!occupation) return res.status(400).json({ error: "occupation is required." });
-      if (!emergencyContactPhoneRaw) return res.status(400).json({ error: "emergencyContactPhone is required." });
+      if (dateOfBirthInput && !dateOfBirth) return res.status(400).json({ error: "dateOfBirth must be YYYY-MM-DD." });
+      if (serviceId && !UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "serviceId must be a UUID." });
       if (emergencyContactPhoneRaw && !emergencyContactPhone) {
         return res.status(400).json({ error: "emergencyContactPhone must be a valid phone number." });
       }
@@ -28904,7 +29561,7 @@ router.post(
           });
         }
 
-        await db.tx(async (t) => {
+        const updateResult = await db.tx(async (t) => {
           await t.none(
             `
             update members
@@ -28926,7 +29583,7 @@ router.post(
             memberId: existingMember.memberId || null,
             actorId,
             profilePatch: {
-              ministryTags: ["member"],
+              ministryTags: buildNewConvertProfileTags([], newConvert),
               profileType: "MEMBER",
               joinDate: todayUtcIsoDate(),
               addressLine1,
@@ -28955,6 +29612,17 @@ router.post(
             whatsappOptIn,
             consentSource: "admin_beta_member_form",
           });
+          const newConvertFollowupId = newConvert
+            ? await upsertNewConvertFollowup({
+                tx: t,
+                churchId,
+                serviceId,
+                member: { ...existingMember, fullName },
+                decisionDate,
+                actorId,
+              })
+            : null;
+          return { newConvertFollowupId };
         });
 
         const refreshed = await findMemberInChurchByUuid(churchId, existingMember.id);
@@ -28966,6 +29634,9 @@ router.post(
             requiresPasswordSetup: true,
             requiresEmailVerification: !!(email || existingMember?.email),
           },
+          newConvert: newConvert
+            ? { tagged: true, decisionDate, followupId: updateResult?.newConvertFollowupId || null }
+            : null,
         });
       }
 
@@ -28982,7 +29653,7 @@ router.post(
             dateOfBirth,
           },
           profilePatch: {
-            ministryTags: ["member"],
+            ministryTags: buildNewConvertProfileTags([], newConvert),
             profileType: "MEMBER",
             joinDate: todayUtcIsoDate(),
             addressLine1,
@@ -29023,6 +29694,15 @@ router.post(
       }
 
       const member = await findMemberInChurchByUuid(churchId, created.id);
+      const newConvertFollowupId = newConvert
+        ? await upsertNewConvertFollowup({
+            churchId,
+            serviceId,
+            member: member || created,
+            decisionDate,
+            actorId,
+          })
+        : null;
       return res.status(201).json({
         ok: true,
         existing: false,
@@ -29031,6 +29711,7 @@ router.post(
           requiresPasswordSetup: true,
           requiresEmailVerification: !!email,
         },
+        newConvert: newConvert ? { tagged: true, decisionDate, followupId: newConvertFollowupId } : null,
       });
     } catch (err) {
       if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
@@ -31879,7 +32560,14 @@ router.get(
         select
           count(*)::int as "allCount",
           count(*) filter (where ${visitorProfileSql})::int as "visitorCount",
-          count(*) filter (where not (${visitorProfileSql}))::int as "memberCount"
+          count(*) filter (where not (${visitorProfileSql}))::int as "memberCount",
+          count(*) filter (
+            where exists (
+              select 1
+              from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) as new_convert_tag(value)
+              where lower(new_convert_tag.value) = 'new_convert'
+            )
+          )::int as "newConvertCount"
         from members m
         left join church_member_profiles p
           on p.church_id = m.church_id and p.member_pk = m.id
@@ -31969,6 +32657,7 @@ router.get(
             all: Number(profileCounts?.allCount || 0),
             members: Number(profileCounts?.memberCount || 0),
             visitors: Number(profileCounts?.visitorCount || 0),
+            newConverts: Number(profileCounts?.newConvertCount || 0),
           },
         },
       });
@@ -32547,7 +33236,22 @@ router.delete(
       }
 
       const ignoreMissingTableError = (err) => err?.code === "42P01" || err?.code === "42703";
+      let removedNewConvertFollowups = 0;
       await db.tx(async (t) => {
+        try {
+          const removedFollowups = await t.result(
+            `
+            delete from church_followups
+            where church_id = $1
+              and member_pk = $2
+              and followup_type = 'NEW_CONVERTS'
+            `,
+            [churchId, memberPk]
+          );
+          removedNewConvertFollowups = Number(removedFollowups?.rowCount || 0);
+        } catch (err) {
+          if (!ignoreMissingTableError(err)) throw err;
+        }
         await t.none(
           `
           delete from church_member_profiles
@@ -32643,7 +33347,10 @@ router.delete(
           phone: null,
           email: null,
         },
-        meta: { route: "admin/church-life/member-profiles:delete" },
+        meta: {
+          route: "admin/church-life/member-profiles:delete",
+          removedNewConvertFollowups,
+        },
       });
 
       return res.json({
@@ -32652,6 +33359,7 @@ router.delete(
           memberPk,
           memberId: member.memberId || null,
           fullName: member.fullName || null,
+          newConvertFollowups: removedNewConvertFollowups,
         },
       });
     } catch (err) {
@@ -33953,6 +34661,7 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
     left join members cm on cm.id = c.child_member_pk and cm.church_id = cc.church_id
     where cc.church_id = $1
       and cc.pickup_token = $2
+    order by case when cc.checked_out_at is null then 0 else 1 end, cc.checked_in_at asc
     limit 1
     `,
     [churchId, pickupToken]
@@ -35801,6 +36510,7 @@ router.post(
       const walkInParentEmail = String(req.body?.parentEmail || "")
         .trim()
         .slice(0, 160);
+      const requestedPickupToken = normalizeChurchChildPickupToken(req.body?.pickupToken || "");
       const checkInMethod = normalizeChurchChildCheckinMethod(req.body?.checkInMethod || req.body?.method || "TEACHER");
       const checkInNotes = String(req.body?.checkInNotes || req.body?.notes || "")
         .trim()
@@ -35908,7 +36618,7 @@ router.post(
         }
       }
 
-      const pickupToken = generateChurchChildPickupToken();
+      const pickupToken = requestedPickupToken || generateChurchChildPickupToken();
       const pickupTokenQrPayload = buildChurchChildPickupQrPayload(pickupToken);
       const insertRow = await db.one(
         `
@@ -36285,6 +36995,51 @@ router.post(
         existing,
         req.body?.collectorMemberPk || req.body?.collector || req.body?.parentMemberPk
       );
+      if (toBoolean(req.body?.verifyOnly) === true) {
+        const normalizedExisting = normalizeChurchChildCheckInRow(existing, { includeParentContact: true });
+        const groupIds = await db.manyOrNone(
+          `
+          select id
+          from church_children_checkins
+          where church_id=$1 and pickup_token=$2 and checked_out_at is null
+          order by checked_in_at asc
+          `,
+          [churchId, pickupToken]
+        );
+        const groupRecords = await Promise.all(
+          groupIds.map((row) => findChurchChildCheckInRecord(churchId, row.id))
+        );
+        const groupChildren = groupRecords.filter(Boolean).map((row) => ({
+          checkinId: row.id,
+          childName: formatChurchPersonName(row.childName) || "Child",
+          checkedInAt: row.checkedInAt || null,
+          parentName: formatChurchPersonName(row.parentName) || null,
+          parentPhone: row.parentPhone || null,
+          roomName: row.roomName || row.childAgeGroup || row.ageGroup || null,
+        }));
+        await writeChurchChildSecurityAudit({
+          churchId,
+          actorMemberId: req.user?.id || null,
+          actorRole: req.user?.role || "teacher",
+          action: "CHILD_PICKUP_QR_VERIFIED",
+          checkIn: normalizedExisting,
+          token: pickupToken,
+          meta: { route: "admin/church-life/children-check-ins:verify-pickup", verifyOnly: true },
+        });
+        return res.json({
+          ok: true,
+          verified: true,
+          child: {
+            checkinId: existing?.id || null,
+            childName: formatChurchPersonName(existing?.childName) || "Child",
+            checkedInAt: existing?.checkedInAt || null,
+            parentName: formatChurchPersonName(existing?.parentName) || null,
+            parentPhone: existing?.parentPhone || null,
+            roomName: existing?.roomName || existing?.childAgeGroup || existing?.ageGroup || null,
+          },
+          children: groupChildren,
+        });
+      }
 
       const updated = await db.oneOrNone(
         `
@@ -36425,6 +37180,7 @@ router.post(
           checked_out_by_member_pk = $4,
           checked_out_by_role = $5,
           checkout_notes = $6,
+          picked_up_token_used_at = coalesce(picked_up_token_used_at, now()),
           picked_up_parent_member_pk = $7,
           picked_up_parent_name = $8,
           updated_at = now()
@@ -41430,6 +42186,9 @@ function serializeCashDepositRow(row = {}) {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     reconciledAt: row.reconciledAt || null,
+    cashCountCount: Number(row.cashCountCount || 0),
+    cashCountIds: Array.isArray(row.cashCountIds) ? row.cashCountIds.filter(Boolean) : [],
+    cashCountServices: Array.isArray(row.cashCountServices) ? row.cashCountServices.filter(Boolean) : [],
   };
 }
 
@@ -41668,10 +42427,16 @@ async function loadCashDepositDetail(depositId, churchId) {
       pi.payer_phone as "payerPhone",
       pi.service_date as "serviceDate",
       pi.status,
+      pi.cash_count_id as "cashCountId",
+      cc.status as "cashCountStatus",
+      s.service_name as "cashCountServiceName",
+      s.service_date as "cashCountServiceDate",
       f.name as "fundName",
       i.created_at as "createdAt"
     from cash_deposit_items i
     join payment_intents pi on pi.id = i.payment_intent_id
+    left join church_cash_counts cc on cc.id=pi.cash_count_id and cc.church_id=pi.church_id
+    left join church_services s on s.id=cc.service_id and s.church_id=cc.church_id
     left join funds f on f.id = pi.fund_id
     where i.deposit_id=$1 and i.church_id=$2
     order by pi.service_date desc nulls last, i.created_at desc
@@ -41901,6 +42666,80 @@ router.post(
 );
 
 router.get(
+  "/admin/cash-deposits/count-candidates",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const role = normalizeChurchStaffRole(req.user?.role);
+      if (!DONOR_ADMIN_ROLES.has(role)) {
+        return res.status(403).json({ error: "Only admin and finance roles can access cash-count deposits." });
+      }
+      const limit = Math.min(Math.max(Number(req.query.limit || 50), 1), 200);
+      const includeLinked = toBoolean(req.query.includeLinked) === true;
+      const rows = await db.manyOrNone(
+        `
+        select
+          cc.id,
+          cc.status,
+          cc.submitted_at as "submittedAt",
+          cc.device_label as "deviceLabel",
+          s.service_name as "serviceName",
+          s.service_date as "serviceDate",
+          recorder.full_name as "recorderName",
+          witness.full_name as "witnessName",
+          coalesce(sum(entry.amount_cents),0)::bigint as "totalAmountCents",
+          count(entry.id)::int as "entryCount",
+          count(distinct di.deposit_id)::int as "linkedDepositCount",
+          max(di.deposit_id::text) as "cashDepositId",
+          max(d.status) as "cashDepositStatus",
+          max(d.deposit_date) as "depositDate",
+          bool_and(upper(coalesce(pi.status,''))='CONFIRMED' and coalesce(pi.cash_verified_by_admin,false)=true) as "approved"
+        from church_cash_counts cc
+        join church_services s on s.id=cc.service_id and s.church_id=cc.church_id
+        join members recorder on recorder.id=cc.recorder_member_id and recorder.church_id=cc.church_id
+        join members witness on witness.id=cc.witness_member_id and witness.church_id=cc.church_id
+        join church_cash_count_entries entry on entry.cash_count_id=cc.id and entry.church_id=cc.church_id
+        join payment_intents pi on pi.id=entry.payment_intent_id and pi.church_id=cc.church_id
+        left join cash_deposit_items di on di.payment_intent_id=pi.id and di.church_id=cc.church_id
+        left join cash_deposits d on d.id=di.deposit_id and d.church_id=cc.church_id
+        where cc.church_id=$1 and cc.status='CONFIRMED'
+        group by cc.id, s.id, recorder.id, witness.id
+        having bool_and(upper(coalesce(pi.status,''))='CONFIRMED' and coalesce(pi.cash_verified_by_admin,false)=true)
+          and ($2::boolean or count(distinct di.deposit_id)=0)
+        order by s.service_date desc, cc.submitted_at desc
+        limit $3
+        `,
+        [churchId, includeLinked, limit]
+      );
+      return res.json({
+        ok: true,
+        cashCounts: rows.map((row) => ({
+          ...row,
+          totalAmountCents: Number(row.totalAmountCents || 0),
+          reconciliationStatus:
+            String(row.cashDepositStatus || "").toUpperCase() === "RECONCILED"
+              ? "RECONCILED"
+              : row.cashDepositId
+                ? "DEPOSITED"
+                : "READY_TO_DEPOSIT",
+        })),
+        meta: { limit, returned: rows.length, includeLinked },
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Cash-count deposit reconciliation is not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/cash-deposits/count-candidates] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.get(
   "/admin/cash-deposits",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
@@ -41949,7 +42788,10 @@ router.get(
           d.updated_at as "updatedAt",
           d.reconciled_at as "reconciledAt",
           coalesce(items.matched_cash_amount,0)::numeric(14,2) as "matchedCashAmount",
-          coalesce(allocations.allocation_amount,0)::numeric(14,2) as "allocationAmount"
+          coalesce(allocations.allocation_amount,0)::numeric(14,2) as "allocationAmount",
+          coalesce(counts.cash_count_count,0)::int as "cashCountCount",
+          coalesce(counts.cash_count_ids, array[]::uuid[]) as "cashCountIds",
+          coalesce(counts.cash_count_services, array[]::text[]) as "cashCountServices"
         from cash_deposits d
         left join cash_batches b on b.id=d.batch_id
         left join lateral (
@@ -41962,6 +42804,17 @@ router.get(
           from cash_deposit_allocations a
           where a.deposit_id=d.id
         ) allocations on true
+        left join lateral (
+          select
+            count(distinct pi.cash_count_id)::int as cash_count_count,
+            array_agg(distinct pi.cash_count_id) filter (where pi.cash_count_id is not null) as cash_count_ids,
+            array_agg(distinct concat(s.service_name, ' · ', to_char(s.service_date, 'DD Mon YYYY'))) filter (where pi.cash_count_id is not null) as cash_count_services
+          from cash_deposit_items di
+          join payment_intents pi on pi.id=di.payment_intent_id and pi.church_id=di.church_id
+          left join church_cash_counts cc on cc.id=pi.cash_count_id and cc.church_id=di.church_id
+          left join church_services s on s.id=cc.service_id and s.church_id=cc.church_id
+          where di.deposit_id=d.id
+        ) counts on true
         where ${where.join(" and ")}
         order by d.deposit_date desc, d.created_at desc
         limit $${idx} offset $${idx + 1}
@@ -42015,9 +42868,19 @@ router.post(
         typeof req.body?.sourceAccountName === "string" ? req.body.sourceAccountName.trim().slice(0, 180) : "";
       const notes = typeof req.body?.notes === "string" ? req.body.notes.trim().slice(0, 500) : "";
       const autoMatch = req.body?.autoMatch !== false;
+      const cashCountIds = Array.from(
+        new Set(
+          (Array.isArray(req.body?.cashCountIds) ? req.body.cashCountIds : [])
+            .map((value) => String(value || "").trim())
+            .filter(Boolean)
+        )
+      );
 
       if (!Number.isFinite(amount) || amount <= 0) {
         return res.status(400).json({ error: "Valid deposit amount is required." });
+      }
+      if (cashCountIds.length > 50 || cashCountIds.some((id) => !UUID_REGEX.test(id))) {
+        return res.status(400).json({ error: "cashCountIds must contain at most 50 valid count IDs." });
       }
       if (!coverageStart || !coverageEnd) {
         const defaults = defaultCashDepositCoverageRange(depositDate);
@@ -42029,6 +42892,30 @@ router.post(
       }
 
       const created = await db.tx(async (t) => {
+        if (cashCountIds.length) {
+          const selectedCounts = await t.manyOrNone(
+            `
+            select
+              cc.id,
+              count(entry.id)::int as entry_count,
+              count(di.id)::int as deposited_entry_count,
+              bool_and(upper(coalesce(pi.status,''))='CONFIRMED' and coalesce(pi.cash_verified_by_admin,false)=true) as approved
+            from church_cash_counts cc
+            join church_cash_count_entries entry on entry.cash_count_id=cc.id and entry.church_id=cc.church_id
+            join payment_intents pi on pi.id=entry.payment_intent_id and pi.church_id=cc.church_id
+            left join cash_deposit_items di on di.payment_intent_id=pi.id and di.church_id=cc.church_id
+            where cc.church_id=$1 and cc.id=any($2::uuid[]) and cc.status='CONFIRMED'
+            group by cc.id
+            `,
+            [churchId, cashCountIds]
+          );
+          if (selectedCounts.length !== cashCountIds.length || selectedCounts.some((row) => row.approved !== true)) {
+            throw Object.assign(new Error("Every selected cash count must be fully approved before deposit."), { status: 400 });
+          }
+          if (selectedCounts.some((row) => Number(row.deposited_entry_count || 0) > 0)) {
+            throw Object.assign(new Error("A selected cash count is already linked to a bank deposit."), { status: 409 });
+          }
+        }
         const batchTitle = coverageStart || coverageEnd
           ? `Cash batch ${coverageStart || "start"} to ${coverageEnd || "deposit"}`
           : `Cash batch ${depositDate}`;
@@ -42065,7 +42952,30 @@ router.post(
           ]
         );
 
-        if (autoMatch) {
+        if (cashCountIds.length) {
+          await t.none(
+            `
+            insert into cash_batch_items (batch_id, church_id, payment_intent_id, amount, created_by)
+            select $1, pi.church_id, pi.id, pi.amount, $4
+            from church_cash_count_entries entry
+            join church_cash_counts cc on cc.id=entry.cash_count_id and cc.church_id=entry.church_id
+            join payment_intents pi on pi.id=entry.payment_intent_id and pi.church_id=entry.church_id
+            where cc.church_id=$2 and cc.id=any($3::uuid[])
+            on conflict (payment_intent_id) do nothing
+            `,
+            [batch.id, churchId, cashCountIds, req.user.id]
+          );
+          await t.none(
+            `
+            insert into cash_deposit_items (deposit_id, church_id, payment_intent_id, amount, created_by)
+            select $1, bi.church_id, bi.payment_intent_id, bi.amount, $3
+            from cash_batch_items bi
+            where bi.batch_id=$2
+            on conflict (payment_intent_id) do nothing
+            `,
+            [deposit.id, batch.id, req.user.id]
+          );
+        } else if (autoMatch) {
           await t.none(
             `
             insert into cash_batch_items (batch_id, church_id, payment_intent_id, amount, created_by)
@@ -42534,15 +43444,11 @@ router.post(
         return res.status(403).json({ error: "Only admin and finance roles can import statement rows." });
       }
 
-      const fundId = typeof req.body?.fundId === "string" ? req.body.fundId.trim() : "";
       const bankAccountIdInput = typeof req.body?.bankAccountId === "string" ? req.body.bankAccountId.trim() : "";
       const statementClosingBalance = optionalStatementMoney(req.body?.statementClosingBalance ?? req.body?.closingBalance);
       const donationMode = String(req.body?.donationMode || "UNATTRIBUTED").trim().toUpperCase();
       const fileName = typeof req.body?.fileName === "string" ? req.body.fileName.trim().slice(0, 240) : "";
       const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 5000) : [];
-      if (!fundId || !UUID_REGEX.test(fundId)) {
-        return res.status(400).json({ error: "Valid fundId is required." });
-      }
       if (!["UNATTRIBUTED", "ANONYMOUS"].includes(donationMode)) {
         return res.status(400).json({ error: "donationMode must be UNATTRIBUTED or ANONYMOUS." });
       }
@@ -42567,10 +43473,9 @@ router.post(
         [churchId]
       );
       const fundsById = new Map(activeFunds.map((row) => [String(row.id), row]));
-      const fund = fundsById.get(fundId) || null;
       const church = await db.oneOrNone(`select id, name from churches where id=$1`, [churchId]);
-      if (!fund?.id || !church?.id) {
-        return res.status(404).json({ error: "Church or fund not found." });
+      if (!church?.id) {
+        return res.status(404).json({ error: "Church not found." });
       }
       let bankAccountId = null;
       try {
@@ -42756,6 +43661,41 @@ router.post(
               await recordImportAuditRow({ importStatus: "SKIPPED", auditSkipReason: "INVALID_INCOME_ROW" });
               continue;
             }
+            const incomeMatch = await findStatementIncomeMatch(t, { churchId, amount: incomeAmount, date });
+            if (incomeMatch?.id) {
+              const auditRow = await recordImportAuditRow({
+                importStatus: "MATCH_PENDING",
+                auditSkipReason: incomeMatch.kind === "cash_deposit" ? "CASH_DEPOSIT_MATCH" : "EXISTING_GIVING_MATCH",
+                matchedTransactionId: incomeMatch.kind === "transaction" ? incomeMatch.id : null,
+                matchedCashDepositId: incomeMatch.kind === "cash_deposit" ? incomeMatch.id : null,
+              });
+              if (incomeMatch.kind === "transaction") {
+                await t.none(
+                  `
+                  update transactions
+                  set reconciliation_status='MATCH_PENDING',
+                      statement_import_row_id=$2,
+                      bank_account_id=coalesce($3::uuid, bank_account_id)
+                  where id=$1 and church_id=$4
+                  `,
+                  [incomeMatch.id, auditRow.id, bankAccountId, churchId]
+                );
+              } else {
+                await t.none(
+                  `
+                  update cash_deposits
+                  set statement_import_row_id=$2,
+                      bank_account_id=coalesce($3::uuid, bank_account_id),
+                      status=case when status='VOID' then status else 'RECONCILING' end,
+                      updated_at=now()
+                  where id=$1 and church_id=$4
+                  `,
+                  [incomeMatch.id, auditRow.id, bankAccountId, churchId]
+                );
+              }
+              matchedCount += 1;
+              continue;
+            }
             if (importType === "OTHER_INCOME") {
               const existingIncome = await t.oneOrNone(
                 `
@@ -42877,41 +43817,6 @@ router.post(
               if (Number(alreadyImportedGiving.n || 0) > (importedIncomeKeyCounts.get(givingKey) || 0)) {
                 skippedCount += 1;
                 await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "SAME_DAY_AMOUNT_ALREADY_IMPORTED" });
-                continue;
-              }
-              const incomeMatch = await findStatementIncomeMatch(t, { churchId, amount: incomeAmount, date });
-              if (incomeMatch?.id) {
-                const auditRow = await recordImportAuditRow({
-                  importStatus: "MATCH_PENDING",
-                  auditSkipReason: incomeMatch.kind === "cash_deposit" ? "CASH_DEPOSIT_MATCH" : "EXISTING_GIVING_MATCH",
-                  matchedTransactionId: incomeMatch.kind === "transaction" ? incomeMatch.id : null,
-                  matchedCashDepositId: incomeMatch.kind === "cash_deposit" ? incomeMatch.id : null,
-                });
-                if (incomeMatch.kind === "transaction") {
-                  await t.none(
-                    `
-                    update transactions
-                    set reconciliation_status='MATCH_PENDING',
-                        statement_import_row_id=$2,
-                        bank_account_id=coalesce($3::uuid, bank_account_id)
-                    where id=$1 and church_id=$4
-                    `,
-                    [incomeMatch.id, auditRow.id, bankAccountId, churchId]
-                  );
-                } else {
-                  await t.none(
-                    `
-                    update cash_deposits
-                    set statement_import_row_id=$2,
-                        bank_account_id=coalesce($3::uuid, bank_account_id),
-                        status=case when status='VOID' then status else 'RECONCILING' end,
-                        updated_at=now()
-                    where id=$1 and church_id=$4
-                    `,
-                    [incomeMatch.id, auditRow.id, bankAccountId, churchId]
-                  );
-                }
-                matchedCount += 1;
                 continue;
               }
               const payerType = donationMode === "ANONYMOUS" ? "anonymous" : "unattributed";
@@ -50810,6 +51715,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
     const offset = Math.max(Number(req.query.offset || 0), 0);
     const role = typeof req.query.role === "string" ? req.query.role.trim().toLowerCase() : "";
     const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const tag = typeof req.query.tag === "string" ? req.query.tag.trim().toLowerCase() : "";
     const hasMemberProfiles = await hasDbColumn("church_member_profiles", "member_pk");
     const profileJoinSql = hasMemberProfiles
       ? `
@@ -50836,6 +51742,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
         p.emergency_contact_name as "emergencyContactName",
         p.emergency_contact_phone as "emergencyContactPhone",
         p.baptism_status as "baptismStatus",
+        p.ministry_tags as "ministryTags",
         p.join_date as "joinDate",
         p.updated_at as "profileUpdatedAt",
       `
@@ -50856,6 +51763,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
         null::text as "emergencyContactName",
         null::text as "emergencyContactPhone",
         null::text as "baptismStatus",
+        null::jsonb as "ministryTags",
         null::date as "joinDate",
         null::timestamptz as "profileUpdatedAt",
       `;
@@ -50876,6 +51784,22 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
       where.push(
         `(coalesce(m.full_name, '') ilike $${idx} or coalesce(m.email, '') ilike $${idx} or coalesce(m.phone, '') ilike $${idx})`
       );
+      idx++;
+    }
+
+    if (tag) {
+      params.push(tag);
+      if (hasMemberProfiles) {
+        where.push(
+          `exists (
+            select 1
+            from jsonb_array_elements_text(coalesce(p.ministry_tags, '[]'::jsonb)) as tag_item(value)
+            where lower(tag_item.value) = $${idx}
+          )`
+        );
+      } else {
+        where.push("false");
+      }
       idx++;
     }
 
@@ -53701,6 +54625,13 @@ router.get("/admin/cash-givings", requireStaff, requireAdminPortalTabsAny("trans
         pi.cash_verified_at as "cashVerifiedAt",
         pi.cash_verified_by as "cashVerifiedBy",
         pi.cash_verification_note as "cashVerificationNote",
+        pi.cash_count_id as "cashCountId",
+        cc.status as "cashCountStatus",
+        cc.device_label as "cashCountDeviceLabel",
+        cc.recorder_member_id as "recordedByMemberId",
+        recorder.full_name as "recordedByMemberName",
+        cc.witness_member_id as "witnessedByMemberId",
+        witness.full_name as "witnessedByMemberName",
         pi.payer_name as "payerName",
         pi.payer_phone as "payerPhone",
         pi.payer_email as "payerEmail",
@@ -53714,6 +54645,9 @@ router.get("/admin/cash-givings", requireStaff, requireAdminPortalTabsAny("trans
       from payment_intents pi
       join funds f on f.id = pi.fund_id
       left join transactions t on t.payment_intent_id = pi.id
+      left join church_cash_counts cc on cc.id = pi.cash_count_id and cc.church_id = pi.church_id
+      left join members recorder on recorder.id = cc.recorder_member_id
+      left join members witness on witness.id = cc.witness_member_id
       where ${where.join(" and ")}
       order by pi.created_at desc
       limit $${limitIdx} offset $${offsetIdx}
@@ -53736,6 +54670,7 @@ router.post(
   requireStaff,
   requireAdminPortalTabsAny("transactions", "statements"),
   requireAdvancedFinanceFeature,
+  requirePersonalCashReviewer,
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -53767,6 +54702,7 @@ router.post(
       [req.user.id, churchId, ["PREPARED", "RECORDED"]]
     );
 
+    await syncChurchCashCountReviewStatuses(churchId, req.user.id);
     return res.json({ ok: true, count: Number(result.count || 0), totalAmount: toCurrencyNumber(result.totalAmount || 0) });
   } catch (err) {
     console.error("[admin/cash-givings] bulk confirm error", err?.message || err, err?.stack);
@@ -53780,6 +54716,7 @@ router.post(
   requireStaff,
   requireAdminPortalTabsAny("transactions", "statements"),
   requireAdvancedFinanceFeature,
+  requirePersonalCashReviewer,
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -53814,6 +54751,7 @@ router.post(
       [req.user.id, rejectionNote, churchId, ["PREPARED", "RECORDED"]]
     );
 
+    await syncChurchCashCountReviewStatuses(churchId, req.user.id, rejectionNote);
     return res.json({ ok: true, count: Number(result.count || 0), totalAmount: toCurrencyNumber(result.totalAmount || 0), note: rejectionNote });
   } catch (err) {
     console.error("[admin/cash-givings] bulk reject error", err?.message || err, err?.stack);
@@ -53827,6 +54765,7 @@ router.post(
   requireStaff,
   requireAdminPortalTabsAny("transactions", "statements"),
   requireAdvancedFinanceFeature,
+  requirePersonalCashReviewer,
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -53943,6 +54882,7 @@ router.post(
       }
     }
 
+    await syncChurchCashCountReviewStatuses(churchId, req.user.id);
     res.json({ ok: true, cashGiving: updated });
   } catch (err) {
     console.error("[admin/cash-givings] confirm error", err?.message || err, err?.stack);
@@ -53956,6 +54896,7 @@ router.post(
   requireStaff,
   requireAdminPortalTabsAny("transactions", "statements"),
   requireAdvancedFinanceFeature,
+  requirePersonalCashReviewer,
   async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -54038,6 +54979,7 @@ router.post(
       }
     }
 
+    await syncChurchCashCountReviewStatuses(churchId, req.user.id, note);
     res.json({ ok: true, cashGiving: updated });
   } catch (err) {
     console.error("[admin/cash-givings] reject error", err?.message || err, err?.stack);

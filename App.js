@@ -25,6 +25,7 @@ import { PrimaryButton } from "./src/components/ui/PrimaryButton";
 import { TextField } from "./src/components/ui/TextField";
 import { BrandHeader } from "./src/components/ui/BrandHeader";
 import { BrandLogo, BrandMark } from "./src/components/ui/BrandLogo";
+import { ChurchLifeKioskRedesign } from "./src/kiosk/ChurchLifeKioskRedesign";
 import { LinkButton } from "./src/components/ui/LinkButton";
 import { useTheme } from "./src/components/ui/theme";
 import { withTimeout, safe } from "./src/utils/boot";
@@ -94,6 +95,7 @@ import {
   listChurchLifeChildrenCheckIns,
   pickupChurchLifeChildCheckIn,
   listAdminChurchLifeServices,
+  getAdminChurchLifeServiceCheckInLink,
   getAdminOperationsOverview,
   getAdminOperationsInsights,
   getAdminOperationsAttendance,
@@ -169,15 +171,14 @@ import {
 import { AuthContext } from "./src/context/AuthContext";
 import {
   PastorHomeScreen,
-  PastorServicesScreen,
   PastorFinanceScreen,
   PastorCareScreen,
   PastorCommsScreen,
   PastorMoreScreen,
-  ServiceComposerScreen,
   BroadcastComposerScreen,
   CareDetailScreen,
 } from "./src/screens/PastorScreens";
+import { AdminWorkspaceScreen } from "./src/screens/AdminWorkspaceScreens";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -266,6 +267,8 @@ const EXPO_IMAGE_PICKER_MEDIA_TYPES =
   expoImagePickerModule?.MediaType?.image
     ? [expoImagePickerModule.MediaType.image]
     : expoImagePickerModule?.MediaTypeOptions?.Images || "images";
+const EXPO_IMAGE_PICKER_COMPATIBLE_REPRESENTATION =
+  expoImagePickerModule?.UIImagePickerPreferredAssetRepresentationMode?.Compatible || "compatible";
 const loadExpoImageManipulatorModule = () => {
   try {
     return require("expo-image-manipulator");
@@ -317,15 +320,20 @@ const buildProfilePhotoDataUrl = (base64Value, mimeTypeValue) => {
 };
 
 async function pickProfilePhotoDataUrl() {
-  if (!launchExpoImageLibraryAsync || !requestExpoMediaLibraryPermissionsAsync) {
+  if (!launchExpoImageLibraryAsync) {
     throw new Error("Profile photo upload is not available in this build yet.");
   }
 
-  const currentPermission = await getExpoMediaLibraryPermissionsAsync?.(false).catch(() => null);
-  if (currentPermission?.granted !== true) {
-    const requestedPermission = await requestExpoMediaLibraryPermissionsAsync(false);
-    if (requestedPermission?.granted !== true) {
-      throw new Error("Photo library access was denied. Allow Photos access in settings to continue.");
+  // iOS uses Apple's privacy-preserving system picker and does not need broad
+  // photo-library permission. Requiring it prevented members who chose limited
+  // or denied access from selecting a photo even though the picker still works.
+  if (Platform.OS !== "ios" && requestExpoMediaLibraryPermissionsAsync) {
+    const currentPermission = await getExpoMediaLibraryPermissionsAsync?.(false).catch(() => null);
+    if (currentPermission?.granted !== true) {
+      const requestedPermission = await requestExpoMediaLibraryPermissionsAsync(false);
+      if (requestedPermission?.granted !== true) {
+        throw new Error("Photo library access was denied. Allow Photos access in settings to continue.");
+      }
     }
   }
 
@@ -334,8 +342,9 @@ async function pickProfilePhotoDataUrl() {
     allowsEditing: true,
     aspect: [1, 1],
     quality: 0.6,
-    base64: false,
+    base64: true,
     selectionLimit: 1,
+    preferredAssetRepresentationMode: EXPO_IMAGE_PICKER_COMPATIBLE_REPRESENTATION,
   });
 
   if (!result || result.canceled || !Array.isArray(result.assets) || !result.assets[0]) {
@@ -343,7 +352,8 @@ async function pickProfilePhotoDataUrl() {
   }
 
   const asset = result.assets[0];
-  const preferredWidth = Math.min(512, Math.max(1, Number(asset?.width || 512)));
+  const sourceWidth = Number(asset?.width || 0);
+  const preferredWidth = sourceWidth > 0 ? Math.min(512, sourceWidth) : 512;
   if (manipulateExpoImageAsync && asset?.uri) {
     try {
       const manipulated = await manipulateExpoImageAsync(
@@ -382,7 +392,7 @@ const getProfilePhotoInitials = (value) => {
 
 const MEMBER_ROOT_TABS = new Set(["Give", "ChurchLife", "Projects", "Notifications", "PastorHome", "Profile"]);
 const GIVING_MODE_ROUTE_ANIMATION = Platform.OS === "android" ? "none" : "fade";
-const IOS_EXTERNAL_DONATION_MODE = Platform.OS === "ios";
+const USE_HOSTED_GIVING_IN_APP = false;
 
 const switchMemberRootTab = (navigation, targetTab, activeTab) => {
   const target = String(targetTab || "").trim();
@@ -819,7 +829,11 @@ async function appendGivingHandoffToken(url) {
   // greet them and link the gift to their record. Any failure falls back to the
   // plain anonymous URL — giving must never block on this.
   try {
-    const sessionToken = getToken();
+    let sessionToken = getToken();
+    if (!sessionToken) {
+      // Some restored iOS sessions have not warmed the in-memory token yet.
+      sessionToken = await loadSessionToken({ authenticateBiometric: true });
+    }
     if (!sessionToken) return url;
     const response = await fetch(`${API_BASE_URL}/external-giving/handoff`, {
       method: "POST",
@@ -890,9 +904,6 @@ const PROFILE_CACHE_KEY = "churpay.profile.cache.v1";
 const GOOGLE_SIGNUP_COMPLETION_PENDING_KEY = "churpay.google_signup.completion_pending.v1";
 const BIOMETRIC_SETUP_ALERT_TITLE = "Enable biometric login";
 const CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS = 2500;
-const KIOSK_PIN_STORAGE_PREFIX = "churpay.kiosk.pin.v1";
-const KIOSK_PIN_LENGTH = 4;
-const KIOSK_IDLE_LOCK_MS = 15 * 60 * 1000;
 const NOTIFICATION_PERMISSION_PROMPTED_KEY = "churpay.notifications.prompted.v1";
 const CHURCH_LIFE_OFFLINE_QUEUE_KEY = "churpay.churchlife.offline.queue.v1";
 const ANDROID_NOTIFICATION_CHANNEL_PRIMARY_ID = "churpay-alerts-v3";
@@ -1142,20 +1153,6 @@ const isKioskMode = (profile) => {
 };
 const isCameraPermissionGranted = (permission) =>
   permission?.granted === true || String(permission?.status || "").trim().toLowerCase() === "granted";
-const kioskPinStorageKeyForProfile = (profile) => {
-  const profileId = String(profile?.id || "").trim();
-  if (!profileId) return "";
-  return `${KIOSK_PIN_STORAGE_PREFIX}:${profileId}`;
-};
-const hashKioskPin = (pin) => {
-  let hash = 2166136261;
-  const value = String(pin || "");
-  for (let i = 0; i < value.length; i += 1) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return String(hash >>> 0);
-};
 const maskKioskIdentity = (label, index, fallback = "Member") => {
   const safeIndex = Number.isFinite(Number(index)) ? Number(index) + 1 : 1;
   const prefix = String(fallback || "Member").trim() || "Member";
@@ -1317,7 +1314,7 @@ const resolveStaffHomeRoute = (profile) => {
   if (!hasChurchMembership(profile)) return isAdminRole(profile?.role) ? "AdminChurch" : "JoinChurch";
   const key = normalizeStaffRole(profile?.role);
   if (key !== "admin" && key !== "super") return "PastorHome";
-  return "AdminCheckIns";
+  return "AdminWorkspace";
 };
 const formatDateInput = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const roundCurrency = (value) => Number((Math.round(Number(value || 0) * 100) / 100).toFixed(2));
@@ -3881,6 +3878,7 @@ const AdminTabBar = ({ navigation, activeTab }) => {
   const { profile } = useContext(AuthContext);
   const role = normalizeStaffRole(profile?.role);
   const allTabs = [
+    { key: "workspace", label: "Workspace", screen: "AdminWorkspace" },
     { key: "funds", label: "Funds", screen: "AdminFunds" },
     { key: "checkins", label: "Check-ins", screen: "AdminCheckIns" },
     { key: "qr", label: "QR", screen: "AdminQr" },
@@ -7517,13 +7515,11 @@ function GiveScreen({ navigation, route }) {
   const currentAmount = Number.parseFloat(String(amount || ""));
   const canConfirmGift = !!selected && Number.isFinite(currentAmount) && currentAmount >= MINIMUM_GIFT_AMOUNT;
   const amountDisplay = amount && Number(amount) > 0 ? money(Number(amount)).replace("R", "").trim() : "0";
-  const frequencyOptions = Platform.OS === "ios"
-    ? [{ key: "once", label: "Once" }]
-    : [
-        { key: "once", label: "Once" },
-        { key: "weekly", label: "Weekly" },
-        { key: "monthly", label: "Monthly" },
-      ];
+  const frequencyOptions = [
+    { key: "once", label: "Once" },
+    { key: "weekly", label: "Weekly" },
+    { key: "monthly", label: "Monthly" },
+  ];
   const numpadKeys = CURRENCY_NUMPAD_KEYS;
   const anonymousGivingToggle = (
     <View
@@ -8755,7 +8751,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
     }
   };
 
-  if (IOS_EXTERNAL_DONATION_MODE) {
+  if (USE_HOSTED_GIVING_IN_APP) {
     const content = (
       <>
         <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -13561,7 +13557,7 @@ function ConfirmScreen({ navigation, route }) {
     )
   );
   const recipientChurchName = isExternalGiving ? externalGiving?.churchName || "Recipient church" : profile?.churchName;
-  const useExternalDonationCheckout = Platform.OS === "ios";
+  const useExternalDonationCheckout = USE_HOSTED_GIVING_IN_APP;
   const recipientJoinCode = isExternalGiving
     ? String(externalGiving?.joinCode || "").trim().toUpperCase()
     : String(profile?.churchJoinCode || profile?.joinCode || profile?.organizationJoinCode || "").trim().toUpperCase();
@@ -16349,10 +16345,10 @@ function ProjectsScreen({ navigation, route }) {
                   </View>
                 </View>
                 <PrimaryButton
-                  label={IOS_EXTERNAL_DONATION_MODE ? "Open giving website" : "Support a project"}
+                  label={USE_HOSTED_GIVING_IN_APP ? "Open giving website" : "Support a project"}
                   variant="secondary"
                   onPress={async () => {
-                    if (IOS_EXTERNAL_DONATION_MODE) {
+                    if (USE_HOSTED_GIVING_IN_APP) {
                       const url = buildProjectShareUrl(project);
                       if (url) await openExternalDonationCheckout(url);
                       return;
@@ -17339,13 +17335,77 @@ function ProfileScreen({ navigation, route }) {
   }, [profileWorkspace, requireCompletion]);
 
   const onPickProfilePhoto = async () => {
+    const previousValue = String(profilePhotoDataUrl || profile?.profilePhotoDataUrl || "").trim();
     try {
       setProfilePhotoLoading(true);
       setError("");
+      setProfileNotice("");
       const nextValue = await pickProfilePhotoDataUrl();
-      if (nextValue) setProfilePhotoDataUrl(nextValue);
+      if (!nextValue) return;
+
+      setProfilePhotoDataUrl(nextValue);
+      const res = await updateProfile({ profilePhotoDataUrl: nextValue });
+      const responseProfile = res?.member || res?.profile || null;
+      if (responseProfile) {
+        const normalizedResponseProfile = normalizeProfileOrganizationAliases(responseProfile);
+        setProfile({
+          ...normalizedResponseProfile,
+          profilePhotoDataUrl: nextValue,
+          profile_photo_data_url: nextValue,
+        });
+      } else {
+        setProfile((current) =>
+          current
+            ? {
+                ...current,
+                profilePhotoDataUrl: nextValue,
+                profile_photo_data_url: nextValue,
+              }
+            : current
+        );
+      }
+      await refreshProfile();
+      setProfileNotice("Profile photo updated.");
     } catch (e) {
+      setProfilePhotoDataUrl(previousValue);
       setError(e?.message || "Could not load the selected photo.");
+    } finally {
+      setProfilePhotoLoading(false);
+    }
+  };
+
+  const onRemoveProfilePhoto = async () => {
+    const previousValue = String(profilePhotoDataUrl || profile?.profilePhotoDataUrl || "").trim();
+    try {
+      setProfilePhotoLoading(true);
+      setError("");
+      setProfileNotice("");
+      setProfilePhotoDataUrl("");
+      const res = await updateProfile({ profilePhotoDataUrl: null });
+      const responseProfile = res?.member || res?.profile || null;
+      if (responseProfile) {
+        const normalizedResponseProfile = normalizeProfileOrganizationAliases(responseProfile);
+        setProfile({
+          ...normalizedResponseProfile,
+          profilePhotoDataUrl: null,
+          profile_photo_data_url: null,
+        });
+      } else {
+        setProfile((current) =>
+          current
+            ? {
+                ...current,
+                profilePhotoDataUrl: null,
+                profile_photo_data_url: null,
+              }
+            : current
+        );
+      }
+      await refreshProfile();
+      setProfileNotice("Profile photo removed.");
+    } catch (e) {
+      setProfilePhotoDataUrl(previousValue);
+      setError(e?.message || "Could not remove the profile photo.");
     } finally {
       setProfilePhotoLoading(false);
     }
@@ -17842,7 +17902,7 @@ function ProfileScreen({ navigation, route }) {
   ];
   const profileWorkspaceTools = [
     ...(isChurchAdmin
-      ? [{ key: "church-settings", title: "Church settings", onPress: () => navigation.navigate("AdminChurch") }]
+      ? [{ key: "admin-workspace", title: "Admin workspace", onPress: () => navigation.navigate("AdminWorkspace") }]
       : []),
     ...(isChurchAdmin
       ? [{ key: "admin-transactions", title: "Admin transactions", onPress: () => navigation.navigate("AdminTransactions") }]
@@ -18138,7 +18198,8 @@ function ProfileScreen({ navigation, route }) {
             />
             {profilePhotoDataUrl ? (
               <Pressable
-                onPress={() => setProfilePhotoDataUrl("")}
+                onPress={onRemoveProfilePhoto}
+                disabled={profilePhotoLoading || loading}
                 style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1, alignSelf: "flex-start" })}
               >
                 <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: typography.small }}>
@@ -18986,6 +19047,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const { profile, logout } = useContext(AuthContext);
   const roleKey = normalizeStaffRole(profile?.role);
   const kioskMode = isKioskMode(profile);
+  const kioskRedesignEnabled = kioskMode;
   const kioskTeal = Brand.colors.dark.primary;
   const kioskTealText = Brand.colors.dark.onPrimary;
   const kioskLandscape = kioskMode && viewportWidth > viewportHeight && viewportWidth >= 700;
@@ -18996,6 +19058,9 @@ function AdminCheckInsScreen({ navigation, route }) {
   const kioskModeLabel = kioskDeviceMode
     ? `${kioskDeviceMode === "DOOR" ? "Door" : kioskDeviceMode === "KIDS" ? "Kids" : "Visitor"} Tablet`
     : "Kiosk Tablet";
+  const requestedDeskMode = String(route?.params?.mode || route?.params?.deskMode || "")
+    .trim()
+    .toLowerCase();
   const kioskAllowsMembers = !kioskMode || kioskDeviceMode === "DOOR" || kioskDeviceMode === "VISITOR";
   const kioskAllowsChildren = !kioskMode || kioskDeviceMode === "KIDS";
   const kioskAllowsEvents = !kioskMode || kioskDeviceMode === "DOOR" || kioskDeviceMode === "VISITOR";
@@ -19027,7 +19092,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [activeMode, setActiveMode] = useState(defaultCheckInMode);
   const kioskLayoutKey = kioskMode
-    ? `kiosk-${activeMode}-${kioskLandscape ? "landscape" : "portrait"}-${Math.round(viewportWidth)}x${Math.round(viewportHeight)}`
+    ? `kiosk-${kioskLandscape ? "landscape" : "portrait"}-${Math.round(viewportWidth)}x${Math.round(viewportHeight)}`
     : "desk";
   const [operationsView, setOperationsView] = useState(operationsHomeEnabled ? "overview" : "desk");
   const [checkInSubject, setCheckInSubject] = useState("member");
@@ -19053,6 +19118,8 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [doorCashFlow, setDoorCashFlow] = useState("received");
   const [doorTerminalResult, setDoorTerminalResult] = useState(null);
   const [doorTerminalSubmitting, setDoorTerminalSubmitting] = useState(false);
+  const [kioskDoorEntryMethod, setKioskDoorEntryMethod] = useState("USHER");
+  const [kioskDoorConfirmation, setKioskDoorConfirmation] = useState(null);
   const [liveRows, setLiveRows] = useState([]);
   const [summary, setSummary] = useState({
     total: 0,
@@ -19096,6 +19163,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [childrenRosterLoading, setChildrenRosterLoading] = useState(false);
   const [childrenHousehold, setChildrenHousehold] = useState([]);
   const [selectedHouseholdChildId, setSelectedHouseholdChildId] = useState("");
+  const [selectedKioskChildIds, setSelectedKioskChildIds] = useState([]);
   const [walkInChildName, setWalkInChildName] = useState("");
   const [walkInGuardianExpanded, setWalkInGuardianExpanded] = useState(false);
   const [walkInGuardianName, setWalkInGuardianName] = useState("");
@@ -19136,6 +19204,8 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [registerAlternatePhone, setRegisterAlternatePhone] = useState("");
   const [registerOccupation, setRegisterOccupation] = useState("");
   const [registerBaptismStatus, setRegisterBaptismStatus] = useState("UNKNOWN");
+  const [registerCameWith, setRegisterCameWith] = useState("");
+  const [registerNewConvert, setRegisterNewConvert] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [unreadCount, setUnreadCount] = useState(0);
@@ -19214,6 +19284,46 @@ function AdminCheckInsScreen({ navigation, route }) {
       lastPickupAt: null,
     });
   }, []);
+  const resetKioskChildren = useCallback(() => {
+    setChildrenParentRef("");
+    setChildrenRosterMode("");
+    setChildrenHousehold([]);
+    setSelectedHouseholdChildId("");
+    setSelectedKioskChildIds([]);
+    setWalkInChildName("");
+    setWalkInGuardianName("");
+    setWalkInGuardianPhone("");
+    setWalkInGuardianExpanded(false);
+    setPickupResult(null);
+    setPickupManualCode("");
+  }, []);
+  const toggleKioskChild = useCallback((selectionKey) => {
+    const key = String(selectionKey || "").trim();
+    if (!key) return;
+    setSelectedKioskChildIds((current) =>
+      current.includes(key) ? current.filter((item) => item !== key) : [...current, key]
+    );
+  }, []);
+  const clearDoorConfirmation = useCallback(() => {
+    setKioskDoorConfirmation(null);
+    setMemberSearchQuery("");
+    setMemberSearchResults([]);
+    setSelectedDoorMember(null);
+    setMemberRef("");
+  }, []);
+  useEffect(() => {
+    if (!kioskDoorConfirmation) return undefined;
+    const startedAt = Date.now();
+    const interval = setInterval(() => {
+      const remaining = Math.max(0, 4 - Math.floor((Date.now() - startedAt) / 1000));
+      setKioskDoorConfirmation((current) => (current ? { ...current, countdown: remaining } : current));
+    }, 250);
+    const timeout = setTimeout(clearDoorConfirmation, 4000);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [clearDoorConfirmation, kioskDoorConfirmation?.name, kioskDoorConfirmation?.serviceName]);
   const resetEventDeskState = useCallback(() => {
     setEventDeskEvents([]);
     setSelectedEventId("");
@@ -19282,6 +19392,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     if (canEventDeskCheckIn) allowedModes.push("events");
     if (canChildrenCheckIn) allowedModes.push("children");
     if (canProvisionMembers) allowedModes.push("register");
+    if (kioskMode && kioskDeviceMode === "DOOR") allowedModes.push("cashCount");
     const nextMode = allowedModes.includes(activeMode) ? activeMode : allowedModes[0] || "members";
     if (nextMode !== activeMode) setActiveMode(nextMode);
     setChildrenMethod(["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER");
@@ -19296,6 +19407,8 @@ function AdminCheckInsScreen({ navigation, route }) {
     canProvisionMembers,
     checkInSubject,
     kioskVisitorOnly,
+    kioskDeviceMode,
+    kioskMode,
     roleKey,
   ]);
 
@@ -19318,9 +19431,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   }, [walkInChildName, walkInGuardianExpanded]);
 
   useEffect(() => {
-    const requestedMode = String(route?.params?.mode || route?.params?.deskMode || "")
-      .trim()
-      .toLowerCase();
+    const requestedMode = requestedDeskMode;
     const requestedTicketRaw = String(route?.params?.ticket || route?.params?.ticketToken || "").trim();
     const requestedEventId = String(route?.params?.eventId || "").trim();
     const requestedTicket = extractEventTicketTokenFromValue(requestedTicketRaw);
@@ -19340,15 +19451,17 @@ function AdminCheckInsScreen({ navigation, route }) {
       shouldClearParams = true;
     }
 
-    if (["members", "events", "children", "register"].includes(requestedMode)) {
+    if (["members", "events", "children", "register", "cashcount"].includes(requestedMode)) {
+      const normalizedRequestedMode = requestedMode === "cashcount" ? "cashCount" : requestedMode;
       const allowedModes = [];
       if (canMemberMode) allowedModes.push("members");
       if (canEventDeskCheckIn) allowedModes.push("events");
       if (canChildrenCheckIn) allowedModes.push("children");
       if (canProvisionMembers) allowedModes.push("register");
-      if (allowedModes.includes(requestedMode) && requestedMode !== activeMode) {
+      if (kioskMode && kioskDeviceMode === "DOOR") allowedModes.push("cashCount");
+      if (allowedModes.includes(normalizedRequestedMode) && normalizedRequestedMode !== activeMode) {
         setOperationsView("desk");
-        setActiveMode(requestedMode);
+        setActiveMode(normalizedRequestedMode);
         shouldClearParams = true;
       }
     }
@@ -19369,7 +19482,10 @@ function AdminCheckInsScreen({ navigation, route }) {
     canEventDeskCheckIn,
     canMemberMode,
     canProvisionMembers,
+    kioskDeviceMode,
+    kioskMode,
     navigation,
+    requestedDeskMode,
     route?.params?.deskMode,
     route?.params?.eventId,
     route?.params?.mode,
@@ -19785,7 +19901,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           ? { mode: "ALREADY_DIGITAL", alreadyGaveDigitally: true }
           : doorGivingMode === "cash"
           ? {
-              mode: doorCashFlow === "expected" ? "CASH_EXPECTED" : "CASH_RECEIVED",
+              mode: kioskMode || doorCashFlow === "expected" ? "CASH_EXPECTED" : "CASH_RECEIVED",
               fundId: selectedDoorCashFund?.id,
               amount: doorCashAmountValue,
               notes: `Captured at ${kioskMode ? kioskModeLabel : "door desk"} during check-in.`,
@@ -19811,7 +19927,15 @@ function AdminCheckInsScreen({ navigation, route }) {
         visitorHeardAbout: visitorMode ? visitorHeardAboutValue || undefined : undefined,
         notes: String(notes || "").trim() || undefined,
         givingCapture,
+        checkInMethod: "USHER",
       });
+      if (kioskMode) {
+        setKioskDoorConfirmation({
+          name: visitorMode ? visitorNameValue : selectedDoorMember?.fullName || res?.checkIn?.fullName || member || typedLookup,
+          serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
+          countdown: 4,
+        });
+      }
       let visitorPrinterWarning = "";
       if (visitorMode && printerConfig) {
         const printResult = await printKioskLabel({
@@ -19919,13 +20043,12 @@ function AdminCheckInsScreen({ navigation, route }) {
       const occupation = String(registerOccupation || "").trim();
       const baptismStatus = normalizeBaptismStatus(registerBaptismStatus, "UNKNOWN");
       if (!fullName) throw new Error("Full name is required.");
-      if (!phone && !email) throw new Error("Phone or email is required.");
       if (!normalizedDateOfBirth) throw new Error("Date of birth is required (DD-MM-YYYY).");
-      if (!country) throw new Error("Country is required.");
-      if (!emergencyContactName) throw new Error("Emergency contact name is required.");
-      if (!emergencyContactPhone) throw new Error("Emergency contact phone is required.");
-      if (!emergencyContactRelation) throw new Error("Emergency contact relationship is required.");
-      if (!occupation) throw new Error("Occupation is required.");
+      if (!kioskMode && !country) throw new Error("Country is required.");
+      if (!kioskMode && !emergencyContactName) throw new Error("Emergency contact name is required.");
+      if (!kioskMode && !emergencyContactPhone) throw new Error("Emergency contact phone is required.");
+      if (!kioskMode && !emergencyContactRelation) throw new Error("Emergency contact relationship is required.");
+      if (!kioskMode && !occupation) throw new Error("Occupation is required.");
 
       setRegisterSubmitting(true);
       const response = await registerAdminChurchLifeMember({
@@ -19946,13 +20069,40 @@ function AdminCheckInsScreen({ navigation, route }) {
         emergencyContactPhone,
         emergencyContactRelation,
         baptismStatus,
+        newConvert: kioskMode && registerNewConvert,
+        decisionDate: todayIso,
+        serviceId: kioskMode ? selectedServiceId : undefined,
       });
       const memberLabel =
         String(response?.member?.fullName || response?.member?.memberId || fullName).trim() || "Member";
+      let kioskCheckInWarning = "";
+      if (kioskMode && selectedServiceId) {
+        const registeredMemberRef = String(response?.member?.id || response?.member?.memberId || "").trim();
+        if (!registeredMemberRef) throw new Error("Member was registered but could not be checked in. Ask a staff member for help.");
+        try {
+          await createAdminChurchLifeUsherCheckIn({
+            serviceId: selectedServiceId,
+            checkInSubject: "MEMBER",
+            memberRef: registeredMemberRef,
+            checkInMethod: "USHER",
+            notes: registerCameWith ? `Came with ${String(registerCameWith).trim()}.` : undefined,
+          });
+          setKioskDoorConfirmation({
+            name: memberLabel,
+            serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
+            countdown: 4,
+          });
+        } catch (checkInError) {
+          kioskCheckInWarning = `${memberLabel} was registered, but check-in failed: ${checkInError?.message || "ask a staff member for help"}`;
+        }
+      }
       setFeedback(
-        response?.existing
-          ? `${memberLabel} already existed. Profile refreshed and ready for app activation.`
-          : `${memberLabel} captured successfully. Ask them to create password in the app and verify email.`
+        kioskCheckInWarning ||
+          (kioskMode && !selectedServiceId
+            ? `${memberLabel} was registered successfully. No open service was available, so check-in was skipped.`
+            : response?.existing
+              ? `${memberLabel} already existed. Profile refreshed and ready for app activation.`
+              : `${memberLabel} captured successfully. Ask them to create password in the app and verify email.`)
       );
       setRegisterFullName("");
       setRegisterPhone("");
@@ -19971,8 +20121,13 @@ function AdminCheckInsScreen({ navigation, route }) {
       setRegisterAlternatePhone("");
       setRegisterOccupation("");
       setRegisterBaptismStatus("UNKNOWN");
+      setRegisterCameWith("");
+      setRegisterNewConvert(false);
+      return { ok: true, memberLabel, warning: kioskCheckInWarning };
     } catch (e) {
-      setError(e?.message || "Could not register member");
+      const message = e?.message || "Could not register member";
+      setError(message);
+      return { ok: false, error: message };
     } finally {
       setRegisterSubmitting(false);
     }
@@ -20280,23 +20435,11 @@ function AdminCheckInsScreen({ navigation, route }) {
         setFeedback("");
         setPickupResult(null);
         setChildrenSubmitting(true);
-        const res = await verifyAdminChurchLifeChildPickupToken(pickupPayload);
+        const res = await verifyAdminChurchLifeChildPickupToken({ ...pickupPayload, verifyOnly: true });
         const child = res?.child || {};
-        setPickupResult(child);
+        setPickupResult({ ...child, siblings: Array.isArray(res?.children) ? res.children : [child] });
         setPickupManualCode("");
-        setFeedback(
-          `Picked up: ${child?.childName || "Child"}${
-            child?.pickedUpParentName ? ` by ${child.pickedUpParentName}` : ""
-          }.`
-        );
-        if (selectedServiceId) {
-          await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter);
-        }
-        setTimeout(() => {
-          setPickupResult((current) =>
-            String(current?.checkinId || "") === String(child?.checkinId || "") ? null : current
-          );
-        }, 4000);
+        setFeedback(`Verified pickup for ${child?.childName || "child"}. Confirm the guardian before release.`);
       } catch (err) {
         const code = String(err?.code || err?.error || "").trim().toUpperCase();
         const message =
@@ -20360,7 +20503,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     }
   };
 
-  const onChildCheckIn = async () => {
+  const onChildCheckIn = async (overrideChildRef = "", sharedPickupToken = "") => {
     let throttleKey = "";
     let submittedAt = 0;
     try {
@@ -20368,7 +20511,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       setFeedback("");
       if (!canChildrenCheckIn) throw new Error("Your role cannot perform children check-ins.");
       const serviceId = String(selectedServiceId || "").trim();
-      const selectedChildRef = String(selectedHouseholdChildId || "").trim();
+      const selectedChildRef = String(typeof overrideChildRef === "string" && overrideChildRef ? overrideChildRef : selectedHouseholdChildId || "").trim();
       const selectedChild =
         filteredChildrenHousehold.find(
           (child) => String(child?.selectionKey || child?.id || "").trim() === selectedChildRef
@@ -20438,6 +20581,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         parentName: !householdChildId && effectiveParentName ? effectiveParentName : undefined,
         parentPhone: !householdChildId && effectiveParentPhone ? effectiveParentPhone : undefined,
         parentEmail: !householdChildId && effectiveParentEmail ? effectiveParentEmail : undefined,
+        pickupToken: sharedPickupToken || undefined,
         checkInMethod: childrenMethod,
         checkInNotes: String(childrenNotes || "").trim() || undefined,
       });
@@ -20461,8 +20605,9 @@ function AdminCheckInsScreen({ navigation, route }) {
           if (!printResult?.ok) {
             childPrinterWarning = ` Printer not reachable — give the parent the pickup code: ${pickupToken}.`;
           }
-        } else {
-          setPickupCodeModal({ token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel });
+        }
+        if (kioskMode || !printerConfig) {
+          setPickupCodeModal({ token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel, labelData });
         }
       }
       setChildrenNotes("");
@@ -20485,6 +20630,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       }
       if (canMemberLive) tasks.push(loadLiveCheckIns(serviceId));
       await Promise.all(tasks);
+      return { checkIn: res?.checkIn || null, pickup: { token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel } };
     } catch (e) {
       if (throttleKey) {
         recentChildCheckInSubmissionsRef.current.delete(throttleKey);
@@ -20511,6 +20657,35 @@ function AdminCheckInsScreen({ navigation, route }) {
     }
   };
 
+  const onKioskChildrenCheckIn = async () => {
+    const selected = [...selectedKioskChildIds];
+    if (!selected.length) {
+      setError("Select at least one child.");
+      return;
+    }
+    let sharedPickupToken = "";
+    const checkedInNames = [];
+    for (const selectionKey of selected) {
+      const result = await onChildCheckIn(selectionKey, sharedPickupToken);
+      if (!sharedPickupToken && result?.pickup?.token) sharedPickupToken = result.pickup.token;
+      if (result?.pickup?.childName) checkedInNames.push(result.pickup.childName);
+    }
+    if (checkedInNames.length > 1) {
+      setPickupCodeModal((current) => current ? { ...current, childName: checkedInNames.join(", ") } : current);
+    }
+    setSelectedKioskChildIds([]);
+  };
+
+  const onReprintPickupLabel = async () => {
+    const labelData = pickupCodeModal?.labelData;
+    if (!labelData) {
+      setError("Pickup label details are unavailable.");
+      return;
+    }
+    const result = await printKioskLabel({ template: "KIDS_PICKUP", data: labelData });
+    setPrinterStatusMessage(result?.ok ? "Pickup label sent." : result?.error || "Printer not reachable.");
+  };
+
   const onChildPickup = async (checkInId, childLabel) => {
     try {
       setError("");
@@ -20529,6 +20704,22 @@ function AdminCheckInsScreen({ navigation, route }) {
     } finally {
       setChildrenSubmitting(false);
     }
+  };
+
+  const onReleaseVerifiedPickup = async () => {
+    const matches = (Array.isArray(pickupResult?.siblings) && pickupResult.siblings.length
+      ? pickupResult.siblings
+      : [pickupResult]
+    ).filter((row) => String(row?.checkinId || "").trim());
+    if (!matches.length) {
+      setError("Verify the pickup code first.");
+      return;
+    }
+    for (const match of matches) {
+      await onChildPickup(match.checkinId, match.childName || "Child");
+    }
+    setPickupResult(null);
+    setPickupManualCode("");
   };
 
   const selectedService = services.find((service) => String(service?.id || "") === String(selectedServiceId || "")) || null;
@@ -21073,7 +21264,103 @@ function AdminCheckInsScreen({ navigation, route }) {
         </View>
       ) : null}
 
-      {roleSurface === "kiosk" ? (
+      {kioskRedesignEnabled && activeMode !== "events" ? (
+        <ChurchLifeKioskRedesign
+          kioskLandscape={kioskLandscape}
+          kioskDeviceMode={kioskDeviceMode}
+          kioskModeLabel={kioskModeLabel}
+          directMode={requestedDeskMode}
+          profile={profile}
+          selectedService={selectedService}
+          effectiveAttendanceTotal={effectiveAttendanceTotal}
+          effectiveChildrenTotal={effectiveChildrenTotal}
+          activeMode={activeMode}
+          setActiveMode={setActiveMode}
+          onRefresh={onRefresh}
+          signOutTablet={() => void signOutTablet()}
+          memberSearchQuery={memberSearchQuery}
+          runDoorMemberSearch={runDoorMemberSearch}
+          memberSearchLoading={memberSearchLoading}
+          memberSearchResults={memberSearchResults}
+          selectedDoorMember={selectedDoorMember}
+          selectDoorMember={selectDoorMember}
+          entryMethod={kioskDoorEntryMethod}
+          setEntryMethod={setKioskDoorEntryMethod}
+          doorGivingMode={doorGivingMode}
+          setDoorGivingMode={(next) => {
+            setDoorGivingMode(next);
+            if (next === "cash") setDoorCashFlow("expected");
+          }}
+          doorCashAmount={doorCashAmount}
+          setDoorCashAmount={setDoorCashAmount}
+          activeDoorCashFunds={activeDoorCashFunds}
+          selectedDoorCashFund={selectedDoorCashFund}
+          setDoorCashFundId={setDoorCashFundId}
+          submitting={submitting}
+          onCheckIn={onCheckIn}
+          kioskDoorConfirmation={kioskDoorConfirmation}
+          clearDoorConfirmation={clearDoorConfirmation}
+          childrenParentRef={childrenParentRef}
+          setChildrenParentRef={setChildrenParentRef}
+          childrenRosterLoading={childrenRosterLoading}
+          onFindChildrenHousehold={onFindChildrenHousehold}
+          childrenHousehold={filteredChildrenHousehold}
+          selectedKioskChildIds={selectedKioskChildIds}
+          toggleKioskChild={toggleKioskChild}
+          childrenMethod={childrenMethod}
+          setChildrenMethod={setChildrenMethod}
+          childrenSubmitting={childrenSubmitting}
+          onChildrenCheckIn={onKioskChildrenCheckIn}
+          childrenDeskFlow={childrenDeskFlow}
+          setChildrenDeskFlow={setChildrenDeskFlow}
+          resetKioskChildren={resetKioskChildren}
+          onOpenWalkIn={() => {
+            setChildrenDeskFlow("WALK_IN");
+            setWalkInGuardianExpanded(true);
+          }}
+          walkInChildName={walkInChildName}
+          setWalkInChildName={setWalkInChildName}
+          walkInGuardianName={walkInGuardianName}
+          setWalkInGuardianName={setWalkInGuardianName}
+          walkInGuardianPhone={walkInGuardianPhone}
+          setWalkInGuardianPhone={setWalkInGuardianPhone}
+          onWalkInChildrenCheckIn={() => onChildCheckIn()}
+          pickupCodeModal={pickupCodeModal}
+          setPickupCodeModal={setPickupCodeModal}
+          printerConfig={printerConfig}
+          onReprintPickupLabel={() => void onReprintPickupLabel()}
+          pickupManualCode={pickupManualCode}
+          setPickupManualCode={setPickupManualCode}
+          pickupResult={pickupResult}
+          onVerify={(code) => void submitPickupToken(code)}
+          onScan={() => void onOpenPickupScanner()}
+          onReleaseVerifiedPickup={() => void onReleaseVerifiedPickup()}
+          registerFullName={registerFullName}
+          setRegisterFullName={setRegisterFullName}
+          registerPhone={registerPhone}
+          setRegisterPhone={setRegisterPhone}
+          registerEmail={registerEmail}
+          setRegisterEmail={setRegisterEmail}
+          registerDateOfBirth={registerDateOfBirth}
+          setRegisterDateOfBirth={setRegisterDateOfBirth}
+          registerAddressLine1={registerAddressLine1}
+          setRegisterAddressLine1={setRegisterAddressLine1}
+          registerCameWith={registerCameWith}
+          setRegisterCameWith={setRegisterCameWith}
+          registerNewConvert={registerNewConvert}
+          setRegisterNewConvert={setRegisterNewConvert}
+          visitorDetailsExpanded={visitorDetailsExpanded}
+          setVisitorDetailsExpanded={setVisitorDetailsExpanded}
+          registerSubmitting={registerSubmitting}
+          error={error}
+          feedback={feedback}
+          onRegister={onRegisterDeskMember}
+          setPrinterSettingsOpen={setPrinterSettingsOpen}
+        />
+      ) : null}
+      {kioskRedesignEnabled && activeMode !== "events" && printerSettingsOpen ? renderKioskPrinterSettingsCard() : null}
+
+      {roleSurface === "kiosk" && activeMode === "events" ? (
         <View style={{ gap: spacing.md }}>
           <View
             style={{
@@ -21243,7 +21530,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         </Card>
       ) : null}
 
-      {operationsView !== "overview" && activeMode === "members" && kioskMode ? (
+      {operationsView !== "overview" && activeMode === "members" && kioskMode && !kioskRedesignEnabled ? (
         <View
           style={
             kioskLandscape
@@ -22844,7 +23131,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         </>
       ) : null}
 
-      {operationsView !== "overview" && activeMode === "children" ? (
+      {operationsView !== "overview" && activeMode === "children" && (!kioskMode || !kioskRedesignEnabled) ? (
         <>
           {(childrenProfiledFlowActive || childrenWalkInFlowActive) ? (
             <Card style={{ gap: spacing.md }}>
@@ -23353,7 +23640,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         </>
       ) : null}
 
-      {operationsView !== "overview" && activeMode === "register" && kioskMode ? (
+      {operationsView !== "overview" && activeMode === "register" && kioskMode && !kioskRedesignEnabled ? (
         <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" } : { gap: spacing.md }}>
           <View style={kioskLandscape ? { flex: 1, minWidth: 0, padding: spacing.lg, gap: spacing.lg } : { padding: spacing.md, gap: spacing.lg }}>
             <View>
@@ -23709,7 +23996,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       <Modal
         transparent
         animationType="fade"
-        visible={!!pickupCodeModal}
+        visible={!!pickupCodeModal && !kioskRedesignEnabled}
         onRequestClose={() => setPickupCodeModal(null)}
       >
         <View style={styles.modalBackdrop}>
@@ -23747,13 +24034,17 @@ function AdminCheckInsScreen({ navigation, route }) {
   );
 }
 
-function AdminQrScreen({ navigation }) {
+function AdminQrScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
   const { profile } = useContext(AuthContext);
   const [funds, setFunds] = useState([]);
   const [selectedFundId, setSelectedFundId] = useState("");
   const [amount, setAmount] = useState("");
-  const [qrMode, setQrMode] = useState("fund");
+  const requestedCheckInServiceId = String(route?.params?.serviceId || "").trim();
+  const [qrMode, setQrMode] = useState(route?.params?.mode === "checkin" || requestedCheckInServiceId ? "checkin" : "fund");
+  const [services, setServices] = useState([]);
+  const [selectedServiceId, setSelectedServiceId] = useState(requestedCheckInServiceId);
+  const [checkInResult, setCheckInResult] = useState(null);
   const [qrValue, setQrValue] = useState("");
   const [qrPayload, setQrPayload] = useState(null);
   const [deepLink, setDeepLink] = useState("");
@@ -23811,6 +24102,23 @@ function AdminQrScreen({ navigation }) {
     return unsubscribe;
   }, [isAdmin, loadFunds, navigation, profile, refreshUnreadCount]);
 
+  useEffect(() => {
+    if (!isAdmin || qrMode !== "checkin") return;
+    let active = true;
+    listAdminChurchLifeServices({ limit: 80, activeOnly: true })
+      .then((response) => {
+        if (!active) return;
+        const today = formatDateInput(new Date());
+        const rows = (Array.isArray(response?.services) ? response.services : [])
+          .filter((service) => service?.published !== false && String(service?.serviceDate || "").slice(0, 10) >= today)
+          .sort((left, right) => String(left?.serviceDate || "").localeCompare(String(right?.serviceDate || "")));
+        setServices(rows);
+        setSelectedServiceId((current) => rows.some((service) => String(service?.id) === String(current)) ? current : String(rows[0]?.id || ""));
+      })
+      .catch((loadError) => setError(loadError?.message || "Could not load services."));
+    return () => { active = false; };
+  }, [isAdmin, qrMode]);
+
   const onGenerate = async () => {
     try {
       setGenerating(true);
@@ -23866,6 +24174,24 @@ function AdminQrScreen({ navigation }) {
     }
   };
 
+  const onGenerateCheckIn = async () => {
+    try {
+      setGenerating(true);
+      setError("");
+      if (!selectedServiceId) throw new Error("Select an open service.");
+      const response = await getAdminChurchLifeServiceCheckInLink(selectedServiceId);
+      const value = String(response?.checkIn?.qrValue || response?.qr?.value || response?.checkIn?.link || "").trim();
+      if (!value) throw new Error("Check-in QR was not returned.");
+      setCheckInResult({ ...response?.checkIn, value, service: response?.service || services.find((service) => String(service?.id) === String(selectedServiceId)) });
+      setQrValue("");
+      setTerminalResult(null);
+    } catch (generateError) {
+      setError(generateError?.message || "Could not generate the service check-in QR.");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   const selectedFund = funds.find((fund) => fund.id === selectedFundId);
 
   const copyValue = async (label, value) => {
@@ -23875,9 +24201,9 @@ function AdminQrScreen({ navigation }) {
   };
 
   const shareLink = async () => {
-    const message = terminalResult?.shareUrl || webLink || deepLink || qrValue;
+    const message = checkInResult?.value || terminalResult?.shareUrl || webLink || deepLink || qrValue;
     if (!message) return;
-    await Share.share({ title: qrMode === "terminal" ? "Churpay terminal payment" : "Churpay QR", message });
+    await Share.share({ title: qrMode === "checkin" ? "Church service check-in" : qrMode === "terminal" ? "Churpay terminal payment" : "Churpay QR", message });
   };
 
   const openTerminalLink = async () => {
@@ -23909,6 +24235,7 @@ function AdminQrScreen({ navigation }) {
 
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         {[
+          { key: "checkin", label: "Service check-in", meta: "Attendance posters and welcome desk" },
           { key: "fund", label: "Reusable fund QR", meta: "For posters and giving stations" },
           { key: "terminal", label: "Virtual terminal", meta: "One payment, expires fast" },
         ].map((option) => {
@@ -23918,6 +24245,7 @@ function AdminQrScreen({ navigation }) {
               key={option.key}
               onPress={() => {
                 setQrMode(option.key);
+                setCheckInResult(null);
                 setError("");
               }}
               style={({ pressed }) => ({
@@ -23938,7 +24266,22 @@ function AdminQrScreen({ navigation }) {
         })}
       </View>
 
-      {loading ? (
+      {qrMode === "checkin" ? (
+        <Card style={{ gap: spacing.md }}>
+          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>1. Choose an open service</Text>
+          {services.length ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+              {services.map((service) => (
+                <Pressable key={service.id} onPress={() => { setSelectedServiceId(String(service.id)); setCheckInResult(null); }} style={{ paddingVertical: spacing.xs, paddingHorizontal: spacing.md, borderRadius: 999, backgroundColor: String(selectedServiceId) === String(service.id) ? palette.primary : palette.focus }}>
+                  <Text style={{ color: String(selectedServiceId) === String(service.id) ? palette.onPrimary : palette.text, fontWeight: "600" }}>{service.serviceName || "Service"} · {formatDateLabel(service.serviceDate)}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : <Text style={{ color: palette.muted }}>No published upcoming service is available. Create or publish a service first.</Text>}
+          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>2. Generate attendance QR</Text>
+          <PrimaryButton label={generating ? "Generating..." : "Generate check-in QR"} onPress={onGenerateCheckIn} disabled={generating || !selectedServiceId} />
+        </Card>
+      ) : loading ? (
         <LoadingCards count={2} />
       ) : (
         <Card style={{ gap: spacing.md }}>
@@ -23979,6 +24322,18 @@ function AdminQrScreen({ navigation }) {
           />
         </Card>
       )}
+
+      {checkInResult?.value ? (
+        <Card style={{ alignItems: "center", gap: spacing.md }}>
+          <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700", textAlign: "center" }}>{profile?.churchName || "Church"}</Text>
+          <Text style={{ color: palette.muted, textAlign: "center" }}>{checkInResult?.service?.serviceName || "Service check-in"} · {formatDateLabel(checkInResult?.service?.serviceDate)}</Text>
+          <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}><QRCode value={checkInResult.value} size={220} /></View>
+          <View style={{ width: "100%", gap: spacing.xs }}>
+            <PrimaryButton label="Share check-in poster" variant="secondary" onPress={shareLink} />
+            <PrimaryButton label="Copy check-in link" variant="ghost" onPress={() => copyValue("Check-in link", checkInResult.value)} />
+          </View>
+        </Card>
+      ) : null}
 
       {terminalResult?.shareUrl ? (
         <Card style={{ alignItems: "center", gap: spacing.md }}>
@@ -24603,21 +24958,12 @@ function RootNavigator() {
   const handledNotificationResponseRef = useRef("");
   const inactivityTimerRef = useRef(null);
   const inactivityWarningTimerRef = useRef(null);
-  const kioskLockTimerRef = useRef(null);
   const lastActivityRef = useRef(Date.now());
   const backgroundAtRef = useRef(null);
   const autoLogoutInProgressRef = useRef(false);
   const appStateRef = useRef(AppState.currentState || "active");
   const inactivityWatchdogRef = useRef(null);
   const [inactivityMessage, setInactivityMessage] = useState(null);
-  const [kioskPinLoading, setKioskPinLoading] = useState(false);
-  const [kioskPinConfigured, setKioskPinConfigured] = useState(false);
-  const [kioskPinHash, setKioskPinHash] = useState("");
-  const [kioskLocked, setKioskLocked] = useState(false);
-  const [kioskPinInput, setKioskPinInput] = useState("");
-  const [kioskPinDraft, setKioskPinDraft] = useState("");
-  const [kioskPinStage, setKioskPinStage] = useState("enter");
-  const [kioskPinError, setKioskPinError] = useState("");
   const [googleSignupCompletionPending, setGoogleSignupCompletionPending] = useState(false);
   const isPrivilegedSession = isStaffRole(profile?.role, profile);
   const kioskSession = !!sessionToken && isKioskMode(profile);
@@ -24629,7 +24975,6 @@ function RootNavigator() {
     !kioskSession &&
     !isStaffRole(profile?.role, profile) &&
     profileCompletionMissing.length > 0;
-  const kioskPinStorageKey = kioskPinStorageKeyForProfile(profile);
   const IDLE_TIMEOUT_MINUTES = isPrivilegedSession ? 15 : 10;
   const IDLE_TIMEOUT_MS = IDLE_TIMEOUT_MINUTES * 60 * 1000;
   const IDLE_WARNING_BEFORE_MS = 60 * 1000;
@@ -24758,7 +25103,7 @@ function RootNavigator() {
     const amount = payload.amount;
     const iosJoinCode = joinCode || getProfileJoinCode(profile);
 
-    if (IOS_EXTERNAL_DONATION_MODE) {
+    if (USE_HOSTED_GIVING_IN_APP) {
       if (!iosJoinCode) return false;
       const publicGivingUrl = buildPublicGivingUrl({ joinCode: iosJoinCode, fundCode, amount });
       if (!publicGivingUrl) return false;
@@ -24813,7 +25158,7 @@ function RootNavigator() {
 
     if (!projectSlug) return false;
 
-    if (IOS_EXTERNAL_DONATION_MODE && joinCode) {
+    if (USE_HOSTED_GIVING_IN_APP && joinCode) {
       const publicGivingUrl = buildPublicGivingUrl({
         joinCode,
         fundCode,
@@ -25284,86 +25629,6 @@ function RootNavigator() {
     inactivityWatchdogRef.current = null;
   }, []);
 
-  const clearKioskLockTimer = useCallback(() => {
-    if (!kioskLockTimerRef.current) return;
-    clearTimeout(kioskLockTimerRef.current);
-    kioskLockTimerRef.current = null;
-  }, []);
-
-  const lockKioskNow = useCallback(() => {
-    if (!kioskSession || !kioskPinConfigured) return;
-    setInactivityMessage(null);
-    setKioskLocked(true);
-    setKioskPinInput("");
-    setKioskPinError("");
-    clearKioskLockTimer();
-  }, [clearKioskLockTimer, kioskPinConfigured, kioskSession]);
-
-  const scheduleKioskLockTimer = useCallback(() => {
-    clearKioskLockTimer();
-    if (!kioskSession || !kioskPinConfigured || kioskLocked) return;
-    kioskLockTimerRef.current = setTimeout(() => {
-      lockKioskNow();
-    }, KIOSK_IDLE_LOCK_MS);
-  }, [clearKioskLockTimer, kioskLocked, kioskPinConfigured, kioskSession, lockKioskNow]);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!kioskSession || !kioskPinStorageKey) {
-      setKioskPinLoading(false);
-      setKioskPinConfigured(false);
-      setKioskPinHash("");
-      setKioskLocked(false);
-      setKioskPinInput("");
-      setKioskPinDraft("");
-      setKioskPinStage("enter");
-      setKioskPinError("");
-      clearKioskLockTimer();
-      return undefined;
-    }
-
-    setKioskPinLoading(true);
-    (async () => {
-      try {
-        const storedHash = String((await AsyncStorage.getItem(kioskPinStorageKey)) || "").trim();
-        if (cancelled) return;
-        if (storedHash) {
-          setKioskPinHash(storedHash);
-          setKioskPinConfigured(true);
-          setKioskLocked(false);
-        } else {
-          setKioskPinHash("");
-          setKioskPinConfigured(false);
-          setKioskLocked(true);
-        }
-        setKioskPinInput("");
-        setKioskPinDraft("");
-        setKioskPinStage("enter");
-        setKioskPinError("");
-      } catch (_err) {
-        if (cancelled) return;
-        setKioskPinHash("");
-        setKioskPinConfigured(false);
-        setKioskLocked(true);
-        setKioskPinError("Could not load kiosk PIN. Set a new PIN to continue.");
-      } finally {
-        if (!cancelled) setKioskPinLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [clearKioskLockTimer, kioskPinStorageKey, kioskSession]);
-
-  useEffect(() => {
-    if (!kioskSession || !kioskPinConfigured || kioskLocked) return;
-    scheduleKioskLockTimer();
-    return () => {
-      clearKioskLockTimer();
-    };
-  }, [clearKioskLockTimer, kioskLocked, kioskPinConfigured, kioskSession, scheduleKioskLockTimer]);
-
   const handleAutoLogout = useCallback(async () => {
     if (!token || autoLogoutInProgressRef.current) return;
     autoLogoutInProgressRef.current = true;
@@ -25409,16 +25674,9 @@ function RootNavigator() {
 
   const recordActivity = useCallback(() => {
     if (!token) return;
-    const now = Date.now();
-    const elapsed = now - lastActivityRef.current;
-    if (kioskSession && kioskPinConfigured && !kioskLocked && elapsed >= KIOSK_IDLE_LOCK_MS) {
-      lockKioskNow();
-      return;
-    }
     lastActivityRef.current = Date.now();
     scheduleInactivityTimer();
-    if (kioskSession) scheduleKioskLockTimer();
-  }, [kioskLocked, kioskPinConfigured, kioskSession, lockKioskNow, scheduleInactivityTimer, scheduleKioskLockTimer, token]);
+  }, [scheduleInactivityTimer, token]);
 
   useEffect(() => {
     if (!token) {
@@ -25428,7 +25686,6 @@ function RootNavigator() {
       clearInactivityTimer();
       clearInactivityWarningTimer();
       clearInactivityWatchdog();
-      clearKioskLockTimer();
       return undefined;
     }
 
@@ -25438,10 +25695,6 @@ function RootNavigator() {
       if (!token) return;
       if (appStateRef.current !== "active") return;
       const elapsed = Date.now() - lastActivityRef.current;
-      if (kioskSession && kioskPinConfigured && !kioskLocked && elapsed >= KIOSK_IDLE_LOCK_MS) {
-        lockKioskNow();
-        return;
-      }
       if (!kioskSession && elapsed >= IDLE_TIMEOUT_MS) {
         void handleAutoLogout();
       }
@@ -25457,7 +25710,6 @@ function RootNavigator() {
         }
         backgroundAtRef.current = null;
         recordActivity();
-        if (kioskSession && kioskPinConfigured) scheduleKioskLockTimer();
         return;
       }
 
@@ -25465,9 +25717,6 @@ function RootNavigator() {
         backgroundAtRef.current = Date.now();
         clearInactivityTimer();
         clearInactivityWarningTimer();
-        if (kioskSession) {
-          lockKioskNow();
-        }
       }
     });
 
@@ -25476,101 +25725,15 @@ function RootNavigator() {
       clearInactivityTimer();
       clearInactivityWarningTimer();
       clearInactivityWatchdog();
-      clearKioskLockTimer();
     };
   }, [
     clearInactivityTimer,
     clearInactivityWarningTimer,
     clearInactivityWatchdog,
-    clearKioskLockTimer,
     handleAutoLogout,
-    kioskLocked,
-    kioskPinConfigured,
     kioskSession,
-    lockKioskNow,
     recordActivity,
-    scheduleKioskLockTimer,
     token,
-  ]);
-
-  const kioskPinModalVisible = kioskSession && !kioskPinLoading && (!kioskPinConfigured || kioskLocked);
-  const kioskPinHeading = !kioskPinConfigured
-    ? kioskPinStage === "confirm"
-      ? "Confirm kiosk PIN"
-      : "Set kiosk PIN"
-    : "Enter kiosk PIN";
-  const kioskPinBody = !kioskPinConfigured
-    ? kioskPinStage === "confirm"
-      ? "Re-enter the 4-digit PIN to confirm this church tablet lock."
-      : "Create a 4-digit PIN for this church-owned tablet."
-    : "This kiosk is locked due to inactivity. Enter the tablet PIN.";
-  const kioskPinCtaLabel = !kioskPinConfigured ? (kioskPinStage === "confirm" ? "Save PIN" : "Continue") : "Unlock";
-
-  const submitKioskPin = useCallback(async () => {
-    const value = String(kioskPinInput || "").trim();
-    if (!/^\d{4}$/.test(value)) {
-      setKioskPinError(`PIN must be exactly ${KIOSK_PIN_LENGTH} digits.`);
-      return;
-    }
-
-    if (!kioskPinConfigured) {
-      if (kioskPinStage === "enter") {
-        setKioskPinDraft(value);
-        setKioskPinInput("");
-        setKioskPinStage("confirm");
-        setKioskPinError("");
-        return;
-      }
-
-      if (value !== kioskPinDraft) {
-        setKioskPinInput("");
-        setKioskPinDraft("");
-        setKioskPinStage("enter");
-        setKioskPinError("PINs did not match. Enter a new PIN.");
-        return;
-      }
-
-      if (!kioskPinStorageKey) {
-        setKioskPinError("Could not resolve kiosk profile id.");
-        return;
-      }
-
-      try {
-        const hash = hashKioskPin(value);
-        await AsyncStorage.setItem(kioskPinStorageKey, hash);
-        setKioskPinHash(hash);
-        setKioskPinConfigured(true);
-        setKioskLocked(false);
-        setKioskPinInput("");
-        setKioskPinDraft("");
-        setKioskPinStage("enter");
-        setKioskPinError("");
-        scheduleKioskLockTimer();
-      } catch (_err) {
-        setKioskPinError("Could not save kiosk PIN. Try again.");
-      }
-      return;
-    }
-
-    if (hashKioskPin(value) !== kioskPinHash) {
-      setKioskPinInput("");
-      setKioskPinError("Incorrect PIN.");
-      return;
-    }
-
-    setKioskLocked(false);
-    setKioskPinInput("");
-    setKioskPinError("");
-    recordActivity();
-  }, [
-    kioskPinConfigured,
-    kioskPinDraft,
-    kioskPinHash,
-    kioskPinInput,
-    kioskPinStage,
-    kioskPinStorageKey,
-    recordActivity,
-    scheduleKioskLockTimer,
   ]);
 
   if (booting) {
@@ -25638,14 +25801,13 @@ function RootNavigator() {
             }
           />
           <Stack.Screen name="PastorHome" component={PastorHomeScreen} options={{ headerShown: false, animation: "fade" }} />
-          <Stack.Screen name="PastorServices" component={PastorServicesScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorFinance" component={PastorFinanceScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorCare" component={PastorCareScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorComms" component={PastorCommsScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorMore" component={PastorMoreScreen} options={{ headerShown: false, animation: "fade" }} />
-          <Stack.Screen name="ServiceComposerScreen" component={ServiceComposerScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="BroadcastComposerScreen" component={BroadcastComposerScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="CareDetailScreen" component={CareDetailScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="AdminWorkspace" component={AdminWorkspaceScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="AdminChurch" component={AdminChurchScreen} />
           <Stack.Screen name="AdminFunds" component={AdminFundsScreen} />
           <Stack.Screen name="AdminCheckIns" component={AdminCheckInsScreen} />
@@ -25698,57 +25860,6 @@ function RootNavigator() {
         </View>
       </Modal>
 
-      <Modal
-        transparent
-        animationType="fade"
-        visible={kioskPinModalVisible}
-        onRequestClose={() => {}}
-      >
-        <View style={styles.modalBackdrop}>
-          <Card style={{ width: "100%", maxWidth: 520, gap: spacing.md }}>
-            <View style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{kioskPinHeading}</Text>
-              <Text style={{ color: palette.muted, lineHeight: 22 }}>{kioskPinBody}</Text>
-            </View>
-            <TextField
-              label="PIN"
-              value={kioskPinInput}
-              onChangeText={(next) => {
-                const cleaned = String(next || "").replace(/\D/g, "").slice(0, KIOSK_PIN_LENGTH);
-                setKioskPinInput(cleaned);
-                if (kioskPinError) setKioskPinError("");
-              }}
-              placeholder="0000"
-              keyboardType="number-pad"
-              secureTextEntry
-              maxLength={KIOSK_PIN_LENGTH}
-            />
-            <ErrorBanner message={kioskPinError} />
-            <View style={{ gap: spacing.sm }}>
-              <PrimaryButton
-                label={kioskPinCtaLabel}
-                onPress={() => {
-                  void submitKioskPin();
-                }}
-                disabled={kioskPinLoading || String(kioskPinInput || "").trim().length < KIOSK_PIN_LENGTH}
-              />
-              {kioskPinConfigured && kioskLocked ? (
-                <PrimaryButton
-                  label="Sign out tablet"
-                  variant="ghost"
-                  onPress={async () => {
-                    try {
-                      await logout();
-                    } catch (_err) {
-                      // no-op
-                    }
-                  }}
-                />
-              ) : null}
-            </View>
-          </Card>
-        </View>
-      </Modal>
     </View>
   );
 }

@@ -14,16 +14,16 @@
   <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
   <style>
     :root {
-      color-scheme: only light;
-      --cp-bg: #f7faf8;
+      color-scheme: light;
+      --cp-bg: #ffffff;
       --cp-surface: #ffffff;
-      --cp-card-border: rgba(10, 10, 10, 0.10);
-      --cp-line: rgba(10, 10, 10, 0.12);
-      --cp-text: #0a0a0a;
-      --cp-text-muted: rgba(10, 10, 10, 0.64);
-      --cp-text-faint: rgba(10, 10, 10, 0.54);
+      --cp-card-border: rgba(0, 0, 0, 0.08);
+      --cp-line: rgba(0, 0, 0, 0.08);
+      --cp-text: #000000;
+      --cp-text-muted: rgba(0, 0, 0, 0.56);
+      --cp-text-faint: rgba(0, 0, 0, 0.56);
       --cp-primary: #09A895;
-      --cp-focus: rgba(9, 168, 149, 0.10);
+      --cp-focus: rgba(9, 168, 149, 0.12);
     }
     * { box-sizing: border-box; }
     html {
@@ -33,9 +33,42 @@
     body {
       margin: 0;
       font-family: var(--font-brand, "Codec Pro", -apple-system, BlinkMacSystemFont, sans-serif);
-      background: linear-gradient(180deg, #ffffff 0%, var(--cp-bg, #f7faf8) 100%);
+      background: var(--cp-bg, #ffffff);
       color: var(--cp-text, #0a0a0a);
       min-height: 100vh;
+    }
+    input[type="text"],
+    input[type="tel"],
+    input[type="email"],
+    input[type="number"],
+    input[type="search"],
+    input[type="url"],
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      touch-action: manipulation;
+    }
+    body.direct-shop-mode .wrap,
+    body.direct-shop-mode .project-sticky-cta {
+      display: none !important;
+    }
+    body.direct-shop-mode::before {
+      content: "Opening secure shop checkout…";
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 14px;
+      font-weight: 800;
+    }
+    body.direct-shop-mode .shop-sheet-backdrop {
+      background: var(--cp-bg, #f7faf8);
     }
     .wrap {
       max-width: 1040px;
@@ -63,7 +96,7 @@
       border: 1px solid var(--cp-card-border, rgba(10,10,10,.10));
       border-radius: 16px;
       padding: 18px;
-      box-shadow: 0 18px 42px rgba(10,10,10,.08);
+      box-shadow: none;
     }
     .title {
       margin: 0 0 8px;
@@ -178,7 +211,7 @@
       padding: 18px 12px 14px;
       border: 1px solid var(--cp-line, rgba(10,10,10,.12));
       border-radius: 22px;
-      background: linear-gradient(180deg, #ffffff 0%, rgba(9,168,149,.045) 100%);
+      background: var(--cp-surface, #ffffff);
     }
     .amount-caption {
       margin: 0;
@@ -239,14 +272,14 @@
       border-radius: 999px;
       background: transparent;
       color: var(--cp-text-muted, rgba(10,10,10,.64));
-      cursor: default;
+      cursor: pointer;
       font: inherit;
       font-size: 13px;
       font-weight: 900;
     }
     .frequency-tab.is-active {
       background: var(--cp-text, #0a0a0a);
-      color: #ffffff;
+      color: var(--cp-bg, #ffffff);
     }
     .amount-keypad {
       display: grid;
@@ -280,6 +313,8 @@
       height: 1px;
       opacity: 0;
       pointer-events: none;
+      font-size: 16px;
+      line-height: 16px;
     }
     .checkbox-field {
       display: flex;
@@ -294,6 +329,56 @@
       width: 18px;
       height: 18px;
       accent-color: var(--cp-primary, #09A895);
+    }
+    .member-checkout {
+      display: none;
+      margin-top: 14px;
+      padding: 14px 15px;
+      border: 1px solid var(--cp-line, rgba(0,0,0,.08));
+      border-radius: 16px;
+      background: var(--cp-surface, #ffffff);
+    }
+    .member-checkout.is-visible {
+      display: block;
+    }
+    .member-checkout-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .member-checkout-avatar {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      flex: 0 0 38px;
+      place-items: center;
+      border-radius: 999px;
+      background: var(--cp-primary, #09A895);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .member-checkout-copy {
+      min-width: 0;
+    }
+    .member-checkout-copy strong,
+    .member-checkout-copy span {
+      display: block;
+    }
+    .member-checkout-copy strong {
+      font-size: 14px;
+    }
+    .member-checkout-copy span {
+      margin-top: 2px;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .saved-card-note {
+      margin: 7px 0 0;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 12px;
+      line-height: 1.45;
     }
     .fee-list {
       margin: 14px 0;
@@ -313,9 +398,15 @@
     }
     .fee-list li:first-child { border-top: none; }
     .fee-list li.total {
-      background: rgba(9, 168, 149, .14);
+      background: var(--cp-surface, #ffffff);
       font-weight: 700;
       font-size: 15px;
+    }
+    .fee-note {
+      margin: -4px 2px 14px;
+      color: var(--cp-text-muted, #5f7189);
+      font-size: 12px;
+      line-height: 1.45;
     }
     .btn {
       width: 100%;
@@ -718,37 +809,85 @@
         gap: 8px;
       }
     }
-    @media (prefers-color-scheme: light), (prefers-color-scheme: dark) {
+    @media (prefers-color-scheme: light) {
       :root {
-        --cp-bg: #f8fafc;
+        color-scheme: light;
+        --cp-bg: #ffffff;
         --cp-surface: #ffffff;
-        --cp-card-border: rgba(15, 23, 42, 0.12);
-        --cp-line: rgba(15, 23, 42, 0.12);
-        --cp-text: #111111;
-        --cp-text-muted: rgba(15, 23, 42, 0.64);
-        --cp-text-faint: rgba(15, 23, 42, 0.56);
+        --cp-card-border: rgba(0, 0, 0, 0.08);
+        --cp-line: rgba(0, 0, 0, 0.08);
+        --cp-text: #000000;
+        --cp-text-muted: rgba(0, 0, 0, 0.56);
+        --cp-text-faint: rgba(0, 0, 0, 0.56);
+        --cp-focus: rgba(9, 168, 149, 0.12);
       }
       html {
         background: var(--cp-bg);
         color: var(--cp-text);
       }
       body {
-        background: radial-gradient(1200px 700px at 10% -10%, rgba(9, 168, 149, .16), transparent 60%), var(--cp-bg, #f8fafc);
+        background: var(--cp-bg, #ffffff);
         color: var(--cp-text);
       }
-      .card { box-shadow: 0 18px 42px rgba(2,6,23,.10); }
+      .card { box-shadow: none; }
       .field input, .field select {
-        background: rgba(15, 23, 42, 0.03);
-        border-color: rgba(15, 23, 42, 0.14);
+        background: var(--cp-surface);
+        border-color: var(--cp-line);
       }
       .fee-list {
-        background: rgba(15, 23, 42, 0.02);
-        border-color: rgba(15, 23, 42, 0.12);
+        background: var(--cp-surface);
+        border-color: var(--cp-line);
       }
-      .fee-list li { border-top-color: rgba(15, 23, 42, 0.10); }
+      .fee-list li { border-top-color: var(--cp-line); }
       .btn.ghost {
-        border-color: rgba(15, 23, 42, 0.14);
-        background: rgba(15, 23, 42, 0.02);
+        border-color: var(--cp-line);
+        background: transparent;
+      }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --cp-bg: #000000;
+        --cp-surface: #000000;
+        --cp-card-border: rgba(255, 255, 255, 0.14);
+        --cp-line: rgba(255, 255, 255, 0.14);
+        --cp-text: #ffffff;
+        --cp-text-muted: rgba(255, 255, 255, 0.58);
+        --cp-text-faint: rgba(255, 255, 255, 0.58);
+        --cp-focus: rgba(9, 168, 149, 0.16);
+      }
+      html,
+      body {
+        background: var(--cp-bg);
+        color: var(--cp-text);
+      }
+      .card,
+      .amount-stage,
+      .fund-select-shell,
+      .frequency-tabs,
+      .amount-key,
+      .member-checkout,
+      .field input,
+      .field select,
+      .fee-list,
+      .fee-list li.total {
+        background: var(--cp-surface);
+        box-shadow: none;
+      }
+      .field input,
+      .field select,
+      .fee-list,
+      .btn.ghost {
+        border-color: var(--cp-line);
+      }
+      .fee-list li {
+        border-top-color: var(--cp-line);
+      }
+      .btn.ghost {
+        background: transparent;
+      }
+      .error {
+        color: #ffffff;
       }
     }
     .project-trust-strip {
@@ -1113,15 +1252,367 @@
         transition: none;
       }
     }
+    .shop-section {
+      margin-top: 16px;
+      display: grid;
+      gap: 14px;
+    }
+    .shop-heading {
+      display: grid;
+      gap: 8px;
+      justify-items: start;
+    }
+    .shop-heading h2 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.12;
+    }
+    .shop-grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    }
+    .shop-item {
+      display: grid;
+      gap: 10px;
+      align-content: start;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 16px;
+      background: #ffffff;
+      padding: 12px;
+    }
+    .shop-item-photo {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 12px;
+      background: var(--cp-focus, rgba(9,168,149,.10));
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      color: var(--cp-primary, #09A895);
+      font-size: 24px;
+      font-weight: 900;
+    }
+    .shop-item-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .shop-photo-total {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      border-radius: 999px;
+      background: rgba(10, 10, 10, .72);
+      color: #fff;
+      padding: 5px 8px;
+      font-size: 10px;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .shop-item h3 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.2;
+    }
+    .shop-item-project {
+      margin: -6px 0 0;
+      color: var(--cp-text-faint, rgba(10,10,10,.54));
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .shop-item-impact {
+      margin: 0;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .shop-item-options {
+      margin: 0;
+      color: var(--cp-text-muted, rgba(10,10,10,.68));
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.45;
+    }
+    .shop-item-price {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .shop-item-price strong {
+      font-size: 18px;
+    }
+    .shop-item-sold {
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .shop-item .btn {
+      margin-top: 0;
+    }
+    .shop-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(15, 23, 42, 0.5);
+    }
+    .shop-sheet-backdrop.is-open {
+      display: flex;
+    }
+    @media (min-width: 640px) {
+      .shop-sheet-backdrop {
+        align-items: center;
+      }
+    }
+    .shop-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+      background: var(--cp-surface, #ffffff);
+      border: 1px solid var(--cp-card-border, rgba(10,10,10,.10));
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 24px 70px rgba(15, 23, 42, 0.3);
+    }
+    .shop-sheet-backdrop.is-open .shop-sheet {
+      animation: shop-sheet-enter 180ms ease-out both;
+    }
+    @keyframes shop-sheet-enter {
+      from { opacity: 0; transform: translateY(10px) scale(.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .shop-sheet-layout,
+    .shop-sheet-media,
+    .shop-sheet-purchase {
+      min-width: 0;
+    }
+    .shop-sheet-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .shop-sheet-head h3 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.15;
+    }
+    .shop-sheet-gallery {
+      display: grid;
+      gap: 8px;
+      margin: 14px 0 10px;
+    }
+    .shop-sheet-gallery.hidden {
+      display: none;
+    }
+    .shop-sheet-gallery-main {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      display: block;
+      border-radius: 14px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      background: var(--cp-focus, rgba(9,168,149,.10));
+      object-fit: cover;
+    }
+    .shop-sheet-thumbs {
+      display: flex;
+      gap: 8px;
+    }
+    .shop-sheet-thumb {
+      width: 58px;
+      height: 48px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+    }
+    .shop-sheet-thumb.is-active {
+      border-color: var(--cp-primary, #09A895);
+    }
+    .shop-sheet-thumb img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+    .shop-sheet-close {
+      flex: 0 0 auto;
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.14));
+      border-radius: 999px;
+      background: transparent;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      cursor: pointer;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .shop-label {
+      margin: 16px 0 8px;
+      color: var(--cp-text-faint, rgba(10,10,10,.54));
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .shop-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .shop-chip {
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 999px;
+      background: #ffffff;
+      color: var(--cp-text, #0a0a0a);
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 9px 14px;
+    }
+    .shop-chip.is-active {
+      border-color: var(--cp-primary, #09A895);
+      background: var(--cp-focus, rgba(9,168,149,.10));
+      color: var(--cp-primary, #09A895);
+    }
+    .shop-chip:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+      text-decoration: line-through;
+    }
+    .shop-qty {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .shop-qty button {
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      border-radius: 12px;
+      background: #ffffff;
+      color: var(--cp-text, #0a0a0a);
+      cursor: pointer;
+      font: inherit;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .shop-qty strong {
+      min-width: 26px;
+      text-align: center;
+      font-size: 16px;
+    }
+    .shop-note {
+      margin: 8px 0 0;
+      color: var(--cp-text-muted, rgba(10,10,10,.64));
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    @media (min-width: 800px) {
+      .shop-sheet-backdrop {
+        padding: 24px;
+      }
+      .shop-sheet {
+        max-width: 1000px;
+        max-height: calc(100vh - 48px);
+        overflow: hidden;
+        border-radius: 24px;
+        padding: 22px 24px 24px;
+      }
+      .shop-sheet-head {
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--cp-line, rgba(10,10,10,.12));
+      }
+      .shop-sheet-head h3 {
+        font-size: clamp(22px, 2vw, 28px);
+      }
+      .shop-sheet-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr);
+        gap: 28px;
+        padding-top: 20px;
+      }
+      .shop-sheet-gallery {
+        margin: 0 0 12px;
+      }
+      .shop-sheet-gallery-main {
+        max-height: calc(100vh - 220px);
+        border-radius: 18px;
+      }
+      .shop-sheet-thumb {
+        width: 76px;
+        height: 60px;
+        transition: transform 140ms ease, border-color 140ms ease;
+      }
+      .shop-sheet-thumb:hover {
+        transform: translateY(-2px);
+      }
+      .shop-sheet-purchase {
+        max-height: calc(100vh - 148px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0 8px 4px 0;
+        scrollbar-width: thin;
+      }
+      .shop-sheet-purchase .shop-label:first-child {
+        margin-top: 0;
+      }
+      .shop-sheet-purchase .field input {
+        padding: 12px 13px;
+      }
+      .shop-sheet-purchase .fee-list {
+        margin-top: 18px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .shop-sheet-backdrop.is-open .shop-sheet { animation: none; }
+      .shop-sheet-thumb { transition: none; }
+    }
+    body:not(.project-mode) .wrap {
+      max-width: 680px;
+      padding: 18px 16px 36px;
+    }
+    body:not(.project-mode) .grid {
+      display: block;
+    }
+    body:not(.project-mode) .grid > .card:first-child {
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+    body:not(.project-mode) .summary-card,
+    body:not(.project-mode) .payment-method-field,
+    body:not(.project-mode) .giving-fee-list,
+    body:not(.project-mode) .giving-fee-note,
+    body:not(.project-mode) #openAppBtn {
+      display: none !important;
+    }
+    body:not(.project-mode) .member-checkout-row {
+      display: none !important;
+    }
+    body:not(.project-mode) .giving-heading {
+      display: none;
+    }
+    body:not(.project-mode) #payBtn {
+      margin-top: 18px;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="header">
-      <img src="/assets/brand/churpay-logo.png?v=20260514portalbrand1" alt="Churpay" />
-      <small>Secure church giving powered by Churpay</small>
-    </div>
-
     <div class="grid">
       <section class="card">
         <div class="giving-heading">
@@ -1185,7 +1676,9 @@
             </div>
 
             <div class="frequency-tabs" aria-label="Giving frequency">
-              <button class="frequency-tab is-active" type="button" aria-pressed="true">Once</button>
+              <button class="frequency-tab is-active" type="button" data-frequency="once" aria-pressed="true">Once</button>
+              <button class="frequency-tab" type="button" data-frequency="weekly" aria-pressed="false">Weekly</button>
+              <button class="frequency-tab" type="button" data-frequency="monthly" aria-pressed="false">Monthly</button>
             </div>
 
             <div class="amount-keypad" aria-label="Amount keypad">
@@ -1209,7 +1702,7 @@
             </label>
           </div>
 
-          <label class="field">
+          <label class="field payment-method-field">
             <span>Payment method</span>
             <select id="methodSelect">
               <option value="paystack">Paystack recommended methods</option>
@@ -1220,29 +1713,51 @@
             </select>
           </label>
 
-          <label class="field">
-            <span>Full name (required)</span>
-            <input id="payerName" type="text" autocomplete="name" required />
-          </label>
+          <section id="memberCheckout" class="member-checkout" aria-live="polite">
+            <div class="member-checkout-row hidden">
+              <span id="memberAvatar" class="member-checkout-avatar">CP</span>
+              <div class="member-checkout-copy">
+                <strong id="memberCheckoutName"></strong>
+                <span id="memberCheckoutMeta"></span>
+              </div>
+            </div>
+            <label id="savedCardField" class="field hidden">
+              <span>Saved card</span>
+              <select id="savedCardSelect"></select>
+            </label>
+            <label id="saveCardField" class="checkbox-field">
+              <input id="saveCardInput" type="checkbox" />
+              <span>Save this card for next time</span>
+            </label>
+            <p id="savedCardNote" class="saved-card-note">Saved cards stay securely tokenised by Paystack.</p>
+          </section>
 
-          <label class="field">
-            <span>Phone number (required)</span>
-            <input id="payerPhone" type="tel" autocomplete="tel" required />
-          </label>
+          <div id="visitorDetails">
+            <label class="field">
+              <span>Full name (required)</span>
+              <input id="payerName" type="text" autocomplete="name" required />
+            </label>
 
-          <label class="field">
-            <span>Email (optional)</span>
-            <input id="payerEmail" type="email" autocomplete="email" />
-          </label>
+            <label class="field">
+              <span>Phone number (required)</span>
+              <input id="payerPhone" type="tel" autocomplete="tel" required />
+            </label>
 
-          <ul class="fee-list" aria-label="Fee breakdown">
+            <label class="field">
+              <span>Email (optional)</span>
+              <input id="payerEmail" type="email" autocomplete="email" />
+            </label>
+          </div>
+
+          <ul class="fee-list giving-fee-list" aria-label="Fee breakdown">
             <li><span>Amount</span><strong id="amountLabel">R 0.00</strong></li>
-            <li><span>Processing fee</span><strong id="feeLabel">R 0.00</strong></li>
+            <li><span>Churpay platform fee</span><strong id="feeLabel">R 0.00</strong></li>
             <li class="total"><span>Total charged</span><strong id="totalLabel">R 0.00</strong></li>
           </ul>
+          <p class="fee-note giving-fee-note">Payment-provider fees are separate and are disclosed by the secure payment provider before approval.</p>
 
-          <button id="payBtn" class="btn" type="submit">Continue to Paystack</button>
-          <button id="openAppBtn" class="btn ghost" type="button">Open in Churpay App</button>
+          <button id="payBtn" class="btn" type="submit">Continue</button>
+          <button id="openAppBtn" class="btn ghost hidden" type="button">Open in Churpay App</button>
           <p class="status" id="status"></p>
           <div class="success" id="success"></div>
           <div class="error" id="error"></div>
@@ -1279,6 +1794,77 @@
         <p class="meta">You will be redirected to Paystack for secure processing. We store your reference details for church reconciliation.</p>
       </aside>
     </div>
+
+    <section id="shopSection" class="card shop-section hidden" aria-label="Fundraising shop">
+      <div class="shop-heading">
+        <span class="project-chip">Fundraising shop</span>
+        <h2>Buy &amp; support</h2>
+        <p class="muted" id="shopSubtitle">Products sold directly by this church.</p>
+      </div>
+      <div id="shopGrid" class="shop-grid"></div>
+    </section>
+  </div>
+
+  <div id="shopSheetBackdrop" class="shop-sheet-backdrop" role="dialog" aria-modal="true" aria-label="Buy item">
+    <div class="shop-sheet">
+      <div class="shop-sheet-head">
+        <div>
+          <h3 id="shopSheetName"></h3>
+          <p class="shop-item-project" id="shopSheetProject" style="margin-top:4px;"></p>
+        </div>
+        <button id="shopSheetClose" class="shop-sheet-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="shop-sheet-layout">
+        <div class="shop-sheet-media">
+          <div id="shopSheetGallery" class="shop-sheet-gallery hidden">
+            <img id="shopSheetImage" class="shop-sheet-gallery-main" alt="" />
+            <div id="shopSheetThumbs" class="shop-sheet-thumbs" aria-label="Product photos"></div>
+          </div>
+          <p class="shop-note" id="shopSheetDescription"></p>
+        </div>
+        <div class="shop-sheet-purchase">
+          <div id="shopVariantsWrap" class="hidden">
+            <p class="shop-label">Size / option</p>
+            <div id="shopVariants" class="shop-chips"></div>
+          </div>
+          <p class="shop-label">Quantity</p>
+          <div class="shop-qty">
+            <button id="shopQtyMinus" type="button" aria-label="Decrease quantity">−</button>
+            <strong id="shopQtyValue">1</strong>
+            <button id="shopQtyPlus" type="button" aria-label="Increase quantity">+</button>
+          </div>
+          <p class="shop-label">Delivery</p>
+          <div id="shopFulfilment" class="shop-chips"></div>
+          <p id="shopCollectNote" class="shop-note hidden"></p>
+          <label class="field hidden" id="shopDestinationField">
+            <span id="shopDestinationLabel">PEP store + town (Paxi)</span>
+            <input id="shopDestinationInput" type="text" autocomplete="off" />
+          </label>
+          <p class="shop-label">Your details</p>
+          <label class="field" style="margin-top:0;">
+            <span>Full name (required)</span>
+            <input id="shopBuyerName" type="text" autocomplete="name" />
+          </label>
+          <label class="field">
+            <span>Phone number</span>
+            <input id="shopBuyerPhone" type="tel" autocomplete="tel" />
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input id="shopBuyerEmail" type="email" autocomplete="email" />
+          </label>
+          <ul class="fee-list" aria-label="Order total">
+            <li><span id="shopItemsLine">Items</span><strong id="shopItemsTotal">R 0.00</strong></li>
+            <li id="shopDeliveryRow" class="hidden"><span>Delivery (Paxi)</span><strong id="shopDeliveryFee">R 0.00</strong></li>
+            <li class="total"><span>Total</span><strong id="shopTotal">R 0.00</strong></li>
+          </ul>
+          <p class="fee-note" id="shopFeeNote"></p>
+          <button id="shopBuyBtn" class="btn" type="button">Continue to secure checkout</button>
+          <div class="success" id="shopSuccess"></div>
+          <div class="error" id="shopError"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="projectStickyCta" class="project-sticky-cta hidden" aria-live="polite">
@@ -1291,13 +1877,26 @@
 
   <script>
     (function () {
+      var directShopMode = new URLSearchParams(window.location.search).get("shop") === "1";
+      if (directShopMode) document.body.classList.add("direct-shop-mode");
       var amountInput = document.getElementById("amount");
       var methodSelect = document.getElementById("methodSelect");
       var fundSelect = document.getElementById("fundSelect");
       var payerNameInput = document.getElementById("payerName");
       var payerPhoneInput = document.getElementById("payerPhone");
       var payerEmailInput = document.getElementById("payerEmail");
+      var visitorDetails = document.getElementById("visitorDetails");
+      var memberCheckout = document.getElementById("memberCheckout");
+      var memberAvatar = document.getElementById("memberAvatar");
+      var memberCheckoutName = document.getElementById("memberCheckoutName");
+      var memberCheckoutMeta = document.getElementById("memberCheckoutMeta");
+      var savedCardField = document.getElementById("savedCardField");
+      var savedCardSelect = document.getElementById("savedCardSelect");
+      var saveCardField = document.getElementById("saveCardField");
+      var saveCardInput = document.getElementById("saveCardInput");
+      var savedCardNote = document.getElementById("savedCardNote");
       var anonymousInput = document.getElementById("anonymousInput");
+      var frequencyButtons = Array.prototype.slice.call(document.querySelectorAll(".frequency-tab"));
       var amountKeyButtons = Array.prototype.slice.call(document.querySelectorAll(".amount-key"));
       var amountDisplayNode = document.getElementById("amountDisplay");
       var amountHintNode = document.getElementById("amountHint");
@@ -1350,6 +1949,10 @@
       var pricingCfg = { fixed: 2.5, pct: 0.015, cashEnabled: false, cashRate: 0 };
       var MINIMUM_GIFT_AMOUNT = 5;
       var currentProject = null;
+      var memberHandoffToken = "";
+      var memberHandoffActive = false;
+      var memberHandoffContext = null;
+      var givingFrequency = "once";
 
       function showError(message) {
         showSuccess("");
@@ -1703,6 +2306,7 @@
             search.set(key, String(value).trim());
           }
         });
+        if (memberHandoffToken) search.set("s", memberHandoffToken);
         var query = search.toString();
         return query ? target + "?" + query : target;
       }
@@ -1786,6 +2390,138 @@
         return json || {};
       }
 
+      async function loadHandoffContext(token, joinCode) {
+        var response = await fetch(
+          toApiUrl(
+            "/api/public/give/handoff-context?token=" +
+            encodeURIComponent(token) +
+            "&joinCode=" +
+            encodeURIComponent(joinCode)
+          )
+        );
+        var raw = await response.text();
+        var json = parseJsonSafe(raw);
+        if (!response.ok) throw new Error((json && json.error) || "Member handoff unavailable");
+        return json || {};
+      }
+
+      function applyMemberHandoff(token, payload) {
+        var prefill = payload && payload.prefill ? payload.prefill : {};
+        var name = String(prefill.name || "").trim();
+        var phone = String(prefill.phone || "").trim();
+        var email = String(prefill.email || "").trim();
+        if (!name && !phone && !email) return false;
+
+        memberHandoffToken = String(token || "").trim();
+        memberHandoffActive = !!memberHandoffToken;
+        memberHandoffContext = payload || null;
+        if (name) payerNameInput.value = name;
+        if (phone) payerPhoneInput.value = phone;
+        if (email) payerEmailInput.value = email;
+        payerNameInput.readOnly = !!name;
+        payerPhoneInput.readOnly = !!phone;
+        payerEmailInput.readOnly = !!email;
+        anonymousInput.checked = false;
+        anonymousInput.disabled = false;
+        visitorDetails.classList.add("hidden");
+        memberCheckout.classList.add("is-visible");
+        payerNameInput.required = false;
+        payerPhoneInput.required = false;
+        var initials = String(name || "CP")
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map(function (part) { return part.charAt(0).toUpperCase(); })
+          .join("");
+        memberAvatar.textContent = initials || "CP";
+        memberCheckoutName.textContent = "";
+        memberCheckoutMeta.textContent = "";
+
+        var savedMethods = Array.isArray(payload && payload.savedPaymentMethods) ? payload.savedPaymentMethods : [];
+        savedCardSelect.innerHTML = "";
+        savedMethods.forEach(function (method) {
+          var option = document.createElement("option");
+          var brandRaw = String(method.cardBrand || method.cardType || "Card").trim();
+          var brand = brandRaw ? brandRaw.charAt(0).toUpperCase() + brandRaw.slice(1) : "Card";
+          var last4 = String(method.cardLast4 || "").trim();
+          option.value = String(method.id || "");
+          option.textContent = brand + (last4 ? (" ending " + last4) : "");
+          savedCardSelect.appendChild(option);
+        });
+        if (savedMethods.length) {
+          var newCardOption = document.createElement("option");
+          newCardOption.value = "new";
+          newCardOption.textContent = "Use a new card";
+          savedCardSelect.appendChild(newCardOption);
+          savedCardField.classList.remove("hidden");
+          savedCardNote.textContent = "Choose a saved card or use a new card securely through Paystack.";
+        } else {
+          savedCardField.classList.add("hidden");
+        }
+        var capabilities = payload && payload.capabilities ? payload.capabilities : {};
+        saveCardField.classList.toggle("hidden", capabilities.saveCard === false);
+        saveCardInput.checked = false;
+        return memberHandoffActive;
+      }
+
+      function selectedSavedCardId() {
+        if (!memberHandoffActive || savedCardField.classList.contains("hidden")) return "";
+        var value = String(savedCardSelect.value || "").trim();
+        return value && value !== "new" ? value : "";
+      }
+
+      function selectedSavedCardLabel() {
+        if (!selectedSavedCardId()) return "";
+        var option = savedCardSelect.options[savedCardSelect.selectedIndex];
+        return String(option && option.textContent || "saved card").trim();
+      }
+
+      function applyGivingFrequency(frequency) {
+        var requested = String(frequency || "once").toLowerCase();
+        if (["once", "weekly", "monthly"].indexOf(requested) === -1) requested = "once";
+        if (
+          requested !== "once" &&
+          (!memberHandoffActive ||
+            !memberHandoffContext ||
+            !memberHandoffContext.capabilities ||
+            !memberHandoffContext.capabilities.recurring)
+        ) {
+          showError(
+            memberHandoffActive
+              ? "Recurring giving is not available for this receiving church yet."
+              : "Open this giving page from your signed-in Churpay app to set up recurring giving."
+          );
+          requested = "once";
+        }
+        givingFrequency = requested;
+        frequencyButtons.forEach(function (button) {
+          var active = String(button.dataset.frequency || "once") === givingFrequency;
+          button.classList.toggle("is-active", active);
+          button.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        if (givingFrequency !== "once") {
+          var recurringUsesSavedCard = !!selectedSavedCardId();
+          methodSelect.value = "card";
+          methodSelect.disabled = true;
+          anonymousInput.checked = false;
+          anonymousInput.disabled = true;
+          saveCardInput.checked = !recurringUsesSavedCard;
+          saveCardInput.disabled = true;
+          savedCardNote.textContent = recurringUsesSavedCard
+            ? "This saved card will be used for recurring gifts. You can cancel in the Churpay app."
+            : "This new card will be securely saved for recurring gifts. You can cancel in the Churpay app.";
+        } else {
+          methodSelect.disabled = false;
+          anonymousInput.disabled = false;
+          saveCardInput.disabled = false;
+          if (memberHandoffActive) {
+            savedCardNote.textContent = selectedSavedCardId()
+              ? "Your saved card will be charged securely by Paystack."
+              : "Saved cards stay securely tokenised by Paystack.";
+          }
+        }
+      }
+
       function methodOption(value) {
         return methodSelect.querySelector('option[value="' + value + '"]');
       }
@@ -1815,6 +2551,7 @@
           !!(byKey.payshap && byKey.payshap.available),
           byKey.payshap && byKey.payshap.available ? "PayShap" : "PayShap (coming soon)"
         );
+        methodSelect.value = "paystack";
       }
 
       function fillFunds(funds, selectedFundId) {
@@ -1823,7 +2560,7 @@
           var option = document.createElement("option");
           option.value = fund.id;
           option.dataset.code = fund.code || "";
-          option.textContent = fund.name + " (" + fund.code + ")";
+          option.textContent = fund.name;
           fundSelect.appendChild(option);
         });
         if (selectedFundId) fundSelect.value = selectedFundId;
@@ -1836,13 +2573,15 @@
 
       function updateAnonymousUi() {
         var anonymous = !!anonymousInput.checked;
-        payerNameInput.required = !anonymous;
-        payerPhoneInput.required = !anonymous;
-        payerNameInput.disabled = anonymous;
-        payerPhoneInput.disabled = anonymous;
+        payerNameInput.required = !anonymous && !memberHandoffActive;
+        payerPhoneInput.required = !anonymous && !memberHandoffActive;
+        payerNameInput.disabled = anonymous || memberHandoffActive;
+        payerPhoneInput.disabled = anonymous || memberHandoffActive;
+        payerEmailInput.disabled = anonymous || memberHandoffActive;
         if (anonymous) {
           payerNameInput.value = "";
           payerPhoneInput.value = "";
+          payerEmailInput.value = "";
         }
       }
 
@@ -1882,8 +2621,8 @@
           return;
         }
 
-        titleNode.textContent = "Give to " + context.church.name;
-        subtitleNode.textContent = "Secure giving for " + context.church.name + " (" + context.church.joinCode + ")";
+        titleNode.textContent = "Give";
+        subtitleNode.textContent = context.church.name;
         churchMetaNode.textContent = "Church: " + context.church.name + " • Join code: " + context.church.joinCode;
         fundMetaNode.textContent = "Selected fund: " + context.fund.name + " (" + context.fund.code + ")";
         renderProject(context.project, context.church);
@@ -1916,13 +2655,29 @@
         } else {
           amountInput.value = "";
         }
-        anonymousInput.checked = new URLSearchParams(window.location.search).get("anonymous") === "1";
+        var requestedAnonymous = pageSearch.get("anonymous") === "1";
+        anonymousInput.checked = requestedAnonymous;
+        var requestedHandoffToken = requestedAnonymous ? "" : String(pageSearch.get("s") || "").trim();
+        if (requestedHandoffToken) {
+          try {
+            applyMemberHandoff(requestedHandoffToken, await loadHandoffContext(requestedHandoffToken, context.church.joinCode));
+          } catch (err) {
+            showError(err && err.message ? err.message : "Your secure giving session expired. Return to the Churpay app and try again.");
+            setStatus("");
+            payBtn.disabled = true;
+            return;
+          }
+        }
         updateAnonymousUi();
         updateBreakdown();
         setStatus("");
 
         function updateMethodUi() {
           var method = String(methodSelect.value || "paystack");
+          if (givingFrequency !== "once") {
+            method = "card";
+            methodSelect.value = "card";
+          }
           if (method === "cash") {
             anonymousInput.checked = false;
             anonymousInput.disabled = true;
@@ -1930,15 +2685,38 @@
             payBtn.textContent = "Record cash gift";
             setStatus("Cash record only. No card will be charged.");
           } else {
-            anonymousInput.disabled = false;
+            anonymousInput.disabled = givingFrequency !== "once";
             updateAnonymousUi();
-            payBtn.textContent = method === "eft" ? "Continue with Instant EFT" : "Continue to secure checkout";
+            payBtn.textContent = givingFrequency === "once"
+              ? (selectedSavedCardId() ? ("Pay with " + selectedSavedCardLabel()) : "Continue")
+              : ("Set up " + givingFrequency + " giving");
           }
           updateBreakdown();
         }
 
         methodSelect.addEventListener("change", updateMethodUi);
         anonymousInput.addEventListener("change", updateAnonymousUi);
+        savedCardSelect.addEventListener("change", function () {
+          if (givingFrequency !== "once") {
+            applyGivingFrequency(givingFrequency);
+            return;
+          }
+          var usingSavedCard = !!selectedSavedCardId();
+          saveCardInput.checked = givingFrequency !== "once" || !usingSavedCard;
+          saveCardInput.disabled = usingSavedCard || givingFrequency !== "once";
+          savedCardNote.textContent = usingSavedCard
+            ? "Your saved card will be charged securely by Paystack."
+            : "This new card can be saved securely for next time.";
+          updateMethodUi();
+        });
+        frequencyButtons.forEach(function (button) {
+          button.addEventListener("click", function () {
+            showError("");
+            applyGivingFrequency(button.dataset.frequency || "once");
+            updateAnonymousUi();
+            updateMethodUi();
+          });
+        });
 
         openAppBtn.addEventListener("click", function () {
           attemptDeepLink(joinCode, selectedFundCode(), amountInput.value);
@@ -1972,14 +2750,7 @@
           return;
         }
 
-        if (isMobile()) {
-          if (isIosDevice()) {
-            openAppBtn.style.display = "none";
-            setStatus("Continue with secure web checkout.");
-          } else {
-            setStatus("Prefer the app? Tap 'Open in Churpay App' or continue with web checkout.");
-          }
-        }
+        if (isMobile()) setStatus("");
 
         form.addEventListener("submit", async function (event) {
           event.preventDefault();
@@ -1993,19 +2764,29 @@
             return;
           }
           var anonymous = !!anonymousInput.checked;
-          if (!anonymous && (!payerNameInput.value.trim() || !payerPhoneInput.value.trim())) {
+          if (!anonymous && !memberHandoffActive && (!payerNameInput.value.trim() || !payerPhoneInput.value.trim())) {
             showError("Full name and phone number are required.");
             return;
           }
 
+          var savedPaymentMethodId = selectedSavedCardId();
+          var useSavedCard = !!savedPaymentMethodId;
+          var savedPaymentMethodLabel = selectedSavedCardLabel();
           payBtn.disabled = true;
-          payBtn.textContent = "Preparing checkout...";
+          payBtn.textContent = useSavedCard ? ("Paying with " + savedPaymentMethodLabel + "...") : "Preparing checkout...";
           var method = String(methodSelect.value || "paystack");
-          setStatus(method === "cash" ? "Recording cash gift..." : (method === "eft" ? "Preparing Instant EFT checkout..." : "Preparing secure checkout..."));
+          setStatus(
+            givingFrequency !== "once"
+              ? ("Preparing " + givingFrequency + " giving...")
+              : (useSavedCard ? "Charging saved card securely..." : (method === "cash" ? "Recording cash gift..." : (method === "eft" ? "Preparing Instant EFT checkout..." : "Preparing secure checkout...")))
+          );
 
           try {
-            var endpoint = method === "cash" ? "/api/public/give/cash-givings" : "/api/public/give/payment-intents";
+            var endpoint = givingFrequency !== "once"
+              ? "/api/public/give/recurring-givings"
+              : (method === "cash" ? "/api/public/give/cash-givings" : "/api/public/give/payment-intents");
             var paymentMethod = method === "cash" || method === "paystack" ? "" : method;
+            var saveCard = memberHandoffActive && !useSavedCard && !!saveCardInput.checked;
             var response = await fetch(toApiUrl(endpoint), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -2016,8 +2797,13 @@
                 projectId: currentProject && currentProject.id ? currentProject.id : undefined,
                 projectSlug: currentProject && currentProject.slug ? currentProject.slug : undefined,
                 amount: amount,
+                frequency: givingFrequency !== "once" ? givingFrequency : undefined,
                 anonymous: anonymous,
+                handoffToken: !anonymous && memberHandoffActive ? memberHandoffToken : undefined,
                 paymentMethod: paymentMethod || undefined,
+                useSavedCard: useSavedCard,
+                savedPaymentMethodId: savedPaymentMethodId || undefined,
+                saveCard: saveCard,
                 payerName: anonymous ? "" : payerNameInput.value.trim(),
                 payerPhone: anonymous ? "" : payerPhoneInput.value.trim(),
                 payerEmail: payerEmailInput.value.trim(),
@@ -2028,7 +2814,7 @@
             var json = parseJsonSafe(raw);
             if (!response.ok) throw new Error((json && json.error) || "Could not start payment");
 
-            if (method === "cash") {
+            if (givingFrequency === "once" && method === "cash") {
               var reference = json && json.data && json.data.reference;
               showSuccess(
                 reference
@@ -2042,18 +2828,449 @@
             }
 
             var checkoutUrl = json && json.data && json.data.checkoutUrl;
+            var completed = !!(json && json.data && json.data.completed);
+            if (!checkoutUrl && completed) {
+              showSuccess(
+                givingFrequency === "once"
+                  ? "Gift completed successfully."
+                  : ("Your " + givingFrequency + " giving is now active.")
+              );
+              setStatus("");
+              payBtn.disabled = false;
+              updateMethodUi();
+              return;
+            }
             if (!checkoutUrl) throw new Error("Checkout URL missing");
             window.location.assign(checkoutUrl);
           } catch (err) {
             showError(err && err.message ? err.message : "Payment failed");
             setStatus("");
             payBtn.disabled = false;
-            payBtn.textContent = String(methodSelect.value || "paystack") === "cash" ? "Record cash gift" : "Continue to secure checkout";
+            updateMethodUi();
           }
         });
 
+        applyGivingFrequency("once");
         updateMethodUi();
+
+        try {
+          await initShop(joinCode);
+        } catch (err) {
+          console.warn("[give] shop unavailable", err && err.message ? err.message : err);
+        }
       }
+
+      var shopSection = document.getElementById("shopSection");
+      var shopSubtitle = document.getElementById("shopSubtitle");
+      var shopGrid = document.getElementById("shopGrid");
+      var shopSheetBackdrop = document.getElementById("shopSheetBackdrop");
+      var shopSheetName = document.getElementById("shopSheetName");
+      var shopSheetProject = document.getElementById("shopSheetProject");
+      var shopSheetDescription = document.getElementById("shopSheetDescription");
+      var shopSheetGallery = document.getElementById("shopSheetGallery");
+      var shopSheetImage = document.getElementById("shopSheetImage");
+      var shopSheetThumbs = document.getElementById("shopSheetThumbs");
+      var shopSheetClose = document.getElementById("shopSheetClose");
+      var shopVariantsWrap = document.getElementById("shopVariantsWrap");
+      var shopVariants = document.getElementById("shopVariants");
+      var shopQtyMinus = document.getElementById("shopQtyMinus");
+      var shopQtyPlus = document.getElementById("shopQtyPlus");
+      var shopQtyValue = document.getElementById("shopQtyValue");
+      var shopFulfilment = document.getElementById("shopFulfilment");
+      var shopCollectNote = document.getElementById("shopCollectNote");
+      var shopDestinationField = document.getElementById("shopDestinationField");
+      var shopDestinationLabel = document.getElementById("shopDestinationLabel");
+      var shopDestinationInput = document.getElementById("shopDestinationInput");
+      var shopBuyerName = document.getElementById("shopBuyerName");
+      var shopBuyerPhone = document.getElementById("shopBuyerPhone");
+      var shopBuyerEmail = document.getElementById("shopBuyerEmail");
+      var shopItemsLine = document.getElementById("shopItemsLine");
+      var shopItemsTotal = document.getElementById("shopItemsTotal");
+      var shopDeliveryRow = document.getElementById("shopDeliveryRow");
+      var shopDeliveryFee = document.getElementById("shopDeliveryFee");
+      var shopTotal = document.getElementById("shopTotal");
+      var shopFeeNote = document.getElementById("shopFeeNote");
+      var shopBuyBtn = document.getElementById("shopBuyBtn");
+      var shopSuccess = document.getElementById("shopSuccess");
+      var shopError = document.getElementById("shopError");
+      var shopJoinCode = "";
+      var shopChurchName = "";
+      var shopState = { item: null, variantKey: "", quantity: 1, delivery: "COLLECT", busy: false };
+      var SHOP_DELIVERY_LABELS = { COLLECT: "Collect at church", PAXI: "Paxi (PEP store)", COURIER: "Courier" };
+
+      function shopShowError(message) {
+        shopError.style.display = message ? "block" : "none";
+        shopError.textContent = message || "";
+      }
+
+      function shopShowSuccess(message) {
+        shopSuccess.style.display = message ? "block" : "none";
+        shopSuccess.textContent = message || "";
+      }
+
+      async function initShop(joinCode) {
+        shopJoinCode = joinCode;
+        var url = toApiUrl("/api/public/give/shop-context?joinCode=" + encodeURIComponent(joinCode));
+        var response = await fetch(url);
+        var json = parseJsonSafe(await response.text());
+        if (!response.ok) throw new Error((json && json.error) || "Shop unavailable");
+        shopChurchName = String(json && json.church && json.church.name || "").trim();
+        if (json && json.pricing) {
+          var shopFixed = Number(json.pricing.fixed);
+          var shopPct = Number(json.pricing.pct);
+          if (Number.isFinite(shopFixed)) pricingCfg.fixed = shopFixed;
+          if (Number.isFinite(shopPct)) pricingCfg.pct = shopPct;
+        }
+        var items = json && Array.isArray(json.items) ? json.items : [];
+        if (!items.length) {
+          if (directShopMode) throw new Error("This shop item is no longer available");
+          return;
+        }
+
+        shopSubtitle.textContent = "Products sold directly by " + (shopChurchName || "this church") + ".";
+        shopGrid.innerHTML = "";
+        items.forEach(function (item) {
+          shopGrid.appendChild(buildShopItemCard(item));
+        });
+        shopSection.classList.remove("hidden");
+
+        var requestedItem = new URLSearchParams(window.location.search).get("item");
+        if (requestedItem) {
+          var previewItem = items.find(function (item) {
+            return String(item && item.id || "") === String(requestedItem);
+          });
+          if (previewItem) openShopSheet(previewItem);
+          else if (directShopMode) throw new Error("This shop item is no longer available");
+        }
+      }
+
+      function buildShopItemCard(item) {
+        var card = document.createElement("article");
+        card.className = "shop-item";
+
+        var photo = document.createElement("div");
+        photo.className = "shop-item-photo";
+        var photos = shopItemPhotos(item);
+        var photoUrl = photos[0] || "";
+        if (photoUrl) {
+          var img = document.createElement("img");
+          img.src = photoUrl;
+          img.alt = item.name || "Shop item";
+          img.loading = "lazy";
+          photo.appendChild(img);
+          if (photos.length > 1) {
+            var photoTotal = document.createElement("span");
+            photoTotal.className = "shop-photo-total";
+            photoTotal.textContent = photos.length + " photos";
+            photo.appendChild(photoTotal);
+          }
+        } else {
+          photo.textContent = String(item.name || "?").trim().charAt(0).toUpperCase();
+        }
+        card.appendChild(photo);
+
+        var name = document.createElement("h3");
+        name.textContent = item.name || "Item";
+        card.appendChild(name);
+
+        var variants = shopItemVariants(item);
+        if (variants.length) {
+          var options = document.createElement("p");
+          options.className = "shop-item-options";
+          options.textContent = "Sizes: " + variants.map(shopVariantStockLabel).join(" · ");
+          card.appendChild(options);
+        }
+
+        if (item.impactNote) {
+          var impact = document.createElement("p");
+          impact.className = "shop-item-impact";
+          impact.textContent = item.impactNote;
+          card.appendChild(impact);
+        }
+
+        var priceRow = document.createElement("div");
+        priceRow.className = "shop-item-price";
+        var price = document.createElement("strong");
+        price.textContent = money(shopCustomerPricing(item.price).total);
+        priceRow.appendChild(price);
+        if (Number(item.soldCount) > 0) {
+          var sold = document.createElement("span");
+          sold.className = "shop-item-sold";
+          sold.textContent = Number(item.soldCount) + " sold";
+          priceRow.appendChild(sold);
+        }
+        card.appendChild(priceRow);
+
+        var buyBtn = document.createElement("button");
+        buyBtn.className = "btn";
+        buyBtn.type = "button";
+        buyBtn.textContent = "Buy & support";
+        buyBtn.addEventListener("click", function () {
+          openShopSheet(item);
+        });
+        card.appendChild(buyBtn);
+        return card;
+      }
+
+      function shopItemVariants(item) {
+        return item && Array.isArray(item.variants) ? item.variants : [];
+      }
+
+      function shopVariantStockLabel(variant) {
+        var label = String(variant && (variant.label || variant.key) || "Option");
+        if (variant && variant.stock !== null && typeof variant.stock !== "undefined") {
+          var stock = Math.max(0, Number(variant.stock) || 0);
+          return stock > 0 ? label + " (" + stock + " left)" : label + " (sold out)";
+        }
+        return label;
+      }
+
+      function shopItemPhotos(item) {
+        var urls = item && Array.isArray(item.photoUrls) ? item.photoUrls : [];
+        var legacyCover = item && item.photoUrl ? item.photoUrl : "";
+        var seen = {};
+        return urls.concat([legacyCover]).map(resolveAssetUrl).filter(function (url) {
+          if (!url || seen[url]) return false;
+          seen[url] = true;
+          return true;
+        }).slice(0, 3);
+      }
+
+      function renderShopSheetGallery(item) {
+        var photos = shopItemPhotos(item);
+        shopSheetGallery.classList.toggle("hidden", !photos.length);
+        shopSheetThumbs.innerHTML = "";
+        if (!photos.length) {
+          shopSheetImage.removeAttribute("src");
+          shopSheetImage.alt = "";
+          return;
+        }
+        function selectPhoto(index) {
+          shopSheetImage.src = photos[index];
+          shopSheetImage.alt = (item.name || "Product") + " photo " + (index + 1);
+          Array.prototype.forEach.call(shopSheetThumbs.children, function (node, photoIndex) {
+            node.classList.toggle("is-active", photoIndex === index);
+          });
+        }
+        photos.forEach(function (url, index) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "shop-sheet-thumb" + (index === 0 ? " is-active" : "");
+          button.setAttribute("aria-label", "Show product photo " + (index + 1));
+          var image = document.createElement("img");
+          image.src = url;
+          image.alt = "";
+          button.appendChild(image);
+          button.addEventListener("click", function () { selectPhoto(index); });
+          shopSheetThumbs.appendChild(button);
+        });
+        shopSheetThumbs.classList.toggle("hidden", photos.length < 2);
+        selectPhoto(0);
+      }
+
+      function shopItemFulfilment(item) {
+        var options = item && Array.isArray(item.fulfilment) ? item.fulfilment : [];
+        var known = options.filter(function (option) {
+          return !!SHOP_DELIVERY_LABELS[String(option || "").toUpperCase()];
+        }).map(function (option) {
+          return String(option).toUpperCase();
+        });
+        return known.length ? known : ["COLLECT"];
+      }
+
+      function openShopSheet(item) {
+        shopState.item = item;
+        shopState.variantKey = "";
+        shopState.quantity = 1;
+        shopState.delivery = shopItemFulfilment(item)[0];
+        shopShowError("");
+        shopShowSuccess("");
+        shopBuyBtn.disabled = false;
+        shopBuyBtn.textContent = "Continue to secure checkout";
+
+        shopSheetName.textContent = item.name || "Item";
+        shopSheetProject.textContent = (shopChurchName || "Church") + " fundraising shop";
+        shopSheetDescription.textContent = item.description || "";
+        renderShopSheetGallery(item);
+
+        var variants = shopItemVariants(item);
+        shopVariants.innerHTML = "";
+        if (variants.length) {
+          variants.forEach(function (variant) {
+            var chip = document.createElement("button");
+            chip.className = "shop-chip";
+            chip.type = "button";
+            chip.textContent = shopVariantStockLabel(variant);
+            var soldOut = variant.stock !== null && typeof variant.stock !== "undefined" && Number(variant.stock) <= 0;
+            chip.disabled = soldOut;
+            chip.addEventListener("click", function () {
+              shopState.variantKey = String(variant.key || "");
+              Array.prototype.forEach.call(shopVariants.querySelectorAll(".shop-chip"), function (node) {
+                node.classList.toggle("is-active", node === chip);
+              });
+            });
+            shopVariants.appendChild(chip);
+          });
+          shopVariantsWrap.classList.remove("hidden");
+        } else {
+          shopVariantsWrap.classList.add("hidden");
+        }
+
+        shopFulfilment.innerHTML = "";
+        shopItemFulfilment(item).forEach(function (option) {
+          var chip = document.createElement("button");
+          chip.className = "shop-chip" + (option === shopState.delivery ? " is-active" : "");
+          chip.type = "button";
+          chip.textContent = SHOP_DELIVERY_LABELS[option];
+          chip.addEventListener("click", function () {
+            shopState.delivery = option;
+            Array.prototype.forEach.call(shopFulfilment.querySelectorAll(".shop-chip"), function (node) {
+              node.classList.toggle("is-active", node === chip);
+            });
+            updateShopSheet();
+          });
+          shopFulfilment.appendChild(chip);
+        });
+
+        if (!shopBuyerName.value && payerNameInput.value) shopBuyerName.value = payerNameInput.value;
+        if (!shopBuyerPhone.value && payerPhoneInput.value) shopBuyerPhone.value = payerPhoneInput.value;
+        if (!shopBuyerEmail.value && payerEmailInput.value) shopBuyerEmail.value = payerEmailInput.value;
+        shopBuyerName.readOnly = memberHandoffActive && !!shopBuyerName.value;
+        shopBuyerPhone.readOnly = memberHandoffActive && !!shopBuyerPhone.value;
+        shopBuyerEmail.readOnly = memberHandoffActive && !!shopBuyerEmail.value;
+
+        shopDestinationInput.value = "";
+        updateShopSheet();
+        shopSheetBackdrop.classList.add("is-open");
+      }
+
+      function closeShopSheet() {
+        if (directShopMode) {
+          window.location.assign("https://churpay.com/shop");
+          return;
+        }
+        shopSheetBackdrop.classList.remove("is-open");
+      }
+
+      function updateShopSheet() {
+        var item = shopState.item;
+        if (!item) return;
+        shopQtyValue.textContent = String(shopState.quantity);
+
+        var isPaxi = shopState.delivery === "PAXI";
+        var isCourier = shopState.delivery === "COURIER";
+        shopCollectNote.classList.toggle("hidden", shopState.delivery !== "COLLECT" || !item.collectNote);
+        shopCollectNote.textContent = item.collectNote || "";
+        shopDestinationField.classList.toggle("hidden", !isPaxi && !isCourier);
+        shopDestinationLabel.textContent = isPaxi
+          ? "PEP store + town (Paxi) — take your ID; parcels are kept 8 days"
+          : "Delivery address";
+
+        var itemsBase = Math.round(Number(item.price || 0) * shopState.quantity * 100) / 100;
+        var itemPricing = shopCustomerPricing(itemsBase);
+        var deliveryBase = isPaxi ? Number(item.paxiFee || 0) : 0;
+        var deliveryFinal = Math.round(deliveryBase * (1 + pricingCfg.pct) * 100) / 100;
+        var total = Math.round((itemPricing.total + deliveryFinal) * 100) / 100;
+        shopItemsLine.textContent = shopState.quantity + " × " + (item.name || "Item");
+        shopItemsTotal.textContent = money(itemPricing.total);
+        shopDeliveryRow.classList.toggle("hidden", !isPaxi);
+        shopDeliveryFee.textContent = money(deliveryFinal);
+        shopTotal.textContent = money(total);
+        shopFeeNote.textContent = "Final price. Churpay fees are included and no Churpay fee is added at checkout.";
+      }
+
+      function shopCustomerPricing(amount) {
+        var base = Number(amount || 0);
+        if (!Number.isFinite(base) || base < 0) base = 0;
+        var fee = pricingCfg.fixed + base * pricingCfg.pct;
+        return {
+          base: Math.round(base * 100) / 100,
+          fee: Math.round(fee * 100) / 100,
+          total: Math.round((base + fee) * 100) / 100,
+        };
+      }
+
+      async function submitShopOrder() {
+        var item = shopState.item;
+        if (!item || shopState.busy) return;
+        shopShowError("");
+        shopShowSuccess("");
+
+        if (shopItemVariants(item).length && !shopState.variantKey) {
+          shopShowError("Pick a size/option first.");
+          return;
+        }
+        var buyerName = shopBuyerName.value.trim();
+        var buyerPhone = shopBuyerPhone.value.trim();
+        var buyerEmail = shopBuyerEmail.value.trim();
+        if (!buyerName || (!buyerPhone && !buyerEmail)) {
+          shopShowError("Enter your full name and a phone number or email.");
+          return;
+        }
+        var deliveryDestination = shopDestinationInput.value.trim();
+        if (shopState.delivery !== "COLLECT" && !deliveryDestination) {
+          shopShowError(shopState.delivery === "PAXI" ? "Enter your PEP store and town." : "Enter your delivery address.");
+          return;
+        }
+
+        shopState.busy = true;
+        shopBuyBtn.disabled = true;
+        shopBuyBtn.textContent = "Preparing checkout...";
+        try {
+          var response = await fetch(toApiUrl("/api/public/give/shop-orders"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              joinCode: shopJoinCode,
+              itemId: item.id,
+              variantKey: shopState.variantKey || undefined,
+              quantity: shopState.quantity,
+              deliveryMethod: shopState.delivery,
+              deliveryDestination: deliveryDestination || undefined,
+              buyerName: buyerName,
+              buyerPhone: buyerPhone,
+              buyerEmail: buyerEmail || undefined,
+              handoffToken: memberHandoffActive ? memberHandoffToken : undefined,
+            }),
+          });
+          var json = parseJsonSafe(await response.text());
+          if (!response.ok) throw new Error((json && json.error) || "Could not start checkout");
+
+          var checkoutUrl = json && json.checkoutUrl;
+          var orderRef = (json && json.orderRef) || "";
+          if (checkoutUrl) {
+            shopShowSuccess("Order " + orderRef + " created. Taking you to secure checkout...");
+            window.setTimeout(function () {
+              window.location.assign(checkoutUrl);
+            }, 900);
+            return;
+          }
+          var trackingUrl = (json && json.trackingUrl) || "";
+          shopShowSuccess("Order " + orderRef + " created. Track it at " + (trackingUrl || "your order link") + ".");
+          shopBuyBtn.disabled = false;
+          shopBuyBtn.textContent = "Continue to secure checkout";
+          shopState.busy = false;
+        } catch (err) {
+          shopShowError(err && err.message ? err.message : "Could not start checkout");
+          shopBuyBtn.disabled = false;
+          shopBuyBtn.textContent = "Continue to secure checkout";
+          shopState.busy = false;
+        }
+      }
+
+      shopQtyMinus.addEventListener("click", function () {
+        shopState.quantity = Math.max(1, shopState.quantity - 1);
+        updateShopSheet();
+      });
+      shopQtyPlus.addEventListener("click", function () {
+        shopState.quantity = Math.min(20, shopState.quantity + 1);
+        updateShopSheet();
+      });
+      shopSheetClose.addEventListener("click", closeShopSheet);
+      shopSheetBackdrop.addEventListener("click", function (event) {
+        if (event.target === shopSheetBackdrop && !shopState.busy) closeShopSheet();
+      });
+      shopBuyBtn.addEventListener("click", submitShopOrder);
 
       amountKeyButtons.forEach(function (button) {
         button.addEventListener("click", function () {
@@ -2075,10 +3292,16 @@
           openJoinCodeRoute();
         }
       });
-      init().catch(function (err) {
-        showError(err && err.message ? err.message : "Failed to load page");
-        setStatus("");
-      });
+      if (directShopMode) {
+        initShop(getJoinCodeFromPath()).catch(function () {
+          window.location.replace("https://churpay.com/shop");
+        });
+      } else {
+        init().catch(function (err) {
+          showError(err && err.message ? err.message : "Failed to load page");
+          setStatus("");
+        });
+      }
     })();
   </script>
 </body>

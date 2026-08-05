@@ -1,6 +1,7 @@
 import { db } from "./db.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
+import { normalizeSubscriptionAuditActorId } from "./subscription-audit-policy.js";
 
 export const CHURCH_SUBSCRIPTION_STATUSES = new Set(["TRIALING", "ACTIVE", "PAST_DUE", "GRACE", "SUSPENDED", "CANCELED"]);
 export const CHURCH_SUBSCRIPTION_ACCESS_LEVELS = new Set(["FULL", "LIMITED", "LOCKED"]);
@@ -824,7 +825,7 @@ async function writeSubscriptionAuditLog(
       [
         churchId,
         String(actorType || "SYSTEM").trim().toUpperCase(),
-        actorId || null,
+        normalizeSubscriptionAuditActorId(actorId),
         String(action || "UPDATED").trim().toUpperCase(),
         eventKey || null,
         JSON.stringify(before || {}),

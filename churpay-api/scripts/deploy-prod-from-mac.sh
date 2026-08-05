@@ -81,7 +81,7 @@ if [[ ! -d "${LOCAL_API_DIR}/migrations" ]]; then
   exit 1
 fi
 
-if ! find "${LOCAL_API_DIR}/migrations" -maxdepth 1 -type f -name '*.sql' | grep -q .; then
+if [[ -z "$(find "${LOCAL_API_DIR}/migrations" -maxdepth 1 -type f -name '*.sql' -print -quit)" ]]; then
   echo "[mac-deploy] no migration SQL files found under ${LOCAL_API_DIR}/migrations" >&2
   exit 1
 fi
