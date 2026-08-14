@@ -529,11 +529,20 @@ const checks = [
       assertString(json.month, "admin budgets missing month");
       assertArray(json.budgets, "admin budgets missing budgets array");
       assertObject(json.summary, "admin budgets missing summary object");
-      for (const key of ["totalBudget", "totalActual", "remaining", "budgetLineCount", "draftCount", "approvedCount"]) {
+      for (const key of ["totalBudget", "totalActual", "remaining", "budgetLineCount", "draftCount", "approvedCount", "expectedIncome", "capitalBudget", "reserveContribution", "plannedOutflows", "expectedSurplus", "actualIncome", "actualNet"]) {
         assertNumberLike(json.summary[key], `admin budgets summary.${key} was not numeric`);
       }
       if (typeof json.summary.overBudget !== "boolean") throw new Error("admin budgets summary.overBudget was not boolean");
       assertString(json.summary.approvalStatus, "admin budgets summary.approvalStatus was missing");
+      assertObject(json.church, "admin budgets church identity was missing");
+      assertString(json.church.name, "admin budgets church name was missing");
+      if (json.document) {
+        assertObject(json.document, "admin budgets document was not an object");
+        assertString(json.document.status, "admin budgets document status was missing");
+        for (const key of ["expectedIncome", "capitalBudget", "reserveContribution", "openingBalance", "minimumReserve"]) {
+          assertNumberLike(json.document[key], `admin budgets document.${key} was not numeric`);
+        }
+      }
       json.budgets.slice(0, 3).forEach((row, index) => assertBudget(row, `admin budgets[${index}]`));
       budgets = json.budgets;
     },
@@ -560,6 +569,18 @@ const checks = [
     optionalAdvanced: true,
     assert(json) {
       assertString(json.error, "invalid budget approval month response missing error");
+    },
+  },
+  {
+    name: "budget document save rejects invalid month",
+    path: "/api/admin/budgets/document",
+    token: ADMIN_TOKEN,
+    method: "PUT",
+    expectedStatus: 400,
+    body: { month: "2026" },
+    optionalAdvanced: true,
+    assert(json) {
+      assertString(json.error, "invalid budget document month response missing error");
     },
   },
   {

@@ -7,6 +7,7 @@ const classicHtml = await readFile(new URL("../public/admin/index.html", import.
 const classicApp = await readFile(new URL("../public/admin/app.js", import.meta.url), "utf8");
 const betaHtml = await readFile(new URL("../public/admin/beta.html", import.meta.url), "utf8");
 const migration = await readFile(new URL("../migrations/20260814_0900__budget_drafts_and_approval.sql", import.meta.url), "utf8");
+const documentMigration = await readFile(new URL("../migrations/20260814_1000__church_budget_documents.sql", import.meta.url), "utf8");
 
 test("monthly budget preparation carries forward approved lines and suggests missing categories", () => {
   assert.match(routes, /"\/admin\/budgets\/prepare"/);
@@ -32,4 +33,16 @@ test("Classic and Beta budget portals prepare, approve, and print monthly budget
   assert.match(betaHtml, /\/api\/admin\/budgets\/prepare/);
   assert.match(betaHtml, /function printBetaBudget\(\)/);
   assert.match(betaHtml, /\/api\/admin\/budgets\/approve/);
+});
+
+test("board budget document includes income, reserves, assumptions, identity, and approval governance", () => {
+  assert.match(documentMigration, /expected_income/);
+  assert.match(documentMigration, /minimum_reserve/);
+  assert.match(documentMigration, /resolution_reference/);
+  assert.match(routes, /"\/admin\/budgets\/document"/);
+  assert.match(routes, /expectedSurplus/);
+  assert.match(classicHtml, /Board budget details/);
+  assert.match(classicApp, /Income and allocation plan/);
+  assert.match(classicApp, /Governing-body approval/);
+  assert.match(betaHtml, /Assumptions and material commitments/);
 });

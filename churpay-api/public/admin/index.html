@@ -2243,6 +2243,27 @@
               </div>
             </div>
 
+            <section class="budget-form-card budget-document-card">
+              <div class="home-table-head">
+                <div>
+                  <h3>Board budget details</h3>
+                  <p class="meta-line">Complete the income, reserves, governance, and assumptions shown on the printed document.</p>
+                </div>
+              </div>
+              <form id="budgetDocumentForm" class="budget-document-form-grid">
+                <label class="field"><span>Expected income</span><input id="budgetExpectedIncomeInput" type="number" min="0" step="0.01" required /></label>
+                <label class="field"><span>Capital and projects</span><input id="budgetCapitalInput" type="number" min="0" step="0.01" required /></label>
+                <label class="field"><span>Reserve contribution</span><input id="budgetReserveContributionInput" type="number" min="0" step="0.01" required /></label>
+                <label class="field"><span>Opening bank balance</span><input id="budgetOpeningBalanceInput" type="number" step="0.01" required /></label>
+                <label class="field"><span>Minimum reserve</span><input id="budgetMinimumReserveInput" type="number" min="0" step="0.01" required /></label>
+                <label class="field"><span>NPO / NPC registration number</span><input id="budgetRegistrationInput" type="text" placeholder="Optional legal registration number" /></label>
+                <label class="field"><span>Board resolution reference</span><input id="budgetResolutionInput" type="text" placeholder="e.g. FIN-2026-08" /></label>
+                <label class="field"><span>Approval meeting date</span><input id="budgetMeetingDateInput" type="date" /></label>
+                <label class="field field-wide budget-document-assumptions"><span>Assumptions and notes</span><textarea id="budgetAssumptionsInput" rows="4" placeholder="Income basis, known increases, restricted funds, contingency and material commitments"></textarea></label>
+                <button id="saveBudgetDocumentBtn" class="btn primary" type="submit">Save board details</button>
+              </form>
+            </section>
+
             <div class="budget-workspace-grid">
               <section class="budget-form-card">
                 <h3>Set category budget</h3>
@@ -2278,7 +2299,11 @@
 
             <div class="admin-churpay-stat-grid finance-stat-grid budget-stat-grid">
               <article class="stat-card">
-                <p>Budgeted</p>
+                <p>Expected income</p>
+                <h3 id="budgetExpectedIncomeAmount">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>Operating budget</p>
                 <h3 id="budgetTotalAmount">R 0.00</h3>
               </article>
               <article class="stat-card">
@@ -2288,6 +2313,14 @@
               <article class="stat-card">
                 <p>Remaining</p>
                 <h3 id="budgetRemainingAmount">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>Planned outflows</p>
+                <h3 id="budgetPlannedOutflowsAmount">R 0.00</h3>
+              </article>
+              <article class="stat-card">
+                <p>Expected surplus</p>
+                <h3 id="budgetExpectedSurplusAmount">R 0.00</h3>
               </article>
             </div>
 
@@ -5205,6 +5238,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260706forms1"></script>
-  <script src="/admin/app.js?v=20260814budgetautomation1"></script>
+  <script src="/admin/app.js?v=20260814boardbudget1"></script>
 </body>
 </html>

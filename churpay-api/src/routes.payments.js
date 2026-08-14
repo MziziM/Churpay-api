@@ -49519,19 +49519,105 @@ router.get(
       const totalActual = budgetRows.reduce((sum, row) => sum + Number(row.actualAmount || 0), 0);
       const savedBudgetRows = budgetRows.filter((row) => row.id);
       const draftCount = savedBudgetRows.filter((row) => row.status === "DRAFT").length;
+      const [documentRow, actualIncomeRow, churchRow] = await Promise.all([
+        db.oneOrNone(
+          `
+          select
+            d.id,
+            to_char(d.period_month, 'YYYY-MM') as month,
+            d.expected_income as "expectedIncome",
+            d.capital_budget as "capitalBudget",
+            d.reserve_contribution as "reserveContribution",
+            d.opening_balance as "openingBalance",
+            d.minimum_reserve as "minimumReserve",
+            d.registration_number as "registrationNumber",
+            d.assumptions,
+            d.resolution_reference as "resolutionReference",
+            d.approval_meeting_date as "approvalMeetingDate",
+            d.status,
+            d.prepared_by as "preparedBy",
+            coalesce(preparer.full_name, preparer.email, preparer.phone) as "preparedByName",
+            d.approved_by as "approvedBy",
+            coalesce(approver.full_name, approver.email, approver.phone) as "approvedByName",
+            d.approved_at as "approvedAt",
+            d.created_at as "createdAt",
+            d.updated_at as "updatedAt"
+          from church_budget_documents d
+          left join members preparer on preparer.id=d.prepared_by
+          left join members approver on approver.id=d.approved_by
+          where d.church_id=$1 and d.period_month=date_trunc('month', $2::date)::date
+          `,
+          [churchId, month]
+        ),
+        db.one(
+          `
+          select
+            (
+              select coalesce(sum(coalesce(t.church_net_amount, t.amount)),0)
+              from transactions t
+              left join payment_intents pi on pi.id=t.payment_intent_id
+              where t.church_id=$1
+                and upper(${TX_BASE_STATUS_EXPR})=any($3)
+                and ${TX_EFFECTIVE_DATE_SQL} >= date_trunc('month', $2::date)
+                and ${TX_EFFECTIVE_DATE_SQL} < date_trunc('month', $2::date) + interval '1 month'
+            ) + (
+              select coalesce(sum(i.amount),0)
+              from church_income i
+              where i.church_id=$1
+                and i.income_date >= date_trunc('month', $2::date)::date
+                and i.income_date < (date_trunc('month', $2::date) + interval '1 month')::date
+            ) as "actualIncome"
+          `,
+          [churchId, month, STATEMENT_DEFAULT_STATUSES]
+        ),
+        db.one(
+          `
+          select id, name, join_code as "joinCode", logo_url as "logoUrl",
+                 address_line1 as "addressLine1", address_line2 as "addressLine2",
+                 city, province, postal_code as "postalCode", country,
+                 pastor_full_name as "pastorFullName"
+          from churches where id=$1
+          `,
+          [churchId]
+        ),
+      ]);
+      const document = documentRow
+        ? {
+            ...documentRow,
+            expectedIncome: Number(documentRow.expectedIncome || 0),
+            capitalBudget: Number(documentRow.capitalBudget || 0),
+            reserveContribution: Number(documentRow.reserveContribution || 0),
+            openingBalance: Number(documentRow.openingBalance || 0),
+            minimumReserve: Number(documentRow.minimumReserve || 0),
+          }
+        : null;
+      const expectedIncome = Number(document?.expectedIncome || 0);
+      const capitalBudget = Number(document?.capitalBudget || 0);
+      const reserveContribution = Number(document?.reserveContribution || 0);
+      const plannedOutflows = totalBudget + capitalBudget + reserveContribution;
+      const actualIncome = Number(actualIncomeRow.actualIncome || 0);
 
       return res.json({
         month: month.slice(0, 7),
         budgets: budgetRows,
+        document,
+        church: churchRow,
         summary: {
           totalBudget: toCurrencyNumber(totalBudget),
           totalActual: toCurrencyNumber(totalActual),
           remaining: toCurrencyNumber(totalBudget - totalActual),
           overBudget: totalActual > totalBudget && totalBudget > 0,
           budgetLineCount: savedBudgetRows.length,
-          draftCount,
+          draftCount: draftCount + (document?.status === "DRAFT" ? 1 : 0),
           approvedCount: savedBudgetRows.length - draftCount,
-          approvalStatus: draftCount > 0 ? "DRAFT" : savedBudgetRows.length > 0 ? "APPROVED" : "EMPTY",
+          approvalStatus: draftCount > 0 || document?.status === "DRAFT" ? "DRAFT" : savedBudgetRows.length > 0 && document?.status === "APPROVED" ? "APPROVED" : "EMPTY",
+          expectedIncome: toCurrencyNumber(expectedIncome),
+          capitalBudget: toCurrencyNumber(capitalBudget),
+          reserveContribution: toCurrencyNumber(reserveContribution),
+          plannedOutflows: toCurrencyNumber(plannedOutflows),
+          expectedSurplus: toCurrencyNumber(expectedIncome - plannedOutflows),
+          actualIncome: toCurrencyNumber(actualIncome),
+          actualNet: toCurrencyNumber(actualIncome - totalActual),
         },
       });
     } catch (err) {
@@ -49559,6 +49645,42 @@ router.post(
       }
 
       const result = await db.tx(async (t) => {
+        const documentRows = await t.manyOrNone(
+          `
+          with historical_income as (
+            select
+              (
+                select coalesce(sum(coalesce(tx.church_net_amount, tx.amount)),0)
+                from transactions tx
+                left join payment_intents pi on pi.id=tx.payment_intent_id
+                where tx.church_id=$1
+                  and upper(${TX_BASE_STATUS_EXPR.replaceAll("t.", "tx.")})=any($4)
+                  and ${TX_EFFECTIVE_DATE_SQL.replaceAll("t.", "tx.")} >= date_trunc('month', $2::date) - interval '3 months'
+                  and ${TX_EFFECTIVE_DATE_SQL.replaceAll("t.", "tx.")} < date_trunc('month', $2::date)
+              ) + (
+                select coalesce(sum(i.amount),0)
+                from church_income i
+                where i.church_id=$1
+                  and i.income_date >= (date_trunc('month', $2::date) - interval '3 months')::date
+                  and i.income_date < date_trunc('month', $2::date)::date
+              ) as total
+          )
+          insert into church_budget_documents (
+            church_id, period_month, expected_income, assumptions, status, prepared_by
+          )
+          select
+            $1,
+            date_trunc('month', $2::date)::date,
+            round(coalesce(h.total,0) / 3.0, 2),
+            'Expected income suggested from the previous 3 months of recorded giving and other income.',
+            'DRAFT',
+            $3
+          from historical_income h
+          on conflict (church_id, period_month) do nothing
+          returning id
+          `,
+          [churchId, `${monthParam}-01`, req.user.id, STATEMENT_DEFAULT_STATUSES]
+        );
         const rolloverRows = await t.manyOrNone(
           `
           insert into church_expense_budgets (
@@ -49622,13 +49744,13 @@ router.post(
           [churchId, `${monthParam}-01`, req.user.id]
         );
 
-        return { rolloverCount: rolloverRows.length, averageCount: averageRows.length };
+        return { documentCount: documentRows.length, rolloverCount: rolloverRows.length, averageCount: averageRows.length };
       });
 
       return res.status(201).json({
         ok: true,
         month: monthParam,
-        createdCount: result.rolloverCount + result.averageCount,
+        createdCount: result.documentCount + result.rolloverCount + result.averageCount,
         ...result,
       });
     } catch (err) {
@@ -49654,23 +49776,83 @@ router.post(
       if (!/^\d{4}-\d{2}$/.test(monthParam)) {
         return res.status(400).json({ error: "Choose a valid budget month." });
       }
-      const rows = await db.manyOrNone(
-        `
-        update church_expense_budgets
-        set status='APPROVED', approved_by=$3, approved_at=now(), updated_at=now()
-        where church_id=$1
-          and period_month=date_trunc('month', $2::date)::date
-          and status='DRAFT'
-        returning id
-        `,
-        [churchId, `${monthParam}-01`, req.user.id]
-      );
-      return res.json({ ok: true, month: monthParam, approvedCount: rows.length });
+      const approvedCount = await db.tx(async (t) => {
+        const rows = await t.manyOrNone(
+          `
+          update church_expense_budgets
+          set status='APPROVED', approved_by=$3, approved_at=now(), updated_at=now()
+          where church_id=$1
+            and period_month=date_trunc('month', $2::date)::date
+            and status='DRAFT'
+          returning id
+          `,
+          [churchId, `${monthParam}-01`, req.user.id]
+        );
+        const documentRows = await t.manyOrNone(
+          `
+          update church_budget_documents
+          set status='APPROVED', approved_by=$3, approved_at=now(), approval_meeting_date=coalesce(approval_meeting_date,current_date), updated_at=now()
+          where church_id=$1 and period_month=date_trunc('month', $2::date)::date and status='DRAFT'
+          returning id
+          `,
+          [churchId, `${monthParam}-01`, req.user.id]
+        );
+        return rows.length + documentRows.length;
+      });
+      return res.json({ ok: true, month: monthParam, approvedCount });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Budget approval is not available yet. Run migrations and retry.", code: "CHURCH_BUDGET_DRAFTS_NOT_READY" });
       }
       console.error("[admin/budgets/approve] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.put(
+  "/admin/budgets/document",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const monthParam = typeof req.body?.month === "string" ? req.body.month.trim() : "";
+      if (!/^\d{4}-\d{2}$/.test(monthParam)) return res.status(400).json({ error: "Choose a valid budget month." });
+      const moneyFields = ["expectedIncome", "capitalBudget", "reserveContribution", "openingBalance", "minimumReserve"];
+      const values = Object.fromEntries(moneyFields.map((key) => [key, toCurrencyNumber(req.body?.[key])]));
+      if (!Number.isFinite(values.openingBalance)) return res.status(400).json({ error: "Opening balance must be a valid amount." });
+      for (const key of ["expectedIncome", "capitalBudget", "reserveContribution", "minimumReserve"]) {
+        if (!Number.isFinite(values[key]) || values[key] < 0) return res.status(400).json({ error: `${key} must be zero or more.` });
+      }
+      const registrationNumber = String(req.body?.registrationNumber || "").trim().slice(0, 120);
+      const assumptions = String(req.body?.assumptions || "").trim().slice(0, 4000);
+      const resolutionReference = String(req.body?.resolutionReference || "").trim().slice(0, 180);
+      const approvalMeetingDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.approvalMeetingDate || "").trim()) ? String(req.body.approvalMeetingDate).trim() : null;
+      const row = await db.one(
+        `
+        insert into church_budget_documents (
+          church_id, period_month, expected_income, capital_budget, reserve_contribution,
+          opening_balance, minimum_reserve, registration_number, assumptions,
+          resolution_reference, approval_meeting_date, status, prepared_by
+        ) values ($1,date_trunc('month',$2::date)::date,$3,$4,$5,$6,$7,nullif($8,''),nullif($9,''),nullif($10,''),$11,'DRAFT',$12)
+        on conflict (church_id,period_month) do update set
+          expected_income=excluded.expected_income, capital_budget=excluded.capital_budget,
+          reserve_contribution=excluded.reserve_contribution, opening_balance=excluded.opening_balance,
+          minimum_reserve=excluded.minimum_reserve, registration_number=excluded.registration_number,
+          assumptions=excluded.assumptions, resolution_reference=excluded.resolution_reference,
+          approval_meeting_date=excluded.approval_meeting_date, status='DRAFT', prepared_by=$12,
+          approved_by=null, approved_at=null, updated_at=now()
+        returning id, status
+        `,
+        [churchId, `${monthParam}-01`, values.expectedIncome, values.capitalBudget, values.reserveContribution, values.openingBalance, values.minimumReserve, registrationNumber, assumptions, resolutionReference, approvalMeetingDate, req.user.id]
+      );
+      return res.json({ ok: true, month: monthParam, document: row });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Budget documents are not available yet. Run migrations and retry.", code: "CHURCH_BUDGET_DOCUMENTS_NOT_READY" });
+      console.error("[admin/budgets/document] save error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
