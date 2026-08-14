@@ -12300,16 +12300,16 @@
       el.budgetExpectedSurplusAmount.textContent = formatMoney(summary.expectedSurplus || 0);
       el.budgetExpectedSurplusAmount.classList.toggle("is-negative", Number(summary.expectedSurplus || 0) < 0);
     }
-    const document = data?.document || {};
-    if (el.budgetExpectedIncomeInput) el.budgetExpectedIncomeInput.value = Number(document.expectedIncome || 0).toFixed(2);
-    if (el.budgetCapitalInput) el.budgetCapitalInput.value = Number(document.capitalBudget || 0).toFixed(2);
-    if (el.budgetReserveContributionInput) el.budgetReserveContributionInput.value = Number(document.reserveContribution || 0).toFixed(2);
-    if (el.budgetOpeningBalanceInput) el.budgetOpeningBalanceInput.value = Number(document.openingBalance || 0).toFixed(2);
-    if (el.budgetMinimumReserveInput) el.budgetMinimumReserveInput.value = Number(document.minimumReserve || 0).toFixed(2);
-    if (el.budgetRegistrationInput) el.budgetRegistrationInput.value = document.registrationNumber || "";
-    if (el.budgetResolutionInput) el.budgetResolutionInput.value = document.resolutionReference || "";
-    if (el.budgetMeetingDateInput) el.budgetMeetingDateInput.value = String(document.approvalMeetingDate || "").slice(0, 10);
-    if (el.budgetAssumptionsInput) el.budgetAssumptionsInput.value = document.assumptions || "";
+    const budgetDocument = data?.document || {};
+    if (el.budgetExpectedIncomeInput) el.budgetExpectedIncomeInput.value = Number(budgetDocument.expectedIncome || 0).toFixed(2);
+    if (el.budgetCapitalInput) el.budgetCapitalInput.value = Number(budgetDocument.capitalBudget || 0).toFixed(2);
+    if (el.budgetReserveContributionInput) el.budgetReserveContributionInput.value = Number(budgetDocument.reserveContribution || 0).toFixed(2);
+    if (el.budgetOpeningBalanceInput) el.budgetOpeningBalanceInput.value = Number(budgetDocument.openingBalance || 0).toFixed(2);
+    if (el.budgetMinimumReserveInput) el.budgetMinimumReserveInput.value = Number(budgetDocument.minimumReserve || 0).toFixed(2);
+    if (el.budgetRegistrationInput) el.budgetRegistrationInput.value = budgetDocument.registrationNumber || "";
+    if (el.budgetResolutionInput) el.budgetResolutionInput.value = budgetDocument.resolutionReference || "";
+    if (el.budgetMeetingDateInput) el.budgetMeetingDateInput.value = String(budgetDocument.approvalMeetingDate || "").slice(0, 10);
+    if (el.budgetAssumptionsInput) el.budgetAssumptionsInput.value = budgetDocument.assumptions || "";
 
     renderExpensePie(
       el.budgetExpensePie,
@@ -12441,7 +12441,7 @@
   function printFinanceBudget() {
     const rows = Array.isArray(state.financeBudgetRows) ? state.financeBudgetRows : [];
     const summary = state.financeBudgetSummary || {};
-    const document = state.financeBudgetDocument || {};
+    const budgetDocument = state.financeBudgetDocument || {};
     const church = state.financeBudgetChurch || state.church || {};
     const month = state.financeBudgetMonth || defaultBudgetMonth();
     const monthLabel = formatMonthLabel(`${month}-01`);
@@ -12464,16 +12464,16 @@
         table{width:100%;border-collapse:collapse;font-size:11px}th,td{border-bottom:1px solid #e5e7eb;padding:8px;text-align:left}th{background:#f8fafc;color:#64748b;text-transform:uppercase;font-size:9px}
         .notes{border:1px solid #e5e7eb;border-radius:10px;padding:12px;white-space:pre-wrap;font-size:11px}.approval{margin-top:22px;border:1px solid #cbd5e1;border-radius:12px;padding:14px}.signatures{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:34px}.signature{border-top:1px solid #111827;padding-top:6px;font-size:10px}.legal{font-size:10px;color:#64748b;margin-top:18px}footer{margin-top:28px;padding-top:12px;border-top:1px solid #e5e7eb;color:#64748b;font-size:10px}.no-print{margin-top:18px;border:1px solid #d1d5db;border-radius:999px;background:#fff;color:#111827;padding:9px 14px;font-weight:800}@media print{body{padding:0}.no-print{display:none!important}}
       </style></head><body>
-        <div class="identity"><div><h1>${escapeHtml(churchName)} monthly budget</h1><p>${escapeHtml(monthLabel)} · ${escapeHtml(status)}</p></div><div class="identity-meta">${document.registrationNumber ? `Registration: ${escapeHtml(document.registrationNumber)}<br>` : ""}${church.joinCode ? `Church reference: ${escapeHtml(church.joinCode)}<br>` : ""}${address ? escapeHtml(address) : ""}</div></div>
+        <div class="identity"><div><h1>${escapeHtml(churchName)} monthly budget</h1><p>${escapeHtml(monthLabel)} · ${escapeHtml(status)}</p></div><div class="identity-meta">${budgetDocument.registrationNumber ? `Registration: ${escapeHtml(budgetDocument.registrationNumber)}<br>` : ""}${church.joinCode ? `Church reference: ${escapeHtml(church.joinCode)}<br>` : ""}${address ? escapeHtml(address) : ""}</div></div>
         <div class="stats"><div class="stat"><span>Expected income</span><strong>${escapeHtml(formatMoney(summary.expectedIncome || 0))}</strong></div><div class="stat"><span>Planned outflows</span><strong>${escapeHtml(formatMoney(summary.plannedOutflows || 0))}</strong></div><div class="stat"><span>Expected surplus / deficit</span><strong>${escapeHtml(formatMoney(summary.expectedSurplus || 0))}</strong></div><div class="stat"><span>Actual income</span><strong>${escapeHtml(formatMoney(summary.actualIncome || 0))}</strong></div><div class="stat"><span>Actual expenses</span><strong>${escapeHtml(formatMoney(summary.totalActual || 0))}</strong></div><div class="stat"><span>Actual net</span><strong>${escapeHtml(formatMoney(summary.actualNet || 0))}</strong></div></div>
-        <h2>Income and allocation plan</h2><table><thead><tr><th>Plan item</th><th>Amount</th></tr></thead><tbody><tr><td>Expected income</td><td>${escapeHtml(formatMoney(summary.expectedIncome || 0))}</td></tr><tr><td>Operating expenditure</td><td>${escapeHtml(formatMoney(summary.totalBudget || 0))}</td></tr><tr><td>Capital and project expenditure</td><td>${escapeHtml(formatMoney(document.capitalBudget || 0))}</td></tr><tr><td>Reserve contribution</td><td>${escapeHtml(formatMoney(document.reserveContribution || 0))}</td></tr><tr><td><strong>Expected surplus / deficit</strong></td><td><strong>${escapeHtml(formatMoney(summary.expectedSurplus || 0))}</strong></td></tr></tbody></table>
+        <h2>Income and allocation plan</h2><table><thead><tr><th>Plan item</th><th>Amount</th></tr></thead><tbody><tr><td>Expected income</td><td>${escapeHtml(formatMoney(summary.expectedIncome || 0))}</td></tr><tr><td>Operating expenditure</td><td>${escapeHtml(formatMoney(summary.totalBudget || 0))}</td></tr><tr><td>Capital and project expenditure</td><td>${escapeHtml(formatMoney(budgetDocument.capitalBudget || 0))}</td></tr><tr><td>Reserve contribution</td><td>${escapeHtml(formatMoney(budgetDocument.reserveContribution || 0))}</td></tr><tr><td><strong>Expected surplus / deficit</strong></td><td><strong>${escapeHtml(formatMoney(summary.expectedSurplus || 0))}</strong></td></tr></tbody></table>
         <h2>Operating expenditure: budget versus actual</h2>
         <table><thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Remaining</th><th>Used</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody></table>
-        <h2>Cash and reserves</h2><table><tbody><tr><td>Opening bank balance</td><td>${escapeHtml(formatMoney(document.openingBalance || 0))}</td></tr><tr><td>Minimum operating reserve</td><td>${escapeHtml(formatMoney(document.minimumReserve || 0))}</td></tr><tr><td>Planned reserve contribution</td><td>${escapeHtml(formatMoney(document.reserveContribution || 0))}</td></tr></tbody></table>
-        <h2>Assumptions and material commitments</h2><div class="notes">${escapeHtml(document.assumptions || "No assumptions recorded.")}</div>
-        <div class="approval"><strong>Governing-body approval</strong><p>The governing body approves this budget as the authorised financial plan for the stated period. Material changes and unbudgeted expenditure remain subject to the church's approval policy and founding document.</p><p>Resolution: ${escapeHtml(document.resolutionReference || "________________")} · Meeting date: ${escapeHtml(document.approvalMeetingDate ? formatDateOnly(document.approvalMeetingDate) : "________________")}</p><div class="signatures"><div class="signature">Chairperson / Pastor${document.approvedByName ? ` · ${escapeHtml(document.approvedByName)}` : ""}</div><div class="signature">Treasurer / Board representative</div></div></div>
+        <h2>Cash and reserves</h2><table><tbody><tr><td>Opening bank balance</td><td>${escapeHtml(formatMoney(budgetDocument.openingBalance || 0))}</td></tr><tr><td>Minimum operating reserve</td><td>${escapeHtml(formatMoney(budgetDocument.minimumReserve || 0))}</td></tr><tr><td>Planned reserve contribution</td><td>${escapeHtml(formatMoney(budgetDocument.reserveContribution || 0))}</td></tr></tbody></table>
+        <h2>Assumptions and material commitments</h2><div class="notes">${escapeHtml(budgetDocument.assumptions || "No assumptions recorded.")}</div>
+        <div class="approval"><strong>Governing-body approval</strong><p>The governing body approves this budget as the authorised financial plan for the stated period. Material changes and unbudgeted expenditure remain subject to the church's approval policy and founding document.</p><p>Resolution: ${escapeHtml(budgetDocument.resolutionReference || "________________")} · Meeting date: ${escapeHtml(budgetDocument.approvalMeetingDate ? formatDateOnly(budgetDocument.approvalMeetingDate) : "________________")}</p><div class="signatures"><div class="signature">Chairperson / Pastor${budgetDocument.approvedByName ? ` · ${escapeHtml(budgetDocument.approvedByName)}` : ""}</div><div class="signature">Treasurer / Board representative</div></div></div>
         <p class="legal">This management budget supports internal governance and does not replace annual financial statements or an accounting officer's report.</p>
-        <footer>Prepared by ${escapeHtml(document.preparedByName || "church finance team")} · Printed ${escapeHtml(new Date().toLocaleString())} · Automatic suggestions use previous approved budgets and recent recorded finance data.</footer>
+        <footer>Prepared by ${escapeHtml(budgetDocument.preparedByName || "church finance team")} · Printed ${escapeHtml(new Date().toLocaleString())} · Automatic suggestions use previous approved budgets and recent recorded finance data.</footer>
         <button class="no-print" onclick="window.print()">Print / Save PDF</button>
         <script>window.addEventListener("load",function(){window.setTimeout(function(){window.focus();window.print();},350);});</script>
       </body></html>`;

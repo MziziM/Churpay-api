@@ -46,3 +46,8 @@ test("board budget document includes income, reserves, assumptions, identity, an
   assert.match(classicApp, /Governing-body approval/);
   assert.match(betaHtml, /Assumptions and material commitments/);
 });
+
+test("classic budget data never shadows the browser document object", () => {
+  assert.doesNotMatch(classicApp, /\b(?:const|let|var)\s+document\s*=/);
+  assert.match(classicApp, /const budgetDocument = data\?\.document \|\| \{\};/);
+});
