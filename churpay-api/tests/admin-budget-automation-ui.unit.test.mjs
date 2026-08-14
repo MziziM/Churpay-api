@@ -51,3 +51,18 @@ test("classic budget data never shadows the browser document object", () => {
   assert.doesNotMatch(classicApp, /\b(?:const|let|var)\s+document\s*=/);
   assert.match(classicApp, /const budgetDocument = data\?\.document \|\| \{\};/);
 });
+
+test("Beta budget document matches the Classic governance and identity content", () => {
+  for (const label of [
+    "Church reference",
+    "Capital and project expenditure",
+    "Planned reserve contribution",
+    "approvedByName",
+    "preparedByName",
+    "internal governance",
+    "founding document",
+  ]) {
+    assert.match(betaHtml, new RegExp(label));
+    assert.match(classicApp, new RegExp(label));
+  }
+});
