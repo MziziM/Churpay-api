@@ -8906,7 +8906,9 @@
       name.textContent = row.category;
       const meta = document.createElement("small");
       const pct = total > 0 ? Math.round((row.amount / total) * 100) : 0;
-      meta.textContent = `${formatMoney(row.amount)} · ${formatCount(pct)}% · ${formatCount(row.count)} item${row.count === 1 ? "" : "s"}`;
+      meta.textContent = options.showCount === false
+        ? `${formatMoney(row.amount)} · ${formatCount(pct)}%`
+        : `${formatMoney(row.amount)} · ${formatCount(pct)}% · ${formatCount(row.count)} item${row.count === 1 ? "" : "s"}`;
       copy.append(name, meta);
       item.append(dot, copy);
       legend.appendChild(item);
@@ -12315,10 +12317,9 @@
       el.budgetExpensePie,
       rows.map((row) => ({
         category: row.category,
-        amount: row.actualAmount,
-        count: row.expenseCount,
+        amount: row.budgetAmount,
       })),
-      { centerLabel: monthLabel, emptyText: "No expenses dated in this budget month yet." }
+      { centerLabel: "Planned", showCount: false, emptyText: "No budget amounts saved for this month yet." }
     );
 
     if (!el.budgetRowsBody) return;

@@ -66,3 +66,12 @@ test("Beta budget document matches the Classic governance and identity content",
     assert.match(classicApp, new RegExp(label));
   }
 });
+
+test("Classic board details use a grouped responsive layout and planned budget allocation pie", () => {
+  assert.match(classicHtml, /styles\.css\?v=20260814budgetform1/);
+  assert.match(classicHtml, /id="budgetPlanGroupTitle">Plan and liquidity/);
+  assert.match(classicHtml, /id="budgetGovernanceGroupTitle">Governance/);
+  assert.match(classicHtml, /<h3>Budget allocation<\/h3>/);
+  assert.match(classicApp, /amount: row\.budgetAmount/);
+  assert.match(classicApp, /centerLabel: "Planned", showCount: false/);
+});

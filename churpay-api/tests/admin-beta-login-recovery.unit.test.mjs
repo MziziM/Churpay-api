@@ -31,5 +31,5 @@ test("beta inactivity logout clears the expired shared timestamp", () => {
 });
 
 test("admin shell cache-busts the current admin script", () => {
-  assert.match(adminHtml, /\/admin\/app\.js\?v=20260814boardbudget2/);
+  assert.match(adminHtml, /\/admin\/app\.js\?v=20260814budgetform1/);
 });

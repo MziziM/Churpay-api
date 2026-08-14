@@ -35,7 +35,7 @@
     @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260620woff2fonts1" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260730serviceschedule1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260814budgetform1" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -2251,16 +2251,35 @@
                 </div>
               </div>
               <form id="budgetDocumentForm" class="budget-document-form-grid">
-                <label class="field"><span>Expected income</span><input id="budgetExpectedIncomeInput" type="number" min="0" step="0.01" required /></label>
-                <label class="field"><span>Capital and projects</span><input id="budgetCapitalInput" type="number" min="0" step="0.01" required /></label>
-                <label class="field"><span>Reserve contribution</span><input id="budgetReserveContributionInput" type="number" min="0" step="0.01" required /></label>
-                <label class="field"><span>Opening bank balance</span><input id="budgetOpeningBalanceInput" type="number" step="0.01" required /></label>
-                <label class="field"><span>Minimum reserve</span><input id="budgetMinimumReserveInput" type="number" min="0" step="0.01" required /></label>
-                <label class="field"><span>NPO / NPC registration number</span><input id="budgetRegistrationInput" type="text" placeholder="Optional legal registration number" /></label>
-                <label class="field"><span>Board resolution reference</span><input id="budgetResolutionInput" type="text" placeholder="e.g. FIN-2026-08" /></label>
-                <label class="field"><span>Approval meeting date</span><input id="budgetMeetingDateInput" type="date" /></label>
-                <label class="field field-wide budget-document-assumptions"><span>Assumptions and notes</span><textarea id="budgetAssumptionsInput" rows="4" placeholder="Income basis, known increases, restricted funds, contingency and material commitments"></textarea></label>
-                <button id="saveBudgetDocumentBtn" class="btn primary" type="submit">Save board details</button>
+                <section class="budget-document-group" aria-labelledby="budgetPlanGroupTitle">
+                  <div class="budget-document-group-head">
+                    <h4 id="budgetPlanGroupTitle">Plan and liquidity</h4>
+                    <p>Set the income forecast, planned allocations, and minimum cash position.</p>
+                  </div>
+                  <div class="budget-document-fields budget-document-plan-fields">
+                    <label class="field"><span>Expected income</span><input id="budgetExpectedIncomeInput" type="number" min="0" step="0.01" required /></label>
+                    <label class="field"><span>Capital and projects</span><input id="budgetCapitalInput" type="number" min="0" step="0.01" required /></label>
+                    <label class="field"><span>Reserve contribution</span><input id="budgetReserveContributionInput" type="number" min="0" step="0.01" required /></label>
+                    <label class="field"><span>Opening bank balance</span><input id="budgetOpeningBalanceInput" type="number" step="0.01" required /></label>
+                    <label class="field"><span>Minimum reserve</span><input id="budgetMinimumReserveInput" type="number" min="0" step="0.01" required /></label>
+                  </div>
+                </section>
+                <section class="budget-document-group" aria-labelledby="budgetGovernanceGroupTitle">
+                  <div class="budget-document-group-head">
+                    <h4 id="budgetGovernanceGroupTitle">Governance</h4>
+                    <p>Add the references that will appear on the approved board document.</p>
+                  </div>
+                  <div class="budget-document-fields budget-document-governance-fields">
+                    <label class="field"><span>NPO / NPC registration number</span><input id="budgetRegistrationInput" type="text" placeholder="Optional legal registration number" /></label>
+                    <label class="field"><span>Board resolution reference</span><input id="budgetResolutionInput" type="text" placeholder="e.g. FIN-2026-08" /></label>
+                    <label class="field"><span>Approval meeting date</span><input id="budgetMeetingDateInput" type="date" /></label>
+                  </div>
+                </section>
+                <label class="field budget-document-assumptions"><span>Assumptions and notes</span><textarea id="budgetAssumptionsInput" rows="3" placeholder="Income basis, known increases, restricted funds, contingency and material commitments"></textarea></label>
+                <div class="budget-document-actions">
+                  <p>Saving changes returns this month to draft until it is approved.</p>
+                  <button id="saveBudgetDocumentBtn" class="btn primary" type="submit">Save board details</button>
+                </div>
               </form>
             </section>
 
@@ -2290,10 +2309,10 @@
 
               <section class="budget-chart-card">
                 <div class="home-table-head">
-                  <h3>Expense pie</h3>
+                  <h3>Budget allocation</h3>
                   <span id="budgetExpenseMeta" class="home-table-count">This month</span>
                 </div>
-                <div id="budgetExpensePie" class="finance-expense-pie budget-expense-pie" aria-label="Budget expense pie chart"></div>
+                <div id="budgetExpensePie" class="finance-expense-pie budget-expense-pie" aria-label="Budget allocation pie chart"></div>
               </section>
             </div>
 
@@ -5238,6 +5257,6 @@
   </section>
 
   <script src="/admin/portal-icons.js?v=20260706forms1"></script>
-  <script src="/admin/app.js?v=20260814boardbudget2"></script>
+  <script src="/admin/app.js?v=20260814budgetform1"></script>
 </body>
 </html>
