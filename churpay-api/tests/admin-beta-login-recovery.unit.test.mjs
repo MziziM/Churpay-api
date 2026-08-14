@@ -30,6 +30,6 @@ test("beta inactivity logout clears the expired shared timestamp", () => {
   assert.match(redirectHandler, /removeItem\(LAST_ACTIVITY_KEY\)/);
 });
 
-test("admin shell cache-busts the login recovery script", () => {
-  assert.match(adminHtml, /\/admin\/app\.js\?v=20260804betalogin1/);
+test("admin shell cache-busts the current admin script", () => {
+  assert.match(adminHtml, /\/admin\/app\.js\?v=20260814budgetautomation1/);
 });

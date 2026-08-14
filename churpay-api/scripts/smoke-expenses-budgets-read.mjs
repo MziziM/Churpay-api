@@ -157,6 +157,10 @@ function assertBudget(row, label) {
   assertNumberLike(row.actualAmount, `${label} actualAmount was not numeric`);
   assertNumberLike(row.remaining, `${label} remaining was not numeric`);
   assertNumberLike(row.expenseCount, `${label} expenseCount was not numeric`);
+  if (row.id) {
+    assertString(row.status, `${label} missing status`);
+    assertString(row.source, `${label} missing source`);
+  }
 }
 
 async function runJsonCheck({
@@ -525,12 +529,37 @@ const checks = [
       assertString(json.month, "admin budgets missing month");
       assertArray(json.budgets, "admin budgets missing budgets array");
       assertObject(json.summary, "admin budgets missing summary object");
-      for (const key of ["totalBudget", "totalActual", "remaining"]) {
+      for (const key of ["totalBudget", "totalActual", "remaining", "budgetLineCount", "draftCount", "approvedCount"]) {
         assertNumberLike(json.summary[key], `admin budgets summary.${key} was not numeric`);
       }
       if (typeof json.summary.overBudget !== "boolean") throw new Error("admin budgets summary.overBudget was not boolean");
+      assertString(json.summary.approvalStatus, "admin budgets summary.approvalStatus was missing");
       json.budgets.slice(0, 3).forEach((row, index) => assertBudget(row, `admin budgets[${index}]`));
       budgets = json.budgets;
+    },
+  },
+  {
+    name: "automatic budget prepare rejects invalid month",
+    path: "/api/admin/budgets/prepare",
+    token: ADMIN_TOKEN,
+    method: "POST",
+    expectedStatus: 400,
+    body: { month: "2026" },
+    optionalAdvanced: true,
+    assert(json) {
+      assertString(json.error, "invalid automatic budget month response missing error");
+    },
+  },
+  {
+    name: "budget approval rejects invalid month",
+    path: "/api/admin/budgets/approve",
+    token: ADMIN_TOKEN,
+    method: "POST",
+    expectedStatus: 400,
+    body: { month: "2026" },
+    optionalAdvanced: true,
+    assert(json) {
+      assertString(json.error, "invalid budget approval month response missing error");
     },
   },
   {

@@ -684,6 +684,8 @@
     budgetNotesInput: $("budgetNotesInput"),
     budgetForm: $("budgetForm"),
     saveBudgetBtn: $("saveBudgetBtn"),
+    approveBudgetBtn: $("approveBudgetBtn"),
+    printBudgetBtn: $("printBudgetBtn"),
     budgetExpenseMeta: $("budgetExpenseMeta"),
     budgetExpensePie: $("budgetExpensePie"),
     budgetTotalAmount: $("budgetTotalAmount"),
@@ -12254,7 +12256,18 @@
     const remaining = Number(summary.remaining || totalBudget - totalActual);
 
     if (el.budgetMeta) {
-      el.budgetMeta.textContent = `${monthLabel} budget: ${formatMoney(totalBudget)} planned, ${formatMoney(totalActual)} spent.`;
+      const draftCount = Number(summary.draftCount || 0);
+      const statusLabel = draftCount > 0
+        ? `${formatCount(draftCount)} suggested line${draftCount === 1 ? "" : "s"} awaiting approval`
+        : summary.approvalStatus === "APPROVED"
+          ? "approved"
+          : "no saved budget lines";
+      el.budgetMeta.textContent = `${monthLabel}: ${formatMoney(totalBudget)} planned, ${formatMoney(totalActual)} spent · ${statusLabel}.`;
+    }
+    if (el.approveBudgetBtn) {
+      const draftCount = Number(summary.draftCount || 0);
+      el.approveBudgetBtn.disabled = draftCount <= 0;
+      el.approveBudgetBtn.textContent = draftCount > 0 ? `Approve draft (${formatCount(draftCount)})` : "Budget approved";
     }
     if (el.budgetExpenseMeta) {
       el.budgetExpenseMeta.textContent = rows.length ? `${formatCount(rows.length)} categories` : "No categories";
@@ -12296,7 +12309,15 @@
         categoryTd.appendChild(category);
         const note = document.createElement("div");
         note.className = "table-note";
-        note.textContent = row.notes || `${formatCount(row.expenseCount || 0)} expense row(s)`;
+        const sourceLabel = row.source === "AUTO_ROLLOVER"
+          ? "Carried forward"
+          : row.source === "AUTO_AVERAGE"
+            ? "3-month average suggestion"
+            : row.id
+              ? "Manual"
+              : "Actual only";
+        const approvalLabel = row.status === "DRAFT" ? "Draft" : row.status === "APPROVED" ? "Approved" : "";
+        note.textContent = [sourceLabel, approvalLabel, row.notes || `${formatCount(row.expenseCount || 0)} expense row(s)`].filter(Boolean).join(" · ");
         categoryTd.appendChild(note);
         tr.appendChild(categoryTd);
 
@@ -12325,9 +12346,68 @@
     const month = readBudgetMonth();
     renderSkeletonRows(el.budgetRowsBody, 5, 4);
     if (el.budgetMeta) el.budgetMeta.textContent = "Loading budget...";
+    if (month >= defaultBudgetMonth()) {
+      await apiRequest("/api/admin/budgets/prepare", {
+        method: "POST",
+        body: { month },
+      });
+    }
     const data = await apiRequest("/api/admin/budgets" + buildQuery({ month }));
     renderFinanceBudget(data);
     return data;
+  }
+
+  async function approveFinanceBudget() {
+    const month = readBudgetMonth();
+    setBusy(el.approveBudgetBtn, true, "Approving...", "Approve draft");
+    try {
+      const data = await apiRequest("/api/admin/budgets/approve", {
+        method: "POST",
+        body: { month },
+      });
+      toast(data.approvedCount ? `${formatCount(data.approvedCount)} budget line(s) approved.` : "No draft budget lines to approve.", "success");
+      await loadFinanceBudget();
+    } finally {
+      setBusy(el.approveBudgetBtn, false, "Approving...", "Approve draft");
+      if (el.approveBudgetBtn) {
+        const draftCount = Number(state.financeBudgetSummary?.draftCount || 0);
+        el.approveBudgetBtn.disabled = draftCount <= 0;
+        el.approveBudgetBtn.textContent = draftCount > 0 ? `Approve draft (${formatCount(draftCount)})` : "Budget approved";
+      }
+    }
+  }
+
+  function printFinanceBudget() {
+    const rows = Array.isArray(state.financeBudgetRows) ? state.financeBudgetRows : [];
+    const summary = state.financeBudgetSummary || {};
+    const month = state.financeBudgetMonth || defaultBudgetMonth();
+    const monthLabel = formatMonthLabel(`${month}-01`);
+    const churchName = state.church?.name || state.profile?.churchName || "Church";
+    const status = Number(summary.draftCount || 0) > 0 ? "Draft — review required" : summary.approvalStatus === "APPROVED" ? "Approved" : "No approved budget";
+    const tableRows = rows.length
+      ? rows.map((row) => {
+          const rowStatus = row.status === "DRAFT" ? "Draft" : row.status === "APPROVED" ? "Approved" : "Actual only";
+          return `<tr><td>${escapeHtml(row.category || "Uncategorised")}</td><td>${escapeHtml(formatMoney(row.budgetAmount || 0))}</td><td>${escapeHtml(formatMoney(row.actualAmount || 0))}</td><td>${escapeHtml(formatMoney(row.remaining || 0))}</td><td>${escapeHtml(`${budgetUsagePct(row)}%`)}</td><td>${escapeHtml(rowStatus)}</td></tr>`;
+        }).join("")
+      : '<tr><td colspan="6">No budget lines or expenses for this month.</td></tr>';
+    const html = `<!doctype html>
+      <html><head><meta charset="utf-8" /><title>${escapeHtml(churchName)} budget — ${escapeHtml(monthLabel)}</title>
+      <style>
+        @page{size:A4;margin:12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        html,body{margin:0;background:#fff!important;color:#111827!important;color-scheme:light}body{font-family:Inter,Arial,sans-serif;padding:28px}
+        h1{margin:0;font-size:24px}p{margin:6px 0;color:#64748b}.status{display:inline-block;margin-top:12px;padding:5px 9px;border:1px solid #cbd5e1;border-radius:999px;font-size:11px;font-weight:800}
+        .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.stat{border:1px solid #e5e7eb;border-radius:10px;padding:12px}.stat span{display:block;color:#64748b;font-size:10px;text-transform:uppercase;font-weight:800}.stat strong{display:block;margin-top:5px;font-size:17px}
+        table{width:100%;border-collapse:collapse;font-size:11px}th,td{border-bottom:1px solid #e5e7eb;padding:8px;text-align:left}th{background:#f8fafc;color:#64748b;text-transform:uppercase;font-size:9px}
+        footer{margin-top:28px;padding-top:12px;border-top:1px solid #e5e7eb;color:#64748b;font-size:10px}.no-print{margin-top:18px;border:1px solid #d1d5db;border-radius:999px;background:#fff;color:#111827;padding:9px 14px;font-weight:800}@media print{body{padding:0}.no-print{display:none!important}}
+      </style></head><body>
+        <h1>${escapeHtml(churchName)} monthly budget</h1><p>${escapeHtml(monthLabel)}</p><span class="status">${escapeHtml(status)}</span>
+        <div class="stats"><div class="stat"><span>Budgeted</span><strong>${escapeHtml(formatMoney(summary.totalBudget || 0))}</strong></div><div class="stat"><span>Actual expenses</span><strong>${escapeHtml(formatMoney(summary.totalActual || 0))}</strong></div><div class="stat"><span>Remaining</span><strong>${escapeHtml(formatMoney(summary.remaining || 0))}</strong></div></div>
+        <table><thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Remaining</th><th>Used</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody></table>
+        <footer>Printed ${escapeHtml(new Date().toLocaleString())} · Automatic suggestions are based on previous budgets and recent recorded expenses.</footer>
+        <button class="no-print" onclick="window.print()">Print / Save PDF</button>
+        <script>window.addEventListener("load",function(){window.setTimeout(function(){window.focus();window.print();},350);});</script>
+      </body></html>`;
+    openGeneratedPrintWindow(html, "Allow popups to print the monthly budget.");
   }
 
   async function submitFinanceBudget(event) {
@@ -27264,6 +27344,14 @@
           toast(err.message || "Could not save budget", "error");
         }
       });
+    }
+    if (el.approveBudgetBtn) {
+      el.approveBudgetBtn.addEventListener("click", () => {
+        approveFinanceBudget().catch((err) => toast(err.message || "Could not approve budget", "error"));
+      });
+    }
+    if (el.printBudgetBtn) {
+      el.printBudgetBtn.addEventListener("click", printFinanceBudget);
     }
 
     if (el.shopItemForm) {

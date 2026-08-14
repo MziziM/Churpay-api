@@ -3162,7 +3162,9 @@
         safeRequest('/api/admin/expenses' + buildQuery({ limit:50, offset:0 }), { expenses:[], summary:{} }),
         safeOptionalRequest('/api/admin/section18a/certificates' + buildQuery({ taxYear:year }), { enabled:false, donors:[], summary:{}, taxYear:year }),
         safeRequest('/api/funds' + buildQuery({ includeInactive:1, churchId:'me' }), { funds:[] }),
-        safeRequest('/api/admin/budgets' + buildQuery({ month:defaultBudgetMonth() }), { rows:[], summary:{} }),
+        apiRequest('/api/admin/budgets/prepare', { method:'POST', body:{ month:defaultBudgetMonth() } })
+          .catch(function(){ return null; })
+          .then(function(){ return safeRequest('/api/admin/budgets' + buildQuery({ month:defaultBudgetMonth() }), { budgets:[], summary:{} }); }),
         safeRequest('/api/admin/cash-givings' + buildQuery({ limit:50, offset:0 }), { cashGivings:[], meta:{} }),
         safeRequest('/api/admin/cash-deposits' + buildQuery({ limit:20, offset:0 }), { deposits:[], meta:{} }),
         safeRequest('/api/admin/recurring-givings' + buildQuery({ limit:50, offset:0 }), { recurringGivings:[], meta:{} }),
@@ -6282,22 +6284,53 @@
         }}
       ], deposits.slice(0,12), 'No cash deposits yet.');
     }
+    function printBetaBudget(){
+      var rows = firstArrayValue(live.budgets, ['rows','budgets']).slice(0,100);
+      var summary = live.budgets && live.budgets.summary || {};
+      var churchName = live.church && live.church.name || live.profile && live.profile.churchName || 'Church';
+      var month = live.budgets && live.budgets.month || defaultBudgetMonth();
+      var status = Number(summary.draftCount || 0) > 0 ? 'Draft - review required' : summary.approvalStatus === 'APPROVED' ? 'Approved' : 'No approved budget';
+      var body = rows.length ? rows.map(function(row){
+        var rowStatus = row.status === 'DRAFT' ? 'Draft' : row.status === 'APPROVED' ? 'Approved' : 'Actual only';
+        var budget = firstNumber([row.budgetAmount],0);
+        var actual = firstNumber([row.actualAmount],0);
+        var used = budget > 0 ? Math.round((actual / budget) * 100) + '%' : actual > 0 ? 'Unbudgeted' : '0%';
+        return '<tr><td>' + htmlEscape(row.category || 'Uncategorised') + '</td><td>' + htmlEscape(formatMoney(budget)) + '</td><td>' + htmlEscape(formatMoney(actual)) + '</td><td>' + htmlEscape(formatMoney(firstNumber([row.remaining], budget - actual))) + '</td><td>' + htmlEscape(used) + '</td><td>' + htmlEscape(rowStatus) + '</td></tr>';
+      }).join('') : '<tr><td colspan="6">No budget lines or expenses for this month.</td></tr>';
+      var popup = window.open('about:blank','_blank');
+      if(!popup){ showToast('Allow popups to print the monthly budget.'); return; }
+      var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + htmlEscape(churchName) + ' budget</title><style>@page{size:A4;margin:12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;background:#fff;color:#111827;margin:32px}h1{font-size:26px;margin:0 0 4px}p{color:#667085;margin:0 0 14px}.status{display:inline-block;border:1px solid #cbd5e1;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:800}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}.metrics div{border:1px solid #e5e7eb;border-radius:10px;padding:12px}.metrics span{display:block;color:#667085;font-size:10px;text-transform:uppercase;font-weight:700}.metrics strong{display:block;font-size:18px;margin-top:4px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid #e5e7eb;text-align:left;padding:8px 6px}th{color:#667085;font-size:10px;text-transform:uppercase;background:#f8fafc}.note{margin-top:20px;font-size:11px;color:#667085}.print-bar{margin-bottom:18px}.print-bar button{border:0;border-radius:999px;background:#09a895;color:#fff;padding:10px 16px;font-weight:800}@media print{body{margin:18mm}.print-bar{display:none}}</style></head><body><div class="print-bar"><button onclick="window.print()">Print / Save PDF</button></div><h1>' + htmlEscape(churchName) + ' monthly budget</h1><p>' + htmlEscape(month) + '</p><span class="status">' + htmlEscape(status) + '</span><div class="metrics"><div><span>Budgeted</span><strong>' + htmlEscape(formatMoney(summary.totalBudget || 0)) + '</strong></div><div><span>Actual expenses</span><strong>' + htmlEscape(formatMoney(summary.totalActual || 0)) + '</strong></div><div><span>Remaining</span><strong>' + htmlEscape(formatMoney(summary.remaining || 0)) + '</strong></div></div><table><thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Remaining</th><th>Used</th><th>Status</th></tr></thead><tbody>' + body + '</tbody></table><p class="note">Automatic suggestions use the previous approved budget and the prior three months of recorded expenses.</p></body></html>';
+      popup.document.open(); popup.document.write(html); popup.document.close(); popup.opener = null;
+      window.setTimeout(function(){ try{ popup.focus(); popup.print(); }catch(_err){} },300);
+    }
     function renderBudgetPage(card){
       var rows = firstArrayValue(live.budgets, ['rows','budgets']).slice(0,50);
       var summary = live.budgets && live.budgets.summary || {};
       renderMiniCard(card, [
-        ['Budget lines', formatCount(rows.length)],
+        ['Budget lines', formatCount(firstNumber([summary.budgetLineCount,rows.length],0))],
         ['Budget total', formatMoney(firstNumber([summary.budgetTotal, summary.totalBudget], rows.reduce(function(sum,row){ return sum + firstNumber([row.budgetAmount],0); },0)))],
-        ['Actual total', formatMoney(firstNumber([summary.actualTotal],0))],
-        ['Variance', formatMoney(firstNumber([summary.variance],0))]
+        ['Actual total', formatMoney(firstNumber([summary.actualTotal,summary.totalActual],0))],
+        ['Status', Number(summary.draftCount || 0) > 0 ? formatCount(summary.draftCount) + ' draft lines' : summary.approvalStatus === 'APPROVED' ? 'Approved' : 'No budget']
       ]);
+      var actions = make('div','hero-actions');
+      var approve = make('button','btn primary', Number(summary.draftCount || 0) > 0 ? 'Approve draft (' + formatCount(summary.draftCount) + ')' : 'Budget approved');
+      approve.type = 'button'; approve.disabled = Number(summary.draftCount || 0) <= 0;
+      approve.addEventListener('click',function(){
+        approve.disabled=true; approve.textContent='Approving...';
+        apiRequest('/api/admin/budgets/approve',{method:'POST',body:{month:live.budgets && live.budgets.month || defaultBudgetMonth()}})
+          .then(function(data){ showToast(data.approvedCount ? formatCount(data.approvedCount) + ' budget lines approved.' : 'No draft budget lines to approve.'); loadLiveData(); })
+          .catch(function(err){ approve.disabled=false; approve.textContent='Approve draft'; showToast(err.message || 'Could not approve budget.'); });
+      });
+      var print = make('button','btn ghost','Print budget'); print.type='button'; print.addEventListener('click',printBetaBudget);
+      actions.appendChild(approve); actions.appendChild(print); card.appendChild(actions);
       appendGeneratedTable(card, [
         {label:'Month', render:function(row){ return row.month || row.budgetMonth || '-'; }},
         {label:'Category', render:function(row){ return row.category || '-'; }},
         {label:'Budget', align:'right', render:function(row){ return formatMoney(firstNumber([row.budgetAmount],0)); }},
         {label:'Actual', align:'right', render:function(row){ return formatMoney(firstNumber([row.actualAmount],0)); }},
         {label:'Progress', render:function(row){ return renderMoneyProgress(firstNumber([row.actualAmount],0), firstNumber([row.budgetAmount],0)); }},
-        {label:'Notes', render:function(row){ return row.notes || '-'; }}
+        {label:'Status', render:function(row){ return row.status ? labelize(row.status) : 'Actual only'; }},
+        {label:'Notes', render:function(row){ return row.notes || (row.source === 'AUTO_AVERAGE' ? 'Suggested from 3-month average' : row.source === 'AUTO_ROLLOVER' ? 'Carried forward' : '-'); }}
       ], rows, 'No budget rows yet.');
     }
     function renderFundsPage(card){
@@ -9554,7 +9587,7 @@
             budgetAmount:budgetAmount,
             notes:String(payload.notes || '').trim()
           }
-        }).then(function(){ return 'Budget saved.'; });
+        }).then(function(){ return 'Budget saved as a draft for approval.'; });
       },
       recordOtherIncome:function(payload){
         var amount = parseMoneyInput(payload.amount);

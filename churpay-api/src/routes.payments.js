@@ -49465,6 +49465,9 @@ router.get(
             category,
             budget_amount,
             notes,
+            status,
+            source,
+            approved_at,
             created_at,
             updated_at
           from church_expense_budgets b
@@ -49493,6 +49496,9 @@ router.get(
           (coalesce(br.budget_amount, 0) - coalesce(ar.actual_amount, 0))::numeric(14,2) as remaining,
           coalesce(ar.expense_count, 0)::int as "expenseCount",
           br.notes,
+          br.status,
+          br.source,
+          br.approved_at as "approvedAt",
           br.created_at as "createdAt",
           br.updated_at as "updatedAt"
         from budget_rows br
@@ -49511,6 +49517,8 @@ router.get(
       }));
       const totalBudget = budgetRows.reduce((sum, row) => sum + Number(row.budgetAmount || 0), 0);
       const totalActual = budgetRows.reduce((sum, row) => sum + Number(row.actualAmount || 0), 0);
+      const savedBudgetRows = budgetRows.filter((row) => row.id);
+      const draftCount = savedBudgetRows.filter((row) => row.status === "DRAFT").length;
 
       return res.json({
         month: month.slice(0, 7),
@@ -49520,6 +49528,10 @@ router.get(
           totalActual: toCurrencyNumber(totalActual),
           remaining: toCurrencyNumber(totalBudget - totalActual),
           overBudget: totalActual > totalBudget && totalBudget > 0,
+          budgetLineCount: savedBudgetRows.length,
+          draftCount,
+          approvedCount: savedBudgetRows.length - draftCount,
+          approvalStatus: draftCount > 0 ? "DRAFT" : savedBudgetRows.length > 0 ? "APPROVED" : "EMPTY",
         },
       });
     } catch (err) {
@@ -49527,6 +49539,138 @@ router.get(
         return res.status(503).json({ error: "Budgets are not available yet. Run migrations and retry.", code: "CHURCH_BUDGETS_NOT_READY" });
       }
       console.error("[admin/budgets] list error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/budgets/prepare",
+  requireStaff,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const monthParam = typeof req.body?.month === "string" ? req.body.month.trim() : "";
+      if (!/^\d{4}-\d{2}$/.test(monthParam)) {
+        return res.status(400).json({ error: "Choose a valid budget month." });
+      }
+
+      const result = await db.tx(async (t) => {
+        const rolloverRows = await t.manyOrNone(
+          `
+          insert into church_expense_budgets (
+            church_id, period_month, category, budget_amount, notes, created_by,
+            status, source, approved_by, approved_at
+          )
+          select
+            b.church_id,
+            date_trunc('month', $2::date)::date,
+            b.category,
+            b.budget_amount,
+            coalesce(nullif(b.notes, ''), 'Carried forward from the previous approved monthly budget.'),
+            $3,
+            'DRAFT',
+            'AUTO_ROLLOVER',
+            null,
+            null
+          from church_expense_budgets b
+          where b.church_id = $1
+            and b.period_month = (date_trunc('month', $2::date) - interval '1 month')::date
+            and b.status = 'APPROVED'
+          on conflict (church_id, period_month, lower(category)) do nothing
+          returning id
+          `,
+          [churchId, `${monthParam}-01`, req.user.id]
+        );
+
+        const averageRows = await t.manyOrNone(
+          `
+          with category_averages as (
+            select
+              coalesce(nullif(trim(e.category), ''), 'Uncategorised') as category,
+              round(coalesce(sum(e.amount), 0) / 3.0, 2)::numeric(14,2) as suggested_amount
+            from church_expenses e
+            where e.church_id = $1
+              and e.expense_date >= (date_trunc('month', $2::date) - interval '3 months')::date
+              and e.expense_date < date_trunc('month', $2::date)::date
+              and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
+            group by 1
+          )
+          insert into church_expense_budgets (
+            church_id, period_month, category, budget_amount, notes, created_by,
+            status, source, approved_by, approved_at
+          )
+          select
+            $1,
+            date_trunc('month', $2::date)::date,
+            ca.category,
+            ca.suggested_amount,
+            'Suggested from the average actual spend over the previous 3 months.',
+            $3,
+            'DRAFT',
+            'AUTO_AVERAGE',
+            null,
+            null
+          from category_averages ca
+          where ca.suggested_amount > 0
+          on conflict (church_id, period_month, lower(category)) do nothing
+          returning id
+          `,
+          [churchId, `${monthParam}-01`, req.user.id]
+        );
+
+        return { rolloverCount: rolloverRows.length, averageCount: averageRows.length };
+      });
+
+      return res.status(201).json({
+        ok: true,
+        month: monthParam,
+        createdCount: result.rolloverCount + result.averageCount,
+        ...result,
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Automatic budget drafts are not available yet. Run migrations and retry.", code: "CHURCH_BUDGET_DRAFTS_NOT_READY" });
+      }
+      console.error("[admin/budgets/prepare] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/budgets/approve",
+  requireAdmin,
+  requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
+  requireAdvancedFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const monthParam = typeof req.body?.month === "string" ? req.body.month.trim() : "";
+      if (!/^\d{4}-\d{2}$/.test(monthParam)) {
+        return res.status(400).json({ error: "Choose a valid budget month." });
+      }
+      const rows = await db.manyOrNone(
+        `
+        update church_expense_budgets
+        set status='APPROVED', approved_by=$3, approved_at=now(), updated_at=now()
+        where church_id=$1
+          and period_month=date_trunc('month', $2::date)::date
+          and status='DRAFT'
+        returning id
+        `,
+        [churchId, `${monthParam}-01`, req.user.id]
+      );
+      return res.json({ ok: true, month: monthParam, approvedCount: rows.length });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Budget approval is not available yet. Run migrations and retry.", code: "CHURCH_BUDGET_DRAFTS_NOT_READY" });
+      }
+      console.error("[admin/budgets/approve] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -49560,15 +49704,21 @@ router.post(
       const row = await db.one(
         `
         insert into church_expense_budgets (
-          church_id, period_month, category, budget_amount, notes, created_by
+          church_id, period_month, category, budget_amount, notes, created_by,
+          status, source, approved_by, approved_at
         ) values (
-          $1, date_trunc('month', $2::date)::date, $3, $4, nullif($5,''), $6
+          $1, date_trunc('month', $2::date)::date, $3, $4, nullif($5,''), $6,
+          'DRAFT', 'MANUAL', null, null
         )
         on conflict (church_id, period_month, lower(category))
         do update set
           category = excluded.category,
           budget_amount = excluded.budget_amount,
           notes = excluded.notes,
+          status = 'DRAFT',
+          source = 'MANUAL',
+          approved_by = null,
+          approved_at = null,
           updated_at = now()
         returning
           id,
@@ -49576,6 +49726,9 @@ router.post(
           category,
           budget_amount as "budgetAmount",
           notes,
+          status,
+          source,
+          approved_at as "approvedAt",
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
@@ -49590,7 +49743,7 @@ router.post(
         },
       });
     } catch (err) {
-      if (err?.code === "42P01") {
+      if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Budgets are not available yet. Run migrations and retry.", code: "CHURCH_BUDGETS_NOT_READY" });
       }
       console.error("[admin/budgets] save error", err?.message || err, err?.stack);

@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const routes = await readFile(new URL("../src/routes.payments.js", import.meta.url), "utf8");
+const classicHtml = await readFile(new URL("../public/admin/index.html", import.meta.url), "utf8");
+const classicApp = await readFile(new URL("../public/admin/app.js", import.meta.url), "utf8");
+const betaHtml = await readFile(new URL("../public/admin/beta.html", import.meta.url), "utf8");
+const migration = await readFile(new URL("../migrations/20260814_0900__budget_drafts_and_approval.sql", import.meta.url), "utf8");
+
+test("monthly budget preparation carries forward approved lines and suggests missing categories", () => {
+  assert.match(routes, /"\/admin\/budgets\/prepare"/);
+  assert.match(routes, /b\.status = 'APPROVED'/);
+  assert.match(routes, /'AUTO_ROLLOVER'/);
+  assert.match(routes, /interval '3 months'/);
+  assert.match(routes, /'AUTO_AVERAGE'/);
+  assert.match(routes, /on conflict \(church_id, period_month, lower\(category\)\) do nothing/);
+});
+
+test("budget edits remain drafts until a church admin approves the month", () => {
+  assert.match(migration, /status in \('DRAFT', 'APPROVED'\)/);
+  assert.match(routes, /"\/admin\/budgets\/approve"[\s\S]*requireAdmin/);
+  assert.match(routes, /set status='APPROVED', approved_by=\$3, approved_at=now\(\)/);
+  assert.match(routes, /'DRAFT', 'MANUAL', null, null/);
+});
+
+test("Classic and Beta budget portals prepare, approve, and print monthly budgets", () => {
+  assert.match(classicHtml, /id="approveBudgetBtn"/);
+  assert.match(classicHtml, /id="printBudgetBtn"/);
+  assert.match(classicApp, /\/api\/admin\/budgets\/prepare/);
+  assert.match(classicApp, /function printFinanceBudget\(\)/);
+  assert.match(betaHtml, /\/api\/admin\/budgets\/prepare/);
+  assert.match(betaHtml, /function printBetaBudget\(\)/);
+  assert.match(betaHtml, /\/api\/admin\/budgets\/approve/);
+});
