@@ -4,6 +4,12 @@ import { PaymentGatewayFactory } from "./payments/index.js";
 import { applyPaymentEvent } from "./payments/apply-payment-event.js";
 import { resolveChurchPlatformFeeConfig } from "./platform-fees.js";
 
+import {
+  decideRecurringChargeAction,
+  paystackEventLooksFailed,
+  paystackEventLooksPaid,
+} from "./recurring-giving-policy.js";
+
 const DEFAULT_SUPERADMIN_CUT_PCT = 1;
 
 function normalize(value) {
@@ -54,6 +60,67 @@ async function listDuePaystackRecurringGivings(limit) {
   );
 }
 
+async function findExistingCycleIntent(recurringGivingId, cycleNo) {
+  return db.oneOrNone(
+    `
+    select *
+    from payment_intents
+    where recurring_giving_id = $1
+      and recurring_cycle_no = $2
+    order by
+      case
+        when status = 'PAID' then 0
+        when status = 'PENDING' then 1
+        else 2
+      end,
+      created_at desc
+    limit 1
+    `,
+    [recurringGivingId, cycleNo]
+  );
+}
+
+async function verifyExistingIntent(gateway, intent) {
+  const event = await gateway.verifyIntent({
+    intentId: intent.id,
+    providerIntentRef: intent.provider_intent_ref || intent.m_payment_id,
+  });
+  return event;
+}
+
+async function markChargeFailed({ recurringGivingId, intentId, message, failSubscription }) {
+  await db.none(
+    `
+    update recurring_givings
+    set
+      status = case when $3 then 'FAILED' else status end,
+      last_error = $2,
+      next_billing_date = current_date + interval '1 day',
+      updated_at = now()
+    where id = $1
+    `,
+    [recurringGivingId, normalize(message).slice(0, 1000), Boolean(failSubscription)]
+  );
+  if (intentId) {
+    await db.none("update payment_intents set status='FAILED', updated_at=now() where id=$1 and status <> 'PAID'", [
+      intentId,
+    ]);
+  }
+}
+
+async function markApplyPending({ recurringGivingId, message }) {
+  await db.none(
+    `
+    update recurring_givings
+    set
+      last_error = $2,
+      updated_at = now()
+    where id = $1
+    `,
+    [recurringGivingId, normalize(message).slice(0, 1000)]
+  );
+}
+
 export async function runPaystackRecurringGivingJobs({ limit = 25 } = {}) {
   const enabled = ["1", "true", "yes", "on"].includes(String(process.env.PAYSTACK_RECURRING_JOBS_ENABLED ?? "true").toLowerCase());
   if (!enabled) return { skipped: true, reason: "disabled" };
@@ -61,7 +128,9 @@ export async function runPaystackRecurringGivingJobs({ limit = 25 } = {}) {
   const rows = await listDuePaystackRecurringGivings(limit);
   let processed = 0;
   let charged = 0;
+  let recovered = 0;
   let failed = 0;
+  let waiting = 0;
   const gateway = PaymentGatewayFactory.getByProvider("paystack", { strict: true });
   const feeCfg = readFeeConfig();
 
@@ -73,10 +142,54 @@ export async function runPaystackRecurringGivingJobs({ limit = 25 } = {}) {
     const platformFeeAmount = toCurrencyNumber(churchFeeCfg.fixed + donationAmount * churchFeeCfg.pct);
     const grossAmount = toCurrencyNumber(donationAmount + platformFeeAmount);
     const superadminCutAmount = toCurrencyNumber(platformFeeAmount * feeCfg.superPct);
-    const reference = makeRecurringPaymentReference();
     const itemName = normalize(`${row.churchName || "Church"} - ${row.fundName || "Recurring giving"} #${cycleNo}`).slice(0, 100);
+    const firstCycle = Number(row.cycles_completed || 0) === 0;
 
+    const existing = await findExistingCycleIntent(row.id, cycleNo);
+    let verifiedEvent = null;
+    let verifyError = null;
+    if (existing && normalize(existing.status).toUpperCase() !== "PAID") {
+      try {
+        verifiedEvent = await verifyExistingIntent(gateway, existing);
+      } catch (err) {
+        verifyError = err;
+      }
+    }
+
+    const action = decideRecurringChargeAction({ existingIntent: existing, verifiedEvent, verifyError });
+
+    if (action === "skip") {
+      recovered += 1;
+      continue;
+    }
+
+    if (action === "apply") {
+      try {
+        await applyPaymentEvent(verifiedEvent);
+        recovered += 1;
+      } catch (err) {
+        failed += 1;
+        waiting += 1;
+        await markApplyPending({
+          recurringGivingId: row.id,
+          message: err?.message || err,
+        });
+      }
+      continue;
+    }
+
+    if (action === "wait") {
+      waiting += 1;
+      await markApplyPending({
+        recurringGivingId: row.id,
+        message: verifyError?.message || "Waiting to verify an in-flight Paystack recurring charge",
+      });
+      continue;
+    }
+
+    const reference = makeRecurringPaymentReference();
     let intent = null;
+    let chargedAtProvider = false;
     try {
       intent = await db.one(
         `
@@ -138,27 +251,104 @@ export async function runPaystackRecurringGivingJobs({ limit = 25 } = {}) {
         },
         providerIntentRef: reference,
       });
-      await applyPaymentEvent(result.event);
-      charged += 1;
-    } catch (err) {
-      failed += 1;
-      await db.none(
-        `
-        update recurring_givings
-        set
-          status = case when coalesce(cycles_completed, 0) = 0 then 'FAILED' else status end,
-          last_error = $2,
-          next_billing_date = current_date + interval '1 day',
-          updated_at = now()
-        where id = $1
-        `,
-        [row.id, normalize(err?.message || err).slice(0, 1000)]
-      );
-      if (intent?.id) {
-        await db.none("update payment_intents set status='FAILED', updated_at=now() where id=$1", [intent.id]);
+      chargedAtProvider = paystackEventLooksPaid(result?.event) || normalize(result?.status).toLowerCase() === "paid";
+
+      if (paystackEventLooksFailed(result?.event)) {
+        throw Object.assign(new Error(normalize(result?.event?.payload?.gateway_response || result?.event?.status || "Paystack charge failed")), {
+          code: "PAYSTACK_CHARGE_FAILED",
+        });
       }
+
+      if (!paystackEventLooksPaid(result?.event)) {
+        waiting += 1;
+        await markApplyPending({
+          recurringGivingId: row.id,
+          message: "Paystack recurring charge is pending verification",
+        });
+        continue;
+      }
+
+      try {
+        await applyPaymentEvent(result.event);
+        charged += 1;
+      } catch (applyErr) {
+        try {
+          const retryEvent = await verifyExistingIntent(gateway, intent);
+          if (paystackEventLooksPaid(retryEvent)) {
+            await applyPaymentEvent(retryEvent);
+            charged += 1;
+            continue;
+          }
+        } catch (_verifyErr) {
+          // Fall through to pending recovery. Do not mark FAILED or bump billing.
+        }
+        waiting += 1;
+        failed += 1;
+        await markApplyPending({
+          recurringGivingId: row.id,
+          message: applyErr?.message || applyErr,
+        });
+      }
+    } catch (err) {
+      if (chargedAtProvider && intent?.id) {
+        try {
+          const retryEvent = await verifyExistingIntent(gateway, intent);
+          if (paystackEventLooksPaid(retryEvent)) {
+            await applyPaymentEvent(retryEvent);
+            charged += 1;
+            continue;
+          }
+          if (!paystackEventLooksFailed(retryEvent)) {
+            waiting += 1;
+            await markApplyPending({
+              recurringGivingId: row.id,
+              message: err?.message || err,
+            });
+            continue;
+          }
+        } catch (_verifyErr) {
+          waiting += 1;
+          await markApplyPending({
+            recurringGivingId: row.id,
+            message: err?.message || err,
+          });
+          continue;
+        }
+      } else if (intent?.id && !chargedAtProvider) {
+        try {
+          const retryEvent = await verifyExistingIntent(gateway, intent);
+          if (paystackEventLooksPaid(retryEvent)) {
+            await applyPaymentEvent(retryEvent);
+            charged += 1;
+            continue;
+          }
+          if (!paystackEventLooksFailed(retryEvent)) {
+            waiting += 1;
+            await markApplyPending({
+              recurringGivingId: row.id,
+              message: err?.message || err,
+            });
+            continue;
+          }
+        } catch (_verifyErr) {
+          waiting += 1;
+          await markApplyPending({
+            recurringGivingId: row.id,
+            message: err?.message || err,
+          });
+          continue;
+        }
+      }
+
+      failed += 1;
+      await markChargeFailed({
+        recurringGivingId: row.id,
+        intentId: intent?.id,
+        message: err?.message || err,
+        failSubscription: firstCycle,
+      });
     }
   }
 
-  return { processed, charged, failed };
+  return { processed, charged, recovered, failed, waiting };
 }
