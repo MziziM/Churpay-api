@@ -15,6 +15,22 @@ import {
 } from "./church-growth-jobs.js";
 import { upsertChurchDonor } from "./church-donors.js";
 import {
+  SECTION18A_ISSUER_NOTE,
+  SECTION18A_LEGACY_CERTIFICATE_BANNER,
+  SECTION18A_PBA_CERTIFICATION,
+  SECTION18A_PDF_FOOTER,
+  SECTION18A_PN6762_NOTE,
+  defaultDonationTypeForFundCode,
+  evaluateSection18aHardGate,
+  isPermanentlyIneligibleFundCode,
+  isSection18aHardGateError,
+  normalizeFundSection18aFields,
+  section18aEligibleFundSql,
+  section18aHardGateError,
+  section18aPn6762CertificateRows,
+  serializeSection18aHardGateFailure,
+} from "./section18a.js";
+import {
   DEFAULT_PAYMENT_PROVIDER,
   PaymentGatewayFactory,
   buildCheckoutPaymentMethodCapabilities,
@@ -9702,6 +9718,45 @@ const HOUSEHOLD_CHILD_PROFILE_TAG_KEYS = new Set(["child", "children", "kid", "k
 const CHURCH_MEMBER_PROFILE_TYPES = new Set(["MEMBER", "VISITOR"]);
 // "Finalized" records: PayFast/manual/simulated are PAID, while cash needs explicit staff confirmation.
 const STATEMENT_DEFAULT_STATUSES = ["PAID", "CONFIRMED"];
+const SECTION18A_ELIGIBLE_FUND_SQL = section18aEligibleFundSql("f");
+const SECTION18A_SETTINGS_COLUMNS_SQL = `
+          section18a_enabled,
+          legal_name,
+          pbo_number,
+          tax_reference,
+          registered_address,
+          receipt_prefix,
+          signatory_name,
+          signatory_title,
+          notes,
+          section18a_number,
+          section18a_verified_at,
+          section18a_verified_by,
+          updated_at`;
+const SECTION18A_ELIGIBLE_TRANSACTIONS_CTE = `
+    eligible_transactions as (
+      select
+        coalesce(
+          nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), ''),
+          nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), ''),
+          nullif(lower(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, ''))), '')
+        ) as donor_key,
+        coalesce(nullif(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, '')), ''), 'Donor') as donor_name,
+        nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), '') as donor_email,
+        nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), '') as donor_phone,
+        t.amount,
+        ${TX_EFFECTIVE_DATE_SQL} as effective_date
+      from transactions t
+      left join payment_intents pi on pi.id = t.payment_intent_id
+      inner join funds f on f.id = t.fund_id and f.church_id = t.church_id
+      where t.church_id = $1
+        and ${TX_STATUS_EXPR} = any($2)
+        and ${NON_TICKET_INTENT_SQL}
+        and ${TX_EFFECTIVE_DATE_SQL} >= $3::date
+        and ${TX_EFFECTIVE_DATE_SQL} < $4::date
+        and lower(coalesce(t.payer_type, pi.payer_type, '')) not in ('anonymous', 'unattributed')
+        and ${SECTION18A_ELIGIBLE_FUND_SQL}
+    )`;
 
 function buildVisitorMemberSql(memberAlias = "m", profileAlias = "p") {
   void memberAlias;
@@ -10392,6 +10447,7 @@ function normalizeSection18aSettingsPayload(value = {}) {
     receiptPrefix: normalizeTaxSettingText(body.receiptPrefix ?? body.receipt_prefix, 40),
     signatoryName: normalizeTaxSettingText(body.signatoryName ?? body.signatory_name, 160),
     signatoryTitle: normalizeTaxSettingText(body.signatoryTitle ?? body.signatory_title, 120),
+    section18aNumber: normalizeTaxSettingText(body.section18aNumber ?? body.section18a_number, 80),
     notes: normalizeTaxSettingText(body.notes, 700),
   };
   if (settings.section18aEnabled) {
@@ -10409,6 +10465,8 @@ function normalizeSection18aSettingsPayload(value = {}) {
 }
 
 function serializeSection18aSettings(row = null) {
+  const section18aNumber = row?.section18a_number || row?.section18aNumber || "";
+  const section18aVerifiedAt = row?.section18a_verified_at || row?.section18aVerifiedAt || null;
   return {
     section18aEnabled: row?.section18a_enabled === true || row?.section18aEnabled === true,
     legalName: row?.legal_name || row?.legalName || "",
@@ -10418,6 +10476,10 @@ function serializeSection18aSettings(row = null) {
     receiptPrefix: row?.receipt_prefix || row?.receiptPrefix || "",
     signatoryName: row?.signatory_name || row?.signatoryName || "",
     signatoryTitle: row?.signatory_title || row?.signatoryTitle || "",
+    section18aNumber,
+    section18aVerifiedAt,
+    section18aVerifiedBy: row?.section18a_verified_by || row?.section18aVerifiedBy || "",
+    section18aVerified: Boolean(section18aNumber && section18aVerifiedAt),
     notes: row?.notes || "",
     updatedAt: row?.updated_at || row?.updatedAt || null,
   };
@@ -11287,6 +11349,16 @@ async function loadSection18aIt3dRecords(churchId, taxYear) {
   const institution = await loadSection18aIt3dInstitution(churchId);
   const rows = await db.manyOrNone(
     `
+    with ${SECTION18A_ELIGIBLE_TRANSACTIONS_CTE},
+    donor_rollup as (
+      select
+        donor_key,
+        coalesce(sum(amount), 0)::numeric(14,2) as total_amount,
+        count(*)::int as giving_count
+      from eligible_transactions
+      where donor_key is not null and donor_key <> ''
+      group by donor_key
+    )
     select
       cert.id,
       cert.tax_year as "taxYear",
@@ -11297,8 +11369,8 @@ async function loadSection18aIt3dRecords(churchId, taxYear) {
       coalesce(nullif(cert.donor_tax_reference, ''), nullif(profile.tax_reference, ''), nullif(donor.tax_reference, '')) as "donorTaxReference",
       coalesce(nullif(cert.donor_identification_number, ''), nullif(profile.identification_number, ''), nullif(donor.identification_number, '')) as "donorIdentificationNumber",
       cert.donor_address as "donorAddress",
-      cert.total_amount as "totalAmount",
-      cert.giving_count as "givingCount",
+      rollup.total_amount as "totalAmount",
+      rollup.giving_count as "givingCount",
       cert.period_start as "periodStart",
       cert.period_end as "periodEnd",
       cert.certificate_sequence as "certificateSequence",
@@ -11337,6 +11409,7 @@ async function loadSection18aIt3dRecords(churchId, taxYear) {
       donor.country as "donorRecordCountry"
     from church_tax_certificates cert
     join churches c on c.id = cert.church_id
+    join donor_rollup rollup on rollup.donor_key = cert.donor_key
     left join church_tax_settings s on s.church_id = cert.church_id
     left join lateral (
       select
@@ -11382,11 +11455,13 @@ async function loadSection18aIt3dRecords(churchId, taxYear) {
       limit 1
     ) donor on true
     where cert.church_id = $1
-      and cert.tax_year = $2
+      and cert.tax_year = $5
       and cert.status = 'ISSUED'
+      and rollup.total_amount > 0
+      and abs(coalesce(cert.total_amount, 0) - rollup.total_amount) <= 0.009
     order by cert.certificate_sequence asc, cert.certificate_number asc
     `,
-    [churchId, taxYear]
+    [churchId, STATEMENT_DEFAULT_STATUSES, period.periodStart, period.periodEndExclusive, taxYear]
   );
   const records = rows.map(serializeSection18aIt3dRecord);
   const preflight = buildSection18aIt3dPreflight(records);
@@ -11716,30 +11791,42 @@ async function upsertSection18aDonorTaxProfile({
   };
 }
 
+async function loadSection18aSettingsRow(churchId) {
+  return db.oneOrNone(
+    `
+    select
+      ${SECTION18A_SETTINGS_COLUMNS_SQL}
+    from church_tax_settings
+    where church_id = $1
+    `,
+    [churchId]
+  );
+}
+
+async function assertSection18aHardGate(churchId, { donorKey = null, taxYear = null, certificate = null } = {}) {
+  const settings = serializeSection18aSettings(await loadSection18aSettingsRow(churchId));
+  const resolvedDonorKey = String(donorKey || certificate?.donorKey || certificate?.donor_key || "").trim();
+  const resolvedTaxYear = taxYear || certificate?.taxYear || certificate?.tax_year || null;
+  let donor = null;
+  if (resolvedDonorKey && resolvedTaxYear) {
+    donor = await loadSection18aDonorRollup(churchId, resolvedTaxYear, resolvedDonorKey);
+  }
+  const evaluation = evaluateSection18aHardGate({ settings, donor, certificate });
+  if (!evaluation.ok) {
+    throw section18aHardGateError(evaluation);
+  }
+  return { settings, donor, evaluation };
+}
+
+function sendSection18aHardGateFailure(res, err) {
+  return res.status(409).json(serializeSection18aHardGateFailure(err));
+}
+
 async function loadSection18aDonorRollup(churchId, taxYear, donorKey) {
   const period = section18aPeriodForTaxYear(taxYear);
   return db.oneOrNone(
     `
-    with eligible_transactions as (
-      select
-        coalesce(
-          nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), ''),
-          nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), ''),
-          nullif(lower(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, ''))), '')
-        ) as donor_key,
-        coalesce(nullif(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, '')), ''), 'Donor') as donor_name,
-        nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), '') as donor_email,
-        nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), '') as donor_phone,
-        t.amount
-      from transactions t
-      left join payment_intents pi on pi.id = t.payment_intent_id
-      where t.church_id = $1
-        and ${TX_STATUS_EXPR} = any($2)
-        and ${NON_TICKET_INTENT_SQL}
-        and ${TX_EFFECTIVE_DATE_SQL} >= $3::date
-        and ${TX_EFFECTIVE_DATE_SQL} < $4::date
-        and lower(coalesce(t.payer_type, pi.payer_type, '')) not in ('anonymous', 'unattributed')
-    )
+    with ${SECTION18A_ELIGIBLE_TRANSACTIONS_CTE}
     select
       donor_key as "donorKey",
       max(donor_name) as "donorName",
@@ -11804,17 +11891,19 @@ async function ensureRequiredChurchFunds(churchId) {
                  or lower(trim(coalesce(name, ''))) in ('general giving', 'general')
                then $2
                else name
-             end
+             end,
+             donation_type=$3,
+             section18a_eligible=false
          where id=$1`,
-        [existing.id, fund.name]
+        [existing.id, fund.name, defaultDonationTypeForFundCode(fund.code)]
       );
       continue;
     }
 
     try {
       await db.none(
-        "insert into funds (church_id, code, name, active) values ($1, $2, $3, true)",
-        [churchId, fund.code, fund.name]
+        "insert into funds (church_id, code, name, active, donation_type, section18a_eligible) values ($1, $2, $3, true, $4, false)",
+        [churchId, fund.code, fund.name, defaultDonationTypeForFundCode(fund.code)]
       );
     } catch (err) {
       if (err?.code === "23505") {
@@ -11852,34 +11941,33 @@ async function listFundsForChurch(churchId, includeInactive = false) {
   await ensureRequiredChurchFunds(churchId);
 
   const where = includeInactive ? "church_id=$1" : "church_id=$1 and coalesce(active, true)=true";
-  let funds = await db.manyOrNone(
-    `select id, code, name, active, created_at as "createdAt" from funds where ${where}
+  const fundSelectSql = `select
+       id,
+       code,
+       name,
+       active,
+       donation_type as "donationType",
+       section18a_eligible as "section18aEligible",
+       created_at as "createdAt"
+     from funds where ${where}
      order by
        case lower(code)
          when 'general' then 0
          when 'tithe' then 1
          else 2
        end,
-       name asc`,
-    [churchId]
-  );
+       name asc`;
+  let funds = await db.manyOrNone(fundSelectSql, [churchId]);
 
   if (!includeInactive && funds.length === 0) {
     await ensureRequiredChurchFunds(churchId);
-    funds = await db.manyOrNone(
-      `select id, code, name, active, created_at as "createdAt" from funds where ${where}
-       order by
-         case lower(code)
-           when 'general' then 0
-           when 'tithe' then 1
-           else 2
-         end,
-         name asc`,
-      [churchId]
-    );
+    funds = await db.manyOrNone(fundSelectSql, [churchId]);
   }
 
-  return funds;
+  return funds.map((fund) => ({
+    ...fund,
+    section18aLocked: isPermanentlyIneligibleFundCode(fund.code),
+  }));
 }
 
 function buildTransactionFilter({ churchId, fundId, channel, status, search, from, to, dateExpression = "t.created_at" }) {
@@ -12100,11 +12188,12 @@ function createPayrollPdfDocument(info = {}) {
   return { doc, finished };
 }
 
-function createAdminPdfDocument(info = {}) {
+function createAdminPdfDocument(info = {}, options = {}) {
   const doc = new PDFDocument({
     size: "A4",
     margins: { top: 30, bottom: 30, left: 30, right: 30 },
     bufferPages: true,
+    compress: options.compress !== false,
     info: {
       Producer: "Churpay",
       Creator: "Churpay admin",
@@ -12670,18 +12759,74 @@ async function buildPayrollTaxCertificatePdf({ church, cert }) {
   return finished;
 }
 
+async function loadSection18aCertificateDocument(churchId, certificateId) {
+  return db.oneOrNone(
+    `
+    select
+      cert.id,
+      cert.tax_year as "taxYear",
+      cert.donor_key as "donorKey",
+      cert.donor_name as "donorName",
+      cert.donor_email as "donorEmail",
+      cert.donor_phone as "donorPhone",
+      cert.donor_tax_reference as "donorTaxReference",
+      cert.donor_identification_number as "donorIdentificationNumber",
+      cert.donor_address as "donorAddress",
+      cert.total_amount as "totalAmount",
+      cert.giving_count as "givingCount",
+      cert.period_start as "periodStart",
+      cert.period_end as "periodEnd",
+      cert.certificate_number as "certificateNumber",
+      cert.status,
+      cert.issued_at as "issuedAt",
+      cert.voided_at as "voidedAt",
+      cert.void_reason as "voidReason",
+      coalesce(cert.issued_under_hard_gate, false) as "issuedUnderHardGate",
+      c.name as "churchName",
+      s.legal_name as "legalName",
+      s.pbo_number as "pboNumber",
+      s.tax_reference as "taxReference",
+      s.section18a_number as "section18aNumber",
+      s.section18a_verified_at as "section18aVerifiedAt",
+      s.registered_address as "registeredAddress",
+      s.signatory_name as "signatoryName",
+      s.signatory_title as "signatoryTitle"
+    from church_tax_certificates cert
+    join churches c on c.id = cert.church_id
+    left join church_tax_settings s on s.church_id = cert.church_id
+    where cert.id = $1 and cert.church_id = $2
+    `,
+    [certificateId, churchId]
+  );
+}
+
 async function buildSection18aCertificatePdf(row) {
+  const legalName = String(row?.legalName || "").trim();
+  if (!legalName) {
+    throw section18aHardGateError({
+      ok: false,
+      failed: ["verified_number"],
+      verifiedNumber: false,
+      partIiGifts: true,
+    });
+  }
   const isVoided = String(row?.status || "").toUpperCase() === "VOIDED";
-  const donorContact = [row?.donorEmail, row?.donorPhone].filter(Boolean).join(" / ");
-  const { doc, finished } = createAdminPdfDocument({
-    Title: `${adminPdfText(row?.certificateNumber)} - Section 18A Certificate`,
-    Subject: "Section 18A tax certificate",
-    Author: adminPdfText(row?.legalName || row?.churchName, "Churpay"),
-  });
+  const pn6762Rows = section18aPn6762CertificateRows(row);
+  const { doc, finished } = createAdminPdfDocument(
+    {
+      Title: `${legalName} - Section 18A receipt ${adminPdfText(row?.certificateNumber)}`,
+      Subject: "Section 18A receipt issued by the approved organisation",
+      Author: legalName,
+      Producer: legalName,
+      Creator: legalName,
+      Keywords: `Church 18A number ${adminPdfText(row?.section18aNumber)}; Part II donations ${formatMoneyZar(row?.totalAmount)}`,
+    },
+    { compress: false }
+  );
   let y = drawAdminPdfHeader(doc, {
-    eyebrow: "Section 18A tax certificate",
-    title: adminPdfText(row?.legalName || row?.churchName, "Church"),
-    subtitle: `Certificate ${adminPdfText(row?.certificateNumber)} / Tax year ${adminPdfText(row?.taxYear)}`,
+    eyebrow: "Section 18A receipt",
+    title: legalName,
+    subtitle: `Church 18A number ${adminPdfText(row?.section18aNumber, "Not verified")}`,
     metaLabel: "Issued",
     metaValue: formatDateOnly(row?.issuedAt),
   });
@@ -12698,36 +12843,50 @@ async function buildSection18aCertificatePdf(row) {
     doc,
     [
       { label: "Donor", value: row?.donorName, large: true },
-      { label: "Eligible donations", value: formatMoneyZar(row?.totalAmount), large: true },
+      { label: "Part II donations", value: formatMoneyZar(row?.totalAmount), large: true },
       { label: "Gift count", value: String(row?.givingCount || 0) },
       { label: "Period start", value: formatDateOnly(row?.periodStart) },
       { label: "Period end", value: formatDateOnly(row?.periodEnd) },
+      { label: "Unique receipt number", value: row?.certificateNumber },
       { label: "PBO number", value: row?.pboNumber },
+      { label: "Church 18A number", value: row?.section18aNumber },
+      { label: "Organisation tax reference", value: row?.taxReference },
     ],
     y,
     { columns: 3 }
   );
 
   y = drawAdminPdfTable(doc, {
-    title: "Certificate details",
+    title: "Approved organisation",
     y,
     columns: [
-      { label: "Field", width: 1, value: (item) => item.label, bold: true },
-      { label: "Value", width: 2.6, value: (item) => item.value },
+      { label: "Field", width: 1.4, value: (item) => item.label, bold: true },
+      { label: "Value", width: 2.2, value: (item) => item.value },
     ],
     rows: [
-      { label: "Donor contact", value: donorContact || "No contact captured" },
-      { label: "Tax reference", value: row?.taxReference || "-" },
-      { label: "Registered address", value: row?.registeredAddress || "-" },
+      { label: "Legal name of approved organisation", value: legalName },
+      { label: "Registered address", value: row?.registeredAddress || "Not captured" },
       { label: "Authorised signatory", value: [row?.signatoryName || "Authorised signatory", row?.signatoryTitle].filter(Boolean).join(" / ") },
     ],
   });
 
-  y = drawAdminPdfNote(
-    doc,
-    "This certificate confirms donations recorded through Churpay for the period shown above. The church is responsible for confirming Section 18A eligibility and statutory compliance.",
-    y
-  );
+  y = drawAdminPdfTable(doc, {
+    title: "PN 6762 prescribed donor and donation fields",
+    y,
+    columns: [
+      { label: "Field", width: 1.4, value: (item) => item.label, bold: true },
+      { label: "Value", width: 2.2, value: (item) => item.value },
+    ],
+    rows: [
+      { label: "Donor name", value: row?.donorName || "Not captured" },
+      { label: "Donor address", value: row?.donorAddress || "Not captured" },
+      ...pn6762Rows,
+    ],
+  });
+
+  y = drawAdminPdfNote(doc, SECTION18A_ISSUER_NOTE, y);
+  y = drawAdminPdfNote(doc, SECTION18A_PBA_CERTIFICATION, y);
+  y = drawAdminPdfNote(doc, SECTION18A_PN6762_NOTE, y);
 
   const margin = doc.page.margins.left;
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
@@ -12753,7 +12912,7 @@ async function buildSection18aCertificatePdf(row) {
     align: "right",
   });
 
-  addAdminPdfFooters(doc, "Generated by Churpay finance");
+  addAdminPdfFooters(doc, SECTION18A_PDF_FOOTER);
   doc.end();
   return finished;
 }
@@ -16401,7 +16560,10 @@ router.patch("/funds/:id", requireAdmin, async (req, res) => {
     name = typeof name === "string" ? name.trim() : name;
     active = toBoolean(active);
 
-    const existing = await db.oneOrNone("select id, code from funds where id=$1 and church_id=$2", [id, churchId]);
+    const existing = await db.oneOrNone(
+      "select id, code, donation_type, section18a_eligible from funds where id=$1 and church_id=$2",
+      [id, churchId]
+    );
     if (!existing) return res.status(404).json({ error: "Fund not found" });
 
     const sets = [];
@@ -16421,6 +16583,23 @@ router.patch("/funds/:id", requireAdmin, async (req, res) => {
       params.push(!!active);
     }
 
+    const section18aFields = normalizeFundSection18aFields(existing, req.body || {});
+    if (section18aFields.error) {
+      return res.status(400).json({ error: section18aFields.error, code: section18aFields.code });
+    }
+    const wantsSection18aUpdate =
+      Object.prototype.hasOwnProperty.call(req.body || {}, "donationType")
+      || Object.prototype.hasOwnProperty.call(req.body || {}, "donation_type")
+      || Object.prototype.hasOwnProperty.call(req.body || {}, "section18aEligible")
+      || Object.prototype.hasOwnProperty.call(req.body || {}, "section18a_eligible")
+      || isPermanentlyIneligibleFundCode(existing.code);
+    if (wantsSection18aUpdate) {
+      sets.push(`donation_type = $${idx++}`);
+      params.push(section18aFields.donationType);
+      sets.push(`section18a_eligible = $${idx++}`);
+      params.push(section18aFields.section18aEligible === true);
+    }
+
     if (!sets.length) {
       return res.status(400).json({ error: "No updates supplied" });
     }
@@ -16429,12 +16608,16 @@ router.patch("/funds/:id", requireAdmin, async (req, res) => {
     params.push(churchId);
 
     const updated = await db.one(
-      `update funds set ${sets.join(", ")} where id=$${idx++} and church_id=$${idx} returning id, code, name, active`,
+      `update funds set ${sets.join(", ")} where id=$${idx++} and church_id=$${idx}
+       returning id, code, name, active, donation_type as "donationType", section18a_eligible as "section18aEligible"`,
       params
     );
 
-    res.json({ fund: updated });
+    res.json({ fund: { ...updated, section18aLocked: isPermanentlyIneligibleFundCode(updated.code) } });
   } catch (err) {
+    if (err?.code === "23514") {
+      return res.status(400).json({ error: "Tithe and General Offering cannot be marked Section 18A eligible." });
+    }
     console.error("[funds] PATCH /funds/:id error", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
   }
@@ -16476,12 +16659,26 @@ router.post("/funds", requireAdmin, async (req, res) => {
       return res.status(409).json({ error: "Fund code already exists" });
     }
 
+    const section18aFields = normalizeFundSection18aFields({ code: normalizedCode }, req.body || {});
+    if (section18aFields.error) {
+      return res.status(400).json({ error: section18aFields.error, code: section18aFields.code });
+    }
+
     const row = await db.one(
-      `insert into funds (church_id, code, name, active) values ($1,$2,$3,$4) returning id, code, name, active`,
-      [churchId, normalizedCode, name, typeof active === "undefined" ? true : !!active]
+      `insert into funds (church_id, code, name, active, donation_type, section18a_eligible)
+       values ($1,$2,$3,$4,$5,$6)
+       returning id, code, name, active, donation_type as "donationType", section18a_eligible as "section18aEligible"`,
+      [
+        churchId,
+        normalizedCode,
+        name,
+        typeof active === "undefined" ? true : !!active,
+        section18aFields.donationType,
+        section18aFields.section18aEligible === true,
+      ]
     );
 
-    res.json({ fund: row });
+    res.json({ fund: { ...row, section18aLocked: isPermanentlyIneligibleFundCode(row.code) } });
   } catch (err) {
     console.error("[funds] POST /funds error", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
@@ -16502,11 +16699,11 @@ router.delete("/funds/:id", requireAdmin, async (req, res) => {
     }
 
     const updated = await db.one(
-      "update funds set active=false where id=$1 and church_id=$2 returning id, code, name, active",
+      "update funds set active=false where id=$1 and church_id=$2 returning id, code, name, active, donation_type as \"donationType\", section18a_eligible as \"section18aEligible\"",
       [id, churchId]
     );
 
-    res.json({ fund: updated });
+    res.json({ fund: { ...updated, section18aLocked: isPermanentlyIneligibleFundCode(updated.code) } });
   } catch (err) {
     console.error("[funds] DELETE /funds/:id error", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
@@ -18853,24 +19050,7 @@ router.get(
       const churchId = resolveChurchId(req, res, "me");
       if (!churchId) return;
 
-      const row = await db.oneOrNone(
-        `
-        select
-          section18a_enabled,
-          legal_name,
-          pbo_number,
-          tax_reference,
-          registered_address,
-          receipt_prefix,
-          signatory_name,
-          signatory_title,
-          notes,
-          updated_at
-        from church_tax_settings
-        where church_id = $1
-        `,
-        [churchId]
-      );
+      const row = await loadSection18aSettingsRow(churchId);
 
       return res.json({ ok: true, settings: serializeSection18aSettings(row) });
     } catch (err) {
@@ -18897,6 +19077,12 @@ router.patch(
       if (normalized.error) return res.status(400).json({ error: normalized.error });
       const settings = normalized.settings;
 
+      const existing = await loadSection18aSettingsRow(churchId);
+      const numberChanged =
+        String(existing?.section18a_number || "") !== String(settings.section18aNumber || "");
+      const verifiedAt = numberChanged ? null : existing?.section18a_verified_at || null;
+      const verifiedBy = numberChanged ? null : existing?.section18a_verified_by || null;
+
       const row = await db.one(
         `
         insert into church_tax_settings (
@@ -18910,11 +19096,14 @@ router.patch(
           signatory_name,
           signatory_title,
           notes,
+          section18a_number,
+          section18a_verified_at,
+          section18a_verified_by,
           created_by,
           updated_by,
           updated_at
         )
-        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,now())
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$14,now())
         on conflict (church_id) do update
         set
           section18a_enabled = excluded.section18a_enabled,
@@ -18926,19 +19115,13 @@ router.patch(
           signatory_name = excluded.signatory_name,
           signatory_title = excluded.signatory_title,
           notes = excluded.notes,
+          section18a_number = excluded.section18a_number,
+          section18a_verified_at = excluded.section18a_verified_at,
+          section18a_verified_by = excluded.section18a_verified_by,
           updated_by = excluded.updated_by,
           updated_at = now()
         returning
-          section18a_enabled,
-          legal_name,
-          pbo_number,
-          tax_reference,
-          registered_address,
-          receipt_prefix,
-          signatory_name,
-          signatory_title,
-          notes,
-          updated_at
+          ${SECTION18A_SETTINGS_COLUMNS_SQL}
         `,
         [
           churchId,
@@ -18951,6 +19134,9 @@ router.patch(
           settings.signatoryName,
           settings.signatoryTitle,
           settings.notes,
+          settings.section18aNumber,
+          verifiedAt,
+          verifiedBy,
           req.user?.id || null,
         ]
       );
@@ -18961,6 +19147,88 @@ router.patch(
         return res.status(503).json({ error: "Section 18A settings are not available yet. Run migrations and retry." });
       }
       console.error("[admin/section18a/settings] PATCH error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+router.post(
+  "/admin/section18a/verify",
+  requireAdmin,
+  requireAdminPortalTabsAny("settings"),
+  requireChurchPlusFinanceFeature,
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const section18aNumber = normalizeTaxSettingText(req.body?.section18aNumber ?? req.body?.section18a_number, 80);
+      if (!section18aNumber) {
+        return res.status(400).json({ error: "Paste the church SARS section 18A number before recording verification." });
+      }
+      const existing = await loadSection18aSettingsRow(churchId);
+      if (!existing?.legal_name || !existing?.pbo_number || !existing?.registered_address) {
+        return res.status(400).json({ error: "Save legal name, PBO number, and registered address before verifying the 18A number." });
+      }
+      const row = await db.one(
+        `
+        insert into church_tax_settings (
+          church_id,
+          section18a_enabled,
+          legal_name,
+          pbo_number,
+          tax_reference,
+          registered_address,
+          receipt_prefix,
+          signatory_name,
+          signatory_title,
+          notes,
+          section18a_number,
+          section18a_verified_at,
+          section18a_verified_by,
+          created_by,
+          updated_by,
+          updated_at
+        )
+        values (
+          $1,
+          coalesce($2, false),
+          $3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12,$12,$12,now()
+        )
+        on conflict (church_id) do update
+        set
+          section18a_number = excluded.section18a_number,
+          section18a_verified_at = now(),
+          section18a_verified_by = excluded.section18a_verified_by,
+          updated_by = excluded.updated_by,
+          updated_at = now()
+        returning
+          ${SECTION18A_SETTINGS_COLUMNS_SQL}
+        `,
+        [
+          churchId,
+          existing?.section18a_enabled === true,
+          existing?.legal_name || null,
+          existing?.pbo_number || null,
+          existing?.tax_reference || null,
+          existing?.registered_address || null,
+          existing?.receipt_prefix || null,
+          existing?.signatory_name || null,
+          existing?.signatory_title || null,
+          existing?.notes || null,
+          section18aNumber,
+          req.user?.id || null,
+        ]
+      );
+      return res.json({
+        ok: true,
+        settings: serializeSection18aSettings(row),
+        notice: "ChurPay recorded verification of the pasted SARS 18A number. This does not grant SARS approval. The church remains the approved organisation.",
+      });
+    } catch (err) {
+      if (err?.code === "42P01" || err?.code === "42703") {
+        return res.status(503).json({ error: "Section 18A settings are not available yet. Run migrations and retry." });
+      }
+      console.error("[admin/section18a/verify] POST error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -18982,30 +19250,31 @@ router.get(
 
       const taxYear = normalizeSection18aTaxYear(req.query?.taxYear);
       const period = section18aPeriodForTaxYear(taxYear);
-      const settingsRow = await db.oneOrNone(
+      const settingsRow = await loadSection18aSettingsRow(churchId);
+      const settings = serializeSection18aSettings(settingsRow);
+      const legacyCountRow = await db.oneOrNone(
         `
-        select
-          section18a_enabled,
-          legal_name,
-          pbo_number,
-          tax_reference,
-          registered_address,
-          receipt_prefix,
-          signatory_name,
-          signatory_title,
-          notes,
-          updated_at
-        from church_tax_settings
+        select count(*)::int as count
+        from church_tax_certificates
         where church_id = $1
+          and issued_under_hard_gate = false
+          and status = 'ISSUED'
         `,
         [churchId]
-      );
-      const settings = serializeSection18aSettings(settingsRow);
+      ).catch(() => ({ count: 0 }));
+      const legacyCertificateReviewRequired = Number(legacyCountRow?.count || 0) > 0;
+      const hardGate = {
+        verifiedNumber: settings.section18aVerified === true,
+        pdfUnlocked: settings.section18aVerified === true,
+        legacyCertificateReviewRequired,
+        banner: legacyCertificateReviewRequired ? SECTION18A_LEGACY_CERTIFICATE_BANNER : null,
+      };
       if (!settings.section18aEnabled) {
         return res.json({
           ok: true,
           enabled: false,
           settings,
+          hardGate,
           taxYear,
           period,
           donors: [],
@@ -19015,27 +19284,7 @@ router.get(
 
       const rows = await db.manyOrNone(
         `
-        with eligible_transactions as (
-          select
-            coalesce(
-              nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), ''),
-              nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), ''),
-              nullif(lower(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, ''))), '')
-            ) as donor_key,
-            coalesce(nullif(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, '')), ''), 'Donor') as donor_name,
-            nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), '') as donor_email,
-            nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), '') as donor_phone,
-            t.amount,
-            ${TX_EFFECTIVE_DATE_SQL} as effective_date
-          from transactions t
-          left join payment_intents pi on pi.id = t.payment_intent_id
-          where t.church_id = $1
-            and ${TX_STATUS_EXPR} = any($2)
-            and ${NON_TICKET_INTENT_SQL}
-            and ${TX_EFFECTIVE_DATE_SQL} >= $3::date
-            and ${TX_EFFECTIVE_DATE_SQL} < $4::date
-            and lower(coalesce(t.payer_type, pi.payer_type, '')) not in ('anonymous', 'unattributed')
-        ),
+        with ${SECTION18A_ELIGIBLE_TRANSACTIONS_CTE},
         donor_rollup as (
           select
             donor_key,
@@ -19044,10 +19293,30 @@ router.get(
             max(donor_phone) as donor_phone,
             coalesce(sum(amount), 0)::numeric(14,2) as total_amount,
             count(*)::int as giving_count,
-            max(effective_date) as last_given_at
+            max(effective_date) as last_given_at,
+            false as legacy_ineligible
           from eligible_transactions
           where donor_key is not null and donor_key <> ''
           group by donor_key
+        ),
+        combined as (
+          select * from donor_rollup
+          union all
+          select
+            cert.donor_key,
+            coalesce(cert.donor_name, 'Donor'),
+            cert.donor_email,
+            cert.donor_phone,
+            cert.total_amount,
+            cert.giving_count,
+            cert.issued_at::date,
+            true as legacy_ineligible
+          from church_tax_certificates cert
+          where cert.church_id = $1
+            and cert.tax_year = $5
+            and not exists (
+              select 1 from donor_rollup d where d.donor_key = cert.donor_key
+            )
         )
         select
           d.donor_key as "donorKey",
@@ -19057,12 +19326,14 @@ router.get(
           d.total_amount as "totalAmount",
           d.giving_count as "givingCount",
           d.last_given_at as "lastGivenAt",
+          d.legacy_ineligible as "legacyIneligible",
           cert.id as "certificateId",
           cert.certificate_number as "certificateNumber",
           cert.status as "certificateStatus",
           cert.issued_at as "issuedAt",
           cert.voided_at as "voidedAt",
           cert.void_reason as "voidReason",
+          cert.issued_under_hard_gate as "issuedUnderHardGate",
           coalesce(nullif(cert.donor_tax_reference, ''), nullif(profile.tax_reference, ''), nullif(donor.tax_reference, '')) as "taxReference",
           coalesce(nullif(cert.donor_identification_number, ''), nullif(profile.identification_number, ''), nullif(donor.identification_number, '')) as "identificationNumber",
           coalesce(nullif(profile.address_line1, ''), nullif(donor.address_line1, '')) as "addressLine1",
@@ -19072,7 +19343,7 @@ router.get(
           coalesce(nullif(profile.province, ''), nullif(donor.province, '')) as "province",
           coalesce(nullif(profile.postal_code, ''), nullif(donor.postal_code, '')) as "postalCode",
           coalesce(nullif(profile.country, ''), nullif(donor.country, '')) as "country"
-        from donor_rollup d
+        from combined d
         left join church_tax_certificates cert
           on cert.church_id = $1
          and cert.tax_year = $5
@@ -19156,10 +19427,18 @@ router.get(
         });
         const blockingIssues = issues.filter(isSection18aIt3dBlockingIssue);
         const warningIssues = issues.filter((issue) => !isSection18aIt3dBlockingIssue(issue));
+        const legacyIneligible = row?.legacyIneligible === true || (!!row?.certificateId && row?.issuedUnderHardGate === false);
         return {
           ...row,
-          it3dReady: blockingIssues.length === 0,
-          it3dValidationStatus: blockingIssues.length ? "NEEDS_REVIEW" : warningIssues.length ? "READY_WITH_WARNINGS" : "READY",
+          legacyIneligible,
+          it3dReady: !legacyIneligible && blockingIssues.length === 0,
+          it3dValidationStatus: legacyIneligible
+            ? "NEEDS_REVIEW"
+            : blockingIssues.length
+              ? "NEEDS_REVIEW"
+              : warningIssues.length
+                ? "READY_WITH_WARNINGS"
+                : "READY",
           it3dValidationIssues: issues.map((issue) => issue.message),
           it3dValidationIssueCodes: issues.map((issue) => issue.code),
           it3dValidationWarningCodes: warningIssues.map((issue) => issue.code),
@@ -19180,7 +19459,16 @@ router.get(
       );
       summary.unissuedCount = Math.max(0, summary.donorCount - summary.issuedCount);
 
-      return res.json({ ok: true, enabled: true, settings, taxYear, period, donors: annotatedRows, summary });
+      return res.json({
+        ok: true,
+        enabled: true,
+        settings,
+        hardGate,
+        taxYear,
+        period,
+        donors: annotatedRows,
+        summary,
+      });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Section 18A certificates are not available yet. Run migrations and retry." });
@@ -19446,64 +19734,16 @@ router.post(
       const donorKey = String(req.body?.donorKey || "").trim();
       if (!donorKey) return res.status(400).json({ error: "donorKey is required." });
 
-      const settingsRow = await db.oneOrNone(
-        `
-        select
-          section18a_enabled,
-          legal_name,
-          pbo_number,
-          registered_address,
-          receipt_prefix
-        from church_tax_settings
-        where church_id = $1
-        `,
-        [churchId]
-      );
-      const settings = serializeSection18aSettings(settingsRow);
+      const settings = serializeSection18aSettings(await loadSection18aSettingsRow(churchId));
       if (!settings.section18aEnabled || !settings.legalName || !settings.pboNumber || !settings.registeredAddress) {
         return res.status(400).json({ error: "Enable Section 18A settings before issuing certificates." });
       }
 
-      const period = section18aPeriodForTaxYear(taxYear);
-      const donor = await db.oneOrNone(
-        `
-        with eligible_transactions as (
-          select
-            coalesce(
-              nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), ''),
-              nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), ''),
-              nullif(lower(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, ''))), '')
-            ) as donor_key,
-            coalesce(nullif(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, '')), ''), 'Donor') as donor_name,
-            nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), '') as donor_email,
-            nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), '') as donor_phone,
-            t.amount,
-            ${TX_EFFECTIVE_DATE_SQL} as effective_date
-          from transactions t
-          left join payment_intents pi on pi.id = t.payment_intent_id
-          where t.church_id = $1
-            and ${TX_STATUS_EXPR} = any($2)
-            and ${NON_TICKET_INTENT_SQL}
-            and ${TX_EFFECTIVE_DATE_SQL} >= $3::date
-            and ${TX_EFFECTIVE_DATE_SQL} < $4::date
-            and lower(coalesce(t.payer_type, pi.payer_type, '')) not in ('anonymous', 'unattributed')
-        )
-        select
-          donor_key as "donorKey",
-          max(donor_name) as "donorName",
-          max(donor_email) as "donorEmail",
-          max(donor_phone) as "donorPhone",
-          coalesce(sum(amount), 0)::numeric(14,2) as "totalAmount",
-          count(*)::int as "givingCount"
-        from eligible_transactions
-        where donor_key = $5
-        group by donor_key
-        `,
-        [churchId, STATEMENT_DEFAULT_STATUSES, period.periodStart, period.periodEndExclusive, donorKey]
-      );
+      const { donor } = await assertSection18aHardGate(churchId, { donorKey, taxYear });
       if (!donor || Number(donor.totalAmount || 0) <= 0) {
         return res.status(404).json({ error: "No eligible giving found for this donor and tax year." });
       }
+      const period = section18aPeriodForTaxYear(taxYear);
       const donorTaxProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone);
 
       const certificate = await db.tx(async (t) => {
@@ -19559,9 +19799,10 @@ router.post(
             certificate_number,
             issued_by,
             issued_at,
+            issued_under_hard_gate,
             updated_at
           )
-          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::date,$13::date,$14,$15,$16,now(),now())
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::date,$13::date,$14,$15,$16,now(),true,now())
           returning
             id,
             certificate_number as "certificateNumber",
@@ -19591,6 +19832,7 @@ router.post(
 
       return res.status(201).json({ ok: true, certificate });
     } catch (err) {
+      if (isSection18aHardGateError(err)) return sendSection18aHardGateFailure(res, err);
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Section 18A certificates are not available yet. Run migrations and retry." });
       }
@@ -19694,7 +19936,10 @@ router.post(
       }
 
       const period = section18aPeriodForTaxYear(existing.taxYear);
-      const donor = await loadSection18aDonorRollup(churchId, existing.taxYear, existing.donorKey);
+      const { donor } = await assertSection18aHardGate(churchId, {
+        donorKey: existing.donorKey,
+        taxYear: existing.taxYear,
+      });
       if (!donor || Number(donor.totalAmount || 0) <= 0) {
         return res.status(404).json({ error: "No eligible giving found for this donor and tax year." });
       }
@@ -19716,6 +19961,7 @@ router.post(
                status = 'ISSUED',
                issued_by = $13,
                issued_at = now(),
+               issued_under_hard_gate = true,
                voided_by = null,
                voided_at = null,
                void_reason = null,
@@ -19746,6 +19992,7 @@ router.post(
       );
       return res.json({ ok: true, certificate });
     } catch (err) {
+      if (isSection18aHardGateError(err)) return sendSection18aHardGateFailure(res, err);
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Section 18A certificates are not available yet. Run migrations and retry." });
       }
@@ -19771,38 +20018,13 @@ router.post(
       const certificateId = String(req.params?.certificateId || "").trim();
       if (!certificateId) return res.status(400).json({ error: "Missing certificate id." });
 
-      const row = await db.oneOrNone(
-        `
-        select
-          cert.id,
-          cert.tax_year as "taxYear",
-          cert.donor_name as "donorName",
-          cert.donor_email as "donorEmail",
-          cert.donor_phone as "donorPhone",
-          cert.total_amount as "totalAmount",
-          cert.giving_count as "givingCount",
-          cert.period_start as "periodStart",
-          cert.period_end as "periodEnd",
-          cert.certificate_number as "certificateNumber",
-          cert.status,
-          cert.issued_at as "issuedAt",
-          cert.voided_at as "voidedAt",
-          cert.void_reason as "voidReason",
-          c.name as "churchName",
-          s.legal_name as "legalName",
-          s.pbo_number as "pboNumber",
-          s.tax_reference as "taxReference",
-          s.registered_address as "registeredAddress",
-          s.signatory_name as "signatoryName",
-          s.signatory_title as "signatoryTitle"
-        from church_tax_certificates cert
-        join churches c on c.id = cert.church_id
-        left join church_tax_settings s on s.church_id = cert.church_id
-        where cert.id = $1 and cert.church_id = $2
-        `,
-        [certificateId, churchId]
-      );
+      const row = await loadSection18aCertificateDocument(churchId, certificateId);
       if (!row) return res.status(404).json({ error: "Certificate not found." });
+      await assertSection18aHardGate(churchId, {
+        donorKey: row.donorKey,
+        taxYear: row.taxYear,
+        certificate: row,
+      });
       if (String(row.status || "").toUpperCase() === "VOIDED") {
         return res.status(409).json({ error: "Voided certificates cannot be emailed. Reissue first if needed." });
       }
@@ -19811,31 +20033,33 @@ router.post(
       }
 
       const payload = buildBrandedInfoEmail({
-        subject: `Section 18A certificate ${row.certificateNumber}`,
+        subject: `Section 18A receipt ${row.certificateNumber}`,
         recipientName: row.donorName || "",
-        headline: "Section 18A Certificate",
-        intro: `Your Section 18A certificate from ${row.legalName || row.churchName || "your church"} is ready.`,
-        statusPill: "Tax Certificate",
+        headline: "Section 18A receipt",
+        intro: `Your Section 18A receipt from ${row.legalName} is ready. This receipt is issued by the approved organisation, not by ChurPay.`,
+        statusPill: "Section 18A",
         details: [
-          ["Certificate", row.certificateNumber],
+          ["Receipt number", row.certificateNumber],
           ["Tax year", String(row.taxYear || "")],
-          ["Church", row.legalName || row.churchName || ""],
+          ["Approved organisation", row.legalName || ""],
+          ["Church 18A number", row.section18aNumber || ""],
           ["PBO number", row.pboNumber || ""],
           ["Tax reference", row.taxReference || ""],
           ["Donor", row.donorName || ""],
-          ["Amount", formatMoneyZar(row.totalAmount)],
+          ["Part II amount", formatMoneyZar(row.totalAmount)],
           ["Gifts", String(row.givingCount || 0)],
           ["Period", `${formatDateOnly(row.periodStart)} - ${formatDateOnly(row.periodEnd)}`],
           ["Issued", formatDateOnly(row.issuedAt)],
         ],
         notes: [
-          "Keep this email with your tax records. The issuing church remains responsible for confirming Section 18A eligibility and statutory compliance.",
+          "Keep this email with your tax records. The approved organisation named on the receipt is the Section 18A issuer.",
         ],
-        footerText: row.churchName || "Churpay",
+        footerText: row.legalName || "Section 18A receipt",
       });
       const delivery = await sendEmail({ to: row.donorEmail, ...payload });
       return res.json({ ok: true, to: row.donorEmail, delivery });
     } catch (err) {
+      if (isSection18aHardGateError(err)) return sendSection18aHardGateFailure(res, err);
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Section 18A certificates are not available yet. Run migrations and retry." });
       }
@@ -19861,48 +20085,24 @@ router.get(
       const certificateId = String(req.params?.certificateId || "").trim();
       if (!certificateId) return res.status(400).send("Missing certificate id.");
 
-      const row = await db.oneOrNone(
-        `
-        select
-          cert.id,
-          cert.tax_year as "taxYear",
-          cert.donor_name as "donorName",
-          cert.donor_email as "donorEmail",
-          cert.donor_phone as "donorPhone",
-          cert.total_amount as "totalAmount",
-          cert.giving_count as "givingCount",
-          cert.period_start as "periodStart",
-          cert.period_end as "periodEnd",
-          cert.certificate_number as "certificateNumber",
-          cert.status,
-          cert.issued_at as "issuedAt",
-          cert.voided_at as "voidedAt",
-          cert.void_reason as "voidReason",
-          c.name as "churchName",
-          s.legal_name as "legalName",
-          s.pbo_number as "pboNumber",
-          s.tax_reference as "taxReference",
-          s.registered_address as "registeredAddress",
-          s.signatory_name as "signatoryName",
-          s.signatory_title as "signatoryTitle"
-        from church_tax_certificates cert
-        join churches c on c.id = cert.church_id
-        left join church_tax_settings s on s.church_id = cert.church_id
-        where cert.id = $1 and cert.church_id = $2
-        `,
-        [certificateId, churchId]
-      );
-      if (!row) return res.status(404).send("Certificate not found.");
+      const row = await loadSection18aCertificateDocument(churchId, certificateId);
+      if (!row) return res.status(404).json({ error: "Certificate not found." });
+      await assertSection18aHardGate(churchId, {
+        donorKey: row.donorKey,
+        taxYear: row.taxYear,
+        certificate: row,
+      });
 
       const pdf = await buildSection18aCertificatePdf(row);
       const filename = `section-18a-${safeAdminPdfFilename(row.certificateNumber || certificateId)}.pdf`;
       return sendInlinePdf(res, pdf, filename);
     } catch (err) {
+      if (isSection18aHardGateError(err)) return sendSection18aHardGateFailure(res, err);
       if (err?.code === "42P01" || err?.code === "42703") {
-        return res.status(503).send("Section 18A certificates are not available yet. Run migrations and retry.");
+        return res.status(503).json({ error: "Section 18A certificates are not available yet. Run migrations and retry." });
       }
       console.error("[admin/section18a/certificates/:id/pdf] error", err?.message || err, err?.stack);
-      return res.status(500).send("Internal server error");
+      return res.status(500).json({ error: "Internal server error" });
     }
   }
 );
@@ -19923,45 +20123,24 @@ router.get(
       const certificateId = String(req.params?.certificateId || "").trim();
       if (!certificateId) return res.status(400).send("Missing certificate id.");
 
-      const row = await db.oneOrNone(
-        `
-        select
-          cert.id,
-          cert.tax_year as "taxYear",
-          cert.donor_name as "donorName",
-          cert.donor_email as "donorEmail",
-          cert.donor_phone as "donorPhone",
-          cert.total_amount as "totalAmount",
-          cert.giving_count as "givingCount",
-          cert.period_start as "periodStart",
-          cert.period_end as "periodEnd",
-          cert.certificate_number as "certificateNumber",
-          cert.status,
-          cert.issued_at as "issuedAt",
-          c.name as "churchName",
-          s.legal_name as "legalName",
-          s.pbo_number as "pboNumber",
-          s.tax_reference as "taxReference",
-          s.registered_address as "registeredAddress",
-          s.signatory_name as "signatoryName",
-          s.signatory_title as "signatoryTitle"
-        from church_tax_certificates cert
-        join churches c on c.id = cert.church_id
-        left join church_tax_settings s on s.church_id = cert.church_id
-        where cert.id = $1 and cert.church_id = $2
-        `,
-        [certificateId, churchId]
-      );
-      if (!row) return res.status(404).send("Certificate not found.");
+      const row = await loadSection18aCertificateDocument(churchId, certificateId);
+      if (!row) return res.status(404).json({ error: "Certificate not found." });
+      await assertSection18aHardGate(churchId, {
+        donorKey: row.donorKey,
+        taxYear: row.taxYear,
+        certificate: row,
+      });
 
       const donorContact = [row.donorEmail, row.donorPhone].filter(Boolean).join(" · ");
       const isVoided = String(row.status || "").toUpperCase() === "VOIDED";
+      const legalName = String(row.legalName || "").trim();
+      const pn6762Rows = section18aPn6762CertificateRows(row);
       const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(row.certificateNumber)} · Section 18A Certificate</title>
+  <title>${escapeHtml(row.certificateNumber)} · Section 18A receipt</title>
   <style>
     @page { margin: 24mm; }
     * { box-sizing: border-box; }
@@ -19978,6 +20157,10 @@ router.get(
     .signature { margin-top: 54px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
     .line { border-top: 1px solid #111; padding-top: 10px; }
     .voided { margin: 22px 0; border: 1px solid #f0b7b2; background: #fff0ef; color: #9f241a; border-radius: 18px; padding: 16px; font-weight: 800; }
+    dl { display: grid; grid-template-columns: 240px 1fr; gap: 8px 16px; margin: 18px 0 0; }
+    dt { color: #777; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    dd { margin: 0; font-weight: 700; }
+    .footer { margin-top: 28px; color: #6f7573; font-size: 13px; }
     @media print {
       body { background: #fff; }
       main { margin: 0; border: 0; border-radius: 0; padding: 0; max-width: none; }
@@ -19987,9 +20170,9 @@ router.get(
 </head>
 <body>
   <main>
-    <div class="eyebrow">Section 18A tax certificate</div>
-    <h1>${escapeHtml(row.legalName || row.churchName || "Church")}</h1>
-    <p class="muted">Certificate ${escapeHtml(row.certificateNumber)} · Tax year ${escapeHtml(String(row.taxYear || ""))}</p>
+    <div class="eyebrow">Section 18A receipt</div>
+    <h1>${escapeHtml(legalName)}</h1>
+    <p class="muted">Church 18A number ${escapeHtml(row.section18aNumber || "Not verified")}</p>
     ${
       isVoided
         ? `<div class="voided">VOIDED · ${escapeHtml(formatDateOnly(row.voidedAt))}${row.voidReason ? ` · ${escapeHtml(row.voidReason)}` : ""}</div>`
@@ -20002,7 +20185,7 @@ router.get(
         <div class="muted">${escapeHtml(donorContact || "No contact captured")}</div>
       </div>
       <div class="box">
-        <div class="label">Eligible donations</div>
+        <div class="label">Part II donations</div>
         <div class="value amount">${escapeHtml(formatMoneyZar(row.totalAmount))}</div>
         <div class="muted">${escapeHtml(String(row.givingCount || 0))} gift(s)</div>
       </div>
@@ -20011,15 +20194,25 @@ router.get(
         <div class="value">${escapeHtml(formatDateOnly(row.periodStart))} - ${escapeHtml(formatDateOnly(row.periodEnd))}</div>
       </div>
       <div class="box">
-        <div class="label">PBO / tax reference</div>
+        <div class="label">PBO number</div>
         <div class="value">${escapeHtml(row.pboNumber || "-")}</div>
         <div class="muted">${escapeHtml(row.taxReference || "")}</div>
       </div>
     </div>
-    <p>This certificate confirms donations recorded through ChurPay for the period shown above. The church is responsible for confirming Section 18A eligibility and statutory compliance.</p>
+    <p>${escapeHtml(SECTION18A_ISSUER_NOTE)}</p>
+    <p>${escapeHtml(SECTION18A_PBA_CERTIFICATION)}</p>
     <div class="box">
       <div class="label">Registered address</div>
       <div class="value">${escapeHtml(row.registeredAddress || "-")}</div>
+    </div>
+    <div class="box" style="margin-top:16px">
+      <div class="label">PN 6762 prescribed fields</div>
+      <dl>
+        ${pn6762Rows
+          .map((item) => `<dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd>`)
+          .join("")}
+        <dt>Donor address</dt><dd>${escapeHtml(row.donorAddress || "Not captured")}</dd>
+      </dl>
     </div>
     <div class="signature">
       <div class="line">
@@ -20031,6 +20224,7 @@ router.get(
         <span class="muted">${escapeHtml(formatDateOnly(row.issuedAt))}</span>
       </div>
     </div>
+    <p class="footer">${escapeHtml(SECTION18A_PN6762_NOTE)} ${escapeHtml(SECTION18A_PDF_FOOTER)}</p>
     <p class="no-print"><button onclick="window.print()">Print certificate</button></p>
   </main>
 </body>
@@ -20039,11 +20233,12 @@ router.get(
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       return res.send(html);
     } catch (err) {
+      if (isSection18aHardGateError(err)) return sendSection18aHardGateFailure(res, err);
       if (err?.code === "42P01" || err?.code === "42703") {
-        return res.status(503).send("Section 18A certificates are not available yet. Run migrations and retry.");
+        return res.status(503).json({ error: "Section 18A certificates are not available yet. Run migrations and retry." });
       }
       console.error("[admin/section18a/certificates/:id/print] error", err?.message || err, err?.stack);
-      return res.status(500).send("Internal server error");
+      return res.status(500).json({ error: "Internal server error" });
     }
   }
 );
@@ -55328,6 +55523,10 @@ export {
   buildSection18aIt3dPreflight,
   section18aIt3dValidationDetails,
   serializeSection18aIt3dRecord,
+  assertSection18aHardGate,
+  buildSection18aCertificatePdf,
+  SECTION18A_ELIGIBLE_FUND_SQL,
+  SECTION18A_ELIGIBLE_TRANSACTIONS_CTE,
 };
 
 export default router;

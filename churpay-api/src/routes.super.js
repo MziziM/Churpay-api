@@ -55,6 +55,10 @@ import {
 import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { recordTransactionRefundRequest, requestTransactionRefund } from "./payment-refunds.js";
+import {
+  isPermanentlyIneligibleFundCode,
+  normalizeFundSection18aFields,
+} from "./section18a.js";
 
 const router = express.Router();
 
@@ -3188,6 +3192,8 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         f.code,
         f.name,
         coalesce(f.active, true) as active,
+        f.donation_type as "donationType",
+        f.section18a_eligible as "section18aEligible",
         f.created_at as "createdAt"
       from funds f
       where f.church_id = $1
@@ -3290,10 +3296,135 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
       error: err?.message || "Paystack status unavailable",
     }));
 
-    res.json({ church, churchOperationsSubscription, funds, transactions, admins, bankAccounts, paystackStatus });
+    const taxSettings = await db.oneOrNone(
+      `
+      select
+        section18a_enabled as "section18aEnabled",
+        legal_name as "legalName",
+        pbo_number as "pboNumber",
+        tax_reference as "taxReference",
+        registered_address as "registeredAddress",
+        section18a_number as "section18aNumber",
+        section18a_verified_at as "section18aVerifiedAt",
+        section18a_verified_by as "section18aVerifiedBy"
+      from church_tax_settings
+      where church_id = $1
+      `,
+      [churchId]
+    ).catch(() => null);
+
+    res.json({
+      church,
+      churchOperationsSubscription,
+      funds,
+      transactions,
+      admins,
+      bankAccounts,
+      paystackStatus,
+      taxSettings: taxSettings
+        ? {
+            ...taxSettings,
+            section18aVerified: Boolean(taxSettings.section18aNumber && taxSettings.section18aVerifiedAt),
+          }
+        : null,
+    });
   } catch (err) {
     console.error("[super/church] detail error", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/churches/:churchId/section18a/verify", requireSuperAdmin, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const church = await db.oneOrNone("select id, name from churches where id = $1", [churchId]);
+    if (!church) return res.status(404).json({ error: "Church not found" });
+
+    const section18aNumber = String(req.body?.section18aNumber || req.body?.section18a_number || "").trim();
+    if (!section18aNumber) {
+      return res.status(400).json({ error: "Paste the church SARS section 18A number before recording verification." });
+    }
+
+    const existing = await db.oneOrNone("select * from church_tax_settings where church_id = $1", [churchId]);
+    const row = await db.one(
+      `
+      insert into church_tax_settings (
+        church_id,
+        section18a_enabled,
+        legal_name,
+        pbo_number,
+        tax_reference,
+        registered_address,
+        receipt_prefix,
+        signatory_name,
+        signatory_title,
+        notes,
+        section18a_number,
+        section18a_verified_at,
+        section18a_verified_by,
+        updated_at
+      )
+      values (
+        $1,
+        coalesce($2, false),
+        $3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12,now()
+      )
+      on conflict (church_id) do update
+      set
+        section18a_number = excluded.section18a_number,
+        section18a_verified_at = now(),
+        section18a_verified_by = excluded.section18a_verified_by,
+        updated_at = now()
+      returning
+        section18a_enabled as "section18aEnabled",
+        legal_name as "legalName",
+        pbo_number as "pboNumber",
+        section18a_number as "section18aNumber",
+        section18a_verified_at as "section18aVerifiedAt",
+        section18a_verified_by as "section18aVerifiedBy"
+      `,
+      [
+        churchId,
+        existing?.section18a_enabled === true,
+        existing?.legal_name || church.name || null,
+        existing?.pbo_number || null,
+        existing?.tax_reference || null,
+        existing?.registered_address || null,
+        existing?.receipt_prefix || null,
+        existing?.signatory_name || null,
+        existing?.signatory_title || null,
+        existing?.notes || null,
+        section18aNumber,
+        superAdminEmail(req),
+      ]
+    );
+
+    await recordSuperAudit(req, {
+      action: "section18a.verify",
+      targetType: "church",
+      targetId: churchId,
+      churchId,
+      metadata: {
+        section18aNumber,
+        notice: "ChurPay recorded verification of a pasted SARS 18A number. This does not grant SARS approval.",
+      },
+    });
+
+    return res.json({
+      ok: true,
+      settings: {
+        ...row,
+        section18aVerified: Boolean(row.section18aNumber && row.section18aVerifiedAt),
+      },
+      notice: "ChurPay recorded verification of the pasted SARS 18A number. This does not grant SARS approval. The church remains the approved organisation.",
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Section 18A settings are not available yet. Run migrations and retry." });
+    }
+    console.error("[super/section18a/verify] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -8176,6 +8307,8 @@ router.get("/funds", requireSuperAdmin, async (req, res) => {
         f.code,
         f.name,
         coalesce(f.active, true) as active,
+        f.donation_type as "donationType",
+        f.section18a_eligible as "section18aEligible",
         f.created_at as "createdAt"
       from funds f
       join churches c on c.id = f.church_id
@@ -9041,6 +9174,27 @@ router.patch("/funds/:id", requireSuperOwner, async (req, res) => {
       params.push(requestedActive);
     }
 
+    const existingFull = await db.oneOrNone(
+      `select id, code, donation_type, section18a_eligible from funds where id = $1`,
+      [id]
+    );
+    const section18aFields = normalizeFundSection18aFields(existingFull || existing, req.body || {});
+    if (section18aFields.error) {
+      return res.status(400).json({ error: section18aFields.error, code: section18aFields.code });
+    }
+    const wantsSection18aUpdate =
+      Object.prototype.hasOwnProperty.call(req.body || {}, "donationType")
+      || Object.prototype.hasOwnProperty.call(req.body || {}, "donation_type")
+      || Object.prototype.hasOwnProperty.call(req.body || {}, "section18aEligible")
+      || Object.prototype.hasOwnProperty.call(req.body || {}, "section18a_eligible")
+      || isPermanentlyIneligibleFundCode(existing.code);
+    if (wantsSection18aUpdate) {
+      sets.push(`donation_type = $${idx++}`);
+      params.push(section18aFields.donationType);
+      sets.push(`section18a_eligible = $${idx++}`);
+      params.push(section18aFields.section18aEligible === true);
+    }
+
     if (!sets.length) return res.status(400).json({ error: "No updates supplied" });
     params.push(id);
 
@@ -9049,13 +9203,15 @@ router.patch("/funds/:id", requireSuperOwner, async (req, res) => {
       update funds
       set ${sets.join(", ")}
       where id = $${idx}
-      returning id, church_id as "churchId", code, name, coalesce(active, true) as active, created_at as "createdAt"
+      returning id, church_id as "churchId", code, name, coalesce(active, true) as active,
+        donation_type as "donationType", section18a_eligible as "section18aEligible", created_at as "createdAt"
       `,
       params
     );
-    res.json({ fund: row });
+    res.json({ fund: { ...row, section18aLocked: isPermanentlyIneligibleFundCode(row?.code) } });
   } catch (err) {
     if (err?.code === "23505") return res.status(409).json({ error: "Fund code already exists for this church" });
+    if (err?.code === "23514") return res.status(400).json({ error: "Tithe and General Offering cannot be marked Section 18A eligible." });
     console.error("[super/funds] patch error", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
   }

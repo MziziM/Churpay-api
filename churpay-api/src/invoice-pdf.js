@@ -59,11 +59,15 @@ function formatDate(value) {
 
 // ─── PDF Builder ─────────────────────────────────────────────────
 
-function createPdf() {
+function createPdf(info = {}) {
   const doc = new PDFDocument({
     size: "A4",
     margins: { top: 0, bottom: 0, left: 0, right: 0 },
     bufferPages: true,
+    info: {
+      Producer: "Churpay",
+      ...info,
+    },
   });
 
   const buffers = [];
@@ -261,7 +265,11 @@ export async function generateGivingReceipt({
   reference = "",
   createdAt,
 }) {
-  const { doc, finished } = createPdf();
+  const { doc, finished } = createPdf({
+    Title: "Giving receipt",
+    Subject: "This is a giving receipt, not a Section 18A tax certificate.",
+    Author: normalize(churchName) || "Church",
+  });
   const marginX = 48;
   const contentW = doc.page.width - marginX * 2;
 
@@ -290,7 +298,7 @@ export async function generateGivingReceipt({
   y = drawDetailTable(doc, marginX, y, contentW, rows);
 
   y = drawNote(doc, marginX, y, contentW,
-    "This receipt confirms your giving via Churpay. For tax purposes, please keep this as proof of donation. Section 18A certificates are issued annually by your church."
+    "This is a giving receipt, not a Section 18A tax certificate. Keep it as proof of payment. Section 18A certificates are issued separately by your church when it is an approved organisation."
   );
 
   drawFooter(doc, y + 16);
@@ -384,7 +392,11 @@ export async function generateCashReceipt({
   reference = "",
   createdAt,
 }) {
-  const { doc, finished } = createPdf();
+  const { doc, finished } = createPdf({
+    Title: "Cash giving receipt",
+    Subject: "This is a cash giving receipt, not a Section 18A tax certificate.",
+    Author: normalize(churchName) || "Church",
+  });
   const marginX = 48;
   const contentW = doc.page.width - marginX * 2;
 
@@ -415,7 +427,7 @@ export async function generateCashReceipt({
   y = drawDetailTable(doc, marginX, y, contentW, rows);
 
   y = drawNote(doc, marginX, y, contentW,
-    "This receipt confirms your cash gift was recorded by your church through Churpay. No electronic payment was processed. For tax purposes, contact your church for a Section 18A certificate."
+    "This is a cash giving receipt, not a Section 18A tax certificate. No electronic payment was processed. Contact your church for a Section 18A certificate if it is an approved organisation."
   );
 
   drawFooter(doc, y + 16);
