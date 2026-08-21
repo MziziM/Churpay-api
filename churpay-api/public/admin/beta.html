@@ -3559,10 +3559,12 @@
         {label:'Bank reference', name:'bankReference', placeholder:'Optional bank reference'},
         {label:'Source account', name:'sourceAccountName', placeholder:'Optional account name'}
       ] },
-      createFund:{ title:'Create fund', detail:'Add a giving fund to the live church finance setup.', cta:'Create fund', mode:'Live posting', modeClass:'live', fields:[
+      createFund:{ title:'Create fund', detail:'Add a giving fund to the live church finance setup. Tithe and General Offering cannot be marked 18A eligible.', cta:'Create fund', mode:'Live posting', modeClass:'live', fields:[
         {label:'Fund ID', name:'fundId', type:'hidden'},
         {label:'Fund name', name:'name', placeholder:'Building Project', required:true},
         {label:'Code', name:'code', placeholder:'BLDG'},
+        {label:'Donation type', name:'donationType', type:'select', options:[{label:'Other', value:'OTHER'}, {label:'Part II donation', value:'PART_II_DONATION'}]},
+        {label:'Section 18A eligible', name:'section18aEligible', inputType:'checkbox', value:false},
         {label:'Status', name:'active', type:'select', options:[{label:'Active', value:'true'}, {label:'Inactive', value:'false'}], required:true}
       ] },
       generateQr:{ title:'Generate QR', detail:'Generate a live donation QR/web link for a selected fund.', cta:'Generate QR', mode:'Live data', modeClass:'live', fields:[
@@ -3944,16 +3946,20 @@
         {label:'Pastor phone', name:'pastorPhone', value:function(){ return (live.church && live.church.pastorPhone) || ''; }},
         {label:'Pastor email', name:'pastorEmail', inputType:'email', value:function(){ return (live.church && live.church.pastorEmail) || ''; }}
       ] },
-      saveSection18aSettings:{ title:'Save Section 18A settings', detail:'Enable and update the church Section 18A compliance details.', cta:'Save 18A settings', mode:'Live posting', modeClass:'live', fields:[
+      saveSection18aSettings:{ title:'Save Section 18A settings', detail:'Enable church 18A details. The toggle does not unlock PDFs until a SARS 18A number is verified.', cta:'Save 18A settings', mode:'Live posting', modeClass:'live', fields:[
         {label:'Enabled', name:'section18aEnabled', inputType:'checkbox', value:function(){ return live.section18aSettings.section18aEnabled === true; }},
         {label:'Legal name', name:'legalName', value:function(){ return live.section18aSettings.legalName || ''; }},
         {label:'PBO number', name:'pboNumber', value:function(){ return live.section18aSettings.pboNumber || ''; }},
+        {label:'SARS 18A number', name:'section18aNumber', value:function(){ return live.section18aSettings.section18aNumber || ''; }},
         {label:'Tax reference', name:'taxReference', value:function(){ return live.section18aSettings.taxReference || ''; }},
         {label:'Receipt prefix', name:'receiptPrefix', value:function(){ return live.section18aSettings.receiptPrefix || ''; }},
         {label:'Signatory name', name:'signatoryName', value:function(){ return live.section18aSettings.signatoryName || ''; }},
         {label:'Signatory title', name:'signatoryTitle', value:function(){ return live.section18aSettings.signatoryTitle || ''; }},
         {label:'Registered address', name:'registeredAddress', type:'textarea', value:function(){ return live.section18aSettings.registeredAddress || ''; }},
         {label:'Notes', name:'notes', type:'textarea', value:function(){ return live.section18aSettings.notes || ''; }}
+      ] },
+      verifySection18aNumber:{ title:'Record SARS 18A verification', detail:'Paste the church SARS section 18A number. ChurPay records verification; it does not grant SARS approval.', cta:'Record verification', mode:'Live posting', modeClass:'live', fields:[
+        {label:'SARS 18A number', name:'section18aNumber', value:function(){ return live.section18aSettings.section18aNumber || ''; }, required:true}
       ] },
       saveDeviceAccount:{ title:'Create kiosk or children access', detail:'Create a restricted username and PIN without a separate member account.', cta:'Create access', mode:'Live posting', modeClass:'live', fields:[
         {label:'Access type', name:'deviceMode', type:'select', options:[{label:'Church kiosk', value:'DOOR'}, {label:"Children's desk", value:'KIDS'}, {label:'Visitor desk', value:'VISITOR'}], required:true},
@@ -4181,7 +4187,7 @@
         'bank-imports':{ title:'Bank imports', detail:'Live statement totals plus import, load, CSV, PDF, and print controls.', render:renderStatementsPage, actions:['importStatement','loadStatement','exportStatement','statementPdf','statementPrint'] },
         reports:{ title:'Reports', detail:'Board and accountant reporting with finance pack, cashbook, trial balance, fund balances, ledger lines, reconciliation, and exports.', render:renderFinanceReportsPage, action:'annualSummary' },
         payouts:{ title:'Payouts', detail:'Live payout rows and next payout estimate from Finance.', render:renderPayoutsPage, action:'payOut' },
-        '18a':{ title:'18A certificates', detail:'Live Section 18A donors, issue controls, IT3(d) draft export, settings, and payroll tax exports.', render:renderSection18aPage, actions:['certs','updateIt3dDonor','exportIt3d','exportIt3dBrs','saveSection18aSettings','exportPayrollTaxCsv'] },
+        '18a':{ title:'18A certificates', detail:'Live Section 18A donors, issue controls, IT3(d) draft export, settings, and payroll tax exports.', render:renderSection18aPage, actions:['certs','updateIt3dDonor','exportIt3d','exportIt3dBrs','saveSection18aSettings','verifySection18aNumber','exportPayrollTaxCsv'] },
         pledges:{ title:'Pledges', detail:'Track donor commitments, received giving, remaining balances, and fulfilment.', render:renderPledgesPage, action:'recordPledge' },
         'cash-giving':{ title:'Cash giving', detail:'Live cash giving rows, cash confirmations, deposit creation, and deposit reconciliation.', render:renderCashGivingPage, actions:['confirmCashGivings','rejectCashGivings','cashDeposit'] },
         budget:{ title:'Budget', detail:'Board-ready income, expenditure, reserves, assumptions, approval and live variance reporting.', render:renderBudgetPage, actions:['budgetDocument','saveBudget'] },
@@ -6173,17 +6179,22 @@
     function renderSection18aPage(card){
       var rows = firstArrayValue(live.section18a, ['donors']).slice(0,60);
       var summary = live.section18a && live.section18a.summary || {};
+      var hardGate = live.section18a && live.section18a.hardGate || {};
+      if(hardGate.banner || hardGate.legacyCertificateReviewRequired){
+        appendPageSubhead(card, 'Review certificates issued before the hard gate', hardGate.banner || 'Certificates issued before the hard gate may include ineligible gifts and should be reviewed and voided.');
+      }
       if(live.loaded && live.section18a && live.section18a.enabled === false){
-        appendPageSubhead(card, 'Section 18A is not enabled', 'Turn on Section 18A in the settings below to issue donation certificates and IT3(d) exports for donors.');
+        appendPageSubhead(card, 'Section 18A is not enabled', 'Turn on Section 18A in the settings below to issue donation certificates and IT3(d) exports for donors. Enabling the toggle does not unlock PDFs until a SARS 18A number is verified.');
         return;
       }
       renderMiniCard(card, [
         ['Section 18A', live.section18a && live.section18a.enabled ? 'Enabled' : 'Not enabled'],
+        ['18A number', hardGate.verifiedNumber || (live.section18aSettings && live.section18aSettings.section18aVerified) ? 'Verified' : 'Not verified'],
         ['Donor rows', formatCount(rows.length)],
         ['Unissued', formatCount(firstNumber([summary.unissuedCount],0))],
         ['IT3(d) ready', formatCount(firstNumber([summary.it3dReadyCount], rows.filter(function(row){ return row.it3dReady === true; }).length))],
         ['Needs details', formatCount(firstNumber([summary.it3dNeedsReviewCount], rows.filter(function(row){ return row.it3dValidationStatus === 'NEEDS_REVIEW' || row.it3dReady === false; }).length))],
-        ['Total giving', formatMoney(firstNumber([summary.totalAmount],0))]
+        ['Part II giving', formatMoney(firstNumber([summary.totalAmount],0))]
       ]);
       appendGeneratedTable(card, [
         {label:'Donor', render:function(row){ return row.donorName || row.name || row.email || row.phone || 'Donor'; }},
@@ -9793,6 +9804,8 @@
           body:{
             name:requirePayload(payload, 'name', 'Fund name'),
             code:String(payload.code || '').trim() || undefined,
+            donationType:String(payload.donationType || '').trim() || undefined,
+            section18aEligible:payload.section18aEligible === true,
             active:String(payload.active || 'true') === 'true'
           }
         }).then(function(){ return fundId ? 'Fund updated.' : 'Fund created.'; });
@@ -10784,6 +10797,7 @@
             section18aEnabled:payload.section18aEnabled === true,
             legalName:String(payload.legalName || '').trim(),
             pboNumber:String(payload.pboNumber || '').trim(),
+            section18aNumber:String(payload.section18aNumber || '').trim(),
             taxReference:String(payload.taxReference || '').trim(),
             receiptPrefix:String(payload.receiptPrefix || '').trim(),
             signatoryName:String(payload.signatoryName || '').trim(),
@@ -10792,6 +10806,12 @@
             notes:String(payload.notes || '').trim()
           }
         }).then(function(){ return 'Section 18A settings saved.'; });
+      },
+      verifySection18aNumber:function(payload){
+        return apiRequest('/api/admin/section18a/verify', {
+          method:'POST',
+          body:{ section18aNumber:requirePayload(payload, 'section18aNumber', 'SARS 18A number') }
+        }).then(function(data){ return (data && data.notice) || 'Section 18A number recorded.'; });
       },
       saveDeviceAccount:function(payload){
         return apiRequest('/api/admin/device-accounts', {
@@ -11625,8 +11645,8 @@
           return;
         }else if(action === 'fund-edit'){
           var fundRow = rowById(live.funds, id) || {};
-          openInlineActionCard('createFund', 'Edit fund', 'Update the fund name, code, or status.', actionFields('createFund', {
-            fundId:id, name:fundRow.name || '', code:fundRow.code || '', active:fundRow.active === false ? 'false' : 'true'
+          openInlineActionCard('createFund', 'Edit fund', 'Update the fund name, code, 18A eligibility, or status. Tithe and General Offering cannot be marked 18A eligible.', actionFields('createFund', {
+            fundId:id, name:fundRow.name || '', code:fundRow.code || '', donationType:fundRow.donationType || 'OTHER', section18aEligible:fundRow.section18aEligible === true, active:fundRow.active === false ? 'false' : 'true'
           }));
           return;
         }else if(action === 'fund-qr'){

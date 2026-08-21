@@ -317,6 +317,9 @@
     pauseChurchSettlementBtn: $("pauseChurchSettlementBtn"),
     reviewChurchBankAccountsBtn: $("reviewChurchBankAccountsBtn"),
     churchDetailFundsBody: $("churchDetailFundsBody"),
+    churchSection18aMeta: $("churchSection18aMeta"),
+    churchSection18aNumberInput: $("churchSection18aNumberInput"),
+    verifyChurchSection18aBtn: $("verifyChurchSection18aBtn"),
     churchDetailAdminsBody: $("churchDetailAdminsBody"),
     churchDetailTransactionsBody: $("churchDetailTransactionsBody"),
     editChurchDetailsBtn: $("editChurchDetailsBtn"),
@@ -3376,6 +3379,16 @@
     }
     if (el.editChurchDetailsBtn) el.editChurchDetailsBtn.disabled = !church || detailUnavailable || !isSuperOwner();
     if (el.editChurchBankAccountsBtn) el.editChurchBankAccountsBtn.disabled = !church || detailUnavailable || !isSuperOwner();
+    if (el.verifyChurchSection18aBtn) el.verifyChurchSection18aBtn.disabled = !church || detailUnavailable;
+    const taxSettings = data?.taxSettings || {};
+    if (el.churchSection18aNumberInput) {
+      el.churchSection18aNumberInput.value = taxSettings.section18aNumber || "";
+    }
+    if (el.churchSection18aMeta) {
+      el.churchSection18aMeta.textContent = taxSettings.section18aVerified
+        ? `Verified ${taxSettings.section18aVerifiedAt || "on file"}. ChurPay recorded the pasted SARS 18A number; this does not grant SARS approval.`
+        : "ChurPay records a pasted SARS 18A number. This does not grant SARS approval. The church is the issuer.";
+    }
 
     const funds = Array.isArray(data.funds) ? data.funds : [];
     if (!funds.length) {
@@ -7866,6 +7879,29 @@
 
     el.applyFundFiltersBtn?.addEventListener("click", () => {
       void loadFunds();
+    });
+
+    el.verifyChurchSection18aBtn?.addEventListener("click", async () => {
+      const churchId = state.selectedChurchId || state.selectedChurchDetail?.church?.id;
+      const section18aNumber = String(el.churchSection18aNumberInput?.value || "").trim();
+      if (!churchId) {
+        toast("Select a church first.", "error");
+        return;
+      }
+      if (!section18aNumber) {
+        toast("Paste the church SARS 18A number first.", "error");
+        return;
+      }
+      try {
+        const data = await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/section18a/verify`, {
+          method: "POST",
+          body: { section18aNumber },
+        });
+        toast(data?.notice || "Section 18A number recorded.", "success");
+        await loadChurchDetail(churchId);
+      } catch (err) {
+        toast(err.message || "Could not record 18A verification.", "error");
+      }
     });
 
     el.fundsBody?.addEventListener("click", (event) => {

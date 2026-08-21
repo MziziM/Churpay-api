@@ -760,6 +760,7 @@
     financePledgesMeta: $("financePledgesMeta"),
     financePledgesBody: $("financePledgesBody"),
     financeSection18aMeta: $("financeSection18aMeta"),
+    financeSection18aBanner: $("financeSection18aBanner"),
     financeSection18aBody: $("financeSection18aBody"),
     financeSection18aTaxYearInput: $("financeSection18aTaxYearInput"),
     refreshSection18aBtn: $("refreshSection18aBtn"),
@@ -1458,6 +1459,7 @@
     section18aEnabledInput: $("section18aEnabledInput"),
     section18aLegalNameInput: $("section18aLegalNameInput"),
     section18aPboNumberInput: $("section18aPboNumberInput"),
+    section18aNumberInput: $("section18aNumberInput"),
     section18aTaxReferenceInput: $("section18aTaxReferenceInput"),
     section18aReceiptPrefixInput: $("section18aReceiptPrefixInput"),
     section18aSignatoryNameInput: $("section18aSignatoryNameInput"),
@@ -1465,6 +1467,8 @@
     section18aRegisteredAddressInput: $("section18aRegisteredAddressInput"),
     section18aNotesInput: $("section18aNotesInput"),
     saveSection18aSettingsBtn: $("saveSection18aSettingsBtn"),
+    verifySection18aNumberBtn: $("verifySection18aNumberBtn"),
+    section18aVerifyMeta: $("section18aVerifyMeta"),
     adminProfileForm: $("adminProfileForm"),
     adminFullNameInput: $("adminFullNameInput"),
     adminPhoneInput: $("adminPhoneInput"),
@@ -5699,6 +5703,7 @@
     if (el.section18aEnabledInput) el.section18aEnabledInput.checked = enabled;
     if (el.section18aLegalNameInput) el.section18aLegalNameInput.value = data.legalName || "";
     if (el.section18aPboNumberInput) el.section18aPboNumberInput.value = data.pboNumber || "";
+    if (el.section18aNumberInput) el.section18aNumberInput.value = data.section18aNumber || "";
     if (el.section18aTaxReferenceInput) el.section18aTaxReferenceInput.value = data.taxReference || "";
     if (el.section18aReceiptPrefixInput) el.section18aReceiptPrefixInput.value = data.receiptPrefix || "";
     if (el.section18aSignatoryNameInput) el.section18aSignatoryNameInput.value = data.signatoryName || "";
@@ -5706,14 +5711,20 @@
     if (el.section18aRegisteredAddressInput) el.section18aRegisteredAddressInput.value = data.registeredAddress || "";
     if (el.section18aNotesInput) el.section18aNotesInput.value = data.notes || "";
     if (el.section18aStatusBadge) {
-      el.section18aStatusBadge.className = enabled ? "badge active" : "badge inactive";
-      el.section18aStatusBadge.textContent = enabled ? "Configured" : "Not enabled";
+      const verified = data.section18aVerified === true;
+      el.section18aStatusBadge.className = verified ? "badge active" : enabled ? "badge warning" : "badge inactive";
+      el.section18aStatusBadge.textContent = verified ? "18A verified" : enabled ? "Enabled, not verified" : "Not enabled";
     }
     if (el.section18aMeta) {
       const updated = data.updatedAt ? ` Last updated ${formatDateTime(data.updatedAt)}.` : "";
       el.section18aMeta.textContent = enabled
         ? `Section 18A details are captured for certificate preparation.${updated}`
         : "Capture tax-certificate details only for churches that are eligible to issue Section 18A certificates.";
+    }
+    if (el.section18aVerifyMeta) {
+      el.section18aVerifyMeta.textContent = data.section18aVerified
+        ? `Verified ${data.section18aVerifiedAt ? formatDateTime(data.section18aVerifiedAt) : "on file"}. ChurPay recorded the pasted SARS 18A number; this does not grant SARS approval.`
+        : "Enabling this toggle does not unlock certificates. A verified church 18A number is required. ChurPay records verification; it does not grant SARS approval.";
     }
   }
 
@@ -5735,6 +5746,7 @@
       section18aEnabled: !!el.section18aEnabledInput?.checked,
       legalName: String(el.section18aLegalNameInput?.value || "").trim(),
       pboNumber: String(el.section18aPboNumberInput?.value || "").trim(),
+      section18aNumber: String(el.section18aNumberInput?.value || "").trim(),
       taxReference: String(el.section18aTaxReferenceInput?.value || "").trim(),
       receiptPrefix: String(el.section18aReceiptPrefixInput?.value || "").trim(),
       signatoryName: String(el.section18aSignatoryNameInput?.value || "").trim(),
@@ -5759,6 +5771,33 @@
       toast(err.message || "Could not save Section 18A details.", "error");
     } finally {
       setBusy(el.saveSection18aSettingsBtn, false, "Saving...", "Save Section 18A details");
+    }
+  }
+
+  async function onVerifySection18aNumber() {
+    const section18aNumber = String(el.section18aNumberInput?.value || "").trim();
+    if (!section18aNumber) {
+      toast("Paste the church SARS 18A number first.", "error");
+      return;
+    }
+    const confirmed = await confirmAction({
+      title: "Record SARS 18A verification",
+      body: "ChurPay will record that a human pasted this church's SARS section 18A number. This does not grant SARS approval. The church remains the approved organisation.",
+      okLabel: "Record verification",
+    });
+    if (!confirmed) return;
+    setBusy(el.verifySection18aNumberBtn, true, "Verifying...", "Record SARS 18A verification");
+    try {
+      const data = await apiRequest("/api/admin/section18a/verify", {
+        method: "POST",
+        body: { section18aNumber },
+      });
+      renderSection18aSettings(data?.settings || { ...state.section18aSettings, section18aNumber, section18aVerified: true });
+      toast(data?.notice || "Section 18A number recorded.", "success");
+    } catch (err) {
+      toast(err.message || "Could not record 18A verification.", "error");
+    } finally {
+      setBusy(el.verifySection18aNumberBtn, false, "Verifying...", "Record SARS 18A verification");
     }
   }
 
@@ -5804,19 +5843,19 @@
   }
 
   async function loadFunds() {
-    renderSkeletonRows(el.fundsBody, 5, 4);
+    renderSkeletonRows(el.fundsBody, 5, 6);
     const data = await apiRequest("/api/funds" + buildQuery({ includeInactive: 1, churchId: "me" }));
     state.funds = (data && data.funds) || [];
 
     if (!state.funds.length) {
       if (isChurchAdminRole(state.profile?.role)) {
-        renderEmpty(el.fundsBody, 5, "No funds created yet.", "Create first fund", "focusCreateFundBtn");
+        renderEmpty(el.fundsBody, 7, "No funds created yet.", "Create first fund", "focusCreateFundBtn");
         window.setTimeout(() => {
           const trigger = $("focusCreateFundBtn");
           if (trigger) trigger.addEventListener("click", () => el.fundNameInput.focus(), { once: true });
         }, 0);
       } else {
-        renderEmpty(el.fundsBody, 5, "No funds created yet.");
+        renderEmpty(el.fundsBody, 7, "No funds created yet.");
       }
       updateFundSelects();
       return;
@@ -5832,6 +5871,13 @@
         const created = fund.createdAt || fund.created_at || "";
         tr.appendChild(createTableCell(fund.name || "-"));
         tr.appendChild(createTableCell(fund.code || "-"));
+        const donationType = String(fund.donationType || fund.donation_type || "").replace(/_/g, " ") || "Other";
+        const locked = fund.section18aLocked === true || ["tithe", "general"].includes(String(fund.code || "").toLowerCase());
+        const eligible = fund.section18aEligible === true || fund.section18a_eligible === true;
+        tr.appendChild(createTableCell(donationType));
+        const eligibleTd = document.createElement("td");
+        eligibleTd.appendChild(createBadgeNode(eligible ? "active" : "inactive", locked ? "Never 18A" : eligible ? "Part II" : "Not 18A"));
+        tr.appendChild(eligibleTd);
         const statusTd = document.createElement("td");
         statusTd.appendChild(createBadgeNode(status, active ? "Active" : "Inactive"));
         tr.appendChild(statusTd);
@@ -5852,6 +5898,15 @@
           toggleBtn.dataset.id = String(fund.id || "");
           toggleBtn.textContent = active ? "Disable" : "Enable";
           actionsTd.append(renameBtn, toggleBtn);
+          if (!locked) {
+            const eighteenABtn = document.createElement("button");
+            eighteenABtn.className = "btn ghost";
+            eighteenABtn.type = "button";
+            eighteenABtn.dataset.action = "section18a";
+            eighteenABtn.dataset.id = String(fund.id || "");
+            eighteenABtn.textContent = eligible ? "Remove 18A" : "Mark Part II 18A";
+            actionsTd.appendChild(eighteenABtn);
+          }
         } else {
           const meta = createMetaLineNode("Read-only");
           actionsTd.appendChild(meta);
@@ -10533,6 +10588,13 @@
       el.financeSection18aTaxYearInput.value = String(sectionData?.taxYear || state.financeSection18aTaxYear || "");
     }
 
+    if (el.financeSection18aBanner) {
+      const banner = sectionData?.hardGate?.banner || (sectionData?.hardGate?.legacyCertificateReviewRequired
+        ? "Certificates issued before the hard gate may include ineligible gifts and should be reviewed and voided."
+        : "");
+      el.financeSection18aBanner.textContent = banner;
+      el.financeSection18aBanner.classList.toggle("hidden", !banner);
+    }
     if (el.financeSection18aMeta) {
       if (sectionData?.unavailable) {
         el.financeSection18aMeta.textContent = sectionData?.error || "Section 18A certificates are unavailable.";
@@ -16639,6 +16701,28 @@
         if (!confirmed) return;
         await patchFund(fundId, { active: nextActive });
         toast(nextActive ? "Fund enabled." : "Fund disabled.", "success");
+      }
+
+      if (action === "section18a") {
+        const locked = fund.section18aLocked === true || ["tithe", "general"].includes(String(fund.code || "").toLowerCase());
+        if (locked) {
+          toast("Tithe and General Offering cannot be marked Section 18A eligible.", "error");
+          return;
+        }
+        const nextEligible = !(fund.section18aEligible === true || fund.section18a_eligible === true);
+        const confirmed = await confirmAction({
+          title: nextEligible ? "Mark Part II 18A" : "Remove 18A eligibility",
+          body: nextEligible
+            ? `Mark ${fund.name} as a Part II donation so it can appear on Section 18A receipts? Tithe and General Offering cannot be marked eligible.`
+            : `Remove Section 18A eligibility from ${fund.name}?`,
+          okLabel: nextEligible ? "Mark Part II" : "Remove 18A",
+        });
+        if (!confirmed) return;
+        await patchFund(fundId, {
+          donationType: nextEligible ? "PART_II_DONATION" : "OTHER",
+          section18aEligible: nextEligible,
+        });
+        toast(nextEligible ? "Fund marked as Part II 18A eligible." : "Fund is no longer 18A eligible.", "success");
       }
 
       await Promise.all([loadFunds(), loadTotals()]);
@@ -29864,6 +29948,9 @@
 
     if (el.section18aSettingsForm) {
       el.section18aSettingsForm.addEventListener("submit", onSaveSection18aSettings);
+    }
+    if (el.verifySection18aNumberBtn) {
+      el.verifySection18aNumberBtn.addEventListener("click", onVerifySection18aNumber);
     }
 
     if (el.saveAccountantAccessBtn) {

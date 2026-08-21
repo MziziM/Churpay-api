@@ -1771,7 +1771,7 @@
             <div class="home-table-head">
               <div>
                 <h2>Section 18A certificates</h2>
-                <p class="meta-line">Issue tax certificates from eligible donor giving after settings are enabled.</p>
+                <p class="meta-line">Issue receipts only for verified church 18A numbers and Part II donations. Tithe and General Offering are never eligible.</p>
               </div>
               <div class="finance-head-actions">
                 <label class="finance-year-filter" for="financeSection18aTaxYearInput">
@@ -1784,6 +1784,7 @@
                 <button id="exportSection18aIt3dBrsBtn" class="btn ghost" type="button">Export BRS PSV</button>
               </div>
             </div>
+            <p id="financeSection18aBanner" class="meta-line hidden" role="status"></p>
             <div class="table-wrap finance-table-wrap">
               <table>
                 <thead>
@@ -2410,6 +2411,8 @@
                   <tr>
                     <th>Name</th>
                     <th>Code</th>
+                    <th>Donation type</th>
+                    <th>18A</th>
                     <th>Status</th>
                     <th>Created</th>
                     <th>Actions</th>
@@ -5181,6 +5184,10 @@
                 <input id="section18aPboNumberInput" type="text" placeholder="PBO reference" />
               </label>
               <label class="field">
+                <span>SARS 18A number</span>
+                <input id="section18aNumberInput" type="text" placeholder="Church SARS section 18A number" />
+              </label>
+              <label class="field">
                 <span>Tax reference</span>
                 <input id="section18aTaxReferenceInput" type="text" placeholder="Optional tax reference" />
               </label>
@@ -5204,8 +5211,10 @@
                 <span>Internal notes</span>
                 <textarea id="section18aNotesInput" rows="3" placeholder="Eligibility notes, document references, or reminders"></textarea>
               </label>
+              <p id="section18aVerifyMeta" class="meta-line">Enabling this toggle does not unlock certificates. A verified church 18A number is required. ChurPay records verification; it does not grant SARS approval.</p>
               <div class="filter-actions">
                 <button id="saveSection18aSettingsBtn" class="btn primary" type="submit">Save Section 18A details</button>
+                <button id="verifySection18aNumberBtn" class="btn ghost" type="button">Record SARS 18A verification</button>
               </div>
             </form>
           </div>
