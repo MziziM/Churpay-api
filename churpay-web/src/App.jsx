@@ -57,8 +57,8 @@ const PLATFORM_FEE_TIERS = Object.freeze([
     pct: 0.01,
     fee: "R2.50 + 1%",
     example: "R3.50 on R100",
-    features: "For churches with 500+ members: everything in Growth, plus governance and compliance controls with pledges, Section 18A, audit history, advanced exports, higher messaging allowance, priority onboarding, and priority support.",
-    featureList: ["500+ members", "Everything in Growth", "Pledge tracking", "Section 18A", "Audit history", "Advanced exports", "Higher messaging", "Priority support"],
+    features: "For churches with 500+ members: everything in Growth, plus governance and compliance controls with pledges, 18A receipt files in the PBO’s name (SARS-approved Part II donations only — not ordinary tithes), audit history, advanced exports, higher messaging allowance, priority onboarding, and priority support.",
+    featureList: ["500+ members", "Everything in Growth", "Pledge tracking", "18A receipts in the church’s name (Part II only)", "Audit history", "Advanced exports", "Higher messaging", "Priority support"],
   },
 ]);
 const CHURCH_SIZE_CATEGORY_OPTIONS = Object.freeze([
@@ -242,7 +242,7 @@ function isLandingNavActive(section, activeSection, pathname) {
 
 function getPageTitleForPath(pathname) {
   const path = String(pathname || "").trim();
-  if (path === "/") return "Churpay | Tomorrow's Bank";
+  if (path === "/") return "Churpay | Giving App & Church Operating System";
   if (path === "/app" || path.startsWith("/app/")) return "Churpay | Giving App";
   if (path === "/growth" || path === "/pricing" || path === "/security") return "Churpay | Church Operating System";
   if (path === "/projects") return "Churpay | Projects";
@@ -292,7 +292,7 @@ function getPageDescriptionForPath(pathname) {
     return "Onboard your church to Churpay with church details, admin email verification, bank proof review, launch funds, and Growth plan selection.";
   }
   if (path === "/pricing") return "Churpay pricing for church giving and Growth operations, including monthly and annual plan options.";
-  if (path === "/") return "Churpay is building Africa's Christian financial home—starting with giving, payments, records, and church operations.";
+  if (path === "/") return "ChurPay for giving. ChurPay Growth for church operations, finance, people, attendance, volunteers, events, and reporting.";
   if (path === "/security") return "Churpay security, access control, payment review, and operational safeguards for churches.";
   if (path === "/projects") return "Browse approved Churpay Projects and support verified church projects with your details or anonymously.";
   if (path === "/shop") return "Shop products sold by verified Churpay churches and help fund their approved projects.";
@@ -1631,7 +1631,7 @@ const VESSEL_GIVING_FEATURES = [
 const VESSEL_FAQS = [
   {
     question: "How do Starter, Growth, and Church+ differ?",
-    answer: "Starter covers 0-99 members with basic giving records, QR links, receipts, simple finance, basic statements, projects, and church jobs. Growth covers 100-499 members and adds Church Life, communications, payroll, church-recorded cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts. Church+ covers 500+ members and adds governance and compliance controls like pledges, Section 18A, audit history, advanced exports, higher messaging allowance, priority onboarding, and priority support.",
+    answer: "Starter covers 0-99 members with basic giving records, QR links, receipts, simple finance, basic statements, projects, and church jobs. Growth covers 100-499 members and adds Church Life, communications, payroll, church-recorded cash verification, expenses, recurring giving, statement import, budgets, care, attendance, and broadcasts. Church+ covers 500+ members and adds governance and compliance controls like pledges, 18A receipts in the church’s name for SARS-approved Part II donations only (not ordinary tithes), audit history, advanced exports, higher messaging allowance, priority onboarding, and priority support.",
   },
   {
     question: "Do members use the website?",
@@ -1654,8 +1654,8 @@ const VESSEL_FAQS = [
 const PLATFORM_TRUST_STATS = [
   { key: "southAfricanBuilt", value: "100%", amount: null, format: "text", label: "South African built" },
   { key: "popia", value: "POPIA", amount: null, format: "text", label: "Compliant by design" },
-  { key: "paystack", value: "Paystack", amount: null, format: "text", label: "PCI-DSS payments" },
-  { key: "receipts18a", value: "18A", amount: null, format: "text", label: "SARS receipts built in" },
+  { key: "paystack", value: "Paystack", amount: null, format: "text", label: "Payments via Paystack" },
+  { key: "receipts18a", value: "Receipts", amount: null, format: "text", label: "In the church’s name" },
 ];
 
 function formatCompactStatNumber(value) {
@@ -3038,18 +3038,18 @@ function VesselMarketingPage({ initialSection = "" }) {
           <div className="vm-bank-hero-orbits" aria-hidden="true"></div>
           <div className="vm-container">
             <div className="vm-bank-hero-copy">
-              <span className="vm-hero-kicker">Churpay · The vision</span>
-              <h1>Tomorrow&apos;s <span>bank.</span></h1>
-              <p className="vm-bank-hero-lead">Building Africa&apos;s Christian financial home—starting with churches.</p>
-              <p className="vm-bank-hero-detail">Today, Churpay simplifies giving, payments, records and church operations. Every church that joins helps lay the foundation for something bigger.</p>
+              <span className="vm-hero-kicker">ChurPay · Live product</span>
+              <h1>Giving software for South African churches.</h1>
+              <p className="vm-bank-hero-lead">Church giving and a church operating system — starting with South African churches.</p>
+              <p className="vm-bank-hero-detail">Today, ChurPay is giving software plus a church OS. Payments are processed by Paystack. The church is the merchant of record.</p>
               <div className="vm-bank-hero-actions">
-                <Link to="/onboarding" className="btn btn-primary">Join the vision</Link>
-                <a href="#vision" className="vm-bank-text-link">See what we&apos;re building <span aria-hidden="true">→</span></a>
+                <Link to="/onboarding" className="btn btn-primary">Start 30-Day Trial</Link>
+                <a href="#vision" className="vm-bank-text-link">See how it works <span aria-hidden="true">→</span></a>
               </div>
               <StoreBadgeLinks className="vm-bank-hero-store" />
             </div>
           </div>
-          <p className="vm-bank-hero-disclosure">Long-term vision. Future regulated financial services would be subject to applicable licences and partnerships.</p>
+          <p className="vm-bank-hero-disclosure">ChurPay is not a bank. Paystack processes payments. Settlement is to the church’s verified bank account.</p>
         </section>
       ) : (
         <section className="vm-hero">
@@ -3107,9 +3107,9 @@ function VesselMarketingPage({ initialSection = "" }) {
               <div className="vm-bank-vision-copy">
                 <div className="vm-bank-vision-head">
                   <span className="vm-bank-vision-label">Why this matters</span>
-                  <h2>The Church already banks. It rarely gets banking built for it.</h2>
+                  <h2>Churches already have bank accounts. They rarely have giving software and records built for Sunday.</h2>
                 </div>
-                <p className="vm-bank-vision-intro">Churches entrust financial institutions with their deposits every month, yet many still struggle to access assistance. We believe stewardship, consistency and community impact should count.</p>
+                <p className="vm-bank-vision-intro">Offerings should land in the church’s own bank account, with a clean record of who gave and to which fund.</p>
               </div>
               <figure className="vm-bank-vision-figure">
                 <img
@@ -3123,7 +3123,7 @@ function VesselMarketingPage({ initialSection = "" }) {
             <div className="vm-bank-vision-steps" aria-label="The Churpay vision journey">
               <article>
                 <span>01 · Today</span>
-                <h3>Build the financial foundation</h3>
+                <h3>Giving software and church records</h3>
                 <p>Giving, payments, records and church operations in one trusted platform.</p>
               </article>
               <article>
@@ -3132,9 +3132,9 @@ function VesselMarketingPage({ initialSection = "" }) {
                 <p>Better records, clearer visibility and stronger financial readiness.</p>
               </article>
               <article>
-                <span>03 · Tomorrow</span>
-                <h3>Serve the whole Christian community</h3>
-                <p>A trusted financial ecosystem built responsibly around churches and their people.</p>
+                <span>03 · The workspace</span>
+                <h3>One church workspace</h3>
+                <p>A church workspace for giving records, people, and operations.</p>
               </article>
             </div>
           </div>
@@ -3212,8 +3212,8 @@ function VesselMarketingPage({ initialSection = "" }) {
                 title: "ChurPay Church+",
                 kicker: "For larger ministry teams",
                 fee: "R2.50 + 1%",
-                copy: "Everything in Growth, plus 500+ member capacity, governance and compliance controls for pledges, Section 18A, audit history, advanced exports, priority onboarding, and priority support.",
-                features: ["500+ members", "Everything in Growth", "Pledges", "Section 18A", "Audit history", "Advanced exports", "Priority support"],
+                copy: "Everything in Growth, plus 500+ member capacity, governance controls, 18A receipt files in the PBO’s name only for SARS-approved Part II donations — not for ordinary tithes, audit history, advanced exports, priority onboarding, and priority support.",
+                features: ["500+ members", "Everything in Growth", "Pledges", "18A receipts in the church’s name (Part II only)", "Audit history", "Advanced exports", "Priority support"],
                 cta: "Talk to ChurPay",
                 to: "/contact",
               },
@@ -3304,11 +3304,11 @@ function VesselMarketingPage({ initialSection = "" }) {
           <div className="vm-section-head">
             <span className="vm-section-index">04</span>
             <h2>Security, payments, and governance stay connected.</h2>
-            <p>Growth only works when permissions, audit history, and money movement stay inside the same system.</p>
+            <p>Growth only works when permissions, audit history, and giving records stay in the same workspace. Money settles via Paystack to the church’s bank.</p>
           </div>
           <div className="vm-security-grid">
             <ul className="vm-security-list">
-              <li>Paystack-processed payments with PCI compliance</li>
+              <li>Paystack processes cards as a PCI DSS Level 1 provider. ChurPay never stores PAN or CVV.</li>
               <li>Role-based access for pastors, finance, and admin</li>
               <li>Encrypted credentials and session management</li>
               <li>Audit trail for every financial action</li>
@@ -3576,7 +3576,7 @@ function GrowthLandingPage() {
           <div className="home-v3-section-head home-v3-section-head--light home-v3-reveal" style={{ "--home-v3-delay": "40ms" }}>
             <span className="home-v3-section-index">04</span>
             <h2>Security, payments, and governance stay connected.</h2>
-            <p>Growth only works when permissions, audit history, and money movement stay inside the same system.</p>
+            <p>Growth only works when permissions, audit history, and giving records stay in the same workspace. Money settles via Paystack to the church’s bank.</p>
           </div>
           <div className="home-v3-security-layout">
             <ul className="home-v3-security-list home-v3-reveal" style={{ "--home-v3-delay": "90ms" }}>
@@ -4503,8 +4503,8 @@ function ChurchOnboardingPage() {
   const ONBOARDING_WIZARD_STEPS = [
     { title: "Church", note: "Profile and join code" },
     { title: "You", note: "Pastor and admin access" },
-    { title: "Get paid", note: "Settlement and funds" },
-    { title: "Verify", note: "FICA documents" },
+    { title: "Church settlement account", note: "Paystack T+2 to the church bank" },
+    { title: "Verify", note: "Identity and bank proof" },
     { title: "Review", note: "Plan, consent, submit" },
   ];
   const req = <span className="vo-req"> *</span>;
@@ -4832,7 +4832,7 @@ function ChurchOnboardingPage() {
                     <input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" required />
                     <small>Required. Upload a clean square PNG, JPG, or WEBP so your church can appear correctly in Churpay.</small>
                   </label>
-                  <p className="vo-secure-line">Secure &amp; FICA-compliant</p>
+                  <p className="vo-secure-line">Identity and bank-proof review before Paystack settlement is switched on.</p>
                 </div>
 
                 <div className="vo-step-foot">
@@ -4936,8 +4936,8 @@ function ChurchOnboardingPage() {
                 <div className={`vo-step${step === 3 ? " is-active" : ""}`} data-step="3">
                 <div className="vo-step-head">
                   <p className="vo-step-kicker">Step 3</p>
-                  <h3>Get paid</h3>
-                  <p className="vo-step-desc">Where Churpay settles the giving you collect. This is the heart of it.</p>
+                  <h3>Church settlement account</h3>
+                  <p className="vo-step-desc">Where Paystack will settle offerings: the church’s verified bank account. Paystack settles T+2 ZAR. ChurPay never holds these funds.</p>
                 </div>
                 <div className="vo-form-section">
                   <div className="vo-form-grid vo-form-grid--2">
@@ -5018,7 +5018,7 @@ function ChurchOnboardingPage() {
                       <p className="form-hint vo-span-full">{settlementBanksError} You can still submit; Churpay will verify the account before approval.</p>
                     ) : null}
                   </div>
-                  <p className="form-hint">Churpay remains non-custodial. The payout destination is reviewed before the church is approved.</p>
+                  <p className="form-hint">Churpay remains non-custodial. The church settlement account is reviewed before the church is approved.</p>
                 </div>
 
                 <div className="vo-form-section">
@@ -5059,7 +5059,7 @@ function ChurchOnboardingPage() {
                 <div className="vo-step-head">
                   <p className="vo-step-kicker">Step 4</p>
                   <h3>Verify your church</h3>
-                  <p className="vo-step-desc">South African law (FICA) requires these. Upload now or save and finish later.</p>
+                  <p className="vo-step-desc">Paystack merchant onboarding and our review require church identity and a recent bank proof in the church’s name. This is merchant KYC, not a ChurPay FIC registration. Upload now or save and finish later.</p>
                 </div>
                 <div className="vo-form-section">
                   <div className="vo-doc-grid">
@@ -5804,7 +5804,7 @@ function AboutPage() {
           <p>
             A church creates funds like Tithe, General Offering, Building Fund, projects, or events. Members give from the app
             or by scanning a QR code, receive receipts, and the church sees every transaction with the fund, giver, status,
-            method, and payout trail.
+            method, and Paystack settlement status.
           </p>
         </div>
         <figure className="about-image-panel">
@@ -5854,7 +5854,7 @@ function AboutPage() {
           </li>
           <li>
             <strong>Leaders reconcile</strong>
-            <span>The admin portal keeps transactions, receipts, payouts, budgets, and exports in one place.</span>
+            <span>The admin portal keeps transactions, receipts, settlement records, budgets, and exports in one place.</span>
           </li>
         </ol>
       </section>
