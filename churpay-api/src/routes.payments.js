@@ -20,14 +20,15 @@ import {
   SECTION18A_PBA_CERTIFICATION,
   SECTION18A_PDF_FOOTER,
   SECTION18A_PN6762_NOTE,
+  buildSection18aCertificateFields,
   defaultDonationTypeForFundCode,
   evaluateSection18aHardGate,
+  evaluateSection18aPrescribedFields,
   isPermanentlyIneligibleFundCode,
   isSection18aHardGateError,
   normalizeFundSection18aFields,
   section18aEligibleFundSql,
   section18aHardGateError,
-  section18aPn6762CertificateRows,
   serializeSection18aHardGateFailure,
 } from "./section18a.js";
 import {
@@ -11815,7 +11816,24 @@ async function assertSection18aHardGate(churchId, { donorKey = null, taxYear = n
   if (!evaluation.ok) {
     throw section18aHardGateError(evaluation);
   }
-  return { settings, donor, evaluation };
+  const profile = certificate
+    ? {
+      taxReference: certificate.donorTaxReference,
+      identificationNumber: certificate.donorIdentificationNumber,
+      donorAddress: certificate.donorAddress,
+    }
+    : await loadSection18aDonorTaxProfile(churchId, donor?.donorEmail, donor?.donorPhone);
+  const prescribed = evaluateSection18aPrescribedFields({
+    settings,
+    donor: donor || {},
+    profile: profile || {},
+    certificate,
+    stage: certificate ? "document" : "issue",
+  });
+  if (!prescribed.ok) {
+    throw section18aHardGateError(prescribed);
+  }
+  return { settings, donor, profile, evaluation, prescribed };
 }
 
 function sendSection18aHardGateFailure(res, err) {
@@ -11833,7 +11851,9 @@ async function loadSection18aDonorRollup(churchId, taxYear, donorKey) {
       max(donor_email) as "donorEmail",
       max(donor_phone) as "donorPhone",
       coalesce(sum(amount), 0)::numeric(14,2) as "totalAmount",
-      count(*)::int as "givingCount"
+      count(*)::int as "givingCount",
+      min(effective_date) as "firstGiftDate",
+      max(effective_date) as "lastGiftDate"
     from eligible_transactions
     where donor_key = $5
     group by donor_key
@@ -12801,34 +12821,29 @@ async function loadSection18aCertificateDocument(churchId, certificateId) {
 }
 
 async function buildSection18aCertificatePdf(row) {
-  const legalName = String(row?.legalName || "").trim();
-  if (!legalName) {
-    throw section18aHardGateError({
-      ok: false,
-      failed: ["verified_number"],
-      verifiedNumber: false,
-      partIiGifts: true,
-    });
-  }
+  const fields = buildSection18aCertificateFields(row);
+  const legalName = fields.legalName;
   const isVoided = String(row?.status || "").toUpperCase() === "VOIDED";
-  const pn6762Rows = section18aPn6762CertificateRows(row);
+  const uniqueReceipt = fields.donation.find((item) => item.label === "Unique receipt number")?.value || "";
+  const cashAmount = fields.donation.find((item) => item.label === "Cash amount")?.value || "";
+  const dateOfDonation = fields.donation.find((item) => item.label === "Date of donation")?.value || "";
   const { doc, finished } = createAdminPdfDocument(
     {
-      Title: `${legalName} - Section 18A receipt ${adminPdfText(row?.certificateNumber)}`,
+      Title: `${legalName} - Section 18A receipt ${uniqueReceipt}`,
       Subject: "Section 18A receipt issued by the approved organisation",
       Author: legalName,
       Producer: legalName,
       Creator: legalName,
-      Keywords: `Church 18A number ${adminPdfText(row?.section18aNumber)}; Part II donations ${formatMoneyZar(row?.totalAmount)}`,
+      Keywords: `Section 18A approval number ${fields.section18aNumber}; ${cashAmount}`,
     },
     { compress: false }
   );
   let y = drawAdminPdfHeader(doc, {
     eyebrow: "Section 18A receipt",
     title: legalName,
-    subtitle: `Church 18A number ${adminPdfText(row?.section18aNumber, "Not verified")}`,
-    metaLabel: "Issued",
-    metaValue: formatDateOnly(row?.issuedAt),
+    subtitle: `Section 18A approval number ${fields.section18aNumber}`,
+    metaLabel: "Date of donation",
+    metaValue: dateOfDonation,
   });
 
   if (isVoided) {
@@ -12839,23 +12854,6 @@ async function buildSection18aCertificatePdf(row) {
     );
   }
 
-  y = drawAdminPdfCards(
-    doc,
-    [
-      { label: "Donor", value: row?.donorName, large: true },
-      { label: "Part II donations", value: formatMoneyZar(row?.totalAmount), large: true },
-      { label: "Gift count", value: String(row?.givingCount || 0) },
-      { label: "Period start", value: formatDateOnly(row?.periodStart) },
-      { label: "Period end", value: formatDateOnly(row?.periodEnd) },
-      { label: "Unique receipt number", value: row?.certificateNumber },
-      { label: "PBO number", value: row?.pboNumber },
-      { label: "Church 18A number", value: row?.section18aNumber },
-      { label: "Organisation tax reference", value: row?.taxReference },
-    ],
-    y,
-    { columns: 3 }
-  );
-
   y = drawAdminPdfTable(doc, {
     title: "Approved organisation",
     y,
@@ -12863,54 +12861,50 @@ async function buildSection18aCertificatePdf(row) {
       { label: "Field", width: 1.4, value: (item) => item.label, bold: true },
       { label: "Value", width: 2.2, value: (item) => item.value },
     ],
-    rows: [
-      { label: "Legal name of approved organisation", value: legalName },
-      { label: "Registered address", value: row?.registeredAddress || "Not captured" },
-      { label: "Authorised signatory", value: [row?.signatoryName || "Authorised signatory", row?.signatoryTitle].filter(Boolean).join(" / ") },
-    ],
+    rows: fields.organisation,
   });
 
   y = drawAdminPdfTable(doc, {
-    title: "PN 6762 prescribed donor and donation fields",
+    title: "Donor",
     y,
     columns: [
       { label: "Field", width: 1.4, value: (item) => item.label, bold: true },
       { label: "Value", width: 2.2, value: (item) => item.value },
     ],
-    rows: [
-      { label: "Donor name", value: row?.donorName || "Not captured" },
-      { label: "Donor address", value: row?.donorAddress || "Not captured" },
-      ...pn6762Rows,
+    rows: fields.donor,
+  });
+
+  y = drawAdminPdfTable(doc, {
+    title: "Donation",
+    y,
+    columns: [
+      { label: "Field", width: 1.4, value: (item) => item.label, bold: true },
+      { label: "Value", width: 2.2, value: (item) => item.value },
     ],
+    rows: fields.donation,
   });
 
   y = drawAdminPdfNote(doc, SECTION18A_ISSUER_NOTE, y);
   y = drawAdminPdfNote(doc, SECTION18A_PBA_CERTIFICATION, y);
   y = drawAdminPdfNote(doc, SECTION18A_PN6762_NOTE, y);
 
-  const margin = doc.page.margins.left;
-  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const bottom = doc.page.height - doc.page.margins.bottom - 18;
-  if (y + 52 > bottom) {
-    doc.addPage();
-    y = doc.page.margins.top;
+  if (String(row?.signatoryName || "").trim()) {
+    const margin = doc.page.margins.left;
+    const bottom = doc.page.height - doc.page.margins.bottom - 18;
+    if (y + 52 > bottom) {
+      doc.addPage();
+      y = doc.page.margins.top;
+    }
+    doc.moveTo(margin, y + 28).lineTo(margin + 210, y + 28).lineWidth(0.55).strokeColor("#111111").stroke();
+    doc.font("Helvetica-Bold").fontSize(7.3).fillColor("#111111").text(adminPdfText(row.signatoryName), margin, y + 35, {
+      width: 210,
+    });
+    if (String(row?.signatoryTitle || "").trim()) {
+      doc.font("Helvetica").fontSize(7).fillColor("#666666").text(adminPdfText(row.signatoryTitle), margin, y + 45, {
+        width: 210,
+      });
+    }
   }
-  doc.moveTo(margin, y + 28).lineTo(margin + 210, y + 28).lineWidth(0.55).strokeColor("#111111").stroke();
-  doc.moveTo(margin + width - 210, y + 28).lineTo(margin + width, y + 28).lineWidth(0.55).strokeColor("#111111").stroke();
-  doc.font("Helvetica-Bold").fontSize(7.3).fillColor("#111111").text(adminPdfText(row?.signatoryName, "Authorised signatory"), margin, y + 35, {
-    width: 210,
-  });
-  doc.font("Helvetica").fontSize(7).fillColor("#666666").text(adminPdfText(row?.signatoryTitle, " "), margin, y + 45, {
-    width: 210,
-  });
-  doc.font("Helvetica-Bold").fontSize(7.3).fillColor("#111111").text("Issued", margin + width - 210, y + 35, {
-    width: 210,
-    align: "right",
-  });
-  doc.font("Helvetica").fontSize(7).fillColor("#666666").text(formatDateOnly(row?.issuedAt), margin + width - 210, y + 45, {
-    width: 210,
-    align: "right",
-  });
 
   addAdminPdfFooters(doc, SECTION18A_PDF_FOOTER);
   doc.end();
@@ -19739,12 +19733,11 @@ router.post(
         return res.status(400).json({ error: "Enable Section 18A settings before issuing certificates." });
       }
 
-      const { donor } = await assertSection18aHardGate(churchId, { donorKey, taxYear });
+      const { donor, profile: donorTaxProfile } = await assertSection18aHardGate(churchId, { donorKey, taxYear });
       if (!donor || Number(donor.totalAmount || 0) <= 0) {
         return res.status(404).json({ error: "No eligible giving found for this donor and tax year." });
       }
       const period = section18aPeriodForTaxYear(taxYear);
-      const donorTaxProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone);
 
       const certificate = await db.tx(async (t) => {
         const existing = await t.oneOrNone(
@@ -19821,8 +19814,8 @@ router.post(
             donorTaxProfile.donorAddress || null,
             donor.totalAmount,
             donor.givingCount,
-            period.periodStart,
-            period.periodEnd,
+            donor.firstGiftDate || period.periodStart,
+            donor.lastGiftDate || period.periodEnd,
             sequence,
             certificateNumber,
             req.user?.id || null,
@@ -19936,14 +19929,13 @@ router.post(
       }
 
       const period = section18aPeriodForTaxYear(existing.taxYear);
-      const { donor } = await assertSection18aHardGate(churchId, {
+      const { donor, profile: donorTaxProfile } = await assertSection18aHardGate(churchId, {
         donorKey: existing.donorKey,
         taxYear: existing.taxYear,
       });
       if (!donor || Number(donor.totalAmount || 0) <= 0) {
         return res.status(404).json({ error: "No eligible giving found for this donor and tax year." });
       }
-      const donorTaxProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone);
 
       const certificate = await db.one(
         `
@@ -19985,8 +19977,8 @@ router.post(
           donorTaxProfile.donorAddress || null,
           donor.totalAmount,
           donor.givingCount,
-          period.periodStart,
-          period.periodEnd,
+          donor.firstGiftDate || period.periodStart,
+          donor.lastGiftDate || period.periodEnd,
           req.user?.id || null,
         ]
       );
@@ -20032,25 +20024,14 @@ router.post(
         return res.status(400).json({ error: "This donor does not have an email address on the certificate." });
       }
 
+      const fields = buildSection18aCertificateFields(row);
       const payload = buildBrandedInfoEmail({
         subject: `Section 18A receipt ${row.certificateNumber}`,
         recipientName: row.donorName || "",
         headline: "Section 18A receipt",
         intro: `Your Section 18A receipt from ${row.legalName} is ready. This receipt is issued by the approved organisation, not by ChurPay.`,
         statusPill: "Section 18A",
-        details: [
-          ["Receipt number", row.certificateNumber],
-          ["Tax year", String(row.taxYear || "")],
-          ["Approved organisation", row.legalName || ""],
-          ["Church 18A number", row.section18aNumber || ""],
-          ["PBO number", row.pboNumber || ""],
-          ["Tax reference", row.taxReference || ""],
-          ["Donor", row.donorName || ""],
-          ["Part II amount", formatMoneyZar(row.totalAmount)],
-          ["Gifts", String(row.givingCount || 0)],
-          ["Period", `${formatDateOnly(row.periodStart)} - ${formatDateOnly(row.periodEnd)}`],
-          ["Issued", formatDateOnly(row.issuedAt)],
-        ],
+        details: [...fields.organisation, ...fields.donor, ...fields.donation].map((item) => [item.label, item.value]),
         notes: [
           "Keep this email with your tax records. The approved organisation named on the receipt is the Section 18A issuer.",
         ],
@@ -20131,10 +20112,15 @@ router.get(
         certificate: row,
       });
 
-      const donorContact = [row.donorEmail, row.donorPhone].filter(Boolean).join(" · ");
       const isVoided = String(row.status || "").toUpperCase() === "VOIDED";
-      const legalName = String(row.legalName || "").trim();
-      const pn6762Rows = section18aPn6762CertificateRows(row);
+      const fields = buildSection18aCertificateFields(row);
+      const sectionHtml = (title, rows) => `
+    <div class="box" style="margin-top:16px">
+      <div class="label">${escapeHtml(title)}</div>
+      <dl>
+        ${rows.map((item) => `<dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd>`).join("")}
+      </dl>
+    </div>`;
       const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -20149,13 +20135,8 @@ router.get(
     .eyebrow { color: #0ba896; font-size: 13px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
     h1 { margin: 8px 0 8px; font-size: 42px; line-height: .96; }
     .muted { color: #6f7573; }
-    .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 28px 0; }
     .box { border: 1px solid #e1e7e5; border-radius: 18px; padding: 18px; }
     .label { color: #777; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
-    .value { margin-top: 6px; font-size: 20px; font-weight: 800; }
-    .amount { font-size: 44px; }
-    .signature { margin-top: 54px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
-    .line { border-top: 1px solid #111; padding-top: 10px; }
     .voided { margin: 22px 0; border: 1px solid #f0b7b2; background: #fff0ef; color: #9f241a; border-radius: 18px; padding: 16px; font-weight: 800; }
     dl { display: grid; grid-template-columns: 240px 1fr; gap: 8px 16px; margin: 18px 0 0; }
     dt { color: #777; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
@@ -20171,59 +20152,23 @@ router.get(
 <body>
   <main>
     <div class="eyebrow">Section 18A receipt</div>
-    <h1>${escapeHtml(legalName)}</h1>
-    <p class="muted">Church 18A number ${escapeHtml(row.section18aNumber || "Not verified")}</p>
+    <h1>${escapeHtml(fields.legalName)}</h1>
+    <p class="muted">Section 18A approval number ${escapeHtml(fields.section18aNumber)}</p>
     ${
       isVoided
         ? `<div class="voided">VOIDED · ${escapeHtml(formatDateOnly(row.voidedAt))}${row.voidReason ? ` · ${escapeHtml(row.voidReason)}` : ""}</div>`
         : ""
     }
-    <div class="meta">
-      <div class="box">
-        <div class="label">Donor</div>
-        <div class="value">${escapeHtml(row.donorName || "Donor")}</div>
-        <div class="muted">${escapeHtml(donorContact || "No contact captured")}</div>
-      </div>
-      <div class="box">
-        <div class="label">Part II donations</div>
-        <div class="value amount">${escapeHtml(formatMoneyZar(row.totalAmount))}</div>
-        <div class="muted">${escapeHtml(String(row.givingCount || 0))} gift(s)</div>
-      </div>
-      <div class="box">
-        <div class="label">Period</div>
-        <div class="value">${escapeHtml(formatDateOnly(row.periodStart))} - ${escapeHtml(formatDateOnly(row.periodEnd))}</div>
-      </div>
-      <div class="box">
-        <div class="label">PBO number</div>
-        <div class="value">${escapeHtml(row.pboNumber || "-")}</div>
-        <div class="muted">${escapeHtml(row.taxReference || "")}</div>
-      </div>
-    </div>
+    ${sectionHtml("Approved organisation", fields.organisation)}
+    ${sectionHtml("Donor", fields.donor)}
+    ${sectionHtml("Donation", fields.donation)}
     <p>${escapeHtml(SECTION18A_ISSUER_NOTE)}</p>
     <p>${escapeHtml(SECTION18A_PBA_CERTIFICATION)}</p>
-    <div class="box">
-      <div class="label">Registered address</div>
-      <div class="value">${escapeHtml(row.registeredAddress || "-")}</div>
-    </div>
-    <div class="box" style="margin-top:16px">
-      <div class="label">PN 6762 prescribed fields</div>
-      <dl>
-        ${pn6762Rows
-          .map((item) => `<dt>${escapeHtml(item.label)}</dt><dd>${escapeHtml(item.value)}</dd>`)
-          .join("")}
-        <dt>Donor address</dt><dd>${escapeHtml(row.donorAddress || "Not captured")}</dd>
-      </dl>
-    </div>
-    <div class="signature">
-      <div class="line">
-        <strong>${escapeHtml(row.signatoryName || "Authorised signatory")}</strong><br />
-        <span class="muted">${escapeHtml(row.signatoryTitle || "")}</span>
-      </div>
-      <div class="line">
-        <strong>Issued</strong><br />
-        <span class="muted">${escapeHtml(formatDateOnly(row.issuedAt))}</span>
-      </div>
-    </div>
+    ${
+      String(row.signatoryName || "").trim()
+        ? `<p><strong>${escapeHtml(row.signatoryName)}</strong>${row.signatoryTitle ? `<br /><span class="muted">${escapeHtml(row.signatoryTitle)}</span>` : ""}</p>`
+        : ""
+    }
     <p class="footer">${escapeHtml(SECTION18A_PN6762_NOTE)} ${escapeHtml(SECTION18A_PDF_FOOTER)}</p>
     <p class="no-print"><button onclick="window.print()">Print certificate</button></p>
   </main>
