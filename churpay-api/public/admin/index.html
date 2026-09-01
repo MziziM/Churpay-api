@@ -35,7 +35,7 @@
     @font-face { font-family: "Codec Pro"; src: url("/admin/fonts/CodecPro-Heavy.woff2") format("woff2"); font-weight: 900; font-style: normal; font-display: swap; }
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260620woff2fonts1" />
-  <link rel="stylesheet" href="/admin/styles.css?v=20260814budgetform1" />
+  <link rel="stylesheet" href="/admin/styles.css?v=20260901authscene2" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -840,11 +840,12 @@
   <section id="authView" class="auth-view">
     <div class="auth-card">
       <div class="auth-brand-lockup">
-        <img src="/assets/brand/churpay-logo.png?v=20260729auth1" alt="Churpay" class="auth-logo auth-logo-lockup" data-logo />
+        <img src="/assets/brand/churpay-logo-light.png?v=20260901authscene2" alt="Churpay" class="auth-logo auth-logo-lockup" />
       </div>
       <div class="auth-copy">
-        <h1>Sign in</h1>
-        <p class="auth-sub">Welcome back to your church.</p>
+        <p class="auth-eyebrow">Church admin portal</p>
+        <h1>Welcome back.</h1>
+        <p class="auth-sub">Sign in to continue the work behind your church.</p>
       </div>
       <form id="loginForm" class="form-grid">
         <div id="credentialFields" class="form-grid">
@@ -870,6 +871,12 @@
         <div id="authStatus" class="inline-note hidden" aria-live="polite"></div>
         <button id="loginBtn" type="submit" class="btn primary full auth-submit">Sign in</button>
       </form>
+      <p class="auth-secure"><span aria-hidden="true">&#10003;</span> Protected with two-step verification</p>
+      <div class="auth-foot"><span><strong>Churpay Admin</strong>Church operations, in one place.</span><span>Secure access</span></div>
+    </div>
+    <div class="auth-story" aria-hidden="true">
+      <p>Built for ministry teams</p>
+      <strong>More time for people.<br />Less time on admin.</strong>
     </div>
   </section>
 

@@ -22471,3 +22471,383 @@ html[data-theme="dark"] .admin-confirm-dialog .confirm-card menu {
   }
 }
 /* codex-church-service-schedule:end */
+
+/* churpay-auth-scene:start
+   Human, editorial sign-in atmosphere. The authentication behavior remains unchanged. */
+#authView.auth-view {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(430px, 0.92fr) minmax(520px, 1.25fr);
+  place-items: stretch;
+  overflow: hidden;
+  padding: 0 !important;
+  background: #e9efec !important;
+  color: #ffffff;
+}
+
+#authView.auth-view::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  background: url("https://churpay.com/assets/marketing/churpay-hero-member.jpg") 58% 50% / cover no-repeat;
+  transform: scale(1.025);
+  animation: auth-scene-drift 14s ease-in-out infinite alternate;
+}
+
+#authView.auth-view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: linear-gradient(90deg, rgba(4, 53, 48, 0.985) 0%, rgba(5, 67, 60, 0.95) 34%, rgba(4, 50, 45, 0.42) 58%, rgba(245, 240, 232, 0.06) 100%);
+}
+
+#authView .auth-card {
+  position: relative;
+  width: min(520px, 100%) !important;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  margin: 0;
+  padding: 42px clamp(36px, 5vw, 76px) 34px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #ffffff;
+  text-align: left;
+}
+
+#authView .auth-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 620px;
+  height: 620px;
+  left: -300px;
+  bottom: -390px;
+  border-radius: 50%;
+  background: rgba(55, 213, 189, 0.22);
+  animation: auth-scene-breathe 7s ease-in-out infinite;
+}
+
+#authView .auth-brand-lockup {
+  position: absolute;
+  top: 42px;
+  left: clamp(36px, 5vw, 76px);
+  justify-content: flex-start;
+  margin: 0;
+  opacity: 0;
+  transform: translateY(-8px);
+  animation: auth-scene-rise 0.55s 0.08s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+#authView .auth-logo.auth-logo-lockup {
+  width: 176px !important;
+  max-height: none !important;
+  filter: brightness(0) invert(1) !important;
+  opacity: 0.96;
+}
+
+#authView .auth-copy,
+#authView #loginForm,
+#authView .auth-secure {
+  width: min(420px, 100%);
+  opacity: 0;
+  transform: translateY(16px);
+  animation: auth-scene-rise 0.64s 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+#authView .auth-copy {
+  display: grid;
+  justify-items: start;
+  gap: 0;
+  text-align: left;
+}
+
+#authView .auth-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 18px;
+  color: #9ce7dc;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+#authView .auth-eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  border-radius: 999px;
+  background: #4bd5c1;
+}
+
+#authView .auth-card h1 {
+  max-width: 390px;
+  margin: 0;
+  color: #ffffff !important;
+  font-size: clamp(42px, 4.4vw, 64px) !important;
+  font-weight: 800 !important;
+  line-height: 0.94;
+  letter-spacing: -0.055em !important;
+  text-align: left;
+}
+
+#authView .auth-card .auth-sub {
+  max-width: 360px;
+  margin: 16px 0 27px;
+  color: rgba(255, 255, 255, 0.68) !important;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+#authView #loginForm,
+#authView #credentialFields,
+#authView #twoFactorFields {
+  gap: 13px;
+}
+
+#authView .field {
+  gap: 7px;
+  text-align: left;
+}
+
+#authView .field span {
+  color: rgba(255, 255, 255, 0.7) !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.1em !important;
+  text-transform: uppercase;
+}
+
+#authView .field input {
+  width: 100%;
+  min-height: 51px;
+  padding: 0 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 15px !important;
+  outline: 0;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(14px);
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+#authView .field input::placeholder {
+  color: rgba(255, 255, 255, 0.42) !important;
+}
+
+#authView .field input:focus {
+  border-color: #78e0d1 !important;
+  outline: 0 !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 0 0 4px rgba(75, 213, 193, 0.13) !important;
+  transform: translateY(-1px);
+}
+
+#authView #forgotPasswordBtn {
+  width: max-content !important;
+  min-height: 20px;
+  justify-self: end;
+  margin-top: -5px;
+  padding: 2px 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #9ce7dc !important;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+#authView #twoFactorResendBtn {
+  min-height: 44px;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+
+#authView .btn.primary.auth-submit {
+  min-height: 52px;
+  margin-top: 6px;
+  border: 0 !important;
+  border-radius: 15px !important;
+  background: #12bba5 !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0 !important;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.2) !important;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+#authView .btn.primary.auth-submit:hover,
+#authView .btn.primary.auth-submit:focus-visible {
+  background: #17c9b0 !important;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.25) !important;
+  transform: translateY(-2px);
+}
+
+#authView .inline-error,
+#authView .inline-note {
+  border-radius: 13px;
+  font-size: 12px;
+  text-align: left;
+}
+
+#authView .auth-secure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 15px 0 0;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 11px;
+}
+
+#authView .auth-secure span {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  color: #91ded3;
+  font-size: 10px;
+}
+
+#authView .auth-foot {
+  position: absolute;
+  right: clamp(36px, 5vw, 76px);
+  bottom: 32px;
+  left: clamp(36px, 5vw, 76px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  color: rgba(255, 255, 255, 0.44);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+
+#authView .auth-foot strong {
+  display: block;
+  margin-bottom: 3px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+#authView .auth-story {
+  align-self: end;
+  justify-self: end;
+  max-width: 430px;
+  margin: 0 48px 44px 0;
+  color: #063f39;
+  text-align: right;
+  opacity: 0;
+  transform: translateY(12px);
+  animation: auth-scene-rise 0.7s 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+#authView .auth-story p {
+  margin: 0 0 8px;
+  color: #087f72;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+#authView .auth-story strong {
+  display: block;
+  font-size: 27px;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+@keyframes auth-scene-rise {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes auth-scene-drift {
+  to { transform: scale(1.055) translate3d(-0.5%, 0, 0); }
+}
+
+@keyframes auth-scene-breathe {
+  50% { opacity: 0.56; transform: scale(1.08); }
+}
+
+@media (max-width: 760px) {
+  #authView.auth-view {
+    display: block;
+  }
+
+  #authView.auth-view::before {
+    background-position: 66% center;
+  }
+
+  #authView.auth-view::after {
+    background: linear-gradient(180deg, rgba(4, 53, 48, 0.98) 0%, rgba(5, 67, 60, 0.95) 72%, rgba(4, 50, 45, 0.76) 100%);
+  }
+
+  #authView .auth-card {
+    width: 100% !important;
+    padding: 28px 22px 26px !important;
+  }
+
+  #authView .auth-brand-lockup {
+    top: 28px;
+    left: 22px;
+  }
+
+  #authView .auth-logo.auth-logo-lockup {
+    width: 150px !important;
+  }
+
+  #authView .auth-card h1 {
+    font-size: 44px !important;
+  }
+
+  #authView .auth-foot {
+    right: 22px;
+    bottom: 24px;
+    left: 22px;
+  }
+
+  #authView .auth-foot > span:last-child,
+  #authView .auth-story {
+    display: none;
+  }
+}
+
+@media (max-height: 680px) and (min-width: 761px) {
+  #authView .auth-brand-lockup { top: 24px; }
+  #authView .auth-card { padding-top: 86px !important; padding-bottom: 72px !important; }
+  #authView .auth-card h1 { font-size: 44px !important; }
+  #authView .auth-card .auth-sub { margin: 10px 0 17px; }
+  #authView .auth-foot { bottom: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #authView.auth-view::before,
+  #authView .auth-card::after,
+  #authView .auth-brand-lockup,
+  #authView .auth-copy,
+  #authView #loginForm,
+  #authView .auth-secure,
+  #authView .auth-story {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+/* churpay-auth-scene:end */
