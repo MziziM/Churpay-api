@@ -22,7 +22,8 @@ export const LiquidGlassSurface = ({
 }) => {
   if (!canUseNativeLiquidGlass()) {
     return (
-      <View {...viewProps} style={[style, { backgroundColor: fallbackColor }]}>
+      <View {...viewProps} style={[styles.fallbackGlass, style, { backgroundColor: fallbackColor }]}>
+        <View pointerEvents="none" style={styles.fallbackHighlight} />
         {children}
       </View>
     );
@@ -42,6 +43,17 @@ export const LiquidGlassSurface = ({
 };
 
 const styles = StyleSheet.create({
+  fallbackGlass: {
+    overflow: "hidden",
+  },
+  fallbackHighlight: {
+    position: "absolute",
+    top: 0,
+    left: 1,
+    right: 1,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "rgba(255,255,255,0.78)",
+  },
   nativeGlass: {
     backgroundColor: "transparent",
     overflow: "hidden",

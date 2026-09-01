@@ -5,6 +5,7 @@ import { AuthContext } from "../context/AuthContext";
 import { Screen } from "../components/ui/Screen";
 import { TextField } from "../components/ui/TextField";
 import { useTheme } from "../components/ui/theme";
+import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
 import { LastSundayTrio, WorkspaceMonthlyGivingChart } from "../components/workspace/WorkspaceMetrics";
 import {
   getAdminNextPayoutEstimate,
@@ -98,13 +99,13 @@ function EmptyLine({ children }) {
 }
 
 function WorkspaceTitle({ children, profile }) {
-  const { palette, fonts } = useTheme();
-  return <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}><Text style={{ flex: 1, color: palette.text, fontFamily: fonts.display, fontSize: 30, lineHeight: 33, letterSpacing: -0.7 }}>{children}</Text><View style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(9,168,149,0.12)" }}><Text style={{ color: TEAL, fontFamily: fonts.bodyStrong || fonts.body, fontSize: 13 }}>{initials(profile?.fullName || profile?.name)}</Text></View></View>;
+  const { palette, fonts, scheme } = useTheme();
+  return <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}><Text style={{ flex: 1, color: palette.text, fontFamily: fonts.display, fontSize: 30, lineHeight: 33, letterSpacing: -0.7 }}>{children}</Text><LiquidGlassSurface fallbackColor="rgba(9,168,149,0.12)" tintColor={scheme === "dark" ? "rgba(9,168,149,0.24)" : "rgba(255,255,255,0.52)"} style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.7)" }}><Text style={{ color: TEAL, fontFamily: fonts.bodyStrong || fonts.body, fontSize: 13 }}>{initials(profile?.fullName || profile?.name)}</Text></LiquidGlassSurface></View>;
 }
 
 function DarkCard({ eyebrow, amount, meta, action, onPress }) {
   const { fonts } = useTheme();
-  const body = <View style={{ minHeight: 178, borderRadius: 22, padding: 20, justifyContent: "space-between", backgroundColor: "#090909" }}><View style={{ gap: 9 }}><Text style={{ color: "rgba(255,255,255,0.56)", fontFamily: fonts.bodyStrong || fonts.body, fontSize: 11.5, letterSpacing: 1.35 }}>{eyebrow}</Text><Text style={{ color: "#FFFFFF", fontFamily: fonts.display, fontSize: 36, letterSpacing: -1 }}>{amount}</Text><Text style={{ color: "rgba(255,255,255,0.58)", fontFamily: fonts.body, fontSize: 12.5 }}>{meta}</Text></View>{action ? <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyStrong || fonts.body, fontSize: 13 }}>{action}</Text> : null}</View>;
+  const body = <LiquidGlassSurface fallbackColor="rgba(8,12,13,0.88)" tintColor="rgba(5,18,17,0.78)" style={{ minHeight: 178, borderRadius: 22, padding: 20, justifyContent: "space-between", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.16)" }}><View style={{ gap: 9 }}><Text style={{ color: "rgba(255,255,255,0.56)", fontFamily: fonts.bodyStrong || fonts.body, fontSize: 11.5, letterSpacing: 1.35 }}>{eyebrow}</Text><Text style={{ color: "#FFFFFF", fontFamily: fonts.display, fontSize: 36, letterSpacing: -1 }}>{amount}</Text><Text style={{ color: "rgba(255,255,255,0.58)", fontFamily: fonts.body, fontSize: 12.5 }}>{meta}</Text></View>{action ? <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyStrong || fonts.body, fontSize: 13 }}>{action}</Text> : null}</LiquidGlassSurface>;
   return onPress ? <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}>{body}</Pressable> : body;
 }
 
@@ -117,8 +118,8 @@ const TABS = [
 ];
 
 function WorkspaceTabBar({ active, onChange }) {
-  const { palette, fonts } = useTheme();
-  return <View style={{ height: 62, flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border, backgroundColor: palette.background }}>{TABS.map((tab) => { const selected = active === tab.key; return <Pressable key={tab.key} onPress={() => onChange(tab.key)} style={({ pressed }) => ({ flex: 1, alignItems: "center", justifyContent: "center", gap: 3, opacity: pressed ? 0.6 : 1 })}><Ionicons name={selected ? tab.active : tab.icon} size={19} color={selected ? TEAL : palette.muted} /><Text style={{ color: selected ? TEAL : palette.muted, fontFamily: selected ? fonts.bodyStrong || fonts.body : fonts.body, fontSize: 10.5 }}>{tab.label}</Text></Pressable>; })}</View>;
+  const { palette, fonts, scheme } = useTheme();
+  return <LiquidGlassSurface fallbackColor={scheme === "dark" ? "rgba(24,25,29,0.9)" : "rgba(255,255,255,0.82)"} tintColor={scheme === "dark" ? "rgba(24,25,29,0.72)" : "rgba(255,255,255,0.58)"} style={{ height: 62, flexDirection: "row", borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: scheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.82)", shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 18, overflow: "hidden" }}>{TABS.map((tab) => { const selected = active === tab.key; return <Pressable key={tab.key} onPress={() => onChange(tab.key)} style={({ pressed }) => ({ flex: 1, alignItems: "center", justifyContent: "center", gap: 3, backgroundColor: selected ? "rgba(9,168,149,0.10)" : "transparent", opacity: pressed ? 0.6 : 1 })}><Ionicons name={selected ? tab.active : tab.icon} size={19} color={selected ? TEAL : palette.muted} /><Text style={{ color: selected ? TEAL : palette.muted, fontFamily: selected ? fonts.bodyStrong || fonts.body : fonts.body, fontSize: 10.5 }}>{tab.label}</Text></Pressable>; })}</LiquidGlassSurface>;
 }
 
 function HomeTab({ navigation, data, profile }) {

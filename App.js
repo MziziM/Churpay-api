@@ -4248,7 +4248,7 @@ function MemberTabsNavigator({ navigation }) {
     >
       <Tab.Screen
         name="Give"
-        component={GiveScreen}
+        component={Platform.OS === "ios" ? IosGivingLinkScreen : GiveScreen}
         initialParams={{ __memberTabs: true }}
       />
       <Tab.Screen name="ChurchLife" component={ChurchLifeScreen} initialParams={{ __memberTabs: true }} />

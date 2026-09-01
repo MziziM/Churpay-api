@@ -79,6 +79,10 @@ export const Screen = ({
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: backgroundColor || palette.background }]}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+        <View style={[styles.ambientTop, { backgroundColor: `${palette.primary}12` }]} />
+        <View style={[styles.ambientBottom, { backgroundColor: `${palette.primary}08` }]} />
+      </View>
       {disableKeyboardAvoiding ? (
         <View style={styles.keyboardWrap}>{content}</View>
       ) : (
@@ -149,5 +153,21 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  },
+  ambientTop: {
+    position: "absolute",
+    top: -120,
+    right: -90,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+  },
+  ambientBottom: {
+    position: "absolute",
+    bottom: -150,
+    left: -110,
+    width: 340,
+    height: 340,
+    borderRadius: 170,
   },
 });

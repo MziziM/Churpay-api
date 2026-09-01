@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Tex
 import { Ionicons } from "@expo/vector-icons";
 import QRCode from "react-native-qrcode-svg";
 import { Brand } from "../../brand";
+import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
 import {
   createChurchLifeCashCount,
   getAdminChurchLifeServiceCheckInLink,
@@ -12,16 +13,16 @@ import {
 const churpayLogo = require("../../assets/churpay-logo.png");
 
 const C = {
-  paper: "#FFFFFF",
-  bg: "#F4F4F3",
+  paper: "rgba(255,255,255,0.72)",
+  bg: "rgba(240,247,245,0.62)",
   ink: "#0B0B0B",
   muted: "rgba(0,0,0,0.56)",
   soft: "rgba(0,0,0,0.34)",
   line: "rgba(0,0,0,0.08)",
   teal: "#09A895",
   tealDeep: "#078575",
-  tealSoft: "#E3F6F3",
-  tealWash: "#F0FBF9",
+  tealSoft: "rgba(9,168,149,0.11)",
+  tealWash: "rgba(9,168,149,0.075)",
   danger: "#E5463A",
   allergy: "#F9E9DE",
   allergyText: "#A4450F",
@@ -61,6 +62,13 @@ function BigButton({ label, onPress, disabled, ghost = false, dark = false }) {
         pressed && !disabled && { opacity: 0.78 },
       ]}
     >
+      <LiquidGlassSurface
+        pointerEvents="none"
+        fallbackColor={disabled ? C.line : dark ? "rgba(8,12,13,0.88)" : ghost ? "rgba(255,255,255,0.34)" : "rgba(9,168,149,0.88)"}
+        tintColor={dark ? "rgba(8,12,13,0.72)" : ghost ? "rgba(255,255,255,0.5)" : C.teal}
+        interactive
+        style={[StyleSheet.absoluteFillObject, { borderRadius: 18 }]}
+      />
       <Text style={[s.bigButtonText, ghost && { color: C.ink }, disabled && { color: C.soft }]}>{label}</Text>
     </Pressable>
   );
@@ -68,17 +76,31 @@ function BigButton({ label, onPress, disabled, ghost = false, dark = false }) {
 
 function KioskInput({ value, onChangeText, placeholder, keyboardType, secureTextEntry, autoCapitalize = "sentences", maxLength, style }) {
   return (
-    <TextInput
-      value={value}
-      onChangeText={onChangeText}
-      placeholder={placeholder}
-      placeholderTextColor={C.soft}
-      keyboardType={keyboardType}
-      secureTextEntry={secureTextEntry}
-      autoCapitalize={autoCapitalize}
-      maxLength={maxLength}
-      style={[s.input, style]}
-    />
+    <LiquidGlassSurface fallbackColor={C.paper} tintColor="rgba(255,255,255,0.5)" style={[s.inputShell, style]}>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={C.soft}
+        keyboardType={keyboardType}
+        secureTextEntry={secureTextEntry}
+        autoCapitalize={autoCapitalize}
+        maxLength={maxLength}
+        style={[s.input, style]}
+      />
+    </LiquidGlassSurface>
+  );
+}
+
+function GlassPanel({ children, style }) {
+  return (
+    <LiquidGlassSurface
+      fallbackColor="rgba(255,255,255,0.82)"
+      tintColor="rgba(255,255,255,0.58)"
+      style={[s.pinModal, style]}
+    >
+      {children}
+    </LiquidGlassSurface>
   );
 }
 
@@ -147,19 +169,19 @@ function PinPad({ value, onChange, disabled = false }) {
 
 function TopBar({ profile, service, count, menuOpen, onRefresh, onMenu }) {
   return (
-    <View style={s.topbar}>
+    <LiquidGlassSurface fallbackColor="rgba(255,255,255,0.82)" tintColor="rgba(255,255,255,0.58)" style={s.topbar}>
       <Image source={churpayLogo} resizeMode="contain" style={s.brandLogo} accessibilityLabel="Churpay" />
       <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82} style={s.churchName}>{profile?.churchName || profile?.organizationName || "Church name unavailable"}</Text>
       <Text numberOfLines={1} style={s.serviceLabel}>{serviceName(service)}</Text>
       <View style={{ flex: 1 }} />
       <Pressable onPress={onRefresh} style={s.liveChip}><View style={s.liveDot} /><Text style={s.liveChipText}>{Number(count || 0)} live</Text></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Open kiosk menu" onPress={onMenu} style={[s.deviceChip, menuOpen && s.quickActionActive]}><Text style={s.deviceChipText}>Menu {menuOpen ? "↑" : "↓"}</Text></Pressable>
-    </View>
+    </LiquidGlassSurface>
   );
 }
 
 function Split({ landscape, main, side }) {
-  return <View style={[s.split, !landscape && { flexDirection: "column" }]}><View style={s.mainPane}>{main}</View><View style={[s.sidePane, !landscape && { borderLeftWidth: 0, borderTopWidth: 1 }]}>{side}</View></View>;
+  return <View style={[s.split, !landscape && { flexDirection: "column" }]}><View style={s.mainPane}>{main}</View><LiquidGlassSurface fallbackColor={C.bg} tintColor="rgba(255,255,255,0.42)" style={[s.sidePane, !landscape && { borderLeftWidth: 0, borderTopWidth: 1 }]}>{side}</LiquidGlassSurface></View>;
 }
 
 function PersonRow({ person, selected, onPress }) {
@@ -210,7 +232,7 @@ function DoorScreen(props) {
       setCheckInQrLoading(false);
     }
   };
-  return <><Split landscape={landscape} main={<View style={s.workspace}><Kicker>Door check-in</Kicker><Text style={s.title}>Who’s checking in?</Text><View style={s.searchBox}><Ionicons name="search-outline" size={28} color={C.ink} /><TextInput value={memberSearchQuery} onChangeText={runDoorMemberSearch} placeholder="Search name, phone, or email" placeholderTextColor={C.soft} autoCapitalize="none" style={s.searchInput} />{memberSearchLoading ? <ActivityIndicator color={C.teal} /> : null}</View><Pressable onPress={() => void openCheckInQr()} style={s.qrAction}><Ionicons name="qr-code-outline" size={22} color={C.tealDeep} /><Text style={s.qrActionText}>{checkInQrLoading ? "Loading check-in QR…" : "Show self check-in QR"}</Text></Pressable>{checkInQrError ? <Text style={[s.message, { color: C.danger }]}>{checkInQrError}</Text> : null}<ScrollView contentContainerStyle={{ gap: 10 }}>{memberSearchResults.slice(0, 5).map((person) => <PersonRow key={String(person?.id || person?.memberId)} person={person} selected={String(selectedDoorMember?.id || "") === String(person?.id || "")} onPress={() => selectDoorMember(person)} />)}{memberSearchQuery.length >= 2 && !memberSearchLoading && !memberSearchResults.length ? <Text style={s.emptyText}>No matching person yet.</Text> : null}</ScrollView><Pressable onPress={onRegister} style={s.textLink}><Text style={s.textLinkText}>Can’t find them? <Text style={{ color: C.tealDeep }}>Register a new person →</Text></Text></Pressable></View>} side={<View style={s.sideContent}><Kicker>Selected person</Kicker><Text style={s.sideName}>{selectedDoorMember ? selectedName : "Choose someone"}</Text><Text style={s.meta}>{serviceName(selectedService)}</Text><View style={s.auditRow}><Text style={s.meta}>Checked in by</Text><Text style={s.auditValue}>Usher</Text></View><Pressable onPress={() => setDoorGivingMode(envelopeOpen ? "none" : "cash")} style={s.disclosure}><Text style={s.disclosureText}>{envelopeOpen ? "−" : "+"} Note a giving envelope (optional)</Text></Pressable>{envelopeOpen ? <View style={{ gap: 12 }}><KioskInput value={doorCashAmount} onChangeText={setDoorCashAmount} placeholder="Envelope amount" keyboardType="decimal-pad" /><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{activeDoorCashFunds.map((fund) => <Pressable key={fund.id} onPress={() => setDoorCashFundId(String(fund.id))} style={[s.fundChip, String(selectedDoorCashFund?.id) === String(fund.id) && s.fundChipActive]}><Text style={s.fundChipText}>{fund.name || fund.code}</Text></Pressable>)}</ScrollView><Text style={s.helper}>This records expected cash only. Money is counted after the service.</Text></View> : null}<View style={{ flex: 1 }} /><BigButton label={submitting ? "Checking in…" : `Check in ${selectedDoorMember ? firstName(selectedName) : "person"}`} onPress={onCheckIn} disabled={submitting || !selectedService?.id || !selectedDoorMember || (envelopeOpen && (!selectedDoorCashFund || !(Number(doorCashAmount) > 0)))} /></View>} /><Modal transparent animationType="fade" visible={checkInQrOpen} onRequestClose={() => setCheckInQrOpen(false)}><View style={s.modalBackdrop}><View style={[s.pinModal, { alignItems: "center", maxWidth: 560 }]}><Image source={churpayLogo} resizeMode="contain" style={{ width: 150, height: 48 }} /><Text style={[s.modalTitle, { textAlign: "center" }]}>{props.profile?.churchName || "Church check-in"}</Text><Text style={[s.meta, { textAlign: "center" }]}>{serviceName(selectedService)} · Scan with a phone to check in</Text><View style={{ padding: 18, borderRadius: 16, backgroundColor: "#fff" }}><QRCode value={checkInQrValue || "https://churpay.com"} size={260} /></View><BigButton label="Done" onPress={() => setCheckInQrOpen(false)} ghost /></View></View></Modal></>;
+  return <><Split landscape={landscape} main={<View style={s.workspace}><Kicker>Door check-in</Kicker><Text style={s.title}>Who’s checking in?</Text><View style={s.searchBox}><Ionicons name="search-outline" size={28} color={C.ink} /><TextInput value={memberSearchQuery} onChangeText={runDoorMemberSearch} placeholder="Search name, phone, or email" placeholderTextColor={C.soft} autoCapitalize="none" style={s.searchInput} />{memberSearchLoading ? <ActivityIndicator color={C.teal} /> : null}</View><Pressable onPress={() => void openCheckInQr()} style={s.qrAction}><Ionicons name="qr-code-outline" size={22} color={C.tealDeep} /><Text style={s.qrActionText}>{checkInQrLoading ? "Loading check-in QR…" : "Show self check-in QR"}</Text></Pressable>{checkInQrError ? <Text style={[s.message, { color: C.danger }]}>{checkInQrError}</Text> : null}<ScrollView contentContainerStyle={{ gap: 10 }}>{memberSearchResults.slice(0, 5).map((person) => <PersonRow key={String(person?.id || person?.memberId)} person={person} selected={String(selectedDoorMember?.id || "") === String(person?.id || "")} onPress={() => selectDoorMember(person)} />)}{memberSearchQuery.length >= 2 && !memberSearchLoading && !memberSearchResults.length ? <Text style={s.emptyText}>No matching person yet.</Text> : null}</ScrollView><Pressable onPress={onRegister} style={s.textLink}><Text style={s.textLinkText}>Can’t find them? <Text style={{ color: C.tealDeep }}>Register a new person →</Text></Text></Pressable></View>} side={<View style={s.sideContent}><Kicker>Selected person</Kicker><Text style={s.sideName}>{selectedDoorMember ? selectedName : "Choose someone"}</Text><Text style={s.meta}>{serviceName(selectedService)}</Text><View style={s.auditRow}><Text style={s.meta}>Checked in by</Text><Text style={s.auditValue}>Usher</Text></View><Pressable onPress={() => setDoorGivingMode(envelopeOpen ? "none" : "cash")} style={s.disclosure}><Text style={s.disclosureText}>{envelopeOpen ? "−" : "+"} Note a giving envelope (optional)</Text></Pressable>{envelopeOpen ? <View style={{ gap: 12 }}><KioskInput value={doorCashAmount} onChangeText={setDoorCashAmount} placeholder="Envelope amount" keyboardType="decimal-pad" /><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{activeDoorCashFunds.map((fund) => <Pressable key={fund.id} onPress={() => setDoorCashFundId(String(fund.id))} style={[s.fundChip, String(selectedDoorCashFund?.id) === String(fund.id) && s.fundChipActive]}><Text style={s.fundChipText}>{fund.name || fund.code}</Text></Pressable>)}</ScrollView><Text style={s.helper}>This records expected cash only. Money is counted after the service.</Text></View> : null}<View style={{ flex: 1 }} /><BigButton label={submitting ? "Checking in…" : `Check in ${selectedDoorMember ? firstName(selectedName) : "person"}`} onPress={onCheckIn} disabled={submitting || !selectedService?.id || !selectedDoorMember || (envelopeOpen && (!selectedDoorCashFund || !(Number(doorCashAmount) > 0)))} /></View>} /><Modal transparent animationType="fade" visible={checkInQrOpen} onRequestClose={() => setCheckInQrOpen(false)}><View style={s.modalBackdrop}><GlassPanel style={{ alignItems: "center", maxWidth: 560 }}><Image source={churpayLogo} resizeMode="contain" style={{ width: 150, height: 48 }} /><Text style={[s.modalTitle, { textAlign: "center" }]}>{props.profile?.churchName || "Church check-in"}</Text><Text style={[s.meta, { textAlign: "center" }]}>{serviceName(selectedService)} · Scan with a phone to check in</Text><View style={{ padding: 18, borderRadius: 16, backgroundColor: "#fff" }}><QRCode value={checkInQrValue || "https://churpay.com"} size={260} /></View><BigButton label="Done" onPress={() => setCheckInQrOpen(false)} ghost /></GlassPanel></View></Modal></>;
 }
 
 function ConfirmationScreen({ confirmation, onDone }) {
@@ -226,7 +248,7 @@ function KidsScreen(props) {
   const { landscape, selectedService, childrenParentRef, setChildrenParentRef, childrenRosterLoading, onFindChildrenHousehold, childrenHousehold, selectedKioskChildIds, toggleKioskChild, childrenMethod, setChildrenMethod, childrenSubmitting, onChildrenCheckIn, onOpenWalkIn, onPickup, resetKioskChildren, walkInChildName, setWalkInChildName, walkInGuardianName, setWalkInGuardianName, walkInGuardianPhone, setWalkInGuardianPhone, onWalkInChildrenCheckIn } = props;
   const parent = childrenHousehold[0] || null;
   const selected = childrenHousehold.filter((child) => selectedKioskChildIds.includes(childKey(child)) && !isYouth(child));
-  return <><Split landscape={landscape} main={<View style={s.workspace}><Steps active={parent ? 2 : 1} /><Text style={s.title}>{parent ? "Who’s staying with us today?" : "Find the parent"}</Text>{parent ? <View style={[s.personRow, s.selected]}><View style={s.avatar}><Text style={s.avatarText}>{initials(parentName(parent))}</Text></View><View style={{ flex: 1 }}><Text style={s.personName}>{parentName(parent)}</Text><Text style={s.meta}>Household found</Text></View><Pressable onPress={resetKioskChildren}><Text style={s.rowAction}>Change parent</Text></Pressable></View> : <View style={{ flexDirection: "row", gap: 10 }}><KioskInput value={childrenParentRef} onChangeText={setChildrenParentRef} placeholder="Phone, email, member ID or name" style={{ flex: 1 }} /><BigButton label={childrenRosterLoading ? "Searching…" : "Search"} onPress={() => onFindChildrenHousehold("HOUSEHOLD")} disabled={childrenRosterLoading || !childrenParentRef.trim()} /></View>}<ScrollView contentContainerStyle={s.kidGrid}>{childrenHousehold.map((child) => { const key = childKey(child); const youth = isYouth(child); const active = selectedKioskChildIds.includes(key); const allergy = String(child?.allergyNotes || child?.allergies || child?.medicalNotes || "").trim(); return <Pressable key={key} disabled={youth} onPress={() => toggleKioskChild(key)} style={[s.kidCard, active && s.selected, youth && { opacity: 0.48 }]}><View style={s.avatar}><Text style={s.avatarText}>{initials(childName(child))}</Text></View><View style={{ flex: 1 }}><Text style={s.kidName}>{childName(child)}</Text><Text style={s.meta}>{youth ? "Checks in at Door" : roomName(child, selectedService)}</Text>{allergy ? <Text style={s.allergy}>Allergy · {allergy}</Text> : null}</View><View style={[s.tick, active && { backgroundColor: C.teal, borderColor: C.teal }]}>{active ? <Ionicons name="checkmark" size={18} color="#fff" /> : null}</View></Pressable>; })}</ScrollView><Pressable onPress={() => { onOpenWalkIn(); setWalkInOpen(true); }} style={s.textLink}><Text style={[s.textLinkText, { color: C.tealDeep }]}>+ Add a child not on this list (walk-in)</Text></Pressable></View>} side={<View style={s.sideContent}><Kicker>Children selected</Kicker>{selected.map((child) => <View key={childKey(child)} style={s.roomRow}><Text style={s.roomName}>{childName(child)}</Text><Text style={s.meta}>{roomName(child, selectedService)}</Text></View>)}{!selected.length ? <Text style={s.emptyText}>Select each child staying today.</Text> : null}<Segments label="Checked in by" value={childrenMethod} onChange={setChildrenMethod} options={[{ value: "USHER", label: "Usher" }, { value: "TEACHER", label: "Teacher" }]} /><Pressable onPress={onPickup} style={s.textLink}><Text style={[s.textLinkText, { color: C.tealDeep }]}>Pickup / release →</Text></Pressable><View style={{ flex: 1 }} /><BigButton label={childrenSubmitting ? "Checking in…" : `Check in ${selected.length || ""} ${selected.length === 1 ? "child" : "children"}`} onPress={onChildrenCheckIn} disabled={childrenSubmitting || !selected.length} /></View>} /><Modal transparent animationType="slide" visible={walkInOpen} onRequestClose={() => setWalkInOpen(false)}><View style={s.modalBackdrop}><View style={s.pinModal}><Kicker>Walk-in child</Kicker><Text style={s.modalTitle}>Add a child not on the list</Text><KioskInput value={walkInChildName} onChangeText={setWalkInChildName} placeholder="Child’s full name" autoCapitalize="words" /><KioskInput value={walkInGuardianName} onChangeText={setWalkInGuardianName} placeholder="Guardian name" autoCapitalize="words" /><KioskInput value={walkInGuardianPhone} onChangeText={setWalkInGuardianPhone} placeholder="Guardian phone" keyboardType="phone-pad" /><BigButton label={childrenSubmitting ? "Checking in…" : "Check in walk-in child"} disabled={childrenSubmitting || !walkInChildName.trim()} onPress={() => { void onWalkInChildrenCheckIn(); setWalkInOpen(false); }} /><BigButton label="Cancel" ghost onPress={() => setWalkInOpen(false)} /></View></View></Modal></>;
+  return <><Split landscape={landscape} main={<View style={s.workspace}><Steps active={parent ? 2 : 1} /><Text style={s.title}>{parent ? "Who’s staying with us today?" : "Find the parent"}</Text>{parent ? <View style={[s.personRow, s.selected]}><View style={s.avatar}><Text style={s.avatarText}>{initials(parentName(parent))}</Text></View><View style={{ flex: 1 }}><Text style={s.personName}>{parentName(parent)}</Text><Text style={s.meta}>Household found</Text></View><Pressable onPress={resetKioskChildren}><Text style={s.rowAction}>Change parent</Text></Pressable></View> : <View style={{ flexDirection: "row", gap: 10 }}><KioskInput value={childrenParentRef} onChangeText={setChildrenParentRef} placeholder="Phone, email, member ID or name" style={{ flex: 1 }} /><BigButton label={childrenRosterLoading ? "Searching…" : "Search"} onPress={() => onFindChildrenHousehold("HOUSEHOLD")} disabled={childrenRosterLoading || !childrenParentRef.trim()} /></View>}<ScrollView contentContainerStyle={s.kidGrid}>{childrenHousehold.map((child) => { const key = childKey(child); const youth = isYouth(child); const active = selectedKioskChildIds.includes(key); const allergy = String(child?.allergyNotes || child?.allergies || child?.medicalNotes || "").trim(); return <Pressable key={key} disabled={youth} onPress={() => toggleKioskChild(key)} style={[s.kidCard, active && s.selected, youth && { opacity: 0.48 }]}><View style={s.avatar}><Text style={s.avatarText}>{initials(childName(child))}</Text></View><View style={{ flex: 1 }}><Text style={s.kidName}>{childName(child)}</Text><Text style={s.meta}>{youth ? "Checks in at Door" : roomName(child, selectedService)}</Text>{allergy ? <Text style={s.allergy}>Allergy · {allergy}</Text> : null}</View><View style={[s.tick, active && { backgroundColor: C.teal, borderColor: C.teal }]}>{active ? <Ionicons name="checkmark" size={18} color="#fff" /> : null}</View></Pressable>; })}</ScrollView><Pressable onPress={() => { onOpenWalkIn(); setWalkInOpen(true); }} style={s.textLink}><Text style={[s.textLinkText, { color: C.tealDeep }]}>+ Add a child not on this list (walk-in)</Text></Pressable></View>} side={<View style={s.sideContent}><Kicker>Children selected</Kicker>{selected.map((child) => <View key={childKey(child)} style={s.roomRow}><Text style={s.roomName}>{childName(child)}</Text><Text style={s.meta}>{roomName(child, selectedService)}</Text></View>)}{!selected.length ? <Text style={s.emptyText}>Select each child staying today.</Text> : null}<Segments label="Checked in by" value={childrenMethod} onChange={setChildrenMethod} options={[{ value: "USHER", label: "Usher" }, { value: "TEACHER", label: "Teacher" }]} /><Pressable onPress={onPickup} style={s.textLink}><Text style={[s.textLinkText, { color: C.tealDeep }]}>Pickup / release →</Text></Pressable><View style={{ flex: 1 }} /><BigButton label={childrenSubmitting ? "Checking in…" : `Check in ${selected.length || ""} ${selected.length === 1 ? "child" : "children"}`} onPress={onChildrenCheckIn} disabled={childrenSubmitting || !selected.length} /></View>} /><Modal transparent animationType="slide" visible={walkInOpen} onRequestClose={() => setWalkInOpen(false)}><View style={s.modalBackdrop}><GlassPanel><Kicker>Walk-in child</Kicker><Text style={s.modalTitle}>Add a child not on the list</Text><KioskInput value={walkInChildName} onChangeText={setWalkInChildName} placeholder="Child’s full name" autoCapitalize="words" /><KioskInput value={walkInGuardianName} onChangeText={setWalkInGuardianName} placeholder="Guardian name" autoCapitalize="words" /><KioskInput value={walkInGuardianPhone} onChangeText={setWalkInGuardianPhone} placeholder="Guardian phone" keyboardType="phone-pad" /><BigButton label={childrenSubmitting ? "Checking in…" : "Check in walk-in child"} disabled={childrenSubmitting || !walkInChildName.trim()} onPress={() => { void onWalkInChildrenCheckIn(); setWalkInOpen(false); }} /><BigButton label="Cancel" ghost onPress={() => setWalkInOpen(false)} /></GlassPanel></View></Modal></>;
 }
 
 function KidsDoneScreen({ landscape, pickup, printerConfig, onNext, onReprint }) {
@@ -427,7 +449,7 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, onDone }) {
       />
       <Modal transparent animationType="fade" visible={!!pinStage} onRequestClose={() => setPinStage("")}>
         <View style={s.modalBackdrop}>
-          <View style={s.pinModal}>
+          <GlassPanel>
             <Kicker>{pinStage === "recorder" ? "Recorder" : "Witness"} verification</Kicker>
             <Text style={s.modalTitle}>{pinStage === "recorder" ? recorder?.fullName : witness?.fullName}</Text>
             <PinPad
@@ -437,7 +459,7 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, onDone }) {
             />
             <BigButton label={pinStage === "recorder" ? "Continue to witness →" : busy ? "Submitting…" : "Verify witness & submit"} onPress={() => { if (pinStage === "recorder") setPinStage("witness"); else void submit(); }} disabled={busy || (pinStage === "recorder" ? recorderPin : witnessPin).length !== 4} />
             <BigButton label="Cancel" onPress={() => setPinStage("")} ghost />
-          </View>
+          </GlassPanel>
         </View>
       </Modal>
     </>
@@ -468,7 +490,9 @@ export function ChurchLifeKioskRedesign(props) {
   else if (activeMode === "cashCount") body = <CashCountScreen landscape={landscape} service={selectedService} funds={props.activeDoorCashFunds} deviceLabel={props.kioskModeLabel} onDone={() => goToMode("members")} />;
 
   return (
-    <View style={s.shell}>
+    <LiquidGlassSurface fallbackColor="rgba(255,255,255,0.68)" tintColor="rgba(255,255,255,0.46)" style={s.shell}>
+      <View pointerEvents="none" style={s.ambientOne} />
+      <View pointerEvents="none" style={s.ambientTwo} />
       <TopBar
         profile={profile}
         service={selectedService}
@@ -490,23 +514,25 @@ export function ChurchLifeKioskRedesign(props) {
         </ScrollView>
       ) : null}
       <View style={{ flex: 1, minHeight: 580 }}>{body}</View>
-    </View>
+    </LiquidGlassSurface>
   );
 }
 
 const s = StyleSheet.create({
-  shell: { flex: 1, minHeight: 680, backgroundColor: C.paper, borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: C.line },
-  topbar: { minHeight: 76, paddingHorizontal: 24, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.paper },
+  shell: { flex: 1, minHeight: 680, borderRadius: 28, overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,0.78)", shadowColor: "#001d19", shadowOffset: { width: 0, height: 16 }, shadowOpacity: 0.12, shadowRadius: 34 },
+  ambientOne: { position: "absolute", top: -180, right: -120, width: 440, height: 440, borderRadius: 220, backgroundColor: "rgba(9,168,149,0.09)" },
+  ambientTwo: { position: "absolute", bottom: -200, left: -150, width: 480, height: 480, borderRadius: 240, backgroundColor: "rgba(9,168,149,0.055)" },
+  topbar: { minHeight: 76, paddingHorizontal: 24, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.76)" },
   brandLogo: { width: 116, height: 38, flexShrink: 0 },
   churchName: { flexShrink: 1, minWidth: 150, maxWidth: 360, color: C.ink, fontFamily: fonts.extraBold, fontSize: 17, lineHeight: 20 }, serviceLabel: { flexShrink: 1, maxWidth: 240, paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: C.line, color: C.muted, fontFamily: fonts.news, fontSize: 14 },
   liveChip: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.tealSoft }, liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.teal }, liveChipText: { color: C.tealDeep, fontFamily: fonts.bold, fontSize: 13 },
   deviceChip: { minHeight: 40, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: C.line }, deviceChipText: { color: C.muted, fontFamily: fonts.news, fontSize: 13 },
-  quickTools: { minHeight: 58, paddingHorizontal: 24, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: C.bg, borderBottomWidth: 1, borderBottomColor: C.line }, menuContext: { minHeight: 42, justifyContent: "center", paddingRight: 10 }, menuContextText: { color: C.muted, fontFamily: fonts.news, fontSize: 13 }, quickAction: { minHeight: 42, justifyContent: "center", paddingHorizontal: 14, borderRadius: 12, backgroundColor: C.paper, borderWidth: 1, borderColor: C.line }, quickActionActive: { borderColor: C.teal, backgroundColor: C.tealSoft }, quickActionText: { color: C.ink, fontFamily: fonts.bold, fontSize: 14 },
-  split: { flex: 1, flexDirection: "row" }, mainPane: { flex: 1.5, minWidth: 0, backgroundColor: C.paper }, sidePane: { flex: 1, minWidth: 0, backgroundColor: C.bg, borderLeftWidth: 1, borderColor: C.line },
+  quickTools: { minHeight: 58, paddingHorizontal: 24, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(240,247,245,0.58)", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.72)" }, menuContext: { minHeight: 42, justifyContent: "center", paddingRight: 10 }, menuContextText: { color: C.muted, fontFamily: fonts.news, fontSize: 13 }, quickAction: { minHeight: 42, justifyContent: "center", paddingHorizontal: 14, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.5)", borderWidth: 1, borderColor: "rgba(255,255,255,0.76)" }, quickActionActive: { borderColor: C.teal, backgroundColor: C.tealSoft }, quickActionText: { color: C.ink, fontFamily: fonts.bold, fontSize: 14 },
+  split: { flex: 1, flexDirection: "row" }, mainPane: { flex: 1.5, minWidth: 0, backgroundColor: "transparent" }, sidePane: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.74)" },
   workspace: { flexGrow: 1, padding: 44, gap: 18 }, sideContent: { flex: 1, padding: 40, gap: 16 },
   kicker: { color: C.tealDeep, fontFamily: fonts.bold, fontSize: 13, letterSpacing: 1.8, textTransform: "uppercase" }, title: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 38, lineHeight: 42, letterSpacing: -0.8 },
   fieldLabel: { marginTop: 4, color: C.soft, fontFamily: fonts.bold, fontSize: 13, letterSpacing: 1.3, textTransform: "uppercase" }, meta: { color: C.muted, fontFamily: fonts.news, fontSize: 15, lineHeight: 20 }, helper: { color: C.muted, fontFamily: fonts.news, fontSize: 14, lineHeight: 20 }, emptyText: { paddingVertical: 20, color: C.muted, fontFamily: fonts.news, fontSize: 16, lineHeight: 23 },
-  input: { minHeight: 58, paddingHorizontal: 18, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.paper, color: C.ink, fontFamily: fonts.news, fontSize: 19 },
+  inputShell: { minHeight: 58, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.82)", overflow: "hidden" }, input: { flex: 1, minHeight: 58, paddingHorizontal: 18, backgroundColor: "transparent", color: C.ink, fontFamily: fonts.news, fontSize: 19 },
   pinPad: { width: "100%", alignItems: "center", gap: 12 },
   pinIndicators: { minHeight: 34, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 18 },
   pinIndicator: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: C.soft, backgroundColor: C.paper },
@@ -518,7 +544,7 @@ const s = StyleSheet.create({
   pinKeyText: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 26 },
   pinKeyUtility: { backgroundColor: C.paper },
   pinKeyUtilityText: { color: C.muted, fontFamily: fonts.bold, fontSize: 14 },
-  bigButton: { minHeight: 64, minWidth: 160, paddingHorizontal: 22, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: C.teal }, bigButtonGhost: { backgroundColor: "transparent", borderWidth: 1.5, borderColor: C.line }, bigButtonDark: { backgroundColor: C.ink }, bigButtonDisabled: { backgroundColor: C.line }, bigButtonText: { color: "#fff", fontFamily: fonts.extraBold, fontSize: 20, textAlign: "center" },
+  bigButton: { minHeight: 64, minWidth: 160, paddingHorizontal: 22, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.3)", overflow: "hidden" }, bigButtonGhost: { borderColor: "rgba(255,255,255,0.82)" }, bigButtonDark: { borderColor: "rgba(255,255,255,0.16)" }, bigButtonDisabled: { opacity: 0.62 }, bigButtonText: { color: "#fff", fontFamily: fonts.extraBold, fontSize: 20, textAlign: "center" },
   qrAction: { minHeight: 52, paddingHorizontal: 14, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 9, borderRadius: 12, backgroundColor: C.tealSoft }, qrActionText: { color: C.tealDeep, fontFamily: fonts.bold, fontSize: 15 },
   segments: { minHeight: 56, flexDirection: "row", gap: 8 }, segment: { flex: 1, minHeight: 56, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.paper, alignItems: "center", justifyContent: "center" }, segmentActive: { borderColor: C.teal, backgroundColor: C.tealSoft }, segmentText: { color: C.ink, fontFamily: fonts.bold, fontSize: 16 },
   idleMain: { flex: 1, padding: 64, justifyContent: "center", gap: 20 }, idleTitle: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 70, lineHeight: 74, letterSpacing: -2 }, idleCopy: { maxWidth: 500, color: C.muted, fontFamily: fonts.news, fontSize: 21, lineHeight: 30 }, tapPill: { marginTop: 40, minHeight: 84, alignSelf: "flex-start", paddingHorizontal: 32, flexDirection: "row", alignItems: "center", gap: 18, borderRadius: 20, backgroundColor: C.ink }, tapDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: C.teal }, tapText: { color: "#fff", fontFamily: fonts.extraBold, fontSize: 24 }, idleSide: { flex: 1, padding: 60, justifyContent: "flex-end", backgroundColor: C.teal, gap: 8 }, idleCount: { color: "#fff", fontFamily: fonts.extraBold, fontSize: 104, lineHeight: 108 }, idleService: { color: "#fff", fontFamily: fonts.extraBold, fontSize: 34 },

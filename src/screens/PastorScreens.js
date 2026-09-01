@@ -18,6 +18,7 @@ import { Screen } from "../components/ui/Screen";
 import { Card } from "../components/ui/Card";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
 import { TextField } from "../components/ui/TextField";
+import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
 import { AuthContext } from "../context/AuthContext";
 import { LastSundayTrio } from "../components/workspace/WorkspaceMetrics";
 import {
@@ -365,12 +366,14 @@ const PastorDarkCard = ({ title, meta, action, onPress }) => {
   const { palette, fonts, scheme } = useTheme();
   const background = scheme === "dark" ? palette.elevated || palette.card : "#0A0A0A";
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => ({ minHeight: 154, borderRadius: 20, padding: 22, justifyContent: "space-between", backgroundColor: background, borderWidth: scheme === "dark" ? 1 : 0, borderColor: palette.border, opacity: pressed ? 0.9 : 1 })}>
+    <Pressable onPress={onPress} style={({ pressed }) => ({ minHeight: 154, borderRadius: 20, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.992 : 1 }] })}>
+      <LiquidGlassSurface fallbackColor={background} tintColor="rgba(5,18,17,0.78)" style={{ flex: 1, borderRadius: 20, padding: 22, justifyContent: "space-between", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.15)" }}>
       <View style={{ gap: 7 }}>
         <RNText style={{ color: "#FFFFFF", fontFamily: fonts.display, fontSize: 23, lineHeight: 27, letterSpacing: -0.45 }}>{title}</RNText>
         <RNText style={{ color: withAlpha("#FFFFFF", 0.66), fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18 }}>{meta}</RNText>
       </View>
       {action ? <RNText style={{ color: scheme === "dark" ? palette.primary : "#70D8C7", fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 13.5, lineHeight: 19 }}>{action}</RNText> : null}
+      </LiquidGlassSurface>
     </Pressable>
   );
 };
@@ -399,14 +402,14 @@ const PastorMetricBlock = ({ value, label, tone = "teal" }) => {
   };
   const colors = tones[tone] || tones.neutral;
   return (
-    <View style={{ flex: 1, minHeight: 112, borderRadius: 18, padding: 14, justifyContent: "space-between", backgroundColor: colors.background }}>
+    <LiquidGlassSurface fallbackColor={colors.background} tintColor={withAlpha(colors.value, 0.12)} style={{ flex: 1, minHeight: 112, borderRadius: 18, padding: 14, justifyContent: "space-between", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.62)" }}>
       <RNText adjustsFontSizeToFit minimumFontScale={0.68} numberOfLines={1} style={{ color: colors.value, fontFamily: fonts.display, fontSize: 21 }}>
         {value}
       </RNText>
       <RNText style={{ color: colors.label, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 12, lineHeight: 16 }}>
         {label}
       </RNText>
-    </View>
+    </LiquidGlassSurface>
   );
 };
 
@@ -895,12 +898,12 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, actions = [] }) => 
 // Pastor tab-bar components
 // ---------------------------------------------------------------------------
 const PastorTabBar = ({ navigation, activeTab }) => {
-  const { palette, spacing, fonts } = useTheme();
+  const { palette, spacing, fonts, scheme } = useTheme();
   const activeColor = PASTOR_TEAL;
   const inactiveColor = withAlpha(palette.text, 0.34);
 
   return (
-    <View style={{ paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border }}>
+    <LiquidGlassSurface fallbackColor={scheme === "dark" ? "rgba(24,25,29,0.9)" : "rgba(255,255,255,0.82)"} tintColor={scheme === "dark" ? "rgba(24,25,29,0.72)" : "rgba(255,255,255,0.58)"} style={{ padding: spacing.sm, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: scheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.82)", shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 18 }}>
       <View
         style={{
           flexDirection: "row",
@@ -924,6 +927,8 @@ const PastorTabBar = ({ navigation, activeTab }) => {
                 gap: 4,
                 minHeight: 50,
                 paddingVertical: 6,
+                borderRadius: 16,
+                backgroundColor: active ? withAlpha(PASTOR_TEAL, 0.1) : "transparent",
                 opacity: pressed ? 0.86 : 1,
               })}
             >
@@ -945,7 +950,7 @@ const PastorTabBar = ({ navigation, activeTab }) => {
           );
         })}
       </View>
-    </View>
+    </LiquidGlassSurface>
   );
 };
 
