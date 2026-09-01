@@ -816,6 +816,29 @@ export class PaystackGateway extends PaymentGateway {
     };
   }
 
+  async fetchSubscription({ subscriptionCode } = {}) {
+    const code = normalize(subscriptionCode);
+    if (!code) {
+      throw makeGatewayError("Paystack subscription code is required", {
+        code: "PAYSTACK_SUBSCRIPTION_CODE_REQUIRED",
+        statusCode: 400,
+      });
+    }
+    const result = await paystackRequest(`/subscription/${encodeURIComponent(code)}`);
+    const data = result?.data && typeof result.data === "object" ? result.data : {};
+    const authorization = data.authorization && typeof data.authorization === "object" ? data.authorization : {};
+    const customer = data.customer && typeof data.customer === "object" ? data.customer : {};
+    return {
+      subscriptionCode: normalize(data.subscription_code || code),
+      status: normalize(data.status).toLowerCase(),
+      amountCents: Number.isFinite(Number(data.amount)) ? Math.trunc(Number(data.amount)) : null,
+      currency: normalize(data.plan?.currency || data.currency || "ZAR").toUpperCase() || "ZAR",
+      authorizationCode: normalize(authorization.authorization_code),
+      customerEmail: normalize(customer.email),
+      nextPaymentDate: normalize(data.next_payment_date) || null,
+    };
+  }
+
   async verifyIntent({ intentId, providerIntentRef } = {}) {
     const id = normalize(intentId);
     const referenceInput = normalize(providerIntentRef);

@@ -65,6 +65,7 @@ const CHURCH_OPERATIONS_MANUAL_STATUS_VALUES = new Set(["PAST_DUE", "GRACE", "CA
 const CHURCH_OPERATIONS_PLAN_DEFAULT = "churpay_growth_monthly_499";
 const CHURCH_OPERATIONS_PRICE_CENTS_DEFAULT = 49900;
 const CHURCH_OPERATIONS_CURRENCY_DEFAULT = "ZAR";
+const ANCHOR_CHURCH_TRIAL_MONTHS = 6;
 
 function memberCapacityResponse(res, err) {
   return res.status(Number(err?.statusCode || 402)).json({
@@ -1113,6 +1114,8 @@ async function sendOnboardingStatusEmailApproved({
   requestId,
   approvedAt,
   temporaryPassword,
+  trialLabel,
+  trialEndsAt,
 }) {
   const email = normalizeEmail(to);
   if (!email) return { ok: false, skipped: true };
@@ -1128,6 +1131,7 @@ async function sendOnboardingStatusEmailApproved({
   if (String(paymentSetupLabel || "").toLowerCase().includes("direct settlement")) {
     notes.push("Direct settlement details were captured for review. Paystack settlement is active only after the subaccount is connected and verified.");
   }
+  if (trialLabel) notes.push(`${trialLabel} is active. No subscription payment is due before the trial ends.`);
   const mail = buildBrandedInfoEmail({
     subject: "Your Churpay church onboarding was approved",
     recipientName: adminFullName || "there",
@@ -1140,6 +1144,8 @@ async function sendOnboardingStatusEmailApproved({
       joinCode ? ["Join code", joinCode] : null,
       churchSizeCategoryLabel ? ["Church size", churchSizeCategoryLabel] : null,
       subscriptionPlanCode ? ["Selected plan", onboardingSubscriptionPlanLabel(subscriptionPlanCode)] : null,
+      trialLabel ? ["Trial", trialLabel] : null,
+      trialEndsAt ? ["Trial ends", formatTimestamp(trialEndsAt)] : null,
       ["Payments setup", paymentSetupLabel || (paymentsActivationRequested ? "Requested" : "Not requested")],
       approvedAt ? ["Approved at", formatTimestamp(approvedAt)] : null,
       ["Admin portal", portalUrl],
@@ -4007,16 +4013,21 @@ router.post("/churches/:churchId/operations-subscription/trial", requireSuperOwn
   try {
     const churchId = normalize(req.params.churchId);
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const grantAnchorChurchTrial = req.body?.grantAnchorChurchTrial === true;
     const result = await startChurchTrialSubscription({
       churchId,
       trialDays: DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
+      trialMonths: grantAnchorChurchTrial ? ANCHOR_CHURCH_TRIAL_MONTHS : null,
+      note: grantAnchorChurchTrial
+        ? "Anchor church · six-month free trial granted from Super Admin church controls"
+        : "Standard 30-day trial started from Super Admin church controls",
       actorType: "SUPER",
       // Super tokens identify the actor by email and intentionally have no member UUID.
       // The general super audit records that email; subscription actor_id must stay null.
       actorId: null,
     });
     const subscription = normalizeChurchOperationsSubscriptionFromCanonical(result);
-    return res.json({ ok: true, churchId, subscription });
+    return res.json({ ok: true, churchId, grantAnchorChurchTrial, subscription });
   } catch (err) {
     if (err?.code === "SUBSCRIPTION_NOT_READY" || err?.code === "42P01" || err?.code === "42703") {
       return res.status(503).json({ error: "ChurPay Growth subscription is not available yet. Run migrations and retry." });
@@ -5449,6 +5460,10 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     const overrideAdminFullName = normalize(req.body?.adminFullName);
     const overrideAdminPhone = normalizePhone(req.body?.adminPhone);
     const overrideAdminEmail = normalizeEmail(req.body?.adminEmail);
+    const grantAnchorChurchTrial = req.body?.grantAnchorChurchTrial === true;
+    if (grantAnchorChurchTrial && normalizeSuperRole(req.superAdmin?.superRole) !== "OWNER") {
+      return res.status(403).json({ error: "Only the owner super admin can grant an Anchor church trial." });
+    }
     const hasChurchActive = await hasColumn("churches", "active");
     const hasOnboardingPasswordHash = await hasColumn("church_onboarding_requests", "admin_password_hash");
     const hasOnboardingEmailVerification = await hasColumn("church_onboarding_requests", "admin_email_verified");
@@ -6144,6 +6159,10 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           churchId: result.church.id,
           planCode: approvedPlanCode,
           trialDays: DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
+          trialMonths: grantAnchorChurchTrial ? ANCHOR_CHURCH_TRIAL_MONTHS : null,
+          note: grantAnchorChurchTrial
+            ? "Anchor church · six-month free trial granted during Super Admin approval"
+            : "Standard 30-day trial started during Super Admin approval",
           actorType: "SUPER",
           actorId: null,
         });
@@ -6172,6 +6191,12 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           requestId,
           approvedAt: result.request?.verifiedAt,
           temporaryPassword: result.admin?.temporaryPassword || null,
+          trialLabel: subscriptionTrial
+            ? grantAnchorChurchTrial
+              ? "Anchor church · six months free"
+              : "30-day free trial"
+            : null,
+          trialEndsAt: subscriptionTrial?.trialEndsAt || subscriptionTrial?.currentPeriodEnd || null,
         });
       } catch (err) {
         console.error("[super/church-onboarding] approved email failed", err?.message || err, err?.stack);
@@ -6187,6 +6212,9 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       metadata: {
         churchName: result?.church?.name || null,
         adminEmail: result?.meta?.adminEmail || null,
+        grantAnchorChurchTrial,
+        trialMonths: grantAnchorChurchTrial ? ANCHOR_CHURCH_TRIAL_MONTHS : null,
+        trialEndsAt: subscriptionTrial?.trialEndsAt || subscriptionTrial?.currentPeriodEnd || null,
       },
     });
 

@@ -1656,6 +1656,8 @@ export async function applyPaymentEvent(event) {
             paystackSubscriptionCode: paystackSubscriptionCode || null,
             customStr2: payloadParams?.custom_str2 || null,
             customStr3: payloadParams?.custom_str3 || null,
+            retryCycleAt: intent?.metadata?.retryCycleAt || null,
+            providerNextPaymentDate: intent?.metadata?.providerNextPaymentDate || null,
           },
           actorType: "SYSTEM",
           actorId: null,

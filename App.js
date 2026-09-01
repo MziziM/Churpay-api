@@ -27,6 +27,7 @@ import { BrandHeader } from "./src/components/ui/BrandHeader";
 import { BrandLogo, BrandMark } from "./src/components/ui/BrandLogo";
 import { ChurchLifeKioskRedesign } from "./src/kiosk/ChurchLifeKioskRedesign";
 import { LinkButton } from "./src/components/ui/LinkButton";
+import { LiquidGlassSurface } from "./src/components/ui/LiquidGlassSurface";
 import { useTheme } from "./src/components/ui/theme";
 import { withTimeout, safe } from "./src/utils/boot";
 import { Brand } from "./brand";
@@ -4062,15 +4063,20 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
   }, [navigation, refreshUnreadNotificationCount]);
 
   return (
-    <View
+    <LiquidGlassSurface
+      fallbackColor={scheme === "dark" ? "rgba(25,25,27,0.92)" : "rgba(255,255,255,0.88)"}
+      tintColor={scheme === "dark" ? "rgba(20,20,22,0.72)" : "rgba(255,255,255,0.64)"}
       style={{
         flexDirection: "row",
         gap: spacing.xs,
-        backgroundColor: palette.card,
         borderRadius: radius.lg + 8,
         padding: spacing.sm,
-        borderWidth: 1,
-        borderColor: palette.border,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: scheme === "dark" ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.78)",
+        shadowColor: "#000000",
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: scheme === "dark" ? 0.28 : 0.12,
+        shadowRadius: 22,
       }}
     >
       {tabs.map((tab) => {
@@ -4123,7 +4129,75 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
           </Pressable>
         );
       })}
-    </View>
+    </LiquidGlassSurface>
+  );
+};
+
+const GivingFlowProgress = ({ activeStep = 1 }) => {
+  const { palette, spacing, radius, fonts, scheme } = useTheme();
+  const steps = ["Amount", "Review", "Pay"];
+
+  return (
+    <LiquidGlassSurface
+      accessibilityRole="progressbar"
+      accessibilityLabel={`Giving step ${activeStep} of ${steps.length}: ${steps[activeStep - 1]}`}
+      accessibilityValue={{ min: 1, max: steps.length, now: activeStep, text: steps[activeStep - 1] }}
+      fallbackColor={scheme === "dark" ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.82)"}
+      tintColor={scheme === "dark" ? "rgba(18,18,20,0.62)" : "rgba(255,255,255,0.48)"}
+      style={{
+        minHeight: 46,
+        borderRadius: radius.pill,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: scheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.74)",
+        paddingHorizontal: spacing.sm,
+        paddingVertical: 6,
+        flexDirection: "row",
+        alignItems: "center",
+      }}
+    >
+      {steps.map((label, index) => {
+        const step = index + 1;
+        const active = step === activeStep;
+        const complete = step < activeStep;
+        return (
+          <React.Fragment key={label}>
+            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
+              <View
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: 12,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: active || complete ? palette.primary : "transparent",
+                  borderWidth: active || complete ? 0 : 1,
+                  borderColor: palette.border,
+                }}
+              >
+                {complete ? (
+                  <Ionicons name="checkmark" size={13} color={palette.onPrimary} />
+                ) : (
+                  <Text style={{ color: active ? palette.onPrimary : palette.muted, fontFamily: fonts.bodyMedium || fonts.body, fontSize: 11 }}>
+                    {step}
+                  </Text>
+                )}
+              </View>
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: active ? palette.text : palette.muted,
+                  fontFamily: active ? fonts.bodyStrong || fonts.bodyMedium || fonts.body : fonts.bodyMedium || fonts.body,
+                  fontSize: 11,
+                }}
+              >
+                {label}
+              </Text>
+            </View>
+            {index < steps.length - 1 ? <View style={{ width: 10, height: StyleSheet.hairlineWidth, backgroundColor: palette.border }} /> : null}
+          </React.Fragment>
+        );
+      })}
+    </LiquidGlassSurface>
   );
 };
 
@@ -4174,7 +4248,7 @@ function MemberTabsNavigator({ navigation }) {
     >
       <Tab.Screen
         name="Give"
-        component={Platform.OS === "ios" ? IosGivingLinkScreen : GiveScreen}
+        component={GiveScreen}
         initialParams={{ __memberTabs: true }}
       />
       <Tab.Screen name="ChurchLife" component={ChurchLifeScreen} initialParams={{ __memberTabs: true }} />
@@ -7951,6 +8025,8 @@ function GiveScreen({ navigation, route }) {
           <View style={{ width: 36 }} />
         </View>
 
+        <GivingFlowProgress activeStep={1} />
+
         <View style={{ gap: spacing.sm }}>
           <Pressable
             onPress={() => setFundPickerOpen((current) => !current)}
@@ -8861,6 +8937,8 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
           </Text>
           <View style={{ width: 36 }} />
         </View>
+
+        <GivingFlowProgress activeStep={1} />
 
         <View style={{ gap: spacing.sm }}>
           <Pressable
@@ -14134,6 +14212,7 @@ function ConfirmScreen({ navigation, route }) {
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={palette.background}>
+      <GivingFlowProgress activeStep={2} />
       <View style={{ gap: 4 }}>
         <Text
           style={{
@@ -15026,6 +15105,7 @@ function PaymentCheckoutScreen({ navigation, route }) {
             <Text style={{ color: palette.primary, fontWeight: "800" }}>Close</Text>
           </Pressable>
         </View>
+        <GivingFlowProgress activeStep={3} />
       </View>
       <View style={{ flex: 1, backgroundColor: palette.background }}>
         <WebView

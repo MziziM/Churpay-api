@@ -306,6 +306,7 @@
     churchDetailLastActivity: $("churchDetailLastActivity"),
     inviteChurchAdminBtn: $("inviteChurchAdminBtn"),
     startChurchGrowthTrialBtn: $("startChurchGrowthTrialBtn"),
+    grantChurchAnchorTrialBtn: $("grantChurchAnchorTrialBtn"),
     grantChurchPlusDiscountBtn: $("grantChurchPlusDiscountBtn"),
     markChurchGrowthPastDueBtn: $("markChurchGrowthPastDueBtn"),
     cancelChurchGrowthBtn: $("cancelChurchGrowthBtn"),
@@ -420,6 +421,8 @@
     onboardingDeleteBtn: $("onboardingDeleteBtn"),
     onboardingActionMeta: $("onboardingActionMeta"),
     onboardingReviewNoteInput: $("onboardingReviewNoteInput"),
+    onboardingAnchorTrialField: $("onboardingAnchorTrialField"),
+    onboardingAnchorTrialInput: $("onboardingAnchorTrialInput"),
     onboardingDetailDialog: $("onboardingDetailDialog"),
     onboardingDetailDialogTitle: $("onboardingDetailDialogTitle"),
     documentPreviewDialog: $("documentPreviewDialog"),
@@ -2170,6 +2173,7 @@
       el.openCreateChurchBtn,
       el.inviteChurchAdminBtn,
       el.startChurchGrowthTrialBtn,
+      el.grantChurchAnchorTrialBtn,
       el.grantChurchPlusDiscountBtn,
       el.markChurchGrowthPastDueBtn,
       el.cancelChurchGrowthBtn,
@@ -3558,6 +3562,11 @@
       el.startChurchGrowthTrialBtn.disabled = !church || growthStatus === "ACTIVE" || growthStatus === "TRIAL";
       el.startChurchGrowthTrialBtn.textContent = growthStatus === "TRIAL" ? "Growth trial active" : "Start 30-day trial";
     }
+    const anchorTrialActive = growthStatus === "TRIAL" && String(growthSubscription?.note || "").toLowerCase().includes("anchor church");
+    if (el.grantChurchAnchorTrialBtn) {
+      el.grantChurchAnchorTrialBtn.disabled = !church || !isSuperOwner();
+      el.grantChurchAnchorTrialBtn.textContent = anchorTrialActive ? "Reset 6-month Anchor trial" : "Grant 6-month Anchor trial";
+    }
     if (el.grantChurchPlusDiscountBtn) {
       const discountActive = Boolean(growthSubscription?.priceOverrideActive);
       el.grantChurchPlusDiscountBtn.disabled = !church;
@@ -3578,6 +3587,8 @@
         ? `${unavailableMessage} Core Growth actions are still available.`
         : growthStatus === "ACTIVE"
         ? "Growth is active. Use manual actions only for intervention or support."
+        : anchorTrialActive
+        ? `Anchor church trial is active${growthSubscription?.trialEndsAt || growthSubscription?.currentPeriodEnd ? ` until ${formatDate(growthSubscription.trialEndsAt || growthSubscription.currentPeriodEnd)}` : ""}.`
         : growthStatus === "TRIAL"
         ? "This church is currently on a 30-day Growth trial."
         : growthStatus === "GRACE"
@@ -3679,6 +3690,7 @@
 
     await apiRequest(`/api/super/churches/${encodeURIComponent(churchId)}/operations-subscription/trial`, {
       method: "POST",
+      body: options.requestBody || {},
     });
     toast(options.successMessage || "30-day Growth trial started", "success");
     await loadChurches();
@@ -4273,6 +4285,13 @@
     const isPending = String(request.verificationStatus || "").toLowerCase() === "pending";
     const isRejected = String(request.verificationStatus || "").toLowerCase() === "rejected";
     const isApproved = String(request.verificationStatus || "").toLowerCase() === "approved";
+    if (el.onboardingAnchorTrialField) {
+      el.onboardingAnchorTrialField.classList.toggle("hidden", !isSuperOwner() || !isPending);
+    }
+    if (el.onboardingAnchorTrialInput) {
+      el.onboardingAnchorTrialInput.disabled = !isSuperOwner() || !isPending;
+      el.onboardingAnchorTrialInput.checked = false;
+    }
     const hasCipc = !!request.cipcFilename || Number(request.cipcBytes || 0) > 0;
     const hasBank = !!request.bankConfirmationFilename || Number(request.bankConfirmationBytes || 0) > 0;
     if (el.onboardingDownloadCipcBtn) el.onboardingDownloadCipcBtn.disabled = !hasCipc;
@@ -4975,11 +4994,23 @@
     }
 
     const note = String(el.onboardingReviewNoteInput?.value || "").trim();
+    const grantAnchorChurchTrial = isSuperOwner() && el.onboardingAnchorTrialInput?.checked === true;
+    const request = state.selectedOnboardingDetail || null;
+    const churchName = request?.churchName || request?.currentChurch?.name || "this church";
+    const confirmed = await confirmAction({
+      title: grantAnchorChurchTrial ? "Approve Anchor church" : "Approve church",
+      body: grantAnchorChurchTrial
+        ? `Approve ${churchName} and grant full access free for six calendar months? The subscription trial starts immediately.`
+        : `Approve ${churchName} and start the standard 30-day trial?`,
+      okLabel: grantAnchorChurchTrial ? "Approve + grant 6 months" : "Approve church",
+      okVariant: "primary",
+    });
+    if (!confirmed) return;
     let data;
     try {
       data = await apiRequest(`/api/super/church-onboarding/${encodeURIComponent(requestId)}/approve`, {
         method: "POST",
-        body: { verificationNote: note },
+        body: { verificationNote: note, grantAnchorChurchTrial },
       });
     } catch (err) {
       if (err?.payload?.code === "ONBOARDING_ADMIN_EMAIL_NOT_VERIFIED") {
@@ -5019,16 +5050,20 @@
     }
 
     const tempPassword = data?.admin?.temporaryPassword || "";
+    const trialEndsAt = data?.subscriptionTrial?.trialEndsAt || data?.subscriptionTrial?.currentPeriodEnd || null;
+    const trialSummary = grantAnchorChurchTrial
+      ? `Anchor church access is free for six months${trialEndsAt ? `, until ${formatDateOnly(trialEndsAt)}` : ""}.`
+      : "The standard 30-day trial is active.";
     if (tempPassword) {
       await showMessageAction({
         title: "Onboarding approved",
-        body: "Save this temporary admin password securely now.",
+        body: `${trialSummary} Save this temporary admin password securely now.`,
         detail: tempPassword,
         copyValue: tempPassword,
         okLabel: "Done",
       });
     } else {
-      toast("Onboarding approved", "success");
+      toast(grantAnchorChurchTrial ? "Anchor church approved · six months free" : "Onboarding approved", "success");
     }
 
     await loadOnboardingRequests();
@@ -7330,6 +7365,21 @@
         okLabel: "Start trial",
         okVariant: "primary",
         successMessage: "30-day Growth trial started",
+      });
+    });
+
+    el.grantChurchAnchorTrialBtn?.addEventListener("click", () => {
+      const churchId = String(state.selectedChurchId || "").trim();
+      const church = selectedChurchById(churchId);
+      void startChurchGrowthTrial(churchId, {
+        title: "Grant six-month Anchor trial",
+        body:
+          `Grant full Growth access free for six calendar months${church?.name ? ` to "${church.name}"` : ""}?\n\n` +
+          "This starts or resets the church trial immediately and records the Anchor entitlement in the subscription audit.",
+        okLabel: "Grant 6 months free",
+        okVariant: "primary",
+        successMessage: "Six-month Anchor trial granted",
+        requestBody: { grantAnchorChurchTrial: true },
       });
     });
 

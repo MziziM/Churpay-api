@@ -17,6 +17,7 @@ import aiRoutes from "./routes.ai.js";
 import { runNotificationJobs, runNotificationOutboxJobs } from "./notification-jobs.js";
 import { runChurchGrowthJobs } from "./church-growth-jobs.js";
 import { runSubscriptionReconcileJobs } from "./subscription-jobs.js";
+import { runGrowthSubscriptionRetryJobs } from "./growth-subscription-retry-jobs.js";
 import { runWebhookInboxJobs } from "./payment-webhook-jobs.js";
 import { runWebhookDeadLetterAlertJobs } from "./payment-webhook-alert-jobs.js";
 import { runPaymentIntentReconciliationJobs } from "./payment-intent-reconcile-jobs.js";
@@ -1474,6 +1475,26 @@ function startPaystackRecurringGivingJobsLoop() {
   scheduleRecurring(run, intervalMs);
 }
 
+function startGrowthSubscriptionRetryJobsLoop() {
+  const enabled = parseBool(process.env.GROWTH_SUBSCRIPTION_RETRY_JOBS_ENABLED, true);
+  if (!enabled) return;
+
+  const intervalMs = parseIntEnv("GROWTH_SUBSCRIPTION_RETRY_JOBS_INTERVAL_MS", 15 * 60 * 1000);
+  const limit = parseIntEnv("GROWTH_SUBSCRIPTION_RETRY_JOBS_LIMIT", 25);
+  const run = async () => {
+    try {
+      const result = await runGrowthSubscriptionRetryJobs({ limit });
+      if (result?.skipped || !Number(result?.processed || 0)) return;
+      console.log("[jobs] Growth subscription retries ran", result);
+    } catch (err) {
+      console.error("[jobs] Growth subscription retries failed", err?.message || err);
+    }
+  };
+
+  run();
+  scheduleRecurring(run, intervalMs);
+}
+
 function startWebhookInboxLoop() {
   const enabled = parseBool(process.env.WEBHOOK_INBOX_ENABLED, true);
   if (!enabled) return;
@@ -1754,6 +1775,7 @@ async function boot() {
     startNotificationOutboxLoop();
     startChurchGrowthJobsLoop();
     startSubscriptionJobsLoop();
+    startGrowthSubscriptionRetryJobsLoop();
     startPaystackRecurringGivingJobsLoop();
     startWebhookInboxLoop();
     startWebhookAlertLoop();

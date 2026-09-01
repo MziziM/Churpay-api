@@ -9,6 +9,8 @@ test("iOS and Android use the same native giving flow", async () => {
 
   assert.match(app, /const USE_HOSTED_GIVING_IN_APP = false;/);
   assert.match(app, /const useExternalDonationCheckout = USE_HOSTED_GIVING_IN_APP;/);
+  assert.match(app, /name="Give"\s+component=\{GiveScreen\}/);
+  assert.doesNotMatch(app, /component=\{Platform\.OS === "ios" \? IosGivingLinkScreen : GiveScreen\}/);
   assert.doesNotMatch(app, /const IOS_EXTERNAL_DONATION_MODE = Platform\.OS === "ios";/);
   assert.doesNotMatch(
     app,

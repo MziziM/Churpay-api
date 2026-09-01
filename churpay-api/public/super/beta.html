@@ -340,6 +340,7 @@
             <button id="suDetailEditChurch" class="btn ghost" type="button"><i class="ti ti-pencil" aria-hidden="true"></i> Edit</button>
             <button id="suDetailInviteAdmin" class="btn ghost" type="button"><i class="ti ti-user-plus" aria-hidden="true"></i> Invite admin</button>
             <button id="suDetailGrowthTrial" class="btn ghost" type="button"><i class="ti ti-rocket" aria-hidden="true"></i> Growth trial</button>
+            <button id="suDetailAnchorTrial" class="btn ghost" type="button"><i class="ti ti-anchor" aria-hidden="true"></i> 6-month Anchor trial</button>
             <button id="suDetailChurchPlusDiscount" class="btn ghost" type="button"><i class="ti ti-discount-2" aria-hidden="true"></i> Church+ R499</button>
             <button id="suDetailGrowthGrace" class="btn ghost" type="button"><i class="ti ti-clock" aria-hidden="true"></i> Grace</button>
             <button id="suDetailGrowthCancel" class="btn ghost" type="button"><i class="ti ti-ban" aria-hidden="true"></i> Cancel Growth</button>
@@ -991,6 +992,20 @@
       await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/operations-subscription',{method:'PATCH',body:{status:status,note:payload.note}});
       toast(status==='CANCELLED'?'Growth cancelled':'Growth grace started');
     }
+    await reloadSuperData();
+    await openChurchDetail(id);
+  }
+  async function grantAnchorTrial(){
+    var church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var ok=await actionModal({
+      title:'Grant six-month Anchor trial',
+      body:'Grant '+churchName(church)+' full Growth access free for six calendar months? This starts or resets the trial immediately.',
+      okText:'Grant 6 months free'
+    });
+    if(!ok) return;
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/operations-subscription/trial',{method:'POST',body:{grantAnchorChurchTrial:true}});
+    toast('Six-month Anchor trial granted');
     await reloadSuperData();
     await openChurchDetail(id);
   }
@@ -2033,10 +2048,18 @@
         await apiRequest('/api/public/church-onboarding/'+encodeURIComponent(id)+'/resend-verification',{method:'POST',body:{}});
         toast('Verification email sent');
       } else if(action==='approve'){
-        var approve=await actionModal({title:'Approve onboarding',body:'Approve '+name+' and create/activate the church workspace?',okText:'Approve'});
+        var approve=await formModal({
+          title:'Approve onboarding',
+          detail:'Approve '+name+' and choose the trial entitlement.',
+          submitText:'Approve church',
+          fields:[
+            {type:'help',label:'The standard approval starts a 30-day Growth trial.'},
+            {key:'grantAnchorChurchTrial',label:'Anchor church · six months free',type:'checkbox',help:'Owner-only. Grants six calendar months of full access from approval.'}
+          ]
+        });
         if(!approve) return;
-        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{verificationNote:'Approved from owner portal'}});
-        toast('Onboarding approved');
+        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{verificationNote:'Approved from owner portal',grantAnchorChurchTrial:approve.grantAnchorChurchTrial===true}});
+        toast(approve.grantAnchorChurchTrial?'Anchor church approved · six months free':'Onboarding approved');
         await reloadSuperData();
         await loadSuperOnboardingDetail(id).catch(function(){});
       } else if(action==='reject'){
@@ -2990,6 +3013,7 @@
     var editChurch=$('suDetailEditChurch'); if(editChurch) editChurch.addEventListener('click',function(){ showChurchProfileForm(detailChurch()).catch(function(err){ toast(err&&err.message?err.message:'Could not edit church'); }); });
     var inviteAdmin=$('suDetailInviteAdmin'); if(inviteAdmin) inviteAdmin.addEventListener('click',function(){ inviteChurchAdmin().catch(function(err){ toast(err&&err.message?err.message:'Could not invite admin'); }); });
     var growthTrial=$('suDetailGrowthTrial'); if(growthTrial) growthTrial.addEventListener('click',function(){ setGrowthState('TRIAL').catch(function(err){ toast(err&&err.message?err.message:'Could not start trial'); }); });
+    var anchorTrial=$('suDetailAnchorTrial'); if(anchorTrial) anchorTrial.addEventListener('click',function(){ grantAnchorTrial().catch(function(err){ toast(err&&err.message?err.message:'Could not grant Anchor trial'); }); });
     var churchPlusDiscount=$('suDetailChurchPlusDiscount'); if(churchPlusDiscount) churchPlusDiscount.addEventListener('click',function(){ setChurchPlusDiscount().catch(function(err){ toast(err&&err.message?err.message:'Could not save discount'); }); });
     var growthGrace=$('suDetailGrowthGrace'); if(growthGrace) growthGrace.addEventListener('click',function(){ setGrowthState('GRACE').catch(function(err){ toast(err&&err.message?err.message:'Could not start grace'); }); });
     var growthCancel=$('suDetailGrowthCancel'); if(growthCancel) growthCancel.addEventListener('click',function(){ setGrowthState('CANCELLED').catch(function(err){ toast(err&&err.message?err.message:'Could not cancel Growth'); }); });

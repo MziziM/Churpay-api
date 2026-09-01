@@ -35,6 +35,57 @@
   .cash-balance-lines{display:grid;gap:2px;justify-items:end}
   .cash-balance-lines b{font-weight:800}
   .cash-balance-lines span{color:var(--muted,#6b7280);font-size:11px;line-height:1.35}
+  /* Shared app-list language for every generated beta data surface. */
+  .beta-app-list{max-height:min(62vh,640px);padding:2px 3px 10px;margin:0 -3px;overflow:auto}
+  .beta-app-list table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0 8px}
+  .beta-app-list thead th{position:sticky;top:0;z-index:3;padding:7px 13px!important;border:0!important;background:var(--card,#fff)!important;box-shadow:none!important;color:var(--muted,#6b7280);font-size:10px;font-weight:900;letter-spacing:.075em;text-transform:uppercase}
+  .beta-app-list tbody tr{--row-index:0;filter:drop-shadow(0 1px 1px rgba(15,23,42,.025));animation:beta-list-row-in .22s ease both;animation-delay:min(calc(var(--row-index) * 18ms),180ms)}
+  .beta-app-list tbody td{height:44px;padding:11px 13px!important;border-top:1px solid var(--line,#e4eaee)!important;border-bottom:1px solid var(--line,#e4eaee)!important;background:color-mix(in srgb,var(--card,#fff) 96%,var(--faint,#f5f8fa));color:var(--muted,#6b7280);font-size:12px;line-height:1.35;vertical-align:middle!important;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
+  .beta-app-list tbody td:first-child{border-left:1px solid var(--line,#e4eaee)!important;border-radius:14px 0 0 14px;color:var(--ink,#0f172a);font-weight:850}
+  .beta-app-list tbody td:last-child{border-right:1px solid var(--line,#e4eaee)!important;border-radius:0 14px 14px 0}
+  .beta-app-list tbody tr:not(.is-empty):hover td{border-color:color-mix(in srgb,var(--teal,#09a895) 27%,var(--line,#e4eaee))!important;background:color-mix(in srgb,var(--teal,#09a895) 4%,var(--card,#fff))}
+  .beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:inset 3px 0 0 var(--teal,#09a895)}
+  .beta-app-list td.beta-list-number{color:var(--ink,#0f172a);font-variant-numeric:tabular-nums;font-weight:800}
+  .beta-app-list td.beta-list-actions{width:1%;white-space:nowrap}
+  .beta-row-status{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 9px;border-radius:999px;background:var(--faint,#f5f8fa);color:var(--muted,#6b7280);font-size:10.5px;font-weight:900;white-space:nowrap}
+  .beta-row-status::before{content:"";width:6px;height:6px;border-radius:999px;background:currentColor;opacity:.7}
+  .beta-row-status.is-positive{background:color-mix(in srgb,var(--teal,#09a895) 12%,var(--card,#fff));color:var(--teal-700,#087f72)}
+  .beta-row-status.is-attention{background:#fff4dd;color:#9a5b00}
+  .beta-row-status.is-negative{background:#ffe9e9;color:#b42318}
+  .page-table-actions.beta-row-actions{gap:6px;flex-wrap:nowrap}
+  .page-table-actions.beta-row-actions .btn{min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border-radius:11px;font-size:11.5px;font-weight:850;white-space:nowrap;box-shadow:none;transition:transform .14s ease,box-shadow .14s ease,background .14s ease,border-color .14s ease}
+  .page-table-actions.beta-row-actions .btn i{font-size:15px}
+  .page-table-actions.beta-row-actions .btn.beta-row-primary{border-color:transparent;background:var(--teal,#09a895);color:#fff;box-shadow:0 6px 16px rgba(9,168,149,.16)}
+  .page-table-actions.beta-row-actions .btn.beta-row-secondary{background:var(--card,#fff);color:var(--ink,#0f172a)}
+  .page-table-actions.beta-row-actions .btn:hover{transform:translateY(-1px)}
+  .page-table-actions.beta-row-actions .btn:active{transform:translateY(0) scale(.98)}
+  @keyframes beta-list-row-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+  @media (max-width:1100px){
+    .beta-app-list{max-height:none;overflow:visible;margin:0;padding-bottom:8px}
+    .beta-app-list table{display:block;width:100%;min-width:0}
+    .beta-app-list thead{display:none}
+    .beta-app-list tbody{display:grid;gap:10px}
+    .beta-app-list tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border:1px solid var(--line,#e4eaee);border-radius:16px;background:var(--card,#fff);padding:6px 12px;filter:none;box-shadow:0 4px 18px rgba(15,23,42,.035)}
+    .beta-app-list tbody td{min-width:0;height:auto;display:grid;grid-template-columns:minmax(86px,.7fr) minmax(0,1fr);align-items:start;gap:10px;padding:8px 6px!important;border:0!important;border-bottom:1px solid var(--line2,#edf1f4)!important;border-radius:0!important;background:transparent!important;text-align:left!important;overflow-wrap:anywhere}
+    .beta-app-list tbody td::before{content:attr(data-label);color:var(--muted,#6b7280);font-size:9.5px;font-weight:900;letter-spacing:.065em;text-transform:uppercase;text-align:left}
+    .beta-app-list tbody td:first-child{grid-column:1/-1;display:block;padding-top:10px!important;color:var(--ink,#0f172a);font-size:14px;border-bottom-color:var(--line,#e4eaee)!important}
+    .beta-app-list tbody td:first-child::before{display:block;margin-bottom:3px}
+    .beta-app-list tbody td:nth-last-child(2){border-bottom:0!important}
+    .beta-app-list tbody td:last-child{grid-column:1/-1;display:flex;justify-content:flex-end;padding:10px 0 5px!important;border-bottom:0!important}
+    .beta-app-list tbody td.beta-list-actions::before{display:none}
+    .beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:none}
+    .beta-app-list tbody tr.is-empty{grid-template-columns:1fr;padding:18px}
+    .beta-app-list tbody tr.is-empty td{display:block!important;border:0!important;padding:0!important;text-align:center!important}
+  }
+  @media (max-width:640px){
+    .beta-app-list tbody tr{grid-template-columns:1fr;padding:6px 12px}
+    .beta-app-list tbody td,.beta-app-list tbody td:nth-last-child(2){grid-column:1;grid-template-columns:minmax(92px,40%) minmax(0,1fr);border-bottom:1px solid var(--line2,#edf1f4)!important}
+    .beta-app-list tbody td:first-child,.beta-app-list tbody td:last-child{grid-column:1}
+    .beta-app-list tbody td:last-child{border-bottom:0!important}
+    .page-table-actions.beta-row-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+    .page-table-actions.beta-row-actions .btn{width:100%;min-height:40px}
+  }
+  @media (prefers-reduced-motion:reduce){.beta-app-list tbody tr{animation:none}.page-table-actions.beta-row-actions .btn{transition:none}}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
   .panel{position:relative;z-index:1}
   .nav,.section-tabs{pointer-events:auto}
@@ -594,7 +645,7 @@
     <div class="row c-2">
       <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Recent giving</h3>
         <div class="ctab"><span class="t on">Today</span><span class="t">This week</span><span class="s"><i class="ti ti-search"></i> Search</span><span class="f"><i class="ti ti-filter"></i> Filters</span></div>
-        <div class="page-table-wrap is-compact"><table><thead><tr><th><span class="ck"></span></th><th>Giver</th><th>Fund</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody id="homeRecentGivingBody">
+        <div class="page-table-wrap is-compact beta-app-list"><table><thead><tr><th><span class="ck"></span></th><th>Giver</th><th>Fund</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody id="homeRecentGivingBody">
           <tr><td colspan="6">Loading recent giving...</td></tr>
         </tbody></table></div></div>
       <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Reconciliation</h3>
@@ -668,7 +719,7 @@
     <div class="row c-2" data-section-page="overview">
       <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Active giving links</h3>
         <div class="ctab"><span class="t on">Live</span><span class="t">Ended</span><span class="f" style="margin-left:auto" data-action="createGivingLink"><i class="ti ti-plus"></i> New link</span></div>
-        <div class="page-table-wrap is-compact"><table><thead><tr><th>Link</th><th>Channel</th><th class="r">Raised</th><th class="r">Status</th></tr></thead><tbody id="betaGivingLinksBody">
+        <div class="page-table-wrap is-compact beta-app-list"><table><thead><tr><th>Link</th><th>Channel</th><th class="r">Raised</th><th class="r">Status</th></tr></thead><tbody id="betaGivingLinksBody">
           <tr><td colspan="4">Loading live giving links...</td></tr>
         </tbody></table></div></div>
       <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Top givers</h3>
@@ -704,7 +755,7 @@
     <div class="row c-2" data-section-page="members">
       <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Visitor follow-up</h3>
         <div class="ctab"><span class="t on">Open</span><span class="t">Contacted</span><span class="f" style="margin-left:auto" data-action="assignFollowups"><i class="ti ti-user-check"></i> Assign all</span></div>
-        <div class="page-table-wrap is-compact"><table><thead><tr><th><span class="ck"></span></th><th>Name</th><th>First visit</th><th>Assigned to</th><th class="r">Status</th></tr></thead><tbody id="betaPeopleFollowupsBody">
+        <div class="page-table-wrap is-compact beta-app-list"><table><thead><tr><th><span class="ck"></span></th><th>Name</th><th>First visit</th><th>Assigned to</th><th class="r">Status</th></tr></thead><tbody id="betaPeopleFollowupsBody">
           <tr><td colspan="5">Loading live follow-ups...</td></tr>
         </tbody></table></div></div>
       <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Groups</h3>
@@ -802,7 +853,7 @@
     </div></div>
     <div class="row c-2" data-section-page="overview">
       <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Active examples</h3>
-        <div class="page-table-wrap is-compact"><table><thead><tr><th>Form</th><th>Owner</th><th>Connected to</th><th class="r">Status</th></tr></thead><tbody>
+        <div class="page-table-wrap is-compact beta-app-list"><table><thead><tr><th>Form</th><th>Owner</th><th>Connected to</th><th class="r">Status</th></tr></thead><tbody>
           <tr><td>Visitor card</td><td>Church</td><td>People care</td><td class="r"><b>Ready</b></td></tr>
           <tr><td>Youth camp registration</td><td>Church</td><td>Event + payments</td><td class="r"><b>Template</b></td></tr>
           <tr><td>Prophetic Camp 2026</td><td>Organizer</td><td>Registration + POP</td><td class="r"><b>KYB first</b></td></tr>
@@ -4375,8 +4426,9 @@
       });
     }
     function appendGeneratedTable(card, columns, rows, emptyMessage){
-      var wrap = make('div','page-table-wrap');
+      var wrap = make('div','page-table-wrap beta-app-list');
       var table = document.createElement('table');
+      table.setAttribute('aria-label', 'Data list');
       var thead = document.createElement('thead');
       var headRow = document.createElement('tr');
       columns.forEach(function(column){
@@ -4390,16 +4442,34 @@
       var tbody = document.createElement('tbody');
       if(!rows.length){
         var tr = document.createElement('tr');
+        tr.className = 'is-empty';
         var td = cell(emptyMessage || 'No live rows returned.');
         td.colSpan = columns.length;
         tr.appendChild(td);
         tbody.appendChild(tr);
       }else{
-        rows.forEach(function(row){
+        rows.forEach(function(row, rowIndex){
           var tr = document.createElement('tr');
-          columns.forEach(function(column){
+          tr.style.setProperty('--row-index', String(rowIndex));
+          columns.forEach(function(column, columnIndex){
             var value = typeof column.render === 'function' ? column.render(row) : row[column.key];
-            tr.appendChild(cell(value == null || value === '' ? '-' : value, column.align === 'right' ? 'r' : ''));
+            var label = String(column.label || column.key || '');
+            var isActions = /actions?/i.test(label);
+            var isStatus = /status/i.test(label);
+            var cls = column.align === 'right' ? 'r beta-list-number' : '';
+            if(isActions) cls += ' beta-list-actions';
+            if(isStatus) cls += ' beta-list-status';
+            if(isStatus && (typeof value === 'string' || typeof value === 'number')){
+              var statusText = String(value == null || value === '' ? '-' : value);
+              var statusClass = /reject|fail|cancel|overdue|inactive|declin|abandon/i.test(statusText) ? ' is-negative' :
+                (/pending|review|attention|draft|waiting|approval|explain|due/i.test(statusText) ? ' is-attention' :
+                (/active|ready|paid|complete|clear|reconcil|approved|success|open/i.test(statusText) ? ' is-positive' : ''));
+              value = make('span','beta-row-status' + statusClass,statusText);
+            }
+            var td = cell(value == null || value === '' ? '-' : value, cls.trim());
+            td.setAttribute('data-label', label);
+            if(columnIndex === 0) td.classList.add('beta-list-primary');
+            tr.appendChild(td);
           });
           tbody.appendChild(tr);
         });
@@ -7325,10 +7395,31 @@
       return block;
     }
     function actionButtons(items){
-      var wrap = make('div','page-table-actions');
+      var wrap = make('div','page-table-actions beta-row-actions');
+      var primaryAssigned = false;
+      function actionIcon(action, label){
+        var value = String(action || label || '').toLowerCase();
+        if(/reject|remove|delete|cancel/.test(value)) return 'ti-x';
+        if(/approve|confirm|reconcile|complete|accept/.test(value)) return 'ti-check';
+        if(/edit|explain|update/.test(value)) return 'ti-pencil';
+        if(/download|export/.test(value)) return 'ti-download';
+        if(/deposit|pay|payout|cash/.test(value)) return 'ti-cash-banknote';
+        if(/send|invite|notify/.test(value)) return 'ti-send';
+        if(/view|open|details|review/.test(value)) return 'ti-arrow-up-right';
+        if(/add|create|new/.test(value)) return 'ti-plus';
+        return 'ti-arrow-right';
+      }
       arrayOf(items).forEach(function(item){
         if(!item || item.hidden) return;
-        var btn = make('button','btn ' + (item.cls || 'ghost'), item.label || 'Action');
+        var isDanger = item.cls === 'danger';
+        var isPrimary = !primaryAssigned && !isDanger && item.cls !== 'ghost';
+        if(isPrimary) primaryAssigned = true;
+        var visualClass = isDanger ? 'danger beta-row-secondary' : (isPrimary ? 'beta-row-primary' : 'ghost beta-row-secondary');
+        var btn = make('button','btn ' + visualClass);
+        var icon = make('i','ti ' + actionIcon(item.action, item.label));
+        icon.setAttribute('aria-hidden','true');
+        btn.appendChild(icon);
+        btn.appendChild(make('span','',item.label || 'Action'));
         btn.type = 'button';
         btn.setAttribute('data-beta-row-action', item.action || '');
         if(item.id) btn.setAttribute('data-id', String(item.id));
@@ -12211,14 +12302,20 @@
     }
     function enhanceResponsiveTables(root){
       root = root || document;
-      Array.prototype.slice.call(root.querySelectorAll('.page-table-wrap.is-compact table, .section-page-generated table')).forEach(function(table){
+      Array.prototype.slice.call(root.querySelectorAll('.beta-app-list table, .page-table-wrap.is-compact table, .section-page-generated table')).forEach(function(table){
         var headers = Array.prototype.slice.call(table.querySelectorAll('thead th')).map(function(th){ return th.textContent.trim(); });
         if(!headers.length) return;
-        Array.prototype.slice.call(table.querySelectorAll('tbody tr')).forEach(function(tr){
+        Array.prototype.slice.call(table.querySelectorAll('tbody tr')).forEach(function(tr, rowIndex){
+          tr.style.setProperty('--row-index', String(rowIndex));
           Array.prototype.slice.call(tr.children).forEach(function(td, index){
             if(td.tagName !== 'TD') return;
             if(td.hasAttribute('colspan')) return;
-            td.setAttribute('data-label', headers[index] || '');
+            var label = headers[index] || '';
+            td.setAttribute('data-label', label);
+            if(index === 0) td.classList.add('beta-list-primary');
+            if(/actions?/i.test(label)) td.classList.add('beta-list-actions');
+            if(td.classList.contains('r') && !/status/i.test(label)) td.classList.add('beta-list-number');
+            if(/status/i.test(label)) td.classList.add('beta-list-status');
           });
         });
       });

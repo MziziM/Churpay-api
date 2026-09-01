@@ -2,6 +2,7 @@ import { db } from "./db.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
 import { normalizeSubscriptionAuditActorId } from "./subscription-audit-policy.js";
+import { resolveChurchTrialEndAt } from "./subscription-trial-policy.js";
 
 export const CHURCH_SUBSCRIPTION_STATUSES = new Set(["TRIALING", "ACTIVE", "PAST_DUE", "GRACE", "SUSPENDED", "CANCELED"]);
 export const CHURCH_SUBSCRIPTION_ACCESS_LEVELS = new Set(["FULL", "LIMITED", "LOCKED"]);
@@ -943,6 +944,8 @@ export async function startChurchTrialSubscription({
   churchId,
   planCode = DEFAULT_CHURCH_SUBSCRIPTION_PLAN_CODE,
   trialDays = DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
+  trialMonths = null,
+  note = "",
   actorType = "SUPER",
   actorId = null,
 }) {
@@ -950,7 +953,10 @@ export async function startChurchTrialSubscription({
   if (!id) throw new Error("churchId is required");
   const plan = churchSubscriptionPlanConfig(planCode);
   const now = new Date();
-  const trialEnd = addDays(now, trialDays);
+  const resolvedTrialMonths = normalizePositiveInt(trialMonths);
+  const trialEnd = resolveChurchTrialEndAt({ startedAt: now, trialDays, trialMonths: resolvedTrialMonths });
+  const trialDurationLabel = resolvedTrialMonths ? `${Math.min(resolvedTrialMonths, 24)}mo` : `${trialDays}d`;
+  const trialNote = normalizeText(note, 500) || `Trial activated by super (${trialDurationLabel})`;
 
   return db.tx(async (t) => {
     const before = await t
@@ -1006,6 +1012,7 @@ export async function startChurchTrialSubscription({
           suspended_at = null,
           canceled_at = null,
           provider = $5,
+          note = $6,
           last_event_at = now(),
           updated_at = now()
         where church_id = $1
@@ -1033,7 +1040,7 @@ export async function startChurchTrialSubscription({
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
-        [id, plan.code, now.toISOString(), trialEnd.toISOString(), DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER]
+        [id, plan.code, now.toISOString(), trialEnd.toISOString(), DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER, trialNote]
       );
     } else {
       row = await t.one(
@@ -1043,9 +1050,9 @@ export async function startChurchTrialSubscription({
           trial_starts_at, trial_ends_at,
           current_period_start, current_period_end,
           past_due_at, grace_ends_at, suspended_at, canceled_at,
-          provider, last_event_at, created_at, updated_at
+          provider, note, last_event_at, created_at, updated_at
         )
-        values ($1,$2,'TRIALING',true,$3,$4,$3,$4,null,null,null,null,$5,now(),now(),now())
+        values ($1,$2,'TRIALING',true,$3,$4,$3,$4,null,null,null,null,$5,$6,now(),now(),now())
         returning
           id,
           church_id as "churchId",
@@ -1070,11 +1077,11 @@ export async function startChurchTrialSubscription({
           created_at as "createdAt",
           updated_at as "updatedAt"
         `,
-        [id, plan.code, now.toISOString(), trialEnd.toISOString(), DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER]
+        [id, plan.code, now.toISOString(), trialEnd.toISOString(), DEFAULT_CHURCH_SUBSCRIPTION_PROVIDER, trialNote]
       );
     }
 
-    const after = normalizeChurchSubscriptionRow({ ...row, note: `Trial activated by super (${trialDays}d)` });
+    const after = normalizeChurchSubscriptionRow(row);
     await writeSubscriptionAuditLog(t, {
       churchId: id,
       actorType,
@@ -1590,6 +1597,22 @@ export async function applySubscriptionPaymentEvent({
     };
 
     if (normalizedEvent === "PAYMENT_OK") {
+      const retryCycleAt = toDateOrNull(payload?.retryCycleAt);
+      const providerNextPaymentDate = toDateOrNull(payload?.providerNextPaymentDate);
+      if (
+        isValidDate(retryCycleAt) &&
+        isValidDate(providerNextPaymentDate) &&
+        providerNextPaymentDate.getTime() > now.getTime() &&
+        providerNextPaymentDate.getTime() > retryCycleAt.getTime()
+      ) {
+        update.status = "ACTIVE";
+        update.currentPeriodStart = retryCycleAt.toISOString();
+        update.currentPeriodEnd = providerNextPaymentDate.toISOString();
+        update.pastDueAt = null;
+        update.graceEndsAt = null;
+        update.suspendedAt = null;
+        update.canceledAt = null;
+      } else {
       const baseStart = (() => {
         const existingEnd = toDateOrNull(before.currentPeriodEnd);
         if (isValidDate(existingEnd) && existingEnd.getTime() > now.getTime()) return existingEnd;
@@ -1603,6 +1626,7 @@ export async function applySubscriptionPaymentEvent({
       update.graceEndsAt = null;
       update.suspendedAt = null;
       update.canceledAt = null;
+      }
     } else if (normalizedEvent === "PAYMENT_FAILED") {
       const pastDueAt = now;
       update.status = "PAST_DUE";
@@ -1640,6 +1664,11 @@ export async function applySubscriptionPaymentEvent({
         provider = $13,
         provider_subscription_id = $14,
         provider_last_payment_id = $15,
+        renewal_retry_cycle_at = case when $16 = 'PAYMENT_FAILED' then now() else null end,
+        renewal_retry_count = 0,
+        renewal_next_retry_at = case when $16 = 'PAYMENT_FAILED' then now() + interval '3 days' else null end,
+        renewal_last_retry_at = null,
+        renewal_last_retry_error = null,
         last_event_at = now(),
         updated_at = now()
       where church_id = $1
@@ -1685,6 +1714,7 @@ export async function applySubscriptionPaymentEvent({
         update.provider,
         update.providerSubscriptionId,
         update.providerLastPaymentId,
+        normalizedEvent,
       ]
     );
     const after = normalizeChurchSubscriptionRow(updated);
@@ -1898,6 +1928,10 @@ export async function reconcileSubscriptions({ limit = 1000 } = {}) {
             past_due_at = $4,
             grace_ends_at = $5,
             suspended_at = $6,
+            renewal_retry_cycle_at = case when $7 = 'PAYMENT_FAILED' then coalesce(renewal_retry_cycle_at, now()) else renewal_retry_cycle_at end,
+            renewal_retry_count = case when $7 = 'PAYMENT_FAILED' then 0 else renewal_retry_count end,
+            renewal_next_retry_at = case when $7 = 'PAYMENT_FAILED' then coalesce(renewal_next_retry_at, now() + interval '3 days') else renewal_next_retry_at end,
+            renewal_last_retry_error = case when $7 = 'PAYMENT_FAILED' then null else renewal_last_retry_error end,
             last_event_at = now(),
             updated_at = now()
           where church_id = $1
@@ -1934,6 +1968,7 @@ export async function reconcileSubscriptions({ limit = 1000 } = {}) {
             toIsoOrNull(next.pastDueAt),
             toIsoOrNull(next.graceEndsAt),
             toIsoOrNull(next.suspendedAt),
+            action,
           ]
         );
         const after = normalizeChurchSubscriptionRow(updated);
