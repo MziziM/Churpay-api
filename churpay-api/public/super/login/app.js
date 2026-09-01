@@ -191,6 +191,10 @@
     const authContextChip = document.getElementById("authContextChip");
     const authTitle = document.getElementById("authTitle");
     const authSub = document.getElementById("authSub");
+    const authView = document.getElementById("workspaceAuthView");
+    const portalVisualKicker = document.getElementById("portalVisualKicker");
+    const portalVisualTitle = document.getElementById("portalVisualTitle");
+    const portalVisualBody = document.getElementById("portalVisualBody");
     const credentialFields = document.getElementById("credentialFields");
     const identifierInput = document.getElementById("identifierInput");
     const passwordInput = document.getElementById("passwordInput");
@@ -207,17 +211,26 @@
     if (!form || !identifierInput || !passwordInput || !loginBtn || !authError) return;
 
     if (loginContext === "support") {
+      if (authView) {
+        authView.classList.remove("portal-auth--super");
+        authView.classList.add("portal-auth--support");
+      }
       document.title = "Churpay Support Sign In";
       const meta = document.querySelector('meta[name="description"]');
       if (meta) meta.setAttribute("content", "Churpay support workspace login");
       if (authContextChip) authContextChip.textContent = "Support workspace";
-      if (authTitle) authTitle.textContent = "Support sign in";
-      if (authSub) authSub.textContent = "Help churches with issues, FICA and onboarding";
+      if (authTitle) authTitle.textContent = "Welcome back.";
+      if (authSub) authSub.textContent = "Sign in to help churches with onboarding and account issues.";
+      if (portalVisualKicker) portalVisualKicker.textContent = "Church support";
+      if (portalVisualTitle) portalVisualTitle.textContent = "Help churches move forward.";
+      if (portalVisualBody) portalVisualBody.textContent = "Resolve onboarding, verification and account issues with clarity and care.";
+      identifierInput.placeholder = "support@churpay.com";
       loginBtn.textContent = signInLabel();
     } else {
       if (authContextChip) authContextChip.textContent = "Owner workspace";
-      if (authTitle) authTitle.textContent = "Sign in";
-      if (authSub) authSub.textContent = "Manage churches and platform settings";
+      if (authTitle) authTitle.textContent = "Welcome back.";
+      if (authSub) authSub.textContent = "Sign in to manage churches and platform settings.";
+      identifierInput.placeholder = "super@churpay.com";
       loginBtn.textContent = signInLabel();
     }
 

@@ -36,6 +36,7 @@
   </style>
   <link rel="stylesheet" href="/brand/tokens.css?v=20260620woff2fonts1" />
   <link rel="stylesheet" href="/admin/styles.css?v=20260901authscene2" />
+  <link rel="stylesheet" href="/assets/brand/portal-auth.css?v=20260901splitauth1" />
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -837,8 +838,19 @@
 
   <a class="skip-link" href="#mainContent">Skip to content</a>
 
-  <section id="authView" class="auth-view">
-    <div class="auth-card">
+  <section id="authView" class="auth-view portal-auth portal-auth--admin">
+    <div class="portal-auth-shell">
+      <aside class="portal-auth-visual">
+        <img class="portal-auth-photo" src="/assets/brand/churpay-church-login.jpg?v=20260901splitauth1" alt="" />
+        <div class="portal-auth-visual-shade" aria-hidden="true"></div>
+        <div class="portal-auth-visual-copy">
+          <p class="portal-auth-visual-kicker">For church teams</p>
+          <h2>Keep ministry moving.</h2>
+          <p>Giving, people and church operations—together in one clear workspace.</p>
+        </div>
+        <a class="portal-auth-photo-credit" href="https://commons.wikimedia.org/wiki/File:Cathedral_Church_Of_Christ,_Marina,_Lagos.jpg" target="_blank" rel="noreferrer">Photo: Yellowcrunchy · CC BY-SA 4.0</a>
+      </aside>
+      <div class="auth-card">
       <div class="auth-brand-lockup">
         <img src="/assets/brand/churpay-logo-light.png?v=20260901authscene2" alt="Churpay" class="auth-logo auth-logo-lockup" />
       </div>
@@ -872,11 +884,8 @@
         <button id="loginBtn" type="submit" class="btn primary full auth-submit">Sign in</button>
       </form>
       <p class="auth-secure"><span aria-hidden="true">&#10003;</span> Protected with two-step verification</p>
-      <div class="auth-foot"><span><strong>Churpay Admin</strong>Church operations, in one place.</span><span>Secure access</span></div>
-    </div>
-    <div class="auth-story" aria-hidden="true">
-      <p>Built for ministry teams</p>
-      <strong>More time for people.<br />Less time on admin.</strong>
+        <div class="auth-foot"><span><strong>Churpay Admin</strong>Church operations, in one place.</span><span>Secure access</span></div>
+      </div>
     </div>
   </section>
 
