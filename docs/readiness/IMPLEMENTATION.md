@@ -160,3 +160,8 @@ Remaining event implementation: paid household reservations and callback recover
 ### Classic portal parity — 8 September 2026
 
 Completed the requested Classic exposure of the implemented beta workspaces. Planning, volunteer coordination, facilities, child safety, groups, household events, migration, refunds, support and activation now mount directly inside Classic. Existing Classic equivalents cover the remaining beta catalog. Session-bound requests, owned-dialog cleanup, direct-link history, permission gates and responsive navigation are verified. See [Classic portal parity](CLASSIC-PORTAL-PARITY.md) for the location map and local evidence. No deployment; broader readiness acceptance remains open.
+
+
+### Production deployment — 9 September 2026
+
+User authorized both Classic and Beta deployment. Release `PROD-20260909-classic-beta` (`072ab31b`) is live at api.churpay.com with all 16 new migrations applied. Backup, zero-drift checks, asset hashes, route protection, public smoke and service health passed. See [deployment record](DEPLOYMENT-20260909.md). Existing sessions are retired once by the security migration; native-store/OTA releases and external acceptance remain separate.

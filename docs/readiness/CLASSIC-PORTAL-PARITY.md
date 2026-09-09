@@ -1,6 +1,6 @@
 # Classic portal feature parity
 
-Implemented locally on 8 September 2026 in `codex/large-church-readiness-2026-09-08`. Not deployed. The Classic shell opens the same shared operational modules used by beta; users stay inside Classic, with its existing navigation and session.
+Implemented locally on 8 September 2026 in `codex/large-church-readiness-2026-09-08`. Deployed to both Classic and Beta on 9 September 2026; see [deployment record](DEPLOYMENT-20260909.md). The Classic shell opens the same shared operational modules used by beta; users stay inside Classic, with its existing navigation and session.
 
 ## Added to Classic
 
@@ -45,4 +45,4 @@ Classic keeps its established presentation for these existing capabilities. This
 - Full local runner: 248 API tests, 231 passed, zero failed, 17 skipped; two web tests passed; 180 migrations checked/applied; changed JavaScript/JSX/HTML scripts parsed; web production build passed. `git diff --check` passed.
 - The browser exposed a legacy person-record query that coalesced a UUID identity with an empty string. Casting that identity to text fixes reads for UUID and text schemas. An actual-router regression verifies the giving section loads and another church receives 404. Classic People then loaded without the error.
 
-No production deployment or provider/device acceptance is claimed. The shared beta limitations still apply, including incomplete paid household checkout and external payment/refund reconciliation. This change makes the implemented beta functionality available in Classic; it does not complete those separate readiness workstreams.
+Production deployment is recorded separately; no provider/device acceptance is claimed. The shared beta limitations still apply, including incomplete paid household checkout and external payment/refund reconciliation. This change makes the implemented beta functionality available in Classic; it does not complete those separate readiness workstreams.
