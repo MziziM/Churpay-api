@@ -24,6 +24,12 @@
   .drawer-backdrop.open{opacity:1;pointer-events:auto}
   .drawer{position:fixed;top:16px;right:16px;bottom:16px;width:min(390px,calc(100vw - 32px));transform:translateX(calc(100% + 24px))}
   .drawer.open{transform:translateX(0)}
+  .directory-search{grid-template-columns:minmax(0,1fr) auto;align-items:end;max-width:680px;margin:18px 0 8px}
+  .directory-search label{min-width:0}
+  .drawer-form.directory-search input{min-height:44px;font-size:13px}
+  .directory-search input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+  .directory-search .btn{min-height:44px;padding:10px 20px}
+  @media(max-width:480px){.directory-search{grid-template-columns:minmax(0,1fr)}.directory-search .btn{width:100%}}
   .profile-action-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
   .brand-preview-card{display:flex;align-items:center;gap:16px;margin:14px 0;padding:16px;border:1px solid var(--line,#e4eaee);border-radius:18px;background:var(--card,#fff)}
   .brand-logo-preview{width:92px;height:92px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line,#e4eaee);border-radius:20px;background:var(--faint,#f5f8fa);color:var(--muted,#6b7280);font-weight:800;text-align:center}
@@ -6569,9 +6575,12 @@
       var saved = {};
       try { saved = JSON.parse(sessionStorage.getItem(storageKey) || '{}'); } catch(_err) {}
       var state = { search:saved.search || '', offset:Math.max(0,Number(saved.offset)||0), limit:50 };
-      var form = make('form','inline-form');
-      var label = make('label','', 'Search all people by name, member ID, phone or email');
-      var input = make('input',''); input.type='search'; input.value=state.search; input.placeholder='Search the congregation'; label.appendChild(input);
+      var form = make('form','drawer-form directory-search');
+      form.setAttribute('role','search');
+      form.setAttribute('aria-label','Search people');
+      var label = make('label','');
+      label.appendChild(make('span','','Search people'));
+      var input = make('input',''); input.type='search'; input.value=state.search; input.placeholder='Name, member ID, phone or email'; label.appendChild(input);
       var searchButton=make('button','btn','Search');searchButton.type='submit';
       form.appendChild(label);form.appendChild(searchButton);card.appendChild(form);
       var status=make('p','sub','Loading people…');status.setAttribute('role','status');card.appendChild(status);
