@@ -1472,7 +1472,9 @@
         p.indexOf('/api/admin/church-life/member-profiles')>=0 ||
         p.indexOf('/api/admin/members')>=0 ||
         p.indexOf('/api/admin/operations/attendance')>=0 ||
-        p.indexOf('/api/admin/operations/insights')>=0;
+        p.indexOf('/api/admin/operations/insights')>=0 ||
+        p.indexOf('/api/funds')>=0 ||
+        p.indexOf('/api/admin/portal-settings')>=0;
     }
     function hasCoreHomeFailures(){ return !live.signedOut && live.errors && live.errors.some(isCoreHomeFailure); }
     function failedFeedNames(){
@@ -2473,9 +2475,9 @@
     }
     function renderHomeActivationJourney(){
       var node = $('homeActivationJourney');
-      if(!live.loaded){
+      if(!live.loaded || live.homeSetupUnavailable){
         // Never show the activation checklist before live data has answered —
-        // an expired session must read as "sign in", not "your setup is gone".
+        // unavailable setup data must not be interpreted as an unconfigured church.
         if(node){ node.hidden = true; clear(node); }
         toggleHomeDashboard(true);
         return true;
@@ -3189,7 +3191,32 @@
     function workspaceFeedNeeded(path){
       var area=activePanelName();
       if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications/.test(path)) return true;
-      if(area==='home') return /dashboard|digital-growth|operations\/(attendance|insights)|church-life\/services/.test(path);
+      // Home combines finance, people, care and Sunday summaries. Fetch its
+      // dependencies on every load; a cold session must not rely on another tab's cache.
+      if(area==='home') return [
+
+        '/api/admin/dashboard/totals',
+        '/api/admin/dashboard/transactions/recent',
+        '/api/admin/dashboard/payment-alerts',
+        '/api/admin/reports/digital-growth',
+        '/api/admin/church-life/member-profiles',
+        '/api/admin/members',
+        '/api/admin/operations/attendance',
+        '/api/admin/operations/insights',
+        '/api/admin/church-life/services',
+        '/api/admin/church-life/groups',
+        '/api/admin/church-life/events',
+        '/api/admin/church-life/followups',
+        '/api/admin/church-life/auto-followups/preview',
+        '/api/admin/church-life/broadcasts',
+        '/api/admin/church-life/children-check-ins',
+        '/api/funds',
+        '/api/admin/payouts',
+        '/api/giving-links',
+        '/api/admin/cash-givings',
+        '/api/admin/cash-deposits',
+        '/api/admin/operations/reliability/summary'
+      ].indexOf(path.split('?')[0]) !== -1;
       if(area==='giving') return !/church-life\/(groups|events|followups|prayer|ministr|volunteer|schedules|broadcast|children)|\/forms\/|\/jobs|device-accounts/.test(path);
       if(area==='people') return /member|followup|group|ministr|campuses/.test(path);
       if(area==='life') return /church-life|operations\/(attendance|insights)|member|campuses|\/funds/.test(path);
@@ -3247,7 +3274,7 @@
         workspaceRequest('/api/admin/payouts/next-estimate', {}),
         workspaceRequest('/api/admin/expenses' + buildQuery({ limit:50, offset:0 }), { expenses:[], summary:{} }),
         workspaceRequest('/api/admin/section18a/certificates' + buildQuery({ taxYear:year }), { enabled:false, donors:[], summary:{}, taxYear:year }),
-        workspaceRequest('/api/funds' + buildQuery({ includeInactive:1, churchId:'me' }), { funds:[] }),
+        workspaceRequest('/api/funds' + buildQuery({ includeInactive:1, churchId:'me' }), { funds:[], unavailable:true }),
         workspaceRequest('/api/admin/budgets' + buildQuery({ month:defaultBudgetMonth() }), { budgets:[], summary:{} }),
         workspaceRequest('/api/admin/cash-givings' + buildQuery({ limit:50, offset:0 }), { cashGivings:[], meta:{} }),
         workspaceRequest('/api/admin/cash-deposits' + buildQuery({ limit:20, offset:0 }), { deposits:[], meta:{} }),
@@ -3432,6 +3459,8 @@
         live.recurringGivings = recurringData || { recurringGivings:[], meta:{} };
         live.section18a = section18aData || { enabled:false, donors:[], summary:{}, taxYear:year };
         live.funds = arrayOf(fundsData.funds);
+        live.homeSetupUnavailable = fundsData.unavailable === true || !Array.isArray(fundsData.funds) ||
+          !(churchData.church || churchData.organization) || !portalSettingsData.settings;
         live.section18aSettings = section18aSettingsData.settings || {};
         live.portalSettings = portalSettingsData.settings || {};
         live.portalAccess = {
