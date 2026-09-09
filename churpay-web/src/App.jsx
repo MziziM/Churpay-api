@@ -3650,6 +3650,10 @@ function GrowthLandingPage() {
   );
 }
 
+function MemberAccessPage() {
+  return <VesselContentPage eyebrow="Members" title="Your church, with you" lead="Open Churpay to give, see church activities and manage your profile." actions={<><a className="btn btn-primary" href={`${API_BASE.replace(/\/$/, "")}/member/`}>Continue in browser</a><a className="btn btn-secondary" href="churpay://">Open Churpay</a><a className="btn btn-secondary" href={IOS_APP_LINK}>iPhone</a><a className="btn btn-secondary" href={ANDROID_APP_LINK}>Android</a></>}><p>Church staff can <a href={ADMIN_PORTAL_URL}>open the staff portal</a>.</p></VesselContentPage>;
+}
+
 function AppHubPage() {
   useEffect(() => {
     window.location.replace(ADMIN_PORTAL_URL);
@@ -6642,9 +6646,9 @@ export default function App() {
         <Route path="/o/:orderRef" element={<LegacyApiRedirectPage />} />
         <Route path="/l/:token" element={<LegacyApiRedirectPage />} />
         <Route path="/app" element={<AppHubPage />} />
-        <Route path="/app/member" element={<AppHubPage />} />
+        <Route path="/app/member" element={<MemberAccessPage />} />
         <Route path="/churches" element={<ChurchesPage />} />
-        <Route path="/members" element={<AppHubPage />} />
+        <Route path="/members" element={<MemberAccessPage />} />
         <Route path="/jobs" element={<JobsPage />} />
         <Route
           path="/careers"

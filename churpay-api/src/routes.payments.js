@@ -1,3 +1,11 @@
+import { createEventHouseholdsRouter } from "./routes.event-households.js";
+import { enqueueEventRefund, createEventRefundProcessor } from "./event-refund-continuity.js";
+import { createHouseholdChildHandler } from "./household-creation.js";
+import { createSupportContinuityRouter } from "./routes.support-continuity.js";
+import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
+import { createChildSafetyRouter } from "./routes.child-safety.js";
+import { createMigrationRouter } from "./routes.migrations.js";
+import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js";
 import express from "express";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
@@ -1032,6 +1040,9 @@ async function getAdminPortalAccess({ role, churchId }) {
     allowedTabs = normalizeAdminPortalTabs([...base, "operations"], { includeSettings: true });
   } else if (
     normalizedRole === "pastor" ||
+    normalizedRole === "kids_team" ||
+    normalizedRole === "connect_group_leader" ||
+    normalizedRole === "comms" ||
     normalizedRole === "volunteer" ||
     normalizedRole === "usher" ||
     normalizedRole === "teacher" ||
@@ -4068,7 +4079,7 @@ async function upsertChurchMemberProfileFromImport({
       typeof profilePatch?.ministryTags === "undefined" ? existing?.ministryTags || [] : profilePatch?.ministryTags || [],
       { profileType: profilePatch?.profileType }
     ),
-    joinDate: coalesceImportValue(profilePatch?.joinDate, formatDateIsoLike(existing?.joinDate), null),
+    joinDate: coalesceImportValue(profilePatch?.joinDate, formatDateIsoLike(existing?.joinDate) || null, null),
     notes: coalesceImportValue(profilePatch?.notes, existing?.notes, null),
     baptismStatus: normalizeChurchMemberBaptismStatus(
       coalesceImportValue(profilePatch?.baptismStatus, existing?.baptismStatus, "UNKNOWN"),
@@ -4261,6 +4272,7 @@ function normalizeMemberImportExecutionError(err) {
 }
 
 async function createChurchMemberFromImportRow({
+  tx = null,
   churchId,
   row,
   actorId = null,
@@ -4272,7 +4284,7 @@ async function createChurchMemberFromImportRow({
   const fullName = String(memberPatch.fullName || "").trim();
   if (!fullName) throw new Error("fullName is required when creating a member.");
 
-  return db.tx(async (t) => {
+  const create = async (t) => {
     await assertChurchCanAddMember(t, churchId);
     const created = await t.one(
       `
@@ -4335,7 +4347,8 @@ async function createChurchMemberFromImportRow({
     });
 
     return created;
-  });
+  };
+  return tx ? create(tx) : db.tx(create);
 }
 
 async function provisionChurchHouseholdChildMember({
@@ -5464,6 +5477,7 @@ async function findLatestChurchService(churchId, campusId = null, options = {}) 
 
 async function findChurchEventById(churchId, eventId, { tx = db } = {}) {
   if (!churchId || !UUID_REGEX.test(String(eventId || "").trim())) return null;
+  if (tx !== db) await tx.oneOrNone("select id from church_events where church_id=$1 and id=$2 for update",[churchId,eventId]);
   return tx.oneOrNone(
     `
     select
@@ -5481,6 +5495,7 @@ async function findChurchEventById(churchId, eventId, { tx = db } = {}) {
       e.poster_data_url as "posterDataUrl",
       e.capacity,
       e.is_ticketed as "isTicketed",
+      e.household_registration_enabled as "householdRegistrationEnabled",
       e.price,
       e.seating_mode as "seatingMode",
       e.seating_section_name as "seatingSectionName",
@@ -5504,6 +5519,7 @@ async function findChurchEventById(churchId, eventId, { tx = db } = {}) {
 async function findPublishedChurchEventById(eventId, { tx = db } = {}) {
   const id = String(eventId || "").trim();
   if (!UUID_REGEX.test(id)) return null;
+  if (tx !== db) await tx.oneOrNone("select id from church_events where id=$1 for update",[id]);
   return tx.oneOrNone(
     `
     select
@@ -5521,6 +5537,7 @@ async function findPublishedChurchEventById(eventId, { tx = db } = {}) {
       e.poster_data_url as "posterDataUrl",
       e.capacity,
       e.is_ticketed as "isTicketed",
+      e.household_registration_enabled as "householdRegistrationEnabled",
       e.price,
       e.seating_mode as "seatingMode",
       e.seating_section_name as "seatingSectionName",
@@ -6660,11 +6677,11 @@ function buildChurchMemberId(prefix, sequence) {
   return `${prefix}-${String(seq).padStart(5, "0")}`;
 }
 
-async function ensureChurchMemberIdentifiers(churchId) {
+async function ensureChurchMemberIdentifiers(churchId, { tx = null } = {}) {
   const id = String(churchId || "").trim();
   if (!id) return { assigned: 0, totalMissing: 0 };
 
-  return db.tx(async (t) => {
+  const assign = async (t) => {
     await t.none(
       `
       insert into church_member_id_counters (church_id, last_value, updated_at)
@@ -6714,7 +6731,8 @@ async function ensureChurchMemberIdentifiers(churchId) {
     );
 
     return { assigned, totalMissing: missing.length };
-  });
+  };
+  return tx ? assign(tx) : db.tx(assign);
 }
 
 function hasStrictChurchOperationsActive(subscription) {
@@ -6995,6 +7013,7 @@ function normalizeChurchEventRow(row) {
     isFull: capacityCount ? totalRegistrationsCount >= capacityCount : false,
     availableSpots: capacityCount ? Math.max(capacityCount - totalRegistrationsCount, 0) : null,
     isTicketed: row?.isTicketed === true,
+    householdRegistrationEnabled: row?.householdRegistrationEnabled === true,
     price: row?.price == null ? null : Number(row?.price || 0),
     seatingMode: normalizeChurchEventSeatingMode(row?.seatingMode),
     seatingSectionName: String(row?.seatingSectionName || "").trim() || null,
@@ -7300,6 +7319,9 @@ function normalizeChurchHouseholdChildRow(row) {
     schoolGrade: row?.schoolGrade || null,
     profileType: normalizeChurchMemberProfileType(row?.profileType, null),
     ministryTags,
+    allergyStatus: row?.allergyStatus || "UNKNOWN", allergyNotes: row?.allergyNotes || null, medicalNotes: row?.medicalNotes || null,
+    emergencyContactName: row?.emergencyContactName || null, emergencyContactPhone: row?.emergencyContactPhone || null,
+    roomId: row?.roomId || null, safetyVersion: Number(row?.safetyVersion || 1), collectorsReviewedAt: row?.collectorsReviewedAt || null,
     notes: row?.notes || null,
     active: row?.active !== false,
     createdAt: row?.createdAt || null,
@@ -7610,6 +7632,8 @@ function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = 
     campusName: row?.campusName || null,
     campusCode: row?.campusCode || null,
     householdChildId: row?.householdChildId || null,
+    allergyStatus: row?.allergyStatus || "UNKNOWN", allergyNotes: includeParentContact ? row?.allergyNotes || null : null,
+    medicalNotes: includeParentContact ? row?.medicalNotes || null : null, roomId: row?.roomId || null, roomName: row?.roomName || null,
     childName: formatChurchPersonName(row?.childName) || null,
     childMemberPk: row?.childMemberPk || null,
     childMemberId: row?.childMemberId || null,
@@ -7779,7 +7803,8 @@ async function listChurchChildPickupNotificationRecipients(churchId, checkIn) {
         m.member_id as "memberId",
         m.full_name as "fullName",
         m.phone,
-        m.email
+        m.email,
+        m.created_at
       from candidate_ids c
       join members m on m.id = c.member_pk and m.church_id = $1
       where coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
@@ -9616,6 +9641,7 @@ function normalizeVolunteerTermRow(row) {
 function normalizeMinistryScheduleRow(row) {
   return {
     id: row?.id || null,
+    version: Number(row?.version || 1),
     churchId: row?.churchId || null,
     campusId: row?.campusId || null,
     campusName: row?.campusName || null,
@@ -10306,6 +10332,7 @@ async function loadMinistryScheduleWithStats(churchId, scheduleId) {
     `
     select
       s.id,
+      s.version,
       s.church_id as "churchId",
       s.campus_id as "campusId",
       cc.name as "campusName",
@@ -13800,105 +13827,6 @@ async function createCheckoutWithGateway(churchId, payload, options = {}) {
   };
 }
 
-async function requestChurchEventTicketRefund({
-  churchId,
-  eventId,
-  memberPk,
-  member = null,
-  eventRow = null,
-} = {}) {
-  const ticketIntent = await findLatestPaidChurchEventTicketIntentForMember(churchId, eventId, memberPk, {
-    memberEmail: member?.email || "",
-    memberPhone: member?.phone || "",
-  });
-  if (!ticketIntent?.id) return null;
-
-  const existingRefund = ticketIntent?.metadata?.eventTicketRefund;
-  if (existingRefund?.requestedAt || existingRefund?.refundId || existingRefund?.status) {
-    return {
-      ok: true,
-      skipped: true,
-      status: existingRefund.status || "already_requested",
-      amount: existingRefund.amount || ticketIntent.amountGross || ticketIntent.amount || null,
-      paymentIntentId: ticketIntent.id,
-    };
-  }
-
-  const ticketMeta = parseChurchEventTicketNote(ticketIntent?.notes);
-  if (!ticketMeta || ticketMeta.eventId !== eventId || ticketMeta.memberPk !== memberPk) return null;
-
-  const refundAmount = toCurrencyNumber(ticketIntent.amountGross || ticketIntent.amount || 0);
-  const refundPayloadBase = {
-    requestedAt: new Date().toISOString(),
-    eventId,
-    memberPk,
-    amount: refundAmount,
-    reason: "event_registration_cancelled",
-  };
-
-  try {
-    const gateway = await PaymentGatewayFactory.get(churchId);
-    const refund = await gateway.refund({
-      transaction: ticketIntent.mPaymentId,
-      amount: refundAmount,
-      currency: "ZAR",
-      reason: `Event registration cancelled${eventRow?.title ? `: ${eventRow.title}` : ""}`,
-      merchantNote: `ChurPay event cancellation ${eventId}`,
-      customerNote: "Event registration cancelled",
-    });
-    const refundRecord = {
-      ...refundPayloadBase,
-      ok: refund?.ok === true,
-      status: refund?.status || "requested",
-      refundId: refund?.refundId || null,
-      refundReference: refund?.refundReference || null,
-      provider: refund?.provider || "paystack",
-    };
-    await db.none(
-      `
-      update payment_intents
-      set metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('eventTicketRefund', $2::jsonb),
-          updated_at = now()
-      where id = $1
-      `,
-      [ticketIntent.id, JSON.stringify(refundRecord)]
-    );
-    return {
-      ok: refundRecord.ok,
-      status: refundRecord.status,
-      amount: refundAmount,
-      paymentIntentId: ticketIntent.id,
-      refundId: refundRecord.refundId,
-      refundReference: refundRecord.refundReference,
-    };
-  } catch (err) {
-    const refundRecord = {
-      ...refundPayloadBase,
-      ok: false,
-      status: "needs_admin_follow_up",
-      error: err?.message || "refund_failed",
-      code: err?.code || null,
-    };
-    await db.none(
-      `
-      update payment_intents
-      set metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('eventTicketRefund', $2::jsonb),
-          updated_at = now()
-      where id = $1
-      `,
-      [ticketIntent.id, JSON.stringify(refundRecord)]
-    );
-    console.error("[church-life/events] ticket refund request failed", err?.message || err);
-    return {
-      ok: false,
-      status: refundRecord.status,
-      amount: refundAmount,
-      paymentIntentId: ticketIntent.id,
-      error: refundRecord.error,
-      code: refundRecord.code,
-    };
-  }
-}
 
 function renderPayfastBridgePage({ title, message, deepLink, fallbackUrl }) {
   const safeTitle = String(title || "Redirecting");
@@ -16233,7 +16161,7 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       limit $${limitIdx} offset $${offsetIdx}
     `;
 
-    const baseRows = await db.manyOrNone(sql, params);
+    const baseRows = isMeRoute ? [] : await db.manyOrNone(sql, params);
     const countRow = await db.one(
       `
       select count(*)::int as count
@@ -16245,7 +16173,8 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       countParams
     );
 
-    let pendingRows = [];
+    let pendingSql = "";
+    let mergedPendingParams = [];
     let pendingCount = 0;
     if (isMeRoute && memberIdentity) {
       const pendingWhere = ["pi.church_id = $1", "tx_existing.id is null", "upper(coalesce(pi.status, 'PENDING')) not in ('PAID','CONFIRMED','COMPLETED')"];
@@ -16322,8 +16251,7 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
       pendingParams.push(pendingWindow);
       const pendingLimitIdx = pendingParamIndex;
 
-      pendingRows = await db.manyOrNone(
-        `
+      pendingSql = `
         select
           pi.id,
           coalesce(pi.m_payment_id, pi.provider_intent_ref, pi.id::text) as reference,
@@ -16364,20 +16292,23 @@ router.get(["/churches/:churchId/transactions", "/churches/me/transactions"], re
         where ${pendingWhere.join(" and ")}
         order by pi.created_at desc
         limit $${pendingLimitIdx}
-        `,
-        pendingParams
-      );
+        `;
+      mergedPendingParams = pendingParams.slice(0,-1);
     }
 
-    const rows = isMeRoute
-      ? [...baseRows, ...pendingRows]
-          .sort((a, b) => {
-            const aTime = Date.parse(a?.createdAt || 0) || 0;
-            const bTime = Date.parse(b?.createdAt || 0) || 0;
-            return bTime - aTime;
-          })
-          .slice(offset, offset + limit)
-      : baseRows;
+    let rows = baseRows;
+    if (isMeRoute && pendingSql) {
+      const paidParams = params.slice(0,-2);
+      const paidSql = sql.replace(/\s+limit \$\d+ offset \$\d+\s*$/, "");
+      const unpaidSql = pendingSql.replace(/\s+limit \$\d+\s*$/, "").replace(/\$(\d+)/g, (_match,n) => '$'+(Number(n)+paidParams.length));
+      const combinedParams = [...paidParams,...mergedPendingParams,limit,offset];
+      const merged = await db.manyOrNone(`select item from (
+        select to_jsonb(paid) as item from (${paidSql}) paid
+        union all select to_jsonb(unpaid) as item from (${unpaidSql}) unpaid
+      ) history order by (item->>'createdAt')::timestamptz desc, item->>'id'
+      limit $${combinedParams.length-1} offset $${combinedParams.length}`, combinedParams);
+      rows = merged.map(row=>row.item);
+    }
     const totalCount = Number(countRow.count || 0) + pendingCount;
 
     res.json({
@@ -24499,6 +24430,8 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
       return res.status(400).json({ error: campusErr?.message || "Invalid campusId" });
     }
     const limit = parseChurchLifeLimit(req.query?.limit, 20, 100);
+    const rawOffset = Number(req.query?.offset || 0);
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.trunc(rawOffset)) : 0;
     const includePastDays = Number.isFinite(Number(req.query?.includePastDays))
       ? Math.max(0, Math.min(365, Math.trunc(Number(req.query.includePastDays))))
       : 0;
@@ -24522,6 +24455,7 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           e.poster_data_url as "posterDataUrl",
           e.capacity,
           e.is_ticketed as "isTicketed",
+      e.household_registration_enabled as "householdRegistrationEnabled",
           e.price,
           e.seating_mode as "seatingMode",
           e.seating_section_name as "seatingSectionName",
@@ -24576,8 +24510,8 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           and e.status = 'PUBLISHED'
           and e.starts_at >= (current_date - ($2::int * interval '1 day'))
           and ($4::uuid is null or e.campus_id = $4::uuid)
-        order by e.starts_at asc
-        limit $3
+        order by e.starts_at asc, e.id
+        limit $3 offset $8
         `,
         [
           churchId,
@@ -24587,6 +24521,7 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES,
           memberPkForJoin,
           CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES,
+          offset,
         ]
       );
     } catch (memberJoinErr) {
@@ -24608,6 +24543,7 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           e.poster_data_url as "posterDataUrl",
           e.capacity,
           e.is_ticketed as "isTicketed",
+      e.household_registration_enabled as "householdRegistrationEnabled",
           e.price,
           e.seating_mode as "seatingMode",
           e.seating_section_name as "seatingSectionName",
@@ -24646,17 +24582,17 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           and e.status = 'PUBLISHED'
           and e.starts_at >= (current_date - ($2::int * interval '1 day'))
           and ($4::uuid is null or e.campus_id = $4::uuid)
-        order by e.starts_at asc
-        limit $3
+        order by e.starts_at asc, e.id
+        limit $3 offset $7
         `,
-        [churchId, includePastDays, limit, campusId, CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES, CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES]
+        [churchId, includePastDays, limit, campusId, CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES, CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES, offset]
       );
     }
 
     return res.json({
       ok: true,
       events: rows.map(normalizeChurchEventRow),
-      meta: { limit, includePastDays, campusId: campusId || null },
+      meta: { limit, offset, includePastDays, campusId: campusId || null, returned: rows.length },
     });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {
@@ -25275,6 +25211,7 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
       const alreadyActive = CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES.includes(existingStatus);
       const isTicketedEvent = event?.isTicketed === true && Number(event?.price || 0) > 0;
 
+      if (!alreadyActive && event.householdRegistrationEnabled) throw Object.assign(new Error("Open this event’s household registration to choose attendees and review its information."),{statusCode:409});
       if (!alreadyActive && isTicketedEvent) {
         if (!UUID_REGEX.test(ticketPaymentIntentId)) {
           throw Object.assign(
@@ -25288,6 +25225,9 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
         }
         if (String(ticketIntent?.status || "").trim().toUpperCase() !== "PAID") {
           throw Object.assign(new Error("Ticket payment is not confirmed yet. Complete payment and retry."), { statusCode: 402 });
+        }
+        if (ticketIntent?.metadata?.eventTicketRefund) {
+          throw Object.assign(new Error("This ticket payment has a refund request and cannot be reused. Review its refund status before making another booking."), { statusCode: 409 });
         }
         if (String(ticketIntent?.source || "").trim().toUpperCase() !== CHURCH_EVENT_TICKET_SOURCE) {
           throw Object.assign(new Error("Ticket payment intent does not belong to event checkout."), { statusCode: 400 });
@@ -25311,7 +25251,7 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
         on conflict (event_id, member_pk)
         do update set
           member_id = excluded.member_id,
-          status = 'REGISTERED',
+          status = case when church_event_registrations.status='CHECKED_IN' then 'CHECKED_IN' else 'REGISTERED' end,
           canceled_at = null,
           updated_by = excluded.updated_by,
           updated_at = now()
@@ -25365,7 +25305,7 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
       registrationEmail = normalizeExternalEventEmail(paidMeta?.payerEmail || paidIntent?.payerEmail || "");
     }
 
-    await sendChurchEventRegistrationEmail({
+    if (!outcome.idempotent) await sendChurchEventRegistrationEmail({
       to: registrationEmail || null,
       fullName: member?.full_name || null,
       eventRow: outcome.event,
@@ -25407,6 +25347,38 @@ router.post("/church-life/events/:eventId/register", requireAuth, requireChurchG
   }
 });
 
+router.get("/church-life/event-refund-requests", requireAuth, requireChurchGrowthActive, async (req,res) => {
+  try {
+    const offset=Number(req.query.offset || 0);
+    if (!Number.isSafeInteger(offset) || offset<0) return res.status(400).json({error:"Invalid page."});
+    const requests=await db.manyOrNone("select r.id,r.amount,r.status,r.provider_reference,r.requested_at,e.title from church_event_refund_requests r join church_events e on e.id=r.event_id where r.church_id=$1 and r.member_pk=$2 order by r.requested_at desc,r.id limit 50 offset $3",[req.user.church_id,req.user.id,offset]);
+    const count=await db.one("select count(*)::int total from church_event_refund_requests where church_id=$1 and member_pk=$2",[req.user.church_id,req.user.id]);
+    return res.json({requests,total:count.total,offset});
+  } catch(err) {console.error("[event-refunds] member list",err.message);return res.status(500).json({error:"Could not load ticket refunds."});}
+});
+
+router.get("/admin/event-refund-requests", requireStaff, requireAdvancedFinanceFeature, async (req,res) => {
+  try {
+    const churchId=resolveChurchId(req,res,"me");
+    if (!churchId) return;
+    const offset=Number(req.query.offset || 0);
+    if (!Number.isSafeInteger(offset) || offset<0) return res.status(400).json({error:"Invalid page."});
+    const count=await db.one("select count(*)::int total from church_event_refund_requests where church_id=$1",[churchId]);
+    const requests=await db.manyOrNone("select r.id,r.event_id,r.amount,r.status,r.provider_reference,r.requested_at,e.title,m.full_name from church_event_refund_requests r join church_events e on e.id=r.event_id left join members m on m.id=r.member_pk where r.church_id=$1 order by r.requested_at desc,r.id limit 50 offset $2",[churchId,offset]);
+    return res.json({requests,total:count.total,offset});
+  } catch(err) { console.error("[event-refunds] list",err.message); return res.status(500).json({error:"Could not load refund requests."}); }
+});
+router.post("/admin/event-refund-requests/:id/resume", requireStaff, requireAdvancedFinanceFeature, async (req,res) => {
+  try {
+    const churchId=resolveChurchId(req,res,"me");
+    if (!churchId) return;
+    if (!UUID_REGEX.test(req.params.id)) return res.status(400).json({error:"Invalid refund request."});
+    const request=await createEventRefundProcessor({db,getGateway:id=>PaymentGatewayFactory.get(id)})(req.params.id,churchId,req.user.id);
+    if(!request) return res.status(404).json({error:"Refund request not found."});
+    return res.json({request:{id:request.id,status:request.status,providerReference:request.provider_reference}});
+  } catch(err) { console.error("[event-refunds] resume",err.message); return res.status(500).json({error:"Refund outcome needs review. Refresh the queue before taking further action."}); }
+});
+
 router.post("/church-life/events/:eventId/cancel", requireAuth, requireChurchGrowthActive, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
@@ -25443,15 +25415,29 @@ router.post("/church-life/events/:eventId/cancel", requireAuth, requireChurchGro
       );
       if (!existing) throw Object.assign(new Error("You are not registered for this event."), { statusCode: 404 });
 
+      const householdBooking=await t.oneOrNone("select b.id from church_event_household_bookings b join church_event_household_attendees a on a.booking_id=b.id where a.registration_id=$1 and b.status='CONFIRMED'",[existing.id]);
+      if(householdBooking)throw Object.assign(new Error("Cancel this registration from its household booking so all attendees are handled together."),{statusCode:409});
       const currentStatus = normalizeChurchEventRegistrationStatus(existing?.status || "", "");
       const alreadyCanceled = currentStatus === "CANCELLED";
+      // A registration id is reused after cancellation. Prefer a new paid
+      // intent before falling back to an earlier refund for an idempotent retry.
+      let refundRequest = null;
+      const intent = await findLatestPaidChurchEventTicketIntentForMember(churchId,eventId,memberPk,{tx:t});
+      const ticketMeta = parseChurchEventTicketNote(intent?.notes);
+      if (intent?.source === CHURCH_EVENT_TICKET_SOURCE && ticketMeta?.eventId === eventId && ticketMeta?.memberPk === memberPk) {
+        refundRequest = await enqueueEventRefund(t,{churchId,eventId,registrationId:existing.id,memberPk,intent});
+      } else {
+        refundRequest = await t.oneOrNone("select * from church_event_refund_requests where church_id=$1 and registration_id=$2 order by requested_at desc,id desc limit 1",[churchId,existing.id]);
+      }
       let saved = existing;
       if (!alreadyCanceled) {
+        await t.none("delete from church_event_seat_assignments where church_id=$1 and event_id=$2 and member_registration_id=$3",[churchId,eventId,existing.id]);
         saved = await t.one(
           `
           update church_event_registrations
           set
             status = 'CANCELLED',
+            seat_section = null, seat_row = null, seat_number = null, seat_label = null,
             canceled_at = coalesce(canceled_at, now()),
             updated_by = $4,
             updated_at = now()
@@ -25472,21 +25458,16 @@ router.post("/church-life/events/:eventId/cancel", requireAuth, requireChurchGro
         );
       }
       const registrationCounts = await countChurchEventAllActiveRegistrations(churchId, eventId, { tx: t });
-      return { event, saved, registrationCounts, idempotent: alreadyCanceled };
+      if (!alreadyCanceled) await t.none("insert into church_workflow_audit(church_id,actor_id,action,entity_id,details)values($1,$2,'EVENT_REGISTRATION_CANCELLED',$3,$4::jsonb)",[churchId,memberPk,existing.id,JSON.stringify({eventId,refundRequestId:refundRequest?.id || null})]);
+      return { event, saved, registrationCounts, refundRequest, idempotent: alreadyCanceled };
     });
 
-    let refund = null;
-    if (!outcome.idempotent && outcome.event?.isTicketed === true && Number(outcome.event?.price || 0) > 0) {
-      refund = await requestChurchEventTicketRefund({
-        churchId,
-        eventId,
-        memberPk,
-        member,
-        eventRow: outcome.event,
-      });
-    }
+    const refundRequest = outcome.refundRequest
+      ? await createEventRefundProcessor({db,getGateway:churchId=>PaymentGatewayFactory.get(churchId)})(outcome.refundRequest.id,churchId,req.user.id)
+      : null;
+    const refund = refundRequest ? {requestId:refundRequest.id,status:refundRequest.status,amount:Number(refundRequest.amount),paymentIntentId:refundRequest.payment_intent_id} : null;
 
-    await sendChurchEventCancellationEmail({
+    if (!outcome.idempotent) await sendChurchEventCancellationEmail({
       to: member?.email || null,
       fullName: member?.full_name || null,
       eventRow: outcome.event,
@@ -25861,6 +25842,7 @@ router.get("/public/church-life/events", async (req, res) => {
         e.poster_data_url as "posterDataUrl",
         e.capacity,
         e.is_ticketed as "isTicketed",
+      e.household_registration_enabled as "householdRegistrationEnabled",
         e.price,
         e.seating_mode as "seatingMode",
         e.seating_section_name as "seatingSectionName",
@@ -26005,6 +25987,7 @@ router.post("/public/church-life/events/:eventId/register", async (req, res) => 
     const outcome = await db.tx(async (t) => {
       const event = await findPublishedChurchEventById(eventId, { tx: t });
       if (!event) throw Object.assign(new Error("Event not found."), { statusCode: 404 });
+      if (event.householdRegistrationEnabled) throw Object.assign(new Error("Sign in to the member workspace to register your household for this event."),{statusCode:409});
       const endsAtMs = Date.parse(String(event?.endsAt || ""));
       if (Number.isFinite(endsAtMs) && endsAtMs < Date.now()) {
         throw Object.assign(new Error("This event has ended."), { statusCode: 400 });
@@ -27331,15 +27314,18 @@ router.post("/church-life/prayer-requests", requireAuth, requireChurchGrowthActi
     const message = String(req.body?.message || "").trim().slice(0, 3000);
     if (!message) return res.status(400).json({ error: "message is required." });
 
+    const clientActionId = String(req.body?.clientActionId || "").trim() || null;
+    if (clientActionId && !/^[A-Za-z0-9_-]{8,100}$/.test(clientActionId)) return res.status(400).json({ error: "Invalid saved action reference." });
     const member = await loadMember(req.user.id);
     const recommendedTeam = recommendedPrayerTeamForCategory(category);
 
-    const row = await db.one(
+    const row = await db.oneOrNone(
       `
       insert into church_prayer_requests (
-        church_id, campus_id, member_pk, member_id, category, visibility, subject, message, status
+        church_id, campus_id, member_pk, member_id, category, visibility, subject, message, status, client_action_id
       )
-      values ($1,$2,$3,$4,$5,$6,$7,$8,'NEW')
+      values ($1,$2,$3,$4,$5,$6,$7,$8,'NEW',$9)
+      on conflict (church_id, member_pk, client_action_id) do nothing
       returning
         id,
         church_id as "churchId",
@@ -27361,8 +27347,13 @@ router.post("/church-life/prayer-requests", requireAuth, requireChurchGrowthActi
         updated_at as "updatedAt",
         closed_at as "closedAt"
       `,
-      [churchId, campusId, req.user.id, member?.member_id || null, category, visibility, subject, message]
+      [churchId, campusId, req.user.id, member?.member_id || null, category, visibility, subject, message, clientActionId]
     );
+    if (!row) {
+      const existing = await db.one("select id, message, subject, category, visibility from church_prayer_requests where church_id=$1 and member_pk=$2 and client_action_id=$3", [churchId, req.user.id, clientActionId]);
+      if (existing.message !== message || existing.subject !== subject || existing.category !== category || existing.visibility !== visibility) return res.status(409).json({ error: "This saved action reference belongs to different content. Your current message has not been sent." });
+      return res.json({ ok: true, idempotent: true, prayerRequest: { id: existing.id } });
+    }
     let campus = null;
     if (row?.campusId) {
       campus = await findChurchCampusById(churchId, row.campusId);
@@ -27432,6 +27423,8 @@ router.get("/church-life/prayer-requests", requireAuth, requireChurchGrowthActiv
     }
 
     const limit = parseChurchLifeLimit(req.query?.limit, 20, 100);
+    const rawOffset = Number(req.query?.offset || 0);
+    const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.trunc(rawOffset)) : 0;
     const rows = await db.manyOrNone(
       `
       select
@@ -27463,16 +27456,16 @@ router.get("/church-life/prayer-requests", requireAuth, requireChurchGrowthActiv
       left join church_campuses cc on cc.id = pr.campus_id
       where pr.church_id=$1 and pr.member_pk=$2
         and ($3::uuid is null or pr.campus_id = $3)
-      order by pr.created_at desc
-      limit $4
+      order by pr.created_at desc, pr.id
+      limit $4 offset $5
       `,
-      [churchId, req.user.id, campusId, limit]
+      [churchId, req.user.id, campusId, limit, offset]
     );
 
     return res.json({
       ok: true,
       prayerRequests: rows.map(normalizePrayerRequestRow),
-      meta: { limit, campusId: campusId || null, returned: rows.length },
+      meta: { limit, offset, campusId: campusId || null, returned: rows.length },
     });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {
@@ -31160,6 +31153,7 @@ router.get(
           e.poster_data_url as "posterDataUrl",
           e.capacity,
           e.is_ticketed as "isTicketed",
+      e.household_registration_enabled as "householdRegistrationEnabled",
           e.price,
           e.seating_mode as "seatingMode",
           e.seating_section_name as "seatingSectionName",
@@ -31946,6 +31940,9 @@ router.patch(
         );
         if (!current) throw Object.assign(new Error("Registration not found."), { statusCode: 404 });
 
+        const householdBooking=await t.oneOrNone("select b.id from church_event_household_bookings b join church_event_household_attendees a on a.booking_id=b.id where a.registration_id=$1 and b.status='CONFIRMED'",[current.id]);
+        if(nextStatus==='CANCELLED' && householdBooking)throw Object.assign(new Error("Cancel the whole booking from Household registration."),{statusCode:409});
+        if(event.householdRegistrationEnabled && current.status==='CANCELLED' && nextStatus!=='CANCELLED')throw Object.assign(new Error("Use household registration to make a new booking."),{statusCode:409});
         const currentStatus = normalizeChurchEventRegistrationStatus(current?.status || "", "");
         if (
           CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES.includes(nextStatus) &&
@@ -34212,6 +34209,9 @@ function buildChurchHouseholdChildQueryFragments(schema = {}, options = {}) {
       ${schema?.hasMinistryTags === true ? `cp.ministry_tags as "ministryTags",` : `'[]'::jsonb as "ministryTags",`}
       ${childNameExpr} as "${childNameAlias}",
       ${dateOfBirthExpr} as "${dateOfBirthAlias}",
+      c.allergy_status as "allergyStatus", c.allergy_notes as "allergyNotes", c.medical_notes as "medicalNotes",
+      c.emergency_contact_name as "emergencyContactName", c.emergency_contact_phone as "emergencyContactPhone",
+      c.room_id as "roomId", c.safety_version as "safetyVersion", c.collectors_reviewed_at as "collectorsReviewedAt",
       c.gender,
       c.relationship,
       ${schema?.hasSchoolGrade === true ? `c.school_grade as "schoolGrade",` : `null::text as "schoolGrade",`}
@@ -34415,6 +34415,7 @@ async function listChurchChildCheckIns({
       camp.name as "campusName",
       camp.code as "campusCode",
       cc.household_child_id as "householdChildId",
+      c.allergy_status as "allergyStatus", c.allergy_notes as "allergyNotes", c.medical_notes as "medicalNotes", cc.room_id as "roomId", (select name from church_resources where id=cc.room_id) as "roomName",
       cc.parent_member_pk as "parentMemberPk",
       cc.parent_member_id as "parentMemberId",
       cc.parent_name as "parentName",
@@ -34517,6 +34518,7 @@ async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberP
       camp.name as "campusName",
       camp.code as "campusCode",
       cc.household_child_id as "householdChildId",
+      c.allergy_status as "allergyStatus", c.allergy_notes as "allergyNotes", c.medical_notes as "medicalNotes", cc.room_id as "roomId", (select name from church_resources where id=cc.room_id) as "roomName",
       cc.parent_member_pk as "parentMemberPk",
       cc.parent_member_id as "parentMemberId",
       cc.parent_name as "parentName",
@@ -34612,6 +34614,7 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
       camp.name as "campusName",
       camp.code as "campusCode",
       cc.household_child_id as "householdChildId",
+      c.allergy_status as "allergyStatus", c.allergy_notes as "allergyNotes", c.medical_notes as "medicalNotes", cc.room_id as "roomId", (select name from church_resources where id=cc.room_id) as "roomName",
       cc.parent_member_pk as "parentMemberPk",
       cc.parent_member_id as "parentMemberId",
       cc.parent_name as "parentName",
@@ -35599,10 +35602,18 @@ router.delete("/church-life/family/relationships/:relationshipId", requireAuth, 
   }
 });
 
+router.post("/church-life/household/children", requireAuth, requireChurchGrowthActive,
+  createHouseholdChildHandler({ db, createMember: createChurchMemberFromImportRow, assignIdentifiers: ensureChurchMemberIdentifiers, formatName: formatChurchPersonName,
+    capacityError: (err, res) => isMemberCapacityLimitError(err) ? sendMemberCapacityError(res, err) : false }));
+
 router.post("/church-life/household/children", requireAuth, requireChurchGrowthActive, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
+
+    if (String(req.body?.childMemberPk || "").trim() || String(req.body?.childMemberRef || "").trim()) {
+      return res.status(403).json({code:"HOUSEHOLD_LINK_REVIEW_REQUIRED",error:"Ask a church administrator to verify and link an existing child profile to your household."});
+    }
 
     const parentMemberPk = String(req.user.id || "").trim();
     const parentMember = await findMemberInChurchByUuid(churchId, parentMemberPk);
@@ -35835,6 +35846,19 @@ router.patch("/church-life/household/children/:childId", requireAuth, requireChu
       [childId, churchId, parentMemberPk]
     );
     if (!current) return res.status(404).json({ error: "Child profile not found." });
+
+    // A parent may edit their own household details, but knowing another
+    // member's identifier is not authority to attach that person's identity.
+    const suppliedPk=Object.prototype.hasOwnProperty.call(req.body || {},"childMemberPk");
+    const suppliedRef=Object.prototype.hasOwnProperty.call(req.body || {},"childMemberRef");
+    const desiredPk=String(req.body?.childMemberPk || "").trim();
+    const desiredRef=String(req.body?.childMemberRef || "").trim();
+    let currentRef=null;
+    if(suppliedRef && desiredRef && current.childMemberPk)currentRef=await db.oneOrNone("select member_id from members where church_id=$1 and id=$2",[churchId,current.childMemberPk]);
+    if ((suppliedPk && desiredPk!==String(current.childMemberPk || "")) ||
+        (suppliedRef && desiredRef && ![String(current.childMemberPk || ""),String(currentRef?.member_id || "")].includes(desiredRef))) {
+      return res.status(403).json({code:"HOUSEHOLD_LINK_REVIEW_REQUIRED",error:"Ask a church administrator to verify changes to the child profile linked to this household record."});
+    }
 
     let childMemberPk = current.childMemberPk || null;
     let linkedChild = null;
@@ -36362,7 +36386,8 @@ router.get(
       const filteredChildren = source === "ALL"
         ? children
         : children.filter((row) => String(row?.source || "").trim().toUpperCase() === source);
-      const limitedChildren = filteredChildren.slice(0, limit);
+      const canReadSensitive = hasChurchLifePermission(getChurchLifeAccess(req), "children.contact.read");
+      const limitedChildren = filteredChildren.slice(0, limit).map(row => canReadSensitive ? row : {...row, allergyNotes:null, medicalNotes:null, emergencyContactName:null, emergencyContactPhone:null, parentPhone:null, parentPhones:[], parentEmail:null, parentEmails:[]});
 
       return res.json({
         ok: true,
@@ -36686,7 +36711,8 @@ router.post(
       try {
         await notifyChurchChildCheckInParent({ churchId, checkIn: normalized, service });
       } catch (notifyErr) {
-        console.error("[admin/church-life/children-check-ins] parent notify failed", notifyErr?.message || notifyErr);
+        if (err?.code === "P0001") return res.status(409).json({ error: err.message, code: "CHILD_SAFETY_REVIEW_REQUIRED" });
+      console.error("[admin/church-life/children-check-ins] parent notify failed", notifyErr?.message || notifyErr);
       }
 
       return res.status(201).json({
@@ -36706,6 +36732,7 @@ router.post(
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Children's Church check-ins are not available yet. Run migrations and retry." });
       }
+      if (err?.code === "P0001") return res.status(409).json({ error: err.message, code: "CHILD_SAFETY_REVIEW_REQUIRED" });
       console.error("[admin/church-life/children-check-ins] create error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
@@ -36794,6 +36821,7 @@ router.get(
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Children's Church check-ins are not available yet. Run migrations and retry." });
       }
+      if (err?.code === "P0001") return res.status(409).json({ error: err.message, code: "CHILD_SAFETY_REVIEW_REQUIRED" });
       console.error("[admin/church-life/children-check-ins] list error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
@@ -37041,7 +37069,7 @@ router.post(
         });
       }
 
-      const updated = await db.oneOrNone(
+      const updated = await db.manyOrNone(
         `
         update church_children_checkins
         set
@@ -37069,7 +37097,7 @@ router.post(
           collector?.name || null,
         ]
       );
-      if (!updated) {
+      if (!updated.length) {
         await writeChurchChildSecurityAudit({
           churchId,
           actorMemberId: req.user?.id || null,
@@ -37103,11 +37131,13 @@ router.post(
       await notifyChurchChildPickupParent({ churchId, checkIn: normalizedSaved, collector, method: "KIOSK" });
       return res.json({
         ok: true,
+        releasedCheckInIds: updated.map((row) => row.id),
+        releasedCount: updated.length,
         child: {
           checkinId: saved?.id || null,
           childName: formatChurchPersonName(saved?.childName) || "Child",
           checkedInAt: saved?.checkedInAt || null,
-          pickedUpAt: saved?.checkedOutAt || updated?.pickedUpAt || null,
+          pickedUpAt: saved?.checkedOutAt || updated[0]?.pickedUpAt || null,
           parentName: formatChurchPersonName(saved?.parentName) || null,
           pickedUpParentName: formatChurchPersonName(saved?.pickedUpParentName) || null,
           pickedUpParentRelationshipType: saved?.pickedUpParentRelationshipType
@@ -37119,6 +37149,7 @@ router.post(
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "QR pickup is not available yet. Run migrations and retry." });
       }
+      if (err?.code === "P0001") return res.status(409).json({ error: err.message, code: "CHILD_SAFETY_REVIEW_REQUIRED" });
       console.error("[admin/church-life/children-check-ins] verify pickup error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
@@ -37159,8 +37190,9 @@ router.post(
           checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
           meta: { route: "admin/church-life/children-check-ins:pickup", reason: "CHILD_ALREADY_CHECKED_OUT" },
         });
-        return res.status(409).json({
-          error: "Child is already checked out.",
+        return res.json({
+          ok: true, idempotent: true,
+          message: "Child is already checked out.",
           code: "CHILD_ALREADY_CHECKED_OUT",
           checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
         });
@@ -37207,7 +37239,7 @@ router.post(
           checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }),
           meta: { route: "admin/church-life/children-check-ins:pickup", reason: "UPDATE_CONFLICT" },
         });
-        return res.status(409).json({ error: "Child is already checked out." });
+        return res.json({ ok: true, idempotent: true, message: "Child is already checked out.", checkIn: normalizeChurchChildCheckInRow(await findChurchChildCheckInRecord(churchId, checkInId), { includeParentContact: true }) });
       }
 
       const saved = await findChurchChildCheckInRecord(churchId, checkInId);
@@ -37237,6 +37269,7 @@ router.post(
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Children's Church check-ins are not available yet. Run migrations and retry." });
       }
+      if (err?.code === "P0001") return res.status(409).json({ error: err.message, code: "CHILD_SAFETY_REVIEW_REQUIRED" });
       console.error("[admin/church-life/children-check-ins] pickup error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
@@ -37263,6 +37296,7 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
         camp.name as "campusName",
         camp.code as "campusCode",
         cc.household_child_id as "householdChildId",
+      c.allergy_status as "allergyStatus", c.allergy_notes as "allergyNotes", c.medical_notes as "medicalNotes", cc.room_id as "roomId", (select name from church_resources where id=cc.room_id) as "roomName",
         cc.parent_member_pk as "parentMemberPk",
         cc.parent_member_id as "parentMemberId",
         cc.parent_name as "parentName",
@@ -37734,6 +37768,16 @@ router.post(
   }
 });
 
+router.use('/admin/church-life/groups/:groupId', requireAuth, async (req,res,next) => {
+  if(normalizeChurchStaffRole(req.user.role)!=='connect_group_leader' || req.params.groupId==='member-options') return next();
+  try {
+    if(!UUID_REGEX.test(req.params.groupId)) return res.status(400).json({error:'Invalid group reference.'});
+    const group=await db.oneOrNone('select id from church_groups where id=$1 and church_id=$2 and leader_member_pk=$3',[req.params.groupId,req.user.church_id,req.user.id]);
+    if(!group)return res.status(403).json({error:'You can only manage your own group.'});
+    return next();
+  }catch(err){return res.status(500).json({error:'Could not check group access.'});}
+});
+
 router.get(
   "/admin/church-life/groups",
   requireChurchLifeStaff,
@@ -37811,11 +37855,12 @@ router.get(
             and cgmt.group_id = g.id
         ) meeting_stats on true
         where g.church_id=$1
+          and ($4::uuid is null or g.leader_member_pk=$4)
           and ($2::boolean = true or g.active = true)
         order by g.active desc, g.name asc
         limit $3
         `,
-        [churchId, includeInactive, limit]
+        [churchId, includeInactive, limit, normalizeChurchStaffRole(req.user.role)==="connect_group_leader" ? req.user.id : null]
       );
 
       return res.json({
@@ -45195,10 +45240,12 @@ router.patch(
       if (!churchId) return;
       const runId = String(req.params?.runId || "").trim();
       if (!UUID_REGEX.test(runId)) return res.status(400).json({ error: "Valid runId is required." });
-      const before = await db.oneOrNone(`select * from church_payroll_runs where id=$1 and church_id=$2`, [runId, churchId]);
-      if (!before) return res.status(404).json({ error: "Payroll run was not found." });
-      if (before.status !== "DRAFT") return res.status(400).json({ error: "Only draft payroll runs can be approved." });
-      await db.none(
+      const run = await db.tx(async (t) => {
+        const before = await t.oneOrNone(`select * from church_payroll_runs where id=$1 and church_id=$2 for update`, [runId, churchId]);
+        if (!before) throw Object.assign(new Error("Payroll run was not found."), { status: 404 });
+        if (before.status !== "DRAFT") throw Object.assign(new Error("Only draft payroll runs can be approved."), { status: 409 });
+        if (String(before.created_by || '') === String(req.user.id)) throw Object.assign(new Error("A different administrator must approve this payroll run."), { status: 403 });
+        await t.none(
         `
         update church_payroll_runs
         set status='APPROVED', approved_by=$3, approved_at=now(), updated_by=$3, updated_at=now()
@@ -45206,13 +45253,16 @@ router.patch(
         `,
         [runId, churchId, req.user.id]
       );
-      const run = await loadPayrollRunWithItems(runId, churchId);
-      await db.none(
+        const updated = await loadPayrollRunWithItems(runId, churchId, t);
+        await t.none(
         `insert into church_payroll_audit_logs (church_id, run_id, action, actor_id, before_data, after_data) values ($1,$2,'RUN_APPROVE',$3,$4::jsonb,$5::jsonb)`,
-        [churchId, runId, req.user.id, JSON.stringify(before), JSON.stringify(run)]
-      ).catch(() => null);
+          [churchId, runId, req.user.id, JSON.stringify(before), JSON.stringify(updated)]
+        );
+        return updated;
+      });
       return res.json({ ok: true, run });
     } catch (err) {
+      if (err?.status) return res.status(err.status).json({ error: err.message });
       console.error("[admin/payroll/runs] approve error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
@@ -45243,7 +45293,7 @@ router.patch(
               status, approved_at, approved_by, created_by, updated_by
             ) values (
               $1,$2,'Payroll','Payroll',$3,$4,'PAYROLL',$5,$6,
-              'APPROVED',now(),$7,$7,$7
+              'APPROVED',$8,$9,$10,$7
             )
             returning id
             `,
@@ -45255,6 +45305,9 @@ router.patch(
               before.pay_date,
               `Payroll period ${before.period_start} to ${before.period_end}. Gross ${formatMoneyZar(before.gross_total)}. PAYE ${formatMoneyZar(before.paye_total)}. Employee UIF ${formatMoneyZar(before.employee_uif_total)}. Employer UIF ${formatMoneyZar(before.employer_uif_total)}. SDL ${formatMoneyZar(before.sdl_total)}. Net paid ${formatMoneyZar(before.net_total)}.`,
               req.user.id,
+              before.approved_at,
+              before.approved_by,
+              before.created_by,
             ]
           );
           expenseId = expense.id;
@@ -45271,7 +45324,7 @@ router.patch(
         await t.none(
           `insert into church_payroll_audit_logs (church_id, run_id, action, actor_id, before_data, after_data) values ($1,$2,'RUN_MARK_PAID',$3,$4::jsonb,$5::jsonb)`,
           [churchId, runId, req.user.id, JSON.stringify(before), JSON.stringify(run)]
-        ).catch(() => null);
+        );
         return { status: 200, run };
       });
       if (result.error) return res.status(result.status || 400).json({ error: result.error });
@@ -46636,7 +46689,7 @@ router.get(
       const rows = await db.manyOrNone(
         `
         select
-          e.id,
+          e.id, e.version, e.prepared_by as "preparedBy",
           e.amount,
           e.category,
           e.payee,
@@ -46646,7 +46699,7 @@ router.get(
           coalesce(e.vat_amount,0)::numeric(12,2) as "vatAmount",
           e.vat_rate as "vatRate",
           coalesce(e.status,'ACTIVE') as status,
-          e.expense_date as "expenseDate",
+          e.expense_date::text as "expenseDate",
           e.notes,
           e.created_by as "createdBy",
           e.updated_by as "updatedBy",
@@ -46762,7 +46815,8 @@ router.post(
         return res.status(400).json({ error: "Add a category, payee, or description for this expense." });
       }
 
-      const row = await db.one(
+      const row = await db.tx(async (t) => {
+        const created = await t.one(
         `
         insert into church_expenses (
           church_id, amount, vat_amount, vat_rate, category, payee, description, reference, source, expense_date, notes, status, created_by, updated_by
@@ -46770,9 +46824,9 @@ router.post(
           $1,$2,$3,$4,nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,''),$9,$10,nullif($11,''),'PENDING',$12,$12
         )
         returning
-          id, amount, coalesce(vat_amount,0)::numeric(12,2) as "vatAmount", vat_rate as "vatRate", category, payee, description, reference, source,
+          id, version, prepared_by as "preparedBy", amount, coalesce(vat_amount,0)::numeric(12,2) as "vatAmount", vat_rate as "vatRate", category, payee, description, reference, source,
           coalesce(status,'ACTIVE') as status,
-          expense_date as "expenseDate", notes, created_by as "createdBy", updated_by as "updatedBy",
+          expense_date::text as "expenseDate", notes, created_by as "createdBy", updated_by as "updatedBy",
           approved_at as "approvedAt", approved_by as "approvedBy",
           rejected_at as "rejectedAt", rejected_by as "rejectedBy", rejection_reason as "rejectionReason",
           created_at as "createdAt", updated_at as "updatedAt"
@@ -46780,7 +46834,7 @@ router.post(
         [churchId, amount, vatAmount || 0, vatRate, category, payee, description, reference, source || "MANUAL", expenseDate, notes, req.user.id]
       );
 
-      await db.none(
+      await t.none(
         `
         insert into church_expense_audit_logs (
           church_id, expense_id, action, actor_id, after_data
@@ -46788,8 +46842,10 @@ router.post(
           $1,$2,'CREATE',$3,$4::jsonb
         )
         `,
-        [churchId, row.id, req.user.id, JSON.stringify(row)]
-      ).catch(() => null);
+        [churchId, created.id, req.user.id, JSON.stringify(created)]
+        );
+        return created;
+      });
 
       return res.status(201).json({
         ok: true,
@@ -46837,7 +46893,7 @@ router.post(
       const row = await db.tx(async (t) => {
         const expense = await t.oneOrNone(
           `
-          select id, amount, category, payee, description, reference, source, expense_date as "expenseDate"
+          select id, amount, category, payee, description, reference, source, expense_date::text as "expenseDate"
           from church_expenses
           where id = $1
             and church_id = $2
@@ -47042,6 +47098,9 @@ router.patch(
           [expenseId, churchId]
         );
         if (!before) return null;
+        if (!Number.isInteger(req.body?.version) || req.body.version !== before.version) {
+          throw Object.assign(new Error("This expense changed or needs to be reloaded. Refresh and review it before trying again."), { status: 409 });
+        }
 
         const updated = await t.one(
           `
@@ -47068,9 +47127,9 @@ router.patch(
           where id = $1
             and church_id = $2
           returning
-            id, amount, coalesce(vat_amount,0)::numeric(12,2) as "vatAmount", vat_rate as "vatRate", category, payee, description, reference, source,
+            id, version, prepared_by as "preparedBy", amount, coalesce(vat_amount,0)::numeric(12,2) as "vatAmount", vat_rate as "vatRate", category, payee, description, reference, source,
             coalesce(status,'ACTIVE') as status,
-            expense_date as "expenseDate",
+            expense_date::text as "expenseDate",
             notes,
             created_by as "createdBy",
             updated_by as "updatedBy",
@@ -47097,7 +47156,7 @@ router.patch(
           )
           `,
           [churchId, expenseId, req.user.id, JSON.stringify(before), JSON.stringify(updated)]
-        ).catch(() => null);
+        );
 
         return updated;
       });
@@ -47116,6 +47175,7 @@ router.patch(
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Expense controls are not available yet. Run migrations and retry.", code: "CHURCH_EXPENSES_NOT_READY" });
       }
+      if (err?.status) return res.status(err.status).json({ error: err.message });
       console.error("[admin/expenses] update error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
@@ -47150,6 +47210,10 @@ router.post(
           [expenseId, churchId]
         );
         if (!before) return null;
+        if (!Number.isInteger(req.body?.version) || req.body.version !== before.version) {
+          throw Object.assign(new Error("This expense changed or needs to be reloaded. Refresh and review it before trying again."), { status: 409 });
+        }
+        if ([before.created_by, before.prepared_by].some((id) => String(id || '') === String(req.user.id))) throw Object.assign(new Error("A different authorised person from the creator and latest preparer must approve this expense."), { status: 403 });
         const beforeStatus = String(before.status || "ACTIVE").trim().toUpperCase();
         if (!["PENDING", "REJECTED"].includes(beforeStatus)) {
           throw Object.assign(
@@ -47173,9 +47237,9 @@ router.post(
           where id = $1
             and church_id = $2
           returning
-            id, amount, category, payee, description, reference, source,
+            id, version, prepared_by as "preparedBy", amount, category, payee, description, reference, source,
             coalesce(status,'ACTIVE') as status,
-            expense_date as "expenseDate",
+            expense_date::text as "expenseDate",
             notes,
             created_by as "createdBy",
             updated_by as "updatedBy",
@@ -47202,7 +47266,7 @@ router.post(
           )
           `,
           [churchId, expenseId, req.user.id, JSON.stringify(before), JSON.stringify(updated), reason]
-        ).catch(() => null);
+        );
 
         return updated;
       });
@@ -47249,6 +47313,9 @@ router.post(
           [expenseId, churchId]
         );
         if (!before) return null;
+        if (!Number.isInteger(req.body?.version) || req.body.version !== before.version) {
+          throw Object.assign(new Error("This expense changed or needs to be reloaded. Refresh and review it before trying again."), { status: 409 });
+        }
         const beforeStatus = String(before.status || "ACTIVE").trim().toUpperCase();
         if (!["PENDING", "APPROVED", "ACTIVE"].includes(beforeStatus)) {
           throw Object.assign(
@@ -47272,9 +47339,9 @@ router.post(
           where id = $1
             and church_id = $2
           returning
-            id, amount, category, payee, description, reference, source,
+            id, version, prepared_by as "preparedBy", amount, category, payee, description, reference, source,
             coalesce(status,'ACTIVE') as status,
-            expense_date as "expenseDate",
+            expense_date::text as "expenseDate",
             notes,
             created_by as "createdBy",
             updated_by as "updatedBy",
@@ -47301,7 +47368,7 @@ router.post(
           )
           `,
           [churchId, expenseId, req.user.id, JSON.stringify(before), JSON.stringify(updated), reason]
-        ).catch(() => null);
+        );
 
         return updated;
       });
@@ -47347,6 +47414,9 @@ router.post(
           [expenseId, churchId]
         );
         if (!before) return null;
+        if (!Number.isInteger(req.body?.version) || req.body.version !== before.version) {
+          throw Object.assign(new Error("This expense changed or needs to be reloaded. Refresh and review it before trying again."), { status: 409 });
+        }
 
         const updated = await t.one(
           `
@@ -47361,9 +47431,9 @@ router.post(
           where id = $1
             and church_id = $2
           returning
-            id, amount, category, payee, description, reference, source,
+            id, version, prepared_by as "preparedBy", amount, category, payee, description, reference, source,
             coalesce(status,'ACTIVE') as status,
-            expense_date as "expenseDate",
+            expense_date::text as "expenseDate",
             notes,
             created_by as "createdBy",
             updated_by as "updatedBy",
@@ -47390,7 +47460,7 @@ router.post(
           )
           `,
           [churchId, expenseId, req.user.id, JSON.stringify(before), JSON.stringify(updated), reason]
-        ).catch(() => null);
+        );
 
         return updated;
       });
@@ -47401,6 +47471,7 @@ router.post(
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "Expense controls are not available yet. Run migrations and retry.", code: "CHURCH_EXPENSES_NOT_READY" });
       }
+      if (err?.status) return res.status(err.status).json({ error: err.message });
       console.error("[admin/expenses] void error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
@@ -51837,7 +51908,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
       const givingMatchSql = `
         (
           pi.on_behalf_of_member_id = $2::uuid
-          or ($3::text <> '' and coalesce(pi.member_id, '') = $3::text)
+          or ($3::text <> '' and coalesce(pi.member_id::text, '') = $3::text)
           or ($4::text <> '' and regexp_replace(coalesce(pi.member_phone, pi.payer_phone, ''), '[^0-9]+', '', 'g') = $4::text)
           or ($5::text <> '' and lower(coalesce(pi.payer_email, '')) = $5::text)
         )
@@ -54204,6 +54275,7 @@ router.get(
           s.title,
           s.notes,
           s.status,
+          s.version,
           s.created_at as "createdAt",
           s.updated_at as "updatedAt",
           coalesce(assignment_agg.total, 0)::int as "assignmentCount",
@@ -54348,6 +54420,10 @@ router.patch(
 
       const current = await loadMinistryScheduleWithStats(churchId, scheduleId);
       if (!current) return res.status(404).json({ error: "Schedule not found." });
+      const expectedVersion = req.body?.version === undefined ? Number(current.version) : Number(req.body.version);
+      if (!Number.isInteger(expectedVersion) || expectedVersion !== Number(current.version)) {
+        return res.status(409).json({error:"This schedule changed. Reload it before saving."});
+      }
 
       let ministryId = current.ministryId;
       if (typeof req.body?.ministryId !== "undefined") {
@@ -54394,7 +54470,7 @@ router.patch(
         }
       }
 
-      await db.none(
+      const savedVersion = await db.oneOrNone(
         `
         update ministry_schedules
         set
@@ -54407,10 +54483,12 @@ router.patch(
           status = $9,
           updated_by = $10,
           updated_at = now()
-        where church_id = $1 and id = $2
+        where church_id = $1 and id = $2 and version = $11
+        returning version
         `,
-        [churchId, scheduleId, campusId, ministryId, serviceId, scheduleDate, title, notes, status, req.user?.id || null]
+        [churchId, scheduleId, campusId, ministryId, serviceId, scheduleDate, title, notes, status, req.user?.id || null, expectedVersion]
       );
+      if (!savedVersion) return res.status(409).json({error:"This schedule changed. Reload it before saving."});
 
       const schedule = await loadMinistryScheduleWithStats(churchId, scheduleId);
       await writeChurchLifeAuditLog({
@@ -55329,5 +55407,17 @@ export {
   section18aIt3dValidationDetails,
   serializeSection18aIt3dRecord,
 };
+
+router.use(createEventHouseholdsRouter({db,requireAuth,requireAdmin,growth:requireChurchGrowthActive,findEvent:findChurchEventById,countActive:countChurchEventAllActiveRegistrations,assignSeat:assignChurchEventSeatTx,buildTicket:buildChurchEventMemberTicket}));
+
+router.use(createGroupWorkspaceRouter({ db, requireAuth, growth: requireChurchGrowthActive }));
+
+router.use(createMigrationRouter({ db, requireAdmin, validatePlanItems, normalizePhone: normalizeImportPhone }));
+
+router.use(createChildSafetyRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
+
+router.use(createReadinessRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
+
+router.use(createSupportContinuityRouter({db,requireAdmin}));
 
 export default router;

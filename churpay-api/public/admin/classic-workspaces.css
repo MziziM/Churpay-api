@@ -1,0 +1,12 @@
+.classic-workspace-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:14px 0;border-bottom:1px solid var(--border,#d8e1dc)}
+.classic-workspace-nav[hidden]{display:none}
+.classic-workspace-nav [aria-current=page]{background:#e1f2ed;border-color:#087f73;color:#07584f}
+#appView #mainContent :is(#panel-operations,#panel-members,#panel-finance,#panel-settings).classic-workspace-open>:not(.classic-workspace-nav):not(.classic-workspace-host){display:none!important}
+.classic-workspace-host{background:var(--card,#fff);border:1px solid var(--border,#d8e1dc);border-radius:12px;padding:24px;min-width:0;scroll-margin-top:24px}
+.classic-workspace-host>header{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-bottom:20px}
+.classic-workspace-host h2{margin:0;font-size:24px}.classic-workspace-host h4{margin:20px 0 12px}
+.classic-workspace-content{min-width:0}.classic-workspace-content .planning-field{margin:0}
+.classic-workspace-content .btn{white-space:normal;min-height:42px}.classic-workspace-content a{overflow-wrap:anywhere}
+.classic-workspace-nav button:focus-visible,.classic-workspace-host button:focus-visible,.classic-workspace-host h2:focus-visible{outline:3px solid #8fd1c5;outline-offset:3px}
+@media(max-width:650px){.classic-workspace-host{padding:16px}.classic-workspace-nav{gap:7px}.classic-workspace-nav .btn{flex:1 1 155px;text-align:left}.classic-workspace-host>header{align-items:start;flex-direction:column}}
+@media print{.classic-workspace-nav,.classic-workspace-host>header button{display:none!important}.classic-workspace-host{border:0;padding:0}}

@@ -11,3 +11,6 @@ credentials/
 *.keystore
 churpay-web/dist/
 dist/
+
+# Disposable local readiness fixture state
+.readiness/

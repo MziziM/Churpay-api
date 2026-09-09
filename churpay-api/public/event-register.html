@@ -287,6 +287,7 @@
           <p id="venue" class="meta"></p>
           <span id="ticketBadge" class="pill hidden"></span>
         </div>
+        <p id="householdNotice" class="hidden">This event uses household registration. <a href="/member/">Sign in to choose attendees</a>, then open Events.</p>
         <form id="form">
           <label>
             Full name
@@ -421,6 +422,11 @@
           posterWrap.classList.add("hidden");
         }
 
+        if (data.event.householdRegistrationEnabled) {
+          form.classList.add("hidden");
+          document.getElementById("householdNotice").classList.remove("hidden");
+          return;
+        }
         const isTicketed = data.event.isTicketed === true && Number(data.event.price || 0) > 0;
         if (isTicketed) {
           const price = Number(data.event.price || 0).toFixed(2);

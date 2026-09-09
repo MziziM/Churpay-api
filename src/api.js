@@ -450,7 +450,7 @@ export async function disableBiometricUnlockForSharedDevice() {
   return false;
 }
 
-async function request(path, { method = "GET", body, auth = true, timeoutMs = DEFAULT_TIMEOUT, headers: extraHeaders = {} } = {}) {
+async function request(path, { method = "GET", body, auth = true, timeoutMs = DEFAULT_TIMEOUT, headers: extraHeaders = {}, expectedToken } = {}) {
   const methodUpper = String(method || "GET")
     .trim()
     .toUpperCase();
@@ -460,6 +460,7 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = DE
     throw new Error(`Too many requests. Retry in ${waitSeconds}s.`);
   }
 
+  if (expectedToken && expectedToken !== cachedToken) throw new Error("Account changed. Saved work remains with the original account.");
   const headers = { "Content-Type": "application/json", ...extraHeaders };
   if (auth) {
     if (!cachedToken) {
@@ -536,7 +537,7 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = DE
         rateLimitBlockedUntil = Date.now() + waitSeconds * 1000;
         err.message = `Too many requests. Retry in ${waitSeconds}s.`;
       }
-      if (auth && res.status === 401) {
+      if (auth && res.status === 401 && headers.Authorization === `Bearer ${cachedToken}`) {
         const withinLoginGrace = recentLoginAt > 0 && Date.now() - recentLoginAt < POST_LOGIN_GRACE_MS;
         if (!authFailureSuspended && !withinLoginGrace) {
           if (__DEV__) console.warn("[auth] failure handler fired", res.status, path);
@@ -930,6 +931,7 @@ export function listChurchLifeServices({ limit = 40, from } = {}) {
 }
 
 export function createChurchLifeCheckIn({
+  clientActionId, sessionToken,
   serviceId,
   method = "TAP",
   location,
@@ -954,14 +956,14 @@ export function createChurchLifeCheckIn({
   if (visitorCameWith) body.visitorCameWith = visitorCameWith;
   if (visitorHeardAbout) body.visitorHeardAbout = visitorHeardAbout;
   if (visitorNotes) body.visitorNotes = visitorNotes;
-  return request("/church-life/check-ins", { method: "POST", body });
+  return request("/church-life/check-ins", { method: "POST", body: { ...body, clientActionId }, expectedToken: sessionToken });
 }
 
-export function createChurchLifeApology({ serviceId, reason, message } = {}) {
+export function createChurchLifeApology({ serviceId, reason, message, clientActionId, sessionToken } = {}) {
   const body = { serviceId };
   if (reason) body.reason = reason;
   if (message) body.message = message;
-  return request("/church-life/apologies", { method: "POST", body });
+  return request("/church-life/apologies", { method: "POST", body: { ...body, clientActionId }, expectedToken: sessionToken });
 }
 
 export function listChurchLifeEvents({ limit = 50, includePastDays = 0 } = {}) {
@@ -1104,12 +1106,14 @@ export function cancelChurchLifeEventRegistration(eventId) {
   return request(`/church-life/events/${encodeURIComponent(id)}/cancel`, { method: "POST" });
 }
 
-export function createChurchLifePrayerRequest({ category, visibility, subject, message } = {}) {
-  const body = { message };
+export async function createChurchLifePrayerRequest({ category, visibility, subject, message, clientActionId, sessionToken } = {}) {
+  const actionId = clientActionId || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const body = { message, clientActionId: actionId };
   if (category) body.category = category;
   if (visibility) body.visibility = visibility;
   if (subject) body.subject = subject;
-  return request("/church-life/prayer-requests", { method: "POST", body });
+  try { return await request("/church-life/prayer-requests", { method: "POST", body, expectedToken: sessionToken }); }
+  catch (err) { err.clientActionId = actionId; throw err; }
 }
 
 export function listChurchLifePrayerRequests({ limit = 40 } = {}) {
@@ -1996,4 +2000,44 @@ export async function exportAdminTransactionsCsv({ limit = 5000, fundId, channel
   }
 
   return text;
+}
+
+export function revokeSessions() { return request("/auth/sessions/revoke", { method: "POST" }); }
+
+export function getServingSchedule(){return request('/church-life/serving');}
+export function getServingAvailability(){return request('/church-life/availability');}
+export function saveServingAvailability(body){return request('/church-life/availability',{method:'POST',body});}
+export function deleteServingAvailability(id){return request(`/church-life/availability/${encodeURIComponent(id)}`,{method:'DELETE'});}
+export function respondToServingAssignment(id,body){return request(`/church-life/serving/${encodeURIComponent(id)}/respond`,{method:'POST',body});}
+export function requestServingReplacement(id,body){return request(`/church-life/serving/${encodeURIComponent(id)}/replacement`,{method:'POST',body});}
+
+export function getChildSafety(id){return request(`/church-life/household-children/${encodeURIComponent(id)}/safety`);}
+export function saveChildSafety(id,body){return request(`/church-life/household-children/${encodeURIComponent(id)}/safety`,{method:'PUT',body});}
+
+export function listGroupWorkspaces(){return request('/church-life/group-workspace');}
+export function getGroupWorkspace(id,offset=0){return request(`/church-life/group-workspace/${encodeURIComponent(id)}?offset=${offset}`);}
+export function joinGroupWorkspace(id,body){return request(`/church-life/group-workspace/${encodeURIComponent(id)}/join`,{method:'POST',body});}
+export function leaveGroupWorkspace(id){return request(`/church-life/group-workspace/${encodeURIComponent(id)}/leave`,{method:'POST'});}
+export function postGroupMessage(id,body){return request(`/church-life/group-workspace/${encodeURIComponent(id)}/posts`,{method:'POST',body});}
+export function removeGroupMessage(id,postId){return request(`/church-life/group-workspace/${encodeURIComponent(id)}/posts/${encodeURIComponent(postId)}`,{method:'DELETE'});}
+export function reviewGroupJoin(id,requestId,approve){return request(`/church-life/group-workspace/${encodeURIComponent(id)}/requests/${encodeURIComponent(requestId)}`,{method:'POST',body:{approve}});}
+export function setGroupDiscovery(id,body){return request(`/church-life/group-workspace/${encodeURIComponent(id)}`,{method:'PATCH',body});}
+
+export function cancelServingReplacement(id) { return request(`/church-life/serving/${encodeURIComponent(id)}/replacement`, {method:'DELETE'}); }
+
+export function getEventHousehold(eventId) {
+  return request(`/church-life/events/${encodeURIComponent(eventId)}/household`);
+}
+export function createEventHousehold(eventId, body) {
+  return request(`/church-life/events/${encodeURIComponent(eventId)}/household`, {method:"POST",body});
+}
+export function updateEventHousehold(eventId, bookingId, action, body) {
+  if (!['cancel','review'].includes(action)) throw new Error('Unsupported household action.');
+  return request(`/church-life/events/${encodeURIComponent(eventId)}/household/${encodeURIComponent(bookingId)}/${action}`, {method:"POST",body});
+}
+export function listEventHouseholdBookings(offset=0) {
+  return request(`/church-life/event-household-bookings?offset=${offset}`);
+}
+export function listMemberEventRefunds(offset=0) {
+  return request(`/church-life/event-refund-requests?offset=${offset}`);
 }

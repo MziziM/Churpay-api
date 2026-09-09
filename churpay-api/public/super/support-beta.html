@@ -690,6 +690,13 @@
     if(action==='new'){ await showTicketForm(null); return; }
     if(!id){ toast('Missing ticket'); return; }
     if(action==='edit'){ await showTicketForm(ticket); return; }
+    if(action==='church-reply'){
+      var conversation=await apiRequest('/api/super/tickets/'+encodeURIComponent(id)+'/church-updates');
+      var fields=arrayOf(conversation.updates).map(function(update){return {type:'section',label:update.author+' · '+new Date(update.created_at).toLocaleString(),help:update.body};});
+      fields.push({key:'body',label:'Reply visible to the church',type:'textarea',required:true,wide:true});
+      var reply=await formModal({title:'Church conversation',detail:'Only this conversation is visible in the church portal. Internal ticket notes remain private.',submitText:'Post reply to church',fields:fields});
+      if(reply){await apiRequest('/api/super/tickets/'+encodeURIComponent(id)+'/church-updates',{method:'POST',body:{body:reply.body}});toast('Reply posted to church');await reloadSupportData();}return;
+    }
     if(action==='assign-me'){
       var email=profileEmail();
       if(!email){ toast('Could not find your email'); return; }
@@ -1009,6 +1016,7 @@
         [['Edit','edit','ghost'],['Assign me','assign-me','ghost'],['Pending','pending','ghost'],['Resolve','resolve','primary']].forEach(function(a){
           var b=make('button','btn '+a[2],a[0]); b.type='button'; b.setAttribute('data-ticket-action',a[1]); b.setAttribute('data-ticket-id',t.id); wrap.appendChild(b);
         });
+        if(t.raw&&t.raw.source==='church_portal'){var reply=make('button','btn ghost','Church conversation');reply.type='button';reply.setAttribute('data-ticket-action','church-reply');reply.setAttribute('data-ticket-id',t.id);wrap.appendChild(reply);}
         actionTd.appendChild(wrap);
       } else {
         actionTd.appendChild(make('span','sub','Review source'));

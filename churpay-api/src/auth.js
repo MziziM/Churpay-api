@@ -260,7 +260,14 @@ export function verifyGivingHandoffToken(token) {
   }
 }
 
-export function signUserToken(member) {
+export async function signUserToken(member, { expectedSessionVersion } = {}) {
+  // Always issue current authority, even when a caller used a partial profile query.
+  const current = await loadActiveTokenMember(member?.id);
+  if (!current || current.deleted_at) throw new Error("Account unavailable");
+  if (expectedSessionVersion !== undefined && Number(current.session_version || 0) !== Number(expectedSessionVersion)) {
+    throw Object.assign(new Error("Your session has ended. Please sign in again."), { code: "SESSION_REVOKED", status: 401 });
+  }
+  member = { ...member, ...current };
   const accountType = normalizeAccountType(member?.account_type || member?.accountType);
   const deviceMode = normalizeDeviceMode(member?.device_mode || member?.deviceMode);
   const organizationId = member?.organization_id || member?.organizationId || member?.church_id || member?.churchId || null;
@@ -271,6 +278,7 @@ export function signUserToken(member) {
   });
   const payload = {
     id: member.id,
+    sessionVersion: Number(member.session_version || 0),
     role: member.role || "member",
     church_id: member.church_id || member?.churchId || organizationId || null,
     churchId: member.churchId || member?.church_id || organizationId || null,
@@ -348,12 +356,15 @@ function extractAuthToken(authHeader) {
 async function loadActiveTokenMember(memberId) {
   const id = String(memberId || "").trim();
   if (!id) return null;
-  try {
-    return await db.oneOrNone("select id, deleted_at from members where id=$1 limit 1", [id]);
-  } catch (err) {
-    if (err?.code !== "42703") throw err;
-    return await db.oneOrNone("select id from members where id=$1 limit 1", [id]);
-  }
+  return db.oneOrNone("select * from members where id=$1 limit 1", [id]);
+}
+
+export async function loadValidSessionMember(payload) {
+  const member = await loadActiveTokenMember(payload?.id);
+  if (!member || member.deleted_at) return null;
+  // Existing tokens without a version work only until the first security change.
+  if (Number(payload?.sessionVersion || 0) !== Number(member.session_version || 0)) return null;
+  return member;
 }
 
 export async function requireAuth(req, res, next) {
@@ -362,17 +373,20 @@ export async function requireAuth(req, res, next) {
     if (!token) return res.status(401).json({ error: "Missing token" });
     const payload = jwt.verify(token, JWT_SECRET);
     if (!payload || !payload.id) return res.status(401).json({ error: "Unauthorized" });
-    const activeMember = await loadActiveTokenMember(payload.id);
-    if (!activeMember || activeMember.deleted_at) {
-      return res.status(401).json({ error: "Unauthorized" });
-    }
-    const resolvedOrganizationId =
-      payload?.organization_id || payload?.organizationId || payload?.church_id || payload?.churchId || null;
-    if (!payload.church_id && resolvedOrganizationId) payload.church_id = resolvedOrganizationId;
-    if (!payload.churchId && (payload.church_id || resolvedOrganizationId)) payload.churchId = payload.church_id || resolvedOrganizationId;
-    if (!payload.organization_id && resolvedOrganizationId) payload.organization_id = resolvedOrganizationId;
-    if (!payload.organizationId && resolvedOrganizationId) payload.organizationId = resolvedOrganizationId;
-    req.user = payload;
+    const activeMember = await loadValidSessionMember(payload);
+    if (!activeMember) return res.status(401).json({ error: "Your session has ended. Please sign in again.", code: "SESSION_REVOKED" });
+    const organizationId = activeMember.organization_id || activeMember.church_id || null;
+    req.user = {
+      ...payload,
+      role: activeMember.role || "member",
+      church_id: activeMember.church_id || organizationId,
+      churchId: activeMember.church_id || organizationId,
+      organization_id: organizationId,
+      organizationId,
+      accountType: normalizeAccountType(activeMember.account_type),
+      deviceMode: normalizeDeviceMode(activeMember.device_mode),
+      capabilities: buildAccountCapabilities(activeMember),
+    };
     return next();
   } catch (e) {
     return res.status(401).json({ error: "Unauthorized" });

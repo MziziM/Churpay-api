@@ -1,0 +1,10 @@
+// Rehearse backup restoration into a newly created local database. No drop command.
+import{spawnSync}from'node:child_process';import fs from'node:fs/promises';import os from'node:os';import path from'node:path';import{Client}from'pg';
+const source=new URL(process.env.DATABASE_URL||'http://invalid');if(process.env.ALLOW_LOCAL_READINESS!=='1'||!['127.0.0.1','localhost'].includes(source.hostname)||!source.pathname.endsWith('_test'))throw new Error('Only an explicitly selected disposable localhost *_test database may be restored.');
+const targetName='readiness_restore_'+Date.now()+'_test',target=new URL(source);target.pathname='/'+targetName;const admin=new URL(source);admin.pathname='/postgres';
+const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'churpay-restore-')),dump=path.join(scratch,'database.dump');
+function command(name,args){const result=spawnSync(name,args,{env:{PATH:process.env.PATH},encoding:'utf8'});if(result.status!==0)throw new Error(`${name} failed: ${result.stderr}`);}
+const began=Date.now();command('pg_dump',['--format=custom','--no-owner','--no-acl','--file',dump,source.href]);
+const c=new Client({connectionString:admin.href});await c.connect();await c.query('create database "'+targetName+'"');await c.end();command('pg_restore',['--no-owner','--no-acl','--dbname',target.href,dump]);
+async function counts(url){const client=new Client({connectionString:url.href});await client.connect();const result={};for(const table of ['churches','members','church_household_children','church_children_checkins','church_service_plans','church_workflow_audit','payment_intents','transactions']){result[table]=Number((await client.query('select count(*) as n from '+table)).rows[0].n);}await client.end();return result;}
+const original=await counts(source),restored=await counts(target),matched=JSON.stringify(original)===JSON.stringify(restored);console.log(JSON.stringify({matched,counts:restored,elapsedMs:Date.now()-began,restoredDatabase:targetName,backupFile:dump,limitation:'Row counts confirm this synthetic restore only; deployed recovery requires ledger balances, files and key access checks.'},null,2));if(!matched)process.exitCode=1;

@@ -22,8 +22,8 @@ test("Beta blocks direct navigation and actions outside portal access", () => {
 });
 
 test("Beta notifications use the server feed and keep the header badge as a red dot", () => {
-  assert.match(betaHtml, /safeOptionalRequest\('\/api\/notifications\/unread-count'/);
-  assert.match(betaHtml, /safeOptionalRequest\('\/api\/notifications' \+ buildQuery\(\{ limit:20, offset:0 \}\)/);
+  assert.match(betaHtml, /(?:safeOptionalRequest|workspaceRequest)\('\/api\/notifications\/unread-count'/);
+  assert.match(betaHtml, /(?:safeOptionalRequest|workspaceRequest)\('\/api\/notifications' \+ buildQuery\(\{ limit:20, offset:0 \}\)/);
   assert.match(betaHtml, /apiRequest\('\/api\/notifications\/' \+ encodeURIComponent\(id\) \+ '\/read'/);
   assert.match(betaHtml, /apiRequest\('\/api\/notifications\/read-all'/);
   assert.match(betaHtml, /dot\.textContent = ''/);
@@ -47,7 +47,7 @@ test("Beta exposes the Classic finance lifecycle controls", () => {
 });
 
 test("Beta exposes deep church-life, forms, and project lifecycle controls", () => {
-  assert.match(betaHtml, /safeOptionalRequest\('\/api\/admin\/church-life\/children-household'/);
+  assert.match(betaHtml, /(?:safeOptionalRequest|workspaceRequest)\('\/api\/admin\/church-life\/children-household'/);
   assert.match(betaHtml, /action:'child-profile-edit'/);
   assert.match(betaHtml, /children-household\/walk-ins\/' \+ encodeURIComponent/);
   assert.match(betaHtml, /action:'group-delete'/);
@@ -72,17 +72,17 @@ test("Beta exposes secondary Classic finance maintenance and reporting controls"
 });
 
 test("Beta exposes the remaining Classic operations and setup workflows", () => {
-  assert.match(betaHtml, /safeOptionalRequest\('\/api\/admin\/operations\/overview'/);
-  assert.match(betaHtml, /safeOptionalRequest\('\/api\/admin\/church-life\/check-ins\/live'/);
-  assert.match(betaHtml, /safeOptionalRequest\('\/api\/admin\/cash-deposits\/count-candidates'/);
+  assert.match(betaHtml, /(?:safeOptionalRequest|workspaceRequest)\('\/api\/admin\/operations\/overview'/);
+  assert.match(betaHtml, /(?:safeOptionalRequest|workspaceRequest)\('\/api\/admin\/church-life\/check-ins\/live'/);
+  assert.match(betaHtml, /(?:safeOptionalRequest|workspaceRequest)\('\/api\/admin\/cash-deposits\/count-candidates'/);
   assert.match(betaHtml, /cashCountIds:cashCountIds/);
   assert.match(betaHtml, /action:'counter-pin-set'/);
   assert.match(betaHtml, /\/api\/admin\/members\/' \+ encodeURIComponent\(id\) \+ '\/counter-pin'/);
-  assert.match(betaHtml, /safeOptionalRequest\('\/api\/admin\/payroll\/member-options'/);
+  assert.match(betaHtml, /(?:safeOptionalRequest|workspaceRequest)\('\/api\/admin\/payroll\/member-options'/);
   assert.match(betaHtml, /action:'payroll-member-add'/);
-  assert.match(betaHtml, /safeOptionalRequest\('\/api\/admin\/church-life\/children-message-delivery'/);
-  assert.match(betaHtml, /safeOptionalRequest\('\/api\/push-tokens\/me'/);
-  assert.match(betaHtml, /safeOptionalRequest\('\/api\/churches\/paystack\/status'/);
+  assert.match(betaHtml, /(?:safeOptionalRequest|workspaceRequest)\('\/api\/admin\/church-life\/children-message-delivery'/);
+  assert.match(betaHtml, /(?:safeOptionalRequest|workspaceRequest)\('\/api\/push-tokens\/me'/);
+  assert.match(betaHtml, /(?:safeOptionalRequest|workspaceRequest)\('\/api\/churches\/paystack\/status'/);
 });
 
 test("Beta People attendance chart uses attendance records rather than member join dates", () => {

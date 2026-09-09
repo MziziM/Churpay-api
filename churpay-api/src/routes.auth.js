@@ -13,6 +13,7 @@ import {
   signSuperToken,
   signUserToken,
   verifyRefreshableUserToken,
+  loadValidSessionMember,
 } from "./auth.js";
 import { ensureUniqueJoinCode, normalizeJoinCode } from "./join-code.js";
 import { sendEmail } from "./email-delivery.js";
@@ -1533,6 +1534,19 @@ async function resolveMemberForVerification(identifierOrEmail, explicitEmail) {
   return getMemberVerificationRow(row.id);
 }
 
+async function consumeMemberEmailVerification(member, codeOk, tokenOk) {
+  return db.oneOrNone(
+    `update members set email_verified=true, email_verified_at=now(),
+       email_verification_token_hash=null, email_verification_code_hash=null,
+       email_verification_expires_at=null, email_verification_sent_at=now(), updated_at=now()
+     where id=$1 and email_verified is not true and email_verification_expires_at>now()
+       and (($2::text is not null and email_verification_code_hash=$2)
+         or ($3::text is not null and email_verification_token_hash=$3))
+     returning id,full_name,phone,email,role,church_id,session_version`,
+    [member.id, codeOk ? member.email_verification_code_hash : null, tokenOk ? member.email_verification_token_hash : null]
+  );
+}
+
 async function insertLegacyUser({ full_name, normalizedPhone, normalizedEmail, password_hash, church_id = null, normalizedDateOfBirth = null }) {
   const columns = await listPublicTableColumns("users");
   if (!columns.size) return null;
@@ -2334,7 +2348,7 @@ async function handleLogin(req, res, expectedRole = null) {
   }
 
   const profile = toProfile(row);
-  const token = signUserToken(row);
+  const token = await signUserToken(row);
   return res.json({ token, profile, member: profile });
 }
 
@@ -2359,6 +2373,9 @@ router.post("/refresh", async (req, res) => {
       });
     }
 
+    if (!(await loadValidSessionMember(payload))) {
+      return res.status(401).json({ error: "Your session has ended. Please sign in again.", code: "SESSION_REVOKED" });
+    }
     const member = await fetchMember(payload.id);
     if (!member) {
       return res.status(401).json({ error: "Account not found", code: "ACCOUNT_NOT_FOUND" });
@@ -2367,11 +2384,26 @@ router.post("/refresh", async (req, res) => {
     if (member.id) await touchMemberLastActive(member.id).catch(() => {});
 
     const profile = toProfile(member);
-    const token = signUserToken(member);
+    const token = await signUserToken(member, { expectedSessionVersion: Number(payload.sessionVersion || 0) });
     return res.json({ token, profile, member: profile });
   } catch (err) {
+    if (err?.code === "SESSION_REVOKED") return res.status(401).json({ error: err.message, code: err.code });
     console.error("[auth/refresh]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Ends all older sessions and returns a replacement for the device making this request.
+router.post("/sessions/revoke", requireAuth, async (req, res) => {
+  try {
+    const member = await db.one(
+      "update members set session_version=session_version+1 where id=$1 returning *", [req.user.id]
+    );
+    const token = await signUserToken(member);
+    return res.json({ ok: true, token });
+  } catch (err) {
+    console.error("[auth/sessions/revoke]", err?.message);
+    return res.status(500).json({ error: "Could not end other sessions. Please retry." });
   }
 });
 
@@ -2565,7 +2597,7 @@ router.post("/register", async (req, res) => {
       });
     }
 
-    const token = signUserToken(row);
+    const token = await signUserToken(row);
     return res.status(claimedProfile ? 200 : 201).json({ token, profile, member: profile, claimedProfile });
   } catch (err) {
     if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
@@ -2652,7 +2684,7 @@ router.post("/google/member", async (req, res) => {
           ? await fetchMember(existing.id).catch(() => existing)
           : existing;
       const profile = toProfile(authRow);
-      const token = signUserToken(authRow);
+      const token = await signUserToken(authRow);
       return res.json({
         ok: true,
         token,
@@ -2821,7 +2853,7 @@ router.post("/google/member", async (req, res) => {
     const created = row.auth_source === "members" ? await fetchMember(row.id) : row;
     const profile = toProfile(created);
     if (profile && !profile.churchName) profile.churchName = church?.name || null;
-    const token = signUserToken(created);
+    const token = await signUserToken(created);
     return res.status(claimedProfile ? 200 : 201).json({
       ok: true,
       token,
@@ -2926,7 +2958,7 @@ router.post("/apple/member", async (req, res) => {
           ? await fetchMember(existing.id).catch(() => existing)
           : existing;
       const profile = toProfile(authRow);
-      const token = signUserToken(authRow);
+      const token = await signUserToken(authRow);
       return res.json({
         ok: true,
         token,
@@ -3098,7 +3130,7 @@ router.post("/apple/member", async (req, res) => {
     const created = row.auth_source === "members" ? await fetchMember(row.id) : row;
     const profile = toProfile(created);
     if (profile && !profile.churchName) profile.churchName = church?.name || null;
-    const token = signUserToken(created);
+    const token = await signUserToken(created);
     return res.status(claimedProfile ? 200 : 201).json({
       ok: true,
       token,
@@ -3188,7 +3220,7 @@ router.post("/login/admin/verify-2fa", async (req, res) => {
     await touchMemberLastActive(member.id);
 
     const profile = toProfile(member);
-    const token = signUserToken(member);
+    const token = await signUserToken(member);
     return res.json({ ok: true, token, profile, member: profile });
   } catch (err) {
     if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
@@ -3365,9 +3397,7 @@ router.post("/verify-email", async (req, res) => {
     const member = await resolveMemberForVerification(identifier, email);
     if (!member) return res.status(404).json({ error: "Account not found" });
     if (member.email_verified) {
-      const profile = toProfile(member);
-      const signed = signUserToken(member);
-      return res.json({ ok: true, alreadyVerified: true, token: signed, profile, member: profile });
+      return res.json({ ok: true, alreadyVerified: true, signInRequired: true, message: "Your email is already verified. Sign in to continue." });
     }
 
     if (verificationExpired(member.email_verification_expires_at)) {
@@ -3380,25 +3410,11 @@ router.post("/verify-email", async (req, res) => {
       return res.status(400).json({ error: "Invalid verification code or link." });
     }
 
-    const updated = await db.one(
-      `
-      update members
-      set
-        email_verified = true,
-        email_verified_at = now(),
-        email_verification_token_hash = null,
-        email_verification_code_hash = null,
-        email_verification_expires_at = null,
-        email_verification_sent_at = now(),
-        updated_at = now()
-      where id = $1
-      returning id, full_name, phone, email, role, church_id
-      `,
-      [member.id]
-    );
+    const updated = await consumeMemberEmailVerification(member, codeOk, tokenOk);
+    if (!updated) return res.status(409).json({ error: "This verification was used, replaced or expired. Sign in or request a new code." });
 
     const profile = toProfile(updated);
-    const signed = signUserToken(updated);
+    const signed = await signUserToken(updated, { expectedSessionVersion: updated.session_version });
     return res.json({ ok: true, token: signed, profile, member: profile });
   } catch (err) {
     if (String(err?.message || "").toLowerCase().includes("verification upgrade")) {
@@ -3458,9 +3474,7 @@ router.get("/verify-email", async (req, res) => {
       if (req.accepts("html")) {
         return res.status(200).send(renderVerificationResultHtml({ title: "Already verified", message, ok: true }));
       }
-      const profile = toProfile(member);
-      const signed = signUserToken(member);
-      return res.json({ ok: true, alreadyVerified: true, token: signed, profile, member: profile });
+      return res.json({ ok: true, alreadyVerified: true, signInRequired: true, message });
     }
 
     if (verificationExpired(member.email_verification_expires_at)) {
@@ -3481,22 +3495,12 @@ router.get("/verify-email", async (req, res) => {
       return res.status(400).json({ error: message });
     }
 
-    const updated = await db.one(
-      `
-      update members
-      set
-        email_verified = true,
-        email_verified_at = now(),
-        email_verification_token_hash = null,
-        email_verification_code_hash = null,
-        email_verification_expires_at = null,
-        email_verification_sent_at = now(),
-        updated_at = now()
-      where id = $1
-      returning id, full_name, phone, email, role, church_id
-      `,
-      [member.id]
-    );
+    const updated = await consumeMemberEmailVerification(member, codeOk, tokenOk);
+    if (!updated) {
+      const message = "This verification was used, replaced or expired. Sign in or request a new code.";
+      if (req.accepts("html")) return res.status(409).send(renderVerificationResultHtml({ title: "Verification unavailable", message, ok: false }));
+      return res.status(409).json({ error: message });
+    }
 
     const successMessage = "Email verified successfully. You can now continue in Churpay.";
     if (req.accepts("html")) {
@@ -3504,7 +3508,7 @@ router.get("/verify-email", async (req, res) => {
     }
 
     const profile = toProfile(updated);
-    const signed = signUserToken(updated);
+    const signed = await signUserToken(updated, { expectedSessionVersion: updated.session_version });
     return res.json({ ok: true, token: signed, profile, member: profile });
   } catch (err) {
     if (String(err?.message || "").toLowerCase().includes("verification upgrade")) {
@@ -4015,7 +4019,7 @@ router.post("/profile/church", requireAuth, async (req, res) => {
     const profile = toProfile(fresh);
     // Church is encoded into the JWT payload (church_id), so re-issue a token after switching
     // to avoid the client having to log out/in for the new church to take effect.
-    const token = signUserToken(fresh);
+    const token = await signUserToken(fresh);
     const scope = toOrganizationPayload(church);
     res.json({ ok: true, token, profile, member: profile, ...scope });
   } catch (err) {
