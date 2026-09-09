@@ -7969,7 +7969,24 @@
 
       var lifeTabs=document.querySelector('.panel[data-panel="life"] .section-tabs');
       if(lifeTabs && !lifeTabs.querySelector('[data-section="planning"]')){
-        [['planning','Service plans'],['availability','Volunteer coordination'],['facilities','Rooms and equipment'],['safety','Child safety']].forEach(function(item){var btn=make('button','',item[1]);btn.type='button';btn.setAttribute('data-section',item[0]);var group=lifeTabs.querySelector('.section-tab-group');(group || lifeTabs).appendChild(btn);});
+        [
+          ['planning','Service plans','ti-list-check'],
+          ['availability','Volunteer coordination','ti-users'],
+          ['facilities','Rooms and equipment','ti-building-warehouse'],
+          ['safety','Child safety','ti-shield-check']
+        ].forEach(function(item){
+          var btn=make('button');
+          btn.type='button';
+          btn.setAttribute('data-section',item[0]);
+          var circle=make('span','ci');
+          var icon=make('i','ti '+item[2]);
+          icon.setAttribute('aria-hidden','true');
+          circle.appendChild(icon);
+          btn.appendChild(circle);
+          btn.appendChild(make('span','qa-label',item[1]));
+          var group=lifeTabs.querySelector('.section-tab-group');
+          (group || lifeTabs).appendChild(btn);
+        });
       }
       document.querySelectorAll('.section-tabs').forEach(function(tabs){
         tabs.querySelectorAll('button').forEach(function(button){
