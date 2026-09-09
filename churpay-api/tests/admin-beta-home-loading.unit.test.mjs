@@ -28,6 +28,7 @@ test('cold Home and repeated refresh fetch funds and retain the existing dashboa
 test('Home fetches its people, care, events and cash dependencies without visiting other tabs',async()=>{
  const f=fixture();await f.load();
  for(const endpoint of ['/api/admin/church-life/member-profiles','/api/admin/members','/api/admin/church-life/groups','/api/admin/church-life/followups','/api/admin/church-life/events','/api/admin/church-life/broadcasts','/api/admin/church-life/children-check-ins','/api/admin/cash-givings','/api/admin/cash-deposits'])assert.ok(f.calls.some(p=>p.split('?')[0]===endpoint),endpoint);
+ assert.ok(!f.calls.some(p=>p.startsWith('/api/giving-links')),'Home derives link readiness from payments and funds; no listing endpoint exists');
  assert.ok(!f.calls.some(p=>p.startsWith('/api/admin/payroll')),'Home does not fetch unrelated payroll lists');
 });
 test('unavailable funds keep the dashboard instead of claiming church activation is incomplete',async()=>{
