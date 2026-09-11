@@ -8516,7 +8516,7 @@ function GiveScreen({ navigation, route }) {
                       paddingHorizontal: spacing.lg,
                     }}
                   >
-                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: memberPalette.primary }} />
+                    <SunsetIllo id={fundIconId({ name: tx?.fundName, code: tx?.fundCode })} width={34} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
                         {tx?.fundName || tx?.fundCode || "Giving"}
@@ -8525,9 +8525,12 @@ function GiveScreen({ navigation, route }) {
                         {tx?.createdAt ? formatDateLabel(tx.createdAt) : "No gift yet"} · {tx?.provider || "Card"}
                       </Text>
                     </View>
+                    <View style={{ alignItems: "flex-end", gap: 2 }}>
                     <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
                       {giftAmount > 0 ? money(giftAmount) : "R 0"}
                     </Text>
+                    {tx?.status ? <SunsetStatus kind={statusWordFor(tx.status).kind}>{statusWordFor(tx.status).word}</SunsetStatus> : null}
+                    </View>
                   </View>
                 );
               })}
