@@ -8,7 +8,7 @@ import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/ui/sunset";
 import { IllustrationProvider } from "../illustrations";
-import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS } from "../lib/loginPrefs";
+import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS, DEFAULT_SHORTCUTS } from "../lib/loginPrefs";
 
 const wordmarkLight = require("../../assets/brand/churpay-wordmark.png");
 const wordmarkDark = require("../../assets/brand/churpay-wordmark-light.png");
@@ -22,7 +22,7 @@ const timesFrom = (schedule) =>
 export default function LoginHomeScreen({ navigation }) {
   const { palette, art, fonts, typography, radius, scheme, spacing } = useTheme();
   const { width } = useWindowDimensions();
-  const [shortcuts, setShortcuts] = useState([]);
+  const [shortcuts, setShortcuts] = useState(DEFAULT_SHORTCUTS);
   const [last, setLast] = useState(null);
   const [church, setChurch] = useState(null);
   const [ended, setEnded] = useState(null);
@@ -38,9 +38,10 @@ export default function LoginHomeScreen({ navigation }) {
   }, []);
 
   const load = useCallback(() => {
-    Promise.all([getShortcuts(), getLastLogin(), getRememberedChurch()])
-      .then(([sc, lm, ch]) => { setShortcuts(sc); setLast(lm); setChurch(ch); })
-      .catch(() => {});
+    // Each read on its own: a slow or failed storage read must not blank the other tiles.
+    getShortcuts().then((sc) => sc && sc.length && setShortcuts(sc)).catch(() => {});
+    getLastLogin().then((lm) => setLast(lm || null)).catch(() => {});
+    getRememberedChurch().then((ch) => ch && setChurch(ch)).catch(() => {});
   }, []);
   useEffect(load, [load]);
   useFocusEffect(useCallback(() => { load(); }, [load]));

@@ -97,3 +97,7 @@ Native splash (`app.json` → `assets/splash-sunset.png`, dark `assets/splash-su
 - Palette switch and dark mode change artwork and tints only; tabs, buttons and the brand mark are identical across churches.
 - iOS path and Android path show identical fund tiles, amounts and confirm rows.
 - Pastor Home and kiosk untouched in this pass.
+
+## 7. Build status (2026-09-11, Claude builds)
+Built in code against `member-prototype.locked.html`: login home (+ session-ended state), sign-in form, Give home with fund sheet and pill tab bar, Confirm (other options as chips), Pending (+ payment failed), Success, Transactions, Recurring plans, iOS Give tab, Profile, Projects, Notifications, guest giving (`src/screens/GuestGiveScreen.js`: church picker → guest give → your details → hosted checkout → guest success), Scan. Shared pieces live in `src/components/ui/sunset.js`.
+Open: Church Life tab and its tools (household check-in, apologies), Register/Verify/Join, offline giving queue (no gift queue exists yet; only church-life actions queue offline), recurring pause/edit (API has cancel only), WhatsApp help link (no number configured), 18A month label (static "18A in Feb" until the certificate schedule is exposed by the API).

@@ -4325,43 +4325,6 @@ function BootScreen() {
             }}
           >
             <View accessible accessibilityRole="image" accessibilityLabel="ChurPay" style={{ width: 260, height: 72 }} />
-        <View
-          style={{
-            position: "absolute",
-            left: 42,
-            right: 42,
-            bottom: 0,
-            gap: 10,
-          }}
-        >
-          <View
-            style={{
-              height: 4,
-              borderRadius: 999,
-              overflow: "hidden",
-              backgroundColor: bootScheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(168,75,52,0.18)",
-            }}
-          >
-            <Animated.View
-              style={{
-                width: lineWidth,
-                height: "100%",
-                borderRadius: 999,
-                backgroundColor: bootScheme === "dark" ? "#E38A70" : "#E07A5F",
-              }}
-            />
-          </View>
-          <RNText
-            style={{
-              color: bootScheme === "dark" ? "rgba(255,255,255,0.7)" : "rgba(20,27,34,0.6)",
-              fontSize: 13,
-              textAlign: "center",
-              fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-            }}
-          >
-            Loading ChurPay
-          </RNText>
-        </View>
       </Animated.View>
     </View>
   );
