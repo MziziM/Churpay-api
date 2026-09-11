@@ -3,7 +3,7 @@ import { ui } from "./src/components/ui/scale";
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
 import { I18nProvider } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
-import { Row as SunsetRow, Illo as SunsetIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips } from "./src/components/ui/sunset";
+import { Row as SunsetRow, Illo as SunsetIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
 import { IllustrationProvider } from "./src/illustrations";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
@@ -6303,7 +6303,7 @@ function RegisterScreen({ navigation, route }) {
       verticalPadding={12}
       sectionGap={12}
       backgroundColor={palette.background}
-      contentContainerStyle={{ flexGrow: 1, gap: ui(10), paddingBottom: Platform.OS === "android" ? 180 : 120 }}
+      contentContainerStyle={{ flexGrow: 1, gap: ui(10), paddingBottom: ui(16) }}
     >
       <Ttl
         title={registerStep === 1 ? "Create account" : registerStep === 2 ? "Your church" : "Almost there"}
@@ -8492,6 +8492,9 @@ function ChurchLifeScreen({ navigation, route }) {
   const [checkInEntryMethod, setCheckInEntryMethod] = useState("TAP");
   const recentCheckInSubmissionsRef = useRef(new Map());
   const [apologyReason, setApologyReason] = useState("");
+  const [lifeApologyWho, setLifeApologyWho] = useState(null);
+  const [lifeApologyLonger, setLifeApologyLonger] = useState(false);
+  const [lifeApologyUntil, setLifeApologyUntil] = useState("");
   const [apologyCustomReason, setApologyCustomReason] = useState("");
   const [apologyMessage, setApologyMessage] = useState("");
   const [prayerUrgency, setPrayerUrgency] = useState("NORMAL");
@@ -9379,10 +9382,10 @@ function ChurchLifeScreen({ navigation, route }) {
     }
   };
 
-  const submitApology = async () => {
+  const submitApology = async ({ attendees, untilDate } = {}) => {
     const serviceId = String(selectedService?.id || "").trim();
     if (!serviceId) throw new Error("Select a service first.");
-    const reason = String(apologyReason === "Other" ? apologyCustomReason : apologyReason || "").trim();
+    const reason = String(apologyReason === "Other" ? apologyCustomReason : apologyReason || CHURCH_LIFE_APOLOGY_REASONS[0]).trim();
     const message = String(apologyMessage || "").trim();
     if (!reason && !message) throw new Error("Add a reason or short message.");
     try {
@@ -9390,6 +9393,8 @@ function ChurchLifeScreen({ navigation, route }) {
         serviceId,
         reason: reason || undefined,
         message: message || undefined,
+        attendees,
+        untilDate,
       });
       setApologyReason("");
       setApologyCustomReason("");
@@ -9760,7 +9765,7 @@ function ChurchLifeScreen({ navigation, route }) {
     );
   };
 
-  const submitHouseholdChildCheckIn = async (child) => {
+  const submitHouseholdChildCheckIn = async (child, { pickupToken: sharedPickupToken } = {}) => {
     const childId = String(child?.id || "").trim();
     if (!childId) throw new Error("Child profile is missing an id.");
     const serviceId = String(selectedService?.id || selectedServiceId || "").trim();
@@ -9771,6 +9776,7 @@ function ChurchLifeScreen({ navigation, route }) {
       serviceId,
       householdChildId: childId,
       checkInMethod: "PARENT",
+      pickupToken: sharedPickupToken || undefined,
     });
     const serviceName = String(response?.service?.serviceName || selectedService?.serviceName || selectedService?.name || "").trim();
     const savedCheckIn = response?.checkIn || {};
@@ -9814,6 +9820,7 @@ function ChurchLifeScreen({ navigation, route }) {
     }
     setFeedback(`${childLabel} checked in${serviceName ? ` for ${serviceName}` : ""}.`);
     await loadChurchLife({ silent: true });
+    return { pickup, checkIn: savedCheckIn };
   };
 
   const submitChildPickup = async (checkInId, childName) => {
@@ -10270,20 +10277,50 @@ function ChurchLifeScreen({ navigation, route }) {
   const lifeCheckedInCount = 1 + lifeChildRows.filter((row) => row.checkedIn).length;
   const submitLifeFamilyCheckIn = async () => {
     if (!lifeMemberCheckedIn) await submitCheckIn();
+    let familyPickupToken = "";
     for (const row of lifeChildrenToCheckIn) {
-      await submitHouseholdChildCheckIn(row.child);
+      const result = await submitHouseholdChildCheckIn(row.child, { pickupToken: familyPickupToken || undefined });
+      const token = String(result?.pickup?.token || result?.pickupToken || "").trim();
+      if (!familyPickupToken && token) familyPickupToken = token;
     }
     setLifeCheckInChildIds(null);
     setLifeCheckInDone(true);
   };
+  const lifeApologyPeople = [
+    { key: "me", name: lifeMemberName, sub: "You" },
+    ...(lifeChildRows.length
+      ? [{ key: "children", name: lifeChildRows.map((row) => String(row.label || "").split(/\s+/)[0]).filter(Boolean).join(" and "), sub: lifeChildRows.length === 1 ? "Child" : "Children" }]
+      : []),
+  ];
+  const lifeApologySelected = lifeApologyWho || ["me"];
+  const toggleLifeApologyWho = (key) => {
+    const next = new Set(lifeApologySelected);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    if (!next.size) next.add("me");
+    setLifeApologyWho(Array.from(next));
+  };
   const submitLifeApology = async () => {
+    const who = lifeApologyPeople.filter((person) => lifeApologySelected.includes(person.key));
+    const attendees = who.flatMap((person) =>
+      person.key === "children"
+        ? lifeChildRows.map((row) => ({ name: String(row.label || "").trim(), role: "child" }))
+        : [{ name: String(person.name || "").trim(), role: "member" }]
+    );
+    const untilDate = lifeApologyLonger && /^\d{4}-\d{2}-\d{2}$/.test(String(lifeApologyUntil || "").trim()) ? String(lifeApologyUntil).trim() : undefined;
     const sent = {
-      reason: apologyReason === "Other" ? String(apologyCustomReason || "").trim() || "Other" : lifeApologyReasonLabel(apologyReason),
+      reason: apologyReason === "Other" ? String(apologyCustomReason || "").trim() || "Other" : lifeApologyReasonLabel(apologyReason || CHURCH_LIFE_APOLOGY_REASONS[0]),
       message: String(apologyMessage || "").trim(),
       service: selectedService,
+      who,
+      untilDate,
+      childrenStay: lifeChildRows.length > 0 && !lifeApologySelected.includes("children"),
     };
-    await submitApology();
+    await submitApology({ attendees, untilDate });
     setLifeApologySent(sent);
+    setLifeApologyWho(null);
+    setLifeApologyLonger(false);
+    setLifeApologyUntil("");
   };
   const lifeNextAssignment = todayVolunteerSchedules[0] || upcomingVolunteerSchedules[0] || null;
   const lifeToolTitle =
@@ -10344,9 +10381,7 @@ function ChurchLifeScreen({ navigation, route }) {
     const initials = String(name || "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join("") || "?";
     const inner = (
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12), opacity: on ? 1 : 0.6 }}>
-        <View style={{ width: ui(38), height: ui(38), borderRadius: ui(19), backgroundColor: art.pale, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: art.ink, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{initials}</Text>
-        </View>
+        <SunsetAvatar dim={on === false} />
         <View style={{ flex: 1, minWidth: ui(0) }}>
           <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{name}</Text>
           {sub ? <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{sub}</Text> : null}
@@ -10371,7 +10406,7 @@ function ChurchLifeScreen({ navigation, route }) {
         horizontalPadding={16}
         verticalPadding={12}
         sectionGap={12}
-        contentContainerStyle={{ paddingBottom: spacing.xl }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.xl }}
       >
         <Ttl
           title={lifeToolTitle}
@@ -10389,7 +10424,7 @@ function ChurchLifeScreen({ navigation, route }) {
           <SunsetBanner icon="document-text-outline" title="Volunteer terms pending" actionLabel="Open volunteer" onAction={() => openLifeTool("volunteer")} />
         ) : null}
         {renderLifeNote("error", error)}
-        {renderLifeNote("ok", feedback)}
+        {lifeDoneState ? null : renderLifeNote("ok", feedback)}
 
         {activeAction === "checkin" && !lifeCheckInDone ? (
           <>
@@ -10466,23 +10501,37 @@ function ChurchLifeScreen({ navigation, route }) {
               amount={`${lifeCheckedInCount} checked in`}
               sub={[lifeServiceTitle(selectedService), profile?.churchName].filter(Boolean).join(" · ")}
             />
-            {activeChildrenPickupItems.map((item, index) => {
-              const pickup = item?.pickup || {};
-              const qrPayload = String(pickup?.qrPayload || "").trim();
-              const tokenValue = String(pickup?.token || "").trim();
-              if (!qrPayload && !tokenValue) return null;
+            {Object.values(
+              activeChildrenPickupItems.reduce((acc, item) => {
+                const pickup = item?.pickup || {};
+                const tokenValue = String(pickup?.token || item?.pickupToken || "").trim();
+                const qrPayload = String(pickup?.qrPayload || item?.pickupTokenQrPayload || item?.qrPayload || "").trim();
+                if (!tokenValue && !qrPayload) return acc;
+                const key = tokenValue || qrPayload;
+                if (!acc[key]) acc[key] = { key, tokenValue, qrPayload, names: [], instructions: pickup?.instructions || "" };
+                const first = String(item?.childName || "").trim().split(/\s+/)[0];
+                if (first && !acc[key].names.includes(first)) acc[key].names.push(first);
+                return acc;
+              }, {})
+            ).map((group, index) => {
+              const item = { childName: group.names.length > 1 ? `${group.names.slice(0, -1).join(", ")} and ${group.names[group.names.length - 1]}` : group.names[0] || "" };
+              const pickup = { instructions: group.instructions };
+              const qrPayload = group.qrPayload;
+              const tokenValue = group.tokenValue;
               return (
-                <View key={String(item?.checkinId || tokenValue || `pickup-${index}`)} style={{ backgroundColor: memberPalette.action, borderRadius: ui(22), padding: ui(16), gap: ui(6), alignItems: "center" }}>
-                  <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Pickup code · kids desk</Text>
-                  {tokenValue ? (
-                    <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(34), letterSpacing: 2, lineHeight: ui(40) }}>{tokenValue}</Text>
-                  ) : null}
-                  <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>
-                    {[item?.childName, pickup?.instructions || "show this at pickup, or the usher scans it"].filter(Boolean).join(" · ")}
-                  </Text>
+                <View key={String(group.key || `pickup-${index}`)} style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: memberPalette.action, borderRadius: ui(22), padding: ui(16) }}>
+                  <View style={{ flex: 1, minWidth: 0, gap: ui(4) }}>
+                    <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Pickup code · kids desk</Text>
+                    {tokenValue ? (
+                      <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(34), letterSpacing: 3, lineHeight: ui(40) }}>{tokenValue}</Text>
+                    ) : null}
+                    <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(16) }}>
+                      {[item?.childName, "show this at pickup, or the usher scans it"].filter(Boolean).join(" · ")}
+                    </Text>
+                  </View>
                   {qrPayload ? (
-                    <View style={{ marginTop: ui(6), padding: ui(8), borderRadius: ui(12), backgroundColor: "#ffffff" }}>
-                      <QRCode value={qrPayload} size={ui(96)} />
+                    <View style={{ padding: ui(6), borderRadius: ui(12), backgroundColor: "#ffffff" }}>
+                      <QRCode value={qrPayload} size={ui(56)} />
                     </View>
                   ) : null}
                 </View>
@@ -10490,8 +10539,8 @@ function ChurchLifeScreen({ navigation, route }) {
             })}
             <SumRows
               rows={[
-                { label: lifeMemberName, value: String(selectedService?.serviceName || "Main service").trim() || "Main service" },
-                ...lifeChildRows.filter((row) => row.checkedIn).map((row) => ({ label: row.label, value: row.room || "Kids church" })),
+                { label: String(lifeMemberName || "").split(/\s+/)[0] || lifeMemberName, value: String(selectedService?.serviceName || "Main service").trim() || "Main service" },
+                ...lifeChildRows.filter((row) => row.checkedIn).map((row) => ({ label: String(row.label || "").split(/\s+/)[0] || row.label, value: row.room || "Kids church" })),
               ]}
             />
             <WideButton label="Done" onPress={closeLifeTool} style={{ marginTop: ui(4) }} />
@@ -10506,25 +10555,48 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "apologies" && !lifeApologySent ? (
           <>
-            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13) }}>
+            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>
               {`Let ${profile?.churchName || "your church"} know you won't be there. Only the pastor and care team see this.`}
             </Text>
+            <Mon>Who</Mon>
+            {lifeApologyPeople.map((person) =>
+              renderLifePerson({
+                key: `apology-${person.key}`,
+                name: person.name,
+                sub: person.sub,
+                on: lifeApologySelected.includes(person.key),
+                onPress: () => toggleLifeApologyWho(person.key),
+              })
+            )}
             <Mon>Which service</Mon>
             {services.length ? (
               <ChipRow
-                options={services.map((service) => ({ key: String(service?.id || ""), label: lifeServicePill(service) }))}
-                value={String(selectedService?.id || "")}
-                onChange={(next) => setSelectedServiceId(String(next || ""))}
+                options={[
+                  ...services.map((service) => ({ key: String(service?.id || ""), label: lifeServicePill(service) })),
+                  { key: "__longer", label: "Longer" },
+                ]}
+                value={lifeApologyLonger ? "__longer" : String(selectedService?.id || "")}
+                onChange={(next) => {
+                  if (String(next) === "__longer") {
+                    setLifeApologyLonger(true);
+                    return;
+                  }
+                  setLifeApologyLonger(false);
+                  setSelectedServiceId(String(next || ""));
+                }}
               />
             ) : (
               <SunsetEmpty icon="il-sunday" title="No published service yet" text="Your church will post Sunday here." />
             )}
+            {lifeApologyLonger ? (
+              <SunsetField label="Back on · YYYY-MM-DD" value={lifeApologyUntil} onChangeText={setLifeApologyUntil} placeholder={formatDateInput(new Date(Date.now() + 14 * 86400000))} keyboardType="numbers-and-punctuation" autoCapitalize="none" />
+            ) : null}
             <Mon>Reason · optional</Mon>
             <SunsetChips
               options={CHURCH_LIFE_APOLOGY_REASONS.map((reason) => ({ key: reason, label: lifeApologyReasonLabel(reason) }))}
-              value={apologyReason || ""}
+              value={apologyReason || CHURCH_LIFE_APOLOGY_REASONS[0]}
               onChange={(next) => {
-                const nextReason = String(next || "") === String(apologyReason || "") ? "" : String(next || "");
+                const nextReason = String(next || "");
                 setApologyReason(nextReason);
                 if (nextReason !== "Other") setApologyCustomReason("");
               }}
@@ -10533,6 +10605,7 @@ function ChurchLifeScreen({ navigation, route }) {
               <SunsetField label="Other reason" value={apologyCustomReason} onChangeText={setApologyCustomReason} placeholder="Type your reason" />
             ) : null}
             <SunsetField label="Anything the church should know?" value={apologyMessage} onChangeText={setApologyMessage} placeholder="e.g. back on the 28th" />
+            <View style={{ flex: 1 }} />
             <WideButton
               icon="send"
               label="Send apologies"
@@ -10549,10 +10622,23 @@ function ChurchLifeScreen({ navigation, route }) {
             <BigObj id="ob-cal" />
             <Youre
               label="Thank you for letting us know"
-              amount={lifeReturnLine(lifeApologySent.message)}
-              sub={[lifeMemberName, lifeServiceSentence(lifeApologySent.service), lifeApologySent.reason].filter(Boolean).join(" · ")}
+              amount={lifeApologySent.untilDate ? `See you on ${formatDateLabel(lifeApologySent.untilDate)}` : lifeReturnLine(lifeApologySent.message)}
+              sub={[
+                (lifeApologySent.who || []).map((person) => (person.key === "children" ? person.name : String(person.name || "").split(/\s+/)[0])).join(" and ") || lifeMemberName,
+                lifeServiceSentence(lifeApologySent.service),
+                lifeApologySent.reason,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             />
-            <SumRows rows={[{ label: "Sent to", value: "Pastor and care team" }]} />
+            <SumRows
+              rows={[
+                { label: "Sent to", value: "Pastor and care team" },
+                lifeApologySent.childrenStay
+                  ? { label: lifeChildRows.map((row) => String(row.label || "").split(/\s+/)[0]).filter(Boolean).join(" and "), value: "Still expected · Kids church" }
+                  : null,
+              ]}
+            />
             <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
               <SunsetIllo id="ob-coins" width={ui(44)} />
               <View style={{ flex: 1, minWidth: ui(0) }}>
@@ -12734,6 +12820,9 @@ function PendingScreen({ navigation, route }) {
       )}
       <AltRow
         actions={[
+          failed && String(profile?.churchContactPhone || "").replace(/\D/g, "").length >= 9
+            ? { label: "Get help on WhatsApp", onPress: () => Linking.openURL(`https://wa.me/${String(profile.churchContactPhone).replace(/\D/g, "").replace(/^0/, "27")}`).catch(() => {}) }
+            : null,
           !failed ? { label: checking ? "Checking…" : "Check again", onPress: checkStatus } : null,
           fallbackRef ? { label: "Copy reference", onPress: onCopyReference } : null,
           { label: "Share receipt", onPress: onShareReference },
@@ -13680,7 +13769,7 @@ function NotificationsScreen({ navigation }) {
         title: "Push setup pending",
       };
     }
-    return null;
+    return { title: "Push alerts are on", on: true };
   }, [notificationsEnabled, pushActiveTokenCount]);
 
   const notificationDataFor = useCallback((notification) => {
@@ -13902,10 +13991,10 @@ function NotificationsScreen({ navigation }) {
 
       {!loading && notificationStatusCard ? (
         <SunsetBanner
-          icon="notifications-off-outline"
+          icon={notificationStatusCard.on ? "notifications-outline" : "notifications-off-outline"}
           title={notificationStatusCard.title}
-          actionLabel={notificationsEnabled ? "Open profile" : "Turn on"}
-          onAction={() => navigation.navigate("Profile")}
+          actionLabel={notificationStatusCard.on ? undefined : notificationsEnabled ? "Open profile" : "Turn on"}
+          onAction={notificationStatusCard.on ? undefined : () => navigation.navigate("Profile")}
         />
       ) : null}
 

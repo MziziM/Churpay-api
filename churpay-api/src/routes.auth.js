@@ -876,6 +876,7 @@ function toProfile(row) {
     churchId: row.church_id || row.churchId || organizationId || null,
     organizationId: organizationId || null,
     churchName: row.church_name || null,
+    churchContactPhone: row.church_contact_phone || row.churchContactPhone || null,
     organizationName: row.organization_name || row.organizationName || row.church_name || null,
     churchJoinCode: row.church_join_code || row.churchJoinCode || row.join_code || row.joinCode || null,
     joinCode: row.church_join_code || row.churchJoinCode || row.join_code || row.joinCode || null,
@@ -2196,7 +2197,8 @@ async function fetchMember(memberId) {
         p.baptism_status,
         c.name as church_name,
         c.join_code as church_join_code,
-        c.logo_url as church_logo_url
+        c.logo_url as church_logo_url,
+        c.contact_phone as church_contact_phone
       from members m
       left join church_member_profiles p
         on p.church_id = m.church_id

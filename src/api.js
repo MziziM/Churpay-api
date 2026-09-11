@@ -959,10 +959,12 @@ export function createChurchLifeCheckIn({
   return request("/church-life/check-ins", { method: "POST", body: { ...body, clientActionId }, expectedToken: sessionToken });
 }
 
-export function createChurchLifeApology({ serviceId, reason, message, clientActionId, sessionToken } = {}) {
+export function createChurchLifeApology({ serviceId, reason, message, attendees, untilDate, clientActionId, sessionToken } = {}) {
   const body = { serviceId };
   if (reason) body.reason = reason;
   if (message) body.message = message;
+  if (Array.isArray(attendees) && attendees.length) body.attendees = attendees;
+  if (untilDate) body.untilDate = untilDate;
   return request("/church-life/apologies", { method: "POST", body: { ...body, clientActionId }, expectedToken: sessionToken });
 }
 
@@ -1289,11 +1291,13 @@ export function createChurchLifeChildCheckIn({
   childName,
   checkInMethod = "PARENT",
   checkInNotes,
+  pickupToken,
 } = {}) {
   const body = { serviceId, checkInMethod };
   if (householdChildId) body.householdChildId = householdChildId;
   if (childName) body.childName = childName;
   if (checkInNotes) body.checkInNotes = checkInNotes;
+  if (pickupToken) body.pickupToken = pickupToken;
   return request("/church-life/children-check-ins", { method: "POST", body });
 }
 

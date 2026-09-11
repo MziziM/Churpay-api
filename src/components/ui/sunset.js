@@ -236,6 +236,13 @@ export const fundIconId = (fund) => {
 
 /* ---------- Flow primitives (Confirm / Pending / Success / lists), locked 2026-09-11 ---------- */
 
+/** Drawn head (prototype .av): warm circle with hair; `dim` for people not coming. */
+export const Avatar = ({ size = ui(38), dim = false, style }) => (
+  <View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: dim ? "#B9BEC4" : "#C98A5B", borderWidth: 2, borderColor: "#FFFFFF", overflow: "hidden", alignItems: "center" }, style]}>
+    <View style={{ position: "absolute", top: size * 0.2, width: size * 0.5, height: size * 0.32, borderRadius: size * 0.25, backgroundColor: dim ? "#7C838B" : "#2B1B12" }} />
+  </View>
+);
+
 /** Round 38px button (prototype .circ). `dot` shows an unread mark. */
 export const Circ = ({ icon, onPress, label, dot, style, size = 38, color, background }) => {
   const { palette, art } = useTheme();

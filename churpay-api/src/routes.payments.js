@@ -9650,6 +9650,7 @@ function normalizeMinistryScheduleRow(row) {
     ministryName: row?.ministryName || null,
     serviceId: row?.serviceId || null,
     serviceName: row?.serviceName || null,
+    serviceStartsAt: row?.serviceStartsAt || null,
     scheduleDate: formatDateIsoLike(row?.scheduleDate),
     title: row?.title || null,
     notes: row?.notes || null,
@@ -24322,6 +24323,16 @@ router.post("/church-life/apologies", requireAuth, requireChurchGrowthActive, as
     if (!reason && !message) {
       return res.status(400).json({ error: "Provide a reason or message." });
     }
+    // Household apologies: who is staying away (names only) and, for longer absences, the return date.
+    const attendees = (Array.isArray(req.body?.attendees) ? req.body.attendees : [])
+      .slice(0, 8)
+      .map((item) => ({
+        name: String(item?.name || "").trim().slice(0, 80),
+        role: String(item?.role || "").trim().slice(0, 40) || null,
+      }))
+      .filter((item) => item.name);
+    const untilDateRaw = String(req.body?.untilDate || "").trim().slice(0, 10);
+    const untilDate = /^\d{4}-\d{2}-\d{2}$/.test(untilDateRaw) ? untilDateRaw : null;
 
     const service = await db.oneOrNone(
       `
@@ -24338,13 +24349,15 @@ router.post("/church-life/apologies", requireAuth, requireChurchGrowthActive, as
     const row = await db.one(
       `
       insert into church_apologies (
-        church_id, service_id, member_pk, member_id, reason, message, status
+        church_id, service_id, member_pk, member_id, reason, message, status, attendees, until_date
       )
-      values ($1,$2,$3,$4,$5,$6,'SUBMITTED')
+      values ($1,$2,$3,$4,$5,$6,'SUBMITTED',$7::jsonb,$8::date)
       on conflict (service_id, member_pk)
       do update set
         reason = excluded.reason,
         message = excluded.message,
+        attendees = excluded.attendees,
+        until_date = excluded.until_date,
         status = 'SUBMITTED',
         updated_at = now()
       returning
@@ -24355,12 +24368,14 @@ router.post("/church-life/apologies", requireAuth, requireChurchGrowthActive, as
         member_id as "memberId",
         reason,
         message,
+        attendees,
+        until_date as "untilDate",
         status,
         created_at as "createdAt",
         updated_at as "updatedAt",
         resolved_at as "resolvedAt"
       `,
-      [churchId, serviceId, req.user.id, member?.member_id || null, reason, message]
+      [churchId, serviceId, req.user.id, member?.member_id || null, reason, message, JSON.stringify(attendees), untilDate]
     );
 
     try {
@@ -27191,6 +27206,7 @@ router.get("/church-life/volunteer-schedules", requireAuth, requireChurchGrowthA
         ministry.name as "ministryName",
         s.service_id as "serviceId",
         srv.service_name as "serviceName",
+        srv.starts_at as "serviceStartsAt",
         s.schedule_date as "scheduleDate",
         s.title,
         s.notes,
@@ -37507,7 +37523,21 @@ router.post(["/church-life/children-check-ins", "/church-life/children/check-ins
       });
     }
 
-    const pickupToken = generateChurchChildPickupToken();
+    // Household check-in (2026-09-11): a parent checking in several children in one go may reuse the
+    // pickup token issued for the first child, so the family gets one code. Only a token that this
+    // parent already holds for this service is accepted; anything else gets a fresh token.
+    const requestedFamilyPickupToken = normalizeChurchChildPickupToken(req.body?.pickupToken || "");
+    let pickupToken = "";
+    if (requestedFamilyPickupToken) {
+      const ownedToken = await db.oneOrNone(
+        `select pickup_token from church_children_checkins
+          where church_id = $1 and service_id = $2 and parent_member_pk = $3 and pickup_token = $4 and checked_out_at is null
+          limit 1`,
+        [churchId, serviceId, memberPk, requestedFamilyPickupToken]
+      );
+      if (ownedToken?.pickup_token) pickupToken = ownedToken.pickup_token;
+    }
+    if (!pickupToken) pickupToken = generateChurchChildPickupToken();
     const pickupTokenQrPayload = buildChurchChildPickupQrPayload(pickupToken);
     const finalCampusId = service.campusId || null;
     const childName = child.childName || child.childMemberId || "Child";
