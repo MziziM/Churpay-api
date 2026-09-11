@@ -98,3 +98,9 @@ Door notes envelopes (intent, per giver — feeds statements/IT3(d)). After serv
 - [ ] Cash count: two distinct counters with valid PINs required; lands in admin confirm queue with both names; kiosk cannot self-confirm.
 - [ ] Non-kiosk desk render of `AdminCheckInsScreen` unchanged.
 - [ ] All type/touch sizes per the kiosk design system above; portrait degrades to stacked layout.
+
+## Build status (2026-09-11, Claude builds)
+
+`src/kiosk/ChurchLifeKioskRedesign.js` now copies the ten locked frames of `kiosk-sunset.locked.html` (commit 983de4ab): idle stage with hero, copy and four tiles; door search + side card; charcoal confirmations; kids steps, parent card, child tiles, rooms; pickup code card with QR and label previews; five-box pickup entry with guardian match; visitor form with "What happens next"; cash count with counters, per-fund amounts, audit trail, both-PIN pad and the light "Count saved." receipt. Every size is the prototype's pixel value scaled from the 1200pt frame. Verified on a 1280×800dp tablet emulator against headless renders of the lock (door.desk / kids.desk device accounts on the local test church).
+
+Backend-dependent notes: the KIDS device is refused the member/visitor service check-in by the API (teacher role), so the visitor confirmation shows the "registered, but check-in failed" line on that tablet; releases require reviewed collectors and an approved collector row (child-safety triggers); the door envelope tally on the cash-count side is per-tablet session state because device roles cannot read pending cash givings.
