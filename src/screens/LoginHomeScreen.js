@@ -100,15 +100,17 @@ export default function LoginHomeScreen({ navigation }) {
           <View style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
             <Illo id="il-hero" width={Math.min(width, 420)} />
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 }}>
-            <Image source={scheme === "dark" ? wordmarkDark : wordmarkLight} style={{ width: 118, height: 26 }} resizeMode="contain" />
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 14 }}>
+            <View style={{ height: 40, paddingHorizontal: 12, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.88)", justifyContent: "center" }}>
+              <Image source={wordmarkLight} style={{ width: 112, height: 26 }} resizeMode="contain" />
+            </View>
             {church?.logoUrl ? (
               <Image source={{ uri: church.logoUrl }} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: palette.card }} accessibilityLabel={church.name} />
             ) : null}
           </View>
         </View>
 
-        <Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h1, lineHeight: 30, letterSpacing: -0.5, marginTop: 6 }}>
+        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 26, lineHeight: 31, letterSpacing: -0.5 }}>
           {church?.name ? `Welcome back to\n${church.name}.` : "Welcome back to your church."}
         </Text>
 

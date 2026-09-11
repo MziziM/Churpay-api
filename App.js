@@ -6251,7 +6251,7 @@ function RegisterScreen({ navigation, route }) {
       scrollViewRef={registerScrollRef}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={10}
+      sectionGap={12}
       backgroundColor={palette.background}
       contentContainerStyle={{ flexGrow: 1, gap: 10, paddingBottom: Platform.OS === "android" ? 180 : 120 }}
     >
@@ -6259,7 +6259,11 @@ function RegisterScreen({ navigation, route }) {
         title={registerStep === 1 ? "Create account" : registerStep === 2 ? "Your church" : "Almost there"}
         left={<Circ icon="chevron-back" label="Back" onPress={onBack} />}
       />
-      <SunsetBricks pct={registerStep === 1 ? 33 : registerStep === 2 ? 66 : 100} count={3} style={{ width: 96, alignSelf: "center" }} />
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {[1, 2, 3].map((step) => (
+          <View key={step} style={{ flex: 1, height: 4, borderRadius: 999, backgroundColor: step <= registerStep ? palette.primary : palette.border }} />
+        ))}
+      </View>
       <ErrorBanner message={error} />
 
       {registerStep === 1 ? (
@@ -6270,24 +6274,27 @@ function RegisterScreen({ navigation, route }) {
           ) : null}
           {orRow}
           <SunsetField label="Full name" value={fullName} onChangeText={setFullName} placeholder="Thabo Mkhize" autoCapitalize="words" textContentType="name" />
-          <SunsetField label="Email" value={email} onChangeText={setEmail} placeholder="thabo@gmail.com" keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" />
+          <SunsetField
+            label="Email"
+            value={email}
+            onChangeText={(value) => {
+              setEmail(value);
+              setEmailConfirm(value);
+            }}
+            placeholder="thabo@gmail.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            textContentType="emailAddress"
+          />
           <SunsetField label="Phone" value={phone} onChangeText={setPhone} placeholder="063 000 0000" keyboardType="phone-pad" textContentType="telephoneNumber" />
           <SunsetField
             label={password ? `Password · ${passwordStrengthLabel}` : "Password · at least 8 characters"}
             value={password}
-            onChangeText={setPassword}
+            onChangeText={(value) => {
+              setPassword(value);
+              setPasswordConfirm(value);
+            }}
             placeholder="••••••••"
-            secureTextEntry={!showPassword}
-            autoCapitalize="none"
-            right={eyeToggle}
-          />
-          <Mon>Confirm</Mon>
-          <SunsetField label="Confirm email" value={emailConfirm} onChangeText={setEmailConfirm} placeholder="Repeat your email" keyboardType="email-address" autoCapitalize="none" />
-          <SunsetField
-            label={passwordMismatch ? "Confirm password · doesn’t match" : "Confirm password"}
-            value={passwordConfirm}
-            onChangeText={setPasswordConfirm}
-            placeholder="Repeat your password"
             secureTextEntry={!showPassword}
             autoCapitalize="none"
             right={eyeToggle}
@@ -6506,7 +6513,7 @@ function VerifyEmailScreen({ navigation, route }) {
   const goSignIn = () => navigation.replace("Login", { mode: "member" });
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1, gap: 10 }}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1, gap: 10 }}>
       <Ttl title="Verify email" left={<Circ icon="chevron-back" label="Back to sign in" onPress={goSignIn} />} />
       <BigObj id="ob-cert" />
       <View style={{ alignItems: "center", gap: 2 }}>
@@ -6739,7 +6746,7 @@ function JoinChurchScreen({ navigation, route }) {
   );
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1, gap: 10 }}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1, gap: 10 }}>
       <Ttl title={title} left={navigation.canGoBack() ? <Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} /> : null} />
       <View style={{ height: 48, borderRadius: 999, backgroundColor: palette.card, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 16, paddingRight: 12, shadowColor: "#101828", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 24, elevation: 3 }}>
         <Ionicons name="search" size={16} color={palette.faint} />
@@ -6939,7 +6946,7 @@ function IosGivingLinkScreen({ navigation }) {
       backgroundColor={palette.background}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={10}
+      sectionGap={12}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
     >
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, backgroundColor: palette.card, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14 }}>
@@ -7629,7 +7636,7 @@ function GiveScreen({ navigation, route }) {
       (fund) => !query || String(fund?.name || "").toLowerCase().includes(query) || String(fund?.code || "").toLowerCase().includes(query)
     );
     return (
-      <Screen bottomBar={null} backgroundColor={memberPalette.background} horizontalPadding={16} verticalPadding={12} sectionGap={10}>
+      <Screen bottomBar={null} backgroundColor={memberPalette.background} horizontalPadding={16} verticalPadding={12} sectionGap={12}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Pressable
             onPress={closeFundSheet}
@@ -7696,7 +7703,7 @@ function GiveScreen({ navigation, route }) {
       backgroundColor={memberPalette.background}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={10}
+      sectionGap={12}
     >
       {/* church header */}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, backgroundColor: memberPalette.card, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14 }}>
@@ -8371,7 +8378,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       backgroundColor={memberPalette.background}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={10}
+      sectionGap={12}
     >
       <Ttl title="Give to another church" left={<Circ icon="chevron-back" label="Back" onPress={goHome} />} />
       {content}
@@ -10281,7 +10288,7 @@ function ChurchLifeScreen({ navigation, route }) {
         backgroundColor={memberPalette.background}
         horizontalPadding={16}
         verticalPadding={12}
-        sectionGap={10}
+        sectionGap={12}
         contentContainerStyle={{ paddingBottom: spacing.xl }}
       >
         <Ttl
@@ -11099,7 +11106,7 @@ function ChurchLifeScreen({ navigation, route }) {
       backgroundColor={memberPalette.background}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={10}
+      sectionGap={12}
     >
       <Ttl
         title="Church Life"
@@ -11960,7 +11967,7 @@ function ConfirmScreen({ navigation, route }) {
 
   if (useExternalDonationCheckout) {
     return (
-      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
         <Ttl title="Confirm" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
         <BigObj id="il-give" />
         <Youre label="You're giving" amount={money(pricing.donationAmount)} sub={givingSub} />
@@ -11978,7 +11985,7 @@ function ConfirmScreen({ navigation, route }) {
   if (otherOptionsOpen) {
     const activeOption = optionTabs.find((tab) => tab.key === activeOptionTab) || optionTabs[0] || null;
     return (
-      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background}>
+      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background}>
         <Ttl title="Other options" left={<Circ icon="chevron-back" label="Back" onPress={() => setOtherOptionsOpen(false)} />} />
         <Youre amount={money(Number(amount || 0))} sub={fund?.name || "Giving"} />
         <ChipRow
@@ -12060,7 +12067,7 @@ function ConfirmScreen({ navigation, route }) {
   }
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl
         title="Confirm"
         left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />}
@@ -12592,7 +12599,7 @@ function PendingScreen({ navigation, route }) {
   };
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl title={failed ? "Payment failed" : "Payment pending"} right={<Circ icon="close" label="Close" onPress={onCancelAndReturn} />} />
       <BigObj id="ob-coins" wait={status === "PENDING"} fail={failed} />
       <Youre
@@ -12690,7 +12697,7 @@ function SuccessScreen({ navigation, route }) {
   };
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl title={isEventTicket ? "Ticket complete" : "Gift complete"} right={<Circ icon="share-outline" label="Share receipt" onPress={onShareReceipt} />} />
       <BigObj id={isEventTicket ? "ob-tent" : "il-give"} />
       <Youre
@@ -12901,7 +12908,7 @@ function MemberTransactionsScreen({ navigation }) {
     <Screen
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={10}
+      sectionGap={12}
       backgroundColor={palette.background}
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Give" profile={profile} />}
     >
@@ -13058,7 +13065,7 @@ function RecurringGivingsScreen({ navigation }) {
     <Screen
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={10}
+      sectionGap={12}
       backgroundColor={palette.background}
       contentContainerStyle={{ flexGrow: 1 }}
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} />}
@@ -13300,7 +13307,7 @@ function ProjectsScreen({ navigation, route }) {
       backgroundColor={palette.background}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={10}
+      sectionGap={12}
       contentContainerStyle={{ paddingBottom: spacing.xl }}
     >
       <Ttl title="Projects" right={heroProject ? <Circ icon="share-outline" label="Share project" onPress={() => shareProject(heroProject)} /> : null} />
@@ -13759,7 +13766,7 @@ function NotificationsScreen({ navigation }) {
         backgroundColor={palette.background}
         horizontalPadding={16}
         verticalPadding={12}
-        sectionGap={10}
+        sectionGap={12}
         contentContainerStyle={{ paddingBottom: spacing.xl }}
       >
         <Ttl title="Notification" left={<Circ icon="chevron-back" label="Back" onPress={() => setOpenedNotification(null)} />} />
@@ -13793,7 +13800,7 @@ function NotificationsScreen({ navigation }) {
       backgroundColor={palette.background}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={10}
+      sectionGap={12}
       contentContainerStyle={{ paddingBottom: spacing.xl }}
     >
       <Ttl
@@ -14594,7 +14601,7 @@ function ProfileScreen({ navigation, route }) {
 
   if (deleteAccountConfirmOpen) {
     return (
-      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background}>
+      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background}>
         <Ttl title="Delete account" left={<Circ icon="chevron-back" label="Back" onPress={() => setDeleteAccountConfirmOpen(false)} />} />
         <View style={{ flex: 1, justifyContent: "center", gap: 12 }}>
           <View style={{ backgroundColor: palette.card, borderRadius: 18, padding: 16, gap: 6 }}>
@@ -14615,7 +14622,7 @@ function ProfileScreen({ navigation, route }) {
     <Screen
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={10}
+      sectionGap={12}
       footer={profileFooter}
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} /> : null}
       backgroundColor={palette.background}

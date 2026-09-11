@@ -34,7 +34,7 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
         styles.tile,
         {
           backgroundColor: isAction ? palette.action : selected ? palette.tealSoft : palette.card,
-          borderRadius: radius.lg,
+          borderRadius: 18,
           borderWidth: ring ? 2 : 0,
           borderColor: ring ? palette.primary : "transparent",
           opacity: disabled ? 0.55 : pressed ? 0.85 : 1,
@@ -43,7 +43,7 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
       ]}
     >
       <Illo id={icon} width={iconWidth} />
-      <Text numberOfLines={2} style={{ color: isAction ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny, lineHeight: 14, textAlign: "center", marginTop: 6 }}>
+      <Text numberOfLines={2} style={{ color: isAction ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny, lineHeight: 14, textAlign: "center", marginTop: 4 }}>
         {label}
       </Text>
       {hint ? (
@@ -197,7 +197,7 @@ export const SectionLabel = ({ children, style }) => {
 };
 
 const styles = StyleSheet.create({
-  tile: { padding: 12, paddingBottom: 10, alignItems: "center", justifyContent: "center", minHeight: 108 },
+  tile: { paddingTop: 12, paddingBottom: 10, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
 });
 
@@ -227,7 +227,7 @@ export const fundIconId = (fund) => {
 /* ---------- Flow primitives (Confirm / Pending / Success / lists), locked 2026-09-11 ---------- */
 
 /** Round 38px button (prototype .circ). `dot` shows an unread mark. */
-export const Circ = ({ icon, onPress, label, dot, style, size = 38 }) => {
+export const Circ = ({ icon, onPress, label, dot, style, size = 38, color, background }) => {
   const { palette, art } = useTheme();
   return (
     <Pressable
@@ -236,12 +236,12 @@ export const Circ = ({ icon, onPress, label, dot, style, size = 38 }) => {
       onPress={onPress}
       hitSlop={6}
       style={({ pressed }) => [
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: palette.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: background || palette.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1,
           shadowColor: "#101828", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 2 },
         style,
       ]}
     >
-      <Ionicons name={icon} size={17} color={palette.text} />
+      <Ionicons name={icon} size={17} color={color || palette.text} />
       {dot ? <View style={{ position: "absolute", top: 6, right: 7, width: 7, height: 7, borderRadius: 4, backgroundColor: art.art, borderWidth: 1.5, borderColor: palette.card }} /> : null}
     </Pressable>
   );
@@ -253,7 +253,7 @@ export const Ttl = ({ title, left = null, right = null, style }) => {
   return (
     <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, style]}>
       <View style={{ width: 38 }}>{left}</View>
-      <Text numberOfLines={1} style={{ flex: 1, textAlign: "center", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 14 }}>{title}</Text>
+      <Text numberOfLines={1} style={{ flex: 1, textAlign: "center", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 16 }}>{title}</Text>
       <View style={{ width: 38, alignItems: "flex-end" }}>{right}</View>
     </View>
   );
@@ -384,7 +384,7 @@ export const SmallButton = ({ label, onPress, tone = "primary", icon, disabled, 
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [{ height: 32, paddingHorizontal: 14, borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: tone === "ghost" ? 1 : 0, borderColor: palette.border, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}
+      style={({ pressed }) => [{ height: 30, paddingHorizontal: 12, borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: tone === "ghost" ? 1 : 0, borderColor: palette.border, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}
     >
       {icon ? <Ionicons name={icon} size={13} color={fg} /> : null}
       <Text numberOfLines={1} style={{ color: fg, fontFamily: fonts.bodyMedium, fontSize: 12 }}>{label}</Text>

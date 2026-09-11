@@ -96,7 +96,7 @@ function ChurchPicker({ onPick, onClose, canClose }) {
   }, [query]);
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background}>
       <Ttl title="Find your church" left={canClose ? <Circ icon="chevron-back" label="Back" onPress={onClose} /> : null} />
       <View style={{ height: 48, borderRadius: 999, backgroundColor: palette.card, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 16, paddingRight: 8 }}>
         <Ionicons name="search" size={16} color={palette.faint} />
@@ -204,7 +204,7 @@ export function GuestGiveScreen({ navigation, route }) {
   const moreCount = funds.length > 8 && !showAllFunds ? funds.length - 7 : 0;
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       {/* church header */}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, backgroundColor: palette.card, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -363,7 +363,7 @@ export function GuestDetailsScreen({ navigation, route }) {
   };
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl
         title="Your details"
         left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />}
@@ -393,7 +393,7 @@ export function GuestSuccessScreen({ navigation, route }) {
     await Share.share({ title: "Churpay receipt", message });
   };
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl title="Gift complete" right={<Circ icon="share-outline" label="Share receipt" onPress={onShare} />} />
       <BigObj id="il-give" />
       <Youre label={firstName ? `Thank you, ${firstName}` : "Thank you"} amount={money(intent.amount)} sub={[intent.fundName, intent.recipientChurchName].filter(Boolean).join(" · ")} />
@@ -463,45 +463,45 @@ export function ScanScreen({ navigation }) {
     else Linking.openURL(parsed.url).catch(() => {}).finally(() => { lockRef.current = false; });
   };
 
-  const corner = (style) => <View style={[{ position: "absolute", width: 26, height: 26, borderColor: "#FFFFFF", borderWidth: 3 }, style]} />;
+  const corner = (style) => <View style={[{ position: "absolute", width: 40, height: 40, borderColor: "#09A895", borderWidth: 4 }, style]} />;
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={art.ink} contentContainerStyle={{ flexGrow: 1 }}>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor="#0E0F11" contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl
         title={<Text style={{ color: "#FFFFFF" }}>Scan</Text>}
-        left={<Circ icon="close" label="Close" onPress={() => navigation.goBack()} />}
-        right={CameraView ? <Circ icon={torch ? "flash" : "flash-outline"} label="Torch" onPress={() => setTorch((t) => !t)} /> : null}
+        left={<Circ icon="close" label="Close" background="#23272C" color="#FFFFFF" onPress={() => navigation.goBack()} />}
+        right={CameraView ? <Circ icon={torch ? "flash" : "flash-outline"} label="Torch" background="#23272C" color="#FFFFFF" onPress={() => setTorch((t) => !t)} /> : null}
       />
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 14 }}>
-        <View style={{ width: 240, height: 240, borderRadius: 22, overflow: "hidden", backgroundColor: "#0E0F11", alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: 240, height: 240, alignItems: "center", justifyContent: "center" }}>
           {CameraView && granted ? (
             <CameraView
-              style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
+              style={{ position: "absolute", left: 8, right: 8, top: 8, bottom: 8, borderRadius: 16, overflow: "hidden" }}
               facing="back"
               enableTorch={torch}
               barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
               onBarcodeScanned={onScanned}
             />
           ) : (
-            <Illo id="ob-qr" width={96} />
+            <View style={{ opacity: 0.55 }}><Illo id="ob-qr" width={120} /></View>
           )}
-          {corner({ left: 10, top: 10, borderRightWidth: 0, borderBottomWidth: 0, borderTopLeftRadius: 8 })}
-          {corner({ right: 10, top: 10, borderLeftWidth: 0, borderBottomWidth: 0, borderTopRightRadius: 8 })}
-          {corner({ left: 10, bottom: 10, borderRightWidth: 0, borderTopWidth: 0, borderBottomLeftRadius: 8 })}
-          {corner({ right: 10, bottom: 10, borderLeftWidth: 0, borderTopWidth: 0, borderBottomRightRadius: 8 })}
+          {corner({ left: 0, top: 0, borderRightWidth: 0, borderBottomWidth: 0, borderTopLeftRadius: 8 })}
+          {corner({ right: 0, top: 0, borderLeftWidth: 0, borderBottomWidth: 0, borderTopRightRadius: 8 })}
+          {corner({ left: 0, bottom: 0, borderRightWidth: 0, borderTopWidth: 0, borderBottomLeftRadius: 8 })}
+          {corner({ right: 0, bottom: 0, borderLeftWidth: 0, borderTopWidth: 0, borderBottomRightRadius: 8 })}
         </View>
         <Text style={{ color: "rgba(255,255,255,0.75)", fontFamily: fonts.body, fontSize: 13 }}>
           {granted === false ? "Allow the camera in Settings to scan" : "Point at a Churpay QR"}
         </Text>
       </View>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <Pressable accessibilityRole="button" onPress={() => navigation.navigate("LoginForm", { next: "ChurchLife", tool: "checkIn" })} style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 999, backgroundColor: "#23272C", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, opacity: pressed ? 0.8 : 1 })}>
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate("LoginForm", { next: "ChurchLife", tool: "checkIn" })} style={({ pressed }) => ({ flex: 1, height: 32, borderRadius: 999, backgroundColor: "#23272C", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, opacity: pressed ? 0.8 : 1 })}>
           <Ionicons name="business-outline" size={14} color="#FFFFFF" />
-          <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: 13 }}>Church check-in</Text>
+          <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: 12 }}>Church check-in</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => navigation.replace("GuestGive")} style={({ pressed }) => ({ flex: 1, height: 44, borderRadius: 999, backgroundColor: "#23272C", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, opacity: pressed ? 0.8 : 1 })}>
+        <Pressable accessibilityRole="button" onPress={() => navigation.replace("GuestGive")} style={({ pressed }) => ({ flex: 1, height: 32, borderRadius: 999, backgroundColor: "#23272C", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, opacity: pressed ? 0.8 : 1 })}>
           <Ionicons name="heart-outline" size={14} color="#FFFFFF" />
-          <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: 13 }}>Give at kiosk</Text>
+          <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: 12 }}>Give at kiosk</Text>
         </Pressable>
       </View>
       <Pressable accessibilityRole="button" onPress={() => navigation.replace("GuestGive", { pick: true })} style={{ alignItems: "center", paddingVertical: 8, marginBottom: 4 }}>
