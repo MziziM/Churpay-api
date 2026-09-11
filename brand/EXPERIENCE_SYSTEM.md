@@ -15,7 +15,7 @@ Churpay uses calm working surfaces, recognizable typography, and one clear actio
 
 | Purpose | Value / rule |
 |---|---|
-| Typeface | Existing Codec Pro family; no new display family |
+| Typeface | Figtree (variable, 300–900) for all interface text on web and native. Codec Pro remains only in the logo assets and as fallback. Decided 11 Sep 2026 with the illustrated member app. |
 | Brand teal | `#09a895`, for brand marks and decoration |
 | Primary action on light | `#087f73` with white text, approximately 4.9:1 |
 | Primary action on native dark | `#098477` with white text, approximately 4.6:1 |
