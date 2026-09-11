@@ -16,3 +16,4 @@ dist/
 .readiness/
 churpay-web/.site-publish/
 churpay-site/.publish/
+android/local.properties
