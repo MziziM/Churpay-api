@@ -15679,6 +15679,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const memberSearchSeqRef = useRef(0);
   const [doorCashFunds, setDoorCashFunds] = useState([]);
   const [doorGivingMode, setDoorGivingMode] = useState("none");
+  const [doorEnvelopeTally, setDoorEnvelopeTally] = useState({ count: 0, cents: 0 });
   const [doorCashAmount, setDoorCashAmount] = useState("");
   const [doorCashFundId, setDoorCashFundId] = useState("");
   const [doorCashFlow, setDoorCashFlow] = useState("received");
@@ -16499,8 +16500,13 @@ function AdminCheckInsScreen({ navigation, route }) {
         setKioskDoorConfirmation({
           name: visitorMode ? visitorNameValue : selectedDoorMember?.fullName || res?.checkIn?.fullName || member || typedLookup,
           serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
+          envelopeNoted: doorGivingMode === "cash" && Number(String(doorCashAmount || "").replace(",", ".")) > 0,
           countdown: 4,
         });
+        if (doorGivingMode === "cash" && Number(String(doorCashAmount || "").replace(",", ".")) > 0) {
+          const noted = Math.round(Number(String(doorCashAmount || "").replace(",", ".")) * 100);
+          setDoorEnvelopeTally((current) => ({ count: current.count + 1, cents: current.cents + noted }));
+        }
       }
       let visitorPrinterWarning = "";
       if (visitorMode && printerConfig) {
@@ -16654,12 +16660,26 @@ function AdminCheckInsScreen({ navigation, route }) {
             notes: registerCameWith ? `Came with ${String(registerCameWith).trim()}.` : undefined,
           });
           setKioskDoorConfirmation({
+            kind: "visitor",
             name: memberLabel,
+            phone: String(registerPhone || "").trim(),
+            newConvert: !!registerNewConvert,
             serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
             countdown: 4,
           });
         } catch (checkInError) {
           kioskCheckInWarning = `${memberLabel} was registered, but check-in failed: ${checkInError?.message || "ask a staff member for help"}`;
+          if (kioskRedesignEnabled) {
+            setKioskDoorConfirmation({
+              kind: "visitor",
+              name: memberLabel,
+              phone: String(registerPhone || "").trim(),
+              newConvert: !!registerNewConvert,
+              serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
+              warning: kioskCheckInWarning,
+              countdown: 6,
+            });
+          }
         }
       }
       setFeedback(
@@ -17234,16 +17254,29 @@ function AdminCheckInsScreen({ navigation, route }) {
     childCheckInBatchInFlight.current = true;
     setChildrenSubmitting(true); setError(""); setFeedback("");
     let sharedPickupToken = "";
-    const checkedInNames = [], unfinished = [], failures = [], printerWarnings = [];
+    const checkedInNames = [], unfinished = [], failures = [], printerWarnings = [], existingCheckIns = [];
     try {
       for (const selectionKey of selected) {
         const result = await onChildCheckIn(selectionKey, sharedPickupToken, { batch: true });
         if (!result?.ok) { unfinished.push(selectionKey); failures.push(result?.error || "Could not check in child"); continue; }
+        if (result.alreadyCheckedIn && result.checkIn) existingCheckIns.push(result.checkIn);
         if (!sharedPickupToken && result?.pickup?.token) sharedPickupToken = result.pickup.token;
         if (result?.pickup?.childName && !result.alreadyCheckedIn) checkedInNames.push(result.pickup.childName);
         if (result.printerWarning) printerWarnings.push(result.printerWarning);
       }
       if (checkedInNames.length > 1) setPickupCodeModal(current => current ? { ...current, childName: checkedInNames.join(", ") } : current);
+      if (kioskRedesignEnabled && !checkedInNames.length && !unfinished.length && existingCheckIns.length) {
+        const existing = existingCheckIns.find((row) => String(row?.pickup?.token || row?.pickupToken || "").trim()) || existingCheckIns[0];
+        setPickupCodeModal({
+          token: String(existing?.pickup?.token || existing?.pickupToken || "").trim(),
+          qrPayload: String(existing?.pickup?.qrPayload || existing?.pickupTokenQrPayload || "").trim(),
+          childName: existingCheckIns.map((row) => formatPersonName(row?.childName || "Child")).join(", "),
+          parentName: existing?.parentName || "",
+          parentPhone: existing?.parentPhone || "",
+          alreadyPresent: true,
+          labelData: null,
+        });
+      }
       setSelectedKioskChildIds(unfinished);
       const completed = selected.length - unfinished.length;
       if (unfinished.length) setError(`${completed} of ${selected.length} checked in. ${unfinished.length} still selected for retry: ${[...new Set(failures)].join("; ")}`);
@@ -17739,14 +17772,16 @@ function AdminCheckInsScreen({ navigation, route }) {
     <Screen
       key={kioskLayoutKey}
       scrollViewRef={checkInsScrollRef}
-      horizontalPadding={kioskLandscape ? spacing.md : undefined}
-      verticalPadding={kioskLandscape ? spacing.sm : undefined}
-      sectionGap={kioskLandscape ? spacing.sm : undefined}
-      maxWidth={kioskLandscape ? Math.max(720, viewportWidth - spacing.md * 2) : undefined}
+      disableScroll={kioskRedesignEnabled && activeMode !== "events"}
+      horizontalPadding={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.md : undefined}
+      verticalPadding={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.sm : undefined}
+      sectionGap={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.sm : undefined}
+      maxWidth={kioskRedesignEnabled ? viewportWidth : kioskLandscape ? Math.max(720, viewportWidth - spacing.md * 2) : undefined}
+      backgroundColor={kioskRedesignEnabled ? "#F7F8F8" : undefined}
       footerAvoidsKeyboard={!kioskMode}
       disableKeyboardAvoiding={kioskMode}
       footerContainerStyle={kioskLandscape ? { paddingVertical: spacing.sm } : undefined}
-      overlay={checkInsNoticeOverlay}
+      overlay={kioskRedesignEnabled && activeMode !== "events" ? null : checkInsNoticeOverlay}
       footer={
         kioskMode ? null : (
           <View style={{ gap: spacing.sm }}>
@@ -17862,6 +17897,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           kioskDeviceMode={kioskDeviceMode}
           kioskModeLabel={kioskModeLabel}
           directMode={requestedDeskMode}
+          doorEnvelopeTally={doorEnvelopeTally}
           profile={profile}
           selectedService={selectedService}
           effectiveAttendanceTotal={effectiveAttendanceTotal}

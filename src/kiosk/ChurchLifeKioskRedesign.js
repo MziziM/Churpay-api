@@ -1,335 +1,847 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+// Kiosk + Children — locked 2026-09-11 (churpay-api/public/admin/mockups/kiosk-sunset.locked.html).
+// Ten frames at 1200×834: idle, door, doorok, kids, kidsdone, pickup, visitor, visitorok, cashcount, cashok.
+// Every size below is the prototype's pixel value passed through k(), which scales from the 1200pt frame.
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import QRCode from "react-native-qrcode-svg";
-import { Brand } from "../../brand";
-import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
-import { Illo, Bricks } from "../components/ui/sunset";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { IlHeroRatio } from "../illustrations/IlHero";
+import { Brand } from "../../brand/brand";
+import { Illo } from "../components/ui/sunset";
 import {
   createChurchLifeCashCount,
   getAdminChurchLifeServiceCheckInLink,
   listChurchLifeCashCounters,
 } from "../api";
 
-const churpayLogo = require("../../assets/churpay-logo.png");
+const wordmark = require("../../assets/brand/churpay-wordmark.png");
 
-// Locked 2026-09-11: the kiosk speaks the member app's language (charcoal actions, teal state, sunset art).
 const C = {
-  paper: "#FFFFFF",
-  bg: "#F7F8F8",
   ink: "#141B22",
   muted: "#5C6670",
-  soft: "#626B74",
+  faint: "#626B74",
   line: "#E8EBEE",
+  page: "#F7F8F8",
+  card: "#FFFFFF",
+  action: "#1B2430",
   teal: "#09A895",
   tealDeep: "#087F73",
   tealSoft: "rgba(9,168,149,0.14)",
-  tealWash: "rgba(9,168,149,0.08)",
-  action: "#1B2430",
-  onAction: "#FFFFFF",
+  tealTint: "rgba(9,168,149,0.06)",
   art: "#E07A5F",
   artDark: "#A84B34",
   artPale: "#F6DCC8",
   artPale2: "#FBF0E6",
   artSky: "#CFE5F2",
-  danger: "#A84B34",
-  allergy: "#FBF0E6",
-  allergyText: "#A84B34",
+};
+const F = { medium: Brand.fonts.medium, regular: Brand.fonts.regular, semi: Brand.fonts.semiBold };
+
+/* ---------- scale: the lock is 1200 wide ---------- */
+const ScaleContext = createContext(1);
+const useK = () => {
+  const scale = useContext(ScaleContext);
+  return (n) => Math.round(n * scale * 2) / 2;
 };
 
-const fonts = Brand.fonts;
-const money = (cents) => `R ${(Number(cents || 0) / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "person";
-const initials = (name) => String(name || "?").trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+/* ---------- helpers ---------- */
+const money = (cents) => {
+  const value = Number(cents || 0) / 100;
+  const [whole, dec] = Math.abs(value).toFixed(2).split(".");
+  return `${value < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${dec}`;
+};
+const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
+const surname = (name) => { const parts = String(name || "").trim().split(/\s+/); return parts.length > 1 ? parts[parts.length - 1] : parts[0] || ""; };
 const serviceName = (service) => String(service?.serviceName || service?.name || "Today’s service").trim();
+const serviceTime = (service) => {
+  const raw = service?.startsAt || service?.startTime;
+  if (!raw) return "";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return /^\d{1,2}:\d{2}/.test(String(raw)) ? String(raw).slice(0, 5) : "";
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+const serviceLabel = (service) => [serviceTime(service), serviceName(service)].filter(Boolean).join(" ");
+const clockTime = (value) => { const d = new Date(value); return Number.isNaN(d.getTime()) ? String(value || "") : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const nowTime = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const memberName = (member) => String(member?.fullName || member?.name || "Member").trim();
 const childKey = (child) => String(child?.selectionKey || child?.id || "").trim();
 const childName = (child) => String(child?.childName || child?.childMemberName || child?.name || "Child").trim();
 const parentName = (child) => String(child?.parentMemberName || child?.parentName || "Parent").trim();
-const roomName = (child, service) => String(child?.roomName || child?.ageGroup || child?.childAgeGroup || service?.roomName || "Kids room").trim();
+const parentPhone = (child) => String(child?.parentPhone || child?.parentMemberPhone || "").trim();
+const AGE_GROUP_ROOMS = { INFANT: "Nursery", BABY: "Nursery", TODDLER: "Toddlers", PRESCHOOL: "Sunbeams", CHILD: "Kids church", KID: "Kids church", PRIMARY: "Kids church", PRETEEN: "Trailblazers", YOUTH: "Youth", TEEN: "Youth" };
+const roomName = (child, service) => {
+  const explicit = String(child?.roomName || child?.room || "").trim();
+  if (explicit) return explicit;
+  const group = String(child?.ageGroup || child?.childAgeGroup || "").trim();
+  if (group) return AGE_GROUP_ROOMS[group.toUpperCase()] || group.charAt(0).toUpperCase() + group.slice(1).toLowerCase();
+  return String(service?.roomName || "Kids church").trim();
+};
+const childAge = (child) => {
+  const dob = child?.dateOfBirth || child?.childDateOfBirth;
+  if (!dob) return "";
+  const d = new Date(dob);
+  if (Number.isNaN(d.getTime())) return "";
+  const years = Math.floor((Date.now() - d.getTime()) / (365.25 * 86400000));
+  return years >= 0 && years < 30 ? `${years} yrs` : "";
+};
 const isYouth = (child) => {
   const text = [child?.ageGroup, child?.childAgeGroup, child?.ministryTags, child?.tags].flat().filter(Boolean).join(" ").toLowerCase();
   return /\byouth\b|teen|high school/.test(text);
 };
+const roomIllo = (child) => {
+  const room = roomName(child).toLowerCase();
+  if (/sunbeam|toddler|baby|nursery|creche/.test(room)) return "ob-tent";
+  if (/youth|teen/.test(room)) return "ob-shirt";
+  return "ob-people";
+};
+const joinNames = (names) => {
+  const list = names.filter(Boolean);
+  if (list.length <= 1) return list[0] || "";
+  return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+};
 
-function Kicker({ children, light = false }) {
-  return <Text style={[s.kicker, light && { color: "rgba(255,255,255,0.72)" }]}>{children}</Text>;
+/* ---------- primitives (prototype classes) ---------- */
+function Chip({ children, neutral = false, dot = false }) {
+  const k = useK();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: k(8), paddingVertical: k(8), paddingHorizontal: k(14), borderRadius: 999, backgroundColor: neutral ? "transparent" : C.tealSoft, borderWidth: neutral ? 1 : 0, borderColor: C.line }}>
+      {dot ? <View style={{ width: k(7), height: k(7), borderRadius: k(4), backgroundColor: C.teal }} /> : null}
+      <Text style={{ color: neutral ? C.muted : C.tealDeep, fontFamily: neutral ? F.regular : F.medium, fontSize: k(13) }}>{children}</Text>
+    </View>
+  );
 }
 
-function BigButton({ label, onPress, disabled, ghost = false, dark = false }) {
+function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh }) {
+  const k = useK();
+  const logo = profile?.churchLogoUrl || profile?.organizationLogoUrl || "";
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), paddingVertical: k(18), paddingHorizontal: k(30), backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <Pressable onPress={onRefresh} accessibilityRole="button" accessibilityLabel="Refresh">
+        <Image source={wordmark} resizeMode="contain" style={{ height: k(30), width: k(118) }} accessibilityLabel="Churpay" />
+      </Pressable>
+      {logo ? <Image source={{ uri: logo }} style={{ width: k(34), height: k(32), borderRadius: k(8) }} /> : <Illo id="ob-church" width={k(34)} />}
+      <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{profile?.churchName || profile?.organizationName || "Your church"}</Text>
+      <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14), paddingLeft: k(14), borderLeftWidth: 1, borderLeftColor: C.line }}>{serviceText}</Text>
+      <View style={{ flex: 1 }} />
+      {countText ? <Chip dot>{countText}</Chip> : null}
+      <Chip neutral>{deviceLabel}</Chip>
+    </View>
+  );
+}
+
+function Big({ label, onPress, tone = "action", icon, disabled, style }) {
+  const k = useK();
+  const bg = tone === "teal" ? C.tealDeep : tone === "ghost" ? C.card : C.action;
+  const fg = tone === "ghost" ? C.ink : "#FFFFFF";
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        s.bigButton,
-        ghost && s.bigButtonGhost,
-        dark && s.bigButtonDark,
-        disabled && s.bigButtonDisabled,
-        pressed && !disabled && { opacity: 0.78 },
-      ]}
+      disabled={disabled}
+      style={({ pressed }) => [{ height: k(66), borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: k(10), paddingHorizontal: k(24), backgroundColor: bg, borderWidth: tone === "ghost" ? 1 : 0, borderColor: C.line, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 }, style]}
     >
-      <LiquidGlassSurface
-        pointerEvents="none"
-        fallbackColor={disabled ? C.line : dark ? "rgba(8,12,13,0.88)" : ghost ? "rgba(255,255,255,0.34)" : "rgba(9,168,149,0.88)"}
-        tintColor={dark ? "rgba(8,12,13,0.72)" : ghost ? "rgba(255,255,255,0.5)" : C.teal}
-        interactive
-        style={[StyleSheet.absoluteFillObject, { borderRadius: 18 }]}
-      />
-      <Text style={[s.bigButtonText, ghost && { color: C.ink }, disabled && { color: C.soft }]}>{label}</Text>
+      {icon ? <Ionicons name={icon} size={k(20)} color={fg} /> : null}
+      <Text numberOfLines={1} style={{ color: fg, fontFamily: F.medium, fontSize: k(20) }}>{label}</Text>
     </Pressable>
   );
 }
 
-function KioskInput({ value, onChangeText, placeholder, keyboardType, secureTextEntry, autoCapitalize = "sentences", maxLength, style }) {
+function H2({ children }) {
+  const k = useK();
+  return <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(34), lineHeight: k(36), letterSpacing: -0.6 }}>{children}</Text>;
+}
+function Lab({ children }) {
+  const k = useK();
+  return <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13), marginTop: k(6) }}>{children}</Text>;
+}
+
+function ChipsRow({ options, value, onChange, seg = false }) {
+  const k = useK();
   return (
-    <LiquidGlassSurface fallbackColor={C.paper} tintColor="rgba(255,255,255,0.5)" style={[s.inputShell, style]}>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={C.soft}
-        keyboardType={keyboardType}
-        secureTextEntry={secureTextEntry}
-        autoCapitalize={autoCapitalize}
-        maxLength={maxLength}
-        style={[s.input, style]}
-      />
-    </LiquidGlassSurface>
+    <View style={{ flexDirection: "row", gap: k(8), flexWrap: seg ? "nowrap" : "wrap" }}>
+      {options.map((o) => {
+        const on = Array.isArray(value) ? value.includes(o.key) : String(value) === String(o.key);
+        return (
+          <Pressable key={o.key} accessibilityRole="button" onPress={() => onChange && onChange(o.key)} style={{ flex: seg ? 1 : undefined, alignItems: "center", paddingVertical: k(10), paddingHorizontal: k(14), borderRadius: 999, backgroundColor: on ? C.action : C.page, borderWidth: on ? 0 : 1, borderColor: C.line }}>
+            <Text numberOfLines={1} style={{ color: on ? "#FFFFFF" : C.ink, fontFamily: F.medium, fontSize: k(15) }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
-function GlassPanel({ children, style }) {
+function Switch44({ on, onPress }) {
+  const k = useK();
   return (
-    <LiquidGlassSurface
-      fallbackColor="rgba(255,255,255,0.82)"
-      tintColor="rgba(255,255,255,0.58)"
-      style={[s.pinModal, style]}
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!on }} onPress={onPress} style={{ width: k(44), height: k(26), borderRadius: 999, backgroundColor: on ? C.tealDeep : C.line, justifyContent: "center" }}>
+      <View style={{ position: "absolute", left: on ? k(21) : k(3), width: k(20), height: k(20), borderRadius: k(10), backgroundColor: "#FFFFFF" }} />
+    </Pressable>
+  );
+}
+
+function Tile({ icon, title, sub, selected, ring, soft, lg, dashed, off, onPress, check, children }) {
+  const k = useK();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      disabled={off}
+      style={({ pressed }) => ({
+        flex: 1,
+        minHeight: lg ? k(196) : undefined,
+        backgroundColor: dashed ? "transparent" : selected ? C.tealTint : soft ? C.artPale2 : C.card,
+        borderRadius: k(22),
+        paddingTop: k(18),
+        paddingHorizontal: k(16),
+        paddingBottom: k(16),
+        gap: k(2),
+        borderWidth: selected || ring ? 2 : dashed ? 1.5 : 0,
+        borderStyle: dashed ? "dashed" : "solid",
+        borderColor: selected || ring ? C.teal : C.faint,
+        opacity: off ? 0.55 : pressed ? 0.88 : 1,
+        justifyContent: dashed ? "center" : "flex-start",
+        alignItems: dashed ? "center" : "flex-start",
+      })}
     >
+      {check || selected ? <Ionicons name="checkmark-circle" size={k(24)} color={C.tealDeep} style={{ position: "absolute", right: k(14), top: k(14) }} /> : null}
+      {dashed ? <Ionicons name="add" size={k(24)} color={C.tealDeep} style={{ position: "absolute", right: k(14), top: k(14) }} /> : null}
+      {icon ? <View style={{ height: k(68), marginBottom: k(6), justifyContent: "center" }}><Illo id={icon} width={k(72)} /></View> : null}
+      <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>{title}</Text>
+      {sub ? <Text numberOfLines={2} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{sub}</Text> : null}
       {children}
-    </LiquidGlassSurface>
+    </Pressable>
   );
 }
 
-function Segments({ label, value, options, onChange }) {
+function Row({ icon, title, meta, pill, selected, onPress, trailing }) {
+  const k = useK();
   return (
-    <View style={{ gap: 10 }}>
-      {label ? <Text style={s.fieldLabel}>{label}</Text> : null}
-      <View style={s.segments}>
-        {options.map((option) => {
-          const active = String(value) === String(option.value);
-          return (
-            <Pressable key={option.value} onPress={() => onChange(option.value)} style={[s.segment, active && s.segmentActive]}>
-              <Text style={[s.segmentText, active && { color: C.tealDeep }]}>{option.label}</Text>
-            </Pressable>
-          );
-        })}
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(16), borderWidth: selected ? 2 : 0, borderColor: C.teal, opacity: pressed ? 0.88 : 1 })}>
+      <Illo id={icon} width={k(56)} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>{title}</Text>
+        {meta ? <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{meta}</Text> : null}
       </View>
+      {pill ? <View style={{ paddingVertical: k(5), paddingHorizontal: k(10), borderRadius: 999, backgroundColor: C.artPale2 }}><Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(12) }}>{pill}</Text></View> : null}
+      {trailing !== undefined ? trailing : <Ionicons name={selected ? "checkmark-circle" : "chevron-forward"} size={k(22)} color={selected ? C.tealDeep : C.faint} />}
+    </Pressable>
+  );
+}
+
+function Split({ landscape, main, side, mainFooter }) {
+  const k = useK();
+  return (
+    <View style={{ flex: 1, flexDirection: landscape ? "row" : "column", minHeight: 0 }}>
+      <View style={{ flex: landscape ? 1.45 : undefined, minHeight: 0, paddingVertical: k(34), paddingHorizontal: k(40), gap: k(14) }}>{main}{mainFooter}</View>
+      <View style={{ flex: 1, minHeight: 0, backgroundColor: C.card, borderLeftWidth: landscape ? 1 : 0, borderTopWidth: landscape ? 0 : 1, borderColor: C.line, paddingVertical: k(30), paddingHorizontal: k(32), gap: k(12) }}>{side}</View>
+    </View>
+  );
+}
+
+function Field({ label, value, onChangeText, placeholder, keyboardType, autoCapitalize = "words" }) {
+  const k = useK();
+  return (
+    <View style={{ backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(16), gap: k(3) }}>
+      <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{label}</Text>
+      <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={C.faint} keyboardType={keyboardType} autoCapitalize={autoCapitalize} autoCorrect={false} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(22), padding: 0 }} />
+    </View>
+  );
+}
+
+function OkScreen({ light = false, art, artIcon, ring = true, title, line, amount, status, minis = [], footer, autoLine }) {
+  const k = useK();
+  const fg = light ? C.ink : "#FFFFFF";
+  return (
+    <View style={{ flex: 1, backgroundColor: light ? C.page : C.action, alignItems: "center", justifyContent: "center", padding: k(40), gap: k(10) }}>
+      <View style={{ width: k(220), height: k(200), borderRadius: k(40), backgroundColor: C.artPale2, alignItems: "center", justifyContent: "center", marginBottom: k(6) }}>
+        <Illo id={art} width={k(artIcon || 180)} />
+      </View>
+      {ring ? (
+        <View style={{ width: k(64), height: k(64), borderRadius: k(32), backgroundColor: C.teal, alignItems: "center", justifyContent: "center", marginTop: k(-38), marginBottom: k(8), borderWidth: k(6), borderColor: light ? C.page : C.action }}>
+          <Ionicons name="checkmark" size={k(30)} color="#FFFFFF" />
+        </View>
+      ) : null}
+      <Text style={{ color: fg, fontFamily: F.semi, fontSize: k(52), letterSpacing: -1, textAlign: "center" }}>{title}</Text>
+      {amount ? <Text style={{ color: fg, fontFamily: F.semi, fontSize: k(64), letterSpacing: -1.5 }}>{amount}</Text> : null}
+      {status ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: k(8) }}>
+          <Ionicons name="time-outline" size={k(18)} color={C.artDark} />
+          <Text style={{ color: C.artDark, fontFamily: F.medium, fontSize: k(18) }}>{status}</Text>
+        </View>
+      ) : null}
+      {line ? <Text style={{ color: fg, opacity: 0.8, fontFamily: F.regular, fontSize: k(18), textAlign: "center" }}>{line}</Text> : null}
+      {minis.length ? (
+        <View style={{ flexDirection: "row", gap: k(12), marginTop: k(22), flexWrap: "wrap", justifyContent: "center" }}>
+          {minis.map((m, i) => (
+            <View key={`${m.title}-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: light ? C.card : "rgba(255,255,255,0.08)", borderRadius: k(18), paddingVertical: k(14), paddingHorizontal: k(18), minWidth: light ? undefined : k(280) }}>
+              {m.icon ? <Illo id={m.icon} width={k(48)} /> : null}
+              <View>
+                {light && m.label ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{m.label}</Text> : null}
+                <Text style={{ color: fg, fontFamily: F.medium, fontSize: k(16) }}>{m.title}</Text>
+                {!light && m.sub ? <Text style={{ color: fg, opacity: 0.75, fontFamily: F.regular, fontSize: k(13) }}>{m.sub}</Text> : null}
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {footer}
+      {autoLine ? <Text style={{ position: "absolute", bottom: k(26), color: fg, opacity: 0.6, fontFamily: F.regular, fontSize: k(14) }}>{autoLine}</Text> : null}
+    </View>
+  );
+}
+
+function Steps({ active = 1 }) {
+  const k = useK();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: k(10) }}>
+      {["Parent", "Children", "Done"].map((label, index) => {
+        const n = index + 1;
+        const done = n < active;
+        const on = n === active;
+        return (
+          <View key={label} style={{ flexDirection: "row", alignItems: "center", gap: k(8) }}>
+            <View style={{ width: k(28), height: k(28), borderRadius: k(14), alignItems: "center", justifyContent: "center", backgroundColor: done ? C.tealDeep : on ? C.action : C.card, borderWidth: done || on ? 0 : 1, borderColor: C.line }}>
+              {done ? <Ionicons name="checkmark" size={k(14)} color="#FFFFFF" /> : <Text style={{ color: on ? "#FFFFFF" : C.faint, fontFamily: F.medium, fontSize: k(13) }}>{n}</Text>}
+            </View>
+            <Text style={{ color: done ? C.tealDeep : on ? C.ink : C.faint, fontFamily: F.medium, fontSize: k(15) }}>{label}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
 function PinPad({ value, onChange, disabled = false }) {
+  const k = useK();
   const digits = String(value || "").replace(/\D/g, "").slice(0, 4);
-  const appendDigit = (digit) => {
-    if (disabled || digits.length >= 4) return;
-    onChange(`${digits}${digit}`);
-  };
-  const removeDigit = () => {
-    if (!disabled) onChange(digits.slice(0, -1));
-  };
-  const clear = () => {
-    if (!disabled) onChange("");
-  };
+  const press = (d) => { if (disabled || digits.length >= 4) return; onChange(`${digits}${d}`); };
   return (
-    <View style={s.pinPad}>
-      <View accessibilityLabel={`${digits.length} of 4 PIN digits entered`} style={s.pinIndicators}>
-        {[0, 1, 2, 3].map((index) => <View key={index} style={[s.pinIndicator, index < digits.length && s.pinIndicatorFilled]} />)}
+    <View style={{ alignItems: "center", gap: k(12) }}>
+      <View style={{ flexDirection: "row", gap: k(18) }}>
+        {[0, 1, 2, 3].map((i) => <View key={i} style={{ width: k(18), height: k(18), borderRadius: k(9), borderWidth: 2, borderColor: i < digits.length ? C.teal : C.faint, backgroundColor: i < digits.length ? C.teal : C.card }} />)}
       </View>
-      <Text style={s.pinPadHelper}>Enter PIN using the keypad</Text>
-      <View style={s.pinKeys}>
-        {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
-          <Pressable
-            key={digit}
-            accessibilityRole="button"
-            accessibilityLabel={`PIN digit ${digit}`}
-            disabled={disabled}
-            onPress={() => appendDigit(digit)}
-            style={({ pressed }) => [s.pinKey, pressed && !disabled && s.pinKeyPressed]}
-          >
-            <Text style={s.pinKeyText}>{digit}</Text>
+      <View style={{ width: k(340), flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: k(10) }}>
+        {["1", "2", "3", "4", "5", "6", "7", "8", "9", "del", "0", "clear"].map((key) => (
+          <Pressable key={key} accessibilityRole="button" disabled={disabled} onPress={() => (key === "del" ? onChange(digits.slice(0, -1)) : key === "clear" ? onChange("") : press(key))} style={({ pressed }) => ({ width: "30%", height: k(58), alignItems: "center", justifyContent: "center", borderRadius: k(14), backgroundColor: pressed ? C.tealSoft : C.page, borderWidth: 1, borderColor: C.line })}>
+            {key === "del" ? <Ionicons name="backspace-outline" size={k(24)} color={C.ink} /> : <Text style={{ color: key === "clear" ? C.muted : C.ink, fontFamily: F.medium, fontSize: key === "clear" ? k(14) : k(26) }}>{key === "clear" ? "Clear" : key}</Text>}
           </Pressable>
         ))}
-        <Pressable accessibilityRole="button" accessibilityLabel="Delete last PIN digit" disabled={disabled || !digits.length} onPress={removeDigit} style={({ pressed }) => [s.pinKey, s.pinKeyUtility, pressed && !disabled && s.pinKeyPressed]}>
-          <Ionicons name="backspace-outline" size={28} color={C.ink} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="PIN digit 0" disabled={disabled} onPress={() => appendDigit("0")} style={({ pressed }) => [s.pinKey, pressed && !disabled && s.pinKeyPressed]}>
-          <Text style={s.pinKeyText}>0</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Clear PIN" disabled={disabled || !digits.length} onPress={clear} style={({ pressed }) => [s.pinKey, s.pinKeyUtility, pressed && !disabled && s.pinKeyPressed]}>
-          <Text style={s.pinKeyUtilityText}>Clear</Text>
-        </Pressable>
       </View>
     </View>
   );
 }
 
-function TopBar({ profile, service, count, menuOpen, onRefresh, onMenu }) {
+function Sheet({ visible, onClose, children, width = 520 }) {
+  const k = useK();
   return (
-    <LiquidGlassSurface fallbackColor="rgba(255,255,255,0.82)" tintColor="rgba(255,255,255,0.58)" style={s.topbar}>
-      <Image source={churpayLogo} resizeMode="contain" style={s.brandLogo} accessibilityLabel="Churpay" />
-      <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82} style={s.churchName}>{profile?.churchName || profile?.organizationName || "Church name unavailable"}</Text>
-      <Text numberOfLines={1} style={s.serviceLabel}>{serviceName(service)}</Text>
-      <View style={{ flex: 1 }} />
-      <Pressable onPress={onRefresh} style={s.liveChip}><View style={s.liveDot} /><Text style={s.liveChipText}>{Number(count || 0)} live</Text></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Open kiosk menu" onPress={onMenu} style={[s.deviceChip, menuOpen && s.quickActionActive]}><Text style={s.deviceChipText}>Menu {menuOpen ? "↑" : "↓"}</Text></Pressable>
-    </LiquidGlassSurface>
+    <Modal transparent animationType="fade" visible={visible} onRequestClose={onClose}>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: k(24), backgroundColor: "rgba(20,27,34,0.5)" }}>
+        <View style={{ width: "100%", maxWidth: k(width), backgroundColor: C.page, borderRadius: k(26), padding: k(28), gap: k(14) }}>{children}</View>
+      </View>
+    </Modal>
   );
 }
 
-function Split({ landscape, main, side }) {
-  return <View style={[s.split, !landscape && { flexDirection: "column" }]}><View style={s.mainPane}>{main}</View><LiquidGlassSurface fallbackColor={C.bg} tintColor="rgba(255,255,255,0.42)" style={[s.sidePane, !landscape && { borderLeftWidth: 0, borderTopWidth: 1 }]}>{side}</LiquidGlassSurface></View>;
-}
-
-function PersonRow({ person, selected, onPress }) {
-  const name = memberName(person);
+/* ---------- 1. Idle ---------- */
+function IdleScreen({ landscape, deviceMode, service, onPick }) {
+  const k = useK();
+  const { width } = useWindowDimensions();
+  const tiles = [
+    deviceMode !== "KIDS" ? { key: "members", icon: "ob-people", title: "Check in", sub: "Members and families", first: true } : { key: "children", icon: "ob-tent", title: "Kids church", sub: "Drop off and pick up", first: true },
+    deviceMode !== "KIDS" ? { key: "children", icon: "ob-tent", title: "Kids church", sub: "Drop off and pick up" } : { key: "pickup", icon: "ob-qr", title: "Pickup", sub: "Release to a guardian" },
+    { key: "register", icon: "ob-cert", title: "I'm new here", sub: "Visitor or first-time decision" },
+    deviceMode === "DOOR" ? { key: "cashCount", icon: "ob-coins", title: "Count offering", sub: "Staff, after the service", soft: true } : { key: "members", icon: "ob-people", title: "Check in", sub: "Members and families" },
+  ];
+  const label = serviceLabel(service) || serviceName(service);
+  const [stageH, setStageH] = useState(0);
+  const heroH = Math.round(stageH * 0.52);
   return (
-    <Pressable onPress={onPress} style={[s.personRow, selected && s.selected]}>
-      <View style={s.avatar}><Text style={s.avatarText}>{initials(name)}</Text></View>
-      <View style={{ flex: 1 }}><Text style={s.personName}>{name}</Text><Text style={s.meta}>{person?.phone || person?.email || "Member profile"}</Text></View>
-      <Text style={s.rowAction}>{selected ? "Selected" : "Tap to select"}</Text>
-    </Pressable>
+    <View style={{ flex: 1, overflow: "hidden" }} onLayout={(e) => setStageH(e.nativeEvent.layout.height)}>
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFillObject}>
+        <Defs>
+          <LinearGradient id="stage" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#FFFFFF" />
+            <Stop offset="0.55" stopColor={C.artPale2} />
+            <Stop offset="1" stopColor={C.artPale} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#stage)" />
+      </Svg>
+      {heroH > 0 ? (
+        <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: heroH, alignItems: "center", justifyContent: "flex-end" }}>
+          <Illo id="il-hero" width={Math.min(width, heroH * IlHeroRatio)} />
+        </View>
+      ) : null}
+      <View style={{ position: "absolute", left: k(64), top: k(56), maxWidth: k(520), gap: 0 }}>
+        <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(72), lineHeight: k(76), letterSpacing: -2 }}>Welcome home.</Text>
+        <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(22), marginTop: k(14) }}>Tap what you're here for.</Text>
+        <View style={{ flexDirection: "row", gap: k(8), marginTop: k(22) }}>
+          <View style={{ paddingVertical: k(12), paddingHorizontal: k(18), borderRadius: 999, backgroundColor: C.action }}>
+            <Text style={{ color: "#FFFFFF", fontFamily: F.medium, fontSize: k(16) }}>{label}</Text>
+          </View>
+        </View>
+      </View>
+      <View style={{ position: "absolute", right: k(56), top: k(56), width: landscape ? k(440) : k(320), gap: k(12) }}>
+        {[tiles.slice(0, 2), tiles.slice(2, 4)].map((pair, i) => (
+          <View key={i} style={{ flexDirection: "row", gap: k(12) }}>
+            {pair.map((t) => <Tile key={t.key} icon={t.icon} title={t.title} sub={t.sub} lg ring={!!t.first} soft={!!t.soft} onPress={() => onPick(t.key)} />)}
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
-function IdleScreen({ landscape, deviceMode, service, count, onBegin }) {
-  const dayLabel = new Intl.DateTimeFormat("en-ZA", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Tap anywhere to begin" onPress={onBegin} style={{ flex: 1 }}>
-      <Split
-        landscape={landscape}
-        main={<View style={s.idleMain}><Kicker>{dayLabel} · {serviceName(service)}</Kicker><Text style={s.idleTitle}>Welcome home.</Text><Text style={s.idleCopy}>{deviceMode === "KIDS" ? "Check children in safely and keep pickup simple." : "A quick, private check-in for everyone arriving today."}</Text><View style={s.tapPill}><View style={s.tapDot} /><Text style={s.tapText}>Tap anywhere to begin</Text></View></View>}
-        side={<View style={s.idleSide}><View style={s.idleArt}><Illo id="il-sunday" width={720} /></View><View style={s.idleStats}><Kicker>Checked in so far</Kicker><Text style={s.idleCount}>{Number(count || 0)}</Text><Kicker>Now serving</Kicker><Text style={s.idleService}>{serviceName(service)}</Text></View></View>}
-      />
-    </Pressable>
-  );
-}
-
+/* ---------- 2. Door ---------- */
 function DoorScreen(props) {
-  const { landscape, memberSearchQuery, runDoorMemberSearch, memberSearchLoading, memberSearchResults, selectedDoorMember, selectDoorMember, doorGivingMode, setDoorGivingMode, doorCashAmount, setDoorCashAmount, activeDoorCashFunds, selectedDoorCashFund, setDoorCashFundId, submitting, selectedService, onCheckIn, onRegister } = props;
-  const [checkInQrOpen, setCheckInQrOpen] = useState(false);
-  const [checkInQrValue, setCheckInQrValue] = useState("");
-  const [checkInQrLoading, setCheckInQrLoading] = useState(false);
-  const [checkInQrError, setCheckInQrError] = useState("");
-  const envelopeOpen = doorGivingMode === "cash";
-  const selectedName = memberName(selectedDoorMember);
-  const openCheckInQr = async () => {
+  const k = useK();
+  const { landscape, memberSearchQuery, runDoorMemberSearch, memberSearchLoading, memberSearchResults, selectedDoorMember, selectDoorMember, entryMethod, setEntryMethod, doorGivingMode, setDoorGivingMode, doorCashAmount, setDoorCashAmount, activeDoorCashFunds, selectedDoorCashFund, setDoorCashFundId, submitting, onCheckIn, selectedService, onRegister } = props;
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrValue, setQrValue] = useState("");
+  const [qrError, setQrError] = useState("");
+  const envelope = doorGivingMode === "cash";
+  const name = selectedDoorMember ? memberName(selectedDoorMember) : "";
+  const openQr = async () => {
     try {
-      setCheckInQrLoading(true);
-      setCheckInQrError("");
+      setQrError("");
       if (!selectedService?.id) throw new Error("No open service is selected. Refresh the tablet and try again.");
       const response = await getAdminChurchLifeServiceCheckInLink(selectedService.id);
       const value = String(response?.checkIn?.qrValue || response?.qr?.value || response?.checkIn?.link || "").trim();
       if (!value) throw new Error("The service check-in QR could not be generated.");
-      setCheckInQrValue(value);
-      setCheckInQrOpen(true);
+      setQrValue(value);
+      setQrOpen(true);
     } catch (error) {
-      setCheckInQrError(error?.message || "Could not load the check-in QR.");
-    } finally {
-      setCheckInQrLoading(false);
+      setQrError(error?.message || "Could not load the check-in QR.");
     }
   };
-  return <><Split landscape={landscape} main={<View style={s.workspace}><Kicker>Door check-in</Kicker><Text style={s.title}>Who’s checking in?</Text><View style={s.searchBox}><Ionicons name="search-outline" size={28} color={C.ink} /><TextInput value={memberSearchQuery} onChangeText={runDoorMemberSearch} placeholder="Search name, phone, or email" placeholderTextColor={C.soft} autoCapitalize="none" style={s.searchInput} />{memberSearchLoading ? <ActivityIndicator color={C.teal} /> : null}</View><Pressable onPress={() => void openCheckInQr()} style={s.qrAction}><Ionicons name="qr-code-outline" size={22} color={C.tealDeep} /><Text style={s.qrActionText}>{checkInQrLoading ? "Loading check-in QR…" : "Show self check-in QR"}</Text></Pressable>{checkInQrError ? <Text style={[s.message, { color: C.danger }]}>{checkInQrError}</Text> : null}<ScrollView contentContainerStyle={{ gap: 10 }}>{memberSearchResults.slice(0, 5).map((person) => <PersonRow key={String(person?.id || person?.memberId)} person={person} selected={String(selectedDoorMember?.id || "") === String(person?.id || "")} onPress={() => selectDoorMember(person)} />)}{memberSearchQuery.length >= 2 && !memberSearchLoading && !memberSearchResults.length ? <Text style={s.emptyText}>No matching person yet.</Text> : null}</ScrollView><Pressable onPress={onRegister} style={s.textLink}><Text style={s.textLinkText}>Can’t find them? <Text style={{ color: C.tealDeep }}>Register a new person →</Text></Text></Pressable></View>} side={<View style={s.sideContent}><Kicker>Selected person</Kicker><Text style={s.sideName}>{selectedDoorMember ? selectedName : "Choose someone"}</Text><Text style={s.meta}>{serviceName(selectedService)}</Text><View style={s.auditRow}><Text style={s.meta}>Checked in by</Text><Text style={s.auditValue}>Usher</Text></View><Pressable onPress={() => setDoorGivingMode(envelopeOpen ? "none" : "cash")} style={s.disclosure}><Text style={s.disclosureText}>{envelopeOpen ? "−" : "+"} Note a giving envelope (optional)</Text></Pressable>{envelopeOpen ? <View style={{ gap: 12 }}><KioskInput value={doorCashAmount} onChangeText={setDoorCashAmount} placeholder="Envelope amount" keyboardType="decimal-pad" /><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{activeDoorCashFunds.map((fund) => <Pressable key={fund.id} onPress={() => setDoorCashFundId(String(fund.id))} style={[s.fundChip, String(selectedDoorCashFund?.id) === String(fund.id) && s.fundChipActive]}><Text style={s.fundChipText}>{fund.name || fund.code}</Text></Pressable>)}</ScrollView><Text style={s.helper}>This records expected cash only. Money is counted after the service.</Text></View> : null}<View style={{ flex: 1 }} /><BigButton label={submitting ? "Checking in…" : `Check in ${selectedDoorMember ? firstName(selectedName) : "person"}`} onPress={onCheckIn} disabled={submitting || !selectedService?.id || !selectedDoorMember || (envelopeOpen && (!selectedDoorCashFund || !(Number(doorCashAmount) > 0)))} /></View>} /><Modal transparent animationType="fade" visible={checkInQrOpen} onRequestClose={() => setCheckInQrOpen(false)}><View style={s.modalBackdrop}><GlassPanel style={{ alignItems: "center", maxWidth: 560 }}><Image source={churpayLogo} resizeMode="contain" style={{ width: 150, height: 48 }} /><Text style={[s.modalTitle, { textAlign: "center" }]}>{props.profile?.churchName || "Church check-in"}</Text><Text style={[s.meta, { textAlign: "center" }]}>{serviceName(selectedService)} · Scan with a phone to check in</Text><View style={{ padding: 18, borderRadius: 16, backgroundColor: "#fff" }}><QRCode value={checkInQrValue || "https://churpay.com"} size={260} /></View><BigButton label="Done" onPress={() => setCheckInQrOpen(false)} ghost /></GlassPanel></View></Modal></>;
-}
-
-function ConfirmationScreen({ confirmation, onDone }) {
-  return <Pressable onPress={onDone} style={s.confirmation}><View style={s.confirmArt}><Illo id="il-give" width={180} /></View><View style={s.checkRing}><Ionicons name="checkmark" size={44} color="#fff" /></View><Text style={s.confirmationTitle}>Welcome, {firstName(confirmation?.name)}!</Text><Text style={s.confirmationMeta}>Checked in to {confirmation?.serviceName || "today’s service"}</Text><Kicker light>Ready for the next person in {confirmation?.countdown ?? 4}…</Kicker></Pressable>;
-}
-
-function Steps({ active = 1 }) {
-  return <View style={s.steps}>{["Parent", "Children", "Done"].map((label, index) => { const number = index + 1; const done = number < active; const current = number === active; return <React.Fragment key={label}><View style={[s.step, (done || current) && { opacity: 1 }]}><View style={[s.stepCircle, current && { backgroundColor: C.ink, borderColor: C.ink }, done && { backgroundColor: C.teal, borderColor: C.teal }]}><Text style={[s.stepNumber, (done || current) && { color: "#fff" }]}>{done ? "✓" : number}</Text></View><Text style={[s.stepLabel, current && { color: C.ink }, done && { color: C.tealDeep }]}>{label}</Text></View>{index < 2 ? <View style={s.stepLine} /> : null}</React.Fragment>; })}</View>;
-}
-
-function KidsScreen(props) {
-  const [walkInOpen, setWalkInOpen] = useState(false);
-  const { landscape, selectedService, childrenParentRef, setChildrenParentRef, childrenRosterLoading, onFindChildrenHousehold, childrenHousehold, selectedKioskChildIds, toggleKioskChild, childrenMethod, setChildrenMethod, childrenSubmitting, onChildrenCheckIn, onOpenWalkIn, onPickup, resetKioskChildren, walkInChildName, setWalkInChildName, walkInGuardianName, setWalkInGuardianName, walkInGuardianPhone, setWalkInGuardianPhone, onWalkInChildrenCheckIn } = props;
-  const parent = childrenHousehold[0] || null;
-  const selected = childrenHousehold.filter((child) => selectedKioskChildIds.includes(childKey(child)) && !isYouth(child));
-  return <><Split landscape={landscape} main={<View style={s.workspace}><Steps active={parent ? 2 : 1} /><Text style={s.title}>{parent ? "Who’s staying with us today?" : "Find the parent"}</Text>{parent ? <View style={[s.personRow, s.selected]}><View style={s.avatar}><Text style={s.avatarText}>{initials(parentName(parent))}</Text></View><View style={{ flex: 1 }}><Text style={s.personName}>{parentName(parent)}</Text><Text style={s.meta}>Household found</Text></View><Pressable onPress={resetKioskChildren}><Text style={s.rowAction}>Change parent</Text></Pressable></View> : <View style={{ flexDirection: "row", gap: 10 }}><KioskInput value={childrenParentRef} onChangeText={setChildrenParentRef} placeholder="Phone, email, member ID or name" style={{ flex: 1 }} /><BigButton label={childrenRosterLoading ? "Searching…" : "Search"} onPress={() => onFindChildrenHousehold("HOUSEHOLD")} disabled={childrenRosterLoading || !childrenParentRef.trim()} /></View>}<ScrollView contentContainerStyle={s.kidGrid}>{childrenHousehold.map((child) => { const key = childKey(child); const youth = isYouth(child); const active = selectedKioskChildIds.includes(key); const allergy = String(child?.allergyNotes || child?.allergies || child?.medicalNotes || "").trim(); return <Pressable key={key} disabled={youth} onPress={() => toggleKioskChild(key)} style={[s.kidCard, active && s.selected, youth && { opacity: 0.48 }]}><View style={s.avatar}><Text style={s.avatarText}>{initials(childName(child))}</Text></View><View style={{ flex: 1 }}><Text style={s.kidName}>{childName(child)}</Text><Text style={s.meta}>{youth ? "Checks in at Door" : roomName(child, selectedService)}</Text>{allergy ? <Text style={s.allergy}>Allergy · {allergy}</Text> : <Text style={s.meta}>{child?.allergyStatus === "NONE" ? "No known allergies reported" : "Allergy information not confirmed"}</Text>}</View><View style={[s.tick, active && { backgroundColor: C.teal, borderColor: C.teal }]}>{active ? <Ionicons name="checkmark" size={18} color="#fff" /> : null}</View></Pressable>; })}</ScrollView><Pressable onPress={() => { onOpenWalkIn(); setWalkInOpen(true); }} style={s.textLink}><Text style={[s.textLinkText, { color: C.tealDeep }]}>+ Add a child not on this list (walk-in)</Text></Pressable></View>} side={<View style={s.sideContent}><Kicker>Children selected</Kicker>{selected.map((child) => <View key={childKey(child)} style={s.roomRow}><Text style={s.roomName}>{childName(child)}</Text><Text style={s.meta}>{roomName(child, selectedService)}</Text></View>)}{!selected.length ? <Text style={s.emptyText}>Select each child staying today.</Text> : null}<Segments label="Checked in by" value={childrenMethod} onChange={setChildrenMethod} options={[{ value: "USHER", label: "Usher" }, { value: "TEACHER", label: "Teacher" }]} /><Pressable onPress={onPickup} style={s.textLink}><Text style={[s.textLinkText, { color: C.tealDeep }]}>Pickup / release →</Text></Pressable><View style={{ flex: 1 }} /><BigButton label={childrenSubmitting ? "Checking in…" : `Check in ${selected.length || ""} ${selected.length === 1 ? "child" : "children"}`} onPress={onChildrenCheckIn} disabled={childrenSubmitting || !selected.length} /></View>} /><Modal transparent animationType="slide" visible={walkInOpen} onRequestClose={() => setWalkInOpen(false)}><View style={s.modalBackdrop}><GlassPanel><Kicker>Walk-in child</Kicker><Text style={s.modalTitle}>Add a child not on the list</Text><KioskInput value={walkInChildName} onChangeText={setWalkInChildName} placeholder="Child’s full name" autoCapitalize="words" /><KioskInput value={walkInGuardianName} onChangeText={setWalkInGuardianName} placeholder="Guardian name" autoCapitalize="words" /><KioskInput value={walkInGuardianPhone} onChangeText={setWalkInGuardianPhone} placeholder="Guardian phone" keyboardType="phone-pad" /><BigButton label={childrenSubmitting ? "Checking in…" : "Check in walk-in child"} disabled={childrenSubmitting || !walkInChildName.trim()} onPress={() => { void onWalkInChildrenCheckIn(); setWalkInOpen(false); }} /><BigButton label="Cancel" ghost onPress={() => setWalkInOpen(false)} /></GlassPanel></View></Modal></>;
-}
-
-function KidsDoneScreen({ landscape, pickup, printerConfig, onNext, onReprint }) {
-  return <View style={[s.done, !landscape && { flexDirection: "column" }]}><View style={s.doneLeft}><Kicker>Children checked in</Kicker><Text style={s.title}>Keep this code for pickup.</Text><View style={s.codeCard}><Kicker light>Pickup code · family</Kicker><Text adjustsFontSizeToFit numberOfLines={1} style={s.code}>{pickup?.token || "—"}</Text><Text style={s.codeHelper}>{pickup?.childName || "Your children"}</Text></View><Text style={s.printStatus}>{printerConfig ? `Printing on ${printerConfig.name || printerConfig.model || "Brother printer"}…` : "No printer selected — show the parent this code."}</Text></View><View style={s.doneRight}><Kicker>Label preview</Kicker><View style={s.labelPreview}><Text style={s.labelName}>{pickup?.childName || "Child"}</Text><Text style={s.meta}>Kids check-in</Text><Text style={s.labelCode}>{pickup?.token || "—"}</Text></View><Text style={s.helper}>The pickup code also appears in the parent app under Church Life → Children.</Text><View style={{ flex: 1 }} /><BigButton label="Next family" onPress={onNext} /><BigButton label="Reprint labels" onPress={onReprint} ghost /></View></View>;
-}
-
-function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease }) {
-  const inputRef = useRef(null);
-  const code = String(pickupManualCode || "").replace(/\s/g, "").toUpperCase().slice(0, 5);
-  const matches = Array.isArray(pickupResult?.siblings) && pickupResult.siblings.length ? pickupResult.siblings : pickupResult ? [pickupResult] : [];
-  const releaseNames = matches.map((match) => match?.childName).filter(Boolean).join(" & ") || "child";
-  useEffect(() => {
-    const timer = setTimeout(() => inputRef.current?.focus(), 250);
-    return () => clearTimeout(timer);
-  }, []);
-  const updateCode = (value) => setPickupManualCode(String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5));
+  const entry = String(entryMethod || "TAP").toUpperCase();
+  const funds = activeDoorCashFunds || [];
+  const fundIndex = Math.max(0, funds.findIndex((f) => String(f.id) === String(selectedDoorCashFund?.id)));
+  const cycleFund = () => { if (!funds.length) return; setDoorCashFundId(String(funds[(fundIndex + 1) % funds.length].id)); };
+  const canCheckIn = !submitting && !!selectedService?.id && !!selectedDoorMember && (!envelope || (!!selectedDoorCashFund && Number(String(doorCashAmount || "").replace(",", ".")) > 0));
   return (
-    <View style={[s.pickup, !landscape && { flexDirection: "column" }]}>
-      <View style={s.pickLeft}>
-        <Kicker>Secure pickup</Kicker>
-        <Text style={s.title}>Enter the pickup code</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Enter pickup code" onPress={() => inputRef.current?.focus()} style={s.codeInputTarget}>
-          <View style={s.codeBoxes}>{Array.from({ length: 5 }, (_, index) => <View key={index} style={[s.codeBox, !code[index] && { borderColor: C.line }]}><Text style={s.codeBoxText}>{code[index] || ""}</Text></View>)}</View>
-          <TextInput
-            ref={inputRef}
-            value={code}
-            onChangeText={updateCode}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={5}
-            keyboardType="default"
-            showSoftInputOnFocus
-            caretHidden
-            style={s.hiddenCodeInput}
-          />
-        </Pressable>
-        <Text style={s.helper}>Tap the five boxes, then type the letters and numbers.</Text>
-        <BigButton label={childrenSubmitting ? "Verifying…" : "Verify code"} onPress={() => onVerify(code)} disabled={childrenSubmitting || code.length < 5} />
-        <BigButton label="Scan the label / parent app QR" onPress={onScan} ghost />
-        <Text style={s.warning}><Text style={{ color: C.danger, fontFamily: fonts.bold }}>Wrong guardian?</Text> Call the kids lead. Never override the match.</Text>
-      </View>
-      <View style={s.pickRight}>
-        {pickupResult ? <><Kicker>Verified guardian</Kicker><View style={[s.matchCard, s.selected]}>{matches.map((match, index) => <View key={match?.checkinId || `${match?.childName}-${index}`} style={index ? s.roomRow : null}><View><Text style={s.matchName}>{match?.childName || "Child"}</Text><Text style={s.meta}>{index ? "Same code — collect together" : `Checked in ${match?.checkedInAt || "today"}`}</Text></View></View>)}<View style={s.guardianRow}><View style={s.avatar}><Text style={s.avatarText}>{initials(pickupResult?.parentName || pickupResult?.pickedUpParentName)}</Text></View><View><Kicker>Registered guardian</Kicker><Text style={s.guardianName}>{pickupResult?.parentName || pickupResult?.pickedUpParentName || "Guardian on profile"}</Text></View></View></View><View style={{ flex: 1 }} /><BigButton label={`Release ${releaseNames} to ${pickupResult?.parentName || "guardian"}`} onPress={onRelease} /></> : <View style={s.centerEmpty}><Ionicons name="shield-checkmark-outline" size={52} color={C.soft} /><Text style={s.emptyText}>The child and registered guardian will appear here after verification.</Text></View>}
-      </View>
-    </View>
+    <>
+      <Split
+        landscape={landscape}
+        main={
+          <>
+            <H2>Who's checking in?</H2>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), paddingVertical: k(20), paddingHorizontal: k(22) }}>
+              <Ionicons name="search-outline" size={k(24)} color={C.muted} />
+              <TextInput value={memberSearchQuery} onChangeText={runDoorMemberSearch} placeholder="Name" placeholderTextColor={C.faint} autoCapitalize="words" autoCorrect={false} style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(24), padding: 0 }} />
+              {memberSearchLoading ? <ActivityIndicator color={C.teal} /> : <Text style={{ color: C.faint, fontFamily: F.regular, fontSize: k(13) }}>Phone or surname works too</Text>}
+            </View>
+            <ScrollView contentContainerStyle={{ gap: k(10) }} keyboardShouldPersistTaps="handled">
+              {(memberSearchResults?.length ? memberSearchResults : selectedDoorMember ? [selectedDoorMember] : []).slice(0, 6).map((person) => {
+                const visitor = /visitor|guest/i.test(String(person?.role || person?.memberType || person?.status || ""));
+                const selected = String(selectedDoorMember?.id || "") === String(person?.id || "");
+                const household = Number(person?.householdSize || person?.householdCount || 0);
+                return (
+                  <Row
+                    key={String(person?.id || person?.memberId)}
+                    icon={visitor ? "ob-globe" : "ob-people"}
+                    title={memberName(person)}
+                    meta={[visitor ? "Visitor" : "Member", person?.lastSeenAt ? `last ${new Date(person.lastSeenAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}` : person?.phone || person?.email || null].filter(Boolean).join(" · ")}
+                    pill={household > 1 ? `Family of ${household}` : undefined}
+                    selected={selected}
+                    onPress={() => selectDoorMember(person)}
+                  />
+                );
+              })}
+              {String(memberSearchQuery || "").length >= 2 && !memberSearchLoading && !selectedDoorMember && !(memberSearchResults || []).length ? (
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16), paddingVertical: k(8) }}>No one by that name yet.</Text>
+              ) : null}
+            </ScrollView>
+            {qrError ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{qrError}</Text> : null}
+            <Pressable onPress={onRegister} style={{ marginTop: "auto" }}>
+              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>Can't find them? <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>Register a new person</Text></Text>
+            </Pressable>
+          </>
+        }
+        side={
+          <>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.artPale2, borderRadius: k(22), paddingVertical: k(14), paddingHorizontal: k(16) }}>
+              <Illo id="il-usher" width={k(120)} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>Checking in</Text>
+                <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.semi, fontSize: k(24), letterSpacing: -0.3 }}>{name || "Choose someone"}</Text>
+                <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{serviceLabel(selectedService) || serviceName(selectedService)}</Text>
+              </View>
+            </View>
+            <Lab>Who's with you today?</Lab>
+            <ChipsRow options={[{ key: "self", label: name ? firstName(name) : "You" }]} value={["self"]} onChange={() => {}} />
+            <Lab>Entry</Lab>
+            <ChipsRow
+              seg
+              options={[{ key: "TAP", label: "Tap" }, { key: "QR", label: "QR" }, { key: "USHER", label: "Usher" }]}
+              value={entry}
+              onChange={(next) => {
+                setEntryMethod && setEntryMethod(next);
+                if (next === "QR") void openQr();
+              }}
+            />
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: envelope }} onPress={() => setDoorGivingMode(envelope ? "none" : "cash")} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(14), borderWidth: envelope ? 2 : 0, borderColor: C.teal }}>
+              <Illo id="ob-gift" width={k(44)} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(15) }}>Brought an envelope?</Text>
+                <Text numberOfLines={2} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>Note it for the count. Nothing is booked here.</Text>
+              </View>
+              {envelope ? <Ionicons name="checkmark-circle" size={k(22)} color={C.tealDeep} /> : null}
+            </Pressable>
+            {envelope ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: k(6), backgroundColor: C.page, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14) }}>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>R</Text>
+                <TextInput value={String(doorCashAmount || "")} onChangeText={setDoorCashAmount} placeholder="0" placeholderTextColor={C.faint} keyboardType="decimal-pad" style={{ flex: 1, color: C.ink, fontFamily: F.semi, fontSize: k(26), padding: 0 }} />
+                <Pressable onPress={cycleFund} style={{ paddingVertical: k(8), paddingHorizontal: k(12), borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }}>
+                  <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(14) }}>{selectedDoorCashFund?.name || selectedDoorCashFund?.code || "Fund"}</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            <View style={{ flex: 1 }} />
+            <Big tone="teal" label={submitting ? "Checking in…" : `Check in ${name ? firstName(name) : "1 person"}`} onPress={onCheckIn} disabled={!canCheckIn} />
+          </>
+        }
+      />
+      <Sheet visible={qrOpen} onClose={() => setQrOpen(false)}>
+        <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(24), textAlign: "center" }}>{props.profile?.churchName || "Church check-in"}</Text>
+        <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14), textAlign: "center" }}>{serviceLabel(selectedService)} · scan with your phone to check in</Text>
+        <View style={{ alignSelf: "center", padding: k(18), borderRadius: k(16), backgroundColor: "#FFFFFF" }}><QRCode value={qrValue || "https://churpay.com"} size={k(240)} /></View>
+        <Big tone="ghost" label="Done" onPress={() => setQrOpen(false)} />
+      </Sheet>
+    </>
   );
 }
 
-function VisitorScreen(props) {
-  const { landscape, selectedService, registerFullName, setRegisterFullName, registerPhone, setRegisterPhone, registerEmail, setRegisterEmail, registerDateOfBirth, setRegisterDateOfBirth, registerAddressLine1, setRegisterAddressLine1, registerCameWith, setRegisterCameWith, registerNewConvert, setRegisterNewConvert, registerSubmitting, onRegister } = props;
-  const [submitMessage, setSubmitMessage] = useState("");
-  const registrationMessage = String(props.error || props.feedback || "").trim();
-  const registrationReady = !!String(registerFullName || "").trim();
-  const submitRegistration = async () => {
-    if (!String(registerFullName || "").trim()) {
-      setSubmitMessage("Enter the visitor or new member’s full name.");
-      return;
-    }
-    setSubmitMessage("Sending registration…");
-    try {
-      const result = await onRegister?.();
-      setSubmitMessage(result?.ok === false ? String(result.error || "Registration failed.") : "Registration saved.");
-    } catch (error) {
-      setSubmitMessage(error?.message || "Registration failed. Please try again.");
-    }
-  };
-  const visibleMessage = registrationMessage || submitMessage;
-  const isErrorMessage = !!props.error || /required|enter |failed|cannot|could not/i.test(visibleMessage);
-  return <Split landscape={landscape} main={<ScrollView contentContainerStyle={s.workspace}><Kicker>Visitor & new member registration</Kicker><Text style={s.title}>Welcome someone new</Text><Text style={s.helper}>Fields marked * are required to register and check in.</Text><Text style={s.fieldLabel}>Full name *</Text><KioskInput value={registerFullName} onChangeText={(value) => { setSubmitMessage(""); setRegisterFullName(value); }} placeholder="Thabo Mkhize" autoCapitalize="words" /><Text style={s.fieldLabel}>Date of birth · optional</Text><KioskInput value={registerDateOfBirth} onChangeText={(value) => { setSubmitMessage(""); setRegisterDateOfBirth(value); }} placeholder="DD-MM-YYYY" keyboardType="numbers-and-punctuation" /><Text style={s.fieldLabel}>Phone · optional</Text><KioskInput value={registerPhone} onChangeText={(value) => { setSubmitMessage(""); setRegisterPhone(value); }} placeholder="063 000 0000" keyboardType="phone-pad" /><Text style={s.fieldLabel}>Email · optional</Text><KioskInput value={registerEmail} onChangeText={(value) => { setSubmitMessage(""); setRegisterEmail(value); }} placeholder="visitor@example.com" keyboardType="email-address" autoCapitalize="none" /><Text style={s.fieldLabel}>Address · optional</Text><KioskInput value={registerAddressLine1} onChangeText={setRegisterAddressLine1} placeholder="Street address" autoCapitalize="words" /><Text style={s.fieldLabel}>Came with · optional</Text><KioskInput value={registerCameWith} onChangeText={setRegisterCameWith} placeholder="Member name" autoCapitalize="words" /><Pressable onPress={() => setRegisterNewConvert(!registerNewConvert)} style={[s.decision, registerNewConvert && s.selected]}><View style={s.cross}><Ionicons name="add" size={28} color={registerNewConvert ? "#fff" : C.tealDeep} /></View><View style={{ flex: 1 }}><Text style={s.decisionTitle}>Made a first-time decision today</Text><Text style={s.meta}>Adds them to the new-converts follow-up queue.</Text></View><View style={[s.tick, registerNewConvert && { backgroundColor: C.teal, borderColor: C.teal }]}>{registerNewConvert ? <Ionicons name="checkmark" size={18} color="#fff" /> : null}</View></Pressable></ScrollView>} side={<View style={s.sideContent}><Kicker>What happens next</Kicker><Text style={s.sideName}>{registerFullName || "New visitor or member"}</Text><Text style={s.meta}>{selectedService?.id ? serviceName(selectedService) : "No open service selected"}</Text>{["Checked in when saved", registerNewConvert ? "New-converts team receives a follow-up" : "Appears in First-time visitors (30d)", "Can finish their profile in the app"].map((line) => <View key={line} style={s.outcomeRow}><View style={s.liveDot} /><Text style={s.outcomeText}>{line}</Text></View>)}{visibleMessage ? <Text accessibilityLiveRegion="polite" style={[s.message, isErrorMessage && { color: C.danger }]}>{visibleMessage}</Text> : null}<View style={{ flex: 1 }} /><BigButton label={registerSubmitting ? "Saving…" : registrationReady ? `Register & check in ${firstName(registerFullName)}` : "Add a name to continue"} onPress={() => void submitRegistration()} disabled={registerSubmitting} /></View>} />;
+/* ---------- 3. Door confirmed ---------- */
+function DoorOk({ confirmation, service, onDone }) {
+  const name = firstName(confirmation?.name) || "friend";
+  const bits = [`Checked in to ${confirmation?.serviceName || serviceLabel(service) || "today's service"}`, nowTime(), confirmation?.envelopeNoted || confirmation?.cashAmount ? "envelope noted" : null].filter(Boolean).join(" · ");
+  return (
+    <Pressable onPress={onDone} style={{ flex: 1 }}>
+      <OkScreen art="il-give" title={`Welcome, ${name}.`} line={bits} autoLine={`Next person in ${confirmation?.countdown ?? 4}…`} />
+    </Pressable>
+  );
 }
 
-function CashCountScreen({ landscape, service, funds, deviceLabel, onDone }) {
+/* ---------- 4. Kids ---------- */
+function KidsScreen(props) {
+  const k = useK();
+  const { landscape, selectedService, childrenParentRef, setChildrenParentRef, childrenRosterLoading, onFindChildrenHousehold, childrenHousehold, selectedKioskChildIds, toggleKioskChild, childrenMethod, setChildrenMethod, childrenSubmitting, onChildrenCheckIn, resetKioskChildren, onOpenWalkIn, walkInChildName, setWalkInChildName, walkInGuardianName, setWalkInGuardianName, walkInGuardianPhone, setWalkInGuardianPhone, onWalkInChildrenCheckIn, onPickup } = props;
+  const [walkInOpen, setWalkInOpen] = useState(false);
+  const household = childrenHousehold || [];
+  const parent = household[0] || null;
+  const selected = household.filter((child) => (selectedKioskChildIds || []).includes(childKey(child)) && !isYouth(child));
+  const pairs = [];
+  const cards = [...household.map((c) => ({ kind: "child", child: c })), { kind: "add" }];
+  for (let i = 0; i < cards.length; i += 2) pairs.push(cards.slice(i, i + 2));
+  return (
+    <>
+      <Split
+        landscape={landscape}
+        main={
+          <>
+            <Steps active={parent ? 2 : 1} />
+            {parent ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14), borderWidth: 2, borderColor: C.teal }}>
+                <Illo id="ob-people" width={k(52)} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{parentName(parent)}</Text>
+                  <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{["Parent", parentPhone(parent)].filter(Boolean).join(" · ")}</Text>
+                </View>
+                <Pressable onPress={resetKioskChildren}><Text style={{ color: C.tealDeep, fontFamily: F.medium, fontSize: k(15) }}>Change parent</Text></Pressable>
+              </View>
+            ) : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), paddingVertical: k(20), paddingHorizontal: k(22) }}>
+                <Ionicons name="search-outline" size={k(24)} color={C.muted} />
+                <TextInput value={childrenParentRef} onChangeText={setChildrenParentRef} placeholder="Parent's name or phone" placeholderTextColor={C.faint} autoCorrect={false} onSubmitEditing={() => onFindChildrenHousehold("HOUSEHOLD")} returnKeyType="search" style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(24), padding: 0 }} />
+                <Pressable onPress={() => onFindChildrenHousehold("HOUSEHOLD")} disabled={childrenRosterLoading || !String(childrenParentRef || "").trim()} style={{ paddingVertical: k(10), paddingHorizontal: k(16), borderRadius: 999, backgroundColor: C.action, opacity: childrenRosterLoading ? 0.6 : 1 }}>
+                  <Text style={{ color: "#FFFFFF", fontFamily: F.medium, fontSize: k(15) }}>{childrenRosterLoading ? "Searching…" : "Find"}</Text>
+                </Pressable>
+              </View>
+            )}
+            <H2>{parent ? "Who's staying with us today?" : "Find the parent"}</H2>
+            <ScrollView contentContainerStyle={{ gap: k(12) }} keyboardShouldPersistTaps="handled">
+              {(parent ? pairs : []).map((pair, i) => (
+                <View key={i} style={{ flexDirection: "row", gap: k(12) }}>
+                  {pair.map((item) => {
+                    if (item.kind === "add") return <Tile key="add" dashed title="Add a child" sub="Walk-in, not on this list" onPress={() => { onOpenWalkIn && onOpenWalkIn(); setWalkInOpen(true); }} />;
+                    const child = item.child;
+                    const key = childKey(child);
+                    const youth = isYouth(child);
+                    const active = (selectedKioskChildIds || []).includes(key);
+                    const allergy = String(child?.allergyNotes || child?.allergies || child?.medicalNotes || "").trim();
+                    return (
+                      <Tile key={key} icon={roomIllo(child)} title={firstName(childName(child)) || childName(child)} sub={youth ? [childAge(child), "Youth · checks in at the door"].filter(Boolean).join(" · ") : [childAge(child), roomName(child, selectedService)].filter(Boolean).join(" · ")} selected={active} off={youth} onPress={() => toggleKioskChild(key)}>
+                        {allergy ? <View style={{ alignSelf: "flex-start", marginTop: k(6), paddingVertical: k(4), paddingHorizontal: k(9), borderRadius: 999, backgroundColor: C.artPale2 }}><Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(12) }}>{allergy}</Text></View> : null}
+                      </Tile>
+                    );
+                  })}
+                  {pair.length === 1 ? <View style={{ flex: 1 }} /> : null}
+                </View>
+              ))}
+            </ScrollView>
+          </>
+        }
+        side={
+          <>
+            <Lab>Rooms</Lab>
+            <View style={{ gap: k(8) }}>
+              {selected.map((child) => (
+                <View key={childKey(child)} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: C.page, borderRadius: k(14), paddingVertical: k(12), paddingHorizontal: k(14) }}>
+                  <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{firstName(childName(child))}</Text>
+                  <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{roomName(child, selectedService)}</Text>
+                </View>
+              ))}
+              {!selected.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>Tap each child staying today.</Text> : null}
+            </View>
+            <Lab>Checked in by</Lab>
+            <ChipsRow seg options={[{ key: "USHER", label: "Usher" }, { key: "TEACHER", label: "Teacher" }]} value={childrenMethod} onChange={setChildrenMethod} />
+            <Pressable onPress={onPickup}><Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>Collecting instead? <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>Pickup and release</Text></Text></Pressable>
+            <View style={{ flex: 1 }} />
+            <Big tone="teal" label={childrenSubmitting ? "Checking in…" : `Check in ${selected.length || ""} ${selected.length === 1 ? "child" : "children"}`.replace("  ", " ")} onPress={onChildrenCheckIn} disabled={childrenSubmitting || !selected.length} />
+          </>
+        }
+      />
+      <Sheet visible={walkInOpen} onClose={() => setWalkInOpen(false)}>
+        <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(26) }}>Add a child</Text>
+        <Field label="Child's full name" value={walkInChildName} onChangeText={setWalkInChildName} placeholder="Name" />
+        <Field label="Guardian name" value={walkInGuardianName} onChangeText={setWalkInGuardianName} placeholder="Name" />
+        <Field label="Guardian phone" value={walkInGuardianPhone} onChangeText={setWalkInGuardianPhone} placeholder="082 000 0000" keyboardType="phone-pad" autoCapitalize="none" />
+        <Big tone="teal" label={childrenSubmitting ? "Checking in…" : "Check in this child"} disabled={childrenSubmitting || !String(walkInChildName || "").trim()} onPress={() => { void onWalkInChildrenCheckIn(); setWalkInOpen(false); }} />
+        <Big tone="ghost" label="Cancel" onPress={() => setWalkInOpen(false)} />
+      </Sheet>
+    </>
+  );
+}
+
+/* ---------- 5. Pickup code + label ---------- */
+function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint }) {
+  const k = useK();
+  const token = String(pickup?.token || "").trim();
+  const qr = String(pickup?.qrPayload || pickup?.pickupTokenQrPayload || "").trim();
+  const names = Array.isArray(pickup?.children) && pickup.children.length ? pickup.children.map((c) => (typeof c === "string" ? c : childName(c))) : String(pickup?.childName || "").split(/\s*(?:,|&| and )\s*/).filter(Boolean);
+  const family = surname(names[0] || pickup?.parentName || "");
+  const label = pickup?.labelData || {};
+  const labelParent = label.parentName || pickup?.parentName || "";
+  const labelPhone = label.parentPhone || pickup?.parentPhone || "";
+  const labelAllergy = String(label.allergyNotes || "").trim();
+  const labelRoom = String(label.roomName || pickup?.roomName || service?.roomName || "Kids church").trim();
+  return (
+    <Split
+      landscape={landscape}
+      main={
+        <>
+          <Steps active={3} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: k(20), backgroundColor: C.action, borderRadius: k(26), paddingVertical: k(26), paddingHorizontal: k(30) }}>
+            <View style={{ flex: 1, minWidth: 0, gap: k(4) }}>
+              <Text style={{ color: "#FFFFFF", opacity: 0.75, fontFamily: F.regular, fontSize: k(15) }}>{`Pickup code${family ? ` · ${family} family` : ""}`}</Text>
+              <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: "#FFFFFF", fontFamily: F.semi, fontSize: k(96), lineHeight: k(100), letterSpacing: k(8) }}>{token || "—"}</Text>
+              <Text style={{ color: "#FFFFFF", opacity: 0.75, fontFamily: F.regular, fontSize: k(15), maxWidth: k(420) }}>Show it at pickup, or the usher scans it. It's also in the parent's Churpay app.</Text>
+            </View>
+            {qr ? <View style={{ padding: k(8), borderRadius: k(14), backgroundColor: "#FFFFFF" }}><QRCode value={qr} size={k(104)} /></View> : null}
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: k(10) }}>
+            <Ionicons name="print-outline" size={k(22)} color={C.tealDeep} />
+            <Text style={{ color: C.tealDeep, fontFamily: F.medium, fontSize: k(16) }}>{printerConfig ? `${names.length || 1} label${names.length === 1 ? "" : "s"} printing on ${printerConfig.name || printerConfig.model || "the label printer"}` : "No printer set — show the parent this code"}</Text>
+          </View>
+          <View style={{ flex: 1 }} />
+          <View style={{ flexDirection: "row", gap: k(10) }}>
+            <Big tone="teal" label="Next family" onPress={onNext} style={{ flex: 1 }} />
+            <Big tone="ghost" label="Reprint labels" onPress={onReprint} style={{ flex: 1 }} />
+          </View>
+        </>
+      }
+      side={
+        <>
+          <Lab>What prints</Lab>
+          {(names.length ? names : ["Child"]).slice(0, 3).map((name, i) => (
+            <View key={`${name}-${i}`} style={{ backgroundColor: C.card, borderRadius: k(16), paddingVertical: k(18), paddingHorizontal: k(20), transform: [{ rotate: i % 2 ? "1deg" : "-1deg" }], shadowColor: "#101828", shadowOpacity: 0.08, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 3 }}>
+              <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(24) }}>{name}</Text>
+              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{[labelParent ? `Parent ${firstName(labelParent)}` : null, labelPhone || null, labelAllergy || null].filter(Boolean).join(" · ") || serviceLabel(service)}</Text>
+              <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(40), letterSpacing: k(4), marginTop: k(8) }}>{token || "—"}</Text>
+              <View style={{ alignSelf: "flex-start", paddingVertical: k(4), paddingHorizontal: k(9), borderRadius: 999, backgroundColor: C.artPale2 }}><Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(12) }}>{labelRoom}</Text></View>
+            </View>
+          ))}
+        </>
+      }
+    />
+  );
+}
+
+/* ---------- 6. Pickup / release ---------- */
+function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease }) {
+  const k = useK();
+  const inputRef = useRef(null);
+  const LEN = 5;
+  const typed = String(pickupManualCode || "").replace(/\s/g, "").toUpperCase().slice(0, LEN);
+  const lastVerified = useRef("");
+  const code = typed || (pickupResult ? String(pickupResult?.pickupToken || pickupResult?.token || lastVerified.current || "").toUpperCase().slice(0, LEN) : "");
+  const matches = Array.isArray(pickupResult?.siblings) && pickupResult.siblings.length ? pickupResult.siblings : pickupResult ? [pickupResult] : [];
+  const guardian = pickupResult?.parentName || pickupResult?.pickedUpParentName || "";
+  useEffect(() => {
+    const t = setTimeout(() => inputRef.current?.focus(), 250);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (typed.length === LEN && lastVerified.current !== typed && !childrenSubmitting) {
+      lastVerified.current = typed;
+      onVerify && onVerify(typed);
+    }
+  }, [typed, childrenSubmitting, onVerify]);
+  const update = (value) => setPickupManualCode(String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, LEN));
+  return (
+    <Split
+      landscape={landscape}
+      main={
+        <>
+          <H2>Enter the pickup code</H2>
+          <Pressable onPress={() => inputRef.current?.focus()} style={{ flexDirection: "row", gap: k(12) }}>
+            {Array.from({ length: LEN }, (_, i) => (
+              <View key={i} style={{ width: k(92), height: k(112), borderRadius: k(20), backgroundColor: C.card, alignItems: "center", justifyContent: "center", borderWidth: code[i] ? 2 : 1.5, borderColor: code[i] ? C.action : C.line }}>
+                <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(52) }}>{code[i] || ""}</Text>
+              </View>
+            ))}
+            <TextInput ref={inputRef} value={typed} onChangeText={update} autoCapitalize="characters" autoCorrect={false} maxLength={LEN} caretHidden style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
+          </Pressable>
+          <Big tone="ghost" icon="qr-code-outline" label="Or scan the label or the parent's app" onPress={onScan} style={{ marginTop: k(6) }} />
+          {childrenSubmitting ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>Checking the code…</Text> : null}
+          <View style={{ flex: 1 }} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.artPale2, borderRadius: k(18), paddingVertical: k(14), paddingHorizontal: k(16) }}>
+            <Illo id="ob-cert" width={k(48)} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>Wrong guardian?</Text>
+              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>Call the kids lead. Never release on a name alone.</Text>
+            </View>
+          </View>
+        </>
+      }
+      side={
+        <>
+          {pickupResult ? (
+            <View style={{ backgroundColor: C.page, borderRadius: k(22), padding: k(14), gap: k(8), borderWidth: 2, borderColor: C.teal }}>
+              {matches.map((m, i) => (
+                <View key={m?.checkinId || `${m?.childName}-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(14), paddingVertical: k(10), paddingHorizontal: k(12) }}>
+                  <Illo id={roomIllo(m)} width={k(52)} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{m?.childName || "Child"}</Text>
+                    <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{[roomName(m), i ? "same code" : m?.checkedInAt ? `in since ${clockTime(m.checkedInAt)}` : null].filter(Boolean).join(" · ")}</Text>
+                  </View>
+                  <Ionicons name="checkmark-circle" size={k(22)} color={C.tealDeep} />
+                </View>
+              ))}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), paddingTop: k(8), paddingHorizontal: k(6), paddingBottom: k(2) }}>
+                <View style={{ width: k(44), height: k(44), borderRadius: k(22), backgroundColor: "#8A5A3B" }} />
+                <View>
+                  <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(12) }}>Registered guardian</Text>
+                  <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{guardian || "Guardian on profile"}</Text>
+                  {pickupResult?.parentPhone ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{pickupResult.parentPhone}</Text> : null}
+                </View>
+              </View>
+            </View>
+          ) : (
+            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>The children and their registered guardian show here once the code matches.</Text>
+          )}
+          <View style={{ flex: 1 }} />
+          <Big tone="teal" label={pickupResult ? `Release ${joinNames(matches.map((m) => firstName(m?.childName)))} to ${firstName(guardian) || "guardian"}` : "Release"} onPress={onRelease} disabled={!pickupResult || childrenSubmitting} />
+        </>
+      }
+    />
+  );
+}
+
+/* ---------- 7. Visitor / new convert ---------- */
+function VisitorScreen(props) {
+  const k = useK();
+  const { landscape, selectedService, registerFullName, setRegisterFullName, registerPhone, setRegisterPhone, registerEmail, setRegisterEmail, registerDateOfBirth, setRegisterDateOfBirth, registerAddressLine1, setRegisterAddressLine1, registerCameWith, setRegisterCameWith, registerNewConvert, setRegisterNewConvert, registerSubmitting, onRegister, onSaved } = props;
+  const [more, setMore] = useState(false);
+  const [message, setMessage] = useState("");
+  const submit = async () => {
+    if (!String(registerFullName || "").trim()) { setMessage("Add a name to continue."); return; }
+    setMessage("");
+    try {
+      const result = await onRegister?.();
+      if (result?.ok === false) { setMessage(String(result.error || "Registration failed.")); return; }
+      onSaved && onSaved(result);
+    } catch (error) {
+      setMessage(error?.message || "Registration failed. Please try again.");
+    }
+  };
+  const shown = String(props.error || message || "").trim();
+  return (
+    <Split
+      landscape={landscape}
+      main={
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: k(14), flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+          <H2>Welcome. Tell us who you are.</H2>
+          <View style={{ gap: k(10) }}>
+            <Field label="Full name" value={registerFullName} onChangeText={setRegisterFullName} placeholder="Name and surname" />
+            <Field label="Phone" value={registerPhone} onChangeText={setRegisterPhone} placeholder="082 000 0000" keyboardType="phone-pad" autoCapitalize="none" />
+            <Field label="Came with · optional" value={registerCameWith} onChangeText={setRegisterCameWith} placeholder="A member's name" />
+            {more ? (
+              <>
+                <Field label="Email · optional" value={registerEmail} onChangeText={setRegisterEmail} placeholder="name@church.org" keyboardType="email-address" autoCapitalize="none" />
+                <Field label="Birthday · optional" value={registerDateOfBirth} onChangeText={setRegisterDateOfBirth} placeholder="DD-MM-YYYY" keyboardType="numbers-and-punctuation" autoCapitalize="none" />
+                <Field label="Address · optional" value={registerAddressLine1} onChangeText={setRegisterAddressLine1} placeholder="Street and suburb" />
+              </>
+            ) : null}
+          </View>
+          <Pressable accessibilityRole="button" onPress={() => setRegisterNewConvert && setRegisterNewConvert(!registerNewConvert)} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), paddingVertical: k(12), paddingHorizontal: k(16), borderWidth: registerNewConvert ? 2 : 0, borderColor: C.teal }}>
+            <Illo id="il-give" width={k(96)} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>Made a first-time decision today</Text>
+              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>The pastor's team will follow up this week.</Text>
+            </View>
+            <Ionicons name={registerNewConvert ? "checkmark-circle" : "ellipse-outline"} size={k(26)} color={registerNewConvert ? C.tealDeep : C.faint} />
+          </Pressable>
+          {shown ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(15) }}>{shown}</Text> : null}
+          <View style={{ flex: 1 }} />
+          <Pressable onPress={() => setMore((v) => !v)}>
+            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}><Text style={{ color: C.tealDeep, fontFamily: F.medium }}>{more ? "Fewer details" : "More details"}</Text> · email, birthday, address</Text>
+          </Pressable>
+        </ScrollView>
+      }
+      side={
+        <>
+          <Lab>What happens next</Lab>
+          <View style={{ gap: k(10) }}>
+            {[
+              { icon: "ob-people", title: "You're checked in", sub: serviceLabel(selectedService) || serviceName(selectedService) },
+              { icon: "ob-cal", title: "A call this week", sub: "From the pastor's team" },
+              { icon: "ob-qr", title: "The Churpay app", sub: "We'll text you a link to join" },
+            ].map((row) => (
+              <View key={row.title} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(16), paddingVertical: k(12), paddingHorizontal: k(14) }}>
+                <Illo id={row.icon} width={k(48)} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{row.title}</Text>
+                  <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{row.sub}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+          <View style={{ flex: 1 }} />
+          <Big tone="teal" label={registerSubmitting ? "Saving…" : "Save and check in"} onPress={() => void submit()} disabled={registerSubmitting} />
+        </>
+      }
+    />
+  );
+}
+
+function VisitorOk({ saved, onDone }) {
+  const name = firstName(saved?.name) || "friend";
+  const line = saved?.warning
+    ? String(saved.warning)
+    : ["Checked in", saved?.newConvert ? "new convert noted" : null, saved?.phone ? `link sent to ${saved.phone}` : null].filter(Boolean).join(" · ");
+  return (
+    <Pressable onPress={onDone} style={{ flex: 1 }}>
+      <OkScreen art="il-camper" title={`Welcome, ${name}.`} line={line} minis={[{ icon: "ob-gift", title: "No pressure to give", sub: "Today you're our guest" }]} autoLine={`Next person in ${saved?.countdown ?? 4}…`} />
+    </Pressable>
+  );
+}
+
+/* ---------- 8. Cash count ---------- */
+function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, onDone }) {
+  const k = useK();
   const [counters, setCounters] = useState([]);
   const [recorder, setRecorder] = useState(null);
   const [witness, setWitness] = useState(null);
@@ -338,231 +850,252 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, onDone }) {
   const [recorderPin, setRecorderPin] = useState("");
   const [witnessPin, setWitnessPin] = useState("");
   const [busy, setBusy] = useState(false);
-  const [countersLoading, setCountersLoading] = useState(true);
+  const [loadingCounters, setLoadingCounters] = useState(true);
   const [message, setMessage] = useState("");
-  const [messageTone, setMessageTone] = useState("error");
   const [receipt, setReceipt] = useState(null);
+  const [viewOpen, setViewOpen] = useState(false);
   const loadCounters = async () => {
     try {
-      setCountersLoading(true);
-      setMessage("");
+      setLoadingCounters(true);
       const res = await listChurchLifeCashCounters({ limit: 200 });
       const rows = Array.isArray(res?.counters) ? res.counters : [];
       setCounters(rows);
-      if (rows.length < 2) {
-        setMessageTone("error");
-        setMessage("Two approved offering counters are required. An admin can add them under Settings → Offering counters.");
-      }
+      if (rows.length < 2) setMessage("Two approved offering counters are needed. An admin adds them under Settings › Offering counters.");
+      else setMessage("");
     } catch (err) {
       setCounters([]);
-      setMessageTone("error");
       setMessage(err?.message || "Could not load counters.");
     } finally {
-      setCountersLoading(false);
+      setLoadingCounters(false);
     }
   };
   useEffect(() => { void loadCounters(); }, []);
-  const entries = useMemo(() => funds.map((fund) => ({ fundId: String(fund.id), amountCents: Math.round(Number(String(amounts[fund.id] || "0").replace(",", ".")) * 100) })).filter((entry) => entry.amountCents > 0), [amounts, funds]);
-  const total = entries.reduce((sum, entry) => sum + entry.amountCents, 0);
-  const selectCounter = (counter) => {
-    if (recorder?.id === counter.id) {
-      setRecorder(null);
-      return;
-    }
-    if (witness?.id === counter.id) {
-      setWitness(null);
-      return;
-    }
-    if (!recorder) setRecorder(counter);
-    else if (!witness) setWitness(counter);
+  const entries = useMemo(() => (funds || []).map((fund) => ({ fundId: String(fund.id), amountCents: Math.round(Number(String(amounts[fund.id] || "0").replace(",", ".")) * 100) })).filter((e) => e.amountCents > 0), [amounts, funds]);
+  const total = entries.reduce((sum, e) => sum + e.amountCents, 0);
+  const pick = (counter) => {
+    if (recorder?.id === counter.id) return setRecorder(null);
+    if (witness?.id === counter.id) return setWitness(null);
+    if (!recorder) return setRecorder(counter);
+    if (!witness) return setWitness(counter);
   };
-  const submit = async () => {
-    try {
-      setBusy(true);
-      setMessage("");
-      const response = await createChurchLifeCashCount({
-        serviceId: service?.id,
-        entries,
-        recorderMemberId: recorder?.id,
-        recorderPin,
-        witnessMemberId: witness?.id,
-        witnessPin,
-        deviceLabel,
-      });
-      setReceipt(response?.cashCount || { totalAmountCents: total, serviceName: serviceName(service), recorder, witness });
-    } catch (err) {
-      setPinStage("");
-      setMessageTone("error");
-      setMessage(err?.message || "Could not submit cash count.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const beginCashCountSubmit = () => {
-    setMessageTone("error");
-    if (counters.length < 2) return setMessage("Ask an admin to approve two offering counters before continuing.");
-    if (!recorder || !witness || recorder.id === witness.id) return setMessage("Select two different people: one recorder and one witness.");
-    if (!entries.length) return setMessage("Enter a cash amount against at least one fund.");
+  const begin = () => {
+    if (counters.length < 2) return setMessage("Ask an admin to approve two offering counters first.");
+    if (!recorder || !witness || recorder.id === witness.id) return setMessage("Choose a recorder and a witness.");
+    if (!entries.length) return setMessage("Enter an amount for at least one fund.");
     setMessage("");
     setRecorderPin("");
     setWitnessPin("");
     setPinStage("recorder");
   };
-  if (receipt) return <View style={s.countReceipt}><View style={s.checkRing}><Ionicons name="checkmark" size={70} color="#fff" /></View><Kicker light>Submitted for admin review</Kicker><Text style={s.confirmationTitle}>Count saved</Text><Text style={s.receiptTotal}>{money(receipt.totalAmountCents)}</Text><Text style={s.confirmationMeta}>{receipt.serviceName || serviceName(service)}</Text><View style={s.receiptAudit}><Text style={s.receiptMeta}>Recorded by {receipt.recorder?.fullName || recorder?.fullName}</Text><Text style={s.receiptMeta}>Witnessed by {receipt.witness?.fullName || witness?.fullName}</Text><Text style={s.receiptMeta}>Reference {String(receipt.id || "pending").slice(0, 8).toUpperCase()}</Text></View><BigButton label="Done — return to tablet" onPress={onDone} dark /></View>;
+  const submit = async () => {
+    try {
+      setBusy(true);
+      setMessage("");
+      const response = await createChurchLifeCashCount({ serviceId: service?.id, entries, recorderMemberId: recorder?.id, recorderPin, witnessMemberId: witness?.id, witnessPin, deviceLabel });
+      setPinStage("");
+      setReceipt(response?.cashCount || { totalAmountCents: total, serviceName: serviceName(service), recorder, witness });
+    } catch (err) {
+      setPinStage("");
+      setMessage(err?.message || "Could not submit the count.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (receipt) {
+    return (
+      <OkScreen
+        light
+        ring={false}
+        art="ob-coins"
+        artIcon={150}
+        title="Count saved."
+        amount={money(receipt.totalAmountCents ?? total)}
+        status="On its way to the Money tab for approval"
+        minis={[
+          { label: "Recorded by", title: receipt.recorder?.fullName || recorder?.fullName || "—" },
+          { label: "Witnessed by", title: receipt.witness?.fullName || witness?.fullName || "—" },
+          { label: "Reference", title: String(receipt.id || "pending").slice(0, 8).toUpperCase() },
+        ]}
+        footer={
+          <>
+            <View style={{ flexDirection: "row", gap: k(10), marginTop: k(26) }}>
+              <Big label="Done · back to the door" onPress={onDone} style={{ width: k(300) }} />
+              <Big tone="ghost" label="View the count" onPress={() => setViewOpen(true)} style={{ width: k(300) }} />
+            </View>
+            <Sheet visible={viewOpen} onClose={() => setViewOpen(false)} width={520}>
+              <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(26) }}>{`${serviceLabel(service) || serviceName(service)} · count`}</Text>
+              {(funds || []).filter((fund) => entries.some((e) => e.fundId === String(fund.id))).map((fund) => (
+                <View key={fund.id} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: k(10), borderBottomWidth: 1, borderBottomColor: C.line }}>
+                  <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{fund.name || fund.code}</Text>
+                  <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(17) }}>{money(entries.find((e) => e.fundId === String(fund.id))?.amountCents || 0)}</Text>
+                </View>
+              ))}
+              <View style={{ flexDirection: "row", justifyContent: "space-between", paddingTop: k(6) }}>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>Total · pending approval</Text>
+                <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(22) }}>{money(receipt.totalAmountCents ?? total)}</Text>
+              </View>
+              <Big tone="ghost" label="Close" onPress={() => setViewOpen(false)} />
+            </Sheet>
+          </>
+        }
+      />
+    );
+  }
   return (
     <>
       <Split
         landscape={landscape}
         main={
-          <ScrollView contentContainerStyle={s.workspace}>
-            <Kicker>After-service cash count</Kicker>
-            <Text style={s.title}>Count together. Submit once.</Text>
-            <Text style={s.fieldLabel}>Recorder and witness</Text>
-            <Text style={s.helper}>Select two approved offering counters. Access and PINs are managed in the Admin Portal.</Text>
-            <View style={s.counterGrid}>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: k(10), flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+            <H2>Count today's offering</H2>
+            <Lab>Counted by</Lab>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: k(10) }}>
               {counters.map((counter) => {
-                const isRecorder = recorder?.id === counter.id;
-                const isWitness = witness?.id === counter.id;
+                const role = recorder?.id === counter.id ? "Recorder" : witness?.id === counter.id ? "Witness" : "Approved counter";
+                const on = role !== "Approved counter";
                 return (
-                  <Pressable key={counter.id} onPress={() => selectCounter(counter)} style={[s.counterCard, (isRecorder || isWitness) && s.selected]}>
-                    <View style={s.avatar}><Text style={s.avatarText}>{initials(counter.fullName)}</Text></View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.personName}>{counter.fullName}</Text>
-                      <Text style={s.meta}>{isRecorder ? "Recorder" : isWitness ? "Witness" : "Approved counter · tap to select"}</Text>
+                  <Pressable key={counter.id} onPress={() => pick(counter)} style={{ flexBasis: "48%", flexGrow: 1, flexDirection: "row", alignItems: "center", gap: k(10), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14), borderWidth: on ? 2 : 0, borderColor: C.teal }}>
+                    <Illo id="ob-people" width={k(48)} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(12) }}>{role}</Text>
+                      <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(18) }}>{counter.fullName}</Text>
                     </View>
+                    {on ? <Ionicons name="checkmark-circle" size={k(22)} color={C.tealDeep} /> : null}
                   </Pressable>
                 );
               })}
+              {!counters.length ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>{loadingCounters ? "Loading approved counters…" : "No approved offering counters yet."}</Text> : null}
             </View>
-            {!counters.length ? <Text style={s.emptyText}>{countersLoading ? "Loading approved counters…" : "No approved offering counters are available."}</Text> : null}
-            <BigButton label={countersLoading ? "Loading counters…" : "Refresh approved counters"} onPress={() => void loadCounters()} disabled={countersLoading} ghost />
-            <Text style={s.fieldLabel}>Amount per fund</Text>
-            {funds.map((fund) => <View key={fund.id} style={s.fundRow}><Text style={s.fundName}>{fund.name || fund.code}</Text><KioskInput value={String(amounts[fund.id] || "")} onChangeText={(value) => setAmounts((current) => ({ ...current, [fund.id]: value }))} placeholder="R 0.00" keyboardType="decimal-pad" style={s.amountInput} /></View>)}
-            <View style={s.totalRow}><Kicker>Total counted</Kicker><Text style={s.total}>{money(total)}</Text></View>
+            <Lab>Amount per fund</Lab>
+            {(funds || []).map((fund) => {
+              const filled = Number(String(amounts[fund.id] || "0").replace(",", ".")) > 0;
+              return (
+                <View key={fund.id} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14) }}>
+                  <Illo id={/tithe|offering/i.test(fund.name || "") ? "ob-coins" : /build/i.test(fund.name || "") ? "ob-church" : /mission/i.test(fund.name || "") ? "ob-globe" : "ob-gift"} width={k(48)} />
+                  <Text numberOfLines={1} style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(18) }}>{fund.name || fund.code}</Text>
+                  <View style={{ minWidth: k(190), flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: k(4), paddingVertical: k(10), paddingHorizontal: k(16), borderRadius: k(14), backgroundColor: C.page, borderWidth: filled ? 1.5 : 1, borderColor: filled ? C.action : C.line }}>
+                    <Text style={{ color: filled ? C.ink : C.faint, fontFamily: F.semi, fontSize: k(24) }}>R</Text>
+                    <TextInput value={String(amounts[fund.id] || "")} onChangeText={(value) => setAmounts((prev) => ({ ...prev, [fund.id]: value }))} placeholder="0,00" placeholderTextColor={C.faint} keyboardType="decimal-pad" style={{ minWidth: k(90), textAlign: "right", color: C.ink, fontFamily: F.semi, fontSize: k(24), padding: 0 }} />
+                  </View>
+                </View>
+              );
+            })}
           </ScrollView>
         }
-        side={
-          <View style={s.sideContent}>
-            <Kicker>Audit trail</Kicker>
-            <View style={s.auditBox}>{[["Recorded by", recorder?.fullName || "Select recorder"], ["Witnessed by", witness?.fullName || "Select witness"], ["Device", deviceLabel], ["Service", serviceName(service)]].map(([label, value]) => <View key={label} style={s.auditRow}><Text style={s.meta}>{label}</Text><Text style={s.auditValue}>{value}</Text></View>)}</View>
-            <Text style={s.helper}>Envelope notes remain separate and reconcile in the admin portal. This kiosk can submit but never confirm money.</Text>
-            {message ? <Text accessibilityLiveRegion="polite" style={[s.message, { color: messageTone === "success" ? C.tealDeep : C.danger }]}>{message}</Text> : null}
-            <View style={{ flex: 1 }} />
-            <BigButton label={busy ? "Submitting…" : "Continue to both PINs"} onPress={beginCashCountSubmit} disabled={busy} />
+        mainFooter={
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", paddingHorizontal: k(6), marginTop: k(10) }}>
+            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>Total counted</Text>
+            <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(56), letterSpacing: -1.5 }}>{money(total)}</Text>
           </View>
         }
+        side={
+          <>
+            <Lab>Envelopes noted at the door</Lab>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.artPale2, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(14) }}>
+              <Illo id="ob-gift" width={k(44)} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{`${Number(envelopes?.count || 0)} envelope${Number(envelopes?.count || 0) === 1 ? "" : "s"} · ${money(envelopes?.cents || 0).replace(",00", "")} expected`}</Text>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>Reconcile against the count in the portal.</Text>
+              </View>
+            </View>
+            <Lab>Audit trail</Lab>
+            <View style={{ backgroundColor: C.page, borderRadius: k(18), paddingVertical: k(6), paddingHorizontal: k(14) }}>
+              {[["Recorded by", recorder?.fullName || "—"], ["Witnessed by", witness?.fullName || "—"], ["Device", deviceLabel], ["Service", serviceLabel(service) || serviceName(service)]].map(([label, value], i, arr) => (
+                <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", gap: k(12), paddingVertical: k(10), borderBottomWidth: i === arr.length - 1 ? 0 : 1, borderBottomColor: C.line }}>
+                  <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{label}</Text>
+                  <Text numberOfLines={1} style={{ flexShrink: 1, color: C.ink, fontFamily: F.medium, fontSize: k(14) }}>{value}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13), lineHeight: k(19) }}>Both counters confirm with their own PIN. The count goes to the admin confirm queue. Nothing is booked from this tablet.</Text>
+            {message ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{message}</Text> : null}
+            <View style={{ flex: 1 }} />
+            <Big tone="teal" icon="lock-closed" label={busy ? "Submitting…" : "Submit count · both PINs"} onPress={begin} disabled={busy} />
+          </>
+        }
       />
-      <Modal transparent animationType="fade" visible={!!pinStage} onRequestClose={() => setPinStage("")}>
-        <View style={s.modalBackdrop}>
-          <GlassPanel>
-            <Kicker>{pinStage === "recorder" ? "Recorder" : "Witness"} verification</Kicker>
-            <Text style={s.modalTitle}>{pinStage === "recorder" ? recorder?.fullName : witness?.fullName}</Text>
-            <PinPad
-              value={pinStage === "recorder" ? recorderPin : witnessPin}
-              onChange={pinStage === "recorder" ? setRecorderPin : setWitnessPin}
-              disabled={busy}
-            />
-            <BigButton label={pinStage === "recorder" ? "Continue to witness →" : busy ? "Submitting…" : "Verify witness & submit"} onPress={() => { if (pinStage === "recorder") setPinStage("witness"); else void submit(); }} disabled={busy || (pinStage === "recorder" ? recorderPin : witnessPin).length !== 4} />
-            <BigButton label="Cancel" onPress={() => setPinStage("")} ghost />
-          </GlassPanel>
-        </View>
-      </Modal>
+      <Sheet visible={!!pinStage} onClose={() => setPinStage("")} width={480}>
+        <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{pinStage === "recorder" ? "Recorder" : "Witness"} PIN</Text>
+        <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(26) }}>{pinStage === "recorder" ? recorder?.fullName : witness?.fullName}</Text>
+        <PinPad value={pinStage === "recorder" ? recorderPin : witnessPin} onChange={pinStage === "recorder" ? setRecorderPin : setWitnessPin} disabled={busy} />
+        <Big tone="teal" label={pinStage === "recorder" ? "Continue to witness" : busy ? "Submitting…" : "Submit count"} onPress={() => (pinStage === "recorder" ? setPinStage("witness") : void submit())} disabled={busy || (pinStage === "recorder" ? recorderPin.length < 4 : witnessPin.length < 4)} />
+        <Big tone="ghost" label="Cancel" onPress={() => setPinStage("")} />
+      </Sheet>
     </>
   );
 }
 
+/* ---------- root ---------- */
 export function ChurchLifeKioskRedesign(props) {
+  const { width } = useWindowDimensions();
+  const scale = Math.min(1.2, Math.max(0.72, width / 1200));
   const [idle, setIdle] = useState(!String(props.directMode || "").trim());
-  const [quickTools, setQuickTools] = useState(false);
-  const { kioskLandscape: landscape, kioskDeviceMode: deviceMode, activeMode, setActiveMode, selectedService, profile, effectiveAttendanceTotal, effectiveChildrenTotal, kioskDoorConfirmation, clearDoorConfirmation, pickupCodeModal, setPickupCodeModal, childrenDeskFlow, setChildrenDeskFlow } = props;
+  const [visitorSaved, setVisitorSaved] = useState(null);
+  const { kioskLandscape: landscape, kioskDeviceMode: deviceMode, activeMode, setActiveMode, selectedService, profile, effectiveAttendanceTotal, effectiveChildrenTotal, kioskDoorConfirmation, clearDoorConfirmation, childrenDeskFlow, setChildrenDeskFlow, pickupCodeModal, setPickupCodeModal } = props;
   const liveCount = deviceMode === "KIDS" ? effectiveChildrenTotal : effectiveAttendanceTotal;
+  const countText = deviceMode === "KIDS" ? `${Number(liveCount || 0)} kids in` : `${Number(liveCount || 0)} checked in`;
+  const deviceLabel = deviceMode === "KIDS" ? "Kids tablet" : deviceMode === "VISITOR" ? "Welcome tablet" : "Door tablet";
   const goToMode = (mode, childrenFlow) => {
     setIdle(false);
-    setQuickTools(false);
     if (childrenFlow) setChildrenDeskFlow(childrenFlow);
     setActiveMode(mode);
   };
-  const begin = () => { setIdle(false); if (deviceMode === "KIDS") { setActiveMode("children"); setChildrenDeskFlow("PROFILED"); } else if (deviceMode === "VISITOR") setActiveMode("register"); else setActiveMode("members"); };
+  const onPick = (key) => {
+    if (key === "pickup") return goToMode("children", "PICKUP");
+    if (key === "children") return goToMode("children", "PROFILED");
+    return goToMode(key);
+  };
   const nextFamily = () => { setPickupCodeModal(null); props.resetKioskChildren?.(); setChildrenDeskFlow("PROFILED"); setActiveMode("children"); };
+  const backToIdle = () => { setVisitorSaved(null); clearDoorConfirmation && clearDoorConfirmation(); setIdle(true); };
+  useEffect(() => {
+    if (!visitorSaved) return undefined;
+    const t = setTimeout(() => setVisitorSaved(null), 6000);
+    return () => clearTimeout(t);
+  }, [visitorSaved]);
+
   let body = null;
-  if (idle) body = <IdleScreen landscape={landscape} deviceMode={deviceMode} service={selectedService} count={liveCount} onBegin={begin} />;
-  else if (kioskDoorConfirmation) body = <ConfirmationScreen confirmation={kioskDoorConfirmation} onDone={clearDoorConfirmation} />;
-  else if (pickupCodeModal && activeMode === "children") body = <KidsDoneScreen landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} onNext={nextFamily} onReprint={props.onReprintPickupLabel} />;
+  if (idle) body = <IdleScreen landscape={landscape} deviceMode={deviceMode} service={selectedService} onPick={onPick} />;
+  else if (kioskDoorConfirmation && kioskDoorConfirmation.kind === "visitor") body = <VisitorOk saved={kioskDoorConfirmation} onDone={clearDoorConfirmation} />;
+  else if (kioskDoorConfirmation) body = <DoorOk confirmation={kioskDoorConfirmation} service={selectedService} onDone={clearDoorConfirmation} />;
+  else if (visitorSaved) body = <VisitorOk saved={visitorSaved} onDone={() => setVisitorSaved(null)} />;
+  else if (pickupCodeModal && activeMode === "children") body = <KidsDone landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} service={selectedService} onNext={nextFamily} onReprint={props.onReprintPickupLabel} />;
   else if (activeMode === "members") body = <DoorScreen {...props} landscape={landscape} onRegister={() => goToMode("register")} />;
-  else if (activeMode === "register") body = <VisitorScreen {...props} landscape={landscape} />;
+  else if (activeMode === "register") body = <VisitorScreen {...props} landscape={landscape} onSaved={() => {}} />;
   else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onRelease={props.onReleaseVerifiedPickup} />;
   else if (activeMode === "children") body = <KidsScreen {...props} landscape={landscape} onPickup={() => setChildrenDeskFlow("PICKUP")} />;
-  else if (activeMode === "cashCount") body = <CashCountScreen landscape={landscape} service={selectedService} funds={props.activeDoorCashFunds} deviceLabel={props.kioskModeLabel} onDone={() => goToMode("members")} />;
+  else if (activeMode === "cashCount") body = <CashCountScreen landscape={landscape} service={selectedService} funds={props.activeDoorCashFunds} deviceLabel={deviceLabel} envelopes={props.doorEnvelopeTally} onDone={backToIdle} />;
 
+  const todayText = new Date().toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "short" }).replace(",", "");
+  const endedAt = selectedService?.endedAt || selectedService?.endsAt;
+  const endedText = activeMode === "cashCount" && endedAt && !Number.isNaN(new Date(endedAt).getTime()) ? ` · ended ${String(new Date(endedAt).getHours()).padStart(2, "0")}:${String(new Date(endedAt).getMinutes()).padStart(2, "0")}` : "";
+  const serviceText = idle
+    ? todayText
+    : activeMode === "children" && childrenDeskFlow === "PICKUP"
+    ? "Kids church · pickup"
+    : activeMode === "children"
+    ? `Kids church · ${serviceTime(selectedService) || serviceName(selectedService)}`
+    : `${serviceLabel(selectedService) || serviceName(selectedService)}${endedText}`;
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <LiquidGlassSurface fallbackColor="rgba(255,255,255,0.68)" tintColor="rgba(255,255,255,0.46)" style={s.shell}>
-      <View pointerEvents="none" style={s.ambientOne} />
-      <View pointerEvents="none" style={s.ambientTwo} />
-      <TopBar
-        profile={profile}
-        service={selectedService}
-        count={liveCount}
-        menuOpen={quickTools}
-        onRefresh={props.onRefresh}
-        onMenu={() => setQuickTools((open) => !open)}
-      />
-      {quickTools ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.quickTools}>
-          <View style={s.menuContext}><Text style={s.menuContextText}>{props.kioskModeLabel}</Text></View>
-          {deviceMode !== "KIDS" ? <Pressable onPress={() => goToMode("members")} style={[s.quickAction, activeMode === "members" && !idle && s.quickActionActive]}><Text style={s.quickActionText}>Door check-in</Text></Pressable> : null}
-          {deviceMode !== "KIDS" ? <Pressable onPress={() => goToMode("register")} style={[s.quickAction, activeMode === "register" && !idle && s.quickActionActive]}><Text style={s.quickActionText}>Register visitor</Text></Pressable> : null}
-          {deviceMode === "KIDS" ? <Pressable onPress={() => goToMode("children", "PROFILED")} style={[s.quickAction, activeMode === "children" && childrenDeskFlow !== "PICKUP" && !idle && s.quickActionActive]}><Text style={s.quickActionText}>Children check-in</Text></Pressable> : null}
-          {deviceMode === "KIDS" ? <Pressable onPress={() => goToMode("children", "PICKUP")} style={[s.quickAction, activeMode === "children" && childrenDeskFlow === "PICKUP" && !idle && s.quickActionActive]}><Text style={s.quickActionText}>Pickup</Text></Pressable> : null}
-          {deviceMode === "DOOR" ? <Pressable onPress={() => goToMode("cashCount")} style={[s.quickAction, activeMode === "cashCount" && !idle && s.quickActionActive]}><Text style={s.quickActionText}>Count offering</Text></Pressable> : null}
-          <Pressable onPress={() => { setQuickTools(false); props.setPrinterSettingsOpen?.(true); }} style={s.quickAction}><Text style={s.quickActionText}>Printer</Text></Pressable>
-          <Pressable onPress={props.signOutTablet} style={s.quickAction}><Text style={[s.quickActionText, { color: C.danger }]}>Sign out</Text></Pressable>
-        </ScrollView>
-      ) : null}
-      <View style={{ flex: 1, minHeight: 580 }}>{body}</View>
-    </LiquidGlassSurface>
+    <ScaleContext.Provider value={scale}>
+      <View style={{ flex: 1, backgroundColor: C.page }}>
+        <Pressable onLongPress={() => setMenuOpen(true)} delayLongPress={600}>
+          <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" && !idle ? "" : countText} deviceLabel={deviceLabel} onRefresh={idle ? props.onRefresh : backToIdle} />
+        </Pressable>
+        {props.error && !idle && !kioskDoorConfirmation && !visitorSaved ? (
+          <View style={{ paddingVertical: 10, paddingHorizontal: 40, backgroundColor: C.artPale2 }}>
+            <Text style={{ color: C.artDark, fontFamily: F.medium, fontSize: 15 }}>{String(props.error)}</Text>
+          </View>
+        ) : null}
+        <View style={{ flex: 1, minHeight: 0 }}>{body}</View>
+        <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} width={440}>
+          <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: 24 }}>Tablet</Text>
+          <Big tone="ghost" label="Home screen" onPress={() => { setMenuOpen(false); backToIdle(); }} />
+          <Big tone="ghost" label="Refresh" onPress={() => { setMenuOpen(false); props.onRefresh && props.onRefresh(); }} />
+          <Big tone="ghost" label="Printer" onPress={() => { setMenuOpen(false); props.setPrinterSettingsOpen?.(true); }} />
+          <Big label="Sign out" onPress={() => { setMenuOpen(false); props.signOutTablet && props.signOutTablet(); }} />
+        </Sheet>
+      </View>
+    </ScaleContext.Provider>
   );
 }
-
-const s = StyleSheet.create({
-  shell: { flex: 1, minHeight: 680, borderRadius: 28, overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,0.78)", shadowColor: "#001d19", shadowOffset: { width: 0, height: 16 }, shadowOpacity: 0.12, shadowRadius: 34 },
-  ambientOne: { position: "absolute", top: -180, right: -120, width: 440, height: 440, borderRadius: 220, backgroundColor: "rgba(9,168,149,0.09)" },
-  ambientTwo: { position: "absolute", bottom: -200, left: -150, width: 480, height: 480, borderRadius: 240, backgroundColor: "rgba(9,168,149,0.055)" },
-  topbar: { minHeight: 76, paddingHorizontal: 24, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.76)" },
-  brandLogo: { width: 116, height: 38, flexShrink: 0 },
-  churchName: { flexShrink: 1, minWidth: 150, maxWidth: 360, color: C.ink, fontFamily: fonts.extraBold, fontSize: 17, lineHeight: 20 }, serviceLabel: { flexShrink: 1, maxWidth: 240, paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: C.line, color: C.muted, fontFamily: fonts.news, fontSize: 14 },
-  liveChip: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 14, borderRadius: 999, backgroundColor: C.tealSoft }, liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.teal }, liveChipText: { color: C.tealDeep, fontFamily: fonts.bold, fontSize: 13 },
-  deviceChip: { minHeight: 40, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: C.line }, deviceChipText: { color: C.muted, fontFamily: fonts.news, fontSize: 13 },
-  quickTools: { minHeight: 58, paddingHorizontal: 24, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(240,247,245,0.58)", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "rgba(255,255,255,0.72)" }, menuContext: { minHeight: 42, justifyContent: "center", paddingRight: 10 }, menuContextText: { color: C.muted, fontFamily: fonts.news, fontSize: 13 }, quickAction: { minHeight: 42, justifyContent: "center", paddingHorizontal: 14, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.5)", borderWidth: 1, borderColor: "rgba(255,255,255,0.76)" }, quickActionActive: { borderColor: C.teal, backgroundColor: C.tealSoft }, quickActionText: { color: C.ink, fontFamily: fonts.bold, fontSize: 14 },
-  split: { flex: 1, flexDirection: "row" }, mainPane: { flex: 1.5, minWidth: 0, backgroundColor: "transparent" }, sidePane: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.74)" },
-  workspace: { flexGrow: 1, padding: 44, gap: 18 }, sideContent: { flex: 1, padding: 40, gap: 16 },
-  kicker: { color: C.muted, fontFamily: fonts.bodyMedium, fontSize: 14 }, title: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 38, lineHeight: 42, letterSpacing: -0.8 },
-  fieldLabel: { marginTop: 4, color: C.muted, fontFamily: fonts.bodyMedium, fontSize: 13 }, meta: { color: C.muted, fontFamily: fonts.news, fontSize: 15, lineHeight: 20 }, helper: { color: C.muted, fontFamily: fonts.news, fontSize: 14, lineHeight: 20 }, emptyText: { paddingVertical: 20, color: C.muted, fontFamily: fonts.news, fontSize: 16, lineHeight: 23 },
-  inputShell: { minHeight: 58, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.82)", overflow: "hidden" }, input: { flex: 1, minHeight: 58, paddingHorizontal: 18, backgroundColor: "transparent", color: C.ink, fontFamily: fonts.news, fontSize: 19 },
-  pinPad: { width: "100%", alignItems: "center", gap: 12 },
-  pinIndicators: { minHeight: 34, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 18 },
-  pinIndicator: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: C.soft, backgroundColor: C.paper },
-  pinIndicatorFilled: { borderColor: C.teal, backgroundColor: C.teal },
-  pinPadHelper: { color: C.muted, fontFamily: fonts.news, fontSize: 14 },
-  pinKeys: { width: "100%", maxWidth: 340, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
-  pinKey: { flexBasis: "30%", minHeight: 58, alignItems: "center", justifyContent: "center", borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.bg },
-  pinKeyPressed: { borderColor: C.teal, backgroundColor: C.tealSoft },
-  pinKeyText: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 26 },
-  pinKeyUtility: { backgroundColor: C.paper },
-  pinKeyUtilityText: { color: C.muted, fontFamily: fonts.bold, fontSize: 14 },
-  bigButton: { minHeight: 64, minWidth: 160, paddingHorizontal: 22, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.3)", overflow: "hidden" }, bigButtonGhost: { borderColor: "rgba(255,255,255,0.82)" }, bigButtonDark: { borderColor: "rgba(255,255,255,0.16)" }, bigButtonDisabled: { opacity: 0.62 }, bigButtonText: { color: "#fff", fontFamily: fonts.extraBold, fontSize: 20, textAlign: "center" },
-  qrAction: { minHeight: 52, paddingHorizontal: 14, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 9, borderRadius: 12, backgroundColor: C.tealSoft }, qrActionText: { color: C.tealDeep, fontFamily: fonts.bold, fontSize: 15 },
-  segments: { minHeight: 56, flexDirection: "row", gap: 8 }, segment: { flex: 1, minHeight: 56, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.paper, alignItems: "center", justifyContent: "center" }, segmentActive: { borderColor: C.teal, backgroundColor: C.tealSoft }, segmentText: { color: C.ink, fontFamily: fonts.bold, fontSize: 16 },
-  idleMain: { flex: 1, padding: 64, justifyContent: "center", gap: 20 }, idleTitle: { color: C.ink, fontFamily: fonts.display, fontSize: 70, lineHeight: 74, letterSpacing: -2 }, idleCopy: { maxWidth: 500, color: C.muted, fontFamily: fonts.news, fontSize: 21, lineHeight: 30 }, tapPill: { marginTop: 40, minHeight: 84, alignSelf: "flex-start", paddingHorizontal: 32, flexDirection: "row", alignItems: "center", gap: 18, borderRadius: 20, backgroundColor: C.action }, tapDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: C.teal }, tapText: { color: "#fff", fontFamily: fonts.extraBold, fontSize: 24 }, idleSide: { flex: 1, backgroundColor: C.artSky, justifyContent: "flex-end", overflow: "hidden" }, idleArt: { position: "absolute", left: 0, right: 0, top: 0, height: "62%", alignItems: "center", justifyContent: "flex-end" }, idleStats: { margin: 40, padding: 26, borderRadius: 24, backgroundColor: C.paper, gap: 4, shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 10 } }, idleCount: { color: C.ink, fontFamily: fonts.display, fontSize: 44, lineHeight: 48, marginBottom: 14 }, idleService: { color: C.ink, fontFamily: fonts.display, fontSize: 28, lineHeight: 32 },
-  searchBox: { minHeight: 76, paddingHorizontal: 22, flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 20, backgroundColor: C.paper, shadowColor: "#000", shadowOpacity: 0.06, shadowRadius: 14, shadowOffset: { width: 0, height: 3 } }, searchInput: { flex: 1, minHeight: 70, color: C.ink, fontFamily: fonts.news, fontSize: 25 },
-  personRow: { minHeight: 84, padding: 15, flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.paper }, selected: { borderColor: C.tealDeep, backgroundColor: C.tealSoft }, avatar: { width: 54, height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", backgroundColor: C.tealSoft }, avatarText: { color: C.tealDeep, fontFamily: fonts.extraBold, fontSize: 18 }, personName: { color: C.ink, fontFamily: fonts.bold, fontSize: 20 }, rowAction: { color: C.tealDeep, fontFamily: fonts.bold, fontSize: 14 },
-  sideName: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 32, lineHeight: 36 }, disclosure: { minHeight: 56, justifyContent: "center", borderBottomWidth: 1, borderBottomColor: C.line }, disclosureText: { color: C.muted, fontFamily: fonts.bold, fontSize: 15 }, fundChip: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.paper }, fundChipActive: { borderColor: C.teal, backgroundColor: C.tealWash }, fundChipText: { color: C.ink, fontFamily: fonts.bold, fontSize: 14 }, textLink: { minHeight: 56, justifyContent: "center" }, textLinkText: { color: C.muted, fontFamily: fonts.bold, fontSize: 16 },
-  confirmation: { flex: 1, minHeight: 650, alignItems: "center", justifyContent: "center", gap: 12, backgroundColor: C.action }, confirmArt: { width: 220, height: 200, borderRadius: 40, alignItems: "center", justifyContent: "center", backgroundColor: C.artPale2 }, checkRing: { width: 64, height: 64, borderRadius: 32, marginTop: -38, alignItems: "center", justifyContent: "center", backgroundColor: C.teal, borderWidth: 6, borderColor: C.action }, confirmationTitle: { color: "#fff", fontFamily: fonts.extraBold, fontSize: 56, textAlign: "center" }, confirmationMeta: { marginBottom: 30, color: "rgba(255,255,255,0.84)", fontFamily: fonts.news, fontSize: 21 },
-  countReceipt: { flex: 1, minHeight: 650, padding: 48, alignItems: "center", justifyContent: "center", gap: 14, backgroundColor: C.action }, receiptTotal: { color: "#fff", fontFamily: fonts.extraBold, fontSize: 72, lineHeight: 78 }, receiptAudit: { width: "100%", maxWidth: 520, marginBottom: 20, padding: 18, gap: 8, borderRadius: 16, backgroundColor: "rgba(255,255,255,0.14)" }, receiptMeta: { color: "#fff", fontFamily: fonts.news, fontSize: 16, lineHeight: 22, textAlign: "center" },
-  steps: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 10 }, step: { flexDirection: "row", alignItems: "center", gap: 8, opacity: 0.38 }, stepCircle: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: C.line }, stepNumber: { color: C.soft, fontFamily: fonts.extraBold, fontSize: 14 }, stepLabel: { color: C.soft, fontFamily: fonts.bold, fontSize: 15 }, stepLine: { width: 26, height: 1, backgroundColor: C.line },
-  kidGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 }, kidCard: { flexBasis: "48%", flexGrow: 1, minHeight: 104, padding: 16, flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 16, borderWidth: 1.5, borderColor: C.line }, kidName: { color: C.ink, fontFamily: fonts.bold, fontSize: 19 }, tick: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: C.line }, allergy: { alignSelf: "flex-start", marginTop: 6, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: C.allergy, color: C.allergyText, fontFamily: fonts.bold, fontSize: 12 }, roomRow: { minHeight: 58, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: C.line }, roomName: { color: C.ink, fontFamily: fonts.bold, fontSize: 16 },
-  done: { flex: 1, flexDirection: "row" }, doneLeft: { flex: 1, padding: 56, gap: 20 }, doneRight: { flex: 1, padding: 52, gap: 18, borderLeftWidth: 1, borderLeftColor: C.line, backgroundColor: C.bg }, codeCard: { marginTop: 8, padding: 30, borderRadius: 26, backgroundColor: C.action }, code: { marginVertical: 16, color: "#fff", fontFamily: fonts.extraBold, fontSize: 80, letterSpacing: 8 }, codeHelper: { color: "rgba(255,255,255,0.72)", fontFamily: fonts.news, fontSize: 17 }, printStatus: { color: C.tealDeep, fontFamily: fonts.bold, fontSize: 16 }, labelPreview: { marginTop: 8, padding: 28, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.paper }, labelName: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 29 }, labelCode: { marginTop: 16, color: C.ink, fontFamily: fonts.extraBold, fontSize: 40, letterSpacing: 5 },
-  pickup: { flex: 1, flexDirection: "row" }, pickLeft: { flex: 1, padding: 48, gap: 18, borderRightWidth: 1, borderRightColor: C.line }, pickRight: { flex: 1.2, padding: 48, gap: 18, backgroundColor: C.bg }, codeInputTarget: { position: "relative", minHeight: 92 }, codeBoxes: { minHeight: 92, flexDirection: "row", gap: 10 }, codeBox: { width: 70, height: 88, alignItems: "center", justifyContent: "center", borderRadius: 12, borderWidth: 2, borderColor: C.ink }, codeBoxText: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 42 }, hiddenCodeInput: { position: "absolute", top: 0, left: 0, right: 0, height: 92, opacity: 0.01, color: "transparent" }, warning: { color: C.muted, fontFamily: fonts.news, fontSize: 14, lineHeight: 21 }, matchCard: { padding: 28, gap: 8, borderRadius: 20, borderWidth: 1.5 }, matchName: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 30 }, guardianRow: { marginTop: 14, paddingTop: 18, flexDirection: "row", alignItems: "center", gap: 14, borderTopWidth: 1, borderTopColor: C.line }, guardianName: { color: C.ink, fontFamily: fonts.bold, fontSize: 18 }, centerEmpty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
-  decision: { minHeight: 88, padding: 18, flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 16, borderWidth: 1.5, borderColor: C.line }, cross: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: C.tealSoft }, decisionTitle: { color: C.ink, fontFamily: fonts.bold, fontSize: 18 }, outcomeRow: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: C.line }, outcomeText: { flex: 1, color: C.ink, fontFamily: fonts.news, fontSize: 16 },
-  counterGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 }, counterCard: { flexBasis: "47%", minHeight: 84, padding: 14, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1.5, borderColor: C.line }, fundRow: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: 16, borderBottomWidth: 1, borderBottomColor: C.line }, fundName: { flex: 1, color: C.ink, fontFamily: fonts.bold, fontSize: 18 }, amountInput: { width: 190, textAlign: "right", fontFamily: fonts.bold, fontSize: 20 }, totalRow: { marginTop: 10, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }, total: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 48 }, auditBox: { padding: 18, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.paper }, auditRow: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, borderBottomWidth: 1, borderBottomColor: C.line }, auditValue: { flex: 1, textAlign: "right", color: C.ink, fontFamily: fonts.bold, fontSize: 14 }, message: { color: C.tealDeep, fontFamily: fonts.bold, fontSize: 15 },
-  modalBackdrop: { flex: 1, padding: 24, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.52)" }, pinModal: { width: "100%", maxWidth: 480, padding: 28, gap: 18, borderRadius: 20, backgroundColor: C.paper }, modalTitle: { color: C.ink, fontFamily: fonts.extraBold, fontSize: 28 },
-});
