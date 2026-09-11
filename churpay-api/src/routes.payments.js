@@ -487,6 +487,8 @@ const CHURCH_LIFE_PERMISSIONS = Object.freeze({
   admin: ["*"],
   pastor: [
     "ops.overview.read",
+    // Locked pastors app: Finance → "Sunday's cash count · Approve" confirms the counted envelopes.
+    "giving.cash.write",
     "ops.attendance.read",
     "ops.attendance.write",
     "ops.insights.read",
@@ -21901,7 +21903,24 @@ router.get(
           // expenses table may not exist yet
         }
 
-        return { todayRow, weekRow, monthRow, monthlyRows, expenseMonthRow, recentExpenses };
+        // Locked pastors app, Finance frame: "Biggest gift this week · R5 000,00 · Building fund".
+        const biggestWeekRow = await tx.oneOrNone(
+          `
+          select t.amount, f.name as "fundName"
+          from transactions t
+          left join funds f on f.id = t.fund_id
+          left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1
+            and ${TX_STATUS_EXPR} = any($2)
+            and ${NON_TICKET_INTENT_SQL}
+            and (t.created_at at time zone 'UTC')::date >= $3::date
+            and (t.created_at at time zone 'UTC')::date <= $4::date
+          order by t.amount desc nulls last
+          limit 1
+          `,
+          [churchId, STATEMENT_DEFAULT_STATUSES, weekStart, today]
+        );
+        return { todayRow, weekRow, monthRow, monthlyRows, expenseMonthRow, recentExpenses, biggestWeekRow };
       });
 
       return res.json({
@@ -21909,6 +21928,7 @@ router.get(
         thisWeekGiving: Number(results.weekRow?.total || 0),
         thisMonthGiving: Number(results.monthRow?.total || 0),
         lastMonthGiving: Number(results.monthlyRows?.[Math.max((results.monthlyRows?.length || 1) - 2, 0)]?.total || 0),
+        biggestGiftThisWeek: results.biggestWeekRow ? { amount: Number(results.biggestWeekRow.amount || 0), fundName: results.biggestWeekRow.fundName || null } : null,
         thisMonthExpenses: Number(results.expenseMonthRow?.total || 0),
         thisMonthExpenseCount: Number(results.expenseMonthRow?.count || 0),
         monthlyGiving: (results.monthlyRows || []).map((r) => ({
@@ -29257,6 +29277,44 @@ router.get(
         return res.status(503).json({ error: "Church Life member search is not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/check-ins/members] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// Locked pastors app, Finance frame: Approve the after-service cash count from the phone.
+router.post(
+  "/admin/church-life/cash-counts/:cashCountId/confirm",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("giving.cash.write"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const cashCountId = String(req.params?.cashCountId || "").trim();
+      if (!UUID_REGEX.test(cashCountId)) return res.status(400).json({ error: "cashCountId is required" });
+      const count = await db.oneOrNone(`select id, status from church_cash_counts where id=$1 and church_id=$2`, [cashCountId, churchId]);
+      if (!count) return res.status(404).json({ error: "Cash count not found" });
+      const result = await db.one(
+        `
+        with updated as (
+          update payment_intents
+          set status='CONFIRMED', cash_verified_by_admin=true, cash_verified_by=$1, cash_verified_at=now(), cash_verification_note=null, updated_at=now()
+          where church_id=$2 and cash_count_id=$3 and provider='cash'
+            and coalesce(cash_verified_by_admin,false)=false and upper(coalesce(status,'')) = any($4)
+          returning amount
+        )
+        select count(*)::int as count, coalesce(sum(amount),0)::numeric as "totalAmount" from updated
+        `,
+        [req.user.id, churchId, cashCountId, ["PREPARED", "RECORDED"]]
+      );
+      await syncChurchCashCountReviewStatuses(churchId, req.user.id);
+      const refreshed = await db.oneOrNone(`select status, confirmed_at as "confirmedAt" from church_cash_counts where id=$1`, [cashCountId]);
+      return res.json({ ok: true, cashCountId, status: refreshed?.status || count.status, confirmedAt: refreshed?.confirmedAt || null, count: Number(result.count || 0), totalAmount: Number(result.totalAmount || 0) });
+    } catch (err) {
+      console.error("[admin/church-life/cash-counts/confirm] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }

@@ -198,6 +198,8 @@ import {
 import { AuthContext } from "./src/context/AuthContext";
 import {
   PastorHomeScreen,
+  PastorServicesScreen,
+  ServiceComposerScreen,
   PastorFinanceScreen,
   PastorCareScreen,
   PastorCommsScreen,
@@ -22479,6 +22481,8 @@ function RootNavigator() {
             }
           />
           <Stack.Screen name="PastorHome" component={PastorHomeScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="PastorServices" component={PastorServicesScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="ServiceComposerScreen" component={ServiceComposerScreen} options={{ headerShown: false }} />
           <Stack.Screen name="PastorFinance" component={PastorFinanceScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorCare" component={PastorCareScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorComms" component={PastorCommsScreen} options={{ headerShown: false, animation: "fade" }} />

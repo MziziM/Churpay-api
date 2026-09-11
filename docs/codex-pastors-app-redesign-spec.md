@@ -93,3 +93,11 @@ Screen title 30 ExtraBold; time-section headers 12 Bold uppercase +0.12em, `rgba
 - [ ] Comms: compose-first; only this week's broadcasts listed.
 - [ ] Finance: month number + chart + two weekly rows; cash-count Approve routes to confirm queue; deeper screen retains expenses/statement tools.
 - [ ] All existing data calls, refresh, and detail screens still work; no API contract changes beyond the kiosk-spec dependencies.
+
+## Build status (2026-09-11, Claude builds)
+
+The six tabs now copy `pastor-sunset.html` frame for frame, sized from the 392pt lock through `ui()`: greeting card with date and drawn avatar; charcoal Sunday card with the church scene, readiness bricks and line; attention rows with illustrations and status words; the Last Sunday trio; This month pairs; Services with the `+` circle, Later-this-month rows and "Past services and insights"; Care with the merged person rows, month pair and the teal "Log a visit or call"; Comms compose card with the audience chips (Everyone / Members / Volunteers), this week's rows, month pair and the two links; Finance with the given card (▲% vs last month), the 12-bar chart, "Sunday's cash count · Approve" and "Biggest gift this week"; More with the charcoal profile card, four rows and Sign out. The six-tab pill bar is back (Home · Services · Finance · Care · Comms · More) and `PastorServices` / `ServiceComposerScreen` are registered in `App.js`.
+
+Backend: `POST /admin/church-life/cash-counts/:id/confirm` (pastor role now holds `giving.cash.write`) confirms the counted envelopes; `GET /pastor/finance/overview` returns `biggestGiftThisWeek`. Verified on the phone emulator against headless renders of the lock (sheet `pastors-lock-vs-app.png`); Approve confirmed a pending count end to end.
+
+Still data-dependent: readiness numbers need volunteer schedules; read rates need broadcast read stats; "doors 08:15" needs a `doorsOpenAt` on the service.

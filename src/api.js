@@ -1638,6 +1638,12 @@ export function createChurchLifeCashCount({
   });
 }
 
+export function confirmAdminChurchLifeCashCount(cashCountId) {
+  const id = String(cashCountId || "").trim();
+  if (!id) return Promise.reject(new Error("cashCountId is required"));
+  return request(`/admin/church-life/cash-counts/${encodeURIComponent(id)}/confirm`, { method: "POST", body: {} });
+}
+
 export function listAdminChurchLifeCashCounts({ status = "PENDING", limit = 50 } = {}) {
   const params = new URLSearchParams();
   if (status) params.append("status", String(status).trim().toUpperCase());
