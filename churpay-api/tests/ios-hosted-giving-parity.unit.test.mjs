@@ -7,11 +7,11 @@ const PUBLIC_ROUTES = new URL("../src/routes.public.js", import.meta.url);
 const PAYMENT_ROUTES = new URL("../src/routes.payments.js", import.meta.url);
 const APP_BRAND = new URL("../../brand/brand.js", import.meta.url);
 
-test("hosted giving keeps the native frequency choices without duplicate member copy", async () => {
+test("hosted giving keeps the native frequency choices with visible church orientation", async () => {
   const html = await readFile(GIVE_PAGE, "utf8");
 
   assert.doesNotMatch(html, /<div class="header">/);
-  assert.match(html, /body:not\(\.project-mode\) \.giving-heading \{\s*display: none;/);
+  assert.match(html, /body:not\(\.project-mode\) \.giving-heading \{\s*display: block;/);
   assert.match(html, /data-frequency="once"/);
   assert.match(html, /data-frequency="weekly"/);
   assert.match(html, /data-frequency="monthly"/);

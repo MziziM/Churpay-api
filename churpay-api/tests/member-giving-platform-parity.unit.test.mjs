@@ -4,13 +4,12 @@ import test from "node:test";
 
 const MEMBER_APP = new URL("../../App.js", import.meta.url);
 
-test("iOS and Android use the same native giving flow", async () => {
+test("iOS uses hosted giving and Android keeps native giving with the shared frequency choices", async () => {
   const app = await readFile(MEMBER_APP, "utf8");
 
   assert.match(app, /const USE_HOSTED_GIVING_IN_APP = false;/);
   assert.match(app, /const useExternalDonationCheckout = USE_HOSTED_GIVING_IN_APP;/);
-  assert.match(app, /name="Give"\s+component=\{GiveScreen\}/);
-  assert.doesNotMatch(app, /component=\{Platform\.OS === "ios" \? IosGivingLinkScreen : GiveScreen\}/);
+  assert.match(app, /name="Give"\s+component=\{Platform\.OS === "ios" \? IosGivingLinkScreen : GiveScreen\}/);
   assert.doesNotMatch(app, /const IOS_EXTERNAL_DONATION_MODE = Platform\.OS === "ios";/);
   assert.doesNotMatch(
     app,

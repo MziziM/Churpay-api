@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
+import { currentMemberAuthority, isMemberSessionCurrent } from "./session-authority.js";
 
 const isProduction = process.env.NODE_ENV === "production";
 const JWT_SECRET = process.env.JWT_SECRET || (isProduction ? null : "churpay-dev-insecure-secret-change-me");
@@ -247,7 +248,7 @@ export function buildAccountCapabilities(member) {
 // Short-lived opaque token for the iOS app → web giving handoff. Carries only ids —
 // the web side exchanges it server-side for prefill, so no personal data rides the URL.
 export function signGivingHandoffToken({ memberId, churchId }) {
-  return jwt.sign({ purpose: "giving-handoff", memberId, churchId }, JWT_SECRET, { expiresIn: "10m" });
+  return jwt.sign({ purpose: "giving-handoff", memberId, churchId, sessionIssuedAtMs: Date.now() }, JWT_SECRET, { expiresIn: "10m" });
 }
 
 export function verifyGivingHandoffToken(token) {
@@ -271,6 +272,7 @@ export function signUserToken(member) {
   });
   const payload = {
     id: member.id,
+    sessionIssuedAtMs: Date.now(),
     role: member.role || "member",
     church_id: member.church_id || member?.churchId || organizationId || null,
     churchId: member.churchId || member?.church_id || organizationId || null,
@@ -345,15 +347,10 @@ function extractAuthToken(authHeader) {
   return String(parts[1] || "").trim();
 }
 
-async function loadActiveTokenMember(memberId) {
+export async function loadActiveTokenMember(memberId) {
   const id = String(memberId || "").trim();
   if (!id) return null;
-  try {
-    return await db.oneOrNone("select id, deleted_at from members where id=$1 limit 1", [id]);
-  } catch (err) {
-    if (err?.code !== "42703") throw err;
-    return await db.oneOrNone("select id from members where id=$1 limit 1", [id]);
-  }
+  return db.oneOrNone("select * from members where id=$1 limit 1", [id]);
 }
 
 export async function requireAuth(req, res, next) {
@@ -363,16 +360,10 @@ export async function requireAuth(req, res, next) {
     const payload = jwt.verify(token, JWT_SECRET);
     if (!payload || !payload.id) return res.status(401).json({ error: "Unauthorized" });
     const activeMember = await loadActiveTokenMember(payload.id);
-    if (!activeMember || activeMember.deleted_at) {
-      return res.status(401).json({ error: "Unauthorized" });
+    if (!isMemberSessionCurrent(payload, activeMember)) {
+      return res.status(401).json({ error: "Your account access changed. Sign in again to continue.", code: "SESSION_REVOKED" });
     }
-    const resolvedOrganizationId =
-      payload?.organization_id || payload?.organizationId || payload?.church_id || payload?.churchId || null;
-    if (!payload.church_id && resolvedOrganizationId) payload.church_id = resolvedOrganizationId;
-    if (!payload.churchId && (payload.church_id || resolvedOrganizationId)) payload.churchId = payload.church_id || resolvedOrganizationId;
-    if (!payload.organization_id && resolvedOrganizationId) payload.organization_id = resolvedOrganizationId;
-    if (!payload.organizationId && resolvedOrganizationId) payload.organizationId = resolvedOrganizationId;
-    req.user = payload;
+    req.user = currentMemberAuthority(payload, activeMember, buildAccountCapabilities(activeMember));
     return next();
   } catch (e) {
     return res.status(401).json({ error: "Unauthorized" });

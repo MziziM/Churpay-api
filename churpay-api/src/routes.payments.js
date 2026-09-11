@@ -1035,6 +1035,9 @@ async function getAdminPortalAccess({ role, churchId }) {
     normalizedRole === "volunteer" ||
     normalizedRole === "usher" ||
     normalizedRole === "teacher" ||
+    normalizedRole === "kids_team" ||
+    normalizedRole === "connect_group_leader" ||
+    normalizedRole === "comms" ||
     normalizedRole === "prayer_team_lead"
   ) {
     allowedTabs = normalizeAdminPortalTabs(CHURCH_LIFE_ROLE_TAB_DEFAULTS[normalizedRole] || [], {
@@ -27314,6 +27317,35 @@ router.get("/church-life/volunteer-schedules", requireAuth, requireChurchGrowthA
   }
 });
 
+router.patch("/church-life/volunteer-schedules/:scheduleId/respond", requireAuth, requireChurchGrowthActive, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const scheduleId = String(req.params?.scheduleId || "").trim();
+    const memberPk = String(req.user?.id || "").trim();
+    const status = String(req.body?.status || "").trim().toUpperCase();
+    if (!UUID_REGEX.test(scheduleId) || !UUID_REGEX.test(memberPk)) return res.status(400).json({error:"Invalid schedule."});
+    if (!["CONFIRMED", "DECLINED"].includes(status)) return res.status(400).json({error:"Choose Confirmed or Declined."});
+    const assignment = await db.oneOrNone(`
+      update ministry_schedule_assignments a
+      set status=$4, responded_at=now(), updated_at=now()
+      from ministry_schedules s
+      where a.church_id=$1 and a.member_pk=$2 and a.schedule_id=$3
+        and s.id=a.schedule_id and s.church_id=a.church_id
+        and s.status='PUBLISHED'
+        and s.schedule_date >= (now() at time zone 'Africa/Johannesburg')::date
+        and a.status in ('ASSIGNED','CONFIRMED','DECLINED')
+      returning a.id, a.schedule_id as "scheduleId", a.status, a.responded_at as "respondedAt"
+    `,[churchId,memberPk,scheduleId,status]);
+    if (!assignment) return res.status(409).json({error:"This assignment is no longer open for your response. Refresh your schedule or contact the ministry leader."});
+    await writeChurchLifeAuditLog({churchId,actorMemberId:memberPk,actorRole:req.user?.role,action:"SCHEDULE_ASSIGNMENT_RESPONDED",entityType:"MINISTRY_SCHEDULE",entityId:scheduleId,after:{assignment},meta:{route:"church-life/volunteer-schedules/respond"}});
+    return res.json({ok:true,assignment});
+  } catch (err) {
+    console.error("[volunteer-schedules/respond]",err?.message);
+    return res.status(503).json({error:"Could not confirm your response. Refresh the assignment before retrying."});
+  }
+});
+
 router.post("/church-life/prayer-requests", requireAuth, requireChurchGrowthActive, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
@@ -27334,12 +27366,14 @@ router.post("/church-life/prayer-requests", requireAuth, requireChurchGrowthActi
     const member = await loadMember(req.user.id);
     const recommendedTeam = recommendedPrayerTeamForCategory(category);
 
-    const row = await db.one(
+    const clientRequestId = String(req.body?.clientRequestId || "").trim().slice(0, 120) || null;
+    const row = await db.oneOrNone(
       `
       insert into church_prayer_requests (
-        church_id, campus_id, member_pk, member_id, category, visibility, subject, message, status
+        church_id, campus_id, member_pk, member_id, category, visibility, subject, message, status, client_request_id
       )
-      values ($1,$2,$3,$4,$5,$6,$7,$8,'NEW')
+      values ($1,$2,$3,$4,$5,$6,$7,$8,'NEW',$9)
+      on conflict (church_id, member_pk, client_request_id) where client_request_id is not null do nothing
       returning
         id,
         church_id as "churchId",
@@ -27361,8 +27395,15 @@ router.post("/church-life/prayer-requests", requireAuth, requireChurchGrowthActi
         updated_at as "updatedAt",
         closed_at as "closedAt"
       `,
-      [churchId, campusId, req.user.id, member?.member_id || null, category, visibility, subject, message]
+      [churchId, campusId, req.user.id, member?.member_id || null, category, visibility, subject, message, clientRequestId]
     );
+    if (!row) {
+      const existing = await db.one("select * from church_prayer_requests where church_id=$1 and member_pk=$2 and client_request_id=$3", [churchId, req.user.id, clientRequestId]);
+      if (existing.message !== message || existing.subject !== subject || existing.category !== category || existing.visibility !== visibility) {
+        return res.status(409).json({ error: "This request reference was already used. Refresh your prayer history before submitting again." });
+      }
+      return res.json({ ok: true, idempotent: true, prayerRequest: { id: existing.id }, routing: { recommendedTeam, notifiedCount: 0 } });
+    }
     let campus = null;
     if (row?.campusId) {
       campus = await findChurchCampusById(churchId, row.campusId);
@@ -37041,7 +37082,7 @@ router.post(
         });
       }
 
-      const updated = await db.oneOrNone(
+      const updatedRows = await db.manyOrNone(
         `
         update church_children_checkins
         set
@@ -37069,7 +37110,7 @@ router.post(
           collector?.name || null,
         ]
       );
-      if (!updated) {
+      if (!updatedRows.length) {
         await writeChurchChildSecurityAudit({
           churchId,
           actorMemberId: req.user?.id || null,
@@ -37082,39 +37123,34 @@ router.post(
         return res.status(409).json({ error: "This code has been used — ask parent for new one.", code: "TOKEN_USED" });
       }
 
-      const saved = await findChurchChildCheckInByPickupToken(churchId, pickupToken);
-      const normalizedSaved = normalizeChurchChildCheckInRow(saved, { includeParentContact: true });
-      await writeChurchChildSecurityAudit({
-        churchId,
-        actorMemberId: req.user?.id || null,
-        actorRole: req.user?.role || "teacher",
-        action: "CHILD_PICKUP_COMPLETED",
-        checkIn: normalizedSaved,
-        token: pickupToken,
-        before: { checkIn: normalizeChurchChildCheckInRow(existing, { includeParentContact: true }) },
-        after: { checkIn: normalizedSaved },
-        meta: {
-          route: "admin/church-life/children-check-ins:verify-pickup",
-          method: "KIOSK",
-          collectorMemberPk: collector?.memberPk || null,
-          collectorName: collector?.name || null,
-        },
-      });
-      await notifyChurchChildPickupParent({ churchId, checkIn: normalizedSaved, collector, method: "KIOSK" });
-      return res.json({
-        ok: true,
-        child: {
-          checkinId: saved?.id || null,
+      const children = [];
+      for (const updated of updatedRows) {
+        const saved = await findChurchChildCheckInRecord(churchId, updated.id);
+        const normalizedSaved = normalizeChurchChildCheckInRow(saved, { includeParentContact: true });
+        await writeChurchChildSecurityAudit({
+          churchId,
+          actorMemberId: req.user?.id || null,
+          actorRole: req.user?.role || "teacher",
+          action: "CHILD_PICKUP_COMPLETED",
+          checkIn: normalizedSaved,
+          token: pickupToken,
+          after: { checkIn: normalizedSaved },
+          meta: { route: "admin/church-life/children-check-ins:verify-pickup", method: "KIOSK", groupSize: updatedRows.length,
+            collectorMemberPk: collector?.memberPk || null, collectorName: collector?.name || null },
+        });
+        await notifyChurchChildPickupParent({ churchId, checkIn: normalizedSaved, collector, method: "KIOSK" });
+        children.push({
+          checkinId: updated.id,
           childName: formatChurchPersonName(saved?.childName) || "Child",
           checkedInAt: saved?.checkedInAt || null,
-          pickedUpAt: saved?.checkedOutAt || updated?.pickedUpAt || null,
+          pickedUpAt: saved?.checkedOutAt || updated.pickedUpAt,
           parentName: formatChurchPersonName(saved?.parentName) || null,
           pickedUpParentName: formatChurchPersonName(saved?.pickedUpParentName) || null,
           pickedUpParentRelationshipType: saved?.pickedUpParentRelationshipType
-            ? normalizeChurchFamilyRelationshipType(saved.pickedUpParentRelationshipType, "OTHER")
-            : null,
-        },
-      });
+            ? normalizeChurchFamilyRelationshipType(saved.pickedUpParentRelationshipType, "OTHER") : null,
+        });
+      }
+      return res.json({ ok: true, child: children[0], children, releasedCount: children.length });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
         return res.status(503).json({ error: "QR pickup is not available yet. Run migrations and retry." });
@@ -38334,6 +38370,7 @@ router.get(
       const churchId = requireChurch(req, res);
       if (!churchId) return;
       const limit = parseChurchLifeLimit(req.query?.limit, 200, 500);
+      const search = String(req.query?.search || "").trim();
       const rows = await db.manyOrNone(
         `
         select
@@ -38346,10 +38383,12 @@ router.get(
         from members m
         where m.church_id=$1
           and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and (to_jsonb(m)->>'deleted_at') is null
+          and ($3 = '' or concat_ws(' ', m.full_name, m.phone, m.email, m.member_id) ilike $4)
         order by m.full_name asc nulls last, m.created_at desc
         limit $2
         `,
-        [churchId, limit]
+        [churchId, limit, search, `%${search}%`]
       );
       return res.json({
         ok: true,

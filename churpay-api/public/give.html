@@ -11,7 +11,8 @@
   <link rel="icon" type="image/png" href="/favicon.png?v=20260510transparentfavicon1" />
   <link rel="shortcut icon" href="/favicon.png?v=20260510transparentfavicon1" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260510transparentfavicon1" />
-  <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
+  <link rel="stylesheet" href="/brand/tokens.css?v=20260910" />
+  <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
   <style>
     :root {
       color-scheme: light;
@@ -22,7 +23,7 @@
       --cp-text: #000000;
       --cp-text-muted: rgba(0, 0, 0, 0.56);
       --cp-text-faint: rgba(0, 0, 0, 0.56);
-      --cp-primary: #09A895;
+      --cp-primary: var(--cp-action, #087f73);
       --cp-focus: rgba(9, 168, 149, 0.12);
     }
     * { box-sizing: border-box; }
@@ -944,6 +945,15 @@
       padding: 0 20px;
     }
     body.project-mode {
+      color-scheme: light;
+      --cp-bg: #ffffff;
+      --cp-surface: #ffffff;
+      --cp-text: #152b28;
+      --cp-text-muted: #4f6460;
+      --cp-text-faint: #4f6460;
+      --cp-line: #dce5e2;
+      --cp-line-strong: #bfceca;
+      color: var(--cp-text);
       background:
         linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.96) 48%, #f8fafc 100%),
         var(--cp-bg);
@@ -1595,8 +1605,6 @@
     }
     body:not(.project-mode) .summary-card,
     body:not(.project-mode) .payment-method-field,
-    body:not(.project-mode) .giving-fee-list,
-    body:not(.project-mode) .giving-fee-note,
     body:not(.project-mode) #openAppBtn {
       display: none !important;
     }
@@ -1604,12 +1612,24 @@
       display: none !important;
     }
     body:not(.project-mode) .giving-heading {
-      display: none;
+      display: block;
     }
     body:not(.project-mode) #payBtn {
       margin-top: 18px;
     }
-  </style>
+    .giving-brand {display:inline-block;margin:0 0 20px;color:var(--cp-text);font-size:24px;font-weight:800}
+    .giving-brand img {width:150px;max-height:48px;object-fit:contain}
+    .launcher details {margin-top:20px;font-size:14px;line-height:1.5}
+    .launcher summary {cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+    .launcher a {color:var(--cp-primary)}
+    .project-mode .amount-stage,.project-mode .fee-list {color:var(--cp-text);background:#f3f7f5}
+    .project-mode .project-title,.project-mode .project-details h3,.project-mode .project-numbers strong,.project-mode .shop-item h3 {color:var(--cp-text)}
+    .btn,.shop-buy-btn,.project-sticky-cta button {background:var(--cp-action,#087f73);color:#fff}
+    button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible {outline:3px solid #399a8d;outline-offset:3px}
+    @media(prefers-color-scheme:dark){.giving-brand img{background:#fff;padding:6px;border-radius:8px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+  #givingReview{line-height:1.5;width:min(480px,calc(100% - 32px));box-sizing:border-box;border:1px solid #cadbd5;border-radius:16px;padding:24px;color:#152b28;background:white}#givingReview::backdrop{background:rgba(8,28,24,.55)}#givingReview dl{display:grid;grid-template-columns:1fr auto;gap:14px;padding:20px 0;border-block:1px solid #dbe4e0}#givingReview dd{margin:0;font-weight:700}#givingReview form{display:flex;flex-wrap:wrap;gap:12px}#givingReview button{flex:1;min-height:44px}
+</style>
 </head>
 <body>
   <div class="wrap">
@@ -1626,15 +1646,18 @@
         </div>
 
         <div class="launcher" id="joinLauncher">
+          <a class="giving-brand" href="https://churpay.com/members" aria-label="Churpay member home"><img src="/assets/brand/churpay-logo.png" alt="Churpay" onerror="this.hidden=true" /></a>
           <h3>Open your church giving page</h3>
           <p>Enter your church join code from the QR poster or link.</p>
           <div class="launcher-actions">
             <label class="field" style="margin-top:0;">
               <span>Church join code</span>
-              <input id="launcherJoinCode" type="text" autocomplete="off" />
+              <input id="launcherJoinCode" type="text" autocomplete="off" autocapitalize="characters" aria-describedby="launcherHelp launcherError" />
             </label>
             <button id="launcherOpenBtn" class="btn" type="button">Continue</button>
           </div>
+          <p id="launcherError" class="error" role="alert" hidden></p>
+          <details id="launcherHelp"><summary>I don't have a church code</summary><p>Ask your church for its Churpay giving link or scan the QR code on its giving poster. Check the church name before you give.</p><a href="https://churpay.com/contact">Get help with giving</a></details>
         </div>
 
         <form id="giveForm">
@@ -1754,14 +1777,21 @@
             <li><span>Churpay platform fee</span><strong id="feeLabel">R 0.00</strong></li>
             <li class="total"><span>Total charged</span><strong id="totalLabel">R 0.00</strong></li>
           </ul>
-          <p class="fee-note giving-fee-note">Payment-provider fees are separate and are disclosed by the secure payment provider before approval.</p>
+          <p class="fee-note giving-fee-note">Your total includes the gift and Churpay platform fee. Payment-provider fees are separate from this platform fee. Review the church, fund and Total charged before you approve payment.</p>
 
           <button id="payBtn" class="btn" type="submit">Continue</button>
           <button id="openAppBtn" class="btn ghost hidden" type="button">Open in Churpay App</button>
           <p class="status" id="status"></p>
           <div class="success" id="success"></div>
-          <div class="error" id="error"></div>
+          <div class="error" id="error" role="alert" tabindex="-1"></div>
         </form>
+        <dialog id="givingReview" aria-labelledby="givingReviewTitle">
+          <h2 id="givingReviewTitle">Review your giving</h2>
+          <p id="givingReviewRecipient"></p>
+          <dl><dt>Gift</dt><dd id="givingReviewAmount"></dd><dt>Churpay platform fee</dt><dd id="givingReviewFee"></dd><dt>Total charged</dt><dd id="givingReviewTotal"></dd></dl>
+          <p id="givingReviewSchedule"></p><p id="givingReviewMethod"></p>
+          <form method="dialog"><button class="btn ghost" value="cancel">Edit details</button><button class="btn" id="givingReviewConfirm" value="confirm">Continue to checkout</button></form>
+        </dialog>
       </section>
 
       <aside class="card summary-card">
@@ -1963,6 +1993,8 @@
         }
         errorNode.style.display = "block";
         errorNode.textContent = message;
+        errorNode.focus({ preventScroll: true });
+        errorNode.scrollIntoView({ block: "nearest", behavior: "auto" });
       }
 
       function showSuccess(message) {
@@ -1992,6 +2024,7 @@
         if (window.CHURPAY_API_BASE && String(window.CHURPAY_API_BASE).trim()) {
           return String(window.CHURPAY_API_BASE).trim().replace(/\/+$/, "");
         }
+        if (["localhost", "127.0.0.1", "::1"].includes(window.location.hostname)) return window.location.origin;
         return "https://api.churpay.com";
       }
 
@@ -2214,9 +2247,23 @@
         projectTarget.textContent = Number(project.targetAmount || 0) > 0 ? money(project.targetAmount) : "Open-ended";
       }
 
+      function reviewGiving(quote, method, savedCardLabel, churchName) {
+        var dialog = document.getElementById("givingReview");
+        var selectedFund = fundSelect.options[fundSelect.selectedIndex];
+        document.getElementById("givingReviewRecipient").textContent = churchName + " · " + (selectedFund ? selectedFund.text : "Selected fund");
+        document.getElementById("givingReviewAmount").textContent = money(quote.donationAmount);
+        document.getElementById("givingReviewFee").textContent = money(quote.churpayFee);
+        document.getElementById("givingReviewTotal").textContent = money(quote.totalCharged);
+        document.getElementById("givingReviewSchedule").textContent = givingFrequency === "once" ? "One-time gift" : (money(quote.totalCharged) + " " + givingFrequency + " from " + quote.billingDate + ". Continues until cancelled. Manage scheduled giving in the app.");
+        document.getElementById("givingReviewMethod").textContent = method === "cash" ? "This records a cash gift for church confirmation. No card will be charged." : savedCardLabel ? ("Approving will charge " + savedCardLabel + " securely.") : "Continue to secure checkout to approve payment.";
+        document.getElementById("givingReviewConfirm").textContent = method === "cash" ? "Record cash gift" : savedCardLabel ? "Approve payment" : "Continue to checkout";
+        dialog.returnValue = "cancel";
+        return new Promise(function(resolve){ dialog.addEventListener("close",function(){resolve(dialog.returnValue === "confirm");},{once:true}); dialog.showModal(); });
+      }
+
       function feeBreakdown(amount) {
         var a = Number(amount || 0);
-        if (!Number.isFinite(a) || a < 0) a = 0;
+        if (!Number.isFinite(a) || a <= 0) return { amount: 0, fee: 0, total: 0 };
         var method = String(methodSelect.value || "paystack");
         var fee = 0;
         if (method === "cash") {
@@ -2332,9 +2379,16 @@
         var rawCode = String(launcherJoinCodeInput.value || "").trim();
         var joinCode = rawCode.replace(/\s+/g, "");
         if (!joinCode) {
-          showError("Enter your church join code.");
+          var launcherError = document.getElementById("launcherError");
+          launcherError.textContent = "Enter the church code from your church's giving link or QR poster.";
+          launcherError.hidden = false;
+          launcherError.style.display = "block";
+          launcherJoinCodeInput.setAttribute("aria-invalid", "true");
+          launcherJoinCodeInput.focus();
           return;
         }
+        document.getElementById("launcherError").hidden = true;
+        launcherJoinCodeInput.removeAttribute("aria-invalid");
         var target = "/g/" + encodeURIComponent(joinCode);
         window.location.assign(target);
       }
@@ -2773,15 +2827,19 @@
           var useSavedCard = !!savedPaymentMethodId;
           var savedPaymentMethodLabel = selectedSavedCardLabel();
           payBtn.disabled = true;
-          payBtn.textContent = useSavedCard ? ("Paying with " + savedPaymentMethodLabel + "...") : "Preparing checkout...";
+          payBtn.textContent = "Checking total...";
           var method = String(methodSelect.value || "paystack");
-          setStatus(
-            givingFrequency !== "once"
-              ? ("Preparing " + givingFrequency + " giving...")
-              : (useSavedCard ? "Charging saved card securely..." : (method === "cash" ? "Recording cash gift..." : (method === "eft" ? "Preparing Instant EFT checkout..." : "Preparing secure checkout...")))
-          );
 
           try {
+            setStatus("Confirming your total...");
+            var quoteResponse = await fetch(toApiUrl("/api/public/give/pricing-preview?joinCode=" + encodeURIComponent(context.church.joinCode) + "&amount=" + encodeURIComponent(amount) + "&method=" + encodeURIComponent(method)), {cache:"no-store"});
+            var quoteJson = parseJsonSafe(await quoteResponse.text());
+            if (!quoteResponse.ok || !quoteJson || !quoteJson.data) throw new Error((quoteJson && quoteJson.error) || "Could not confirm the total. Please try again.");
+            var quote = quoteJson.data;
+            setStatus("");
+            if (!(await reviewGiving(quote, method, useSavedCard ? savedPaymentMethodLabel : "", context.church.name))) { payBtn.disabled=false; updateMethodUi(); return; }
+            payBtn.textContent = useSavedCard ? ("Paying with " + savedPaymentMethodLabel + "...") : "Preparing checkout...";
+            setStatus(method === "cash" ? "Recording cash gift..." : (useSavedCard ? "Charging saved card securely..." : "Preparing your payment..."));
             var endpoint = givingFrequency !== "once"
               ? "/api/public/give/recurring-givings"
               : (method === "cash" ? "/api/public/give/cash-givings" : "/api/public/give/payment-intents");
@@ -2797,6 +2855,8 @@
                 projectId: currentProject && currentProject.id ? currentProject.id : undefined,
                 projectSlug: currentProject && currentProject.slug ? currentProject.slug : undefined,
                 amount: amount,
+                expectedTotal: quote.totalCharged,
+                billingDate: givingFrequency !== "once" ? quote.billingDate : undefined,
                 frequency: givingFrequency !== "once" ? givingFrequency : undefined,
                 anonymous: anonymous,
                 handoffToken: !anonymous && memberHandoffActive ? memberHandoffToken : undefined,
@@ -2843,7 +2903,7 @@
             if (!checkoutUrl) throw new Error("Checkout URL missing");
             window.location.assign(checkoutUrl);
           } catch (err) {
-            showError(err && err.message ? err.message : "Payment failed");
+            showError((err && err.message ? err.message : "Could not confirm payment") + ". If you already approved a payment, check its status before trying again.");
             setStatus("");
             payBtn.disabled = false;
             updateMethodUi();

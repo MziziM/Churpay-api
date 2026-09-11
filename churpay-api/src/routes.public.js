@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { ensureUniqueJoinCode, joinCodePrefixFromChurchName, normalizeJoinCode } from "./join-code.js";
 import { verifyGivingHandoffToken } from "./auth.js";
+import { isMemberSessionCurrent } from "./session-authority.js";
 import { sendEmail } from "./email-delivery.js";
 import { createNotification } from "./notifications.js";
 import {
@@ -2694,9 +2695,6 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
     if (!cipcDocument) {
       return res.status(400).json({ error: "CIPC document is required" });
     }
-    if (!churchLogoDocument) {
-      return res.status(400).json({ error: "Church logo is required" });
-    }
     if (!representativeIdDocument) {
       return res.status(400).json({ error: "Primary representative ID document is required" });
     }
@@ -4668,6 +4666,8 @@ async function loadGivingHandoffMember(token) {
     `
     select
       m.id,
+      to_jsonb(m)->>'deleted_at' as deleted_at,
+      to_jsonb(m)->>'sessions_revoked_at' as sessions_revoked_at,
       m.church_id as "churchId",
       m.full_name as "fullName",
       m.email,
@@ -4689,7 +4689,7 @@ async function loadGivingHandoffMember(token) {
     `,
     [payload.memberId, payload.churchId]
   );
-  return member || null;
+  return isMemberSessionCurrent({ ...payload, id: payload.memberId }, member) ? member : null;
 }
 
 async function listGivingHandoffPaymentMethods(member) {
@@ -5122,6 +5122,29 @@ router.get("/orders/:orderRef", async (req, res) => {
   }
 });
 
+// Read-only quote used immediately before approving hosted giving.
+router.get("/give/pricing-preview", async (req, res) => {
+  try {
+    const joinCode = normalize(req.query?.joinCode).toUpperCase();
+    const amount = parseAmount(req.query?.amount);
+    if (!joinCode || !amount) return res.status(400).json({error:"A church and valid amount are required."});
+    const church = await resolvePublicGivingChurchByJoinCode(joinCode);
+    if (!church) return res.status(404).json({error:"Church not found."});
+    const pricing = req.query?.method === "cash" ? buildCashFeeBreakdown(amount) : await buildFeeBreakdown(amount, church.id);
+    res.set("Cache-Control", "no-store");
+    return res.json({data:{donationAmount:pricing.amount,churpayFee:pricing.platformFeeAmount,totalCharged:pricing.amountGross,billingDate:nextPublicRecurringDate()}});
+  } catch (err) {
+    console.error("[public/give/pricing-preview]", err?.message);
+    return res.status(503).json({error:"Could not confirm the total. Please try again."});
+  }
+});
+
+function publicGivingQuoteChanged(body, pricing) {
+  if (body?.expectedTotal == null) return false; // Older app clients do not send a quote.
+  const expected = Number(body.expectedTotal);
+  return !Number.isFinite(expected) || Math.round(expected * 100) !== Math.round(pricing.amountGross * 100);
+}
+
 router.post("/give/payment-intents", async (req, res) => {
   try {
     const joinCode = normalize(req.body?.joinCode).toUpperCase();
@@ -5238,6 +5261,9 @@ router.post("/give/payment-intents", async (req, res) => {
     }
 
     const pricing = await buildFeeBreakdown(amount, church.id);
+    if (publicGivingQuoteChanged(req.body, pricing)) {
+      return res.status(409).json({error:"The fee changed. Review the updated total before continuing.",code:"GIVING_QUOTE_CHANGED"});
+    }
     const mPaymentId = makeMpaymentId();
     const itemName = sanitizeItemName(`${church.name} - ${fund.name}`);
     const nameFirst = payerName.split(/\s+/).filter(Boolean)[0] || "Guest";
@@ -5513,6 +5539,9 @@ router.post("/give/recurring-givings", async (req, res) => {
     }
 
     const pricing = await buildFeeBreakdown(amount, church.id);
+    if (publicGivingQuoteChanged(req.body, pricing)) {
+      return res.status(409).json({error:"The fee changed. Review the updated total before continuing.",code:"GIVING_QUOTE_CHANGED"});
+    }
     const mPaymentId = makeMpaymentId();
     const itemName = sanitizeItemName(`${church.name} - ${fund.name} (Recurring)`);
     const created = await db.tx(async (t) => {
@@ -5806,6 +5835,9 @@ router.post("/give/cash-givings", async (req, res) => {
     }
 
     const pricing = buildCashFeeBreakdown(amount);
+    if (publicGivingQuoteChanged(req.body, pricing)) {
+      return res.status(409).json({error:"The fee changed. Review the updated total before continuing.",code:"GIVING_QUOTE_CHANGED"});
+    }
     const reference = makeCashReference();
     const itemName = sanitizeItemName(`${church.name} - ${fund.name} (Cash)`);
 

@@ -13,7 +13,9 @@ import {
   signSuperToken,
   signUserToken,
   verifyRefreshableUserToken,
+  loadActiveTokenMember,
 } from "./auth.js";
+import { isMemberSessionCurrent } from "./session-authority.js";
 import { ensureUniqueJoinCode, normalizeJoinCode } from "./join-code.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedCodeEmail } from "./email-branding.js";
@@ -2359,6 +2361,10 @@ router.post("/refresh", async (req, res) => {
       });
     }
 
+    const authority = await loadActiveTokenMember(payload.id);
+    if (!isMemberSessionCurrent(payload, authority)) {
+      return res.status(401).json({ error: "Your saved session is no longer active. Sign in again.", code: "SESSION_REVOKED" });
+    }
     const member = await fetchMember(payload.id);
     if (!member) {
       return res.status(401).json({ error: "Account not found", code: "ACCOUNT_NOT_FOUND" });
@@ -3815,6 +3821,16 @@ async function deleteCurrentMemberAccount(memberId) {
       "Donation, receipt, reconciliation, audit, dispute, and legally required finance records may be retained.",
   };
 }
+
+router.post("/sessions/revoke", requireAuth, async (req, res) => {
+  try {
+    await db.none("update members set sessions_revoked_at=clock_timestamp() where id=$1", [req.user.id]);
+    return res.json({ok:true});
+  } catch (err) {
+    console.error("[auth/sessions/revoke]",err?.message);
+    return res.status(503).json({error:"Could not sign out all devices. Please retry."});
+  }
+});
 
 router.get("/me", requireAuth, handleGetMe);
 router.get("/profile/me", requireAuth, handleGetMe);
