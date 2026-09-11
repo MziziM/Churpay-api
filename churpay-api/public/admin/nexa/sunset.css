@@ -1,7 +1,7 @@
 /* admin/nexa/sunset.css — the app language on the hybrid shell. Loads last. */
 @font-face{font-family:"Figtree";src:url("../../assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
 .nova,.nova *{font-family:"Figtree",system-ui,-apple-system,sans-serif}
-.nova{--art:#E07A5F;--art-light:#F2CC8F;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--art-sky:#CFE5F2;--teal-deep:#087F73}
+.nova{--art:#E07A5F;--art-light:#F2CC8F;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--art-sky:#CFE5F2;--teal-deep:#087F73;--data:#E07A5F;--data-soft:#F6DCC8}
 .il{display:block}
 .card{border-radius:22px;box-shadow:0 2px 10px rgba(16,24,40,.04);border:0}
 .card h3{font-size:15px;font-weight:500}.card .sub{font-size:12px;color:var(--muted)}
