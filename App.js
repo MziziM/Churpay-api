@@ -14851,7 +14851,7 @@ function RecurringGivingsScreen({ navigation }) {
 }
 
 function ProjectsScreen({ navigation, route }) {
-  const { spacing, palette, radius } = useTheme();
+  const { spacing, palette, radius, art } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
   const { token, logout, profile } = useContext(AuthContext);
   const linkedProjectKey = String(
@@ -14996,6 +14996,39 @@ function ProjectsScreen({ navigation, route }) {
     return unsub;
   }, [load, navigation]);
 
+  const rands = (n) => `R${Math.round(Number(n || 0)).toLocaleString("en-ZA")}`;
+  const projectFigures = (project) => {
+    const raised = Number(project?.raisedAmount || 0);
+    const target = Number(project?.targetAmount || 0);
+    const pct = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : 0;
+    return { raised, target, pct, toGo: Math.max(0, target - raised) };
+  };
+  const projectImagesFor = (project) => {
+    const projectImages = Array.isArray(project?.imageUrls) ? project.imageUrls.filter(Boolean).slice(0, 6) : [];
+    if (projectImages.length) return projectImages;
+    const cover = String(project?.coverImageUrl || "").trim();
+    return cover ? [cover] : [];
+  };
+  const supportProject = async (project) => {
+    if (USE_HOSTED_GIVING_IN_APP) {
+      const churchJoinCode = String(profile?.churchJoinCode || profile?.joinCode || profile?.organizationJoinCode || "").trim().toUpperCase();
+      const url = buildProjectShareUrl(project) || (churchJoinCode ? `https://churpay.com/g/${encodeURIComponent(churchJoinCode)}` : "");
+      if (url) await openExternalDonationCheckout(url);
+      return;
+    }
+    const stackNavigation = findStackNavigationWithRoute(navigation, "ExternalGiving") || navigation;
+    stackNavigation.navigate("ExternalGiving", {
+      joinCode: String(project?.joinCode || "").trim().toUpperCase() || undefined,
+      fundCode: String(project?.fundCode || "").trim().toLowerCase() || undefined,
+    });
+  };
+  const liveProjects = projectItems.filter((project) => !project?.fallback);
+  const heroProject = liveProjects[0] || null;
+  const heroFigures = heroProject ? projectFigures(heroProject) : null;
+  const heroImages = heroProject ? projectImagesFor(heroProject) : [];
+  const heroIlloWidth = Math.round((120 * 392) / 150);
+  const supportLabel = USE_HOSTED_GIVING_IN_APP ? "Open giving website" : "Support a project";
+
   return (
     <Screen
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
@@ -15003,258 +15036,85 @@ function ProjectsScreen({ navigation, route }) {
       backgroundColor={palette.background}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={16}
+      sectionGap={10}
       contentContainerStyle={{ paddingBottom: spacing.xl }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: spacing.md,
-          minHeight: 42,
-          paddingVertical: spacing.xs,
-        }}
-      >
-        <View style={{ width: 38 }} />
-        <View style={{ flex: 1, alignItems: "center", gap: 2 }}>
-          <Text
-            style={{
-              color: palette.text,
-              fontFamily: Brand.fonts.display,
-              fontSize: 18,
-              lineHeight: 22,
-              letterSpacing: -0.54,
-            }}
-          >
-            Projects
-          </Text>
-          <Text
-            numberOfLines={1}
-            style={{
-              color: palette.muted,
-              fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-              fontSize: 11,
-              lineHeight: 14,
-              maxWidth: "100%",
-            }}
-          >
-            Support verified church projects
-          </Text>
-        </View>
-        <MemberAlertsButton navigation={navigation} />
-      </View>
+      <Ttl title="Projects" right={heroProject ? <Circ icon="share-outline" label="Share project" onPress={() => shareProject(heroProject)} /> : null} />
 
       {loading ? <LoadingCards count={3} /> : null}
 
-      {!loading ? (
-        <View style={{ gap: spacing.md }}>
-          <Card
-            style={{
-              gap: spacing.sm,
-              backgroundColor: palette.card,
-              borderColor: palette.border,
-            }}
-            padding={spacing.lg}
+      {!loading && heroProject ? (
+        <View style={{ backgroundColor: palette.card, borderRadius: 20, padding: 10 }}>
+          <Pressable
+            onPress={() => openGallery(heroImages, 0)}
+            disabled={!heroImages.length}
+            style={{ height: 120, borderRadius: 14, overflow: "hidden", backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}
           >
-            <Text
-              style={{
-                color: palette.text,
-                fontFamily: Brand.fonts.display,
-                fontSize: 22,
-                lineHeight: 26,
-                letterSpacing: -0.65,
-              }}
-            >
-              ChurPay Projects
+            {heroImages.length ? (
+              <Image source={{ uri: heroImages[0] }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+            ) : (
+              <SunsetIllo id="il-sunday" width={heroIlloWidth} />
+            )}
+            {heroImages.length > 1 ? (
+              <View style={{ position: "absolute", right: 8, bottom: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: "rgba(27,36,48,0.85)" }}>
+                <Text style={{ color: "#fff", fontFamily: Brand.fonts.body, fontSize: 12 }}>{`1 of ${heroImages.length}`}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+          <Text numberOfLines={2} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 13.5, marginTop: 10 }}>{heroProject.title}</Text>
+          {heroFigures.target > 0 ? <SunsetBricks pct={heroFigures.pct} height={9} style={{ marginTop: 8 }} /> : null}
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 6 }}>
+            <Text numberOfLines={1} style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.bodyMedium, fontSize: 12 }}>
+              {`${rands(heroFigures.raised)} raised`}
+              {heroFigures.target > 0 ? " · " : ""}
+              {heroFigures.target > 0 ? <Text style={{ color: palette.text }}>{`${rands(heroFigures.toGo)} to go`}</Text> : null}
             </Text>
-            <Text
-              style={{
-                color: palette.muted,
-                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-                fontSize: 13,
-                lineHeight: 19,
-              }}
-            >
-              Verified church projects you can support. Gifts settle through each church Paystack account and are tracked against the chosen project fund.
-            </Text>
-          </Card>
-
-          {projectItems.map((project) => {
-            const projectJoinCode = String(project?.joinCode || "").trim().toUpperCase();
-            const projectFundCode = String(project?.fundCode || "").trim().toLowerCase();
-            const raised = Number(project?.raisedAmount || 0);
-            const target = Number(project?.targetAmount || 0);
-            const progressPct = target > 0 ? Math.max(0, Math.min(100, Math.round((raised / target) * 100))) : 0;
-            const projectImages = Array.isArray(project?.imageUrls)
-              ? project.imageUrls.filter(Boolean).slice(0, 6)
-              : [];
-            const galleryImages = projectImages.length
-              ? projectImages
-              : String(project?.coverImageUrl || "").trim()
-                ? [String(project.coverImageUrl).trim()]
-                : [];
-            const projectMeta = project?.fallback
-              ? project.meta
-              : [
-                  project?.churchName,
-                  target > 0 ? `${money(raised)} raised of ${money(target)}` : project?.summary,
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-            return (
-              <Card
-                key={String(project.id || project.title)}
-                style={{
-                  gap: spacing.md,
-                  backgroundColor: palette.card,
-                  borderColor: palette.border,
-                }}
-                padding={spacing.lg}
-              >
-                {galleryImages.length ? (
-                  <View style={{ gap: spacing.sm }}>
-                    <Pressable onPress={() => openGallery(galleryImages, 0)}>
-                      <Image
-                        source={{ uri: galleryImages[0] }}
-                        style={{
-                          width: "100%",
-                          height: 150,
-                          borderRadius: radius.lg,
-                          backgroundColor: palette.focus,
-                        }}
-                        resizeMode="cover"
-                      />
-                      <View
-                        style={{
-                          position: "absolute",
-                          right: 10,
-                          bottom: 10,
-                          borderRadius: radius.pill,
-                          paddingHorizontal: 10,
-                          paddingVertical: 6,
-                          backgroundColor: "rgba(0,0,0,0.58)",
-                        }}
-                      >
-                        <Text style={{ color: "#fff", fontFamily: Brand.fonts.bodyBold || Brand.fonts.body, fontSize: 11 }}>
-                          View pictures
-                        </Text>
-                      </View>
-                    </Pressable>
-                    {galleryImages.length > 1 ? (
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-                        {galleryImages.slice(1).map((uri, index) => (
-                          <Pressable
-                            key={`${String(project.id || project.title)}-${index}-${uri}`}
-                            onPress={() => openGallery(galleryImages, index + 1)}
-                          >
-                            <Image
-                              source={{ uri }}
-                              style={{
-                                width: 74,
-                                height: 54,
-                                borderRadius: radius.md,
-                                backgroundColor: palette.focus,
-                              }}
-                              resizeMode="cover"
-                            />
-                          </Pressable>
-                        ))}
-                      </ScrollView>
-                    ) : null}
-                  </View>
-                ) : null}
-                <View style={{ flexDirection: "row", gap: spacing.md, alignItems: "flex-start" }}>
-                  <View
-                    style={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: radius.md,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: palette.focus,
-                    }}
-                  >
-                    <Ionicons name={project?.fallback ? project.icon : "business-outline"} size={21} color={palette.primary} />
-                  </View>
-                  <View style={{ flex: 1, gap: 5 }}>
-                    <Text
-                      style={{
-                        color: palette.text,
-                        fontFamily: Brand.fonts.display,
-                        fontSize: 17,
-                        lineHeight: 21,
-                        letterSpacing: -0.35,
-                      }}
-                    >
-                      {project.title}
-                    </Text>
-                    <Text
-                      style={{
-                        color: palette.muted,
-                        fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-                        fontSize: 12.5,
-                        lineHeight: 18,
-                      }}
-                    >
-                      {projectMeta}
-                    </Text>
-                    {!project?.fallback && target > 0 ? (
-                      <View style={{ gap: 6, paddingTop: 4 }}>
-                        <View
-                          style={{
-                            height: 6,
-                            borderRadius: radius.pill,
-                            backgroundColor: palette.focus,
-                            overflow: "hidden",
-                          }}
-                        >
-                          <View
-                            style={{
-                              width: `${progressPct}%`,
-                              height: "100%",
-                              borderRadius: radius.pill,
-                              backgroundColor: palette.primary,
-                            }}
-                          />
-                        </View>
-                        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 11 }}>
-                          {progressPct}% funded
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                </View>
-                <PrimaryButton
-                  label={USE_HOSTED_GIVING_IN_APP ? "Open giving website" : "Support a project"}
-                  variant="secondary"
-                  onPress={async () => {
-                    if (USE_HOSTED_GIVING_IN_APP) {
-                      const url = buildProjectShareUrl(project);
-                      if (url) await openExternalDonationCheckout(url);
-                      return;
-                    }
-                    const stackNavigation = findStackNavigationWithRoute(navigation, "ExternalGiving") || navigation;
-                    stackNavigation.navigate("ExternalGiving", {
-                      joinCode: projectJoinCode || undefined,
-                      fundCode: projectFundCode || undefined,
-                    });
-                  }}
-                />
-                {!project?.fallback ? (
-                  <PrimaryButton
-                    label="Share project"
-                    variant="secondary"
-                    onPress={() => shareProject(project)}
-                  />
-                ) : null}
-              </Card>
-            );
-          })}
+            {heroFigures.target > 0 ? (
+              <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 12 }}>{`${heroFigures.pct}% there`}</Text>
+            ) : null}
+          </View>
+          <View style={{ flexDirection: "row", gap: 6, marginTop: 10 }}>
+            <SmallButton label={supportLabel} onPress={() => supportProject(heroProject)} />
+            <SmallButton label="Share" icon="share-outline" tone="ghost" onPress={() => shareProject(heroProject)} />
+          </View>
         </View>
       ) : null}
 
-      <ErrorBanner message={error} />
+      {!loading
+        ? liveProjects.slice(1).map((project) => {
+            const figures = projectFigures(project);
+            return (
+              <Pressable
+                key={String(project.id || project.title)}
+                accessibilityRole="button"
+                onPress={() => supportProject(project)}
+                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: palette.card, borderRadius: 20, padding: 10, opacity: pressed ? 0.85 : 1 })}
+              >
+                <View style={{ width: 72, height: 64, borderRadius: 14, backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
+                  <SunsetIllo id={fundIconId({ name: project?.title })} width={56} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 12 }}>{project.title}</Text>
+                  {figures.target > 0 ? <SunsetBricks pct={figures.pct} height={7} style={{ marginTop: 5 }} /> : null}
+                  <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: Brand.fonts.bodyMedium, fontSize: 12, marginTop: 4 }}>
+                    {figures.target > 0 ? `${rands(figures.raised)} raised · ${rands(figures.toGo)} to go` : `${rands(figures.raised)} raised`}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })
+        : null}
+
+      {!loading && !error && !heroProject ? (
+        <SunsetEmpty
+          icon="ob-roof"
+          title="No projects yet"
+          text="Verified churches post building, camps and feeding here."
+          actionLabel="Open giving website"
+          onAction={() => supportProject(null)}
+        />
+      ) : null}
+      {!loading && error ? <SunsetEmpty failed title="Couldn't load projects" text={error} actionLabel="Try again" onAction={load} /> : null}
       <Modal visible={!!galleryViewer} transparent animationType="fade" onRequestClose={closeGallery}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.94)", paddingTop: 52, paddingHorizontal: 16, paddingBottom: 28 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
@@ -15539,16 +15399,14 @@ function NotificationsScreen({ navigation }) {
     const now = Date.now();
     const day = 24 * 60 * 60 * 1000;
     const buckets = [
-      { key: "today", label: "TODAY", rows: [] },
-      { key: "week", label: "THIS WEEK", rows: [] },
-      { key: "earlier", label: "EARLIER", rows: [] },
+      { key: "week", label: "This week", rows: [] },
+      { key: "earlier", label: "Earlier", rows: [] },
     ];
     (items || []).forEach((notification) => {
       const ts = Date.parse(notification?.createdAt || "");
       const age = Number.isFinite(ts) ? now - ts : Number.POSITIVE_INFINITY;
-      if (age <= day) buckets[0].rows.push(notification);
-      else if (age <= 7 * day) buckets[1].rows.push(notification);
-      else buckets[2].rows.push(notification);
+      if (age <= 7 * day) buckets[0].rows.push(notification);
+      else buckets[1].rows.push(notification);
     });
     return buckets.filter((bucket) => bucket.rows.length > 0);
   }, [items]);
@@ -15610,186 +15468,56 @@ function NotificationsScreen({ navigation }) {
     [markNotificationReadLocally, navigation, serviceActionForNotification]
   );
 
+  const notificationIlloFor = (notification) => {
+    if (serviceActionForNotification(notification)) return "ob-church";
+    const data = notificationDataFor(notification);
+    const key = String(notification?.type || data?.type || data?.kind || "").trim().toLowerCase();
+    if (/recurring|receipt|18a|certificate|tax/.test(key)) return "ob-cert";
+    if (/payment|donation|gift|tithe|offering|cash|giving/.test(key)) return "ob-coins";
+    if (/volunteer|usher|roster|serve|followup|follow_up|connect_group|group|child|pickup/.test(key)) return "ob-people";
+    if (/service|checkin|check_in|apology|sunday/.test(key)) return "ob-church";
+    if (/event|ticket|camp/.test(key)) return "ob-tent";
+    return "ob-more";
+  };
+  const notificationMetaFor = (notification) => {
+    const when = notificationRelativeTime(notification?.createdAt);
+    const preview = String(notification?.body || "").trim();
+    return [when, preview].filter(Boolean).join(" · ");
+  };
+
   if (openedNotification) {
     const openedSender = senderDetailsForNotification(openedNotification);
     const openedServiceAction = serviceActionForNotification(openedNotification);
     const openedActionLabels = openedServiceAction ? serviceActionLabelsForNotification(openedNotification) : null;
+    const openedBody = String(openedNotification?.body || "").trim();
     return (
       <Screen
-        backgroundColor={memberPalette.background}
+        backgroundColor={palette.background}
         horizontalPadding={16}
         verticalPadding={12}
-        sectionGap={16}
-        contentContainerStyle={{ paddingBottom: spacing.xl, flexGrow: 1 }}
+        sectionGap={10}
+        contentContainerStyle={{ paddingBottom: spacing.xl }}
       >
-        <View
-          style={{
-            minHeight: 42,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: spacing.md,
-            marginBottom: spacing.lg,
-          }}
-        >
-          <Pressable
-            onPress={() => setOpenedNotification(null)}
-            style={({ pressed }) => ({
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: memberPalette.card,
-              opacity: pressed ? 0.72 : 1,
-            })}
-          >
-            <Ionicons name="chevron-back" size={19} color={memberPalette.muted} />
-          </Pressable>
-          <View style={{ flex: 1, alignItems: "center", gap: 2 }}>
-            <Text
-              style={{
-                color: memberPalette.text,
-                fontFamily: Brand.fonts.display,
-                fontSize: 18,
-                lineHeight: 22,
-                letterSpacing: -0.54,
-              }}
-            >
-              Alert
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={{
-                color: memberPalette.muted,
-                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-                fontSize: 11,
-                lineHeight: 14,
-                maxWidth: "100%",
-              }}
-            >
-              {openedSender.label}
-            </Text>
-          </View>
-          <View style={{ width: 38 }} />
-        </View>
-
-        <View style={{ flex: 1, justifyContent: "center", gap: spacing.xl, paddingBottom: spacing.xl }}>
-          <View style={{ alignItems: "center", gap: spacing.md }}>
-            <View
-              style={{
-                width: 58,
-                height: 58,
-                borderRadius: 29,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: openedSender.system ? memberPalette.text : memberPalette.card,
-                borderWidth: openedSender.system ? 0 : 1,
-                borderColor: memberPalette.border,
-              }}
-            >
-              <Text
-                style={{
-                  color: openedSender.system ? memberPalette.card : memberPalette.text,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 18,
-                }}
-              >
-                {openedSender.initial}
-              </Text>
-            </View>
-            <View style={{ gap: spacing.xs, alignItems: "center" }}>
-              <Text
-                style={{
-                  color: memberPalette.muted,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 10,
-                  letterSpacing: 1.6,
-                  textTransform: "uppercase",
-                }}
-              >
-                {notificationRelativeTime(openedNotification.createdAt)}
-              </Text>
-              <Text
-                style={{
-                  color: memberPalette.text,
-                  fontFamily: Brand.fonts.display,
-                  fontSize: 28,
-                  lineHeight: 32,
-                  letterSpacing: -1.12,
-                  textAlign: "center",
-                }}
-              >
-                {openedNotification?.title || "Alert"}
+        <Ttl title="Notification" left={<Circ icon="chevron-back" label="Back" onPress={() => setOpenedNotification(null)} />} />
+        <View style={{ backgroundColor: palette.card, borderRadius: 18, padding: 14, gap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <SunsetIllo id={notificationIlloFor(openedNotification)} width={46} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>{openedNotification?.title || "Notification"}</Text>
+              <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>
+                {[openedSender.label, notificationRelativeTime(openedNotification.createdAt)].filter(Boolean).join(" · ")}
               </Text>
             </View>
           </View>
-
-          {openedNotification?.body ? (
-            <Text
-              style={{
-                color: memberPalette.muted,
-                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-                fontSize: 16,
-                lineHeight: 24,
-                textAlign: "center",
-              }}
-            >
-              {openedNotification.body}
-            </Text>
-          ) : null}
-
-          {openedServiceAction ? (
-            <View style={{ gap: spacing.sm }}>
-              <Pressable
-                onPress={() => openServiceNotificationAction(openedNotification, "checkin")}
-                style={({ pressed }) => ({
-                  minHeight: 58,
-                  borderRadius: radius.pill,
-                  backgroundColor: memberPalette.primary,
-                  paddingHorizontal: spacing.lg,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  opacity: pressed ? 0.82 : 1,
-                })}
-              >
-                <Text
-                  style={{
-                    color: memberPalette.onPrimary,
-                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                    fontSize: 15,
-                  }}
-                >
-                  {openedActionLabels.checkin}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => openServiceNotificationAction(openedNotification, "apologies")}
-                style={({ pressed }) => ({
-                  minHeight: 54,
-                  borderRadius: radius.pill,
-                  backgroundColor: memberPalette.card,
-                  borderWidth: 1,
-                  borderColor: memberPalette.border,
-                  paddingHorizontal: spacing.lg,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  opacity: pressed ? 0.72 : 1,
-                })}
-              >
-                <Text
-                  style={{
-                    color: memberPalette.text,
-                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                    fontSize: 15,
-                  }}
-                >
-                  {openedActionLabels.apologies}
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
+          {openedBody ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 19 }}>{openedBody}</Text> : null}
         </View>
+        {openedServiceAction ? (
+          <View style={{ gap: 8 }}>
+            <WideButton label={openedActionLabels.checkin} onPress={() => openServiceNotificationAction(openedNotification, "checkin")} />
+            <WideButton label={openedActionLabels.apologies} tone="ghost" onPress={() => openServiceNotificationAction(openedNotification, "apologies")} />
+          </View>
+        ) : null}
+        <ErrorBanner message={error} />
       </Screen>
     );
   }
@@ -15798,104 +15526,33 @@ function NotificationsScreen({ navigation }) {
     <Screen
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Notifications" profile={profile} /> : null}
-      backgroundColor={memberPalette.background}
+      backgroundColor={palette.background}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={16}
+      sectionGap={10}
       contentContainerStyle={{ paddingBottom: spacing.xl }}
     >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: spacing.md,
-          minHeight: 42,
-          paddingVertical: spacing.xs,
-        }}
-      >
-        <View style={{ width: 52 }} />
-        <View style={{ flex: 1, alignItems: "center", gap: 2 }}>
-          <Text
-            style={{
-              color: memberPalette.text,
-              fontFamily: Brand.fonts.display,
-              fontSize: 18,
-              lineHeight: 22,
-              letterSpacing: -0.54,
-            }}
-          >
-            Alerts
-          </Text>
-          {profile?.churchName ? (
-            <Text
-              numberOfLines={1}
-              style={{
-                color: memberPalette.muted,
-                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-                fontSize: 11,
-                lineHeight: 14,
-                maxWidth: "100%",
-              }}
-            >
-              {profile.churchName}
-            </Text>
-          ) : null}
-        </View>
-        <Pressable onPress={onMarkAllRead} disabled={loading || !items.length}>
-          <Text
-            style={{
-              color: memberPalette.primary,
-              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-              fontSize: 12,
-              opacity: loading || !items.length ? 0.45 : 1,
-            }}
-          >
-            Read all
-          </Text>
-        </Pressable>
-      </View>
+      <Ttl
+        title="Notifications"
+        left={<Circ icon="refresh" label="Refresh" onPress={() => load()} />}
+        right={<Circ icon="checkmark-done" label="Mark all as read" dot={unreadCount > 0} onPress={onMarkAllRead} />}
+      />
+
+      {!loading && notificationStatusCard ? (
+        <SunsetBanner
+          icon="notifications-off-outline"
+          title={notificationStatusCard.title}
+          actionLabel={notificationsEnabled ? "Open profile" : "Turn on"}
+          onAction={() => navigation.navigate("Profile")}
+        />
+      ) : null}
 
       {loading ? <LoadingCards count={3} /> : null}
 
-      {!loading && notificationStatusCard ? (
-        <Card style={{ gap: spacing.sm, backgroundColor: memberPalette.card, borderColor: memberPalette.border }} padding={spacing.md}>
-          <Text
-            style={{
-              color: memberPalette.text,
-              fontFamily: Brand.fonts.display,
-              fontSize: 16,
-              lineHeight: 20,
-              letterSpacing: -0.32,
-            }}
-          >
-            {notificationStatusCard.title}
-          </Text>
-          <PrimaryButton
-            label="Open profile"
-            onPress={() => navigation.navigate("Profile")}
-            variant="secondary"
-          />
-        </Card>
-      ) : null}
-
-      {!loading && items?.length ? (
-        <View>
-          {notificationBuckets.map((bucket) => (
-            <View key={bucket.key}>
-	              <Text
-	                style={{
-	                  color: memberPalette.muted,
-	                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-	                  fontSize: 10,
-	                  letterSpacing: 1.7,
-	                  textTransform: "uppercase",
-	                  paddingTop: spacing.lg,
-	                  paddingBottom: spacing.sm,
-	                }}
-	              >
-                {bucket.label}
-              </Text>
+      {!loading && items?.length
+        ? notificationBuckets.map((bucket) => (
+            <View key={bucket.key} style={{ gap: 8 }}>
+              <Mon>{bucket.label}</Mon>
               {bucket.rows.map((n, index) => {
                 const isUnread = !n.readAt && n.read !== true;
                 const serviceAction = serviceActionForNotification(n);
@@ -15903,160 +15560,39 @@ function NotificationsScreen({ navigation }) {
                 const data = notificationDataFor(n);
                 const typeKey = String(n?.type || data?.type || data?.kind || "").trim().toLowerCase();
                 const isLiveService = Boolean(serviceAction) && typeKey.includes("live");
-                const isLast = index === bucket.rows.length - 1;
-                const previewText = String(n.body || "").trim();
                 return (
-                  <Pressable
+                  <TxRow
                     key={String(n.id || `${bucket.key}-${index}`)}
+                    icon={notificationIlloFor(n)}
+                    title={n.title || "Notification"}
+                    meta={notificationMetaFor(n)}
                     onPress={() => openNotification(n)}
-                    style={({ pressed }) => ({
-	                      flexDirection: "row",
-	                      gap: spacing.md,
-	                      paddingTop: 20,
-	                      paddingBottom: 20,
-	                      borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
-	                      borderBottomColor: memberPalette.border,
-	                      opacity: pressed ? 0.68 : 1,
-	                    })}
-	                  >
-	                    <View style={{ width: 10, alignItems: "center", paddingTop: 7 }}>
-	                      {isUnread ? (
-	                        <Animated.View
-	                          style={{
-	                            width: 8,
-	                            height: 8,
-	                            borderRadius: 4,
-	                            backgroundColor: memberPalette.text,
-	                            opacity: isLiveService ? liveDotPulse : 1,
-	                          }}
-	                        />
-	                      ) : (
-	                        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "rgba(5,5,5,0.16)" }} />
-	                      )}
-	                    </View>
-	                    <View style={{ flex: 1, gap: 6 }}>
-	                      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm }}>
-	                        <View style={{ flex: 1, gap: 5 }}>
-	                          <Text
-	                            numberOfLines={2}
-	                            style={{
-	                              color: isUnread ? memberPalette.text : memberPalette.muted,
-	                              fontFamily: isUnread ? Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body : Brand.fonts.bodyMedium || Brand.fonts.body,
-	                              fontSize: 15.5,
-	                              lineHeight: 20,
-	                              letterSpacing: -0.25,
-	                            }}
-	                          >
-	                            {n.title || "Notification"}
-	                          </Text>
-	                          {previewText ? (
-	                            <Text
-	                              numberOfLines={2}
-	                              style={{
-	                                color: memberPalette.muted,
-	                                opacity: isUnread ? 0.82 : 0.58,
-	                                fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-	                                fontSize: 12.5,
-	                                lineHeight: 17,
-	                              }}
-	                            >
-	                              {previewText}
-	                            </Text>
-	                          ) : null}
-	                        </View>
-	                        <Text
-	                          numberOfLines={1}
-	                          style={{
-	                            color: memberPalette.muted,
-	                            fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-	                            fontSize: 11.5,
-	                            lineHeight: 16,
-	                            paddingTop: 2,
-	                          }}
-	                        >
-	                          {notificationRelativeTime(n.createdAt)}
-	                        </Text>
-	                      </View>
-                      {serviceAction ? (
-	                        <View style={{ flexDirection: "row", gap: spacing.sm, marginTop: spacing.md }}>
-	                          <Pressable
-	                            onPress={() => openServiceNotificationAction(n, "checkin")}
-	                            style={({ pressed }) => ({
-	                              minHeight: 42,
-	                              borderRadius: radius.pill,
-	                              backgroundColor: memberPalette.primary,
-	                              paddingVertical: 9,
-	                              paddingHorizontal: 16,
-	                              alignItems: "center",
-	                              justifyContent: "center",
-	                              opacity: pressed ? 0.82 : 1,
-                            })}
-                          >
-                            <Text
-                              style={{
-                                color: memberPalette.onPrimary,
-                                fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-	                                fontSize: 13,
-	                              }}
-	                            >
-                              {serviceActionLabels.checkin}
-                            </Text>
-                          </Pressable>
-	                          <Pressable
-	                            onPress={() => openServiceNotificationAction(n, "apologies")}
-	                            style={({ pressed }) => ({
-	                              minHeight: 42,
-	                              borderRadius: radius.pill,
-	                              backgroundColor: memberPalette.card,
-	                              borderWidth: 1,
-	                              borderColor: memberPalette.border,
-	                              paddingVertical: 9,
-	                              paddingHorizontal: 16,
-	                              alignItems: "center",
-	                              justifyContent: "center",
-	                              opacity: pressed ? 0.72 : 1,
-                            })}
-                          >
-                            <Text
-                              style={{
-	                                color: memberPalette.text,
-	                                fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-	                                fontSize: 13,
-	                              }}
-                            >
-                              Send apology
-                            </Text>
-                          </Pressable>
-                        </View>
-                      ) : null}
-                    </View>
-                  </Pressable>
+                    trailing={
+                      isUnread ? (
+                        <Animated.View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: palette.brand, opacity: isLiveService ? liveDotPulse : 1 }} />
+                      ) : null
+                    }
+                  >
+                    {serviceAction ? (
+                      <View style={{ flexDirection: "row", gap: 6, marginTop: 8 }}>
+                        <SmallButton label={serviceActionLabels.checkin} onPress={() => openServiceNotificationAction(n, "checkin")} />
+                        <SmallButton label={serviceActionLabels.apologies} tone="ghost" onPress={() => openServiceNotificationAction(n, "apologies")} />
+                      </View>
+                    ) : null}
+                  </TxRow>
                 );
               })}
             </View>
-          ))}
-        </View>
+          ))
+        : null}
+
+      {!loading && !error && !items?.length ? (
+        <SunsetEmpty icon="ob-cal" title="Nothing this week" text="Service reminders and gifts land here." />
       ) : null}
-
-      {!loading && !items?.length ? (
-        <Card style={{ gap: spacing.sm, alignItems: "flex-start", backgroundColor: memberPalette.card, borderColor: memberPalette.border }} padding={spacing.lg}>
-          <Text
-            style={{
-              color: memberPalette.text,
-              fontFamily: Brand.fonts.display,
-              fontSize: 16,
-              lineHeight: 20,
-              letterSpacing: -0.32,
-            }}
-          >
-            No alerts yet
-          </Text>
-          <PrimaryButton label="Refresh" onPress={load} variant="secondary" />
-        </Card>
+      {!loading && error && !items?.length ? (
+        <SunsetEmpty failed title="Couldn't load notifications" text={error} actionLabel="Try again" onAction={load} />
       ) : null}
-
-      <ErrorBanner message={error} />
-
+      {!loading && error && items?.length ? <ErrorBanner message={error} /> : null}
     </Screen>
   );
 }
