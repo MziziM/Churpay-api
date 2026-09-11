@@ -326,6 +326,13 @@ body{background:#EFEFEF;margin:0}
 .grid.short.six{grid-template-columns:repeat(3,1fr)}.grid.short.six .tile:first-child{box-shadow:none;background:var(--action);color:#fff}.grid.short.six .tile.give{box-shadow:0 0 0 2px var(--teal)}.grid.short.six .tile:first-child small{display:block;font-weight:400;font-size:10.5px;color:rgba(255,255,255,.7);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
 .lg-sunday,.lg-proj{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 3px 12px rgba(16,24,40,.05);margin-top:10px}.lg-sunday > svg,.lg-proj > svg{width:44px;height:41px}.lg-sunday > div > b,.lg-proj > div > b{display:block;font-weight:500;font-size:13px}.lg-sunday > div > span,.lg-proj > div > span{font-size:12px;color:var(--muted);display:block}.lg-sunday .times{display:flex;gap:5px;margin-top:6px}.lg-sunday .times b{padding:4px 8px;border-radius:999px;background:var(--page);font-weight:500;font-size:11px}.lg-sunday .times b.on{background:var(--action);color:#fff}.lg-proj .bar{height:5px;border-radius:999px;background:var(--line);margin-top:7px}.lg-proj .bar i{display:block;height:100%;border-radius:999px;background:var(--teal)}.btn.sm{height:30px;padding:0 12px;font-size:12px}.btn.sm.teal{background:var(--teal-deep)}
 .lg-art{margin:auto 0 -8px;text-align:center;overflow:hidden}.lg-art svg{width:150px;height:104px}
+.gbar{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;background:var(--art-pale2);border-radius:16px;padding:10px 12px;margin-bottom:4px}.gbar svg{width:40px;height:38px}.gbar b{display:block;font-weight:500;font-size:13px}.gbar span{font-size:12px;color:var(--muted)}.gbar .btn.sm{color:#fff}
+.seg span.off{color:var(--faint)}.seg span.off i{font-size:11px;margin-right:3px}
+.opt.tog{display:grid;grid-template-columns:1fr 44px;align-items:center;gap:10px}.opt.tog b{display:block;font-weight:500;font-size:13px}.opt.tog span{font-size:12px;color:var(--muted)}.sw{display:block;width:44px;height:26px;border-radius:999px;background:var(--line);position:relative}.sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}.sw.on{background:var(--teal-deep)}.sw.on::after{left:21px}
+.promo2{display:grid;grid-template-columns:44px 1fr;gap:12px;background:var(--art-pale2);border-radius:18px;padding:14px;margin-top:10px}.promo2 svg{width:44px;height:41px}.promo2 b{display:block;font-weight:500;font-size:14px}.promo2 span{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4}.promo2 .btn{margin-top:10px;display:inline-flex;color:#fff}
+.big-obj.fail{background:#FBE9E5}.big-obj.fail svg{filter:grayscale(1);opacity:.55}
+.offbar{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:center;background:var(--action);color:#fff;border-radius:16px;padding:10px 12px;margin-bottom:8px}.offbar i{font-size:18px}.offbar b{display:block;font-weight:500;font-size:13px}.offbar span{font-size:12px;color:rgba(255,255,255,.7)}
+.hist.queued{border:1px dashed var(--faint)}.hist.queued em{background:var(--art-pale2);color:var(--art-dark)}
 .login-brand{display:flex;justify-content:space-between;align-items:center;padding:6px 2px 2px}.login-brand .logo-img{height:30px;width:auto}.hint2{font-size:13px;color:var(--muted);margin:0 0 10px}
 .plist > div.sc-row{cursor:pointer}.plist > div.sc-row i.ti-circle-check-filled{color:var(--teal-deep)}.plist > div.sc-row i.ti-circle{color:var(--faint)}
 .btn.wide+.btn.wide{margin-top:8px}.btn.apple{background:#000}.btn.google{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}.btn.ghost{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
@@ -1652,7 +1659,7 @@ body{background:#EFEFEF;margin:0}
     <h6>Last login method</h6>
     <div class="row" id="lm-picker"><button data-lm="apple" class="on">Apple</button><button data-lm="google">Google</button><button data-lm="email">Email</button><button data-lm="phone">Phone</button><button data-lm="none">First time</button></div>
     <h6>Screens</h6>
-    <button data-go="signin" class="on">Sign in</button><button data-go="signin_ways">Login</button><button data-go="register1">Create account · 1</button><button data-go="register2">Create account · 2</button><button data-go="register3">Create account · 3</button><button data-go="verify">Verify email</button><button data-go="join">Find your church</button><button data-go="give">Give</button><button data-go="give_many">Give · 12 funds</button><button data-go="fund_sheet">Choose fund sheet</button><button data-go="confirm">Confirm</button><button data-go="pending">Pending</button><button data-go="success">Success</button><button data-go="transactions">Transactions</button><button data-go="recurring">Recurring plans</button><button data-go="scan">Scan</button><button data-go="life">Church Life</button><button data-go="projects">Projects</button><button data-go="notif">Notifications</button><button data-go="profile">Profile</button><button data-go="give_empty">Give · first gift</button><button data-go="life_empty">Church Life · empty</button><button data-go="projects_empty">Projects · empty</button><button data-go="notif_empty">Notifications · empty</button><button data-go="ios_give">iOS · Give tab</button><button data-go="safari_give">iOS · Safari give</button><button data-go="safari_done">iOS · Safari done</button><button data-go="hosted">Hosted give page</button><button data-go="shortcuts">Login shortcuts · member</button>
+    <button data-go="signin" class="on">Sign in</button><button data-go="signin_ways">Login</button><button data-go="register1">Create account · 1</button><button data-go="register2">Create account · 2</button><button data-go="register3">Create account · 3</button><button data-go="verify">Verify email</button><button data-go="join">Find your church</button><button data-go="give">Give</button><button data-go="give_many">Give · 12 funds</button><button data-go="fund_sheet">Choose fund sheet</button><button data-go="confirm">Confirm</button><button data-go="pending">Pending</button><button data-go="success">Success</button><button data-go="transactions">Transactions</button><button data-go="recurring">Recurring plans</button><button data-go="scan">Scan</button><button data-go="life">Church Life</button><button data-go="projects">Projects</button><button data-go="notif">Notifications</button><button data-go="profile">Profile</button><button data-go="give_empty">Give · first gift</button><button data-go="life_empty">Church Life · empty</button><button data-go="projects_empty">Projects · empty</button><button data-go="notif_empty">Notifications · empty</button><button data-go="ios_give">iOS · Give tab</button><button data-go="safari_give">iOS · Safari give</button><button data-go="safari_done">iOS · Safari done</button><button data-go="hosted">Hosted give page</button><button data-go="shortcuts">Login shortcuts · member</button><button data-go="guest_give">Guest · Give</button><button data-go="guest_details">Guest · Your details</button><button data-go="guest_success">Guest · Success</button><button data-go="pay_failed">Error · Payment failed</button><button data-go="session_expired">Error · Session expired</button><button data-go="offline">Error · Offline</button>
   </aside>
   <main class="stage"><div class="screen" id="s-signin" data-on><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
   <div class="hero tall"><svg><use href="#il-hero"/></svg><div class="brand"><img class="logo-img" src="../../assets/brand/churpay-wordmark.png" alt="Churpay" /><span class="church-logo" title="Grace Family Church"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span></div></div>
@@ -1935,7 +1942,60 @@ body{background:#EFEFEF;margin:0}
   <div class="ttl"><span class="circ"><i class="ti ti-chevron-left"></i></span><span>Login shortcuts</span><span></span></div>
   <p class="hint2">Choose five to show before you sign in.</p>
   <div class="plist" id="sc-list"></div>
-</div><div class="ind"></div></div></div></div></main>
+</div><div class="ind"></div></div></div></div><div class="screen" id="s-guest_give"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="church-hd"><div><span>Giving as a guest</span><b>Grace Family Church</b></div><span class="chg">Change</span></div>
+  <div class="gbar"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><b>Sign in for receipts and your 18A</b><span>Guests still get an email receipt</span></div><span class="btn sm">Login</span></div>
+  <div class='funds'><div class='fund on'><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div><div class='fund'><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>Offering</div><div class='fund'><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building</div><div class='fund'><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Missions</div></div>
+  <div class="amount"><span>R</span><b class="num">500</b><i>,00</i></div>
+  <div class="quick"><span>R50</span><span>R100</span><span>R200</span><span class="on">R500</span></div>
+  <div class="seg"><span class="on">Once</span><span class="off"><i class="ti ti-lock"></i>Weekly</span><span class="off"><i class="ti ti-lock"></i>Monthly</span></div>
+  <p class="hint2">Recurring gifts need an account so you can pause or stop them.</p>
+  <div class="lg-sunday" style="margin-top:auto"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg><div><b>This Sunday</b><span>Grace Family Church, Diepkloof Zone 3</span><div class="times"><b class="on">09:00</b><b>11:00</b><b>Wed 18:30</b></div></div><span class="btn sm">Directions</span></div>
+  <span class="btn wide" style="margin-top:10px">Confirm Gift</span>
+</div><div class="ind"></div></div></div></div><div class="screen" id="s-guest_details"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="ttl"><span class="circ"><i class="ti ti-chevron-left"></i></span><span>Your details</span><span class="circ"><i class="ti ti-x"></i></span></div>
+  <div class="youre"><span>You're giving</span><b class="num">R500,00</b><small>Tithe · once · Grace Family Church</small></div>
+  <label class="field"><span>Full name</span><b>Lerato Khumalo</b></label>
+  <label class="field"><span>Email · for your receipt</span><b>lerato@church.org</b></label>
+  <label class="field"><span>Phone · optional</span><b style="color:var(--faint)">082 000 0000</b></label>
+  <div class="opt tog"><div><b>Give anonymously</b><span>The church sees the gift, not your name</span></div><i class="sw"></i></div>
+  <div class="opt tog"><div><b>Remember me on this phone</b><span>Next time you only choose an amount</span></div><i class="sw on"></i></div>
+  <span class="btn wide" style="margin-top:auto"><i class="ti ti-lock"></i>Pay R507,50</span>
+  <div class="alt">Your details go on the receipt only.</div>
+</div><div class="ind"></div></div></div></div><div class="screen" id="s-guest_success"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="ttl"><span></span><span>Gift complete</span><span class="circ"><i class="ti ti-share"></i></span></div>
+  <div class="big-obj sm"><svg viewBox="0 0 160 150"><use href="#il-give"/></svg></div>
+  <div class="youre"><span>Thank you, Lerato</span><b class="num">R500,00</b><small>Tithe · Grace Family Church</small></div>
+  <div class="sum-rows num"><div><span>Amount</span><b>R500,00</b></div><div><span>Fee</span><b>R7,50</b></div><div><span>Receipt</span><b>Sent to lerato@church.org</b></div></div>
+  <div class="promo2"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><b>Keep this gift on your record</b><span>An account holds your history and your 18A certificate. Your details are already filled in.</span><span class="btn sm teal">Create account</span></div></div>
+  <div class="alt" style="margin-top:auto"><b>Share receipt</b> &nbsp;·&nbsp; <b>Give again</b></div>
+</div><div class="ind"></div></div></div></div><div class="screen" id="s-pay_failed"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="ttl"><span></span><span>Payment failed</span><span class="circ"><i class="ti ti-x"></i></span></div>
+  <div class="big-obj sm fail"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg></div>
+  <div class="youre"><span>Your gift didn't go through</span><b class="num">R507,50</b><small>Tithe · CP-9F3B10</small></div>
+  <div class="sum-rows num"><div><span>Reason</span><b>Your bank declined the card</b></div><div><span>Charged</span><b>Nothing</b></div><div><span>Church</span><b>Grace Family Church</b></div></div>
+  <span class="btn wide" style="margin-top:auto">Try again</span>
+  <span class="btn wide ghost">Pay another way</span>
+  <div class="alt"><b>Get help on WhatsApp</b></div>
+</div><div class="ind"></div></div></div></div><div class="screen" id="s-session_expired"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="ttl"><span></span><span></span><span></span></div>
+  <div class="login-brand"><img class="logo-img" src="../../assets/brand/churpay-wordmark.png" alt="Churpay" /><span class="church-logo" title="Grace Family Church"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span></div>
+  <div class="big-obj sm"><svg viewBox="0 0 150 104"><use href="#il-usher"/></svg></div>
+  <div class="welcome"><h2>Signed out to keep you safe.</h2></div>
+  <p class="hint2">You've been away for 30 days, so we closed your session. Your giving history is waiting.</p>
+  <span class="btn wide apple" style="margin-top:auto"><i class="ti ti-brand-apple"></i>Sign in with Apple</span>
+  <span class="btn wide ghost">Use another way</span>
+  <div class="alt"><b>Give without signing in</b></div>
+</div><div class="ind"></div></div></div></div><div class="screen" id="s-offline"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="offbar"><i class="ti ti-wifi-off"></i><div><b>You're offline</b><span>Showing Sunday 08:41. Gifts are saved and sent when you're back.</span></div></div>
+  <div class="church-hd"><div><span>Your church</span><b>Grace Family Church</b></div><span class="chg">Change</span></div>
+  <div class='funds'><div class='fund on'><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div><div class='fund'><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>Offering</div><div class='fund'><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building</div><div class='fund'><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Missions</div></div>
+  <div class="amount"><span>R</span><b class="num">500</b><i>,00</i></div>
+  <div class="quick"><span>R50</span><span>R100</span><span>R200</span><span class="on">R500</span></div>
+  <div class="seg"><span class="on">Once</span><span>Weekly</span><span>Monthly</span></div>
+  <div class="hist queued"><b>Queued · Tithe · R500,00</b><em>SENDS WHEN ONLINE</em></div>
+  <span class="btn wide" style="margin-top:auto"><i class="ti ti-cloud-upload"></i>Save gift for when I'm online</span>
+</div><div class="tabbar"><span class="on"><i class="ti ti-home"></i>Home</span><span><i class="ti ti-building-church"></i>Church Life</span><span><i class="ti ti-building"></i>Projects</span><span><i class="ti ti-bell"></i>Notifications</span><span><i class="ti ti-user"></i>Profile</span></div><div class="ind"></div></div></div></div></main>
 </div>
 <div class="toast" id="toast"></div>
 <script>
@@ -1953,7 +2013,7 @@ body{background:#EFEFEF;margin:0}
     'Support a project':'confirm','Share':'projects','Open giving website':'safari_give','Turn on':'notif',"Can’t attend":'life',
     'Personal details':'profile','Security':'profile','Church settings':'join','Check-ins desk':'scan','Log out':'signin','Sign out all devices':'signin',
     'Pay R507,50 with PayShap':'safari_done','Continue to pay':'safari_done','Back to the Churpay app':'ios_give','Done':'ios_give',
-    'Login':'signin_ways','Create an account':'register1','Have a join code?':'join','Directions':'signin','Support':'projects','This Sunday':'signin','New sanctuary roof':'projects','Login shortcuts':'shortcuts','Sign in':'give','Sign in with Apple':'give','Sign in with Google':'give','Apologies':'life','Check in':'life','Prayer':'life','Events':'life','Find church':'join','Enter a join code':'join','Give without signing in':'scan','New to this church?':'join','Create an account':'register1',
+    'Login':'signin_ways','signin|Give':'guest_give','guest_give|Confirm Gift':'guest_details','guest_details|Pay R507,50':'guest_success','guest_success|Create account':'register1','Give again':'guest_give','Try again':'confirm','Pay another way':'confirm','Get help on WhatsApp':'pay_failed','Use another way':'signin_ways','Give without signing in':'guest_give','Save gift for when':'offline','Create an account':'register1','Have a join code?':'join','Directions':'signin','Support':'projects','This Sunday':'signin','New sanctuary roof':'projects','Login shortcuts':'shortcuts','Sign in':'give','Sign in with Apple':'give','Sign in with Google':'give','Apologies':'life','Check in':'life','Prayer':'life','Events':'life','Find church':'join','Enter a join code':'join','Give without signing in':'scan','New to this church?':'join','Create an account':'register1',
     'Tithe':'give','Offering':'give','Building':'give','Missions':'give','More':'fund_sheet','Search 12 funds':'fund_sheet'
   };
   function show(id, push){
