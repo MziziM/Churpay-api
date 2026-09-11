@@ -2012,8 +2012,7 @@ body{background:#EFEFEF;margin:0}
     var i = picked.indexOf(k);
     if (i >= 0) { if (picked.length === 1) return toast('Keep at least one shortcut'); picked.splice(i, 1); }
     else { if (picked.length >= 5) return toast('Five shortcuts. Remove one first.'); picked.push(k); }
-    document.querySelectorAll('#lm-picker button').forEach(function(b){ b.addEventListener('click', function(){ lastMethod = b.getAttribute('data-lm'); document.querySelectorAll('#lm-picker button').forEach(function(o){ o.classList.toggle('on', o === b); }); renderShortcuts(); }); });
-  renderShortcuts();
+    renderShortcuts();
   }
   document.querySelector('.stage').addEventListener('click', function(e){ var r = e.target.closest('.sc-row'); if (r) { e.stopPropagation(); togglePick(r.getAttribute('data-sc')); } }, true);
   document.querySelectorAll('#sc-picker button').forEach(function(b){ b.addEventListener('click', function(){
@@ -2023,6 +2022,7 @@ body{background:#EFEFEF;margin:0}
     renderShortcuts();
   }); });
   renderShortcuts();
+  document.querySelectorAll('#lm-picker button').forEach(function(b){ b.addEventListener('click', function(){ lastMethod = b.getAttribute('data-lm'); document.querySelectorAll('#lm-picker button').forEach(function(o){ o.classList.toggle('on', o === b); }); renderShortcuts(); }); });
   applyLook();
 })();
 </script>
