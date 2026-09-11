@@ -1,7 +1,7 @@
 // Sunset component set — the member app's shared pieces (locked 2026-09-11).
 // Tile, Row, StatusWord, Bricks, Chips, SundayCard, EmptyState, SectionLabel.
 import React from "react";
-import { Pressable, Text, View, StyleSheet } from "react-native";
+import { Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "./theme";
 import * as Illos from "../../illustrations";
@@ -222,4 +222,283 @@ export const fundIconId = (fund) => {
   if (/event|conference/.test(name)) return "ob-cal";
   if (/tithe/.test(name)) return "ob-coins";
   return "ob-more";
+};
+
+/* ---------- Flow primitives (Confirm / Pending / Success / lists), locked 2026-09-11 ---------- */
+
+/** Round 38px button (prototype .circ). `dot` shows an unread mark. */
+export const Circ = ({ icon, onPress, label, dot, style, size = 38 }) => {
+  const { palette, art } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: palette.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1,
+          shadowColor: "#101828", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 2 },
+        style,
+      ]}
+    >
+      <Ionicons name={icon} size={17} color={palette.text} />
+      {dot ? <View style={{ position: "absolute", top: 6, right: 7, width: 7, height: 7, borderRadius: 4, backgroundColor: art.art, borderWidth: 1.5, borderColor: palette.card }} /> : null}
+    </Pressable>
+  );
+};
+
+/** Title bar (prototype .ttl): 38px slots left and right, title centred. */
+export const Ttl = ({ title, left = null, right = null, style }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, style]}>
+      <View style={{ width: 38 }}>{left}</View>
+      <Text numberOfLines={1} style={{ flex: 1, textAlign: "center", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 14 }}>{title}</Text>
+      <View style={{ width: 38, alignItems: "flex-end" }}>{right}</View>
+    </View>
+  );
+};
+
+/** Illustration stage (prototype .big-obj.sm). `wait` draws the ring, `fail` greys the object. */
+export const BigObj = ({ id = "il-give", wait = false, fail = false, height = 140, width = 150, style }) => {
+  const { palette, art } = useTheme();
+  return (
+    <View style={[{ height, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: fail ? "#FBE9E5" : "transparent" }, style]}>
+      {wait ? <View style={{ position: "absolute", width: height + 10, height: height + 10, borderRadius: (height + 10) / 2, borderWidth: 5, borderColor: art.pale, borderTopColor: palette.primary }} /> : null}
+      <View style={{ opacity: fail ? 0.55 : 1 }}>
+        <Illo id={id} width={width} />
+      </View>
+    </View>
+  );
+};
+
+/** Centred amount block (prototype .youre): small label, big number, one line under. */
+export const Youre = ({ label, amount, sub, style }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <View style={[{ alignItems: "center" }, style]}>
+      {label ? <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>{label}</Text> : null}
+      <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 34, letterSpacing: -1, lineHeight: 38 }}>{amount}</Text>
+      {sub ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12 }}>{sub}</Text> : null}
+    </View>
+  );
+};
+
+/** Summary card (prototype .sum-rows). rows: [{ label, value, total }] */
+export const SumRows = ({ rows = [], style }) => {
+  const { palette, fonts } = useTheme();
+  const shown = rows.filter(Boolean);
+  return (
+    <View style={[{ backgroundColor: palette.card, borderRadius: 18, paddingVertical: 6, paddingHorizontal: 14 }, style]}>
+      {shown.map((r, i) => (
+        <View key={`${r.label}-${i}`} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: palette.border }}>
+          <Text style={{ color: r.total ? palette.text : palette.muted, fontFamily: fonts.body, fontSize: r.total ? 13 : 12 }}>{r.label}</Text>
+          {typeof r.value === "string" || typeof r.value === "number" ? (
+            <Text numberOfLines={1} style={{ flexShrink: 1, textAlign: "right", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: r.total ? 15 : 12 }}>{r.value}</Text>
+          ) : (
+            r.value
+          )}
+        </View>
+      ))}
+    </View>
+  );
+};
+
+/** Option row (prototype .opt / .opt.two): one or two label+value pairs, chevron when pressable. */
+export const Opt = ({ items = [], onPress, trailing, style }) => {
+  const { palette, fonts } = useTheme();
+  const inner = (
+    <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 24, backgroundColor: palette.card, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 14 }, style]}>
+      <View style={{ flex: 1, flexDirection: "row", gap: 24 }}>
+        {items.map((it, i) => (
+          <View key={`${it.label}-${i}`} style={{ minWidth: 0, flexShrink: 1 }}>
+            <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>{it.label}</Text>
+            <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 12.5 }}>{it.value}</Text>
+          </View>
+        ))}
+      </View>
+      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={16} color={palette.faint} /> : null}
+    </View>
+  );
+  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{inner}</Pressable> : inner;
+};
+
+/** Toggle row (prototype .opt.tog). */
+export const OptToggle = ({ title, text, value, onValueChange, disabled, style }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: palette.card, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 14 }, style]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 13 }}>{title}</Text>
+        {text ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12 }}>{text}</Text> : null}
+      </View>
+      <Switch value={!!value} onValueChange={onValueChange} disabled={disabled} trackColor={{ false: palette.border, true: palette.primary }} thumbColor="#FFFFFF" ios_backgroundColor={palette.border} />
+    </View>
+  );
+};
+
+/** Centred alternatives line (prototype .alt): actions joined by a dot. */
+export const AltRow = ({ actions = [], style }) => {
+  const { palette, fonts } = useTheme();
+  const shown = actions.filter(Boolean);
+  return (
+    <View style={[{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingVertical: 4, flexWrap: "wrap" }, style]}>
+      {shown.map((a, i) => (
+        <React.Fragment key={`${a.label}-${i}`}>
+          {i > 0 ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12 }}>·</Text> : null}
+          <Pressable accessibilityRole="button" onPress={a.onPress} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+            <Text style={{ color: a.muted ? palette.muted : palette.text, fontFamily: a.muted ? fonts.body : fonts.bodyMedium, fontSize: 12 }}>{a.label}</Text>
+          </Pressable>
+        </React.Fragment>
+      ))}
+    </View>
+  );
+};
+
+/** Wide button (prototype .btn.wide): 54px teal-deep pill. tone "action" gives charcoal. */
+export const WideButton = ({ label, onPress, disabled, icon, tone = "primary", loading = false, style }) => {
+  const { palette, fonts } = useTheme();
+  const bg = tone === "action" ? palette.action : tone === "ghost" ? palette.card : palette.primary;
+  const fg = tone === "action" ? palette.onAction : tone === "ghost" ? palette.text : palette.onPrimary;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      onPress={onPress}
+      disabled={disabled || loading}
+      style={({ pressed }) => [{ height: 54, borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: tone === "ghost" ? 1 : 0, borderColor: palette.border, opacity: disabled ? 0.45 : pressed ? 0.84 : 1 }, style]}
+    >
+      {icon ? <Ionicons name={icon} size={16} color={fg} /> : null}
+      <Text style={{ color: fg, fontFamily: fonts.bodyMedium, fontSize: 14 }}>{loading ? "One moment…" : label}</Text>
+    </Pressable>
+  );
+};
+
+/** Small pill button (prototype .btn.sm): tone "primary" (teal-deep) | "action" (charcoal) | "ghost". */
+export const SmallButton = ({ label, onPress, tone = "primary", icon, disabled, style }) => {
+  const { palette, fonts } = useTheme();
+  const bg = tone === "action" ? palette.action : tone === "ghost" ? "transparent" : palette.primary;
+  const fg = tone === "action" ? palette.onAction : tone === "ghost" ? palette.text : palette.onPrimary;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [{ height: 32, paddingHorizontal: 14, borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: tone === "ghost" ? 1 : 0, borderColor: palette.border, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}
+    >
+      {icon ? <Ionicons name={icon} size={13} color={fg} /> : null}
+      <Text numberOfLines={1} style={{ color: fg, fontFamily: fonts.bodyMedium, fontSize: 12 }}>{label}</Text>
+    </Pressable>
+  );
+};
+
+/** Field card (prototype .field): faint label over the value; editable when onChangeText is given. */
+export const Field = ({ label, value, onChangeText, placeholder, keyboardType, secureTextEntry, autoCapitalize, right, style, inputRef, onSubmitEditing, returnKeyType, textContentType, autoComplete }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <View style={[{ backgroundColor: palette.card, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14, gap: 3, flexDirection: "row", alignItems: "center" }, style]}>
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>{label}</Text>
+        {onChangeText ? (
+          <TextInput
+            ref={inputRef}
+            value={value}
+            onChangeText={onChangeText}
+            placeholder={placeholder}
+            placeholderTextColor={palette.faint}
+            keyboardType={keyboardType}
+            secureTextEntry={secureTextEntry}
+            autoCapitalize={autoCapitalize}
+            textContentType={textContentType}
+            autoComplete={autoComplete}
+            onSubmitEditing={onSubmitEditing}
+            returnKeyType={returnKeyType}
+            style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 13.5, padding: 0, margin: 0 }}
+          />
+        ) : (
+          <Text numberOfLines={1} style={{ color: value ? palette.text : palette.faint, fontFamily: fonts.bodyMedium, fontSize: 13.5 }}>{value || placeholder}</Text>
+        )}
+      </View>
+      {right || null}
+    </View>
+  );
+};
+
+/** Soft banner (prototype .push): pale art surface, icon, one line, a small action. */
+export const Banner = ({ icon = "notifications-off-outline", title, text, actionLabel, onAction, style }) => {
+  const { palette, fonts, art } = useTheme();
+  return (
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: art.pale2, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 }, style]}>
+      <Ionicons name={icon} size={18} color={art.artDark} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 12 }}>{title}</Text>
+        {text ? <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12 }}>{text}</Text> : null}
+      </View>
+      {actionLabel && onAction ? <SmallButton label={actionLabel} onPress={onAction} /> : null}
+    </View>
+  );
+};
+
+/** Two-line list card row (prototype .tx > div / .plist > div): 40px illustration, bold line, faint line, trailing. */
+export const TxRow = ({ icon = "ob-more", title, meta, trailing, onPress, children, style }) => {
+  const { palette, fonts } = useTheme();
+  const inner = (
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: palette.card, borderRadius: 18, paddingVertical: 9, paddingHorizontal: 12 }, style]}>
+      <Illo id={icon} width={40} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 12.5 }}>{title}</Text>
+        {meta ? <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>{meta}</Text> : null}
+        {children}
+      </View>
+      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={16} color={palette.faint} /> : null}
+    </View>
+  );
+  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{inner}</Pressable> : inner;
+};
+
+/** Chip row (prototype .chiprow): single select, teal-deep when on. */
+export const ChipRow = ({ options = [], value, onChange, style }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <View style={[{ flexDirection: "row", gap: 6, flexWrap: "wrap" }, style]}>
+      {options.map((o) => {
+        const key = typeof o === "string" ? o : o.key;
+        const label = typeof o === "string" ? o : o.label;
+        const on = key === value;
+        return (
+          <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange && onChange(key)} style={({ pressed }) => ({ paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: on ? palette.primary : palette.card, borderWidth: 1, borderColor: on ? palette.primary : palette.border, opacity: pressed ? 0.85 : 1 })}>
+            <Text style={{ color: on ? palette.onPrimary : palette.text, fontFamily: on ? fonts.bodyMedium : fonts.body, fontSize: 12 }}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
+
+/** Dark member card (prototype .mcard): charcoal, sunset disc, avatar row and two stats. */
+export const MemberCard = ({ name, church, avatar, stats = [], footer, style }) => {
+  const { palette, fonts, art } = useTheme();
+  return (
+    <View style={[{ backgroundColor: palette.action, borderRadius: 22, padding: 16, gap: 12, overflow: "hidden" }, style]}>
+      <View style={{ position: "absolute", right: -40, top: -60, width: 180, height: 180, borderRadius: 90, backgroundColor: art.art, opacity: 0.25 }} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        {avatar}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: 15 }}>{name}</Text>
+          {church ? <Text numberOfLines={1} style={{ color: palette.onAction, opacity: 0.65, fontFamily: fonts.body, fontSize: 12 }}>{church}</Text> : null}
+        </View>
+      </View>
+      {stats.length ? (
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          {stats.map((s, i) => (
+            <View key={`${s.label}-${i}`} style={{ flex: 1 }}>
+              <Text style={{ color: palette.onAction, opacity: 0.55, fontFamily: fonts.body, fontSize: 12, letterSpacing: 0.5, textTransform: "uppercase" }}>{s.label}</Text>
+              <Text numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: 12.5 }}>{s.value}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {footer}
+    </View>
+  );
 };

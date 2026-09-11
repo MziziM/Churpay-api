@@ -1,7 +1,7 @@
 import LoginHomeScreen from "./src/screens/LoginHomeScreen";
 import { I18nProvider } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
-import { Row as SunsetRow, Illo as SunsetIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId } from "./src/components/ui/sunset";
+import { Row as SunsetRow, Illo as SunsetIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips } from "./src/components/ui/sunset";
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
 import { IllustrationProvider } from "./src/illustrations";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
@@ -4041,15 +4041,14 @@ const resolveBroadcastChannel = (row) => {
 
 
 const MemberTabBar = ({ navigation, activeTab, profile }) => {
-  const { palette, spacing, radius, fonts, scheme } = useTheme();
+  const { palette, fonts, scheme } = useTheme();
   const { unreadNotificationCount, refreshUnreadNotificationCount } = useContext(AuthContext);
   const showPastorTab = hasPastorDashboardAccess(profile);
-  const inactiveColor = scheme === "dark" ? "rgba(255,255,255,0.58)" : palette.muted;
-  const tabSurface = scheme === "dark" ? "rgba(255,255,255,0.06)" : palette.focus;
   const tabs = [
-    { key: "Give", label: "Give" },
-    { key: "ChurchLife", label: "Church" },
+    { key: "Give", label: "Home" },
+    { key: "ChurchLife", label: "Church Life" },
     { key: "Projects", label: "Projects" },
+    { key: "Notifications", label: "Notifications" },
     ...(showPastorTab ? [{ key: "PastorHome", label: "Pastor" }] : []),
     { key: "Profile", label: "Profile" },
   ];
@@ -4063,44 +4062,46 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
   }, [navigation, refreshUnreadNotificationCount]);
 
   return (
-    <LiquidGlassSurface
-      fallbackColor={scheme === "dark" ? "rgba(25,25,27,0.92)" : "rgba(255,255,255,0.88)"}
-      tintColor={scheme === "dark" ? "rgba(20,20,22,0.72)" : "rgba(255,255,255,0.64)"}
+    <View
       style={{
+        height: 62,
+        borderRadius: 999,
+        backgroundColor: palette.card,
+        padding: 4,
         flexDirection: "row",
-        gap: spacing.xs,
-        borderRadius: radius.lg + 8,
-        padding: spacing.sm,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: scheme === "dark" ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.78)",
-        shadowColor: "#000000",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: scheme === "dark" ? 0.28 : 0.12,
-        shadowRadius: 22,
+        alignItems: "center",
+        gap: 2,
+        shadowColor: "#101828",
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: scheme === "dark" ? 0.4 : 0.14,
+        shadowRadius: 34,
+        elevation: 8,
       }}
     >
       {tabs.map((tab) => {
         const active = tab.key === activeTab;
+        const color = active ? palette.onAction : palette.muted;
         return (
           <Pressable
             key={tab.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
             onPress={() => {
               switchMemberRootTab(navigation, tab.key, activeTab);
             }}
             style={({ pressed }) => ({
-              flex: 1,
+              flex: active ? 1.3 : 1,
+              height: 54,
+              borderRadius: 999,
               alignItems: "center",
               justifyContent: "center",
-              gap: 4,
-              paddingVertical: spacing.sm,
-              paddingHorizontal: spacing.xs,
-              borderRadius: radius.md,
-              backgroundColor: active ? tabSurface : "transparent",
+              gap: 3,
+              backgroundColor: active ? palette.action : "transparent",
               opacity: pressed ? 0.86 : 1,
             })}
           >
             <View style={{ position: "relative", alignItems: "center", justifyContent: "center" }}>
-              <MemberTabIcon tabKey={tab.key} color={active ? palette.primary : inactiveColor} />
+              <MemberTabIcon tabKey={tab.key} color={color} />
               {tab.key === "Notifications" && Number(unreadNotificationCount || 0) > 0 ? (
                 <View
                   style={{
@@ -4117,19 +4118,13 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
                 />
               ) : null}
             </View>
-            <Text
-              style={{
-                color: active ? palette.primary : inactiveColor,
-                fontFamily: fonts.bodyMedium || fonts.body,
-                fontSize: 11,
-              }}
-            >
+            <Text numberOfLines={1} style={{ color, fontFamily: fonts.bodyMedium || fonts.body, fontSize: 10, letterSpacing: -0.1 }}>
               {tab.label}
             </Text>
           </Pressable>
         );
       })}
-    </LiquidGlassSurface>
+    </View>
   );
 };
 
@@ -7379,7 +7374,8 @@ function IosGivingLinkScreen({ navigation }) {
 }
 
 function GiveScreen({ navigation, route }) {
-  const { spacing, palette, typography, radius, scheme } = useTheme();
+  const { spacing, palette, typography, radius, scheme, art } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const { profile, token, refreshProfile } = useContext(AuthContext);
   const showMemberTabs = !isKioskMode(profile);
   const activeGivingMode = String(route?.params?.givingMode || "OWN").trim().toUpperCase() === "EXTERNAL" ? "EXTERNAL" : "OWN";
@@ -7393,6 +7389,7 @@ function GiveScreen({ navigation, route }) {
   const [anonymousGiving, setAnonymousGiving] = useState(false);
   const [givingComposerOpen, setGivingComposerOpen] = useState(false);
   const [fundPickerOpen, setFundPickerOpen] = useState(false);
+  const [fundSearch, setFundSearch] = useState("");
   const [givingProfile, setGivingProfile] = useState({
     totalAmount: 0,
     totalCount: 0,
@@ -7591,17 +7588,18 @@ function GiveScreen({ navigation, route }) {
   };
 
   const openFundSheet = useCallback(() => {
-    setGivingComposerOpen(true);
-    setFundPickerOpen(false);
+    setGivingComposerOpen(false);
+    setFundPickerOpen(true);
   }, []);
   const closeFundSheet = useCallback(() => {
-    if (givingComposerOpen) {
+    if (givingComposerOpen || fundPickerOpen) {
       setGivingComposerOpen(false);
       setFundPickerOpen(false);
+      setFundSearch("");
       return;
     }
     fundSheetRef.current?.close?.();
-  }, [givingComposerOpen]);
+  }, [givingComposerOpen, fundPickerOpen]);
   const renderFundSheetBackdrop = useCallback(
     (props) => <BottomSheetBackdrop {...props} appearsOnIndex={0} disappearsOnIndex={-1} opacity={0.38} />,
     []
@@ -8000,326 +7998,71 @@ function GiveScreen({ navigation, route }) {
     return <ExternalGivingScreen navigation={navigation} route={route} />;
   }
 
-  if (givingComposerOpen) {
+  if (fundPickerOpen) {
+    const query = fundSearch.trim().toLowerCase();
+    const shownFunds = funds.filter(
+      (fund) => !query || String(fund?.name || "").toLowerCase().includes(query) || String(fund?.code || "").toLowerCase().includes(query)
+    );
     return (
-      <Screen
-        bottomBar={null}
-        backgroundColor={memberPalette.background}
-        horizontalPadding={16}
-        verticalPadding={12}
-        sectionGap={14}
-      >
-        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <Screen bottomBar={null} backgroundColor={memberPalette.background} horizontalPadding={16} verticalPadding={12} sectionGap={10}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Pressable
             onPress={closeFundSheet}
-            style={({ pressed }) => ({
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: memberPalette.card,
-              opacity: pressed ? 0.7 : 1,
-            })}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            style={({ pressed }) => ({ width: 38, height: 38, borderRadius: 19, backgroundColor: memberPalette.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}
           >
-            <Ionicons name="chevron-back" size={18} color={memberPalette.muted} />
+            <Ionicons name="close" size={18} color={memberPalette.text} />
           </Pressable>
-          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: 16, lineHeight: 20 }}>
-            Give
-          </Text>
-          <View style={{ width: 36 }} />
+          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>Choose fund</Text>
+          <View style={{ width: 38 }} />
         </View>
-
-        <GivingFlowProgress activeStep={1} />
-
-        <View style={{ gap: spacing.sm }}>
-          <Pressable
-            onPress={() => setFundPickerOpen((current) => !current)}
-            style={({ pressed }) => ({
-              minHeight: 68,
-              borderRadius: radius.md,
-              backgroundColor: memberPalette.card,
-              borderWidth: 1,
-              borderColor: memberPalette.border,
-              paddingHorizontal: spacing.lg,
-              paddingVertical: spacing.md,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              opacity: pressed ? 0.74 : 1,
-            })}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text
-                style={{
-                  color: memberPalette.muted,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 10,
-                  letterSpacing: 1.4,
-                  textTransform: "uppercase",
-                }}
-              >
-                Fund
-              </Text>
-              <Text
-                numberOfLines={1}
-                style={{
-                  color: memberPalette.text,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 15,
-                }}
-              >
-                {selected?.name || "Choose fund"}
-              </Text>
-            </View>
-            <Ionicons name={fundPickerOpen ? "chevron-up" : "chevron-down"} size={16} color={memberPalette.muted} />
-          </Pressable>
-
-          {fundPickerOpen ? (
-            <View
-              style={{
-                borderRadius: radius.md,
-                backgroundColor: memberPalette.card,
-                borderWidth: 1,
-                borderColor: memberPalette.border,
-                overflow: "hidden",
-              }}
-            >
-              {funds.map((fund, index) => {
-                const active = selected?.id === fund.id;
-                return (
-                  <Pressable
-                    key={fund.id}
-                    onPress={() => {
-                      setSelected(fund);
-                      setFundPickerOpen(false);
-                      setError("");
-                    }}
-                    style={({ pressed }) => ({
-                      minHeight: 48,
-                      paddingHorizontal: spacing.lg,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      borderBottomWidth: index === funds.length - 1 ? 0 : StyleSheet.hairlineWidth,
-                      borderBottomColor: memberPalette.border,
-                      opacity: pressed ? 0.7 : 1,
-                    })}
-                  >
-                    <Text style={{ color: active ? memberPalette.primary : memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
-                      {fund.name || fund.code || "Fund"}
-                    </Text>
-                    {active ? <Ionicons name="checkmark" size={16} color={memberPalette.primary} /> : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
+        <View style={{ height: 48, borderRadius: 999, backgroundColor: memberPalette.card, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 16, paddingRight: 8 }}>
+          <Ionicons name="search" size={16} color={memberPalette.faint} />
+          <RNTextInput
+            value={fundSearch}
+            onChangeText={setFundSearch}
+            placeholder={`Search ${funds.length} funds`}
+            placeholderTextColor={memberPalette.faint}
+            autoCorrect={false}
+            style={{ flex: 1, color: memberPalette.text, fontFamily: Brand.fonts.body, fontSize: 13, padding: 0 }}
+          />
         </View>
-
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center", minHeight: 156 }}>
-          <Text
-            style={{
-              color: memberPalette.muted,
-              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-              fontSize: 11,
-              letterSpacing: 1.4,
-              textTransform: "uppercase",
-              marginBottom: 10,
-            }}
-          >
-            Amount
-          </Text>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "flex-end",
-                  justifyContent: "center",
-                  width: "100%",
-                  paddingHorizontal: spacing.md,
-                }}
-              >
-                <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 20, lineHeight: 32 }}>
-                  R
-                </Text>
-                <Text
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.42}
-                  numberOfLines={1}
-                  style={{
-                    color: memberPalette.text,
-                    fontFamily: Brand.fonts.display,
-                    fontSize: 42,
-                    lineHeight: 48,
-                    letterSpacing: -1.1,
-                    textAlign: "center",
-                    maxWidth: "92%",
-                    flexShrink: 1,
-                  }}
-                >
-                  {amountDisplay}
-                </Text>
-              </View>
-          {amount && Number.parseFloat(String(amount || "")) < MINIMUM_GIFT_AMOUNT ? (
-            <Text style={{ color: memberPalette.danger, fontSize: typography.small, marginTop: spacing.sm }}>
-              Minimum gift amount is R{MINIMUM_GIFT_AMOUNT}
-            </Text>
-          ) : null}
-        </View>
-
-        <View
-          style={{
-            minHeight: 48,
-            borderRadius: radius.pill,
-            backgroundColor: memberPalette.card,
-            borderWidth: 1,
-            borderColor: memberPalette.border,
-            padding: 4,
-            flexDirection: "row",
-            gap: 4,
-          }}
-        >
-          {frequencyOptions.map((option) => {
-            const active = givingFrequency === option.key;
+        <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.bodyMedium, fontSize: 12, letterSpacing: 0.7, textTransform: "uppercase", marginTop: 2 }}>
+          {query ? "Results" : "All funds"}
+        </Text>
+        <View style={{ gap: 6 }}>
+          {shownFunds.map((fund) => {
+            const on = selected?.id === fund.id;
             return (
-              <Pressable
-                key={option.key}
-                onPress={() => setGivingFrequency(option.key)}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  borderRadius: radius.pill,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: active ? memberPalette.text : "transparent",
-                  opacity: pressed ? 0.78 : 1,
-                })}
-              >
-                <Text
-                  style={{
-                    color: active ? memberPalette.card : memberPalette.muted,
-                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                    fontSize: 13,
-                  }}
-                >
-                  {option.label}
-                </Text>
-              </Pressable>
+              <SunsetRow
+                key={fund.id}
+                icon={fundIconId(fund)}
+                title={fund.name || fund.code || "Fund"}
+                meta={fund.code ? String(fund.code).toUpperCase() : undefined}
+                selected={on}
+                trailing={on ? <Ionicons name="checkmark-circle" size={18} color={memberPalette.primary} /> : <View style={{ width: 18 }} />}
+                onPress={() => {
+                  setSelected(fund);
+                  setError("");
+                  closeFundSheet();
+                }}
+              />
             );
           })}
+          {!shownFunds.length ? (
+            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: 13, textAlign: "center", paddingVertical: 24 }}>No fund matches that.</Text>
+          ) : null}
         </View>
-
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-          {numpadKeys.map((key, index) => {
-            if (!key) return <View key={`empty-${index}`} style={{ width: "31.7%", height: 64 }} />;
-            const isDelete = key === "delete";
-            return (
-              <Pressable
-                key={key}
-                onPress={() => (isDelete ? deleteAmountDigit() : appendAmountDigit(key))}
-                style={({ pressed }) => ({
-                  width: "31.7%",
-                  height: 64,
-                  borderRadius: radius.md,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: isDelete ? "transparent" : memberPalette.card,
-                  borderWidth: isDelete ? 0 : 1,
-                  borderColor: memberPalette.border,
-                  opacity: pressed ? 0.62 : 1,
-                })}
-              >
-                {isDelete ? (
-                  <Ionicons name="backspace-outline" size={22} color={memberPalette.text} />
-                ) : (
-                  <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 24 }}>
-                    {key}
-                  </Text>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {isTitheFundSelected ? (
-          <Pressable
-            onPress={() => setShowTitheCalculator((current) => !current)}
-            style={({ pressed }) => ({
-              minHeight: 44,
-              borderRadius: radius.pill,
-              borderWidth: 1,
-              borderColor: memberPalette.border,
-              backgroundColor: memberPalette.card,
-              paddingHorizontal: spacing.md,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              opacity: pressed ? 0.72 : 1,
-            })}
-          >
-            <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
-              Tithe calculator
-            </Text>
-            <Ionicons name={showTitheCalculator ? "chevron-up" : "chevron-down"} size={16} color={memberPalette.primary} />
-          </Pressable>
-        ) : null}
-
-        {isTitheFundSelected && showTitheCalculator ? (
-          <Card style={{ gap: spacing.sm, backgroundColor: memberPalette.card, borderColor: memberPalette.border }} padding={spacing.md}>
-            <TextField
-              label="Income amount"
-              value={titheIncome}
-              onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))}
-              placeholder="R 5000.00"
-              keyboardType="decimal-pad"
-            />
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={{ color: memberPalette.muted }}>Suggested tithe</Text>
-              <Text style={{ color: memberPalette.text, fontWeight: "800" }}>{money(titheAmount)}</Text>
-            </View>
-            <PrimaryButton label={`Use ${money(titheAmount)}`} variant="secondary" onPress={applyTitheAmount} disabled={!titheAmount} />
-          </Card>
-        ) : null}
-
-        {anonymousGivingToggle}
-
-        <Pressable
-          onPress={onContinue}
-          disabled={!canConfirmGift}
-          style={({ pressed }) => ({
-            minHeight: 52,
-            borderRadius: radius.pill,
-            backgroundColor: memberPalette.primary,
-            paddingHorizontal: spacing.lg,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            opacity: !canConfirmGift ? 0.45 : pressed ? 0.84 : 1,
-          })}
-        >
-          <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
-            {givingFrequency === "once" ? "Confirm Gift" : `Set Up ${givingFrequency === "weekly" ? "Weekly" : "Monthly"}`}
-          </Text>
-          <View
-            style={{
-              minWidth: 72,
-              minHeight: 30,
-              borderRadius: radius.pill,
-              backgroundColor: "rgba(250,250,249,0.18)",
-              alignItems: "center",
-              justifyContent: "center",
-              paddingHorizontal: spacing.sm,
-            }}
-          >
-            <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
-              {money(Number(amount || 0))}
-            </Text>
-          </View>
-        </Pressable>
-
-        <ErrorBanner message={error} />
       </Screen>
     );
   }
+
+  const fundTileWidth = Math.floor((Math.min(windowWidth, 480) - 32 - 24) / 4);
+  const totalGiven = Number(givingProfile.totalAmount || 0);
+  const lastGift = recentGifts[0];
+  const lastGiftStatus = lastGift ? statusWordFor(lastGift.status) : null;
+  const externalAmount = Number.isFinite(Number(amount)) && Number(amount) > 0 ? Number(amount) : undefined;
 
   return (
     <Screen
@@ -8328,217 +8071,186 @@ function GiveScreen({ navigation, route }) {
       backgroundColor={memberPalette.background}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={14}
+      sectionGap={10}
     >
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: spacing.xs }}>
-        <View style={{ gap: 3 }}>
-          <Text style={{ color: memberPalette.muted, fontSize: 14, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
-            {getPastorGreeting()}
-          </Text>
-          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: 24, lineHeight: 28, letterSpacing: -0.7 }}>
-            {String(profile?.firstName || profile?.fullName || "Member").split(/\s+/)[0] || "Member"}
-          </Text>
+      {/* church header */}
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, backgroundColor: memberPalette.card, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>Your church</Text>
+          <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>{churchName}</Text>
         </View>
-        <MemberAlertsButton navigation={navigation} />
+        <Pressable hitSlop={10} accessibilityRole="button" onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })}>
+          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: 12 }}>Change</Text>
+        </Pressable>
       </View>
 
-      {loading ? <LoadingCards count={2} /> : null}
+      {/* given this year */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => navigation.navigate("MemberTransactions")}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: memberPalette.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, opacity: pressed ? 0.85 : 1 })}
+      >
+        <SunsetIllo id="ob-cert" width={40} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>Given this year</Text>
+          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>{money(totalGiven)}</Text>
+        </View>
+        {totalGiven > 0 ? <SunsetStatus kind="off">18A in Feb</SunsetStatus> : null}
+        <Ionicons name="chevron-forward" size={16} color={memberPalette.faint} />
+      </Pressable>
 
-      {!loading ? (
-        <>
-          <View
-            style={{
-              minHeight: 224,
-              borderRadius: radius.lg + 8,
-              backgroundColor: givingSummarySurface,
-              paddingHorizontal: spacing.xl,
-              paddingVertical: spacing.lg,
-              justifyContent: "space-between",
-              gap: spacing.md,
-            }}
-          >
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-              <Text
-                style={{
-                  color: givingSummaryMuted,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 12,
-                  letterSpacing: 1.7,
-                  textTransform: "uppercase",
-                }}
-              >
-                Total given
-              </Text>
-              <Text
-                style={{
-                  color: givingSummaryMuted,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 12,
-                }}
-              >
-                {new Date().getFullYear()}
-              </Text>
-            </View>
-            <View style={{ gap: spacing.md, width: "100%" }}>
-              <View style={{ flexDirection: "row", alignItems: "flex-end", width: "100%", minHeight: 68 }}>
-                <Text style={{ color: givingSummaryText, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 20, lineHeight: 36 }}>
-                  R
-                </Text>
-                <Text
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.38}
-                  numberOfLines={1}
-                  style={{
-                    color: givingSummaryText,
-                    fontFamily: Brand.fonts.display,
-                    fontSize: 50,
-                    lineHeight: 58,
-                    letterSpacing: -1.4,
-                    maxWidth: "92%",
-                    flexShrink: 1,
-                  }}
+      {loading && !funds.length ? <LoadingCards count={2} /> : null}
+
+      {/* funds, four across, eight at most */}
+      {funds.length ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {funds.slice(0, 8).map((fund, fundIndex) => {
+            const isMoreTile = funds.length > 8 && fundIndex === 7;
+            if (isMoreTile) {
+              return (
+                <Pressable
+                  key="more-funds"
+                  accessibilityRole="button"
+                  accessibilityLabel="More funds"
+                  onPress={openFundSheet}
+                  style={({ pressed }) => ({ width: fundTileWidth, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: memberPalette.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 4, opacity: pressed ? 0.85 : 1 })}
                 >
-                  {money(givingProfile.totalAmount || givingProfile.monthlyAmount).replace("R", "").trim()}
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap", minHeight: 34 }}>
-                <View
-                  style={{
-                    minHeight: 32,
-                    borderRadius: radius.pill,
-                    backgroundColor: "rgba(10,168,150,0.18)",
-                    paddingHorizontal: spacing.md,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: memberPalette.primary,
-                      fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                      fontSize: 13,
-                    }}
-                  >
-                    {money(givingProfile.monthlyAmount)} this month
-                  </Text>
-                </View>
-                <Text style={{ color: givingSummarySubtle, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
-                  {givingProfile.totalCount || givingProfile.monthlyCount} gifts
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={{ gap: spacing.xs }}>
-            <Pressable
-              onPress={openFundSheet}
-              style={({ pressed }) => ({
-                minHeight: 84,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                paddingHorizontal: spacing.lg,
-                opacity: pressed ? 0.76 : 1,
-              })}
-            >
-              <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: 20, lineHeight: 24 }}>
-                Give Now
-              </Text>
-              <View
-                style={{
-                  width: 58,
-                  height: 58,
-                  borderRadius: 29,
-                  backgroundColor: memberPalette.primary,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Ionicons name="arrow-forward" size={24} color={memberPalette.onPrimary} />
-              </View>
-            </Pressable>
-
-            <Pressable
-              onPress={() =>
-                switchGivingMode(navigation, "EXTERNAL", {
-                  amount: Number.isFinite(Number(amount)) && Number(amount) > 0 ? Number(amount) : undefined,
-                })
-              }
-              style={({ pressed }) => ({
-                minHeight: 56,
-                paddingHorizontal: spacing.lg,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                opacity: pressed ? 0.72 : 1,
-              })}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
-                  Give to another church
-                </Text>
-                <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
-                  Search and support an external church
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={memberPalette.muted} />
-            </Pressable>
-          </View>
-
-          <View style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg }}>
-              <Text
-                style={{
-                  color: memberPalette.muted,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 12,
-                  letterSpacing: 1.6,
-                  textTransform: "uppercase",
-                }}
-              >
-                Recent Giving
-              </Text>
-              <Pressable onPress={() => navigation.navigate("MemberTransactions")}>
-                <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
-                  All
-                </Text>
-              </Pressable>
-            </View>
-            <View style={{ gap: spacing.sm }}>
-              {recentGiftRows.slice(0, 3).map((tx, index) => {
-                const giftAmount = Number(tx?.amount || 0);
-                return (
-                  <View
-                    key={String(tx?.id || tx?.reference || index)}
-                    style={{
-                      minHeight: 58,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: spacing.md,
-                      paddingHorizontal: spacing.lg,
-                    }}
-                  >
-                    <SunsetIllo id={fundIconId({ name: tx?.fundName, code: tx?.fundCode })} width={34} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
-                        {tx?.fundName || tx?.fundCode || "Giving"}
-                      </Text>
-                      <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
-                        {tx?.createdAt ? formatDateLabel(tx.createdAt) : "No gift yet"} · {tx?.provider || "Card"}
-                      </Text>
-                    </View>
-                    <View style={{ alignItems: "flex-end", gap: 2 }}>
-                    <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
-                      {giftAmount > 0 ? money(giftAmount) : "R 0"}
-                    </Text>
-                    {tx?.status ? <SunsetStatus kind={statusWordFor(tx.status).kind}>{statusWordFor(tx.status).word}</SunsetStatus> : null}
-                    </View>
+                  <View style={{ width: 44, height: 40, borderRadius: 12, backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>+{funds.length - 7}</Text>
                   </View>
-                );
-              })}
+                  <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 12 }}>More</Text>
+                </Pressable>
+              );
+            }
+            return (
+              <SunsetTile
+                key={fund.id}
+                label={fund.name || fund.code || "Fund"}
+                icon={fundIconId(fund)}
+                selected={selected?.id === fund.id}
+                iconWidth={44}
+                style={{ width: fundTileWidth, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 4 }}
+                onPress={() => {
+                  setSelected(fund);
+                  setError("");
+                }}
+              />
+            );
+          })}
+        </View>
+      ) : null}
+
+      {/* amount */}
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingTop: 6 }}>
+        <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyMedium, fontSize: 18 }}>R</Text>
+        <RNTextInput
+          value={amount}
+          onChangeText={(raw) => {
+            setAmount(normalizeCurrencyInput(raw));
+            setError("");
+          }}
+          keyboardType="decimal-pad"
+          placeholder="0"
+          placeholderTextColor={memberPalette.faint}
+          accessibilityLabel="Amount"
+          style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 44, letterSpacing: -1.2, minWidth: 72, maxWidth: "72%", textAlign: "center", padding: 0 }}
+        />
+      </View>
+      {amount && Number.parseFloat(String(amount || "")) < MINIMUM_GIFT_AMOUNT ? (
+        <Text style={{ color: memberPalette.danger, fontFamily: Brand.fonts.body, fontSize: typography.small, textAlign: "center" }}>
+          Minimum gift amount is R{MINIMUM_GIFT_AMOUNT}
+        </Text>
+      ) : null}
+
+      {/* quick amounts */}
+      <View style={{ flexDirection: "row", justifyContent: "center", gap: 6 }}>
+        {quickAmounts.map((value) => {
+          const on = Number(amount) === value;
+          return (
+            <Pressable
+              key={value}
+              accessibilityRole="button"
+              onPress={() => {
+                setAmount(String(value));
+                setError("");
+              }}
+              style={({ pressed }) => ({ paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: on ? memberPalette.primary : memberPalette.card, borderWidth: 1, borderColor: on ? memberPalette.primary : memberPalette.border, opacity: pressed ? 0.85 : 1 })}
+            >
+              <Text style={{ color: on ? memberPalette.onPrimary : memberPalette.text, fontFamily: Brand.fonts.body, fontSize: 12 }}>R{value}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* once / weekly / monthly */}
+      <View style={{ flexDirection: "row", backgroundColor: memberPalette.card, borderRadius: 999, padding: 4 }}>
+        {frequencyOptions.map((option) => {
+          const on = givingFrequency === option.key;
+          return (
+            <Pressable
+              key={option.key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              onPress={() => setGivingFrequency(option.key)}
+              style={{ flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 999, backgroundColor: on ? memberPalette.primary : "transparent" }}
+            >
+              <Text style={{ color: on ? memberPalette.onPrimary : memberPalette.muted, fontFamily: on ? Brand.fonts.bodyMedium : Brand.fonts.body, fontSize: 12 }}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* suggested tithe */}
+      {isTitheFundSelected ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: art.pale2, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 }}>
+          <SunsetIllo id="ob-cert" width={40} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: 12 }}>Suggested tithe</Text>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: 8, marginTop: 2 }}>
+              <View>
+                <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: 12 }}>Income</Text>
+                <RNTextInput
+                  value={titheIncome}
+                  onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))}
+                  keyboardType="decimal-pad"
+                  placeholder="R 5 000,00"
+                  placeholderTextColor={memberPalette.faint}
+                  accessibilityLabel="Income amount"
+                  style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 12, padding: 0, minWidth: 96 }}
+                />
+              </View>
+              <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 16 }}>{money(titheAmount)}</Text>
             </View>
           </View>
-        </>
+          <Pressable hitSlop={10} accessibilityRole="button" onPress={applyTitheAmount} disabled={!titheAmount}>
+            <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyMedium, fontSize: 12, opacity: titheAmount ? 1 : 0.5 }}>Use</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={onContinue}
+        disabled={!canConfirmGift}
+        style={({ pressed }) => ({ height: 54, borderRadius: 999, backgroundColor: memberPalette.primary, alignItems: "center", justifyContent: "center", opacity: !canConfirmGift ? 0.45 : pressed ? 0.84 : 1 })}
+      >
+        <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>
+          {givingFrequency === "once" ? "Confirm Gift" : `Set Up ${givingFrequency === "weekly" ? "Weekly" : "Monthly"}`}
+        </Text>
+      </Pressable>
+
+      {/* last gift */}
+      {lastGift ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigation.navigate("MemberTransactions")}
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: memberPalette.card, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 12, opacity: pressed ? 0.85 : 1 })}
+        >
+          <Text numberOfLines={1} style={{ flex: 1, color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 12 }}>
+            {[lastGift.createdAt ? formatDateLabel(lastGift.createdAt) : null, lastGift.provider || "Card", money(Number(lastGift.amount || 0))].filter(Boolean).join(" · ")}
+          </Text>
+          {lastGiftStatus?.word ? <SunsetStatus kind={lastGiftStatus.kind}>{lastGiftStatus.word}</SunsetStatus> : null}
+        </Pressable>
       ) : null}
 
       <ErrorBanner message={error} />
@@ -15250,120 +14962,53 @@ function PendingScreen({ navigation, route }) {
     navigation.navigate("Give");
   };
 
+  const totalCharged = Number(intentContext?.pricing?.totalCharged || intent?.pricing?.totalCharged || intent?.totalCharged || intent?.amount || 0);
+  const startedAt = intentContext?.created_at || intentContext?.createdAt || intent?.createdAt || intent?.created_at || null;
+  const failed = status === "FAILED" || status === "CANCELLED";
+  const providerWord = providerName === "paystack" ? "Paystack" : "the bank";
+  const onShareReference = async () => {
+    const message = [
+      `Churpay payment · ${status.toLowerCase()}`,
+      `Amount: ${money(totalCharged)}`,
+      fundName ? `Fund: ${fundName}` : null,
+      fallbackRef ? `Reference: ${fallbackRef}` : null,
+      recipientChurchName ? `Church: ${recipientChurchName}` : null,
+    ].filter(Boolean).join("\n");
+    await Share.share({ title: "Churpay payment", message });
+  };
+
   return (
-    <Screen horizontalPadding={28} verticalPadding={18} sectionGap={spacing.lg} backgroundColor={palette.background}>
-      <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Pressable
-          onPress={onCancelAndReturn}
-          style={({ pressed }) => ({
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: palette.card,
-            opacity: pressed ? 0.72 : 1,
-          })}
-        >
-          <Ionicons name="chevron-back" size={18} color={palette.muted} />
-        </Pressable>
-        <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
-          Payment
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+      <Ttl title={failed ? "Payment didn't go through" : "Payment pending"} right={<Circ icon="close" label="Close" onPress={onCancelAndReturn} />} />
+      <BigObj id="ob-coins" wait={status === "PENDING"} fail={failed} />
+      <Youre
+        label={failed ? `${providerWord} declined it` : `Waiting for ${providerWord}`}
+        amount={money(totalCharged)}
+        sub={[fundName, fallbackRef].filter(Boolean).join(" · ")}
+      />
+      <SumRows
+        rows={[
+          recipientChurchName ? { label: "Church", value: recipientChurchName } : null,
+          startedAt ? { label: "Started", value: formatDateTimeLabel(startedAt) } : null,
+          { label: "Status", value: status },
+        ]}
+      />
+      <ErrorBanner message={error} />
+      {notice ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12, textAlign: "center" }}>{notice}</Text> : null}
+      {status === "PENDING" && secondsWaiting >= 30 ? (
+        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12, lineHeight: 17, textAlign: "center" }}>
+          Still waiting. Don't pay again. You can leave and check your transactions later.
         </Text>
-        <View style={{ width: 36 }} />
-      </View>
-      <View style={{ flex: 1, justifyContent: "center", gap: spacing.lg }}>
-        <View
-          style={{
-            width: 86,
-            height: 86,
-            borderRadius: 43,
-            alignItems: "center",
-            justifyContent: "center",
-            alignSelf: "center",
-            backgroundColor: palette.card,
-            borderWidth: 1,
-            borderColor: palette.border,
-          }}
-        >
-          <Svg width={36} height={36} viewBox="0 0 24 24" fill="none">
-            <Circle cx="12" cy="12" r="8" stroke={palette.primary} strokeWidth={1.85} />
-            <Line x1="12" y1="12" x2="12" y2="8" stroke={palette.primary} strokeWidth={1.85} strokeLinecap="round" />
-            <Line x1="12" y1="12" x2="15" y2="14" stroke={palette.primary} strokeWidth={1.85} strokeLinecap="round" />
-          </Svg>
-        </View>
-        <View style={{ alignItems: "center", gap: spacing.sm }}>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 26, lineHeight: 30, letterSpacing: -0.7, textAlign: "center" }}>
-            {status === "PENDING" ? `Confirming ${providerLabel}` : `Payment ${status.toLowerCase()}`}
-          </Text>
-          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 19, textAlign: "center" }}>
-            {recipientChurchName || "ChurPay"}
-          </Text>
-        </View>
-        {fundName ? (
-          <View style={{ paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border, gap: spacing.sm }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
-              Fund
-            </Text>
-            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
-              {fundName}
-            </Text>
-          </View>
-        ) : null}
-        {fallbackRef ? (
-          <Pressable
-            onPress={onCopyReference}
-            style={({ pressed }) => ({
-              paddingVertical: spacing.lg,
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderColor: palette.border,
-              gap: spacing.sm,
-              opacity: pressed ? 0.72 : 1,
-            })}
-          >
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
-              Reference
-            </Text>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md, alignItems: "center" }}>
-              <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14, flex: 1 }}>
-                {fallbackRef}
-              </Text>
-              <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
-                Copy
-              </Text>
-            </View>
-          </Pressable>
-        ) : null}
-        <ErrorBanner message={error} />
-        {notice ? (
-          <View
-            style={{
-              borderRadius: radius.lg,
-              backgroundColor: palette.card,
-              borderWidth: 1,
-              borderColor: palette.border,
-              paddingVertical: spacing.md,
-              paddingHorizontal: spacing.lg,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.sm,
-            }}
-          >
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: palette.primary }} />
-            <Text style={{ flex: 1, color: palette.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
-              {notice}
-            </Text>
-          </View>
-        ) : null}
-        {status === "PENDING" && secondsWaiting >= 30 ? (
-          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
-            Confirmation is still pending. Do not pay again yet. You may leave this screen and check your giving history later. If it remains unresolved, contact your church with the reference shown above.
-          </Text>
-        ) : null}
-      </View>
-      <View style={{ gap: spacing.sm }}>
-        <PrimaryButton label={checking ? "Checking..." : "Refresh status"} onPress={checkStatus} disabled={checking || !paymentIntentId} />
-      </View>
+      ) : null}
+      <View style={{ flex: 1 }} />
+      <WideButton label="View transactions" onPress={() => navigation.navigate("MemberTransactions")} />
+      <AltRow
+        actions={[
+          { label: checking ? "Checking…" : "Check again", onPress: checkStatus },
+          fallbackRef ? { label: "Copy reference", onPress: onCopyReference } : null,
+          { label: "Share receipt", onPress: onShareReference },
+        ]}
+      />
     </Screen>
   );
 }
@@ -15403,105 +15048,43 @@ function SuccessScreen({ navigation, route }) {
     await Share.share({ title: "Churpay receipt", message });
   };
 
+  const firstName = String(profile?.firstName || profile?.fullName || "").trim().split(/\s+/)[0] || "";
+  const fee = intent?.pricing?.churpayFee || intent?.processingFee || 0;
+  const total = intent?.pricing?.totalCharged || intent?.totalCharged || intent?.amount || 0;
+  const paidAt = intent?.paidAt || intent?.paid_at || intent?.createdAt || intent?.created_at || null;
+  const goTransactions = () => {
+    if (isStaffRole(profile?.role, profile)) {
+      navigation.navigate("AdminTransactions");
+    } else {
+      navigation.navigate("MemberTransactions");
+    }
+  };
+
   return (
-    <Screen
-      horizontalPadding={28}
-      verticalPadding={18}
-      sectionGap={spacing.lg}
-      backgroundColor={palette.background}
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label={isEventTicket ? "Back to events" : "Back to giving"} onPress={returnToPaymentContext} />
-          <PrimaryButton
-            label="View transactions"
-            variant="secondary"
-            onPress={() => {
-              if (isStaffRole(profile?.role, profile)) {
-                navigation.navigate("AdminTransactions");
-              } else {
-                navigation.navigate("MemberTransactions");
-              }
-            }}
-          />
-          <PrimaryButton label="Share receipt" variant="ghost" onPress={onShareReceipt} />
-        </View>
-      }
-    >
-      <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ width: 36 }} />
-        <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
-          Receipt
-        </Text>
-        <View style={{ width: 36 }} />
-      </View>
-      <View style={{ flex: 1, justifyContent: "center", gap: spacing.lg }}>
-        <View
-          style={{
-            width: 86,
-            height: 86,
-            borderRadius: 43,
-            alignItems: "center",
-            justifyContent: "center",
-            alignSelf: "center",
-            backgroundColor: palette.card,
-            borderWidth: 1,
-            borderColor: palette.border,
-          }}
-        >
-          <BrandMark size={38} />
-        </View>
-        <View style={{ alignItems: "center", gap: spacing.sm }}>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 28, lineHeight: 32, letterSpacing: -0.8, textAlign: "center" }}>
-            {isEventTicket ? "Ticket complete" : "Thank you for giving"}
-          </Text>
-          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 19, textAlign: "center" }}>
-            {isPaid ? (isEventTicket ? "Ticket and registration confirmed" : "Payment confirmed") : "Payment created"}
-          </Text>
-        </View>
-        <View style={{ paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border, gap: spacing.md }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Amount</Text>
-            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>{money(intent?.amount || 0)}</Text>
-          </View>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>{isEventTicket ? "Event" : "Fund"}</Text>
-            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15, maxWidth: "62%", textAlign: "right" }}>
-              {isEventTicket ? eventTitle : fundName || "-"}
-            </Text>
-          </View>
-          {!isEventTicket ? (
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
-              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Fee</Text>
-              <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
-                {money(intent?.pricing?.churpayFee || intent?.processingFee || 0)}
-              </Text>
-            </View>
-          ) : null}
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.lg }}>
-            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
-              {isEventTicket ? "Total paid" : "Total charged"}
-            </Text>
-            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 16 }}>
-              {money(intent?.pricing?.totalCharged || intent?.totalCharged || intent?.amount || 0)}
-            </Text>
-          </View>
-        </View>
-        {paymentRef ? (
-          <View style={{ gap: spacing.xs }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
-              Reference
-            </Text>
-            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
-              {paymentRef}
-            </Text>
-          </View>
-        ) : null}
-        {recipientChurchName ? (
-          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
-            {recipientChurchName}
-          </Text>
-        ) : null}
-      </View>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+      <Ttl title={isEventTicket ? "Ticket complete" : "Gift complete"} right={<Circ icon="share-outline" label="Share receipt" onPress={onShareReceipt} />} />
+      <BigObj id={isEventTicket ? "ob-tent" : "il-give"} />
+      <Youre
+        label={firstName ? `Thank you, ${firstName}` : "Thank you"}
+        amount={money(intent?.amount || 0)}
+        sub={[isEventTicket ? eventTitle : fundName, recipientChurchName].filter(Boolean).join(" · ")}
+      />
+      <SumRows
+        rows={[
+          { label: "Amount", value: money(intent?.amount || 0) },
+          !isEventTicket ? { label: "Fee", value: money(fee) } : null,
+          { label: isEventTicket ? "Event" : "Fund", value: isEventTicket ? eventTitle : fundName || "-" },
+          paidAt ? { label: "Date", value: formatDateLabel(paidAt) } : null,
+          { label: isEventTicket ? "Total paid" : "Total charged", value: money(total), total: true },
+          paymentRef ? { label: "Reference", value: paymentRef } : null,
+        ]}
+      />
+      {!isPaid ? (
+        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12, textAlign: "center" }}>Payment created. It shows in your transactions once it clears.</Text>
+      ) : null}
+      <View style={{ flex: 1 }} />
+      <WideButton label={isEventTicket ? "Back to events" : "Back home"} onPress={returnToPaymentContext} />
+      <AltRow actions={[{ label: "View transactions", onPress: goTransactions }, { label: "Share receipt", onPress: onShareReceipt }]} />
     </Screen>
   );
 }
@@ -15650,167 +15233,88 @@ function MemberTransactionsScreen({ navigation }) {
     load();
   }, [load]);
 
+  const [fundFilter, setFundFilter] = useState("all");
+  const receivedStatuses = ["PAID", "CONFIRMED", "COMPLETED", "SUCCESS", "SUCCESSFUL", "CLEARED", "SETTLED", "RECORDED", "VERIFIED"];
+  const thisYear = new Date().getFullYear();
+  const givenThisYear = txns.reduce((sum, t) => {
+    const when = new Date(t?.serviceDate || t?.createdAt || 0);
+    if (when.getFullYear() !== thisYear) return sum;
+    if (!receivedStatuses.includes(String(t?.status || "").toUpperCase())) return sum;
+    return sum + Number(t?.amount || 0);
+  }, 0);
+  const fundNames = Array.from(new Set(txns.map((t) => String(t?.fundName || t?.fundCode || "").trim()).filter(Boolean)));
+  const fundChips = [{ key: "all", label: "All" }, ...fundNames.slice(0, 3).map((name) => ({ key: name, label: name }))];
+  const shownTxns = txns.filter((t) => fundFilter === "all" || String(t?.fundName || t?.fundCode || "").trim() === fundFilter);
+  const monthOf = (t) => {
+    const when = new Date(t?.serviceDate || t?.createdAt || 0);
+    if (Number.isNaN(when.getTime())) return "Earlier";
+    const label = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][when.getMonth()];
+    return when.getFullYear() === thisYear ? label : `${label} ${when.getFullYear()}`;
+  };
+  const groups = shownTxns.reduce((acc, t) => {
+    const key = monthOf(t);
+    const last = acc[acc.length - 1];
+    if (last && last.key === key) last.items.push(t);
+    else acc.push({ key, items: [t] });
+    return acc;
+  }, []);
+  const providerWord = (t) => {
+    const provider = String(t?.provider || "").toLowerCase();
+    if (provider === "cash") return "Cash";
+    if (provider === "paystack") return "Card";
+    if (provider === "payfast") return "Card";
+    if (provider === "eft") return "EFT";
+    if (provider === "payshap") return "PayShap";
+    return provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Card";
+  };
+
   return (
     <Screen
-      horizontalPadding={28}
-      verticalPadding={18}
-      sectionGap={spacing.lg}
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={10}
       backgroundColor={palette.background}
-      bottomBar={<MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} />}
+      bottomBar={<MemberTabBar navigation={navigation} activeTab="Give" profile={profile} />}
     >
-      <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => ({
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: palette.card,
-            opacity: pressed ? 0.72 : 1,
-          })}
-        >
-          <Ionicons name="chevron-back" size={18} color={palette.muted} />
-        </Pressable>
-        <Text style={{ color: palette.text, fontFamily: historyFontStrong, fontSize: 16 }}>
-          Giving
-        </Text>
-        <View style={{ width: 36 }} />
+      <Ttl title="Transactions" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: palette.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12 }}>
+        <SunsetIllo id="ob-cert" width={40} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>Given this year</Text>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>{money(givenThisYear)}</Text>
+        </View>
+        {givenThisYear > 0 ? <SunsetStatus kind="off">18A in Feb</SunsetStatus> : null}
       </View>
-      <View style={{ gap: spacing.sm }}>
-        <Text style={{ color: palette.muted, fontFamily: historyFontStrong, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
-          {profile?.churchName || "ChurPay"}
-        </Text>
-        <Text style={{ color: palette.text, fontFamily: historyFontStrong, fontSize: 28, lineHeight: 32, letterSpacing: -0.8 }}>
-          Giving history
-        </Text>
-      </View>
+      {fundChips.length > 1 ? <ChipRow options={fundChips} value={fundFilter} onChange={setFundFilter} /> : null}
       {loading ? <LoadingCards count={3} /> : null}
-      {!loading && txns.length ? (
-        <View style={{ gap: 0 }}>
-          {txns.map((t, index) => {
-            const status = String(t.status || "").toUpperCase();
-            const provider = String(t.provider || "").toLowerCase();
-            const isCash = provider === "cash";
-            const statusToneActive = ["PAID", "CONFIRMED", "COMPLETED"].includes(status);
-            const persona = resolveTransactionPersona(t);
-            const title = isCash
-              ? status === "PREPARED"
-                ? "Cash (Prepared)"
-                : status === "CONFIRMED"
-                  ? "Cash (Confirmed)"
-                  : status === "REJECTED"
-                    ? "Cash (Rejected)"
-                    : "Cash (Recorded)"
-              : status === "PENDING"
-                ? `${t.fundName || t.fundCode || "Fund"} (Pending)`
-                : t.fundName || t.fundCode || "Fund";
-            const when = t.serviceDate || t.createdAt;
-            const providerLabel = isCash ? "Cash" : provider === "paystack" ? "Paystack" : provider === "payfast" ? "Legacy provider" : provider ? provider.toUpperCase() : "Payment";
-            const dateLabel = formatDateLabel(when);
-            const reference = String(t.reference || t.mPaymentId || t.m_payment_id || t.providerIntentRef || t.provider_intent_ref || "").trim();
-            const meta = [];
-            if (String(t.paymentSource || "").toUpperCase() === "EXTERNAL_GIVE" && t.churchName) {
-              meta.push(`Given to ${t.churchName}`);
-            }
-            if (persona.onBehalf) {
-              meta.push(`Paid for ${persona.beneficiaryLabel}`);
-            } else if (persona.visitor) {
-              meta.push(`Visitor ${persona.payerLabel}`);
-            }
-            if (reference) {
-              meta.push(`Ref ${reference}`);
-            }
-
-            return (
-              <View
-                key={t.id}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing.md,
-                  paddingVertical: 18,
-                  borderBottomWidth: index === txns.length - 1 ? 0 : StyleSheet.hairlineWidth,
-                  borderBottomColor: palette.border,
-                }}
-              >
-                <View
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 4,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: statusToneActive ? palette.primary : palette.border,
-                  }}
-                />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <View style={{ gap: 3 }}>
-                    <Text
-                      style={{
-                        color: palette.text,
-                        fontFamily: historyFontStrong,
-                        fontSize: 15,
-                        lineHeight: 20,
-                        letterSpacing: -0.2,
-                      }}
-                    >
-                      {title}
-                    </Text>
-                  </View>
-                  {meta.length ? (
-                    <Text
-                      style={{
-                        color: palette.muted,
-                        fontFamily: historyFontMedium,
-                        fontSize: 12,
-                        lineHeight: 16,
-                      }}
-                    >
-                      {dateLabel} · {providerLabel} · {meta.join(" · ")}
-                    </Text>
-                  ) : (
-                    <Text style={{ color: palette.muted, fontFamily: historyFontMedium, fontSize: 12, lineHeight: 16 }}>
-                      {dateLabel} · {providerLabel}
-                    </Text>
-                  )}
-                </View>
-                <Text
-                  style={{
-                    color: palette.text,
-                    fontFamily: historyFontStrong,
-                    fontSize: 17,
-                    lineHeight: 20,
-                    letterSpacing: -0.34,
-                  }}
-                >
-                  {money(t.amount || 0)}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
+      {!loading
+        ? groups.map((group) => (
+            <View key={group.key} style={{ gap: 8 }}>
+              <Mon>{group.key}</Mon>
+              {group.items.map((t) => {
+                const persona = resolveTransactionPersona(t);
+                const word = statusWordFor(t?.status);
+                const fundLabel = t?.fundName || t?.fundCode || "Gift";
+                const extra = [];
+                if (String(t?.paymentSource || "").toUpperCase() === "EXTERNAL_GIVE" && t?.churchName) extra.push(`to ${t.churchName}`);
+                if (persona.onBehalf) extra.push(`for ${persona.beneficiaryLabel}`);
+                return (
+                  <TxRow
+                    key={t.id}
+                    icon={fundIconId({ name: t?.fundName, code: t?.fundCode })}
+                    title={`${fundLabel} · ${money(t?.amount || 0)}`}
+                    meta={[formatDateLabel(t?.serviceDate || t?.createdAt), providerWord(t), ...extra].join(" · ")}
+                    trailing={word.word ? <SunsetStatus kind={word.kind}>{word.word}</SunsetStatus> : null}
+                  />
+                );
+              })}
+            </View>
+          ))
+        : null}
+      {!loading && !txns.length && !error ? (
+        <SunsetEmpty icon="ob-coins" title="No gifts yet" text="Your gifts show here as soon as the first one lands." actionLabel="Give now" onAction={() => navigation.navigate("Give")} />
       ) : null}
-      {!loading && !txns.length ? (
-        <View style={{ gap: spacing.sm, paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border }}>
-          <Text
-            style={{
-              color: palette.text,
-              fontFamily: historyFontStrong,
-              fontSize: 16,
-              lineHeight: 20,
-              letterSpacing: -0.32,
-            }}
-          >
-            No records yet
-          </Text>
-          <View style={{ paddingTop: spacing.xs }}>
-            <ActionPill label={loading ? "Refreshing..." : "Refresh"} onPress={load} disabled={loading} />
-          </View>
-        </View>
-      ) : null}
-      <ErrorBanner message={error} />
+      {!loading && error ? <SunsetEmpty failed title="Couldn't load your transactions" text={error} actionLabel="Try again" onAction={load} /> : null}
     </Screen>
   );
 }
@@ -15912,145 +15416,71 @@ function RecurringGivingsScreen({ navigation }) {
     ]);
   };
 
+  const planWord = (status) => {
+    if (status === "ACTIVE") return { kind: "ok", word: "Active" };
+    if (status === "PAUSED") return { kind: "off", word: "Paused" };
+    if (status === "PENDING_SETUP") return { kind: "wait", word: "Needs setup" };
+    if (status === "FAILED") return { kind: "late", word: "Didn't go through" };
+    if (status === "CANCELLED") return { kind: "off", word: "Stopped" };
+    return statusWordFor(status);
+  };
+
   return (
     <Screen
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={10}
+      backgroundColor={palette.background}
+      contentContainerStyle={{ flexGrow: 1 }}
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} />}
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label={loading ? "Refreshing..." : "Refresh"} onPress={load} disabled={loading || !!cancelingId} />
-          <PrimaryButton label="Back to profile" variant="ghost" onPress={() => navigation.navigate("Profile")} />
-        </View>
-      }
     >
-      <BrandHeader />
-      <SectionTitle
-        title="Recurring plans"
-        churchName={profile?.churchName}
-      />
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
-        {[
-          { label: "Active", value: recurringSummary.active, tone: palette.primary },
-          { label: "Setup", value: recurringSummary.setup, tone: palette.warning || palette.primary },
-          { label: "Needs attention", value: recurringSummary.attention, tone: palette.danger },
-        ].map((item) => (
-          <View
-            key={item.label}
-            style={{
-              flex: 1,
-              padding: spacing.md,
-              borderRadius: radius.lg,
-              backgroundColor: palette.focus,
-              gap: 3,
-            }}
-          >
-            <Text style={{ color: item.tone, fontFamily: Brand.fonts.display, fontSize: 20, lineHeight: 24 }}>
-              {item.value}
-            </Text>
-            <Text style={{ color: palette.muted, fontSize: typography.small, lineHeight: 16 }}>
-              {item.label}
-            </Text>
-          </View>
-        ))}
-      </View>
-      <ChoicePillRow
-        options={[
-          { value: "all", label: "All" },
-          { value: "active", label: "Active" },
-          { value: "setup", label: "Setup" },
-          { value: "ended", label: "Ended" },
-        ]}
-        value={filter}
-        onChange={setFilter}
-        activeFillColor={palette.primary}
-        activeBorderColor={palette.primary}
-        inactiveTextColor={palette.muted}
-      />
+      <Ttl title="Recurring plans" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
       {loading ? <LoadingCards count={3} /> : null}
-      {!loading && visibleItems.length ? (
-        <View style={{ gap: spacing.sm }}>
-          {visibleItems.map((row) => {
+      {!loading
+        ? visibleItems.map((row) => {
             const status = String(row?.status || "").toUpperCase();
-            const cycles = Number(row?.cycles || 0);
-            const cyclesCompleted = Number(row?.cyclesCompleted || 0);
             const canCancel = status === "ACTIVE" || status === "PENDING_SETUP" || status === "PAUSED";
             const nextChargeDate = row?.nextBillingDate || row?.billingDate;
-            const cycleLabel = cycles > 0 ? `${cyclesCompleted}/${cycles} cycles` : `${cyclesCompleted} cycles`;
-            const provider = String(row?.provider || row?.paymentProvider || "Paystack").trim();
-
+            const provider = String(row?.provider || row?.paymentProvider || "Card").trim();
+            const word = planWord(status);
+            const off = status !== "ACTIVE";
             return (
-              <Card key={row.id} style={{ gap: spacing.sm }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
-                  <Text
-                    style={{
-                      color: palette.text,
-                      fontFamily: Brand.fonts.display,
-                      fontSize: 16,
-                      lineHeight: 20,
-                      letterSpacing: -0.32,
-                      flex: 1,
-                    }}
-                  >
-                    {row?.fundName || row?.fundCode || "Fund"}
-                  </Text>
-                  <StatusChip label={status || "UNKNOWN"} active={isRecurringStatusActive(status)} />
-                </View>
-                <Text style={{ color: palette.text, fontSize: typography.small, lineHeight: 18 }}>
-                  {recurringStatusMessage(status)}
-                </Text>
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                  {recurringFrequencyLabel(row?.frequency)} • Start: {row?.billingDate ? String(row.billingDate).slice(0, 10) : "-"}
-                </Text>
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                  Next charge: {nextChargeDate ? String(nextChargeDate).slice(0, 10) : "-"} • {cycleLabel}
-                </Text>
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                  Method: {provider}
-                </Text>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <View>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>Donation</Text>
-                    <Text style={{ color: palette.text, fontWeight: "700" }}>{money(row?.donationAmount || 0)}</Text>
+              <View key={row.id} style={{ backgroundColor: palette.card, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 12, gap: 8 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <View style={{ opacity: off ? 0.6 : 1 }}>
+                    <SunsetIllo id={fundIconId({ name: row?.fundName, code: row?.fundCode })} width={44} />
                   </View>
-                  <View style={{ alignItems: "flex-end" }}>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>Total charged</Text>
-                    <Text style={{ color: palette.text, fontWeight: "800" }}>{money(row?.grossAmount || 0)}</Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 13 }}>
+                      {row?.fundName || row?.fundCode || "Fund"} · {recurringFrequencyLabel(row?.frequency)}
+                    </Text>
+                    <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>
+                      {[money(row?.donationAmount || 0), status === "ACTIVE" && nextChargeDate ? `next ${formatDateLabel(nextChargeDate)}` : null, status === "PAUSED" || status === "CANCELLED" ? `${status === "PAUSED" ? "paused" : "stopped"} ${formatDateLabel(row?.updatedAt || row?.cancelledAt || nextChargeDate)}` : null, provider].filter(Boolean).join(" · ")}
+                    </Text>
                   </View>
+                  <SunsetStatus kind={word.kind}>{word.word}</SunsetStatus>
                 </View>
-                {row?.notes ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{row.notes}</Text> : null}
-                <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                  {status === "PENDING_SETUP" ? (
-                    <PrimaryButton
-                      label="Create new setup"
-                      variant="secondary"
-                      onPress={() => navigation.navigate("Give")}
-                      disabled={!!cancelingId}
-                      style={{ flex: 1 }}
-                    />
-                  ) : null}
-                  {canCancel ? (
-                    <PrimaryButton
-                      label={cancelingId === row.id ? "Cancelling..." : "Cancel plan"}
-                      variant="ghost"
-                      onPress={() => onCancel(row)}
-                      disabled={!!cancelingId}
-                      style={{ flex: 1 }}
-                    />
-                  ) : null}
-                </View>
-              </Card>
+                {row?.notes ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12 }}>{row.notes}</Text> : null}
+                {status === "PENDING_SETUP" || canCancel ? (
+                  <View style={{ flexDirection: "row", gap: 6, justifyContent: "flex-end" }}>
+                    {status === "PENDING_SETUP" ? <SmallButton label="Finish setup" onPress={() => navigation.navigate("Give")} disabled={!!cancelingId} /> : null}
+                    {canCancel ? <SmallButton tone="ghost" label={cancelingId === row.id ? "Stopping…" : "Stop"} onPress={() => onCancel(row)} disabled={!!cancelingId} /> : null}
+                  </View>
+                ) : null}
+              </View>
             );
-          })}
-        </View>
+          })
+        : null}
+      {!loading && !visibleItems.length && !error ? (
+        <SunsetEmpty icon="ob-coins" title="No recurring plans yet" text="A monthly or weekly gift runs on its own. You can stop it any time." />
       ) : null}
-      {!loading && !visibleItems.length ? (
-        <EmptyStateCard
-          icon="refresh"
-          title={items.length ? "No plans in this view" : "No recurring plans yet"}
-          actionLabel="Set up recurring giving"
-          onAction={() => navigation.navigate("Give")}
-        />
-      ) : null}
-      <ErrorBanner message={error} />
+      {!loading && error ? <SunsetEmpty failed title="Couldn't load your plans" text={error} actionLabel="Try again" onAction={load} /> : null}
+      <View style={{ flex: 1 }} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <SunsetIllo id="il-usher" width={90} />
+        <Text style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12, lineHeight: 17 }}>Set the amount once. It goes out on the same day each time.</Text>
+      </View>
+      <WideButton icon="add" label="Create new setup" onPress={() => navigation.navigate("Give")} />
     </Screen>
   );
 }
