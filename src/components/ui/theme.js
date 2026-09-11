@@ -15,8 +15,8 @@ export const useTheme = () => {
     ...Brand.typography,
     h1: 22,
     h2: 16,
-    body: 13,
-    small: 12,
+    body: 16,
+    small: 14,
   };
   return {
     palette,

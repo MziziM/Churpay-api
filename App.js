@@ -30,6 +30,7 @@ import { LinkButton } from "./src/components/ui/LinkButton";
 import { LiquidGlassSurface } from "./src/components/ui/LiquidGlassSurface";
 import { useTheme } from "./src/components/ui/theme";
 import { withTimeout, safe } from "./src/utils/boot";
+import { createOfflineQueue } from "./src/utils/offlineQueue";
 import { Brand } from "./brand";
 import { API_BASE_URL } from "./config/api";
 import {
@@ -40,6 +41,7 @@ import {
   markRecentLogin,
   loadSessionToken,
   refreshSessionToken,
+  revokeAllSessions,
   setSessionToken,
   registerMember,
   login,
@@ -75,6 +77,7 @@ import {
   acceptChurchLifeVolunteerTerm,
   declineChurchLifeVolunteerTerm,
   listChurchLifeVolunteerSchedules,
+  respondChurchLifeVolunteerSchedule,
   registerChurchLifeEvent,
   getChurchLifeEventTicket,
   resolveChurchLifeEventTicket,
@@ -1108,29 +1111,7 @@ const isLikelyNetworkError = (error) => {
     message.includes("failed to fetch")
   );
 };
-const loadChurchLifeOfflineQueue = async () => {
-  try {
-    const raw = await AsyncStorage.getItem(CHURCH_LIFE_OFFLINE_QUEUE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (_err) {
-    return [];
-  }
-};
-const saveChurchLifeOfflineQueue = async (queue) => {
-  const rows = Array.isArray(queue) ? queue : [];
-  await AsyncStorage.setItem(CHURCH_LIFE_OFFLINE_QUEUE_KEY, JSON.stringify(rows));
-};
-const enqueueChurchLifeOfflineAction = async (item) => {
-  const queue = await loadChurchLifeOfflineQueue();
-  queue.push({
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    createdAt: new Date().toISOString(),
-    ...item,
-  });
-  await saveChurchLifeOfflineQueue(queue);
-  return queue.length;
-};
+const churchLifeOfflineQueue = createOfflineQueue(AsyncStorage, "churpay.churchlife.offline.queue.v2");
 const normalizeAccountType = (value) => {
   const key = String(value || "")
     .trim()
@@ -4240,7 +4221,7 @@ function MemberTabsNavigator({ navigation }) {
       detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
-        lazy: false,
+        lazy: true,
         freezeOnBlur: true,
         unmountOnBlur: false,
       }}
@@ -9784,48 +9765,19 @@ function ChurchLifeScreen({ navigation, route }) {
       statusCode >= 500
     );
   }, []);
+  const offlineScope = profile?.id && (profile?.organizationId || profile?.churchId)
+    ? `${profile.id}:${profile.organizationId || profile.churchId}` : "";
+  const enqueueChurchLifeOfflineAction = (item) => churchLifeOfflineQueue.enqueue(offlineScope, item);
   const flushChurchLifeOfflineQueue = useCallback(async () => {
-    if (churchLifeQueueFlushingRef.current) return { flushed: 0, pending: 0 };
-    const queued = await loadChurchLifeOfflineQueue();
-    if (!queued.length) return { flushed: 0, pending: 0 };
-
-    churchLifeQueueFlushingRef.current = true;
-    const pending = [];
-    let flushed = 0;
-
-    try {
-      for (const item of queued) {
-        try {
-          if (item?.type === "checkin") {
-            await createChurchLifeCheckIn(item.payload || {});
-            flushed += 1;
-            continue;
-          }
-          if (item?.type === "apology") {
-            await createChurchLifeApology(item.payload || {});
-            flushed += 1;
-            continue;
-          }
-          if (item?.type === "prayer") {
-            await createChurchLifePrayerRequest(item.payload || {});
-            flushed += 1;
-            continue;
-          }
-          flushed += 1;
-        } catch (err) {
-          if (isLikelyNetworkError(err)) {
-            pending.push(item);
-          } else {
-            flushed += 1;
-          }
-        }
-      }
-      await saveChurchLifeOfflineQueue(pending);
-      return { flushed, pending: pending.length };
-    } finally {
-      churchLifeQueueFlushingRef.current = false;
-    }
-  }, []);
+    if (!offlineScope) return { flushed: 0, pending: 0 };
+    return churchLifeOfflineQueue.flush(offlineScope, async (item) => {
+      if (getToken() !== sessionToken) throw new Error("Sign in to the original account to submit this saved action.");
+      if (item.type === "checkin") return createChurchLifeCheckIn(item.payload || {});
+      if (item.type === "apology") return createChurchLifeApology(item.payload || {});
+      if (item.type === "prayer") return createChurchLifePrayerRequest(item.payload || {});
+      throw new Error("This saved action needs support before it can be submitted.");
+    });
+  }, [offlineScope, sessionToken]);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const todayVolunteerSchedules = useMemo(
@@ -10086,8 +10038,8 @@ function ChurchLifeScreen({ navigation, route }) {
       const queuedSync = await flushChurchLifeOfflineQueue();
       const statusRes = await getChurchLifeStatus();
       setStatus(statusRes || { active: false, memberId: null, subscription: null });
-      if (queuedSync.flushed > 0) {
-        setFeedback(`Synced ${queuedSync.flushed} saved Church Life action${queuedSync.flushed === 1 ? "" : "s"}.`);
+      if (queuedSync.flushed > 0 || queuedSync.pending > 0) {
+        setFeedback(`${queuedSync.flushed} saved action${queuedSync.flushed === 1 ? "" : "s"} confirmed.${queuedSync.pending ? ` ${queuedSync.pending} still saved on this device. Pull to refresh to retry. ${queuedSync.error || ""}` : ""}`);
       }
 
       if (!statusRes?.active) {
@@ -10353,7 +10305,7 @@ function ChurchLifeScreen({ navigation, route }) {
         });
         setCheckInNotes("");
         setCheckInEntryMethod("TAP");
-        setFeedback("No connection. Check-in saved and will sync automatically.");
+        setFeedback("No connection. Check-in saved on this device. Reopen Church Life or pull to refresh when connected to submit it.");
         return;
       }
       throw err;
@@ -10397,7 +10349,7 @@ function ChurchLifeScreen({ navigation, route }) {
         setApologyReason("");
         setApologyCustomReason("");
         setApologyMessage("");
-        setFeedback("No connection. Apology saved and will sync automatically.");
+        setFeedback("No connection. Apology saved on this device. Reopen Church Life or pull to refresh when connected to submit it.");
         return;
       }
       throw err;
@@ -10430,7 +10382,7 @@ function ChurchLifeScreen({ navigation, route }) {
             message: "Submitted from Connect Groups.",
           },
         });
-        setFeedback("No connection. Group apology saved and will sync automatically.");
+        setFeedback("No connection. Group apology saved on this device. Reopen Church Life or pull to refresh when connected to submit it.");
         return;
       }
       throw err;
@@ -10473,7 +10425,7 @@ function ChurchLifeScreen({ navigation, route }) {
             notes: "Connect Group check-in",
           },
         });
-        setFeedback("No connection. Group check-in saved and will sync automatically.");
+        setFeedback("No connection. Group check-in saved on this device. Reopen Church Life or pull to refresh when connected to submit it.");
         return;
       }
       throw err;
@@ -10484,8 +10436,10 @@ function ChurchLifeScreen({ navigation, route }) {
     const message = String(prayerMessage || "").trim();
     if (!message) throw new Error("Prayer message is required.");
     const subject = String(prayerSubject || "").trim();
+    const clientRequestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     try {
       await createChurchLifePrayerRequest({
+        clientRequestId,
         category: prayerCategory,
         visibility: prayerVisibility,
         subject: prayerUrgency === "URGENT" && subject ? `URGENT • ${subject}` : subject || undefined,
@@ -10500,7 +10454,9 @@ function ChurchLifeScreen({ navigation, route }) {
       if (isLikelyNetworkError(err)) {
         await enqueueChurchLifeOfflineAction({
           type: "prayer",
+          id: clientRequestId,
           payload: {
+            clientRequestId,
             category: prayerCategory,
             visibility: prayerVisibility,
             subject: prayerUrgency === "URGENT" && subject ? `URGENT • ${subject}` : subject || undefined,
@@ -10510,7 +10466,7 @@ function ChurchLifeScreen({ navigation, route }) {
         setPrayerSubject("");
         setPrayerMessage("");
         setPrayerUrgency("NORMAL");
-        setFeedback("No connection. Prayer request saved and will sync automatically.");
+        setFeedback("No connection. Prayer request saved on this device. Reopen Church Life or pull to refresh when connected to submit it.");
         return;
       }
       throw err;
@@ -10917,6 +10873,25 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const closeEventPosterPreview = () => {
     setEventPosterPreview({ uri: "", title: "" });
+  };
+
+  const renderVolunteerScheduleResponses = () => {
+    const schedules = [...todayVolunteerSchedules, ...upcomingVolunteerSchedules].filter(row => row.status === "PUBLISHED");
+    return <View style={{ gap: spacing.md }}>
+      <SectionTitle title="Your next assignments" subtitle="Confirm each date so your ministry leader can plan cover." />
+      {schedules.length ? schedules.map(row => <View key={row.assignment?.id || row.id} style={{ gap: spacing.sm, paddingBottom: spacing.md, borderBottomWidth: 1, borderColor: palette.border }}>
+        <Text style={{color:palette.text,fontSize:typography.body,fontWeight:"700"}}>{row.title || row.ministryName || "Serving assignment"}</Text>
+        <Body muted>{[formatDateLabel(row.scheduleDate),row.serviceName,row.campusName,row.assignment?.ministryRoleName].filter(Boolean).join(" · ")}</Body>
+        <StatusChip label={formatTokenLabel(row.assignment?.status || "ASSIGNED")} active={row.assignment?.status === "CONFIRMED"} />
+        {["ASSIGNED","CONFIRMED","DECLINED"].includes(row.assignment?.status) ? <View style={{gap:spacing.sm}}>
+          {[{status:"CONFIRMED",label:"I can serve"},{status:"DECLINED",label:"I’m unavailable"}].map(choice => <PrimaryButton key={choice.status} label={choice.label} variant={choice.status === "CONFIRMED" ? "solid" : "secondary"} disabled={busy || row.assignment?.status === choice.status} onPress={() => performAction(async () => {
+            const response = await respondChurchLifeVolunteerSchedule(row.id, choice.status);
+            setVolunteerSchedules(current => current.map(item => item.id === row.id ? {...item,assignment:{...item.assignment,...response.assignment}} : item));
+            setFeedback(choice.status === "CONFIRMED" ? "Your serving date is confirmed." : "Your ministry leader can see that you are unavailable.");
+          })} />)}
+        </View> : null}
+      </View>) : <Body muted>No upcoming assignments. Your ministry leader’s published dates will appear here.</Body>}
+    </View>;
   };
 
   const performAction = async (fn) => {
@@ -11491,6 +11466,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "volunteer" ? (
           <Card style={{ gap: spacing.md }} padding={spacing.lg}>
+            {renderVolunteerScheduleResponses()}
             <SectionTitle title="Volunteer ministry" />
             {volunteerTerms.length ? (
               <View style={{ gap: spacing.sm }}>
@@ -12489,7 +12465,8 @@ function ChurchLifeScreen({ navigation, route }) {
 
           {shouldShowChurchLifeDetails && activeAction === "volunteer" ? (
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Volunteer ministry" />
+              {renderVolunteerScheduleResponses()}
+            <SectionTitle title="Volunteer ministry" />
 
               {hasPendingVolunteerTerms ? (
                 <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.focus }} padding={spacing.md}>
@@ -15154,7 +15131,7 @@ function PaymentCheckoutScreen({ navigation, route }) {
 function PendingScreen({ navigation, route }) {
   const { spacing, palette, radius, typography } = useTheme();
   const { profile } = useContext(AuthContext);
-  const intent = route.params?.intent || {};
+  const intent = useMemo(() => route.params?.intent || {}, [route.params?.intent]);
   const pendingIntentKind = String(intent?.receiptKind || intent?.purpose || intent?.source || "").trim().toUpperCase();
   const isEventTicketIntent = pendingIntentKind === "EVENT_TICKET";
   const eventId = String(intent?.eventId || "").trim();
@@ -15171,8 +15148,10 @@ function PendingScreen({ navigation, route }) {
   const [notice, setNotice] = useState("");
   const [secondsWaiting, setSecondsWaiting] = useState(0);
 
+  const statusRequestInFlight = useRef(false);
   const checkStatus = useCallback(async () => {
-    if (!paymentIntentId) return;
+    if (!paymentIntentId || statusRequestInFlight.current) return;
+    statusRequestInFlight.current = true;
     try {
       setChecking(true);
       const latest = await getPaymentIntent(paymentIntentId);
@@ -15207,16 +15186,17 @@ function PendingScreen({ navigation, route }) {
     } catch (e) {
       setError(e?.message || "Could not verify payment status");
     } finally {
+      statusRequestInFlight.current = false;
       setChecking(false);
     }
   }, [fallbackRef, intent, navigation, paymentIntentId]);
 
   useEffect(() => {
-    if (!paymentIntentId) return;
+    if (!paymentIntentId || status !== "PENDING" || secondsWaiting >= 120) return;
     checkStatus();
     const timer = setInterval(checkStatus, 7000);
     return () => clearInterval(timer);
-  }, [checkStatus, paymentIntentId]);
+  }, [checkStatus, paymentIntentId, status, secondsWaiting >= 120]);
 
   useEffect(() => {
     if (status !== "PENDING") return undefined;
@@ -15232,7 +15212,7 @@ function PendingScreen({ navigation, route }) {
     setNotice("Payment reference copied.");
   };
 
-  const onCancelAndReturn = () => {
+  const onReturn = () => {
     if (isEventTicketIntent) {
       navigation.navigate("ChurchLife", {
         openAction: "events",
@@ -15248,7 +15228,10 @@ function PendingScreen({ navigation, route }) {
     <Screen horizontalPadding={28} verticalPadding={18} sectionGap={spacing.lg} backgroundColor={palette.background}>
       <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Pressable
-          onPress={onCancelAndReturn}
+          accessibilityRole="button"
+          accessibilityLabel="Leave payment status"
+          hitSlop={8}
+          onPress={onReturn}
           style={({ pressed }) => ({
             width: 36,
             height: 36,
@@ -15351,12 +15334,14 @@ function PendingScreen({ navigation, route }) {
         ) : null}
         {status === "PENDING" && secondsWaiting >= 30 ? (
           <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
-            Still waiting for payment confirmation.
+            Confirmation is taking longer than expected. You can leave this screen and check your transactions later. Leaving does not cancel a payment. Check its status before giving again.
           </Text>
         ) : null}
       </View>
       <View style={{ gap: spacing.sm }}>
         <PrimaryButton label={checking ? "Checking..." : "Refresh status"} onPress={checkStatus} disabled={checking || !paymentIntentId} />
+        <PrimaryButton label={isEventTicketIntent ? "Back to events" : "View transactions"} variant="secondary" onPress={isEventTicketIntent ? onReturn : () => navigation.navigate(isStaffRole(profile?.role, profile) ? "AdminTransactions" : "MemberTransactions")} />
+        <PrimaryButton label="Get payment help" variant="secondary" onPress={() => Linking.openURL("https://churpay.com/contact")} />
       </View>
     </Screen>
   );
@@ -17868,6 +17853,16 @@ function ProfileScreen({ navigation, route }) {
     navigation.reset({ index: 0, routes: [{ name: "Login" }] });
   };
 
+  const onSignOutAllDevices = async () => {
+    try {
+      setLoading(true);
+      await revokeAllSessions();
+      await onLogout();
+    } catch (err) {
+      setProfileNotice(err?.message || "Could not sign out all devices. Please retry.");
+    } finally { setLoading(false); }
+  };
+
   const onOpenPasswordReset = () => {
     navigation.navigate("PasswordReset", {
       identifier: String(email || phone || profile?.email || profile?.phone || "").trim(),
@@ -18248,6 +18243,7 @@ function ProfileScreen({ navigation, route }) {
 
           <View style={{ gap: spacing.sm }}>
             <PrimaryButton label="Log out" variant="ghost" onPress={onLogout} />
+            <PrimaryButton label="Sign out all devices" variant="secondary" onPress={onSignOutAllDevices} disabled={loading} />
           </View>
         </>
       ) : null}
@@ -19964,7 +19960,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       if (!serviceId) throw new Error("Select a service first.");
       if (visitorMode) {
         if (!visitorNameValue) throw new Error("Visitor name is required.");
-        if (!visitorDateOfBirthValue) throw new Error("Visitor date of birth is required (DD-MM-YYYY).");
+        if (visitorDateOfBirthInput && !visitorDateOfBirthValue) throw new Error("Enter a valid date of birth (DD-MM-YYYY), or leave it blank.");
         throttleKey = `${serviceId}:visitor:${visitorNameValue.toLowerCase()}:${visitorPhoneValue.toLowerCase()}:${visitorEmailValue}`;
       } else {
         if (!member && typedLookup) {
@@ -20583,12 +20579,11 @@ function AdminCheckInsScreen({ navigation, route }) {
     }
   };
 
-  const onChildCheckIn = async (overrideChildRef = "", sharedPickupToken = "") => {
+  const onChildCheckIn = async (overrideChildRef = "", sharedPickupToken = "", { grouped = false } = {}) => {
     let throttleKey = "";
     let submittedAt = 0;
     try {
-      setError("");
-      setFeedback("");
+      if (!grouped) { setError(""); setFeedback(""); }
       if (!canChildrenCheckIn) throw new Error("Your role cannot perform children check-ins.");
       const serviceId = String(selectedServiceId || "").trim();
       const selectedChildRef = String(typeof overrideChildRef === "string" && overrideChildRef ? overrideChildRef : selectedHouseholdChildId || "").trim();
@@ -20652,7 +20647,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         throw new Error("Duplicate child check-in blocked. Wait a moment before retrying.");
       }
       recentChildCheckInSubmissionsRef.current.set(throttleKey, submittedAt);
-      setChildrenSubmitting(true);
+      if (!grouped) setChildrenSubmitting(true);
       const res = await createAdminChurchLifeChildCheckIn({
         serviceId,
         householdChildId: householdChildId || undefined,
@@ -20709,8 +20704,8 @@ function AdminCheckInsScreen({ navigation, route }) {
         );
       }
       if (canMemberLive) tasks.push(loadLiveCheckIns(serviceId));
-      await Promise.all(tasks);
-      return { checkIn: res?.checkIn || null, pickup: { token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel } };
+      await Promise.all(tasks).catch(() => { /* The write succeeded; a refresh failure must not invite duplicate check-in. */ });
+      return { ok: true, checkIn: res?.checkIn || null, pickup: { token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel } };
     } catch (e) {
       if (throttleKey) {
         recentChildCheckInSubmissionsRef.current.delete(throttleKey);
@@ -20723,9 +20718,11 @@ function AdminCheckInsScreen({ navigation, route }) {
         if (selectedServiceId) {
           await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => { /* best-effort refresh after duplicate — feedback already shown */ });
         }
-        return;
+        return { ok: true, alreadyCheckedIn: true, checkIn: e?.data?.checkIn || null };
       }
-      setError(e?.message || "Could not check in child");
+      const message = e?.message || "Could not check in child";
+      if (!grouped) setError(message);
+      return { ok: false, error: message };
     } finally {
       const cutoff = (submittedAt || Date.now()) - CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS * 6;
       for (const [key, timestamp] of recentChildCheckInSubmissionsRef.current.entries()) {
@@ -20733,27 +20730,33 @@ function AdminCheckInsScreen({ navigation, route }) {
           recentChildCheckInSubmissionsRef.current.delete(key);
         }
       }
-      setChildrenSubmitting(false);
+      if (!grouped) setChildrenSubmitting(false);
     }
   };
 
+  const childrenCheckInInFlight = useRef(false);
   const onKioskChildrenCheckIn = async () => {
+    if (childrenCheckInInFlight.current) return;
     const selected = [...selectedKioskChildIds];
-    if (!selected.length) {
-      setError("Select at least one child.");
-      return;
-    }
+    if (!selected.length) { setError("Select at least one child."); return; }
+    childrenCheckInInFlight.current = true;
+    setChildrenSubmitting(true); setError(""); setFeedback("");
     let sharedPickupToken = "";
-    const checkedInNames = [];
-    for (const selectionKey of selected) {
-      const result = await onChildCheckIn(selectionKey, sharedPickupToken);
-      if (!sharedPickupToken && result?.pickup?.token) sharedPickupToken = result.pickup.token;
-      if (result?.pickup?.childName) checkedInNames.push(result.pickup.childName);
+    const checkedInNames = [], remaining = [];
+    try {
+      for (const selectionKey of selected) {
+        const result = await onChildCheckIn(selectionKey, sharedPickupToken, { grouped: true });
+        if (!result?.ok) { remaining.push(selectionKey); continue; }
+        if (!sharedPickupToken && result?.pickup?.token) sharedPickupToken = result.pickup.token;
+        checkedInNames.push(result?.pickup?.childName || result?.checkIn?.childName || "Child");
+      }
+      if (checkedInNames.length > 1) setPickupCodeModal((current) => current ? { ...current, childName: checkedInNames.join(", ") } : current);
+      setSelectedKioskChildIds(remaining);
+      if (remaining.length) setError(`${remaining.length} check-in${remaining.length === 1 ? " is" : "s are"} not confirmed. These children remain selected. Check the roster before retrying.`);
+      setFeedback(`${selected.length - remaining.length} of ${selected.length} children confirmed checked in.`);
+    } finally {
+      childrenCheckInInFlight.current = false; setChildrenSubmitting(false);
     }
-    if (checkedInNames.length > 1) {
-      setPickupCodeModal((current) => current ? { ...current, childName: checkedInNames.join(", ") } : current);
-    }
-    setSelectedKioskChildIds([]);
   };
 
   const onReprintPickupLabel = async () => {
@@ -20766,40 +20769,61 @@ function AdminCheckInsScreen({ navigation, route }) {
     setPrinterStatusMessage(result?.ok ? "Pickup label sent." : result?.error || "Printer not reachable.");
   };
 
-  const onChildPickup = async (checkInId, childLabel) => {
+  const onChildPickup = async (checkInId, childLabel, { grouped = false } = {}) => {
     try {
-      setError("");
-      setFeedback("");
+      if (!grouped) { setError(""); setFeedback(""); setChildrenSubmitting(true); }
       if (!canChildrenCheckIn) throw new Error("Your role cannot process children pickup.");
       const id = String(checkInId || "").trim();
       if (!id) throw new Error("Child check-in record is missing.");
-      setChildrenSubmitting(true);
       await pickupAdminChurchLifeChildCheckIn(id, {
         checkoutMethod: ["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER",
       });
-      setFeedback(kioskMode ? "Child checked out successfully." : `${childLabel || "Child"} checked out successfully.`);
-      await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter);
+      if (!grouped) {
+        setFeedback(`${childLabel || "Child"} checked out successfully.`);
+        await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {});
+      }
+      return { ok: true, checkInId: id };
     } catch (e) {
-      setError(e?.message || "Could not complete child pickup");
+      const error = e?.message || "Could not complete child pickup";
+      if (!grouped) setError(error);
+      return { ok: false, checkInId, error };
     } finally {
-      setChildrenSubmitting(false);
+      if (!grouped) setChildrenSubmitting(false);
     }
   };
 
+  const pickupReleaseInFlight = useRef(false);
   const onReleaseVerifiedPickup = async () => {
+    if (pickupReleaseInFlight.current) return;
     const matches = (Array.isArray(pickupResult?.siblings) && pickupResult.siblings.length
-      ? pickupResult.siblings
-      : [pickupResult]
+      ? pickupResult.siblings : [pickupResult]
     ).filter((row) => String(row?.checkinId || "").trim());
-    if (!matches.length) {
-      setError("Verify the pickup code first.");
-      return;
+    if (!matches.length) { setError("Verify the pickup code first."); return; }
+    pickupReleaseInFlight.current = true;
+    setChildrenSubmitting(true);
+    setError("");
+    setFeedback("");
+    const remaining = [];
+    const released = [];
+    try {
+      for (const match of matches) {
+        const result = await onChildPickup(match.checkinId, match.childName || "Child", { grouped: true });
+        if (result.ok) released.push(match.childName || "Child");
+        else remaining.push({ ...match, pickupError: result.error });
+      }
+      if (remaining.length) {
+        setPickupResult({ ...pickupResult, ...remaining[0], siblings: remaining });
+        setError(`${remaining.length} pickup${remaining.length === 1 ? "" : "s"} not confirmed: ${remaining.map(row => `${row.childName || "Child"}: ${row.pickupError}`).join("; ")}. Keep these children at the desk and verify their status before retrying.`);
+      } else {
+        setPickupResult(null);
+        setPickupManualCode("");
+      }
+      if (released.length) setFeedback(`Pickup recorded for ${released.join(", ")}.${remaining.length ? " Other children still need attention." : " All selected pickups are confirmed."}`);
+      await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {});
+    } finally {
+      pickupReleaseInFlight.current = false;
+      setChildrenSubmitting(false);
     }
-    for (const match of matches) {
-      await onChildPickup(match.checkinId, match.childName || "Child");
-    }
-    setPickupResult(null);
-    setPickupManualCode("");
   };
 
   const selectedService = services.find((service) => String(service?.id || "") === String(selectedServiceId || "")) || null;
@@ -22279,7 +22303,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   title={kioskVisitorOnly ? "Visitor desk" : "Live attendance"}
                   subtitle={
                     checkInSubject === "visitor"
-                      ? "Name and date of birth required."
+                      ? "Start with a name. Add contact details with permission."
                       : "Search by member ID, phone, or email."
                   }
                 />
@@ -22310,7 +22334,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     placeholder="Full name"
                   />
                   <TextField
-                    label="Date of birth (required)"
+                    label="Date of birth (optional)"
                     value={visitorDateOfBirth}
                     onChangeText={setVisitorDateOfBirth}
                     placeholder="DD-MM-YYYY"

@@ -685,6 +685,10 @@ export function confirmPasswordReset({ identifier, code, token, newPassword, new
   return request("/auth/password-reset/confirm", { method: "POST", body, auth: false });
 }
 
+export function revokeAllSessions() {
+  return request("/auth/sessions/revoke", {method:"POST",body:{}});
+}
+
 export async function logout() {
   await setSessionToken(null);
 }
@@ -1066,6 +1070,12 @@ export function listChurchLifeVolunteerSchedules({
   return request(`/church-life/volunteer-schedules${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
+export function respondChurchLifeVolunteerSchedule(scheduleId, status) {
+  return request(`/church-life/volunteer-schedules/${encodeURIComponent(scheduleId)}/respond`, {
+    method: "PATCH", body: { status },
+  });
+}
+
 export function registerChurchLifeEvent(eventId, { ticketPaymentIntentId } = {}) {
   const id = String(eventId || "").trim();
   if (!id) return Promise.reject(new Error("eventId is required"));
@@ -1104,8 +1114,9 @@ export function cancelChurchLifeEventRegistration(eventId) {
   return request(`/church-life/events/${encodeURIComponent(id)}/cancel`, { method: "POST" });
 }
 
-export function createChurchLifePrayerRequest({ category, visibility, subject, message } = {}) {
+export function createChurchLifePrayerRequest({ category, visibility, subject, message, clientRequestId } = {}) {
   const body = { message };
+  if (clientRequestId) body.clientRequestId = clientRequestId;
   if (category) body.category = category;
   if (visibility) body.visibility = visibility;
   if (subject) body.subject = subject;

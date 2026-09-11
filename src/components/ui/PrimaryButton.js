@@ -18,6 +18,9 @@ export const PrimaryButton = ({ label, onPress, variant = "solid", disabled, loa
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       disabled={disabled || loading}
       onPress={onPress}
       style={({ pressed }) => [
