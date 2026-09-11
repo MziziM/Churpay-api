@@ -63,6 +63,9 @@ Give from the login screen opens **GiveScreen in guest mode**: header “Giving 
 - **Session expired**: full screen, logo + church logo, usher illustration, “Signed out to keep you safe.”, copy states the inactivity period. Primary button is the last login method; Use another way opens the login form; Give without signing in opens guest mode. Triggered on 401 with `session_revoked` or `expired`.
 - **Offline**: charcoal banner at the top of every tab: “You're offline · Showing {last sync}. Gifts are saved and sent when you're back.” Give stays usable: Confirm becomes “Save gift for when I'm online” and the queued gift shows in history as *Queued · sends when online* (dashed border) until the existing offline queue flushes; then it becomes Pending/Completed. Recurring set-up and Church Life writes are disabled offline with the same one-line reason pattern.
 
+## 4d. Language (new)
+Strings live in `src/i18n/{en,zu,st}.json` (73 keys, `screen.element`). Member setting `language` from Profile › Language (English, isiZulu, Sesotho; radio list), stored on device and profile; default follows the phone locale when `zu` or `st`. Use a tiny `t(key)` hook with English fallback; never translate amounts, dates or fund names (funds are church data). Tab labels in zu/st render at 10pt minimum because the words are longer. The zu/st drafts were written by design and **must be reviewed by a native speaker before release**; the review is a to-do in the README.
+
 ## 5. Illustrations
 `src/illustrations/` is generated (19 components, react-native-svg, see its README). Wrap the app in `IllustrationProvider palette={church.illustrationPalette} dark={scheme==='dark'}`; components take `width`. Colours resolve from `brand/illustration-palettes.json` at render; the shop-sign cameo is fixed teal. Do not hand-edit; the design toolchain regenerates when the commissioned set lands.
 
