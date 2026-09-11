@@ -314,6 +314,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260911sunset1" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -2742,6 +2743,17 @@
     function renderAttention(){
       var node=$('homeAttentionList'); if(!node) return;
       refreshChartTokens();
+      if(typeof hasLoadFailures === 'function' && hasLoadFailures()){
+        clear(node);
+        var failItem=make('div','a is-error-row');
+        var failPip=make('span','pip'); failPip.style.background='var(--bad)';
+        var failText=make('div');
+        failText.appendChild(make('b','',"Couldn't load what needs attention"));
+        failText.appendChild(make('span','', loadFailureText() + '. Nothing here is a verdict on your data.'));
+        appendRetryAction(failText);
+        failItem.appendChild(failPip); failItem.appendChild(failText); node.appendChild(failItem);
+        return;
+      }
       var overview=(live.growth && live.growth.overview) || {};
       var pendingCash=overview.pendingCash || {};
       var pendingCount=firstNumber([pendingCash.count], 0);
@@ -12933,5 +12945,7 @@
   });
 })();
 </script>
+<script>window.BETA_SUNSET={portal:"admin"};</script>
+<script src="/admin/beta-sunset.js?v=20260911sunset1" defer></script>
 </body>
 </html>
