@@ -16762,232 +16762,60 @@ function ProfileScreen({ navigation, route }) {
     !notificationsSettingsLoading &&
     (pushRegistrationStatus !== "registered" || Number(pushActiveTokenCount || 0) === 0);
 
+  const [givenThisYear, setGivenThisYear] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (!token || requireCompletion || !(profile?.organizationId || profile?.churchId)) return undefined;
+    (async () => {
+      const res = await safe(listTransactions({ limit: 200 }));
+      if (cancelled || !res) return;
+      const receivedStatuses = ["PAID", "CONFIRMED", "COMPLETED", "SUCCESS", "SUCCESSFUL", "CLEARED", "SETTLED", "RECORDED", "VERIFIED"];
+      const thisYear = new Date().getFullYear();
+      const total = (res?.transactions || []).reduce((sum, t) => {
+        const when = new Date(t?.serviceDate || t?.createdAt || 0);
+        if (when.getFullYear() !== thisYear) return sum;
+        if (!receivedStatuses.includes(String(t?.status || "").toUpperCase())) return sum;
+        return sum + Number(t?.amount || 0);
+      }, 0);
+      setGivenThisYear(total);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, requireCompletion, profile?.organizationId, profile?.churchId]);
+
   const profileDisplayName = combineNameParts(firstName, lastName) || profile?.fullName || "Member";
-  const profileRoleLabel = isChurchAdmin ? "Admin" : isStaff ? "Volunteer" : "Member";
-  const profileSummaryRows = [
-    { label: "Phone", value: profile?.phone || phone || "Not set", active: false },
-    { label: "Church", value: profile?.churchName || "Not joined", active: !!(profile?.churchName || profile?.organizationId || profile?.churchId) },
-    { label: "Alerts", value: notificationsEnabled ? "On" : "Off", active: !!notificationsEnabled },
-    {
-      label: "Biometrics",
-      value: biometricSupported ? (biometricEnabled ? "Enabled" : "Off") : "Unavailable",
-      active: biometricSupported && biometricEnabled,
-    },
-  ];
-  const profileAccountTools = [
-    {
-      key: "details",
-      title: "Edit details",
-      onPress: () => setProfileWorkspace("details"),
-    },
-    {
-      key: "history",
-      title: "Giving history",
-      onPress: () => navigation.navigate("MemberTransactions"),
-    },
-    {
-      key: "recurring",
-      title: "Recurring",
-      onPress: () => navigation.navigate("RecurringGivings"),
-    },
-    {
-      key: "notifications",
-      title: "Notifications",
-      onPress: () => setProfileWorkspace("communications"),
-    },
-    {
-      key: "security",
-      title: "Security",
-      onPress: () => setProfileWorkspace("security"),
-    },
-    {
-      key: "language",
-      title: "Language",
-      onPress: () => setProfileWorkspace("language"),
-    },
-    {
-      key: "login-shortcuts",
-      title: "Login shortcuts",
-      onPress: () => setProfileWorkspace("shortcuts"),
-    },
-  ];
-  const profileWorkspaceTools = [
-    ...(isChurchAdmin
-      ? [{ key: "admin-workspace", title: "Admin workspace", onPress: () => navigation.navigate("AdminWorkspace") }]
-      : []),
-    ...(isChurchAdmin
-      ? [{ key: "admin-transactions", title: "Admin transactions", onPress: () => navigation.navigate("AdminTransactions") }]
-      : []),
-    ...(!isChurchAdmin && canOpenStaffDesk
-      ? [{ key: "checkins-desk", title: "Check-ins desk", onPress: () => navigation.navigate("AdminCheckIns") }]
-      : []),
-    ...(!isChurchAdmin
-      ? [
-          {
-            key: "church-access",
-            title: profile?.organizationId || profile?.churchId ? "Switch church" : "Join church",
-            onPress: () =>
-              navigation.navigate("JoinChurch", {
-                mode: profile?.organizationId || profile?.churchId ? "switch" : "join",
-              }),
-          },
-        ]
-      : []),
-  ];
+  const profileChurchName = profile?.churchName || profile?.organizationName || "";
+  const memberCardStats = [
+    givenThisYear !== null ? { label: "Given this year", value: money(givenThisYear) } : null,
+  ].filter(Boolean);
+  const openOverview = () => setProfileWorkspace("overview");
   const profileFooter = requireCompletion ? (
-    <View style={{ gap: spacing.sm }}>
-      <PrimaryButton
-        label={loading ? "Saving..." : "Complete profile"}
-        onPress={onSave}
-        disabled={loading}
-      />
-      <PrimaryButton label="Sign out all devices" variant="ghost" onPress={onSignOutAllDevices} disabled={loading} />
-      <PrimaryButton label="Log out" variant="ghost" onPress={onLogout} />
+    <View style={{ gap: 8 }}>
+      <WideButton label={loading ? "Saving…" : "Complete profile"} onPress={onSave} disabled={loading} loading={loading} />
+      <AltRow actions={[{ label: "Log out", onPress: onLogout }, { label: "Sign out all devices", onPress: onSignOutAllDevices, muted: true }]} />
     </View>
   ) : profileWorkspace === "details" ? (
-    <View style={{ gap: spacing.sm }}>
-      <PrimaryButton
-        label={loading ? "Saving..." : "Save changes"}
-        onPress={onSave}
-        disabled={loading}
-      />
-      <PrimaryButton label="Back to profile" variant="secondary" onPress={() => setProfileWorkspace("overview")} />
-    </View>
-  ) : profileWorkspace === "communications" || profileWorkspace === "security" || profileWorkspace === "language" || profileWorkspace === "shortcuts" ? (
-    <View style={{ gap: spacing.sm }}>
-      <PrimaryButton label="Back to profile" variant="secondary" onPress={() => setProfileWorkspace("overview")} />
-    </View>
+    <WideButton label="Save changes" onPress={onSave} disabled={loading} loading={loading} />
   ) : null;
-  const ProfileSurface = isChurchAdmin ? Card : View;
-  const profileInk = palette.text;
-  const profileMuted = palette.muted;
-  const profileBorder = palette.border;
-  const profileCard = palette.card;
-  const profileBackground = palette.background;
-  const profileFontStrong = Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body;
-  const profileFontMedium = Brand.fonts.bodyMedium || Brand.fonts.body;
-  const profileSectionLabelStyle = {
-    color: profileMuted,
-    fontFamily: profileFontStrong,
-    fontSize: 10,
-    letterSpacing: 1.7,
-    textTransform: "uppercase",
-  };
-  const profileWorkspaceTitle = {
-    color: profileInk,
-    fontFamily: profileFontStrong,
-    fontSize: 18,
-    lineHeight: 22,
-    letterSpacing: -0.35,
-  };
-  const ProfileWorkspaceHeader = ({ title, meta }) => (
-    <View style={{ gap: spacing.sm, paddingTop: spacing.xs, paddingBottom: spacing.md }}>
-      {!requireCompletion ? (
-        <Pressable
-          onPress={() => setProfileWorkspace("overview")}
-          style={({ pressed }) => ({
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: profileCard,
-            opacity: pressed ? 0.72 : 1,
-          })}
-        >
-          <Ionicons name="chevron-back" size={18} color={profileMuted} />
-        </Pressable>
-      ) : null}
-      <Text style={profileWorkspaceTitle}>{title}</Text>
-      {meta ? (
-        <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>
-          {meta}
-        </Text>
-      ) : null}
-    </View>
+  const workspaceTitle = ({ title }) => (
+    <Ttl title={title} left={!requireCompletion ? <Circ icon="chevron-back" label="Back to profile" onPress={openOverview} /> : null} />
   );
-  const ProfileNotice = () =>
-    profileNotice ? (
-      <View
-        style={{
-          borderRadius: radius.lg,
-          backgroundColor: profileCard,
-          borderWidth: 1,
-          borderColor: profileBorder,
-          paddingVertical: spacing.md,
-          paddingHorizontal: spacing.lg,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.sm,
-        }}
-      >
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: palette.primary }} />
-        <Text style={{ flex: 1, color: profileInk, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>
-          {profileNotice}
-        </Text>
-      </View>
-    ) : null;
 
   if (deleteAccountConfirmOpen) {
     return (
-      <Screen
-        horizontalPadding={28}
-        verticalPadding={18}
-        sectionGap={spacing.lg}
-        backgroundColor={profileBackground}
-      >
-        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Pressable
-            onPress={() => setDeleteAccountConfirmOpen(false)}
-            style={({ pressed }) => ({
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: profileCard,
-              opacity: pressed ? 0.72 : 1,
-            })}
-          >
-            <Ionicons name="chevron-back" size={18} color={profileMuted} />
-          </Pressable>
-          <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 16, lineHeight: 20 }}>
-            Account
-          </Text>
-          <View style={{ width: 36 }} />
-        </View>
-        <View style={{ flex: 1, justifyContent: "center", gap: spacing.lg }}>
-          <View style={{ alignItems: "center", gap: spacing.md }}>
-            <View
-              style={{
-                width: 76,
-                height: 76,
-                borderRadius: 38,
-                backgroundColor: profileCard,
-                alignItems: "center",
-                justifyContent: "center",
-                borderWidth: 1,
-                borderColor: profileBorder,
-              }}
-            >
-              <Ionicons name="trash-outline" size={28} color={palette.danger || "#EF4444"} />
-            </View>
-            <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 24, lineHeight: 28, textAlign: "center" }}>
-              Delete account
-            </Text>
-            <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 14, lineHeight: 20, textAlign: "center" }}>
-              This will delete your ChurPay login, profile details, saved payment methods, devices, and notifications. Financial records needed for receipts, audit, reconciliation, and legal obligations may be retained.
+      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background}>
+        <Ttl title="Delete account" left={<Circ icon="chevron-back" label="Back" onPress={() => setDeleteAccountConfirmOpen(false)} />} />
+        <View style={{ flex: 1, justifyContent: "center", gap: 12 }}>
+          <View style={{ backgroundColor: palette.card, borderRadius: 18, padding: 16, gap: 6 }}>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14.5 }}>Delete my account</Text>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12, lineHeight: 17 }}>
+              This deletes your ChurPay login, profile details, saved payment methods, devices and notifications. Records needed for receipts, audit and legal obligations may be kept.
             </Text>
           </View>
           <ErrorBanner message={error} />
-          <View style={{ gap: spacing.sm }}>
-            <PrimaryButton
-              label={deleteAccountLoading ? "Deleting account..." : "Delete my account"}
-              onPress={onConfirmDeleteAccount}
-              disabled={deleteAccountLoading}
-            />
-            <PrimaryButton label="Cancel" variant="secondary" onPress={() => setDeleteAccountConfirmOpen(false)} disabled={deleteAccountLoading} />
-          </View>
+          <WideButton tone="action" label="Delete my account" onPress={onConfirmDeleteAccount} disabled={deleteAccountLoading} loading={deleteAccountLoading} />
+          <WideButton tone="ghost" label="Cancel" onPress={() => setDeleteAccountConfirmOpen(false)} disabled={deleteAccountLoading} />
         </View>
       </Screen>
     );
@@ -16995,433 +16823,250 @@ function ProfileScreen({ navigation, route }) {
 
   return (
     <Screen
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={10}
       footer={profileFooter}
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} /> : null}
-      backgroundColor={!isChurchAdmin ? profileBackground : undefined}
+      backgroundColor={palette.background}
     >
-      {isChurchAdmin ? (
-        <TopHeroHeader
-          tone="admin"
-          badge={requireCompletion ? "Complete profile" : "Profile"}
-          title={requireCompletion ? "Complete your profile" : "Profile"}
-          churchName={profile?.churchName}
-          actions={[]}
-        />
-      ) : (
-        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <View style={{ width: 36 }} />
-          <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 18, lineHeight: 22 }}>
-            {requireCompletion ? "Complete profile" : "Profile"}
-          </Text>
-          <View style={{ width: 36 }} />
-        </View>
-      )}
+      {profileWorkspace === "overview" && !requireCompletion ? (
+        <Ttl title="Profile" right={<Circ icon="create-outline" label="Edit personal details" onPress={() => setProfileWorkspace("details")} />} />
+      ) : profileWorkspace === "details" ? (
+        workspaceTitle({ title: requireCompletion ? "Complete profile" : "Personal details" })
+      ) : profileWorkspace === "communications" ? (
+        workspaceTitle({ title: "Notifications" })
+      ) : profileWorkspace === "security" ? (
+        workspaceTitle({ title: "Security" })
+      ) : profileWorkspace === "language" ? (
+        workspaceTitle({ title: "Language" })
+      ) : profileWorkspace === "shortcuts" ? (
+        workspaceTitle({ title: "Login shortcuts" })
+      ) : null}
       {isChurchAdmin ? <AdminTabBar navigation={navigation} activeTab="profile" /> : null}
       <ErrorBanner message={error} />
-      <ProfileNotice />
+      {profileNotice ? <SunsetBanner icon="checkmark-circle-outline" title={profileNotice} /> : null}
+
       {!requireCompletion && profileWorkspace === "overview" ? (
         <>
-          <ProfileSurface style={{ gap: spacing.md, alignItems: "center", paddingVertical: spacing.lg }}>
-            <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl || profile?.profilePhotoDataUrl} fullName={profileDisplayName} size={88} />
-            <View style={{ gap: 4, alignItems: "center" }}>
-              <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 22, lineHeight: 26, letterSpacing: -0.35 }}>
-                {profileDisplayName}
-              </Text>
-              <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: typography.body, textAlign: "center" }}>
-                {profile?.churchName || profile?.organizationName || "No church linked"}
-              </Text>
-            </View>
-            <Text
-              style={{
-                color: profileMuted,
-                fontFamily: profileFontStrong,
-                fontSize: 11,
-                letterSpacing: 1.4,
-                textTransform: "uppercase",
-              }}
-            >
-              {profileRoleLabel}
-            </Text>
-          </ProfileSurface>
+          <MemberCard
+            name={profileDisplayName}
+            church={profileChurchName}
+            avatar={<ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl || profile?.profilePhotoDataUrl} fullName={profileDisplayName} size={56} />}
+            stats={memberCardStats}
+          />
 
-          <ProfileSurface style={{ gap: 0, paddingTop: spacing.md }}>
-            {profileSummaryRows.map((item, index) => (
-              <View key={item.label}>
-                <ProfileSummaryRow
-                  label={item.label}
-                  value={item.value}
-                  active={item.active}
-                  last={index === profileSummaryRows.length - 1}
-                  face={!isChurchAdmin}
-                />
-              </View>
-            ))}
-          </ProfileSurface>
-
-          <ProfileSurface style={{ gap: spacing.sm, paddingTop: spacing.lg }}>
-            <Text style={profileSectionLabelStyle}>Account</Text>
-            <View style={{ gap: spacing.sm }}>
-              {profileAccountTools.map((tool) => (
-                <ProfileToolButton key={tool.key} title={tool.title} meta={tool.meta} onPress={tool.onPress} face={!isChurchAdmin} />
-              ))}
-            </View>
-          </ProfileSurface>
-
-          {profileWorkspaceTools.length ? (
-            <ProfileSurface style={{ gap: spacing.sm, paddingTop: spacing.lg }}>
-              <Text style={profileSectionLabelStyle}>Church</Text>
-              <View style={{ gap: spacing.sm }}>
-                {profileWorkspaceTools.map((tool) => (
-                  <ProfileToolButton key={tool.key} title={tool.title} meta={tool.meta} onPress={tool.onPress} face={!isChurchAdmin} />
-                ))}
-              </View>
-            </ProfileSurface>
-          ) : null}
-
-          <View style={{ gap: spacing.sm }}>
-            <PrimaryButton label="Sign out all devices" variant="ghost" onPress={onSignOutAllDevices} disabled={loading} />
-      <PrimaryButton label="Log out" variant="ghost" onPress={onLogout} />
+          <Mon>Account</Mon>
+          <View style={{ gap: 8 }}>
+            <TxRow icon="ob-people" title="Personal details" onPress={() => setProfileWorkspace("details")} />
+            <TxRow icon="ob-cal" title="Notifications" onPress={() => setProfileWorkspace("communications")} />
+            <TxRow icon="ob-qr" title="Security" onPress={() => setProfileWorkspace("security")} />
           </View>
+          <View style={{ gap: 8 }}>
+            <TxRow icon="ob-more" title="Language" onPress={() => setProfileWorkspace("language")} />
+            <TxRow icon="ob-globe" title="Login shortcuts" onPress={() => setProfileWorkspace("shortcuts")} />
+          </View>
+
+          <Mon>Church</Mon>
+          <View style={{ gap: 8 }}>
+            <TxRow icon="ob-coins" title="Recurring plans" onPress={() => navigation.navigate("RecurringGivings")} />
+            {isChurchAdmin ? <TxRow icon="ob-church" title="Church settings" onPress={() => navigation.navigate("AdminChurch")} /> : null}
+            {canOpenStaffDesk ? <TxRow icon="ob-more" title="Check-ins desk" onPress={() => navigation.navigate("AdminCheckIns")} /> : null}
+          </View>
+
+          <AltRow
+            style={{ marginTop: 6 }}
+            actions={[
+              { label: "Log out", onPress: onLogout },
+              { label: "Sign out all devices", onPress: onSignOutAllDevices, muted: true },
+            ]}
+          />
         </>
       ) : null}
+
       {profileWorkspace === "details" ? (
         <>
-      {!requireCompletion ? (
-        <ProfileWorkspaceHeader title="Personal details" meta="Update the information your church keeps on your profile." />
-      ) : null}
-      {requireCompletion ? (
-        <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.sm }}>
-          {completionMissingLabels.length ? (
-            <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>{completionMissingLabels.join(", ")}</Text>
-          ) : (
-            <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>Ready to save</Text>
-          )}
-        </ProfileEditPanel>
-      ) : null}
-      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
-        <Text style={profileSectionLabelStyle}>Photo optional</Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-          <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl} fullName={`${firstName} ${lastName}`.trim() || profile?.fullName} size={84} />
-          <View style={{ flex: 1, gap: spacing.sm }}>
-            <PrimaryButton
-              label={profilePhotoLoading ? "Opening photos..." : profilePhotoDataUrl ? "Change photo" : "Add photo"}
-              onPress={onPickProfilePhoto}
-              disabled={profilePhotoLoading || loading}
-              variant="secondary"
-            />
-            {profilePhotoDataUrl ? (
-              <Pressable
-                onPress={onRemoveProfilePhoto}
+          {requireCompletion ? (
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12 }}>
+              {completionMissingLabels.length ? `Still needed: ${completionMissingLabels.join(", ")}` : "Ready to save"}
+            </Text>
+          ) : null}
+          <Mon>Photo</Mon>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: palette.card, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 12 }}>
+            <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl} fullName={`${firstName} ${lastName}`.trim() || profile?.fullName} size={56} />
+            <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <SmallButton
+                tone="action"
+                label={profilePhotoLoading ? "Opening photos…" : profilePhotoDataUrl ? "Change photo" : "Add photo"}
+                onPress={onPickProfilePhoto}
                 disabled={profilePhotoLoading || loading}
-                style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1, alignSelf: "flex-start" })}
-              >
-                <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: typography.small }}>
-                  Remove photo
-                </Text>
-              </Pressable>
-            ) : null}
+              />
+              {profilePhotoDataUrl ? <SmallButton tone="ghost" label="Remove photo" onPress={onRemoveProfilePhoto} disabled={profilePhotoLoading || loading} /> : null}
+            </View>
           </View>
-        </View>
-      </ProfileEditPanel>
-      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
-        <Text style={profileSectionLabelStyle}>Basics</Text>
-        <TextField label="Name" value={firstName} onChangeText={setFirstName} />
-        <TextField label="Surname" value={lastName} onChangeText={setLastName} />
-        <TextField
-          label="Date of birth"
-          value={dateOfBirth}
-          onChangeText={setDateOfBirth}
-          placeholder="YYYY-MM-DD (or DD-MM-YYYY)"
-        />
-        <TextField label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-        <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
-      </ProfileEditPanel>
-      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
-        <Text style={profileSectionLabelStyle}>Address</Text>
-        <TextField
-          label="Address line 1"
-          value={addressLine1}
-          onChangeText={setAddressLine1}
-          placeholder="Street and number"
-        />
-        <TextField label="Address line 2" value={addressLine2} onChangeText={setAddressLine2} placeholder="Apartment, unit, building" />
-        <TextField
-          label="Suburb"
-          value={suburb}
-          onChangeText={setSuburb}
-          placeholder="e.g. Morningside"
-        />
-        <TextField label="City" value={city} onChangeText={setCity} placeholder="e.g. Johannesburg" />
-        <TextField
-          label="Province"
-          value={province}
-          onChangeText={setProvince}
-          placeholder="e.g. Gauteng"
-        />
-        <TextField
-          label="Postal code"
-          value={postalCode}
-          onChangeText={setPostalCode}
-          keyboardType="numbers-and-punctuation"
-          placeholder="e.g. 2000"
-        />
-        <TextField
-          label="Country"
-          value={country}
-          onChangeText={setCountry}
-          placeholder="e.g. South Africa"
-        />
-      </ProfileEditPanel>
-      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
-        <Text style={profileSectionLabelStyle}>Contact and care</Text>
-        <TextField label="WhatsApp number" value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="phone-pad" />
-        <TextField label="Alternate phone" value={alternatePhone} onChangeText={setAlternatePhone} keyboardType="phone-pad" />
-        <TextField
-          label="Occupation"
-          value={occupation}
-          onChangeText={setOccupation}
-          placeholder="e.g. Teacher"
-        />
-        <TextField
-          label="Emergency contact name"
-          value={emergencyContactName}
-          onChangeText={setEmergencyContactName}
-          placeholder="e.g. Nomusa Dlamini"
-        />
-        <TextField
-          label="Emergency contact phone"
-          value={emergencyContactPhone}
-          onChangeText={setEmergencyContactPhone}
-          placeholder="e.g. 0712345678"
-          keyboardType="phone-pad"
-        />
-        <TextField
-          label="Emergency contact relationship"
-          value={emergencyContactRelation}
-          onChangeText={setEmergencyContactRelation}
-          placeholder="e.g. Sister"
-        />
-      </ProfileEditPanel>
-      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
-        <Text style={profileSectionLabelStyle}>Church life</Text>
-        <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: profileMuted, fontFamily: profileFontStrong, fontSize: typography.small }}>Have you been baptized?</Text>
-          <ChoicePillRow
-            options={BAPTISM_STATUS_OPTIONS}
-            value={baptismStatus}
-            onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
-          />
-        </View>
-      </ProfileEditPanel>
+          <Mon>Basics</Mon>
+          <View style={{ gap: 8 }}>
+            <TextField label="Name" value={firstName} onChangeText={setFirstName} />
+            <TextField label="Surname" value={lastName} onChangeText={setLastName} />
+            <TextField label="Date of birth" value={dateOfBirth} onChangeText={setDateOfBirth} placeholder="YYYY-MM-DD (or DD-MM-YYYY)" />
+            <TextField label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+            <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
+          </View>
+          <Mon>Address</Mon>
+          <View style={{ gap: 8 }}>
+            <TextField label="Address line 1" value={addressLine1} onChangeText={setAddressLine1} placeholder="Street and number" />
+            <TextField label="Address line 2" value={addressLine2} onChangeText={setAddressLine2} placeholder="Apartment, unit, building" />
+            <TextField label="Suburb" value={suburb} onChangeText={setSuburb} placeholder="e.g. Morningside" />
+            <TextField label="City" value={city} onChangeText={setCity} placeholder="e.g. Johannesburg" />
+            <TextField label="Province" value={province} onChangeText={setProvince} placeholder="e.g. Gauteng" />
+            <TextField label="Postal code" value={postalCode} onChangeText={setPostalCode} keyboardType="numbers-and-punctuation" placeholder="e.g. 2000" />
+            <TextField label="Country" value={country} onChangeText={setCountry} placeholder="e.g. South Africa" />
+          </View>
+          <Mon>Contact and care</Mon>
+          <View style={{ gap: 8 }}>
+            <TextField label="WhatsApp number" value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="phone-pad" />
+            <TextField label="Alternate phone" value={alternatePhone} onChangeText={setAlternatePhone} keyboardType="phone-pad" />
+            <TextField label="Occupation" value={occupation} onChangeText={setOccupation} placeholder="e.g. Teacher" />
+            <TextField label="Emergency contact name" value={emergencyContactName} onChangeText={setEmergencyContactName} placeholder="e.g. Nomusa Dlamini" />
+            <TextField label="Emergency contact phone" value={emergencyContactPhone} onChangeText={setEmergencyContactPhone} placeholder="e.g. 0712345678" keyboardType="phone-pad" />
+            <TextField label="Emergency contact relationship" value={emergencyContactRelation} onChangeText={setEmergencyContactRelation} placeholder="e.g. Sister" />
+          </View>
+          <Mon>Church life</Mon>
+          <View style={{ gap: 6 }}>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12 }}>Have you been baptized?</Text>
+            <ChipRow
+              options={BAPTISM_STATUS_OPTIONS.map((option) => ({ key: option.value, label: option.label || option.value }))}
+              value={baptismStatus}
+              onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
+            />
+          </View>
+          {requireCompletion ? (
+            <>
+              <Mon>Terms and privacy</Mon>
+              <View style={{ gap: 8 }}>
+                <OptToggle title="I agree to the Terms and Conditions" value={completionAcceptTerms} onValueChange={(value) => setCompletionAcceptTerms(!!value)} />
+                <OptToggle title="I agree to cookie consent and the Privacy Policy" value={completionAcceptCookies} onValueChange={(value) => setCompletionAcceptCookies(!!value)} />
+                <AltRow
+                  actions={[
+                    { label: "Terms and Conditions", onPress: () => Linking.openURL("https://churpay.com/legal/terms"), muted: true },
+                    { label: "Privacy Policy", onPress: () => Linking.openURL("https://churpay.com/legal/privacy"), muted: true },
+                  ]}
+                />
+              </View>
+            </>
+          ) : null}
         </>
       ) : null}
+
       {profileWorkspace === "communications" ? (
         <>
-      {!requireCompletion ? (
-        <ProfileWorkspaceHeader title="Notifications" meta="Manage alerts, push status, and WhatsApp consent." />
-      ) : null}
-      {requireCompletion ? (
-        <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.sm }}>
-          <Text style={profileSectionLabelStyle}>Terms and privacy</Text>
-          <Pressable
-            onPress={() => Linking.openURL("https://churpay.com/legal/terms")}
-            style={({ pressed }) => ({
-              paddingVertical: spacing.sm,
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <Text style={{ color: palette.primary, fontFamily: profileFontStrong }}>View Terms and Conditions</Text>
-          </Pressable>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-            <Text style={{ color: profileInk, fontFamily: profileFontMedium, flex: 1 }}>
-              I agree to the Terms and Conditions
-            </Text>
-            <Switch value={completionAcceptTerms} onValueChange={(value) => setCompletionAcceptTerms(!!value)} />
-          </View>
-          <Pressable
-            onPress={() => Linking.openURL("https://churpay.com/legal/privacy")}
-            style={({ pressed }) => ({
-              paddingVertical: spacing.sm,
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <Text style={{ color: palette.primary, fontFamily: profileFontStrong }}>View Privacy Policy</Text>
-          </Pressable>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-            <Text style={{ color: profileInk, fontFamily: profileFontMedium, flex: 1 }}>
-              I agree to cookie consent and the Privacy Policy
-            </Text>
-            <Switch value={completionAcceptCookies} onValueChange={(value) => setCompletionAcceptCookies(!!value)} />
-          </View>
-        </ProfileEditPanel>
-      ) : null}
-      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
-        <Text style={profileSectionLabelStyle}>Alerts</Text>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 14 }}>Push notifications</Text>
-            <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{pushStatusSummary}</Text>
-          </View>
-          <Switch
-            value={!!notificationsEnabled}
-            disabled={notificationsSaving}
-            onValueChange={onToggleNotifications}
-            trackColor={{ false: profileBorder, true: palette.primary }}
-            thumbColor={notificationsEnabled ? profileCard : profileMuted}
-          />
-        </View>
-        {pushLastSeenLabel ? (
-          <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 17 }}>
-            Last token heartbeat: {pushLastSeenLabel}
-          </Text>
-        ) : null}
-        {pushRegistrationMessage && pushRegistrationStatus === "error" ? (
-          <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 17 }}>{pushRegistrationMessage}</Text>
-        ) : null}
-        {needsPushRetry ? (
-          <PrimaryButton
-            label={pushStatusRefreshing || pushDiagnosticsLoading ? "Retrying push setup..." : "Retry push setup"}
-            onPress={onRetryPushSetup}
-            disabled={pushStatusRefreshing || pushDiagnosticsLoading || notificationsSaving}
-            variant="secondary"
-          />
-        ) : null}
-        <PrimaryButton
-          label={pushStatusRefreshing || pushDiagnosticsLoading ? "Refreshing push status..." : "Refresh push status"}
-          onPress={onRefreshPushStatus}
-          disabled={pushStatusRefreshing || pushDiagnosticsLoading || notificationsSaving}
-          variant="ghost"
-        />
-        {pushRegistrationStatus === "blocked" ? (
-          <PrimaryButton
-            label="Open device settings"
-            onPress={() => {
-              void openNotificationSystemSettings();
-            }}
-            variant="ghost"
-          />
-        ) : null}
-      </ProfileEditPanel>
-      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
-        <Text style={profileSectionLabelStyle}>WhatsApp</Text>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 14 }}>WhatsApp updates</Text>
-          </View>
-          <Switch
-            value={!!whatsAppConsent.whatsappOptIn}
-            disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
-            onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, whatsappOptIn: !!nextValue }))}
-            trackColor={{ false: profileBorder, true: palette.primary }}
-            thumbColor={whatsAppConsent.whatsappOptIn ? profileCard : profileMuted}
-          />
-        </View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 14 }}>Contact consent</Text>
-          </View>
-          <Switch
-            value={!!whatsAppConsent.consentContact}
-            disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
-            onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentContact: !!nextValue }))}
-            trackColor={{ false: profileBorder, true: palette.primary }}
-            thumbColor={whatsAppConsent.consentContact ? profileCard : profileMuted}
-          />
-        </View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 14 }}>Data consent</Text>
-          </View>
-          <Switch
-            value={!!whatsAppConsent.consentData}
-            disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
-            onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentData: !!nextValue }))}
-            trackColor={{ false: profileBorder, true: palette.primary }}
-            thumbColor={whatsAppConsent.consentData ? profileCard : profileMuted}
-          />
-        </View>
-        <PrimaryButton
-          label={whatsAppConsentSaving ? "Saving consent..." : "Save WhatsApp consent"}
-          onPress={onSaveWhatsAppConsent}
-          disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
-          variant="secondary"
-        />
-      </ProfileEditPanel>
-        </>
-      ) : null}
-      {profileWorkspace === "language" ? (
-        <>
-          <ProfileWorkspaceHeader title="Language" meta="Amounts and dates stay in South African format." />
-          <LanguageWorkspace />
-        </>
-      ) : null}
-      {profileWorkspace === "shortcuts" ? (
-        <>
-          <ProfileWorkspaceHeader title="Login shortcuts" meta="The tiles you see before you sign in." />
-          <ShortcutsWorkspace onToast={(m) => Alert.alert(m)} />
-        </>
-      ) : null}
-      {profileWorkspace === "security" ? (
-        <>
-      {!requireCompletion ? (
-        <ProfileWorkspaceHeader title="Security" meta="Password, biometrics, and account access." />
-      ) : null}
-      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
-        <Text style={profileSectionLabelStyle}>Unlock</Text>
-        {biometricSupported ? (
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <View style={{ flex: 1, paddingRight: spacing.md }}>
-              <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 14 }}>Biometric unlock</Text>
-              <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 17, marginTop: 2 }}>
-                Use your device biometrics when opening ChurPay.
-              </Text>
+          <Mon>Alerts</Mon>
+          <View style={{ gap: 8 }}>
+            <OptToggle title="Push notifications" text={pushStatusSummary} value={!!notificationsEnabled} disabled={notificationsSaving} onValueChange={onToggleNotifications} />
+            {pushLastSeenLabel ? <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>Last seen {pushLastSeenLabel}</Text> : null}
+            {pushRegistrationMessage && pushRegistrationStatus === "error" ? (
+              <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>{pushRegistrationMessage}</Text>
+            ) : null}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {needsPushRetry ? (
+                <SmallButton
+                  label={pushStatusRefreshing || pushDiagnosticsLoading ? "Retrying…" : "Retry push setup"}
+                  onPress={onRetryPushSetup}
+                  disabled={pushStatusRefreshing || pushDiagnosticsLoading || notificationsSaving}
+                />
+              ) : null}
+              <SmallButton
+                tone="ghost"
+                label={pushStatusRefreshing || pushDiagnosticsLoading ? "Refreshing…" : "Refresh push status"}
+                onPress={onRefreshPushStatus}
+                disabled={pushStatusRefreshing || pushDiagnosticsLoading || notificationsSaving}
+              />
+              {pushRegistrationStatus === "blocked" ? (
+                <SmallButton
+                  tone="ghost"
+                  label="Open device settings"
+                  onPress={() => {
+                    void openNotificationSystemSettings();
+                  }}
+                />
+              ) : null}
             </View>
-            <Switch
-              value={biometricEnabled}
-              disabled={biometricLoading}
-              onValueChange={onToggleBiometrics}
-              trackColor={{ false: profileBorder, true: palette.primary }}
-              thumbColor={biometricEnabled ? profileCard : profileMuted}
+          </View>
+          <Mon>WhatsApp</Mon>
+          <View style={{ gap: 8 }}>
+            <OptToggle
+              title="WhatsApp updates"
+              value={!!whatsAppConsent.whatsappOptIn}
+              disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
+              onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, whatsappOptIn: !!nextValue }))}
+            />
+            <OptToggle
+              title="Contact consent"
+              value={!!whatsAppConsent.consentContact}
+              disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
+              onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentContact: !!nextValue }))}
+            />
+            <OptToggle
+              title="Data consent"
+              value={!!whatsAppConsent.consentData}
+              disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
+              onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentData: !!nextValue }))}
+            />
+            <WideButton
+              label="Save WhatsApp consent"
+              onPress={onSaveWhatsAppConsent}
+              disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
+              loading={whatsAppConsentSaving}
             />
           </View>
-        ) : (
-          <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 13, lineHeight: 18 }}>
-            {biometricLoading
-              ? "Checking device biometrics..."
-              : biometricSupportReason || "Biometric unlock is not available on this device."}
-          </Text>
-        )}
-        {!requireCompletion ? (
-          <>
-            <PrimaryButton label="Change password" variant="ghost" onPress={onOpenPasswordReset} />
-            <PrimaryButton label="Delete my account" variant="ghost" onPress={onOpenDeleteAccount} />
-          </>
-        ) : null}
-      </ProfileEditPanel>
-      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
-        <Text style={profileSectionLabelStyle}>Church</Text>
-        <Text style={{ color: profileInk, fontFamily: profileFontStrong, fontSize: 15 }}>{profile?.churchName || "Not joined"}</Text>
-        {isChurchAdmin ? (
-          <PrimaryButton label="Church settings" variant="ghost" onPress={() => navigation.navigate("AdminChurch")} />
-        ) : canOpenStaffDesk ? (
-          <PrimaryButton label="Check-ins desk" variant="ghost" onPress={() => navigation.navigate("AdminCheckIns")} />
-        ) : (
-          <PrimaryButton
-            label={profile?.organizationId || profile?.churchId ? "Switch church" : "Join a church"}
-            variant="ghost"
-            onPress={() => navigation.navigate("JoinChurch", { mode: profile?.organizationId || profile?.churchId ? "switch" : "join" })}
+        </>
+      ) : null}
+
+      {profileWorkspace === "language" ? <LanguageWorkspace /> : null}
+      {profileWorkspace === "shortcuts" ? <ShortcutsWorkspace onToast={(m) => Alert.alert(m)} /> : null}
+
+      {profileWorkspace === "security" ? (
+        <>
+          <Mon>Unlock</Mon>
+          <View style={{ gap: 8 }}>
+            {biometricSupported ? (
+              <OptToggle title="Biometric unlock" text="Use your device biometrics when opening ChurPay." value={biometricEnabled} disabled={biometricLoading} onValueChange={onToggleBiometrics} />
+            ) : (
+              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12 }}>
+                {biometricLoading ? "Checking device biometrics…" : biometricSupportReason || "Biometric unlock is not available on this device."}
+              </Text>
+            )}
+            {!requireCompletion ? (
+              <>
+                <TxRow icon="ob-qr" title="Change password" onPress={onOpenPasswordReset} />
+                <TxRow icon="ob-more" title="Delete my account" onPress={onOpenDeleteAccount} />
+              </>
+            ) : null}
+          </View>
+          <Mon>Church</Mon>
+          <View style={{ gap: 8 }}>
+            <Opt items={[{ label: "Your church", value: profile?.churchName || "Not joined" }]} />
+            {isChurchAdmin ? (
+              <TxRow icon="ob-church" title="Church settings" onPress={() => navigation.navigate("AdminChurch")} />
+            ) : canOpenStaffDesk ? (
+              <TxRow icon="ob-more" title="Check-ins desk" onPress={() => navigation.navigate("AdminCheckIns")} />
+            ) : (
+              <TxRow
+                icon="ob-church"
+                title={profile?.organizationId || profile?.churchId ? "Switch church" : "Join a church"}
+                onPress={() => navigation.navigate("JoinChurch", { mode: profile?.organizationId || profile?.churchId ? "switch" : "join" })}
+              />
+            )}
+          </View>
+          <Mon>App build</Mon>
+          <SumRows
+            rows={[
+              { label: "Channel", value: String(Updates.channel || "-") },
+              { label: "Runtime", value: String(Updates.runtimeVersion || "-") },
+              { label: "Update ID", value: String(Updates.updateId || "-") },
+              { label: "Embedded", value: Updates.isEmbeddedLaunch ? "yes" : "no" },
+            ]}
           />
-        )}
-      </ProfileEditPanel>
-      <ProfileEditPanel isChurchAdmin={isChurchAdmin} style={{ gap: spacing.md }}>
-        <Text style={profileSectionLabelStyle}>App build</Text>
-        <Text style={{ color: profileMuted, fontFamily: profileFontMedium, fontSize: 12, lineHeight: 18 }}>
-          {`Channel: ${Updates.channel || "-"}`}{`\n`}
-          {`Runtime: ${Updates.runtimeVersion || "-"}`}{`\n`}
-          {`Update ID: ${Updates.updateId || "-"}`}{`\n`}
-          {`Embedded: ${Updates.isEmbeddedLaunch ? "yes" : "no"}`}
-        </Text>
-      </ProfileEditPanel>
         </>
       ) : null}
     </Screen>
