@@ -2,6 +2,8 @@
 
 Single source of truth for design system used across web and mobile app.
 
+Current interaction, typography, accessibility, and recovery rules: [Experience system](EXPERIENCE_SYSTEM.md). `brand.js` is the native theme source; `experience.css` supplies shared web interaction tokens. Run `node scripts/sync-experience-tokens.mjs --check` from the repository root to verify its API and website mirrors. The examples below describe the older token interface still used by legacy surfaces.
+
 **Official palette (from logo)**
 - Ink: #000000
 - Teal: #09A895

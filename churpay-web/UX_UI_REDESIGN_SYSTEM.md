@@ -1,5 +1,7 @@
 # ChurPay UX/UI Redesign System (Web + PWA)
 
+Current implementation contract (10 September 2026): [Shared experience rules](../brand/EXPERIENCE_SYSTEM.md). The wireframes below are an earlier exploration, not a statement of released platform coverage.
+
 ## Positioning
 ChurPay is the Operating System for modern churches.
 
@@ -15,7 +17,7 @@ ChurPay is the Operating System for modern churches.
 - OS stack: foundation, people, operations, intelligence.
 - Product UX principles: dashboard-first, progressive disclosure, consistency, mobile-first PWA.
 - Trust and governance: security, RBAC, audit logs, migration discipline.
-- Rollout note: PWA now, native apps after testing.
+- Route members to `/members`, with browser giving and existing native app store links; keep staff sign-in explicit.
 - Narrative and CTA close.
 
 ## Wireframe (Desktop)
@@ -73,10 +75,9 @@ ChurPay is the Operating System for modern churches.
 ```
 
 ## Design Tokens
-- Font: `Red Hat Display` for primary UI and headings.
-- Support mono: `IBM Plex Mono` for labels, tags, and metadata.
-- Primary brand: `#0f8fa0`.
-- Primary dark: `#0f2034`.
+- Font: `Codec Pro` for primary UI and headings, using the existing bundled family.
+- Brand teal: `#09a895`; light-surface primary actions: `#087f73` with white text.
+- Dark native primary actions: `#098477` with white text.
 - Surface: `#ffffff`.
 - App background: `#f5f8fc`.
 - Border: `#dbe5f2`.
@@ -102,4 +103,3 @@ ChurPay is the Operating System for modern churches.
 - Keep primary navigation at the bottom on mobile where possible.
 - Use progressive disclosure for advanced form sections.
 - Keep critical status cards visible near top of each workflow.
-

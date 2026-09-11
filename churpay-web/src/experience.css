@@ -1,0 +1,36 @@
+/* Task-focused layouts, loaded after the legacy marketing stylesheet. */
+.member-entry-header { max-width:1200px; margin:auto; padding:20px 24px; display:flex; align-items:center; justify-content:space-between; gap:24px; }
+.member-entry-header a { display:inline-flex; align-items:center; min-height:44px; color:#152b28; font-size:14px; }
+.member-entry-header img { width:132px; height:44px; object-fit:contain; }
+.member-entry .member-access-page { padding-top:32px !important; }
+.member-access-page .btn-primary { background:var(--cp-action) !important; color:var(--cp-on-action) !important; }
+.member-access-layout { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:48px; border-top:1px solid #dbe4e0; padding-top:32px; }
+.member-access-layout h2 { font-size:24px; letter-spacing:-.03em; }
+.member-access-layout p { color:#52645f; line-height:1.6; max-width:48ch; }
+.vessel-shell .btn-primary { background:var(--cp-action) !important; color:var(--cp-on-action) !important; }
+.vo-page .vo-hero { padding:100px 0 20px !important; }
+.vo-page .vo-hero-copy h1 { font-size:clamp(32px,4vw,52px) !important; margin:8px 0 12px !important; }
+.vo-page .vo-hero-note { padding:16px !important; }
+.vo-page .vo-hero-note summary { cursor:pointer; font-weight:700; min-height:24px; }
+.vo-page .vo-onboarding-steps { grid-template-columns:repeat(5,minmax(0,1fr)) !important; gap:8px; }
+.vo-page .vo-onboarding-step { padding:10px !important; }
+.vo-draft-help { font-size:14px; line-height:1.5; color:#52645f; }
+.vo-page .vo-step-head h3:focus { outline:none; }
+.vo-page input, .vo-page select { min-height:44px; font-size:16px; }
+@media(max-width:700px) {
+ .member-access-layout { grid-template-columns:1fr; gap:28px; }
+ .vo-page .vo-hero { padding:88px 0 12px !important; }
+ .vo-page .vo-hero-grid { gap:12px !important; }
+ .vo-page .vo-lead { margin:0; font-size:16px !important; }
+ .vo-page .vo-workspace { padding-top:0 !important; }
+ .vo-page .vo-form-panel { padding:18px !important; }
+ .vo-page .vo-onboarding-steps { display:flex !important; flex-wrap:nowrap !important; gap:6px; margin:8px 0 14px; }
+ .vo-page .vo-onboarding-step { flex:1; min-width:0 !important; width:auto !important; padding:6px !important; display:flex; justify-content:center; }
+ .vo-page .vo-onboarding-step strong, .vo-page .vo-onboarding-step small { display:none; }
+ .vo-page .vo-step-head { margin-bottom:16px; }
+ .vo-page .vo-step-kicker { display:none; }
+ .vo-page .vo-join-label { margin:0; }
+ .vo-draft-help { margin:8px 0; }
+}
+
+.vo-page .vo-joincode::before { display:none !important; }

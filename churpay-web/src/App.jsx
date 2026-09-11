@@ -315,6 +315,9 @@ function setMetaContent(selector, value) {
 }
 
 function WhatsAppFloatingButton({ liftForConsent = false, consentOffset = 0 }) {
+  const { pathname } = useLocation();
+  const topic = pathname.includes("onboarding") ? "church onboarding" : pathname.includes("project") ? "a church project" : pathname.includes("shop") ? "a fundraising order" : pathname.includes("member") || pathname.includes("give") || pathname.includes("app") ? "member access or giving" : "Churpay";
+  const supportHref = `https://wa.me/27608706840?text=${encodeURIComponent(`Hi Churpay, I need help with ${topic}.`)}`;
   const offsetStyle = liftForConsent && consentOffset > 0
     ? { "--whatsapp-consent-offset": `${consentOffset}px` }
     : undefined;
@@ -322,7 +325,7 @@ function WhatsAppFloatingButton({ liftForConsent = false, consentOffset = 0 }) {
   return (
     <a
       className={`whatsapp-float${liftForConsent ? " is-consent-visible" : ""}`}
-      href={WHATSAPP_LINK}
+      href={supportHref}
       target="_blank"
       rel="noreferrer"
       aria-label="Chat to Churpay on WhatsApp"
@@ -373,8 +376,9 @@ function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen =
           ))}
         </div>
         <div className="vm-nav-cta">
-          <Link to="/book-demo" className="btn btn-ghost vm-desktop-only" onClick={closeMenu}>Book Demo</Link>
-          <Link to="/onboarding" className="btn btn-primary" onClick={closeMenu}>Get Started</Link>
+          <Link to="/members" className="vm-member-link vm-desktop-only" onClick={closeMenu}>Members</Link>
+          <a href={ADMIN_PORTAL_URL} className="vm-member-link vm-desktop-only">Staff sign in</a>
+          <Link to="/onboarding" className="btn btn-primary" onClick={closeMenu}>Start church setup</Link>
           <button
             type="button"
             className={`vm-mobile-menu-toggle vm-mobile-only${mobileMenuOpen ? " is-open" : ""}`}
@@ -395,8 +399,10 @@ function MarketingNav({ pageBasePath = "/", activeSection = "", mobileMenuOpen =
               {section.label}
             </Link>
           ))}
-          <Link to="/book-demo" onClick={closeMenu}>Book Demo</Link>
-          <Link to="/onboarding" onClick={closeMenu}>Get Started</Link>
+          <Link to="/members" onClick={closeMenu}>Members &amp; giving</Link>
+          <a href={ADMIN_PORTAL_URL}>Staff sign in</a>
+          <Link to="/book-demo" onClick={closeMenu}>Book a demo</Link>
+          <Link to="/onboarding" onClick={closeMenu}>Start church setup</Link>
         </div>
       ) : null}
     </nav>
@@ -807,7 +813,7 @@ function VesselSiteFooter({ pageBasePath = "/" }) {
           </div>
           <div className="vm-footer-col">
             <h4>Churches</h4>
-            <Link to="/onboarding">Get Started</Link>
+            <Link to="/onboarding">Start church setup</Link>
             <Link to="/book-demo">Book a Demo</Link>
             <Link to="/jobs">Church Jobs</Link>
             <a href={ADMIN_PORTAL_URL}>Admin Portal</a>
@@ -3062,7 +3068,7 @@ function VesselMarketingPage({ initialSection = "" }) {
                 <StoreBadgeLinks className="vm-hero-store" />
                 <div className="vm-hero-actions">
                   <Link to="/onboarding" className="btn btn-ghost">Start 30-Day Trial</Link>
-                  <a href={ADMIN_PORTAL_URL} className="btn btn-ghost">Open ChurPay</a>
+                  <a href={ADMIN_PORTAL_URL} className="btn btn-ghost">Staff sign in</a>
                 </div>
                 <div className="vm-hero-trust">
                   <span>Secure checkout</span>
@@ -3247,7 +3253,7 @@ function VesselMarketingPage({ initialSection = "" }) {
           <div className="vm-section-head">
             <span className="vm-section-index">02</span>
             <h2>Run the church from one connected workspace.</h2>
-            <p>ChurPay Growth replaces spreadsheets, WhatsApp lists, and disconnected tools with one operating system built for church leaders.</p>
+            <p>Bring giving, people, attendance, and financial records into one church workspace. Keep specialist worship planning alongside Churpay when your team needs it.</p>
           </div>
           <div className="vm-features-grid">
             {VESSEL_GROWTH_FEATURES.map((item) => (
@@ -3387,7 +3393,7 @@ function VesselMarketingPage({ initialSection = "" }) {
         <div className="vm-container">
           <h2>Ready to run your church<br />from one platform?</h2>
           <div className="vm-final-actions">
-            <a href={ADMIN_PORTAL_URL} className="btn btn-primary">Open Churpay</a>
+            <a href={ADMIN_PORTAL_URL} className="btn btn-primary">Staff sign in</a>
             <Link to="/onboarding" className="btn btn-ghost">Start 30-Day Trial</Link>
           </div>
           <p>Members give in ChurPay. Leaders operate in ChurPay Growth. Start free today.</p>
@@ -3651,16 +3657,23 @@ function GrowthLandingPage() {
 }
 
 function AppHubPage() {
-  useEffect(() => {
-    window.location.replace(ADMIN_PORTAL_URL);
-  }, []);
-
+  const location = useLocation();
+  const query = new URLSearchParams(location.search);
+  const churchCode = (query.get("joinCode") || query.get("church") || "").trim();
+  const givingQuery = new URLSearchParams();
+  ["fund", "project", "amount"].forEach((key) => { if (query.get(key)) givingQuery.set(key, query.get(key)); });
+  const givingTarget = (churchCode ? `/g/${encodeURIComponent(churchCode)}` : "/give") + (givingQuery.size ? `?${givingQuery}` : "");
   return (
-    <VesselContentPage
-      eyebrow="Access"
-      title="Opening admin portal..."
-      lead="Redirecting you to the secure Churpay admin workspace."
-    />
+    <div className="member-entry">
+    <header className="member-entry-header"><Link to="/" aria-label="Churpay home"><img src="/assets/churpay-logo.png?v=20260509finalpng1" alt="Churpay" /></Link><Link to="/contact">Get help</Link></header>
+    <VesselContentPage className="member-access-page" eyebrow="For members" title="Your church. Your giving." lead="Give securely in your browser, or use the Churpay app for church life and giving history."
+      actions={<><Link className="btn btn-primary" to={givingTarget}>Give to a church</Link><a className="btn btn-ghost" href={ADMIN_PORTAL_URL}>Staff sign in</a></>}>
+      <div className="member-access-layout">
+        <div><h2>Take your church with you</h2><p>Open Churpay on your phone to find your church, view receipts, and stay connected.</p><StoreBadgeLinks /></div>
+        <div><h2>Have a church link?</h2><p>Use the giving link or QR code from your church. Confirm the church and fund before you continue.</p><Link to="/contact">Get help accessing your church</Link></div>
+      </div>
+    </VesselContentPage>
+    </div>
   );
 }
 
@@ -4052,10 +4065,6 @@ function ChurchOnboardingPage() {
       setStatus({ type: "error", message: "Upload your CIPC document.", requestId: "" });
       return;
     }
-    if (!(churchLogoDocument instanceof File) || !churchLogoDocument.size) {
-      setStatus({ type: "error", message: "Upload the church logo.", requestId: "" });
-      return;
-    }
     if (!(representativeIdDocument instanceof File) || !representativeIdDocument.size) {
       setStatus({ type: "error", message: "Upload the primary representative ID document.", requestId: "" });
       return;
@@ -4112,7 +4121,7 @@ function ChurchOnboardingPage() {
           ? await fileToPayload(bankProofDocument, { label: "Proof of bank account" })
           : null;
       const churchLogoPayload =
-        await fileToPayload(churchLogoDocument, { label: "Church logo" });
+        churchLogoDocument instanceof File && churchLogoDocument.size ? await fileToPayload(churchLogoDocument, { label: "Church logo" }) : null;
       const representativeIdPayload =
         await fileToPayload(representativeIdDocument, { label: "Primary representative ID" });
       const proofOfAddressPayload =
@@ -4503,7 +4512,7 @@ function ChurchOnboardingPage() {
   const ONBOARDING_WIZARD_STEPS = [
     { title: "Church", note: "Profile and join code" },
     { title: "You", note: "Pastor and admin access" },
-    { title: "Church settlement account", note: "Paystack T+2 to the church bank" },
+    { title: "Church setup", note: "Address, services and settlement" },
     { title: "Verify", note: "Identity and bank proof" },
     { title: "Review", note: "Plan, consent, submit" },
   ];
@@ -4512,7 +4521,10 @@ function ChurchOnboardingPage() {
     const next = Math.min(ONBOARDING_WIZARD_STEPS.length, Math.max(1, target));
     setStep(next);
     if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.requestAnimationFrame(() => {
+        const heading = document.querySelector(`.vo-step[data-step="${next}"] .vo-step-head h3`);
+        if (heading) { heading.setAttribute("tabindex", "-1"); heading.focus({ preventScroll: true }); heading.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+      });
     }
   };
   const handleOnboardingNext = () => {
@@ -4607,11 +4619,11 @@ function ChurchOnboardingPage() {
           <div className="vo-hero-grid">
             <div className="vo-hero-copy">
               <span className="vo-kicker">{trackingOnly ? "Onboarding tracking" : "Church onboarding"}</span>
-              <h1>{trackingOnly ? "Track your church onboarding." : "Launch your church workspace in one guided flow."}</h1>
+              <h1>{trackingOnly ? "Track your church onboarding." : "Set up your church."}</h1>
               <p className="vo-lead">
                 {trackingOnly
                   ? "Verify the admin email, resend a fresh code, and see the latest review state for this onboarding request."
-                  : "Set up your church profile, secure the admin account, choose your Growth plan after a 30-day trial, and submit the activation details needed to go live without leaving the same workspace."}
+                  : "Start with your church name and size. Add your team and verification details in the following steps."}
               </p>
               <div className="vo-hero-pills">
                 {trackingOnly ? (
@@ -4634,15 +4646,15 @@ function ChurchOnboardingPage() {
                 <span><strong>03</strong> Payment review</span>
               </div>
             </div>
-            <div className="vo-hero-note">
-              <strong>What happens next</strong>
+            <details className="vo-hero-note">
+              <summary>What happens after submission?</summary>
               <ol>
                 <li>Submit church and admin details.</li>
                 <li>Verify the admin email code.</li>
                 <li>Our team reviews the request and documents.</li>
                 <li>Your admin portal is activated after approval.</li>
               </ol>
-            </div>
+            </details>
           </div>
         </div>
       </section>
@@ -4653,7 +4665,7 @@ function ChurchOnboardingPage() {
             <div className={`vo-grid${trackingOnly ? " vo-grid--tracking" : ""}`}>
               {!trackingOnly ? (
               <form className="vo-panel vo-form-panel form onboarding-form" onSubmit={onSubmit} noValidate>
-                <p className="vo-join-label">Join Churpay · Step {step} of {ONBOARDING_WIZARD_STEPS.length}</p>
+                <p className="vo-join-label">Step {step} of {ONBOARDING_WIZARD_STEPS.length}</p>
 
                 <div className="vo-onboarding-steps" aria-label="Onboarding steps">
                   {ONBOARDING_WIZARD_STEPS.map((wizardStep, index) => {
@@ -4696,33 +4708,6 @@ function ChurchOnboardingPage() {
                     )}
                   </p>
                   {joinCodeError ? <p className="form-status error">{joinCodeError}</p> : null}
-                  <label className="vo-span-full">
-                    Street address{req}
-                    <input name="churchAddressLine1" type="text" required value={churchAddressLine1} onChange={(event) => setChurchAddressLine1(event.target.value)} placeholder="123 Main Road" />
-                  </label>
-                  <label className="vo-span-full">
-                    Address line 2
-                    <input name="churchAddressLine2" type="text" value={churchAddressLine2} onChange={(event) => setChurchAddressLine2(event.target.value)} placeholder="Optional unit, suburb, or extra detail" />
-                  </label>
-                  <div className="vo-form-grid vo-form-grid--3">
-                    <label>
-                      City{req}
-                      <input name="churchCity" type="text" required value={churchCity} onChange={(event) => setChurchCity(event.target.value)} placeholder="Johannesburg" />
-                    </label>
-                    <label>
-                      Province{req}
-                      <select name="churchProvince" required value={churchProvince} onChange={(event) => setChurchProvince(event.target.value)}>
-                        <option value="">Select province</option>
-                        {["Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo", "Mpumalanga", "Northern Cape", "North West", "Western Cape"].map((province) => (
-                          <option key={province} value={province}>{province}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Postal code
-                      <input name="churchPostalCode" type="text" value={churchPostalCode} onChange={(event) => setChurchPostalCode(event.target.value)} placeholder="2000" />
-                    </label>
-                  </div>
                   <div className="vo-form-grid vo-form-grid--2">
                     <label>
                       Country{req}
@@ -4743,95 +4728,6 @@ function ChurchOnboardingPage() {
                       Selected: {selectedChurchSizeOption.plan} ({selectedChurchSizeOption.price}) with {selectedChurchSizeOption.fee} Churpay platform fee.
                     </p>
                   ) : null}
-                  <div className="vo-service-schedule vo-span-full">
-                    <div className="vo-section-head">
-                      <h3>Weekly service times</h3>
-                      <p>Churpay uses these times to create services and send check-in reminders for your church.</p>
-                    </div>
-                    <div className="vo-service-schedule-list">
-                      {serviceSchedule.map((service, index) => (
-                        <div className="vo-service-schedule-row" key={`${index}-${service.dayOfWeek}-${service.startTime}`}>
-                          <label className="vo-service-name">
-                            Service name{req}
-                            <input
-                              type="text"
-                              required
-                              maxLength={120}
-                              value={service.serviceName}
-                              onChange={(event) => updateServiceScheduleRow(index, { serviceName: event.target.value })}
-                              placeholder="Sunday Main Service"
-                            />
-                          </label>
-                          <label>
-                            Day{req}
-                            <select
-                              required
-                              value={service.dayOfWeek}
-                              onChange={(event) => updateServiceScheduleRow(index, { dayOfWeek: Number(event.target.value) })}
-                            >
-                              {CHURCH_SERVICE_DAYS.map((day, dayIndex) => (
-                                <option key={day} value={dayIndex}>{day}</option>
-                              ))}
-                            </select>
-                          </label>
-                          <label>
-                            Starts{req}
-                            <input
-                              type="time"
-                              required
-                              value={service.startTime}
-                              onChange={(event) => updateServiceScheduleRow(index, { startTime: event.target.value })}
-                            />
-                          </label>
-                          <label>
-                            Duration
-                            <select
-                              value={service.durationMinutes}
-                              onChange={(event) => updateServiceScheduleRow(index, { durationMinutes: Number(event.target.value) })}
-                            >
-                              <option value={60}>1 hour</option>
-                              <option value={90}>1½ hours</option>
-                              <option value={120}>2 hours</option>
-                              <option value={150}>2½ hours</option>
-                              <option value={180}>3 hours</option>
-                            </select>
-                          </label>
-                          <button
-                            type="button"
-                            className="btn btn-ghost vo-service-remove"
-                            onClick={() => removeServiceScheduleRow(index)}
-                            disabled={serviceSchedule.length === 1}
-                            aria-label={`Remove ${service.serviceName || "service"}`}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                    <button type="button" className="btn btn-ghost vo-service-add" onClick={addServiceScheduleRow}>
-                      Add another service
-                    </button>
-                    <p className="form-hint">Times use South African time (Africa/Johannesburg). You can change them later in Admin → Setup.</p>
-                  </div>
-                  <div className="vo-form-grid vo-form-grid--2">
-                    <label>
-                      Church contact person{req}
-                      <input name="churchContactName" type="text" required value={churchContactName} onChange={(event) => setChurchContactName(event.target.value)} />
-                    </label>
-                    <label>
-                      Church contact phone{req}
-                      <input name="churchContactPhone" type="text" required value={churchContactPhone} onChange={(event) => setChurchContactPhone(event.target.value)} />
-                    </label>
-                    <label className="vo-span-full">
-                      Church contact email{req}
-                      <input name="churchContactEmail" type="email" required value={churchContactEmail} onChange={(event) => setChurchContactEmail(event.target.value)} />
-                    </label>
-                  </div>
-                  <label className="vo-upload vo-upload--compact">
-                    <span>Church logo for app, admin portal, and website display</span>
-                    <input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" required />
-                    <small>Required. Upload a clean square PNG, JPG, or WEBP so your church can appear correctly in Churpay.</small>
-                  </label>
                   <p className="vo-secure-line">Identity and bank-proof review before Paystack settlement is switched on.</p>
                 </div>
 
@@ -4849,6 +4745,22 @@ function ChurchOnboardingPage() {
                   <p className="vo-step-kicker">Step 2</p>
                   <h3>Your details</h3>
                   <p className="vo-step-desc">The people who lead and manage the church.</p>
+                </div>
+                <div className="vo-form-section"><h3>Church contact</h3>
+                  <div className="vo-form-grid vo-form-grid--2">
+                    <label>
+                      Church contact person{req}
+                      <input name="churchContactName" type="text" required value={churchContactName} onChange={(event) => setChurchContactName(event.target.value)} />
+                    </label>
+                    <label>
+                      Church contact phone{req}
+                      <input name="churchContactPhone" type="text" required value={churchContactPhone} onChange={(event) => setChurchContactPhone(event.target.value)} />
+                    </label>
+                    <label className="vo-span-full">
+                      Church contact email{req}
+                      <input name="churchContactEmail" type="email" required value={churchContactEmail} onChange={(event) => setChurchContactEmail(event.target.value)} />
+                    </label>
+                  </div>
                 </div>
                 <div className="vo-form-section">
                   <div className="vo-section-head">
@@ -4938,6 +4850,35 @@ function ChurchOnboardingPage() {
                   <p className="vo-step-kicker">Step 3</p>
                   <h3>Church settlement account</h3>
                   <p className="vo-step-desc">Where Paystack will settle offerings: the church’s verified bank account. Paystack settles T+2 ZAR. ChurPay never holds these funds.</p>
+                </div>
+                <div className="vo-form-section"><h3>Church address</h3>
+                  <label className="vo-span-full">
+                    Street address{req}
+                    <input name="churchAddressLine1" type="text" required value={churchAddressLine1} onChange={(event) => setChurchAddressLine1(event.target.value)} placeholder="123 Main Road" />
+                  </label>
+                  <label className="vo-span-full">
+                    Address line 2
+                    <input name="churchAddressLine2" type="text" value={churchAddressLine2} onChange={(event) => setChurchAddressLine2(event.target.value)} placeholder="Optional unit, suburb, or extra detail" />
+                  </label>
+                  <div className="vo-form-grid vo-form-grid--3">
+                    <label>
+                      City{req}
+                      <input name="churchCity" type="text" required value={churchCity} onChange={(event) => setChurchCity(event.target.value)} placeholder="Johannesburg" />
+                    </label>
+                    <label>
+                      Province{req}
+                      <select name="churchProvince" required value={churchProvince} onChange={(event) => setChurchProvince(event.target.value)}>
+                        <option value="">Select province</option>
+                        {["Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo", "Mpumalanga", "Northern Cape", "North West", "Western Cape"].map((province) => (
+                          <option key={province} value={province}>{province}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Postal code
+                      <input name="churchPostalCode" type="text" value={churchPostalCode} onChange={(event) => setChurchPostalCode(event.target.value)} placeholder="2000" />
+                    </label>
+                  </div>
                 </div>
                 <div className="vo-form-section">
                   <div className="vo-form-grid vo-form-grid--2">
@@ -5046,6 +4987,76 @@ function ChurchOnboardingPage() {
                   <p className="form-hint">Selected: {selectedLaunchFundLabels.join(", ")}</p>
                 </div>
 
+                  <div className="vo-service-schedule vo-span-full">
+                    <div className="vo-section-head">
+                      <h3>Weekly service times</h3>
+                      <p>Churpay uses these times to create services and send check-in reminders for your church.</p>
+                    </div>
+                    <div className="vo-service-schedule-list">
+                      {serviceSchedule.map((service, index) => (
+                        <div className="vo-service-schedule-row" key={`${index}-${service.dayOfWeek}-${service.startTime}`}>
+                          <label className="vo-service-name">
+                            Service name{req}
+                            <input
+                              type="text"
+                              required
+                              maxLength={120}
+                              value={service.serviceName}
+                              onChange={(event) => updateServiceScheduleRow(index, { serviceName: event.target.value })}
+                              placeholder="Sunday Main Service"
+                            />
+                          </label>
+                          <label>
+                            Day{req}
+                            <select
+                              required
+                              value={service.dayOfWeek}
+                              onChange={(event) => updateServiceScheduleRow(index, { dayOfWeek: Number(event.target.value) })}
+                            >
+                              {CHURCH_SERVICE_DAYS.map((day, dayIndex) => (
+                                <option key={day} value={dayIndex}>{day}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Starts{req}
+                            <input
+                              type="time"
+                              required
+                              value={service.startTime}
+                              onChange={(event) => updateServiceScheduleRow(index, { startTime: event.target.value })}
+                            />
+                          </label>
+                          <label>
+                            Duration
+                            <select
+                              value={service.durationMinutes}
+                              onChange={(event) => updateServiceScheduleRow(index, { durationMinutes: Number(event.target.value) })}
+                            >
+                              <option value={60}>1 hour</option>
+                              <option value={90}>1½ hours</option>
+                              <option value={120}>2 hours</option>
+                              <option value={150}>2½ hours</option>
+                              <option value={180}>3 hours</option>
+                            </select>
+                          </label>
+                          <button
+                            type="button"
+                            className="btn btn-ghost vo-service-remove"
+                            onClick={() => removeServiceScheduleRow(index)}
+                            disabled={serviceSchedule.length === 1}
+                            aria-label={`Remove ${service.serviceName || "service"}`}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <button type="button" className="btn btn-ghost vo-service-add" onClick={addServiceScheduleRow}>
+                      Add another service
+                    </button>
+                    <p className="form-hint">Times use South African time (Africa/Johannesburg). You can change them later in Admin → Setup.</p>
+                  </div>
                 <div className="vo-step-foot">
                   <button type="button" className="btn btn-ghost" onClick={() => goToOnboardingStep(step - 1)}>Back</button>
                   <div className="vo-foot-actions">
@@ -5061,6 +5072,11 @@ function ChurchOnboardingPage() {
                   <h3>Verify your church</h3>
                   <p className="vo-step-desc">Paystack merchant onboarding and our review require church identity and a recent bank proof in the church’s name. This is merchant KYC, not a ChurPay FIC registration. Upload now or save and finish later.</p>
                 </div>
+                  <label className="vo-upload vo-upload--compact">
+                    <span>Church logo for app, admin portal, and website display</span>
+                    <input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" />
+                    <small>Optional. Upload a square PNG, JPG, or WEBP now, or add your logo after activation.</small>
+                  </label>
                 <div className="vo-form-section">
                   <div className="vo-doc-grid">
                     <label className="vo-upload">
@@ -5264,6 +5280,7 @@ function ChurchOnboardingPage() {
                     <button type="button" className="btn btn-ghost vo-clear-btn" onClick={clearDraft}>Clear saved details</button>
                   </div>
                 ) : null}
+                <p className="vo-draft-help">Save &amp; finish later keeps a draft on this device only. Passwords, documents and bank account numbers need re-entry.</p>
               </form>
               ) : null}
 
