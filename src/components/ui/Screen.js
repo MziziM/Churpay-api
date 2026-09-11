@@ -2,13 +2,14 @@ import React from "react";
 import { View, ScrollView, StyleSheet, useWindowDimensions, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "./theme";
+import { ui } from "./scale";
 
 export const Screen = ({
   children,
   footer,
   bottomBar,
   overlay,
-  bottomBarHeight = 60,
+  bottomBarHeight = ui(60),
   refreshControl,
   disableScroll = false,
   scrollViewRef,

@@ -6,6 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
+import { ui } from "../components/ui/scale";
 import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/ui/sunset";
 import { IllustrationProvider } from "../illustrations";
 import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS, DEFAULT_SHORTCUTS } from "../lib/loginPrefs";
@@ -69,15 +70,15 @@ export default function LoginHomeScreen({ navigation }) {
     return (
       <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
         <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 6, paddingHorizontal: 2 }}>
-            <Image source={scheme === "dark" ? wordmarkDark : wordmarkLight} style={{ width: 118, height: 26 }} resizeMode="contain" />
-            {church?.logoUrl ? <Image source={{ uri: church.logoUrl }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: palette.card }} accessibilityLabel={church.name} /> : null}
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: ui(6), paddingHorizontal: ui(2) }}>
+            <Image source={scheme === "dark" ? wordmarkDark : wordmarkLight} style={{ width: ui(118), height: ui(26) }} resizeMode="contain" />
+            {church?.logoUrl ? <Image source={{ uri: church.logoUrl }} style={{ width: ui(48), height: ui(48), borderRadius: ui(24), backgroundColor: palette.card }} accessibilityLabel={church.name} /> : null}
           </View>
-          <View style={{ height: 140, alignItems: "center", justifyContent: "center" }}>
-            <Illo id="il-usher" width={150} />
+          <View style={{ height: ui(140), alignItems: "center", justifyContent: "center" }}>
+            <Illo id="il-usher" width={ui(150)} />
           </View>
-          <Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h1, lineHeight: 30, letterSpacing: -0.5 }}>Signed out to keep you safe.</Text>
-          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 13, lineHeight: 18 }}>{awayLine}</Text>
+          <Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h1, lineHeight: ui(30), letterSpacing: -0.5 }}>Signed out to keep you safe.</Text>
+          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>{awayLine}</Text>
           <View style={{ flex: 1 }} />
           <WideButton
             tone="action"
@@ -96,26 +97,26 @@ export default function LoginHomeScreen({ navigation }) {
     <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
       <Screen horizontalPadding={16} verticalPadding={0} sectionGap={12} backgroundColor={palette.background}>
         {/* hero */}
-        <View style={{ marginHorizontal: -16, backgroundColor: art.sky, overflow: "hidden", height: 232 }}>
-          <View style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
+        <View style={{ marginHorizontal: ui(-16), backgroundColor: art.sky, overflow: "hidden", height: ui(232) }}>
+          <View style={{ position: "absolute", left: ui(0), right: ui(0), bottom: ui(0) }}>
             <Illo id="il-hero" width={width} />
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 14 }}>
-            <View style={{ height: 40, paddingHorizontal: 12, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.88)", justifyContent: "center" }}>
-              <Image source={wordmarkLight} style={{ width: 112, height: 26 }} resizeMode="contain" />
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: ui(16), paddingTop: ui(14) }}>
+            <View style={{ height: ui(40), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: "rgba(255,255,255,0.88)", justifyContent: "center" }}>
+              <Image source={wordmarkLight} style={{ width: ui(112), height: ui(26) }} resizeMode="contain" />
             </View>
             {church?.logoUrl ? (
-              <Image source={{ uri: church.logoUrl }} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: palette.card }} accessibilityLabel={church.name} />
+              <Image source={{ uri: church.logoUrl }} style={{ width: ui(40), height: ui(40), borderRadius: ui(20), backgroundColor: palette.card }} accessibilityLabel={church.name} />
             ) : null}
           </View>
         </View>
 
-        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 26, lineHeight: 31, letterSpacing: -0.5 }}>
+        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(26), lineHeight: ui(31), letterSpacing: -0.5 }}>
           {church?.name ? `Welcome back to\n${church.name}.` : "Welcome back to your church."}
         </Text>
 
         {/* six tiles */}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(10) }}>
           <Tile
             label="Login"
             hint={last?.hint || undefined}
@@ -144,14 +145,14 @@ export default function LoginHomeScreen({ navigation }) {
             title={church.project.title}
             meta={`R${church.project.toGo} to go · ${church.project.daysLeft} days`}
             trailing={
-              <Pressable onPress={routes.give} style={{ height: 30, paddingHorizontal: 12, borderRadius: 999, backgroundColor: palette.primary, justifyContent: "center" }}>
+              <Pressable onPress={routes.give} style={{ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: palette.primary, justifyContent: "center" }}>
                 <Text style={{ color: palette.onPrimary, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>Support</Text>
               </Pressable>
             }
           />
         ) : null}
 
-        <View style={{ height: 12 }} />
+        <View style={{ height: ui(12) }} />
       </Screen>
     </IllustrationProvider>
   );

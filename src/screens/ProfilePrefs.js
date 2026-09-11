@@ -3,20 +3,21 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../components/ui/theme";
+import { ui } from "../components/ui/scale";
 import { Row } from "../components/ui/sunset";
 import { LANGUAGES, useI18n } from "../lib/i18n";
 import { SHORTCUT_OPTIONS, MAX_SHORTCUTS, getShortcuts, setShortcuts } from "../lib/loginPrefs";
 
 const Radio = ({ on }) => {
   const { palette } = useTheme();
-  return <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={20} color={on ? palette.primary : palette.faint} />;
+  return <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={on ? palette.primary : palette.faint} />;
 };
 
 export function LanguageWorkspace() {
   const { palette, fonts, typography, radius } = useTheme();
   const { lang, setLang, t } = useI18n();
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: ui(8) }}>
       <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.small }}>{t("profile.language.hint", { d: "" }) === "profile.language.hint" ? "Amounts and dates stay in South African format." : t("profile.language.hint")}</Text>
       {LANGUAGES.map((l) => (
         <Pressable
@@ -24,7 +25,7 @@ export function LanguageWorkspace() {
           accessibilityRole="radio"
           accessibilityState={{ selected: lang === l.code }}
           onPress={() => setLang(l.code)}
-          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: palette.card, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 16 }}
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: palette.card, borderRadius: radius.md, paddingVertical: ui(14), paddingHorizontal: ui(16) }}
         >
           <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.body }}>{l.label}</Text>
           <Radio on={lang === l.code} />
@@ -49,7 +50,7 @@ export function ShortcutsWorkspace({ onToast }) {
     });
   }, [onToast]);
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: ui(8) }}>
       <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.small }}>Choose {MAX_SHORTCUTS} to show before you sign in. Login is always first.</Text>
       {SHORTCUT_OPTIONS.map((o) => (
         <Row key={o.key} icon={o.icon} title={o.label} onPress={() => toggle(o.key)} trailing={<Radio on={picked.includes(o.key)} />} />

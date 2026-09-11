@@ -4,6 +4,7 @@ import React from "react";
 import { Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "./theme";
+import { ui } from "./scale";
 import * as Illos from "../../illustrations";
 
 const ILLO_BY_ID = {
@@ -13,14 +14,14 @@ const ILLO_BY_ID = {
 };
 
 /** Draws one illustration by symbol id, in the church's palette. */
-export const Illo = ({ id, width = 56, style }) => {
+export const Illo = ({ id, width = ui(56), style }) => {
   const Comp = Illos[ILLO_BY_ID[id] || "ObMore"];
   if (!Comp) return null;
   return <Comp width={width} style={style} />;
 };
 
 /** Fund / shortcut tile. `tone`: "default" | "action" (charcoal) | "give" (teal ring). */
-export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected = false, onPress, style, iconWidth = 56, disabled }) => {
+export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected = false, onPress, style, iconWidth = ui(56), disabled }) => {
   const { palette, radius, fonts, typography } = useTheme();
   const isAction = tone === "action";
   const ring = selected || tone === "give";
@@ -34,7 +35,7 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
         styles.tile,
         {
           backgroundColor: isAction ? palette.action : selected ? palette.tealSoft : palette.card,
-          borderRadius: 18,
+          borderRadius: ui(18),
           borderWidth: ring ? 2 : 0,
           borderColor: ring ? palette.primary : "transparent",
           opacity: disabled ? 0.55 : pressed ? 0.85 : 1,
@@ -43,11 +44,11 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
       ]}
     >
       <Illo id={icon} width={iconWidth} />
-      <Text numberOfLines={2} style={{ color: isAction ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny, lineHeight: 14, textAlign: "center", marginTop: 4 }}>
+      <Text numberOfLines={2} style={{ color: isAction ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny, lineHeight: ui(14), textAlign: "center", marginTop: ui(4) }}>
         {label}
       </Text>
       {hint ? (
-        <Text numberOfLines={1} style={{ color: isAction ? "rgba(255,255,255,0.7)" : palette.faint, fontFamily: fonts.body, fontSize: 10.5, marginTop: 1 }}>
+        <Text numberOfLines={1} style={{ color: isAction ? "rgba(255,255,255,0.7)" : palette.faint, fontFamily: fonts.body, fontSize: ui(10.5), marginTop: ui(1) }}>
           {hint}
         </Text>
       ) : null}
@@ -60,12 +61,12 @@ export const Row = ({ icon = "ob-more", title, meta, trailing, onPress, style, s
   const { palette, radius, fonts, typography } = useTheme();
   const inner = (
     <View style={[styles.row, { backgroundColor: palette.card, borderRadius: radius.md, borderWidth: selected ? 2 : 0, borderColor: palette.primary }, style]}>
-      <Illo id={icon} width={40} />
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <Illo id={icon} width={ui(40)} />
+      <View style={{ flex: 1, minWidth: ui(0) }}>
         <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{title}</Text>
         {meta ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny }}>{meta}</Text> : null}
       </View>
-      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={18} color={palette.faint} /> : null}
+      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={ui(18)} color={palette.faint} /> : null}
     </View>
   );
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{inner}</Pressable> : inner;
@@ -84,8 +85,8 @@ export const StatusWord = ({ kind = "ok", children, size }) => {
   };
   const m = map[kind] || map.ok;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-      {m.icon ? <Ionicons name={m.icon} size={14} color={m.color} /> : null}
+    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(4) }}>
+      {m.icon ? <Ionicons name={m.icon} size={ui(14)} color={m.color} /> : null}
       <Text style={{ color: m.color, fontFamily: fonts.bodyMedium, fontSize: size || typography.tiny }}>{children}</Text>
     </View>
   );
@@ -107,13 +108,13 @@ export const Bricks = ({ pct = 0, count = 10, height = 8, style }) => {
   const { art } = useTheme();
   const full = Math.round(Math.max(0, Math.min(100, pct)) / 100 * count);
   return (
-    <View style={[{ flexDirection: "row", gap: 3, height }, style]}>
+    <View style={[{ flexDirection: "row", gap: ui(3), height }, style]}>
       {Array.from({ length: count }).map((_, i) => (
         <View
           key={i}
           style={{
             flex: 1,
-            borderRadius: 3,
+            borderRadius: ui(3),
             transform: [{ skewX: "-8deg" }],
             backgroundColor: i < full ? (i === full - 1 ? art.artDark : art.art) : art.pale,
           }}
@@ -128,7 +129,7 @@ export const Chips = ({ options, value, onChange, multi = false, style }) => {
   const { palette, radius, fonts, typography } = useTheme();
   const isOn = (k) => (multi ? (value || []).includes(k) : value === k);
   return (
-    <View style={[{ flexDirection: "row", flexWrap: "wrap", gap: 6 }, style]}>
+    <View style={[{ flexDirection: "row", flexWrap: "wrap", gap: ui(6) }, style]}>
       {options.map((o) => {
         const on = isOn(o.key);
         return (
@@ -137,7 +138,7 @@ export const Chips = ({ options, value, onChange, multi = false, style }) => {
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(multi ? (on ? (value || []).filter((k) => k !== o.key) : [...(value || []), o.key]) : o.key)}
-            style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: on ? palette.action : palette.card, borderWidth: on ? 0 : 1, borderColor: palette.border }}
+            style={{ paddingHorizontal: ui(12), paddingVertical: ui(8), borderRadius: radius.pill, backgroundColor: on ? palette.action : palette.card, borderWidth: on ? 0 : 1, borderColor: palette.border }}
           >
             <Text style={{ color: on ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>{o.label}</Text>
           </Pressable>
@@ -152,22 +153,22 @@ export const SundayCard = ({ church, address, times = [], nextIndex = 0, onDirec
   const { palette, radius, fonts, typography } = useTheme();
   return (
     <View style={[styles.row, { backgroundColor: palette.card, borderRadius: radius.md }, style]}>
-      <Illo id="ob-church" width={44} />
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <Illo id="ob-church" width={ui(44)} />
+      <View style={{ flex: 1, minWidth: ui(0) }}>
         <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>This Sunday</Text>
         {church ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny }}>{[church, address].filter(Boolean).join(", ")}</Text> : null}
         {times.length ? (
-          <View style={{ flexDirection: "row", gap: 5, marginTop: 6, flexWrap: "wrap" }}>
+          <View style={{ flexDirection: "row", gap: ui(5), marginTop: ui(6), flexWrap: "wrap" }}>
             {times.map((t, i) => (
-              <View key={`${t}-${i}`} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, backgroundColor: i === nextIndex ? palette.action : palette.background }}>
-                <Text style={{ color: i === nextIndex ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: 11 }}>{t}</Text>
+              <View key={`${t}-${i}`} style={{ paddingHorizontal: ui(8), paddingVertical: ui(4), borderRadius: 999, backgroundColor: i === nextIndex ? palette.action : palette.background }}>
+                <Text style={{ color: i === nextIndex ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(11) }}>{t}</Text>
               </View>
             ))}
           </View>
         ) : null}
       </View>
       {onDirections ? (
-        <Pressable onPress={onDirections} accessibilityRole="button" style={{ height: 30, paddingHorizontal: 12, borderRadius: 999, backgroundColor: palette.action, alignItems: "center", justifyContent: "center" }}>
+        <Pressable onPress={onDirections} accessibilityRole="button" style={{ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: palette.action, alignItems: "center", justifyContent: "center" }}>
           <Text style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>Directions</Text>
         </Pressable>
       ) : null}
@@ -179,12 +180,12 @@ export const SundayCard = ({ church, address, times = [], nextIndex = 0, onDirec
 export const EmptyState = ({ icon = "ob-cert", title, text, actionLabel, onAction, failed = false, style }) => {
   const { palette, radius, fonts, typography, art } = useTheme();
   return (
-    <View style={[{ alignItems: "center", padding: 16, gap: 6, borderRadius: radius.lg, backgroundColor: failed ? art.pale2 : "transparent" }, style]}>
-      {failed ? <Ionicons name="cloud-offline-outline" size={34} color={art.artDark} /> : <Illo id={icon} width={96} />}
+    <View style={[{ alignItems: "center", padding: ui(16), gap: ui(6), borderRadius: radius.lg, backgroundColor: failed ? art.pale2 : "transparent" }, style]}>
+      {failed ? <Ionicons name="cloud-offline-outline" size={ui(34)} color={art.artDark} /> : <Illo id={icon} width={ui(96)} />}
       <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.body, textAlign: "center" }}>{title}</Text>
-      {text ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny, textAlign: "center", maxWidth: 260 }}>{text}</Text> : null}
+      {text ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny, textAlign: "center", maxWidth: ui(260) }}>{text}</Text> : null}
       {actionLabel && onAction ? (
-        <Pressable onPress={onAction} accessibilityRole="button" style={{ marginTop: 8, height: 40, paddingHorizontal: 18, borderRadius: 999, backgroundColor: failed ? palette.card : palette.primary, alignItems: "center", justifyContent: "center" }}>
+        <Pressable onPress={onAction} accessibilityRole="button" style={{ marginTop: ui(8), height: ui(40), paddingHorizontal: ui(18), borderRadius: 999, backgroundColor: failed ? palette.card : palette.primary, alignItems: "center", justifyContent: "center" }}>
           <Text style={{ color: failed ? palette.text : palette.onPrimary, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{actionLabel}</Text>
         </Pressable>
       ) : null}
@@ -194,12 +195,12 @@ export const EmptyState = ({ icon = "ob-cert", title, text, actionLabel, onActio
 
 export const SectionLabel = ({ children, style }) => {
   const { palette, fonts } = useTheme();
-  return <Text style={[{ color: palette.faint, fontFamily: fonts.bodyMedium, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", marginTop: 4 }, style]}>{children}</Text>;
+  return <Text style={[{ color: palette.faint, fontFamily: fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.6, textTransform: "uppercase", marginTop: ui(4) }, style]}>{children}</Text>;
 };
 
 const styles = StyleSheet.create({
-  tile: { paddingTop: 12, paddingBottom: 10, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
+  tile: { paddingTop: ui(12), paddingBottom: ui(10), paddingHorizontal: ui(6), alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: ui(12), paddingVertical: ui(10), paddingHorizontal: ui(14) },
 });
 
 /** Fund icon resolution (spec §fund tiles): admin iconId → code → name keywords → more. */
@@ -235,15 +236,15 @@ export const Circ = ({ icon, onPress, label, dot, style, size = 38, color, backg
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      hitSlop={6}
+      hitSlop={ui(6)}
       style={({ pressed }) => [
         { width: size, height: size, borderRadius: size / 2, backgroundColor: background || palette.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1,
-          shadowColor: "#101828", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 2 },
+          shadowColor: "#101828", shadowOffset: { width: ui(0), height: ui(2) }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 2 },
         style,
       ]}
     >
-      <Ionicons name={icon} size={17} color={color || palette.text} />
-      {dot ? <View style={{ position: "absolute", top: 6, right: 7, width: 7, height: 7, borderRadius: 4, backgroundColor: art.art, borderWidth: 1.5, borderColor: palette.card }} /> : null}
+      <Ionicons name={icon} size={ui(17)} color={color || palette.text} />
+      {dot ? <View style={{ position: "absolute", top: ui(6), right: ui(7), width: ui(7), height: ui(7), borderRadius: ui(4), backgroundColor: art.art, borderWidth: 1.5, borderColor: palette.card }} /> : null}
     </Pressable>
   );
 };
@@ -253,9 +254,9 @@ export const Ttl = ({ title, left = null, right = null, style }) => {
   const { palette, fonts } = useTheme();
   return (
     <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, style]}>
-      <View style={{ width: 38 }}>{left}</View>
-      <Text numberOfLines={1} style={{ flex: 1, textAlign: "center", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 16 }}>{title}</Text>
-      <View style={{ width: 38, alignItems: "flex-end" }}>{right}</View>
+      <View style={{ width: ui(38) }}>{left}</View>
+      <Text numberOfLines={1} style={{ flex: 1, textAlign: "center", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{title}</Text>
+      <View style={{ width: ui(38), alignItems: "flex-end" }}>{right}</View>
     </View>
   );
 };
@@ -264,7 +265,7 @@ export const Ttl = ({ title, left = null, right = null, style }) => {
 export const BigObj = ({ id = "il-give", wait = false, fail = false, height = 140, width = 150, style }) => {
   const { palette, art } = useTheme();
   return (
-    <View style={[{ height, alignItems: "center", justifyContent: "center", borderRadius: 22, backgroundColor: fail ? "#FBE9E5" : "transparent" }, style]}>
+    <View style={[{ height, alignItems: "center", justifyContent: "center", borderRadius: ui(22), backgroundColor: fail ? "#FBE9E5" : "transparent" }, style]}>
       {wait ? <View style={{ position: "absolute", width: height + 10, height: height + 10, borderRadius: (height + 10) / 2, borderWidth: 5, borderColor: art.pale, borderTopColor: palette.primary }} /> : null}
       <View style={{ opacity: fail ? 0.55 : 1 }}>
         <Illo id={id} width={width} />
@@ -278,9 +279,9 @@ export const Youre = ({ label, amount, sub, style }) => {
   const { palette, fonts } = useTheme();
   return (
     <View style={[{ alignItems: "center" }, style]}>
-      {label ? <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>{label}</Text> : null}
-      <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 34, letterSpacing: -1, lineHeight: 38 }}>{amount}</Text>
-      {sub ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12 }}>{sub}</Text> : null}
+      {label ? <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{label}</Text> : null}
+      <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(34), letterSpacing: -1, lineHeight: ui(38) }}>{amount}</Text>
+      {sub ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{sub}</Text> : null}
     </View>
   );
 };
@@ -290,9 +291,9 @@ export const SumRows = ({ rows = [], style }) => {
   const { palette, fonts } = useTheme();
   const shown = rows.filter(Boolean);
   return (
-    <View style={[{ backgroundColor: palette.card, borderRadius: 18, paddingVertical: 6, paddingHorizontal: 14 }, style]}>
+    <View style={[{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(6), paddingHorizontal: ui(14) }, style]}>
       {shown.map((r, i) => (
-        <View key={`${r.label}-${i}`} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: palette.border }}>
+        <View key={`${r.label}-${i}`} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: ui(12), paddingVertical: ui(8), borderTopWidth: i === 0 ? 0 : 1, borderTopColor: palette.border }}>
           <Text style={{ color: r.total ? palette.text : palette.muted, fontFamily: fonts.body, fontSize: r.total ? 13 : 12 }}>{r.label}</Text>
           {typeof r.value === "string" || typeof r.value === "number" ? (
             <Text numberOfLines={1} style={{ flexShrink: 1, textAlign: "right", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: r.total ? 15 : 12 }}>{r.value}</Text>
@@ -309,16 +310,16 @@ export const SumRows = ({ rows = [], style }) => {
 export const Opt = ({ items = [], onPress, trailing, style }) => {
   const { palette, fonts } = useTheme();
   const inner = (
-    <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 24, backgroundColor: palette.card, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 14 }, style]}>
-      <View style={{ flex: 1, flexDirection: "row", gap: 24 }}>
+    <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(24), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(9), paddingHorizontal: ui(14) }, style]}>
+      <View style={{ flex: 1, flexDirection: "row", gap: ui(24) }}>
         {items.map((it, i) => (
-          <View key={`${it.label}-${i}`} style={{ minWidth: 0, flexShrink: 1 }}>
-            <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>{it.label}</Text>
-            <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 12.5 }}>{it.value}</Text>
+          <View key={`${it.label}-${i}`} style={{ minWidth: ui(0), flexShrink: 1 }}>
+            <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{it.label}</Text>
+            <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{it.value}</Text>
           </View>
         ))}
       </View>
-      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={16} color={palette.faint} /> : null}
+      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={ui(16)} color={palette.faint} /> : null}
     </View>
   );
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{inner}</Pressable> : inner;
@@ -328,10 +329,10 @@ export const Opt = ({ items = [], onPress, trailing, style }) => {
 export const OptToggle = ({ title, text, value, onValueChange, disabled, style }) => {
   const { palette, fonts } = useTheme();
   return (
-    <View style={[{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: palette.card, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 14 }, style]}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 13 }}>{title}</Text>
-        {text ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12 }}>{text}</Text> : null}
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(9), paddingHorizontal: ui(14) }, style]}>
+      <View style={{ flex: 1, minWidth: ui(0) }}>
+        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{title}</Text>
+        {text ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{text}</Text> : null}
       </View>
       <Switch value={!!value} onValueChange={onValueChange} disabled={disabled} trackColor={{ false: palette.border, true: palette.primary }} thumbColor="#FFFFFF" ios_backgroundColor={palette.border} />
     </View>
@@ -343,12 +344,12 @@ export const AltRow = ({ actions = [], style }) => {
   const { palette, fonts } = useTheme();
   const shown = actions.filter(Boolean);
   return (
-    <View style={[{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingVertical: 4, flexWrap: "wrap" }, style]}>
+    <View style={[{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: ui(6), paddingVertical: ui(4), flexWrap: "wrap" }, style]}>
       {shown.map((a, i) => (
         <React.Fragment key={`${a.label}-${i}`}>
-          {i > 0 ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12 }}>·</Text> : null}
-          <Pressable accessibilityRole="button" onPress={a.onPress} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-            <Text style={{ color: a.muted ? palette.muted : palette.text, fontFamily: a.muted ? fonts.body : fonts.bodyMedium, fontSize: 12 }}>{a.label}</Text>
+          {i > 0 ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>·</Text> : null}
+          <Pressable accessibilityRole="button" onPress={a.onPress} hitSlop={ui(8)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+            <Text style={{ color: a.muted ? palette.muted : palette.text, fontFamily: a.muted ? fonts.body : fonts.bodyMedium, fontSize: ui(12) }}>{a.label}</Text>
           </Pressable>
         </React.Fragment>
       ))}
@@ -367,10 +368,10 @@ export const WideButton = ({ label, onPress, disabled, icon, tone = "primary", l
       accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [{ height: 54, borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: tone === "ghost" ? 1 : 0, borderColor: palette.border, opacity: disabled ? 0.45 : pressed ? 0.84 : 1 }, style]}
+      style={({ pressed }) => [{ height: ui(54), borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: ui(6), borderWidth: tone === "ghost" ? 1 : 0, borderColor: palette.border, opacity: disabled ? 0.45 : pressed ? 0.84 : 1 }, style]}
     >
-      {icon ? <Ionicons name={icon} size={16} color={fg} /> : null}
-      <Text style={{ color: fg, fontFamily: fonts.bodyMedium, fontSize: 14 }}>{loading ? "One moment…" : label}</Text>
+      {icon ? <Ionicons name={icon} size={ui(16)} color={fg} /> : null}
+      <Text style={{ color: fg, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{loading ? "One moment…" : label}</Text>
     </Pressable>
   );
 };
@@ -385,10 +386,10 @@ export const SmallButton = ({ label, onPress, tone = "primary", icon, disabled, 
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [{ height: 30, paddingHorizontal: 12, borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: tone === "ghost" ? 1 : 0, borderColor: palette.border, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}
+      style={({ pressed }) => [{ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: ui(6), borderWidth: tone === "ghost" ? 1 : 0, borderColor: palette.border, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}
     >
-      {icon ? <Ionicons name={icon} size={13} color={fg} /> : null}
-      <Text numberOfLines={1} style={{ color: fg, fontFamily: fonts.bodyMedium, fontSize: 12 }}>{label}</Text>
+      {icon ? <Ionicons name={icon} size={ui(13)} color={fg} /> : null}
+      <Text numberOfLines={1} style={{ color: fg, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{label}</Text>
     </Pressable>
   );
 };
@@ -397,9 +398,9 @@ export const SmallButton = ({ label, onPress, tone = "primary", icon, disabled, 
 export const Field = ({ label, value, onChangeText, placeholder, keyboardType, secureTextEntry, autoCapitalize, right, style, inputRef, onSubmitEditing, returnKeyType, textContentType, autoComplete }) => {
   const { palette, fonts } = useTheme();
   return (
-    <View style={[{ backgroundColor: palette.card, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14, gap: 3, flexDirection: "row", alignItems: "center" }, style]}>
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>{label}</Text>
+    <View style={[{ backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(14), gap: ui(3), flexDirection: "row", alignItems: "center" }, style]}>
+      <View style={{ flex: 1, minWidth: ui(0), gap: ui(3) }}>
+        <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{label}</Text>
         {onChangeText ? (
           <TextInput
             ref={inputRef}
@@ -414,10 +415,10 @@ export const Field = ({ label, value, onChangeText, placeholder, keyboardType, s
             autoComplete={autoComplete}
             onSubmitEditing={onSubmitEditing}
             returnKeyType={returnKeyType}
-            style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 13.5, padding: 0, margin: 0 }}
+            style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13.5), padding: ui(0), margin: ui(0) }}
           />
         ) : (
-          <Text numberOfLines={1} style={{ color: value ? palette.text : palette.faint, fontFamily: fonts.bodyMedium, fontSize: 13.5 }}>{value || placeholder}</Text>
+          <Text numberOfLines={1} style={{ color: value ? palette.text : palette.faint, fontFamily: fonts.bodyMedium, fontSize: ui(13.5) }}>{value || placeholder}</Text>
         )}
       </View>
       {right || null}
@@ -429,11 +430,11 @@ export const Field = ({ label, value, onChangeText, placeholder, keyboardType, s
 export const Banner = ({ icon = "notifications-off-outline", title, text, actionLabel, onAction, style }) => {
   const { palette, fonts, art } = useTheme();
   return (
-    <View style={[{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: art.pale2, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 }, style]}>
-      <Ionicons name={icon} size={18} color={art.artDark} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 12 }}>{title}</Text>
-        {text ? <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12 }}>{text}</Text> : null}
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }, style]}>
+      <Ionicons name={icon} size={ui(18)} color={art.artDark} />
+      <View style={{ flex: 1, minWidth: ui(0) }}>
+        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{title}</Text>
+        {text ? <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{text}</Text> : null}
       </View>
       {actionLabel && onAction ? <SmallButton label={actionLabel} onPress={onAction} /> : null}
     </View>
@@ -444,14 +445,14 @@ export const Banner = ({ icon = "notifications-off-outline", title, text, action
 export const TxRow = ({ icon = "ob-more", title, meta, trailing, onPress, children, style }) => {
   const { palette, fonts } = useTheme();
   const inner = (
-    <View style={[{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: palette.card, borderRadius: 18, paddingVertical: 9, paddingHorizontal: 12 }, style]}>
-      <Illo id={icon} width={40} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 12.5 }}>{title}</Text>
-        {meta ? <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>{meta}</Text> : null}
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12) }, style]}>
+      <Illo id={icon} width={ui(40)} />
+      <View style={{ flex: 1, minWidth: ui(0) }}>
+        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{title}</Text>
+        {meta ? <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{meta}</Text> : null}
         {children}
       </View>
-      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={16} color={palette.faint} /> : null}
+      {trailing !== undefined ? trailing : onPress ? <Ionicons name="chevron-forward" size={ui(16)} color={palette.faint} /> : null}
     </View>
   );
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{inner}</Pressable> : inner;
@@ -461,14 +462,14 @@ export const TxRow = ({ icon = "ob-more", title, meta, trailing, onPress, childr
 export const ChipRow = ({ options = [], value, onChange, style }) => {
   const { palette, fonts } = useTheme();
   return (
-    <View style={[{ flexDirection: "row", gap: 6, flexWrap: "wrap" }, style]}>
+    <View style={[{ flexDirection: "row", gap: ui(6), flexWrap: "wrap" }, style]}>
       {options.map((o) => {
         const key = typeof o === "string" ? o : o.key;
         const label = typeof o === "string" ? o : o.label;
         const on = key === value;
         return (
-          <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange && onChange(key)} style={({ pressed }) => ({ paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: on ? palette.primary : palette.card, borderWidth: 1, borderColor: on ? palette.primary : palette.border, opacity: pressed ? 0.85 : 1 })}>
-            <Text style={{ color: on ? palette.onPrimary : palette.text, fontFamily: on ? fonts.bodyMedium : fonts.body, fontSize: 12 }}>{label}</Text>
+          <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange && onChange(key)} style={({ pressed }) => ({ paddingVertical: ui(7), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: on ? palette.primary : palette.card, borderWidth: 1, borderColor: on ? palette.primary : palette.border, opacity: pressed ? 0.85 : 1 })}>
+            <Text style={{ color: on ? palette.onPrimary : palette.text, fontFamily: on ? fonts.bodyMedium : fonts.body, fontSize: ui(12) }}>{label}</Text>
           </Pressable>
         );
       })}
@@ -480,21 +481,21 @@ export const ChipRow = ({ options = [], value, onChange, style }) => {
 export const MemberCard = ({ name, church, avatar, stats = [], footer, style }) => {
   const { palette, fonts, art } = useTheme();
   return (
-    <View style={[{ backgroundColor: palette.action, borderRadius: 22, padding: 16, gap: 12, overflow: "hidden" }, style]}>
-      <View style={{ position: "absolute", right: -40, top: -60, width: 180, height: 180, borderRadius: 90, backgroundColor: art.art, opacity: 0.25 }} />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+    <View style={[{ backgroundColor: palette.action, borderRadius: ui(22), padding: ui(16), gap: ui(12), overflow: "hidden" }, style]}>
+      <View style={{ position: "absolute", right: ui(-40), top: ui(-60), width: ui(180), height: ui(180), borderRadius: ui(90), backgroundColor: art.art, opacity: 0.25 }} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
         {avatar}
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: 15 }}>{name}</Text>
-          {church ? <Text numberOfLines={1} style={{ color: palette.onAction, opacity: 0.65, fontFamily: fonts.body, fontSize: 12 }}>{church}</Text> : null}
+        <View style={{ flex: 1, minWidth: ui(0) }}>
+          <Text numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{name}</Text>
+          {church ? <Text numberOfLines={1} style={{ color: palette.onAction, opacity: 0.65, fontFamily: fonts.body, fontSize: ui(12) }}>{church}</Text> : null}
         </View>
       </View>
       {stats.length ? (
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flexDirection: "row", gap: ui(10) }}>
           {stats.map((s, i) => (
             <View key={`${s.label}-${i}`} style={{ flex: 1 }}>
-              <Text style={{ color: palette.onAction, opacity: 0.55, fontFamily: fonts.body, fontSize: 12, letterSpacing: 0.5, textTransform: "uppercase" }}>{s.label}</Text>
-              <Text numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: 12.5 }}>{s.value}</Text>
+              <Text style={{ color: palette.onAction, opacity: 0.55, fontFamily: fonts.body, fontSize: ui(12), letterSpacing: 0.5, textTransform: "uppercase" }}>{s.label}</Text>
+              <Text numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{s.value}</Text>
             </View>
           ))}
         </View>
