@@ -1,0 +1,112 @@
+// Login home (locked 2026-09-11): hero with the church's logo, six tiles (Login first, five
+// member-picked shortcuts), This Sunday, the newest live project. The form lives on LoginForm.
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Image, Linking, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import { Screen } from "../components/ui/Screen";
+import { useTheme } from "../components/ui/theme";
+import { Tile, Illo, SundayCard, Row, Bricks, StatusWord } from "../components/ui/sunset";
+import { IllustrationProvider } from "../illustrations";
+import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS } from "../lib/loginPrefs";
+
+const wordmarkLight = require("../../assets/brand/churpay-wordmark.png");
+const wordmarkDark = require("../../assets/brand/churpay-wordmark-light.png");
+
+const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const timesFrom = (schedule) =>
+  (schedule || [])
+    .filter((s) => s && s.startTime)
+    .map((s) => (Number(s.dayOfWeek) === 0 ? String(s.startTime) : `${DAY[Number(s.dayOfWeek)] || ""} ${s.startTime}`));
+
+export default function LoginHomeScreen({ navigation }) {
+  const { palette, art, fonts, typography, radius, scheme, spacing } = useTheme();
+  const { width } = useWindowDimensions();
+  const [shortcuts, setShortcuts] = useState([]);
+  const [last, setLast] = useState(null);
+  const [church, setChurch] = useState(null);
+
+  const load = useCallback(() => {
+    Promise.all([getShortcuts(), getLastLogin(), getRememberedChurch()])
+      .then(([sc, lm, ch]) => { setShortcuts(sc); setLast(lm); setChurch(ch); })
+      .catch(() => {});
+  }, []);
+  useEffect(load, [load]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const goForm = (extra) => navigation.navigate("LoginForm", { ...(extra || {}) });
+  const routes = useMemo(() => ({
+    give: () => navigation.navigate("GivingLink", { guest: true }),
+    scan: () => navigation.navigate("GivingLink", { guest: true, scan: true }),
+    find: () => navigation.navigate("Register", { step: "church" }),
+    apologies: () => goForm({ next: "ChurchLife", tool: "cantAttend" }),
+    checkin: () => goForm({ next: "ChurchLife", tool: "checkIn" }),
+    prayer: () => goForm({ next: "ChurchLife", tool: "prayer" }),
+    events: () => goForm({ next: "ChurchLife", tool: "events" }),
+  }), [navigation]);
+
+  const tiles = shortcuts.map((k) => SHORTCUT_OPTIONS.find((o) => o.key === k)).filter(Boolean);
+  const tileWidth = Math.floor((Math.min(width, 420) - 16 * 2 - 10 * 2) / 3);
+  const times = timesFrom(church?.serviceSchedule);
+
+  return (
+    <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
+      <Screen horizontalPadding={16} verticalPadding={0} sectionGap={12} backgroundColor={palette.background}>
+        {/* hero */}
+        <View style={{ marginHorizontal: -16, backgroundColor: art.sky, overflow: "hidden", height: 232 }}>
+          <View style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
+            <Illo id="il-hero" width={Math.min(width, 420)} />
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 }}>
+            <Image source={scheme === "dark" ? wordmarkDark : wordmarkLight} style={{ width: 118, height: 26 }} resizeMode="contain" />
+            {church?.logoUrl ? (
+              <Image source={{ uri: church.logoUrl }} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: palette.card }} accessibilityLabel={church.name} />
+            ) : null}
+          </View>
+        </View>
+
+        <Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h1, lineHeight: 30, letterSpacing: -0.5, marginTop: 6 }}>
+          {church?.name ? `Welcome back to\n${church.name}.` : "Welcome back to your church."}
+        </Text>
+
+        {/* six tiles */}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          <Tile
+            label="Login"
+            hint={last?.hint || undefined}
+            icon="ob-cert"
+            tone="action"
+            style={{ width: tileWidth }}
+            onPress={() => goForm({ lastMethod: last?.method })}
+          />
+          {tiles.map((t) => (
+            <Tile key={t.key} label={t.label} icon={t.icon} tone={t.key === "give" ? "give" : "default"} style={{ width: tileWidth }} onPress={routes[t.key]} />
+          ))}
+        </View>
+
+        {/* This Sunday */}
+        <SundayCard
+          church={church?.name || "Your church"}
+          address={church?.town}
+          times={times.length ? times : ["09:00"]}
+          onDirections={church?.name ? () => Linking.openURL(`https://maps.apple.com/?q=${encodeURIComponent(`${church.name} ${church.town || ""}`)}`) : undefined}
+        />
+
+        {/* newest live project (from the remembered church, when present) */}
+        {church?.project ? (
+          <Row
+            icon="ob-roof"
+            title={church.project.title}
+            meta={`R${church.project.toGo} to go · ${church.project.daysLeft} days`}
+            trailing={
+              <Pressable onPress={routes.give} style={{ height: 30, paddingHorizontal: 12, borderRadius: 999, backgroundColor: palette.primary, justifyContent: "center" }}>
+                <Text style={{ color: palette.onPrimary, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>Support</Text>
+              </Pressable>
+            }
+          />
+        ) : null}
+
+        <View style={{ height: 12 }} />
+      </Screen>
+    </IllustrationProvider>
+  );
+}

@@ -1,3 +1,9 @@
+import LoginHomeScreen from "./src/screens/LoginHomeScreen";
+import { I18nProvider } from "./src/lib/i18n";
+import { getRememberedChurch } from "./src/lib/loginPrefs";
+import { Row as SunsetRow, Illo as SunsetIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId } from "./src/components/ui/sunset";
+import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
+import { IllustrationProvider } from "./src/illustrations";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
 import { GroupWorkspaceScreen } from "./src/screens/GroupWorkspaceScreen";
 import { ChildSafetyScreen } from "./src/screens/ChildSafetyScreen";
@@ -16,11 +22,20 @@ import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
 import Constants from "expo-constants";
 import { useFonts } from "expo-font";
+import {
+  Figtree_300Light,
+  Figtree_400Regular,
+  Figtree_400Regular_Italic,
+  Figtree_500Medium,
+  Figtree_600SemiBold,
+  Figtree_700Bold,
+} from "@expo-google-fonts/figtree";
 import { Ionicons } from "@expo/vector-icons";
 import QRCode from "react-native-qrcode-svg";
 import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from "react-native-svg";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { recordLastLogin, rememberChurch } from "./src/lib/loginPrefs";
 import * as Clipboard from "expo-clipboard";
 import * as Updates from "expo-updates";
 import BottomSheet, { BottomSheetBackdrop, BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
@@ -5021,7 +5036,11 @@ function MemberTabRedirectScreen({ navigation, route }) {
 }
 
 function LoginScreen({ navigation, route }) {
-  const { spacing, palette, typography } = useTheme();
+  const { spacing, palette, typography, fonts } = useTheme();
+  const [loginChurchName, setLoginChurchName] = useState("");
+  useEffect(() => {
+    getRememberedChurch().then((c) => setLoginChurchName(String(c?.name || "").trim())).catch(() => {});
+  }, []);
   const { width: viewportWidth } = useWindowDimensions();
   const { setSession } = useContext(AuthContext);
   const [identifier, setIdentifier] = useState("");
@@ -5133,6 +5152,18 @@ function LoginScreen({ navigation, route }) {
       }
 
       await setSession(data);
+      try {
+        const method = completionSource === "apple_signin" ? "apple" : completionSource === "google_signin" ? "google" : "email";
+        await recordLastLogin(method, method === "email" ? identifier : "");
+        await rememberChurch({
+          id: nextMember?.churchId || nextMember?.church?.id || null,
+          name: nextMember?.churchName || nextMember?.church?.name || nextMember?.organization?.name || "",
+          logoUrl: nextMember?.churchLogoUrl || nextMember?.church?.logoUrl || nextMember?.organization?.logoUrl || "",
+          town: nextMember?.church?.city || nextMember?.organization?.city || "",
+          serviceSchedule: nextMember?.church?.serviceSchedule || nextMember?.organization?.serviceSchedule || [],
+          illustrationPalette: nextMember?.church?.illustrationPalette || nextMember?.organization?.illustrationPalette || "soweto-sunset",
+        });
+      } catch (_prefErr) {}
       await promptEnableBiometricsIfAvailable(nextMember);
       if (isStaffRole(nextMember?.role, nextMember)) {
         // For staff, the navKey changes from "auth" → "admin" when setSession sets the token,
@@ -5439,7 +5470,7 @@ function LoginScreen({ navigation, route }) {
           <BrandHeader showLogo auth surfaceColor={palette.background} />
           <View style={{ gap: 12, marginTop: authHeadingTopGap }}>
             <View style={{ marginBottom: 2 }}>
-              <AuthHeading title="Sign in" subtitle="Welcome back to your church." align="center" />
+              <AuthHeading title={loginChurchName ? `Sign in to ${loginChurchName}.` : "Sign in"} subtitle={loginChurchName ? "" : "Welcome back to your church."} align="center" />
             </View>
             <View style={{ gap: 12 }}>
               <AuthField
@@ -5479,14 +5510,14 @@ function LoginScreen({ navigation, route }) {
               disabled={loading || googleLoading || appleLoading || biometricUnlocking}
               loading={googleLoading}
             />
-            <AuthActionButton
-              label="Create account"
-              variant="secondary"
-              onPress={() => navigation.navigate("Register")}
-              disabled={loading || googleLoading || appleLoading || biometricUnlocking}
-            />
             <AuthLink label="Forgot password?" onPress={onForgotPassword} />
           </View>
+          <View style={{ gap: 8, marginTop: 18 }}>
+            <Text style={{ color: palette.faint, fontFamily: fonts.bodyMedium, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase" }}>New to Churpay?</Text>
+            <SunsetRow icon="ob-cert" title="Create an account" meta="Three short steps, no card needed" onPress={() => navigation.navigate("Register")} />
+            <SunsetRow icon="ob-church" title="Have a join code?" meta={loginChurchName ? `Join ${loginChurchName} in one tap` : "Join your church in one tap"} onPress={() => navigation.navigate("Register", { step: "church" })} />
+          </View>
+          <View style={{ alignItems: "center", marginTop: 12, marginBottom: -8 }}><SunsetIllo id="il-usher" width={150} /></View>
         </View>
       </View>
 
@@ -7705,38 +7736,23 @@ function GiveScreen({ navigation, route }) {
                 <Ionicons name="chevron-down" size={16} color={memberPalette.muted} />
               </View>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-                {funds.map((fund) => {
+                {funds.slice(0, 8).map((fund, fundIndex) => {
                   const active = selected?.id === fund.id;
+                  const isMoreTile = funds.length > 8 && fundIndex === 7;
                   return (
-                    <Pressable
+                    <SunsetTile
                       key={fund.id}
+                      label={isMoreTile ? "More" : fund.name || fund.code || "Fund"}
+                      icon={isMoreTile ? "ob-more" : fundIconId(fund)}
+                      selected={active && !isMoreTile}
+                      iconWidth={48}
+                      style={{ width: "31%", minHeight: 96 }}
                       onPress={() => {
+                        if (isMoreTile) { setFundPickerOpen(true); return; }
                         setSelected(fund);
                         setError("");
                       }}
-                      style={({ pressed }) => ({
-                        minHeight: 34,
-                        borderRadius: radius.pill,
-                        borderWidth: 1,
-                        borderColor: active ? memberPalette.primary : memberPalette.border,
-                        backgroundColor: active ? memberPalette.focus : memberPalette.background,
-                        paddingHorizontal: spacing.md,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        opacity: pressed ? 0.72 : 1,
-                      })}
-                    >
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          color: active ? memberPalette.primary : memberPalette.muted,
-                          fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                          fontSize: 12,
-                        }}
-                      >
-                        {fund.name || fund.code || "Fund"}
-                      </Text>
-                    </Pressable>
+                    />
                   );
                 })}
               </View>
@@ -17974,6 +17990,16 @@ function ProfileScreen({ navigation, route }) {
       title: "Security",
       onPress: () => setProfileWorkspace("security"),
     },
+    {
+      key: "language",
+      title: "Language",
+      onPress: () => setProfileWorkspace("language"),
+    },
+    {
+      key: "login-shortcuts",
+      title: "Login shortcuts",
+      onPress: () => setProfileWorkspace("shortcuts"),
+    },
   ];
   const profileWorkspaceTools = [
     ...(isChurchAdmin
@@ -18017,7 +18043,7 @@ function ProfileScreen({ navigation, route }) {
       />
       <PrimaryButton label="Back to profile" variant="secondary" onPress={() => setProfileWorkspace("overview")} />
     </View>
-  ) : profileWorkspace === "communications" || profileWorkspace === "security" ? (
+  ) : profileWorkspace === "communications" || profileWorkspace === "security" || profileWorkspace === "language" || profileWorkspace === "shortcuts" ? (
     <View style={{ gap: spacing.sm }}>
       <PrimaryButton label="Back to profile" variant="secondary" onPress={() => setProfileWorkspace("overview")} />
     </View>
@@ -18511,6 +18537,18 @@ function ProfileScreen({ navigation, route }) {
           variant="secondary"
         />
       </ProfileEditPanel>
+        </>
+      ) : null}
+      {profileWorkspace === "language" ? (
+        <>
+          <ProfileWorkspaceHeader title="Language" meta="Amounts and dates stay in South African format." />
+          <LanguageWorkspace />
+        </>
+      ) : null}
+      {profileWorkspace === "shortcuts" ? (
+        <>
+          <ProfileWorkspaceHeader title="Login shortcuts" meta="The tiles you see before you sign in." />
+          <ShortcutsWorkspace onToast={(m) => Alert.alert(m)} />
         </>
       ) : null}
       {profileWorkspace === "security" ? (
@@ -25855,10 +25893,13 @@ function RootNavigator() {
         barStyle={scheme === "dark" ? "light-content" : "dark-content"}
         backgroundColor={palette.background}
       />
+      <I18nProvider>
+      <IllustrationProvider>
       <NavigationContainer ref={navigationRef} key={navKey} theme={navTheme}>
         <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
-          <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen name="Login" component={LoginHomeScreen} />
+          <Stack.Screen name="LoginForm" component={LoginScreen} />
           <Stack.Screen name="PasswordReset" component={PasswordResetScreen} />
           <Stack.Screen name="Register" component={RegisterScreen} />
           <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
@@ -25922,6 +25963,8 @@ function RootNavigator() {
           <Stack.Screen name="AdminTransactions" component={AdminTransactionsScreen} />
         </Stack.Navigator>
       </NavigationContainer>
+      </IllustrationProvider>
+      </I18nProvider>
 
       <Modal
         transparent
@@ -26040,6 +26083,12 @@ export default function App() {
   if (__DEV__) console.log("[boot] App render");
 
   const [fontsLoaded] = useFonts({
+    Figtree_300Light,
+    Figtree_400Regular,
+    Figtree_400Regular_Italic,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+    Figtree_700Bold,
     CodecPro_100Thin: require("./assets/fonts/CodecPro-Thin.ttf"),
     CodecPro_100ThinItalic: require("./assets/fonts/CodecPro-ThinItalic.ttf"),
     CodecPro_200ExtraLight: require("./assets/fonts/CodecPro-ExtraLight.ttf"),
