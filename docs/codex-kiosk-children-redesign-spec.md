@@ -20,6 +20,14 @@ Brand rules are locked (`CHURPAY_UI_UX_LOCK.md`): teal `#09A895` for state/CTAs 
 
 **Preserve, do not rebuild:** member search (`searchAdminChurchLifeCheckInMembers`), check-in submit (`createAdminChurchLifeUsherCheckIn`), entry methods TAP/QR/USHER, event desk + ticket scanner, children household lookup (`getAdminChurchLifeChildrenHousehold`), child check-in (`createAdminChurchLifeChildCheckIn`), pickup verify/release (`verifyAdminChurchLifeChildPickupToken`, `pickupAdminChurchLifeChildCheckIn`), Brother label printing (`src/kiosk/brotherPrinter`, `printKioskLabel`), and device modes DOOR/KIDS/VISITOR (`CHURCH_LIFE_KIOSK_ACTIONS`). The kiosk account's initial sign-in PIN is sufficient; do not add a second tablet-lock PIN after login.
 
+## Sunset skin (2026-09-11, supersedes the values below where they differ)
+Reference: `churpay-api/public/admin/mockups/kiosk-sunset.html` — the same eight flows, reskinned to the locked member-app language. Only the theme layer changes:
+- Type: Figtree (variable). Display 600, emphasis 500, body 400. No ExtraBold, no uppercase tracking labels — kickers and field labels are sentence case, 14px, muted.
+- Colours: ink #141B22, muted #5C6670, line #E8EBEE, page #F7F8F8. **Charcoal `action` #1B2430** for the tap-to-begin pill, code card, step numbers, confirmation and receipt backgrounds. **Teal-deep #087F73** for primary buttons and selected states (`tealSoft` rgba(9,168,149,.14) wash). Art palette from the church's `illustrationPalette` (default Soweto sunset): avatars, allergy pills, label room chip use `art-pale2`/`art-dark`.
+- Illustrations: idle right panel is the church-front scene (`il-sunday`) on `art-sky` with the live-count card floating over it; confirmations show the usher figure (`il-usher`) above the teal check ring. Use the generated `src/illustrations` components.
+- Status words as in the member spec §4h: “On its way to the Money tab for approval”, never uppercase pills.
+- Everything else in this document (layout, touch targets, flows, the money rule, endpoints) is unchanged.
+
 ## Kiosk design system (RN values)
 
 - Type: screen title 36–40 ExtraBold, section kicker 13 Bold uppercase +0.14em tracking (teal-deep `#078575`), card title 20–21 Bold, meta 14–15 News, buttons 21 ExtraBold. Never below 13.
