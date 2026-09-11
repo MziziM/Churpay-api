@@ -1,0 +1,24 @@
+/* admin/nexa/sunset.css — the app language on the hybrid shell. Loads last. */
+@font-face{font-family:"Figtree";src:url("../../assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+.nova,.nova *{font-family:"Figtree",system-ui,-apple-system,sans-serif}
+.nova{--art:#E07A5F;--art-light:#F2CC8F;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--art-sky:#CFE5F2;--teal-deep:#087F73}
+.il{display:block}
+.card{border-radius:22px;box-shadow:0 2px 10px rgba(16,24,40,.04);border:0}
+.card h3{font-size:15px;font-weight:500}.card .sub{font-size:12px;color:var(--muted)}
+.greet.sun{display:grid;grid-template-columns:1fr 220px;gap:20px;align-items:center;background:var(--art-pale2);border-radius:24px;padding:22px 26px;margin-bottom:18px}
+.greet.sun h1{font-size:30px;font-weight:600;letter-spacing:-.02em}.greet.sun p{color:var(--muted);font-size:14px;margin-top:4px}
+.greet-art{height:132px}.greet-art .il{width:100%;height:100%}
+.sun-line{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:10px 14px;margin-top:14px}.sun-line .il{width:44px;height:41px}.sun-line b{display:block;font-weight:500;font-size:14px}.sun-line span{font-size:12.5px;color:var(--muted)}.sun-line .chip{height:32px}
+.close-num{display:flex;align-items:baseline;gap:6px;margin-top:10px}.close-num b{font-size:44px;font-weight:600;letter-spacing:-.03em;line-height:1}.close-num span{font-size:14px;color:var(--muted)}
+.bricks{display:flex;gap:3px;height:10px;margin-top:12px}.bricks i{flex:1;border-radius:3px;background:var(--art-pale);transform:skewX(-8deg)}.bricks i.on{background:var(--art)}.bricks i.on:last-of-type{background:var(--art-dark)}.bricks.sm{height:7px;margin-top:6px}.bricks.wide{height:12px;margin-top:14px}
+.phase{margin-top:14px}.phase b{display:block;font-size:12px;color:var(--muted);font-weight:400}.phase span{font-weight:500;font-size:14px}
+.rows{display:grid;gap:8px;margin-top:14px}.rows>div{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;background:var(--page);border-radius:14px;padding:9px 12px}.rows .il{width:40px;height:38px}.rows span b{display:block;font-weight:500;font-size:13px}.rows span small{display:block;font-size:11.5px;color:var(--muted)}
+.stw{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;font-style:normal;white-space:nowrap}.stw i{font-size:14px}.stw.ok{color:var(--teal-deep)}.stw.wait,.stw.late{color:var(--art-dark)}.stw.new{color:var(--teal-deep)}
+.tl > div{margin-bottom:10px}.tl .h{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}.tl .h b{font-weight:500}.tl .h .num.faint{color:var(--faint)}
+.today{align-items:center}.today-num b{font-size:40px;font-weight:600;letter-spacing:-.03em;line-height:1}.today-num small{font-size:16px;color:var(--muted);font-weight:400}.today .t b{display:block;font-weight:500;margin-top:2px}
+.nv-grid.hy3{grid-template-columns:1.3fr 0.9fr 1.2fr;margin-top:14px}.nv-grid.hy3 > *{grid-column:auto;grid-row:auto}
+.empty-state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:14px 10px 4px}.empty-state .il{width:96px;height:90px;margin-bottom:4px}.empty-state b{font-weight:500;font-size:15px}.empty-state span{font-size:12.5px;color:var(--muted);max-width:26ch}.empty-state .btn{margin-top:10px;width:100%}
+.kpis.two{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px}.kpis.two div{background:var(--page);border-radius:14px;padding:10px 12px}.kpis.two span{font-size:11.5px;color:var(--muted);display:block}.kpis.two b{font-size:20px;font-weight:500}.kpis.two em{font-style:normal;color:var(--teal-deep);font-size:12px;margin-left:4px}
+.chip.dark{background:var(--action);color:var(--on-action);border-radius:999px}.btn.block{background:var(--teal-deep);color:#fff}
+.nova .tabnav a.on{background:var(--action);color:var(--on-action)}
+@media (max-width:1100px){.nv-grid.hy3{grid-template-columns:1fr 1fr}}@media (max-width:760px){.nv-grid.hy3{grid-template-columns:1fr}.greet.sun{grid-template-columns:1fr}.greet-art{display:none}}

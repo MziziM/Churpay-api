@@ -1,9 +1,62 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "events-mockup", "runtimeExecutable": "npx", "runtimeArgs": ["serve", "-l", "4321", "."], "port": 4321 },
-    { "name": "churpay-web", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "cwd": "churpay-web", "port": 5173 },
-    { "name": "churpay-public", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8755", "--directory", "churpay-api/public"], "port": 8755 },
-    { "name": "churpay-site", "runtimeExecutable": "npm", "runtimeArgs": ["run", "preview", "--", "--port", "4325"], "cwd": "churpay-site", "port": 4325 }
+    {
+      "name": "events-mockup",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "serve",
+        "-l",
+        "4321",
+        "."
+      ],
+      "port": 4321
+    },
+    {
+      "name": "churpay-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "cwd": "churpay-web",
+      "port": 5173
+    },
+    {
+      "name": "churpay-public",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8755",
+        "--directory",
+        "churpay-api/public"
+      ],
+      "port": 8755
+    },
+    {
+      "name": "churpay-site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "preview",
+        "--",
+        "--port",
+        "4325"
+      ],
+      "cwd": "churpay-site",
+      "port": 4325
+    },
+    {
+      "name": "churpay-public-2",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8756"
+      ],
+      "cwd": "churpay-api/public",
+      "port": 8756
+    }
   ]
 }
