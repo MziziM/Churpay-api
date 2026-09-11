@@ -80,7 +80,8 @@ test("door: household chips, envelope row as a toggle, Tap entry default recorde
   assert.match(kioskSource, /label: `\$\{firstName\(childName\(child\)\)\} · kids`/);
   assert.match(kioskSource, /pill=\{kidsOf\(person\)\.length \? `Family of \$\{kidsOf\(person\)\.length \+ 1\}` : undefined\}/);
   assert.match(kioskSource, /accessibilityRole="switch" accessibilityState=\{\{ checked: envelope \}\}/);
-  assert.match(kioskSource, /"Check in 1 person"/);
+  assert.match(kioskSource, /`Check in \$\{peopleCount\} \$\{peopleCount === 1 \? "person" : "people"\}`/);
+  assert.match(appSource, /doorSelectedKidIds/);
   assert.match(appSource, /useState\("TAP"\)/);
   assert.match(appSource, /checkInMethod: kioskMode && \["TAP", "QR", "USHER"\]\.includes\(kioskDoorEntryMethod\) \? kioskDoorEntryMethod : "USHER"/);
   assert.match(appSource, /householdChildren: Array\.isArray\(selectedDoorMember\?\.householdChildren\)/);
@@ -141,7 +142,8 @@ test("cash count: approved counters, per-fund amounts, pinned total, envelope ta
   assert.match(kioskSource, /minWidth: k\(190\)/); // .amt
   assert.match(kioskSource, /fontSize: k\(56\), letterSpacing: -1\.5/); // total
   assert.match(kioskSource, /mainFooter=/);
-  assert.match(kioskSource, /envelopes\?\.count/);
+  assert.match(kioskSource, /envelopeTally\?\.count/);
+  assert.match(kioskSource, /getChurchLifeDoorEnvelopes\(\{ serviceId: service\.id \}\)/);
   assert.match(appSource, /setDoorEnvelopeTally\(\(current\) => \(\{ count: current\.count \+ 1/);
   assert.match(kioskSource, /function PinPad/);
   assert.match(kioskSource, /onChange=\{pinStage === "recorder" \? setRecorderPin : setWitnessPin\}/);

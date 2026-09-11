@@ -108,3 +108,13 @@ Backend-dependent notes: the KIDS device is refused the member/visitor service c
 ### Second pass (2026-09-11, later)
 
 User: "I want everything to be the same locked prototype." Every remaining difference was removed: the tablet now hides the status bar and drops the top safe-area inset so the top bar is flush like the frame; the idle stage shows the day's service pills; the door side shows household chips (`Name · kids`, from `householdChildren` now returned by the member search route) and "Check in N people"; Tap is the default entry and is recorded as the check-in method; the door confirmation carries the kids-church and next-event cards; the visitor confirmation carries "Sit with the X row" and "No pressure to give"; the family pickup code is four digits (API `CHILD_PICKUP_TOKEN_LENGTH = 4`, unique among a church's open check-ins; 5- and 12-character codes stay valid) with four boxes on the pickup frame; label previews show parent and phone; the cash count keeps the envelope tally card and the "View the count" button; phone numbers print as `082 555 0147`. Unit tests in `churpay-api/tests/kiosk-redesign-ui.unit.test.mjs` now assert the locked frames.
+
+### Gap fixes (2026-09-11, late)
+
+- Device permissions: the usher (door) device now holds the children permissions, so the door tablet runs Kids church, and the teacher (kids) device holds the usher check-in permissions, so the kids tablet runs Check in and I'm new here. The app's role gates were widened to match.
+- Door kids chips are live: ticked children go into Kids church on one family code during the same check-in; the confirmation card reads "Thabo and Naledi · In Kids church · pickup code 7812".
+- Room names come from `church_resources` (household roster, member search) when a room is assigned.
+- "Kids in" counts present children only (`presentCount` on the children summary).
+- "Envelopes noted at the door" reads the server (`GET /admin/church-life/door-envelopes?serviceId=`), falling back to the tablet's own tally.
+
+Still open: household adults (spouses) are not modelled, so "Check in 2 people" only happens with children; printer line needs a configured printer; portrait layout untested (no orientation lock library); pickup scan path needs a camera.

@@ -1609,6 +1609,12 @@ export function registerAdminChurchLifeMember({
   return request("/admin/church-life/check-ins/register-member", { method: "POST", body });
 }
 
+export function getChurchLifeDoorEnvelopes({ serviceId } = {}) {
+  const id = String(serviceId || "").trim();
+  if (!id) return Promise.reject(new Error("serviceId is required"));
+  return request(`/admin/church-life/door-envelopes?serviceId=${encodeURIComponent(id)}`);
+}
+
 export function listChurchLifeCashCounters({ search, limit = 80 } = {}) {
   const params = new URLSearchParams();
   if (search) params.append("search", String(search).trim());

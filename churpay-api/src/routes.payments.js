@@ -605,6 +605,12 @@ const CHURCH_LIFE_PERMISSIONS = Object.freeze({
     "services.read",
     "checkins.live.read",
     "checkins.usher.write",
+    // Locked kiosk: the door tablet also runs the kids desk (Kids church tile, household chips at the door).
+    "children.household.read",
+    "children.checkins.read",
+    "children.checkins.write",
+    "children.pickups.write",
+    "children.contact.read",
     "followups.read",
     "followups.write",
     "followups.tasks.read",
@@ -615,6 +621,9 @@ const CHURCH_LIFE_PERMISSIONS = Object.freeze({
   teacher: [
     "ops.overview.read",
     "services.read",
+    // Locked kiosk: the kids tablet also checks members and visitors in ("Check in" / "I'm new here" tiles).
+    "checkins.live.read",
+    "checkins.usher.write",
     "children.household.read",
     "children.checkins.read",
     "children.checkins.write",
@@ -29219,6 +29228,7 @@ router.get(
               'childName', c.child_name,
               'dateOfBirth', c.date_of_birth,
               'roomId', c.room_id,
+              'roomName', (select r.name from church_resources r where r.id = c.room_id),
               'allergyNotes', c.allergy_notes
             ) order by c.date_of_birth asc nulls last)
             from church_household_children c
@@ -29247,6 +29257,43 @@ router.get(
         return res.status(503).json({ error: "Church Life member search is not available yet. Run migrations and retry." });
       }
       console.error("[admin/church-life/check-ins/members] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// Locked kiosk, cash count side: "Envelopes noted at the door" — cash envelopes captured at the door for the service.
+router.get(
+  "/admin/church-life/door-envelopes",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("checkins.live.read"),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const serviceId = String(req.query?.serviceId || "").trim();
+      if (!UUID_REGEX.test(serviceId)) return res.status(400).json({ error: "serviceId is required" });
+      const service = await db.oneOrNone(`select id, service_date as "serviceDate" from church_services where id=$1 and church_id=$2`, [serviceId, churchId]);
+      if (!service) return res.status(404).json({ error: "Service not found" });
+      const row = await db.one(
+        `
+        select
+          count(*)::int as "count",
+          coalesce(sum(round(amount * 100)), 0)::bigint as "totalCents"
+        from payment_intents
+        where church_id = $1
+          and provider = 'cash'
+          and channel = 'door_kiosk'
+          and service_date = $2
+          and status in ('PREPARED', 'RECORDED')
+        `,
+        [churchId, service.serviceDate]
+      );
+      res.json({ ok: true, serviceId, serviceDate: service.serviceDate, count: Number(row.count || 0), totalCents: Number(row.totalCents || 0) });
+    } catch (err) {
+      console.error("[admin/church-life/door-envelopes] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }
   }
@@ -29967,6 +30014,7 @@ router.get(
               select
                 count(*)::int as "checkedInCount",
                 count(*) filter (where checked_out_at is not null)::int as "checkedOutCount",
+                count(*) filter (where checked_out_at is null)::int as "presentCount",
                 max(checked_in_at) as "lastChildCheckInAt"
               from church_children_checkins
               where church_id=$1 and service_id=$2
@@ -29976,6 +30024,7 @@ router.get(
           : Promise.resolve({
               checkedInCount: 0,
               checkedOutCount: 0,
+              presentCount: 0,
               lastChildCheckInAt: null,
             }),
         db.one(
@@ -34287,7 +34336,7 @@ function buildChurchHouseholdChildQueryFragments(schema = {}, options = {}) {
       ${dateOfBirthExpr} as "${dateOfBirthAlias}",
       c.allergy_status as "allergyStatus", c.allergy_notes as "allergyNotes", c.medical_notes as "medicalNotes",
       c.emergency_contact_name as "emergencyContactName", c.emergency_contact_phone as "emergencyContactPhone",
-      c.room_id as "roomId", c.safety_version as "safetyVersion", c.collectors_reviewed_at as "collectorsReviewedAt",
+      c.room_id as "roomId", (select r.name from church_resources r where r.id = c.room_id) as "roomName", c.safety_version as "safetyVersion", c.collectors_reviewed_at as "collectorsReviewedAt",
       c.gender,
       c.relationship,
       ${schema?.hasSchoolGrade === true ? `c.school_grade as "schoolGrade",` : `null::text as "schoolGrade",`}

@@ -12,6 +12,7 @@ import { Illo } from "../components/ui/sunset";
 import {
   createChurchLifeCashCount,
   getAdminChurchLifeServiceCheckInLink,
+  getChurchLifeDoorEnvelopes,
   listChurchLifeCashCounters,
   listChurchLifeEvents,
 } from "../api";
@@ -441,7 +442,10 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
 /* ---------- 2. Door ---------- */
 function DoorScreen(props) {
   const k = useK();
-  const { landscape, memberSearchQuery, runDoorMemberSearch, memberSearchLoading, memberSearchResults, selectedDoorMember, selectDoorMember, entryMethod, setEntryMethod, doorGivingMode, setDoorGivingMode, doorCashAmount, setDoorCashAmount, activeDoorCashFunds, selectedDoorCashFund, setDoorCashFundId, submitting, onCheckIn, selectedService, onRegister } = props;
+  const { landscape, memberSearchQuery, runDoorMemberSearch, memberSearchLoading, memberSearchResults, selectedDoorMember, selectDoorMember, entryMethod, setEntryMethod, doorGivingMode, setDoorGivingMode, doorCashAmount, setDoorCashAmount, activeDoorCashFunds, selectedDoorCashFund, setDoorCashFundId, submitting, onCheckIn, selectedService, onRegister, doorSelectedKidIds, setDoorSelectedKidIds } = props;
+  const selectedKids = Array.isArray(doorSelectedKidIds) ? doorSelectedKidIds : [];
+  const toggleKid = (id) => setDoorSelectedKidIds && setDoorSelectedKidIds(selectedKids.includes(id) ? selectedKids.filter((x) => x !== id) : [...selectedKids, id]);
+  const peopleCount = 1 + selectedKids.length;
   const [qrOpen, setQrOpen] = useState(false);
   const [qrValue, setQrValue] = useState("");
   const [qrError, setQrError] = useState("");
@@ -516,8 +520,8 @@ function DoorScreen(props) {
             <Lab>Who's with you today?</Lab>
             <ChipsRow
               options={[{ key: "self", label: name ? firstName(name) : "You" }, ...kidsOf(selectedDoorMember).map((child) => ({ key: childKey(child), label: `${firstName(childName(child))} · kids` }))]}
-              value={["self"]}
-              onChange={() => {}}
+              value={["self", ...selectedKids]}
+              onChange={(key) => { if (key !== "self") toggleKid(key); }}
             />
             <Lab>Entry</Lab>
             <ChipsRow
@@ -547,7 +551,7 @@ function DoorScreen(props) {
               </View>
             ) : null}
             <View style={{ flex: 1 }} />
-            <Big tone="teal" label={submitting ? "Checking in…" : "Check in 1 person"} onPress={onCheckIn} disabled={!canCheckIn} />
+            <Big tone="teal" label={submitting ? "Checking in…" : `Check in ${peopleCount} ${peopleCount === 1 ? "person" : "people"}`} onPress={onCheckIn} disabled={!canCheckIn} />
           </>
         }
       />
@@ -566,9 +570,12 @@ function DoorOk({ confirmation, service, onDone }) {
   const name = firstName(confirmation?.name) || "friend";
   const bits = [`Checked in to ${confirmation?.serviceName || serviceLabel(service) || "today's service"}`, nowTime(), confirmation?.envelopeNoted || confirmation?.cashAmount ? "envelope noted" : null].filter(Boolean).join(" · ");
   const kids = (confirmation?.householdChildren || []).map((c) => firstName(childName(c))).filter(Boolean);
+  const checkedKids = (confirmation?.kidsCheckedIn || []).map((n) => firstName(n)).filter(Boolean);
   const event = useNextEvent();
   const minis = [];
-  if (kids.length) minis.push({ icon: "ob-tent", title: joinNames(kids), sub: `Kids church opens at ${serviceTime(service) || "the service"}${service?.roomName ? `, ${service.roomName}` : ""}` });
+  if (checkedKids.length) minis.push({ icon: "ob-tent", title: joinNames(checkedKids), sub: confirmation?.kidsCode ? `In Kids church · pickup code ${confirmation.kidsCode}` : "In Kids church" });
+  else if (confirmation?.kidsWarning) minis.push({ icon: "ob-tent", title: "Kids church", sub: String(confirmation.kidsWarning) });
+  else if (kids.length) minis.push({ icon: "ob-tent", title: joinNames(kids), sub: `Kids church opens at ${serviceTime(service) || "the service"}${service?.roomName ? `, ${service.roomName}` : ""}` });
   if (event) minis.push({ icon: "ob-cal", title: event.title || "Next event", sub: [eventWhen(event), Number.isFinite(Number(event?.availableSpots)) && event?.availableSpots !== null ? `${event.availableSpots} places left` : null].filter(Boolean).join(" · ") });
   return (
     <Pressable onPress={onDone} style={{ flex: 1 }}>
@@ -918,6 +925,16 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
   const [message, setMessage] = useState("");
   const [receipt, setReceipt] = useState(null);
   const [viewOpen, setViewOpen] = useState(false);
+  const [serverEnvelopes, setServerEnvelopes] = useState(null);
+  useEffect(() => {
+    let live = true;
+    if (!service?.id) return undefined;
+    getChurchLifeDoorEnvelopes({ serviceId: service.id })
+      .then((res) => { if (live && res?.ok) setServerEnvelopes({ count: Number(res.count || 0), cents: Number(res.totalCents || 0) }); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [service?.id]);
+  const envelopeTally = serverEnvelopes || envelopes;
   const loadCounters = async () => {
     try {
       setLoadingCounters(true);
@@ -1058,7 +1075,7 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
             <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.artPale2, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(14) }}>
               <Illo id="ob-gift" width={k(44)} />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{`${Number(envelopes?.count || 0)} envelope${Number(envelopes?.count || 0) === 1 ? "" : "s"} · ${money(envelopes?.cents || 0).replace(",00", "")} expected`}</Text>
+                <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{`${Number(envelopeTally?.count || 0)} envelope${Number(envelopeTally?.count || 0) === 1 ? "" : "s"} · ${money(envelopeTally?.cents || 0).replace(",00", "")} expected`}</Text>
                 <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>Reconcile against the count in the portal.</Text>
               </View>
             </View>

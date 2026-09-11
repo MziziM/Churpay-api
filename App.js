@@ -1232,7 +1232,8 @@ const isBiometricEligibleProfile = (profileLike) => {
 const isStaffMemberCheckInRole = (role, profile) => {
   const key = normalizeStaffRole(role);
   if (!key) return false;
-  if (["volunteer", "usher"].includes(key)) return isKioskMode(profile);
+  // Locked kiosk: the kids tablet (teacher device) also has the "Check in" and "I'm new here" tiles.
+  if (["volunteer", "usher", "teacher"].includes(key)) return isKioskMode(profile);
   return ["admin", "super", "pastor", "connect_group_leader"].includes(key);
 };
 const isStaffChildrenCheckInRole = (role, profile) => {
@@ -15627,15 +15628,16 @@ function AdminCheckInsScreen({ navigation, route }) {
   const requestedDeskMode = String(route?.params?.mode || route?.params?.deskMode || "")
     .trim()
     .toLowerCase();
-  const kioskAllowsMembers = !kioskMode || kioskDeviceMode === "DOOR" || kioskDeviceMode === "VISITOR";
-  const kioskAllowsChildren = !kioskMode || kioskDeviceMode === "KIDS";
+  // Locked kiosk: every tablet shows Check in, Kids church and I'm new here; only the door tablet counts the offering.
+  const kioskAllowsMembers = !kioskMode || kioskDeviceMode === "DOOR" || kioskDeviceMode === "VISITOR" || kioskDeviceMode === "KIDS";
+  const kioskAllowsChildren = !kioskMode || kioskDeviceMode === "KIDS" || kioskDeviceMode === "DOOR";
   const kioskAllowsEvents = !kioskMode || kioskDeviceMode === "DOOR" || kioskDeviceMode === "VISITOR";
   const kioskVisitorOnly = kioskMode && kioskDeviceMode === "VISITOR";
   const canAccessStaffPortal = isStaffRole(profile?.role, profile);
   const baseCanMemberCheckIn = isStaffMemberCheckInRole(profile?.role, profile);
   const baseCanChildrenCheckIn = isStaffChildrenCheckInRole(profile?.role, profile);
   const canMemberCheckIn = baseCanMemberCheckIn && kioskAllowsMembers;
-  const canMemberLive = (baseCanMemberCheckIn || roleKey === "finance") && (!kioskMode || kioskDeviceMode === "DOOR");
+  const canMemberLive = (baseCanMemberCheckIn || roleKey === "finance") && (!kioskMode || kioskDeviceMode === "DOOR" || kioskDeviceMode === "KIDS");
   const canMemberMode = canMemberCheckIn || canMemberLive;
   const canEventDeskCheckIn = baseCanMemberCheckIn && kioskAllowsEvents;
   const canChildrenCheckIn = baseCanChildrenCheckIn && kioskAllowsChildren;
@@ -15680,6 +15682,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [doorCashFunds, setDoorCashFunds] = useState([]);
   const [doorGivingMode, setDoorGivingMode] = useState("none");
   const [doorEnvelopeTally, setDoorEnvelopeTally] = useState({ count: 0, cents: 0 });
+  const [doorSelectedKidIds, setDoorSelectedKidIds] = useState([]);
   const [doorCashAmount, setDoorCashAmount] = useState("");
   const [doorCashFundId, setDoorCashFundId] = useState("");
   const [doorCashFlow, setDoorCashFlow] = useState("received");
@@ -15938,6 +15941,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const selectDoorMember = useCallback((member) => {
     const ref = String(member?.id || member?.memberId || member?.phone || member?.email || "").trim();
     setSelectedDoorMember(member || null);
+    setDoorSelectedKidIds([]);
     setMemberRef(ref);
     setMemberSearchQuery(String(member?.fullName || member?.memberId || ref || "").trim());
     setMemberSearchResults([]);
@@ -16507,6 +16511,29 @@ function AdminCheckInsScreen({ navigation, route }) {
         if (doorGivingMode === "cash" && Number(String(doorCashAmount || "").replace(",", ".")) > 0) {
           const noted = Math.round(Number(String(doorCashAmount || "").replace(",", ".")) * 100);
           setDoorEnvelopeTally((current) => ({ count: current.count + 1, cents: current.cents + noted }));
+        }
+        // Kids ticked on the door side go straight into Kids church on one family code.
+        if (!visitorMode && doorSelectedKidIds.length) {
+          const kidNames = [];
+          let kidsCode = "";
+          let kidsWarning = "";
+          for (const householdChildId of doorSelectedKidIds) {
+            try {
+              const kidRes = await createAdminChurchLifeChildCheckIn({ serviceId, householdChildId, checkInMethod: "USHER", pickupToken: kidsCode || undefined });
+              kidsCode = kidsCode || String(kidRes?.checkIn?.pickup?.token || kidRes?.checkIn?.pickupToken || "").trim();
+              kidNames.push(formatPersonName(kidRes?.checkIn?.childName || ""));
+            } catch (kidError) {
+              const code = String(kidError?.code || "").trim().toUpperCase();
+              if (code === "CHILD_ALREADY_CHECKED_IN") {
+                kidsCode = kidsCode || String(kidError?.data?.checkIn?.pickup?.token || "").trim();
+                kidNames.push(formatPersonName(kidError?.data?.checkIn?.childName || ""));
+              } else {
+                kidsWarning = kidError?.message || "A child could not be checked in.";
+              }
+            }
+          }
+          setKioskDoorConfirmation((current) => (current ? { ...current, kidsCheckedIn: kidNames.filter(Boolean), kidsCode, kidsWarning } : current));
+          setDoorSelectedKidIds([]);
         }
       }
       let visitorPrinterWarning = "";
@@ -17363,7 +17390,9 @@ function AdminCheckInsScreen({ navigation, route }) {
     0
   );
   const effectiveAttendanceTotal = Math.max(Number(summary.total || 0), recordedServiceAttendanceTotal, 0);
-  const effectiveChildrenTotal = Math.max(Number(childrenSummary.checkedInCount || 0), recordedServiceChildrenTotal, 0);
+  const effectiveChildrenTotal = kioskMode && Number.isFinite(Number(childrenSummary?.presentCount))
+    ? Math.max(Number(childrenSummary.presentCount || 0), 0)
+    : Math.max(Number(childrenSummary.checkedInCount || 0), recordedServiceChildrenTotal, 0);
   const activeDoorCashFunds = useMemo(
     () => doorCashFunds.filter((fund) => fund?.active !== false),
     [doorCashFunds]
@@ -17902,6 +17931,8 @@ function AdminCheckInsScreen({ navigation, route }) {
           kioskModeLabel={kioskModeLabel}
           directMode={requestedDeskMode}
           doorEnvelopeTally={doorEnvelopeTally}
+          doorSelectedKidIds={doorSelectedKidIds}
+          setDoorSelectedKidIds={setDoorSelectedKidIds}
           kioskServices={services}
           profile={profile}
           selectedService={selectedService}
