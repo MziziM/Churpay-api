@@ -55,7 +55,9 @@ Typeface: **Figtree** (variable) for every interface string, web and native. Web
 3. Hosted thank-you page opens `churpay://give/done?ref=…`; app refreshes giving history on return.
 
 ## 5. Illustrations
-Generate `src/illustrations/` from the SVG symbols (one component per symbol, react-native-svg). Colours are resolved from `illustration-palettes.json` roles at render; the shop-sign cameo is fixed teal. Ship light and dark maps. Until the commissioned set lands, use the SVG source as-is.
+`src/illustrations/` is generated (19 components, react-native-svg, see its README). Wrap the app in `IllustrationProvider palette={church.illustrationPalette} dark={scheme==='dark'}`; components take `width`. Colours resolve from `brand/illustration-palettes.json` at render; the shop-sign cameo is fixed teal. Do not hand-edit; the design toolchain regenerates when the commissioned set lands.
+
+**Fund tiles.** Funds gain an optional `iconId` (one of the `ob-*` ids; default by fund code: TITHE→ob-coins, OFFERING→ob-gift, BUILDING→ob-church, MISSIONS→ob-globe, else ob-more). The Give screen shows at most eight tiles in two rows of four; with more than eight active funds the eighth tile is “More” (ob-more) and opens the full fund sheet. Order: church-set order, then name.
 
 ## 6. Acceptance
 - No text below 12pt except tab labels at 11pt. All text on tints ≥ 4.5:1; primary buttons ≥ 4.5:1.
