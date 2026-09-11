@@ -132,3 +132,6 @@ Source of truth: `churpay-api/public/admin/nexa/{home,finance,people,life,forms,
 Overviews bound to live data: Home (month close steps, awaiting you, giving performance, reconciliation, month-close timeline, calendar & tasks, recent giving, Section 18A, Church Life this week), Finance (four KPIs, by rail, by fund, recurring plans, transactions table), People (congregation, visitors to members, follow-ups, directory), Church Life (attendance, children's check-in, services and events, serving, care), Forms (templates, active forms, trip workflow, responses, needs controls), Admin (church setup, branding, access, subscription, recent activity, setup checklist). Verified in the browser against the local test church.
 
 Still open: super and support betas on the same shell; the Home "Calendar & tasks" card reads services, events, cash counts and follow-ups only; CHUR AI stays behind the rail button.
+
+### Church calendar (2026-09-11)
+Church Life › Calendar: the year's activities per church; Service activities create services automatically; weekly service times are "given". See `docs/church-calendar.md`.

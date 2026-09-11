@@ -1,5 +1,6 @@
 import { db } from "./db.js";
 import { createNotification } from "./notifications.js";
+import { materializeCalendarServicesForChurches } from "./church-calendar.js";
 
 const BROADCAST_SEGMENTS = new Set([
   "ALL_MEMBERS",
@@ -2060,6 +2061,10 @@ export async function runChurchGrowthJobs() {
       });
     }
 
+    // Church calendar: keep recurring SERVICE activities materialised as services for the next months.
+    let calendarServices = { totalCreated: 0 };
+    try { calendarServices = await materializeCalendarServicesForChurches(db, churchIds, { horizonDays: parseIntEnv("CHURCH_CALENDAR_SERVICE_HORIZON_DAYS", 120) }); } catch (calendarErr) { calendarServices = { totalCreated: 0, error: calendarErr?.message }; }
+
     return {
       ok: true,
       processedChurches: churchIds.length,
@@ -2068,6 +2073,7 @@ export async function runChurchGrowthJobs() {
       volunteerTermReviews: volunteerReviews,
       autoCampaigns,
       eventServiceSync,
+      calendarServices,
     };
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {
