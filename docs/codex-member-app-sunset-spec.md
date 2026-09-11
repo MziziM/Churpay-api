@@ -80,6 +80,9 @@ Tile label **Apologies** (SA church usage: “send my apologies”); screen titl
 ## 4g. Progress (projects)
 No thin progress bars in the app. Project progress is a **Bricks** component: ten rounded segments, slightly slanted, in the church's art colour (`art`), unfilled ones in `art-pale`, the last filled one in `art-dark`; 9pt tall on cards, 7pt on compact rows. Copy beside it is “R52 300 raised · **R67 700 to go**” and “44% there” (never “funded” or “of target”). Funded projects show all ten bricks in `art` with “Funded · thank you”. The website keeps its own bars; this rule is app-only.
 
+## 4h. Status words
+No uppercase status pills. Transaction and history rows show a small mark and a sentence-case word in the row's trailing slot: **Received** (check, teal-deep) for completed, **Counted** (check) for recorded cash, **On its way** (clock, art-dark) for pending, **Sends when online** (cloud) for queued, **Didn't go through** (art-dark) for failed. The 18A hint reads “18A in Feb” in muted text. Same words on the hosted give page and receipts. Map API statuses: COMPLETED→Received, RECORDED→Counted, PENDING→On its way, QUEUED→Sends when online, FAILED/CANCELLED→Didn't go through.
+
 ## 5. Illustrations
 `src/illustrations/` is generated (19 components, react-native-svg, see its README). Wrap the app in `IllustrationProvider palette={church.illustrationPalette} dark={scheme==='dark'}`; components take `width`. Colours resolve from `brand/illustration-palettes.json` at render; the shop-sign cameo is fixed teal. Do not hand-edit; the design toolchain regenerates when the commissioned set lands.
 
