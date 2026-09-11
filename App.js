@@ -13341,9 +13341,10 @@ function ConfirmScreen({ navigation, route }) {
   const fund = route.params?.fund;
   const amount = route.params?.amount;
   const externalGiving = route.params?.externalGiving || null;
-  const anonymousGiving = [route.params?.anonymousGiving, externalGiving?.anonymous].some(
+  const requestedAnonymousGiving = [route.params?.anonymousGiving, externalGiving?.anonymous].some(
     (value) => value === true || ["1", "true", "yes", "on"].includes(String(value || "").trim().toLowerCase())
   );
+  const [anonymousGiving, setAnonymousGiving] = useState(requestedAnonymousGiving);
   const isExternalGiving = Boolean(
     externalGiving?.joinCode &&
     (externalGiving?.organizationId || externalGiving?.churchId) &&
@@ -13681,52 +13682,54 @@ function ConfirmScreen({ navigation, route }) {
   const processingFeeLabel = pricingPreviewPending ? "Calculating..." : money(pricing.churpayFee);
   const totalChargedLabel = pricingPreviewPending ? "Calculating..." : money(pricing.totalCharged);
 
+  const busy = submitting || cashSubmitting || recurringSubmitting;
+  const isRecurringRequest = !!requestedRecurringFrequency && !isExternalGiving && !useExternalDonationCheckout;
+  const frequencyWord = isRecurringRequest ? String(recurringFrequencyLabel(recurringFrequency) || recurringFrequency).toLowerCase() : "once";
+  const givingSub = [fund?.name, frequencyWord, isExternalGiving ? recipientChurchName : null].filter(Boolean).join(" · ");
+  const cyclesLabel = Number(recurringCycles || 0) > 0 ? `${Number(recurringCycles)} cycles` : "Ongoing";
+  const summaryRows = [
+    { label: "Donation amount", value: money(pricing.donationAmount) },
+    { label: "Processing fee", value: processingFeeLabel },
+    { label: "Church receives", value: money(pricing.donationAmount) },
+    { label: "Total charged", value: totalChargedLabel, total: true },
+  ];
+  const selectedSavedId = selectedSavedMethod?.id || selectedSavedMethodId;
+  const payWithValue = hasSavedCard && selectedSavedMethod
+    ? `${selectedSavedMethod.brand || "Saved card"}${selectedSavedMethod.last4 ? ` ····${selectedSavedMethod.last4}` : ""}`
+    : saveCard && canSaveCard
+      ? "New card · saved for next time"
+      : `New card · ${paymentProviderLabel}`;
+  const onPrimary = () => {
+    if (isRecurringRequest) return createRecurring();
+    if (hasSavedCard && selectedSavedId) return createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedId });
+    return createIntent({ useSavedCard: false });
+  };
+  const primaryLabel = isRecurringRequest
+    ? `Set up ${frequencyWord}`
+    : pricingPreviewPending
+      ? "Confirm"
+      : `Confirm ${money(pricing.totalCharged)}`;
+  const visibilityRow = (
+    <Opt
+      items={[{ label: "Giving visibility", value: anonymousGiving ? "Anonymous · the church sees the gift, not your name" : "Visible to my church" }]}
+      onPress={busy ? undefined : () => setAnonymousGiving((current) => !current)}
+      trailing={<Ionicons name={anonymousGiving ? "eye-off-outline" : "eye-outline"} size={16} color={palette.faint} />}
+    />
+  );
+
   if (useExternalDonationCheckout) {
     return (
-      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={palette.background}>
-        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Pressable
-            onPress={() => navigation.goBack()}
-            style={({ pressed }) => ({
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: palette.card,
-              opacity: pressed ? 0.72 : 1,
-            })}
-          >
-            <Ionicons name="chevron-back" size={18} color={palette.muted} />
-          </Pressable>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 16, lineHeight: 20 }}>
-            Giving Website
-          </Text>
-          <View style={{ width: 36 }} />
-        </View>
-
-        <Card
-          padding={spacing.lg}
-          style={{
-            gap: spacing.md,
-            borderColor: palette.border,
-            backgroundColor: palette.card,
-          }}
-        >
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2, lineHeight: 24 }}>
-            Continue on the ChurPay website
-          </Text>
-          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: typography.body, lineHeight: 20 }}>
-            {recipientChurchName ? `${recipientChurchName} will open in the secure web checkout.` : "The secure web checkout will open outside this screen."}
-          </Text>
-          <PrimaryButton
-            label={submitting ? "Opening..." : "Open giving website"}
-            onPress={() => createIntent()}
-            disabled={submitting}
-          />
-        </Card>
-
+      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+        <Ttl title="Confirm" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+        <BigObj id="il-give" />
+        <Youre label="You're giving" amount={money(pricing.donationAmount)} sub={givingSub} />
+        <SumRows rows={summaryRows} />
+        {visibilityRow}
+        <Opt items={[{ label: "Pay on", value: recipientChurchName ? `${recipientChurchName} · secure web checkout` : "Secure web checkout" }]} />
         <ErrorBanner message={error} />
+        <View style={{ flex: 1 }} />
+        <WideButton icon="lock-closed" label={submitting ? "Opening…" : "Open giving website"} onPress={() => createIntent()} disabled={submitting} />
+        <AltRow actions={[{ label: "Cancel", onPress: () => navigation.goBack(), muted: true }]} />
       </Screen>
     );
   }
@@ -13734,761 +13737,123 @@ function ConfirmScreen({ navigation, route }) {
   if (otherOptionsOpen) {
     const activeOption = optionTabs.find((tab) => tab.key === activeOptionTab) || optionTabs[0] || null;
     return (
-      <Screen
-        horizontalPadding={28}
-        verticalPadding={18}
-        sectionGap={spacing.lg}
-        backgroundColor={palette.background}
-      >
-        <View style={{ minHeight: 36, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Pressable
-            onPress={() => setOtherOptionsOpen(false)}
-            style={({ pressed }) => ({
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: palette.card,
-              opacity: pressed ? 0.72 : 1,
-            })}
-          >
-            <Ionicons name="chevron-back" size={18} color={palette.muted} />
-          </Pressable>
-          <Text
-            style={{
-              color: palette.text,
-              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-              fontSize: 16,
-              lineHeight: 20,
-            }}
-          >
-            Other options
-          </Text>
-          <View style={{ width: 36 }} />
-        </View>
-
-        <View style={{ gap: spacing.sm }}>
-          <Text
-            style={{
-              color: palette.muted,
-              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-              fontSize: 10,
-              letterSpacing: 1.7,
-              textTransform: "uppercase",
-            }}
-          >
-            {fund?.name || "Giving"}
-          </Text>
-          <Text
-            style={{
-              color: palette.text,
-              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-              fontSize: 28,
-              lineHeight: 32,
-              letterSpacing: -0.8,
-            }}
-          >
-            {money(Number(amount || 0))}
-          </Text>
-        </View>
-
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
-          {optionTabs.map((tab) => {
-            const isActive = activeOptionTab === tab.key;
-            return (
-              <Pressable
-                key={tab.key}
-                onPress={() => setActiveOptionTab(tab.key)}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  minHeight: 58,
-                  borderRadius: radius.lg,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 5,
-                  backgroundColor: isActive ? palette.text : palette.card,
-                  borderWidth: 1,
-                  borderColor: isActive ? palette.text : palette.border,
-                  opacity: pressed ? 0.76 : 1,
-                })}
-              >
-                <Ionicons
-                  name={isActive ? tab.iconActive : tab.icon}
-                  size={18}
-                  color={isActive ? palette.background : palette.primary}
-                />
-                <Text
-                  numberOfLines={2}
-                  style={{
-                    color: isActive ? palette.background : palette.muted,
-                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                    fontSize: 10.5,
-                    lineHeight: 13,
-                    textAlign: "center",
-                  }}
-                >
-                  {String(tab.label || "").replace("\n", " ")}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
+      <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background}>
+        <Ttl title="Other options" left={<Circ icon="chevron-back" label="Back" onPress={() => setOtherOptionsOpen(false)} />} />
+        <Youre amount={money(Number(amount || 0))} sub={fund?.name || "Giving"} />
+        <ChipRow
+          options={optionTabs.map((tab) => ({ key: tab.key, label: String(tab.label || "").replace("\n", " ") }))}
+          value={activeOption?.key}
+          onChange={setActiveOptionTab}
+        />
         <ErrorBanner message={error} />
 
         {activeOption?.key === "card" && (hasSavedCard || canSaveCard) ? (
-          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
-              Saved method
-            </Text>
+          <>
             {canSaveCard ? (
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 14 }}>
-                    Save {savedMethodProviderLabel} method
-                  </Text>
-                </View>
-                <Switch
-                  value={!!saveCard}
-                  onValueChange={setSaveCard}
-                  disabled={submitting || cashSubmitting || recurringSubmitting}
-                  trackColor={{ false: palette.border, true: palette.primary }}
-                  thumbColor={saveCard ? palette.card : palette.muted}
-                />
-              </View>
+              <OptToggle title={`Save ${savedMethodProviderLabel} method`} text="One tap next time" value={saveCard} onValueChange={setSaveCard} disabled={busy} />
             ) : null}
+            {hasSavedCard && savedPaymentMethods.length > 0
+              ? savedPaymentMethodDetails.map((method, index) => {
+                  const methodId = method.id;
+                  const active = methodId && methodId === selectedSavedId;
+                  return (
+                    <Opt
+                      key={methodId || `${method.brand}-${method.last4}-${index}`}
+                      items={[{ label: method.meta, value: method.label }]}
+                      onPress={() => {
+                        if (methodId) setSelectedSavedMethodId(methodId);
+                      }}
+                      trailing={<Ionicons name={active ? "checkmark-circle" : "ellipse-outline"} size={20} color={active ? palette.primary : palette.faint} />}
+                    />
+                  );
+                })
+              : null}
             {hasSavedCard ? (
-              <PrimaryButton
-                label={submitting ? "Charging saved card..." : selectedSavedMethod ? `Pay with ${selectedSavedMethod.brand}` : "Pay with saved method"}
-                onPress={() => createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedMethod?.id || selectedSavedMethodId })}
-                disabled={submitting || cashSubmitting || recurringSubmitting}
+              <WideButton
+                label={submitting ? "Charging…" : selectedSavedMethod ? `Pay with ${selectedSavedMethod.brand}` : "Pay with saved method"}
+                onPress={() => createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedId })}
+                disabled={busy}
               />
             ) : null}
-          </View>
+          </>
         ) : null}
 
         {activeOption?.key === "recurring" && !isExternalGiving ? (
-          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
-              Recurring gift
-            </Text>
-            <ChoicePillRow
-              options={RECURRING_FREQUENCY_OPTIONS.map((option) => ({ value: option.code, label: option.label }))}
+          <>
+            <ChipRow
+              options={RECURRING_FREQUENCY_OPTIONS.map((option) => ({ key: option.code, label: option.label }))}
               value={recurringFrequency}
               onChange={setRecurringFrequency}
-              activeFillColor={palette.text}
-              activeTextColor={palette.background}
-              activeBorderColor={palette.text}
-              inactiveFillColor={palette.card}
-              inactiveTextColor={palette.text}
-              inactiveBorderColor={palette.border}
             />
-            <TextField label="Start date" value={recurringBillingDate} onChangeText={setRecurringBillingDate} placeholder={formatDateInput(new Date())} autoCapitalize="none" />
-            <TextField label="Cycles (0 = ongoing)" value={recurringCycles} onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))} placeholder="0" keyboardType="number-pad" />
-            <PrimaryButton label={recurringSubmitting ? "Opening recurring setup..." : "Set up recurring"} onPress={createRecurring} disabled={submitting || cashSubmitting || recurringSubmitting} />
-          </View>
+            <SunsetField label="Start date" value={recurringBillingDate} onChangeText={setRecurringBillingDate} placeholder={formatDateInput(new Date())} autoCapitalize="none" />
+            <SunsetField label="Cycles · 0 means ongoing" value={recurringCycles} onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))} keyboardType="number-pad" />
+            <WideButton label={recurringSubmitting ? "Opening…" : "Set up recurring"} onPress={createRecurring} disabled={busy} />
+          </>
         ) : null}
 
         {activeOption?.key === "cash" ? (
-          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
-              Cash giving
-            </Text>
-            <TextField label="Service date" value={serviceDate} onChangeText={setServiceDate} placeholder={currentOrNextSundayIso()} autoCapitalize="none" />
-            <TextField label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Notes" />
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>Amount</Text>
-              <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>{money(cashPricing.donationAmount)}</Text>
-            </View>
-            <PrimaryButton label={cashSubmitting ? "Saving cash record..." : "Record cash"} onPress={() => saveCash("recorded")} disabled={submitting || cashSubmitting || recurringSubmitting} />
-            <PrimaryButton label={cashSubmitting ? "Saving..." : "Prepare for service"} variant="secondary" onPress={() => saveCash("prepared")} disabled={submitting || cashSubmitting || recurringSubmitting} />
-          </View>
+          <>
+            <SunsetField label="Service date" value={serviceDate} onChangeText={setServiceDate} placeholder={currentOrNextSundayIso()} autoCapitalize="none" />
+            <SunsetField label="Notes · optional" value={notes} onChangeText={setNotes} placeholder="Notes" />
+            <SumRows rows={[{ label: "Amount", value: money(Number(amount || 0)), total: true }]} />
+            <WideButton label={cashSubmitting ? "Saving…" : "Record cash"} onPress={() => saveCash("recorded")} disabled={busy} />
+            <WideButton tone="ghost" label="Prepare for service" onPress={() => saveCash("prepared")} disabled={busy} />
+          </>
         ) : null}
 
         {activeOption?.key === "link" && !isExternalGiving ? (
-          <View style={{ gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 10, letterSpacing: 1.7, textTransform: "uppercase" }}>
-              Giving link
-            </Text>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
-              Create a link that someone can use to give this amount.
-            </Text>
-            <PrimaryButton
+          <>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12, lineHeight: 17 }}>A link someone else can use to give this amount.</Text>
+            <WideButton
               label="Create giving link"
               onPress={() => {
                 setOtherOptionsOpen(false);
                 navigation.navigate("GivingLink", { fund, amount: Number(amount) });
               }}
-              disabled={submitting || cashSubmitting || recurringSubmitting}
+              disabled={busy}
             />
-          </View>
+          </>
         ) : null}
       </Screen>
     );
   }
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={palette.background}>
-      <GivingFlowProgress activeStep={2} />
-      <View style={{ gap: 4 }}>
-        <Text
-          style={{
-            color: palette.text,
-            fontFamily: Brand.fonts.display,
-            fontSize: 22,
-            lineHeight: 24,
-            letterSpacing: -0.66,
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+      <Ttl
+        title="Confirm"
+        left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />}
+        right={<Circ icon="close" label="Cancel" onPress={() => navigation.navigate("Give")} />}
+      />
+      <BigObj id="il-give" />
+      <Youre label="You're giving" amount={money(pricing.donationAmount)} sub={givingSub} />
+      <SumRows rows={summaryRows} />
+      {visibilityRow}
+      {isRecurringRequest ? (
+        <Opt
+          items={[{ label: "Start date", value: recurringBillingDate }, { label: "Cycles", value: cyclesLabel }]}
+          onPress={() => {
+            setActiveOptionTab("recurring");
+            setOtherOptionsOpen(true);
           }}
-        >
-          Confirm giving
-        </Text>
-        <Text
-          style={{
-            color: palette.primary,
-            fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-            fontSize: 12,
-            lineHeight: 16,
-            marginTop: 4,
-          }}
-        >
-          {recipientChurchName}
-        </Text>
-      </View>
-      <Card
-        style={{ alignItems: "center", gap: spacing.sm }}
-        padding={16}
-      >
-        <Text
-          style={{
-            color: palette.muted,
-            fontSize: 11,
-            textTransform: "uppercase",
-            letterSpacing: 1.1,
-            fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-          }}
-        >
-          {"You're giving"}
-        </Text>
-        <Text
-          style={{
-            color: palette.primary,
-            fontFamily: Brand.fonts.display,
-            fontSize: 42,
-            lineHeight: 44,
-            letterSpacing: -1.2,
-          }}
-        >
-          {money(pricing.donationAmount)}
-        </Text>
-        <Text
-          style={{
-            color: palette.muted,
-            fontFamily: Brand.fonts.body,
-            fontSize: 13,
-            lineHeight: 18,
-          }}
-        >
-          to {fund?.name || "-"}
-        </Text>
-      </Card>
-
-      <Card style={{ gap: spacing.sm }} padding={16}>
-        <Text
-          style={{
-            color: palette.text,
-            fontFamily: Brand.fonts.display,
-            fontSize: 16,
-            lineHeight: 20,
-            letterSpacing: -0.32,
-          }}
-        >
-          Payment breakdown
-        </Text>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Donation amount</Text>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{money(pricing.donationAmount)}</Text>
-        </View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Processing fee</Text>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{processingFeeLabel}</Text>
-        </View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Church receives</Text>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>
-            {money(pricing.donationAmount)}
-          </Text>
-        </View>
-        <View style={{ height: 1, backgroundColor: palette.border, marginTop: 4 }} />
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>Total charged</Text>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18 }}>{totalChargedLabel}</Text>
-        </View>
-        {anonymousGiving ? (
-          <>
-            <View style={{ height: 1, backgroundColor: palette.border, marginTop: 4 }} />
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md }}>
-              <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13, lineHeight: 18, flex: 1 }}>Giving visibility</Text>
-              <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13, lineHeight: 18, textAlign: "right" }}>
-                Anonymous donor
-              </Text>
-            </View>
-          </>
-        ) : null}
-      </Card>
-
-      <Card style={{ gap: spacing.xs, backgroundColor: palette.elevated || palette.card }} padding={16}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-          <View
-            style={{
-              width: 18,
-              height: 18,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-              <Path d="M5.5 11h13v9h-13z" stroke={palette.primary} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
-              <Path d="M8.5 11V8.5a3.5 3.5 0 1 1 7 0V11" stroke={palette.primary} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
-          </View>
-          <Text
-            style={{
-              color: palette.text,
-              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-              fontSize: 12,
-              lineHeight: 16,
-            }}
-          >
-            {preferredPaymentProvider === "paystack" ? "Secure Paystack payment" : "Secure payment"}
-          </Text>
-        </View>
-        {preferredPaymentProvider === "paystack" ? (
-          <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 11, lineHeight: 16 }}>
-            Card, Apple Pay, Google Pay where available, Capitec Pay, EFT, bank transfer, QR, USSD, and mobile money are handled by Paystack.
-          </Text>
-        ) : null}
-        {!isExternalGiving && !useExternalDonationCheckout ? (
-          <View
-            style={{
-              marginTop: spacing.sm,
-              paddingTop: spacing.sm,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: palette.border,
-              gap: spacing.sm,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text
-                  style={{
-                    color: palette.text,
-                    fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                    fontSize: 13,
-                    lineHeight: 17,
-                  }}
-                >
-                  Saved Paystack methods
-                </Text>
-                <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 11, lineHeight: 16 }}>
-                  {savedMethodLabel}
-                </Text>
-              </View>
-              {hasSavedCard ? (
-                <View
-                  style={{
-                    paddingVertical: 6,
-                    paddingHorizontal: 10,
-                    borderRadius: 10,
-                    backgroundColor: palette.text,
-                  }}
-                >
-                  <Text style={{ color: palette.background, fontSize: 10, fontWeight: "900" }}>{selectedSavedMethod?.brand || savedMethodBrand}</Text>
-                </View>
-              ) : null}
-            </View>
-            {canSaveCard ? (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: spacing.md,
-                  paddingVertical: spacing.xs,
-                }}
-              >
-                <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 11, lineHeight: 16, flex: 1 }}>
-                  {hasSavedCard ? "Save another card from the next checkout" : "Save this card for one-tap giving next time"}
-                </Text>
-                <Switch
-                  value={!!saveCard}
-                  onValueChange={setSaveCard}
-                  disabled={submitting || cashSubmitting || recurringSubmitting}
-                  trackColor={{ false: palette.border, true: palette.primary }}
-                  thumbColor={saveCard ? palette.card : palette.muted}
-                />
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-        {hasSavedCard ? (
-          <View style={{ gap: spacing.sm }}>
-            {savedPaymentMethods.length > 0 ? (
-              savedPaymentMethodDetails.map((method, index) => {
-                const methodId = method.id;
-                const active = methodId && methodId === (selectedSavedMethod?.id || selectedSavedMethodId);
-                return (
-                  <Pressable
-                    key={methodId || `${method.brand}-${method.last4}-${index}`}
-                    onPress={() => {
-                      if (methodId) setSelectedSavedMethodId(methodId);
-                    }}
-                    style={({ pressed }) => ({
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: spacing.md,
-                      paddingVertical: spacing.sm,
-                      paddingHorizontal: spacing.md,
-                      borderRadius: radius.md,
-                      borderWidth: 1,
-                      borderColor: active ? palette.primary : palette.border,
-                      backgroundColor: active ? palette.focus : palette.card,
-                      opacity: pressed ? 0.72 : 1,
-                    })}
-                  >
-                    <View
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: radius.sm,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        backgroundColor: active ? palette.primary : palette.focus,
-                      }}
-                    >
-                      <Ionicons name="card" size={17} color={active ? palette.background : palette.primary} />
-                    </View>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
-                        {method.label}
-                      </Text>
-                      <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 11 }}>
-                        {method.meta}
-                      </Text>
-                    </View>
-                    <Ionicons name={active ? "checkmark-circle" : "ellipse-outline"} size={20} color={active ? palette.primary : palette.muted} />
-                  </Pressable>
-                );
-              })
-            ) : null}
-            <PrimaryButton
-              label={submitting ? "Charging saved card..." : selectedSavedMethod ? `Pay with ${selectedSavedMethod.brand}` : "Pay with saved card"}
-              onPress={() => createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedMethod?.id || selectedSavedMethodId })}
-              disabled={submitting || cashSubmitting || recurringSubmitting}
-            />
-          </View>
-        ) : null}
-      </Card>
+        />
+      ) : (
+        <Opt
+          items={[{ label: "Pay with", value: payWithValue }]}
+          onPress={
+            optionTabs.some((tab) => tab.key === "card")
+              ? () => {
+                  setActiveOptionTab("card");
+                  setOtherOptionsOpen(true);
+                }
+              : undefined
+          }
+        />
+      )}
       <ErrorBanner message={error} />
-      <PrimaryButton
-        label={submitting ? openingPaymentLabel : saveCard && canSaveCard ? `${primaryPaymentLabel} + save card` : primaryPaymentLabel}
-        onPress={() => createIntent({ useSavedCard: false })}
-        disabled={submitting || cashSubmitting || recurringSubmitting}
-      />
-      <PrimaryButton
-        label="Other options"
-        variant="ghost"
-        onPress={() => setOtherOptionsOpen(true)}
-        disabled={submitting || cashSubmitting || recurringSubmitting}
-      />
-      <PrimaryButton label="Cancel" variant="ghost" onPress={() => navigation.goBack()} disabled={submitting || cashSubmitting || recurringSubmitting} />
-
-      <Modal
-        visible={otherOptionsOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setOtherOptionsOpen(false)}
-      >
-        <Pressable
-          onPress={() => setOtherOptionsOpen(false)}
-          style={{
-            flex: 1,
-            justifyContent: "flex-end",
-            backgroundColor: "rgba(0,0,0,0.48)",
-          }}
-        >
-          <Pressable
-            onPress={() => {}}
-            style={{
-              borderTopLeftRadius: 28,
-              borderTopRightRadius: 28,
-              borderWidth: 1,
-              borderColor: palette.border,
-              backgroundColor: palette.card,
-              paddingHorizontal: 16,
-              paddingTop: 18,
-              paddingBottom: 20,
-              maxHeight: "86%",
-            }}
-          >
-            <View
-              style={{
-                width: 44,
-                height: 4,
-                alignSelf: "center",
-                borderRadius: 999,
-                backgroundColor: palette.border,
-                marginBottom: 14,
-              }}
-            />
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.sm }}>
-              <View style={{ gap: 4 }}>
-                <Text
-                  style={{
-                    color: palette.text,
-                    fontFamily: Brand.fonts.display,
-                    fontSize: 18,
-                    lineHeight: 20,
-                    letterSpacing: -0.4,
-                  }}
-                >
-                  Other options
-                </Text>
-              </View>
-
-              {/* Quick-action icon grid */}
-              <View style={{ flexDirection: "row", gap: 10 }}>
-                {optionTabs.map((tab) => {
-                  const isActive = activeOptionTab === tab.key;
-                  return (
-                    <Pressable
-                      key={tab.key}
-                      onPress={() => setActiveOptionTab(tab.key)}
-                      style={{
-                        flex: 1,
-                        alignItems: "center",
-                        gap: 8,
-                        paddingVertical: 14,
-                        paddingHorizontal: 8,
-                        borderRadius: 14,
-                        borderWidth: 1,
-                        borderColor: isActive ? palette.primary : palette.border,
-                        backgroundColor: isActive ? (palette.focus || "rgba(11,168,150,0.06)") : "transparent",
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 10,
-                          backgroundColor: isActive ? (palette.focus || "rgba(11,168,150,0.12)") : "rgba(11,168,150,0.1)",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Ionicons
-                          name={isActive ? tab.iconActive : tab.icon}
-                          size={18}
-                          color={isActive ? palette.primary : palette.muted}
-                        />
-                      </View>
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          color: isActive ? palette.primary : palette.muted,
-                          fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-                          fontWeight: isActive ? "600" : "500",
-                          textAlign: "center",
-                          lineHeight: 14,
-                        }}
-                      >
-                        {tab.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Saved card tab */}
-              {activeOptionTab === "card" && (hasSavedCard || canSaveCard) ? (
-                <Card style={{ gap: spacing.sm, backgroundColor: palette.elevated || palette.card }} padding={16}>
-                  {canSaveCard ? (
-                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
-                          Save {savedMethodProviderLabel} method
-                        </Text>
-                      </View>
-                      <Switch
-                        value={!!saveCard}
-                        onValueChange={setSaveCard}
-                        disabled={submitting || cashSubmitting || recurringSubmitting}
-                        trackColor={{ false: "#334155", true: palette.primary }}
-                        thumbColor={saveCard ? "#ffffff" : "#cbd5e1"}
-                      />
-                    </View>
-                  ) : null}
-                  {hasSavedCard ? (
-                    <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12, lineHeight: 17 }}>
-                      Your saved method is now available on the main payment screen.
-                    </Text>
-                  ) : null}
-                </Card>
-              ) : null}
-
-              {/* Recurring tab */}
-              {activeOptionTab === "recurring" && !isExternalGiving ? (
-                <Card style={{ gap: spacing.sm }} padding={16}>
-                  <View style={{ flexDirection: "row", gap: spacing.xs, flexWrap: "wrap" }}>
-                    {RECURRING_FREQUENCY_OPTIONS.map((option) => {
-                      const active = recurringFrequency === option.code;
-                      return (
-                        <Pressable
-                          key={option.code}
-                          onPress={() => setRecurringFrequency(option.code)}
-                          style={{
-                            paddingVertical: spacing.xs,
-                            paddingHorizontal: spacing.md,
-                            borderRadius: 999,
-                            borderWidth: 1,
-                            borderColor: active ? palette.primary : palette.border,
-                            backgroundColor: active ? palette.focus : palette.card,
-                          }}
-                        >
-                          <Text
-                            style={{
-                              color: active ? palette.primary : palette.text,
-                              fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                              fontSize: typography.small,
-                            }}
-                          >
-                            {option.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  <TextField
-                    label="Start date"
-                    value={recurringBillingDate}
-                    onChangeText={setRecurringBillingDate}
-                    placeholder={formatDateInput(new Date())}
-                    autoCapitalize="none"
-                  />
-                  <TextField
-                    label="Cycles (0 = ongoing)"
-                    value={recurringCycles}
-                    onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))}
-                    placeholder="0"
-                    keyboardType="number-pad"
-                  />
-                  <PrimaryButton
-                    label={recurringSubmitting ? "Opening recurring setup..." : "Set up recurring"}
-                    variant="secondary"
-                    onPress={createRecurring}
-                    disabled={submitting || cashSubmitting || recurringSubmitting}
-                  />
-                </Card>
-              ) : null}
-
-              {/* Cash tab */}
-              {activeOptionTab === "cash" ? (
-                <Card style={{ gap: spacing.sm }} padding={16}>
-                  <TextField
-                    label="Service date"
-                    value={serviceDate}
-                    onChangeText={setServiceDate}
-                    placeholder={currentOrNextSundayIso()}
-                    autoCapitalize="none"
-                  />
-                  <TextField
-                    label="Notes (optional)"
-                    value={notes}
-                    onChangeText={setNotes}
-                    placeholder="Notes"
-                  />
-                  <View style={{ height: 1, backgroundColor: palette.border }} />
-                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                    <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13 }}>Amount</Text>
-                    <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
-                      {money(cashPricing.donationAmount)}
-                    </Text>
-                  </View>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                    <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 13 }}>Record fee</Text>
-                    <Text style={{ color: cashPricing.churpayFee === 0 ? palette.primary : palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
-                      {cashPricing.churpayFee === 0 ? "Free" : money(cashPricing.churpayFee)}
-                    </Text>
-                  </View>
-                  <View style={{ height: 1, backgroundColor: palette.border }} />
-                  <PrimaryButton
-                    label={cashSubmitting ? "Saving cash record..." : "Record cash"}
-                    variant="secondary"
-                    onPress={() => saveCash("recorded")}
-                    disabled={submitting || cashSubmitting || recurringSubmitting}
-                  />
-                  <Pressable
-                    onPress={() => saveCash("prepared")}
-                    disabled={submitting || cashSubmitting || recurringSubmitting}
-                    style={{ alignItems: "center", paddingVertical: 8 }}
-                  >
-                    <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12 }}>
-                      {cashSubmitting ? "Saving..." : "Prepare for service"}
-                    </Text>
-                  </Pressable>
-                </Card>
-              ) : null}
-
-              {/* Share link tab */}
-              {activeOptionTab === "link" && !isExternalGiving ? (
-                <Card style={{ gap: spacing.sm, alignItems: "center", paddingVertical: 24 }} padding={16}>
-                  <View
-                    style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 14,
-                      backgroundColor: "rgba(11,168,150,0.1)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <AppLineIcon name="link" color={palette.primary} size={22} />
-                  </View>
-                  <PrimaryButton
-                    label="Create giving link"
-                    onPress={() => {
-                      setOtherOptionsOpen(false);
-                      navigation.navigate("GivingLink", {
-                        fund,
-                        amount: Number(amount),
-                      });
-                    }}
-                    disabled={submitting || cashSubmitting || recurringSubmitting}
-                    style={{ marginTop: 4 }}
-                  />
-                </Card>
-              ) : null}
-
-              <Pressable
-                onPress={() => setOtherOptionsOpen(false)}
-                style={({ pressed }) => ({
-                  alignSelf: "center",
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: pressed ? palette.border : "transparent",
-                  marginTop: spacing.sm,
-                })}
-              >
-                <Text style={{ color: palette.muted, fontSize: 18, lineHeight: 20 }}>✕</Text>
-              </Pressable>
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <View style={{ flex: 1 }} />
+      <WideButton icon="lock-closed" label={busy ? "One moment…" : primaryLabel} onPress={onPrimary} disabled={busy} />
+      <AltRow actions={[{ label: "Other options", onPress: () => setOtherOptionsOpen(true) }, { label: "Cancel", onPress: () => navigation.goBack(), muted: true }]} />
     </Screen>
   );
 }
