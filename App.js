@@ -186,6 +186,7 @@ import {
   confirmAdminCashGiving,
   rejectAdminCashGiving,
   deleteMyAccount,
+  respondChurchLifeVolunteerSchedule,
 } from "./src/api";
 import {
   discoverPrinters as discoverBrotherPrinters,
@@ -10303,14 +10304,39 @@ function ChurchLifeScreen({ navigation, route }) {
         <Text numberOfLines={3} style={{ flex: 1, color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{message}</Text>
       </View>
     ) : null;
-  const renderLifeCard = ({ key, eyebrow, title, icon, onPress }) => (
+  const lifeShortWhen = (dateValue, timeValue) => {
+    const day = dateValue ? new Date(String(dateValue).length === 10 ? `${dateValue}T00:00:00` : dateValue) : null;
+    const dayPart = day && !Number.isNaN(day.getTime()) ? `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day.getDay()]} ${formatDateLabel(day)}` : "";
+    let timePart = "";
+    if (timeValue) {
+      const t = new Date(timeValue);
+      if (!Number.isNaN(t.getTime())) timePart = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+      else if (/^\d{1,2}:\d{2}/.test(String(timeValue))) timePart = String(timeValue).slice(0, 5);
+    }
+    return [dayPart, timePart].filter(Boolean).join(" · ");
+  };
+  const [lifeConfirmingAssignment, setLifeConfirmingAssignment] = useState(false);
+  const confirmLifeAssignment = async (row) => {
+    const scheduleId = String(row?.scheduleId || row?.id || "").trim();
+    if (!scheduleId || lifeConfirmingAssignment) return;
+    try {
+      setLifeConfirmingAssignment(true);
+      await respondChurchLifeVolunteerSchedule(scheduleId, "CONFIRMED");
+      await onRefresh();
+    } catch (e) {
+      Alert.alert("Couldn't confirm", e?.message || "Try again in a moment.");
+    } finally {
+      setLifeConfirmingAssignment(false);
+    }
+  };
+  const renderLifeCard = ({ key, eyebrow, title, icon, onPress, trailing }) => (
     <Pressable key={key} accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
         <View style={{ flex: 1, minWidth: ui(0) }}>
           <Text style={{ color: art.ink, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.7, textTransform: "uppercase", marginBottom: ui(3) }}>{eyebrow}</Text>
           <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>{title}</Text>
         </View>
-        <SunsetIllo id={icon} width={ui(44)} />
+        {trailing !== undefined ? trailing : <SunsetIllo id={icon} width={ui(44)} />}
       </View>
     </Pressable>
   );
@@ -11235,7 +11261,7 @@ function ChurchLifeScreen({ navigation, route }) {
             ? renderLifeCard({
                 key: "pickup",
                 eyebrow: "Children to pick up",
-                title: activeChildrenPickupItems.map((item) => String(item?.childName || "Child").trim() || "Child").join(" · "),
+                title: activeChildrenPickupItems.map((item) => (String(item?.childName || "Child").trim().split(/\s+/)[0] || "Child")).join(" · "),
                 icon: "ob-qr",
                 onPress: () => openLifeTool("children"),
               })
@@ -11246,13 +11272,18 @@ function ChurchLifeScreen({ navigation, route }) {
                 eyebrow: "Your next assignments",
                 title: [
                   String(lifeNextAssignment?.ministryName || "").trim(),
-                  lifeNextAssignment?.scheduleDate ? lifeServiceDateLine({ serviceDate: lifeNextAssignment.scheduleDate }) : "",
-                  String(lifeNextAssignment?.serviceName || "").trim(),
+                  lifeShortWhen(lifeNextAssignment?.scheduleDate, lifeNextAssignment?.serviceStartsAt || lifeNextAssignment?.startsAt || lifeNextAssignment?.serviceStartTime),
                 ]
                   .filter(Boolean)
                   .join(" · "),
                 icon: "ob-shirt",
                 onPress: () => (!kioskMode ? navigation.navigate("ServingSchedule") : openLifeTool("volunteer")),
+                trailing:
+                  String(lifeNextAssignment?.status || "").toUpperCase() === "CONFIRMED" ? (
+                    <SunsetStatus kind="ok">Confirmed</SunsetStatus>
+                  ) : (
+                    <SmallButton label={lifeConfirmingAssignment ? "Confirming…" : "Confirm"} onPress={() => confirmLifeAssignment(lifeNextAssignment)} disabled={lifeConfirmingAssignment} />
+                  ),
               })
             : null}
           {groups.length
@@ -11261,7 +11292,14 @@ function ChurchLifeScreen({ navigation, route }) {
                 eyebrow: "My groups",
                 title: [
                   groups.map((group) => String(group?.name || "Group").trim() || "Group").join(" · "),
-                  groups.length === 1 && groups[0]?.nextMeeting?.meetingDate ? lifeServiceDateLine({ serviceDate: groups[0].nextMeeting.meetingDate }) : "",
+                  groups.length === 1 && groups[0]?.nextMeeting?.meetingDate
+                    ? (() => {
+                        const m = groups[0].nextMeeting;
+                        const d = new Date(`${String(m.meetingDate).slice(0, 10)}T00:00:00`);
+                        const t = m.startsAt ? new Date(m.startsAt) : null;
+                        return [Number.isNaN(d.getTime()) ? "" : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()], t && !Number.isNaN(t.getTime()) ? `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}` : ""].filter(Boolean).join(" ");
+                      })()
+                    : "",
                 ]
                   .filter(Boolean)
                   .join(" · "),

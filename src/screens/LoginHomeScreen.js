@@ -59,7 +59,7 @@ export default function LoginHomeScreen({ navigation }) {
   }), [navigation, church?.joinCode]);
 
   const tiles = shortcuts.map((k) => SHORTCUT_OPTIONS.find((o) => o.key === k)).filter(Boolean);
-  const tileWidth = Math.floor((width - 16 * 2 - 10 * 2) / 3);
+  const tileWidth = Math.floor((width - ui(16) * 2 - ui(10) * 2) / 3);
   const times = timesFrom(church?.serviceSchedule);
 
   if (ended) {

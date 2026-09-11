@@ -184,8 +184,8 @@ export const EmptyState = ({ icon = "ob-cert", title, text, actionLabel, onActio
       {failed ? (
         <Ionicons name="cloud-offline-outline" size={ui(34)} color={art.artDark} />
       ) : band ? (
-        <View style={{ width: "100%", height: ui(110), borderRadius: ui(14), backgroundColor: art.pale2, alignItems: "center", justifyContent: "flex-end", overflow: "hidden" }}>
-          <Illo id={icon} width={ui(170)} />
+        <View style={{ width: "100%", height: ui(110), borderRadius: ui(14), backgroundColor: art.pale2, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+          <Illo id={icon} width={ui(287)} />
         </View>
       ) : (
         <Illo id={icon} width={ui(120)} />
