@@ -5731,9 +5731,10 @@ function PasswordResetScreen({ navigation, route }) {
 }
 
 function RegisterScreen({ navigation, route }) {
-  const { spacing, palette, typography } = useTheme();
+  const { spacing, palette, typography, fonts } = useTheme();
   const { setSession, setProfile, refreshProfile } = useContext(AuthContext);
   const registerScrollRef = useRef(null);
+  const [showPassword, setShowPassword] = useState(false);
   const [registerStep, setRegisterStep] = useState(1);
   const [fullName, setFullName] = useState("");
   const [profilePhotoDataUrl, setProfilePhotoDataUrl] = useState("");
@@ -6251,426 +6252,215 @@ function RegisterScreen({ navigation, route }) {
     }
   };
 
+  const busy = loading || googleLoading || appleLoading;
+  const orRow = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 2 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: palette.border }} />
+      <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>or</Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: palette.border }} />
+    </View>
+  );
+  const eyeToggle = (
+    <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? "Hide password" : "Show password"} onPress={() => setShowPassword((current) => !current)} hitSlop={8}>
+      <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={18} color={palette.faint} />
+    </Pressable>
+  );
+  const searchPill = (
+    <View style={{ height: 48, borderRadius: 999, backgroundColor: palette.card, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 16, paddingRight: 12, shadowColor: "#101828", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 24, elevation: 3 }}>
+      <Ionicons name="search" size={16} color={palette.faint} />
+      <TextInput
+        value={churchQuery}
+        onChangeText={setChurchQuery}
+        placeholder="Start typing your church name…"
+        placeholderTextColor={palette.faint}
+        autoCapitalize="words"
+        autoCorrect={false}
+        style={{ flex: 1, height: 48, color: palette.text, fontFamily: fonts.body, fontSize: 12.5, padding: 0, margin: 0 }}
+      />
+      {churchSearching ? <ActivityIndicator size="small" color={palette.primary} /> : null}
+    </View>
+  );
+  const onBack = registerStep > 1 ? goToPreviousRegisterStep : () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Login"));
+  const goSignIn = () => navigation.navigate("LoginForm");
+
   return (
     <Screen
       scrollViewRef={registerScrollRef}
       horizontalPadding={16}
-      verticalPadding={22}
+      verticalPadding={12}
       sectionGap={10}
-      maxWidth={360}
-      contentContainerStyle={{
-        gap: 10,
-        paddingBottom: Platform.OS === "android" ? 180 : 120,
-      }}
+      backgroundColor={palette.background}
+      contentContainerStyle={{ flexGrow: 1, gap: 10, paddingBottom: Platform.OS === "android" ? 180 : 120 }}
     >
-      <View style={{ gap: 14 }}>
-        <BrandHeader showLogo auth surfaceColor={palette.background} />
-        <View style={{ marginBottom: 2 }}>
-          <AuthHeading
-            title="Create account"
-            subtitle="We’ll keep your details safe."
-            align="center"
+      <Ttl
+        title={registerStep === 1 ? "Create account" : registerStep === 2 ? "Your church" : "Almost there"}
+        left={<Circ icon="chevron-back" label="Back" onPress={onBack} />}
+      />
+      <SunsetBricks pct={registerStep === 1 ? 33 : registerStep === 2 ? 66 : 100} count={3} style={{ width: 96, alignSelf: "center" }} />
+      <ErrorBanner message={error} />
+
+      {registerStep === 1 ? (
+        <>
+          <WideButton tone="ghost" icon="logo-google" label={googleLoading ? "Opening Google…" : "Sign up with Google"} onPress={onGoogleRegister} disabled={busy} />
+          {Platform.OS === "ios" || appleAvailable ? (
+            <WideButton tone="ghost" icon="logo-apple" label={appleLoading ? "Opening Apple…" : "Sign up with Apple"} onPress={onAppleRegister} disabled={busy} />
+          ) : null}
+          {orRow}
+          <SunsetField label="Full name" value={fullName} onChangeText={setFullName} placeholder="Thabo Mkhize" autoCapitalize="words" textContentType="name" />
+          <SunsetField label="Email" value={email} onChangeText={setEmail} placeholder="thabo@gmail.com" keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" />
+          <SunsetField label="Phone" value={phone} onChangeText={setPhone} placeholder="063 000 0000" keyboardType="phone-pad" textContentType="telephoneNumber" />
+          <SunsetField
+            label={password ? `Password · ${passwordStrengthLabel}` : "Password · at least 8 characters"}
+            value={password}
+            onChangeText={setPassword}
+            placeholder="••••••••"
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            right={eyeToggle}
           />
-        </View>
-        <Card style={{ gap: spacing.sm }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-            <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2 }}>
-              Step {registerStep} of 3
-            </Text>
-            <Text style={{ color: palette.primary, fontWeight: "700" }}>{currentStepTitle}</Text>
+          <Mon>Confirm</Mon>
+          <SunsetField label="Confirm email" value={emailConfirm} onChangeText={setEmailConfirm} placeholder="Repeat your email" keyboardType="email-address" autoCapitalize="none" />
+          <SunsetField
+            label={passwordMismatch ? "Confirm password · doesn’t match" : "Confirm password"}
+            value={passwordConfirm}
+            onChangeText={setPasswordConfirm}
+            placeholder="Repeat your password"
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            right={eyeToggle}
+          />
+          <View style={{ flex: 1 }} />
+          <WideButton label="Continue" onPress={goToNextRegisterStep} disabled={busy || !accountStepReady} />
+          <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 4, paddingVertical: 4 }}>
+            <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12 }}>Already have an account?</Text>
+            <Pressable accessibilityRole="button" onPress={goSignIn} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 12 }}>Sign in</Text>
+            </Pressable>
           </View>
-          <View style={{ flexDirection: "row", gap: spacing.xs }}>
-            {[1, 2, 3].map((step) => (
-              <View
-                key={step}
-                style={{
-                  flex: 1,
-                  height: 6,
-                  borderRadius: 999,
-                  backgroundColor: step <= registerStep ? palette.primary : palette.border,
-                }}
-              />
-            ))}
-          </View>
-        </Card>
-        <ErrorBanner message={error} />
-        <View style={{ gap: 12 }}>
-          {registerStep === 1 ? (
-            <>
-              <AuthField
-                label="Full name"
-                value={fullName}
-                onChangeText={setFullName}
-                placeholder="Thabo Mkhize"
-                autoCapitalize="words"
-                onFocus={() => scrollRegisterFieldIntoView("fullName")}
-              />
-              <AuthField
-                label="Email"
-                value={email}
-                onChangeText={setEmail}
-                placeholder="thabo@gmail.com"
-                keyboardType="email-address"
-                onFocus={() => scrollRegisterFieldIntoView("email")}
-              />
-              <AuthField
-                label="Confirm email"
-                value={emailConfirm}
-                onChangeText={setEmailConfirm}
-                placeholder="Repeat your email"
-                keyboardType="email-address"
-                onFocus={() => scrollRegisterFieldIntoView("emailConfirm")}
-              />
-              <AuthField
-                label="Phone"
-                value={phone}
-                onChangeText={setPhone}
-                placeholder="063 000 0000"
-                keyboardType="phone-pad"
-                onFocus={() => scrollRegisterFieldIntoView("phone")}
-              />
-              <AuthField
-                label="Password"
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Min 8 characters"
-                secureTextEntry
-                showPasswordToggle
-                onFocus={() => scrollRegisterFieldIntoView("password")}
-              />
-              {password ? (
-                <View style={{ gap: spacing.xs }}>
-                  <View style={{ flexDirection: "row", gap: spacing.xs }}>
-                    {[1, 2, 3, 4].map((index) => {
-                      const active = passwordStrength >= index;
-                      const fillColor =
-                        passwordStrength <= 1
-                          ? palette.danger
-                          : passwordStrength === 2
-                            ? "#E89C1D"
-                            : palette.primary;
-                      return (
-                        <View
-                          key={index}
-                          style={{
-                            flex: 1,
-                            height: 6,
-                            borderRadius: 999,
-                            backgroundColor: active ? fillColor : palette.border,
-                          }}
-                        />
-                      );
-                    })}
-                  </View>
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                    Password strength: {passwordStrengthLabel}
-                  </Text>
-                </View>
-              ) : null}
-              <AuthField
-                label="Confirm password"
-                value={passwordConfirm}
-                onChangeText={setPasswordConfirm}
-                placeholder="Repeat your password"
-                secureTextEntry
-                showPasswordToggle
-                error={passwordMismatch ? "Passwords do not match." : ""}
-                onFocus={() => scrollRegisterFieldIntoView("passwordConfirm")}
-              />
-            </>
-          ) : null}
-          {registerStep === 2 ? (
-            <>
-              <View style={{ gap: 10, alignItems: "center", paddingBottom: 2 }}>
-                <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl} fullName={fullName} size={92} />
-                <View style={{ gap: 4, alignItems: "center" }}>
-                  <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 13, lineHeight: 16 }}>
-                    Profile photo
-                  </Text>
-                </View>
-                <View style={{ gap: 8, width: "100%" }}>
-                  <AuthActionButton
-                    label={profilePhotoLoading ? "Opening photos..." : profilePhotoDataUrl ? "Change photo" : "Add photo"}
-                    onPress={onPickProfilePhoto}
-                    disabled={profilePhotoLoading || loading || googleLoading || appleLoading}
-                    variant="secondary"
-                  />
-                  {profilePhotoDataUrl ? (
-                    <AuthLink
-                      label="Remove photo"
-                      onPress={() => setProfilePhotoDataUrl("")}
-                      disabled={profilePhotoLoading || loading || googleLoading || appleLoading}
-                    />
-                  ) : null}
-                </View>
-              </View>
-              <AuthField
-                label="Search church name"
-                value={churchQuery}
-                onChangeText={setChurchQuery}
-                placeholder="Start typing your church name..."
-                autoCapitalize="words"
-                onFocus={() => scrollRegisterFieldIntoView("churchQuery")}
-              />
-              {churchSearching ? <Text style={{ color: palette.muted, fontSize: typography.small }}>Searching…</Text> : null}
-              {churchMatches?.length ? (
-                <View style={{ gap: spacing.xs }}>
-                  {churchMatches.map((c) => {
-                    const churchJoinCode = String(c.joinCode || "").trim().toUpperCase();
-                    const isSelected =
-                      churchJoinCode &&
-                      churchJoinCode === String(selectedRegisterChurch?.joinCode || "").trim().toUpperCase();
-                    return (
-                    <Pressable
-                      key={c.id || c.joinCode || c.name}
-                      onPress={() => {
-                        setSelectedRegisterChurch(c);
-                        setJoinCode(churchJoinCode);
-                        setChurchQuery(String(c.name || ""));
-                      }}
-                      style={{
-                        paddingVertical: spacing.sm,
-                        paddingHorizontal: spacing.md,
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: isSelected ? palette.primary : palette.border,
-                        backgroundColor: isSelected ? palette.focus : palette.card,
-                      }}
-                    >
-                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 14 }}>{c.name}</Text>
-                      <Text style={{ color: palette.muted, marginTop: 2, fontFamily: Brand.fonts.body, fontSize: 12 }}>
-                        {churchJoinCode}
-                      </Text>
-                      {isSelected ? (
-                        <Text style={{ color: palette.primary, marginTop: 6, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.body, fontSize: 12 }}>
-                          Selected
-                        </Text>
-                      ) : null}
-                    </Pressable>
-                  );
-                  })}
-                </View>
-              ) : null}
-              <AuthField
-                label="Join code"
-                value={joinCode}
-                onChangeText={(value) => {
-                  const nextValue = String(value || "").toUpperCase();
-                  setJoinCode(nextValue);
-                  if (selectedRegisterChurch && String(selectedRegisterChurch?.joinCode || "").trim().toUpperCase() !== nextValue.trim()) {
-                    setSelectedRegisterChurch(null);
-                  }
-                }}
-                placeholder="GCCOC-1234"
-                autoCapitalize="characters"
-                onFocus={() => scrollRegisterFieldIntoView("joinCode")}
-              />
-              <AuthField
-                label="Date of birth"
-                value={birthDate}
-                onChangeText={setBirthDate}
-                placeholder="DD-MM-YYYY"
-                keyboardType="numbers-and-punctuation"
-                maxLength={10}
-                onFocus={() => scrollRegisterFieldIntoView("birthDate")}
-              />
-            </>
-          ) : null}
-          {registerStep === 3 ? (
-            <>
-              <AuthField
-                label="Address line 1"
-                value={addressLine1}
-                onChangeText={setAddressLine1}
-                placeholder="Street address"
-                autoCapitalize="words"
-                onFocus={() => scrollRegisterFieldIntoView("addressLine1")}
-              />
-              <AuthField
-                label="Suburb"
-                value={suburb}
-                onChangeText={setSuburb}
-                placeholder="Suburb"
-                autoCapitalize="words"
-                onFocus={() => scrollRegisterFieldIntoView("suburb")}
-              />
-              <AuthField
-                label="City"
-                value={city}
-                onChangeText={setCity}
-                placeholder="City"
-                autoCapitalize="words"
-                onFocus={() => scrollRegisterFieldIntoView("city")}
-              />
-              <AuthField
-                label="Province"
-                value={province}
-                onChangeText={setProvince}
-                placeholder="Province"
-                autoCapitalize="words"
-                onFocus={() => scrollRegisterFieldIntoView("province")}
-              />
-              <AuthField
-                label="Postal code"
-                value={postalCode}
-                onChangeText={setPostalCode}
-                placeholder="Postal code"
-                keyboardType="numbers-and-punctuation"
-                onFocus={() => scrollRegisterFieldIntoView("postalCode")}
-              />
-              <AuthField
-                label="Country"
-                value={country}
-                onChangeText={setCountry}
-                placeholder="e.g. South Africa"
-                autoCapitalize="words"
-                onFocus={() => scrollRegisterFieldIntoView("country")}
-              />
-              <AuthField
-                label="Emergency contact name"
-                value={emergencyContactName}
-                onChangeText={setEmergencyContactName}
-                placeholder="e.g. Nomusa Dlamini"
-                autoCapitalize="words"
-                onFocus={() => scrollRegisterFieldIntoView("emergencyContactName")}
-              />
-              <AuthField
-                label="Emergency contact phone"
-                value={emergencyContactPhone}
-                onChangeText={setEmergencyContactPhone}
-                placeholder="e.g. 0712345678"
-                keyboardType="phone-pad"
-                onFocus={() => scrollRegisterFieldIntoView("emergencyContactPhone")}
-              />
-              <AuthField
-                label="Emergency contact relationship"
-                value={emergencyContactRelation}
-                onChangeText={setEmergencyContactRelation}
-                placeholder="e.g. Sister"
-                autoCapitalize="words"
-                onFocus={() => scrollRegisterFieldIntoView("emergencyContactRelation")}
-              />
-              <AuthField
-                label="WhatsApp number"
-                value={whatsappNumber}
-                onChangeText={setWhatsappNumber}
-                placeholder="Defaults to mobile number if empty"
-                keyboardType="phone-pad"
-                onFocus={() => scrollRegisterFieldIntoView("whatsappNumber")}
-              />
-              <AuthField
-                label="Alternate phone"
-                value={alternatePhone}
-                onChangeText={setAlternatePhone}
-                placeholder="Optional"
-                keyboardType="phone-pad"
-                onFocus={() => scrollRegisterFieldIntoView("alternatePhone")}
-              />
-              <AuthField
-                label="Occupation"
-                value={occupation}
-                onChangeText={setOccupation}
-                placeholder="e.g. Teacher"
-                autoCapitalize="words"
-                onFocus={() => scrollRegisterFieldIntoView("occupation")}
-              />
-              <View style={{ gap: spacing.xs }}>
-                <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>
-                  Have you been baptized?
-                </Text>
-                <ChoicePillRow
-                  options={BAPTISM_STATUS_OPTIONS}
-                  value={baptismStatus}
-                  onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
-                />
-              </View>
-            </>
-          ) : null}
-        </View>
-      </View>
-      {registerStep === 3 ? (
-      <Card style={{ gap: spacing.sm }}>
-        <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2 }}>Terms & Privacy</Text>
-        <Pressable
-          onPress={() => Linking.openURL("https://churpay.com/legal/terms")}
-          style={({ pressed }) => ({
-            paddingVertical: spacing.sm,
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>View Terms and Conditions</Text>
-        </Pressable>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-          <Text style={{ color: palette.text, flex: 1, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
-            I agree to the Terms and Conditions
-          </Text>
-          <Switch value={acceptTerms} onValueChange={(value) => setAcceptTerms(!!value)} />
-        </View>
-        <Pressable
-          onPress={() => Linking.openURL("https://churpay.com/legal/privacy")}
-          style={({ pressed }) => ({
-            paddingVertical: spacing.sm,
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>View Privacy Policy</Text>
-        </Pressable>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-          <Text style={{ color: palette.text, flex: 1, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
-            I agree to cookie consent and the Privacy Policy
-          </Text>
-          <Switch value={acceptCookies} onValueChange={(value) => setAcceptCookies(!!value)} />
-        </View>
-      </Card>
+        </>
       ) : null}
-      <View style={{ gap: 10 }}>
-        {registerStep < 3 ? (
-          <AuthActionButton
-            label="Next"
-            onPress={goToNextRegisterStep}
-            disabled={
-              loading ||
-              googleLoading ||
-              appleLoading ||
-              (registerStep === 1 ? !accountStepReady : !String(joinCode || "").trim())
-            }
+
+      {registerStep === 2 ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={profilePhotoDataUrl ? "Change photo" : "Add photo"}
+            onPress={onPickProfilePhoto}
+            disabled={profilePhotoLoading || busy}
+            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: palette.card, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14, opacity: pressed ? 0.85 : 1 })}
+          >
+            <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl} fullName={fullName} size={48} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 13 }}>
+                {profilePhotoLoading ? "Opening photos…" : profilePhotoDataUrl ? "Change photo" : "Add photo"}
+              </Text>
+              <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>Optional</Text>
+            </View>
+            {profilePhotoDataUrl ? (
+              <SmallButton tone="ghost" label="Remove" onPress={() => setProfilePhotoDataUrl("")} disabled={profilePhotoLoading || busy} />
+            ) : (
+              <Ionicons name="chevron-forward" size={16} color={palette.faint} />
+            )}
+          </Pressable>
+          {searchPill}
+          {churchMatches?.length
+            ? churchMatches.map((c) => {
+                const churchJoinCode = String(c.joinCode || "").trim().toUpperCase();
+                const isSelected =
+                  !!churchJoinCode &&
+                  churchJoinCode === String(selectedRegisterChurch?.joinCode || "").trim().toUpperCase();
+                return (
+                  <SunsetRow
+                    key={c.id || c.joinCode || c.name}
+                    icon="ob-church"
+                    title={c.name}
+                    meta={c.town || c.city || c.suburb || churchJoinCode}
+                    selected={isSelected}
+                    trailing={isSelected ? <Ionicons name="checkmark-circle" size={18} color={palette.primary} /> : null}
+                    onPress={() => {
+                      setSelectedRegisterChurch(c);
+                      setJoinCode(churchJoinCode);
+                      setChurchQuery(String(c.name || ""));
+                    }}
+                  />
+                );
+              })
+            : null}
+          {orRow}
+          <SunsetField
+            label="Join code"
+            value={joinCode}
+            onChangeText={(value) => {
+              const nextValue = String(value || "").toUpperCase();
+              setJoinCode(nextValue);
+              if (selectedRegisterChurch && String(selectedRegisterChurch?.joinCode || "").trim().toUpperCase() !== nextValue.trim()) {
+                setSelectedRegisterChurch(null);
+              }
+            }}
+            placeholder="GCCOC-1234"
+            autoCapitalize="characters"
           />
-        ) : (
-          <AuthActionButton label={loading ? "Creating..." : "Create account"} onPress={onSubmit} disabled={!registerReady || loading || googleLoading || appleLoading} />
-        )}
-        {registerStep > 1 ? (
-          <AuthActionButton
-            label="Back"
-            variant="secondary"
-            onPress={goToPreviousRegisterStep}
-            disabled={loading || googleLoading || appleLoading}
+          <Mon>About you</Mon>
+          <SunsetField
+            label="Date of birth · DD-MM-YYYY"
+            value={birthDate}
+            onChangeText={(value) => setBirthDate(String(value || "").slice(0, 10))}
+            placeholder="14-03-1991"
+            keyboardType="numbers-and-punctuation"
           />
-        ) : (
-          <>
-            {Platform.OS === "ios" || appleAvailable ? (
-              <AuthAppleButton
-                label={appleLoading ? "Opening Apple..." : "Sign up with Apple"}
-                onPress={onAppleRegister}
-                disabled={loading || googleLoading || appleLoading}
-                loading={appleLoading}
-              />
-            ) : null}
-            <AuthGoogleButton
-              label={googleLoading ? "Opening Google..." : "Sign up with Google"}
-              onPress={onGoogleRegister}
-              disabled={loading || googleLoading || appleLoading}
-              loading={googleLoading}
-            />
-          </>
-        )}
-      </View>
+          <View style={{ flex: 1 }} />
+          <WideButton label="Continue" onPress={goToNextRegisterStep} disabled={busy || !String(joinCode || "").trim()} />
+        </>
+      ) : null}
+
+      {registerStep === 3 ? (
+        <>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <SunsetIllo id="il-usher" width={110} />
+            <Text style={{ flex: 1, color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 20, lineHeight: 24, letterSpacing: -0.4 }}>We’ll keep your details safe.</Text>
+          </View>
+          <SunsetField label="Address line 1" value={addressLine1} onChangeText={setAddressLine1} placeholder="12 Vilakazi Street" autoCapitalize="words" />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <SunsetField style={{ flex: 1 }} label="Suburb" value={suburb} onChangeText={setSuburb} placeholder="Orlando West" autoCapitalize="words" />
+            <SunsetField style={{ flex: 1 }} label="City" value={city} onChangeText={setCity} placeholder="Soweto" autoCapitalize="words" />
+          </View>
+          <Mon>More about you</Mon>
+          <SunsetField label="Province" value={province} onChangeText={setProvince} placeholder="Gauteng" autoCapitalize="words" />
+          <SunsetField label="Postal code" value={postalCode} onChangeText={setPostalCode} placeholder="1804" keyboardType="numbers-and-punctuation" />
+          <SunsetField label="Country" value={country} onChangeText={setCountry} placeholder="South Africa" autoCapitalize="words" />
+          <SunsetField label="Emergency contact · name" value={emergencyContactName} onChangeText={setEmergencyContactName} placeholder="Nomusa Dlamini" autoCapitalize="words" />
+          <SunsetField label="Emergency contact · phone" value={emergencyContactPhone} onChangeText={setEmergencyContactPhone} placeholder="071 234 5678" keyboardType="phone-pad" />
+          <SunsetField label="Emergency contact · relationship" value={emergencyContactRelation} onChangeText={setEmergencyContactRelation} placeholder="Sister" autoCapitalize="words" />
+          <SunsetField label="WhatsApp number · same as phone if empty" value={whatsappNumber} onChangeText={setWhatsappNumber} placeholder="063 000 0000" keyboardType="phone-pad" />
+          <SunsetField label="Alternate phone · optional" value={alternatePhone} onChangeText={setAlternatePhone} placeholder="011 000 0000" keyboardType="phone-pad" />
+          <SunsetField label="Occupation" value={occupation} onChangeText={setOccupation} placeholder="Teacher" autoCapitalize="words" />
+          <Mon>Baptism</Mon>
+          <ChipRow
+            options={BAPTISM_STATUS_OPTIONS.map((option) => ({ key: option.value, label: option.label }))}
+            value={baptismStatus}
+            onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
+          />
+          <Mon>Terms</Mon>
+          <OptToggle title="I accept the Terms" value={acceptTerms} onValueChange={(value) => setAcceptTerms(!!value)} disabled={busy} />
+          <OptToggle title="I accept the Privacy Policy and cookies" value={acceptCookies} onValueChange={(value) => setAcceptCookies(!!value)} disabled={busy} />
+          <AltRow
+            actions={[
+              { label: "Terms", onPress: () => Linking.openURL("https://churpay.com/legal/terms") },
+              { label: "Privacy", onPress: () => Linking.openURL("https://churpay.com/legal/privacy") },
+            ]}
+          />
+          <View style={{ flex: 1 }} />
+          <WideButton label={loading ? "Creating…" : "Create account"} onPress={onSubmit} disabled={!registerReady || busy} />
+        </>
+      ) : null}
     </Screen>
   );
 }
 
 function VerifyEmailScreen({ navigation, route }) {
-  const { spacing, palette, typography } = useTheme();
+  const { spacing, palette, typography, fonts } = useTheme();
   const { setSession, setProfile, refreshProfile } = useContext(AuthContext);
+  const codeInputRef = useRef(null);
 
   const identifier = String(route?.params?.identifier || "").trim();
   const email = String(route?.params?.email || "").trim().toLowerCase();
@@ -6749,46 +6539,67 @@ function VerifyEmailScreen({ navigation, route }) {
     }
   };
 
+  const codeDigits = String(code || "").replace(/\D/g, "").slice(0, 6);
+  const goSignIn = () => navigation.replace("Login", { mode: "member" });
+
   return (
-    <Screen>
-      <BrandHeader showLogo />
-      <SectionTitle title="Verify your email" subtitle="Enter the 6-digit code we sent to your email address." />
-
-      <Card style={{ gap: spacing.md }}>
-        <View style={{ gap: spacing.xs }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Verification</Text>
-          <Text style={{ color: palette.muted, fontSize: typography.small }}>
-            {email ? `Email: ${email}` : "Check your email for a 6-digit code."}
-          </Text>
-        </View>
-        <TextField
-          label="6-digit code"
-          value={code}
-          onChangeText={setCode}
-          placeholder="123456"
-          keyboardType="number-pad"
-        />
-        {info ? (
-          <Card style={{ borderColor: palette.primary, backgroundColor: palette.focus }}>
-            <Text style={{ color: palette.primary, fontWeight: "700" }}>Sent</Text>
-            <Text style={{ color: palette.muted, marginTop: spacing.xs }}>{info}</Text>
-          </Card>
-        ) : null}
-      </Card>
-
-      <ErrorBanner message={error} />
-      <View style={{ gap: spacing.sm }}>
-        <PrimaryButton label={loading ? "Verifying..." : "Verify email"} onPress={onVerify} disabled={!code || loading} />
-        <PrimaryButton label={resending ? "Resending..." : "Resend code"} variant="secondary" onPress={onResend} disabled={resending || loading} />
-        <PrimaryButton label="Back to login" variant="ghost" onPress={() => navigation.replace("Login", { mode: "member" })} />
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1, gap: 10 }}>
+      <Ttl title="Verify email" left={<Circ icon="chevron-back" label="Back to sign in" onPress={goSignIn} />} />
+      <BigObj id="ob-cert" />
+      <View style={{ alignItems: "center", gap: 2 }}>
+        <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>We sent a code to</Text>
+        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 16 }}>{email || identifier || "your email"}</Text>
       </View>
-
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Enter the 6-digit code"
+        onPress={() => codeInputRef.current?.focus?.()}
+        style={{ flexDirection: "row", justifyContent: "center", gap: 8 }}
+      >
+        {Array.from({ length: 6 }).map((_, index) => {
+          const current = index === codeDigits.length;
+          return (
+            <View
+              key={index}
+              style={{ width: 44, height: 52, borderRadius: 12, backgroundColor: palette.card, alignItems: "center", justifyContent: "center", borderWidth: current ? 2 : 0, borderColor: palette.primary }}
+            >
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 22 }}>{codeDigits[index] || ""}</Text>
+            </View>
+          );
+        })}
+        <TextInput
+          ref={codeInputRef}
+          value={codeDigits}
+          onChangeText={(value) => setCode(String(value || "").replace(/\D/g, "").slice(0, 6))}
+          keyboardType="number-pad"
+          textContentType="oneTimeCode"
+          autoComplete="sms-otp"
+          maxLength={6}
+          autoFocus
+          caretHidden
+          style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
+        />
+      </Pressable>
+      {info ? (
+        <View style={{ alignItems: "center" }}>
+          <SunsetStatus kind="ok">Code sent</SunsetStatus>
+        </View>
+      ) : null}
+      <ErrorBanner message={error} />
+      <View style={{ flex: 1 }} />
+      <WideButton label={loading ? "Verifying…" : "Verify"} onPress={onVerify} disabled={!codeDigits || loading} />
+      <AltRow
+        actions={[
+          { label: resending ? "Resending…" : "Resend code", onPress: onResend },
+          { label: "Cancel", muted: true, onPress: goSignIn },
+        ]}
+      />
     </Screen>
   );
 }
 
 function JoinChurchScreen({ navigation, route }) {
-  const { spacing, palette, typography } = useTheme();
+  const { spacing, palette, typography, fonts } = useTheme();
   const { profile, refreshProfile, setProfile, setSession, token, booting, logout } = useContext(AuthContext);
   const sessionToken = token || getToken();
   const [joinCode, setJoinCode] = useState("");
@@ -6945,110 +6756,86 @@ function JoinChurchScreen({ navigation, route }) {
     }
   };
 
-  const title = isSwitchMode ? "Switch church" : "Join your church";
+  const title = isSwitchMode ? "Switch church" : "Find your church";
+  const selectedName = String(selectedChurch?.name || "").trim();
+  const primaryLabel = loading
+    ? "Saving…"
+    : isSwitchMode
+    ? selectedName
+      ? `Switch to ${selectedName}`
+      : "Switch church"
+    : selectedName
+    ? `Join ${selectedName}`
+    : "Join church";
+  const orRow = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 2 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: palette.border }} />
+      <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: 12 }}>or</Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: palette.border }} />
+    </View>
+  );
+
   return (
-    <Screen footer={<PrimaryButton label={loading ? "Saving..." : isSwitchMode ? "Switch church" : "Join church"} onPress={onSubmit} disabled={!joinCode || loading} />}>
-      <BrandHeader showLogo />
-      <SectionTitle title={title} />
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Find your church</Text>
-        <TextField
-          label="Search church name"
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1, gap: 10 }}>
+      <Ttl title={title} left={navigation.canGoBack() ? <Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} /> : null} />
+      <View style={{ height: 48, borderRadius: 999, backgroundColor: palette.card, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 16, paddingRight: 12, shadowColor: "#101828", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.08, shadowRadius: 24, elevation: 3 }}>
+        <Ionicons name="search" size={16} color={palette.faint} />
+        <TextInput
           value={churchQuery}
           onChangeText={setChurchQuery}
-          placeholder="Start typing your church name..."
+          placeholder="Start typing your church name…"
+          placeholderTextColor={palette.faint}
+          autoCapitalize="words"
+          autoCorrect={false}
+          style={{ flex: 1, height: 48, color: palette.text, fontFamily: fonts.body, fontSize: 12.5, padding: 0, margin: 0 }}
         />
-        {churchSearching ? <Text style={{ color: palette.muted, fontSize: typography.small }}>Searching…</Text> : null}
-        {churchMatches?.length ? (
-          <View style={{ gap: spacing.xs }}>
-            {churchMatches.map((c) => {
-              const churchJoinCode = String(c.joinCode || "").trim().toUpperCase();
-              const isSelected =
-                churchJoinCode && churchJoinCode === String(selectedChurch?.joinCode || "").trim().toUpperCase();
-              return (
-              <Pressable
+        {churchSearching ? <ActivityIndicator size="small" color={palette.primary} /> : null}
+      </View>
+      {churchMatches?.length
+        ? churchMatches.map((c) => {
+            const churchJoinCode = String(c.joinCode || "").trim().toUpperCase();
+            const isSelected =
+              !!churchJoinCode && churchJoinCode === String(selectedChurch?.joinCode || "").trim().toUpperCase();
+            return (
+              <SunsetRow
                 key={c.id || c.joinCode || c.name}
+                icon="ob-church"
+                title={c.name}
+                meta={c.town || c.city || c.suburb || churchJoinCode}
+                selected={isSelected}
+                trailing={isSelected ? <Ionicons name="checkmark-circle" size={18} color={palette.primary} /> : null}
                 onPress={() => {
                   setJoinCode(churchJoinCode);
                   setChurchQuery(String(c.name || ""));
                   setSelectedChurch(c);
                 }}
-                style={{
-                  paddingVertical: spacing.sm,
-                  paddingHorizontal: spacing.md,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: isSelected ? palette.primary : palette.border,
-                  backgroundColor: isSelected ? palette.focus : palette.card,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ color: palette.text, fontWeight: "700" }}>{c.name}</Text>
-                    <Text style={{ color: palette.muted }}>{churchJoinCode}</Text>
-                  </View>
-                  <View
-                    style={{
-                      paddingVertical: 6,
-                      paddingHorizontal: 10,
-                      borderRadius: 999,
-                      backgroundColor: isSelected ? palette.primary : palette.focus,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: isSelected ? palette.onPrimary : palette.primary,
-                        fontSize: typography.small,
-                        fontWeight: "700",
-                      }}
-                    >
-                      {isSelected ? "Selected" : "Select"}
-                    </Text>
-                  </View>
-                </View>
-              </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
-        {selectedChurch ? (
-          <View
-            style={{
-              paddingVertical: spacing.sm,
-              paddingHorizontal: spacing.md,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: palette.primary,
-              backgroundColor: palette.focus,
-              gap: 4,
-            }}
-          >
-            <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>Selected church</Text>
-            <Text style={{ color: palette.text, fontWeight: "700" }}>{selectedChurch?.name || "Church"}</Text>
-            <Text style={{ color: palette.muted }}>{String(selectedChurch?.joinCode || "").trim().toUpperCase()}</Text>
-          </View>
-        ) : null}
-      </Card>
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Use join code</Text>
-        <TextField
-          label="Join code"
-          value={joinCode}
-          onChangeText={(value) => {
-            const nextValue = String(value || "").toUpperCase();
-            setJoinCode(nextValue);
-            if (
-              selectedChurch &&
-              String(selectedChurch?.joinCode || "").trim().toUpperCase() !== nextValue.trim()
-            ) {
-              setSelectedChurch(null);
-            }
-          }}
-          placeholder="e.g. GCCOC-1234"
-          autoCapitalize="characters"
-        />
-      </Card>
+              />
+            );
+          })
+        : null}
+      {orRow}
+      <SunsetField
+        label="Join code"
+        value={joinCode}
+        onChangeText={(value) => {
+          const nextValue = String(value || "").toUpperCase();
+          setJoinCode(nextValue);
+          if (
+            selectedChurch &&
+            String(selectedChurch?.joinCode || "").trim().toUpperCase() !== nextValue.trim()
+          ) {
+            setSelectedChurch(null);
+          }
+        }}
+        placeholder="GCCOC-1234"
+        autoCapitalize="characters"
+      />
       <ErrorBanner message={error} />
+      <View style={{ flex: 1 }} />
+      <View style={{ alignItems: "center" }}>
+        <SunsetIllo id="il-usher" width={110} />
+      </View>
+      <WideButton label={primaryLabel} onPress={onSubmit} disabled={!joinCode || loading} style={{ marginBottom: 12 }} />
     </Screen>
   );
 }
