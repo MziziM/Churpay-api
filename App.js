@@ -1,7 +1,7 @@
 import LoginHomeScreen from "./src/screens/LoginHomeScreen";
 import { ui } from "./src/components/ui/scale";
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
-import { I18nProvider } from "./src/lib/i18n";
+import { I18nProvider, useI18n } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
 import { Row as SunsetRow, Illo as SunsetIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
@@ -4049,15 +4049,16 @@ const resolveBroadcastChannel = (row) => {
 
 const MemberTabBar = ({ navigation, activeTab, profile }) => {
   const { palette, fonts, scheme } = useTheme();
+  const { t } = useI18n();
   const { unreadNotificationCount, refreshUnreadNotificationCount } = useContext(AuthContext);
   const showPastorTab = hasPastorDashboardAccess(profile);
   const tabs = [
-    { key: "Give", label: "Home" },
-    { key: "ChurchLife", label: "Church Life" },
-    { key: "Projects", label: "Projects" },
-    { key: "Notifications", label: "Notifications" },
-    ...(showPastorTab ? [{ key: "PastorHome", label: "Pastor" }] : []),
-    { key: "Profile", label: "Profile" },
+    { key: "Give", label: t("Home") },
+    { key: "ChurchLife", label: t("Church Life") },
+    { key: "Projects", label: t("Projects") },
+    { key: "Notifications", label: t("Notifications") },
+    ...(showPastorTab ? [{ key: "PastorHome", label: t("Pastor") }] : []),
+    { key: "Profile", label: t("Profile") },
   ];
 
   useEffect(() => {
@@ -4125,7 +4126,7 @@ const MemberTabBar = ({ navigation, activeTab, profile }) => {
                 />
               ) : null}
             </View>
-            <Text numberOfLines={1} style={{ color, fontFamily: fonts.bodyMedium || fonts.body, fontSize: ui(10), letterSpacing: -0.1 }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color, fontFamily: fonts.bodyMedium || fonts.body, fontSize: ui(10), letterSpacing: -0.1 }}>
               {tab.label}
             </Text>
           </Pressable>
@@ -5041,6 +5042,7 @@ function MemberTabRedirectScreen({ navigation, route }) {
 
 function LoginScreen({ navigation, route }) {
   const { spacing, palette, typography, fonts, scheme } = useTheme();
+  const { t } = useI18n();
   const [loginChurchName, setLoginChurchName] = useState("");
   const [loginChurchLogo, setLoginChurchLogo] = useState("");
   const [showLoginPassword, setShowLoginPassword] = useState(false);
@@ -5466,7 +5468,7 @@ function LoginScreen({ navigation, route }) {
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      <Ttl title="" left={navigation.canGoBack() ? <Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} /> : null} />
+      <Ttl title="" left={navigation.canGoBack() ? <Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} /> : null} />
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: ui(2), paddingTop: ui(6), paddingBottom: ui(2) }}>
         <Image
           source={scheme === "dark" ? require("./assets/brand/churpay-wordmark-light.png") : require("./assets/brand/churpay-wordmark.png")}
@@ -5486,7 +5488,7 @@ function LoginScreen({ navigation, route }) {
         {loginChurchName ? `Sign in to ${loginChurchName}.` : "Sign in to your church."}
       </Text>
       <SunsetField
-        label="Email, phone or username"
+        label={t("Email, phone or username")}
         value={identifier}
         onChangeText={setIdentifier}
         placeholder="you@church.org or kids.desk"
@@ -5497,10 +5499,10 @@ function LoginScreen({ navigation, route }) {
         returnKeyType="next"
       />
       <SunsetField
-        label="Password or PIN"
+        label={t("Password or PIN")}
         value={password}
         onChangeText={setPassword}
-        placeholder="Your password or kiosk PIN"
+        placeholder={t("Your password or kiosk PIN")}
         secureTextEntry={!showLoginPassword}
         autoCapitalize="none"
         textContentType="password"
@@ -5525,9 +5527,9 @@ function LoginScreen({ navigation, route }) {
       ) : null}
       <WideButton tone="ghost" icon="logo-google" label={googleLoading ? "Opening Google…" : "Sign in with Google"} onPress={onGoogleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} />
       <AltRow actions={[{ label: "Forgot password?", onPress: onForgotPassword }]} />
-      <Mon>New to Churpay?</Mon>
-      <TxRow icon="ob-cert" title="Create an account" meta="Three short steps, no card needed" onPress={() => navigation.navigate("Register")} />
-      <TxRow icon="ob-church" title="Have a join code?" meta={loginChurchName ? `Join ${loginChurchName} in one tap` : "Join your church in one tap"} onPress={() => navigation.navigate("Register", { step: "church" })} />
+      <Mon>{t("New to Churpay?")}</Mon>
+      <TxRow icon="ob-cert" title={t("Create an account")} meta={t("Three short steps, no card needed")} onPress={() => navigation.navigate("Register")} />
+      <TxRow icon="ob-church" title={t("Have a join code?")} meta={loginChurchName ? `Join ${loginChurchName} in one tap` : "Join your church in one tap"} onPress={() => navigation.navigate("Register", { step: "church" })} />
       <View style={{ flex: 1 }} />
       <View style={{ alignItems: "center" }}>
         <SunsetIllo id="il-usher" width={ui(150)} />
@@ -5544,7 +5546,7 @@ function LoginScreen({ navigation, route }) {
         >
           <Card style={{ gap: spacing.md }}>
             <View style={{ gap: ui(6) }}>
-              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Enter verification code</Text>
+              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{t("Enter verification code")}</Text>
               <Text style={{ color: palette.muted }}>
                 We sent a 6-digit sign-in code to your email{adminTwoFactor?.emailMasked ? ` (${adminTwoFactor.emailMasked})` : ""}.
               </Text>
@@ -5563,8 +5565,8 @@ function LoginScreen({ navigation, route }) {
                 onPress={verifyAdminOtp}
                 disabled={adminOtpLoading || !adminOtp.trim()}
               />
-              <PrimaryButton label="Resend code" variant="secondary" onPress={resendAdminOtp} disabled={adminOtpLoading} />
-              <PrimaryButton label="Cancel" variant="ghost" onPress={closeAdminOtp} disabled={adminOtpLoading} />
+              <PrimaryButton label={t("Resend code")} variant="secondary" onPress={resendAdminOtp} disabled={adminOtpLoading} />
+              <PrimaryButton label={t("Cancel")} variant="ghost" onPress={closeAdminOtp} disabled={adminOtpLoading} />
             </View>
           </Card>
         </View>
@@ -5745,6 +5747,7 @@ function PasswordResetScreen({ navigation, route }) {
 
 function RegisterScreen({ navigation, route }) {
   const { spacing, palette, typography, fonts } = useTheme();
+  const { t } = useI18n();
   const { setSession, setProfile, refreshProfile } = useContext(AuthContext);
   const registerScrollRef = useRef(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -6284,7 +6287,7 @@ function RegisterScreen({ navigation, route }) {
       <TextInput
         value={churchQuery}
         onChangeText={setChurchQuery}
-        placeholder="Start typing your church name…"
+        placeholder={t("Start typing your church name\u2026")}
         placeholderTextColor={palette.faint}
         autoCapitalize="words"
         autoCorrect={false}
@@ -6307,7 +6310,7 @@ function RegisterScreen({ navigation, route }) {
     >
       <Ttl
         title={registerStep === 1 ? "Create account" : registerStep === 2 ? "Your church" : "Almost there"}
-        left={<Circ icon="chevron-back" label="Back" onPress={onBack} />}
+        left={<Circ icon="chevron-back" label={t("Back")} onPress={onBack} />}
       />
       <View style={{ flexDirection: "row", gap: ui(6) }}>
         {[1, 2, 3].map((step) => (
@@ -6323,9 +6326,9 @@ function RegisterScreen({ navigation, route }) {
             <WideButton tone="ghost" icon="logo-apple" label={appleLoading ? "Opening Apple…" : "Sign up with Apple"} onPress={onAppleRegister} disabled={busy} />
           ) : null}
           {orRow}
-          <SunsetField label="Full name" value={fullName} onChangeText={setFullName} placeholder="Thabo Mkhize" autoCapitalize="words" textContentType="name" />
+          <SunsetField label={t("Full name")} value={fullName} onChangeText={setFullName} placeholder="Thabo Mkhize" autoCapitalize="words" textContentType="name" />
           <SunsetField
-            label="Email"
+            label={t("Email")}
             value={email}
             onChangeText={(value) => {
               setEmail(value);
@@ -6336,7 +6339,7 @@ function RegisterScreen({ navigation, route }) {
             autoCapitalize="none"
             textContentType="emailAddress"
           />
-          <SunsetField label="Phone" value={phone} onChangeText={setPhone} placeholder="063 000 0000" keyboardType="phone-pad" textContentType="telephoneNumber" />
+          <SunsetField label={t("Phone")} value={phone} onChangeText={setPhone} placeholder="063 000 0000" keyboardType="phone-pad" textContentType="telephoneNumber" />
           <SunsetField
             label={password ? `Password · ${passwordStrengthLabel}` : "Password · at least 8 characters"}
             value={password}
@@ -6350,11 +6353,11 @@ function RegisterScreen({ navigation, route }) {
             right={eyeToggle}
           />
           <View style={{ flex: 1 }} />
-          <WideButton label="Continue" onPress={goToNextRegisterStep} disabled={busy || !accountStepReady} />
+          <WideButton label={t("Continue")} onPress={goToNextRegisterStep} disabled={busy || !accountStepReady} />
           <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: ui(4), paddingVertical: ui(4) }}>
-            <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>Already have an account?</Text>
+            <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Already have an account?")}</Text>
             <Pressable accessibilityRole="button" onPress={goSignIn} hitSlop={ui(8)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>Sign in</Text>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("Sign in")}</Text>
             </Pressable>
           </View>
         </>
@@ -6374,10 +6377,10 @@ function RegisterScreen({ navigation, route }) {
               <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>
                 {profilePhotoLoading ? "Opening photos…" : profilePhotoDataUrl ? "Change photo" : "Add photo"}
               </Text>
-              <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>Optional</Text>
+              <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Optional")}</Text>
             </View>
             {profilePhotoDataUrl ? (
-              <SmallButton tone="ghost" label="Remove" onPress={() => setProfilePhotoDataUrl("")} disabled={profilePhotoLoading || busy} />
+              <SmallButton tone="ghost" label={t("Remove")} onPress={() => setProfilePhotoDataUrl("")} disabled={profilePhotoLoading || busy} />
             ) : (
               <Ionicons name="chevron-forward" size={ui(16)} color={palette.faint} />
             )}
@@ -6408,7 +6411,7 @@ function RegisterScreen({ navigation, route }) {
             : null}
           {orRow}
           <SunsetField
-            label="Join code"
+            label={t("Join code")}
             value={joinCode}
             onChangeText={(value) => {
               const nextValue = String(value || "").toUpperCase();
@@ -6420,16 +6423,16 @@ function RegisterScreen({ navigation, route }) {
             placeholder="GCCOC-1234"
             autoCapitalize="characters"
           />
-          <Mon>About you</Mon>
+          <Mon>{t("About you")}</Mon>
           <SunsetField
-            label="Date of birth · DD-MM-YYYY"
+            label={t("Date of birth \u00b7 DD-MM-YYYY")}
             value={birthDate}
             onChangeText={(value) => setBirthDate(String(value || "").slice(0, 10))}
             placeholder="14-03-1991"
             keyboardType="numbers-and-punctuation"
           />
           <View style={{ flex: 1 }} />
-          <WideButton label="Continue" onPress={goToNextRegisterStep} disabled={busy || !String(joinCode || "").trim()} />
+          <WideButton label={t("Continue")} onPress={goToNextRegisterStep} disabled={busy || !String(joinCode || "").trim()} />
         </>
       ) : null}
 
@@ -6437,32 +6440,32 @@ function RegisterScreen({ navigation, route }) {
         <>
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
             <SunsetIllo id="il-usher" width={ui(110)} />
-            <Text style={{ flex: 1, color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20), lineHeight: ui(24), letterSpacing: -0.4 }}>We’ll keep your details safe.</Text>
+            <Text style={{ flex: 1, color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20), lineHeight: ui(24), letterSpacing: -0.4 }}>{t("We\u2019ll keep your details safe.")}</Text>
           </View>
-          <SunsetField label="Address line 1" value={addressLine1} onChangeText={setAddressLine1} placeholder="12 Vilakazi Street" autoCapitalize="words" />
+          <SunsetField label={t("Address line 1")} value={addressLine1} onChangeText={setAddressLine1} placeholder="12 Vilakazi Street" autoCapitalize="words" />
           <View style={{ flexDirection: "row", gap: ui(8) }}>
-            <SunsetField style={{ flex: 1 }} label="Suburb" value={suburb} onChangeText={setSuburb} placeholder="Orlando West" autoCapitalize="words" />
-            <SunsetField style={{ flex: 1 }} label="City" value={city} onChangeText={setCity} placeholder="Soweto" autoCapitalize="words" />
+            <SunsetField style={{ flex: 1 }} label={t("Suburb")} value={suburb} onChangeText={setSuburb} placeholder="Orlando West" autoCapitalize="words" />
+            <SunsetField style={{ flex: 1 }} label={t("City")} value={city} onChangeText={setCity} placeholder="Soweto" autoCapitalize="words" />
           </View>
-          <Mon>More about you</Mon>
-          <SunsetField label="Province" value={province} onChangeText={setProvince} placeholder="Gauteng" autoCapitalize="words" />
-          <SunsetField label="Postal code" value={postalCode} onChangeText={setPostalCode} placeholder="1804" keyboardType="numbers-and-punctuation" />
-          <SunsetField label="Country" value={country} onChangeText={setCountry} placeholder="South Africa" autoCapitalize="words" />
-          <SunsetField label="Emergency contact · name" value={emergencyContactName} onChangeText={setEmergencyContactName} placeholder="Nomusa Dlamini" autoCapitalize="words" />
-          <SunsetField label="Emergency contact · phone" value={emergencyContactPhone} onChangeText={setEmergencyContactPhone} placeholder="071 234 5678" keyboardType="phone-pad" />
-          <SunsetField label="Emergency contact · relationship" value={emergencyContactRelation} onChangeText={setEmergencyContactRelation} placeholder="Sister" autoCapitalize="words" />
-          <SunsetField label="WhatsApp number · same as phone if empty" value={whatsappNumber} onChangeText={setWhatsappNumber} placeholder="063 000 0000" keyboardType="phone-pad" />
-          <SunsetField label="Alternate phone · optional" value={alternatePhone} onChangeText={setAlternatePhone} placeholder="011 000 0000" keyboardType="phone-pad" />
-          <SunsetField label="Occupation" value={occupation} onChangeText={setOccupation} placeholder="Teacher" autoCapitalize="words" />
-          <Mon>Baptism</Mon>
+          <Mon>{t("More about you")}</Mon>
+          <SunsetField label={t("Province")} value={province} onChangeText={setProvince} placeholder="Gauteng" autoCapitalize="words" />
+          <SunsetField label={t("Postal code")} value={postalCode} onChangeText={setPostalCode} placeholder="1804" keyboardType="numbers-and-punctuation" />
+          <SunsetField label={t("Country")} value={country} onChangeText={setCountry} placeholder="South Africa" autoCapitalize="words" />
+          <SunsetField label={t("Emergency contact \u00b7 name")} value={emergencyContactName} onChangeText={setEmergencyContactName} placeholder="Nomusa Dlamini" autoCapitalize="words" />
+          <SunsetField label={t("Emergency contact \u00b7 phone")} value={emergencyContactPhone} onChangeText={setEmergencyContactPhone} placeholder="071 234 5678" keyboardType="phone-pad" />
+          <SunsetField label={t("Emergency contact \u00b7 relationship")} value={emergencyContactRelation} onChangeText={setEmergencyContactRelation} placeholder="Sister" autoCapitalize="words" />
+          <SunsetField label={t("WhatsApp number \u00b7 same as phone if empty")} value={whatsappNumber} onChangeText={setWhatsappNumber} placeholder="063 000 0000" keyboardType="phone-pad" />
+          <SunsetField label={t("Alternate phone \u00b7 optional")} value={alternatePhone} onChangeText={setAlternatePhone} placeholder="011 000 0000" keyboardType="phone-pad" />
+          <SunsetField label={t("Occupation")} value={occupation} onChangeText={setOccupation} placeholder="Teacher" autoCapitalize="words" />
+          <Mon>{t("Baptism")}</Mon>
           <ChipRow
             options={BAPTISM_STATUS_OPTIONS.map((option) => ({ key: option.value, label: option.label }))}
             value={baptismStatus}
             onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
           />
-          <Mon>Terms</Mon>
-          <OptToggle title="I accept the Terms" value={acceptTerms} onValueChange={(value) => setAcceptTerms(!!value)} disabled={busy} />
-          <OptToggle title="I accept the Privacy Policy and cookies" value={acceptCookies} onValueChange={(value) => setAcceptCookies(!!value)} disabled={busy} />
+          <Mon>{t("Terms")}</Mon>
+          <OptToggle title={t("I accept the Terms")} value={acceptTerms} onValueChange={(value) => setAcceptTerms(!!value)} disabled={busy} />
+          <OptToggle title={t("I accept the Privacy Policy and cookies")} value={acceptCookies} onValueChange={(value) => setAcceptCookies(!!value)} disabled={busy} />
           <AltRow
             actions={[
               { label: "Terms", onPress: () => Linking.openURL("https://churpay.com/legal/terms") },
@@ -6479,6 +6482,7 @@ function RegisterScreen({ navigation, route }) {
 
 function VerifyEmailScreen({ navigation, route }) {
   const { spacing, palette, typography, fonts } = useTheme();
+  const { t } = useI18n();
   const { setSession, setProfile, refreshProfile } = useContext(AuthContext);
   const codeInputRef = useRef(null);
 
@@ -6564,10 +6568,10 @@ function VerifyEmailScreen({ navigation, route }) {
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1, gap: ui(10) }}>
-      <Ttl title="Verify email" left={<Circ icon="chevron-back" label="Back to sign in" onPress={goSignIn} />} />
+      <Ttl title={t("Verify email")} left={<Circ icon="chevron-back" label={t("Back to sign in")} onPress={goSignIn} />} />
       <BigObj id="ob-cert" />
       <View style={{ alignItems: "center", gap: ui(2) }}>
-        <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>We sent a code to</Text>
+        <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("We sent a code to")}</Text>
         <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{email || identifier || "your email"}</Text>
       </View>
       <Pressable
@@ -6602,7 +6606,7 @@ function VerifyEmailScreen({ navigation, route }) {
       </Pressable>
       {info ? (
         <View style={{ alignItems: "center" }}>
-          <SunsetStatus kind="ok">Code sent</SunsetStatus>
+          <SunsetStatus kind="ok">{t("Code sent")}</SunsetStatus>
         </View>
       ) : null}
       <ErrorBanner message={error} />
@@ -6620,6 +6624,7 @@ function VerifyEmailScreen({ navigation, route }) {
 
 function JoinChurchScreen({ navigation, route }) {
   const { spacing, palette, typography, fonts } = useTheme();
+  const { t } = useI18n();
   const { profile, refreshProfile, setProfile, setSession, token, booting, logout } = useContext(AuthContext);
   const sessionToken = token || getToken();
   const [joinCode, setJoinCode] = useState("");
@@ -6797,13 +6802,13 @@ function JoinChurchScreen({ navigation, route }) {
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1, gap: ui(10) }}>
-      <Ttl title={title} left={navigation.canGoBack() ? <Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} /> : null} />
+      <Ttl title={title} left={navigation.canGoBack() ? <Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} /> : null} />
       <View style={{ height: ui(48), borderRadius: 999, backgroundColor: palette.card, flexDirection: "row", alignItems: "center", gap: ui(10), paddingLeft: ui(16), paddingRight: ui(12), shadowColor: "#101828", shadowOffset: { width: ui(0), height: ui(8) }, shadowOpacity: 0.08, shadowRadius: 24, elevation: 3 }}>
         <Ionicons name="search" size={ui(16)} color={palette.faint} />
         <TextInput
           value={churchQuery}
           onChangeText={setChurchQuery}
-          placeholder="Start typing your church name…"
+          placeholder={t("Start typing your church name\u2026")}
           placeholderTextColor={palette.faint}
           autoCapitalize="words"
           autoCorrect={false}
@@ -6835,7 +6840,7 @@ function JoinChurchScreen({ navigation, route }) {
         : null}
       {orRow}
       <SunsetField
-        label="Join code"
+        label={t("Join code")}
         value={joinCode}
         onChangeText={(value) => {
           const nextValue = String(value || "").toUpperCase();
@@ -6862,6 +6867,7 @@ function JoinChurchScreen({ navigation, route }) {
 
 function IosGivingLinkScreen({ navigation }) {
   const { spacing, palette, typography, radius, scheme, art } = useTheme();
+  const { t } = useI18n();
   const { profile, token, refreshProfile } = useContext(AuthContext);
   const [opening, setOpening] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -7001,11 +7007,11 @@ function IosGivingLinkScreen({ navigation }) {
     >
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Your church</Text>
+          <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your church")}</Text>
           <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{churchName}</Text>
         </View>
         <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={() => switchGivingMode(navigation, "EXTERNAL", {})}>
-          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>Change</Text>
+          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("Change")}</Text>
         </Pressable>
       </View>
 
@@ -7016,7 +7022,7 @@ function IosGivingLinkScreen({ navigation }) {
       >
         <SunsetIllo id="ob-cert" width={ui(40)} />
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Given this year</Text>
+          <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
           <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(totalGivenIos)}</Text>
         </View>
         {totalGivenIos > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
@@ -7033,7 +7039,7 @@ function IosGivingLinkScreen({ navigation }) {
       {loading ? <LoadingCards count={2} /> : null}
       {!loading && historyRows.length ? (
         <>
-          <Mon>Giving history</Mon>
+          <Mon>{t("Giving history")}</Mon>
           {historyRows.map((tx, index) => {
             const word = statusWordFor(tx?.status);
             return (
@@ -7049,7 +7055,7 @@ function IosGivingLinkScreen({ navigation }) {
         </>
       ) : null}
       {!loading && !historyRows.length && !error ? (
-        <SunsetEmpty icon="ob-coins" title="No gifts yet" text="Your first gift shows here as soon as it lands." />
+        <SunsetEmpty icon="ob-coins" title={t("No gifts yet")} text={t("Your first gift shows here as soon as it lands.")} />
       ) : null}
     </Screen>
   );
@@ -7057,6 +7063,7 @@ function IosGivingLinkScreen({ navigation }) {
 
 function GiveScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, scheme, art } = useTheme();
+  const { t } = useI18n();
   const { width: windowWidth } = useWindowDimensions();
   const { profile, token, refreshProfile } = useContext(AuthContext);
   const showMemberTabs = !isKioskMode(profile);
@@ -7312,12 +7319,8 @@ function GiveScreen({ navigation, route }) {
       }}
     >
       <View style={{ flex: 1, gap: ui(2) }}>
-        <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: ui(13) }}>
-          Give anonymously
-        </Text>
-        <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11), lineHeight: ui(15) }}>
-          Church reports show Anonymous donor
-        </Text>
+        <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: ui(13) }}>{t("Give anonymously")}</Text>
+        <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11), lineHeight: ui(15) }}>{t("Church reports show Anonymous donor")}</Text>
       </View>
       <Switch
         value={!!anonymousGiving}
@@ -7360,9 +7363,7 @@ function GiveScreen({ navigation, route }) {
           }}
         >
           <View style={{ width: ui(36) }} />
-          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: ui(16), lineHeight: ui(20) }}>
-            Give
-          </Text>
+          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.display, fontSize: ui(16), lineHeight: ui(20) }}>{t("Give")}</Text>
           <Pressable
             onPress={closeFundSheet}
             style={({ pressed }) => ({
@@ -7401,9 +7402,7 @@ function GiveScreen({ navigation, route }) {
                       letterSpacing: 1.4,
                       textTransform: "uppercase",
                     }}
-                  >
-                    Fund
-                  </Text>
+                  >{t("Fund")}</Text>
                   <Text
                     numberOfLines={1}
                     style={{
@@ -7457,9 +7456,7 @@ function GiveScreen({ navigation, route }) {
                   textTransform: "uppercase",
                   marginBottom: ui(10),
                 }}
-              >
-                Amount
-              </Text>
+              >{t("Amount")}</Text>
               <Text
                 style={{
                   color: memberPalette.text,
@@ -7514,7 +7511,7 @@ function GiveScreen({ navigation, route }) {
                         fontSize: ui(13),
                       }}
                     >
-                      {option.label}
+                      {t(option.label)}
                     </Text>
                   </Pressable>
                 );
@@ -7575,9 +7572,7 @@ function GiveScreen({ navigation, route }) {
                   opacity: pressed ? 0.72 : 1,
                 })}
               >
-                <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: ui(13) }}>
-                  Tithe calculator
-                </Text>
+                <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: ui(13) }}>{t("Tithe calculator")}</Text>
                 <Ionicons name={showTitheCalculator ? "chevron-up" : "chevron-down"} size={ui(16)} color={memberPalette.primary} />
               </Pressable>
             ) : null}
@@ -7585,7 +7580,7 @@ function GiveScreen({ navigation, route }) {
             {isTitheFundSelected && showTitheCalculator ? (
               <Card style={{ gap: spacing.sm, backgroundColor: memberPalette.card, borderColor: memberPalette.border }} padding={spacing.md}>
                 <TextField
-                  label="Income amount"
+                  label={t("Income amount")}
                   value={titheIncome}
                   onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))}
                   placeholder="R 5000.00"
@@ -7593,7 +7588,7 @@ function GiveScreen({ navigation, route }) {
                   InputComponent={BottomSheetTextInput}
                 />
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={{ color: memberPalette.muted }}>Suggested tithe</Text>
+                  <Text style={{ color: memberPalette.muted }}>{t("Suggested tithe")}</Text>
                   <Text style={{ color: memberPalette.text, fontWeight: "800" }}>{money(titheAmount)}</Text>
                 </View>
                 <PrimaryButton
@@ -7628,7 +7623,7 @@ function GiveScreen({ navigation, route }) {
                   fontSize: ui(15),
                 }}
               >
-                {givingFrequency === "once" ? "Confirm Gift" : `Set Up ${givingFrequency === "weekly" ? "Weekly" : "Monthly"}`}
+                {givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? "Set Up Weekly" : "Set Up Monthly")}
               </Text>
               <View
                 style={{
@@ -7649,15 +7644,11 @@ function GiveScreen({ navigation, route }) {
               </View>
             </Pressable>
 
-            <Text style={{ color: memberPalette.muted, fontSize: ui(11), textAlign: "center", fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
-              Receipt by SMS after confirmation
-            </Text>
+            <Text style={{ color: memberPalette.muted, fontSize: ui(11), textAlign: "center", fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>{t("Receipt by SMS after confirmation")}</Text>
           </>
         ) : (
           <Card style={{ alignItems: "center", gap: spacing.md, borderWidth: 1, borderColor: memberPalette.border, backgroundColor: memberPalette.card }}>
-            <Text style={{ color: memberPalette.text, fontSize: typography.h2, fontWeight: "700", textAlign: "center" }}>
-              No active funds
-            </Text>
+            <Text style={{ color: memberPalette.text, fontSize: typography.h2, fontWeight: "700", textAlign: "center" }}>{t("No active funds")}</Text>
           </Card>
         )}
       </BottomSheetScrollView>
@@ -7696,7 +7687,7 @@ function GiveScreen({ navigation, route }) {
           >
             <Ionicons name="close" size={ui(18)} color={memberPalette.text} />
           </Pressable>
-          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>Choose fund</Text>
+          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{t("Choose fund")}</Text>
           <View style={{ width: ui(38) }} />
         </View>
         <View style={{ height: ui(48), borderRadius: 999, backgroundColor: memberPalette.card, flexDirection: "row", alignItems: "center", gap: ui(10), paddingLeft: ui(16), paddingRight: ui(8) }}>
@@ -7733,7 +7724,7 @@ function GiveScreen({ navigation, route }) {
             );
           })}
           {!shownFunds.length ? (
-            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), textAlign: "center", paddingVertical: ui(24) }}>No fund matches that.</Text>
+            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), textAlign: "center", paddingVertical: ui(24) }}>{t("No fund matches that.")}</Text>
           ) : null}
         </View>
       </Screen>
@@ -7765,11 +7756,11 @@ function GiveScreen({ navigation, route }) {
       {/* church header */}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Your church</Text>
+          <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your church")}</Text>
           <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{churchName}</Text>
         </View>
         <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={() => switchGivingMode(navigation, "EXTERNAL", { amount: externalAmount })}>
-          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>Change</Text>
+          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("Change")}</Text>
         </Pressable>
       </View>
 
@@ -7781,7 +7772,7 @@ function GiveScreen({ navigation, route }) {
       >
         <SunsetIllo id="ob-cert" width={ui(40)} />
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Given this year</Text>
+          <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
           <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(totalGiven)}</Text>
         </View>
         {totalGiven > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
@@ -7807,7 +7798,7 @@ function GiveScreen({ navigation, route }) {
                   <View style={{ width: ui(44), height: ui(40), borderRadius: ui(12), backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
                     <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>+{funds.length - 7}</Text>
                   </View>
-                  <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>More</Text>
+                  <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("More")}</Text>
                 </Pressable>
               );
             }
@@ -7894,10 +7885,10 @@ function GiveScreen({ navigation, route }) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
           <SunsetIllo id="ob-cert" width={ui(40)} />
           <View style={{ flex: 1, minWidth: ui(0) }}>
-            <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>Suggested tithe</Text>
+            <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("Suggested tithe")}</Text>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: ui(8), marginTop: ui(2) }}>
               <View>
-                <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Income</Text>
+                <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Income")}</Text>
                 <RNTextInput
                   value={titheIncome}
                   onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))}
@@ -7912,7 +7903,7 @@ function GiveScreen({ navigation, route }) {
             </View>
           </View>
           <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={applyTitheAmount} disabled={!titheAmount}>
-            <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), opacity: titheAmount ? 1 : 0.5 }}>Use</Text>
+            <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), opacity: titheAmount ? 1 : 0.5 }}>{t("Use")}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -7924,7 +7915,7 @@ function GiveScreen({ navigation, route }) {
         style={({ pressed }) => ({ height: ui(54), borderRadius: 999, backgroundColor: memberPalette.primary, alignItems: "center", justifyContent: "center", opacity: !canConfirmGift ? 0.45 : pressed ? 0.84 : 1 })}
       >
         <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>
-          {givingFrequency === "once" ? "Confirm Gift" : `Set Up ${givingFrequency === "weekly" ? "Weekly" : "Monthly"}`}
+          {givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? "Set Up Weekly" : "Set Up Monthly")}
         </Text>
       </Pressable>
 
@@ -7949,6 +7940,7 @@ function GiveScreen({ navigation, route }) {
 
 function ExternalGivingScreen({ navigation, route, embedded = false }) {
   const { spacing, palette, typography, radius, art } = useTheme();
+  const { t } = useI18n();
   const { width: windowWidth } = useWindowDimensions();
   const { profile, token } = useContext(AuthContext);
   const memberPalette = palette;
@@ -8200,12 +8192,8 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       }}
     >
       <View style={{ flex: 1, gap: ui(2) }}>
-        <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: ui(13) }}>
-          Give anonymously
-        </Text>
-        <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11), lineHeight: ui(15) }}>
-          Recipient reports show Anonymous donor
-        </Text>
+        <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: ui(13) }}>{t("Give anonymously")}</Text>
+        <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11), lineHeight: ui(15) }}>{t("Recipient reports show Anonymous donor")}</Text>
       </View>
       <Switch
         value={!!anonymousGiving}
@@ -8265,14 +8253,14 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
     <>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Giving to</Text>
+          <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Giving to")}</Text>
           <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{externalContext?.church?.name || "Church"}</Text>
         </View>
         <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={resetChurch}>
-          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>Change</Text>
+          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("Change")}</Text>
         </Pressable>
       </View>
-      {isOwnChurchTarget ? <SunsetBanner icon="home-outline" title="This is your own church" text="Give to it from Home." actionLabel="Home" onAction={goHome} /> : null}
+      {isOwnChurchTarget ? <SunsetBanner icon="home-outline" title={t("This is your own church")} text={t("Give to it from Home.")} actionLabel={t("Home")} onAction={goHome} /> : null}
       {loading ? <LoadingCards count={2} /> : null}
       {funds.length ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(8) }}>
@@ -8284,7 +8272,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
                   <View style={{ width: ui(44), height: ui(40), borderRadius: ui(12), backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
                     <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>+{externalMoreCount}</Text>
                   </View>
-                  <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>More</Text>
+                  <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("More")}</Text>
                 </Pressable>
               );
             }
@@ -8311,7 +8299,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
           <View style={{ alignItems: "center", paddingVertical: ui(6) }}>
             <SunsetIllo id="il-give" width={ui(170)} />
           </View>
-          <WideButton icon="open-outline" label="Open giving website" onPress={openIosExternalGivingPage} />
+          <WideButton icon="open-outline" label={t("Open giving website")} onPress={openIosExternalGivingPage} />
         </>
       ) : (
         <>
@@ -8357,23 +8345,23 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
             <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
               <SunsetIllo id="ob-cert" width={ui(40)} />
               <View style={{ flex: 1, minWidth: ui(0) }}>
-                <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>Suggested tithe</Text>
+                <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("Suggested tithe")}</Text>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: ui(8), marginTop: ui(2) }}>
                   <View>
-                    <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Income</Text>
+                    <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Income")}</Text>
                     <RNTextInput value={titheIncome} onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))} keyboardType="decimal-pad" placeholder="R 5 000,00" placeholderTextColor={memberPalette.faint} accessibilityLabel="Income amount" style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), padding: ui(0), minWidth: ui(96) }} />
                   </View>
                   <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{money(titheAmount)}</Text>
                 </View>
               </View>
               <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={applyTitheAmount} disabled={!titheAmount}>
-                <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), opacity: titheAmount ? 1 : 0.5 }}>Use</Text>
+                <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), opacity: titheAmount ? 1 : 0.5 }}>{t("Use")}</Text>
               </Pressable>
             </View>
           ) : null}
-          <OptToggle title="Give anonymously" text="The church sees the gift, not your name" value={anonymousGiving} onValueChange={setAnonymousGiving} />
+          <OptToggle title={t("Give anonymously")} text={t("The church sees the gift, not your name")} value={anonymousGiving} onValueChange={setAnonymousGiving} />
           <WideButton
-            label={givingFrequency === "once" ? "Confirm Gift" : `Set Up ${givingFrequency === "weekly" ? "Weekly" : "Monthly"}`}
+            label={givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? "Set Up Weekly" : "Set Up Monthly")}
             onPress={onContinue}
             disabled={!canConfirmGift}
           />
@@ -8388,7 +8376,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
         <RNTextInput
           value={churchQuery}
           onChangeText={setChurchQuery}
-          placeholder="Church name"
+          placeholder={t("Church name")}
           placeholderTextColor={memberPalette.faint}
           autoCorrect={false}
           autoCapitalize="none"
@@ -8400,12 +8388,12 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
             <SunsetRow key={c.id || c.joinCode} icon="ob-church" title={c.name} meta={c.joinCode} onPress={() => pickChurch(c.joinCode || c.join_code)} />
           ))
         : null}
-      {churchSearching ? <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>Searching…</Text> : null}
+      {churchSearching ? <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Searching\u2026")}</Text> : null}
       {!churchSearching && externalQuery.length >= 2 && !churchMatches?.length ? (
-        <SunsetEmpty icon="ob-globe" title="No church with that name" text="Try the join code printed on the church's card or screen." />
+        <SunsetEmpty icon="ob-globe" title={t("No church with that name")} text={t("Try the join code printed on the church's card or screen.")} />
       ) : null}
       <SunsetField
-        label="Join code"
+        label={t("Join code")}
         value={externalJoinCode}
         onChangeText={(value) => setExternalJoinCode(String(value || "").toUpperCase())}
         placeholder="e.g. GCCOC-1234"
@@ -8437,7 +8425,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       verticalPadding={12}
       sectionGap={12}
     >
-      <Ttl title="Give to another church" left={<Circ icon="chevron-back" label="Back" onPress={goHome} />} />
+      <Ttl title={t("Give to another church")} left={<Circ icon="chevron-back" label={t("Back")} onPress={goHome} />} />
       {content}
     </Screen>
   );
@@ -8445,6 +8433,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
 
 function ChurchLifeScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, art } = useTheme();
+  const { t } = useI18n();
   const memberPalette = palette;
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const { token, profile, booting } = useContext(AuthContext);
@@ -10070,7 +10059,7 @@ function ChurchLifeScreen({ navigation, route }) {
     if (!activeChildrenPickupItems.length) return null;
     return (
       <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-        <SectionTitle title="Children to pick up" subtitle="Show this QR at the kids desk." />
+        <SectionTitle title={t("Children to pick up")} subtitle="Show this QR at the kids desk." />
         <View style={{ gap: spacing.md }}>
           {activeChildrenPickupItems.map((item, index) => {
             const pickup = item?.pickup || {};
@@ -10128,7 +10117,7 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const renderHouseholdChildrenCheckInCards = () => (
     <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-      <SectionTitle title="My children" />
+      <SectionTitle title={t("My children")} />
       {householdChildren.length ? (
         <View style={{ gap: spacing.sm }}>
           {householdChildren.map((child) => {
@@ -10163,9 +10152,9 @@ function ChurchLifeScreen({ navigation, route }) {
         </View>
       ) : (
         <View style={{ gap: spacing.sm }}>
-          <EmptyStateCard icon="child" title="No children added yet" />
+          <EmptyStateCard icon="child" title={t("No children added yet")} />
           <PrimaryButton
-            label="Add child"
+            label={t("Add child")}
             variant="secondary"
             onPress={() => {
               setError("");
@@ -10199,13 +10188,13 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const lifeServiceEyebrow = (service) => {
     const day = lifeServiceDay(service);
-    if (!day) return "This Sunday";
+    if (!day) return t("This Sunday");
     const name = lifeDayNames[day.getDay()];
     return getChurchLifeServiceDateKey(service) === lifeTodayKey ? `This ${name} · today` : `This ${name} · ${formatDateLabel(day)}`;
   };
   const lifeServiceTitle = (service) => {
     const time = lifeServiceTime(service);
-    if (time) return `${time} service`;
+    if (time) return `${time} ${t("service")}`;
     return String(service?.serviceName || "Service").trim() || "Service";
   };
   const lifeServicePill = (service) => {
@@ -10370,7 +10359,7 @@ function ChurchLifeScreen({ navigation, route }) {
     <Pressable key={key} accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: art.ink, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.7, textTransform: "uppercase", marginBottom: ui(3) }}>{eyebrow}</Text>
+          <Text style={{ color: art.ink, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.7, textTransform: "uppercase", marginBottom: ui(3) }}>{t(eyebrow)}</Text>
           <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>{title}</Text>
         </View>
         {trailing !== undefined ? trailing : <SunsetIllo id={icon} width={ui(44)} />}
@@ -10410,18 +10399,18 @@ function ChurchLifeScreen({ navigation, route }) {
       >
         <Ttl
           title={lifeToolTitle}
-          left={lifeDoneState ? null : <Circ icon="chevron-back" label="Back" onPress={closeLifeTool} />}
+          left={lifeDoneState ? null : <Circ icon="chevron-back" label={t("Back")} onPress={closeLifeTool} />}
           right={
             lifeDoneState ? (
-              <Circ icon="close" label="Close" onPress={closeLifeTool} />
+              <Circ icon="close" label={t("Close")} onPress={closeLifeTool} />
             ) : activeAction === "checkin" && lifeHasChildrenTool ? (
-              <Circ icon="qr-code-outline" label="Kids QR" onPress={openKidsQr} />
+              <Circ icon="qr-code-outline" label={t("Kids QR")} onPress={openKidsQr} />
             ) : null
           }
         />
 
         {hasPendingVolunteerTerms && activeAction !== "volunteer" ? (
-          <SunsetBanner icon="document-text-outline" title="Volunteer terms pending" actionLabel="Open volunteer" onAction={() => openLifeTool("volunteer")} />
+          <SunsetBanner icon="document-text-outline" title={t("Volunteer terms pending")} actionLabel={t("Open volunteer")} onAction={() => openLifeTool("volunteer")} />
         ) : null}
         {renderLifeNote("error", error)}
         {lifeDoneState ? null : renderLifeNote("ok", feedback)}
@@ -10452,10 +10441,10 @@ function ChurchLifeScreen({ navigation, route }) {
                 </View>
               </View>
             ) : (
-              <SunsetEmpty band icon="il-sunday" title="No published service yet" text="Your church will post Sunday here." />
+              <SunsetEmpty band icon="il-sunday" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
             )}
 
-            <Mon>Who's here today?</Mon>
+            <Mon>{t("Who's here today?")}</Mon>
             <View style={{ gap: ui(8) }}>
               {renderLifePerson({
                 key: "me",
@@ -10469,7 +10458,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   name: row.label,
                   sub: row.room || "Kids church",
                   on: row.checkedIn || lifeSelectedChildIds.includes(row.childId),
-                  trailing: row.checkedIn ? <SunsetStatus kind="ok">Pickup code</SunsetStatus> : null,
+                  trailing: row.checkedIn ? <SunsetStatus kind="ok">{t("Pickup code")}</SunsetStatus> : null,
                   onPress: row.checkedIn || !row.childId ? undefined : () => toggleLifeChild(row.childId),
                 })
               )}
@@ -10521,7 +10510,7 @@ function ChurchLifeScreen({ navigation, route }) {
               return (
                 <View key={String(group.key || `pickup-${index}`)} style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: memberPalette.action, borderRadius: ui(22), padding: ui(16) }}>
                   <View style={{ flex: 1, minWidth: 0, gap: ui(4) }}>
-                    <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Pickup code · kids desk</Text>
+                    <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Pickup code \u00b7 kids desk")}</Text>
                     {tokenValue ? (
                       <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(34), letterSpacing: 3, lineHeight: ui(40) }}>{tokenValue}</Text>
                     ) : null}
@@ -10543,7 +10532,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 ...lifeChildRows.filter((row) => row.checkedIn).map((row) => ({ label: String(row.label || "").split(/\s+/)[0] || row.label, value: row.room || "Kids church" })),
               ]}
             />
-            <WideButton label="Done" onPress={closeLifeTool} style={{ marginTop: ui(4) }} />
+            <WideButton label={t("Done")} onPress={closeLifeTool} style={{ marginTop: ui(4) }} />
             <AltRow
               actions={[
                 lifeChildRows.some((row) => !row.checkedIn) ? { label: "Add someone", onPress: () => setLifeCheckInDone(false) } : null,
@@ -10558,7 +10547,7 @@ function ChurchLifeScreen({ navigation, route }) {
             <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>
               {`Let ${profile?.churchName || "your church"} know you won't be there. Only the pastor and care team see this.`}
             </Text>
-            <Mon>Who</Mon>
+            <Mon>{t("Who")}</Mon>
             {lifeApologyPeople.map((person) =>
               renderLifePerson({
                 key: `apology-${person.key}`,
@@ -10568,7 +10557,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 onPress: () => toggleLifeApologyWho(person.key),
               })
             )}
-            <Mon>Which service</Mon>
+            <Mon>{t("Which service")}</Mon>
             {services.length ? (
               <ChipRow
                 options={[
@@ -10586,12 +10575,12 @@ function ChurchLifeScreen({ navigation, route }) {
                 }}
               />
             ) : (
-              <SunsetEmpty icon="il-sunday" title="No published service yet" text="Your church will post Sunday here." />
+              <SunsetEmpty icon="il-sunday" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
             )}
             {lifeApologyLonger ? (
-              <SunsetField label="Back on · YYYY-MM-DD" value={lifeApologyUntil} onChangeText={setLifeApologyUntil} placeholder={formatDateInput(new Date(Date.now() + 14 * 86400000))} keyboardType="numbers-and-punctuation" autoCapitalize="none" />
+              <SunsetField label={t("Back on \u00b7 YYYY-MM-DD")} value={lifeApologyUntil} onChangeText={setLifeApologyUntil} placeholder={formatDateInput(new Date(Date.now() + 14 * 86400000))} keyboardType="numbers-and-punctuation" autoCapitalize="none" />
             ) : null}
-            <Mon>Reason · optional</Mon>
+            <Mon>{t("Reason \u00b7 optional")}</Mon>
             <SunsetChips
               options={CHURCH_LIFE_APOLOGY_REASONS.map((reason) => ({ key: reason, label: lifeApologyReasonLabel(reason) }))}
               value={apologyReason || CHURCH_LIFE_APOLOGY_REASONS[0]}
@@ -10602,13 +10591,13 @@ function ChurchLifeScreen({ navigation, route }) {
               }}
             />
             {apologyReason === "Other" ? (
-              <SunsetField label="Other reason" value={apologyCustomReason} onChangeText={setApologyCustomReason} placeholder="Type your reason" />
+              <SunsetField label={t("Other reason")} value={apologyCustomReason} onChangeText={setApologyCustomReason} placeholder={t("Type your reason")} />
             ) : null}
-            <SunsetField label="Anything the church should know?" value={apologyMessage} onChangeText={setApologyMessage} placeholder="e.g. back on the 28th" />
+            <SunsetField label={t("Anything the church should know?")} value={apologyMessage} onChangeText={setApologyMessage} placeholder={t("e.g. back on the 28th")} />
             <View style={{ flex: 1 }} />
             <WideButton
               icon="send"
-              label="Send apologies"
+              label={t("Send apologies")}
               onPress={() => performAction(submitLifeApology)}
               disabled={busy || !selectedService}
               loading={busy}
@@ -10621,7 +10610,7 @@ function ChurchLifeScreen({ navigation, route }) {
           <>
             <BigObj id="ob-cal" />
             <Youre
-              label="Thank you for letting us know"
+              label={t("Thank you for letting us know")}
               amount={lifeApologySent.untilDate ? `See you on ${formatDateLabel(lifeApologySent.untilDate)}` : lifeReturnLine(lifeApologySent.message)}
               sub={[
                 (lifeApologySent.who || []).map((person) => (person.key === "children" ? person.name : String(person.name || "").split(/\s+/)[0])).join(" and ") || lifeMemberName,
@@ -10642,15 +10631,16 @@ function ChurchLifeScreen({ navigation, route }) {
             <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
               <SunsetIllo id="ob-coins" width={ui(44)} />
               <View style={{ flex: 1, minWidth: ui(0) }}>
-                <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>Give this Sunday anyway?</Text>
-                <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Your tithe and offering can still go in while you're away.</Text>
-                <SmallButton label="Give now" onPress={() => navigation.navigate("Give")} style={{ alignSelf: "flex-start", marginTop: ui(8) }} />
+                <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>{t("Give this Sunday anyway?")}</Text>
+                <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your tithe and offering can still go in while you're away.")}</Text>
+                <SmallButton label={t("Give now")} onPress={() => navigation.navigate("Give")} style={{ alignSelf: "flex-start", marginTop: ui(8) }} />
               </View>
             </View>
+            <View style={{ flex: 1 }} />
             {visibleChurchLifeActionKeys.has("prayer") ? (
               <WideButton
                 tone="ghost"
-                label="Ask for prayer while I'm away"
+                label={t("Ask for prayer while I'm away")}
                 onPress={() => {
                   if (!String(prayerMessage || "").trim() && lifeApologySent.message) setPrayerMessage(lifeApologySent.message);
                   openLifeTool("prayer");
@@ -10664,7 +10654,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "prayer" ? (
           <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title="Prayer request" />
+            <SectionTitle title={t("Prayer request")} />
             <ChoicePillRow
               options={[
                 { value: "NORMAL", label: "Normal" },
@@ -10674,7 +10664,7 @@ function ChurchLifeScreen({ navigation, route }) {
               onChange={(next) => setPrayerUrgency(String(next || "NORMAL"))}
             />
             {prayerUrgency === "URGENT" ? (
-              <Text style={{ color: palette.primary, fontSize: typography.small, lineHeight: ui(18) }}>Urgent</Text>
+              <Text style={{ color: palette.primary, fontSize: typography.small, lineHeight: ui(18) }}>{t("Urgent")}</Text>
             ) : null}
             <ChoicePillRow
               options={CHURCH_LIFE_PRAYER_CATEGORIES.map((category) => ({
@@ -10695,19 +10685,19 @@ function ChurchLifeScreen({ navigation, route }) {
               mapLabel={(option) => option.label}
             />
             <TextField
-              label="Subject (optional)"
+              label={t("Subject (optional)")}
               value={prayerSubject}
               onChangeText={setPrayerSubject}
-              placeholder="Short subject"
+              placeholder={t("Short subject")}
             />
             <View style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "600" }}>Prayer message</Text>
+              <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "600" }}>{t("Prayer message")}</Text>
               <TextInput
                 value={prayerMessage}
                 onChangeText={setPrayerMessage}
                 multiline
                 numberOfLines={5}
-                placeholder="Share your prayer request"
+                placeholder={t("Share your prayer request")}
                 placeholderTextColor={palette.muted}
                 style={renderSheetTextAreaStyle(120)}
               />
@@ -10718,7 +10708,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "events" ? (
           <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title="Upcoming events" />
+            <SectionTitle title={t("Upcoming events")} />
             {events.length ? (
               <View style={{ gap: spacing.md }}>
                 {events.map((event) => {
@@ -10778,9 +10768,7 @@ function ChurchLifeScreen({ navigation, route }) {
                           Your status: {paidTicketOverridesCancelled ? "TICKET PAID" : registrationStatus.replace(/_/g, " ")}
                         </Text>
                       ) : hasPaidTicket ? (
-                        <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                          Your status: TICKET PAID
-                        </Text>
+                        <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>{t("Your status: TICKET PAID")}</Text>
                       ) : null}
                       {isCancelled && !paidTicketOverridesCancelled ? (
                         <Text style={{ color: palette.muted, fontSize: typography.small }}>
@@ -10789,7 +10777,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       ) : null}
                       {event?.description ? <Text style={{ color: palette.muted }}>{event.description}</Text> : null}
                       {event.householdRegistrationEnabled ? (
-                        <PrimaryButton label="Household registration and tickets" variant="secondary" disabled={busy} onPress={() => navigation.navigate("EventHousehold",{eventId:event.id,eventTitle:event.title})} />
+                        <PrimaryButton label={t("Household registration and tickets")} variant="secondary" disabled={busy} onPress={() => navigation.navigate("EventHousehold",{eventId:event.id,eventTitle:event.title})} />
                       ) : hasTicketAccess ? (
                         <View style={{ gap: spacing.xs }}>
                           <PrimaryButton
@@ -10821,7 +10809,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 })}
               </View>
             ) : (
-              <EmptyStateCard icon="calendar" title="No events right now" />
+              <EmptyStateCard icon="calendar" title={t("No events right now")} />
             )}
           </Card>
         ) : null}
@@ -10832,7 +10820,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "volunteer" ? (
           <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title="Volunteer ministry" />
+            <SectionTitle title={t("Volunteer ministry")} />
             {volunteerTerms.length ? (
               <View style={{ gap: spacing.sm }}>
                 {volunteerTerms.map((term) => {
@@ -10873,9 +10861,7 @@ function ChurchLifeScreen({ navigation, route }) {
                             {String(term?.departmentPolicy?.memberTermsTitle || "Volunteer terms")}
                           </Text>
                           {term?.memberTermsStatus === "DECLINED" ? (
-                            <Text style={{ color: palette.danger || palette.error || palette.muted, fontSize: typography.small, fontWeight: "700" }}>
-                              You previously selected: I do not agree
-                            </Text>
+                            <Text style={{ color: palette.danger || palette.error || palette.muted, fontSize: typography.small, fontWeight: "700" }}>{t("You previously selected: I do not agree")}</Text>
                           ) : null}
                           {term?.departmentPolicy?.memberTermsText ? (
                             <Text style={{ color: palette.muted, fontSize: typography.small }}>
@@ -10899,16 +10885,14 @@ function ChurchLifeScreen({ navigation, route }) {
                           {`Terms accepted${term?.memberTermsAcceptedAt ? ` · ${formatDateLabel(term.memberTermsAcceptedAt)}` : ""}`}
                         </Text>
                       ) : term?.memberTermsStatus === "DECLINED" ? (
-                        <Text style={{ color: palette.danger || palette.error || palette.muted, fontSize: typography.small, fontWeight: "700" }}>
-                          Terms declined
-                        </Text>
+                        <Text style={{ color: palette.danger || palette.error || palette.muted, fontSize: typography.small, fontWeight: "700" }}>{t("Terms declined")}</Text>
                       ) : null}
                     </Card>
                   );
                 })}
               </View>
             ) : (
-              <EmptyStateCard icon="handshake" title="No volunteer roles yet" />
+              <EmptyStateCard icon="handshake" title={t("No volunteer roles yet")} />
             )}
           </Card>
         ) : null}
@@ -10922,7 +10906,7 @@ function ChurchLifeScreen({ navigation, route }) {
             {renderActiveChildrenPickupCards()}
             {renderHouseholdChildrenCheckInCards()}
             <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title="Children pickup" />
+              <SectionTitle title={t("Children pickup")} />
               {childrenCheckIns.length ? (
                 <View style={{ gap: spacing.sm }}>
                   {childrenCheckIns.map((row) => {
@@ -10954,7 +10938,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   })}
                 </View>
               ) : (
-                <EmptyStateCard icon="child" title="No children to collect" />
+                <EmptyStateCard icon="child" title={t("No children to collect")} />
               )}
             </Card>
           </>
@@ -10962,9 +10946,9 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "family" ? (
           <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title="Family Tree" />
+            <SectionTitle title={t("Family Tree")} />
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>Current family network</Text>
+              <Text style={churchLifeCardHeadingStyle}>{t("Current family network")}</Text>
               {familyRelationships.length ? (
                 <ScrollView
                   nestedScrollEnabled
@@ -10993,16 +10977,16 @@ function ChurchLifeScreen({ navigation, route }) {
                   })}
                 </ScrollView>
               ) : (
-                <Body muted>No family members linked yet.</Body>
+                <Body muted>{t("No family members linked yet.")}</Body>
               )}
             </Card>
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>Add member from CRM</Text>
+              <Text style={churchLifeCardHeadingStyle}>{t("Add member from CRM")}</Text>
               <TextField
-                label="Member search"
+                label={t("Member search")}
                 value={familySearch}
                 onChangeText={setFamilySearch}
-                placeholder="Member ID, phone, email, or name"
+                placeholder={t("Member ID, phone, email, or name")}
                 autoCapitalize="none"
               />
               <ChoicePillRow
@@ -11051,9 +11035,9 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "household" ? (
           <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title="My children" />
+            <SectionTitle title={t("My children")} />
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>Saved children</Text>
+              <Text style={churchLifeCardHeadingStyle}>{t("Saved children")}</Text>
               {householdChildren.length ? (
                 <View style={{ gap: spacing.sm }}>
                   {householdChildren.map((child) => {
@@ -11074,14 +11058,14 @@ function ChurchLifeScreen({ navigation, route }) {
                     return (
                       <Card key={String(child?.id || childLabel)} style={{ gap: spacing.xs }} padding={spacing.sm}>
                         <Text style={{ color: palette.text, fontWeight: "700" }}>{childLabel}</Text>
-                        <PrimaryButton label="Safety information and collectors" variant="ghost" onPress={() => navigation.navigate("ChildSafety", { childId })} />
+                        <PrimaryButton label={t("Safety information and collectors")} variant="ghost" onPress={() => navigation.navigate("ChildSafety", { childId })} />
                         {isEditingChild ? (
                           <View style={{ gap: spacing.xs }}>
                             <TextField
-                              label="Child name"
+                              label={t("Child name")}
                               value={editingHouseholdChildName}
                               onChangeText={setEditingHouseholdChildName}
-                              placeholder="Child name"
+                              placeholder={t("Child name")}
                               autoCapitalize="words"
                             />
                             <View style={{ flexDirection: "row", gap: spacing.xs }}>
@@ -11091,7 +11075,7 @@ function ChurchLifeScreen({ navigation, route }) {
                                 disabled={busy || !String(editingHouseholdChildName || "").trim()}
                                 style={{ flex: 1 }}
                               />
-                              <PrimaryButton label="Cancel" variant="ghost" onPress={cancelHouseholdChildEdit} disabled={busy} style={{ flex: 1 }} />
+                              <PrimaryButton label={t("Cancel")} variant="ghost" onPress={cancelHouseholdChildEdit} disabled={busy} style={{ flex: 1 }} />
                             </View>
                           </View>
                         ) : (
@@ -11103,7 +11087,7 @@ function ChurchLifeScreen({ navigation, route }) {
                             />
                             <View style={{ flexDirection: "row", gap: spacing.xs }}>
                             <PrimaryButton
-                              label="Edit name"
+                              label={t("Edit name")}
                               variant="secondary"
                               onPress={() => {
                                 setError("");
@@ -11114,7 +11098,7 @@ function ChurchLifeScreen({ navigation, route }) {
                               style={{ flex: 1 }}
                             />
                             <PrimaryButton
-                              label="Remove"
+                              label={t("Remove")}
                               variant="ghost"
                               onPress={() => confirmHouseholdChildRemove(child)}
                               disabled={busy || !childId}
@@ -11128,27 +11112,27 @@ function ChurchLifeScreen({ navigation, route }) {
                   })}
                 </View>
               ) : (
-                <Body muted>No children added yet.</Body>
+                <Body muted>{t("No children added yet.")}</Body>
               )}
             </Card>
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>Add child</Text>
+              <Text style={churchLifeCardHeadingStyle}>{t("Add child")}</Text>
               <TextField
-                label="Child full name"
+                label={t("Child full name")}
                 value={householdManualChildName}
                 onChangeText={setHouseholdManualChildName}
-                placeholder="Child full name"
+                placeholder={t("Child full name")}
                 autoCapitalize="words"
               />
               <TextField
-                label="Date of birth (optional)"
+                label={t("Date of birth (optional)")}
                 value={householdManualChildDateOfBirth}
                 onChangeText={setHouseholdManualChildDateOfBirth}
                 placeholder="YYYY-MM-DD"
                 autoCapitalize="none"
               />
               <TextField
-                label="School grade (optional)"
+                label={t("School grade (optional)")}
                 value={householdManualChildGrade}
                 onChangeText={setHouseholdManualChildGrade}
                 placeholder="Grade 4"
@@ -11161,15 +11145,15 @@ function ChurchLifeScreen({ navigation, route }) {
               />
             </Card>
             <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>Find child profile</Text>
+              <Text style={churchLifeCardHeadingStyle}>{t("Find child profile")}</Text>
               <TextField
-                label="Child search"
+                label={t("Child search")}
                 value={householdSearch}
                 onChangeText={(next) => {
                   setHouseholdSearch(next);
                   if (!String(next || "").trim()) setHouseholdCandidates([]);
                 }}
-                placeholder="Child name, phone, email, or member ID"
+                placeholder={t("Child name, phone, email, or member ID")}
                 autoCapitalize="none"
               />
               <PrimaryButton
@@ -11206,7 +11190,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "groups" ? (
           <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title="My groups" />
+            <SectionTitle title={t("My groups")} />
             {groups.length ? (
               <View style={{ gap: spacing.md }}>
                 <ChoicePillRow
@@ -11229,7 +11213,7 @@ function ChurchLifeScreen({ navigation, route }) {
                           </Text>
                         ) : (
                           <PrimaryButton
-                            label="Check in to group"
+                            label={t("Check in to group")}
                             onPress={() => performAction(() => submitGroupMeetingCheckIn(meeting))}
                             disabled={busy || !meeting?.serviceId || String(meeting?.status || "").toUpperCase() === "CANCELLED"}
                           />
@@ -11240,7 +11224,7 @@ function ChurchLifeScreen({ navigation, route }) {
                           </Text>
                         ) : (
                           <PrimaryButton
-                            label="I can't make it"
+                            label={t("I can't make it")}
                             variant="secondary"
                             onPress={() => performAction(() => submitGroupMeetingApology(meeting))}
                             disabled={busy || !meeting?.serviceId}
@@ -11250,11 +11234,11 @@ function ChurchLifeScreen({ navigation, route }) {
                     ))}
                   </View>
                 ) : (
-                  <EmptyStateCard icon="people" title="No group meetings yet" />
+                  <EmptyStateCard icon="people" title={t("No group meetings yet")} />
                 )}
               </View>
             ) : (
-              <EmptyStateCard icon="people" title="No group assignment yet" />
+              <EmptyStateCard icon="people" title={t("No group assignment yet")} />
             )}
           </Card>
         ) : null}
@@ -11277,13 +11261,13 @@ function ChurchLifeScreen({ navigation, route }) {
       sectionGap={12}
     >
       <Ttl
-        title="Church Life"
+        title={t("Church Life")}
         left={<Circ icon="refresh" label="Refresh" onPress={onRefresh} />}
-        right={<Circ icon="qr-code-outline" label="Kids QR" onPress={openKidsQr} />}
+        right={<Circ icon="qr-code-outline" label={t("Kids QR")} onPress={openKidsQr} />}
       />
 
       {legacyOfflineRecovery ? (
-        <SunsetBanner icon="archive-outline" title="Older saved work needs recovery" text="Saved by an older app version. Ask church support before recovering; do not clear app data." />
+        <SunsetBanner icon="archive-outline" title={t("Older saved work needs recovery")} text="Saved by an older app version. Ask church support before recovering; do not clear app data." />
       ) : null}
       {offlinePending.length > 0 ? (
         <SunsetBanner
@@ -11300,10 +11284,10 @@ function ChurchLifeScreen({ navigation, route }) {
       {loading ? <LoadingCards count={3} /> : null}
 
       {!loading && !status?.active && error ? (
-        <SunsetEmpty failed title="Couldn't load Church Life" text={error} actionLabel="Try again" onAction={() => loadChurchLife()} />
+        <SunsetEmpty failed title={t("Couldn't load Church Life")} text={error} actionLabel={t("Try again")} onAction={() => loadChurchLife()} />
       ) : null}
       {!loading && !status?.active && !error ? (
-        <SunsetEmpty icon="ob-church" title="Church Life is locked" text={churchLifeAccessMessage(status)} actionLabel="Go to giving" onAction={() => navigation.navigate("Give")} />
+        <SunsetEmpty icon="ob-church" title={t("Church Life is locked")} text={churchLifeAccessMessage(status)} actionLabel={t("Go to giving")} onAction={() => navigation.navigate("Give")} />
       ) : null}
 
       {!loading && status?.active ? (
@@ -11317,9 +11301,9 @@ function ChurchLifeScreen({ navigation, route }) {
                 <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{lifeServiceTitle(selectedService)}</Text>
                 <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(10) }}>
                   {canCheckInFromHome ? (
-                    <SmallButton label={lifeMemberCheckedIn ? "Checked in" : "Check in"} onPress={() => openLifeTool("checkin")} />
+                    <SmallButton label={t(lifeMemberCheckedIn ? "Checked in" : "Check in")} onPress={() => openLifeTool("checkin")} />
                   ) : null}
-                  {lifeHasChildrenTool ? <SmallButton label="Kids QR" tone="ghost" onPress={openKidsQr} /> : null}
+                  {lifeHasChildrenTool ? <SmallButton label={t("Kids QR")} tone="ghost" onPress={openKidsQr} /> : null}
                 </View>
               </View>
               <View style={{ width: ui(150), alignSelf: "stretch", alignItems: "center", justifyContent: "center" }}>
@@ -11327,14 +11311,14 @@ function ChurchLifeScreen({ navigation, route }) {
               </View>
             </View>
           ) : (
-            <SunsetEmpty icon="il-sunday" title="No published service yet" text="Your church will post Sunday here." />
+            <SunsetEmpty icon="il-sunday" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
           )}
 
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(9) }}>
             {churchLifeHomeActions.slice(0, 8).map((item) => (
               <SunsetTile
                 key={item.key}
-                label={item.label}
+                label={t(item.label)}
                 icon={lifeToolIcons[item.key] || "ob-more"}
                 iconWidth={ui(54)}
                 style={[{ width: lifeToolWidth, minHeight: 0, paddingHorizontal: ui(4), paddingTop: ui(12), paddingBottom: ui(10) }, selectedService ? null : { opacity: 0.55 }]}
@@ -11366,7 +11350,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 onPress: () => (!kioskMode ? navigation.navigate("ServingSchedule") : openLifeTool("volunteer")),
                 trailing:
                   String(lifeNextAssignment?.status || "").toUpperCase() === "CONFIRMED" ? (
-                    <SunsetStatus kind="ok">Confirmed</SunsetStatus>
+                    <SunsetStatus kind="ok">{t("Confirmed")}</SunsetStatus>
                   ) : (
                     <SmallButton label={lifeConfirmingAssignment ? "Confirming…" : "Confirm"} onPress={() => confirmLifeAssignment(lifeNextAssignment)} disabled={lifeConfirmingAssignment} />
                   ),
@@ -11423,11 +11407,11 @@ function ChurchLifeScreen({ navigation, route }) {
             }}
             padding={spacing.md}
           >
-            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>Event ticket</Text>
+            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{t("Event ticket")}</Text>
             {eventTicketLoading ? (
               <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: spacing.xl, gap: spacing.sm }}>
                 <ActivityIndicator color={palette.primary} />
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>Loading ticket...</Text>
+                <Text style={{ color: palette.muted, fontSize: typography.small }}>{t("Loading ticket...")}</Text>
               </View>
             ) : eventTicketData?.error ? (
               <View style={{ gap: spacing.sm }}>
@@ -11586,9 +11570,7 @@ function ChurchLifeScreen({ navigation, route }) {
                         {activeEventTicket?.ticketCode ? (
                           <Text style={{ color: "#111111", fontSize: ui(18), letterSpacing: 1.2 }}>{activeEventTicket.ticketCode}</Text>
                         ) : null}
-                        <Text style={{ color: "#777777", fontSize: typography.small, textAlign: "center" }}>
-                          Show this QR at the venue for scan check-in.
-                        </Text>
+                        <Text style={{ color: "#777777", fontSize: typography.small, textAlign: "center" }}>{t("Show this QR at the venue for scan check-in.")}</Text>
                       </View>
                     </View>
                   </View>
@@ -11599,7 +11581,7 @@ function ChurchLifeScreen({ navigation, route }) {
                     label={activeEventTicketStatus ? activeEventTicketStatus.replace(/_/g, " ") : "REGISTERED"}
                     active={eventTicketCheckedIn || activeEventTicketStatus === "REGISTERED"}
                   />
-                  {eventTicketIsMember ? <Text style={{ color: palette.muted, fontSize: typography.small }}>Member ticket</Text> : null}
+                  {eventTicketIsMember ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{t("Member ticket")}</Text> : null}
                 </View>
                 {eventTicketHolderName ? (
                   <Text style={{ color: palette.muted, fontSize: typography.small }}>Holder: {eventTicketHolderName}</Text>
@@ -11629,9 +11611,7 @@ function ChurchLifeScreen({ navigation, route }) {
                     disabled={eventTicketSubmitting || eventTicketLoading}
                   />
                 ) : (
-                  <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>
-                    Check-in already confirmed. Keep this ticket as your proof.
-                  </Text>
+                  <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>{t("Check-in already confirmed. Keep this ticket as your proof.")}</Text>
                 )}
                 <PrimaryButton
                   label={eventTicketLoading ? "Refreshing..." : "Refresh ticket"}
@@ -11665,7 +11645,7 @@ function ChurchLifeScreen({ navigation, route }) {
               </ScrollView>
             ) : (
               <View style={{ gap: spacing.sm }}>
-                <Text style={{ color: palette.muted }}>No ticket data yet.</Text>
+                <Text style={{ color: palette.muted }}>{t("No ticket data yet.")}</Text>
                 <Pressable
                   onPress={closeEventTicketModal}
                   style={({ pressed }) => ({
@@ -11757,6 +11737,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
 function ConfirmScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
+  const { t } = useI18n();
   const { profile } = useContext(AuthContext);
   const requestedGivingFrequency = String(route?.params?.givingFrequency || "once").trim().toLowerCase();
   const requestedRecurringFrequency = requestedGivingFrequency === "weekly" ? "weekly" : requestedGivingFrequency === "monthly" ? "monthly" : "";
@@ -12148,9 +12129,9 @@ function ConfirmScreen({ navigation, route }) {
   if (useExternalDonationCheckout) {
     return (
       <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-        <Ttl title="Confirm" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+        <Ttl title={t("Confirm")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
         <BigObj id="il-give" />
-        <Youre label="You're giving" amount={money(pricing.donationAmount)} sub={givingSub} />
+        <Youre label={t("You're giving")} amount={money(pricing.donationAmount)} sub={givingSub} />
         <SumRows rows={summaryRows} />
         {visibilityRow}
         <Opt items={[{ label: "Pay on", value: recipientChurchName ? `${recipientChurchName} · secure web checkout` : "Secure web checkout" }]} />
@@ -12166,7 +12147,7 @@ function ConfirmScreen({ navigation, route }) {
     const activeOption = optionTabs.find((tab) => tab.key === activeOptionTab) || optionTabs[0] || null;
     return (
       <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background}>
-        <Ttl title="Other options" left={<Circ icon="chevron-back" label="Back" onPress={() => setOtherOptionsOpen(false)} />} />
+        <Ttl title={t("Other options")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setOtherOptionsOpen(false)} />} />
         <Youre amount={money(Number(amount || 0))} sub={fund?.name || "Giving"} />
         <ChipRow
           options={optionTabs.map((tab) => ({ key: tab.key, label: String(tab.label || "").replace("\n", " ") }))}
@@ -12178,7 +12159,7 @@ function ConfirmScreen({ navigation, route }) {
         {activeOption?.key === "card" && (hasSavedCard || canSaveCard) ? (
           <>
             {canSaveCard ? (
-              <OptToggle title={`Save ${savedMethodProviderLabel} method`} text="One tap next time" value={saveCard} onValueChange={setSaveCard} disabled={busy} />
+              <OptToggle title={`Save ${savedMethodProviderLabel} method`} text={t("One tap next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
             ) : null}
             {hasSavedCard && savedPaymentMethods.length > 0
               ? savedPaymentMethodDetails.map((method, index) => {
@@ -12213,27 +12194,27 @@ function ConfirmScreen({ navigation, route }) {
               value={recurringFrequency}
               onChange={setRecurringFrequency}
             />
-            <SunsetField label="Start date" value={recurringBillingDate} onChangeText={setRecurringBillingDate} placeholder={formatDateInput(new Date())} autoCapitalize="none" />
-            <SunsetField label="Cycles · 0 means ongoing" value={recurringCycles} onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))} keyboardType="number-pad" />
+            <SunsetField label={t("Start date")} value={recurringBillingDate} onChangeText={setRecurringBillingDate} placeholder={formatDateInput(new Date())} autoCapitalize="none" />
+            <SunsetField label={t("Cycles \u00b7 0 means ongoing")} value={recurringCycles} onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))} keyboardType="number-pad" />
             <WideButton label={recurringSubmitting ? "Opening…" : "Set up recurring"} onPress={createRecurring} disabled={busy} />
           </>
         ) : null}
 
         {activeOption?.key === "cash" ? (
           <>
-            <SunsetField label="Service date" value={serviceDate} onChangeText={setServiceDate} placeholder={currentOrNextSundayIso()} autoCapitalize="none" />
-            <SunsetField label="Notes · optional" value={notes} onChangeText={setNotes} placeholder="Notes" />
+            <SunsetField label={t("Service date")} value={serviceDate} onChangeText={setServiceDate} placeholder={currentOrNextSundayIso()} autoCapitalize="none" />
+            <SunsetField label={t("Notes \u00b7 optional")} value={notes} onChangeText={setNotes} placeholder={t("Notes")} />
             <SumRows rows={[{ label: "Amount", value: money(Number(amount || 0)), total: true }]} />
             <WideButton label={cashSubmitting ? "Saving…" : "Record cash"} onPress={() => saveCash("recorded")} disabled={busy} />
-            <WideButton tone="ghost" label="Prepare for service" onPress={() => saveCash("prepared")} disabled={busy} />
+            <WideButton tone="ghost" label={t("Prepare for service")} onPress={() => saveCash("prepared")} disabled={busy} />
           </>
         ) : null}
 
         {activeOption?.key === "link" && !isExternalGiving ? (
           <>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>A link someone else can use to give this amount.</Text>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{t("A link someone else can use to give this amount.")}</Text>
             <WideButton
-              label="Create giving link"
+              label={t("Create giving link")}
               onPress={() => {
                 setOtherOptionsOpen(false);
                 navigation.navigate("GivingLink", { fund, amount: Number(amount) });
@@ -12249,12 +12230,12 @@ function ConfirmScreen({ navigation, route }) {
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl
-        title="Confirm"
-        left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />}
-        right={<Circ icon="close" label="Cancel" onPress={() => navigation.navigate("Give")} />}
+        title={t("Confirm")}
+        left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />}
+        right={<Circ icon="close" label={t("Cancel")} onPress={() => navigation.navigate("Give")} />}
       />
       <BigObj id="il-give" />
-      <Youre label="You're giving" amount={money(pricing.donationAmount)} sub={givingSub} />
+      <Youre label={t("You're giving")} amount={money(pricing.donationAmount)} sub={givingSub} />
       <SumRows rows={summaryRows} />
       {visibilityRow}
       {isRecurringRequest ? (
@@ -12672,6 +12653,7 @@ function PaymentCheckoutScreen({ navigation, route }) {
 
 function PendingScreen({ navigation, route }) {
   const { spacing, palette, radius, typography } = useTheme();
+  const { t } = useI18n();
   const { profile } = useContext(AuthContext);
   const intent = route.params?.intent || {};
   const pendingIntentKind = String(intent?.receiptKind || intent?.purpose || intent?.source || "").trim().toUpperCase();
@@ -12780,7 +12762,7 @@ function PendingScreen({ navigation, route }) {
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      <Ttl title={failed ? "Payment failed" : "Payment pending"} right={<Circ icon="close" label="Close" onPress={onCancelAndReturn} />} />
+      <Ttl title={failed ? "Payment failed" : "Payment pending"} right={<Circ icon="close" label={t("Close")} onPress={onCancelAndReturn} />} />
       <BigObj id="ob-coins" wait={status === "PENDING"} fail={failed} />
       <Youre
         label={failed ? "Your gift didn't go through" : `Waiting for ${providerWord}`}
@@ -12812,11 +12794,11 @@ function PendingScreen({ navigation, route }) {
       <View style={{ flex: 1 }} />
       {failed ? (
         <>
-          <WideButton label="Try again" onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"))} />
-          <WideButton tone="ghost" label="Pay another way" onPress={onCancelAndReturn} />
+          <WideButton label={t("Try again")} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"))} />
+          <WideButton tone="ghost" label={t("Pay another way")} onPress={onCancelAndReturn} />
         </>
       ) : (
-        <WideButton label="View transactions" onPress={() => navigation.navigate("MemberTransactions")} />
+        <WideButton label={t("View transactions")} onPress={() => navigation.navigate("MemberTransactions")} />
       )}
       <AltRow
         actions={[
@@ -12834,6 +12816,7 @@ function PendingScreen({ navigation, route }) {
 
 function SuccessScreen({ navigation, route }) {
   const { spacing, palette, radius, typography } = useTheme();
+  const { t } = useI18n();
   const { profile } = useContext(AuthContext);
   const intent = route.params?.intent || {};
   const recipientChurchName = intent?.recipientChurchName || intent?.churchName || intent?.church?.name || profile?.churchName;
@@ -12881,7 +12864,7 @@ function SuccessScreen({ navigation, route }) {
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      <Ttl title={isEventTicket ? "Ticket complete" : "Gift complete"} right={<Circ icon="share-outline" label="Share receipt" onPress={onShareReceipt} />} />
+      <Ttl title={isEventTicket ? "Ticket complete" : "Gift complete"} right={<Circ icon="share-outline" label={t("Share receipt")} onPress={onShareReceipt} />} />
       <BigObj id={isEventTicket ? "ob-tent" : "il-give"} />
       <Youre
         label={firstName ? `Thank you, ${firstName}` : "Thank you"}
@@ -12899,7 +12882,7 @@ function SuccessScreen({ navigation, route }) {
         ]}
       />
       {!isPaid ? (
-        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>Payment created. It shows in your transactions once it clears.</Text>
+        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Payment created. It shows in your transactions once it clears.")}</Text>
       ) : null}
       <View style={{ flex: 1 }} />
       <WideButton label={isEventTicket ? "Back to events" : "Back home"} onPress={returnToPaymentContext} />
@@ -13014,6 +12997,7 @@ function CashReceiptScreen({ navigation, route }) {
 
 function MemberTransactionsScreen({ navigation }) {
   const { spacing, palette } = useTheme();
+  const { t } = useI18n();
   const historyFontStrong = Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body;
   const historyFontMedium = Brand.fonts.bodyMedium || Brand.fonts.body;
   const { profile, token, logout } = useContext(AuthContext);
@@ -13095,11 +13079,11 @@ function MemberTransactionsScreen({ navigation }) {
       backgroundColor={palette.background}
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Give" profile={profile} />}
     >
-      <Ttl title="Transactions" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      <Ttl title={t("Transactions")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>
         <SunsetIllo id="ob-cert" width={ui(40)} />
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Given this year</Text>
+          <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
           <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(givenThisYear)}</Text>
         </View>
         {givenThisYear > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
@@ -13131,15 +13115,16 @@ function MemberTransactionsScreen({ navigation }) {
           ))
         : null}
       {!loading && !txns.length && !error ? (
-        <SunsetEmpty icon="ob-coins" title="No gifts yet" text="Your gifts show here as soon as the first one lands." actionLabel="Give now" onAction={() => navigation.navigate("Give")} />
+        <SunsetEmpty icon="ob-coins" title={t("No gifts yet")} text={t("Your gifts show here as soon as the first one lands.")} actionLabel={t("Give now")} onAction={() => navigation.navigate("Give")} />
       ) : null}
-      {!loading && error ? <SunsetEmpty failed title="Couldn't load your transactions" text={error} actionLabel="Try again" onAction={load} /> : null}
+      {!loading && error ? <SunsetEmpty failed title={t("Couldn't load your transactions")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
     </Screen>
   );
 }
 
 function RecurringGivingsScreen({ navigation }) {
   const { spacing, palette, typography, radius } = useTheme();
+  const { t } = useI18n();
   const { profile, token, logout } = useContext(AuthContext);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -13253,7 +13238,7 @@ function RecurringGivingsScreen({ navigation }) {
       contentContainerStyle={{ flexGrow: 1 }}
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} />}
     >
-      <Ttl title="Recurring plans" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      <Ttl title={t("Recurring plans")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
       {loading ? <LoadingCards count={3} /> : null}
       {!loading
         ? visibleItems.map((row) => {
@@ -13282,7 +13267,7 @@ function RecurringGivingsScreen({ navigation }) {
                 {row?.notes ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{row.notes}</Text> : null}
                 {status === "PENDING_SETUP" || canCancel ? (
                   <View style={{ flexDirection: "row", gap: ui(6), justifyContent: "flex-end" }}>
-                    {status === "PENDING_SETUP" ? <SmallButton label="Finish setup" onPress={() => navigation.navigate("Give")} disabled={!!cancelingId} /> : null}
+                    {status === "PENDING_SETUP" ? <SmallButton label={t("Finish setup")} onPress={() => navigation.navigate("Give")} disabled={!!cancelingId} /> : null}
                     {canCancel ? <SmallButton tone="ghost" label={cancelingId === row.id ? "Stopping…" : "Stop"} onPress={() => onCancel(row)} disabled={!!cancelingId} /> : null}
                   </View>
                 ) : null}
@@ -13291,21 +13276,22 @@ function RecurringGivingsScreen({ navigation }) {
           })
         : null}
       {!loading && !visibleItems.length && !error ? (
-        <SunsetEmpty icon="ob-coins" title="No recurring plans yet" text="A monthly or weekly gift runs on its own. You can stop it any time." />
+        <SunsetEmpty icon="ob-coins" title={t("No recurring plans yet")} text={t("A monthly or weekly gift runs on its own. You can stop it any time.")} />
       ) : null}
-      {!loading && error ? <SunsetEmpty failed title="Couldn't load your plans" text={error} actionLabel="Try again" onAction={load} /> : null}
+      {!loading && error ? <SunsetEmpty failed title={t("Couldn't load your plans")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
       <View style={{ flex: 1 }} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
         <SunsetIllo id="il-usher" width={ui(90)} />
-        <Text style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>Set the amount once. It goes out on the same day each time.</Text>
+        <Text style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{t("Set the amount once. It goes out on the same day each time.")}</Text>
       </View>
-      <WideButton icon="add" label="Create new setup" onPress={() => navigation.navigate("Give")} />
+      <WideButton icon="add" label={t("Create new setup")} onPress={() => navigation.navigate("Give")} />
     </Screen>
   );
 }
 
 function ProjectsScreen({ navigation, route }) {
   const { spacing, palette, radius, art } = useTheme();
+  const { t } = useI18n();
   const { width: windowWidth } = useWindowDimensions();
   const { token, logout, profile } = useContext(AuthContext);
   const linkedProjectKey = String(
@@ -13493,7 +13479,7 @@ function ProjectsScreen({ navigation, route }) {
       sectionGap={12}
       contentContainerStyle={{ paddingBottom: spacing.xl }}
     >
-      <Ttl title="Projects" right={heroProject ? <Circ icon="share-outline" label="Share project" onPress={() => shareProject(heroProject)} /> : null} />
+      <Ttl title={t("Projects")} right={heroProject ? <Circ icon="share-outline" label={t("Share project")} onPress={() => shareProject(heroProject)} /> : null} />
 
       {loading ? <LoadingCards count={3} /> : null}
 
@@ -13526,7 +13512,7 @@ function ProjectsScreen({ navigation, route }) {
           </View>
           <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(10) }}>
             <SmallButton label={supportLabel} onPress={() => supportProject(heroProject)} />
-            <SmallButton label="Share" icon="share-outline" tone="ghost" onPress={() => shareProject(heroProject)} />
+            <SmallButton label={t("Share")} icon="share-outline" tone="ghost" onPress={() => shareProject(heroProject)} />
           </View>
         </View>
       ) : null}
@@ -13559,13 +13545,13 @@ function ProjectsScreen({ navigation, route }) {
       {!loading && !error && !heroProject ? (
         <SunsetEmpty
           icon="ob-roof"
-          title="No projects yet"
-          text="Verified churches post building, camps and feeding here."
-          actionLabel="Open giving website"
+          title={t("No projects yet")}
+          text={t("Verified churches post building, camps and feeding here.")}
+          actionLabel={t("Open giving website")}
           onAction={() => supportProject(null)}
         />
       ) : null}
-      {!loading && error ? <SunsetEmpty failed title="Couldn't load projects" text={error} actionLabel="Try again" onAction={load} /> : null}
+      {!loading && error ? <SunsetEmpty failed title={t("Couldn't load projects")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
       <Modal visible={!!galleryViewer} transparent animationType="fade" onRequestClose={closeGallery}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.94)", paddingTop: ui(52), paddingHorizontal: ui(16), paddingBottom: ui(28) }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: ui(18) }}>
@@ -13576,7 +13562,7 @@ function ProjectsScreen({ navigation, route }) {
               onPress={closeGallery}
               style={{ borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(255,255,255,0.28)", paddingHorizontal: ui(16), paddingVertical: ui(9) }}
             >
-              <Text style={{ color: "#fff", fontFamily: Brand.fonts.bodyBold || Brand.fonts.body, fontSize: ui(13) }}>Close</Text>
+              <Text style={{ color: "#fff", fontFamily: Brand.fonts.bodyBold || Brand.fonts.body, fontSize: ui(13) }}>{t("Close")}</Text>
             </Pressable>
           </View>
           <ScrollView
@@ -13634,6 +13620,7 @@ function ProjectsScreen({ navigation, route }) {
 
 function NotificationsScreen({ navigation }) {
   const { spacing, palette, typography, radius } = useTheme();
+  const { t } = useI18n();
   const memberPalette = palette;
   const {
     token,
@@ -13949,7 +13936,7 @@ function NotificationsScreen({ navigation }) {
         sectionGap={12}
         contentContainerStyle={{ paddingBottom: spacing.xl }}
       >
-        <Ttl title="Notification" left={<Circ icon="chevron-back" label="Back" onPress={() => setOpenedNotification(null)} />} />
+        <Ttl title={t("Notification")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setOpenedNotification(null)} />} />
         <View style={{ backgroundColor: palette.card, borderRadius: ui(18), padding: ui(14), gap: ui(8) }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
             <SunsetIllo id={notificationIlloFor(openedNotification)} width={ui(46)} />
@@ -13984,9 +13971,9 @@ function NotificationsScreen({ navigation }) {
       contentContainerStyle={{ paddingBottom: spacing.xl }}
     >
       <Ttl
-        title="Notifications"
+        title={t("Notifications")}
         left={<Circ icon="refresh" label="Refresh" onPress={() => load()} />}
-        right={<Circ icon="checkmark-done" label="Mark all as read" dot={unreadCount > 0} onPress={onMarkAllRead} />}
+        right={<Circ icon="checkmark-done" label={t("Mark all as read")} dot={unreadCount > 0} onPress={onMarkAllRead} />}
       />
 
       {!loading && notificationStatusCard ? (
@@ -14003,7 +13990,7 @@ function NotificationsScreen({ navigation }) {
       {!loading && items?.length
         ? notificationBuckets.map((bucket) => (
             <View key={bucket.key} style={{ gap: ui(8) }}>
-              <Mon>{bucket.label}</Mon>
+              <Mon>{t(bucket.label)}</Mon>
               {bucket.rows.map((n, index) => {
                 const isUnread = !n.readAt && n.read !== true;
                 const serviceAction = serviceActionForNotification(n);
@@ -14038,10 +14025,10 @@ function NotificationsScreen({ navigation }) {
         : null}
 
       {!loading && !error && !items?.length ? (
-        <SunsetEmpty icon="ob-cal" title="Nothing this week" text="Service reminders and gifts land here." />
+        <SunsetEmpty icon="ob-cal" title={t("Nothing this week")} text={t("Service reminders and gifts land here.")} />
       ) : null}
       {!loading && error && !items?.length ? (
-        <SunsetEmpty failed title="Couldn't load notifications" text={error} actionLabel="Try again" onAction={load} />
+        <SunsetEmpty failed title={t("Couldn't load notifications")} text={error} actionLabel={t("Try again")} onAction={load} />
       ) : null}
       {!loading && error && items?.length ? <ErrorBanner message={error} /> : null}
     </Screen>
@@ -14050,6 +14037,7 @@ function NotificationsScreen({ navigation }) {
 
 function ProfileScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
+  const { t } = useI18n();
   const {
     profile,
     refreshProfile,
@@ -14773,26 +14761,26 @@ function ProfileScreen({ navigation, route }) {
       <AltRow actions={[{ label: "Log out", onPress: onLogout }, { label: "Sign out all devices", onPress: onSignOutAllDevices, muted: true }]} />
     </View>
   ) : profileWorkspace === "details" ? (
-    <WideButton label="Save changes" onPress={onSave} disabled={loading} loading={loading} />
+    <WideButton label={t("Save changes")} onPress={onSave} disabled={loading} loading={loading} />
   ) : null;
   const workspaceTitle = ({ title }) => (
-    <Ttl title={title} left={!requireCompletion ? <Circ icon="chevron-back" label="Back to profile" onPress={openOverview} /> : null} />
+    <Ttl title={title} left={!requireCompletion ? <Circ icon="chevron-back" label={t("Back to profile")} onPress={openOverview} /> : null} />
   );
 
   if (deleteAccountConfirmOpen) {
     return (
       <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background}>
-        <Ttl title="Delete account" left={<Circ icon="chevron-back" label="Back" onPress={() => setDeleteAccountConfirmOpen(false)} />} />
+        <Ttl title={t("Delete account")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setDeleteAccountConfirmOpen(false)} />} />
         <View style={{ flex: 1, justifyContent: "center", gap: ui(12) }}>
           <View style={{ backgroundColor: palette.card, borderRadius: ui(18), padding: ui(16), gap: ui(6) }}>
-            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14.5) }}>Delete my account</Text>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14.5) }}>{t("Delete my account")}</Text>
             <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>
               This deletes your ChurPay login, profile details, saved payment methods, devices and notifications. Records needed for receipts, audit and legal obligations may be kept.
             </Text>
           </View>
           <ErrorBanner message={error} />
-          <WideButton tone="action" label="Delete my account" onPress={onConfirmDeleteAccount} disabled={deleteAccountLoading} loading={deleteAccountLoading} />
-          <WideButton tone="ghost" label="Cancel" onPress={() => setDeleteAccountConfirmOpen(false)} disabled={deleteAccountLoading} />
+          <WideButton tone="action" label={t("Delete my account")} onPress={onConfirmDeleteAccount} disabled={deleteAccountLoading} loading={deleteAccountLoading} />
+          <WideButton tone="ghost" label={t("Cancel")} onPress={() => setDeleteAccountConfirmOpen(false)} disabled={deleteAccountLoading} />
         </View>
       </Screen>
     );
@@ -14808,7 +14796,7 @@ function ProfileScreen({ navigation, route }) {
       backgroundColor={palette.background}
     >
       {profileWorkspace === "overview" && !requireCompletion ? (
-        <Ttl title="Profile" right={<Circ icon="create-outline" label="Edit personal details" onPress={() => setProfileWorkspace("details")} />} />
+        <Ttl title={t("Profile")} right={<Circ icon="create-outline" label={t("Edit personal details")} onPress={() => setProfileWorkspace("details")} />} />
       ) : profileWorkspace === "details" ? (
         workspaceTitle({ title: requireCompletion ? "Complete profile" : "Personal details" })
       ) : profileWorkspace === "communications" ? (
@@ -14829,26 +14817,26 @@ function ProfileScreen({ navigation, route }) {
           <MemberCard
             name={profileDisplayName}
             church={profileChurchName}
-            avatar={<ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl || profile?.profilePhotoDataUrl} fullName={profileDisplayName} size={ui(56)} />}
-            stats={memberCardStats}
+            avatar={profilePhotoDataUrl || profile?.profilePhotoDataUrl ? <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl || profile?.profilePhotoDataUrl} fullName={profileDisplayName} size={ui(56)} /> : <SunsetAvatar size={ui(56)} />}
+            stats={memberCardStats.map((stat) => ({ ...stat, label: t(stat.label) }))}
           />
 
-          <Mon>Account</Mon>
+          <Mon>{t("Account")}</Mon>
           <View style={{ gap: ui(8) }}>
-            <TxRow icon="ob-people" title="Personal details" onPress={() => setProfileWorkspace("details")} />
-            <TxRow icon="ob-cal" title="Notifications" onPress={() => setProfileWorkspace("communications")} />
-            <TxRow icon="ob-qr" title="Security" onPress={() => setProfileWorkspace("security")} />
+            <TxRow icon="ob-people" title={t("Personal details")} onPress={() => setProfileWorkspace("details")} />
+            <TxRow icon="ob-cal" title={t("Notifications")} onPress={() => setProfileWorkspace("communications")} />
+            <TxRow icon="ob-qr" title={t("Security")} onPress={() => setProfileWorkspace("security")} />
           </View>
           <View style={{ gap: ui(8) }}>
-            <TxRow icon="ob-more" title="Language" onPress={() => setProfileWorkspace("language")} />
-            <TxRow icon="ob-globe" title="Login shortcuts" onPress={() => setProfileWorkspace("shortcuts")} />
+            <TxRow icon="ob-more" title={t("Language")} onPress={() => setProfileWorkspace("language")} />
+            <TxRow icon="ob-globe" title={t("Login shortcuts")} onPress={() => setProfileWorkspace("shortcuts")} />
           </View>
 
-          <Mon>Church</Mon>
+          <Mon>{t("Church")}</Mon>
           <View style={{ gap: ui(8) }}>
-            <TxRow icon="ob-coins" title="Recurring plans" onPress={() => navigation.navigate("RecurringGivings")} />
-            {isChurchAdmin ? <TxRow icon="ob-church" title="Church settings" onPress={() => navigation.navigate("AdminChurch")} /> : null}
-            {canOpenStaffDesk ? <TxRow icon="ob-more" title="Check-ins desk" onPress={() => navigation.navigate("AdminCheckIns")} /> : null}
+            <TxRow icon="ob-coins" title={t("Recurring plans")} onPress={() => navigation.navigate("RecurringGivings")} />
+            {isChurchAdmin ? <TxRow icon="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} /> : null}
+            {canOpenStaffDesk ? <TxRow icon="ob-more" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} /> : null}
           </View>
 
           <AltRow
@@ -14878,39 +14866,39 @@ function ProfileScreen({ navigation, route }) {
                 onPress={onPickProfilePhoto}
                 disabled={profilePhotoLoading || loading}
               />
-              {profilePhotoDataUrl ? <SmallButton tone="ghost" label="Remove photo" onPress={onRemoveProfilePhoto} disabled={profilePhotoLoading || loading} /> : null}
+              {profilePhotoDataUrl ? <SmallButton tone="ghost" label={t("Remove photo")} onPress={onRemoveProfilePhoto} disabled={profilePhotoLoading || loading} /> : null}
             </View>
           </View>
-          <Mon>Basics</Mon>
+          <Mon>{t("Basics")}</Mon>
           <View style={{ gap: ui(8) }}>
-            <TextField label="Name" value={firstName} onChangeText={setFirstName} />
-            <TextField label="Surname" value={lastName} onChangeText={setLastName} />
-            <TextField label="Date of birth" value={dateOfBirth} onChangeText={setDateOfBirth} placeholder="YYYY-MM-DD (or DD-MM-YYYY)" />
-            <TextField label="Mobile number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-            <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
+            <TextField label={t("Name")} value={firstName} onChangeText={setFirstName} />
+            <TextField label={t("Surname")} value={lastName} onChangeText={setLastName} />
+            <TextField label={t("Date of birth")} value={dateOfBirth} onChangeText={setDateOfBirth} placeholder="YYYY-MM-DD (or DD-MM-YYYY)" />
+            <TextField label={t("Mobile number")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+            <TextField label={t("Email")} value={email} onChangeText={setEmail} keyboardType="email-address" />
           </View>
-          <Mon>Address</Mon>
+          <Mon>{t("Address")}</Mon>
           <View style={{ gap: ui(8) }}>
-            <TextField label="Address line 1" value={addressLine1} onChangeText={setAddressLine1} placeholder="Street and number" />
-            <TextField label="Address line 2" value={addressLine2} onChangeText={setAddressLine2} placeholder="Apartment, unit, building" />
-            <TextField label="Suburb" value={suburb} onChangeText={setSuburb} placeholder="e.g. Morningside" />
-            <TextField label="City" value={city} onChangeText={setCity} placeholder="e.g. Johannesburg" />
-            <TextField label="Province" value={province} onChangeText={setProvince} placeholder="e.g. Gauteng" />
-            <TextField label="Postal code" value={postalCode} onChangeText={setPostalCode} keyboardType="numbers-and-punctuation" placeholder="e.g. 2000" />
-            <TextField label="Country" value={country} onChangeText={setCountry} placeholder="e.g. South Africa" />
+            <TextField label={t("Address line 1")} value={addressLine1} onChangeText={setAddressLine1} placeholder={t("Street and number")} />
+            <TextField label={t("Address line 2")} value={addressLine2} onChangeText={setAddressLine2} placeholder={t("Apartment, unit, building")} />
+            <TextField label={t("Suburb")} value={suburb} onChangeText={setSuburb} placeholder="e.g. Morningside" />
+            <TextField label={t("City")} value={city} onChangeText={setCity} placeholder="e.g. Johannesburg" />
+            <TextField label={t("Province")} value={province} onChangeText={setProvince} placeholder="e.g. Gauteng" />
+            <TextField label={t("Postal code")} value={postalCode} onChangeText={setPostalCode} keyboardType="numbers-and-punctuation" placeholder="e.g. 2000" />
+            <TextField label={t("Country")} value={country} onChangeText={setCountry} placeholder="e.g. South Africa" />
           </View>
-          <Mon>Contact and care</Mon>
+          <Mon>{t("Contact and care")}</Mon>
           <View style={{ gap: ui(8) }}>
-            <TextField label="WhatsApp number" value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="phone-pad" />
-            <TextField label="Alternate phone" value={alternatePhone} onChangeText={setAlternatePhone} keyboardType="phone-pad" />
-            <TextField label="Occupation" value={occupation} onChangeText={setOccupation} placeholder="e.g. Teacher" />
-            <TextField label="Emergency contact name" value={emergencyContactName} onChangeText={setEmergencyContactName} placeholder="e.g. Nomusa Dlamini" />
-            <TextField label="Emergency contact phone" value={emergencyContactPhone} onChangeText={setEmergencyContactPhone} placeholder="e.g. 0712345678" keyboardType="phone-pad" />
-            <TextField label="Emergency contact relationship" value={emergencyContactRelation} onChangeText={setEmergencyContactRelation} placeholder="e.g. Sister" />
+            <TextField label={t("WhatsApp number")} value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="phone-pad" />
+            <TextField label={t("Alternate phone")} value={alternatePhone} onChangeText={setAlternatePhone} keyboardType="phone-pad" />
+            <TextField label={t("Occupation")} value={occupation} onChangeText={setOccupation} placeholder="e.g. Teacher" />
+            <TextField label={t("Emergency contact name")} value={emergencyContactName} onChangeText={setEmergencyContactName} placeholder="e.g. Nomusa Dlamini" />
+            <TextField label={t("Emergency contact phone")} value={emergencyContactPhone} onChangeText={setEmergencyContactPhone} placeholder="e.g. 0712345678" keyboardType="phone-pad" />
+            <TextField label={t("Emergency contact relationship")} value={emergencyContactRelation} onChangeText={setEmergencyContactRelation} placeholder="e.g. Sister" />
           </View>
-          <Mon>Church life</Mon>
+          <Mon>{t("Church life")}</Mon>
           <View style={{ gap: ui(6) }}>
-            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Have you been baptized?</Text>
+            <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Have you been baptized?")}</Text>
             <ChipRow
               options={BAPTISM_STATUS_OPTIONS.map((option) => ({ key: option.value, label: option.label || option.value }))}
               value={baptismStatus}
@@ -14919,10 +14907,10 @@ function ProfileScreen({ navigation, route }) {
           </View>
           {requireCompletion ? (
             <>
-              <Mon>Terms and privacy</Mon>
+              <Mon>{t("Terms and privacy")}</Mon>
               <View style={{ gap: ui(8) }}>
-                <OptToggle title="I agree to the Terms and Conditions" value={completionAcceptTerms} onValueChange={(value) => setCompletionAcceptTerms(!!value)} />
-                <OptToggle title="I agree to cookie consent and the Privacy Policy" value={completionAcceptCookies} onValueChange={(value) => setCompletionAcceptCookies(!!value)} />
+                <OptToggle title={t("I agree to the Terms and Conditions")} value={completionAcceptTerms} onValueChange={(value) => setCompletionAcceptTerms(!!value)} />
+                <OptToggle title={t("I agree to cookie consent and the Privacy Policy")} value={completionAcceptCookies} onValueChange={(value) => setCompletionAcceptCookies(!!value)} />
                 <AltRow
                   actions={[
                     { label: "Terms and Conditions", onPress: () => Linking.openURL("https://churpay.com/legal/terms"), muted: true },
@@ -14937,9 +14925,9 @@ function ProfileScreen({ navigation, route }) {
 
       {profileWorkspace === "communications" ? (
         <>
-          <Mon>Alerts</Mon>
+          <Mon>{t("Alerts")}</Mon>
           <View style={{ gap: ui(8) }}>
-            <OptToggle title="Push notifications" text={pushStatusSummary} value={!!notificationsEnabled} disabled={notificationsSaving} onValueChange={onToggleNotifications} />
+            <OptToggle title={t("Push notifications")} text={pushStatusSummary} value={!!notificationsEnabled} disabled={notificationsSaving} onValueChange={onToggleNotifications} />
             {pushLastSeenLabel ? <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>Last seen {pushLastSeenLabel}</Text> : null}
             {pushRegistrationMessage && pushRegistrationStatus === "error" ? (
               <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{pushRegistrationMessage}</Text>
@@ -14961,7 +14949,7 @@ function ProfileScreen({ navigation, route }) {
               {pushRegistrationStatus === "blocked" ? (
                 <SmallButton
                   tone="ghost"
-                  label="Open device settings"
+                  label={t("Open device settings")}
                   onPress={() => {
                     void openNotificationSystemSettings();
                   }}
@@ -14972,25 +14960,25 @@ function ProfileScreen({ navigation, route }) {
           <Mon>WhatsApp</Mon>
           <View style={{ gap: ui(8) }}>
             <OptToggle
-              title="WhatsApp updates"
+              title={t("WhatsApp updates")}
               value={!!whatsAppConsent.whatsappOptIn}
               disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
               onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, whatsappOptIn: !!nextValue }))}
             />
             <OptToggle
-              title="Contact consent"
+              title={t("Contact consent")}
               value={!!whatsAppConsent.consentContact}
               disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
               onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentContact: !!nextValue }))}
             />
             <OptToggle
-              title="Data consent"
+              title={t("Data consent")}
               value={!!whatsAppConsent.consentData}
               disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
               onValueChange={(nextValue) => setWhatsAppConsent((prev) => ({ ...prev, consentData: !!nextValue }))}
             />
             <WideButton
-              label="Save WhatsApp consent"
+              label={t("Save WhatsApp consent")}
               onPress={onSaveWhatsAppConsent}
               disabled={whatsAppConsentLoading || whatsAppConsentSaving || whatsAppConsentUnavailable}
               loading={whatsAppConsentSaving}
@@ -15007,7 +14995,7 @@ function ProfileScreen({ navigation, route }) {
           <Mon>Unlock</Mon>
           <View style={{ gap: ui(8) }}>
             {biometricSupported ? (
-              <OptToggle title="Biometric unlock" text="Use your device biometrics when opening ChurPay." value={biometricEnabled} disabled={biometricLoading} onValueChange={onToggleBiometrics} />
+              <OptToggle title={t("Biometric unlock")} text={t("Use your device biometrics when opening ChurPay.")} value={biometricEnabled} disabled={biometricLoading} onValueChange={onToggleBiometrics} />
             ) : (
               <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>
                 {biometricLoading ? "Checking device biometrics…" : biometricSupportReason || "Biometric unlock is not available on this device."}
@@ -15015,18 +15003,18 @@ function ProfileScreen({ navigation, route }) {
             )}
             {!requireCompletion ? (
               <>
-                <TxRow icon="ob-qr" title="Change password" onPress={onOpenPasswordReset} />
-                <TxRow icon="ob-more" title="Delete my account" onPress={onOpenDeleteAccount} />
+                <TxRow icon="ob-qr" title={t("Change password")} onPress={onOpenPasswordReset} />
+                <TxRow icon="ob-more" title={t("Delete my account")} onPress={onOpenDeleteAccount} />
               </>
             ) : null}
           </View>
-          <Mon>Church</Mon>
+          <Mon>{t("Church")}</Mon>
           <View style={{ gap: ui(8) }}>
             <Opt items={[{ label: "Your church", value: profile?.churchName || "Not joined" }]} />
             {isChurchAdmin ? (
-              <TxRow icon="ob-church" title="Church settings" onPress={() => navigation.navigate("AdminChurch")} />
+              <TxRow icon="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} />
             ) : canOpenStaffDesk ? (
-              <TxRow icon="ob-more" title="Check-ins desk" onPress={() => navigation.navigate("AdminCheckIns")} />
+              <TxRow icon="ob-more" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} />
             ) : (
               <TxRow
                 icon="ob-church"
@@ -15035,7 +15023,7 @@ function ProfileScreen({ navigation, route }) {
               />
             )}
           </View>
-          <Mon>App build</Mon>
+          <Mon>{t("App build")}</Mon>
           <SumRows
             rows={[
               { label: "Channel", value: String(Updates.channel || "-") },

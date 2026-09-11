@@ -6,6 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
+import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
 import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/ui/sunset";
 import { IllustrationProvider } from "../illustrations";
@@ -22,6 +23,7 @@ const timesFrom = (schedule) =>
 
 export default function LoginHomeScreen({ navigation }) {
   const { palette, art, fonts, typography, radius, scheme, spacing } = useTheme();
+  const { t } = useI18n();
   const { width } = useWindowDimensions();
   const [shortcuts, setShortcuts] = useState(DEFAULT_SHORTCUTS);
   const [last, setLast] = useState(null);
@@ -77,7 +79,7 @@ export default function LoginHomeScreen({ navigation }) {
           <View style={{ height: ui(140), alignItems: "center", justifyContent: "center" }}>
             <Illo id="il-usher" width={ui(150)} />
           </View>
-          <Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h1, lineHeight: ui(30), letterSpacing: -0.5 }}>Signed out to keep you safe.</Text>
+          <Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h1, lineHeight: ui(30), letterSpacing: -0.5 }}>{t("Signed out to keep you safe.")}</Text>
           <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>{awayLine}</Text>
           <View style={{ flex: 1 }} />
           <WideButton
@@ -86,7 +88,7 @@ export default function LoginHomeScreen({ navigation }) {
             label={primaryLabel}
             onPress={() => { clearEnded(); goForm({ lastMethod: last?.method, autoStart: lastIsApple || lastIsGoogle ? last.method : undefined }); }}
           />
-          <WideButton tone="ghost" label="Use another way" onPress={() => { clearEnded(); goForm({}); }} />
+          <WideButton tone="ghost" label={t("Use another way")} onPress={() => { clearEnded(); goForm({}); }} />
           <AltRow actions={[{ label: "Give without signing in", onPress: () => { clearEnded(); routes.give(); } }]} />
         </Screen>
       </IllustrationProvider>
@@ -95,9 +97,9 @@ export default function LoginHomeScreen({ navigation }) {
 
   return (
     <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
-      <Screen horizontalPadding={16} verticalPadding={0} sectionGap={12} backgroundColor={palette.background}>
-        {/* hero */}
-        <View style={{ marginHorizontal: ui(-16), backgroundColor: art.sky, overflow: "hidden", height: ui(232) }}>
+      <Screen horizontalPadding={0} verticalPadding={0} sectionGap={0} backgroundColor={palette.background}>
+        {/* hero: full bleed, outside the page padding */}
+        <View style={{ backgroundColor: art.sky, overflow: "hidden", height: ui(232) }}>
           <View style={{ position: "absolute", left: ui(0), right: ui(0), bottom: ui(0) }}>
             <Illo id="il-hero" width={width} />
           </View>
@@ -111,22 +113,23 @@ export default function LoginHomeScreen({ navigation }) {
           </View>
         </View>
 
+        <View style={{ paddingHorizontal: ui(16), paddingTop: ui(12), gap: ui(12) }}>
         <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(26), lineHeight: ui(31), letterSpacing: -0.5 }}>
-          {church?.name ? `Welcome back to\n${church.name}.` : "Welcome back to your church."}
+          {church?.name ? `${t("Welcome back to")}\n${church.name}.` : t("Welcome back to your church.")}
         </Text>
 
         {/* six tiles */}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(10) }}>
           <Tile
-            label="Login"
+            label={t("Login")}
             hint={last?.hint || undefined}
             icon="ob-cert"
             tone="action"
             style={{ width: tileWidth }}
             onPress={() => goForm({ lastMethod: last?.method })}
           />
-          {tiles.map((t) => (
-            <Tile key={t.key} label={t.label} icon={t.icon} tone={t.key === "give" ? "give" : "default"} style={{ width: tileWidth }} onPress={routes[t.key]} />
+          {tiles.map((tile) => (
+            <Tile key={tile.key} label={t(tile.label)} icon={tile.icon} tone={tile.key === "give" ? "give" : "default"} style={{ width: tileWidth }} onPress={routes[tile.key]} />
           ))}
         </View>
 
@@ -146,12 +149,13 @@ export default function LoginHomeScreen({ navigation }) {
             meta={`R${church.project.toGo} to go · ${church.project.daysLeft} days`}
             trailing={
               <Pressable onPress={routes.give} style={{ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: palette.primary, justifyContent: "center" }}>
-                <Text style={{ color: palette.onPrimary, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>Support</Text>
+                <Text style={{ color: palette.onPrimary, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>{t("Support")}</Text>
               </Pressable>
             }
           />
         ) : null}
 
+        </View>
         <View style={{ height: ui(12) }} />
       </Screen>
     </IllustrationProvider>

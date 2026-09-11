@@ -10,6 +10,7 @@ import { SHORTCUT_OPTIONS, MAX_SHORTCUTS, getShortcuts, setShortcuts } from "../
 
 const Radio = ({ on }) => {
   const { palette } = useTheme();
+  const { t } = useI18n();
   return <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={on ? palette.primary : palette.faint} />;
 };
 
@@ -18,7 +19,7 @@ export function LanguageWorkspace() {
   const { lang, setLang, t } = useI18n();
   return (
     <View style={{ gap: ui(8) }}>
-      <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.small }}>{t("profile.language.hint", { d: "" }) === "profile.language.hint" ? "Amounts and dates stay in South African format." : t("profile.language.hint")}</Text>
+      <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.small }}>{t("Amounts and dates stay in South African format.")}) === "profile.language.hint" ? "Amounts and dates stay in South African format." : t("profile.language.hint")}</Text>
       {LANGUAGES.map((l) => (
         <Pressable
           key={l.code}
@@ -37,6 +38,7 @@ export function LanguageWorkspace() {
 
 export function ShortcutsWorkspace({ onToast }) {
   const { palette, fonts, typography } = useTheme();
+  const { t } = useI18n();
   const [picked, setPicked] = useState([]);
   useEffect(() => { getShortcuts().then(setPicked).catch(() => {}); }, []);
   const toggle = useCallback((key) => {

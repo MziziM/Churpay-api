@@ -5,6 +5,7 @@ import { Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-nati
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "./theme";
 import { ui } from "./scale";
+import { useI18n } from "../../lib/i18n";
 import * as Illos from "../../illustrations";
 
 const ILLO_BY_ID = {
@@ -84,10 +85,11 @@ export const StatusWord = ({ kind = "ok", children, size }) => {
     soft: { icon: null, color: palette.muted },
   };
   const m = map[kind] || map.ok;
+  const { t } = useI18n();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: ui(4) }}>
       {m.icon ? <Ionicons name={m.icon} size={ui(14)} color={m.color} /> : null}
-      <Text style={{ color: m.color, fontFamily: fonts.bodyMedium, fontSize: size || typography.tiny }}>{children}</Text>
+      <Text style={{ color: m.color, fontFamily: fonts.bodyMedium, fontSize: size || typography.tiny }}>{typeof children === "string" ? t(children) : children}</Text>
     </View>
   );
 };

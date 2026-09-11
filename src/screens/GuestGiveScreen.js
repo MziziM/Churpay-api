@@ -7,6 +7,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
+import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
 import {
   Tile, Illo, Row, SundayCard, StatusWord, Ttl, Circ, BigObj, Youre, SumRows, OptToggle, AltRow, WideButton, SmallButton, Field, EmptyState, fundIconId,
@@ -75,6 +76,7 @@ export async function setGuestDetails(details) {
 /* ---------------- Church picker (used when no church is remembered, and by "Change") ---------------- */
 function ChurchPicker({ onPick, onClose, canClose }) {
   const { palette, fonts } = useTheme();
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -102,13 +104,13 @@ function ChurchPicker({ onPick, onClose, canClose }) {
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background}>
-      <Ttl title="Find your church" left={canClose ? <Circ icon="chevron-back" label="Back" onPress={onClose} /> : null} />
+      <Ttl title={t("Find your church")} left={canClose ? <Circ icon="chevron-back" label={t("Back")} onPress={onClose} /> : null} />
       <View style={{ height: ui(48), borderRadius: 999, backgroundColor: palette.card, flexDirection: "row", alignItems: "center", gap: ui(10), paddingLeft: ui(16), paddingRight: ui(8) }}>
         <Ionicons name="search" size={ui(16)} color={palette.faint} />
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Church name or join code"
+          placeholder={t("Church name or join code")}
           placeholderTextColor={palette.faint}
           autoFocus
           autoCorrect={false}
@@ -116,12 +118,12 @@ function ChurchPicker({ onPick, onClose, canClose }) {
           style={{ flex: 1, color: palette.text, fontFamily: fonts.body, fontSize: ui(13), padding: ui(0) }}
         />
       </View>
-      {error ? <EmptyState failed title="Couldn't search" text={error} /> : null}
+      {error ? <EmptyState failed title={t("Couldn't search")} text={error} /> : null}
       {results.map((c) => (
         <Row key={c.id || c.joinCode} icon="ob-church" title={c.name} meta={c.joinCode} onPress={() => onPick(c)} />
       ))}
       {!searching && query.trim().length >= 2 && !results.length && !error ? (
-        <EmptyState icon="ob-globe" title="No church with that name" text="Try the join code printed on the church's card or screen." />
+        <EmptyState icon="ob-globe" title={t("No church with that name")} text={t("Try the join code printed on the church's card or screen.")} />
       ) : null}
       {query.trim().length < 2 ? (
         <View style={{ alignItems: "center", paddingTop: ui(24) }}>
@@ -135,6 +137,7 @@ function ChurchPicker({ onPick, onClose, canClose }) {
 /* ---------------- Guest give ---------------- */
 export function GuestGiveScreen({ navigation, route }) {
   const { palette, art, fonts } = useTheme();
+  const { t } = useI18n();
   const { width } = useWindowDimensions();
   const [church, setChurch] = useState(null);
   const [joinCode, setJoinCode] = useState(String(route?.params?.joinCode || "").trim().toUpperCase());
@@ -213,11 +216,11 @@ export function GuestGiveScreen({ navigation, route }) {
       {/* church header */}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>Giving as a guest</Text>
+          <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Giving as a guest")}</Text>
           <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{church?.name || context?.church?.name || joinCode}</Text>
         </View>
         <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={() => setPicking(true)}>
-          <Text style={{ color: art.artDark, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>Change</Text>
+          <Text style={{ color: art.artDark, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("Change")}</Text>
         </Pressable>
       </View>
 
@@ -225,13 +228,13 @@ export function GuestGiveScreen({ navigation, route }) {
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>
         <Illo id="ob-cert" width={ui(40)} />
         <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>Sign in for receipts and your 18A</Text>
-          <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>Guests still get an email receipt</Text>
+          <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{t("Sign in for receipts and your 18A")}</Text>
+          <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Guests still get an email receipt")}</Text>
         </View>
-        <SmallButton tone="action" label="Login" onPress={() => navigation.navigate("LoginForm", { next: "Give" })} />
+        <SmallButton tone="action" label={t("Login")} onPress={() => navigation.navigate("LoginForm", { next: "Give" })} />
       </View>
 
-      {error ? <EmptyState failed title="Couldn't load this church" text={error} actionLabel="Try again" onAction={load} /> : null}
+      {error ? <EmptyState failed title={t("Couldn't load this church")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
 
       {/* funds */}
       {funds.length ? (
@@ -244,7 +247,7 @@ export function GuestGiveScreen({ navigation, route }) {
                   <View style={{ width: ui(44), height: ui(40), borderRadius: ui(12), backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
                     <Text style={{ color: art.artDark, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>+{moreCount}</Text>
                   </View>
-                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>More</Text>
+                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("More")}</Text>
                 </Pressable>
               );
             }
@@ -262,7 +265,7 @@ export function GuestGiveScreen({ navigation, route }) {
           })}
         </View>
       ) : loading ? (
-        <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>Loading funds…</Text>
+        <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Loading funds\u2026")}</Text>
       ) : null}
 
       {/* amount */}
@@ -295,7 +298,7 @@ export function GuestGiveScreen({ navigation, route }) {
       {/* once / weekly / monthly (recurring needs an account) */}
       <View style={{ flexDirection: "row", backgroundColor: palette.card, borderRadius: 999, padding: ui(4) }}>
         <View style={{ flex: 1, alignItems: "center", paddingVertical: ui(8), borderRadius: 999, backgroundColor: palette.primary }}>
-          <Text style={{ color: palette.onPrimary, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>Once</Text>
+          <Text style={{ color: palette.onPrimary, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("Once")}</Text>
         </View>
         {["Weekly", "Monthly"].map((label) => (
           <Pressable key={label} accessibilityRole="button" onPress={() => setLockNote(true)} style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: ui(3), paddingVertical: ui(8) }}>
@@ -304,7 +307,7 @@ export function GuestGiveScreen({ navigation, route }) {
           </Pressable>
         ))}
       </View>
-      <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13), opacity: lockNote ? 1 : 0.85 }}>Recurring gifts need an account so you can pause or stop them.</Text>
+      <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13), opacity: lockNote ? 1 : 0.85 }}>{t("Recurring gifts need an account so you can pause or stop them.")}</Text>
 
       <View style={{ flex: 1 }} />
       <SundayCard
@@ -314,7 +317,7 @@ export function GuestGiveScreen({ navigation, route }) {
         onDirections={church?.name ? () => Linking.openURL(`https://maps.apple.com/?q=${encodeURIComponent(`${church.name} ${church.town || ""}`)}`) : undefined}
       />
       <WideButton
-        label="Confirm Gift"
+        label={t("Confirm Gift")}
         disabled={!canConfirm}
         onPress={() =>
           navigation.navigate("GuestDetails", {
@@ -333,6 +336,7 @@ export function GuestGiveScreen({ navigation, route }) {
 /* ---------------- Guest details ---------------- */
 export function GuestDetailsScreen({ navigation, route }) {
   const { palette, fonts } = useTheme();
+  const { t } = useI18n();
   const { joinCode, churchName, fund, amount, pricing } = route?.params || {};
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -370,16 +374,16 @@ export function GuestDetailsScreen({ navigation, route }) {
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl
-        title="Your details"
-        left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />}
-        right={<Circ icon="close" label="Cancel" onPress={() => navigation.navigate("Login")} />}
+        title={t("Your details")}
+        left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />}
+        right={<Circ icon="close" label={t("Cancel")} onPress={() => navigation.navigate("Login")} />}
       />
-      <Youre label="You're giving" amount={money(amount)} sub={[fund?.name, "once", churchName].filter(Boolean).join(" · ")} />
-      <Field label="Full name" value={name} onChangeText={setName} placeholder="Your name" autoCapitalize="words" textContentType="name" autoComplete="name" />
-      <Field label="Email · for your receipt" value={email} onChangeText={setEmail} placeholder="you@church.org" keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" autoComplete="email" />
-      <Field label="Phone · optional" value={phone} onChangeText={setPhone} placeholder="082 000 0000" keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" />
-      <OptToggle title="Give anonymously" text="The church sees the gift, not your name" value={anonymous} onValueChange={setAnonymous} />
-      <OptToggle title="Remember me on this phone" text="Next time you only choose an amount" value={remember} onValueChange={setRemember} />
+      <Youre label={t("You're giving")} amount={money(amount)} sub={[fund?.name, "once", churchName].filter(Boolean).join(" · ")} />
+      <Field label={t("Full name")} value={name} onChangeText={setName} placeholder={t("Your name")} autoCapitalize="words" textContentType="name" autoComplete="name" />
+      <Field label={t("Email \u00b7 for your receipt")} value={email} onChangeText={setEmail} placeholder="you@church.org" keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" autoComplete="email" />
+      <Field label={t("Phone \u00b7 optional")} value={phone} onChangeText={setPhone} placeholder="082 000 0000" keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" />
+      <OptToggle title={t("Give anonymously")} text={t("The church sees the gift, not your name")} value={anonymous} onValueChange={setAnonymous} />
+      <OptToggle title={t("Remember me on this phone")} text={t("Next time you only choose an amount")} value={remember} onValueChange={setRemember} />
       {error ? <Text style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(13) }}>{error}</Text> : null}
       <View style={{ flex: 1 }} />
       <WideButton icon="lock-closed" label={`Pay ${money(total || amount)}`} onPress={onPay} />
@@ -391,6 +395,7 @@ export function GuestDetailsScreen({ navigation, route }) {
 /* ---------------- Guest success ---------------- */
 export function GuestSuccessScreen({ navigation, route }) {
   const { palette, fonts, art } = useTheme();
+  const { t } = useI18n();
   const intent = route?.params?.intent || {};
   const firstName = String(intent.guestName || "").trim().split(/\s+/)[0] || "";
   const onShare = async () => {
@@ -399,7 +404,7 @@ export function GuestSuccessScreen({ navigation, route }) {
   };
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      <Ttl title="Gift complete" right={<Circ icon="share-outline" label="Share receipt" onPress={onShare} />} />
+      <Ttl title={t("Gift complete")} right={<Circ icon="share-outline" label={t("Share receipt")} onPress={onShare} />} />
       <BigObj id="il-give" />
       <Youre label={firstName ? `Thank you, ${firstName}` : "Thank you"} amount={money(intent.amount)} sub={[intent.fundName, intent.recipientChurchName].filter(Boolean).join(" · ")} />
       <SumRows
@@ -412,9 +417,9 @@ export function GuestSuccessScreen({ navigation, route }) {
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(18), padding: ui(12) }}>
         <Illo id="ob-cert" width={ui(44)} />
         <View style={{ flex: 1, minWidth: ui(0), gap: ui(6) }}>
-          <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>Keep this gift on your record</Text>
+          <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{t("Keep this gift on your record")}</Text>
           <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), lineHeight: ui(16) }}>An account holds your history and your 18A certificate. Your details are already filled in.</Text>
-          <SmallButton label="Create account" onPress={() => navigation.navigate("Register", { email: intent.guestEmail || "", fullName: intent.guestName || "" })} style={{ alignSelf: "flex-start" }} />
+          <SmallButton label={t("Create account")} onPress={() => navigation.navigate("Register", { email: intent.guestEmail || "", fullName: intent.guestName || "" })} style={{ alignSelf: "flex-start" }} />
         </View>
       </View>
       <View style={{ flex: 1 }} />
@@ -444,6 +449,7 @@ export const parseChurpayQr = (raw) => {
 
 export function ScanScreen({ navigation }) {
   const { palette, fonts, art } = useTheme();
+  const { t } = useI18n();
   const [granted, setGranted] = useState(null);
   const [torch, setTorch] = useState(false);
   const lockRef = useRef(false);
@@ -473,8 +479,8 @@ export function ScanScreen({ navigation }) {
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor="#0E0F11" contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl
-        title={<Text style={{ color: "#FFFFFF" }}>Scan</Text>}
-        left={<Circ icon="close" label="Close" background="#23272C" color="#FFFFFF" onPress={() => navigation.goBack()} />}
+        title={<Text style={{ color: "#FFFFFF" }}>{t("Scan")}</Text>}
+        left={<Circ icon="close" label={t("Close")} background="#23272C" color="#FFFFFF" onPress={() => navigation.goBack()} />}
         right={CameraView ? <Circ icon={torch ? "flash" : "flash-outline"} label="Torch" background="#23272C" color="#FFFFFF" onPress={() => setTorch((t) => !t)} /> : null}
       />
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: ui(14) }}>
@@ -502,15 +508,15 @@ export function ScanScreen({ navigation }) {
       <View style={{ flexDirection: "row", gap: ui(8) }}>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate("LoginForm", { next: "ChurchLife", tool: "checkIn" })} style={({ pressed }) => ({ flex: 1, height: ui(32), borderRadius: 999, backgroundColor: "#23272C", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: ui(6), opacity: pressed ? 0.8 : 1 })}>
           <Ionicons name="business-outline" size={ui(14)} color="#FFFFFF" />
-          <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>Church check-in</Text>
+          <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("Church check-in")}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => navigation.replace("GuestGive")} style={({ pressed }) => ({ flex: 1, height: ui(32), borderRadius: 999, backgroundColor: "#23272C", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: ui(6), opacity: pressed ? 0.8 : 1 })}>
           <Ionicons name="heart-outline" size={ui(14)} color="#FFFFFF" />
-          <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>Give at kiosk</Text>
+          <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("Give at kiosk")}</Text>
         </Pressable>
       </View>
       <Pressable accessibilityRole="button" onPress={() => navigation.replace("GuestGive", { pick: true })} style={{ alignItems: "center", paddingVertical: ui(8), marginBottom: ui(4) }}>
-        <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>Enter join code instead</Text>
+        <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t("Enter join code instead")}</Text>
       </Pressable>
     </Screen>
   );
