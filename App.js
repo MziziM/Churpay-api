@@ -5491,7 +5491,7 @@ function LoginScreen({ navigation, route }) {
         label={t("Email, phone or username")}
         value={identifier}
         onChangeText={setIdentifier}
-        placeholder="you@church.org or kids.desk"
+        placeholder="name@church.org"
         autoCapitalize="none"
         keyboardType="email-address"
         textContentType="username"
@@ -5502,7 +5502,7 @@ function LoginScreen({ navigation, route }) {
         label={t("Password or PIN")}
         value={password}
         onChangeText={setPassword}
-        placeholder={t("Your password or kiosk PIN")}
+        placeholder="••••••••"
         secureTextEntry={!showLoginPassword}
         autoCapitalize="none"
         textContentType="password"
