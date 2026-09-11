@@ -23656,6 +23656,9 @@ function RootNavigator() {
     clearInactivityWarningTimer();
     try {
       await logout();
+      try {
+        await AsyncStorage.setItem("churpay.session.ended", JSON.stringify({ minutes: IDLE_TIMEOUT_MINUTES, at: Date.now() }));
+      } catch (_flagErr) {}
       setInactivityMessage({
         type: "expired",
         title: "Session expired",
@@ -23852,7 +23855,7 @@ function RootNavigator() {
       <Modal
         transparent
         animationType="fade"
-        visible={!kioskSession && !!inactivityMessage}
+        visible={!kioskSession && !!inactivityMessage && inactivityMessage?.type !== "expired"}
         onRequestClose={() => setInactivityMessage(null)}
       >
         <View style={styles.modalBackdrop}>

@@ -1,11 +1,12 @@
 // Login home (locked 2026-09-11): hero with the church's logo, six tiles (Login first, five
 // member-picked shortcuts), This Sunday, the newest live project. The form lives on LoginForm.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Linking, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Image, Linking, Platform, Pressable, Text, View, useWindowDimensions } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
-import { Tile, Illo, SundayCard, Row, Bricks, StatusWord } from "../components/ui/sunset";
+import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/ui/sunset";
 import { IllustrationProvider } from "../illustrations";
 import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS } from "../lib/loginPrefs";
 
@@ -24,6 +25,17 @@ export default function LoginHomeScreen({ navigation }) {
   const [shortcuts, setShortcuts] = useState([]);
   const [last, setLast] = useState(null);
   const [church, setChurch] = useState(null);
+  const [ended, setEnded] = useState(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem("churpay.session.ended")
+      .then((raw) => { if (raw) setEnded(JSON.parse(raw)); })
+      .catch(() => {});
+  }, []);
+  const clearEnded = useCallback(() => {
+    setEnded(null);
+    AsyncStorage.removeItem("churpay.session.ended").catch(() => {});
+  }, []);
 
   const load = useCallback(() => {
     Promise.all([getShortcuts(), getLastLogin(), getRememberedChurch()])
@@ -47,6 +59,37 @@ export default function LoginHomeScreen({ navigation }) {
   const tiles = shortcuts.map((k) => SHORTCUT_OPTIONS.find((o) => o.key === k)).filter(Boolean);
   const tileWidth = Math.floor((Math.min(width, 420) - 16 * 2 - 10 * 2) / 3);
   const times = timesFrom(church?.serviceSchedule);
+
+  if (ended) {
+    const lastIsApple = last?.method === "apple" && Platform.OS === "ios";
+    const lastIsGoogle = last?.method === "google";
+    const primaryLabel = lastIsApple ? "Sign in with Apple" : lastIsGoogle ? "Sign in with Google" : "Sign in";
+    const awayLine = ended?.minutes ? `You were away for ${ended.minutes} minutes, so we closed your session. Your giving history is waiting.` : "We closed your session while you were away. Your giving history is waiting.";
+    return (
+      <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
+        <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 6, paddingHorizontal: 2 }}>
+            <Image source={scheme === "dark" ? wordmarkDark : wordmarkLight} style={{ width: 118, height: 26 }} resizeMode="contain" />
+            {church?.logoUrl ? <Image source={{ uri: church.logoUrl }} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: palette.card }} accessibilityLabel={church.name} /> : null}
+          </View>
+          <View style={{ height: 140, alignItems: "center", justifyContent: "center" }}>
+            <Illo id="il-usher" width={150} />
+          </View>
+          <Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h1, lineHeight: 30, letterSpacing: -0.5 }}>Signed out to keep you safe.</Text>
+          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 13, lineHeight: 18 }}>{awayLine}</Text>
+          <View style={{ flex: 1 }} />
+          <WideButton
+            tone="action"
+            icon={lastIsApple ? "logo-apple" : lastIsGoogle ? "logo-google" : undefined}
+            label={primaryLabel}
+            onPress={() => { clearEnded(); goForm({ lastMethod: last?.method, autoStart: lastIsApple || lastIsGoogle ? last.method : undefined }); }}
+          />
+          <WideButton tone="ghost" label="Use another way" onPress={() => { clearEnded(); goForm({}); }} />
+          <AltRow actions={[{ label: "Give without signing in", onPress: () => { clearEnded(); routes.give(); } }]} />
+        </Screen>
+      </IllustrationProvider>
+    );
+  }
 
   return (
     <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
