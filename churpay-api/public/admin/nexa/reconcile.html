@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Nexa Transactions</title>
+<link rel="stylesheet" href="../../brand/tokens.css" />
+<link rel="stylesheet" href="../vendor/tabler-icons/tabler-icons.min.css" />
+<link rel="stylesheet" href="../../brand/experience.css" />
+<link rel="stylesheet" href="nexa.css" />
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <img class="logo" src="../../assets/brand/churpay-brandheader.png" alt="Churpay" />
+    <div class="church"><b>Grace Family Church</b><span>Soweto · Church workspace</span></div>
+    <nav id="nav" aria-label="Portal sections">
+      <a href="index.html" data-tab="home"><i class="ti ti-home"></i>Home</a>
+      <a class="on" href="giving.html" data-tab="giving"><i class="ti ti-wallet"></i>Finance</a>
+      <a href="#" data-tab="people"><i class="ti ti-users"></i>People</a>
+      <a href="#" data-tab="life"><i class="ti ti-building-church"></i>Church Life</a>
+      <a href="#" data-tab="forms"><i class="ti ti-forms"></i>Forms</a>
+      <a href="#" data-tab="admin"><i class="ti ti-adjustments"></i>Admin</a>
+    </nav>
+    <div class="foot">
+      <button id="churAiLauncher" class="ai" type="button" aria-haspopup="dialog"><i class="ti ti-sparkles"></i><b>CHUR AI</b><span>Ask about your church</span></button>
+      <a class="theme-switch" href="/admin/"><i class="ti ti-arrow-back-up"></i>Classic admin</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <label class="search"><i class="ti ti-search"></i><input type="search" placeholder="Search giving, people, forms…" aria-label="Search" /></label>
+      <div class="right">
+        <button class="icb" type="button" aria-label="Messages"><i class="ti ti-message-circle"></i></button>
+        <button class="icb" type="button" aria-label="Notifications"><i class="ti ti-bell"></i><b></b></button>
+        <button class="icb" type="button" aria-label="Toggle theme" data-theme-toggle><i class="ti ti-sun"></i></button>
+        <div class="avatars" aria-label="Online team"><i>SD</i><i>PM</i><i>TK</i></div>
+        <div class="who"><i>NM</i><div><b>Nomvula Mokoena</b><span>Church admin</span></div></div>
+      </div>
+    </div>
+
+    <div class="pagehead">
+      <div><h1>Finance · Transactions</h1><p>Register vs Standard Bank ····4471 · statement to 11 Sep · 214 gifts, 205 bank lines</p></div>
+      <div class="acts"><button class="btn outline" type="button"><i class="ti ti-wand"></i>Auto-match</button><button class="btn primary" type="button"><i class="ti ti-upload"></i>Import statement</button></div>
+    </div>
+    <nav class="subnav" aria-label="Finance sections"><a href="giving.html">Overview</a><a class="on" href="reconcile.html">Transactions</a><a href="#">Cash giving</a><a href="#">Recurring</a><a href="#">Funds</a><a href="#">Pledges</a><a href="#">18A</a></nav>
+
+    <div class="grid g-3e">
+      <section class="card">
+        <h3>Match progress</h3><div class="sub">Register gifts against bank lines</div>
+        <div class="ring"><canvas data-ring="86" data-width="10"></canvas><div class="mid"><b class="num">86%</b><span>matched</span></div></div>
+        <div class="steps" style="grid-template-columns:repeat(3,1fr)">
+          <div class="done">184 matched<i></i></div><div class="now">21 awaiting EFT<i></i></div><div>9 unmatched<i></i></div>
+        </div>
+      </section>
+      <section class="card">
+        <h3>Balances</h3><div class="sub">As at 11 Sep 2026</div>
+        <div class="two-num"><div><span>Bank statement</span><b class="num">R183 980,00</b></div><div><span>Churpay register</span><b class="num">R185 220,00</b></div></div>
+        <div class="diff"><span>Difference to explain</span><b class="num">R1 240,00</b></div>
+        <div class="note">Difference is 2 unmatched EFT gifts (R800 + R440) still in the bank's clearing window. Expected to clear by Friday.</div>
+      </section>
+      <section class="card">
+        <h3>Statements</h3><div class="sub">Imports this month</div>
+        <div class="files" style="grid-template-columns:1fr">
+          <div class="file"><div class="lab">In progress</div><div class="nm"><i class="ti ti-file-spreadsheet"></i><div>Standard Bank 1–11 Sep.csv<small>205 lines · imported 07:28</small></div></div><div class="bar"><i style="width:86%"></i></div><div class="st"><span>Matching…</span><span>86%</span></div></div>
+          <div class="file"><div class="lab">Completed</div><div class="nm"><i class="ti ti-file-check"></i><div>Standard Bank Aug.csv<small>612 lines · closed 2 Sep</small></div></div><div class="bar"><i style="width:100%"></i></div><div class="st"><span>Reconciled · books closed</span><span>100%</span></div></div>
+        </div>
+      </section>
+    </div>
+    <div class="grid g-side">
+      <section class="card">
+        <h3>Suggested matches</h3><div class="sub">Auto-match found 6 likely pairs. Accept or skip each one.</div>
+        <div style="overflow-x:auto"><table class="tbl" style="margin-top:8px">
+          <thead><tr><th>Bank line</th><th>Register gift</th><th>Confidence</th><th class="r">Amount</th><th class="r"></th></tr></thead>
+          <tbody>
+            <tr><td><span class="name">PAYSHAP L KHUMALO</span><span class="dim">10 Sep · ref 9F39A2</span></td><td><span class="name">Lerato K. · Tithe</span><span class="dim">CP-9F3A21 · 11 Sep</span></td><td><div class="conf"><i><b style="width:96%"></b></i>96%</div></td><td class="r num" style="font-weight:500">R1 200,00</td><td class="r"><div class="acts-sm"><button class="btn sm ok" type="button">Accept</button><button class="btn sm ghost" type="button">Skip</button></div></td></tr>
+            <tr><td><span class="name">EFT S NDLOVU OFFERING</span><span class="dim">10 Sep · ref 4471-88</span></td><td><span class="name">Sipho N. · Offering</span><span class="dim">CP-9F39F0 · 10 Sep</span></td><td><div class="conf"><i><b style="width:91%"></b></i>91%</div></td><td class="r num" style="font-weight:500">R800,00</td><td class="r"><div class="acts-sm"><button class="btn sm ok" type="button">Accept</button><button class="btn sm ghost" type="button">Skip</button></div></td></tr>
+            <tr><td><span class="name">CASH DEP GRACE FAMILY</span><span class="dim">11 Sep · branch</span></td><td><span class="name">Kiosk 10:30 · Offering</span><span class="dim">CC-0912 · counted R3 410</span></td><td><div class="conf"><i><b style="width:74%"></b></i>74%</div></td><td class="r num" style="font-weight:500">R3 400,00</td><td class="r"><div class="acts-sm"><button class="btn sm ok" type="button">Accept</button><button class="btn sm ghost" type="button">Skip</button></div></td></tr>
+            <tr><td><span class="name">DEBIT ORDER KHUMALO</span><span class="dim">7 Sep · ref DO-2201</span></td><td><span class="name">Khumalo family · Building</span><span class="dim">CP-9F3702 · 7 Sep</span></td><td><div class="conf"><i><b style="width:99%"></b></i>99%</div></td><td class="r num" style="font-weight:500">R2 000,00</td><td class="r"><div class="acts-sm"><button class="btn sm ok" type="button">Accept</button><button class="btn sm ghost" type="button">Skip</button></div></td></tr>
+            <tr><td><span class="name">CARD SETTLEMENT 09/10</span><span class="dim">10 Sep · batch of 14</span></td><td><span class="name">14 card gifts</span><span class="dim">batch CP-B-0910</span></td><td><div class="conf"><i><b style="width:88%"></b></i>88%</div></td><td class="r num" style="font-weight:500">R6 120,00</td><td class="r"><div class="acts-sm"><button class="btn sm ok" type="button">Accept</button><button class="btn sm ghost" type="button">Skip</button></div></td></tr>
+          </tbody>
+        </table></div>
+        <div class="pager"><span>Accepted 0 of 6 · cash deposit differs from count by R10</span><span class="sp"></span><button class="btn sm" type="button" style="width:auto;padding:0 10px;background:var(--action);color:var(--on-action);border-color:var(--action)">Accept all above 90%</button></div>
+      </section>
+      <section class="card">
+        <h3>Unmatched bank lines</h3><div class="sub">9 lines with no register gift</div>
+        <div class="stack">
+          <div class="it"><i class="ic ti ti-question-mark"></i><div><b>PAYSHAP UNKNOWN 0712</b><span>9 Sep · no reference</span></div><div class="amt num">R150,00<small>Create gift</small></div></div>
+          <div class="it"><i class="ic ti ti-question-mark"></i><div><b>EFT N MAHLANGU</b><span>8 Sep · "tithe"</span></div><div class="amt num">R1 000,00<small>Create gift</small></div></div>
+          <div class="it"><i class="ic ti ti-receipt"></i><div><b>BANK CHARGES</b><span>1 Sep · monthly fee</span></div><div class="amt num">−R89,00<small>Mark as expense</small></div></div>
+          <div class="it"><i class="ic ti ti-receipt"></i><div><b>CHURPAY PAYOUT 0902</b><span>2 Sep · settlement</span></div><div class="amt num">−R41 300,00<small>Match to payout</small></div></div>
+          <div class="it"><i class="ic ti ti-question-mark"></i><div><b>CARD REFUND T MOKOENA</b><span>10 Sep · pending approval</span></div><div class="amt num">−R500,00<small>Awaiting approval</small></div></div>
+        </div>
+        <button class="btn block soft" type="button">Show all 9</button>
+      </section>
+    </div>
+
+  </main>
+</div>
+<script src="nexa.js"></script>
+</body>
+</html>

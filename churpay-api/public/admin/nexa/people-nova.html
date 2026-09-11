@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Nova People</title>
+<link rel="stylesheet" href="../../brand/tokens.css" />
+<link rel="stylesheet" href="../vendor/tabler-icons/tabler-icons.min.css" />
+<link rel="stylesheet" href="../../brand/experience.css" />
+<link rel="stylesheet" href="nexa.css" />
+<link rel="stylesheet" href="nova.css" />
+</head>
+<body>
+<div class="nova">
+  <aside class="rail" aria-label="Quick tools">
+    <div class="mark"><svg width="16" height="16" viewBox="0 0 22 22"><rect x="2" y="11" width="4" height="9" rx="1.5" fill="#09A895"/><rect x="9" y="6" width="4" height="14" rx="1.5" fill="#09A895"/><rect x="16" y="2" width="4" height="18" rx="1.5" fill="#09A895"/></svg></div>
+    <button type="button" aria-label="Search"><i class="ti ti-search"></i></button>
+    <button type="button" aria-label="Notifications"><i class="ti ti-bell"></i><b></b></button>
+    <button type="button" class="on" id="churAiLauncher" aria-label="CHUR AI"><i class="ti ti-sparkles"></i></button>
+    <button type="button" aria-label="Toggle theme" data-theme-toggle><i class="ti ti-sun"></i></button>
+    <span class="gap"></span>
+    <button type="button" aria-label="Classic admin"><i class="ti ti-arrow-back-up"></i></button>
+  </aside>
+
+  <main class="nv-main">
+    <div class="nv-top">
+      <nav class="tabnav" id="nav" aria-label="Portal sections">
+        <a href="nova.html" data-tab="home"><i class="ti ti-home"></i>Home</a>
+        <a href="finance-nova.html" data-tab="giving"><i class="ti ti-wallet"></i>Finance</a>
+        <a class="on" href="people-nova.html" data-tab="people"><i class="ti ti-users"></i>People</a>
+        <a href="life-nova.html" data-tab="life"><i class="ti ti-building-church"></i>Church Life</a>
+        <a href="#" data-tab="forms"><i class="ti ti-forms"></i>Forms</a>
+        <a href="#" data-tab="admin"><i class="ti ti-adjustments"></i>Admin</a>
+      </nav>
+      <span class="sp"></span>
+      <span class="chip"><i class="ti ti-calendar"></i>7 – 13 Sep 2026<i class="ti ti-chevron-down"></i></span>
+      <button class="chip dark" type="button"><i class="ti ti-plus"></i>Record giving</button>
+      <div class="who"><i>NM</i><div><b>Nomvula Mokoena</b><span>Grace Family Church · Soweto</span></div></div>
+    </div>
+
+    <div class="greet"><div><h1>People</h1><p>1 248 members · 63 visitors this month · 7 follow-ups open</p></div></div>
+    <nav class="subpills" aria-label="Sections"><a class="on" href="#">Members<b>1 248</b></a><a href="#">Visitors<b>63</b></a><a href="#">Follow-ups<b>7</b></a><a href="#">Groups<b>14</b></a><a href="#">Add member</a></nav>
+
+
+    <div class="nv-grid g23">
+      <section class="card nv">
+        <h3>Members</h3>
+        <div class="ic"><span><i class="ti ti-adjustments-horizontal"></i></span><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="big num">1 248 <em>↗ +3%<small>this quarter</small></em></div>
+        <div class="dots" data-dots='[[7,1,0],[7,1,1],[8,1,0],[8,2,1],[8,2,0],[9,1,1],[9,2,0],[9,2,1],[10,2,1]]'></div>
+        <div class="dots-l"><span>Jan</span><span></span><span></span><span></span><span>May</span><span></span><span></span><span></span><span>Sep</span></div>
+      </section>
+      <section class="card nv">
+        <h3>Visitors to members</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="wins">
+          <div class="l"><div class="sub">Visitors this month</div><div class="big num">63</div><div class="delta num">↗ 24 came a second time</div><span class="togo num">38% joined within 60 days</span></div>
+          <div class="gauge"><canvas data-gauge="38"></canvas><div class="mid"><span>Joined</span><b class="num">24 of 63</b></div></div>
+        </div>
+      </section>
+      <section class="card nv">
+        <h3>Follow-ups</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="stack">
+          <div class="it"><i class="ic ti ti-user-heart"></i><div><b>Thabo Mokoena</b><span>Hospital visit · Pastor M.</span></div><span class="pill pend">Today</span></div>
+          <div class="it"><i class="ic ti ti-user-plus"></i><div><b>Naledi B.</b><span>Welcome call · 2nd Sunday</span></div><span class="pill data">Tomorrow</span></div>
+          <div class="it"><i class="ic ti ti-heart"></i><div><b>Khumalo family</b><span>Bereavement · care team</span></div><span class="pill">Thu</span></div>
+          <div class="it"><i class="ic ti ti-cake"></i><div><b>4 birthdays this week</b><span>WhatsApp greetings queued</span></div><span class="pill ok">Auto</span></div>
+        </div>
+        <div class="band">3 due this week · assign</div>
+      </section>
+
+      <section class="card nv wide">
+        <h3>Directory</h3>
+        <div class="ic"><span><i class="ti ti-search"></i></span><span><i class="ti ti-filter"></i></span><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <table class="tbl full" style="margin-top:12px">
+          <thead><tr><th>Member</th><th>Groups</th><th>Joined</th><th>Last attended</th><th>Giving</th><th class="r"></th></tr></thead>
+          <tbody>
+            <tr><td><span class="av">LK</span><span class="name">Lerato Khumalo</span></td><td><div class="tags"><span>Worship</span><span>Cell 4</span></div></td><td class="num">Mar 2021</td><td class="num">7 Sep</td><td><span class="pill ok">Monthly</span></td><td class="r"><span class="pill">View</span></td></tr>
+            <tr><td><span class="av">SN</span><span class="name">Sipho Ndlovu</span></td><td><div class="tags"><span>Ushers</span></div></td><td class="num">Jan 2019</td><td class="num">7 Sep</td><td><span class="pill">Occasional</span></td><td class="r"><span class="pill">View</span></td></tr>
+            <tr><td><span class="av">NB</span><span class="name">Naledi Baloyi</span></td><td><div class="tags"><span>New</span></div></td><td class="num">Sep 2026</td><td class="num">7 Sep</td><td><span class="pill data">First gift</span></td><td class="r"><span class="pill">View</span></td></tr>
+            <tr><td><span class="av">TM</span><span class="name">Thabo Mokoena</span></td><td><div class="tags"><span>Men's</span><span>Cell 2</span></div></td><td class="num">Jun 2017</td><td class="num">24 Aug</td><td><span class="pill ok">Monthly</span></td><td class="r"><span class="pill">View</span></td></tr>
+            <tr><td><span class="av">ZD</span><span class="name">Zanele Dlamini</span></td><td><div class="tags"><span>Children</span><span>Finance</span></div></td><td class="num">Feb 2015</td><td class="num">7 Sep</td><td><span class="pill ok">Monthly</span></td><td class="r"><span class="pill">View</span></td></tr>
+            <tr><td><span class="av">PM</span><span class="name">Pastor Mokoena</span></td><td><div class="tags"><span>Staff</span></div></td><td class="num">Jan 2012</td><td class="num">7 Sep</td><td><span class="pill ok">Monthly</span></td><td class="r"><span class="pill">View</span></td></tr>
+          </tbody>
+        </table>
+        <div class="pager"><span>Showing 1 to 6 of 1 248</span><span class="sp"></span><button type="button"><i class="ti ti-chevron-left"></i></button><button class="on" type="button">1</button><button type="button">2</button><button type="button">3</button><span>…</span><button type="button">208</button><button type="button"><i class="ti ti-chevron-right"></i></button></div>
+      </section>
+      <section class="card nv">
+        <h3>Groups</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="hbars">
+          <div><div class="h"><b>Cell groups (8)</b><span class="num">412 · 78% attend</span></div><div class="bar"><i style="width:78%"></i></div></div>
+          <div><div class="h"><b>Youth</b><span class="num">146 · 71%</span></div><div class="bar"><i style="width:71%"></i></div></div>
+          <div><div class="h"><b>Worship team</b><span class="num">38 · 92%</span></div><div class="bar"><i style="width:92%"></i></div></div>
+          <div><div class="h"><b>Ushers</b><span class="num">24 · 88%</span></div><div class="bar"><i style="width:88%"></i></div></div>
+          <div><div class="h"><b>Men's fellowship</b><span class="num">96 · 54%</span></div><div class="bar"><i class="soft" style="width:54%"></i></div></div>
+        </div>
+        <div class="band">14 groups · 3 without a leader</div>
+      </section>
+    </div>
+
+  </main>
+</div>
+<script src="nexa.js"></script>
+<script src="nova.js"></script>
+</body>
+</html>

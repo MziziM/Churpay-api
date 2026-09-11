@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Nova Finance</title>
+<link rel="stylesheet" href="../../brand/tokens.css" />
+<link rel="stylesheet" href="../vendor/tabler-icons/tabler-icons.min.css" />
+<link rel="stylesheet" href="../../brand/experience.css" />
+<link rel="stylesheet" href="nexa.css" />
+<link rel="stylesheet" href="nova.css" />
+</head>
+<body>
+<div class="nova">
+  <aside class="rail" aria-label="Quick tools">
+    <div class="mark"><svg width="16" height="16" viewBox="0 0 22 22"><rect x="2" y="11" width="4" height="9" rx="1.5" fill="#09A895"/><rect x="9" y="6" width="4" height="14" rx="1.5" fill="#09A895"/><rect x="16" y="2" width="4" height="18" rx="1.5" fill="#09A895"/></svg></div>
+    <button type="button" aria-label="Search"><i class="ti ti-search"></i></button>
+    <button type="button" aria-label="Notifications"><i class="ti ti-bell"></i><b></b></button>
+    <button type="button" class="on" id="churAiLauncher" aria-label="CHUR AI"><i class="ti ti-sparkles"></i></button>
+    <button type="button" aria-label="Toggle theme" data-theme-toggle><i class="ti ti-sun"></i></button>
+    <span class="gap"></span>
+    <button type="button" aria-label="Classic admin"><i class="ti ti-arrow-back-up"></i></button>
+  </aside>
+
+  <main class="nv-main">
+    <div class="nv-top">
+      <nav class="tabnav" id="nav" aria-label="Portal sections">
+        <a href="nova.html" data-tab="home"><i class="ti ti-home"></i>Home</a>
+        <a class="on" href="finance-nova.html" data-tab="giving"><i class="ti ti-wallet"></i>Finance</a>
+        <a href="people-nova.html" data-tab="people"><i class="ti ti-users"></i>People</a>
+        <a href="life-nova.html" data-tab="life"><i class="ti ti-building-church"></i>Church Life</a>
+        <a href="#" data-tab="forms"><i class="ti ti-forms"></i>Forms</a>
+        <a href="#" data-tab="admin"><i class="ti ti-adjustments"></i>Admin</a>
+      </nav>
+      <span class="sp"></span>
+      <span class="chip"><i class="ti ti-calendar"></i>7 – 13 Sep 2026<i class="ti ti-chevron-down"></i></span>
+      <button class="chip dark" type="button"><i class="ti ti-plus"></i>Record giving</button>
+      <div class="who"><i>NM</i><div><b>Nomvula Mokoena</b><span>Grace Family Church · Soweto</span></div></div>
+    </div>
+
+    <div class="greet"><div><h1>Finance</h1><p>September 2026 · all rails · 214 gifts settled, 21 awaiting bank</p></div></div>
+    <nav class="subpills" aria-label="Sections"><a class="on" href="#">Overview</a><a href="#">Transactions<b>235</b></a><a href="#">Cash giving<b>8</b></a><a href="#">Recurring<b>148</b></a><a href="#">Funds<b>4</b></a><a href="#">Pledges<b>12</b></a><a href="#">18A<b>188</b></a></nav>
+
+
+    <div class="nv-grid g23">
+      <section class="card nv">
+        <h3>Giving this month</h3>
+        <div class="ic"><span><i class="ti ti-adjustments-horizontal"></i></span><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="big num">R186 420 <em>↗ +12%<small>vs August</small></em></div>
+        <div class="bars" style="height:120px"><canvas data-rbars='[38,41,52,55]' data-labels='["Wk 34","Wk 35","Wk 36","Wk 37"]' data-noline role="img" aria-label="Giving by week"></canvas></div>
+      </section>
+      <section class="card nv">
+        <h3>By payment rail</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="hbars">
+          <div><div class="h"><b>PayShap</b><span class="num">R100 670 · 54%</span></div><div class="bar"><i style="width:54%"></i></div></div>
+          <div><div class="h"><b>Card</b><span class="num">R52 200 · 28%</span></div><div class="bar"><i style="width:28%"></i></div></div>
+          <div><div class="h"><b>EFT</b><span class="num">R20 500 · 11%</span></div><div class="bar"><i class="soft" style="width:11%"></i></div></div>
+          <div><div class="h"><b>Cash</b><span class="num">R13 050 · 7%</span></div><div class="bar"><i class="ink" style="width:7%"></i></div></div>
+        </div>
+        <div class="band num">Provider fees avoided via PayShap: R2 140</div>
+      </section>
+      <section class="card nv">
+        <h3>Building fund</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="wins">
+          <div class="l"><div class="sub">Raised this month · 61 gifts</div><div class="big num">R52 300</div><div class="delta num">↗ R7 000 this week</div><span class="togo num">+R67 700 to goal</span></div>
+          <div class="gauge"><canvas data-gauge="44"></canvas><div class="mid"><span>Goal</span><b class="num">R120 000</b></div></div>
+        </div>
+      </section>
+
+      <section class="card nv wide">
+        <h3>Transactions</h3>
+        <div class="ic"><span><i class="ti ti-search"></i></span><span><i class="ti ti-filter"></i></span><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <table class="tbl full" style="margin-top:12px">
+          <thead><tr><th>Giver</th><th>Fund</th><th>Method</th><th>Reference</th><th>Date</th><th class="r">Amount</th><th class="r">Status</th></tr></thead>
+          <tbody>
+            <tr><td><span class="av">LK</span><span class="name">Lerato K.</span></td><td>Tithe</td><td>PayShap</td><td class="mono">CP-9F3A21</td><td class="num">11 Sep · 07:12</td><td class="r num" style="font-weight:500">R1 200,00</td><td class="r"><span class="pill ok">Cleared</span></td></tr>
+            <tr><td><span class="av">AN</span><span class="name">Anonymous</span></td><td>Building</td><td>Card</td><td class="mono">CP-9F3A1E</td><td class="num">11 Sep · 06:58</td><td class="r num" style="font-weight:500">R250,00</td><td class="r"><span class="pill ok">Cleared</span></td></tr>
+            <tr><td><span class="av">SN</span><span class="name">Sipho N.</span></td><td>Offering</td><td>EFT</td><td class="mono">CP-9F39F0</td><td class="num">10 Sep · 21:14</td><td class="r num" style="font-weight:500">R800,00</td><td class="r"><span class="pill pend">Awaiting bank</span></td></tr>
+            <tr><td><span class="av">KI</span><span class="name">Kiosk · 10:30</span></td><td>Offering</td><td>Cash</td><td class="mono">CC-0912</td><td class="num">10 Sep · 12:05</td><td class="r num" style="font-weight:500">R3 410,00</td><td class="r"><span class="pill data">Counted</span></td></tr>
+            <tr><td><span class="av">TM</span><span class="name">Thabo M.</span></td><td>Offering</td><td>Card</td><td class="mono">CP-9F38C2</td><td class="num">10 Sep · 19:40</td><td class="r num" style="font-weight:500">−R500,00</td><td class="r"><span class="pill bad">Refund requested</span></td></tr>
+            <tr><td><span class="av">KF</span><span class="name">Khumalo family</span></td><td>Building</td><td>Debit order</td><td class="mono">CP-9F3702</td><td class="num">7 Sep · 06:00</td><td class="r num" style="font-weight:500">R2 000,00</td><td class="r"><span class="pill ok">Cleared</span></td></tr>
+          </tbody>
+        </table>
+        <div class="pager"><span>Showing 1 to 6 of 235</span><span class="sp"></span><button type="button"><i class="ti ti-chevron-left"></i></button><button class="on" type="button">1</button><button type="button">2</button><button type="button">3</button><button type="button"><i class="ti ti-chevron-right"></i></button></div>
+      </section>
+      <section class="card nv">
+        <h3>Awaiting you</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="big num">03 <em><small>need an admin</small></em></div>
+        <div class="stack">
+          <div class="it"><i class="ic ti ti-receipt-refund"></i><div><b>Refund · Thabo M.</b><span>Duplicate gift · 2h ago</span></div><div class="amt num">R500,00</div></div>
+          <div class="it"><i class="ic ti ti-cash"></i><div><b>Cash count witness</b><span>10:30 service · S. Dlamini</span></div><div class="amt num">R3 410,00</div></div>
+          <div class="it"><i class="ic ti ti-building-bank"></i><div><b>Payout batch</b><span>Tuesday · 3 funds</span></div><div class="amt num">R44 120,00</div></div>
+        </div>
+        <div class="band">Review all</div>
+      </section>
+    </div>
+
+  </main>
+</div>
+<script src="nexa.js"></script>
+<script src="nova.js"></script>
+</body>
+</html>

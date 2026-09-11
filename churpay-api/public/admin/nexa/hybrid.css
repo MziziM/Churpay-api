@@ -1,0 +1,27 @@
+/* admin/nexa/hybrid.css — Nova shell + NexaFlow modules. Loads after nexa.css and nova.css. */
+.card{border-radius:20px;padding:18px 18px 16px;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+.card h3{font-size:14px;font-weight:500}
+.card .sub{font-size:11px}
+.card .ic{position:absolute;top:14px;right:14px;display:flex;gap:6px}
+.card .ic span{width:28px;height:28px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--muted);display:grid;place-items:center;font-size:13px}
+.card .ic .range{position:static;height:28px;align-items:center}
+/* NexaFlow sub-nav in Nova pill form */
+.subnav{background:transparent;border:0;padding:0;gap:4px;margin:-6px 0 18px}
+.subnav a{height:30px;display:inline-flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:999px;font-size:11.5px}
+.subnav a.on{background:var(--action);border-color:var(--action);color:var(--on-action)}
+.subnav a b{background:rgba(255,255,255,.18)}
+.subnav a:not(.on) b{background:var(--tint);color:var(--faint)}
+/* tiles and lists take Nova radii */
+.kpis div,.kpis.four div{border-radius:14px}
+.plist div,.stack .it,.tl .alert,.alert,.today,.sched div,.files .file{border-radius:14px}
+.btn.block{border-radius:999px;height:36px}
+.band{margin:16px -18px -16px;border-radius:0 0 20px 20px}
+/* NexaFlow ring sits Nova-size */
+.ring{width:126px;height:126px}
+.steps{margin-top:16px}
+/* Nova grid used by hybrid pages */
+.nv-grid.hy{grid-template-columns:1fr 0.9fr 1.5fr}
+.nv-grid.hy2{grid-template-columns:1.2fr 1fr 1fr}
+.nv-grid.hy > *,.nv-grid.hy2 > *{grid-column:auto;grid-row:auto}
+@media (max-width:1100px){.nv-grid.hy,.nv-grid.hy2{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){.nv-grid.hy,.nv-grid.hy2{grid-template-columns:1fr}}

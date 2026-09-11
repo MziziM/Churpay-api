@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Nova Church Life</title>
+<link rel="stylesheet" href="../../brand/tokens.css" />
+<link rel="stylesheet" href="../vendor/tabler-icons/tabler-icons.min.css" />
+<link rel="stylesheet" href="../../brand/experience.css" />
+<link rel="stylesheet" href="nexa.css" />
+<link rel="stylesheet" href="nova.css" />
+</head>
+<body>
+<div class="nova">
+  <aside class="rail" aria-label="Quick tools">
+    <div class="mark"><svg width="16" height="16" viewBox="0 0 22 22"><rect x="2" y="11" width="4" height="9" rx="1.5" fill="#09A895"/><rect x="9" y="6" width="4" height="14" rx="1.5" fill="#09A895"/><rect x="16" y="2" width="4" height="18" rx="1.5" fill="#09A895"/></svg></div>
+    <button type="button" aria-label="Search"><i class="ti ti-search"></i></button>
+    <button type="button" aria-label="Notifications"><i class="ti ti-bell"></i><b></b></button>
+    <button type="button" class="on" id="churAiLauncher" aria-label="CHUR AI"><i class="ti ti-sparkles"></i></button>
+    <button type="button" aria-label="Toggle theme" data-theme-toggle><i class="ti ti-sun"></i></button>
+    <span class="gap"></span>
+    <button type="button" aria-label="Classic admin"><i class="ti ti-arrow-back-up"></i></button>
+  </aside>
+
+  <main class="nv-main">
+    <div class="nv-top">
+      <nav class="tabnav" id="nav" aria-label="Portal sections">
+        <a href="nova.html" data-tab="home"><i class="ti ti-home"></i>Home</a>
+        <a href="finance-nova.html" data-tab="giving"><i class="ti ti-wallet"></i>Finance</a>
+        <a href="people-nova.html" data-tab="people"><i class="ti ti-users"></i>People</a>
+        <a class="on" href="life-nova.html" data-tab="life"><i class="ti ti-building-church"></i>Church Life</a>
+        <a href="#" data-tab="forms"><i class="ti ti-forms"></i>Forms</a>
+        <a href="#" data-tab="admin"><i class="ti ti-adjustments"></i>Admin</a>
+      </nav>
+      <span class="sp"></span>
+      <span class="chip"><i class="ti ti-calendar"></i>7 – 13 Sep 2026<i class="ti ti-chevron-down"></i></span>
+      <button class="chip dark" type="button"><i class="ti ti-plus"></i>Record giving</button>
+      <div class="who"><i>NM</i><div><b>Nomvula Mokoena</b><span>Grace Family Church · Soweto</span></div></div>
+    </div>
+
+    <div class="greet"><div><h1>Church Life</h1><p>Sunday 7 Sep · 312 attended · 48 children checked in · next service in 3 days</p></div></div>
+    <nav class="subpills" aria-label="Sections"><a class="on" href="#">Attendance</a><a href="#">Services<b>3</b></a><a href="#">Check-in</a><a href="#">Children<b>48</b></a></nav>
+
+
+    <div class="nv-grid g23">
+      <section class="card nv">
+        <h3>Attendance</h3>
+        <div class="ic"><span><i class="ti ti-adjustments-horizontal"></i></span><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="big num">312 <em>↗ +4%<small>last Sunday</small></em></div>
+        <div class="bars" style="height:120px"><canvas data-rbars='[268,281,275,290,296,288,301,299,312]' data-labels='["13/7","20/7","27/7","3/8","10/8","17/8","24/8","31/8","7/9"]' data-tip="#attTip" role="img" aria-label="Attendance by Sunday"></canvas><span class="tip num" id="attTip">312</span></div>
+      </section>
+      <section class="card nv">
+        <h3>Children's check-in</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="wins">
+          <div class="l"><div class="sub">Checked in · 10:30 service</div><div class="big num">48</div><div class="delta num">↗ 6 first-time</div><span class="togo num">12 seats left</span></div>
+          <div class="gauge"><canvas data-gauge="80"></canvas><div class="mid"><span>Capacity</span><b class="num">60</b></div></div>
+        </div>
+        <div class="rooms">
+          <div><b class="num">14</b><span>Toddlers</span><small>1 : 4</small></div>
+          <div><b class="num">22</b><span>Kids 6–9</span><small>1 : 7</small></div>
+          <div><b class="num">12</b><span>Tweens</span><small class="warn">1 : 12</small></div>
+        </div>
+      </section>
+      <section class="card nv">
+        <h3>Services</h3>
+        <div class="ic"><span><i class="ti ti-plus"></i></span><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="stack">
+          <div class="it"><i class="ic ti ti-building-church"></i><div><b>Sunday 09:00 · Main</b><span>14 Sep · check-in opens 08:15</span></div><span class="pill data">3 days</span></div>
+          <div class="it"><i class="ic ti ti-building-church"></i><div><b>Sunday 10:30 · Second</b><span>14 Sep · kiosk cash count after</span></div><span class="pill data">3 days</span></div>
+          <div class="it"><i class="ic ti ti-flame"></i><div><b>Youth night</b><span>Fri 12 Sep · 18:30 · hall</span></div><span class="pill">Tomorrow</span></div>
+          <div class="it"><i class="ic ti ti-tent"></i><div><b>Youth camp</b><span>26–28 Sep · 38 of 60 paid</span></div><span class="pill pend">Deposits</span></div>
+        </div>
+        <div class="band">Sunday reminder to 1 102 members · Sat 08:00</div>
+      </section>
+
+      <section class="card nv wide">
+        <h3>Volunteers rostered · Sunday 14 Sep</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <table class="tbl full" style="margin-top:12px">
+          <thead><tr><th>Team</th><th>Lead</th><th>Rostered</th><th>Confirmed</th><th class="r">Status</th></tr></thead>
+          <tbody>
+            <tr><td><span class="name">Ushers</span></td><td>Sipho N.</td><td class="num">8</td><td class="num">8</td><td class="r"><span class="pill ok">Ready</span></td></tr>
+            <tr><td><span class="name">Children's ministry</span></td><td>Zanele D.</td><td class="num">9</td><td class="num">7</td><td class="r"><span class="pill pend">2 unconfirmed</span></td></tr>
+            <tr><td><span class="name">Worship</span></td><td>Lerato K.</td><td class="num">6</td><td class="num">6</td><td class="r"><span class="pill ok">Ready</span></td></tr>
+            <tr><td><span class="name">Cash count (recorder + witness)</span></td><td>Zanele D.</td><td class="num">2</td><td class="num">1</td><td class="r"><span class="pill bad">Witness missing</span></td></tr>
+            <tr><td><span class="name">Sound &amp; media</span></td><td>Kagiso T.</td><td class="num">3</td><td class="num">3</td><td class="r"><span class="pill ok">Ready</span></td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="card nv">
+        <h3>This week</h3>
+        <div class="ic"><span><i class="ti ti-calendar"></i></span></div>
+        <div class="days nv">
+          <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+          <b>8</b><b>9</b><b class="l2">10</b><b class="on">11</b><b class="l2">12</b><b>13</b><b class="l3">14</b>
+        </div>
+        <div class="kpi"><div><span>Events</span><b class="num">4</b></div><div><span>Broadcasts</span><b class="num">2</b></div></div>
+        <div class="band">Prayer meeting · Wed 18:00 · 41 RSVPs</div>
+      </section>
+    </div>
+
+  </main>
+</div>
+<script src="nexa.js"></script>
+<script src="nova.js"></script>
+</body>
+</html>

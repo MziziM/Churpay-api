@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Hybrid Home</title>
+<link rel="stylesheet" href="../../brand/tokens.css" />
+<link rel="stylesheet" href="../vendor/tabler-icons/tabler-icons.min.css" />
+<link rel="stylesheet" href="../../brand/experience.css" />
+<link rel="stylesheet" href="nexa.css" />
+<link rel="stylesheet" href="nova.css" />
+<link rel="stylesheet" href="hybrid.css" />
+</head>
+<body>
+<div class="nova">
+  <aside class="rail" aria-label="Quick tools">
+    <div class="mark"><svg width="16" height="16" viewBox="0 0 22 22"><rect x="2" y="11" width="4" height="9" rx="1.5" fill="#09A895"/><rect x="9" y="6" width="4" height="14" rx="1.5" fill="#09A895"/><rect x="16" y="2" width="4" height="18" rx="1.5" fill="#09A895"/></svg></div>
+    <button type="button" aria-label="Search"><i class="ti ti-search"></i></button>
+    <button type="button" aria-label="Notifications"><i class="ti ti-bell"></i><b></b></button>
+    <button type="button" class="on" id="churAiLauncher" aria-label="CHUR AI"><i class="ti ti-sparkles"></i></button>
+    <button type="button" aria-label="Toggle theme" data-theme-toggle><i class="ti ti-sun"></i></button>
+    <span class="gap"></span>
+    <button type="button" aria-label="Classic admin"><i class="ti ti-arrow-back-up"></i></button>
+  </aside>
+
+  <main class="nv-main">
+    <div class="nv-top">
+      <nav class="tabnav" id="nav" aria-label="Portal sections">
+        <a class="on" href="hybrid.html" data-tab="home"><i class="ti ti-home"></i>Home</a>
+        <a href="finance-hybrid.html" data-tab="giving"><i class="ti ti-wallet"></i>Finance</a>
+        <a href="#" data-tab="people"><i class="ti ti-users"></i>People</a>
+        <a href="#" data-tab="life"><i class="ti ti-building-church"></i>Church Life</a>
+        <a href="#" data-tab="forms"><i class="ti ti-forms"></i>Forms</a>
+        <a href="#" data-tab="admin"><i class="ti ti-adjustments"></i>Admin</a>
+      </nav>
+      <span class="sp"></span>
+      <span class="chip"><i class="ti ti-calendar"></i>7 – 13 Sep 2026<i class="ti ti-chevron-down"></i></span>
+      <button class="chip dark" type="button"><i class="ti ti-plus"></i>Record giving</button>
+      <div class="who"><i>NM</i><div><b>Nomvula Mokoena</b><span>Grace Family Church · Soweto</span></div></div>
+    </div>
+
+    <div class="greet"><div><h1>Welcome back, Nomvula</h1><p>Week 37 · 214 gifts settled · 3 items need you · September close at 65%</p></div></div>
+
+    <div class="nv-grid hy">
+      <section class="card">
+        <h3>September close</h3><div class="sub">Where the month is</div>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="ring"><canvas data-ring="65" data-width="10"></canvas><div class="mid"><b class="num">65%</b><span>Complete</span></div></div>
+        <div class="phase"><b>Current phase</b><span>Reconciliation</span></div>
+        <div class="steps"><div class="done">Record<i></i></div><div class="done">Count<i></i></div><div class="now">Reconcile<i></i></div><div>Payout<i></i></div><div>18A<i></i></div></div>
+      </section>
+      <section class="card">
+        <h3>Awaiting you</h3><div class="sub">Needs an admin before money moves</div>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="big num">03</div>
+        <div class="plist">
+          <div><i class="ti ti-receipt-refund"></i><span>Refund · Thabo M · R500</span><b>2h</b></div>
+          <div><i class="ti ti-cash"></i><span>Cash count witness · R3 410</span><b>12:05</b></div>
+          <div><i class="ti ti-building-bank"></i><span>Payout batch · R44 120</span><b>Tue</b></div>
+        </div>
+        <a class="btn block" href="finance-hybrid.html">Review all</a>
+      </section>
+      <section class="card">
+        <h3>Giving performance</h3><div class="sub">Settled and pending by month</div>
+        <div class="ic"><div class="range"><span>1W</span><span class="on">1M</span><span>6M</span><span>1Y</span></div><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="kpis">
+          <div><span>On target</span><b class="num">92%<em>+5%</em></b><i class="ti ti-chart-line"></i></div>
+          <div><span>Gifts settled</span><b class="num">214<em>+12%</em></b><i class="ti ti-chart-line"></i></div>
+          <div><span>Refund rate</span><b class="num">0,4%<em class="dn">−0,1%</em></b><i class="ti ti-chart-line"></i></div>
+        </div>
+        <div class="bars" style="height:140px"><canvas data-rbars='[118,126,131,142,138,151,160,166,172]' data-labels='["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep"]' data-tip="#hyTip" role="img" aria-label="Giving by month"></canvas><span class="tip num" id="hyTip">+12%</span></div>
+      </section>
+    </div>
+    <div class="nv-grid hy2">
+      <section class="card">
+        <h3>Reconciliation</h3><div class="sub">Register vs Standard Bank ····4471</div>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="stat-h"><div><b class="num">86%</b></div><div class="lg"><span><i></i>Matched</span><span><i class="b"></i>Awaiting EFT</span><span><i class="c"></i>Unmatched</span></div></div>
+        <div class="ticks" data-a="86" data-b="10"></div>
+        <div class="two-num"><div><span>Bank statement</span><b class="num">R183 980</b></div><div><span>Churpay register</span><b class="num">R185 220</b></div></div>
+        <div class="diff"><span>Difference to explain</span><b class="num">R1 240,00</b></div>
+        <div class="band">Open suggested matches · 6 pairs</div>
+      </section>
+      <section class="card">
+        <h3>Month-close timeline</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="alert"><i class="ti ti-alert-circle"></i><div><b>2-day EFT delay detected</b><span>21 gifts awaiting bank</span></div></div>
+        <div class="tl">
+          <div><div class="h"><b>Record giving</b><span class="num">100%</span></div><div class="bar"><i style="width:100%"></i></div></div>
+          <div><div class="h"><b>Cash counts witnessed</b><span class="num">75%</span></div><div class="bar"><i style="width:75%"></i></div></div>
+          <div><div class="h"><b>Bank reconciliation</b><span class="num">86%</span></div><div class="bar"><i class="half" style="width:86%"></i></div></div>
+          <div><div class="h"><b>Payout approved</b><span class="num">0%</span></div><div class="bar"><i style="width:0"></i></div></div>
+          <div><div class="h"><b>18A certificates</b><span class="num">0%</span></div><div class="bar"><i style="width:0"></i></div></div>
+        </div>
+      </section>
+      <section class="card">
+        <h3>Calendar &amp; tasks</h3>
+        <div class="ic"><span><i class="ti ti-calendar"></i></span></div>
+        <div class="today">
+          <div class="ring sm"><canvas data-ring="40" data-width="7"></canvas><div class="mid"><b class="num">40%</b></div></div>
+          <div class="t">Today's progress<b>2 of 5 completed</b><div class="lg"><i></i>3 Pending<i class="ok"></i>2 Done</div></div>
+        </div>
+        <div class="days" style="margin-top:12px">
+          <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+          <b>7</b><b>8</b><b class="l2">9</b><b>10</b><b class="on">11</b><b class="l2">12</b><b class="l3">13</b>
+        </div>
+        <div class="sched">
+          <h4>Today's schedule</h4>
+          <div><b>Witness Sunday cash count</b><div class="m"><span>12:05</span><span class="tag">Finance</span></div></div>
+          <div><b>Hospital visit · Thabo Mokoena</b><div class="m"><span>15:00</span><span class="tag">Care</span></div></div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+</div>
+<script src="nexa.js"></script>
+<script src="nova.js"></script>
+</body>
+</html>

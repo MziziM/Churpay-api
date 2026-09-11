@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Nova Home</title>
+<link rel="stylesheet" href="../../brand/tokens.css" />
+<link rel="stylesheet" href="../vendor/tabler-icons/tabler-icons.min.css" />
+<link rel="stylesheet" href="../../brand/experience.css" />
+<link rel="stylesheet" href="nexa.css" />
+<link rel="stylesheet" href="nova.css" />
+</head>
+<body>
+<div class="nova">
+
+  <aside class="rail" aria-label="Quick tools">
+    <div class="mark"><svg width="16" height="16" viewBox="0 0 22 22"><rect x="2" y="11" width="4" height="9" rx="1.5" fill="#09A895"/><rect x="9" y="6" width="4" height="14" rx="1.5" fill="#09A895"/><rect x="16" y="2" width="4" height="18" rx="1.5" fill="#09A895"/></svg></div>
+    <button type="button" aria-label="Search"><i class="ti ti-search"></i></button>
+    <button type="button" aria-label="Notifications"><i class="ti ti-bell"></i><b></b></button>
+    <button type="button" class="on" id="churAiLauncher" aria-label="CHUR AI"><i class="ti ti-sparkles"></i></button>
+    <button type="button" aria-label="Toggle theme" data-theme-toggle><i class="ti ti-sun"></i></button>
+    <span class="gap"></span>
+    <button type="button" aria-label="Classic admin"><i class="ti ti-arrow-back-up"></i></button>
+  </aside>
+
+  <main class="nv-main">
+    <div class="nv-top">
+      <nav class="tabnav" id="nav" aria-label="Portal sections">
+        <a class="on" href="nova.html" data-tab="home"><i class="ti ti-home"></i>Home</a>
+        <a href="finance-nova.html" data-tab="giving"><i class="ti ti-wallet"></i>Finance</a>
+        <a href="people-nova.html" data-tab="people"><i class="ti ti-users"></i>People</a>
+        <a href="life-nova.html" data-tab="life"><i class="ti ti-building-church"></i>Church Life</a>
+        <a href="#" data-tab="forms"><i class="ti ti-forms"></i>Forms</a>
+        <a href="#" data-tab="admin"><i class="ti ti-adjustments"></i>Admin</a>
+      </nav>
+      <span class="sp"></span>
+      <span class="chip"><i class="ti ti-calendar"></i>7 – 13 Sep 2026<i class="ti ti-chevron-down"></i></span>
+      <button class="chip dark" type="button"><i class="ti ti-plus"></i>Record giving</button>
+      <div class="who"><i>NM</i><div><b>Nomvula Mokoena</b><span>Grace Family Church · Soweto</span></div></div>
+    </div>
+
+    <div class="greet">
+      <div><h1>Welcome back, Nomvula</h1><p>Week 37 · 214 gifts settled · 3 items need you</p></div>
+    </div>
+
+    <div class="nv-grid">
+      <section class="card nv c1">
+        <h3>New givers</h3>
+        <div class="ic"><span><i class="ti ti-adjustments-horizontal"></i></span><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="big num">63 <em>↗ +18%<small>this month</small></em></div>
+        <div class="dots" data-dots='[[6,1,1],[4,2,1],[7,2,2],[5,1,1],[8,3,1],[6,2,2],[9,2,2],[7,3,1],[10,3,2]]'></div>
+        <div class="dots-l"><span>Jul</span><span></span><span></span><span></span><span>Aug</span><span></span><span></span><span></span><span>Sep</span></div>
+      </section>
+
+      <section class="card nv c2">
+        <h3>Latest gifts</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <table class="tbl">
+          <thead><tr><th>Giver</th><th>Date</th><th class="r">Amount</th></tr></thead>
+          <tbody>
+            <tr><td><span class="av">LK</span><span class="name">Lerato K.</span><span class="dim" style="margin-left:36px">Tithe · PayShap</span></td><td class="num">11/09</td><td class="r num" style="font-weight:500">R1 200,00</td></tr>
+            <tr><td><span class="av">AN</span><span class="name">Anonymous</span><span class="dim" style="margin-left:36px">Building · Card</span></td><td class="num">11/09</td><td class="r num" style="font-weight:500">R250,00</td></tr>
+            <tr><td><span class="av">SN</span><span class="name">Sipho N.</span><span class="dim" style="margin-left:36px">Offering · EFT</span></td><td class="num">10/09</td><td class="r num" style="font-weight:500">R800,00</td></tr>
+            <tr><td><span class="av">KF</span><span class="name">Khumalo family</span><span class="dim" style="margin-left:36px">Building · Debit order</span></td><td class="num">07/09</td><td class="r num" style="font-weight:500">R2 000,00</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card nv c3">
+        <h3>Building fund</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="wins">
+          <div class="l">
+            <div class="sub">Raised this month · 61 gifts</div>
+            <div class="big num">R52 300</div>
+            <div class="delta num">↗ R7 000 this week</div>
+            <span class="togo num">+R67 700 to goal</span>
+          </div>
+          <div class="gauge"><canvas data-gauge="44"></canvas><div class="mid"><span>Goal</span><b class="num">R120 000</b></div></div>
+        </div>
+      </section>
+
+      <section class="card nv c4">
+        <h3>Giving overview</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="ov">
+          <div><span>Tithe</span><b class="num">R121 170</b><div class="bar"><i style="width:81%"></i></div><small class="num">YTD: R1 024 400 <em>↗ 12%</em></small></div>
+          <div><span>Offering</span><b class="num">R37 280</b><div class="bar"><i style="width:93%"></i></div><small class="num">YTD: R312 900 <em>↗ 6%</em></small></div>
+        </div>
+        <div class="band num">Total giving YTD: R1 412 900</div>
+      </section>
+
+      <section class="card nv c5">
+        <h3>Giving by month</h3>
+        <div class="ic"><span><i class="ti ti-adjustments-horizontal"></i></span><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="bars"><canvas data-rbars='[118,126,131,142,138,151,160,166,172]' data-labels='["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep"]' data-tip="#barTip" role="img" aria-label="Giving by month"></canvas><span class="tip num" id="barTip">+12%</span></div>
+      </section>
+
+      <section class="card nv c6">
+        <h3>Give link &amp; QR</h3>
+        <div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div>
+        <div class="qr">
+          <div class="code"><canvas data-qr aria-label="QR code for the church give page"></canvas></div>
+          <p><b>churpay.co.za/give/grace-family</b>Print for the foyer or drop into the Sunday slides. Members scan, pick a fund and pay with PayShap, card or EFT.</p>
+        </div>
+        <div class="qr-act"><button class="chip" type="button"><i class="ti ti-share"></i>Share link</button><button class="chip" type="button"><i class="ti ti-printer"></i>Print poster</button></div>
+      </section>
+    </div>
+  </main>
+
+</div>
+<script src="nexa.js"></script>
+<script src="nova.js"></script>
+</body>
+</html>
