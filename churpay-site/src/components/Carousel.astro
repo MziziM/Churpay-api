@@ -1,0 +1,39 @@
+---
+import Illo from './Illo.astro';
+import Button from './Button.astro';
+import projects from '../data/projects.json';
+import events from '../data/events.json';
+const money = (n) => 'R' + Math.round(n).toLocaleString('en-ZA').replace(/,/g, ' ');
+const when = (d) => { const x = new Date(d); return `${x.toLocaleString('en-ZA', { weekday: 'short' })} ${x.getDate()} ${x.toLocaleString('en-ZA', { month: 'short' })}`; };
+const items = [];
+projects.filter(p => p.status === 'RAISING').slice(0, 4).forEach(p => items.push({ kind: 'Project', tint: p.tint, art: p.art, vb: p.vb, title: p.title, church: p.church, pct: p.target ? Math.min(100, Math.round(100 * p.raised / p.target)) : null, line: p.target ? `${money(p.raised)} of ${money(p.target)}` : `${money(p.raised)} raised`, cta: 'Support', href: '/projects', badge: p.target ? null : 'Open target' }));
+events.slice(0, 4).forEach(e => items.push({ kind: 'Event', tint: e.tint, art: e.art, vb: e.vb, title: e.title, church: e.church, pct: null, line: `${when(e.startsAt)} · ${e.venue}`, cta: e.ticketed ? 'Buy tickets' : 'Register', href: '/events', badge: e.ticketed ? 'Ticketed' : null }));
+// interleave: project, event, project, event...
+const mixed = []; for (let i = 0; i < 4; i++) { if (items[i]) mixed.push(items[i]); if (items[4 + i]) mixed.push(items[4 + i]); }
+---
+<section class="car-sec" id="projects">
+  <div class="car-head">
+    <h2>What churches are building, <b>and what’s on.</b></h2>
+    <div class="car-nav"><a href="/projects">All projects</a><a href="/events">All events</a><button type="button" class="arr" data-dir="-1" aria-label="Previous">←</button><button type="button" class="arr" data-dir="1" aria-label="Next">→</button></div>
+  </div>
+  <div class="car-track" data-carousel>
+    {mixed.map(it => <article class={`car-card t-${it.tint}`}>
+      <div class="cover"><Illo name={it.art} vb={it.vb} /><em class={`kind ${it.kind.toLowerCase()}`}>{it.kind}</em>{it.badge && <em class="badge">{it.badge}</em>}</div>
+      <div class="body">
+        <b>{it.title}</b><small>{it.church}</small>
+        {it.pct !== null && <div class="bar"><i style={`width:${it.pct}%`}></i></div>}
+        <span class="num line">{it.line}</span>
+        <Button href={it.href} kind="teal">{it.cta}</Button>
+      </div>
+    </article>)}
+  </div>
+  <div class="car-dots" aria-hidden="true">{mixed.map((_, i) => <i class={i === 0 ? 'on' : ''}></i>)}</div>
+</section>
+<script>
+  document.querySelectorAll('.car-sec').forEach((sec) => {
+    const track = sec.querySelector('[data-carousel]'), cards = [...track.children], dots = [...sec.querySelectorAll('.car-dots i')];
+    const step = () => cards[1] ? cards[1].offsetLeft - cards[0].offsetLeft : 320;
+    sec.querySelectorAll('.arr').forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: step() * Number(b.dataset.dir), behavior: 'smooth' })));
+    track.addEventListener('scroll', () => { const i = Math.round(track.scrollLeft / step()); dots.forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
+  });
+</script>

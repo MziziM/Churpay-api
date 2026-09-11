@@ -1,0 +1,12 @@
+---
+const { href = '#', kind = 'teal', size = '', class: cls = '' } = Astro.props;
+---
+<a href={href} class={`btn ${kind} ${size} ${cls}`}><slot /></a>
+<style>
+.btn{height:44px;padding:0 20px;border-radius:999px;font-size:15px;font-weight:500;display:inline-flex;align-items:center;gap:8px;text-decoration:none;white-space:nowrap}
+.btn.teal{background:var(--teal-deep,#087F73);color:#fff}
+.btn.outl{background:#fff;color:var(--ink,#141B22);border:1px solid var(--line,#E8EBEE)}
+.btn.wa{background:#25D366;color:#062A1A}
+.btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3)}
+.btn.lg{height:52px;padding:0 24px;font-size:16px}
+</style>

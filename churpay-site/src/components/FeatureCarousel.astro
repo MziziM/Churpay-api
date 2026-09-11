@@ -1,0 +1,41 @@
+---
+import Illo from './Illo.astro';
+import Button from './Button.astro';
+// items: [{ tint, art, vb, eyebrow, title, church, text, pct, line, meta: [..], cta, href }]
+const { items = [], label = 'Featured' } = Astro.props;
+---
+<section class="feat" data-feature>
+  <div class="feat-track">
+    {items.map((it, i) => <article class={`slide t-${it.tint}`} aria-roledescription="slide" aria-label={`${i + 1} of ${items.length}`}>
+      <div class="art"><Illo name={it.art} vb={it.vb} /></div>
+      <div class="copy">
+        <em class="eyebrow">{it.eyebrow}</em>
+        <h1>{it.title}</h1>
+        <small>{it.church}</small>
+        <p>{it.text}</p>
+        {it.pct !== null && it.pct !== undefined && <div class="bar"><i style={`width:${it.pct}%`}></i></div>}
+        <div class="line"><b class="num">{it.line}</b>{it.meta.map(m => <span>{m}</span>)}</div>
+        <div class="acts"><Button href={it.href} kind="teal">{it.cta}</Button>{it.href2 && <a class="share" href={it.href2}>{it.cta2}</a>}</div>
+      </div>
+    </article>)}
+  </div>
+  <div class="feat-ctl">
+    <span class="feat-label">{label}</span>
+    <div class="dots">{items.map((_, i) => <button type="button" class={i === 0 ? 'on' : ''} data-go={i} aria-label={`Go to slide ${i + 1}`}></button>)}</div>
+    <div class="arrs"><button type="button" class="arr" data-dir="-1" aria-label="Previous">←</button><button type="button" class="arr" data-dir="1" aria-label="Next">→</button></div>
+  </div>
+</section>
+<script>
+  document.querySelectorAll('[data-feature]').forEach((sec) => {
+    const track = sec.querySelector('.feat-track'), slides = [...track.children], dots = [...sec.querySelectorAll('.dots button')];
+    const w = () => track.clientWidth;
+    const cur = () => Math.round(track.scrollLeft / w());
+    const go = (i) => track.scrollTo({ left: ((i + slides.length) % slides.length) * w(), behavior: 'smooth' });
+    sec.querySelectorAll('.arr').forEach((b) => b.addEventListener('click', () => go(cur() + Number(b.dataset.dir))));
+    dots.forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.go))));
+    track.addEventListener('scroll', () => { const i = cur(); dots.forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
+    let t = matchMedia('(hover: hover)').matches ? setInterval(() => go(cur() + 1), 7000) : null;
+    sec.addEventListener('pointerdown', () => { clearInterval(t); t = null; }, { once: true });
+    if (t && matchMedia('(prefers-reduced-motion: reduce)').matches) clearInterval(t);
+  });
+</script>

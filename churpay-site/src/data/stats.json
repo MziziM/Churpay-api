@@ -1,0 +1,22 @@
+[
+  {
+    "key": "givingProcessed",
+    "label": "Giving processed",
+    "value": "R 145k+"
+  },
+  {
+    "key": "membersManaged",
+    "label": "Members managed",
+    "value": "146"
+  },
+  {
+    "key": "avgWeeklyAttendance",
+    "label": "Avg. weekly attendance",
+    "value": "59"
+  },
+  {
+    "key": "southAfricanBuilt",
+    "label": "South African built",
+    "value": "100%"
+  }
+]

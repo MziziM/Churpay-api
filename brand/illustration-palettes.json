@@ -1,0 +1,20 @@
+{
+  "$schema": "Churpay illustration palettes. Artwork references roles, never hex. Interface colours (charcoal, teal) are not part of this file.",
+  "roles": ["primary", "primaryLight", "primaryDark", "primaryDarker", "pale", "pale2", "sky", "ink", "ink2", "grey", "grey2", "road", "road2"],
+  "skin": ["#6B4630", "#8A5A3B", "#A9754F"],
+  "brandCameo": "#09A895",
+  "default": "soweto-sunset",
+  "palettes": {
+    "soweto-sunset": { "name": "Soweto sunset", "light": ["#E07A5F", "#F2CC8F", "#C25E45", "#9E4634", "#F6DCC8", "#FBF0E6", "#CFE5F2", "#3D405B", "#5B5F7A", "#EAE4D9", "#F4F1DE", "#DCD5C8", "#D3CBBD"],
+                        "dark":  ["#E38A70", "#F0C98A", "#C9634A", "#9E4634", "#3A2E2A", "#2A2320", "#22303A", "#4A5260", "#6B7380", "#2C3037", "#23272C", "#2C3037", "#33383F"] },
+    "highveld":      { "name": "Highveld", "light": ["#D98E32", "#F2B65C", "#B8721F", "#8C5514", "#F3E2C7", "#F9F1E3", "#D8EAF2", "#3B3A36", "#5E5C55", "#E6E0D5", "#F2EEE6", "#DCD6CA", "#D2CCC0"],
+                        "dark":  ["#E09A45", "#F2B65C", "#B8721F", "#8C5514", "#3A2F22", "#2A241C", "#22303A", "#4A5260", "#6B7380", "#2C3037", "#23272C", "#2C3037", "#33383F"] },
+    "jozi-market":   { "name": "Jozi market", "light": ["#FF7F66", "#FFC145", "#E0603F", "#B8452B", "#FFE0D6", "#FFF1EC", "#DCE0FF", "#2E2A4A", "#4D4870", "#EDEBE4", "#FFF6E5", "#E4E1D9", "#DAD7CE"],
+                        "dark":  ["#FF8C74", "#FFC145", "#E0603F", "#B8452B", "#3D2A26", "#2C2120", "#262A44", "#4A5260", "#6B7380", "#2C3037", "#23272C", "#2C3037", "#33383F"] },
+    "black-white":   { "name": "Black & white", "skin": ["#4A5058", "#7C838B", "#A5ABB2"],
+                        "light": ["#3A4452", "#8A939C", "#1B2430", "#0B0D0F", "#DCE0E3", "#EEF0F2", "#F4F5F6", "#0B0D0F", "#3A4452", "#CDD2D6", "#E6E9EB", "#C4C9CD", "#BABFC3"],
+                        "dark":  ["#C9CFD5", "#8A939C", "#E6E9EB", "#F4F5F6", "#2A2E33", "#202327", "#1C2024", "#E6E9EB", "#A7AEB5", "#2C3037", "#23272C", "#2C3037", "#33383F"] }
+  },
+  "sourceRoles": { "primary": "#09A895", "primaryLight": "#0DC5AE", "primaryDark": "#087F73", "primaryDarker": "#0B5C56", "pale": "#C9EDE7", "pale2": "#E3F5F2", "sky": "#E8F6F3", "ink": "#1B2430", "ink2": "#3A4452", "grey": "#DDE3E6", "grey2": "#EEF1F2", "road": "#CFD6D9", "road2": "#C9D3D7" },
+  "note": "brand/illustrations/churpay-illustrations.svg is authored in sourceRoles. A palette is applied by replacing each sourceRole hex with the palette value at the same index. The spaza shop sign (brandCameo) is never remapped."
+}

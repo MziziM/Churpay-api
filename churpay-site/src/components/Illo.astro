@@ -1,0 +1,5 @@
+---
+// <Illo name="ob-coins" /> renders a symbol from the sprite.
+const { name, vb = '0 0 64 60', class: cls = '' } = Astro.props;
+---
+<svg viewBox={vb} class={cls} aria-hidden="true"><use href={`#${name}`} /></svg>

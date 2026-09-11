@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://churpay.com/sitemap-index.xml

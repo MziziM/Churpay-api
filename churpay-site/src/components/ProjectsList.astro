@@ -1,0 +1,14 @@
+---
+import Illo from './Illo.astro';
+import Button from './Button.astro';
+import raw from '../data/projects.json';
+const money = (n) => 'R' + Math.round(n).toLocaleString('en-ZA').replace(/,/g, ' ');
+const projects = raw.filter(p => p.status !== 'FUNDED').slice(0, 4).map(p => ({ ...p, pct: p.target ? Math.min(100, Math.round(100 * p.raised / p.target)) : null, label: p.status === 'SHOP' ? money(p.price) : p.target ? `${money(p.raised)} of ${money(p.target)}` : `${money(p.raised)} raised`, cta: p.status === 'SHOP' ? 'Buy' : 'Support' }));
+---
+<section class="proj-sec" id="projects">
+  <h2>Give to what your church <b>is building.</b></h2><small class="ex">Example projects.</small>
+  <ul class="proj-list">
+    {projects.map(p => <li><Illo name={p.art} vb={p.vb} /><div><b>{p.title}</b><small>{p.church}</small></div><div class="bar">{p.pct !== null && <i style={`width:${p.pct}%`}></i>}</div><span class="num">{p.label}</span><Button href="/projects" kind={p.cta === 'Buy' ? 'outl' : 'teal'}>{p.cta}</Button></li>)}
+  </ul>
+  <p class="more"><a href="/projects">All projects and the shop →</a></p>
+</section>

@@ -1,0 +1,16 @@
+---
+import Illo from './Illo.astro';
+import stops from '../data/sunday.json';
+---
+<section class="sun-sec" id="sunday">
+  <div class="sun-head">
+    <div>
+      <h2>One Sunday. <b>Every hand-off, handled.</b></h2>
+      <p class="lead">Churches already have bank accounts. They rarely have giving software and records built for Sunday. This is what a Sunday looks like when they do.</p>
+    </div>
+    <div class="sun-art"><Illo name="il-sunday" vb="0 0 392 150" /></div>
+  </div>
+  <ol class="tl">
+    {stops.map(s => <li class="stop"><span class="t">{s.time}</span><div class="art"><Illo name={s.art} vb={s.vb} /></div><h3>{s.title}</h3><p>{s.text}</p></li>)}
+  </ol>
+</section>

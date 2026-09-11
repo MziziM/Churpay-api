@@ -1,0 +1,13 @@
+---
+import Illo from './Illo.astro';
+const palettes = ['#E07A5F','#F2CC8F','#CFE5F2','#D98E32','#FF7F66','#3A4452'];
+---
+<section class="claims">
+  <h2>Built for <b>Sunday,</b> not for spreadsheets.</h2>
+  <div class="cgrid">
+    <div class="claim"><span class="n">01</span><b>Give without an account.</b><p>A visitor scans the foyer QR, picks a fund and pays with PayShap. The church still gets a name for the 18A.</p><Illo name="ob-qr" /></div>
+    <div class="claim char"><span class="n">02</span><b>Cash is counted once, by two people.</b><p>Recorder and witness sign the count on a phone after the service. No envelopes in the boot of a car.</p><Illo name="il-usher" vb="0 0 150 104" /></div>
+    <div class="claim"><span class="n">03</span><b>The books close themselves.</b><p>Reconciliation, payouts and February’s 18A run happen from the records the ushers created on Sunday.</p><Illo name="ob-cert" /></div>
+    <div class="claim pal"><span class="n">04</span><b>Your church, your colours.</b><p>Every church picks the palette for its artwork. Churpay stays teal where the giving happens.</p><div class="sw">{palettes.map(c => <i style={`background:${c}`}></i>)}</div><Illo name="ob-church" /></div>
+  </div>
+</section>

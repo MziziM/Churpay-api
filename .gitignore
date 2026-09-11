@@ -14,3 +14,5 @@ dist/
 
 # Disposable local readiness fixture state
 .readiness/
+churpay-web/.site-publish/
+churpay-site/.publish/

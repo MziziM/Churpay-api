@@ -1,0 +1,44 @@
+[
+  {
+    "time": "08:15",
+    "title": "Kids check-in opens.",
+    "text": "A QR at the kids desk. Parents get a pickup code, ushers get a headcount.",
+    "art": "ob-people",
+    "vb": "0 0 64 60"
+  },
+  {
+    "time": "09:00",
+    "title": "First service.",
+    "text": "Members check in from the car park. No account needed to give.",
+    "art": "ob-church",
+    "vb": "0 0 64 60"
+  },
+  {
+    "time": "09:40",
+    "title": "Offering.",
+    "text": "PayShap, card, EFT or the kiosk. Tithe, offering, building, camp. One tap each.",
+    "art": "ob-coins",
+    "vb": "0 0 64 60"
+  },
+  {
+    "time": "12:05",
+    "title": "Cash counted, witnessed.",
+    "text": "Counted after the service and recorded in the books before lunch.",
+    "art": "il-usher",
+    "vb": "0 0 150 104"
+  },
+  {
+    "time": "Tue",
+    "title": "Payout.",
+    "text": "Settled gifts reach the church bank account. Fees itemised, nothing hidden.",
+    "art": "ob-cert",
+    "vb": "0 0 64 60"
+  },
+  {
+    "time": "Feb",
+    "title": "18A certificates.",
+    "text": "Growth churches email every giver their certificate. Nobody phones the office.",
+    "art": "il-give",
+    "vb": "0 0 160 150"
+  }
+]

@@ -1,0 +1,47 @@
+{
+  "note": "Prices and fees mirror churpay-web App.jsx. Change here, not in markup.",
+  "plans": [
+    {
+      "id": "starter",
+      "name": "Starter",
+      "price": "Free",
+      "annual": null,
+      "feeFixed": 2.5,
+      "feePct": 0.015,
+      "who": "Includes children, youth, and regular attendees.",
+      "giving": "Funds, QR codes, 18A certificates",
+      "growth": null,
+      "trial": "No trial needed",
+      "cta": "Start free",
+      "primary": false
+    },
+    {
+      "id": "growth",
+      "name": "Growth",
+      "price": "R499",
+      "annual": "or R4,999/yr",
+      "feeFixed": 2.5,
+      "feePct": 0.0125,
+      "who": "For growing churches with more teams and admin needs.",
+      "giving": "Everything in Starter",
+      "growth": "Finance, people, attendance, volunteers, events, reporting",
+      "trial": "30-day Growth trial",
+      "cta": "Start Growth trial",
+      "primary": true
+    },
+    {
+      "id": "churchplus",
+      "name": "Church+",
+      "price": "R1,499",
+      "annual": "or R14,999/yr",
+      "feeFixed": 2.5,
+      "feePct": 0.01,
+      "who": "For large churches that need higher capacity and governance.",
+      "giving": "Everything in Growth",
+      "growth": "Higher capacity and governance",
+      "trial": "30-day Church+ trial",
+      "cta": "Book a demo",
+      "primary": false
+    }
+  ]
+}

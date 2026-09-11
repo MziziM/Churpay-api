@@ -1,0 +1,81 @@
+[
+  {
+    "slug": "youth-camp",
+    "art": "ob-tent",
+    "vb": "0 0 80 76",
+    "tint": "pale",
+    "title": "Youth camp 2026",
+    "church": "New Life Fellowship",
+    "venue": "Magaliesburg",
+    "startsAt": "2026-09-26T08:00",
+    "endsAt": "2026-09-28",
+    "price": 450,
+    "ticketed": true,
+    "summary": "Three days, 60 places, deposits close Friday."
+  },
+  {
+    "slug": "women-breakfast",
+    "art": "ob-gift",
+    "vb": "0 0 64 60",
+    "tint": "pale2",
+    "title": "Women’s breakfast",
+    "church": "Grace Family Church",
+    "venue": "Church hall, Diepkloof",
+    "startsAt": "2026-09-20T08:30",
+    "price": 80,
+    "ticketed": true,
+    "summary": "Guest speaker Pastor N. Mahlangu. Seats limited to 120."
+  },
+  {
+    "slug": "prayer-night",
+    "art": "il-give",
+    "vb": "0 0 160 150",
+    "tint": "sky",
+    "title": "Night of prayer",
+    "church": "Hope City",
+    "venue": "Main sanctuary, Tembisa",
+    "startsAt": "2026-09-17T18:00",
+    "price": 0,
+    "ticketed": false,
+    "summary": "Open to all. Bring a neighbour."
+  },
+  {
+    "slug": "choir-fest",
+    "art": "ob-people",
+    "vb": "0 0 64 60",
+    "tint": "pale2",
+    "title": "Gospel choir festival",
+    "church": "Living Word",
+    "venue": "Soweto Theatre",
+    "startsAt": "2026-10-04T15:00",
+    "price": 120,
+    "ticketed": true,
+    "summary": "Six choirs, one stage. Tickets at the door are R150."
+  },
+  {
+    "slug": "mens-conf",
+    "art": "ob-shirt",
+    "vb": "0 0 80 76",
+    "tint": "page",
+    "title": "Men’s conference",
+    "church": "Grace Family Church",
+    "venue": "Diepkloof Zone 3",
+    "startsAt": "2026-10-11T09:00",
+    "price": 0,
+    "ticketed": false,
+    "summary": "Registration keeps the catering honest."
+  },
+  {
+    "slug": "carols",
+    "art": "ob-cal",
+    "vb": "0 0 64 60",
+    "tint": "sky",
+    "title": "Carols by candlelight",
+    "church": "Hope City",
+    "venue": "Tembisa stadium",
+    "startsAt": "2026-12-13T18:30",
+    "price": 50,
+    "ticketed": true,
+    "summary": "Family ticket R150. Bring a blanket."
+  }
+]
