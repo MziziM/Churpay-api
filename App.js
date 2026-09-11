@@ -7054,7 +7054,7 @@ function JoinChurchScreen({ navigation, route }) {
 }
 
 function IosGivingLinkScreen({ navigation }) {
-  const { spacing, palette, typography, radius, scheme } = useTheme();
+  const { spacing, palette, typography, radius, scheme, art } = useTheme();
   const { profile, token, refreshProfile } = useContext(AuthContext);
   const [opening, setOpening] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -7173,204 +7173,77 @@ function IosGivingLinkScreen({ navigation }) {
   const givingSummaryMuted = scheme === "dark" ? Brand.colors.light.muted : "rgba(250,250,249,0.72)";
   const givingSummarySubtle = scheme === "dark" ? "rgba(0,0,0,0.50)" : "rgba(250,250,249,0.58)";
 
+  const providerWordIos = (tx) => {
+    const provider = String(tx?.provider || "").toLowerCase();
+    if (provider === "cash") return "Cash";
+    if (provider === "eft") return "EFT";
+    if (provider === "payshap") return "PayShap";
+    return "Card";
+  };
+  const historyRows = (givingProfile.recentRows || []).slice(0, 8);
+  const totalGivenIos = Number(givingProfile.totalAmount || 0);
+
   return (
     <Screen
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Give" profile={profile} /> : null}
       backgroundColor={palette.background}
       horizontalPadding={16}
       verticalPadding={12}
-      sectionGap={14}
+      sectionGap={10}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
     >
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingTop: spacing.xs }}>
-        <View style={{ gap: 3 }}>
-          <Text style={{ color: palette.muted, fontSize: 14, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
-            {churchName}
-          </Text>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: 24, lineHeight: 28 }}>
-            Give
-          </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, backgroundColor: palette.card, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>Your church</Text>
+          <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>{churchName}</Text>
         </View>
-        <MemberAlertsButton navigation={navigation} />
+        <Pressable hitSlop={10} accessibilityRole="button" onPress={() => switchGivingMode(navigation, "EXTERNAL", {})}>
+          <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: 12 }}>Change</Text>
+        </Pressable>
       </View>
 
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => navigation.navigate("MemberTransactions")}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: palette.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, opacity: pressed ? 0.85 : 1 })}
+      >
+        <SunsetIllo id="ob-cert" width={40} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>Given this year</Text>
+          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>{money(totalGivenIos)}</Text>
+        </View>
+        {totalGivenIos > 0 ? <SunsetStatus kind="off">18A in Feb</SunsetStatus> : null}
+        <Ionicons name="chevron-forward" size={16} color={palette.faint} />
+      </Pressable>
+
+      <View style={{ alignItems: "center", paddingVertical: 6 }}>
+        <SunsetIllo id="il-give" width={170} />
+      </View>
+
+      <WideButton icon="open-outline" label={opening ? "Opening…" : "Open giving website"} onPress={openGivingPage} disabled={opening} />
+      <ErrorBanner message={error} />
+
       {loading ? <LoadingCards count={2} /> : null}
-
-      {!loading ? (
+      {!loading && historyRows.length ? (
         <>
-          <View
-            style={{
-              minHeight: 214,
-              borderRadius: radius.lg + 8,
-              backgroundColor: givingSummarySurface,
-              paddingHorizontal: spacing.xl,
-              paddingVertical: spacing.lg,
-              justifyContent: "space-between",
-              gap: spacing.md,
-            }}
-          >
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
-              <Text
-                style={{
-                  color: givingSummaryMuted,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 12,
-                  letterSpacing: 1.2,
-                  textTransform: "uppercase",
-                }}
-              >
-                Total given
-              </Text>
-              <Text
-                style={{
-                  color: givingSummaryMuted,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 12,
-                }}
-              >
-                History
-              </Text>
-            </View>
-            <View style={{ gap: spacing.md, width: "100%" }}>
-              <View style={{ flexDirection: "row", alignItems: "flex-end", width: "100%", minHeight: 68 }}>
-                <Text style={{ color: givingSummaryText, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 20, lineHeight: 36 }}>
-                  R
-                </Text>
-                <Text
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.38}
-                  numberOfLines={1}
-                  style={{
-                    color: givingSummaryText,
-                    fontFamily: Brand.fonts.display,
-                    fontSize: 50,
-                    lineHeight: 58,
-                    maxWidth: "92%",
-                    flexShrink: 1,
-                  }}
-                >
-                  {money(givingProfile.totalAmount).replace("R", "").trim()}
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm, flexWrap: "wrap", minHeight: 34 }}>
-                <View
-                  style={{
-                    minHeight: 32,
-                    borderRadius: radius.pill,
-                    backgroundColor: "rgba(10,168,150,0.18)",
-                    paddingHorizontal: spacing.md,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: palette.primary,
-                      fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                      fontSize: 13,
-                    }}
-                  >
-                    {money(givingProfile.monthlyAmount)} this month
-                  </Text>
-                </View>
-                <Text style={{ color: givingSummarySubtle, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
-                  {givingProfile.totalCount} gifts
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <Card
-            padding={spacing.lg}
-            style={{
-              gap: spacing.md,
-              borderColor: palette.border,
-              backgroundColor: palette.card,
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-              <View
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: radius.lg,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: palette.focus,
-                }}
-              >
-                <Ionicons name="arrow-forward" size={22} color={palette.primary} />
-              </View>
-              <View style={{ flex: 1, gap: spacing.xs }}>
-                <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2, lineHeight: 24 }}>
-                  Giving Website
-                </Text>
-                <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: typography.body, lineHeight: 20 }}>
-                  Continue on the ChurPay website to choose a fund and amount.
-                </Text>
-              </View>
-            </View>
-            <PrimaryButton
-              label={opening ? "Opening..." : "Open giving website"}
-              onPress={openGivingPage}
-              disabled={opening}
-            />
-          </Card>
-
-          <View style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg }}>
-              <Text
-                style={{
-                  color: palette.muted,
-                  fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                  fontSize: 12,
-                  letterSpacing: 1.2,
-                  textTransform: "uppercase",
-                }}
-              >
-                Recent Giving
-              </Text>
-              <Pressable onPress={() => navigation.navigate("MemberTransactions")}>
-                <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 13 }}>
-                  All
-                </Text>
-              </Pressable>
-            </View>
-            <View style={{ gap: spacing.sm }}>
-              {recentGiftRows.slice(0, 5).map((tx, index) => {
-                const giftAmount = Number(tx?.amount || 0);
-                return (
-                  <View
-                    key={String(tx?.id || tx?.reference || index)}
-                    style={{
-                      minHeight: 58,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: spacing.md,
-                      paddingHorizontal: spacing.lg,
-                    }}
-                  >
-                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: palette.primary }} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
-                        {tx?.fundName || tx?.fundCode || "Giving"}
-                      </Text>
-                      <Text style={{ color: palette.muted, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
-                        {tx?.createdAt ? formatDateLabel(tx.createdAt) : "No gift yet"} - {tx?.provider || "Card"}
-                      </Text>
-                    </View>
-                    <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 15 }}>
-                      {giftAmount > 0 ? money(giftAmount) : "R 0"}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
+          <Mon>Giving history</Mon>
+          {historyRows.map((tx, index) => {
+            const word = statusWordFor(tx?.status);
+            return (
+              <TxRow
+                key={String(tx?.id || tx?.reference || index)}
+                icon={fundIconId({ name: tx?.fundName, code: tx?.fundCode })}
+                title={`${tx?.fundName || tx?.fundCode || "Gift"} · ${money(tx?.amount || 0)}`}
+                meta={[tx?.createdAt ? formatDateLabel(tx.createdAt) : null, providerWordIos(tx)].filter(Boolean).join(" · ")}
+                trailing={word.word ? <SunsetStatus kind={word.kind}>{word.word}</SunsetStatus> : null}
+              />
+            );
+          })}
         </>
       ) : null}
-
-      <ErrorBanner message={error} />
+      {!loading && !historyRows.length && !error ? (
+        <SunsetEmpty icon="ob-coins" title="No gifts yet" text="Your first gift shows here as soon as it lands." />
+      ) : null}
     </Screen>
   );
 }
@@ -14354,19 +14227,27 @@ function PendingScreen({ navigation, route }) {
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={10} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      <Ttl title={failed ? "Payment didn't go through" : "Payment pending"} right={<Circ icon="close" label="Close" onPress={onCancelAndReturn} />} />
+      <Ttl title={failed ? "Payment failed" : "Payment pending"} right={<Circ icon="close" label="Close" onPress={onCancelAndReturn} />} />
       <BigObj id="ob-coins" wait={status === "PENDING"} fail={failed} />
       <Youre
-        label={failed ? `${providerWord} declined it` : `Waiting for ${providerWord}`}
+        label={failed ? "Your gift didn't go through" : `Waiting for ${providerWord}`}
         amount={money(totalCharged)}
         sub={[fundName, fallbackRef].filter(Boolean).join(" · ")}
       />
       <SumRows
-        rows={[
-          recipientChurchName ? { label: "Church", value: recipientChurchName } : null,
-          startedAt ? { label: "Started", value: formatDateTimeLabel(startedAt) } : null,
-          { label: "Status", value: status },
-        ]}
+        rows={
+          failed
+            ? [
+                { label: "Reason", value: status === "CANCELLED" ? "The payment was cancelled" : "The bank didn't approve it" },
+                { label: "Charged", value: "Nothing" },
+                recipientChurchName ? { label: "Church", value: recipientChurchName } : null,
+              ]
+            : [
+                recipientChurchName ? { label: "Church", value: recipientChurchName } : null,
+                startedAt ? { label: "Started", value: formatDateTimeLabel(startedAt) } : null,
+                { label: "Status", value: status },
+              ]
+        }
       />
       <ErrorBanner message={error} />
       {notice ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: 12, textAlign: "center" }}>{notice}</Text> : null}
@@ -14376,10 +14257,17 @@ function PendingScreen({ navigation, route }) {
         </Text>
       ) : null}
       <View style={{ flex: 1 }} />
-      <WideButton label="View transactions" onPress={() => navigation.navigate("MemberTransactions")} />
+      {failed ? (
+        <>
+          <WideButton label="Try again" onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"))} />
+          <WideButton tone="ghost" label="Pay another way" onPress={onCancelAndReturn} />
+        </>
+      ) : (
+        <WideButton label="View transactions" onPress={() => navigation.navigate("MemberTransactions")} />
+      )}
       <AltRow
         actions={[
-          { label: checking ? "Checking…" : "Check again", onPress: checkStatus },
+          !failed ? { label: checking ? "Checking…" : "Check again", onPress: checkStatus } : null,
           fallbackRef ? { label: "Copy reference", onPress: onCopyReference } : null,
           { label: "Share receipt", onPress: onShareReference },
         ]}
