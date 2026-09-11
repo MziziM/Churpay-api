@@ -11224,7 +11224,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 label={item.label}
                 icon={lifeToolIcons[item.key] || "ob-more"}
                 iconWidth={56}
-                style={[{ width: lifeToolWidth, minHeight: 0, paddingHorizontal: 6, paddingTop: 12, paddingBottom: 10 }, selectedService ? null : { opacity: 0.55 }]}
+                style={{ width: lifeToolWidth, minHeight: 0, paddingHorizontal: 6, paddingTop: 12, paddingBottom: 10 }}
                 onPress={() => openLifeTool(item.key)}
               />
             ))}
