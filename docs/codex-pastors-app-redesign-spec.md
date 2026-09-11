@@ -12,6 +12,18 @@ Serve `churpay-api/public` and open `/admin/mockups/pastors-app-redesign.html`. 
 
 Brand: teal `#09A895` for state/CTAs, black cards for hero moments (This Sunday, profile), Codec Pro via `Brand.fonts`, light surfaces, radii 12–20. Same locked system as the kiosk redesign.
 
+## Redesign 2026-09-11 (source of truth; supersedes the brand line above and the RN type values below where they differ)
+Reference: `churpay-api/public/admin/mockups/pastor-sunset.html`. Same six tabs, same one rule, same data calls. The screens are rebuilt with the **member app component set** (`docs/codex-member-app-sunset-spec.md` §2) so the pastor's app looks like the app their members hold:
+- Type Figtree; section labels keep the `.mon` style already in the member app (12px, faint, uppercase tracking) with the exact time labels THIS WEEK / THIS SUNDAY / LAST SUNDAY / LATER THIS MONTH / THIS MONTH. No other uppercase.
+- **Sunday card**: charcoal card with the church-front scene (`il-sunday`) on `art-sky` at the top, service name 20/500, venue line, **readiness bricks** (ten segments, teal for confirmed) and the readiness line. Used on Home and Services.
+- Attention and list rows are the member `plist` rows: illustration, title, one meta line, **status word** at the end (Overdue / Today / Friday in art-dark, New / Ready / Sent in teal-deep). No red dots, no coloured pills.
+- **Last Sunday trio**: three member tiles with illustrations (people, globe, giving heart); New converts is the solid teal-deep tile; delta shown as `▲12` in teal-deep.
+- **This month** pairs: two white number cards (20/500 number, 11.5 muted label).
+- Finance: the given card reuses the member "Given this year" component; chart bars `art-pale` with the current month teal; Approve is the member `btn sm teal`.
+- Comms: compose card with the "more" illustration, placeholder text, audience chips (charcoal selected); this week's broadcasts as rows with read rate and the status word Sent; this month pair.
+- More: member `mcard` profile card and plain rows; Sign out in art-dark text.
+- Tab bar: the member pill tab bar with six items at 10px labels. Dark mode: follow the member app tokens (`onAction`, `tealSoft`).
+
 ## The one rule (why the last version was rejected)
 
 The previous pastor screens were rejected as **cluttered**. Every main tab screen now answers exactly two questions: **what's happening this week** and **how is the month going** — plus one lively recap of **last Sunday** on Home. The contract:
