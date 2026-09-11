@@ -83,6 +83,9 @@ No thin progress bars in the app. Project progress is a **Bricks** component: te
 ## 4h. Status words
 No uppercase status pills. Transaction and history rows show a small mark and a sentence-case word in the row's trailing slot: **Received** (check, teal-deep) for completed, **Counted** (check) for recorded cash, **On its way** (clock, art-dark) for pending, **Sends when online** (cloud) for queued, **Didn't go through** (art-dark) for failed. The 18A hint reads “18A in Feb” in muted text. Same words on the hosted give page and receipts. Map API statuses: COMPLETED→Received, RECORDED→Counted, PENDING→On its way, QUEUED→Sends when online, FAILED/CANCELLED→Didn't go through.
 
+## 4i. Splash and boot
+Native splash (`app.json` → `assets/splash-sunset.png`, dark `assets/splash-sunset-dark.png`, resizeMode cover, background #FBF0E6 / #2A2320): wordmark centred over the Soweto street scene in the church palette. The in-app `BootScreen` shows the same image with the loading line in the art colour. Re-export both from the login hero artwork when the commissioned set lands so splash and login are one scene.
+
 ## 5. Illustrations
 `src/illustrations/` is generated (19 components, react-native-svg, see its README). Wrap the app in `IllustrationProvider palette={church.illustrationPalette} dark={scheme==='dark'}`; components take `width`. Colours resolve from `brand/illustration-palettes.json` at render; the shop-sign cameo is fixed teal. Do not hand-edit; the design toolchain regenerates when the commissioned set lands.
 
