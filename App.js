@@ -4329,6 +4329,43 @@ function BootScreen() {
             }}
           >
             <View accessible accessibilityRole="image" accessibilityLabel="ChurPay" style={{ width: 260, height: 72 }} />
+        <View
+          style={{
+            position: "absolute",
+            left: 42,
+            right: 42,
+            bottom: 0,
+            gap: 10,
+          }}
+        >
+          <View
+            style={{
+              height: 4,
+              borderRadius: 999,
+              overflow: "hidden",
+              backgroundColor: bootScheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(168,75,52,0.18)",
+            }}
+          >
+            <Animated.View
+              style={{
+                width: lineWidth,
+                height: "100%",
+                borderRadius: 999,
+                backgroundColor: bootScheme === "dark" ? "#E38A70" : "#E07A5F",
+              }}
+            />
+          </View>
+          <RNText
+            style={{
+              color: bootScheme === "dark" ? "rgba(255,255,255,0.7)" : "rgba(20,27,34,0.6)",
+              fontSize: 13,
+              textAlign: "center",
+              fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
+            }}
+          >
+            Loading ChurPay
+          </RNText>
+        </View>
       </Animated.View>
     </View>
   );
@@ -5001,10 +5038,17 @@ function MemberTabRedirectScreen({ navigation, route }) {
 }
 
 function LoginScreen({ navigation, route }) {
-  const { spacing, palette, typography, fonts } = useTheme();
+  const { spacing, palette, typography, fonts, scheme } = useTheme();
   const [loginChurchName, setLoginChurchName] = useState("");
+  const [loginChurchLogo, setLoginChurchLogo] = useState("");
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   useEffect(() => {
-    getRememberedChurch().then((c) => setLoginChurchName(String(c?.name || "").trim())).catch(() => {});
+    getRememberedChurch()
+      .then((c) => {
+        setLoginChurchName(String(c?.name || "").trim());
+        setLoginChurchLogo(String(c?.logoUrl || "").trim());
+      })
+      .catch(() => {});
   }, []);
   const { width: viewportWidth } = useWindowDimensions();
   const { setSession } = useContext(AuthContext);
@@ -5419,72 +5463,72 @@ function LoginScreen({ navigation, route }) {
   };
 
   return (
-    <Screen
-      disableScroll
-      horizontalPadding={16}
-      verticalPadding={22}
-      sectionGap={0}
-      maxWidth={authMaxWidth}
-      contentContainerStyle={{
-        flex: 1,
-        paddingBottom: 26,
-        gap: 0,
-      }}
-    >
-      <View style={{ flex: 1, justifyContent: "center" }}>
-        <View style={{ gap: authBlockGap }}>
-          <BrandHeader showLogo auth surfaceColor={palette.background} />
-          <View style={{ gap: 12, marginTop: authHeadingTopGap }}>
-            <View style={{ marginBottom: 2 }}>
-              <AuthHeading title={loginChurchName ? `Sign in to ${loginChurchName}.` : "Sign in"} subtitle={loginChurchName ? "" : "Welcome back to your church."} align="center" />
-            </View>
-            <View style={{ gap: 12 }}>
-              <AuthField
-                label="Email, phone or username"
-                value={identifier}
-                onChangeText={setIdentifier}
-                placeholder="you@church.org or kids.desk"
-              />
-              <AuthField
-                label="Password or PIN"
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Your password or kiosk PIN"
-                secureTextEntry
-                showPasswordToggle
-              />
-            </View>
-          </View>
-          <ErrorBanner message={error} />
-          <View style={{ gap: 10, marginTop: authActionsTopGap }}>
-            <AuthActionButton
-              label={loading ? "Signing in..." : "Sign in"}
-              onPress={onSubmit}
-              disabled={!identifier || !password || loading || googleLoading || appleLoading || biometricUnlocking}
-            />
-            {Platform.OS === "ios" || appleAvailable ? (
-              <AuthAppleButton
-                label={appleLoading ? "Opening Apple..." : "Sign in with Apple"}
-                onPress={onAppleSubmit}
-                disabled={loading || googleLoading || appleLoading || biometricUnlocking}
-                loading={appleLoading}
-              />
-            ) : null}
-            <AuthGoogleButton
-              label={googleLoading ? "Opening Google..." : "Sign in with Google"}
-              onPress={onGoogleSubmit}
-              disabled={loading || googleLoading || appleLoading || biometricUnlocking}
-              loading={googleLoading}
-            />
-            <AuthLink label="Forgot password?" onPress={onForgotPassword} />
-          </View>
-          <View style={{ gap: 8, marginTop: 18 }}>
-            <Text style={{ color: palette.faint, fontFamily: fonts.bodyMedium, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase" }}>New to Churpay?</Text>
-            <SunsetRow icon="ob-cert" title="Create an account" meta="Three short steps, no card needed" onPress={() => navigation.navigate("Register")} />
-            <SunsetRow icon="ob-church" title="Have a join code?" meta={loginChurchName ? `Join ${loginChurchName} in one tap` : "Join your church in one tap"} onPress={() => navigation.navigate("Register", { step: "church" })} />
-          </View>
-          <View style={{ alignItems: "center", marginTop: 12, marginBottom: -8 }}><SunsetIllo id="il-usher" width={150} /></View>
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+      <Ttl title="" left={navigation.canGoBack() ? <Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} /> : null} />
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 2, paddingTop: 6, paddingBottom: 2 }}>
+        <Image
+          source={scheme === "dark" ? require("./assets/brand/churpay-wordmark-light.png") : require("./assets/brand/churpay-wordmark.png")}
+          style={{ height: 30, width: 132 }}
+          resizeMode="contain"
+          accessibilityLabel="Churpay"
+        />
+        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: palette.card, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+          {loginChurchLogo ? (
+            <Image source={{ uri: loginChurchLogo }} style={{ width: 48, height: 48 }} accessibilityLabel={loginChurchName} />
+          ) : (
+            <SunsetIllo id="ob-church" width={34} />
+          )}
         </View>
+      </View>
+      <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 26, lineHeight: 31, letterSpacing: -0.5 }}>
+        {loginChurchName ? `Sign in to ${loginChurchName}.` : "Sign in to your church."}
+      </Text>
+      <SunsetField
+        label="Email, phone or username"
+        value={identifier}
+        onChangeText={setIdentifier}
+        placeholder="you@church.org or kids.desk"
+        autoCapitalize="none"
+        keyboardType="email-address"
+        textContentType="username"
+        autoComplete="username"
+        returnKeyType="next"
+      />
+      <SunsetField
+        label="Password or PIN"
+        value={password}
+        onChangeText={setPassword}
+        placeholder="Your password or kiosk PIN"
+        secureTextEntry={!showLoginPassword}
+        autoCapitalize="none"
+        textContentType="password"
+        autoComplete="password"
+        returnKeyType="go"
+        onSubmitEditing={onSubmit}
+        right={
+          <Pressable hitSlop={10} accessibilityRole="button" accessibilityLabel={showLoginPassword ? "Hide password" : "Show password"} onPress={() => setShowLoginPassword((current) => !current)}>
+            <Ionicons name={showLoginPassword ? "eye-off-outline" : "eye-outline"} size={18} color={palette.faint} />
+          </Pressable>
+        }
+      />
+      <ErrorBanner message={error} />
+      <WideButton
+        icon="log-in-outline"
+        label={loading ? "Signing in…" : "Sign in"}
+        onPress={onSubmit}
+        disabled={!identifier || !password || loading || googleLoading || appleLoading || biometricUnlocking}
+      />
+      {Platform.OS === "ios" || appleAvailable ? (
+        <WideButton icon="logo-apple" label={appleLoading ? "Opening Apple…" : "Sign in with Apple"} onPress={onAppleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} style={{ backgroundColor: "#000000" }} />
+      ) : null}
+      <WideButton tone="ghost" icon="logo-google" label={googleLoading ? "Opening Google…" : "Sign in with Google"} onPress={onGoogleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} />
+      <AltRow actions={[{ label: "Forgot password?", onPress: onForgotPassword }]} />
+      <Mon>New to Churpay?</Mon>
+      <TxRow icon="ob-cert" title="Create an account" meta="Three short steps, no card needed" onPress={() => navigation.navigate("Register")} />
+      <TxRow icon="ob-church" title="Have a join code?" meta={loginChurchName ? `Join ${loginChurchName} in one tap` : "Join your church in one tap"} onPress={() => navigation.navigate("Register", { step: "church" })} />
+      <View style={{ flex: 1 }} />
+      <View style={{ alignItems: "center" }}>
+        <SunsetIllo id="il-usher" width={150} />
       </View>
 
       <Modal transparent animationType="fade" visible={!!adminTwoFactor?.challengeId} onRequestClose={closeAdminOtp}>
@@ -7694,7 +7738,7 @@ function GiveScreen({ navigation, route }) {
     );
   }
 
-  const fundTileWidth = Math.floor((Math.min(windowWidth, 420) - 32 - 24) / 4);
+  const fundTileWidth = Math.floor((windowWidth - 32 - 24) / 4);
   const totalGiven = Number(givingProfile.totalAmount || 0);
   const lastGift = recentGifts[0];
   const lastGiftStatus = lastGift ? statusWordFor(lastGift.status) : null;
@@ -8192,7 +8236,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   };
 
   const externalQuick = [50, 100, 200, 500];
-  const externalTileWidth = Math.floor((Math.min(windowWidth, 420) - 32 - 24) / 4);
+  const externalTileWidth = Math.floor((windowWidth - 32 - 24) / 4);
   const churchLoaded = Boolean(externalContext?.church?.id);
   const hostedOnly = USE_HOSTED_GIVING_IN_APP || Platform.OS === "ios";
   const goHome = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"));
@@ -10181,7 +10225,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? "Away" : reason === "Sick" ? "Not well" : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
   const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "il-give", children: "ob-people", events: "ob-tent", volunteer: "ob-shirt", family: "ob-people", household: "ob-more" };
-  const lifeToolWidth = Math.floor((Math.min(viewportWidth, 420) - 32 - 27) / 4);
+  const lifeToolWidth = Math.floor((viewportWidth - 32 - 27) / 4);
   const openLifeTool = (key) => {
     setLifeCheckInDone(false);
     setLifeApologySent(null);

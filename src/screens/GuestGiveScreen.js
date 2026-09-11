@@ -183,7 +183,7 @@ export function GuestGiveScreen({ navigation, route }) {
   useEffect(() => { load(); }, [load]);
 
   const funds = useMemo(() => (context?.funds || []).filter((f) => f && f.active !== false), [context]);
-  const tileWidth = Math.floor((Math.min(width, 420) - 32 - 24) / 4);
+  const tileWidth = Math.floor((width - 32 - 24) / 4);
   const amt = Number.parseFloat(amount || "");
   const canConfirm = !!selected && Number.isFinite(amt) && amt >= MINIMUM_GIFT;
   const times = timesFrom(church?.serviceSchedule);

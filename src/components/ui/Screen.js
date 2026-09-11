@@ -43,7 +43,7 @@ export const Screen = ({
       ? maxWidth
       : viewportWidth >= 768
         ? Math.max(420, viewportWidth - resolvedHorizontalPadding * 2)
-        : 420;
+        : viewportWidth;
   const detachedFooterInset = footer && !footerAvoidsKeyboard ? 104 : 0;
   const bottomInset = (bottomBar ? bottomBarHeight + spacing.sm : 0) + detachedFooterInset;
   const baseContentStyle = {
@@ -80,8 +80,6 @@ export const Screen = ({
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: backgroundColor || palette.background }]}>
       <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
-        <View style={[styles.ambientTop, { backgroundColor: `${palette.primary}12` }]} />
-        <View style={[styles.ambientBottom, { backgroundColor: `${palette.primary}08` }]} />
       </View>
       {disableKeyboardAvoiding ? (
         <View style={styles.keyboardWrap}>{content}</View>
@@ -140,7 +138,6 @@ const styles = StyleSheet.create({
   contentWrap: {
     flex: 1,
     width: "100%",
-    maxWidth: 520,
   },
   staticContent: {
     flex: 1,

@@ -58,7 +58,7 @@ export default function LoginHomeScreen({ navigation }) {
   }), [navigation, church?.joinCode]);
 
   const tiles = shortcuts.map((k) => SHORTCUT_OPTIONS.find((o) => o.key === k)).filter(Boolean);
-  const tileWidth = Math.floor((Math.min(width, 420) - 16 * 2 - 10 * 2) / 3);
+  const tileWidth = Math.floor((width - 16 * 2 - 10 * 2) / 3);
   const times = timesFrom(church?.serviceSchedule);
 
   if (ended) {
@@ -98,7 +98,7 @@ export default function LoginHomeScreen({ navigation }) {
         {/* hero */}
         <View style={{ marginHorizontal: -16, backgroundColor: art.sky, overflow: "hidden", height: 232 }}>
           <View style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
-            <Illo id="il-hero" width={Math.min(width, 420)} />
+            <Illo id="il-hero" width={width} />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 14 }}>
             <View style={{ height: 40, paddingHorizontal: 12, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.88)", justifyContent: "center" }}>
