@@ -35,14 +35,14 @@ export default function LoginHomeScreen({ navigation }) {
 
   const goForm = (extra) => navigation.navigate("LoginForm", { ...(extra || {}) });
   const routes = useMemo(() => ({
-    give: () => navigation.navigate("GivingLink", { guest: true }),
-    scan: () => navigation.navigate("GivingLink", { guest: true, scan: true }),
+    give: () => navigation.navigate("GuestGive", { joinCode: church?.joinCode || undefined }),
+    scan: () => navigation.navigate("Scan"),
     find: () => navigation.navigate("Register", { step: "church" }),
     apologies: () => goForm({ next: "ChurchLife", tool: "cantAttend" }),
     checkin: () => goForm({ next: "ChurchLife", tool: "checkIn" }),
     prayer: () => goForm({ next: "ChurchLife", tool: "prayer" }),
     events: () => goForm({ next: "ChurchLife", tool: "events" }),
-  }), [navigation]);
+  }), [navigation, church?.joinCode]);
 
   const tiles = shortcuts.map((k) => SHORTCUT_OPTIONS.find((o) => o.key === k)).filter(Boolean);
   const tileWidth = Math.floor((Math.min(width, 420) - 16 * 2 - 10 * 2) / 3);

@@ -63,6 +63,7 @@ export async function rememberChurch(church) {
   if (!church || !church.name) return;
   const slim = {
     id: church.id || null,
+    joinCode: church.joinCode ? String(church.joinCode).toUpperCase() : "",
     name: church.name,
     logoUrl: church.logoUrl || church.churchLogoUrl || "",
     town: church.city || church.town || church.address?.city || "",

@@ -1,4 +1,5 @@
 import LoginHomeScreen from "./src/screens/LoginHomeScreen";
+import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
 import { I18nProvider } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
 import { Row as SunsetRow, Illo as SunsetIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips } from "./src/components/ui/sunset";
@@ -5153,6 +5154,7 @@ function LoginScreen({ navigation, route }) {
         const method = completionSource === "apple_signin" ? "apple" : completionSource === "google_signin" ? "google" : "email";
         await recordLastLogin(method, method === "email" ? identifier : "");
         await rememberChurch({
+          joinCode: getProfileJoinCode(nextMember),
           id: nextMember?.churchId || nextMember?.church?.id || null,
           name: nextMember?.churchName || nextMember?.church?.name || nextMember?.organization?.name || "",
           logoUrl: nextMember?.churchLogoUrl || nextMember?.church?.logoUrl || nextMember?.organization?.logoUrl || "",
@@ -14104,6 +14106,14 @@ function PaymentCheckoutScreen({ navigation, route }) {
     (reason = "return") => {
       if (handledRef.current) return;
       handledRef.current = true;
+      if (intent?.guest) {
+        if (reason === "return") {
+          navigation.replace("GuestSuccess", { intent: { ...intent, checkoutReturnReason: reason } });
+        } else {
+          navigation.replace("GuestGive", { joinCode: intent?.joinCode, fundCode: intent?.fundCode, amount: intent?.amount });
+        }
+        return;
+      }
       navigation.replace("Pending", {
         intent: {
           ...intent,
@@ -24700,6 +24710,10 @@ function RootNavigator() {
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
           <Stack.Screen name="Login" component={LoginHomeScreen} />
           <Stack.Screen name="LoginForm" component={LoginScreen} />
+          <Stack.Screen name="GuestGive" component={GuestGiveScreen} />
+          <Stack.Screen name="GuestDetails" component={GuestDetailsScreen} />
+          <Stack.Screen name="GuestSuccess" component={GuestSuccessScreen} />
+          <Stack.Screen name="Scan" component={ScanScreen} />
           <Stack.Screen name="PasswordReset" component={PasswordResetScreen} />
           <Stack.Screen name="Register" component={RegisterScreen} />
           <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />

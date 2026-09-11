@@ -2712,6 +2712,15 @@
         }
         var requestedAnonymous = pageSearch.get("anonymous") === "1";
         anonymousInput.checked = requestedAnonymous;
+        // App guest flow (2026-09-11): prefill the payer from the app's Your details screen.
+        try {
+          var prefillPairs = [["name", "payerName"], ["email", "payerEmail"], ["phone", "payerPhone"]];
+          prefillPairs.forEach(function (pair) {
+            var prefillValue = String(pageSearch.get(pair[0]) || "").trim();
+            var prefillInput = document.getElementById(pair[1]);
+            if (prefillValue && prefillInput && !prefillInput.value) prefillInput.value = prefillValue;
+          });
+        } catch (_prefillErr) {}
         var requestedHandoffToken = requestedAnonymous ? "" : String(pageSearch.get("s") || "").trim();
         if (requestedHandoffToken) {
           try {

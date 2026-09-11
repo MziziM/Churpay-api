@@ -43,7 +43,7 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
       ]}
     >
       <Illo id={icon} width={iconWidth} />
-      <Text numberOfLines={1} style={{ color: isAction ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny, marginTop: 6 }}>
+      <Text numberOfLines={2} style={{ color: isAction ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny, lineHeight: 14, textAlign: "center", marginTop: 6 }}>
         {label}
       </Text>
       {hint ? (
