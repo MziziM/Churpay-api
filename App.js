@@ -7701,11 +7701,36 @@ function GiveScreen({ navigation, route }) {
             style={{ flex: 1, color: memberPalette.text, fontFamily: Brand.fonts.body, fontSize: ui(13), padding: ui(0) }}
           />
         </View>
+        {!query && funds.length > 8 ? (
+          <>
+            <Mon>{t("Featured")}</Mon>
+            <View style={{ gap: ui(6) }}>
+              {funds.slice(0, 4).map((fund) => {
+                const on = selected?.id === fund.id;
+                return (
+                  <SunsetRow
+                    key={`featured-${fund.id}`}
+                    icon={fundIconId(fund)}
+                    title={fund.name || fund.code || "Fund"}
+                    meta={fund.code ? String(fund.code).toUpperCase() : undefined}
+                    selected={on}
+                    trailing={on ? <Ionicons name="checkmark-circle" size={ui(18)} color={memberPalette.primary} /> : <View style={{ width: ui(18) }} />}
+                    onPress={() => {
+                      setSelected(fund);
+                      setError("");
+                      closeFundSheet();
+                    }}
+                  />
+                );
+              })}
+            </View>
+          </>
+        ) : null}
         <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.7, textTransform: "uppercase", marginTop: ui(2) }}>
-          {query ? "Results" : "All funds"}
+          {query ? t("Results") : t("All funds")}
         </Text>
         <View style={{ gap: ui(6) }}>
-          {shownFunds.map((fund) => {
+          {(query || funds.length <= 8 ? shownFunds : shownFunds.filter((fund) => !funds.slice(0, 4).some((f) => f.id === fund.id))).map((fund) => {
             const on = selected?.id === fund.id;
             return (
               <SunsetRow
@@ -13245,7 +13270,8 @@ function RecurringGivingsScreen({ navigation }) {
             const status = String(row?.status || "").toUpperCase();
             const canCancel = status === "ACTIVE" || status === "PENDING_SETUP" || status === "PAUSED";
             const nextChargeDate = row?.nextBillingDate || row?.billingDate;
-            const provider = String(row?.provider || row?.paymentProvider || "Card").trim();
+            const providerRaw = String(row?.provider || row?.paymentProvider || "").trim().toLowerCase();
+            const provider = providerRaw === "cash" ? "Cash" : providerRaw === "eft" ? "EFT" : providerRaw === "payshap" ? "PayShap" : "Card";
             const word = planWord(status);
             const off = status !== "ACTIVE";
             return (
