@@ -1,336 +1,67 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Churpay Kiosk · sunset look</title>
-<link rel="stylesheet" href="../vendor/tabler-icons/tabler-icons.min.css">
-<style>
-                    
-    :root {
-      --bg: #F7F8F8; --paper: #FFFFFF; --ink: #141B22; --muted: #5C6670; --soft: #626B74; --line: #E8EBEE;
-      --action: #1B2430; --teal: #09A895; --teal-deep: #087F73; --teal-soft: rgba(9,168,149,.14); --teal-wash: rgba(9,168,149,.08);
-      --art: #E07A5F; --art-light: #F2CC8F; --art-dark: #A84B34; --art-pale: #F6DCC8; --art-pale2: #FBF0E6; --art-sky: #CFE5F2; --art-ink: #3D405B;
-      --danger: #C2410C; --r-sm: 14px; --r-md: 18px; --r-lg: 24px;
-      --font: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    }
-    @font-face { font-family: "Figtree"; src: url("../../assets/fonts/Figtree-Variable.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); }
-    button, input { font: inherit; color: inherit; }
-
-    /* ---- review chrome (not part of the design) ---- */
-    .review-bar {
-      max-width: 1240px; margin: 26px auto 14px; padding: 0 20px;
-      display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap;
-    }
-    .review-bar h1 { font-size: 17px; font-weight: 600; margin: 0; }
-    .review-bar .hint { font-size: 13px; color: var(--muted); font-weight: 500; }
-    .switcher { max-width: 1240px; margin: 0 auto 18px; padding: 0 20px; display: flex; gap: 8px; flex-wrap: wrap; }
-    .switcher button {
-      border: 1px solid var(--line); background: var(--paper); border-radius: 999px;
-      padding: 8px 16px; font-size: 13.5px; font-weight: 500; cursor: pointer;
-    }
-    .switcher button.on { background: var(--action); color: #fff; border-color: var(--action); }
-    .frame-wrap { max-width: 1240px; margin: 0 auto 60px; padding: 0 20px; }
-    .frame {
-      width: 1200px; height: 834px; background: var(--paper); border-radius: 28px;
-      border: 1px solid var(--line); overflow: hidden; position: relative;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.10);
-      display: none;
-    }
-    .frame.on { display: flex; flex-direction: column; }
-    .caption { font-size: 13px; color: var(--muted); font-weight: 500; margin: 12px 4px 0; max-width: 1200px; }
-
-    /* ---- kiosk top bar ---- */
-    .topbar {
-      display: flex; align-items: center; gap: 16px;
-      padding: 18px 28px; border-bottom: 1px solid var(--line); flex: 0 0 auto;
-    }
-    .brandmark {
-      display: block; width: 112px; height: 34px; flex: 0 0 auto;
-      background: url("../../assets/brand/churpay-wordmark.png") left center / contain no-repeat;
-    }
-    .brandmark i { display: none; }
-    .topbar .church { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
-    .topbar .svc { font-size: 14px; color: var(--muted); font-weight: 500; padding-left: 14px; border-left: 1px solid var(--line); }
-    .topbar .spacer { flex: 1; }
-    .chip {
-      display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px;
-      border-radius: 999px; font-size: 13px; font-weight: 500;
-      background: var(--teal-soft); color: var(--teal-deep);
-    }
-    .chip.neutral { background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); }
-
-    /* ---- generic kiosk pieces ---- */
-    .kicker { font-size: 13px; font-weight: 500;  color: var(--teal-deep); }
-    .display { font-weight: 600; letter-spacing: -0.02em; line-height: 1.04; }
-    .bigbtn {
-      border: 0; border-radius: var(--r-md); background: var(--teal); color: #fff;
-      font-size: 21px; font-weight: 600; padding: 22px; cursor: pointer; width: 100%;
-    }
-    .bigbtn.ghost { background: var(--paper); color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
-    .bigbtn:disabled { background: var(--line); color: var(--soft); }
-
-    /* =========== 1. IDLE =========== */
-    #idle .body { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; }
-    #idle .left { padding: 84px 72px; display: flex; flex-direction: column; }
-    #idle .left .display { font-size: 76px; margin: 26px 0 18px; }
-    #idle .left p { font-size: 21px; color: var(--muted); font-weight: 500; margin: 0 0 auto; max-width: 420px; line-height: 1.45; }
-    #idle .tap {
-      display: flex; align-items: center; gap: 18px; margin-top: 40px;
-      background: var(--action); color: #fff; border-radius: var(--r-lg);
-      padding: 30px 34px; font-size: 25px; font-weight: 600; width: fit-content; cursor: pointer;
-    }
-    .tap-pulse { width: 16px; height: 16px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 8px rgba(9,168,149,0.22); }
-    #idle .right { background: var(--art-sky); color: var(--ink); padding: 0; display: flex; flex-direction: column; justify-content: flex-end; position: relative; overflow: hidden; }
-    #idle .right .k { font-size: 14px; color: var(--muted); }
-    #idle .right .v { font-size: 40px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 26px; line-height: 1.05; }
-
-    /* =========== 2. DOOR CHECK-IN =========== */
-    .split { flex: 1; display: grid; grid-template-columns: 1.5fr 1fr; min-height: 0; }
-    .split .main { padding: 44px 52px; display: flex; flex-direction: column; min-height: 0; }
-    .split .side { border-left: 1px solid var(--line); background: var(--bg); padding: 44px 40px; display: flex; flex-direction: column; }
-
-    .search {
-      display: flex; align-items: center; gap: 16px; margin-top: 22px;
-      border: 2px solid var(--ink); border-radius: var(--r-md); padding: 22px 24px;
-    }
-    .search svg { flex: 0 0 auto; }
-    .search input { border: 0; outline: 0; width: 100%; font-size: 27px; font-weight: 500; background: transparent; }
-    .search input::placeholder { color: var(--soft); }
-
-    .results { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
-    .person {
-      display: flex; align-items: center; gap: 18px; text-align: left;
-      border: 1.5px solid var(--line); background: var(--paper); border-radius: var(--r-md);
-      padding: 16px 20px; cursor: pointer;
-    }
-    .person.sel { border-color: var(--teal); background: var(--teal-wash); }
-    .avatar {
-      width: 56px; height: 56px; border-radius: 50%; flex: 0 0 auto;
-      background: var(--teal-soft); color: var(--teal-deep);
-      display: grid; place-items: center; font-size: 19px; font-weight: 600;
-    }
-    .person .nm { font-size: 21px; font-weight: 500; }
-    .person .mt { font-size: 14.5px; color: var(--muted); font-weight: 500; margin-top: 2px; }
-    .person .go { margin-left: auto; font-size: 14px; font-weight: 500; color: var(--teal-deep); }
-
-    .side .who { margin: 18px 0 6px; font-size: 33px; font-weight: 600; letter-spacing: -0.02em; }
-    .side .meta { font-size: 15.5px; color: var(--muted); font-weight: 500; margin-bottom: 26px; }
-    .fieldlabel { font-size: 13px; font-weight: 500;  color: var(--soft); margin: 18px 0 10px; }
-    .segs { display: flex; gap: 8px; }
-    .seg {
-      flex: 1; border: 1.5px solid var(--line); background: var(--paper); border-radius: var(--r-sm);
-      padding: 14px 10px; font-size: 16px; font-weight: 500; cursor: pointer; text-align: center;
-    }
-    .seg.on { border-color: var(--teal); background: var(--teal-soft); color: var(--teal-deep); }
-    .linkrow { margin-top: 16px; font-size: 15.5px; font-weight: 500; color: var(--muted); background: none; border: 0; text-align: left; padding: 6px 0; cursor: pointer; }
-    .linkrow b { color: var(--teal-deep); }
-    .side .cta { margin-top: auto; }
-
-    /* confirmation overlay */
-    .confirm {
-      position: absolute; inset: 0; background: var(--action); color: #fff;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-    }
-    .confirm .ring {
-      width: 128px; height: 128px; border-radius: 50%; background: rgba(255,255,255,0.16);
-      display: grid; place-items: center; margin-bottom: 22px;
-    }
-    .confirm .display { font-size: 58px; }
-    .confirm p { font-size: 21px; font-weight: 500; opacity: 0.85; margin: 6px 0 0; }
-    .confirm .auto { position: absolute; bottom: 34px; font-size: 14px; font-weight: 500;  opacity: 0.65; }
-
-    /* =========== 3. KIDS CHECK-IN =========== */
-    .steps { display: flex; gap: 26px; align-items: center; margin-top: 6px; }
-    .step { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--soft); }
-    .step .n {
-      width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-      border: 1.5px solid var(--line); font-size: 14px; font-weight: 600;
-    }
-    .step.on { color: var(--ink); }
-    .step.on .n { background: var(--action); border-color: var(--action); color: #fff; }
-    .step.done { color: var(--teal-deep); }
-    .step.done .n { background: var(--teal); border-color: var(--teal); color: #fff; }
-    .steps .sep { width: 34px; height: 1.5px; background: var(--line); }
-
-    .kidgrid { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; overflow: hidden; }
-    .kid {
-      display: flex; align-items: center; gap: 16px; text-align: left;
-      border: 1.5px solid var(--line); background: var(--paper); border-radius: var(--r-md);
-      padding: 18px 20px; cursor: pointer; position: relative;
-    }
-    .kid.sel { border-color: var(--teal); background: var(--teal-wash); }
-    .kid .nm { font-size: 20px; font-weight: 500; }
-    .kid .mt { font-size: 14px; color: var(--muted); font-weight: 500; margin-top: 2px; }
-    .kid .tick {
-      margin-left: auto; width: 30px; height: 30px; border-radius: 50%;
-      border: 1.5px solid var(--line); display: grid; place-items: center; color: transparent;
-    }
-    .kid.sel .tick { background: var(--teal); border-color: var(--teal); color: #fff; }
-    .allergy {
-      display: inline-block; margin-top: 6px; font-size: 12.5px; font-weight: 500;
-      color: #a4450f; background: #f9e9de; border-radius: 999px; padding: 3px 10px;
-    }
-    .parentcard {
-      display: flex; align-items: center; gap: 16px; background: var(--paper);
-      border: 1.5px solid var(--teal); border-radius: var(--r-md); padding: 14px 18px; margin-top: 22px;
-    }
-    .parentcard .swap { margin-left: auto; background: none; border: 0; font-size: 14.5px; font-weight: 500; color: var(--teal-deep); cursor: pointer; }
-
-    .side .roomrow { display: flex; align-items: center; justify-content: space-between; padding: 15px 0; border-bottom: 1px solid var(--line); }
-    .side .roomrow .rk { font-size: 16.5px; font-weight: 500; }
-    .side .roomrow .rv { font-size: 16.5px; font-weight: 500; color: var(--muted); }
-
-    /* =========== 4. KIDS DONE / PICKUP CODE =========== */
-    .done-body { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
-    .done-left { padding: 60px 64px; display: flex; flex-direction: column; }
-    .codecard {
-      margin-top: 30px; background: var(--action); color: #fff; border-radius: var(--r-lg);
-      padding: 44px 48px 40px;
-    }
-    .codecard .k { font-size: 13px; font-weight: 500;  opacity: 0.6; }
-    .codecard .code { font-size: 82px; font-weight: 600; letter-spacing: 0.10em; line-height: 1; margin: 18px 0 10px; white-space: nowrap; }
-    .codecard .sub { font-size: 16.5px; font-weight: 500; opacity: 0.72; line-height: 1.5; }
-    .printrow { display: flex; align-items: center; gap: 12px; margin-top: 28px; font-size: 16.5px; font-weight: 500; color: var(--teal-deep); }
-    .done-right { border-left: 1px solid var(--line); background: var(--bg); padding: 60px 52px; display: flex; flex-direction: column; }
-    .labelmock {
-      background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-sm);
-      padding: 26px 28px; box-shadow: 0 10px 26px rgba(0,0,0,0.07); transform: rotate(-1.2deg);
-      margin-top: 24px;
-    }
-    .labelmock .lnm { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
-    .labelmock .lmt { font-size: 14.5px; color: var(--muted); font-weight: 500; margin-top: 5px; }
-    .labelmock .lcode { font-size: 42px; font-weight: 600; margin-top: 16px; letter-spacing: 0.08em; }
-    .labelmock .lroom { display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 500; background: var(--teal-soft); color: var(--teal-deep); border-radius: 999px; padding: 5px 12px; }
-
-    /* =========== 5. PICKUP =========== */
-    .pick-body { flex: 1; display: grid; grid-template-columns: 1fr 1.25fr; min-height: 0; }
-    .pick-left { padding: 48px 52px; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
-    .codeboxes { display: flex; gap: 12px; margin-top: 20px; }
-    .codebox {
-      width: 74px; height: 92px; border: 2px solid var(--ink); border-radius: var(--r-sm);
-      display: grid; place-items: center; font-size: 44px; font-weight: 600;
-    }
-    .codebox.empty { border-color: var(--line); color: var(--soft); }
-    .scanbtn {
-      margin-top: 26px; display: flex; align-items: center; gap: 14px; justify-content: center;
-      border: 1.5px solid var(--line); border-radius: var(--r-md); background: var(--paper);
-      padding: 20px; font-size: 18px; font-weight: 500; cursor: pointer;
-    }
-    .pick-right { padding: 48px 52px; background: var(--bg); display: flex; flex-direction: column; }
-    .matchcard { background: var(--paper); border: 1.5px solid var(--teal); border-radius: var(--r-lg); padding: 28px 30px; margin-top: 20px; }
-    .matchcard .mnm { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
-    .matchcard .mmt { font-size: 15.5px; color: var(--muted); font-weight: 500; margin-top: 4px; }
-    .matchcard .grow { display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
-    .matchcard .grow .gk { font-size: 12.5px; font-weight: 500;  color: var(--soft); }
-    .matchcard .grow .gv { font-size: 18px; font-weight: 500; margin-top: 3px; }
-    .warnnote { margin-top: 14px; font-size: 14.5px; font-weight: 500; color: var(--muted); line-height: 1.5; }
-    .warnnote b { color: var(--danger); font-weight: 500; }
-
-    /* =========== 7. VISITOR / NEW CONVERT =========== */
-    .field { margin-top: 16px; }
-    .field .fl { font-size: 13px; font-weight: 500;  color: var(--soft); margin-bottom: 8px; }
-    .field .fl b { color: var(--danger); font-weight: 500; letter-spacing: 0; }
-    .textbox {
-      border: 1.5px solid var(--line); border-radius: var(--r-sm); background: var(--paper);
-      padding: 16px 18px; font-size: 19px; font-weight: 500; width: 100%;
-    }
-    .textbox.filled { border-color: var(--ink); }
-    .fieldrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .decision {
-      margin-top: 22px; display: flex; align-items: center; gap: 16px; text-align: left; width: 100%;
-      border: 1.5px solid var(--line); background: var(--paper); border-radius: var(--r-md);
-      padding: 18px 20px; cursor: pointer;
-    }
-    .decision.on { border-color: var(--teal); background: var(--teal-wash); }
-    .decision .dn { font-size: 18px; font-weight: 500; }
-    .decision .dm { font-size: 14px; color: var(--muted); font-weight: 500; margin-top: 3px; }
-    .decision .tick {
-      margin-left: auto; width: 30px; height: 30px; border-radius: 50%; flex: 0 0 auto;
-      border: 1.5px solid var(--line); display: grid; place-items: center; color: transparent;
-    }
-    .decision.on .tick { background: var(--teal); border-color: var(--teal); color: #fff; }
-
-    /* =========== 8. CASH COUNT =========== */
-    .counterrow { display: flex; gap: 12px; margin-top: 8px; }
-    .counter {
-      flex: 1; display: flex; align-items: center; gap: 14px;
-      border: 1.5px solid var(--line); background: var(--paper); border-radius: var(--r-md); padding: 14px 16px;
-    }
-    .counter.set { border-color: var(--teal); background: var(--teal-wash); }
-    .counter .ck { font-size: 12px; font-weight: 500;  color: var(--soft); }
-    .counter .cv { font-size: 17px; font-weight: 500; margin-top: 2px; }
-    .fundrow { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-    .fundrow .fn { font-size: 18px; font-weight: 500; flex: 1; }
-    .amountbox {
-      width: 190px; border: 1.5px solid var(--line); border-radius: var(--r-sm); background: var(--paper);
-      padding: 13px 16px; font-size: 21px; font-weight: 500; text-align: right;
-    }
-    .amountbox.filled { border-color: var(--ink); }
-    .totalrow { display: flex; align-items: baseline; justify-content: space-between; margin-top: 26px; }
-    .totalrow .tk { font-size: 13px; font-weight: 500;  color: var(--soft); }
-    .totalrow .tv { font-size: 52px; font-weight: 600; letter-spacing: -0.02em; }
-    .trail { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 18px 20px; margin-top: 18px; }
-    .trail .ti { display: flex; gap: 12px; align-items: baseline; padding: 9px 0; font-size: 14.5px; font-weight: 500; color: var(--muted); }
-    .trail .ti b { color: var(--ink); font-weight: 500; }
-    .trail .ti .tt { margin-left: auto; font-size: 13px; color: var(--soft); }
-
-    /* =========== COMPLETED STATES + DEMO PIN =========== */
-    .receipt-screen {
-      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 52px; text-align: center; background: var(--action); color: #fff;
-    }
-    .receipt-screen .ring {
-      width: 116px; height: 116px; border-radius: 58px; display: grid; place-items: center;
-      background: rgba(255,255,255,0.16); margin-bottom: 22px;
-    }
-    .receipt-screen .display { font-size: 54px; }
-    .receipt-screen .amount { margin: 12px 0 2px; font-size: 72px; font-weight: 600; letter-spacing: -0.035em; }
-    .receipt-screen .sub { font-size: 20px; font-weight: 500; opacity: 0.84; }
-    .receipt-details {
-      width: min(560px, 100%); margin: 28px 0 24px; padding: 18px 22px;
-      border-radius: var(--r-md); background: rgba(255,255,255,0.14);
-      display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; text-align: left;
-      font-size: 15px; font-weight: 500;
-    }
-    .receipt-details b { display: block; margin-bottom: 2px; font-size: 12px;  opacity: 0.68; }
-    .receipt-actions { display: flex; gap: 10px; width: min(560px, 100%); }
-    .receipt-actions .bigbtn { background: var(--action); }
-    .receipt-actions .bigbtn.ghost { color: #fff; border-color: rgba(255,255,255,0.38); }
-    .demo-modal {
-      position: fixed; inset: 0; z-index: 20; display: none; place-items: center; padding: 24px;
-      background: rgba(0,0,0,0.58); backdrop-filter: blur(5px);
-    }
-    .demo-modal.on { display: grid; animation: modalIn 180ms ease-out; }
-    .pin-panel { width: min(500px, 100%); padding: 30px; border-radius: var(--r-lg); background: var(--paper); box-shadow: 0 30px 80px rgba(0,0,0,0.24); }
-    .pin-panel .display { margin: 8px 0 6px; font-size: 34px; }
-    .pin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 24px 0; }
-    .pin-grid .textbox { text-align: center; letter-spacing: 0.35em; font-size: 25px; font-weight: 600; }
-    @keyframes modalIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-  
-    /* ---- sunset layer ---- */
-    .il { display: block; }
-    #idle .right .art { position: absolute; left: 0; right: 0; top: 0; height: 62%; display: flex; align-items: flex-end; }
-    #idle .right .art svg { width: 100%; height: 100%; }
-    #idle .right .stats { position: relative; background: var(--paper); margin: 0 40px 40px; border-radius: var(--r-lg); padding: 26px 28px; display: grid; gap: 4px; box-shadow: 0 10px 30px rgba(20,27,34,.08); }
-    #idle .right .stats .v { margin-bottom: 14px; }
-    #idle .right .stats .v:last-child { margin-bottom: 0; }
-    .confirm .ring, .receipt-screen .ring { background: var(--teal); }
-    .confirm .figure { width: 260px; height: 180px; margin-bottom: 8px; }
-    .kicker { color: var(--muted); font-size: 14px; font-weight: 500; }
-    .chip { background: var(--teal-soft); color: var(--teal-deep); font-weight: 500; }
-    .chip.neutral { color: var(--muted); }
-    .avatar { background: var(--art-pale2); color: var(--art-dark); }
-    .search { border: 1.5px solid var(--line); background: var(--paper); box-shadow: 0 3px 12px rgba(16,24,40,.05); }
-    .topbar .church { font-weight: 500; }
-    .display { font-weight: 600; }
-    .bigbtn { background: var(--teal-deep); }
-    .bigbtn:disabled { background: var(--line); color: var(--soft); }
-    .kid .allergy, .allergy { background: var(--art-pale2); color: var(--art-dark); }
-    .status { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--teal-deep); }
-    .status.wait { color: var(--art-dark); }
-    .labelmock .lroom { background: var(--art-pale2); color: var(--art-dark); }
-    .codebox { border-color: var(--action); }
-    .codecard .k { opacity: .75; }
-    .kid .illo, .person .illo { width: 56px; height: 52px; flex: 0 0 auto; }
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Churpay Kiosk · sunset</title>
+<link rel="stylesheet" href="../vendor/tabler-icons/tabler-icons.min.css"><style>
+@font-face{font-family:"Figtree";src:url("../../assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+:root{--ink:#141B22;--muted:#5C6670;--faint:#626B74;--line:#E8EBEE;--page:#F7F8F8;--card:#fff;--action:#1B2430;--teal:#09A895;--teal-deep:#087F73;--teal-soft:rgba(9,168,149,.14);--art:#E07A5F;--art-light:#F2CC8F;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--art-sky:#CFE5F2;--art-ink:#3D405B;--font:"Figtree",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#E9EBEC;font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}.grow{flex:1}.il{display:block}
+.bar{max-width:1240px;margin:22px auto 10px;padding:0 20px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}.bar h1{font-size:16px;font-weight:600}.bar span{font-size:13px;color:var(--muted)}
+.sw{max-width:1240px;margin:0 auto 16px;padding:0 20px;display:flex;gap:6px;flex-wrap:wrap}.sw button{font:inherit;font-size:13px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer}.sw button.on{background:var(--action);color:#fff;border-color:var(--action)}
+.wrap{max-width:1240px;margin:0 auto 50px;padding:0 20px}
+.frame{width:1200px;height:834px;background:var(--page);border-radius:30px;overflow:hidden;display:none;flex-direction:column;box-shadow:0 30px 70px rgba(20,27,34,.14);position:relative}.frame.on{display:flex}
+.top{display:flex;align-items:center;gap:14px;padding:18px 30px;background:#fff;border-bottom:1px solid var(--line)}.top .wordmark{height:30px;width:auto}.top .chlogo{width:34px;height:32px}.top .chlogo .il{width:34px;height:32px}.top b{font-weight:500;font-size:16px}.top .svc{font-size:14px;color:var(--muted);padding-left:14px;border-left:1px solid var(--line)}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:500;background:var(--teal-soft);color:var(--teal-deep)}.chip i{width:7px;height:7px;border-radius:50%;background:var(--teal)}.chip.neutral{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:400}
+/* idle */
+.stage{flex:1;position:relative;background:linear-gradient(180deg,#fff 0%,var(--art-pale2) 55%,var(--art-pale) 100%);overflow:hidden}
+.scene{position:absolute;left:0;right:0;bottom:0;height:52%}.scene .il{width:100%;height:100%}
+.idle-copy{position:absolute;left:64px;top:56px;max-width:520px}.idle-copy h1{font-size:72px;font-weight:600;letter-spacing:-.03em;line-height:1}.idle-copy p{font-size:22px;color:var(--muted);margin-top:14px}
+.svcs{display:flex;gap:8px;margin-top:22px}.svcs b{padding:12px 18px;border-radius:999px;background:#fff;font-weight:500;font-size:16px;box-shadow:0 3px 12px rgba(16,24,40,.06)}.svcs b.on{background:var(--action);color:#fff}
+.tiles{display:grid;gap:12px}.idle-tiles{position:absolute;right:56px;top:56px;width:440px;grid-template-columns:1fr 1fr}
+.tile{background:#fff;border-radius:22px;padding:18px 16px 16px;box-shadow:0 6px 20px rgba(16,24,40,.06);display:flex;flex-direction:column;gap:2px;position:relative;font-size:14px}.tile .il{width:72px;height:68px;margin-bottom:6px}.tile b{font-weight:500;font-size:19px}.tile span{color:var(--muted);font-size:14px}
+.tile.lg{min-height:196px}.tile.first{box-shadow:0 0 0 2px var(--teal),0 6px 20px rgba(16,24,40,.06)}.tile.soft{background:var(--art-pale2)}
+.tile.sel{box-shadow:0 0 0 2px var(--teal),0 6px 20px rgba(16,24,40,.06);background:rgba(9,168,149,.06)}.tile.off{opacity:.55}.tile.add{border:1.5px dashed var(--faint);background:transparent;box-shadow:none;justify-content:center;align-items:center;text-align:center}.tile.add>i{font-size:30px;color:var(--teal-deep);margin-bottom:6px}
+.tile>i.ti{position:absolute;right:14px;top:14px;font-size:24px;color:var(--teal-deep)}.tile em.al{font-style:normal;font-size:12px;padding:4px 9px;border-radius:999px;background:var(--art-pale2);color:var(--art-dark);align-self:flex-start;margin-top:8px}
+/* split */
+.split{flex:1;display:grid;grid-template-columns:1.45fr 1fr;min-height:0}.main{padding:34px 40px;display:flex;flex-direction:column;min-height:0;gap:14px}.side{background:#fff;border-left:1px solid var(--line);padding:30px 32px;display:flex;flex-direction:column;gap:12px}
+h2{font-size:34px;font-weight:600;letter-spacing:-.02em;line-height:1.05}
+.search{display:flex;align-items:center;gap:14px;background:#fff;border-radius:20px;padding:20px 22px;font-size:24px;font-weight:500;box-shadow:0 3px 14px rgba(16,24,40,.06)}.search .ti{font-size:24px;color:var(--muted)}.cur{width:2px;height:28px;background:var(--teal)}.kbd{font-size:13px;color:var(--faint);font-weight:400}
+.list{display:grid;gap:10px}.row{display:grid;grid-template-columns:56px 1fr auto 24px;gap:14px;align-items:center;background:#fff;border-radius:18px;padding:12px 16px;box-shadow:0 2px 10px rgba(16,24,40,.04)}.row .il{width:56px;height:52px}.row b{display:block;font-weight:500;font-size:19px}.row span{font-size:14px;color:var(--muted)}.row em{font-style:normal;font-size:12px;padding:5px 10px;border-radius:999px;background:var(--art-pale2);color:var(--art-dark)}.row>i{color:var(--faint);font-size:20px}.row.sel{box-shadow:0 0 0 2px var(--teal)}.row.sel>i{color:var(--teal-deep)}
+.link{font-size:16px;color:var(--muted);margin-top:auto}.link b{color:var(--teal-deep);font-weight:500}
+.hero-card{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center;background:var(--art-pale2);border-radius:22px;padding:14px 16px}.hero-card .il{width:120px;height:84px}.hero-card span{font-size:13px;color:var(--muted);display:block}.hero-card b{font-size:24px;font-weight:600;display:block;letter-spacing:-.01em}.hero-card small{font-size:13px;color:var(--muted)}
+.lab{font-size:13px;color:var(--muted);margin-top:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips b{padding:10px 14px;border-radius:999px;background:var(--page);font-weight:500;font-size:15px;box-shadow:inset 0 0 0 1px var(--line)}.chips b.on{background:var(--action);color:#fff;box-shadow:none}.chips.seg b{flex:1;text-align:center}
+.note{display:flex;align-items:center;gap:12px;background:var(--page);border-radius:18px;padding:12px 14px}.note>div{display:flex;gap:12px;align-items:center;flex:1}.note .il{width:44px;height:41px}.note b{display:block;font-weight:500;font-size:15px}.note span{font-size:13px;color:var(--muted)}
+.sw{}.note .sw,.sw.on{display:block;width:44px;height:26px;border-radius:999px;background:var(--line);position:relative;flex:none}.note .sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff}.note .sw.on{background:var(--teal-deep)}.note .sw.on::after{left:21px}
+.note.sub{justify-content:flex-start;gap:6px;font-size:26px;font-weight:600}.note.sub span{font-size:16px;color:var(--muted);font-weight:400}.note.sub em{font-style:normal;margin-left:auto;font-size:14px;font-weight:500;padding:8px 12px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.big{height:66px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:20px;font-weight:500;background:var(--action);color:#fff;margin-top:auto;padding:0 24px}.big.teal{background:var(--teal-deep)}.big.ghost{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);margin-top:0}.acts{display:flex;gap:10px;margin-top:auto}.acts .big{flex:1;margin-top:0}.acts.center{justify-content:center;margin-top:26px}.acts.center .big{flex:0 0 300px}
+/* ok */
+.ok{flex:1;background:var(--action);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px;position:relative;gap:10px}.ok-art{width:220px;height:200px;background:var(--art-pale2);border-radius:40px;display:grid;place-items:center;margin-bottom:6px}.ok-art .il{width:180px;height:170px}
+.ring{width:64px;height:64px;border-radius:50%;background:var(--teal);display:grid;place-items:center;font-size:32px;margin:-38px 0 8px;box-shadow:0 0 0 6px var(--action)}
+.ok h1{font-size:52px;font-weight:600;letter-spacing:-.02em}.ok p{font-size:18px;opacity:.8}.ok-cards{display:flex;gap:12px;margin-top:22px}.mini{display:flex;gap:12px;align-items:center;background:rgba(255,255,255,.08);border-radius:18px;padding:14px 18px;text-align:left;min-width:280px}.mini .il{width:48px;height:45px}.mini b{display:block;font-weight:500;font-size:16px}.mini span{font-size:13px;opacity:.75}
+.auto{position:absolute;bottom:26px;font-size:14px;opacity:.6}
+.ok.light{background:var(--page);color:var(--ink)}.ok.light .mini{background:#fff;box-shadow:0 2px 10px rgba(16,24,40,.05);min-width:0}.ok.light .mini span{color:var(--muted);opacity:1;display:block;font-size:13px}.ok.light .amount{font-size:64px;font-weight:600;letter-spacing:-.03em}.ok .st{color:var(--art-dark);font-weight:500;opacity:1;display:flex;gap:8px;align-items:center}
+/* kids */
+.steps{display:flex;gap:10px;align-items:center}.step{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--faint);font-weight:500}.step i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;background:#fff;box-shadow:inset 0 0 0 1px var(--line)}.step.on{color:var(--ink)}.step.on i{background:var(--action);color:#fff;box-shadow:none}.step.done{color:var(--teal-deep)}.step.done i{background:var(--teal-deep);color:#fff;box-shadow:none}
+.parent{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;background:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 0 0 2px var(--teal)}.parent .il{width:52px;height:48px}.parent b{display:block;font-weight:500;font-size:17px}.parent span{font-size:13px;color:var(--muted)}.parent em{font-style:normal;color:var(--teal-deep);font-weight:500;font-size:15px}
+.tiles.kids{grid-template-columns:1fr 1fr}.tiles.kids .tile{min-height:150px}
+.rooms{display:grid;gap:8px}.rooms>div{display:flex;justify-content:space-between;align-items:center;background:var(--page);border-radius:14px;padding:12px 14px}.rooms b{font-weight:500;font-size:16px}.rooms span{font-size:14px;color:var(--muted)}
+.pickup{background:var(--action);color:#fff;border-radius:26px;padding:26px 30px;display:grid;grid-template-columns:1fr auto;gap:4px 20px;align-items:center}.pickup span{font-size:15px;opacity:.75}.pickup b{font-size:96px;font-weight:600;letter-spacing:.12em;line-height:1}.pickup small{font-size:15px;opacity:.75;grid-column:1;max-width:420px}.pickup .qr{grid-column:2;grid-row:1/4;width:120px;height:120px;border-radius:14px;background:repeating-linear-gradient(90deg,#fff 0 9px,transparent 9px 15px),repeating-linear-gradient(0deg,#fff 0 9px,transparent 9px 15px);background-blend-mode:multiply;opacity:.9}
+.print{display:flex;align-items:center;gap:10px;font-size:16px;color:var(--teal-deep);font-weight:500}.print .ti{font-size:22px}
+.label{background:#fff;border-radius:16px;padding:18px 20px;box-shadow:0 8px 24px rgba(16,24,40,.08);transform:rotate(-1deg)}.label+.label{transform:rotate(1deg)}.label b{display:block;font-size:24px;font-weight:600}.label span{font-size:13px;color:var(--muted)}.label strong{display:block;font-size:40px;font-weight:600;letter-spacing:.1em;margin-top:8px}.label em{font-style:normal;font-size:12px;padding:4px 9px;border-radius:999px;background:var(--art-pale2);color:var(--art-dark)}
+.boxes{display:flex;gap:12px}.boxes b{width:92px;height:112px;border-radius:20px;background:#fff;display:grid;place-items:center;font-size:52px;font-weight:600;box-shadow:0 0 0 2px var(--action)}.boxes b.e{box-shadow:inset 0 0 0 1.5px var(--line)}
+.big.scan{margin-top:6px;font-size:18px}.warn{display:flex;gap:14px;align-items:center;background:var(--art-pale2);border-radius:18px;padding:14px 16px;margin-top:auto}.warn .il{width:48px;height:45px}.warn b{display:block;font-weight:500}.warn span{font-size:14px;color:var(--muted)}
+.match{background:var(--page);border-radius:22px;padding:14px;display:grid;gap:8px;box-shadow:0 0 0 2px var(--teal)}.kid-row{display:grid;grid-template-columns:52px 1fr 24px;gap:12px;align-items:center;background:#fff;border-radius:14px;padding:10px 12px}.kid-row .il{width:52px;height:48px}.kid-row b{display:block;font-weight:500;font-size:17px}.kid-row span{font-size:13px;color:var(--muted)}.kid-row>i{color:var(--teal-deep);font-size:22px}
+.guard{display:flex;gap:12px;align-items:center;padding:8px 6px 2px}.guard .av{width:44px;height:44px;border-radius:50%;background:#8A5A3B}.guard span{font-size:12px;color:var(--muted);display:block}.guard b{font-weight:500;font-size:17px;display:block}.guard small{font-size:13px;color:var(--muted)}
+/* visitor */
+.fields{display:grid;gap:10px}.fields label{display:grid;gap:3px;background:#fff;border-radius:18px;padding:12px 16px;box-shadow:0 2px 10px rgba(16,24,40,.04)}.fields span{font-size:13px;color:var(--muted)}.fields b{font-weight:500;font-size:22px}.fields b.ph{color:var(--faint);font-weight:400}
+.decide{display:grid;grid-template-columns:96px 1fr 28px;gap:14px;align-items:center;background:#fff;border-radius:22px;padding:12px 16px;box-shadow:0 2px 10px rgba(16,24,40,.04)}.decide .il{width:96px;height:90px}.decide b{display:block;font-weight:500;font-size:19px}.decide span{font-size:14px;color:var(--muted)}.decide>i{font-size:26px;color:var(--faint)}.decide.on{box-shadow:0 0 0 2px var(--teal)}.decide.on>i{color:var(--teal-deep)}
+.next{display:grid;gap:10px}.next>div{display:flex;gap:12px;align-items:center;background:var(--page);border-radius:16px;padding:12px 14px}.next .il{width:48px;height:45px}.next b{display:block;font-weight:500;font-size:16px}.next span{font-size:13px;color:var(--muted)}
+/* cash */
+.counters{display:flex;gap:10px}.counter{flex:1;display:grid;grid-template-columns:48px 1fr 24px;gap:10px;align-items:center;background:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 2px 10px rgba(16,24,40,.04)}.counter .il{width:48px;height:45px}.counter span{font-size:12px;color:var(--muted);display:block}.counter b{font-weight:500;font-size:18px}.counter>i{color:var(--teal-deep);font-size:22px}.counter.on{box-shadow:0 0 0 2px var(--teal)}
+.fund{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;background:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 2px 10px rgba(16,24,40,.04)}.fund .il{width:48px;height:45px}.fund b{font-weight:500;font-size:18px}.amt{min-width:190px;text-align:right;font-size:24px;font-weight:600;padding:10px 16px;border-radius:14px;background:var(--page);box-shadow:inset 0 0 0 1.5px var(--action)}.amt.e{box-shadow:inset 0 0 0 1px var(--line);color:var(--faint);font-weight:400}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin-top:auto;padding:0 6px}.total span{font-size:15px;color:var(--muted)}.total b{font-size:56px;font-weight:600;letter-spacing:-.03em}
+.env{display:flex;gap:12px;align-items:center;background:var(--art-pale2);border-radius:18px;padding:12px 14px}.env .il{width:48px;height:45px}.env b{display:block;font-weight:500;font-size:16px}.env span{font-size:13px;color:var(--muted)}
+.trail{background:var(--page);border-radius:18px;padding:6px 14px}.trail>div{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}.trail>div:last-child{border:0}.trail span{color:var(--muted)}.trail b{font-weight:500}
+.fine{font-size:13px;color:var(--muted);line-height:1.45}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <!-- palette: teal #F2CC8F #E07A5F #C25E45 #9E4634 · pale #F6DCC8 #FBF0E6 · charcoal #3D405B #5B5F7A · grey #EAE4D9 #F4F1DE · skin #6B4630 #8A5A3B #A9754F -->
 
@@ -1628,503 +1359,147 @@
       <g transform="translate(300 106)"><circle cx="5" cy="5" r="4" fill="#7C838B"/><path d="M1 4c0-5 8-5 8 0z" fill="#E6E9EB"/><path d="M2 9h6v10H2z" fill="#8A939C"/><rect x="2" y="19" width="2.5" height="6" fill="#E6E9EB"/><rect x="5.5" y="19" width="2.5" height="6" fill="#E6E9EB"/></g>
     </symbol>
 </defs></svg>
-  <div class="review-bar">
-    <h1>Kiosk + Children · Soweto sunset look (1200×834)</h1>
-    <span class="hint">Same eight flows as the approved kiosk. New skin only: Figtree, charcoal + teal, church illustration palette.</span>
+<div class="bar"><h1>Kiosk + Children · redesigned in the app language (1200×834)</h1><span>Same eight flows and the same money rule. Door and Kids tablets share one shell.</span></div>
+<div class="sw" id="sw"><button data-f="idle" class="on">1 · Idle</button><button data-f="door">2 · Door check-in</button><button data-f="doorok">3 · Door confirmed</button><button data-f="kids">4 · Kids check-in</button><button data-f="kidsdone">5 · Pickup code + label</button><button data-f="pickup">6 · Pickup / release</button><button data-f="visitor">7 · Visitor / new convert</button><button data-f="visitorok">7A · New person saved</button><button data-f="cashcount">8 · After-service count</button><button data-f="cashok">8A · Count saved</button></div><div class="wrap" data-w="idle"><div class="frame on" id="idle"><div class="top"><img class="wordmark" src="../../assets/brand/churpay-wordmark.png" alt="Churpay"><span class="chlogo"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg></span><b>Grace Family Church</b><span class="svc">Sunday 14 Sep</span><span class="grow"></span><span class="chip"><i></i>184 checked in</span><span class="chip neutral">Door tablet</span></div>
+<div class="stage">
+  <div class="scene"><svg class="il " viewBox="0 0 392 190"><use href="#il-hero"/></svg></div>
+  <div class="idle-copy"><h1>Welcome home.</h1><p>Tap what you're here for.</p>
+    <div class="svcs"><b class="on">09:00 Celebration</b><b>11:00 Family</b></div></div>
+  <div class="tiles idle-tiles">
+    <div class="tile lg first"><svg class="il " viewBox="0 0 64 60"><use href="#ob-people"/></svg><b>Check in</b><span>Members and families</span></div>
+    <div class="tile lg"><svg class="il " viewBox="0 0 80 76"><use href="#ob-tent"/></svg><b>Kids church</b><span>Drop off and pick up</span></div>
+    <div class="tile lg"><svg class="il " viewBox="0 0 64 60"><use href="#ob-cert"/></svg><b>I'm new here</b><span>Visitor or first-time decision</span></div>
+    <div class="tile lg soft"><svg class="il " viewBox="0 0 64 60"><use href="#ob-coins"/></svg><b>Count offering</b><span>Staff, after the service</span></div>
   </div>
-  <div class="switcher" id="sw">
-    <button data-f="idle" class="on">1 · Idle / attract</button>
-    <button data-f="door">2 · Door check-in</button>
-    <button data-f="doorok">3 · Door confirmed</button>
-    <button data-f="kids">4 · Kids check-in</button>
-    <button data-f="kidsdone">5 · Kids code + label</button>
-    <button data-f="pickup">6 · Pickup / release</button>
-    <button data-f="visitor">7 · Visitor / new convert</button>
-    <button data-f="visitorok">7A · New person saved</button>
-    <button data-f="cashcount">8 · After-service cash count</button>
-    <button data-f="cashok">8A · Count saved</button>
-  </div>
-
-  <!-- ================= 1. IDLE ================= -->
-  <div class="frame-wrap">
-    <div class="frame on" id="idle">
-      <div class="topbar">
-        <span class="brandmark"><i></i><i></i><i></i></span>
-        <span class="church">Grace Family Church</span>
-        <span class="spacer"></span>
-        <span class="chip neutral">Door Tablet · Locked after 15 min idle</span>
-      </div>
-      <div class="body">
-        <div class="left">
-          <span class="kicker">Sunday · 09:00 Celebration Service</span>
-          <div class="display">Welcome<br />home.</div>
-          <p>Check in for today’s service, register a visitor, or scan your event ticket.</p>
-          <button class="tap" data-go="door"><span class="tap-pulse"></span> Tap anywhere to begin</button>
-        </div>
-        <div class="right"><div class="art"><svg class="il " viewBox="0 0 392 150"><use href="#il-sunday"/></svg></div><div class="stats">
-          <span class="k">Checked in so far</span>
-          <span class="v">184</span>
-          <span class="k">Now serving</span>
-          <span class="v">09:00 Celebration<br />Main Auditorium</span>
-        </div></div>
-      </div>
+</div></div></div><div class="wrap" data-w="door" style="display:none"><div class="frame" id="door"><div class="top"><img class="wordmark" src="../../assets/brand/churpay-wordmark.png" alt="Churpay"><span class="chlogo"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg></span><b>Grace Family Church</b><span class="svc">09:00 Celebration</span><span class="grow"></span><span class="chip"><i></i>184 checked in</span><span class="chip neutral">Door tablet</span></div>
+<div class="split">
+  <div class="main">
+    <h2>Who's checking in?</h2>
+    <div class="search"><i class="ti ti-search"></i>Thabo M<span class="cur"></span><span class="grow"></span><span class="kbd">Phone or surname works too</span></div>
+    <div class="list">
+      <div class="row sel"><svg class="il " viewBox="0 0 64 60"><use href="#ob-people"/></svg><div><b>Thabo Mokoena</b><span>Member · last Sunday · 3 in household</span></div><em>Family of 4</em><i class="ti ti-circle-check-filled"></i></div>
+      <div class="row"><svg class="il " viewBox="0 0 64 60"><use href="#ob-people"/></svg><div><b>Thabiso Mabaso</b><span>Member · 24 Aug</span></div><i class="ti ti-chevron-right"></i></div>
+      <div class="row"><svg class="il " viewBox="0 0 64 60"><use href="#ob-globe"/></svg><div><b>Thabang Nkosi</b><span>Visitor · first time 7 Sep</span></div><i class="ti ti-chevron-right"></i></div>
     </div>
-    <p class="caption">Idle screen replaces the current dead login form between families. One tap starts a flow; the tablet re-locks itself on the existing 15-minute timer.</p>
+    <div class="link">Can't find them? <b>Register a new person</b></div>
   </div>
-
-  <!-- ================= 2. DOOR CHECK-IN ================= -->
-  <div class="frame-wrap">
-    <div class="frame" id="door">
-      <div class="topbar">
-        <span class="brandmark"><i></i><i></i><i></i></span>
-        <span class="church">Grace Family Church</span>
-        <span class="svc">09:00 Celebration Service</span>
-        <span class="spacer"></span>
-        <span class="chip"><span class="dot"></span>184 checked in</span>
-        <span class="chip neutral">Door Tablet</span>
-      </div>
-      <div class="split">
-        <div class="main">
-          <span class="kicker">Member check-in</span>
-          <div class="display" style="font-size:40px; margin-top:10px;">Who’s checking in?</div>
-          <div class="search">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0b0b0b" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
-            <input value="tha" placeholder="Type a name or surname…" />
-          </div>
-          <div class="results">
-            <button class="person sel">
-              <span class="avatar">TN</span>
-              <span><span class="nm">Thabo Nkosi</span><br /><span class="mt">Member · Last seen 2 weeks ago</span></span>
-              <span class="go">Selected</span>
-            </button>
-            <button class="person">
-              <span class="avatar">TM</span>
-              <span><span class="nm">Thandi Mahlangu</span><br /><span class="mt">Member · Checked in last Sunday</span></span>
-              <span class="go">Tap to select</span>
-            </button>
-            <button class="person">
-              <span class="avatar">NT</span>
-              <span><span class="nm">Nomsa Thusi</span><br /><span class="mt">Visitor · First seen 4 Jun</span></span>
-              <span class="go">Tap to select</span>
-            </button>
-          </div>
-          <button class="linkrow" data-go="visitor" style="margin-top:auto;">Can’t find them? <b>Register a new person →</b></button>
-        </div>
-        <div class="side">
-          <span class="kicker">Ready to check in</span>
-          <div class="who">Thabo Nkosi</div>
-          <div class="meta">09:00 Celebration Service · Main Auditorium</div>
-          <div class="fieldlabel">Entry</div>
-          <div class="segs">
-            <button class="seg on">Tap</button>
-            <button class="seg">QR</button>
-            <button class="seg">Usher</button>
-          </div>
-          <button class="linkrow">+ Add cash or terminal giving <b>(optional)</b></button>
-          <div class="cta">
-            <button class="bigbtn">Check in Thabo</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <p class="caption">One job per screen: search fills the left, the right panel is the single confirm step. Giving is collapsed behind one line instead of always-visible cash fields.</p>
-  </div>
-
-  <!-- ================= 3. DOOR CONFIRMED ================= -->
-  <div class="frame-wrap">
-    <div class="frame" id="doorok">
-      <div class="confirm">
-        <div class="figure"><svg class="il " viewBox="0 0 150 104"><use href="#il-usher"/></svg></div>
-        <div class="ring">
-          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
-        </div>
-        <div class="display">Welcome, Thabo!</div>
-        <p>Checked in to 09:00 Celebration Service · 08:42</p>
-        <span class="auto">Ready for the next person in 4…</span>
-      </div>
-    </div>
-    <p class="caption">Full-screen confirmation, auto-returns to search in a few seconds — no toast buried in a form.</p>
-  </div>
-
-  <!-- ================= 4. KIDS CHECK-IN ================= -->
-  <div class="frame-wrap">
-    <div class="frame" id="kids">
-      <div class="topbar">
-        <span class="brandmark"><i></i><i></i><i></i></span>
-        <span class="church">Grace Family Church</span>
-        <span class="svc">Kids Church · 09:00</span>
-        <span class="spacer"></span>
-        <span class="chip"><span class="dot"></span>42 kids in</span>
-        <span class="chip neutral">Kids Tablet</span>
-      </div>
-      <div class="split">
-        <div class="main">
-          <div class="steps">
-            <span class="step done"><span class="n">✓</span> Parent</span>
-            <span class="sep"></span>
-            <span class="step on"><span class="n">2</span> Children</span>
-            <span class="sep"></span>
-            <span class="step"><span class="n">3</span> Done</span>
-          </div>
-          <div class="parentcard">
-            <span class="avatar">LM</span>
-            <span><span style="font-size:19px; font-weight:700;">Lerato Mokoena</span><br /><span style="font-size:14px; color:var(--muted); font-weight:500;">Parent · 072 431 8890</span></span>
-            <button class="swap">Change parent</button>
-          </div>
-          <div class="display" style="font-size:33px; margin-top:26px;">Who’s staying with us today?</div>
-          <div class="kidgrid">
-            <button class="kid sel">
-              <span class="avatar">AM</span>
-              <span><span class="nm">Amahle Mokoena</span><br /><span class="mt">6 yrs · Sunbeams room</span><br /><span class="allergy">Peanut allergy</span></span>
-              <span class="tick">✓</span>
-            </button>
-            <button class="kid sel">
-              <span class="avatar">SM</span>
-              <span><span class="nm">Sipho Mokoena</span><br /><span class="mt">9 yrs · Trailblazers room</span></span>
-              <span class="tick">✓</span>
-            </button>
-            <button class="kid">
-              <span class="avatar">ZM</span>
-              <span><span class="nm">Zinhle Mokoena</span><br /><span class="mt">13 yrs · Youth (checks in at Door)</span></span>
-              <span class="tick">✓</span>
-            </button>
-          </div>
-          <button class="linkrow" style="margin-top:auto;">+ Add a child not on this list (walk-in)</button>
-        </div>
-        <div class="side">
-          <span class="kicker">Checking in · 2 children</span>
-          <div class="roomrow"><span class="rk">Amahle</span><span class="rv">Sunbeams room</span></div>
-          <div class="roomrow"><span class="rk">Sipho</span><span class="rv">Trailblazers room</span></div>
-          <div class="fieldlabel" style="margin-top:24px;">Checked in by</div>
-          <div class="segs">
-            <button class="seg on">Usher</button>
-            <button class="seg">Teacher</button>
-          </div>
-          <div class="cta">
-            <button class="bigbtn">Check in 2 children</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <p class="caption">Kids flow becomes 3 explicit steps. Household children appear as tap cards with room + allergy badges; the walk-in path is one link, not a parallel form.</p>
-  </div>
-
-  <!-- ================= 5. KIDS DONE ================= -->
-  <div class="frame-wrap">
-    <div class="frame" id="kidsdone">
-      <div class="topbar">
-        <span class="brandmark"><i></i><i></i><i></i></span>
-        <span class="church">Grace Family Church</span>
-        <span class="svc">Kids Church · 09:00</span>
-        <span class="spacer"></span>
-        <span class="chip"><span class="dot"></span>44 kids in</span>
-        <span class="chip neutral">Kids Tablet</span>
-      </div>
-      <div class="done-body">
-        <div class="done-left">
-          <div class="steps">
-            <span class="step done"><span class="n">✓</span> Parent</span>
-            <span class="sep"></span>
-            <span class="step done"><span class="n">✓</span> Children</span>
-            <span class="sep"></span>
-            <span class="step on"><span class="n">3</span> Done</span>
-          </div>
-          <div class="codecard">
-            <span class="k">Pickup code · Mokoena family</span>
-            <div class="code">K-4829</div>
-            <span class="sub">Show this code (or the printed label) to collect Amahle and Sipho after the service.</span>
-          </div>
-          <div class="printrow">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#078575" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>
-            2 labels printing on Brother QL-820…
-          </div>
-          <div style="margin-top:auto; display:flex; gap:12px;">
-            <button class="bigbtn" style="flex:1.4;">Next family</button>
-            <button class="bigbtn ghost" style="flex:1;">Reprint labels</button>
-          </div>
-        </div>
-        <div class="done-right">
-          <span class="kicker">What prints</span>
-          <div class="labelmock">
-            <div class="lnm">Amahle Mokoena</div>
-            <div class="lmt">Parent: Lerato Mokoena · 072 431 8890 · Peanut allergy</div>
-            <div class="lcode">K-4829</div>
-            <span class="lroom">Sunbeams room</span>
-          </div>
-          <div class="warnnote" style="margin-top:auto;">Code + guardian phone also appears in the parent’s Churpay app under <b style="color:var(--teal-deep);">Church Life → Children</b>, so a lost label never blocks pickup.</div>
-        </div>
-      </div>
-    </div>
-    <p class="caption">The pickup code is the hero — readable from a metre away. Printing is a status line, not a settings detour; reprint is right there.</p>
-  </div>
-
-  <!-- ================= 6. PICKUP ================= -->
-  <div class="frame-wrap">
-    <div class="frame" id="pickup">
-      <div class="topbar">
-        <span class="brandmark"><i></i><i></i><i></i></span>
-        <span class="church">Grace Family Church</span>
-        <span class="svc">Kids Church · 09:00</span>
-        <span class="spacer"></span>
-        <span class="chip"><span class="dot"></span>44 in · 12 collected</span>
-        <span class="chip neutral">Kids Tablet</span>
-      </div>
-      <div class="pick-body">
-        <div class="pick-left">
-          <span class="kicker">Pickup</span>
-          <div class="display" style="font-size:36px; margin-top:10px;">Enter the pickup code</div>
-          <div class="codeboxes">
-            <span class="codebox">K</span>
-            <span class="codebox">4</span>
-            <span class="codebox">8</span>
-            <span class="codebox">2</span>
-            <span class="codebox empty">·</span>
-          </div>
-          <button class="scanbtn">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0b0b0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
-            or scan the label / parent app QR
-          </button>
-          <div class="warnnote" style="margin-top:auto;">Release is only enabled when the code matches an open check-in. Wrong guardian? <b>Call the kids lead — never override here.</b></div>
-        </div>
-        <div class="pick-right">
-          <span class="kicker">Match found</span>
-          <div class="matchcard">
-            <div class="mnm">Amahle Mokoena</div>
-            <div class="mmt">Sunbeams room · Checked in 08:44 by Usher desk</div>
-            <div class="grow">
-              <span class="avatar">LM</span>
-              <span><span class="gk">Registered guardian</span><br /><span class="gv">Lerato Mokoena · 072 431 8890</span></span>
-            </div>
-          </div>
-          <div class="matchcard" style="border-color:var(--line);">
-            <div class="mnm" style="font-size:22px;">Sipho Mokoena</div>
-            <div class="mmt">Trailblazers room · Same code — collect together?</div>
-          </div>
-          <div class="cta" style="margin-top:auto;">
-            <button class="bigbtn">Release Amahle + Sipho to Lerato</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <p class="caption">Code entry is five big boxes, not a text field. The match card shows the registered guardian before release, and sibling check-ins on the same code are offered together.</p>
-  </div>
-
-  <!-- ================= 7. VISITOR / NEW CONVERT ================= -->
-  <div class="frame-wrap">
-    <div class="frame" id="visitor">
-      <div class="topbar">
-        <span class="brandmark"><i></i><i></i><i></i></span>
-        <span class="church">Grace Family Church</span>
-        <span class="svc">09:00 Celebration Service</span>
-        <span class="spacer"></span>
-        <span class="chip"><span class="dot"></span>184 checked in</span>
-        <span class="chip neutral">Door Tablet</span>
-      </div>
-      <div class="split">
-        <div class="main">
-          <span class="kicker">New person</span>
-          <div class="display" style="font-size:38px; margin-top:10px;">Welcome! Tell us who you are.</div>
-          <div class="field">
-            <div class="fl">Full name <b>*</b></div>
-            <input class="textbox filled" value="Bongani Dlamini" />
-          </div>
-          <div class="fieldrow">
-            <div class="field">
-              <div class="fl">Phone <b>*</b></div>
-              <input class="textbox filled" value="083 555 2201" />
-            </div>
-            <div class="field">
-              <div class="fl">Came with</div>
-              <input class="textbox" placeholder="Member's name (optional)" />
-            </div>
-          </div>
-          <button class="decision on">
-            <span class="avatar" style="background:var(--teal); color:#fff;">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 10h14"/></svg>
-            </span>
-            <span><span class="dn">Made a first-time decision today</span><br /><span class="dm">Marks Bongani as a new convert and starts the follow-up journey.</span></span>
-            <span class="tick">✓</span>
-          </button>
-          <button class="linkrow" style="margin-top:auto;">+ More details — email, birthday, address, how they heard about us</button>
-        </div>
-        <div class="side">
-          <span class="kicker">What happens next</span>
-          <div class="who" style="font-size:26px;">Bongani Dlamini</div>
-          <div class="meta">Visitor · New convert · 09:00 Celebration Service</div>
-          <div class="roomrow"><span class="rk">Checked in</span><span class="rv">Today, on save</span></div>
-          <div class="roomrow"><span class="rk">Follow-up</span><span class="rv">New converts team</span></div>
-          <div class="roomrow"><span class="rk">Appears in</span><span class="rv">First-time visitors (30d)</span></div>
-          <div class="cta">
-            <button class="bigbtn" data-go="visitorok">Register &amp; check in Bongani</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <p class="caption">One screen for visitors and new converts: two required fields, the decision toggle is the hero, everything else lives behind "More details". Registering also checks them in — no second step.</p>
-  </div>
-
-  <!-- ================= 7A. NEW PERSON SAVED ================= -->
-  <div class="frame-wrap">
-    <div class="frame" id="visitorok">
-      <div class="topbar">
-        <span class="brandmark"><i></i><i></i><i></i></span>
-        <span class="church">Grace Family Church</span>
-        <span class="svc">09:00 Celebration Service</span>
-        <span class="spacer"></span>
-        <span class="chip"><span class="dot"></span>185 checked in</span>
-        <span class="chip neutral">Door Tablet</span>
-      </div>
-      <div class="receipt-screen">
-        <div class="ring">
-          <svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
-        </div>
-        <span class="kicker" style="color:rgba(255,255,255,0.72);">New person saved</span>
-        <div class="display">Welcome, Bongani!</div>
-        <div class="sub">Registered and checked in to 09:00 Celebration Service</div>
-        <div class="receipt-details">
-          <span><b>Profile</b>Bongani Dlamini · 083 555 2201</span>
-          <span><b>Member status</b>New person · profile ready</span>
-          <span><b>Follow-up</b>New converts team · open</span>
-          <span><b>Attendance</b>Checked in today · 09:06</span>
-        </div>
-        <div class="receipt-actions">
-          <button class="bigbtn" data-go="visitor">Register another person</button>
-          <button class="bigbtn ghost" data-go="door">Back to door</button>
-        </div>
-      </div>
-    </div>
-    <p class="caption">Registration now has a full, persistent result: the person, check-in, member status, and new-convert follow-up are all visible before the desk moves on.</p>
-  </div>
-
-  <!-- ================= 8. AFTER-SERVICE CASH COUNT ================= -->
-  <div class="frame-wrap">
-    <div class="frame" id="cashcount">
-      <div class="topbar">
-        <span class="brandmark"><i></i><i></i><i></i></span>
-        <span class="church">Grace Family Church</span>
-        <span class="svc">09:00 Celebration Service · ended 10:47</span>
-        <span class="spacer"></span>
-        <span class="chip neutral">Door Tablet</span>
-      </div>
-      <div class="split" style="grid-template-columns: 1.25fr 1fr;">
-        <div class="main">
-          <span class="kicker">After service · Offering count</span>
-          <div class="display" style="font-size:38px; margin-top:10px;">Count today’s cash offering</div>
-          <div class="field">
-            <div class="fl">Counted by <b>*</b></div>
-            <div class="counterrow">
-              <div class="counter set">
-                <span class="avatar" style="width:44px; height:44px; font-size:16px;">SP</span>
-                <span><span class="ck">Recorder</span><br /><span class="cv">Sarah Pillay</span></span>
-              </div>
-              <div class="counter set">
-                <span class="avatar" style="width:44px; height:44px; font-size:16px;">JK</span>
-                <span><span class="ck">Witness</span><br /><span class="cv">James Khumalo</span></span>
-              </div>
-            </div>
-          </div>
-          <div class="field" style="margin-top:24px;">
-            <div class="fl">Amount per fund</div>
-            <div class="fundrow"><span class="fn">Tithes &amp; offerings</span><input class="amountbox filled" value="R 8 420.00" /></div>
-            <div class="fundrow"><span class="fn">Building fund</span><input class="amountbox filled" value="R 1 150.00" /></div>
-            <div class="fundrow"><span class="fn">Missions</span><input class="amountbox" placeholder="R 0.00" /></div>
-          </div>
-          <div class="totalrow">
-            <span class="tk">Total counted</span>
-            <span class="tv">R 9 570.00</span>
-          </div>
-        </div>
-        <div class="side">
-          <span class="kicker">Audit trail</span>
-          <div class="trail">
-            <div class="ti"><b>Recorded by</b> Sarah Pillay <span class="tt">Usher team</span></div>
-            <div class="ti"><b>Witnessed by</b> James Khumalo <span class="tt">Finance team</span></div>
-            <div class="ti"><b>Device</b> Door Tablet <span class="tt">Main entrance</span></div>
-            <div class="ti"><b>Service</b> 09:00 Celebration <span class="tt">Sun 12 Jul</span></div>
-          </div>
-          <div class="warnnote">Both counters confirm with their own PIN. The count goes to the <b style="color:var(--teal-deep);">admin confirm queue</b> — it only becomes a giving record once an admin approves it.</div>
-          <div class="warnnote">Envelope gifts noted at the door this morning: <b style="color:var(--ink);">6 expected · R 2 300</b>. Reconcile against the count in the portal.</div>
-          <div class="cta">
-            <button class="bigbtn" data-open-pin>Submit count — both PINs</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <p class="caption">Cash is recorded after service, not per person at the door. Two named counters (recorder + witness) confirm with their own PINs; the kiosk device account alone never books money. Submits into the existing admin confirm/reject queue.</p>
-  </div>
-
-  <!-- ================= 8A. COUNT SAVED ================= -->
-  <div class="frame-wrap">
-    <div class="frame" id="cashok">
-      <div class="topbar">
-        <span class="brandmark"><i></i><i></i><i></i></span>
-        <span class="church">Grace Family Church</span>
-        <span class="svc">09:00 Celebration Service · ended 10:47</span>
-        <span class="spacer"></span>
-        <span class="chip neutral">Door Tablet</span>
-      </div>
-      <div class="receipt-screen">
-        <div class="ring">
-          <svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
-        </div>
-        <span class="kicker" style="color:rgba(255,255,255,0.72);">Submitted for admin review</span>
-        <div class="display">Count saved</div>
-        <div class="amount">R 9 570.00</div>
-        <div class="sub">09:00 Celebration Service · Reference 8F3A19C2</div>
-        <div class="receipt-details">
-          <span><b>Recorded by</b>Sarah Pillay</span>
-          <span><b>Witnessed by</b>James Khumalo</span>
-          <span><b>Funds counted</b>2 funds · 3rd left at zero</span>
-          <span><b>Admin status</b>On its way to the Money tab for approval</span>
-        </div>
-        <div class="receipt-actions">
-          <button class="bigbtn" data-go="idle">Done — return to tablet</button>
-          <button class="bigbtn ghost" data-go="cashcount">View count again</button>
-        </div>
-      </div>
-    </div>
-    <p class="caption">The completed count no longer disappears. This receipt remains until the operator taps Done, and the same pending record is visible to admins under Home and Money.</p>
-  </div>
-
-  <div class="demo-modal" id="pinModal" aria-hidden="true">
-    <div class="pin-panel">
-      <span class="kicker">Two-person verification</span>
-      <div class="display">Confirm the count</div>
-      <div style="color:var(--muted); font-size:15px; line-height:1.45;">Each counter enters their own personal PIN. For this mockup, the fields are prefilled.</div>
-      <div class="pin-grid">
-        <label><span class="fieldlabel" style="display:block; margin-top:0;">Sarah · Recorder</span><input class="textbox" value="••••" readonly /></label>
-        <label><span class="fieldlabel" style="display:block; margin-top:0;">James · Witness</span><input class="textbox" value="••••" readonly /></label>
-      </div>
-      <button class="bigbtn" data-confirm-count>Verify both &amp; submit R 9 570.00</button>
-      <button class="linkrow" data-close-pin style="width:100%; text-align:center; margin-top:10px;">Cancel</button>
+  <aside class="side">
+    <div class="hero-card"><svg class="il " viewBox="0 0 150 104"><use href="#il-usher"/></svg><div><span>Checking in</span><b>Thabo Mokoena</b><small>09:00 Celebration · Main hall</small></div></div>
+    <div class="lab">Who's with you today?</div>
+    <div class="chips"><b class="on">Thabo</b><b class="on">Lindiwe</b><b>Amahle · kids</b><b>Sipho · kids</b></div>
+    <div class="lab">Entry</div>
+    <div class="chips seg"><b class="on">Tap</b><b>QR</b><b>Usher</b></div>
+    <div class="note"><div><svg class="il " viewBox="0 0 64 60"><use href="#ob-gift"/></svg><div><b>Brought an envelope?</b><span>Note it for the count. Nothing is booked here.</span></div></div><i class="sw on"></i></div>
+    <div class="note sub"><span>R</span><b>500</b><em>Tithe</em></div>
+    <div class="big teal">Check in 2 people</div>
+  </aside>
+</div></div></div><div class="wrap" data-w="doorok" style="display:none"><div class="frame" id="doorok"><div class="top"><img class="wordmark" src="../../assets/brand/churpay-wordmark.png" alt="Churpay"><span class="chlogo"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg></span><b>Grace Family Church</b><span class="svc">09:00 Celebration</span><span class="grow"></span><span class="chip"><i></i>186 checked in</span><span class="chip neutral">Door tablet</span></div>
+<div class="ok">
+  <div class="ok-art"><svg class="il " viewBox="0 0 160 150"><use href="#il-give"/></svg></div>
+  <div class="ring"><i class="ti ti-check"></i></div>
+  <h1>Welcome, Thabo and Lindiwe.</h1>
+  <p>Checked in to 09:00 Celebration · 08:42 · envelope noted</p>
+  <div class="ok-cards"><div class="mini"><svg class="il " viewBox="0 0 80 76"><use href="#ob-tent"/></svg><div><b>Amahle and Sipho</b><span>Kids church opens at 08:50, Room 2</span></div></div><div class="mini"><svg class="il " viewBox="0 0 64 60"><use href="#ob-cal"/></svg><div><b>Men's breakfast</b><span>Sat 20 Sep · 08:30 · 12 places left</span></div></div></div>
+  <span class="auto">Next person in 4…</span>
+</div></div></div><div class="wrap" data-w="kids" style="display:none"><div class="frame" id="kids"><div class="top"><img class="wordmark" src="../../assets/brand/churpay-wordmark.png" alt="Churpay"><span class="chlogo"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg></span><b>Grace Family Church</b><span class="svc">Kids church · 09:00</span><span class="grow"></span><span class="chip"><i></i>44 kids in</span><span class="chip neutral">Kids tablet</span></div>
+<div class="split">
+  <div class="main">
+    <div class="steps"><span class="step done"><i>✓</i>Parent</span><span class="step on"><i>2</i>Children</span><span class="step "><i>3</i>Done</span></div>
+    <div class="parent"><svg class="il " viewBox="0 0 64 60"><use href="#ob-people"/></svg><div><b>Lerato Mokoena</b><span>Parent · 072 431 8890</span></div><em>Change parent</em></div>
+    <h2>Who's staying with us today?</h2>
+    <div class="tiles kids">
+      <div class="tile sel"><svg class="il " viewBox="0 0 80 76"><use href="#ob-tent"/></svg><b>Amahle</b><span>6 yrs · Sunbeams · Room 2</span><em class="al">Peanut allergy</em><i class="ti ti-circle-check-filled"></i></div>
+      <div class="tile sel"><svg class="il " viewBox="0 0 64 60"><use href="#ob-people"/></svg><b>Sipho</b><span>9 yrs · Trailblazers · Room 3</span><i class="ti ti-circle-check-filled"></i></div>
+      <div class="tile off"><svg class="il " viewBox="0 0 80 76"><use href="#ob-shirt"/></svg><b>Zinhle</b><span>13 yrs · Youth · checks in at the door</span></div>
+      <div class="tile add"><i class="ti ti-plus"></i><b>Add a child</b><span>Walk-in, not on this list</span></div>
     </div>
   </div>
-
-  <script>
-    const sw = document.getElementById("sw");
-    const showFrame = (id) => {
-      const activeButton = sw.querySelector(`button[data-f="${id}"]`);
-      sw.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === activeButton));
-      document.querySelectorAll(".frame").forEach((f) => f.classList.toggle("on", f.id === id));
-      document.querySelectorAll(".frame-wrap").forEach((w) => {
-        w.style.display = w.querySelector(".frame").id === id ? "block" : "none";
-      });
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-    sw.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-f]"); if (!btn) return;
-      showFrame(btn.dataset.f);
-    });
-    document.addEventListener("click", (e) => {
-      const go = e.target.closest("[data-go]");
-      if (go) showFrame(go.dataset.go);
-    });
-    const pinModal = document.getElementById("pinModal");
-    document.addEventListener("click", (e) => {
-      if (e.target.closest("[data-open-pin]")) { pinModal.classList.add("on"); pinModal.setAttribute("aria-hidden", "false"); }
-      if (e.target.closest("[data-close-pin]")) { pinModal.classList.remove("on"); pinModal.setAttribute("aria-hidden", "true"); }
-      if (e.target.closest("[data-confirm-count]")) { pinModal.classList.remove("on"); pinModal.setAttribute("aria-hidden", "true"); showFrame("cashok"); }
-    });
-    document.querySelectorAll(".frame-wrap").forEach((w, i) => { w.style.display = i === 0 ? "block" : "none"; });
-  </script>
+  <aside class="side">
+    <div class="lab">Rooms</div>
+    <div class="rooms"><div><b>Amahle</b><span>Sunbeams · Room 2</span></div><div><b>Sipho</b><span>Trailblazers · Room 3</span></div></div>
+    <div class="lab">Checked in by</div>
+    <div class="chips seg"><b class="on">Usher</b><b>Teacher</b></div>
+    <div class="grow"></div>
+    <div class="big teal">Check in 2 children</div>
+  </aside>
+</div></div></div><div class="wrap" data-w="kidsdone" style="display:none"><div class="frame" id="kidsdone"><div class="top"><img class="wordmark" src="../../assets/brand/churpay-wordmark.png" alt="Churpay"><span class="chlogo"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg></span><b>Grace Family Church</b><span class="svc">Kids church · 09:00</span><span class="grow"></span><span class="chip"><i></i>46 kids in</span><span class="chip neutral">Kids tablet</span></div>
+<div class="split">
+  <div class="main">
+    <div class="steps"><span class="step done"><i>✓</i>Parent</span><span class="step done"><i>✓</i>Children</span><span class="step on"><i>3</i>Done</span></div>
+    <div class="pickup"><span>Pickup code · Mokoena family</span><b>4829</b><small>Show it at pickup, or the usher scans it. It's also in the parent's Churpay app.</small><div class="qr"></div></div>
+    <div class="print"><i class="ti ti-printer"></i>2 labels printing on Brother QL-820</div>
+    <div class="grow"></div>
+    <div class="acts"><div class="big teal">Next family</div><div class="big ghost">Reprint labels</div></div>
+  </div>
+  <aside class="side">
+    <div class="lab">What prints</div>
+    <div class="label"><b>Amahle Mokoena</b><span>Parent Lerato · 072 431 8890 · Peanut allergy</span><strong>4829</strong><em>Sunbeams · Room 2</em></div>
+    <div class="label"><b>Sipho Mokoena</b><span>Parent Lerato · 072 431 8890</span><strong>4829</strong><em>Trailblazers · Room 3</em></div>
+  </aside>
+</div></div></div><div class="wrap" data-w="pickup" style="display:none"><div class="frame" id="pickup"><div class="top"><img class="wordmark" src="../../assets/brand/churpay-wordmark.png" alt="Churpay"><span class="chlogo"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg></span><b>Grace Family Church</b><span class="svc">Kids church · pickup</span><span class="grow"></span><span class="chip"><i></i>46 kids in</span><span class="chip neutral">Kids tablet</span></div>
+<div class="split">
+  <div class="main">
+    <h2>Enter the pickup code</h2>
+    <div class="boxes"><b>4</b><b>8</b><b>2</b><b class="e"></b></div>
+    <div class="big ghost scan"><i class="ti ti-qrcode"></i>Or scan the label or the parent's app</div>
+    <div class="warn"><svg class="il " viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><b>Wrong guardian?</b><span>Call the kids lead. Never release on a name alone.</span></div></div>
+  </div>
+  <aside class="side">
+    <div class="match"><div class="kid-row"><svg class="il " viewBox="0 0 80 76"><use href="#ob-tent"/></svg><div><b>Amahle Mokoena</b><span>Sunbeams · Room 2 · in since 08:51</span></div><i class="ti ti-circle-check-filled"></i></div>
+      <div class="kid-row"><svg class="il " viewBox="0 0 64 60"><use href="#ob-people"/></svg><div><b>Sipho Mokoena</b><span>Trailblazers · Room 3 · same code</span></div><i class="ti ti-circle-check-filled"></i></div>
+      <div class="guard"><span class="av"></span><div><span>Registered guardian</span><b>Lerato Mokoena</b><small>072 431 8890</small></div></div></div>
+    <div class="grow"></div>
+    <div class="big teal">Release Amahle and Sipho to Lerato</div>
+  </aside>
+</div></div></div><div class="wrap" data-w="visitor" style="display:none"><div class="frame" id="visitor"><div class="top"><img class="wordmark" src="../../assets/brand/churpay-wordmark.png" alt="Churpay"><span class="chlogo"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg></span><b>Grace Family Church</b><span class="svc">09:00 Celebration</span><span class="grow"></span><span class="chip"><i></i>184 checked in</span><span class="chip neutral">Door tablet</span></div>
+<div class="split">
+  <div class="main">
+    <h2>Welcome. Tell us who you are.</h2>
+    <div class="fields"><label><span>Full name</span><b>Naledi Dlamini</b></label><label><span>Phone</span><b>082 555 0147</b></label><label><span>Came with · optional</span><b class="ph">A member's name</b></label></div>
+    <div class="decide on"><svg class="il " viewBox="0 0 160 150"><use href="#il-give"/></svg><div><b>Made a first-time decision today</b><span>The pastor's team will follow up this week.</span></div><i class="ti ti-circle-check-filled"></i></div>
+    <div class="link"><b>More details</b> · email, birthday, address</div>
+  </div>
+  <aside class="side">
+    <div class="lab">What happens next</div>
+    <div class="next"><div><svg class="il " viewBox="0 0 64 60"><use href="#ob-people"/></svg><div><b>You're checked in</b><span>09:00 Celebration, Main hall</span></div></div><div><svg class="il " viewBox="0 0 64 60"><use href="#ob-cal"/></svg><div><b>A call this week</b><span>From Pastor Mokoena's team</span></div></div><div><svg class="il " viewBox="0 0 64 60"><use href="#ob-qr"/></svg><div><b>The Churpay app</b><span>We'll text you a link to join</span></div></div></div>
+    <div class="grow"></div>
+    <div class="big teal">Save and check in</div>
+  </aside>
+</div></div></div><div class="wrap" data-w="visitorok" style="display:none"><div class="frame" id="visitorok"><div class="top"><img class="wordmark" src="../../assets/brand/churpay-wordmark.png" alt="Churpay"><span class="chlogo"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg></span><b>Grace Family Church</b><span class="svc">09:00 Celebration</span><span class="grow"></span><span class="chip"><i></i>185 checked in</span><span class="chip neutral">Door tablet</span></div>
+<div class="ok">
+  <div class="ok-art"><svg class="il " viewBox="0 0 150 104"><use href="#il-camper"/></svg></div>
+  <div class="ring"><i class="ti ti-check"></i></div>
+  <h1>Welcome, Naledi.</h1>
+  <p>Checked in · new convert noted · link sent to 082 555 0147</p>
+  <div class="ok-cards"><div class="mini"><svg class="il " viewBox="0 0 64 60"><use href="#ob-people"/></svg><div><b>Sit with the Dlamini row</b><span>Usher Sipho will walk you in</span></div><div class="mini"><svg class="il " viewBox="0 0 64 60"><use href="#ob-gift"/></svg><div><b>No pressure to give</b><span>Today you're our guest</span></div></div></div>
+  <span class="auto">Next person in 4…</span>
+</div></div></div><div class="wrap" data-w="cashcount" style="display:none"><div class="frame" id="cashcount"><div class="top"><img class="wordmark" src="../../assets/brand/churpay-wordmark.png" alt="Churpay"><span class="chlogo"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg></span><b>Grace Family Church</b><span class="svc">09:00 Celebration · ended 10:47</span><span class="grow"></span><span class="chip neutral">Door tablet</span></div>
+<div class="split">
+  <div class="main">
+    <h2>Count today's offering</h2>
+    <div class="lab">Counted by</div>
+    <div class="counters"><div class="counter on"><svg class="il " viewBox="0 0 64 60"><use href="#ob-people"/></svg><div><span>Recorder</span><b>Sarah Pillay</b></div><i class="ti ti-circle-check-filled"></i></div><div class="counter on"><svg class="il " viewBox="0 0 64 60"><use href="#ob-people"/></svg><div><span>Witness</span><b>James Khumalo</b></div><i class="ti ti-circle-check-filled"></i></div></div>
+    <div class="lab">Amount per fund</div>
+    <div class="fund"><svg class="il " viewBox="0 0 64 60"><use href="#ob-coins"/></svg><b>Tithes and offerings</b><span class="amt">R8 420,00</span></div><div class="fund"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg><b>Building fund</b><span class="amt">R1 150,00</span></div><div class="fund"><svg class="il " viewBox="0 0 64 60"><use href="#ob-globe"/></svg><b>Missions</b><span class="amt e">R0,00</span></div>
+    <div class="total"><span>Total counted</span><b>R9 570,00</b></div>
+  </div>
+  <aside class="side">
+    <div class="lab">Envelopes noted at the door</div>
+    <div class="env"><svg class="il " viewBox="0 0 64 60"><use href="#ob-gift"/></svg><div><b>6 envelopes · R2 300 expected</b><span>Reconcile against the count in the portal.</span></div></div>
+    <div class="lab">Audit trail</div>
+    <div class="trail"><div><span>Recorded by</span><b>Sarah Pillay</b></div><div><span>Witnessed by</span><b>James Khumalo</b></div><div><span>Device</span><b>Door tablet · Main entrance</b></div><div><span>Service</span><b>09:00 Celebration · 14 Sep</b></div></div>
+    <p class="fine">Both counters confirm with their own PIN. The count goes to the admin confirm queue. Nothing is booked from this tablet.</p>
+    <div class="grow"></div>
+    <div class="big teal"><i class="ti ti-lock"></i>Submit count · both PINs</div>
+  </aside>
+</div></div></div><div class="wrap" data-w="cashok" style="display:none"><div class="frame" id="cashok"><div class="top"><img class="wordmark" src="../../assets/brand/churpay-wordmark.png" alt="Churpay"><span class="chlogo"><svg class="il " viewBox="0 0 64 60"><use href="#ob-church"/></svg></span><b>Grace Family Church</b><span class="svc">09:00 Celebration · ended 10:47</span><span class="grow"></span><span class="chip neutral">Door tablet</span></div>
+<div class="ok light">
+  <div class="ok-art"><svg class="il " viewBox="0 0 64 60"><use href="#ob-coins"/></svg></div>
+  <h1>Count saved.</h1>
+  <div class="amount">R9 570,00</div>
+  <p class="st"><i class="ti ti-clock"></i>On its way to the Money tab for approval</p>
+  <div class="ok-cards"><div class="mini"><div><span>Recorded by</span><b>Sarah Pillay</b></div></div><div class="mini"><div><span>Witnessed by</span><b>James Khumalo</b></div></div><div class="mini"><div><span>Reference</span><b>8F3A19C2</b></div></div></div>
+  <div class="acts center"><div class="big">Done · back to the door</div><div class="big ghost">View the count</div></div>
+</div></div></div>
+<script>document.getElementById('sw').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var id=b.dataset.f;document.querySelectorAll('#sw button').forEach(function(o){o.classList.toggle('on',o===b)});document.querySelectorAll('.wrap').forEach(function(w){w.style.display=w.dataset.w===id?'block':'none';w.querySelector('.frame').classList.toggle('on',w.dataset.w===id)});window.scrollTo(0,0)});</script>
 </body></html>

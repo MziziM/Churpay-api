@@ -20,13 +20,18 @@ Brand rules are locked (`CHURPAY_UI_UX_LOCK.md`): teal `#09A895` for state/CTAs 
 
 **Preserve, do not rebuild:** member search (`searchAdminChurchLifeCheckInMembers`), check-in submit (`createAdminChurchLifeUsherCheckIn`), entry methods TAP/QR/USHER, event desk + ticket scanner, children household lookup (`getAdminChurchLifeChildrenHousehold`), child check-in (`createAdminChurchLifeChildCheckIn`), pickup verify/release (`verifyAdminChurchLifeChildPickupToken`, `pickupAdminChurchLifeChildCheckIn`), Brother label printing (`src/kiosk/brotherPrinter`, `printKioskLabel`), and device modes DOOR/KIDS/VISITOR (`CHURCH_LIFE_KIOSK_ACTIONS`). The kiosk account's initial sign-in PIN is sufficient; do not add a second tablet-lock PIN after login.
 
-## Sunset skin (2026-09-11, supersedes the values below where they differ)
-Reference: `churpay-api/public/admin/mockups/kiosk-sunset.html` — the same eight flows, reskinned to the locked member-app language. Only the theme layer changes:
-- Type: Figtree (variable). Display 600, emphasis 500, body 400. No ExtraBold, no uppercase tracking labels — kickers and field labels are sentence case, 14px, muted.
-- Colours: ink #141B22, muted #5C6670, line #E8EBEE, page #F7F8F8. **Charcoal `action` #1B2430** for the tap-to-begin pill, code card, step numbers, confirmation and receipt backgrounds. **Teal-deep #087F73** for primary buttons and selected states (`tealSoft` rgba(9,168,149,.14) wash). Art palette from the church's `illustrationPalette` (default Soweto sunset): avatars, allergy pills, label room chip use `art-pale2`/`art-dark`.
-- Illustrations: idle right panel is the church-front scene (`il-sunday`) on `art-sky` with the live-count card floating over it; confirmations show the usher figure (`il-usher`) above the teal check ring. Use the generated `src/illustrations` components.
-- Status words as in the member spec §4h: “On its way to the Money tab for approval”, never uppercase pills.
-- Everything else in this document (layout, touch targets, flows, the money rule, endpoints) is unchanged.
+## Redesign 2026-09-11 (source of truth; supersedes the RN values and screen sketches below where they differ)
+Reference: `churpay-api/public/admin/mockups/kiosk-sunset.html`. Same eight flows, same money rule, same endpoints. The kiosk now uses the **member app's component set** (see `docs/codex-member-app-sunset-spec.md` §2) at tablet scale:
+- Shell: white top bar with Churpay wordmark, church logo mark, church name, service, live-count chip (teal soft), device chip (outline). Frame 1200×834, page #F7F8F8, cards white radius 18–22, shadows soft. Type Figtree: h2 34/600, row title 19/500, meta 14, buttons 20/500 in 66px pills. Sentence case everywhere, no uppercase labels.
+- **Idle**: sunset gradient with the Soweto street scene (`il-hero`) along the bottom; “Welcome home.” 72/600; service pills; four **tiles** (same tile as the app's login shortcuts, 72px illustration): Check in (teal ring), Kids church, I'm new here, Count offering (soft, staff). Tap a tile → that flow; the tap-anywhere pill is gone.
+- **Door check-in**: search card 24px with the caret; result **rows** (illustration, name, meta, tag pill, chevron; selected = teal ring). Side: hero card (`il-usher`) with the selected person, **household chips** to check in more than one person at once (this replaces single-person check-in), Entry chips, envelope **note** row with switch and amount/fund line (notes only, never books), teal pill “Check in N people”.
+- **Door confirmed**: charcoal, `il-give` on a pale tile, teal check ring, “Welcome, Thabo and Lindiwe.”, one line of facts, two mini cards (kids room + next event), auto-advance line.
+- **Kids**: steps as chips; parent card with teal ring; children as **tiles** 2-col (illustration by room, allergy chip in art colours, teal check), youth tile dimmed, dashed “Add a child” tile. Side: rooms list, Checked in by chips, teal pill.
+- **Pickup code + label**: the app's **pickup card** (charcoal, code 96px, QR) so tablet and parent phone show the same object; print line in teal; two rotated label previews with the room chip.
+- **Pickup / release**: four code boxes (4-digit family code, matches the app), scan pill, warning card on `art-pale2`; side: match card (teal ring) with kid rows + registered guardian; release pill names children and guardian.
+- **Visitor / new convert**: three big fields, decision **tile** with the heart illustration (`il-give`) and check; side: “What happens next” three illustrated rows; “Save and check in”. Confirmation as door confirmed, with `il-camper`.
+- **Cash count**: recorder + witness as person tiles with teal ring, funds as rows with fund illustrations and amount boxes (filled = charcoal ring), total 56/600; side: envelopes-noted card (art-pale2), audit trail list, fine print, lock pill “Submit count · both PINs”. **Count saved**: light screen, coins illustration, amount 64/600, status word “On its way to the Money tab for approval”, three mini cards, Done / View.
+- Dark mode: not used on kiosks (always light, church-lit rooms).
 
 ## Kiosk design system (RN values)
 
