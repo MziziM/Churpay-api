@@ -177,12 +177,20 @@ export const SundayCard = ({ church, address, times = [], nextIndex = 0, onDirec
 };
 
 /** Empty state: illustration, one line, one action. Failed loads use `failed`. */
-export const EmptyState = ({ icon = "ob-cert", title, text, actionLabel, onAction, failed = false, style }) => {
+export const EmptyState = ({ icon = "ob-cert", title, text, actionLabel, onAction, failed = false, band = false, style }) => {
   const { palette, radius, fonts, typography, art } = useTheme();
   return (
-    <View style={[{ alignItems: "center", padding: ui(16), gap: ui(6), borderRadius: radius.lg, backgroundColor: failed ? art.pale2 : "transparent" }, style]}>
-      {failed ? <Ionicons name="cloud-offline-outline" size={ui(34)} color={art.artDark} /> : <Illo id={icon} width={ui(96)} />}
-      <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.body, textAlign: "center" }}>{title}</Text>
+    <View style={[{ alignItems: "center", paddingVertical: ui(18), paddingHorizontal: ui(16), gap: ui(6), borderRadius: ui(22), backgroundColor: failed ? art.pale2 : palette.card, width: "100%" }, style]}>
+      {failed ? (
+        <Ionicons name="cloud-offline-outline" size={ui(34)} color={art.artDark} />
+      ) : band ? (
+        <View style={{ width: "100%", height: ui(110), borderRadius: ui(14), backgroundColor: art.pale2, alignItems: "center", justifyContent: "flex-end", overflow: "hidden" }}>
+          <Illo id={icon} width={ui(170)} />
+        </View>
+      ) : (
+        <Illo id={icon} width={ui(120)} />
+      )}
+      <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14), textAlign: "center", marginTop: ui(6) }}>{title}</Text>
       {text ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny, textAlign: "center", maxWidth: ui(260) }}>{text}</Text> : null}
       {actionLabel && onAction ? (
         <Pressable onPress={onAction} accessibilityRole="button" style={{ marginTop: ui(8), height: ui(40), paddingHorizontal: ui(18), borderRadius: 999, backgroundColor: failed ? palette.card : palette.primary, alignItems: "center", justifyContent: "center" }}>

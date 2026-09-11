@@ -10391,7 +10391,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 </View>
               </View>
             ) : (
-              <SunsetEmpty icon="il-sunday" title="No published service yet" text="Your church will post Sunday here." />
+              <SunsetEmpty band icon="il-sunday" title="No published service yet" text="Your church will post Sunday here." />
             )}
 
             <Mon>Who's here today?</Mon>
@@ -11225,7 +11225,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 label={item.label}
                 icon={lifeToolIcons[item.key] || "ob-more"}
                 iconWidth={ui(54)}
-                style={{ width: lifeToolWidth, minHeight: 0, paddingHorizontal: ui(4), paddingTop: ui(12), paddingBottom: ui(10) }}
+                style={[{ width: lifeToolWidth, minHeight: 0, paddingHorizontal: ui(4), paddingTop: ui(12), paddingBottom: ui(10) }, selectedService ? null : { opacity: 0.55 }]}
                 onPress={() => openLifeTool(item.key)}
               />
             ))}
