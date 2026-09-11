@@ -101,3 +101,13 @@ Native splash (`app.json` → `assets/splash-sunset.png`, dark `assets/splash-su
 ## 7. Build status (2026-09-11, Claude builds)
 Built in code against `member-prototype.locked.html`: login home (+ session-ended state), sign-in form, Create account (3 steps), Verify email, Join church, Give home with fund sheet and pill tab bar, Give to another church, Confirm (other options as chips), Pending (+ payment failed), Success, Transactions, Recurring plans, iOS Give tab, Church Life (today card, tools, household check-in, apologies), Profile, Projects, Notifications, guest giving (`src/screens/GuestGiveScreen.js`: church picker → guest give → your details → hosted checkout → guest success), Scan. Shared pieces live in `src/components/ui/sunset.js`.
 Open: offline giving queue (no gift queue exists yet; only church-life actions queue offline), recurring pause/edit (API has cancel only), WhatsApp help link (no number configured), 18A month label (static "18A in Feb" until the certificate schedule is exposed by the API).
+
+### 7a. Update 2026-09-11 evening
+- Every size scales from the 368pt lock (`src/components/ui/scale.js`), screens fill the phone, no background circles, boot keeps the loading bar.
+- Household check-in issues one family pickup code (member route reuses the first child's token for the batch), done screen matches `checkin_done`.
+- Send apologies matches `apologies`: Who (member + children), Which service + Longer (back-on date), reason chips, note; API stores `attendees` and `until_date` (migration 20260911_2000).
+- Assignments card shows day · time (API now returns `serviceStartsAt`) and a working Confirm.
+- Payment failed offers "Get help on WhatsApp" when the church has a contact phone (`churchContactPhone` on the profile).
+- isiZulu and Sesotho: every visible string in the member screens goes through `t()`; drafts in `src/i18n/zu.json` and `st.json` need native review.
+- Dark mode compared against the lock's `.phone.dark` renders: Home, Church Life, Projects, Profile match.
+- Fund sheet: Featured (the four home tiles) then All funds when a church has more than eight funds.
