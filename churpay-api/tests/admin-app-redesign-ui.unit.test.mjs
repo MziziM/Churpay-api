@@ -34,7 +34,8 @@ test("legacy admin tools remain one tap deeper", () => {
 
 test("last Sunday metrics are shared by pastor and admin surfaces", () => {
   assert.match(metricsSource, /export function LastSundayTrio/);
-  assert.match(pastorSource, /import \{ LastSundayTrio \}/);
+  // The pastors app now draws the locked trio itself (PTrio, pastor-sunset.html); the admin app keeps the shared one.
+  assert.match(pastorSource, /const PTrio = /);
   assert.match(workspaceSource, /LastSundayTrio, WorkspaceMonthlyGivingChart/);
   assert.match(metricsSource, /newConvertsAvailable \?/);
 });

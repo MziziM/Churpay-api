@@ -124,3 +124,11 @@ Wire each card to existing endpoints (all mounted under `/api`; **verify exact p
 Phase 1: link to the static build + screenshot of each tab.
 Phase 2: the card→endpoint map you actually used (with verified paths).
 Phase 3: old→new tab alias map, and which sub-view each old tab landed in.
+
+## Build status (2026-09-11, Claude builds the locked admin portal)
+
+Source of truth: `churpay-api/public/admin/nexa/{home,finance,people,life,forms,admin}-sunset.html` + `sunset.css` (tag design-lock-admin-2026-09-11). Built into the beta as a layer: `public/admin/beta-sunset.css` (lock tokens, Nova rail, pill tab bar, hero, pill sub-nav, cards, rows, status words, bricks, tables) and `public/admin/beta-sunset.js` (wraps the beta into `.nova` rail + main, moves the six-tab nav into the top bar with the week chip, "+ Record giving" and the who block, draws the six locked overviews from `window.betaLive`, tags them with the beta's section pages, adds counts to the sub-chips). `beta.html` only exposes `window.betaLive` and dispatches `beta:live-rendered`; every data panel, id and write path is untouched and the beta's own sections still sit under the sub-chips.
+
+Overviews bound to live data: Home (month close steps, awaiting you, giving performance, reconciliation, month-close timeline, calendar & tasks, recent giving, Section 18A, Church Life this week), Finance (four KPIs, by rail, by fund, recurring plans, transactions table), People (congregation, visitors to members, follow-ups, directory), Church Life (attendance, children's check-in, services and events, serving, care), Forms (templates, active forms, trip workflow, responses, needs controls), Admin (church setup, branding, access, subscription, recent activity, setup checklist). Verified in the browser against the local test church.
+
+Still open: super and support betas on the same shell; the Home "Calendar & tasks" card reads services, events, cash counts and follow-ups only; CHUR AI stays behind the rail button.

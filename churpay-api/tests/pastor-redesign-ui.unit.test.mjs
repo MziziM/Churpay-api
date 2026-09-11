@@ -2,65 +2,107 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
+// Source-text checks for the locked pastors app (public/admin/mockups/pastor-sunset.html, 2026-09-11):
+// six tabs — Home, Services, Finance, Care, Comms, More — each answering "this week" and "this month".
 const source = fs.readFileSync(new URL("../../src/screens/PastorScreens.js", import.meta.url), "utf8");
 const appSource = fs.readFileSync(new URL("../../App.js", import.meta.url), "utf8");
 const paymentRoutesSource = fs.readFileSync(new URL("../src/routes.payments.js", import.meta.url), "utf8");
 const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
 
-test("pastor main tabs use the approved week, Sunday, and month hierarchy", () => {
-  for (const label of ["THIS WEEK", "LAST SUNDAY", "LATER THIS MONTH", "THIS MONTH", "THIS SUNDAY", "SAY IT ONCE"]) {
-    assert.match(source, new RegExp(label));
+test("pastor main tabs use the locked time labels and the 392pt scale", () => {
+  for (const label of ["This week", "Last Sunday", "Later this month", "This month", "This Sunday", "Say it once"]) {
+    assert.ok(source.includes(`<PMon>${label}</PMon>`) || source.includes(`<PMon>{\`${label}`), `missing time label ${label}`);
   }
-  assert.match(source, /horizontalPadding=\{24\}/);
-  assert.match(source, /fontSize: 30/);
-  assert.match(source, /const PastorMetricBlock/);
+  assert.match(source, /import \{ ui \} from "\.\.\/components\/ui\/scale"/);
+  assert.match(source, /horizontalPadding=\{ui\(16\)\} verticalPadding=\{ui\(12\)\} sectionGap=\{ui\(12\)\} bottomBarHeight=\{ui\(80\)\}/);
+  assert.match(source, /const PMon = /);
+  assert.match(source, /textTransform: "uppercase"/);
 });
 
-test("pastor navigation is oversight-only and does not expose service management", () => {
+test("six-tab pill bar: Home, Services, Finance, Care, Comms, More", () => {
   const tabs = between("const PASTOR_TABS", "const usePastorScreenAccess");
-  assert.doesNotMatch(tabs, /PastorServices|Services/);
-  assert.doesNotMatch(appSource, /<Stack\.Screen name="PastorServices"/);
-  assert.doesNotMatch(appSource, /<Stack\.Screen name="ServiceComposerScreen"/);
-  assert.match(source, /Service planning is managed by the admin team/);
+  for (const key of ["home", "services", "finance", "care", "comms", "more"]) assert.match(tabs, new RegExp(`key: "${key}"`));
+  assert.match(source, /height: ui\(66\), borderRadius: 999/);
+  assert.match(source, /fontSize: ui\(10\) \}\}>\{tab\.label\}/);
+  assert.match(appSource, /<Stack\.Screen name="PastorServices" component=\{PastorServicesScreen\}/);
+  assert.match(appSource, /<Stack\.Screen name="ServiceComposerScreen" component=\{ServiceComposerScreen\}/);
 });
 
-test("care shows only current-month messages and comms has no filter chips", () => {
-  const care = between("function PastorCareScreen", "function PastorCommsScreen");
-  const comms = between("function PastorCommsScreen", "function PastorMoreScreen");
-  assert.doesNotMatch(care, /<ChoicePillRow/);
-  assert.doesNotMatch(comms, /<ChoicePillRow/);
-  assert.match(care, /\.filter\(\(item\) => isPastorThisMonth\(item\.monthTimestamp\)\)/);
-  assert.match(care, /No care messages this month/);
-  assert.match(care, /mergedItems\.slice\(0, 8\)/);
-  assert.match(care, /contentContainerStyle=\{\{ flexGrow: 1 \}\}/);
-  assert.match(comms, /contentContainerStyle=\{\{ flexGrow: 1 \}\}/);
-  assert.match(care, /justifyContent: "space-between"/);
-  assert.match(comms, /justifyContent: "space-between"/);
-  assert.match(comms, /isPastorThisWeek\(row\?\.sentAt/);
-});
-
-test("pastor home shows profile-tag converts this month and service converts last Sunday", () => {
+test("home: greeting card, Sunday card with bricks and readiness, illustrated attention rows, trio, month pair", () => {
   const home = between("function PastorHomeScreen", "function PastorServicesScreen");
-  assert.match(home, /const monthConverts =/);
-  assert.match(home, /overview\?\.snapshot\?\.newConverts/);
-  assert.match(home, /overview\?\.snapshot\?\.newConvertsThisSunday/);
-  assert.match(home, />New converts</);
-  assert.match(home, /newConverts=\{lastConverts\} newConvertsAvailable/);
-  assert.match(paymentRoutesSource, /lower\(new_convert_tag\.value\) = 'new_convert'/);
+  assert.match(home, /<PChurchHd eyebrow=\{formatPastorLongDate\(\)\}/);
+  assert.match(home, /Pastor \$\{pastorFirstName\}\./);
+  assert.match(home, /<PSundayCard/);
+  assert.match(source, /<Bricks pct=\{pct\} height=\{ui\(9\)\}/);
+  assert.match(home, /confirmed\$\{nextServiceSchedule\.gaps/);
+  assert.match(home, /icon=\{item\.key === "overdue" \? "ob-people" : "il-give"\}/);
+  assert.match(home, /status=\{item\.key === "overdue" \? "Overdue" : "New"\}/);
+  assert.match(home, /<PTrio attendance=\{lastAttendance\} delta=\{attendanceDelta\} visitors=\{lastVisitors\} converts=\{lastConverts\}/);
+  assert.match(home, /label: "Given · ", em:/);
+  assert.match(home, /label: "First-time visitors"/);
   assert.match(paymentRoutesSource, /newConvertsThisSunday:/);
-  assert.match(paymentRoutesSource, /newConverts: Number\(results\?\.newConvertProfilesRow\?\.count \|\| 0\)/);
 });
 
-test("pastor finance is summary-only while care, comms, and refresh remain wired", () => {
+test("services: + circle, this Sunday card, later-this-month rows with Ready / Needs team, past link", () => {
+  const services = between("function PastorServicesScreen", "function PastorCareScreen");
+  assert.match(services, /<Circ icon="add" size=\{ui\(38\)\} onPress=\{\(\) => navigation\.navigate\("ServiceComposerScreen"\)\}/);
+  assert.match(services, /status=\{readiness\.ready \? "Ready" : "Needs team"\} kind=\{readiness\.ready \? "ok" : "wait"\}/);
+  assert.match(services, /label: "Past services and insights"/);
+  assert.doesNotMatch(services, /\+ New service/);
+});
+
+test("care: one merged queue of person rows, month pair, teal log button", () => {
+  const care = between("function PastorCareScreen", "function PastorCommsScreen");
+  assert.match(care, /<PMon>\{`This week · \$\{careRows\.length\} need someone`\}<\/PMon>/);
+  assert.match(care, /<PPersonRow key=\{item\.id\} name=\{item\.title\}/);
+  assert.match(care, /kind=\{item\.urgent \? "late" : item\.statusLabel === "New" \? "new" : "wait"\}/);
+  assert.match(care, /label: "Visits and calls made"/);
+  assert.match(care, /label: "Prayers answered"/);
+  assert.match(care, /<PWideButton label="Log a visit or call" icon="call-outline"/);
+  assert.match(source, /const PASTOR_FOLLOWUP_LABELS = \{/);
+  assert.doesNotMatch(care, /<ChoicePillRow/);
+});
+
+test("comms: compose card with audience chips, this week's sent rows, month pair, two links", () => {
+  const comms = between("function PastorCommsScreen", "function PastorMoreScreen");
+  assert.match(comms, /Message your church…/);
+  assert.match(comms, /\{ id: "members", name: "Members", count: 0 \}, \{ id: "volunteers", name: "Volunteers", count: 0 \}/);
+  assert.match(comms, /status="Sent" kind="ok"/);
+  assert.match(comms, /label: "Messages sent"/);
+  assert.match(comms, /label: "Average read rate"/);
+  assert.match(comms, /label: "All broadcasts"/);
+  assert.match(comms, /label: "Automated messages"/);
+  assert.match(comms, /isPastorThisWeek\(row\?\.sentAt/);
+  assert.doesNotMatch(comms, /<ChoicePillRow/);
+});
+
+test("finance: given card with delta, 12-bar chart, cash count Approve, biggest gift, deeper screen", () => {
   const finance = between("function PastorFinanceScreen", "export {");
-  for (const name of ["BroadcastComposerScreen", "CareDetailScreen", "RefreshControl"]) {
+  assert.match(finance, /`Given in \$\{monthName\}`/);
+  assert.match(finance, /formatPastorMoney\(currentMonth\)/);
+  assert.match(finance, /backgroundColor: on \? PASTOR_TEAL : art\.pale/);
+  assert.match(finance, /title="Sunday's cash count"/);
+  assert.match(finance, /<SmallButton label=\{approvingId \? "Approving…" : "Approve"\} tone="teal" onPress=\{approvePending\}/);
+  assert.match(finance, /title="Biggest gift this week"/);
+  assert.match(finance, /label: "All giving and expenses"/);
+  assert.match(finance, /if \(showAll\) return <PastorFinanceLegacyScreen navigation=\{navigation\} onBack=\{\(\) => setShowAll\(false\)\} \/>;/);
+  assert.match(paymentRoutesSource, /"\/admin\/church-life\/cash-counts\/:cashCountId\/confirm"/);
+  assert.match(paymentRoutesSource, /biggestGiftThisWeek: results\.biggestWeekRow/);
+  assert.match(paymentRoutesSource, /thisWeekGiving: Number\(results\.weekRow\?\.total \|\| 0\)/);
+});
+
+test("more: charcoal profile card, four illustrated rows, Sign out in art-dark", () => {
+  const more = between("function PastorMoreScreen", "const todayISO");
+  assert.match(more, /<Avatar size=\{ui\(56\)\}/);
+  assert.match(more, /title="Check-ins desk" meta="Door and kids tablets"/);
+  assert.match(more, /title="Volunteers" meta="Teams and schedules"/);
+  assert.match(more, /title="Profile and church" meta="Details, services, funds"/);
+  assert.match(more, /title="Switch to member view" meta="Give and check in as yourself"/);
+  assert.match(more, /label: "Sign out", tone: "danger"/);
+});
+
+test("data calls and detail screens remain wired", () => {
+  for (const name of ["BroadcastComposerScreen", "CareDetailScreen", "RefreshControl", "getPastorOverview", "listAdminChurchLifeServices", "listChurchLifeVolunteerSchedules", "listAdminChurchLifeFollowups", "listAdminChurchLifePrayerRequests", "getPastorFinanceOverview", "listAdminChurchLifeCashCounts"]) {
     assert.match(source, new RegExp(name));
   }
-  assert.match(finance, /GIVING SUMMARY/);
-  assert.match(finance, /label="This week"/);
-  assert.match(finance, /label="This month"/);
-  assert.match(finance, /label="Last month"/);
-  assert.doesNotMatch(finance, /MonthlyBarChart|thisMonthExpenses|listAdminCashGivings|getAdminRecentTransactions|All giving & expenses|setShowAll/);
-  assert.match(paymentRoutesSource, /thisWeekGiving: Number\(results\.weekRow\?\.total \|\| 0\)/);
-  assert.match(paymentRoutesSource, /lastMonthGiving:/);
 });

@@ -314,7 +314,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260911sunset1" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260911sunset5" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -1165,6 +1165,8 @@
       jobApplications:[],
       errors:[]
     };
+    // Locked admin portal (admin/nexa/*-sunset.html): beta-sunset.js reads the live data to draw the sunset overview cards.
+    window.betaLive = live;
     var currentDrawerAction = '';
     var activeBetaModalFinish = null;
     var commandPaletteState = { items:[], visible:[], activeIndex:0 };
@@ -2843,6 +2845,7 @@
       renderHomePeopleCare(ctx);
       renderHomeRecentActivity(ctx);
       renderHomeUpcoming(ctx);
+      try { document.dispatchEvent(new CustomEvent('beta:live-rendered', { detail: { panel: 'home' } })); } catch (e) {}
     }
     function methodBreakdown(){
       var overview=(live.growth && live.growth.overview) || {};
@@ -3202,6 +3205,7 @@
 	      safeUiCall('Admin', renderLiveAdmin);
 	      safeUiCall('Active page', refreshActiveSectionPage);
 	      safeUiCall('Utility surfaces', renderUtilitySurfaces);
+	      try { document.dispatchEvent(new CustomEvent('beta:live-rendered', { detail: { panel: 'all' } })); } catch (e) {}
 	    }
     var workspaceLoadGeneration = 0;
     var workspaceFeedCache = new Map();
@@ -12946,6 +12950,6 @@
 })();
 </script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260911sunset1" defer></script>
+<script src="/admin/beta-sunset.js?v=20260911sunset6" defer></script>
 </body>
 </html>
