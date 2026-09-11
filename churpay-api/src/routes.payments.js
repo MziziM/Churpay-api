@@ -7562,16 +7562,32 @@ function normalizeChurchChildCheckoutMethod(value, fallback = "PARENT") {
   return CHURCH_LIFE_CHILD_CHECKOUT_METHODS.has(key) ? key : safeFallback;
 }
 
-const CHILD_PICKUP_TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const CHILD_PICKUP_TOKEN_LENGTH = 5;
-const LEGACY_CHILD_PICKUP_TOKEN_LENGTH = 12;
+// Locked kiosk (kiosk-sunset.locked.html): a four-digit family pickup code. Older 5- and 12-character
+// alphanumeric tokens stay valid so open check-ins keep working.
+const CHILD_PICKUP_TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789";
+const CHILD_PICKUP_CODE_DIGITS = "0123456789";
+const CHILD_PICKUP_TOKEN_LENGTH = 4;
+const CHILD_PICKUP_TOKEN_LENGTHS = new Set([4, 5, 12]);
 
 function generateChurchChildPickupToken() {
   let token = "";
   for (let i = 0; i < CHILD_PICKUP_TOKEN_LENGTH; i += 1) {
-    token += CHILD_PICKUP_TOKEN_ALPHABET[crypto.randomInt(CHILD_PICKUP_TOKEN_ALPHABET.length)];
+    token += CHILD_PICKUP_CODE_DIGITS[crypto.randomInt(CHILD_PICKUP_CODE_DIGITS.length)];
   }
   return token;
+}
+
+// A four-digit code must be unique among the church's open check-ins, otherwise pickup would be ambiguous.
+async function generateUniqueChurchChildPickupToken(churchId) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const token = generateChurchChildPickupToken();
+    const taken = await db.oneOrNone(
+      `select 1 from church_children_checkins where church_id = $1 and pickup_token = $2 and checked_out_at is null limit 1`,
+      [churchId, token]
+    );
+    if (!taken) return token;
+  }
+  throw new Error("Could not allocate a pickup code. Try again.");
 }
 
 function buildChurchChildPickupQrPayload(token) {
@@ -7591,7 +7607,7 @@ function normalizeChurchChildPickupToken(value) {
   const token = String(urlMatch?.[1] || raw)
     .replace(/[\s-]+/g, "")
     .toUpperCase();
-  if (![CHILD_PICKUP_TOKEN_LENGTH, LEGACY_CHILD_PICKUP_TOKEN_LENGTH].includes(token.length)) return "";
+  if (!CHILD_PICKUP_TOKEN_LENGTHS.has(token.length)) return "";
   for (const char of token) {
     if (!CHILD_PICKUP_TOKEN_ALPHABET.includes(char)) return "";
   }
@@ -29192,7 +29208,22 @@ router.get(
           m.phone,
           m.email,
           m.role,
-          m.date_of_birth as "dateOfBirth"
+          m.date_of_birth as "dateOfBirth",
+          (
+            select max(ck.checked_in_at) from church_checkins ck
+            where ck.church_id = m.church_id and ck.member_pk = m.id
+          ) as "lastCheckInAt",
+          coalesce((
+            select json_agg(json_build_object(
+              'id', c.id,
+              'childName', c.child_name,
+              'dateOfBirth', c.date_of_birth,
+              'roomId', c.room_id,
+              'allergyNotes', c.allergy_notes
+            ) order by c.date_of_birth asc nulls last)
+            from church_household_children c
+            where c.church_id = m.church_id and c.parent_member_pk = m.id and coalesce(c.active, true)
+          ), '[]'::json) as "householdChildren"
         from members m
         where m.church_id=$1
           and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
@@ -36688,7 +36719,7 @@ router.post(
         }
       }
 
-      const pickupToken = requestedPickupToken || generateChurchChildPickupToken();
+      const pickupToken = requestedPickupToken || (await generateUniqueChurchChildPickupToken(churchId));
       const pickupTokenQrPayload = buildChurchChildPickupQrPayload(pickupToken);
       const insertRow = await db.one(
         `
@@ -37537,7 +37568,7 @@ router.post(["/church-life/children-check-ins", "/church-life/children/check-ins
       );
       if (ownedToken?.pickup_token) pickupToken = ownedToken.pickup_token;
     }
-    if (!pickupToken) pickupToken = generateChurchChildPickupToken();
+    if (!pickupToken) pickupToken = await generateUniqueChurchChildPickupToken(churchId);
     const pickupTokenQrPayload = buildChurchChildPickupQrPayload(pickupToken);
     const finalCampusId = service.campusId || null;
     const childName = child.childName || child.childMemberId || "Child";

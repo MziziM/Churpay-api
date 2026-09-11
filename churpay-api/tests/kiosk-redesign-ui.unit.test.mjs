@@ -2,29 +2,64 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
+// Source-text checks for the locked kiosk (public/admin/mockups/kiosk-sunset.locked.html, 2026-09-11):
+// ten frames — idle, door, doorok, kids, kidsdone, pickup, visitor, visitorok, cashcount, cashok.
 const appSource = await readFile(new URL("../../App.js", import.meta.url), "utf8");
 const kioskSource = await readFile(new URL("../../src/kiosk/ChurchLifeKioskRedesign.js", import.meta.url), "utf8");
+const screenSource = await readFile(new URL("../../src/components/ui/Screen.js", import.meta.url), "utf8");
 
-test("kiosk redesign includes the eight approved operational states", () => {
+test("kiosk carries the ten locked frames' copy", () => {
   for (const copy of [
     "Welcome home.",
-    "Who’s checking in?",
-    "Welcome, {firstName(confirmation?.name)}!",
-    "Who’s staying with us today?",
-    "Keep this code for pickup.",
+    "Tap what you're here for.",
+    "Who's checking in?",
+    "Who's with you today?",
+    "Brought an envelope?",
+    "Who's staying with us today?",
+    "Add a child",
+    "Pickup code",
     "Enter the pickup code",
-    "Welcome someone new",
-    "After-service cash count",
+    "Or scan the label or the parent's app",
+    "Wrong guardian?",
+    "Welcome. Tell us who you are.",
+    "Made a first-time decision today",
+    "What happens next",
+    "Count today's offering",
+    "Envelopes noted at the door",
+    "Audit trail",
+    "Submit count · both PINs",
+    "Count saved.",
+    "On its way to the Money tab for approval",
+    "Done · back to the door",
+    "View the count",
   ]) {
-    assert.ok(kioskSource.includes(copy), `missing kiosk state: ${copy}`);
+    assert.ok(kioskSource.includes(copy), `missing locked copy: ${copy}`);
   }
 });
 
-test("kiosk money surface records envelope intent and excludes terminal/cash-received controls", () => {
-  assert.match(kioskSource, /Note a giving envelope \(optional\)/);
-  assert.match(kioskSource, /expected cash only/);
-  assert.doesNotMatch(kioskSource, /Paystack QR|Cash received|CASH_RECEIVED/);
-  assert.match(appSource, /kioskMode \|\| doorCashFlow === "expected" \? "CASH_EXPECTED"/);
+test("sizes come from the 1200pt lock through k()", () => {
+  assert.match(kioskSource, /const scale = Math\.min\(1\.2, Math\.max\(0\.72, width \/ 1200\)\)/);
+  assert.match(kioskSource, /height: k\(66\), borderRadius: 999/); // .big
+  assert.match(kioskSource, /fontSize: k\(72\), lineHeight: k\(76\)/); // idle h1
+  assert.match(kioskSource, /fontSize: k\(96\)/); // pickup code
+  assert.match(kioskSource, /width: k\(92\), height: k\(112\), borderRadius: k\(20\)/); // code boxes
+  assert.match(kioskSource, /flex: landscape \? 1\.45 : undefined/); // split
+  assert.match(kioskSource, /width: k\(220\), height: k\(200\), borderRadius: k\(40\)/); // ok-art
+  assert.match(kioskSource, /teal: "#09A895"/);
+  assert.match(kioskSource, /action: "#1B2430"/);
+});
+
+test("the kiosk is rendered edge to edge inside AdminCheckIns", () => {
+  const start = appSource.indexOf("function AdminCheckInsScreen");
+  const end = appSource.indexOf("function AdminQrScreen", start);
+  const checkInsSource = appSource.slice(start, end);
+  assert.match(checkInsSource, /const kioskRedesignEnabled = kioskMode;/);
+  assert.match(checkInsSource, /disableScroll=\{kioskRedesignEnabled && activeMode !== "events"\}/);
+  assert.match(checkInsSource, /horizontalPadding=\{kioskRedesignEnabled \? 0/);
+  assert.match(checkInsSource, /safeAreaEdges=\{kioskRedesignEnabled \? \["left", "right"\] : undefined\}/);
+  assert.match(checkInsSource, /overlay=\{kioskRedesignEnabled && activeMode !== "events" \? null : checkInsNoticeOverlay\}/);
+  assert.match(screenSource, /<SafeAreaView edges=\{safeAreaEdges\}/);
+  assert.match(kioskSource, /<StatusBar hidden \/>/);
 });
 
 test("staff desk branches remain separate from the kiosk component", () => {
@@ -33,117 +68,106 @@ test("staff desk branches remain separate from the kiosk component", () => {
   assert.match(appSource, /activeMode === "children" && \(!kioskMode \|\| !kioskRedesignEnabled\)/);
 });
 
-test("kiosk redesign feature flag is declared inside the admin check-ins screen", () => {
-  const start = appSource.indexOf("function AdminCheckInsScreen");
-  const end = appSource.indexOf("function AdminQrScreen", start);
-  const checkInsSource = appSource.slice(start, end);
-  assert.match(checkInsSource, /const kioskRedesignEnabled = kioskMode;/);
-  assert.match(checkInsSource, /kioskRedesignEnabled && activeMode !== "events"/);
+test("idle stage: hero at 52% of the stage, service pills, four tiles with the first ringed", () => {
+  assert.match(kioskSource, /const heroH = Math\.round\(stageH \* 0\.52\)/);
+  assert.match(kioskSource, /Math\.min\(width, heroH \* IlHeroRatio\)/);
+  assert.match(kioskSource, /const pills = \(dayServices\.length \? dayServices : service \? \[service\] : \[\]\)/);
+  assert.match(kioskSource, /ring=\{!!t\.first\}/);
+  assert.match(appSource, /kioskServices=\{services\}/);
 });
 
-test("kiosk design system keeps large type and touch targets", () => {
-  assert.match(kioskSource, /fontSize: 38/);
-  assert.match(kioskSource, /minHeight: 64/);
-  assert.match(kioskSource, /#09A895/);
-  assert.match(kioskSource, /fontFamily: fonts\.extraBold/);
+test("door: household chips, envelope row as a toggle, Tap entry default recorded as the check-in method", () => {
+  assert.match(kioskSource, /label: `\$\{firstName\(childName\(child\)\)\} · kids`/);
+  assert.match(kioskSource, /pill=\{kidsOf\(person\)\.length \? `Family of \$\{kidsOf\(person\)\.length \+ 1\}` : undefined\}/);
+  assert.match(kioskSource, /accessibilityRole="switch" accessibilityState=\{\{ checked: envelope \}\}/);
+  assert.match(kioskSource, /"Check in 1 person"/);
+  assert.match(appSource, /useState\("TAP"\)/);
+  assert.match(appSource, /checkInMethod: kioskMode && \["TAP", "QR", "USHER"\]\.includes\(kioskDoorEntryMethod\) \? kioskDoorEntryMethod : "USHER"/);
+  assert.match(appSource, /householdChildren: Array\.isArray\(selectedDoorMember\?\.householdChildren\)/);
 });
 
-test("kiosk header uses the Churpay wordmark and registration errors remain visible", () => {
-  assert.match(kioskSource, /churpay-logo\.png/);
-  assert.match(kioskSource, /numberOfLines=\{2\}/);
-  assert.match(kioskSource, /const registrationMessage = String\(props\.error \|\| props\.feedback/);
-  assert.match(appSource, /was registered successfully\. No open service was available, so check-in was skipped/);
-  assert.doesNotMatch(appSource, /if \(kioskMode && !selectedServiceId\) throw new Error/);
+test("door confirmation: charcoal frame with kids-church and next-event cards, envelope noted", () => {
+  assert.match(kioskSource, /Kids church opens at \$\{serviceTime\(service\)/);
+  assert.match(kioskSource, /const event = useNextEvent\(\)/);
+  assert.match(kioskSource, /places left/);
+  assert.match(kioskSource, /"envelope noted"/);
+  assert.match(appSource, /envelopeNoted: doorGivingMode === "cash"/);
+  assert.match(appSource, /kioskDoorConfirmation && activeMode !== "cashCount" \? "#1B2430" : "#F7F8F8"/);
 });
 
-test("cash-count success remains visible until the operator dismisses the receipt", () => {
-  assert.match(kioskSource, /Submitted for admin review/);
-  assert.match(kioskSource, /Done — return to tablet/);
-  assert.doesNotMatch(kioskSource, /setTimeout\(onDone, 1200\)/);
+test("kids: steps, parent card, child tiles, rooms side, already-present children reuse the family code", () => {
+  assert.match(kioskSource, /\["Parent", "Children", "Done"\]/);
+  assert.match(kioskSource, /Change parent/);
+  assert.match(kioskSource, /dashed title="Add a child" sub="Walk-in, not on this list"/);
+  assert.match(kioskSource, /Youth · checks in at the door/);
+  assert.match(appSource, /existingCheckIns\.push\(result\.checkIn\)/);
+  assert.match(appSource, /token: String\(existing\?\.pickup\?\.token \|\| existing\?\.pickupToken \|\| ""\)\.trim\(\)/);
+});
+
+test("pickup code frame: 96pt code with QR, label previews, Next family / Reprint labels", () => {
+  assert.match(kioskSource, /<QRCode value=\{qr\} size=\{k\(104\)\}/);
+  assert.match(kioskSource, /What prints/);
+  assert.match(kioskSource, /label="Next family"/);
+  assert.match(kioskSource, /label="Reprint labels"/);
+  assert.match(appSource, /parentName: effectiveParentName \|\| undefined/);
+});
+
+test("pickup: four code boxes auto-verify, older five-character codes still accepted, guardian shown before release", () => {
+  assert.match(kioskSource, /const LEN = 4;/);
+  assert.match(kioskSource, /const MAX = 5;/);
+  assert.match(kioskSource, /typed\.length === LEN \|\| typed\.length === MAX/);
+  assert.match(kioskSource, /setTimeout\(\(\) => inputRef\.current\?\.focus\(\), 250\)/);
+  assert.match(kioskSource, /Registered guardian/);
+  assert.match(kioskSource, /Release \$\{joinNames\(matches\.map\(\(m\) => firstName\(m\?\.childName\)\)\)\} to/);
+  assert.match(appSource, /verifyOnly: true/);
+});
+
+test("visitor: three fields, decide card, More details pinned at the bottom, three next-step rows, confirmation cards", () => {
+  assert.match(kioskSource, /label="Came with · optional"/);
+  assert.match(kioskSource, /label="Email · optional"/);
+  assert.match(kioskSource, /label="Birthday · optional"/);
+  assert.match(kioskSource, /label="Address · optional"/);
+  assert.match(kioskSource, /Add a name to continue/);
+  assert.match(kioskSource, /"A call this week"/);
+  assert.match(kioskSource, /"The Churpay app"/);
+  assert.match(kioskSource, /Sit with the \$\{surname\(saved\.cameWith\)\} row/);
+  assert.match(kioskSource, /"No pressure to give"/);
+  assert.match(appSource, /kind: "visitor"/);
+  assert.match(appSource, /cameWith: String\(registerCameWith \|\| ""\)\.trim\(\)/);
+});
+
+test("cash count: approved counters, per-fund amounts, pinned total, envelope tally, both PINs on a keypad, light receipt", () => {
+  assert.match(kioskSource, /listChurchLifeCashCounters\(\{ limit: 200 \}\)/);
+  assert.match(kioskSource, /minWidth: k\(190\)/); // .amt
+  assert.match(kioskSource, /fontSize: k\(56\), letterSpacing: -1\.5/); // total
+  assert.match(kioskSource, /mainFooter=/);
+  assert.match(kioskSource, /envelopes\?\.count/);
+  assert.match(appSource, /setDoorEnvelopeTally\(\(current\) => \(\{ count: current\.count \+ 1/);
+  assert.match(kioskSource, /function PinPad/);
+  assert.match(kioskSource, /onChange=\{pinStage === "recorder" \? setRecorderPin : setWitnessPin\}/);
+  assert.match(kioskSource, /light\s+ring=\{false\}/);
+  assert.match(kioskSource, /amount=\{money\(receipt\.totalAmountCents \?\? total\)\}/);
 });
 
 test("door kiosk keeps cash count as an allowed parent mode", () => {
   assert.match(appSource, /kioskMode && kioskDeviceMode === "DOOR"\) allowedModes\.push\("cashCount"\)/);
-  assert.match(kioskSource, /goToMode\("cashCount"\)/);
-});
-
-test("visitor registration awaits submission and exposes the result", () => {
-  assert.match(appSource, /onRegister=\{onRegisterDeskMember\}/);
-  assert.match(kioskSource, /const result = await onRegister\?\.\(\)/);
-  assert.match(kioskSource, /Sending registration…/);
-  assert.match(kioskSource, /Registration saved\./);
-});
-
-test("visitor registration keeps required and optional details explicit", () => {
-  assert.match(kioskSource, /Date of birth · optional/);
-  assert.match(kioskSource, /Email · optional/);
-  assert.match(kioskSource, /Address · optional/);
-  assert.match(kioskSource, /Came with · optional/);
-  assert.match(kioskSource, /Add a name to continue/);
-  assert.doesNotMatch(kioskSource, /\+ More details|Hide more details/);
-  assert.match(appSource, /Enter a valid date of birth \(DD-MM-YYYY\), or leave it blank/);
-});
-
-test("door kiosk records usher check-ins without a tap selector", () => {
-  assert.match(kioskSource, />Usher<\/Text>/);
-  assert.doesNotMatch(kioskSource, /value: "TAP", label: "Tap"/);
-  assert.match(appSource, /checkInMethod: "USHER"/);
-});
-
-test("offering counter access remains managed in the Admin Portal", () => {
-  assert.match(kioskSource, /Access and PINs are managed in the Admin Portal/);
-  assert.match(kioskSource, /Approved counter · tap to select/);
-  assert.doesNotMatch(kioskSource, /setChurchLifeCashCounterPin|Set personal counter PIN|Confirm 4-digit PIN|includeUnconfigured/);
-});
-
-test("offering verification uses an on-screen keypad for approved counters", () => {
-  assert.match(kioskSource, /function PinPad/);
-  assert.match(kioskSource, /Enter PIN using the keypad/);
-  assert.match(kioskSource, /Delete last PIN digit/);
-  assert.match(kioskSource, /onChange=\{pinStage === "recorder" \? setRecorderPin : setWitnessPin\}/);
+  assert.match(kioskSource, /if \(key === "pickup"\) return goToMode\("children", "PICKUP"\)/);
 });
 
 test("kiosk device login is not followed by a second tablet-lock PIN", () => {
   assert.doesNotMatch(appSource, /KIOSK_PIN_STORAGE_PREFIX|KIOSK_IDLE_LOCK_MS|kioskPinModalVisible|Set kiosk PIN|Enter kiosk PIN/);
 });
 
-test("operational buttons navigate directly without an intermediate home screen", () => {
-  assert.match(kioskSource, /const goToMode = \(mode, childrenFlow\)/);
-  assert.match(kioskSource, /onPress=\{\(\) => goToMode\("register"\)\}/);
-  assert.match(kioskSource, /onPress=\{\(\) => goToMode\("cashCount"\)\}/);
-  assert.match(kioskSource, /onDone=\{\(\) => goToMode\("members"\)\}/);
+test("deep links skip the idle stage; tablet actions sit behind a long press on the top bar", () => {
   assert.match(kioskSource, /useState\(!String\(props\.directMode/);
   assert.match(appSource, /directMode=\{requestedDeskMode\}/);
-  assert.match(appSource, /requestedMode === "cashcount" \? "cashCount"/);
-  assert.doesNotMatch(appSource, /`kiosk-\$\{activeMode\}-/);
-  assert.match(kioskSource, /onRegister=\{\(\) => goToMode\("register"\)\}/);
+  assert.match(kioskSource, /onLongPress=\{\(\) => setMenuOpen\(true\)\}/);
+  assert.match(kioskSource, /label="Sign out"/);
+  assert.match(kioskSource, /label="Printer"/);
 });
 
-test("kiosk actions stay hidden behind one Menu button", () => {
-  assert.match(kioskSource, />Menu \{menuOpen \? "↑" : "↓"\}<\/Text>/);
-  assert.match(kioskSource, /\{quickTools \? \(/);
-  assert.match(kioskSource, /Register visitor/);
-  assert.match(kioskSource, /Count offering/);
-  assert.match(kioskSource, /Printer/);
-  assert.match(kioskSource, /Sign out/);
-});
-
-test("door and admin QR surfaces use the real service check-in link", () => {
+test("door QR entry uses the real service check-in link", () => {
   assert.match(kioskSource, /getAdminChurchLifeServiceCheckInLink\(selectedService\.id\)/);
-  assert.match(kioskSource, /Show self check-in QR/);
+  assert.match(kioskSource, /if \(next === "QR"\) void openQr\(\)/);
   assert.match(appSource, /getAdminChurchLifeServiceCheckInLink\(selectedServiceId\)/);
-  assert.match(appSource, /Generate check-in QR/);
-});
-
-test("pickup verifies guardian before the explicit release action", () => {
-  assert.match(appSource, /verifyOnly: true/);
-  assert.match(kioskSource, /Registered guardian/);
-  assert.match(kioskSource, /Release \$\{releaseNames\}/);
-});
-
-test("pickup code boxes focus a full-size text input", () => {
-  assert.match(kioskSource, /onPress=\{\(\) => inputRef\.current\?\.focus\(\)\}/);
-  assert.match(kioskSource, /setTimeout\(\(\) => inputRef\.current\?\.focus\(\), 250\)/);
-  assert.match(kioskSource, /showSoftInputOnFocus/);
-  assert.match(kioskSource, /hiddenCodeInput: \{ position: "absolute", top: 0, left: 0, right: 0, height: 92/);
 });

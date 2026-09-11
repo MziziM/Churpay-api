@@ -23,6 +23,7 @@ export const Screen = ({
   backgroundColor,
   disableKeyboardAvoiding = false,
   footerAvoidsKeyboard = true,
+  safeAreaEdges,
 }) => {
   const { palette, spacing } = useTheme();
   const { width: viewportWidth } = useWindowDimensions();
@@ -79,7 +80,7 @@ export const Screen = ({
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: backgroundColor || palette.background }]}>
+    <SafeAreaView edges={safeAreaEdges} style={[styles.safe, { backgroundColor: backgroundColor || palette.background }]}>
       <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
       </View>
       {disableKeyboardAvoiding ? (

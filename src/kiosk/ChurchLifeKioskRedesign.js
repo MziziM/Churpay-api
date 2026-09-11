@@ -2,7 +2,7 @@
 // Ten frames at 1200×834: idle, door, doorok, kids, kidsdone, pickup, visitor, visitorok, cashcount, cashok.
 // Every size below is the prototype's pixel value passed through k(), which scales from the 1200pt frame.
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import QRCode from "react-native-qrcode-svg";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -13,6 +13,7 @@ import {
   createChurchLifeCashCount,
   getAdminChurchLifeServiceCheckInLink,
   listChurchLifeCashCounters,
+  listChurchLifeEvents,
 } from "../api";
 
 const wordmark = require("../../assets/brand/churpay-wordmark.png");
@@ -67,7 +68,7 @@ const memberName = (member) => String(member?.fullName || member?.name || "Membe
 const childKey = (child) => String(child?.selectionKey || child?.id || "").trim();
 const childName = (child) => String(child?.childName || child?.childMemberName || child?.name || "Child").trim();
 const parentName = (child) => String(child?.parentMemberName || child?.parentName || "Parent").trim();
-const parentPhone = (child) => String(child?.parentPhone || child?.parentMemberPhone || "").trim();
+const parentPhone = (child) => formatPhone(child?.parentPhone || child?.parentMemberPhone || "");
 const AGE_GROUP_ROOMS = { INFANT: "Nursery", BABY: "Nursery", TODDLER: "Toddlers", PRESCHOOL: "Sunbeams", CHILD: "Kids church", KID: "Kids church", PRIMARY: "Kids church", PRETEEN: "Trailblazers", YOUTH: "Youth", TEEN: "Youth" };
 const roomName = (child, service) => {
   const explicit = String(child?.roomName || child?.room || "").trim();
@@ -93,6 +94,42 @@ const roomIllo = (child) => {
   if (/sunbeam|toddler|baby|nursery|creche/.test(room)) return "ob-tent";
   if (/youth|teen/.test(room)) return "ob-shirt";
   return "ob-people";
+};
+const relativeDay = (value) => {
+  const d = new Date(value);
+  if (!value || Number.isNaN(d.getTime())) return "";
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(new Date()) - start(d)) / 86400000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 7) return `last ${d.toLocaleDateString("en-ZA", { weekday: "long" })}`;
+  return d.toLocaleDateString("en-ZA", { day: "numeric", month: "short" });
+};
+const eventWhen = (event) => {
+  const d = new Date(event?.startsAt || event?.starts_at || "");
+  if (Number.isNaN(d.getTime())) return "";
+  const day = d.toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+  return `${day} · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+const useNextEvent = () => {
+  const [event, setEvent] = useState(null);
+  useEffect(() => {
+    let live = true;
+    listChurchLifeEvents({ limit: 3 }).then((res) => {
+      if (!live) return;
+      const list = Array.isArray(res?.events) ? res.events : [];
+      setEvent(list.find((e) => new Date(e?.startsAt || e?.starts_at || 0).getTime() >= Date.now()) || list[0] || null);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return event;
+};
+const kidsOf = (member) => (Array.isArray(member?.householdChildren) ? member.householdChildren : []);
+const formatPhone = (value) => {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (digits.length === 10) return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+  if (digits.length === 11 && digits.startsWith("27")) return `0${digits.slice(2, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  return String(value || "").trim();
 };
 const joinNames = (names) => {
   const list = names.filter(Boolean);
@@ -344,7 +381,7 @@ function Sheet({ visible, onClose, children, width = 520 }) {
 }
 
 /* ---------- 1. Idle ---------- */
-function IdleScreen({ landscape, deviceMode, service, onPick }) {
+function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
   const k = useK();
   const { width } = useWindowDimensions();
   const tiles = [
@@ -353,12 +390,15 @@ function IdleScreen({ landscape, deviceMode, service, onPick }) {
     { key: "register", icon: "ob-cert", title: "I'm new here", sub: "Visitor or first-time decision" },
     deviceMode === "DOOR" ? { key: "cashCount", icon: "ob-coins", title: "Count offering", sub: "Staff, after the service", soft: true } : { key: "members", icon: "ob-people", title: "Check in", sub: "Members and families" },
   ];
-  const label = serviceLabel(service) || serviceName(service);
-  const [stageH, setStageH] = useState(0);
+  const today = new Date().toDateString();
+  const dayServices = (services || []).filter((s) => new Date(s?.startsAt || s?.startTime || 0).toDateString() === today);
+  const pills = (dayServices.length ? dayServices : service ? [service] : []).slice(0, 3);
+  const [stage, setStage] = useState({ w: 0, h: 0 });
+  const stageH = stage.h;
   const heroH = Math.round(stageH * 0.52);
   return (
-    <View style={{ flex: 1, overflow: "hidden" }} onLayout={(e) => setStageH(e.nativeEvent.layout.height)}>
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFillObject}>
+    <View style={{ flex: 1, overflow: "hidden" }} onLayout={(e) => setStage({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      <Svg width={stage.w || width} height={stageH || 1} style={StyleSheet.absoluteFillObject}>
         <Defs>
           <LinearGradient id="stage" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor="#FFFFFF" />
@@ -366,7 +406,7 @@ function IdleScreen({ landscape, deviceMode, service, onPick }) {
             <Stop offset="1" stopColor={C.artPale} />
           </LinearGradient>
         </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#stage)" />
+        <Rect x="0" y="0" width={stage.w || width} height={stageH || 1} fill="url(#stage)" />
       </Svg>
       {heroH > 0 ? (
         <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: heroH, alignItems: "center", justifyContent: "flex-end" }}>
@@ -377,9 +417,14 @@ function IdleScreen({ landscape, deviceMode, service, onPick }) {
         <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(72), lineHeight: k(76), letterSpacing: -2 }}>Welcome home.</Text>
         <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(22), marginTop: k(14) }}>Tap what you're here for.</Text>
         <View style={{ flexDirection: "row", gap: k(8), marginTop: k(22) }}>
-          <View style={{ paddingVertical: k(12), paddingHorizontal: k(18), borderRadius: 999, backgroundColor: C.action }}>
-            <Text style={{ color: "#FFFFFF", fontFamily: F.medium, fontSize: k(16) }}>{label}</Text>
-          </View>
+          {pills.map((item) => {
+            const on = String(item?.id || "") === String(service?.id || "");
+            return (
+              <View key={String(item?.id || serviceName(item))} style={{ paddingVertical: k(12), paddingHorizontal: k(18), borderRadius: 999, backgroundColor: on ? C.action : "#FFFFFF", shadowColor: "#101828", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 3 }, elevation: on ? 0 : 2 }}>
+                <Text style={{ color: on ? "#FFFFFF" : C.ink, fontFamily: F.medium, fontSize: k(16) }}>{serviceLabel(item) || serviceName(item)}</Text>
+              </View>
+            );
+          })}
         </View>
       </View>
       <View style={{ position: "absolute", right: k(56), top: k(56), width: landscape ? k(440) : k(320), gap: k(12) }}>
@@ -436,14 +481,13 @@ function DoorScreen(props) {
               {(memberSearchResults?.length ? memberSearchResults : selectedDoorMember ? [selectedDoorMember] : []).slice(0, 6).map((person) => {
                 const visitor = /visitor|guest/i.test(String(person?.role || person?.memberType || person?.status || ""));
                 const selected = String(selectedDoorMember?.id || "") === String(person?.id || "");
-                const household = Number(person?.householdSize || person?.householdCount || 0);
                 return (
                   <Row
                     key={String(person?.id || person?.memberId)}
                     icon={visitor ? "ob-globe" : "ob-people"}
                     title={memberName(person)}
-                    meta={[visitor ? "Visitor" : "Member", person?.lastSeenAt ? `last ${new Date(person.lastSeenAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}` : person?.phone || person?.email || null].filter(Boolean).join(" · ")}
-                    pill={household > 1 ? `Family of ${household}` : undefined}
+                    meta={[visitor ? "Visitor" : "Member", person?.lastCheckInAt ? relativeDay(person.lastCheckInAt) : null, kidsOf(person).length ? `${kidsOf(person).length + 1} in household` : null].filter(Boolean).join(" · ")}
+                    pill={kidsOf(person).length ? `Family of ${kidsOf(person).length + 1}` : undefined}
                     selected={selected}
                     onPress={() => selectDoorMember(person)}
                   />
@@ -470,7 +514,11 @@ function DoorScreen(props) {
               </View>
             </View>
             <Lab>Who's with you today?</Lab>
-            <ChipsRow options={[{ key: "self", label: name ? firstName(name) : "You" }]} value={["self"]} onChange={() => {}} />
+            <ChipsRow
+              options={[{ key: "self", label: name ? firstName(name) : "You" }, ...kidsOf(selectedDoorMember).map((child) => ({ key: childKey(child), label: `${firstName(childName(child))} · kids` }))]}
+              value={["self"]}
+              onChange={() => {}}
+            />
             <Lab>Entry</Lab>
             <ChipsRow
               seg
@@ -499,7 +547,7 @@ function DoorScreen(props) {
               </View>
             ) : null}
             <View style={{ flex: 1 }} />
-            <Big tone="teal" label={submitting ? "Checking in…" : `Check in ${name ? firstName(name) : "1 person"}`} onPress={onCheckIn} disabled={!canCheckIn} />
+            <Big tone="teal" label={submitting ? "Checking in…" : "Check in 1 person"} onPress={onCheckIn} disabled={!canCheckIn} />
           </>
         }
       />
@@ -517,9 +565,14 @@ function DoorScreen(props) {
 function DoorOk({ confirmation, service, onDone }) {
   const name = firstName(confirmation?.name) || "friend";
   const bits = [`Checked in to ${confirmation?.serviceName || serviceLabel(service) || "today's service"}`, nowTime(), confirmation?.envelopeNoted || confirmation?.cashAmount ? "envelope noted" : null].filter(Boolean).join(" · ");
+  const kids = (confirmation?.householdChildren || []).map((c) => firstName(childName(c))).filter(Boolean);
+  const event = useNextEvent();
+  const minis = [];
+  if (kids.length) minis.push({ icon: "ob-tent", title: joinNames(kids), sub: `Kids church opens at ${serviceTime(service) || "the service"}${service?.roomName ? `, ${service.roomName}` : ""}` });
+  if (event) minis.push({ icon: "ob-cal", title: event.title || "Next event", sub: [eventWhen(event), Number.isFinite(Number(event?.availableSpots)) && event?.availableSpots !== null ? `${event.availableSpots} places left` : null].filter(Boolean).join(" · ") });
   return (
     <Pressable onPress={onDone} style={{ flex: 1 }}>
-      <OkScreen art="il-give" title={`Welcome, ${name}.`} line={bits} autoLine={`Next person in ${confirmation?.countdown ?? 4}…`} />
+      <OkScreen art="il-give" title={`Welcome, ${name}.`} line={bits} minis={minis} autoLine={`Next person in ${confirmation?.countdown ?? 4}…`} />
     </Pressable>
   );
 }
@@ -624,7 +677,7 @@ function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint
   const family = surname(names[0] || pickup?.parentName || "");
   const label = pickup?.labelData || {};
   const labelParent = label.parentName || pickup?.parentName || "";
-  const labelPhone = label.parentPhone || pickup?.parentPhone || "";
+  const labelPhone = formatPhone(label.parentPhone || pickup?.parentPhone || "");
   const labelAllergy = String(label.allergyNotes || "").trim();
   const labelRoom = String(label.roomName || pickup?.roomName || service?.roomName || "Kids church").trim();
   return (
@@ -673,10 +726,12 @@ function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint
 function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease }) {
   const k = useK();
   const inputRef = useRef(null);
-  const LEN = 5;
-  const typed = String(pickupManualCode || "").replace(/\s/g, "").toUpperCase().slice(0, LEN);
+  const LEN = 4;
+  const MAX = 5; // older five-character codes stay valid
+  const typed = String(pickupManualCode || "").replace(/\s/g, "").toUpperCase().slice(0, MAX);
   const lastVerified = useRef("");
-  const code = typed || (pickupResult ? String(pickupResult?.pickupToken || pickupResult?.token || lastVerified.current || "").toUpperCase().slice(0, LEN) : "");
+  const code = typed || (pickupResult ? String(pickupResult?.pickupToken || pickupResult?.token || lastVerified.current || "").toUpperCase().slice(0, MAX) : "");
+  const boxes = Math.max(LEN, code.length);
   const matches = Array.isArray(pickupResult?.siblings) && pickupResult.siblings.length ? pickupResult.siblings : pickupResult ? [pickupResult] : [];
   const guardian = pickupResult?.parentName || pickupResult?.pickedUpParentName || "";
   useEffect(() => {
@@ -684,12 +739,12 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
-    if (typed.length === LEN && lastVerified.current !== typed && !childrenSubmitting) {
+    if ((typed.length === LEN || typed.length === MAX) && lastVerified.current !== typed && !childrenSubmitting) {
       lastVerified.current = typed;
       onVerify && onVerify(typed);
     }
   }, [typed, childrenSubmitting, onVerify]);
-  const update = (value) => setPickupManualCode(String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, LEN));
+  const update = (value) => setPickupManualCode(String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, MAX));
   return (
     <Split
       landscape={landscape}
@@ -697,12 +752,12 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
         <>
           <H2>Enter the pickup code</H2>
           <Pressable onPress={() => inputRef.current?.focus()} style={{ flexDirection: "row", gap: k(12) }}>
-            {Array.from({ length: LEN }, (_, i) => (
+            {Array.from({ length: boxes }, (_, i) => (
               <View key={i} style={{ width: k(92), height: k(112), borderRadius: k(20), backgroundColor: C.card, alignItems: "center", justifyContent: "center", borderWidth: code[i] ? 2 : 1.5, borderColor: code[i] ? C.action : C.line }}>
                 <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(52) }}>{code[i] || ""}</Text>
               </View>
             ))}
-            <TextInput ref={inputRef} value={typed} onChangeText={update} autoCapitalize="characters" autoCorrect={false} maxLength={LEN} caretHidden style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
+            <TextInput ref={inputRef} value={typed} onChangeText={update} autoCapitalize="characters" autoCorrect={false} maxLength={MAX} caretHidden style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
           </Pressable>
           <Big tone="ghost" icon="qr-code-outline" label="Or scan the label or the parent's app" onPress={onScan} style={{ marginTop: k(6) }} />
           {childrenSubmitting ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>Checking the code…</Text> : null}
@@ -735,7 +790,7 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
                 <View>
                   <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(12) }}>Registered guardian</Text>
                   <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{guardian || "Guardian on profile"}</Text>
-                  {pickupResult?.parentPhone ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{pickupResult.parentPhone}</Text> : null}
+                  {pickupResult?.parentPhone ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{formatPhone(pickupResult.parentPhone)}</Text> : null}
                 </View>
               </View>
             </View>
@@ -831,10 +886,19 @@ function VisitorOk({ saved, onDone }) {
   const name = firstName(saved?.name) || "friend";
   const line = saved?.warning
     ? String(saved.warning)
-    : ["Checked in", saved?.newConvert ? "new convert noted" : null, saved?.phone ? `link sent to ${saved.phone}` : null].filter(Boolean).join(" · ");
+    : ["Checked in", saved?.newConvert ? "new convert noted" : null, saved?.phone ? `link sent to ${formatPhone(saved.phone)}` : null].filter(Boolean).join(" · ");
   return (
     <Pressable onPress={onDone} style={{ flex: 1 }}>
-      <OkScreen art="il-camper" title={`Welcome, ${name}.`} line={line} minis={[{ icon: "ob-gift", title: "No pressure to give", sub: "Today you're our guest" }]} autoLine={`Next person in ${saved?.countdown ?? 4}…`} />
+      <OkScreen
+        art="il-camper"
+        title={`Welcome, ${name}.`}
+        line={line}
+        minis={[
+          saved?.cameWith ? { icon: "ob-people", title: `Sit with the ${surname(saved.cameWith)} row`, sub: "An usher will walk you in" } : { icon: "ob-people", title: "Sit anywhere you like", sub: "An usher will walk you in" },
+          { icon: "ob-gift", title: "No pressure to give", sub: "Today you're our guest" },
+        ]}
+        autoLine={`Next person in ${saved?.countdown ?? 4}…`}
+      />
     </Pressable>
   );
 }
@@ -1037,6 +1101,7 @@ export function ChurchLifeKioskRedesign(props) {
   const deviceLabel = deviceMode === "KIDS" ? "Kids tablet" : deviceMode === "VISITOR" ? "Welcome tablet" : "Door tablet";
   const goToMode = (mode, childrenFlow) => {
     setIdle(false);
+    setPickupCodeModal(null);
     if (childrenFlow) setChildrenDeskFlow(childrenFlow);
     setActiveMode(mode);
   };
@@ -1046,7 +1111,7 @@ export function ChurchLifeKioskRedesign(props) {
     return goToMode(key);
   };
   const nextFamily = () => { setPickupCodeModal(null); props.resetKioskChildren?.(); setChildrenDeskFlow("PROFILED"); setActiveMode("children"); };
-  const backToIdle = () => { setVisitorSaved(null); clearDoorConfirmation && clearDoorConfirmation(); setIdle(true); };
+  const backToIdle = () => { setVisitorSaved(null); setPickupCodeModal(null); clearDoorConfirmation && clearDoorConfirmation(); setIdle(true); };
   useEffect(() => {
     if (!visitorSaved) return undefined;
     const t = setTimeout(() => setVisitorSaved(null), 6000);
@@ -1054,11 +1119,11 @@ export function ChurchLifeKioskRedesign(props) {
   }, [visitorSaved]);
 
   let body = null;
-  if (idle) body = <IdleScreen landscape={landscape} deviceMode={deviceMode} service={selectedService} onPick={onPick} />;
+  if (idle) body = <IdleScreen landscape={landscape} deviceMode={deviceMode} service={selectedService} services={props.kioskServices} onPick={onPick} />;
   else if (kioskDoorConfirmation && kioskDoorConfirmation.kind === "visitor") body = <VisitorOk saved={kioskDoorConfirmation} onDone={clearDoorConfirmation} />;
   else if (kioskDoorConfirmation) body = <DoorOk confirmation={kioskDoorConfirmation} service={selectedService} onDone={clearDoorConfirmation} />;
   else if (visitorSaved) body = <VisitorOk saved={visitorSaved} onDone={() => setVisitorSaved(null)} />;
-  else if (pickupCodeModal && activeMode === "children") body = <KidsDone landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} service={selectedService} onNext={nextFamily} onReprint={props.onReprintPickupLabel} />;
+  else if (pickupCodeModal && activeMode === "children" && childrenDeskFlow !== "PICKUP") body = <KidsDone landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} service={selectedService} onNext={nextFamily} onReprint={props.onReprintPickupLabel} />;
   else if (activeMode === "members") body = <DoorScreen {...props} landscape={landscape} onRegister={() => goToMode("register")} />;
   else if (activeMode === "register") body = <VisitorScreen {...props} landscape={landscape} onSaved={() => {}} />;
   else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onRelease={props.onReleaseVerifiedPickup} />;
@@ -1078,6 +1143,7 @@ export function ChurchLifeKioskRedesign(props) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <ScaleContext.Provider value={scale}>
+      <StatusBar hidden />
       <View style={{ flex: 1, backgroundColor: C.page }}>
         <Pressable onLongPress={() => setMenuOpen(true)} delayLongPress={600}>
           <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" && !idle ? "" : countText} deviceLabel={deviceLabel} onRefresh={idle ? props.onRefresh : backToIdle} />

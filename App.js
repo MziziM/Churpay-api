@@ -15685,7 +15685,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [doorCashFlow, setDoorCashFlow] = useState("received");
   const [doorTerminalResult, setDoorTerminalResult] = useState(null);
   const [doorTerminalSubmitting, setDoorTerminalSubmitting] = useState(false);
-  const [kioskDoorEntryMethod, setKioskDoorEntryMethod] = useState("USHER");
+  const [kioskDoorEntryMethod, setKioskDoorEntryMethod] = useState("TAP");
   const [kioskDoorConfirmation, setKioskDoorConfirmation] = useState(null);
   const [liveRows, setLiveRows] = useState([]);
   const [summary, setSummary] = useState({
@@ -16494,13 +16494,14 @@ function AdminCheckInsScreen({ navigation, route }) {
         visitorHeardAbout: visitorMode ? visitorHeardAboutValue || undefined : undefined,
         notes: String(notes || "").trim() || undefined,
         givingCapture,
-        checkInMethod: "USHER",
+        checkInMethod: kioskMode && ["TAP", "QR", "USHER"].includes(kioskDoorEntryMethod) ? kioskDoorEntryMethod : "USHER",
       });
       if (kioskMode) {
         setKioskDoorConfirmation({
           name: visitorMode ? visitorNameValue : selectedDoorMember?.fullName || res?.checkIn?.fullName || member || typedLookup,
           serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
           envelopeNoted: doorGivingMode === "cash" && Number(String(doorCashAmount || "").replace(",", ".")) > 0,
+          householdChildren: Array.isArray(selectedDoorMember?.householdChildren) ? selectedDoorMember.householdChildren : [],
           countdown: 4,
         });
         if (doorGivingMode === "cash" && Number(String(doorCashAmount || "").replace(",", ".")) > 0) {
@@ -16664,6 +16665,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             name: memberLabel,
             phone: String(registerPhone || "").trim(),
             newConvert: !!registerNewConvert,
+            cameWith: String(registerCameWith || "").trim(),
             serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
             countdown: 4,
           });
@@ -16675,6 +16677,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               name: memberLabel,
               phone: String(registerPhone || "").trim(),
               newConvert: !!registerNewConvert,
+              cameWith: String(registerCameWith || "").trim(),
               serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
               warning: kioskCheckInWarning,
               countdown: 6,
@@ -17163,8 +17166,8 @@ function AdminCheckInsScreen({ navigation, route }) {
         householdChildId: householdChildId || undefined,
         householdChildIds: householdChildCandidates.length ? householdChildCandidates : undefined,
         childName: !householdChildId ? effectiveChildName : undefined,
-        parentName: !householdChildId && effectiveParentName ? effectiveParentName : undefined,
-        parentPhone: !householdChildId && effectiveParentPhone ? effectiveParentPhone : undefined,
+        parentName: effectiveParentName || undefined,
+        parentPhone: effectiveParentPhone || undefined,
         parentEmail: !householdChildId && effectiveParentEmail ? effectiveParentEmail : undefined,
         pickupToken: sharedPickupToken || undefined,
         checkInMethod: childrenMethod,
@@ -17777,7 +17780,8 @@ function AdminCheckInsScreen({ navigation, route }) {
       verticalPadding={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.sm : undefined}
       sectionGap={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.sm : undefined}
       maxWidth={kioskRedesignEnabled ? viewportWidth : kioskLandscape ? Math.max(720, viewportWidth - spacing.md * 2) : undefined}
-      backgroundColor={kioskRedesignEnabled ? "#F7F8F8" : undefined}
+      backgroundColor={kioskRedesignEnabled ? (kioskDoorConfirmation && activeMode !== "cashCount" ? "#1B2430" : "#F7F8F8") : undefined}
+      safeAreaEdges={kioskRedesignEnabled ? ["left", "right"] : undefined}
       footerAvoidsKeyboard={!kioskMode}
       disableKeyboardAvoiding={kioskMode}
       footerContainerStyle={kioskLandscape ? { paddingVertical: spacing.sm } : undefined}
@@ -17898,6 +17902,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           kioskModeLabel={kioskModeLabel}
           directMode={requestedDeskMode}
           doorEnvelopeTally={doorEnvelopeTally}
+          kioskServices={services}
           profile={profile}
           selectedService={selectedService}
           effectiveAttendanceTotal={effectiveAttendanceTotal}
