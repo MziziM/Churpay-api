@@ -1,0 +1,23 @@
+/* give-sunset.css — hosted giving page in the app language (locked 2026-09-11). Loads last. */
+:root{--cp-ink:#141B22;--cp-text:#141B22;--cp-text-muted:#5C6670;--cp-line:#E8EBEE;--cp-bg:#F7F8F8;--cp-surface:#FFFFFF;--cp-action:#087F73;--cp-primary:#09A895;
+  --art:#E07A5F;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--art-sky:#CFE5F2}
+body{font-family:"Figtree",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--cp-bg);color:var(--cp-text)}
+h1,h2,h3,.title,.project-title{font-weight:600;letter-spacing:-.02em}
+.giving-kicker,.amount-caption,.fund-panel span,.field>span,label>span{text-transform:none;letter-spacing:0;font-weight:500;color:var(--cp-text-muted)}
+.card,.summary-card,.launcher,.project-details{border:0;border-radius:22px;box-shadow:0 2px 10px rgba(16,24,40,.04);background:var(--cp-surface)}
+.btn,.shop-buy-btn,.project-sticky-cta button,#payBtn{background:var(--cp-action);color:#fff;border:0;border-radius:999px;font-weight:500;min-height:52px}
+.btn.secondary,.btn.ghost{background:var(--cp-surface);color:var(--cp-text);box-shadow:inset 0 0 0 1px var(--cp-line)}
+.mode-tab{border-radius:999px;font-weight:500}.mode-tab.is-active{background:#1B2430;color:#fff;border-color:#1B2430}
+.amount-selector button,.quick-amount{border-radius:999px;font-weight:500}.amount-selector button.is-active,.quick-amount.is-active{background:#1B2430;color:#fff}
+.fund-select-shell select,input,select{border:0;background:var(--cp-bg);border-radius:14px;font-family:inherit;font-weight:500;color:var(--cp-text)}
+input:focus,select:focus{outline:2px solid var(--cp-action)}
+.amount-stage{background:var(--cp-bg);border-radius:18px}
+/* progress as bricks, in the art colour */
+.project-progress,.project-story-progress{height:9px;border-radius:0;background:repeating-linear-gradient(90deg,var(--art-pale) 0 9%,transparent 9% 10%);overflow:visible}
+.project-progress span,.project-story-progress span{background:repeating-linear-gradient(90deg,var(--art) 0 9%,transparent 9% 10%);transition:width .25s ease}
+.project-numbers strong{color:var(--art-dark)}
+/* status line in sentence case, no shouting */
+.status{font-weight:500;color:var(--art-dark);text-transform:none;letter-spacing:0}
+.error{color:var(--art-dark);background:#FBE9E5;border-radius:14px;padding:10px 12px}
+.giving-brand img{width:130px}
+@media (prefers-color-scheme:dark){:root{--cp-ink:#F2F4F5;--cp-text:#F2F4F5;--cp-text-muted:#A7AEB5;--cp-line:#262A30;--cp-bg:#0E0F11;--cp-surface:#17191D;--art:#E38A70;--art-dark:#F0A98C;--art-pale:#3A2E2A;--art-pale2:#2A2320}.mode-tab.is-active,.amount-selector button.is-active,.quick-amount.is-active{background:#E8ECEF;color:#111827}}
