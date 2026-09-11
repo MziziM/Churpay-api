@@ -15,6 +15,8 @@ const defaultEnvFile = "/etc/churpay/churpay-api.env";
 let db;
 
 function loadRuntimeEnv() {
+  // Verification supplies a complete isolated environment and must not inherit host credentials.
+  if (process.argv.includes("--no-env-file")) return;
   const explicitEnvFile = process.env.CHURPAY_ENV_FILE;
   const isProd = String(process.env.NODE_ENV || "").toLowerCase() === "production";
   const localEnv = [path.resolve(process.cwd(), ".env"), path.resolve(process.cwd(), ".env.local")];

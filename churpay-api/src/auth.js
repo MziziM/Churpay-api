@@ -1,7 +1,6 @@
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
-import { currentMemberAuthority, isMemberSessionCurrent } from "./session-authority.js";
 
 const isProduction = process.env.NODE_ENV === "production";
 const JWT_SECRET = process.env.JWT_SECRET || (isProduction ? null : "churpay-dev-insecure-secret-change-me");
@@ -248,7 +247,7 @@ export function buildAccountCapabilities(member) {
 // Short-lived opaque token for the iOS app → web giving handoff. Carries only ids —
 // the web side exchanges it server-side for prefill, so no personal data rides the URL.
 export function signGivingHandoffToken({ memberId, churchId }) {
-  return jwt.sign({ purpose: "giving-handoff", memberId, churchId, sessionIssuedAtMs: Date.now() }, JWT_SECRET, { expiresIn: "10m" });
+  return jwt.sign({ purpose: "giving-handoff", memberId, churchId }, JWT_SECRET, { expiresIn: "10m" });
 }
 
 export function verifyGivingHandoffToken(token) {
@@ -261,7 +260,14 @@ export function verifyGivingHandoffToken(token) {
   }
 }
 
-export function signUserToken(member) {
+export async function signUserToken(member, { expectedSessionVersion } = {}) {
+  // Always issue current authority, even when a caller used a partial profile query.
+  const current = await loadActiveTokenMember(member?.id);
+  if (!current || current.deleted_at) throw new Error("Account unavailable");
+  if (expectedSessionVersion !== undefined && Number(current.session_version || 0) !== Number(expectedSessionVersion)) {
+    throw Object.assign(new Error("Your session has ended. Please sign in again."), { code: "SESSION_REVOKED", status: 401 });
+  }
+  member = { ...member, ...current };
   const accountType = normalizeAccountType(member?.account_type || member?.accountType);
   const deviceMode = normalizeDeviceMode(member?.device_mode || member?.deviceMode);
   const organizationId = member?.organization_id || member?.organizationId || member?.church_id || member?.churchId || null;
@@ -272,7 +278,7 @@ export function signUserToken(member) {
   });
   const payload = {
     id: member.id,
-    sessionIssuedAtMs: Date.now(),
+    sessionVersion: Number(member.session_version || 0),
     role: member.role || "member",
     church_id: member.church_id || member?.churchId || organizationId || null,
     churchId: member.churchId || member?.church_id || organizationId || null,
@@ -347,10 +353,18 @@ function extractAuthToken(authHeader) {
   return String(parts[1] || "").trim();
 }
 
-export async function loadActiveTokenMember(memberId) {
+async function loadActiveTokenMember(memberId) {
   const id = String(memberId || "").trim();
   if (!id) return null;
   return db.oneOrNone("select * from members where id=$1 limit 1", [id]);
+}
+
+export async function loadValidSessionMember(payload) {
+  const member = await loadActiveTokenMember(payload?.id);
+  if (!member || member.deleted_at) return null;
+  // Existing tokens without a version work only until the first security change.
+  if (Number(payload?.sessionVersion || 0) !== Number(member.session_version || 0)) return null;
+  return member;
 }
 
 export async function requireAuth(req, res, next) {
@@ -359,11 +373,20 @@ export async function requireAuth(req, res, next) {
     if (!token) return res.status(401).json({ error: "Missing token" });
     const payload = jwt.verify(token, JWT_SECRET);
     if (!payload || !payload.id) return res.status(401).json({ error: "Unauthorized" });
-    const activeMember = await loadActiveTokenMember(payload.id);
-    if (!isMemberSessionCurrent(payload, activeMember)) {
-      return res.status(401).json({ error: "Your account access changed. Sign in again to continue.", code: "SESSION_REVOKED" });
-    }
-    req.user = currentMemberAuthority(payload, activeMember, buildAccountCapabilities(activeMember));
+    const activeMember = await loadValidSessionMember(payload);
+    if (!activeMember) return res.status(401).json({ error: "Your session has ended. Please sign in again.", code: "SESSION_REVOKED" });
+    const organizationId = activeMember.organization_id || activeMember.church_id || null;
+    req.user = {
+      ...payload,
+      role: activeMember.role || "member",
+      church_id: activeMember.church_id || organizationId,
+      churchId: activeMember.church_id || organizationId,
+      organization_id: organizationId,
+      organizationId,
+      accountType: normalizeAccountType(activeMember.account_type),
+      deviceMode: normalizeDeviceMode(activeMember.device_mode),
+      capabilities: buildAccountCapabilities(activeMember),
+    };
     return next();
   } catch (e) {
     return res.status(401).json({ error: "Unauthorized" });

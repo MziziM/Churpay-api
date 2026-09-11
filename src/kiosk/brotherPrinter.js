@@ -61,6 +61,7 @@ async function renderKidsPickupLabel(data = {}) {
   const parentName = escapeXml(data.parentName || "Parent");
   const serviceName = escapeXml(data.serviceName || "Service");
   const roomName = escapeXml(data.roomName || "");
+  const allergy = data.allergyStatus === "NONE" ? "No known allergies reported" : data.allergyStatus === "RECORDED" ? "ALLERGY ALERT — check roster with guardian" : "Allergy information not confirmed";
   const token = escapeXml(data.token || "");
   const subtitle = [serviceName, roomName].filter(Boolean).join(" · ");
   return dataUriFromSvg(`
@@ -69,6 +70,7 @@ async function renderKidsPickupLabel(data = {}) {
       <text x="28" y="56" font-family="Arial, Helvetica, sans-serif" font-size="36" font-weight="800" fill="#050505">${childName}</text>
       <text x="28" y="93" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#4f5756">Parent: ${parentName}</text>
       <text x="28" y="124" font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#4f5756">${escapeXml(subtitle)}</text>
+      <text x="28" y="154" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="800" fill="#8f2d21">${escapeXml(allergy)}</text>
       ${qrDataUri ? `<image href="${qrDataUri}" x="470" y="24" width="190" height="190"/>` : ""}
       <rect x="28" y="178" width="402" height="74" rx="18" fill="#e7f7f4"/>
       <text x="48" y="225" font-family="Arial, Helvetica, sans-serif" font-size="36" font-weight="900" letter-spacing="4" fill="#0ba896">${token}</text>

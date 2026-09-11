@@ -1,0 +1,546 @@
+import express from "express";
+import crypto from "node:crypto";
+const fail = (status, message) => Object.assign(new Error(message), { status });
+const str = (v, max = 2000) =>
+  String(v ?? "")
+    .trim()
+    .slice(0, max);
+const tableFor = {
+  campus: "church_campuses",
+  person: "members",
+  profile: "church_member_profiles",
+  child: "church_household_children",
+  group: "church_groups",
+  group_member: "church_group_members",
+  service: "church_services",
+  service_plan: "church_service_plans",
+  ministry: "church_ministries",
+  schedule: "ministry_schedules",
+  assignment: "ministry_schedule_assignments",
+  care_task: "church_followups",
+  gift_history: "church_imported_history",
+  event_booking_history: "church_imported_history",
+  document: "church_imported_history",
+  attendance_history: "church_imported_history",
+};
+const order = Object.keys(tableFor);
+export function validateImportRows(rows) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > 4000)
+    throw fail(400, "Upload between 1 and 4,000 rows per part. Larger migrations can have multiple parts.");
+  return rows.map((row, index) => {
+    if (!tableFor[row.entity]) throw fail(400, `Row ${index + 1}: unsupported record type.`);
+    const externalId = str(row.externalId, 180);
+    if (!externalId) throw fail(400, `Row ${index + 1}: source ID is required.`);
+    if (!row.data || typeof row.data !== "object" || Array.isArray(row.data))
+      throw fail(400, `Row ${index + 1}: record data is required.`);
+    return { entity: row.entity, externalId, data: row.data };
+  });
+}
+export function createMigrationRouter({ db, requireAdmin, validatePlanItems, normalizePhone }) {
+  const r = express.Router();
+  r.use("/admin/migrations", requireAdmin);
+  const church = (req) => req.user.church_id;
+  const wrap = (fn) => async (req, res) => {
+    try {
+      await fn(req, res);
+    } catch (e) {
+      const status = e.status || 500;
+      if (status === 500) console.error("[church-import]", e.message);
+      res
+        .status(status)
+        .json({ error: status === 500 ? "The import could not finish. Saved progress has been kept." : e.message });
+    }
+  };
+  const batch = async (t, req, lock = false) => {
+    const value = await t.oneOrNone(
+      `select * from church_import_batches where id=$1 and church_id=$2 ${lock ? "for update" : ""}`,
+      [req.params.id, church(req)]
+    );
+    if (!value) throw fail(404, "Import batch not found.");
+    return value;
+  };
+  const audit = (t, req, action, id, details = {}) =>
+    t.none(
+      "insert into church_workflow_audit(church_id,actor_id,action,entity_id,details)values($1,$2,$3,$4,$5::jsonb)",
+      [church(req), req.user.id, action, id, JSON.stringify(details)]
+    );
+  r.get(
+    "/admin/migrations",
+    wrap(async (req, res) => {
+      const batches = await db.manyOrNone(
+        "select b.*,count(r.id)::int as row_count,count(r.id)filter(where r.status in ('APPLIED','EXISTING'))::int as applied_count,count(r.id)filter(where r.status='ERROR')::int as error_count from church_import_batches b left join church_import_rows r on r.batch_id=b.id where b.church_id=$1 group by b.id order by b.created_at desc",
+        [church(req)]
+      );
+      res.json({ batches, entities: order });
+    })
+  );
+  r.post(
+    "/admin/migrations",
+    wrap(async (req, res) => {
+      const name = str(req.body.name, 180),
+        source = str(req.body.source || "planning_center", 80);
+      if (!name) throw fail(400, "Name this migration rehearsal.");
+      const value = await db.one(
+        "insert into church_import_batches(church_id,source,name,created_by)values($1,$2,$3,$4)returning *",
+        [church(req), source, name, req.user.id]
+      );
+      res.status(201).json({ batch: value });
+    })
+  );
+  r.post(
+    "/admin/migrations/:id/rows",
+    wrap(async (req, res) => {
+      const rows = validateImportRows(req.body.rows);
+      await db.tx(async (t) => {
+        const b = await batch(t, req, true);
+        if (b.status !== "DRAFT") throw fail(409, "Only a draft accepts additional files.");
+        const total = await t.one("select count(*)::int as n from church_import_rows where batch_id=$1", [b.id]);
+        if (total.n + rows.length > 100000)
+          throw fail(400, "Split migrations above 100,000 records into separate batches.");
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          await t.none(
+            "insert into church_import_rows(batch_id,ordinal,entity,external_id,payload) values($1,$2,$3,$4,$5::jsonb) on conflict(batch_id,entity,external_id)do update set payload=excluded.payload,status='PENDING',error=null where church_import_rows.status in ('PENDING','ERROR')",
+            [b.id, total.n + i, row.entity, row.externalId, JSON.stringify(row.data)]
+          );
+        }
+      });
+      res.json({ ok: true, uploaded: rows.length });
+    })
+  );
+  r.get(
+    "/admin/migrations/:id",
+    wrap(async (req, res) => {
+      const b = await batch(db, req);
+      const offset = Math.max(0, Number(req.query.offset) || 0);
+      const [rows, counts] = await Promise.all([
+        db.manyOrNone("select * from church_import_rows where batch_id=$1 order by ordinal limit 100 offset $2", [
+          b.id,
+          offset,
+        ]),
+        db.manyOrNone(
+          "select entity,status,count(*)::int as count from church_import_rows where batch_id=$1 group by entity,status order by entity,status",
+          [b.id]
+        ),
+      ]);
+      res.json({
+        batch: b,
+        rows,
+        counts,
+        meta: { offset, limit: 100 },
+        note: "Gift, event, document and attendance history is preserved as searchable source history. It does not charge a donor, create an active booking, or post ledger balances. Reconcile opening balances and future bookings before cutover.",
+      });
+    })
+  );
+  const reference = async (t, b, entity, external, required = true) => {
+    if (!external) {
+      if (required) throw fail(400, `A ${entity} source reference is required.`);
+      return null;
+    }
+    const row = await t.oneOrNone(
+      "select target_id from church_external_records where church_id=$1 and source=$2 and entity=$3 and external_id=$4",
+      [b.church_id, b.source, entity, String(external)]
+    );
+    if (!row) throw fail(400, `${entity} source ${external} has not been imported. Correct dependencies and retry.`);
+    return row.target_id;
+  };
+  async function apply(t, req, b, row) {
+    const data = row.payload,
+      table = tableFor[row.entity];
+    const existing = await t.oneOrNone(
+      "select * from church_external_records where church_id=$1 and source=$2 and entity=$3 and external_id=$4",
+      [b.church_id, b.source, row.entity, row.external_id]
+    );
+    if (existing) {
+      await t.none(
+        "update church_import_rows set status='EXISTING',target_table=$2,target_id=$3,error=null where id=$1",
+        [row.id, existing.target_table, existing.target_id]
+      );
+      return;
+    }
+    let record;
+    if (row.entity === "campus")
+      record = await t.one("insert into church_campuses(church_id,name,code)values($1,$2,$3)returning *", [
+        b.church_id,
+        str(data.name, 180) || row.external_id,
+        str(data.code || row.external_id, 24).toUpperCase(),
+      ]);
+    if (row.entity === "person") {
+      const name =
+        str(data.fullName, 180) || [str(data.firstName, 90), str(data.lastName, 90)].filter(Boolean).join(" ");
+      if (!name) throw fail(400, "A person needs a full name.");
+      const email = str(data.email, 180).toLowerCase() || null,
+        phone = data.phone ? normalizePhone(data.phone) : null;
+      if (data.phone && !phone) throw fail(400, "Phone number could not be recognised. Correct it before importing.");
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(400, "Email is invalid.");
+      if (email || phone) {
+        const duplicate = await t.oneOrNone(
+          "select id from members where ($1::text is not null and lower(email)=$1)or($2::text is not null and phone=$2) limit 1",
+          [email, phone]
+        );
+        if (duplicate)
+          throw fail(
+            409,
+            "An existing profile uses this email or phone. Map this source record to the existing person before retrying."
+          );
+      }
+      const target = crypto.randomUUID();
+      record = await t.one(
+        "insert into members(id,church_id,full_name,email,phone,date_of_birth,password_hash,role,member_id)values($1,$2,$3,$4,$5,$6,$7,'member',$8)returning *",
+        [
+          target,
+          b.church_id,
+          name,
+          email,
+          phone,
+          data.dateOfBirth || null,
+          "!imported-" + crypto.randomBytes(24).toString("hex"),
+          "IMP-" + target.slice(0, 12).toUpperCase(),
+        ]
+      );
+    }
+    if (row.entity === "profile") {
+      const person = await reference(t, b, "person", data.personId),
+        campus = await reference(t, b, "campus", data.campusId, false);
+      record = await t.one(
+        "insert into church_member_profiles(church_id,member_pk,household_name,household_role,custom_fields,campus_id,notes,consent_data,consent_contact)values($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9)returning *",
+        [
+          b.church_id,
+          person,
+          str(data.householdName, 180),
+          str(data.householdRole, 60),
+          JSON.stringify(data.customFields || {}),
+          campus,
+          str(data.notes, 5000),
+          data.consentData === true,
+          data.consentContact === true,
+        ]
+      );
+    }
+    if (row.entity === "child") {
+      const parent = await reference(t, b, "person", data.parentId),
+        person = await reference(t, b, "person", data.personId, false);
+      record = await t.one(
+        "insert into church_household_children(church_id,parent_member_pk,child_member_pk,child_name,date_of_birth,school_grade,notes,allergy_status,allergy_notes,medical_notes)values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)returning *",
+        [
+          b.church_id,
+          parent,
+          person,
+          str(data.name, 180),
+          data.dateOfBirth || null,
+          str(data.schoolGrade, 60),
+          str(data.notes),
+          ["UNKNOWN", "NONE", "RECORDED"].includes(data.allergyStatus) ? data.allergyStatus : "UNKNOWN",
+          str(data.allergyNotes),
+          str(data.medicalNotes),
+        ]
+      );
+    }
+    if (row.entity === "group") {
+      const leader = await reference(t, b, "person", data.leaderId, false);
+      record = await t.one(
+        "insert into church_groups(church_id,name,description,leader_member_pk)values($1,$2,$3,$4)returning *",
+        [b.church_id, str(data.name, 180) || row.external_id, str(data.description), leader]
+      );
+    }
+    if (row.entity === "group_member") {
+      const group = await reference(t, b, "group", data.groupId),
+        person = await reference(t, b, "person", data.personId);
+      record = await t.one(
+        "insert into church_group_members(church_id,group_id,member_pk,member_role)values($1,$2,$3,$4)returning *",
+        [b.church_id, group, person, data.role === "LEADER" ? "LEADER" : "MEMBER"]
+      );
+    }
+    if (row.entity === "service") {
+      const campus = await reference(t, b, "campus", data.campusId, false);
+      record = await t.one(
+        "insert into church_services(church_id,campus_id,service_name,service_date,starts_at,ends_at,location,notes,published)values($1,$2,$3,$4,$5,$6,$7,$8,false)returning *",
+        [
+          b.church_id,
+          campus,
+          str(data.name, 180) || row.external_id,
+          data.date,
+          data.startsAt || null,
+          data.endsAt || null,
+          str(data.location, 220),
+          str(data.notes),
+        ]
+      );
+    }
+    if (row.entity === "service_plan") {
+      const service = await reference(t, b, "service", data.serviceId);
+      record = await t.one(
+        "insert into church_service_plans(service_id,church_id,items,notes)values($1,$2,$3::jsonb,$4)returning *,service_id as id",
+        [service, b.church_id, JSON.stringify(validatePlanItems(data.items || [])), str(data.notes)]
+      );
+    }
+    if (row.entity === "ministry") {
+      record = await t.one("insert into church_ministries(church_id,name,code)values($1,$2,$3)returning *", [
+        b.church_id,
+        str(data.name, 180) || row.external_id,
+        str(data.code || row.external_id, 30),
+      ]);
+    }
+    if (row.entity === "schedule") {
+      const ministry = await reference(t, b, "ministry", data.ministryId),
+        service = await reference(t, b, "service", data.serviceId, false);
+      record = await t.one(
+        "insert into ministry_schedules(church_id,ministry_id,service_id,schedule_date,title,status)values($1,$2,$3,$4,$5,'DRAFT')returning *",
+        [b.church_id, ministry, service, data.date, str(data.title, 180) || row.external_id]
+      );
+    }
+    if (row.entity === "assignment") {
+      const schedule = await reference(t, b, "schedule", data.scheduleId),
+        person = await reference(t, b, "person", data.personId);
+      record = await t.one(
+        "insert into ministry_schedule_assignments(church_id,schedule_id,member_pk,status)values($1,$2,$3,'ASSIGNED')returning *",
+        [b.church_id, schedule, person]
+      );
+    }
+    if (row.entity === "care_task") {
+      const person = await reference(t, b, "person", data.personId, false),
+        owner = await reference(t, b, "person", data.ownerId, false);
+      record = await t.one(
+        "insert into church_followups(church_id,member_pk,title,details,assigned_member_id,due_at)values($1,$2,$3,$4,$5,$6)returning *",
+        [
+          b.church_id,
+          person,
+          str(data.title, 180) || row.external_id,
+          str(data.details, 5000),
+          owner,
+          data.dueAt || null,
+        ]
+      );
+    }
+    if (table === "church_imported_history") {
+      const person = await reference(t, b, "person", data.personId, false);
+      const amount = data.amount === undefined ? null : Number(data.amount);
+      if (amount !== null && !Number.isFinite(amount)) throw fail(400, "Historical amount is invalid.");
+      record = await t.one(
+        "insert into church_imported_history(church_id,member_pk,entity,external_id,occurred_at,description,amount,currency,payload)values($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)returning *",
+        [
+          b.church_id,
+          person,
+          row.entity,
+          row.external_id,
+          data.occurredAt || null,
+          str(data.description || data.title, 2000),
+          amount,
+          str(data.currency || "ZAR", 3),
+          JSON.stringify(data),
+        ]
+      );
+    }
+    const key = table === "church_service_plans" ? "service_id" : "id";
+    const snapshot = await t.one(`select to_jsonb(x) as value from ${table} x where ${key}=$1`, [record.id]);
+    await t.none(
+      "insert into church_external_records(church_id,source,entity,external_id,target_table,target_id,batch_id)values($1,$2,$3,$4,$5,$6,$7)",
+      [b.church_id, b.source, row.entity, row.external_id, table, record.id, b.id]
+    );
+    await t.none(
+      "update church_import_rows set status='APPLIED',target_table=$2,target_id=$3,after_snapshot=$4::jsonb,error=null,applied_at=now() where id=$1",
+      [row.id, table, record.id, JSON.stringify(snapshot.value)]
+    );
+  }
+  r.post(
+    "/admin/migrations/:id/reopen",
+    wrap(async (req, res) => {
+      const b = await batch(db, req);
+      if (b.status === "RUNNING" || b.status === "UNDONE")
+        throw fail(409, "Finish the current import operation before correcting files.");
+      await db.none("update church_import_batches set status='DRAFT',updated_at=now()where id=$1", [b.id]);
+      res.json({ ok: true });
+    })
+  );
+  r.post(
+    "/admin/migrations/:id/preview",
+    wrap(async (req, res) => {
+      const b = await batch(db, req);
+      const rows = await db.manyOrNone(
+        "select entity,external_id,payload from church_import_rows where batch_id=$1 order by ordinal",
+        [b.id]
+      );
+      if (!rows.length) throw fail(400, "Upload source records first.");
+      const ids = new Set(rows.map((x) => x.entity + ":" + x.external_id));
+      const errors = [];
+      for (const row of rows) {
+        const d = row.payload;
+        const refs = {
+          personId: "person",
+          parentId: "person",
+          leaderId: "person",
+          ownerId: "person",
+          campusId: "campus",
+          groupId: "group",
+          serviceId: "service",
+          ministryId: "ministry",
+          scheduleId: "schedule",
+        };
+        for (const [field, entity] of Object.entries(refs)) {
+          if (d[field] && !ids.has(entity + ":" + d[field])) {
+            const linked = await db.oneOrNone(
+              "select 1 from church_external_records where church_id=$1 and source=$2 and entity=$3 and external_id=$4",
+              [b.church_id, b.source, entity, String(d[field])]
+            );
+            if (!linked)
+              errors.push({ entity: row.entity, externalId: row.external_id, error: `Missing ${field}: ${d[field]}` });
+          }
+        }
+      }
+      if (b.status === "DRAFT" && !errors.length)
+        await db.none("update church_import_batches set status='READY',updated_at=now()where id=$1", [b.id]);
+      res.json({
+        ok: !errors.length,
+        rowCount: rows.length,
+        errors,
+        counts: order
+          .map((entity) => ({ entity, count: rows.filter((x) => x.entity === entity).length }))
+          .filter((x) => x.count),
+        note: "Preview checks source links. Execution also checks field validity, duplicate identities, permissions and database constraints. Draft services/schedules require review before publication.",
+      });
+    })
+  );
+  r.post(
+    "/admin/migrations/:id/map-person",
+    wrap(async (req, res) => {
+      const b = await batch(db, req);
+      const person = await db.oneOrNone("select id from members where id=$1 and church_id=$2 and deleted_at is null", [
+        req.body.memberPk,
+        church(req),
+      ]);
+      if (!person) throw fail(404, "Person not found in this church.");
+      const externalId = str(req.body.externalId, 180);
+      if (!externalId) throw fail(400, "Source ID required.");
+      const mapped = await db.oneOrNone(
+        "insert into church_external_records(church_id,source,entity,external_id,target_table,target_id)values($1,$2,'person',$3,'members',$4)on conflict(church_id,source,entity,external_id)do update set target_id=church_external_records.target_id where church_external_records.target_id=excluded.target_id returning target_id",
+        [church(req), b.source, externalId, person.id]
+      );
+      if (!mapped) throw fail(409, "This source ID is already mapped to another person.");
+      await audit(db, req, "IMPORT_PERSON_MAPPED", person.id, { batchId: b.id, externalId });
+      res.json({ ok: true });
+    })
+  );
+  r.post(
+    "/admin/migrations/:id/execute",
+    wrap(async (req, res) => {
+      const result = await db.tx(async (t) => {
+        const b = await batch(t, req, true);
+        if (!["READY", "RUNNING", "PARTIAL", "COMPLETED"].includes(b.status))
+          throw fail(409, "Preview this import and resolve missing references first.");
+        await t.none("update church_import_batches set status='RUNNING',updated_at=now()where id=$1", [b.id]);
+        if (req.body.retryErrors === true)
+          await t.none(
+            "update church_import_rows set status='PENDING',error=null where batch_id=$1 and status='ERROR'",
+            [b.id]
+          );
+        const rows = await t.manyOrNone(
+          "select * from church_import_rows where batch_id=$1 and status='PENDING' order by array_position($2::text[],entity),ordinal limit 50",
+          [b.id, order]
+        );
+        for (const row of rows) {
+          await t.none("savepoint import_row");
+          try {
+            await apply(t, req, b, row);
+            await t.none("release savepoint import_row");
+          } catch (e) {
+            await t.none("rollback to savepoint import_row");
+            await t.none("update church_import_rows set status='ERROR',error=$2 where id=$1", [
+              row.id,
+              str(
+                e.code === "23505"
+                  ? "A matching record already exists. Map the source ID or correct the duplicate."
+                  : e.message,
+                2000
+              ),
+            ]);
+            await t.none("release savepoint import_row");
+          }
+        }
+        const counts = await t.one(
+          "select count(*)filter(where status='PENDING')::int as pending,count(*)filter(where status='ERROR')::int as errors,count(*)filter(where status in ('APPLIED','EXISTING'))::int as applied from church_import_rows where batch_id=$1",
+          [b.id]
+        );
+        await t.none("update church_import_batches set status=$2,updated_at=now()where id=$1", [
+          b.id,
+          counts.pending ? "RUNNING" : counts.errors ? "PARTIAL" : "COMPLETED",
+        ]);
+        await audit(t, req, "IMPORT_PART_EXECUTED", b.id, counts);
+        return counts;
+      });
+      res.json({ ok: true, ...result });
+    })
+  );
+  r.post(
+    "/admin/migrations/:id/undo",
+    wrap(async (req, res) => {
+      const result = await db.tx(async (t) => {
+        const b = await batch(t, req, true);
+        if (req.body?.retryConflicts === true) {
+          await t.none("update church_import_rows set error=null where batch_id=$1 and status='APPLIED' and error is not null", [b.id]);
+        }
+        const rows = await t.manyOrNone(
+          "select * from church_import_rows where batch_id=$1 and status='APPLIED' and error is null order by array_position($2::text[],entity)desc,ordinal desc limit 50",
+          [b.id, order]
+        );
+        let undone = 0;
+        const conflicts = [];
+        for (const row of rows) {
+          const table = tableFor[row.entity],
+            key = table === "church_service_plans" ? "service_id" : "id";
+          await t.none("savepoint undo_row");
+          try {
+            const current = await t.oneOrNone(
+              `select to_jsonb(x) as value from ${table} x where ${key}=$1 and church_id=$2 for update`,
+              [row.target_id, church(req)]
+            );
+            if (current && JSON.stringify(current.value) !== JSON.stringify(row.after_snapshot))
+              throw fail(409, "This imported record changed after import; it has been preserved.");
+            if (current)
+              await t.none(`delete from ${table} where ${key}=$1 and church_id=$2`, [row.target_id, church(req)]);
+            await t.none(
+              "delete from church_external_records where church_id=$1 and source=$2 and entity=$3 and external_id=$4 and batch_id=$5",
+              [church(req), b.source, row.entity, row.external_id, b.id]
+            );
+            await t.none("update church_import_rows set status='UNDONE',error=null where id=$1", [row.id]);
+            await t.none("release savepoint undo_row");
+            undone++;
+          } catch (e) {
+            await t.none("rollback to savepoint undo_row");
+            conflicts.push({ externalId: row.external_id, error: e.message });
+            await t.none("update church_import_rows set error=$2 where id=$1", [row.id, str(e.message)]);
+            await t.none("release savepoint undo_row");
+          }
+        }
+        const pending = await t.one(
+          "select count(*)::int as n from church_import_rows where batch_id=$1 and status='APPLIED'",
+          [b.id]
+        );
+        if (!pending.n)
+          await t.none("update church_import_batches set status='UNDONE',updated_at=now()where id=$1", [b.id]);
+        await audit(t, req, "IMPORT_UNDO_PART", b.id, { undone, conflicts: conflicts.length });
+        const unresolved = await t.manyOrNone(
+          "select external_id as \"externalId\",error from church_import_rows where batch_id=$1 and status='APPLIED' and error is not null order by ordinal",
+          [b.id]
+        );
+        return { undone, remaining: pending.n, conflicts: unresolved };
+      });
+      res.json(result);
+    })
+  );
+  r.get(
+    "/admin/migrations/history/search",
+    wrap(async (req, res) => {
+      const rawOffset = Number(req.query.offset || 0);
+      const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.trunc(rawOffset)) : 0;
+      const params = [church(req), "%" + str(req.query.search, 120) + "%"];
+      const from = "from church_imported_history h left join members m on m.id=h.member_pk where h.church_id=$1 and (coalesce(h.description, '') ilike $2 or h.external_id ilike $2 or m.full_name ilike $2)";
+      const rows = await db.manyOrNone(
+        "select h.*,m.full_name " + from + " order by h.occurred_at desc nulls last,h.id limit 100 offset $3",
+        [...params, offset]
+      );
+      const count = await db.one("select count(*)::integer as count " + from, params);
+      res.json({ history: rows, meta: {offset, limit: 100, count: count.count} });
+    })
+  );
+  return r;
+}

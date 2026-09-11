@@ -464,7 +464,12 @@
 
       async function loadTicket() {
         if (!ticketParam) {
-          setMessage("Missing ticket in link.", true);
+          titleEl.textContent = "Ticket link incomplete";
+          whenEl.textContent = "Open the complete link from your booking confirmation, or ask the church team to resend it.";
+          setMessage("This link has no ticket reference.", true);
+          const recovery = document.createElement("a");
+          recovery.href = "https://churpay.com/contact"; recovery.textContent = "Get help finding your ticket";
+          msg.appendChild(document.createElement("br")); msg.appendChild(recovery);
           return;
         }
         const response = await fetch(`/api/public/church-life/events/ticket?ticket=${encodeURIComponent(ticketParam)}`);

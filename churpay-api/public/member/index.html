@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="same-origin" />
+    <title>Churpay · My church</title>
+    <link rel="stylesheet" href="/member/member.css" />
+    <link rel="stylesheet" href="/admin/planning.css" />
+    <script src="/admin/group-workspace.js" defer></script>
+    <script type="module" src="/member/member.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#workspace">Skip to workspace</a>
+    <header>
+      <a href="/member/" class="brand">Churpay</a><span id="churchName">My church</span
+      ><button id="signOut" hidden>Sign out</button>
+    </header>
+    <main id="workspace" tabindex="-1">
+      <div id="notice" role="status" aria-live="polite"></div>
+      <section id="login">
+        <h1>Your church, with you</h1>
+        <p>Sign in to manage your profile, household, serving and church activities.</p>
+        <form id="loginForm">
+          <label>Email, phone or username<input name="identifier" autocomplete="username" required /></label
+          ><label>Password<input name="password" type="password" autocomplete="current-password" required /></label
+          ><button>Sign in</button>
+        </form>
+        <p><a href="churpay://">Open the Churpay app</a> · <a href="/admin/">Staff portal</a></p>
+        <p id="loginHelp">
+          New here? Use your church’s join code to create an account, or verify an existing registration below.
+        </p>
+        <details id="registration">
+          <summary>Create an account</summary>
+          <form id="registerForm">
+            <label>Church join code<input name="joinCode" required /></label>
+            <label>Full name<input name="fullName" autocomplete="name" required /></label>
+            <label>Date of birth<input name="dateOfBirth" type="date" autocomplete="bday" required /></label>
+            <label>Phone<input name="phone" type="tel" autocomplete="tel" required /></label>
+            <label>Email<input name="email" type="email" autocomplete="email" required /></label>
+            <label>Confirm email<input name="emailConfirm" type="email" required /></label>
+            <label
+              >Password<input name="password" type="password" minlength="8" autocomplete="new-password" required
+            /></label>
+            <label
+              >Confirm password<input
+                name="passwordConfirm"
+                type="password"
+                minlength="8"
+                autocomplete="new-password"
+                required
+            /></label>
+            <p>
+              <a href="https://churpay.com/legal/terms" target="_blank" rel="noopener noreferrer"
+                >Terms and Conditions</a
+              >
+              · <a href="https://churpay.com/legal/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+            </p>
+            <label class="check"
+              ><input name="acceptTerms" type="checkbox" required />I agree to the Terms and Conditions</label
+            >
+            <label class="check"
+              ><input name="acceptCookies" type="checkbox" required />I accept cookie consent under the Privacy
+              Policy</label
+            >
+            <button>Create account</button>
+          </form>
+        </details>
+        <details id="verification">
+          <summary>Verify your email</summary>
+          <form id="verifyForm">
+            <label>Email<input name="email" type="email" autocomplete="email" required /></label>
+            <label>Verification code<input name="code" autocomplete="one-time-code" required /></label>
+            <button>Verify email</button>
+            <button id="resendVerification" type="button">Send another verification code</button>
+          </form>
+        </details>
+        <details>
+          <summary>Account recovery</summary>
+          <form id="recoveryForm">
+            <label>Email or phone<input name="identifier" autocomplete="username" required /></label
+            ><button>Request password reset</button>
+          </form>
+          <form id="resetForm">
+            <label>Email or phone<input name="identifier" required /></label
+            ><label>Reset code<input name="code" autocomplete="one-time-code" required /></label
+            ><label
+              >New password<input
+                name="newPassword"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                required /></label
+            ><label
+              >Confirm new password<input
+                name="newPasswordConfirm"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                required /></label
+            ><button>Reset password</button>
+          </form>
+        </details>
+      </section>
+      <section id="member" hidden>
+        <nav id="navigation" aria-label="Member workspace"></nav>
+        <section id="content" aria-live="polite"></section>
+      </section>
+    </main>
+  </body>
+</html>

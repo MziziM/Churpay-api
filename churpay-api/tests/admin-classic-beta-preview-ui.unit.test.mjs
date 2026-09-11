@@ -7,17 +7,17 @@ const adminCss = await readFile(new URL("../public/admin/styles.css", import.met
 const adminApp = await readFile(new URL("../public/admin/app.js", import.meta.url), "utf8");
 const paymentsRoutes = await readFile(new URL("../src/routes.payments.js", import.meta.url), "utf8");
 
-test("classic admin promotes the beta portal with a reversible action", () => {
-  assert.match(adminHtml, /Available in beta/);
-  assert.match(adminHtml, /Meet the new Churpay admin\./);
-  assert.match(adminHtml, /href="\/admin\/beta\.html">Try beta<\/a>/);
+test("classic admin introduces its workspaces and staff guide", () => {
+  assert.match(adminHtml, /Available in Classic/);
+  assert.match(adminHtml, /Your church workspaces are here\./);
+  assert.match(adminHtml, /href="\/admin\/readiness-training\.html"[^>]*>Open staff guide<\/a>/);
   assert.match(adminHtml, /id="classicCutoverDismissBtn"/);
-  assert.match(adminHtml, /return to Classic anytime/);
-  assert.equal((adminHtml.match(/href="\/admin\/beta\.html"/g) || []).length, 1);
+  assert.match(adminHtml, /Open planning, child safety, household events, migration, support, and activation/);
+  assert.equal((adminHtml.match(/href="\/admin\/beta\.html"/g) || []).length, 0);
   assert.doesNotMatch(adminHtml, /sidebar-beta-switch|admin-beta-switch/);
 });
 
-test("beta preview is responsive and respects reduced motion", () => {
+test("workspace introduction is responsive and respects reduced motion", () => {
   assert.match(adminCss, /\.classic-cutover-preview/);
   assert.match(adminCss, /\.classic-cutover-actions a\.btn[\s\S]*justify-content: center[\s\S]*text-decoration: none/);
   assert.doesNotMatch(adminCss, /sidebar-beta-switch|admin-beta-switch/);
@@ -25,7 +25,7 @@ test("beta preview is responsive and respects reduced motion", () => {
   assert.match(adminCss, /@media \(prefers-reduced-motion: reduce\)/);
 });
 
-test("beta preview is enabled by default but remains configurable", () => {
+test("workspace introduction is enabled by default but remains configurable", () => {
   assert.match(adminApp, /classicCutoverNudge: \{ enabled: true \}/);
   assert.match(adminApp, /return nudge\.enabled !== false/);
   assert.match(paymentsRoutes, /classicCutoverNudgeEnabled !== false/);

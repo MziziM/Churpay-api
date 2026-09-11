@@ -24,6 +24,12 @@
   .drawer-backdrop.open{opacity:1;pointer-events:auto}
   .drawer{position:fixed;top:16px;right:16px;bottom:16px;width:min(390px,calc(100vw - 32px));transform:translateX(calc(100% + 24px))}
   .drawer.open{transform:translateX(0)}
+  .directory-search{grid-template-columns:minmax(0,1fr) auto;align-items:end;max-width:680px;margin:18px 0 8px}
+  .directory-search label{min-width:0}
+  .drawer-form.directory-search input{min-height:44px;font-size:13px}
+  .directory-search input:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+  .directory-search .btn{min-height:44px;padding:10px 20px}
+  @media(max-width:480px){.directory-search{grid-template-columns:minmax(0,1fr)}.directory-search .btn{width:100%}}
   .profile-action-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
   .brand-preview-card{display:flex;align-items:center;gap:16px;margin:14px 0;padding:16px;border:1px solid var(--line,#e4eaee);border-radius:18px;background:var(--card,#fff)}
   .brand-logo-preview{width:92px;height:92px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line,#e4eaee);border-radius:20px;background:var(--faint,#f5f8fa);color:var(--muted,#6b7280);font-weight:800;text-align:center}
@@ -531,8 +537,14 @@
   @media (max-width:760px){.chur-ai-launcher{width:100%}.chur-ai-drawer{inset:8px;width:auto;border-radius:20px}.chur-ai-thread{padding:16px}.chur-ai-message__body{max-width:94%}}
 </style>
 <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
-<style>.directory-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0}.directory-controls label{display:grid;gap:8px;flex:1;min-width:200px}.directory-controls input{min-height:44px;padding:10px;font:inherit;border:1px solid #bacac5;border-radius:8px}.directory-controls button,.directory-pagination button{min-height:44px}.directory-pagination{display:flex;gap:12px;margin:16px 0}.directory-status{color:#52645f}.directory-import-guide{border-top:1px solid #dbe4e0;padding:18px 0;margin-top:16px}.directory-import-guide summary{cursor:pointer;min-height:30px}</style>
-<style>.directory-page .page-table-actions{display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:6px;min-width:210px}.directory-page .page-table-actions .btn{min-height:36px;font-size:13px}.directory-page table tbody td{font-size:14px!important}.directory-page table thead th{font-size:12px!important}.directory-page .page-table-wrap{max-height:58vh}.home-primary-row{grid-template-columns:minmax(0,1.15fr) repeat(2,minmax(0,1fr))}.btn.primary{background:var(--cp-action)!important;color:white!important}body[data-workspace-role="kids_team"] .home-finance-card,body[data-workspace-role="teacher"] .home-finance-card,body[data-workspace-role="usher"] .home-finance-card,body[data-workspace-role="connect_group_leader"] .home-finance-card{display:none!important}@media(max-width:800px){.home-primary-row{grid-template-columns:1fr}.directory-page .page-table-actions .btn{min-height:44px}}</style>
+<link rel="stylesheet" href="/admin/planning.css">
+<script src="/admin/planning.js" defer></script>
+<script src="/admin/support-continuity.js" defer></script>
+<script defer src="/admin/event-refunds.js"></script>
+<script defer src="/admin/event-households.js"></script>
+<script src="/admin/child-safety.js" defer></script>
+<script src="/admin/migrations.js" defer></script>
+<script src="/admin/group-workspace.js" defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -621,9 +633,9 @@
     <div id="homeSundayMode" class="home-phase-block" hidden></div>
     <div class="grp">
       <div class="grp-row c-4 home-snapshot-row">
-        <div class="card home-snapshot-card home-finance-card"><h3>Giving</h3><div id="betaHomeSnapshotGivingSub" class="sub">This month</div>
+        <div class="card home-snapshot-card"><h3>Giving</h3><div id="betaHomeSnapshotGivingSub" class="sub">This month</div>
           <div class="lead"><b id="betaHomeSnapshotGiving">Loading</b><span id="betaHomeSnapshotGivingTrend" class="up">Live</span></div></div>
-        <div class="card home-snapshot-card home-finance-card"><h3>Cash to verify</h3><div id="betaHomeSnapshotAttendanceSub" class="sub">Pending cash</div>
+        <div class="card home-snapshot-card"><h3>Cash to verify</h3><div id="betaHomeSnapshotAttendanceSub" class="sub">Pending cash</div>
           <div class="lead"><b id="betaHomeSnapshotAttendance">Loading</b><span id="betaHomeSnapshotAttendanceTrend" class="up">Live</span></div></div>
         <div class="card home-snapshot-card"><h3>People</h3><div id="betaHomeSnapshotPeopleSub" class="sub">Members and visitors</div>
           <div class="lead"><b id="betaHomeSnapshotPeople">Loading</b><span id="betaHomeSnapshotPeopleMeta" class="up">Live</span></div></div>
@@ -635,23 +647,23 @@
         </button>
       </div>
       <div class="grp-row c-3 home-primary-row">
+        <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Giving trend</h3><div id="betaHomeGivingSub" class="sub">Loading live giving</div>
+          <div class="cw"><canvas id="cpHomeArea" role="img" aria-label="Monthly giving trend">Giving area chart</canvas></div></div>
         <div class="card"><i class="ti ti-refresh exp" aria-hidden="true"></i><h3>Needs attention</h3>
           <div id="homeAttentionList" class="attn">
             <div class="a"><span class="pip" style="background:var(--muted)"></span><div><b>Loading live attention</b><span>connecting to admin data</span></div></div>
           </div></div>
-        <div class="card home-finance-card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Giving trend</h3><div id="betaHomeGivingSub" class="sub">Loading live giving</div>
-          <div class="cw"><canvas id="cpHomeArea" role="img" aria-label="Monthly giving trend">Giving area chart</canvas></div></div>
-        <div class="card home-finance-card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Giving by fund</h3>
+        <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Giving by fund</h3>
           <div class="cw sm"><canvas id="cpHomeFunds" role="img" aria-label="Giving by fund bars">Funds bar chart</canvas></div></div>
       </div>
     </div>
     <div class="row c-2">
-      <div class="card home-finance-card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Recent giving</h3>
+      <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Recent giving</h3>
         <div class="ctab"><span class="t on">Today</span><span class="t">This week</span><span class="s"><i class="ti ti-search"></i> Search</span><span class="f"><i class="ti ti-filter"></i> Filters</span></div>
         <div class="page-table-wrap is-compact beta-app-list"><table><thead><tr><th><span class="ck"></span></th><th>Giver</th><th>Fund</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody id="homeRecentGivingBody">
           <tr><td colspan="6">Loading recent giving...</td></tr>
         </tbody></table></div></div>
-      <div class="card home-finance-card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Reconciliation</h3>
+      <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Reconciliation</h3>
         <div class="donut"><div class="ring"><canvas id="cpHomeRecon" role="img" aria-label="Reconciliation status">Reconciliation donut</canvas><div class="mid"><b id="betaHomeReconPct">0%</b><span id="betaHomeReconLabel">loaded</span></div></div>
           <div id="betaHomeReconLegend" class="legend"><span><i style="background:var(--line2)"></i>No live rows yet</span></div></div></div>
     </div>
@@ -1467,7 +1479,9 @@
         p.indexOf('/api/admin/church-life/member-profiles')>=0 ||
         p.indexOf('/api/admin/members')>=0 ||
         p.indexOf('/api/admin/operations/attendance')>=0 ||
-        p.indexOf('/api/admin/operations/insights')>=0;
+        p.indexOf('/api/admin/operations/insights')>=0 ||
+        p.indexOf('/api/funds')>=0 ||
+        p.indexOf('/api/admin/portal-settings')>=0;
     }
     function hasCoreHomeFailures(){ return !live.signedOut && live.errors && live.errors.some(isCoreHomeFailure); }
     function failedFeedNames(){
@@ -1496,7 +1510,7 @@
       node.appendChild(retry);
     }
     function emptyCue(){
-      if(hasLoadFailures()) return 'Some feeds are unavailable. Check the workspace status and retry.';
+      if(hasLoadFailures()) return 'Loaded data is still accurate';
       return live.signedOut ? 'Sign in on admin to load' : 'Nothing recorded yet.';
     }
     function showEmptyTable(body, message, columns){
@@ -1508,7 +1522,7 @@
       var wrap=make('div','empty-state');
       wrap.appendChild(make('i','ti ti-inbox'));
       var text=make('div');
-      text.appendChild(make('b','', softEmpty(message)));
+      text.appendChild(make('b','', hasLoadFailures() ? "Couldn't load" : softEmpty(message)));
       text.appendChild(make('span','', emptyCue()));
       appendRetryAction(text);
       wrap.appendChild(text);
@@ -1522,7 +1536,7 @@
       var wrap=make('div','empty-state');
       wrap.appendChild(make('i','ti ti-inbox'));
       var text=make('div');
-      text.appendChild(make('b','', softEmpty(message)));
+      text.appendChild(make('b','', hasLoadFailures() ? "Couldn't load" : softEmpty(message)));
       text.appendChild(make('span','', emptyCue()));
       appendRetryAction(text);
       wrap.appendChild(text);
@@ -1535,16 +1549,47 @@
       document.querySelectorAll('.is-error').forEach(function(node){ node.classList.remove('is-error'); });
       document.querySelectorAll('.load-muted').forEach(function(node){ node.classList.remove('load-muted'); });
       if(!failed) return;
-      var affected = {
-        giving:['betaHomeSnapshotGiving','betaHomeSnapshotGivingTrend','betaGivingTotal','betaGivingTrend'],
-        attendance:['betaHomeSnapshotAttendance','betaHomeSnapshotAttendanceTrend','betaPeopleAttendanceTotal','betaLifeAttendanceTotal'],
-        people:['betaHomeSnapshotPeople','betaHomeSnapshotPeopleMeta','betaHomeSnapshotNewConverts'],
-        'church life':['betaHomeSnapshotCare','betaHomeSnapshotCareMeta','betaHomeSnapshotNewConvertsMeta'],
-        finance:['betaAdminBudgetTotal','betaAdminBudgetTrend']
-      };
-      failedFeedNames().forEach(function(feed){
-        (affected[feed] || []).forEach(function(id){ var node=$(id); if(node){node.textContent="Couldn't load";node.classList.add('load-muted');} });
-      });
+      if(coreFailed){
+        [
+          'betaHomeSnapshotGiving',
+          'betaHomeSnapshotAttendance',
+          'betaHomeSnapshotPeople',
+          'betaHomeSnapshotCare',
+          'betaHomeSnapshotNewConverts',
+          'betaGivingTotal',
+          'betaPeopleAttendanceTotal',
+          'betaLifeAttendanceTotal',
+          'betaAdminBudgetTotal'
+        ].forEach(function(id){
+          var node=$(id);
+          if(node){
+            node.textContent="Couldn't load";
+            node.classList.add('load-muted');
+            var card=node.closest('.card');
+            if(card) card.classList.add('is-error');
+          }
+        });
+        [
+          'betaHomeSnapshotGivingTrend',
+          'betaHomeSnapshotAttendanceTrend',
+          'betaHomeSnapshotPeopleMeta',
+          'betaHomeSnapshotCareMeta',
+          'betaHomeSnapshotNewConvertsMeta',
+          'betaGivingTrend',
+          'betaPeopleAttendanceTrend',
+          'betaLifeAttendanceTrend',
+          'betaAdminBudgetTrend'
+        ].forEach(function(id){
+          var node=$(id);
+          if(node){ node.textContent=''; node.classList.add('load-muted'); }
+        });
+        document.querySelectorAll('.up').forEach(function(node){
+          if(/\b(live|clear|connected)\b/i.test(node.textContent || '')){
+            node.textContent='';
+            node.classList.add('load-muted');
+          }
+        });
+      }
       liveStatus('Admin portal · ' + loadFailureText() + '. Retry.');
       if(window.console && console.warn) console.warn('Admin beta load failures', live.errors);
     }
@@ -1913,7 +1958,7 @@
     function safeRequest(path, fallback){
       return apiRequest(path).catch(function(err){
         live.errors.push({ path:path, feed:feedNameFromPath(path), error:err });
-        return Object.assign({},fallback,{__loadError:true});
+        return fallback;
       });
     }
     function safeOptionalRequest(path, fallback){
@@ -1924,7 +1969,7 @@
         } else if(window.console && console.info){
           console.info('Admin beta optional feed unavailable', path, status || (err && err.message));
         }
-        return Object.assign({},fallback,{__loadError:true});
+        return fallback;
       });
     }
     function churAiRecordSummary(row){
@@ -2437,9 +2482,9 @@
     }
     function renderHomeActivationJourney(){
       var node = $('homeActivationJourney');
-      if(!live.loaded){
+      if(!live.loaded || live.homeSetupUnavailable){
         // Never show the activation checklist before live data has answered —
-        // an expired session must read as "sign in", not "your setup is gone".
+        // unavailable setup data must not be interpreted as an unconfigured church.
         if(node){ node.hidden = true; clear(node); }
         toggleHomeDashboard(true);
         return true;
@@ -2903,10 +2948,10 @@
       var growthBuckets={};
       profiles.forEach(function(p){ var d=p.joinedAt||p.memberSince||p.createdAt||p.created_at||p.firstSeenAt; if(!d) return; var k=String(d).slice(0,7); growthBuckets[k]=(growthBuckets[k]||0)+1; });
       var gKeys=Object.keys(growthBuckets).sort().slice(-6);
-      var newThisMonth=growthBuckets[new Date().toISOString().slice(0,7)] || 0;
+      var newThisMonth=gKeys.length ? growthBuckets[gKeys[gKeys.length-1]] : 0;
       setText('betaPeopleAttendanceTotal', formatCount(memberCount));
       setText('betaPeopleAttendanceSub', 'live member directory');
-      setText('betaPeopleAttendanceTrend', newThisMonth ? (newThisMonth + ' new in loaded records') : 'Updated');
+      setText('betaPeopleAttendanceTrend', newThisMonth ? ('▲ ' + newThisMonth + ' new') : 'Live');
       if($('betaPeopleAttendanceTrend')) $('betaPeopleAttendanceTrend').style.color='var(--ok)';
       line(
         'cpPplAttend',
@@ -3146,37 +3191,59 @@
 	      safeUiCall('Active page', refreshActiveSectionPage);
 	      safeUiCall('Utility surfaces', renderUtilitySurfaces);
 	    }
-    var workspaceFeedCache = {}, workspaceFeedTimes = {}, workspaceFeedToken = '', workspaceLoadPromise = null;
-    var workspaceFeedGroups = {
-      home:[2,3,4,5,6,7,8,9,10,11,12,13,14,17,18,19,20,22,28,30,31,43,44,72,79],
-      giving:[2,3,4,23,24,25,26,27,28,29,30,31,32,33,36,43,44,45,46,47,48,66,67,70,74,75,78,79],
-      people:[5,6,7,8,9,10,12,13,14,15,16,17,18,19,20,22,41,42,49,71,73,76],
-      life:[5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,28,36,37,38,39,40,41,42,49,50,51,52,57,58,71,72,73,76],
-      forms:[65],
-      admin:[5,6,23,24,25,26,27,28,29,30,31,32,33,35,37,38,43,44,45,48,50,51,52,53,54,56,57,58,59,60,61,62,63,64,66,67,75,77,78,79]
-    };
-    async function loadWorkspaceFeeds(loaders, force){
-      if(workspaceFeedToken !== live.token){ workspaceFeedCache={}; workspaceFeedTimes={}; peopleDirectories={}; workspaceFeedToken=live.token; }
-      var panel=activePanelName();
-      var selected=Array.from(new Set([0,1,34,55,68,69].concat(workspaceFeedGroups[panel] || [])));
-      var results=loaders.map(function(_loader,index){ return workspaceFeedCache[index] || {}; });
-      var pending=selected.filter(function(index){ return force !== false || !workspaceFeedCache[index] || Date.now()-(workspaceFeedTimes[index] || 0)>60000; });
-      var cursor=0;
-      await Promise.all(Array.from({length:Math.min(6,pending.length)},async function(){
-        while(cursor<pending.length){
-          var index=pending[cursor++];
-          results[index]=await loaders[index]();
-          // Failed feeds retain no cache so revisiting the workspace retries them.
-          if(!results[index].__loadError){workspaceFeedCache[index]=results[index];workspaceFeedTimes[index]=Date.now();}
-          else delete workspaceFeedCache[index];
-        }
-      }));
-      return results;
+    var workspaceLoadGeneration = 0;
+    var workspaceFeedCache = new Map();
+    var workspaceRequestsInFlight = 0;
+    var workspaceRequestWaiters = [];
+    function workspaceFeedNeeded(path){
+      var area=activePanelName();
+      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications/.test(path)) return true;
+      // Home combines finance, people, care and Sunday summaries. Fetch its
+      // dependencies on every load; a cold session must not rely on another tab's cache.
+      if(area==='home') return [
+
+        '/api/admin/dashboard/totals',
+        '/api/admin/dashboard/transactions/recent',
+        '/api/admin/dashboard/payment-alerts',
+        '/api/admin/reports/digital-growth',
+        '/api/admin/church-life/member-profiles',
+        '/api/admin/members',
+        '/api/admin/operations/attendance',
+        '/api/admin/operations/insights',
+        '/api/admin/church-life/services',
+        '/api/admin/church-life/groups',
+        '/api/admin/church-life/events',
+        '/api/admin/church-life/followups',
+        '/api/admin/church-life/auto-followups/preview',
+        '/api/admin/church-life/broadcasts',
+        '/api/admin/church-life/children-check-ins',
+        '/api/funds',
+        '/api/admin/payouts',
+        '/api/admin/cash-givings',
+        '/api/admin/cash-deposits',
+        '/api/admin/operations/reliability/summary'
+      ].indexOf(path.split('?')[0]) !== -1;
+      if(area==='giving') return !/church-life\/(groups|events|followups|prayer|ministr|volunteer|schedules|broadcast|children)|\/forms\/|\/jobs|device-accounts/.test(path);
+      if(area==='people') return /member|followup|group|ministr|campuses/.test(path);
+      if(area==='life') return /church-life|operations\/(attendance|insights)|member|campuses|\/funds/.test(path);
+      if(area==='forms') return /\/forms\//.test(path);
+      if(area==='admin') return /device|projects|jobs|whatsapp|campuses|section18a\/settings|cash-counters/.test(path);
+      return false;
     }
-    function loadLiveData(force){
-      if(workspaceLoadPromise){ return workspaceLoadPromise.then(function(){return loadLiveData(force);}); }
+    function workspaceRequest(path,fallback){
+      var cacheKey=live.token+':'+path;
+      if(!workspaceFeedNeeded(path)) return Promise.resolve(workspaceFeedCache.get(cacheKey)||fallback);
+      return new Promise(function(resolve){
+        function run(){
+          workspaceRequestsInFlight++;
+          safeRequest(path,fallback).then(function(data){workspaceFeedCache.set(cacheKey,data);resolve(data);}).finally(function(){workspaceRequestsInFlight--;var next=workspaceRequestWaiters.shift();if(next)next();});
+        }
+        if(workspaceRequestsInFlight<6)run();else workspaceRequestWaiters.push(run);
+      });
+    }
+    function loadLiveData(){
+      var loadGeneration=++workspaceLoadGeneration;
       live.token = getStoredToken();
-      if(force !== false) Object.keys(peopleDirectories).forEach(function(key){peopleDirectories[key].loaded=false;});
       if(!live.token){ renderSignedOut(); return; }
       if(!startBetaInactivityWatch()) return;
       live.loaded = false;
@@ -3184,88 +3251,89 @@
       live.errors = [];
       liveStatus('Admin beta · connecting to live Churpay data...');
       var year = new Date().getFullYear();
-      workspaceLoadPromise = loadWorkspaceFeeds([
-        function(){ return safeRequest('/api/auth/me', {}); },
-        function(){ return safeRequest('/api/auth/church/me', {}); },
-        function(){ return safeRequest('/api/admin/dashboard/totals', { totals:[], summary:{} }); },
-        function(){ return safeRequest('/api/admin/dashboard/transactions/recent?limit=30&offset=0', { transactions:[] }); },
-        function(){ return safeRequest('/api/admin/reports/digital-growth?weeks=12', { overview:{}, labels:{}, weeklyTrend:[], monthlyTrend:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/member-profiles' + buildQuery({ limit:120, offset:0 }), { profiles:[], meta:{} }); },
-        function(){ return safeRequest('/api/admin/members' + buildQuery({ limit:120, offset:0 }), { members:[], meta:{} }); },
-        function(){ return safeRequest('/api/admin/operations/attendance' + buildQuery({ limit:24 }), { rows:[], summary:{} }); },
-        function(){ return safeRequest('/api/admin/operations/insights' + buildQuery({ weeks:12, serviceLimit:20 }), { overview:{}, weeklyTrend:[], atRiskMembers:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/services' + buildQuery({ limit:40 }), { services:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/groups' + buildQuery({ limit:40 }), { groups:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/events' + buildQuery({ status:'PUBLISHED', timeScope:'UPCOMING', limit:12 }), { events:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/followups' + buildQuery({ limit:80 }), { followups:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/auto-followups/preview' + buildQuery({ sampleLimit:24 }), { firstTimeVisitors:[], missedThreeWeeks:[], atRiskPredicted:[], meta:{} }); },
-        function(){ return safeRequest('/api/admin/church-life/prayer-requests' + buildQuery({ limit:40 }), { prayerRequests:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/prayer-assignments', { assignments:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/ministries' + buildQuery({ limit:40 }), { ministries:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/volunteer-terms/attention', { summary:{}, overloadMembers:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/volunteer-terms' + buildQuery({ limit:60 }), { volunteerTerms:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/volunteer-terms/reviews-due' + buildQuery({ limit:40 }), { volunteerTerms:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/schedules' + buildQuery({ limit:60 }), { schedules:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/broadcasts' + buildQuery({ limit:12 }), { broadcasts:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/children-check-ins' + buildQuery({ status:'all', limit:80 }), { checkIns:[], summary:{} }); },
-        function(){ return safeRequest('/api/admin/payroll', { employees:[], runs:[], summary:{} }); },
-        function(){ return safeRequest('/api/admin/payouts' + buildQuery({ limit:20, offset:0 }), { payouts:[], summary:{} }); },
-        function(){ return safeRequest('/api/admin/payouts/next-estimate', {}); },
-        function(){ return safeRequest('/api/admin/expenses' + buildQuery({ limit:50, offset:0 }), { expenses:[], summary:{} }); },
-        function(){ return safeOptionalRequest('/api/admin/section18a/certificates' + buildQuery({ taxYear:year }), { enabled:false, donors:[], summary:{}, taxYear:year }); },
-        function(){ return safeRequest('/api/funds' + buildQuery({ includeInactive:1, churchId:'me' }), { funds:[] }); },
-        function(){ return safeRequest('/api/admin/budgets' + buildQuery({ month:defaultBudgetMonth() }), { budgets:[], summary:{} }); },
-        function(){ return safeRequest('/api/admin/cash-givings' + buildQuery({ limit:50, offset:0 }), { cashGivings:[], meta:{} }); },
-        function(){ return safeRequest('/api/admin/cash-deposits' + buildQuery({ limit:20, offset:0 }), { deposits:[], meta:{} }); },
-        function(){ return safeRequest('/api/admin/recurring-givings' + buildQuery({ limit:50, offset:0 }), { recurringGivings:[], meta:{} }); },
-        function(){ return safeOptionalRequest('/api/admin/section18a/settings', { settings:{} }); },
-        function(){ return safeRequest('/api/admin/portal-settings', { settings:{} }); },
-        function(){ return safeRequest('/api/admin/device-accounts', { accounts:[] }); },
-        function(){ return safeRequest('/api/admin/projects', { projects:[] }); },
-        function(){ return safeRequest('/api/admin/jobs', { jobs:[] }); },
-        function(){ return safeRequest('/api/admin/jobs/applications' + buildQuery({ limit:50 }), { applications:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/events' + buildQuery({ status:'DRAFT', timeScope:'ALL', limit:40 }), { events:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/events' + buildQuery({ status:'CANCELLED', timeScope:'ALL', limit:40 }), { events:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/ministry-roles' + buildQuery({ limit:500 }), { ministryRoles:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/volunteer-member-options' + buildQuery({ limit:500 }), { members:[] }); },
-        function(){ return safeRequest('/api/admin/dashboard/payment-alerts', { enabled:false, severity:'OK', summary:{} }); },
-        function(){ return safeRequest('/api/admin/operations/reliability/summary', { severity:'OK', webhookInbox:{}, reconciliation:{}, alerts:{} }); },
-        function(){ return safeRequest('/api/admin/statements/summary', { summary:{}, expenses:{ summary:{} } }); },
-        function(){ return safeRequest('/api/admin/donors' + buildQuery({ limit:40, offset:0 }), { donors:[], meta:{} }); },
-        function(){ return safeOptionalRequest('/api/giving-links' + buildQuery({ limit:40, offset:0 }), { givingLinks:[], links:[], meta:{} }); },
-        function(){ return safeOptionalRequest('/api/admin/expense-audit-logs' + buildQuery({ limit:30, offset:0 }), { logs:[], meta:{} }); },
-        function(){ return safeRequest('/api/admin/church-life/apologies' + buildQuery({ limit:40 }), { apologies:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/broadcast-audiences' + buildQuery({ limit:40 }), { audiences:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/broadcast-templates' + buildQuery({ limit:40 }), { templates:[] }); },
-        function(){ return safeRequest('/api/admin/messaging/usage', { usage:{}, summary:{} }); },
-        function(){ return safeRequest('/api/notifications/whatsapp-consent', { consent:{} }); },
-        function(){ return safeRequest('/api/admin/campuses', { campuses:[] }); },
-        function(){ return safeRequest('/api/admin/church-operations/subscription', {}); },
-        function(){ return safeRequest('/api/admin/church-life/audit-logs' + buildQuery({ limit:40 }), { auditLogs:[], logs:[] }); },
-        function(){ return safeRequest('/api/admin/church-life/whatsapp/settings', { settings:{} }); },
-        function(){ return safeRequest('/api/admin/church-life/whatsapp/templates', { templates:[] }); },
-        function(){ return safeRequest('/api/admin/operations/reliability/webhook-inbox' + buildQuery({ limit:40 }), { summary:{}, rows:[] }); },
-        function(){ return safeRequest('/api/admin/operations/reliability/reconciliation-incidents' + buildQuery({ limit:40 }), { summary:{}, incidents:[] }); },
-        function(){ return safeRequest('/api/admin/operations/reliability/alerts' + buildQuery({ limit:40 }), { summary:{}, incidents:[] }); },
-        function(){ return safeRequest('/api/admin/operations/reliability/notifications/summary', { outbox:{}, deliveryEvents:{}, pushHealth:{}, alerts:[] }); },
-        function(){ return safeRequest('/api/admin/operations/reliability/notifications/outbox' + buildQuery({ limit:40 }), { summary:{}, rows:[] }); },
-        function(){ return safeRequest('/api/admin/operations/reliability/notifications/delivery-events' + buildQuery({ limit:40 }), { summary:{}, rows:[] }); },
-        function(){ return safeRequest('/api/admin/forms/workspace', { forms:[], submissions:[], payments:[], organizers:[], loaded:false, error:'unavailable' }); },
-        function(){ return safeRequest('/api/admin/assets' + buildQuery({ limit:250, offset:0 }), { assets:[], summary:{ count:0, activeCount:0, maintenanceCount:0, activeValue:0, totalValue:0 }, meta:{} }); },
-        function(){ return safeRequest('/api/admin/liabilities' + buildQuery({ limit:250, offset:0 }), { liabilities:[], summary:{ count:0, openCount:0, overdueCount:0, outstandingTotal:0, originalTotal:0 }, meta:{} }); },
-        function(){ return safeOptionalRequest('/api/notifications/unread-count', { count:0, unavailable:true }); },
-        function(){ return safeOptionalRequest('/api/notifications' + buildQuery({ limit:20, offset:0 }), { notifications:[], meta:{ count:0, returned:0, limit:20, offset:0 }, unavailable:true }); },
-        function(){ return safeOptionalRequest('/api/admin/pledges' + buildQuery({ limit:100, offset:0 }), { pledges:[], summary:{ active:0, pledged:0, received:0, remaining:0 }, meta:{} }); },
-        function(){ return safeOptionalRequest('/api/admin/church-life/children-household' + buildQuery({ includeAll:1, limit:300 }), { children:[], meta:{} }); },
-        function(){ return safeOptionalRequest('/api/admin/operations/overview', { attention:{}, snapshot:{}, trend:{ weeks:[] } }); },
-        function(){ return safeOptionalRequest('/api/admin/church-life/check-ins/live' + buildQuery({ limit:120 }), { service:null, rows:[], summary:{} }); },
-        function(){ return safeOptionalRequest('/api/admin/cash-deposits/count-candidates' + buildQuery({ limit:50 }), { cashCounts:[], meta:{} }); },
-        function(){ return safeOptionalRequest('/api/admin/payroll/member-options' + buildQuery({ limit:500 }), { members:[], meta:{} }); },
-        function(){ return safeOptionalRequest('/api/admin/church-life/children-message-delivery' + buildQuery({ limit:30 }), { rows:[], summary:{} }); },
-        function(){ return safeOptionalRequest('/api/push-tokens/me', { tokens:[], meta:{ activeTokenCount:0 } }); },
-        function(){ return safeOptionalRequest('/api/admin/counter-members', { counters:[] }); },
-        function(){ return safeOptionalRequest('/api/churches/paystack/status', { connected:false, bankAccountCandidates:[] }); }
-      ], force).then(function(results){
+      Promise.all([
+        workspaceRequest('/api/auth/me', {}),
+        workspaceRequest('/api/auth/church/me', {}),
+        workspaceRequest('/api/admin/dashboard/totals', { totals:[], summary:{} }),
+        workspaceRequest('/api/admin/dashboard/transactions/recent?limit=30&offset=0', { transactions:[] }),
+        workspaceRequest('/api/admin/reports/digital-growth?weeks=12', { overview:{}, labels:{}, weeklyTrend:[], monthlyTrend:[] }),
+        workspaceRequest('/api/admin/church-life/member-profiles' + buildQuery({ limit:120, offset:0 }), { profiles:[], meta:{} }),
+        workspaceRequest('/api/admin/members' + buildQuery({ limit:120, offset:0 }), { members:[], meta:{} }),
+        workspaceRequest('/api/admin/operations/attendance' + buildQuery({ limit:24 }), { rows:[], summary:{} }),
+        workspaceRequest('/api/admin/operations/insights' + buildQuery({ weeks:12, serviceLimit:20 }), { overview:{}, weeklyTrend:[], atRiskMembers:[] }),
+        workspaceRequest('/api/admin/church-life/services' + buildQuery({ limit:40 }), { services:[] }),
+        workspaceRequest('/api/admin/church-life/groups' + buildQuery({ limit:40 }), { groups:[] }),
+        workspaceRequest('/api/admin/church-life/events' + buildQuery({ status:'PUBLISHED', timeScope:'UPCOMING', limit:12 }), { events:[] }),
+        workspaceRequest('/api/admin/church-life/followups' + buildQuery({ limit:80 }), { followups:[] }),
+        workspaceRequest('/api/admin/church-life/auto-followups/preview' + buildQuery({ sampleLimit:24 }), { firstTimeVisitors:[], missedThreeWeeks:[], atRiskPredicted:[], meta:{} }),
+        workspaceRequest('/api/admin/church-life/prayer-requests' + buildQuery({ limit:40 }), { prayerRequests:[] }),
+        workspaceRequest('/api/admin/church-life/prayer-assignments', { assignments:[] }),
+        workspaceRequest('/api/admin/church-life/ministries' + buildQuery({ limit:40 }), { ministries:[] }),
+        workspaceRequest('/api/admin/church-life/volunteer-terms/attention', { summary:{}, overloadMembers:[] }),
+        workspaceRequest('/api/admin/church-life/volunteer-terms' + buildQuery({ limit:60 }), { volunteerTerms:[] }),
+        workspaceRequest('/api/admin/church-life/volunteer-terms/reviews-due' + buildQuery({ limit:40 }), { volunteerTerms:[] }),
+        workspaceRequest('/api/admin/church-life/schedules' + buildQuery({ limit:60 }), { schedules:[] }),
+        workspaceRequest('/api/admin/church-life/broadcasts' + buildQuery({ limit:12 }), { broadcasts:[] }),
+        workspaceRequest('/api/admin/church-life/children-check-ins' + buildQuery({ status:'all', limit:80 }), { checkIns:[], summary:{} }),
+        workspaceRequest('/api/admin/payroll', { employees:[], runs:[], summary:{} }),
+        workspaceRequest('/api/admin/payouts' + buildQuery({ limit:20, offset:0 }), { payouts:[], summary:{} }),
+        workspaceRequest('/api/admin/payouts/next-estimate', {}),
+        workspaceRequest('/api/admin/expenses' + buildQuery({ limit:50, offset:0 }), { expenses:[], summary:{} }),
+        workspaceRequest('/api/admin/section18a/certificates' + buildQuery({ taxYear:year }), { enabled:false, donors:[], summary:{}, taxYear:year }),
+        workspaceRequest('/api/funds' + buildQuery({ includeInactive:1, churchId:'me' }), { funds:[], unavailable:true }),
+        workspaceRequest('/api/admin/budgets' + buildQuery({ month:defaultBudgetMonth() }), { budgets:[], summary:{} }),
+        workspaceRequest('/api/admin/cash-givings' + buildQuery({ limit:50, offset:0 }), { cashGivings:[], meta:{} }),
+        workspaceRequest('/api/admin/cash-deposits' + buildQuery({ limit:20, offset:0 }), { deposits:[], meta:{} }),
+        workspaceRequest('/api/admin/recurring-givings' + buildQuery({ limit:50, offset:0 }), { recurringGivings:[], meta:{} }),
+        workspaceRequest('/api/admin/section18a/settings', { settings:{} }),
+        workspaceRequest('/api/admin/portal-settings', { settings:{} }),
+        workspaceRequest('/api/admin/device-accounts', { accounts:[] }),
+        workspaceRequest('/api/admin/projects', { projects:[] }),
+        workspaceRequest('/api/admin/jobs', { jobs:[] }),
+        workspaceRequest('/api/admin/jobs/applications' + buildQuery({ limit:50 }), { applications:[] }),
+        workspaceRequest('/api/admin/church-life/events' + buildQuery({ status:'DRAFT', timeScope:'ALL', limit:40 }), { events:[] }),
+        workspaceRequest('/api/admin/church-life/events' + buildQuery({ status:'CANCELLED', timeScope:'ALL', limit:40 }), { events:[] }),
+        workspaceRequest('/api/admin/church-life/ministry-roles' + buildQuery({ limit:500 }), { ministryRoles:[] }),
+        workspaceRequest('/api/admin/church-life/volunteer-member-options' + buildQuery({ limit:500 }), { members:[] }),
+        workspaceRequest('/api/admin/dashboard/payment-alerts', { enabled:false, severity:'OK', summary:{} }),
+        workspaceRequest('/api/admin/operations/reliability/summary', { severity:'OK', webhookInbox:{}, reconciliation:{}, alerts:{} }),
+        workspaceRequest('/api/admin/statements/summary', { summary:{}, expenses:{ summary:{} } }),
+        workspaceRequest('/api/admin/donors' + buildQuery({ limit:40, offset:0 }), { donors:[], meta:{} }),
+        workspaceRequest('/api/giving-links' + buildQuery({ limit:40, offset:0 }), { givingLinks:[], links:[], meta:{} }),
+        workspaceRequest('/api/admin/expense-audit-logs' + buildQuery({ limit:30, offset:0 }), { logs:[], meta:{} }),
+        workspaceRequest('/api/admin/church-life/apologies' + buildQuery({ limit:40 }), { apologies:[] }),
+        workspaceRequest('/api/admin/church-life/broadcast-audiences' + buildQuery({ limit:40 }), { audiences:[] }),
+        workspaceRequest('/api/admin/church-life/broadcast-templates' + buildQuery({ limit:40 }), { templates:[] }),
+        workspaceRequest('/api/admin/messaging/usage', { usage:{}, summary:{} }),
+        workspaceRequest('/api/notifications/whatsapp-consent', { consent:{} }),
+        workspaceRequest('/api/admin/campuses', { campuses:[] }),
+        workspaceRequest('/api/admin/church-operations/subscription', {}),
+        workspaceRequest('/api/admin/church-life/audit-logs' + buildQuery({ limit:40 }), { auditLogs:[], logs:[] }),
+        workspaceRequest('/api/admin/church-life/whatsapp/settings', { settings:{} }),
+        workspaceRequest('/api/admin/church-life/whatsapp/templates', { templates:[] }),
+        workspaceRequest('/api/admin/operations/reliability/webhook-inbox' + buildQuery({ limit:40 }), { summary:{}, rows:[] }),
+        workspaceRequest('/api/admin/operations/reliability/reconciliation-incidents' + buildQuery({ limit:40 }), { summary:{}, incidents:[] }),
+        workspaceRequest('/api/admin/operations/reliability/alerts' + buildQuery({ limit:40 }), { summary:{}, incidents:[] }),
+        workspaceRequest('/api/admin/operations/reliability/notifications/summary', { outbox:{}, deliveryEvents:{}, pushHealth:{}, alerts:[] }),
+        workspaceRequest('/api/admin/operations/reliability/notifications/outbox' + buildQuery({ limit:40 }), { summary:{}, rows:[] }),
+        workspaceRequest('/api/admin/operations/reliability/notifications/delivery-events' + buildQuery({ limit:40 }), { summary:{}, rows:[] }),
+        workspaceRequest('/api/admin/forms/workspace', { forms:[], submissions:[], payments:[], organizers:[], loaded:false, error:'unavailable' }),
+        workspaceRequest('/api/admin/assets' + buildQuery({ limit:250, offset:0 }), { assets:[], summary:{ count:0, activeCount:0, maintenanceCount:0, activeValue:0, totalValue:0 }, meta:{} }),
+        workspaceRequest('/api/admin/liabilities' + buildQuery({ limit:250, offset:0 }), { liabilities:[], summary:{ count:0, openCount:0, overdueCount:0, outstandingTotal:0, originalTotal:0 }, meta:{} }),
+        workspaceRequest('/api/notifications/unread-count', { count:0, unavailable:true }),
+        workspaceRequest('/api/notifications' + buildQuery({ limit:20, offset:0 }), { notifications:[], meta:{ count:0, returned:0, limit:20, offset:0 }, unavailable:true }),
+        workspaceRequest('/api/admin/pledges' + buildQuery({ limit:100, offset:0 }), { pledges:[], summary:{ active:0, pledged:0, received:0, remaining:0 }, meta:{} }),
+        workspaceRequest('/api/admin/church-life/children-household' + buildQuery({ includeAll:1, limit:300 }), { children:[], meta:{} }),
+        workspaceRequest('/api/admin/operations/overview', { attention:{}, snapshot:{}, trend:{ weeks:[] } }),
+        workspaceRequest('/api/admin/church-life/check-ins/live' + buildQuery({ limit:120 }), { service:null, rows:[], summary:{} }),
+        workspaceRequest('/api/admin/cash-deposits/count-candidates' + buildQuery({ limit:50 }), { cashCounts:[], meta:{} }),
+        workspaceRequest('/api/admin/payroll/member-options' + buildQuery({ limit:500 }), { members:[], meta:{} }),
+        workspaceRequest('/api/admin/church-life/children-message-delivery' + buildQuery({ limit:30 }), { rows:[], summary:{} }),
+        workspaceRequest('/api/push-tokens/me', { tokens:[], meta:{ activeTokenCount:0 } }),
+        workspaceRequest('/api/admin/counter-members', { counters:[] }),
+        workspaceRequest('/api/churches/paystack/status', { connected:false, bankAccountCandidates:[] })
+      ]).then(function(results){
+        if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
         var churchData=results[1] || {};
         var totalsData=results[2] || {};
@@ -3352,7 +3420,6 @@
           return;
         }
         live.profile = profileData.profile || profileData.member || null;
-        document.body.setAttribute('data-workspace-role',String(live.profile && live.profile.role || 'member').toLowerCase());
         live.church = churchData.church || churchData.organization || null;
         live.totals = Array.isArray(totalsData.totals) ? totalsData.totals : [];
         live.totalsSummary = totalsData.summary || {};
@@ -3398,6 +3465,8 @@
         live.recurringGivings = recurringData || { recurringGivings:[], meta:{} };
         live.section18a = section18aData || { enabled:false, donors:[], summary:{}, taxYear:year };
         live.funds = arrayOf(fundsData.funds);
+        live.homeSetupUnavailable = fundsData.unavailable === true || !Array.isArray(fundsData.funds) ||
+          !(churchData.church || churchData.organization) || !portalSettingsData.settings;
         live.section18aSettings = section18aSettingsData.settings || {};
         live.portalSettings = portalSettingsData.settings || {};
         live.portalAccess = {
@@ -3466,8 +3535,7 @@
       }).catch(function(err){
         liveStatus('Admin beta · could not load live data: ' + (err && err.message ? err.message : 'unknown error'));
         showToast('Could not load portal data');
-      }).finally(function(){workspaceLoadPromise=null;});
-      return workspaceLoadPromise;
+      });
     }
 
     var charts = {
@@ -3560,6 +3628,7 @@
       ] },
       editExpense:{ title:'Edit expense', detail:'Update the expense and return it to the approval queue.', cta:'Save expense', fields:[
         {label:'Expense ID', name:'expenseId', type:'hidden', required:true},
+        {label:'Version', name:'version', type:'hidden', required:true},
         {label:'Payee', name:'payee', placeholder:'Supplier or person paid'},
         {label:'Category', name:'category', placeholder:'Utilities / Missions / Supplies'},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
@@ -3896,7 +3965,6 @@
         {label:'Date of birth', name:'dateOfBirth', inputType:'date'},
         {label:'Relationship', name:'relationship', type:'select', options:[{label:'Child', value:'CHILD'}, {label:'Step child', value:'STEP_CHILD'}]},
         {label:'School grade', name:'schoolGrade', placeholder:'Grade 4'},
-        {label:'Care notes', name:'notes', type:'textarea', placeholder:'Guardian-confirmed allergies or handover instructions. Visible to authorised children staff.'},
         {label:'Share parent address', name:'shareAddress', inputType:'checkbox', value:true}
       ] },
       editChildProfile:{ title:'Edit child profile', detail:'Update a saved household or returning walk-in child record.', cta:'Save changes', fields:[
@@ -3908,7 +3976,6 @@
         {label:'Date of birth', name:'dateOfBirth', inputType:'date'},
         {label:'Relationship', name:'relationship', type:'select', options:[{label:'Child', value:'CHILD'}, {label:'Step child', value:'STEP_CHILD'}, {label:'Other', value:'OTHER'}]},
         {label:'School grade', name:'schoolGrade'},
-        {label:'Care notes (saved household profiles)', name:'notes', type:'textarea', placeholder:'Guardian-confirmed allergies or handover instructions'},
         {label:'Parent name (walk-in)', name:'parentName'},
         {label:'Parent phone (walk-in)', name:'parentPhone'},
         {label:'Parent email (walk-in)', name:'parentEmail', inputType:'email'}
@@ -4137,7 +4204,7 @@
       ] },
       addGroupMember:{ title:'Add group member', detail:'Safely append one member to the selected group without replacing existing members.', cta:'Add member', mode:'Live posting', modeClass:'live', fields:[
         {label:'Group', name:'groupId', type:'select', options:groupSelectOptions, required:true},
-        {label:'Member', name:'memberPk', type:'memberSearch', endpoint:'/api/admin/church-life/groups/member-options', required:true},
+        {label:'Member', name:'memberPk', type:'select', options:memberSelectOptions, required:true},
         {label:'Group role', name:'memberRole', type:'select', options:[{label:'Member', value:'MEMBER'}, {label:'Leader', value:'LEADER'}, {label:'Deputy', value:'DEPUTY'}, {label:'Coach', value:'COACH'}]},
         {label:'Joined on', name:'joinedOn', inputType:'date', value:isoTodayLocal},
         {label:'Notes', name:'notes', placeholder:'Optional group note'}
@@ -4167,7 +4234,7 @@
         {label:'Active', name:'active', inputType:'checkbox', value:true}
       ] },
       assignVolunteer:{ title:'Assign volunteer', detail:'Assign a member to a ministry role term.', cta:'Assign volunteer', mode:'Live posting', modeClass:'live', fields:[
-        {label:'Member', name:'memberPk', type:'memberSearch', endpoint:'/api/admin/church-life/volunteer-member-options', required:true},
+        {label:'Member', name:'memberPk', type:'select', options:memberSelectOptions, required:true},
         {label:'Role', name:'ministryRoleId', type:'select', options:ministryRoleSelectOptions, required:true},
         {label:'Role type', name:'roleType', type:'select', options:[{label:'Member', value:'MEMBER'}, {label:'Leader', value:'LEADER'}, {label:'Deputy', value:'DEPUTY'}]},
         {label:'Start date', name:'startDate', inputType:'date', value:isoTodayLocal, required:true},
@@ -4191,7 +4258,7 @@
       ] },
       assignSchedule:{ title:'Assign schedule volunteer', detail:'Assign a member to a volunteer schedule.', cta:'Assign schedule', mode:'Live posting', modeClass:'live', fields:[
         {label:'Schedule', name:'scheduleId', type:'select', options:scheduleSelectOptions, required:true},
-        {label:'Member', name:'memberPk', type:'memberSearch', endpoint:'/api/admin/church-life/volunteer-member-options', required:true},
+        {label:'Member', name:'memberPk', type:'select', options:memberSelectOptions, required:true},
         {label:'Role', name:'ministryRoleId', type:'select', options:ministryRoleSelectOptions},
         {label:'Status', name:'status', type:'select', options:[{label:'Assigned', value:'ASSIGNED'}, {label:'Confirmed', value:'CONFIRMED'}, {label:'Served', value:'SERVED'}, {label:'Declined', value:'DECLINED'}, {label:'No show', value:'NO_SHOW'}]},
         {label:'Notes', name:'notes', placeholder:'Optional assignment note'}
@@ -4243,6 +4310,7 @@
         recurring:{ title:'Recurring', detail:'Live recurring giving rows and cancellation controls.', render:renderRecurringPage, action:'startRecurring' }
       },
       people:{
+        migration:{title:'Migration',detail:'Preview, resume, reconcile and undo imports.',render:function(card){window.ChurpayMigrations.render(card,{request:apiRequest});}},
         members:{ title:'Members', detail:'Add members, import a CSV, or edit any profile.', render:renderMembersPage, actions:['addMember','editMemberProfile','exportMembers','importMembersPreview','importMembersExecute'] },
         visitors:{ title:'Visitors', detail:'Review visitors, capture their details, and mark returning visitors as members.', render:renderVisitorsPage, actions:['editMemberProfile','exportMembers'] },
         'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup','runAutoFollowups','assignFollowups'] },
@@ -4250,6 +4318,10 @@
         'add-member':{ title:'Add member', detail:'Capture a full member profile in People.', action:'addMember' }
       },
       life:{
+        safety:{title:'Child safety',detail:'Medical alerts, rooms, collectors and pickup exceptions.',render:function(card){window.ChurpayChildSafety.render(card,{request:apiRequest,profile:live.profile});}},
+        planning:{title:'Service plans',detail:'Running orders, songs, rehearsal resources and templates.',render:function(card){window.ChurpayPlanning.render(card,'plans',{request:apiRequest,profile:live.profile});}},
+        availability:{title:'Volunteer coordination',detail:'Availability, conflicts and replacement requests.',render:function(card){window.ChurpayPlanning.render(card,'volunteers',{request:apiRequest,profile:live.profile});}},
+        facilities:{title:'Rooms and equipment',detail:'Request bookings and resolve conflicts before Sunday.',render:function(card){window.ChurpayPlanning.render(card,'resources',{request:apiRequest,profile:live.profile});}},
         attendance:{ title:'Attendance', detail:'Review attendance records and live Sunday signals.', render:renderAttendancePage, actions:['recordAttendance'] },
         insights:{ title:'Insights', detail:'Review ministry growth, engagement trend, and at-risk member signals.', render:renderInsightsPage },
         services:{ title:'Services', detail:'Create, edit, stream, record attendance, share QR links, and remove services.', render:renderServicesPage, actions:['createService','recordAttendance','serviceCheckInQr','permanentCheckInQr'] },
@@ -4272,6 +4344,8 @@
         payments:{ title:'Form payments', detail:'Track fees, deposits, POP uploads, and reconciliation for form-based events.', render:renderFormPaymentsPage }
       },
       admin:{
+        activation:{title:'Activation',detail:'Accountable owners and evidence for church readiness.',render:function(card){window.ChurpaySupportContinuity.render(card,'activation',{request:apiRequest,profile:live.profile});}},
+        support:{title:'Support',detail:'Track requests, updates and escalation with Churpay support.',render:function(card){window.ChurpaySupportContinuity.render(card,'support',{request:apiRequest,profile:live.profile});}},
         'church-profile':{ title:'Church profile', detail:'Live church profile and campuses with update controls.', render:renderChurchProfilePage, actions:['saveChurchProfile'] },
         users:{ title:'Users', detail:'Restricted usernames and PINs for kiosk, children, and visitor desks. Staff sign-in is managed under Roles.', render:renderUsersPage, actions:['saveDeviceAccount'] },
         roles:{ title:'Roles', detail:'Live portal role settings and accountant access controls.', render:renderRolesPage, action:'saveAccountantAccess' },
@@ -4302,6 +4376,7 @@
         reports:['finance','growth']
       },
       people:{
+        migration:['settings'],
         members:['members'],
         visitors:['members'],
         'add-member':['members'],
@@ -4309,6 +4384,7 @@
         groups:['operations']
       },
       life:{
+        planning:['operations'],availability:['operations'],facilities:['operations'],safety:['operations'],
         broadcasts:['communications'],
         attendance:['operations'],
         insights:['operations'],
@@ -4331,6 +4407,7 @@
         payments:['forms']
       },
       admin:{
+        activation:['settings'],support:['settings'],
         projects:['projects'],
         'church-jobs':['jobs'],
         'church-profile':['settings'],
@@ -5123,6 +5200,11 @@
         {label:'Reason', render:function(row){ return row.reason || '-'; }},
         {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
       ], logs, 'No expense audit logs yet.');
+      if(window.ChurpayEventRefunds){
+        var refunds = make('section','inline-action-card');
+        card.appendChild(refunds);
+        window.ChurpayEventRefunds.render(refunds,{request:apiRequest});
+      }
     }
     function renderAssetsPage(card){
       var rows = firstArrayValue(live.assets, ['assets']).slice(0,120);
@@ -6396,6 +6478,9 @@
       window.setTimeout(function(){ try{ popup.focus(); popup.print(); }catch(_err){} },300);
     }
     function renderBudgetPage(card){
+      var prepare=make('button','btn','Prepare this month’s draft');prepare.type='button';
+      prepare.onclick=function(){prepare.disabled=true;apiRequest('/api/admin/budgets/prepare',{method:'POST',body:{month:defaultBudgetMonth()}}).then(function(){loadLiveData();}).catch(function(err){showToast(err.message);prepare.disabled=false;});};
+      card.appendChild(prepare);
       var rows = firstArrayValue(live.budgets, ['rows','budgets']).slice(0,50);
       var summary = live.budgets && live.budgets.summary || {};
       renderMiniCard(card, [
@@ -6415,14 +6500,6 @@
           .then(function(data){ showToast(data.approvedCount ? formatCount(data.approvedCount) + ' budget lines approved.' : 'No draft budget lines to approve.'); loadLiveData(); })
           .catch(function(err){ approve.disabled=false; approve.textContent='Approve draft'; showToast(err.message || 'Could not approve budget.'); });
       });
-      var prepare = make('button','btn ghost','Prepare monthly draft'); prepare.type='button';
-      prepare.addEventListener('click',function(){
-        prepare.disabled=true; prepare.textContent='Preparing...';
-        apiRequest('/api/admin/budgets/prepare',{method:'POST',body:{month:live.budgets && live.budgets.month || defaultBudgetMonth()}})
-          .then(function(){showToast('Monthly draft prepared. Review it before approval.');loadLiveData();})
-          .catch(function(err){prepare.disabled=false;prepare.textContent='Prepare monthly draft';showToast(err.message || 'Could not prepare draft.');});
-      });
-      actions.appendChild(prepare);
       var print = make('button','btn ghost','Print budget'); print.type='button'; print.addEventListener('click',printBetaBudget);
       actions.appendChild(approve); actions.appendChild(print); card.appendChild(actions);
       appendGeneratedTable(card, [
@@ -6492,65 +6569,60 @@
         {label:'Actions', render:renderPersonActionButtons}
       ], rows, emptyMessage);
     }
-    var peopleDirectories = {};
-    function loadPeopleDirectory(kind, state){
-      state.loading = true; state.error = ''; var request = ++state.request;
-      var query = buildQuery({ search:state.search, profileType:kind, limit:state.limit, offset:state.offset });
-      var path = '/api/admin/church-life/member-profiles' + query;
-      apiRequest(path).catch(function(err){
-        // Starter has the member directory without Growth CRM. Visitors remain a CRM feature.
-        if(kind === 'MEMBER' && Number(err.status) === 403){
-          return apiRequest('/api/admin/members' + buildQuery({search:state.search,limit:state.limit,offset:state.offset}));
-        }
-        throw err;
-      }).then(function(data){
-        if(request !== state.request) return;
-        state.rows = arrayOf(data.profiles || data.members); state.meta = data.meta || {};
-        state.loaded = true;
-        live.profiles = mergeRowsById(live.profiles, state.rows);
-      }).catch(function(err){
-        if(request !== state.request) return;
-        state.error = err.message || 'Could not load this directory.';
-        if(Number(err.status) === 401) redirectToAdminLogin();
-      }).finally(function(){
-        if(request !== state.request) return;
-        state.loading = false; refreshActiveSectionPage();
-      });
-    }
-    function renderPeopleDirectory(card, kind){
-      card.classList.add("directory-page");
-      var state = peopleDirectories[kind] || (peopleDirectories[kind] = {search:'',offset:0,limit:50,rows:[],meta:{},request:0,loaded:false,loading:false,error:''});
-      var controls = make('form','directory-controls');
-      var label = make('label','','Search all ' + (kind === 'VISITOR' ? 'visitors' : 'members'));
-      var input = document.createElement('input'); input.type='search'; input.value=state.search;
-      input.placeholder='Name, phone or email'; label.appendChild(input); controls.appendChild(label);
-      var submit = make('button','btn','Search'); submit.type='submit'; controls.appendChild(submit);
-      controls.addEventListener('submit',function(event){ event.preventDefault(); state.search=input.value.trim(); state.offset=0; loadPeopleDirectory(kind,state); refreshActiveSectionPage(); });
-      card.appendChild(controls);
-      var status = make('p','directory-status'); status.setAttribute('role','status'); card.appendChild(status);
-      if(!state.loaded && !state.loading && !state.error) loadPeopleDirectory(kind,state);
-      if(state.loading){ status.textContent='Loading directory…'; return; }
-      if(state.error){
-        status.textContent=state.error; status.setAttribute('role','alert');
-        var retry=make('button','btn','Retry directory'); retry.type='button';
-        retry.addEventListener('click',function(){loadPeopleDirectory(kind,state);refreshActiveSectionPage();}); card.appendChild(retry); return;
+    // Each directory query runs against the whole church; results are not a dashboard snapshot.
+    function renderDirectoryPage(card, profileType, manageRoles){
+      var owner = String(live.profile && live.profile.id || '') + ':' + String(live.church && live.church.id || '');
+      var storageKey = 'churpay.directory:' + owner + ':' + (profileType || 'ALL');
+      var saved = {};
+      try { saved = JSON.parse(sessionStorage.getItem(storageKey) || '{}'); } catch(_err) {}
+      var state = { search:saved.search || '', offset:Math.max(0,Number(saved.offset)||0), limit:50 };
+      var form = make('form','drawer-form directory-search');
+      form.setAttribute('role','search');
+      form.setAttribute('aria-label','Search people');
+      var label = make('label','');
+      label.appendChild(make('span','','Search people'));
+      var input = make('input',''); input.type='search'; input.value=state.search; input.placeholder='Name, member ID, phone or email'; label.appendChild(input);
+      var searchButton=make('button','btn','Search');searchButton.type='submit';
+      form.appendChild(label);form.appendChild(searchButton);card.appendChild(form);
+      var status=make('p','sub','Loading people…');status.setAttribute('role','status');card.appendChild(status);
+      var table=make('div','');card.appendChild(table);
+      var paging=make('div','page-actions');card.appendChild(paging);
+      var previous=make('button','btn','Previous'), next=make('button','btn','Next');
+      previous.type=next.type='button';paging.appendChild(previous);paging.appendChild(next);
+      var generation=0;
+      function load(){
+        var requestGeneration=++generation;
+        searchButton.disabled=previous.disabled=next.disabled=true;status.textContent='Loading people…';
+        try { sessionStorage.setItem(storageKey,JSON.stringify(state)); } catch(_err) {}
+        return apiRequest('/api/admin/church-life/member-profiles'+buildQuery({search:state.search,profileType:profileType||'',limit:state.limit,offset:state.offset})).then(function(data){
+          if(requestGeneration!==generation || !card.isConnected) return;
+          var rows=arrayOf(data.profiles), count=Number(data.meta && data.meta.count || 0);
+          if(!rows.length && state.offset>0 && count>0){state.offset=Math.max(0,Math.floor((count-1)/state.limit)*state.limit);return load();}
+          var byId=new Map(arrayOf(live.profiles).map(function(row){return [row.memberPk,row];}));rows.forEach(function(row){byId.set(row.memberPk,row);});live.profiles=Array.from(byId.values());
+          table.replaceChildren();
+          status.textContent=count ? (state.offset+1)+'–'+(state.offset+rows.length)+' of '+count+' people'+(state.search?' matching your search':'') : 'No people match these filters.';
+          renderPeopleTable(table,rows,'No matching people. Try another name or identifier.');
+          if(manageRoles){
+            rows.forEach(function(row){
+              var line=make('form','inline-form'), name=make('label','',row.fullName || row.memberId || 'Member');
+              var select=make('select','');select.setAttribute('aria-label','Role for '+(row.fullName||'member'));
+              ['member','admin','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead'].forEach(function(role){var option=make('option','',labelize(role));option.value=role;select.appendChild(option);});
+              select.value=row.role==='accountant'?'finance':row.role;name.appendChild(select);line.appendChild(name);
+              var save=make('button','btn','Save role');save.type='submit';save.disabled=String(row.memberPk)===String(live.profile && live.profile.id);line.appendChild(save);
+              line.onsubmit=function(event){event.preventDefault();save.disabled=true;apiRequest('/api/admin/members/'+encodeURIComponent(row.memberPk)+'/role',{method:'PATCH',body:{role:select.value}}).then(function(){status.textContent='Role saved. Previous sessions have ended.';row.role=select.value;}).catch(function(err){status.textContent=err.message;}).finally(function(){save.disabled=false;});};
+              table.appendChild(line);
+            });
+          }
+          previous.disabled=state.offset===0;next.disabled=state.offset+rows.length>=count;
+        }).catch(function(err){if(requestGeneration!==generation)return;table.replaceChildren();status.textContent='People could not be loaded: '+err.message+'. Select Search to retry.';}).finally(function(){if(requestGeneration===generation)searchButton.disabled=false;});
       }
-      var total = Number(state.meta.count || 0); var end = state.offset + state.rows.length;
-      status.textContent = total ? (state.offset+1)+'–'+end+' of '+formatCount(total)+(state.search ? ' matches' : ' people') : 'No matches. Try another name, phone or email.';
-      renderPeopleTable(card,state.rows,'No people match this search.');
-      var pages=make('nav','directory-pagination'); pages.setAttribute('aria-label','Directory pages');
-      [['Previous',-1,state.offset===0],['Next',1,end>=total]].forEach(function(item){
-        var button=make('button','btn',item[0]);button.type='button';button.disabled=item[2];
-        button.addEventListener('click',function(){state.offset=Math.max(0,state.offset+item[1]*state.limit);loadPeopleDirectory(kind,state);refreshActiveSectionPage();});pages.appendChild(button);
-      });card.appendChild(pages);
-      if(kind === 'MEMBER'){
-        var guide=make('details','directory-import-guide');guide.appendChild(make('summary','','Moving your member records to Churpay'));
-        guide.appendChild(make('p','','Export a copy from your current system, map names and contact columns, and preview a small sample. Check duplicate matches and consent before importing the full file. Keep the original export and compare the resulting directory count.'));
-        card.appendChild(guide);
-      }
+      form.onsubmit=function(event){event.preventDefault();state.search=input.value.trim();state.offset=0;load();};
+      previous.onclick=function(){state.offset=Math.max(0,state.offset-state.limit);load();};
+      next.onclick=function(){state.offset+=state.limit;load();};
+      load();
     }
-    function renderMembersPage(card){ renderPeopleDirectory(card,'MEMBER'); }
-    function renderVisitorsPage(card){ renderPeopleDirectory(card,'VISITOR'); }
+    function renderMembersPage(card){ renderDirectoryPage(card,'MEMBER',false); }
+    function renderVisitorsPage(card){ renderDirectoryPage(card,'VISITOR',false); }
     function renderNewConvertsPage(card){
       var metrics = newConvertMetrics();
       var rows = metrics.rows.slice().sort(function(a,b){
@@ -6664,7 +6736,6 @@
         {label:'Contact', render:function(row){ return [row.parentPhone, row.parentEmail].filter(Boolean).join(' · ') || '-'; }},
         {label:'Source', render:function(row){ return labelize(row.source || 'Household'); }},
         {label:'Grade', render:function(row){ return row.schoolGrade || '-'; }},
-        {label:'Care notes', render:function(row){return row.notes || 'Not recorded — confirm with guardian';}},
         {label:'Last seen', render:function(row){ return formatDateOnly(row.lastSeenAt || row.updatedAt); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Edit', action:'child-profile-edit', id:row.selectionKey || row.id}
@@ -6780,18 +6851,20 @@
       ], rows, 'No services yet.');
     }
     function renderEventsPage(card){
+      var households=make('button','btn','Open household registration and waitlist');households.type='button';households.onclick=function(){card.replaceChildren();window.ChurpayEventHouseholds.render(card,{request:apiRequest});};card.appendChild(households);
+
       var rows = arrayOf(live.events).slice(0,60);
       renderMiniCard(card, [
         ['Events', formatCount(rows.length)],
         ['Published', formatCount(rows.filter(function(row){ return String(row.status || '').toUpperCase() === 'PUBLISHED'; }).length)],
         ['Drafts', formatCount(rows.filter(function(row){ return String(row.status || '').toUpperCase() === 'DRAFT'; }).length)],
-        ['Registrations', formatCount(rows.reduce(function(sum,row){ return sum + firstNumber([row.totalRegistrationCount, row.registrationCount],0); },0))]
+        ['Registrations', formatCount(rows.reduce(function(sum,row){ return sum + firstNumber([row.totalRegistrationsCount, row.totalRegistrationCount, row.registrationsCount, row.registrationCount],0); },0))]
       ]);
       appendGeneratedTable(card, [
         {label:'Event', render:function(row){ return row.title || '-'; }},
         {label:'Starts', render:function(row){ return formatDateOnly(row.startsAt); }},
         {label:'Venue', render:function(row){ return row.venue || '-'; }},
-        {label:'Registrations', align:'right', render:function(row){ return formatCount(firstNumber([row.totalRegistrationCount, row.registrationCount],0)); }},
+        {label:'Registrations', align:'right', render:function(row){ return formatCount(firstNumber([row.totalRegistrationsCount, row.totalRegistrationCount, row.registrationsCount, row.registrationCount],0)); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Draft'); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Edit', action:'event-edit', id:row.id},
@@ -6802,6 +6875,7 @@
       ], rows, 'No events yet.');
     }
     function renderGroupsPage(card){
+      var community=make('button','btn','Open group discussions and join requests');community.type='button';community.onclick=function(){card.replaceChildren();window.ChurpayGroupWorkspace.render(card,{request:apiRequest});};card.appendChild(community);
       var rows = arrayOf(live.groups).slice(0,60);
       renderMiniCard(card, [
         ['Groups', formatCount(rows.length)],
@@ -7228,23 +7302,8 @@
       ], pushRows, 'No linked mobile push devices found.');
     }
     function renderRolesPage(card){
-      var settings = live.portalSettings || {};
-      var tabs = arrayOf(settings.accountantTabs);
-      renderMiniCard(card, [
-        ['Accountant tabs', tabs.length ? tabs.join(', ') : 'Default finance access'],
-        ['Profile role', labelize(live.profile && (live.profile.role || live.profile.adminRole) || 'Admin')],
-        ['Device accounts', formatCount(firstArrayValue(live.deviceAccounts, ['accounts']).length)],
-        ['Portal settings', settings && Object.keys(settings).length ? 'Loaded' : 'Default']
-      ]);
-      appendGeneratedTable(card, [
-        {label:'Role area', render:function(row){ return row.label; }},
-        {label:'Access', render:function(row){ return row.value; }}
-      ], [
-        {label:'Accountant access', value:accountantAccessValue()},
-        {label:'Admin role', value:labelize(live.profile && (live.profile.role || live.profile.adminRole) || 'Admin')},
-        {label:'Beta switch', value:'Available from Classic'},
-        {label:'Device accounts', value:formatCount(firstArrayValue(live.deviceAccounts, ['accounts']).length)}
-      ], 'No role settings yet.');
+      appendPageSubhead(card,'Staff access','Find a person and assign the role they need. Saving a changed role ends their existing sessions.');
+      renderDirectoryPage(card,'',true);
     }
     function renderBrandingPage(card){
       var church = live.church || {};
@@ -7506,6 +7565,10 @@
       form.setAttribute('data-inline-action', action);
       renderDrawerForm(form, fields || (betaActionConfig(action).fields || []));
       var actions = make('div','inline-page-actions');
+      var cancel = make('button','btn ghost','Cancel');
+      cancel.type = 'button';
+      cancel.addEventListener('click', function(){ block.remove(); });
+      actions.appendChild(cancel);
       var submit = make('button','btn primary', betaActionConfig(action).cta || 'Save');
       submit.type = 'submit';
       actions.appendChild(submit);
@@ -7921,7 +7984,6 @@
       blocks.forEach(function(block){
         var pages = String(block.getAttribute('data-section-page') || 'overview').split(/\s+/);
         var show = pages.indexOf(key) !== -1;
-        if(panel.getAttribute('data-panel') === 'people' && ['members','visitors'].indexOf(key) >= 0) show=false;
         block.hidden = !show;
         block.style.display = show ? '' : 'none';
         if(show) visibleBlocks += 1;
@@ -7929,7 +7991,6 @@
       placeSectionPage(panel, ensureSectionPage(panel), visibleBlocks);
       renderInlineActionPage(panel, key, visibleBlocks);
       enhanceResponsiveTables(panel);
-      syncAllTabA11y();
       if(!options || !options.silent) closeDrawer();
     }
     function refreshActiveSectionPage(){
@@ -7939,6 +8000,32 @@
       if(activeButton) showSectionPage(panel, activeButton.getAttribute('data-section') || sectionKeyFromLabel(activeButton.textContent), { silent:true });
     }
     function prepareSectionPages(){
+      var adminTabs=document.querySelector('.panel[data-panel="admin"] .section-tabs');
+      if(adminTabs&&!adminTabs.querySelector('[data-section="activation"]'))[['activation','Activation'],['support','Support']].forEach(function(item){var b=make('button','',item[1]);b.type='button';b.setAttribute('data-section',item[0]);adminTabs.appendChild(b);});
+      var peopleTabs=document.querySelector('.panel[data-panel="people"] .section-tabs');
+      if(peopleTabs&&!peopleTabs.querySelector('[data-section="migration"]')){var migration=make('button','','Migration');migration.type='button';migration.setAttribute('data-section','migration');peopleTabs.appendChild(migration);}
+
+      var lifeTabs=document.querySelector('.panel[data-panel="life"] .section-tabs');
+      if(lifeTabs && !lifeTabs.querySelector('[data-section="planning"]')){
+        [
+          ['planning','Service plans','ti-list-check'],
+          ['availability','Volunteer coordination','ti-users'],
+          ['facilities','Rooms and equipment','ti-building-warehouse'],
+          ['safety','Child safety','ti-shield-check']
+        ].forEach(function(item){
+          var btn=make('button');
+          btn.type='button';
+          btn.setAttribute('data-section',item[0]);
+          var circle=make('span','ci');
+          var icon=make('i','ti '+item[2]);
+          icon.setAttribute('aria-hidden','true');
+          circle.appendChild(icon);
+          btn.appendChild(circle);
+          btn.appendChild(make('span','qa-label',item[1]));
+          var group=lifeTabs.querySelector('.section-tab-group');
+          (group || lifeTabs).appendChild(btn);
+        });
+      }
       document.querySelectorAll('.section-tabs').forEach(function(tabs){
         tabs.querySelectorAll('button').forEach(function(button){
           var key = button.getAttribute('data-section') || sectionKeyFromLabel(button.textContent);
@@ -8046,8 +8133,8 @@
 	        build(tab);
 	        refreshActiveSectionPage();
 	      });
+          loadLiveData();
 	      showToast((button ? button.textContent.trim() : tab) + ' workspace');
-      loadLiveData(false);
 	      window.setTimeout(syncAllTabA11y,0);
 	    }
 
@@ -8124,25 +8211,21 @@
       });
     }
     function syncAllTabA11y(){
-      var panelStates = {};
       document.querySelectorAll('[role="tablist"]').forEach(function(list){
-        Array.prototype.slice.call(list.querySelectorAll('[role="tab"]')).forEach(function(tab){
-          var active=tab.classList.contains('active');
-          tab.setAttribute('aria-selected',active?'true':'false');
-          tab.setAttribute('tabindex',active?'0':'-1');
-          var id=tab.getAttribute('aria-controls');
-          if(!id) return;
-          var state=panelStates[id] || (panelStates[id]={active:false,label:null});
-          state.active=state.active || active;
-          if(active) state.label=tab.id;
+        var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+        tabs.forEach(function(tab){
+          var active = tab.classList.contains('active');
+          tab.setAttribute('aria-selected', active ? 'true' : 'false');
+          tab.setAttribute('tabindex', active ? '0' : '-1');
+          var panelId = tab.getAttribute('aria-controls');
+          var panel = panelId ? document.getElementById(panelId) : null;
+          if(panel){
+            panel.setAttribute('tabindex','0');
+            var activeController = tabs.find(function(candidate){ return candidate.getAttribute('aria-controls') === panelId && candidate.classList.contains('active'); });
+            panel.setAttribute('aria-hidden', activeController ? 'false' : 'true');
+            if(activeController) panel.setAttribute('aria-labelledby', activeController.id);
+          }
         });
-      });
-      Object.keys(panelStates).forEach(function(id){
-        var panel=document.getElementById(id),state=panelStates[id];
-        if(!panel) return;
-        panel.setAttribute('tabindex','0');
-        panel.setAttribute('aria-hidden',state.active && !panel.hidden?'false':'true');
-        if(state.label) panel.setAttribute('aria-labelledby',state.label);
       });
     }
     function setupAllTabA11y(){
@@ -8345,46 +8428,11 @@
       form.appendChild(wrapper);
     }
 
-    function renderMemberSearchField(form, field){
-      var wrapper=make('div','field-wide');
-      var searchLabel=make('label','', 'Find member by name, phone, email or member ID');
-      var search=make('input'); search.type='search'; search.placeholder='Enter at least 2 characters'; searchLabel.appendChild(search);
-      var button=make('button','btn', 'Search members'); button.type='button';
-      var status=make('p','muted'); status.setAttribute('role','status');
-      var selectionLabel=make('label','',field.label);
-      var select=make('select'); select.name=field.name; select.required=!!field.required;
-      function resetOptions(){ clear(select); var empty=make('option','','Select a search result'); empty.value=''; select.appendChild(empty); }
-      resetOptions(); selectionLabel.appendChild(select);
-      wrapper.appendChild(searchLabel); wrapper.appendChild(button); wrapper.appendChild(status); wrapper.appendChild(selectionLabel); form.appendChild(wrapper);
-      var requestId=0;
-      search.addEventListener('input',function(){ requestId++; resetOptions(); status.textContent='Search again to select a member.'; button.disabled=false; });
-      async function runSearch(){
-        var term=search.value.trim(), id=++requestId, token=live.token;
-        resetOptions();
-        if(term.length<2){ status.textContent='Enter at least 2 characters.'; search.focus(); return; }
-        button.disabled=true; status.textContent='Searching all church members…';
-        try{
-          var result=await apiRequest(field.endpoint+buildQuery({search:term,limit:50}));
-          if(id!==requestId || token!==live.token) return;
-          var rows=arrayOf(result.members);
-          rows.forEach(function(row){ var option=make('option','',[personName(row),row.memberId || row.member_id || row.phone || row.email].filter(Boolean).join(' · ')); option.value=String(row.id || row.memberPk); select.appendChild(option); });
-          status.textContent=rows.length>=50 ? 'Showing the first 50 matches. Refine your search if the member is missing.' : (rows.length ? rows.length+' matching members. Select one below.' : 'No matching members. Check the spelling or try a phone number.');
-        }catch(err){ if(id===requestId && token===live.token) status.textContent='Could not search members. '+String(err.message || 'Try again.'); }
-        finally{ if(id===requestId) button.disabled=false; }
-      }
-      button.addEventListener('click',runSearch);
-      search.addEventListener('keydown',function(event){ if(event.key==='Enter'){ event.preventDefault(); runSearch(); } });
-    }
-
     function renderDrawerForm(form, fields){
       if(!form) return;
       clear(form);
       form.hidden = false;
       fields.forEach(function(field){
-        if(field.type === 'memberSearch'){
-          renderMemberSearchField(form, field);
-          return;
-        }
         if(field.type === 'serviceSchedule'){
           renderBetaServiceScheduleField(form);
           return;
@@ -8397,7 +8445,7 @@
           renderProjectImagesField(form, field);
           return;
         }
-        if(field.inputType === 'hidden'){
+        if(field.inputType === 'hidden' || field.type === 'hidden'){
           var hidden = make('input');
           hidden.type = 'hidden';
           hidden.name = field.name || field.label;
@@ -9873,6 +9921,7 @@
         return apiRequest('/api/admin/expenses/' + encodeURIComponent(expenseId), {
           method:'PATCH',
           body:{
+            version:Number(payload.version),
             payee:String(payload.payee || '').trim(),
             category:String(payload.category || '').trim(),
             amount:amount,
@@ -10209,22 +10258,15 @@
           return { message:'Transactions CSV downloaded.', refresh:false };
         });
       },
-      exportMembers:async function(payload){
-        var type=String(payload.profileType || 'ALL').trim().toUpperCase();
-        var rows=[],offset=0,total=Infinity,limit=300,path='/api/admin/church-life/member-profiles';
-        while(offset<total){
-          var data;
-          try { data=await apiRequest(path+buildQuery({profileType:type==='ALL'?null:type,offset:offset,limit:limit})); }
-          catch(err){
-            if(offset===0 && Number(err.status)===403 && type!=='VISITOR' && path.indexOf('church-life')>=0){path='/api/admin/members';continue;}
-            throw err;
-          }
-          var page=arrayOf(data.profiles || data.members);total=Number(data.meta && data.meta.count || 0);
-          if(!page.length && offset<total) throw new Error('The directory changed during export. Please retry.');
-          rows=rows.concat(page);offset+=page.length;if(!page.length)break;
-        }
-        exportPeopleCsv(rows,(type==='VISITOR'?'visitors':type==='MEMBER'?'members':'people')+'-'+isoTodayLocal()+'.csv');
-        return {message:formatCount(rows.length)+' people exported.',refresh:false};
+      exportMembers:function(payload){
+        var type = String(payload.profileType || 'ALL').trim().toUpperCase();
+        var rows = arrayOf(live.profiles).filter(function(row){
+          if(type === 'MEMBER') return !profileIsVisitor(row);
+          if(type === 'VISITOR') return profileIsVisitor(row);
+          return true;
+        });
+        exportPeopleCsv(rows, (type === 'VISITOR' ? 'visitors' : type === 'MEMBER' ? 'members' : 'people') + '-' + isoTodayLocal() + '.csv');
+        return { message:'People CSV downloaded.', refresh:false };
       },
       importMembersPreview:function(payload){
         return memberImportPayload(payload).then(function(body){
@@ -10578,7 +10620,6 @@
               dateOfBirth:String(payload.dateOfBirth || '').trim() || null,
               relationship:String(payload.relationship || 'CHILD').trim().toUpperCase(),
               schoolGrade:String(payload.schoolGrade || '').trim() || null,
-              notes:String(payload.notes || '').trim() || null,
               shareAddress:payload.shareAddress !== false
             }
           });
@@ -10590,11 +10631,9 @@
           childName:requirePayload(payload, 'childName', 'Child name'),
           dateOfBirth:String(payload.dateOfBirth || '').trim() || null,
           relationship:String(payload.relationship || 'CHILD').trim().toUpperCase(),
-          schoolGrade:String(payload.schoolGrade || '').trim() || null,
-          notes:String(payload.notes || '').trim() || null
+          schoolGrade:String(payload.schoolGrade || '').trim() || null
         };
         if(source === 'WALK_IN'){
-          if(body.notes) throw new Error('Save a household child profile to retain care notes between services.');
           return apiRequest('/api/admin/church-life/children-household/walk-ins/' + encodeURIComponent(requirePayload(payload, 'selectionKey', 'Walk-in child')), {
             method:'PATCH',
             body:{ childName:body.childName, parentName:String(payload.parentName || '').trim() || null, parentPhone:String(payload.parentPhone || '').trim() || null, parentEmail:String(payload.parentEmail || '').trim() || null }
@@ -11656,6 +11695,7 @@
           var expenseRow = firstArrayValue(live.expenses, ['expenses']).find(function(row){ return String(row.id || '') === id; }) || {};
           openInlineActionCard('editExpense', 'Edit expense', 'Update this expense and return it to the approval queue.', actionFields('editExpense', {
             expenseId:id,
+            version:String(expenseRow.version || ''),
             payee:expenseRow.payee || '',
             category:expenseRow.category || '',
             amount:String(firstNumber([expenseRow.amount],0) || ''),
@@ -11676,19 +11716,28 @@
             return { message:'Receipt opened.', refresh:false };
           });
         }else if(action === 'expense-approve'){
+          var reviewedExpense = firstArrayValue(live.expenses, ['expenses']).find(function(row){ return String(row.id || '') === id; });
+          if(!reviewedExpense) throw new Error('Refresh expenses and review this record again.');
+          var reviewedExpenseVersion = reviewedExpense.version;
           var approveReason = await betaPrompt('Optional approval note:', { title:'Approve expense', confirmText:'Approve', placeholder:'Optional note' });
           if(approveReason === null) return;
-          resultPromise = apiRequest('/api/admin/expenses/' + encodeURIComponent(id) + '/approve', { method:'POST', body:{ reason:String(approveReason || '').trim() } }).then(function(){ return 'Expense approved.'; });
+          resultPromise = apiRequest('/api/admin/expenses/' + encodeURIComponent(id) + '/approve', { method:'POST', body:{ version:reviewedExpenseVersion, reason:String(approveReason || '').trim() } }).then(function(){ return 'Expense approved.'; });
         }else if(action === 'expense-reject'){
+          var reviewedExpense = firstArrayValue(live.expenses, ['expenses']).find(function(row){ return String(row.id || '') === id; });
+          if(!reviewedExpense) throw new Error('Refresh expenses and review this record again.');
+          var reviewedExpenseVersion = reviewedExpense.version;
           var rejectReason = await betaPrompt('Reason for rejecting this expense:', { title:'Reject expense', confirmText:'Reject', placeholder:'Enter rejection reason', required:true, requiredMessage:'A rejection reason is required.', danger:true });
           if(rejectReason === null) return;
           rejectReason = String(rejectReason || '').trim();
           if(!rejectReason) throw new Error('A rejection reason is required.');
-          resultPromise = apiRequest('/api/admin/expenses/' + encodeURIComponent(id) + '/reject', { method:'POST', body:{ reason:rejectReason } }).then(function(){ return 'Expense rejected.'; });
+          resultPromise = apiRequest('/api/admin/expenses/' + encodeURIComponent(id) + '/reject', { method:'POST', body:{ version:reviewedExpenseVersion, reason:rejectReason } }).then(function(){ return 'Expense rejected.'; });
         }else if(action === 'expense-void'){
+          var reviewedExpense = firstArrayValue(live.expenses, ['expenses']).find(function(row){ return String(row.id || '') === id; });
+          if(!reviewedExpense) throw new Error('Refresh expenses and review this record again.');
+          var reviewedExpenseVersion = reviewedExpense.version;
           var voidReason = await betaPrompt('Reason for voiding this expense:', { title:'Void expense', confirmText:'Void', placeholder:'Enter void reason', danger:true });
           if(voidReason === null) return;
-          resultPromise = apiRequest('/api/admin/expenses/' + encodeURIComponent(id) + '/void', { method:'POST', body:{ reason:String(voidReason || '').trim() } }).then(function(){ return 'Expense voided.'; });
+          resultPromise = apiRequest('/api/admin/expenses/' + encodeURIComponent(id) + '/void', { method:'POST', body:{ version:reviewedExpenseVersion, reason:String(voidReason || '').trim() } }).then(function(){ return 'Expense voided.'; });
         }else if(action === 'asset-edit'){
           var assetRow = firstArrayValue(live.assets, ['assets']).find(function(row){ return String(row.id || '') === id; }) || {};
           openInlineActionCard('registerAsset', 'Edit church asset', 'Update this asset record.', actionFields('registerAsset', {
@@ -11846,7 +11895,6 @@
             dateOfBirth:dateInputValue(childProfile.dateOfBirth),
             relationship:String(childProfile.relationship || 'CHILD').toUpperCase(),
             schoolGrade:childProfile.schoolGrade || '',
-            notes:childProfile.notes || '',
             parentName:childProfile.parentMemberName || childProfile.parentName || '',
             parentPhone:childProfile.parentPhone || '',
             parentEmail:childProfile.parentEmail || ''

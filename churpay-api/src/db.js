@@ -1,4 +1,4 @@
-import { Pool } from "pg";
+import { Pool, types } from "pg";
 
 const connectionString = process.env.DATABASE_URL;
 const insecureFlag = (process.env.PGSSLINSECURE || "").toLowerCase();
@@ -49,6 +49,15 @@ const ssl = isProduction
   : undefined;
 
 const pool = new Pool({
+  // SQL DATE represents a calendar day, not local midnight. Converting it to
+  // Date shifts it across days when JSON serializes in UTC (e.g. Johannesburg).
+  // Timestamp parsers retain their existing behavior.
+  types: {
+    getTypeParser(oid, format) {
+      if (oid === types.builtins.DATE && format !== "binary") return (value) => value;
+      return types.getTypeParser(oid, format);
+    },
+  },
   host: dbUrl.hostname,
   port: dbUrl.port ? Number(dbUrl.port) : 5432,
   user: decodeURIComponent(dbUrl.username || ""),

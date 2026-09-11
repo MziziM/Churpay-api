@@ -75,13 +75,13 @@ test("visitor registration awaits submission and exposes the result", () => {
 });
 
 test("visitor registration keeps required and optional details explicit", () => {
-  assert.match(kioskSource, /Date of birth \*/);
+  assert.match(kioskSource, /Date of birth · optional/);
   assert.match(kioskSource, /Email · optional/);
   assert.match(kioskSource, /Address · optional/);
   assert.match(kioskSource, /Came with · optional/);
-  assert.match(kioskSource, /Add name and birthday to continue/);
+  assert.match(kioskSource, /Add a name to continue/);
   assert.doesNotMatch(kioskSource, /\+ More details|Hide more details/);
-  assert.match(appSource, /if \(!normalizedDateOfBirth\) throw new Error\("Date of birth is required \(DD-MM-YYYY\)\."\)/);
+  assert.match(appSource, /Enter a valid date of birth \(DD-MM-YYYY\), or leave it blank/);
 });
 
 test("door kiosk records usher check-ins without a tap selector", () => {

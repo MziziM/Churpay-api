@@ -4,7 +4,6 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { ensureUniqueJoinCode, joinCodePrefixFromChurchName, normalizeJoinCode } from "./join-code.js";
 import { verifyGivingHandoffToken } from "./auth.js";
-import { isMemberSessionCurrent } from "./session-authority.js";
 import { sendEmail } from "./email-delivery.js";
 import { createNotification } from "./notifications.js";
 import {
@@ -4666,8 +4665,6 @@ async function loadGivingHandoffMember(token) {
     `
     select
       m.id,
-      to_jsonb(m)->>'deleted_at' as deleted_at,
-      to_jsonb(m)->>'sessions_revoked_at' as sessions_revoked_at,
       m.church_id as "churchId",
       m.full_name as "fullName",
       m.email,
@@ -4689,7 +4686,7 @@ async function loadGivingHandoffMember(token) {
     `,
     [payload.memberId, payload.churchId]
   );
-  return isMemberSessionCurrent({ ...payload, id: payload.memberId }, member) ? member : null;
+  return member || null;
 }
 
 async function listGivingHandoffPaymentMethods(member) {

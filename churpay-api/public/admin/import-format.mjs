@@ -1,0 +1,26 @@
+export const importFields={
+ campus:['name','code'],person:['fullName','firstName','lastName','email','phone','dateOfBirth'],profile:['personId','householdName','householdRole','campusId','notes'],child:['parentId','personId','name','dateOfBirth','schoolGrade','allergyStatus','allergyNotes','medicalNotes'],group:['name','leaderId','description'],group_member:['groupId','personId','role'],service:['name','date','startsAt','endsAt','location','campusId','notes'],ministry:['name','code'],schedule:['ministryId','serviceId','date','title'],assignment:['scheduleId','personId'],care_task:['personId','ownerId','title','details','dueAt'],gift_history:['personId','amount','currency','occurredAt','description'],event_booking_history:['personId','occurredAt','description'],document:['personId','description','url'],attendance_history:['personId','occurredAt','description']
+};
+export function parseCsv(text){
+ const rows=[],row=[];let cell='',quoted=false;const value=String(text).replace(/^\uFEFF/,'');
+ for(let i=0;i<value.length;i++){const c=value[i];if(quoted){if(c==='"'&&value[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}else if(c==='"'){if(cell)throw new Error('Unexpected quote in CSV. Export a standard comma-separated file.');quoted=true;}else if(c===','){row.push(cell);cell='';}else if(c==='\n'||c==='\r'){if(c==='\r'&&value[i+1]==='\n')i++;row.push(cell);if(row.some(x=>x.trim()))rows.push([...row]);row.length=0;cell='';}else cell+=c;}
+ if(quoted)throw new Error('CSV contains an unclosed quoted field.');row.push(cell);if(row.some(x=>x.trim()))rows.push(row);if(!rows.length)throw new Error('This CSV is empty.');const headers=rows.shift().map(x=>x.trim());if(new Set(headers).size!==headers.length||headers.some(x=>!x))throw new Error('CSV column names must be present and unique.');for(const [i,r]of rows.entries())if(r.length!==headers.length)throw new Error(`Row ${i+2} has ${r.length} fields; expected ${headers.length}.`);return {headers,rows};
+}
+const aliases={externalId:['id','person id','planning center id','source id'],fullName:['full name','name'],firstName:['first name'],lastName:['last name'],email:['primary email','email address','email'],phone:['primary phone number','phone number','phone'],dateOfBirth:['birthdate','birth date','date of birth'],personId:['person id','member id'],parentId:['parent id','guardian id'],groupId:['group id'],occurredAt:['date','received at','created at']};
+const normal=x=>String(x).toLowerCase().replace(/[_-]/g,' ').replace(/\s+/g,' ').trim();
+export function suggestMapping(headers,entity){const mapping={};for(const key of ['externalId',...(importFields[entity]||[])]){const names=[normal(key.replace(/[A-Z]/g,c=>' '+c)),...(aliases[key]||[])];mapping[key]=headers.find(x=>names.includes(normal(x)))||'';}return mapping;}
+function dateOnly(value,format){if(!value)return null;if(/^\d{4}-\d{2}-\d{2}$/.test(value))return value;if(!['MDY','DMY'].includes(format))throw new Error(`Date ${value} is not YYYY-MM-DD. Choose the source date format.`);const m=value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);if(!m)throw new Error(`Unrecognised date: ${value}`);const month=format==='MDY'?m[1]:m[2],day=format==='MDY'?m[2]:m[1];const iso=`${m[3]}-${month.padStart(2,'0')}-${day.padStart(2,'0')}`;const d=new Date(iso+'T12:00:00Z');if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==iso)throw new Error(`Invalid date: ${value}`);return iso;}
+export function convertCsv(parsed,{entity,mapping,dateFormat='ISO',includeProfiles=true}){
+ if(!importFields[entity])throw new Error('Choose a supported record type.');if(!mapping.externalId)throw new Error('Map the source ID column. IDs are needed to resume and reconcile imports.');
+ const used=new Set(Object.values(mapping).filter(Boolean)),output=[];
+ for(const [index,values]of parsed.rows.entries()){
+  const source=Object.fromEntries(parsed.headers.map((key,i)=>[key,values[i]]));const externalId=String(source[mapping.externalId]||'').trim();if(!externalId)throw new Error(`Row ${index+2} has no source ID.`);const data={};for(const field of importFields[entity]){if(mapping[field])data[field]=String(source[mapping[field]]||'').trim();}
+  for(const field of ['dateOfBirth','date'])if(data[field])data[field]=dateOnly(data[field],dateFormat);
+  if(Object.hasOwn(data,'amount')){const cleaned=data.amount.replace(/\s/g,'').replace(/,/g,'');if(!/^-?\d+(\.\d{1,2})?$/.test(cleaned))throw new Error(`Row ${index+2}: amount must be a decimal number without a currency symbol.`);data.amount=Number(cleaned);}
+  if(entity.endsWith('_history')||entity==='document')data.sourceFields=source;
+  output.push({entity,externalId,data});
+  if(entity==='person'&&includeProfiles){const customFields=Object.fromEntries(Object.entries(source).filter(([key,value])=>!used.has(key)&&value));output.push({entity:'profile',externalId:'profile:'+externalId,data:{personId:externalId,customFields}});}
+ }
+ return output;
+}
+export function reportCsv(rows){const cell=v=>{let s=String(v??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};return [['entity','sourceId','status','targetId','error'],...rows.map(r=>[r.entity,r.external_id,r.status,r.target_id,r.error])].map(row=>row.map(cell).join(',')).join('\r\n');}

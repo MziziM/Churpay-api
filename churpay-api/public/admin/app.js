@@ -1,6 +1,8 @@
 (function () {
   "use strict";
 
+  let classicWorkspaces = null;
+
   const TOKEN_KEY = "churpay.admin.token";
   const THEME_KEY = "churpay.admin.theme";
   const LAST_ACTIVITY_KEY = "churpay.admin.lastActivityAt";
@@ -2808,7 +2810,8 @@
 
   async function apiRequest(path, options = {}) {
     const headers = Object.assign({}, options.headers || {});
-    const wasAuthenticated = !!state.token;
+    const requestToken = state.token;
+    const wasAuthenticated = !!requestToken;
     if (state.token) headers.Authorization = `Bearer ${state.token}`;
 
     let body;
@@ -2858,7 +2861,7 @@
       // Auto-logout when the server says the request is unauthenticated
       // and we believed we were logged in. Covers token expiry, cleared
       // sessions, or any scenario where the auth header was missing.
-      if (res.status === 401 && wasAuthenticated) {
+      if (res.status === 401 && wasAuthenticated && state.token === requestToken) {
         void onLogout({ silent: true, reason: "Session expired. Please sign in again." });
       }
       throw err;
@@ -5163,6 +5166,7 @@
   }
 
   function switchTab(tabName, pushHistory = true, options = {}) {
+    classicWorkspaces?.close();
     const requested = normalizePortalTabKey(tabName);
     const showLockedModule = isLockedModuleTab(requested);
     const resolved = isTabAllowed(requested) || showLockedModule ? requested : firstAllowedTab();
@@ -5213,8 +5217,10 @@
 
     if (pushHistory) {
       const nextPath = TAB_PATHS[resolved] || TAB_PATHS.dashboard;
-      if (window.location.pathname !== nextPath) {
-        window.history.pushState({ tab: resolved }, "", nextPath);
+      const workspace = options.workspace;
+      const nextUrl = nextPath + (workspace ? "?workspace=" + encodeURIComponent(workspace) : "");
+      if (window.location.pathname + window.location.search !== nextUrl) {
+        window.history.pushState({ tab: resolved, workspace }, "", nextUrl);
       }
     }
 
@@ -5222,6 +5228,11 @@
     showInlineStatus("");
 
     if (!state.token) return;
+
+    classicWorkspaces?.refreshNavigation();
+    const workspace = options.workspace || (!pushHistory ? new URLSearchParams(window.location.search).get("workspace") : null);
+    if (workspace && classicWorkspaces?.open(workspace, resolved)) return;
+    if (workspace) showInlineStatus("This workspace is unavailable for your current access. Choose an available workspace.", "error");
 
     loadCurrentTabData(resolved).catch((err) => {
       handlePortalLoadError(err, `Could not load ${TAB_TITLE[resolved] || "this view"}.`);
@@ -14173,6 +14184,7 @@
     await apiRequest(`/api/admin/expenses/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: {
+        version: row.version,
         payee: payeeText,
         category: categoryText,
         description: descriptionText,
@@ -14212,7 +14224,7 @@
 
     await apiRequest(`/api/admin/expenses/${encodeURIComponent(id)}/void`, {
       method: "POST",
-      body: { reason: String(reason || "").trim() },
+      body: { version: row.version, reason: String(reason || "").trim() },
     });
     toast("Expense voided.", "success");
     await refreshFinanceAndTransactions();
@@ -14232,7 +14244,7 @@
 
     await apiRequest(`/api/admin/expenses/${encodeURIComponent(id)}/approve`, {
       method: "POST",
-      body: {},
+      body: { version: row.version },
     });
     toast("Expense approved.", "success");
     await refreshFinanceAndTransactions();
@@ -14260,7 +14272,7 @@
 
     await apiRequest(`/api/admin/expenses/${encodeURIComponent(id)}/reject`, {
       method: "POST",
-      body: { reason: reasonText },
+      body: { version: row.version, reason: reasonText },
     });
     toast("Expense rejected.", "success");
     await refreshFinanceAndTransactions();
@@ -26824,6 +26836,7 @@
     const reason = options?.reason || "";
     const silent = !!options?.silent;
     stopInactivityWatch();
+    classicWorkspaces?.close();
     setToken("");
     state.profile = null;
     state.church = null;
@@ -29939,6 +29952,11 @@
   }
 
   async function init() {
+    classicWorkspaces = window.ChurpayClassicWorkspaces?.create({
+      getContext: () => ({token: state.token, profile: state.profile, canAccess: isTabAllowed, advancedFinance: canUseAdvancedFinanceWorkspace()}),
+      request: apiRequest,
+      navigate: (tab, workspace) => switchTab(tab, true, {workspace}),
+    });
     installBrandLogoFallback();
     enhanceFinanceSubnavs();
     bindEvents();

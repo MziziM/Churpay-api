@@ -1,3 +1,4 @@
+import { createSupportRepliesRouter } from "./routes.support-continuity.js";
 import express from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -9988,5 +9989,7 @@ router.get("/audit-logs", requireSuperAdmin, async (req, res) => {
     return res.status(500).json({ error: "Internal server error" });
   }
 });
+
+router.use(createSupportRepliesRouter({db,requireSuperAdmin}));
 
 export default router;
