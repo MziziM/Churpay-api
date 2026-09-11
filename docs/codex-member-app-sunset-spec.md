@@ -21,6 +21,8 @@ This is a restyle of screens that already exist in `App.js`. No new features exc
 
 Typeface: **Figtree** (variable) for every interface string, web and native. Web: `/assets/fonts/Figtree-Variable.woff2` is declared in `brand/tokens.css` and `--font` already points at it. Native: add `@expo-google-fonts/figtree` (400, 500, 600) and set it in `theme.js`; Codec Pro stays only in the logo images. Rules: white text only on `give` or `action`, never on #09A895. Type floor 12pt; tab labels 11pt. Radii: cards 16–22, pills 999. Shadows: one soft card shadow, none on artwork.
 
+**Dark mode token rule.** Add `onAction` (light: #FFFFFF, dark: #111827) and use it for every label drawn on `action`. Selected states (fund tile, search result, time pill) use `tealSoft` = rgba(9,168,149,.20) in dark with `ink` text, never the light mint tint. Status badges in dark: pale teal text (#9FF0E2) on rgba(9,168,149,.22).
+
 ## 2. Components (build once in `src/components/ui/`)
 - `Tile` — artwork + label, 16 radius. Used by sign-in shortcuts, Give funds, Church Life tools.
 - `GivenStrip` — certificate object, "Given this year", amount, 18A pill, chevron → MemberTransactions. Empty variant: hands-and-heart + "Your first gift starts your 18A record". Show only when the member has a church.
