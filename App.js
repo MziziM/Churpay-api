@@ -5951,9 +5951,8 @@ function RegisterScreen({ navigation, route }) {
 
   const validateRegisterChurchStep = useCallback(() => {
     if (!String(joinCode || "").trim()) return "Select your church or enter a join code.";
-    if (!normalizedBirthDateInput) return "Date of birth is required (DD-MM-YYYY).";
     return "";
-  }, [joinCode, normalizedBirthDateInput]);
+  }, [joinCode]);
 
   const goToNextRegisterStep = () => {
     if (registerStep === 1) {
@@ -5971,7 +5970,7 @@ function RegisterScreen({ navigation, route }) {
       }
     }
     if (registerStep === 1 && !accountStepReady) {
-      setError("Complete your account details first.");
+      setError(validateRegisterAccountStep() || "Complete your account details first.");
       return;
     }
     setError("");
@@ -6353,7 +6352,7 @@ function RegisterScreen({ navigation, route }) {
             right={eyeToggle}
           />
           <View style={{ flex: 1 }} />
-          <WideButton label={t("Continue")} onPress={goToNextRegisterStep} disabled={busy || !accountStepReady} />
+          <WideButton label={t("Continue")} onPress={goToNextRegisterStep} disabled={busy} />
           <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: ui(4), paddingVertical: ui(4) }}>
             <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Already have an account?")}</Text>
             <Pressable accessibilityRole="button" onPress={goSignIn} hitSlop={ui(8)} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
@@ -6423,16 +6422,8 @@ function RegisterScreen({ navigation, route }) {
             placeholder="GCCOC-1234"
             autoCapitalize="characters"
           />
-          <Mon>{t("About you")}</Mon>
-          <SunsetField
-            label={t("Date of birth \u00b7 DD-MM-YYYY")}
-            value={birthDate}
-            onChangeText={(value) => setBirthDate(String(value || "").slice(0, 10))}
-            placeholder="14-03-1991"
-            keyboardType="numbers-and-punctuation"
-          />
           <View style={{ flex: 1 }} />
-          <WideButton label={t("Continue")} onPress={goToNextRegisterStep} disabled={busy || !String(joinCode || "").trim()} />
+          <WideButton label={t("Continue")} onPress={goToNextRegisterStep} disabled={busy} />
         </>
       ) : null}
 
@@ -6442,6 +6433,13 @@ function RegisterScreen({ navigation, route }) {
             <SunsetIllo id="il-usher" width={ui(110)} />
             <Text style={{ flex: 1, color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20), lineHeight: ui(24), letterSpacing: -0.4 }}>{t("We\u2019ll keep your details safe.")}</Text>
           </View>
+          <SunsetField
+            label={t("Date of birth")}
+            value={birthDate}
+            onChangeText={(value) => setBirthDate(String(value || "").slice(0, 10))}
+            placeholder="14-03-1991"
+            keyboardType="numbers-and-punctuation"
+          />
           <SunsetField label={t("Address line 1")} value={addressLine1} onChangeText={setAddressLine1} placeholder="12 Vilakazi Street" autoCapitalize="words" />
           <View style={{ flexDirection: "row", gap: ui(8) }}>
             <SunsetField style={{ flex: 1 }} label={t("Suburb")} value={suburb} onChangeText={setSuburb} placeholder="Orlando West" autoCapitalize="words" />
@@ -6464,8 +6462,15 @@ function RegisterScreen({ navigation, route }) {
             onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
           />
           <Mon>{t("Terms")}</Mon>
-          <OptToggle title={t("I accept the Terms")} value={acceptTerms} onValueChange={(value) => setAcceptTerms(!!value)} disabled={busy} />
-          <OptToggle title={t("I accept the Privacy Policy and cookies")} value={acceptCookies} onValueChange={(value) => setAcceptCookies(!!value)} disabled={busy} />
+          <OptToggle
+            title={t("I accept the Terms and Privacy")}
+            value={acceptTerms && acceptCookies}
+            onValueChange={(value) => {
+              setAcceptTerms(!!value);
+              setAcceptCookies(!!value);
+            }}
+            disabled={busy}
+          />
           <AltRow
             actions={[
               { label: "Terms", onPress: () => Linking.openURL("https://churpay.com/legal/terms") },
@@ -6473,7 +6478,7 @@ function RegisterScreen({ navigation, route }) {
             ]}
           />
           <View style={{ flex: 1 }} />
-          <WideButton label={loading ? "Creating…" : "Create account"} onPress={onSubmit} disabled={!registerReady || busy} />
+          <WideButton label={loading ? "Creating…" : t("Create account")} onPress={onSubmit} disabled={busy} />
         </>
       ) : null}
     </Screen>
