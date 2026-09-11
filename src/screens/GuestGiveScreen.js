@@ -17,7 +17,11 @@ const GUEST_KEY = "churpay.guest.details";
 const MINIMUM_GIFT = 5;
 const QUICK = [50, 100, 200, 500];
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const money = (n) => `R ${Number(n || 0).toFixed(2)}`;
+const money = (n) => {
+  const value = Number(n || 0);
+  const [whole, cents] = Math.abs(value).toFixed(2).split(".");
+  return `${value < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents}`;
+};
 const cleanAmount = (raw) => {
   const s = String(raw || "").replace(",", ".").replace(/[^0-9.]/g, "");
   const [whole, ...rest] = s.split(".");
@@ -179,7 +183,7 @@ export function GuestGiveScreen({ navigation, route }) {
   useEffect(() => { load(); }, [load]);
 
   const funds = useMemo(() => (context?.funds || []).filter((f) => f && f.active !== false), [context]);
-  const tileWidth = Math.floor((Math.min(width, 480) - 32 - 24) / 4);
+  const tileWidth = Math.floor((Math.min(width, 420) - 32 - 24) / 4);
   const amt = Number.parseFloat(amount || "");
   const canConfirm = !!selected && Number.isFinite(amt) && amt >= MINIMUM_GIFT;
   const times = timesFrom(church?.serviceSchedule);

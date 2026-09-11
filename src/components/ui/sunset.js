@@ -71,7 +71,7 @@ export const Row = ({ icon = "ob-more", title, meta, trailing, onPress, style, s
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{inner}</Pressable> : inner;
 };
 
-/** A mark and a word instead of an uppercase pill. kind: ok | wait | late | new | off */
+/** A mark and a word instead of an uppercase pill. kind: ok | wait | late | new | off | soft (word only) */
 export const StatusWord = ({ kind = "ok", children, size }) => {
   const { palette, fonts, typography, art } = useTheme();
   const map = {
@@ -80,11 +80,12 @@ export const StatusWord = ({ kind = "ok", children, size }) => {
     late: { icon: "alert-circle", color: art.artDark },
     new: { icon: "sparkles", color: palette.primary },
     off: { icon: "ellipse-outline", color: palette.faint },
+    soft: { icon: null, color: palette.muted },
   };
   const m = map[kind] || map.ok;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-      <Ionicons name={m.icon} size={14} color={m.color} />
+      {m.icon ? <Ionicons name={m.icon} size={14} color={m.color} /> : null}
       <Text style={{ color: m.color, fontFamily: fonts.bodyMedium, fontSize: size || typography.tiny }}>{children}</Text>
     </View>
   );

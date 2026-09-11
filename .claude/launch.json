@@ -69,6 +69,22 @@
         "--non-interactive"
       ],
       "port": 8081
+    },
+    {
+      "name": "metro-local",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--port",
+        "8081",
+        "--non-interactive",
+        "--clear"
+      ],
+      "port": 8081,
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "http://localhost:4010/api"
+      }
     }
   ]
 }

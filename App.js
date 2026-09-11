@@ -915,7 +915,11 @@ const summarizeMemberGivingTransactions = (transactions = []) => {
   };
 };
 
-const money = (n) => `R ${Number(n || 0).toFixed(2)}`;
+const money = (n) => {
+  const value = Number(n || 0);
+  const [whole, cents] = Math.abs(value).toFixed(2).split(".");
+  return `${value < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents}`;
+};
 const PLATFORM_FEE_TIERS = Object.freeze({
   STARTER: { fixed: 2.5, pct: 0.015, label: "Starter" },
   GROWTH: { fixed: 2.5, pct: 0.0125, label: "Growth" },
@@ -1311,7 +1315,7 @@ const formatChurchLifeMemberLabel = (row, fallback = "Member") => {
   return roleLabels.length ? `${base} (${roleLabels.join(", ")})` : base;
 };
 const hasChurchMembership = (profile) => !!(profile?.organizationId || profile?.churchId);
-const resolveMemberHomeRoute = (profile) => (hasChurchMembership(profile) ? "ChurchLife" : "JoinChurch");
+const resolveMemberHomeRoute = (profile) => (hasChurchMembership(profile) ? "Give" : "JoinChurch");
 const resolveStaffHomeRoute = (profile) => {
   if (!hasChurchMembership(profile)) return isAdminRole(profile?.role) ? "AdminChurch" : "JoinChurch";
   const key = normalizeStaffRole(profile?.role);
@@ -6969,7 +6973,7 @@ function IosGivingLinkScreen({ navigation }) {
           <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>Given this year</Text>
           <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>{money(totalGivenIos)}</Text>
         </View>
-        {totalGivenIos > 0 ? <SunsetStatus kind="off">18A in Feb</SunsetStatus> : null}
+        {totalGivenIos > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
         <Ionicons name="chevron-forward" size={16} color={palette.faint} />
       </Pressable>
 
@@ -7690,10 +7694,17 @@ function GiveScreen({ navigation, route }) {
     );
   }
 
-  const fundTileWidth = Math.floor((Math.min(windowWidth, 480) - 32 - 24) / 4);
+  const fundTileWidth = Math.floor((Math.min(windowWidth, 420) - 32 - 24) / 4);
   const totalGiven = Number(givingProfile.totalAmount || 0);
   const lastGift = recentGifts[0];
   const lastGiftStatus = lastGift ? statusWordFor(lastGift.status) : null;
+  const lastGiftProvider = (() => {
+    const provider = String(lastGift?.provider || "").toLowerCase();
+    if (provider === "cash") return "Cash";
+    if (provider === "eft") return "EFT";
+    if (provider === "payshap") return "PayShap";
+    return "Card";
+  })();
   const externalAmount = Number.isFinite(Number(amount)) && Number(amount) > 0 ? Number(amount) : undefined;
 
   return (
@@ -7727,7 +7738,7 @@ function GiveScreen({ navigation, route }) {
           <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>Given this year</Text>
           <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>{money(totalGiven)}</Text>
         </View>
-        {totalGiven > 0 ? <SunsetStatus kind="off">18A in Feb</SunsetStatus> : null}
+        {totalGiven > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
         <Ionicons name="chevron-forward" size={16} color={memberPalette.faint} />
       </Pressable>
 
@@ -7879,7 +7890,7 @@ function GiveScreen({ navigation, route }) {
           style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: memberPalette.card, borderRadius: 16, paddingVertical: 9, paddingHorizontal: 12, opacity: pressed ? 0.85 : 1 })}
         >
           <Text numberOfLines={1} style={{ flex: 1, color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 12 }}>
-            {[lastGift.createdAt ? formatDateLabel(lastGift.createdAt) : null, lastGift.provider || "Card", money(Number(lastGift.amount || 0))].filter(Boolean).join(" · ")}
+            {[lastGift.createdAt ? formatDateLabel(lastGift.createdAt) : null, lastGiftProvider, money(Number(lastGift.amount || 0))].filter(Boolean).join(" · ")}
           </Text>
           {lastGiftStatus?.word ? <SunsetStatus kind={lastGiftStatus.kind}>{lastGiftStatus.word}</SunsetStatus> : null}
         </Pressable>
@@ -8181,7 +8192,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   };
 
   const externalQuick = [50, 100, 200, 500];
-  const externalTileWidth = Math.floor((Math.min(windowWidth, 480) - 32 - 24) / 4);
+  const externalTileWidth = Math.floor((Math.min(windowWidth, 420) - 32 - 24) / 4);
   const churchLoaded = Boolean(externalContext?.church?.id);
   const hostedOnly = USE_HOSTED_GIVING_IN_APP || Platform.OS === "ios";
   const goHome = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"));
@@ -10170,7 +10181,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? "Away" : reason === "Sick" ? "Not well" : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
   const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "il-give", children: "ob-people", events: "ob-tent", volunteer: "ob-shirt", family: "ob-people", household: "ob-more" };
-  const lifeToolWidth = Math.floor((viewportWidth - 32 - 27) / 4);
+  const lifeToolWidth = Math.floor((Math.min(viewportWidth, 420) - 32 - 27) / 4);
   const openLifeTool = (key) => {
     setLifeCheckInDone(false);
     setLifeApologySent(null);
@@ -12919,7 +12930,7 @@ function MemberTransactionsScreen({ navigation }) {
           <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>Given this year</Text>
           <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>{money(givenThisYear)}</Text>
         </View>
-        {givenThisYear > 0 ? <SunsetStatus kind="off">18A in Feb</SunsetStatus> : null}
+        {givenThisYear > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
       </View>
       {fundChips.length > 1 ? <ChipRow options={fundChips} value={fundFilter} onChange={setFundFilter} /> : null}
       {loading ? <LoadingCards count={3} /> : null}
