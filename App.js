@@ -7738,7 +7738,7 @@ function GiveScreen({ navigation, route }) {
     );
   }
 
-  const fundTileWidth = Math.floor((windowWidth - 32 - 24) / 4);
+  const fundTileWidth = Math.floor((windowWidth - 32 - 20) / 3);
   const totalGiven = Number(givingProfile.totalAmount || 0);
   const lastGift = recentGifts[0];
   const lastGiftStatus = lastGift ? statusWordFor(lastGift.status) : null;
@@ -7790,7 +7790,7 @@ function GiveScreen({ navigation, route }) {
 
       {/* funds, four across, eight at most */}
       {funds.length ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           {funds.slice(0, 8).map((fund, fundIndex) => {
             const isMoreTile = funds.length > 8 && fundIndex === 7;
             if (isMoreTile) {
@@ -7800,7 +7800,7 @@ function GiveScreen({ navigation, route }) {
                   accessibilityRole="button"
                   accessibilityLabel="More funds"
                   onPress={openFundSheet}
-                  style={({ pressed }) => ({ width: fundTileWidth, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: memberPalette.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 4, opacity: pressed ? 0.85 : 1 })}
+                  style={({ pressed }) => ({ width: fundTileWidth, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: memberPalette.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 6, opacity: pressed ? 0.85 : 1 })}
                 >
                   <View style={{ width: 44, height: 40, borderRadius: 12, backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
                     <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>+{funds.length - 7}</Text>
@@ -7815,8 +7815,8 @@ function GiveScreen({ navigation, route }) {
                 label={fund.name || fund.code || "Fund"}
                 icon={fundIconId(fund)}
                 selected={selected?.id === fund.id}
-                iconWidth={44}
-                style={{ width: fundTileWidth, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 4 }}
+                iconWidth={56}
+                style={{ width: fundTileWidth, borderRadius: 18 }}
                 onPress={() => {
                   setSelected(fund);
                   setError("");
@@ -8236,7 +8236,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   };
 
   const externalQuick = [50, 100, 200, 500];
-  const externalTileWidth = Math.floor((windowWidth - 32 - 24) / 4);
+  const externalTileWidth = Math.floor((windowWidth - 32 - 20) / 3);
   const churchLoaded = Boolean(externalContext?.church?.id);
   const hostedOnly = USE_HOSTED_GIVING_IN_APP || Platform.OS === "ios";
   const goHome = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"));
@@ -8273,12 +8273,12 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       {isOwnChurchTarget ? <SunsetBanner icon="home-outline" title="This is your own church" text="Give to it from Home." actionLabel="Home" onAction={goHome} /> : null}
       {loading ? <LoadingCards count={2} /> : null}
       {funds.length ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           {shownExternalFunds.map((fund, fundIndex) => {
             const isMoreTile = externalMoreCount > 0 && fundIndex === 7;
             if (isMoreTile) {
               return (
-                <Pressable key="more-external-funds" accessibilityRole="button" onPress={() => setFundPickerOpen(true)} style={({ pressed }) => ({ width: externalTileWidth, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: memberPalette.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 4, opacity: pressed ? 0.85 : 1 })}>
+                <Pressable key="more-external-funds" accessibilityRole="button" onPress={() => setFundPickerOpen(true)} style={({ pressed }) => ({ width: externalTileWidth, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: memberPalette.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 6, opacity: pressed ? 0.85 : 1 })}>
                   <View style={{ width: 44, height: 40, borderRadius: 12, backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
                     <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: 14 }}>+{externalMoreCount}</Text>
                   </View>
@@ -8292,8 +8292,8 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
                 label={fund.name || fund.code || "Fund"}
                 icon={fundIconId(fund)}
                 selected={selected?.id === fund.id}
-                iconWidth={44}
-                style={{ width: externalTileWidth, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 4 }}
+                iconWidth={56}
+                style={{ width: externalTileWidth, borderRadius: 18 }}
                 onPress={() => {
                   setSelected(fund);
                   setError("");
@@ -10225,7 +10225,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? "Away" : reason === "Sick" ? "Not well" : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
   const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "il-give", children: "ob-people", events: "ob-tent", volunteer: "ob-shirt", family: "ob-people", household: "ob-more" };
-  const lifeToolWidth = Math.floor((viewportWidth - 32 - 27) / 4);
+  const lifeToolWidth = Math.floor((viewportWidth - 32 - 18) / 3);
   const openLifeTool = (key) => {
     setLifeCheckInDone(false);
     setLifeApologySent(null);
@@ -11223,8 +11223,8 @@ function ChurchLifeScreen({ navigation, route }) {
                 key={item.key}
                 label={item.label}
                 icon={lifeToolIcons[item.key] || "ob-more"}
-                iconWidth={54}
-                style={[{ width: lifeToolWidth, minHeight: 0, paddingHorizontal: 4, paddingTop: 12, paddingBottom: 10 }, selectedService ? null : { opacity: 0.55 }]}
+                iconWidth={56}
+                style={[{ width: lifeToolWidth, minHeight: 0, paddingHorizontal: 6, paddingTop: 12, paddingBottom: 10 }, selectedService ? null : { opacity: 0.55 }]}
                 onPress={() => openLifeTool(item.key)}
               />
             ))}
@@ -14819,7 +14819,7 @@ function ProfileScreen({ navigation, route }) {
             {pushRegistrationMessage && pushRegistrationStatus === "error" ? (
               <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: 12 }}>{pushRegistrationMessage}</Text>
             ) : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
               {needsPushRetry ? (
                 <SmallButton
                   label={pushStatusRefreshing || pushDiagnosticsLoading ? "Retrying…" : "Retry push setup"}

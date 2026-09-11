@@ -183,7 +183,7 @@ export function GuestGiveScreen({ navigation, route }) {
   useEffect(() => { load(); }, [load]);
 
   const funds = useMemo(() => (context?.funds || []).filter((f) => f && f.active !== false), [context]);
-  const tileWidth = Math.floor((width - 32 - 24) / 4);
+  const tileWidth = Math.floor((width - 32 - 20) / 3);
   const amt = Number.parseFloat(amount || "");
   const canConfirm = !!selected && Number.isFinite(amt) && amt >= MINIMUM_GIFT;
   const times = timesFrom(church?.serviceSchedule);
@@ -234,12 +234,12 @@ export function GuestGiveScreen({ navigation, route }) {
 
       {/* funds */}
       {funds.length ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           {shownFunds.map((fund, index) => {
             const isMore = moreCount > 0 && index === 7;
             if (isMore) {
               return (
-                <Pressable key="more" accessibilityRole="button" onPress={() => setShowAllFunds(true)} style={({ pressed }) => ({ width: tileWidth, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: palette.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 4, opacity: pressed ? 0.85 : 1 })}>
+                <Pressable key="more" accessibilityRole="button" onPress={() => setShowAllFunds(true)} style={({ pressed }) => ({ width: tileWidth, alignItems: "center", justifyContent: "center", gap: 4, backgroundColor: palette.card, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 6, opacity: pressed ? 0.85 : 1 })}>
                   <View style={{ width: 44, height: 40, borderRadius: 12, backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
                     <Text style={{ color: art.artDark, fontFamily: fonts.bodyMedium, fontSize: 14 }}>+{moreCount}</Text>
                   </View>
@@ -253,8 +253,8 @@ export function GuestGiveScreen({ navigation, route }) {
                 label={fund.name || fund.code || "Fund"}
                 icon={fundIconId(fund)}
                 selected={selected?.id === fund.id}
-                iconWidth={44}
-                style={{ width: tileWidth, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 4 }}
+                iconWidth={56}
+                style={{ width: tileWidth, borderRadius: 18 }}
                 onPress={() => setSelected(fund)}
               />
             );
