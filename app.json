@@ -8,9 +8,14 @@
     "userInterfaceStyle": "automatic",
     "icon": "./assets/generated/icon-ios-1024.png",
     "splash": {
-      "image": "./assets/generated/churpay-logo-native-transparent.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
+      "image": "./assets/splash-sunset.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#FBF0E6",
+      "dark": {
+        "image": "./assets/splash-sunset-dark.png",
+        "resizeMode": "cover",
+        "backgroundColor": "#2A2320"
+      }
     },
     "scheme": [
       "churpay",

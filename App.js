@@ -12,7 +12,9 @@ import { revokeSessions } from "./src/api";
 import { createOfflineActionQueue } from "./src/offline-actions.mjs";
 import "react-native-gesture-handler";
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text as RNText, StyleSheet, ActivityIndicator, Linking, Image, Pressable, Alert, ScrollView, RefreshControl, Share, Modal, useWindowDimensions, AppState, Switch, Platform, TextInput as RNTextInput, Animated, Easing, BackHandler, StatusBar } from "react-native";
+import { View, Text as RNText, StyleSheet, ActivityIndicator, Linking, Image, Pressable, Alert, ScrollView, RefreshControl, Share, Modal, useWindowDimensions, AppState, Switch, Platform, TextInput as RNTextInput, Animated, Easing, BackHandler, StatusBar,
+  useColorScheme,
+} from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -4259,6 +4261,7 @@ function MemberTabsNavigator({ navigation }) {
 }
 
 function BootScreen() {
+  const bootScheme = useColorScheme() === "dark" ? "dark" : "light";
   const [heroOpacity] = useState(() => new Animated.Value(0));
   const [heroScale] = useState(() => new Animated.Value(0.9));
   const [loadingProgress] = useState(() => new Animated.Value(0));
@@ -4308,7 +4311,13 @@ function BootScreen() {
   });
 
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" }}>
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: bootScheme === "dark" ? "#2A2320" : "#FBF0E6" }}>
+      <Image
+        source={bootScheme === "dark" ? require("./assets/splash-sunset-dark.png") : require("./assets/splash-sunset.png")}
+        style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, width: "100%", height: "100%" }}
+        resizeMode="cover"
+        accessible={false}
+      />
       <Animated.View
         style={{
           opacity: heroOpacity,
@@ -4319,14 +4328,7 @@ function BootScreen() {
               height: 245,
             }}
           >
-            <Image
-              source={require("./assets/churpay-logo.png")}
-              style={{ width: 260, height: 72 }}
-              resizeMode="contain"
-              accessible
-              accessibilityRole="image"
-              accessibilityLabel="ChurPay"
-            />
+            <View accessible accessibilityRole="image" accessibilityLabel="ChurPay" style={{ width: 260, height: 72 }} />
         <View
           style={{
             position: "absolute",
@@ -4341,7 +4343,7 @@ function BootScreen() {
               height: 4,
               borderRadius: 999,
               overflow: "hidden",
-              backgroundColor: "rgba(10,10,10,0.08)",
+              backgroundColor: bootScheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(168,75,52,0.18)",
             }}
           >
             <Animated.View
@@ -4349,13 +4351,13 @@ function BootScreen() {
                 width: lineWidth,
                 height: "100%",
                 borderRadius: 999,
-                backgroundColor: Brand.colors.light.primary,
+                backgroundColor: bootScheme === "dark" ? "#E38A70" : "#E07A5F",
               }}
             />
           </View>
           <RNText
             style={{
-              color: "rgba(10,10,10,0.54)",
+              color: bootScheme === "dark" ? "rgba(255,255,255,0.7)" : "rgba(20,27,34,0.6)",
               fontSize: 13,
               textAlign: "center",
               fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
