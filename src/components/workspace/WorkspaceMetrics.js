@@ -2,28 +2,32 @@ import React from "react";
 import { View, Text, Pressable, useWindowDimensions } from "react-native";
 import Svg, { G, Rect, Text as SvgText } from "react-native-svg";
 import { useTheme } from "../ui/theme";
+import { Illo } from "../ui/sunset";
 
 const TEAL = "#09A895";
 
 export function LastSundayTrio({ attendance = 0, attendanceDelta = 0, visitors = 0, newConverts = 0, newConvertsAvailable = false, onPressNewConverts }) {
-  const { fonts } = useTheme();
-  const deltaArrow = Number(attendanceDelta || 0) >= 0 ? "▲" : "▼";
-  const tile = { minHeight: 112, borderRadius: 18, padding: 15, justifyContent: "space-between" };
-  const label = { fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 12.5 };
+  const { fonts, palette } = useTheme();
+  const delta = Number(attendanceDelta || 0);
+  const tile = { flex: 1, minHeight: 112, borderRadius: 18, padding: 12, justifyContent: "space-between", backgroundColor: palette.card };
+  const label = { fontFamily: fonts.body, fontSize: 11.5, color: palette.muted };
   return (
-    <View style={{ flexDirection: "row", gap: 10 }}>
-      <View style={[tile, { flex: 1.2, backgroundColor: "rgba(9,168,149,0.11)" }]}>
-        <Text style={{ color: TEAL, fontFamily: fonts.display, fontSize: 26 }}>{Number(attendance || 0)} <Text style={{ fontSize: 13 }}>{deltaArrow}{Math.abs(Number(attendanceDelta || 0))}</Text></Text>
-        <Text style={[label, { color: TEAL }]}>Attended</Text>
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      <View style={tile}>
+        <Illo id="ob-people" width={38} />
+        <Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: 22 }}>{Number(attendance || 0)}</Text>
+        <Text style={label}>Attended <Text style={{ color: palette.primary, fontFamily: fonts.bodyMedium }}>{delta >= 0 ? "▲" : "▼"}{Math.abs(delta)}</Text></Text>
       </View>
-      <View style={[tile, { flex: 0.9, backgroundColor: "rgba(212,147,37,0.14)" }]}>
-        <Text style={{ color: "#A86E13", fontFamily: fonts.display, fontSize: 26 }}>{Number(visitors || 0)}</Text>
-        <Text style={[label, { color: "#8D611D" }]}>Visitors</Text>
+      <View style={tile}>
+        <Illo id="ob-globe" width={38} />
+        <Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: 22 }}>{Number(visitors || 0)}</Text>
+        <Text style={label}>Visitors</Text>
       </View>
       {newConvertsAvailable ? (
-        <Pressable onPress={onPressNewConverts} style={({ pressed }) => ([tile, { flex: 1, backgroundColor: TEAL, opacity: pressed ? 0.86 : 1 }])}>
-          <Text style={{ color: "#FFFFFF", fontFamily: fonts.display, fontSize: 26 }}>{Number(newConverts || 0)}</Text>
-          <Text style={[label, { color: "#FFFFFF" }]}>New converts →</Text>
+        <Pressable onPress={onPressNewConverts} style={({ pressed }) => ([tile, { backgroundColor: palette.primary, opacity: pressed ? 0.86 : 1 }])}>
+          <Illo id="il-give" width={38} />
+          <Text style={{ color: "#FFFFFF", fontFamily: fonts.display, fontSize: 22 }}>{Number(newConverts || 0)}</Text>
+          <Text style={[label, { color: "rgba(255,255,255,0.8)" }]}>New converts</Text>
         </Pressable>
       ) : null}
     </View>

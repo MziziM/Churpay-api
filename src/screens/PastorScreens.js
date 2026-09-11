@@ -21,6 +21,7 @@ import { TextField } from "../components/ui/TextField";
 import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
 import { AuthContext } from "../context/AuthContext";
 import { LastSundayTrio } from "../components/workspace/WorkspaceMetrics";
+import { Illo, Bricks, StatusWord } from "../components/ui/sunset";
 import {
   getPastorOverview,
   getPastorFinanceOverview,
@@ -362,33 +363,35 @@ const PastorScreenTitle = ({ children, profile }) => {
   );
 };
 
-const PastorDarkCard = ({ title, meta, action, onPress }) => {
-  const { palette, fonts, scheme } = useTheme();
-  const background = scheme === "dark" ? palette.elevated || palette.card : "#0A0A0A";
+const PastorDarkCard = ({ title, meta, action, onPress, progress }) => {
+  const { palette, fonts, art } = useTheme();
+  const pct = typeof progress === "number" ? Math.round(Math.max(0, Math.min(1, progress)) * 100) : null;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => ({ minHeight: 154, borderRadius: 20, opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.992 : 1 }] })}>
-      <LiquidGlassSurface fallbackColor={background} tintColor="rgba(5,18,17,0.78)" style={{ flex: 1, borderRadius: 20, padding: 22, justifyContent: "space-between", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.15)" }}>
-      <View style={{ gap: 7 }}>
-        <RNText style={{ color: "#FFFFFF", fontFamily: fonts.display, fontSize: 23, lineHeight: 27, letterSpacing: -0.45 }}>{title}</RNText>
-        <RNText style={{ color: withAlpha("#FFFFFF", 0.66), fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18 }}>{meta}</RNText>
+    <Pressable onPress={onPress} style={({ pressed }) => ({ borderRadius: 22, overflow: "hidden", backgroundColor: palette.action, opacity: pressed ? 0.92 : 1 })}>
+      <View style={{ height: 96, backgroundColor: art.sky, justifyContent: "flex-end", overflow: "hidden" }}>
+        <Illo id="il-sunday" width={400} style={{ alignSelf: "center" }} />
       </View>
-      {action ? <RNText style={{ color: scheme === "dark" ? palette.primary : "#70D8C7", fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 13.5, lineHeight: 19 }}>{action}</RNText> : null}
-      </LiquidGlassSurface>
+      <View style={{ padding: 16, gap: 4 }}>
+        <RNText style={{ color: palette.onAction, fontFamily: fonts.display, fontSize: 20, lineHeight: 24, letterSpacing: -0.3 }}>{title}</RNText>
+        {meta ? <RNText style={{ color: withAlpha(palette.onAction, 0.7), fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17 }}>{meta}</RNText> : null}
+        {pct !== null ? <Bricks pct={pct} style={{ marginTop: 8 }} /> : null}
+        {action ? <RNText style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: 13, marginTop: 6 }}>{action}</RNText> : null}
+      </View>
     </Pressable>
   );
 };
 
-const PastorListRow = ({ title, meta, right, tone = "neutral", initials, onPress, last = false }) => {
-  const { palette, fonts } = useTheme();
-  const toneColor = tone === "danger" ? palette.danger : tone === "warning" ? "#B7791F" : tone === "teal" ? PASTOR_TEAL : palette.muted;
+const PastorListRow = ({ title, meta, right, tone = "neutral", initials, onPress, last = false, icon }) => {
+  const { palette, fonts, radius } = useTheme();
+  const kind = tone === "danger" ? "late" : tone === "warning" ? "wait" : tone === "teal" ? "new" : "off";
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => ({ minHeight: 68, paddingVertical: 13, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: palette.border, opacity: pressed ? 0.72 : 1 })}>
-      {initials ? <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: withAlpha(PASTOR_TEAL, 0.1), alignItems: "center", justifyContent: "center" }}><RNText style={{ color: PASTOR_TEAL, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 12 }}>{initials}</RNText></View> : null}
-      <View style={{ flex: 1, gap: 3 }}>
-        <RNText style={{ color: tone === "danger" ? palette.danger : palette.text, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 15.5, lineHeight: 20 }}>{title}</RNText>
-        {meta ? <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18 }}>{meta}</RNText> : null}
+    <Pressable onPress={onPress} style={({ pressed }) => ({ minHeight: 60, paddingVertical: 10, paddingHorizontal: 12, marginBottom: last ? 0 : 8, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.md, backgroundColor: palette.card, opacity: pressed ? 0.85 : 1 })}>
+      {icon ? <Illo id={icon} width={40} /> : initials ? <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#C98A5B", alignItems: "center", justifyContent: "center" }}><RNText style={{ color: "#fff", fontFamily: fonts.bodyMedium, fontSize: 13 }}>{initials}</RNText></View> : null}
+      <View style={{ flex: 1, gap: 2 }}>
+        <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: 14.5, lineHeight: 19 }}>{title}</RNText>
+        {meta ? <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17 }}>{meta}</RNText> : null}
       </View>
-      {right ? <View style={{ paddingVertical: 5, paddingHorizontal: tone === "neutral" ? 2 : 10, borderRadius: 999, backgroundColor: tone === "neutral" ? "transparent" : withAlpha(toneColor, 0.12) }}><RNText style={{ color: toneColor, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 12 }}>{right}</RNText></View> : <Ionicons name="chevron-forward" size={17} color={withAlpha(palette.text, 0.28)} />}
+      {right ? (tone === "neutral" ? <RNText style={{ color: palette.muted, fontFamily: fonts.bodyMedium, fontSize: 12.5 }}>{right}</RNText> : <StatusWord kind={kind}>{right}</StatusWord>) : null}
     </Pressable>
   );
 };
@@ -898,59 +901,27 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, actions = [] }) => 
 // Pastor tab-bar components
 // ---------------------------------------------------------------------------
 const PastorTabBar = ({ navigation, activeTab }) => {
-  const { palette, spacing, fonts, scheme } = useTheme();
-  const activeColor = PASTOR_TEAL;
-  const inactiveColor = withAlpha(palette.text, 0.34);
-
+  const { palette, fonts } = useTheme();
   return (
-    <LiquidGlassSurface fallbackColor={scheme === "dark" ? "rgba(24,25,29,0.9)" : "rgba(255,255,255,0.82)"} tintColor={scheme === "dark" ? "rgba(24,25,29,0.72)" : "rgba(255,255,255,0.58)"} style={{ padding: spacing.sm, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: scheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.82)", shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 18 }}>
-      <View
-        style={{
-          flexDirection: "row",
-          paddingVertical: 4,
-        }}
-      >
-        {PASTOR_TABS.map((tab) => {
-          const active = tab.key === activeTab;
-          return (
-            <Pressable
-              key={tab.key}
-              onPress={() => {
-                if (active) return;
-                const stackNavigation = findStackNavigationWithRoute(navigation, tab.screen) || navigation;
-                stackNavigation.replace(tab.screen);
-              }}
-              style={({ pressed }) => ({
-                flex: 1,
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 4,
-                minHeight: 50,
-                paddingVertical: 6,
-                borderRadius: 16,
-                backgroundColor: active ? withAlpha(PASTOR_TEAL, 0.1) : "transparent",
-                opacity: pressed ? 0.86 : 1,
-              })}
-            >
-              <Ionicons
-                name={active ? tab.iconActive : tab.icon}
-                size={18}
-                color={active ? activeColor : inactiveColor}
-              />
-              <RNText
-                style={{
-                  color: active ? activeColor : inactiveColor,
-                  fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
-                  fontSize: 10.5,
-                }}
-              >
-                {tab.label}
-              </RNText>
-            </Pressable>
-          );
-        })}
-      </View>
-    </LiquidGlassSurface>
+    <View style={{ marginHorizontal: 12, marginBottom: 12, height: 62, borderRadius: 999, backgroundColor: palette.card, flexDirection: "row", alignItems: "center", paddingHorizontal: 6, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6 }}>
+      {PASTOR_TABS.map((tab) => {
+        const active = tab.key === activeTab;
+        return (
+          <Pressable
+            key={tab.key}
+            onPress={() => {
+              if (active) return;
+              const stackNavigation = findStackNavigationWithRoute(navigation, tab.screen) || navigation;
+              stackNavigation.replace(tab.screen);
+            }}
+            style={({ pressed }) => ({ flex: active ? 1.3 : 1, height: 50, borderRadius: 999, alignItems: "center", justifyContent: "center", gap: 2, backgroundColor: active ? palette.action : "transparent", opacity: pressed ? 0.86 : 1 })}
+          >
+            <Ionicons name={active ? tab.iconActive : tab.icon} size={17} color={active ? palette.onAction : palette.muted} />
+            <RNText style={{ color: active ? palette.onAction : palette.muted, fontFamily: fonts.bodyMedium, fontSize: 10 }}>{tab.label}</RNText>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 };
 
@@ -1167,7 +1138,7 @@ function PastorHomeScreen({ navigation }) {
           <PastorScreenTitle profile={profile}>{`${pastorGreeting.replace(/^Good /i, "").replace(/^./, (c) => c.toUpperCase())},\nPastor ${pastorFirstName}.`}</PastorScreenTitle>
           <View style={{ gap: 12 }}>
             <PastorSectionLabel>THIS WEEK</PastorSectionLabel>
-            <PastorDarkCard title={nextService ? `${formatPastorDay(nextService.serviceDate).split(",")[0]} · ${nextService.startTime || "09:00"} ${nextService.serviceName || "Celebration"}` : "No Sunday service scheduled"} meta={nextService ? [nextService.location || nextService.campusName, formatPastorDay(nextService.serviceDate)].filter(Boolean).join(" · ") : "Service planning is managed by the admin team."} action={nextService ? `${nextServiceSchedule.gaps ? "Team almost ready" : "Team ready"}${nextServiceSchedule.gaps ? ` — ${nextServiceSchedule.gaps} role${nextServiceSchedule.gaps === 1 ? "" : "s"} still open` : ""}` : "No upcoming service"} />
+            <PastorDarkCard progress={nextServiceSchedule.assignments ? nextServiceSchedule.confirmed / nextServiceSchedule.assignments : null} title={nextService ? `${formatPastorDay(nextService.serviceDate).split(",")[0]} · ${nextService.startTime || "09:00"} ${nextService.serviceName || "Celebration"}` : "No Sunday service scheduled"} meta={nextService ? [nextService.location || nextService.campusName, formatPastorDay(nextService.serviceDate)].filter(Boolean).join(" · ") : "Service planning is managed by the admin team."} action={nextService ? `${nextServiceSchedule.gaps ? "Team almost ready" : "Team ready"}${nextServiceSchedule.gaps ? ` — ${nextServiceSchedule.gaps} role${nextServiceSchedule.gaps === 1 ? "" : "s"} still open` : ""}` : "No upcoming service"} />
             {attentionRows.map((item, index) => <Pressable key={item.key} onPress={() => navigation.navigate("PastorCare")} style={({ pressed }) => ({ minHeight: 57, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.border, opacity: pressed ? 0.72 : 1 })}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: item.color }} /><View style={{ flex: 1 }}><RNText style={{ color: palette.text, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 15.5 }}>{item.title}</RNText><RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12.5 }}>{item.meta}</RNText></View><Ionicons name="chevron-forward" size={16} color={withAlpha(palette.text, 0.28)} /></Pressable>)}
           </View>
           <View style={{ gap: 12 }}>
