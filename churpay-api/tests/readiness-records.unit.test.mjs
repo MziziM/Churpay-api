@@ -53,7 +53,7 @@ test('family check-in keeps failures selected, prevents double submission and re
  const start=source.indexOf('  const onKioskChildrenCheckIn = async');
  const body=source.slice(start,source.indexOf('  const onReprintPickupLabel',start));
  let selected=['a','b'],fail=true,error='',feedback='',busy=false,calls=[];
- const ctx={selectedKioskChildIds:selected,childCheckInBatchInFlight:{current:false},setError:v=>error=v,setFeedback:v=>feedback=v,setChildrenSubmitting:v=>busy=v,setSelectedKioskChildIds:v=>{selected=v;ctx.selectedKioskChildIds=v;},setPickupCodeModal:()=>{},onChildCheckIn:async(id,token,options)=>{calls.push(id);assert.equal(options.batch,true);return id==='a'&&fail?{ok:false,error:'Room full'}:{ok:true,pickup:{childName:id,token:'FAMILY'}};}};
+ const ctx={kioskRedesignEnabled:false,selectedKioskChildIds:selected,childCheckInBatchInFlight:{current:false},setError:v=>error=v,setFeedback:v=>feedback=v,setChildrenSubmitting:v=>busy=v,setSelectedKioskChildIds:v=>{selected=v;ctx.selectedKioskChildIds=v;},setPickupCodeModal:()=>{},onChildCheckIn:async(id,token,options)=>{calls.push(id);assert.equal(options.batch,true);return id==='a'&&fail?{ok:false,error:'Room full'}:{ok:true,pickup:{childName:id,token:'FAMILY'}};}};
  vm.createContext(ctx);vm.runInContext(body+'\nglobalThis.checkIn=onKioskChildrenCheckIn;',ctx);
  await Promise.all([ctx.checkIn(),ctx.checkIn()]);assert.deepEqual(calls,['a','b']);assert.deepEqual(Array.from(selected),['a']);assert.match(error,/Room full/);assert.equal(busy,false);
  fail=false;await ctx.checkIn();assert.deepEqual(calls,['a','b','a']);assert.equal(selected.length,0);assert.equal(error,'');assert.match(feedback,/1 child/);

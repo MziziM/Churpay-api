@@ -72,21 +72,22 @@ test("hosted giving uses the same light and dark colour tokens as Android", asyn
 
   for (const token of [
     "#FFFFFF",
-    "#000000",
-    "rgba(0,0,0,0.56)",
-    "rgba(0,0,0,0.08)",
+    "#141B22",
+    "#5C6670",
+    "#E8EBEE",
     "#09A895",
-    "rgba(255,255,255,0.58)",
-    "rgba(255,255,255,0.14)",
+    "#0E0F11",
+    "#A7AEB5",
+    "#262A30",
   ]) {
     assert.match(brand.replaceAll(" ", ""), new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
   }
 
-  assert.match(html, /--cp-bg: #ffffff/);
-  assert.match(html, /--cp-card-border: rgba\(0, 0, 0, 0\.08\)/);
-  assert.match(html, /--cp-text-muted: rgba\(0, 0, 0, 0\.56\)/);
+  assert.match(html, /--cp-bg: #F7F8F8/);
+  assert.match(html, /--cp-card-border: #E8EBEE/);
+  assert.match(html, /--cp-text-muted: #5C6670/);
   assert.match(html, /@media \(prefers-color-scheme: dark\)/);
-  assert.match(html, /--cp-bg: #000000/);
-  assert.match(html, /--cp-text-muted: rgba\(255, 255, 255, 0\.58\)/);
-  assert.match(html, /--cp-line: rgba\(255, 255, 255, 0\.14\)/);
+  assert.match(html, /--cp-bg: #0E0F11/);
+  assert.match(html, /--cp-text-muted: #A7AEB5/);
+  assert.match(html, /--cp-line: #262A30/);
 });

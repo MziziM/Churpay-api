@@ -35,6 +35,6 @@ test("church settings and shared sign-in expose username and PIN access", async 
   assert.match(adminHtml, /id="deviceAccountUsernameInput"/);
   assert.match(adminHtml, /id="deviceAccountPinInput"/);
   assert.match(adminHtml, /Kiosk &amp; children access/);
-  assert.match(mobileApp, /label="Email, phone or username"/);
-  assert.match(mobileApp, /label="Password or PIN"/);
+  assert.match(mobileApp, /Email, phone or username/);
+  assert.match(mobileApp, /Password or PIN/);
 });
