@@ -110,6 +110,7 @@
     var top = el('<div class="nv-top"></div>');
     var nav = $('#nav');
     var topnav = $('.topnav');
+    top.appendChild(el('<span class="nv-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="9" width="3.5" height="6" rx="1" fill="#09A895"/><rect x="6.25" y="5" width="3.5" height="10" rx="1" fill="#09A895"/><rect x="11.5" y="1" width="3.5" height="14" rx="1" fill="#09A895"/></svg></span>'));
     if (nav) top.appendChild(nav);
     top.appendChild(el('<span class="sp"></span>'));
     top.appendChild(el('<span class="chip" data-week><i class="ti ti-calendar"></i> ' + esc(weekRange(new Date())) + ' <i class="ti ti-chevron-down"></i></span>'));
@@ -462,7 +463,8 @@
     Object.keys(OVERVIEWS).forEach(function (panelName) {
       var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
       var html; try { html = OVERVIEWS[panelName](); } catch (err) { if (window.console) console.warn('sunset overview', panelName, err); return; }
-      var host = $('[data-sunset="' + panelName + '"]', panel);
+      var hosts = $$(':scope > .sunset-overview', panel); var host = hosts[0] || null;
+      hosts.slice(1).forEach(function (extra) { extra.remove(); });
       if (!host) {
         host = el(html); var tabs = $('.section-tabs', panel);
         if (tabs) tabs.parentNode.insertBefore(host, tabs.nextSibling); else { var hero = $('[data-beta-hero]', panel); if (hero) hero.parentNode.insertBefore(host, hero.nextSibling); else panel.insertBefore(host, panel.firstChild); }
@@ -478,6 +480,7 @@
       var active = $('.section-tabs button.active', panel); var key = active ? sectionKey(active) : firstKey;
       var show = panelName === 'home' || key === firstKey || key === 'overview' || (active && active === $('.section-tabs button', panel));
       host.hidden = !show; host.style.display = show ? '' : 'none';
+      if (panelName !== 'home') { panel.classList.toggle('sunset-landing', !!show); if (!show) panel.classList.remove('sunset-records'); }
     });
   }
 
@@ -557,7 +560,7 @@
     });
     document.addEventListener('click', function (e) {
       var pill = e.target.closest('[data-life-page]'); if (pill) { var btn = lifeButton(pill.getAttribute('data-life-page')); if (btn) btn.click(); return; }
-      var rec = e.target.closest('[data-life-records]'); if (rec) { var panel = $('.panel[data-panel="life"]'); if (panel) { panel.classList.add('sunset-records'); var page = $(':scope > .section-page-generated', panel); if (page) page.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+      var rec = e.target.closest('.sunset-overview .card .ic span'); if (rec && !rec.hasAttribute('data-go-panel')) { var panel = rec.closest('.panel'); if (panel) { panel.classList.add('sunset-records'); var page = $(':scope > .section-page-generated', panel) || $(':scope > .grp[data-section-page], :scope > .row[data-section-page]', panel); if (page) page.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

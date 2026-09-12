@@ -358,3 +358,34 @@ body.has-live-errors .foot,#betaLiveStatus.failbar{display:grid;grid-template-co
 .plans .rows.skel div{height:52px;background:var(--page);border-radius:14px}
 .plans .tiny{font-size:11.5px;color:var(--faint);margin:6px 0 0}
 @media print{body.print-order > *:not(.sunset-modal-backdrop){display:none!important}.print-order .sunset-modal-backdrop{position:static;background:none;padding:0}.print-order .modal{box-shadow:none;width:100%;max-height:none}.print-order .mf,.print-order .mh>i{display:none}}
+
+/* ---------- landing rule on every tab: the lock's cards only; card arrows reveal the beta page beneath ---------- */
+.panel.has-sunset.sunset-landing > .section-page-generated,.panel.has-sunset.sunset-landing > .row[data-section-page],.panel.has-sunset.sunset-landing > .grp[data-section-page]{display:none}
+.panel.has-sunset.sunset-landing.sunset-records > .section-page-generated,.panel.has-sunset.sunset-landing.sunset-records > .row[data-section-page],.panel.has-sunset.sunset-landing.sunset-records > .grp[data-section-page]{display:block}
+.panel.has-sunset.sunset-landing.sunset-records > .row[data-section-page]{display:grid}
+.sunset-overview .card .ic span{cursor:pointer}
+
+/* ---------- the mark in the top bar when the rail is hidden ---------- */
+.nv-top .nv-mark{display:none;width:30px;height:30px;border-radius:8px;background:var(--action);place-items:center;flex:none;margin-right:2px}
+@media (max-width:760px){.nv-top .nv-mark{display:grid}}
+
+/* ---------- notifications digest (bell) in the lock language ---------- */
+.notification-digest{border:0!important;border-radius:22px!important;box-shadow:0 24px 60px rgba(20,27,34,.18)!important;background:var(--card)!important;top:70px!important;right:18px!important;width:min(420px,calc(100vw - 24px))!important}
+.notification-digest__head{padding:16px 18px 10px!important;border-bottom:0!important;align-items:flex-start!important}
+.notification-digest__head h3{font-size:17px!important;font-weight:500!important;color:var(--ink)!important;letter-spacing:-.01em}
+.notification-digest__head #notificationDigestMarkAll{height:28px;padding:0 11px!important;font-size:12px!important;font-weight:500!important;border:1px solid var(--line)!important;background:var(--card)!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important}
+.notification-digest__head #notificationDigestClose{color:var(--faint)!important;font-size:18px!important}
+.notification-digest__list{padding:6px 12px 14px!important;max-height:min(520px,calc(100vh - 170px))!important;display:grid;gap:6px}
+.notification-item{grid-template-columns:40px minmax(0,1fr)!important;gap:10px!important;padding:9px 12px!important;border-radius:14px!important;background:var(--page)!important;align-items:start}
+.notification-item:hover{background:var(--tint)!important}
+.notification-item.unread{background:var(--art-pale2)!important}
+.notification-item .notification-item__icon{width:40px!important;height:38px!important;border-radius:50%!important;background:var(--card)!important;color:var(--art-dark)!important;font-size:18px!important}
+.notification-item .notification-item__icon.is-pending{background:var(--card)!important;color:var(--warn)!important}
+.notification-item .notification-item__icon.is-danger{background:var(--card)!important;color:var(--bad)!important}
+.notification-item .notification-item__icon.is-neutral{background:var(--card)!important;color:var(--faint)!important}
+.notification-item > div{display:grid;gap:2px;min-width:0}
+.notification-item b{font-size:13px;font-weight:500;color:var(--ink);line-height:1.25}
+.notification-item span{font-size:12.5px;color:var(--muted);line-height:1.35}
+.notification-item span + span{font-size:11.5px;color:var(--faint)}
+.notification-item button{justify-self:start;margin-top:4px;height:26px;padding:0 10px;border-radius:999px;border:0;background:var(--action);color:var(--on-action);font-size:11.5px;font-weight:500;cursor:pointer;font-family:var(--font)}
+.notification-item button:disabled{opacity:.55}

@@ -149,3 +149,10 @@ The three sign-in pages (Classic `/admin/` entry that the beta redirects to, `/s
 ### Emails and the portal splash (2026-09-12)
 - Every transactional email goes through `src/email-branding.js`, now in the sunset language: Figtree, page #F1F2F3 with a white 22px card, wordmark + a PNG illustration (assets/brand/email/*.png rendered from the sprite) beside the headline, status word chip, rows in a pale panel, dark pill action, dark-mode tokens. Builders accept an optional `illustration` (church, coins, cert, people, cal, gift, usher); otherwise it is chosen from the copy.
 - The Classic admin and super entry pages' loading screen (`#loadingScreen`) uses `assets/brand/portal-splash-sunset.css`: warm pale ground like the app splash, church illustration, wordmark, three bricks, "Opening your church / workspace".
+
+### Beta portal fixes (2026-09-12, evening)
+- Overviews were duplicated on every re-render (Finance grew to hundreds of copies) because the host lookup used the panel key while the markup carried the tab name; `placeOverviews` now finds the first `.sunset-overview` child and prunes strays.
+- The landing rule (only the locked cards on a tab's first section; a card arrow without a destination reveals the beta page beneath) now applies to Finance, People, Forms and Admin as well as Church Life.
+- The notifications digest (bell) is styled in the lock language: card, warm unread rows, illustration-style icon circles, pill actions.
+- The Churpay mark shows in the top bar on screens narrower than 760px, where the rail is hidden.
+
