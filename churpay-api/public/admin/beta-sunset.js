@@ -5,6 +5,23 @@
   var cfg = window.BETA_SUNSET || { portal: 'admin' };
   var SPRITE_URL = '/admin/illustrations-sunset.svg.html';
   var TAB_BY_PANEL = { home: 'home', giving: 'finance', people: 'people', life: 'life', forms: 'forms', admin: 'admin' };
+  var IS_ADMIN = (cfg.portal || 'admin') === 'admin';
+  // super and support betas share the shell; their heroes are fixed copy (their data lives in their own engines)
+  var STATIC_HERO = {
+    super: {
+      pulse: { il: 'il-hero', vb: '0 0 392 190', h1: 'Pulse', p: 'Platform health · churches, payouts, income, alerts', ob: 'ob-church', b: 'Payout run', s: 'Review anomalies before the batch goes.', chip: 'Payouts', go: ['money', ''] },
+      money: { il: 'il-give', vb: '0 0 160 150', h1: 'Money', p: 'Income, payouts, transactions, funds', ob: 'ob-coins', b: 'Payout batch', s: 'Held churches need an owner before the run.', chip: 'Review batch', go: ['money', ''] },
+      churches: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Churches', p: 'Directory, onboarding, members', ob: 'ob-church', b: 'Onboarding', s: 'FICA documents waiting for review.', chip: 'Review queue', go: ['churches', ''] },
+      growth: { il: 'il-camper', vb: '0 0 150 104', h1: 'Growth', p: 'Analytics, CRM, marketplace, projects', ob: 'ob-globe', b: 'Demos this week', s: 'Bookings from the website and the app store.', chip: 'Open CRM', go: ['growth', ''] },
+      admin: { il: 'il-usher', vb: '0 0 150 104', h1: 'Admin', p: 'Settings, audit, support', ob: 'ob-cert', b: 'Audit', s: 'Every owner and support action, today.', chip: 'Open audit', go: ['admin', ''] }
+    },
+    support: {
+      queue: { il: 'il-usher', vb: '0 0 150 104', h1: 'Support queue', p: 'Open issues across churches', ob: 'ob-gift', b: 'Oldest open', s: 'Escalations go to the owner.', chip: 'Open queue', go: ['queue', ''] },
+      church360: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Church 360', p: 'One church, everything support may see and do', ob: 'ob-church', b: 'Actions', s: 'Resend receipt, resend statement, nudge onboarding, resend verification.', chip: '', go: ['church360', ''] },
+      onboarding: { il: 'il-builder', vb: '0 0 150 104', h1: 'Onboarding review', p: 'FICA documents waiting', ob: 'ob-cert', b: 'Queue', s: 'Approve, or request a resubmission with a reason.', chip: 'Pending', go: ['onboarding', ''] },
+      notes: { il: 'il-camper', vb: '0 0 150 104', h1: 'Notes', p: 'Per-church timeline', ob: 'ob-more', b: 'Latest', s: 'What the last person on the case wrote.', chip: '', go: ['notes', ''] }
+    }
+  };
 
   /* ---------- helpers ---------- */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -96,7 +113,7 @@
     if (nav) top.appendChild(nav);
     top.appendChild(el('<span class="sp"></span>'));
     top.appendChild(el('<span class="chip" data-week><i class="ti ti-calendar"></i> ' + esc(weekRange(new Date())) + ' <i class="ti ti-chevron-down"></i></span>'));
-    top.appendChild(el('<button type="button" class="chip dark" data-record-giving><i class="ti ti-plus"></i> Record giving</button>'));
+    if (IS_ADMIN) top.appendChild(el('<button type="button" class="chip dark" data-record-giving><i class="ti ti-plus"></i> Record giving</button>'));
     top.appendChild(el('<div class="who"><i data-who-initials>NM</i><div><b data-who-name>Admin</b><span data-who-church>Church</span></div></div>'));
     if (topnav && topnav.parentNode) topnav.parentNode.insertBefore(top, topnav); else main.insertBefore(top, main.firstChild);
 
@@ -115,6 +132,15 @@
     try { var saved = localStorage.getItem('churpay.admin.theme'); if (saved) document.documentElement.setAttribute('data-theme', saved); } catch (err) {}
   }
   function refreshWho() {
+    if (!IS_ADMIN) {
+      var who = document.getElementById('betaWho') || document.querySelector('[data-admin-name]');
+      var label = who ? (who.textContent || '').trim() : '';
+      var i0 = $('[data-who-initials]'), n0 = $('[data-who-name]'), c0 = $('[data-who-church]');
+      if (i0) i0.textContent = initials(label || (cfg.portal === 'super' ? 'Churpay owner' : 'Support'));
+      if (n0) n0.textContent = label || (cfg.portal === 'super' ? 'Churpay owner' : 'Support');
+      if (c0) c0.textContent = cfg.portal === 'super' ? 'Churpay · owner portal' : 'Churpay · support';
+      return;
+    }
     var name = adminName(), church = churchName(), city = churchCity();
     var i = $('[data-who-initials]'), n = $('[data-who-name]'), c = $('[data-who-church]');
     if (i) i.textContent = initials(name || church || 'Admin');
@@ -144,13 +170,16 @@
   }
   function placeHeroes() {
     $$('.panel[data-panel]').forEach(function (panel) {
-      var tab = TAB_BY_PANEL[panel.getAttribute('data-panel')]; if (!tab) return;
-      var d = heroData(tab); if (!d) return;
+      var panelName = panel.getAttribute('data-panel');
+      var d = null;
+      if (IS_ADMIN) { var tab = TAB_BY_PANEL[panelName]; if (!tab) return; d = heroData(tab); }
+      else { d = (STATIC_HERO[cfg.portal] || {})[panelName] || null; }
+      if (!d) return;
       var hero = $('[data-beta-hero]', panel);
-      var html = '<div><h1>' + esc(d.h1) + '</h1><p>' + esc(d.p) + '</p><div class="sun-line">' + svg(d.ob) + '<div><b>' + esc(d.b) + '</b><span>' + esc(d.s) + '</span></div><a class="chip" data-go-panel="' + d.go[0] + '" data-go-section="' + esc(d.go[1]) + '">' + esc(d.chip) + '</a></div></div><div class="greet-art">' + svg(d.il, d.vb) + '</div>';
+      var html = '<div><h1>' + esc(d.h1) + '</h1><p>' + esc(d.p) + '</p><div class="sun-line">' + svg(d.ob) + '<div><b>' + esc(d.b) + '</b><span>' + esc(d.s) + '</span></div>' + (d.chip ? '<a class="chip" data-go-panel="' + d.go[0] + '" data-go-section="' + esc(d.go[1]) + '">' + esc(d.chip) + '</a>' : '') + '</div></div><div class="greet-art">' + svg(d.il, d.vb) + '</div>';
       if (!hero) { hero = document.createElement('div'); hero.className = 'greet sun'; hero.setAttribute('data-beta-hero', tab); panel.insertBefore(hero, panel.firstChild); }
       // the beta shows blocks per section page; the hero belongs to every section of its tab
-      var keys = sectionKeys(panel); if (keys.length && hero.getAttribute('data-section-page') !== keys.join(' ')) hero.setAttribute('data-section-page', keys.join(' '));
+      var keys = IS_ADMIN ? sectionKeys(panel) : []; if (keys.length && hero.getAttribute('data-section-page') !== keys.join(' ')) hero.setAttribute('data-section-page', keys.join(' '));
       hero.hidden = false; hero.style.display = '';
       if (hero.getAttribute('data-html') !== html) { hero.innerHTML = html; hero.setAttribute('data-html', html); }
     });
@@ -158,6 +187,7 @@
 
   /* ---------- sub-nav counts ---------- */
   function subnavCounts() {
+    if (!IS_ADMIN) return;
     var l = live(), people = peopleCounts(), kids = kidsSummary(), care = careCounts(), forms = formsSummary();
     var counts = {
       giving: { 'Transactions': first([l.recentMeta && l.recentMeta.total, l.recentMeta && l.recentMeta.count], arr(l.recent).length), 'Cash giving': pendingCash().length, 'Recurring': first([l.recurringGivings && l.recurringGivings.meta && l.recurringGivings.meta.total], arr(l.recurringGivings && l.recurringGivings.recurringGivings).length), 'Funds': arr(l.funds).length, 'Pledges': first([l.pledges && l.pledges.meta && l.pledges.meta.total], arr(l.pledges && l.pledges.pledges).length), '18A': first([l.section18a && l.section18a.summary && l.section18a.summary.certificates, l.section18a && l.section18a.summary && l.section18a.summary.count], arr(l.section18a && l.section18a.donors).length) },
@@ -407,6 +437,7 @@
   var OVERVIEWS = { home: homeOverview, giving: financeOverview, people: peopleOverview, life: lifeOverview, forms: formsOverview, admin: adminOverview };
   var FIRST_SECTION = { giving: 'overview', people: 'members', life: 'attendance', forms: 'overview', admin: 'church-profile' };
   function placeOverviews() {
+    if (!IS_ADMIN) return;
     Object.keys(OVERVIEWS).forEach(function (panelName) {
       var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
       var html; try { html = OVERVIEWS[panelName](); } catch (err) { if (window.console) console.warn('sunset overview', panelName, err); return; }
