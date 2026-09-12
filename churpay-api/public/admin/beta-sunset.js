@@ -112,7 +112,7 @@
     top.appendChild(el('<a class="nv-wordmark" href="/admin/beta.html" aria-label="Churpay"><img class="light" src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay" /><img class="dark" src="/assets/brand/churpay-wordmark-light.png?v=20260912sunset1" alt="Churpay" /></a>'));
     if (nav) top.appendChild(nav);
     top.appendChild(el('<span class="sp"></span>'));
-    top.appendChild(el('<span class="chip" data-week><i class="ti ti-calendar"></i> ' + esc(weekRange(new Date())) + ' <i class="ti ti-chevron-down"></i></span>'));
+    top.appendChild(el('<button type="button" class="chip" data-week aria-haspopup="true"><i class="ti ti-calendar"></i> <span data-week-label>' + esc(weekRange(new Date())) + '</span> <i class="ti ti-chevron-down"></i></button>'));
     if (IS_ADMIN) top.appendChild(el('<button type="button" class="chip dark" data-record-giving><i class="ti ti-plus"></i> Record giving</button>'));
     top.appendChild(el('<div class="who"><i data-who-initials>NM</i><div><b data-who-name>Admin</b><span data-who-church>Church</span></div></div>'));
     if (topnav && topnav.parentNode) topnav.parentNode.insertBefore(top, topnav); else main.insertBefore(top, main.firstChild);
@@ -127,7 +127,8 @@
       if (k === 'back') { location.href = '/admin/'; }
     });
     top.addEventListener('click', function (e) {
-      if (e.target.closest('[data-record-giving]')) { var q = $('.panel[data-panel="home"] .qa .a.primary') || $('[data-action="recordGiving"]'); if (q) q.click(); else goTab('giving'); }
+      if (e.target.closest('[data-week]')) { if ($('.week-menu')) closeWeekMenu(); else openWeekMenu(); return; }
+      if (e.target.closest('[data-record-giving]')) { openRecordGiving(); }
     });
     try { var saved = localStorage.getItem('churpay.admin.theme'); if (saved) document.documentElement.setAttribute('data-theme', saved); } catch (err) {}
   }
@@ -146,6 +147,8 @@
     if (i) i.textContent = initials(name || church || 'Admin');
     if (n) n.textContent = name || 'Admin';
     if (c) c.textContent = [church || 'Church workspace', city].filter(Boolean).join(' · ');
+    var rec = $('.nv-top [data-record-giving]'); var activeTab = $('#nav button.active'); if (rec) rec.hidden = !!activeTab && activeTab.getAttribute('data-tab') === 'home';
+    applyPeriodToTransactions();
     var bell = $('.rail [data-rail="bell"] b'); var unread = num(live().notifications && live().notifications.unreadCount);
     if (bell) bell.hidden = !unread;
   }
@@ -159,7 +162,7 @@
     var kids = next && (next.childrenCheckInOpensAt || next.checkInOpensAt) ? ' · kids check-in opens ' + hhmm(next.childrenCheckInOpensAt || next.checkInOpensAt) : '';
     var people = peopleCounts(), kidsIn = kidsSummary(), care = careCounts(), forms = formsSummary(), setup = setupChecklist();
     var H = {
-      home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: 'Week ' + isoWeek(new Date()) + ' · ' + gifts + ' gifts received · ' + awaiting + ' item' + (awaiting === 1 ? '' : 's') + ' need you · ' + monthName() + ' close ' + close.pct + '% there', ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Service plans'] },
+      home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: (PERIOD ? PERIOD.label : 'Week ' + isoWeek(new Date())) + ' · ' + (function (n) { return n + (n === 1 ? ' gift received · ' : ' gifts received · '); })(periodGifts() != null ? periodGifts() : gifts) + awaiting + ' item' + (awaiting === 1 ? '' : 's') + ' need you · ' + monthName() + ' close ' + close.pct + '% there', ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Service plans'] },
       finance: { il: 'il-give', vb: '0 0 160 150', h1: 'Finance', p: monthName() + ' ' + new Date().getFullYear() + ' · all rails · ' + gifts + ' gifts received · ' + onItsWayCount() + ' on their way', ob: 'ob-coins', b: 'Month close · ' + close.pct + '% there', s: close.next + ' · payout batch ' + payoutDay(), chip: 'Open close', go: ['giving', 'Cash giving'] },
       people: { il: 'il-camper', vb: '0 0 150 104', h1: 'People', p: people.members + ' members · ' + people.visitorsMonth + ' visitors this month · ' + care.openFollowups + ' follow-ups open', ob: 'ob-people', b: 'Last Sunday · ' + people.visitorsLastSunday + ' visitors, ' + care.newConverts + ' new converts', s: 'Welcome calls queued for this week · ' + people.returned + ' visitors came back a second time', chip: 'Follow-ups', go: ['people', 'Follow-ups'] },
       life: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Church Life', p: (lastSunday() ? 'Sunday ' + dayShort(lastSunday().date) + ' · ' + lastSunday().total + ' attended · ' : '') + kidsIn.present + ' children checked in' + (next ? ' · next service in ' + daysUntil(serviceDate(next)) : ''), ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + (next && next.location ? ' · ' + next.location : '') + ' · cash count after', chip: 'Service plan', go: ['life', 'Service plans'] },
@@ -663,6 +666,66 @@
     $$('.empty-state:not(.sunset)').forEach(function (es) { var b = es.querySelector('b'); var failed = b && /couldn't load|could not load/i.test(b.textContent || ''); es.classList.toggle('failed', !!failed); });
     var foot = document.getElementById('betaLiveStatus'); if (foot) foot.classList.toggle('failbar', document.body.classList.contains('has-live-errors'));
   }
+
+  /* ---------- Record giving: the beta's action page on Finance. A tab switch reloads live data and re-renders the
+     section, which wipes the form, so the form opens once that render has happened and without a second jump. ---------- */
+  function openRecordGiving() {
+    var run = function () {
+      var qa = $('.panel[data-panel="home"] .qa'); var fallback = $('[data-action="recordGiving"]');
+      if (!qa) { if (fallback) fallback.click(); return; }
+      var tmp = document.createElement('button'); tmp.type = 'button'; tmp.setAttribute('data-jump-tab', ''); tmp.setAttribute('data-jump-action', 'recordGiving'); tmp.textContent = 'Record giving'; tmp.hidden = true;
+      qa.appendChild(tmp); tmp.click(); tmp.remove();
+    };
+    var done = false;
+    var onLive = function () { if (done) return; done = true; document.removeEventListener('beta:live-rendered', onLive); window.setTimeout(run, 80); };
+    document.addEventListener('beta:live-rendered', onLive);
+    goTab('giving');
+    window.setTimeout(function () { if (!done) { done = true; document.removeEventListener('beta:live-rendered', onLive); run(); } }, 3500);
+  }
+
+  /* ---------- period chip (7 – 13 Sept 2026 ▾): this week, last week, this month, last month, or a custom range.
+     It labels the hero and drives the Finance › Transactions filters. ---------- */
+  var PERIOD = null;
+  function isoLocal(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function rangeLabel(from, to) { var a = dt(from), b = dt(to); if (!a || !b) return ''; var sm = a.toLocaleDateString('en-ZA', { month: 'short' }), em = b.toLocaleDateString('en-ZA', { month: 'short' }); return a.getDate() + (sm === em ? '' : ' ' + sm) + ' – ' + b.getDate() + ' ' + em + ' ' + b.getFullYear(); }
+  function periodPreset(key) {
+    var now = new Date(); var s = new Date(now), e = new Date(now);
+    if (key === 'week' || key === 'lastweek') { s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); if (key === 'lastweek') s.setDate(s.getDate() - 7); e = new Date(s); e.setDate(s.getDate() + 6); }
+    else if (key === 'month') { s = new Date(now.getFullYear(), now.getMonth(), 1); e = new Date(now.getFullYear(), now.getMonth() + 1, 0); }
+    else if (key === 'lastmonth') { s = new Date(now.getFullYear(), now.getMonth() - 1, 1); e = new Date(now.getFullYear(), now.getMonth(), 0); }
+    return { from: isoLocal(s), to: isoLocal(e), key: key };
+  }
+  function setPeriod(p) {
+    PERIOD = p && p.from && p.to ? { from: p.from, to: p.to, key: p.key || 'custom', label: rangeLabel(p.from, p.to) } : null;
+    var lab = $('.nv-top [data-week-label]'); if (lab) lab.textContent = PERIOD ? PERIOD.label : weekRange(new Date());
+    applyPeriodToTransactions(); placeHeroes();
+  }
+  function applyPeriodToTransactions() {
+    var form = $('.panel[data-panel="giving"] form[aria-label="Transaction filters"]'); if (!form) return;
+    var stamp = PERIOD ? PERIOD.from + '|' + PERIOD.to : ''; if (form.getAttribute('data-period') === stamp) return;
+    form.setAttribute('data-period', stamp);
+    var inputs = $$('input[type="date"]', form); if (inputs.length < 2) return;
+    inputs[0].value = PERIOD ? PERIOD.from : ''; inputs[1].value = PERIOD ? PERIOD.to : '';
+    var apply = $$('button', form).filter(function (b) { return /apply/i.test(b.textContent); })[0]; if (apply) apply.click();
+  }
+  function periodGifts() { var rows = arr(live().recent); if (!PERIOD) return null; return rows.filter(function (t) { var d = isoDay(t.createdAt || t.paidAt); return d >= PERIOD.from && d <= PERIOD.to; }).length; }
+  function openWeekMenu() {
+    closeWeekMenu();
+    var chip = $('.nv-top [data-week]'); if (!chip) return;
+    var cur = PERIOD ? PERIOD.key : 'week';
+    var opts = [['week', 'This week', weekRange(new Date())], ['lastweek', 'Last week', rangeLabel(periodPreset('lastweek').from, periodPreset('lastweek').to)], ['month', 'This month', monthName() + ' ' + new Date().getFullYear()], ['lastmonth', 'Last month', rangeLabel(periodPreset('lastmonth').from, periodPreset('lastmonth').to)]];
+    var menu = el('<div class="week-menu" role="menu"><div class="rows">' + opts.map(function (o) { return '<div class="' + (o[0] === cur ? 'on' : '') + '" data-period="' + o[0] + '">' + svg('ob-cal') + '<span><b>' + esc(o[1]) + '</b><small>' + esc(o[2]) + '</small></span>' + (o[0] === cur ? stw('ok', 'Showing') : '') + '</div>'; }).join('') + '</div>' +
+      '<div class="custom"><label class="fld half"><span>From</span><input type="date" name="from" value="' + esc(PERIOD ? PERIOD.from : periodPreset('week').from) + '"></label><label class="fld half"><span>To</span><input type="date" name="to" value="' + esc(PERIOD ? PERIOD.to : periodPreset('week').to) + '"></label><button type="button" class="chip dark" data-period-apply>Show this range</button></div></div>');
+    var r = chip.getBoundingClientRect(); menu.style.top = (r.bottom + 8) + 'px'; menu.style.left = Math.max(12, r.right - 340) + 'px';
+    document.body.appendChild(menu);
+    menu.addEventListener('click', function (e) {
+      var o = e.target.closest('[data-period]'); if (o) { setPeriod(periodPreset(o.getAttribute('data-period'))); closeWeekMenu(); return; }
+      if (e.target.closest('[data-period-apply]')) { var f = $('input[name="from"]', menu).value, t = $('input[name="to"]', menu).value; if (f && t && f <= t) { setPeriod({ from: f, to: t, key: 'custom' }); closeWeekMenu(); } }
+    });
+    window.setTimeout(function () { document.addEventListener('click', onDocClickWeek, true); }, 0);
+  }
+  function onDocClickWeek(e) { if (e.target.closest('.week-menu') || e.target.closest('[data-week]')) return; closeWeekMenu(); }
+  function closeWeekMenu() { var m = $('.week-menu'); if (m) m.remove(); document.removeEventListener('click', onDocClickWeek, true); }
 
   /* ---------- Church Life sub-nav: the lock's pills; every other beta page becomes a page pill inside its group ---------- */
   var LIFE_GROUPS = [

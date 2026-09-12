@@ -547,3 +547,17 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .finance-report-note,.panel.has-sunset .finance-report-meta{font-size:12px!important;color:var(--muted)!important}
 /* the "could not load" band */
 .beta-load-banner,.betaLoadBanner,[data-load-banner],.load-retry,.status-band,.beta-status-band{background:var(--art-pale2)!important;color:var(--art-dark)!important;border-radius:16px!important;border:0!important;font-weight:500!important;font-size:12.5px!important}
+/* ---------- period chip menu ---------- */
+.nv-top button[data-week]{cursor:pointer;font-family:var(--font)}
+.week-menu{position:fixed;z-index:90;width:340px;background:var(--card);border-radius:22px;box-shadow:0 24px 60px rgba(20,27,34,.18);padding:12px}
+.week-menu .rows>div{cursor:pointer}
+.week-menu .rows>div.on{background:var(--art-pale2)}
+.week-menu .custom{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:end}
+.week-menu .custom .fld{margin:0;flex:1 1 130px;width:auto}
+.week-menu .custom .chip{height:34px;width:100%;justify-content:center}
+.nv-top [data-record-giving][hidden]{display:none!important}
+/* the beta's entry animation left re-inserted pages at opacity 0; the sunset shell has its own rhythm */
+.panel.has-sunset > .row,.panel.has-sunset > .row.section-page-generated,.panel.has-sunset .row.c-1,.panel.has-sunset .row.c-2{animation:none!important;opacity:1!important;transform:none!important}
+/* an action page (Record giving, Create service…) always shows, even on a landing section */
+.panel.has-sunset > .section-page-generated[data-action-page]{display:block!important}
+.panel.has-sunset.sunset-landing > .section-page-generated[data-action-page] ~ .sunset-overview,.panel.has-sunset > .section-page-generated[data-action-page] ~ .sunset-subview{display:none}

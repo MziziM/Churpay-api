@@ -314,7 +314,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260912sunset15" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260912sunset17" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -549,7 +549,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260912sunset13" defer></script>
+<script src="/admin/beta-sunset.js?v=20260912sunset14" defer></script>
 <script src="/admin/beta-calendar.js?v=20260911cal2" defer></script>
 </head>
 <body>
@@ -12892,7 +12892,9 @@
         var panel = document.querySelector('.panel[data-panel="' + tabKey + '"]');
         var btns = panel ? panel.querySelectorAll('.section-tabs button') : [];
         for(var i=0;i<btns.length;i++){
-          if(btns[i].textContent.trim().toLowerCase() === subLabel.toLowerCase()){ btns[i].click(); break; }
+          var labelNode = btns[i].querySelector('.qa-label');
+          var labelText = String((labelNode ? labelNode.textContent : btns[i].textContent) || '').replace(/\d+$/, '').trim().toLowerCase();
+          if(labelText === subLabel.toLowerCase() || btns[i].getAttribute('data-section') === subLabel.toLowerCase()){ btns[i].click(); break; }
         }
       }
       window.scrollTo(0,0);
