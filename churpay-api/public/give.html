@@ -2663,6 +2663,36 @@
           return;
         }
 
+        // The app hands over the frequency the member already chose (?frequency=weekly|monthly), and a tap on
+        // Weekly or Monthly before the member context has loaded is remembered instead of dropped.
+        var earlySearch = new URLSearchParams(window.location.search);
+        var handoffPending = earlySearch.get("anonymous") !== "1" && !!String(earlySearch.get("s") || "").trim();
+        var pendingFrequency = String(earlySearch.get("frequency") || "").trim().toLowerCase();
+        if (["weekly", "monthly"].indexOf(pendingFrequency) === -1) pendingFrequency = "";
+        var frequencyReady = false;
+        frequencyButtons.forEach(function (button) {
+          button.addEventListener("click", function () {
+            if (frequencyReady) return;
+            var requested = String(button.dataset.frequency || "once").toLowerCase();
+            pendingFrequency = requested === "once" ? "" : requested;
+            frequencyButtons.forEach(function (other) {
+              var active = other === button;
+              other.classList.toggle("is-active", active);
+              other.setAttribute("aria-pressed", active ? "true" : "false");
+            });
+            setStatus(handoffPending ? "Loading your details..." : "Loading...");
+          });
+        });
+        function applyPendingFrequency() {
+          frequencyReady = true;
+          handoffPending = false;
+          if (!pendingFrequency) return;
+          applyGivingFrequency(pendingFrequency);
+          updateAnonymousUi();
+          if (typeof updateMethodUi === "function") updateMethodUi();
+          pendingFrequency = "";
+        }
+
         var context = await loadContext(joinCode);
         try {
           applyPaymentMethods(await loadPaymentMethods(joinCode));
@@ -2923,6 +2953,7 @@
 
         applyGivingFrequency("once");
         updateMethodUi();
+        applyPendingFrequency();
 
         try {
           await initShop(joinCode);
