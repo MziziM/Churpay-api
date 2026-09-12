@@ -156,3 +156,8 @@ The three sign-in pages (Classic `/admin/` entry that the beta redirects to, `/s
 - The notifications digest (bell) is styled in the lock language: card, warm unread rows, illustration-style icon circles, pill actions.
 - The Churpay mark shows in the top bar on screens narrower than 760px, where the rail is hidden.
 
+### Sub-pages in the lock language (2026-09-12, late)
+- Every generated section page (the beta's `renderXPage` output) is restyled at the source in beta-sunset.css: transparent container, chip actions (dark chip for the primary), KPI tiles, subhead + table as one card, lock table rhythm (sentence-case muted headers, line-separated rows), status words instead of pills, sunset fields, warm "feeds could not load" band.
+- Ten sections with locked frames now draw those frames from live data above the beta page (`SUBVIEWS` in beta-sunset.js): Finance › Cash giving, Recurring, Funds, Pledges, 18A; Admin › Users, Roles, Settings, Integrations; Forms › Builder. The beta page with its actions stays beneath and opens through a card arrow or the frame's own button (Approve Sunday's count, Invite someone, Add a device, Download poster pack, Start from a template).
+- Where the lock shows data the product does not model yet (fund targets, role seats, printers), the frame says so in the row ("no target set", "Not yet") rather than inventing numbers.
+

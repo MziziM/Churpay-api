@@ -454,6 +454,172 @@
       '</div></div>';
   }
 
+  /* =====================================================================================================
+     Sub-frames copied from the lock (admin/nexa/finance-*-sunset.html, admin-*-sunset.html, forms-builder-sunset.html).
+     Each draws the lock's cards from live data on top of the beta's section page; the beta page with its
+     actions stays beneath and opens through a card arrow.
+     ===================================================================================================== */
+  function moneyc(v) { var n = num(v); var whole = Math.floor(Math.abs(n)); var cents = Math.round((Math.abs(n) - whole) * 100); return (n < 0 ? '−' : '') + 'R' + whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ',' + String(cents).padStart(2, '0'); }
+  function thisMonth(v) { var d = dt(v), n = new Date(); return !!d && d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth(); }
+  function tbl(cols, rowsHtml, empty) { return '<table class="tbl full"><thead><tr>' + cols.map(function (c) { return '<th' + (/^r:/.test(c) ? ' class="r"' : '') + '>' + esc(c.replace(/^r:/, '')) + '</th>'; }).join('') + '</tr></thead><tbody>' + (rowsHtml.length ? rowsHtml.join('') : '<tr><td colspan="' + cols.length + '" style="color:var(--muted);padding:16px 0">' + esc(empty || 'Nothing yet') + '</td></tr>') + '</tbody></table>'; }
+  function nameCell(name) { return '<span class="av">' + esc(initials(name)) + '</span><span class="name">' + esc(name || 'Member') + '</span>'; }
+  function quiet(illo, title, meta) { return '<div class="quiet">' + svg(illo) + '<span><b>' + esc(title) + '</b>' + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</span>' + stw('off', 'Not yet') + '</div>'; }
+  function revealBtn(label) { return '<a class="btn block" data-reveal-page>' + esc(label) + '</a>'; }
+  function subwrap(key, inner) { return '<div class="sunset-overview sunset-subview" data-sub="' + key + '">' + inner + '</div>'; }
+
+  function subCashGiving() {
+    var l = live(); var rows = arr(l.cashGivings && l.cashGivings.cashGivings); var counts = arr(l.cashCountCandidates && l.cashCountCandidates.cashCounts);
+    var waiting = rows.filter(function (r) { return !r.cashVerifiedByAdmin && !r.cashCountId; });
+    var expected = waiting.reduce(function (t, r) { return t + num(r.amount); }, 0);
+    var pending = counts.filter(function (c) { return !/CONFIRMED|APPROVED/i.test(String(c.status || '')); });
+    var countedMonth = counts.filter(function (c) { return /CONFIRMED|APPROVED/i.test(String(c.status || '')) && thisMonth(c.serviceDate || c.submittedAt); });
+    var cashMonth = countedMonth.reduce(function (t, c) { return t + num(c.totalAmountCents) / 100; }, 0);
+    var allMonth = arr(l.recent).filter(function (t) { return thisMonth(t.createdAt || t.paidAt); }).reduce(function (t, x) { return t + num(x.amount); }, 0);
+    var waitRows = waiting.slice(0, 4).map(function (r) { return row('ob-coins', (r.memberName || r.payerName || r.donorName || 'Envelope') + ' · ' + (r.fundName || r.fundCode || 'Fund'), money(r.amount) + ' · noted ' + hhmm(r.createdAt || r.serviceDate) + (r.recorderName ? ' by ' + shortName(r.recorderName) : ''), 'wait', 'Not counted'); });
+    var countRows = counts.slice(0, 4).map(function (c) { var ok = /CONFIRMED|APPROVED/i.test(String(c.status || '')); return row('ob-coins', (c.serviceName || 'Service') + ' · ' + dayShort(c.serviceDate) + (c.submittedAt ? ' · ' + hhmm(c.submittedAt) : ''), moneyc(num(c.totalAmountCents) / 100) + ' · ' + [c.recorderName, c.witnessName].filter(Boolean).map(shortName).join(' + ') + (c.deviceLabel ? ' · ' + c.deviceLabel : ''), ok ? 'ok' : 'late', ok ? 'Counted' : 'Needs you'); });
+    var register = counts.map(function (c) { var ok = /CONFIRMED|APPROVED/i.test(String(c.status || '')); return '<tr><td>' + esc(dayShort(c.serviceDate) + (c.submittedAt ? ' · ' + hhmm(c.submittedAt) : '')) + '</td><td>' + esc(c.serviceName || c.funds || 'Tithes, Offering') + '</td><td>' + esc(c.recorderName || '—') + '</td><td>' + esc(c.witnessName || '—') + '</td><td>' + esc(c.deviceLabel || '—') + '</td><td class="r num">' + esc(moneyc(num(c.totalAmountCents) / 100)) + '</td><td class="r">' + stw(ok ? 'ok' : 'late', ok ? 'Counted' : 'Needs you') + '</td></tr>'; });
+    return subwrap('giving:cash-giving', '<div class="nv-grid hy">' +
+      card('', 'Waiting for the count', 'Envelopes noted at the door this Sunday', '<div class="close-num"><b class="num">' + waiting.length + '</b><span>envelopes · ' + money(expected) + ' expected</span></div><div class="rows">' + (waitRows.length ? waitRows.join('') : quiet('ob-coins', 'No envelopes waiting', 'Door notes land here on Sunday')) + '</div>') +
+      card('', 'Counts to approve', 'Two counters, both PINs', '<div class="rows">' + (countRows.length ? countRows.join('') : quiet('ob-coins', 'No counts yet', 'Counts arrive from the kiosk after the service')) + '</div>' + revealBtn(pending.length ? "Approve Sunday's count" : 'Open the cash register')) +
+      card('', 'This month', 'Cash as a share of giving', '<div class="kpis two"><div><span>Counted</span><b class="num">' + money(cashMonth) + '</b></div><div><span>Share</span><b class="num">' + pct(cashMonth, allMonth || cashMonth) + '%</b></div><div><span>Counts</span><b class="num">' + countedMonth.length + '</b></div></div>' + bricks(pct(cashMonth, allMonth || cashMonth), 13, 'wide') + '<p class="fine">Counts land in the register only after approval. Envelopes are intent, never money.</p>') +
+      '</div><div class="nv-grid hy2" style="grid-template-columns:1fr">' +
+      card('', 'Cash register', 'Every count with its people', tbl(['Service', 'Funds', 'Recorder', 'Witness', 'Device', 'r:Amount', 'r:Status'], register, 'No cash counts yet')) + '</div>');
+  }
+
+  function subRecurring() {
+    var l = live(); var plans = arr(l.recurringGivings && l.recurringGivings.recurringGivings);
+    var st = function (p) { return String(p.status || '').toLowerCase(); };
+    var monthly = function (p) { var a = num(p.amount || p.donationAmount); return /week/i.test(String(p.frequency || '')) ? a * 4.33 : a; };
+    var active = plans.filter(function (p) { return /active|live/.test(st(p)) || !st(p); });
+    var failing = plans.filter(function (p) { return /fail|past|declin|retry|expir/.test(st(p)); });
+    var paused = plans.filter(function (p) { return /pause|hold/.test(st(p)); });
+    var value = active.reduce(function (t, p) { return t + monthly(p); }, 0);
+    var name = function (p) { return p.memberName || p.donorName || p.customerName || p.fullName || 'Member'; };
+    var nextOf = function (p) { return p.nextChargeAt || p.nextRunAt || p.nextPaymentDate || p.nextBillingAt || ''; };
+    var nextDates = active.map(nextOf).filter(Boolean).sort(); var nextDate = nextDates[0] || '';
+    var byRail = {}; active.forEach(function (p) { var k = /payshap/i.test(String(p.provider || p.channel || p.rail || '')) ? 'PayShap monthly' : 'Debit orders'; byRail[k] = byRail[k] || { n: 0, v: 0 }; byRail[k].n++; byRail[k].v += monthly(p); });
+    var byFund = {}; active.forEach(function (p) { var k = p.fundName || p.fundCode || 'General'; byFund[k] = byFund[k] || { n: 0, v: 0 }; byFund[k].n++; byFund[k].v += monthly(p); });
+    var attn = failing.slice(0, 3).map(function (p) { return row('ob-people', shortName(name(p)) + ' · ' + money(p.amount || p.donationAmount) + ' ' + (String(p.frequency || 'monthly').toLowerCase()), (p.lastError || p.failureReason || 'Card declined') + (nextOf(p) ? ' · retry ' + dayShort(nextOf(p)) : ''), 'late', 'Failed'); });
+    var table = plans.slice(0, 40).map(function (p) { var s = st(p); var kind = /active|live/.test(s) || !s ? 'ok' : /pause/.test(s) ? 'wait' : 'late'; return '<tr><td>' + nameCell(name(p)) + '</td><td>' + esc(p.fundName || p.fundCode || '—') + '</td><td>' + esc(/payshap/i.test(String(p.provider || p.channel || '')) ? 'PayShap' : 'Debit order') + '</td><td class="num">' + esc(money(p.amount || p.donationAmount)) + ' ' + esc(String(p.frequency || 'monthly').toLowerCase()) + '</td><td>' + esc(dayShort(p.createdAt || p.joinedAt || p.created_at) || '—') + '</td><td>' + esc(dayShort(nextOf(p)) || '—') + '</td><td class="r">' + stw(kind, kind === 'ok' ? 'Active' : kind === 'wait' ? 'Paused' : 'Failed') + '</td></tr>'; });
+    return subwrap('giving:recurring', '<div class="kpis"><div><span>Monthly value</span><b class="num">' + money(value) + '</b></div><div><span>Failing</span><b class="num">' + failing.length + '</b></div><div><span>Paused</span><b class="num">' + paused.length + '</b></div></div><div class="nv-grid hy">' +
+      card('', 'Needs attention', 'Failed and expiring', '<div class="rows">' + (attn.length ? attn.join('') : quiet('ob-people', 'Nothing failing', 'Declines and expiring cards land here')) + '</div>' + (failing.length ? '<a class="btn block" data-go-panel="life" data-go-section="Broadcasts">Message all ' + failing.length + '</a>' : '')) +
+      card('', 'Next run', nextDate ? dayWeek(nextDate) : 'No run scheduled', '<div class="close-num"><b class="num">' + money(value) + '</b><span>expected from ' + active.length + ' plan' + (active.length === 1 ? '' : 's') + '</span></div>' + bricks(active.length ? 100 : 0, 10) + '<div class="rows">' + (Object.keys(byRail).length ? Object.keys(byRail).map(function (k) { return row('ob-coins', k, byRail[k].n + ' plans · ' + money(byRail[k].v), 'new', 'Scheduled'); }).join('') : quiet('ob-coins', 'No plans yet', 'Members set these up in the app')) + '</div>') +
+      card('', 'By fund', 'Where recurring goes', '<div class="rows">' + (Object.keys(byFund).length ? Object.keys(byFund).slice(0, 4).map(function (k) { return row('ob-gift', k, byFund[k].n + ' plans · ' + money(byFund[k].v), 'ok', 'On track'); }).join('') : quiet('ob-gift', 'No funds receiving yet', 'Recurring gifts show here by fund')) + '</div>') +
+      '</div><div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Plans', 'Every recurring gift', tbl(['Giver', 'Fund', 'Rail', 'Amount', 'Started', 'Next', 'r:Status'], table, 'No recurring plans yet')) + '</div>');
+  }
+
+  function subFunds() {
+    var l = live(); var funds = arr(l.funds); var links = arr(l.givingLinks && (l.givingLinks.givingLinks || l.givingLinks.links));
+    var recent = arr(l.recent).filter(function (t) { return thisMonth(t.createdAt || t.paidAt); });
+    var monthByFund = {}; recent.forEach(function (t) { var k = t.fundName || t.fundCode || ''; monthByFund[k] = (monthByFund[k] || 0) + num(t.amount); });
+    var illo = function (f) { var n = String(f.name || f.code || ''); return /tithe/i.test(n) ? 'ob-coins' : /build|church/i.test(n) ? 'ob-church' : /mission|outreach/i.test(n) ? 'ob-globe' : /youth|camp|kids/i.test(n) ? 'ob-tent' : /benevol|care|welfare/i.test(n) ? 'il-give' : 'ob-gift'; };
+    var tiles = funds.filter(function (f) { return f.active !== false; }).slice(0, 5).map(function (f) { return '<div class="tile">' + svg(illo(f)) + '<b>' + esc(f.name) + '</b><small>' + esc(f.code || '') + '</small></div>'; }).concat(['<div class="tile" data-reveal-page>' + svg('ob-more') + '<b>Add fund</b><small>New tile</small></div>']);
+    var targets = funds.slice(0, 5).map(function (f) { var got = monthByFund[f.name] || monthByFund[f.code] || 0; var target = num(f.targetAmount || f.monthlyTarget || f.target); var kind = !target ? 'soft' : got >= target ? 'ok' : got >= target * 0.5 ? 'wait' : 'late'; return row(illo(f), f.name, target ? money(got) + ' of ' + money(target) : money(got) + ' this month · no target set', kind === 'soft' ? 'off' : kind, !target ? 'No target' : kind === 'ok' ? 'On track' : kind === 'wait' ? 'Halfway' : 'Behind'); });
+    var qr = [row('ob-qr', 'Church QR', 'All funds · poster and screens', 'ok', 'Live')].concat(links.slice(0, 3).map(function (k) { return row('ob-qr', (k.title || k.label || k.fundName || 'Giving link'), [k.fundName || k.projectTitle || null, k.url ? 'link and QR' : null].filter(Boolean).join(' · ') || 'Giving link', k.active === false ? 'off' : 'ok', k.active === false ? 'Off' : 'Live'); }));
+    var table = funds.map(function (f) { return '<tr><td><span class="name">' + esc(f.name) + '</span></td><td>' + esc(f.code || '—') + '</td><td>' + svg(illo(f)).replace('<svg ', '<svg style="width:26px;height:24px;vertical-align:middle" ') + '</td><td class="num">' + esc(num(f.targetAmount || f.monthlyTarget) ? money(f.targetAmount || f.monthlyTarget) : '—') + '</td><td>' + (f.visible === false || f.hidden ? 'No' : 'Yes') + '</td><td>' + (f.section18a === false || f.taxDeductible === false ? 'No' : 'Yes') + '</td><td class="r">' + stw(f.active === false ? 'off' : 'ok', f.active === false ? 'Archived' : 'Live') + '</td></tr>'; });
+    return subwrap('giving:funds', '<div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Give screen tiles', 'What members tap first', '<div class="tiles6">' + tiles.join('') + '</div><p class="fine">Up to eight tiles show on the Give screen. The first is the default.</p>') + '</div><div class="nv-grid hy2">' +
+      card('', 'Targets this month', 'Bricks the members see', '<div class="rows">' + (targets.length ? targets.join('') : quiet('ob-gift', 'No funds yet', 'Add a fund to start')) + '</div>') +
+      card('', 'QR codes', 'One per fund, one for the church', '<div class="rows">' + qr.join('') + '</div>' + revealBtn('Download poster pack')) +
+      '</div><div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Fund settings', 'Name, code, icon, target, visibility', tbl(['Fund', 'Code', 'Icon', 'Target', 'Visible', '18A', 'r:Status'], table, 'No funds yet')) + '</div>');
+  }
+
+  function subPledges() {
+    var l = live(); var p = l.pledges || {}; var rows = arr(p.pledges); var sum = p.summary || {};
+    var received = first([sum.received], rows.reduce(function (t, r) { return t + num(r.receivedAmount); }, 0));
+    var pledged = first([sum.pledged], rows.reduce(function (t, r) { return t + num(r.pledgedAmount); }, 0));
+    var dueMonth = rows.filter(function (r) { return thisMonth(r.targetDate || r.nextDueAt) && num(r.remainingAmount) > 0; }).reduce(function (t, r) { return t + num(r.remainingAmount); }, 0);
+    var groups = {}; rows.forEach(function (r) { var k = r.campaignName || r.appeal || r.fundName || 'Pledges'; groups[k] = groups[k] || { pledged: 0, received: 0, n: 0, due: null }; groups[k].pledged += num(r.pledgedAmount); groups[k].received += num(r.receivedAmount); groups[k].n++; if (r.targetDate && (!groups[k].due || r.targetDate < groups[k].due)) groups[k].due = r.targetDate; });
+    var appealCards = Object.keys(groups).slice(0, 2).map(function (k) { var g = groups[k]; var togo = Math.max(g.pledged - g.received, 0); return card('', k, money(g.pledged) + (g.due ? ' by ' + dayShort(g.due) : ''), '<div class="close-num"><b class="num">' + money(togo) + '</b><span>to go</span></div>' + bricks(pct(g.received, g.pledged), 10) + '<div class="rows">' + row('ob-people', g.n + ' pledger' + (g.n === 1 ? '' : 's'), money(g.pledged) + ' pledged · ' + money(g.received) + ' received', g.received >= g.pledged ? 'ok' : 'wait', g.received >= g.pledged ? 'Complete' : 'In progress') + '</div>'); });
+    while (appealCards.length < 2) appealCards.push(card('', appealCards.length ? 'Next appeal' : 'No appeal yet', 'Pledges group by fund or campaign', '<div class="rows">' + quiet('ob-cert', 'Nothing pledged yet', 'Members pledge from the app or a form') + '</div>'));
+    var tmpl = arr(l.whatsappTemplates && l.whatsappTemplates.templates).some(function (t) { return /pledge/i.test(String(t.name || t.templateName || t.key || '')); });
+    var table = rows.slice(0, 40).map(function (r) { var rem = num(r.remainingAmount); var kind = rem <= 0 ? 'ok' : dt(r.targetDate) && dt(r.targetDate) < new Date() ? 'late' : 'wait'; return '<tr><td>' + nameCell(r.donorName || r.memberName || 'Member') + '</td><td>' + esc(r.campaignName || r.fundName || '—') + '</td><td class="num">' + esc(money(r.pledgedAmount)) + '</td><td class="num">' + esc(money(r.receivedAmount)) + '</td><td>' + esc(dayShort(r.targetDate || r.nextDueAt) || '—') + '</td><td class="r">' + stw(kind, kind === 'ok' ? 'Fulfilled' : kind === 'late' ? 'Overdue' : 'On track') + '</td></tr>'; });
+    return subwrap('giving:pledges', '<div class="kpis"><div><span>Received</span><b class="num">' + money(received) + ' <em>' + pct(received, pledged) + '%</em></b></div><div><span>Pledgers</span><b class="num">' + first([sum.active], rows.length) + '</b></div><div><span>Due this month</span><b class="num">' + money(dueMonth) + '</b></div></div><div class="nv-grid hy">' + appealCards.join('') +
+      card('', 'Reminders', 'WhatsApp, the week before', '<div class="rows">' + row('ob-more', 'Reminder template', tmpl ? 'Pledge reminder ready to send' : 'Add a pledge template under Church Life › Broadcasts', tmpl ? 'ok' : 'wait', tmpl ? 'Set' : 'Not set') + row('ob-cert', 'Statements', "Pledge progress on the member's 18A statement", 'ok', 'On') + '</div>') +
+      '</div><div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Pledges', 'Every promise and what has come in', tbl(['Pledger', 'Appeal', 'Pledged', 'Received', 'Next due', 'r:Status'], table, 'No pledges yet')) + '</div>');
+  }
+
+  function subSection18a() {
+    var l = live(); var s = l.section18a || {}; var donors = arr(s.donors); var sum = s.summary || {}; var settings = (l.section18aSettings && l.section18aSettings.settings) || l.section18aSettings || {};
+    var noId = donors.filter(function (d) { return !(d.identificationNumber || d.taxReference); }); var noAddr = donors.filter(function (d) { return !(d.addressLine || d.city || d.postalCode); });
+    var seen = {}, dupes = []; donors.forEach(function (d) { var k = String(d.donorName || d.name || '').trim().toLowerCase(); if (!k) return; if (seen[k]) dupes.push(d); seen[k] = 1; });
+    var ready = donors.filter(function (d) { return (d.identificationNumber || d.taxReference) && (d.addressLine || d.city); }).length;
+    var needs = noId.length + noAddr.length;
+    var table = donors.slice(0, 40).map(function (d) { var ok = (d.identificationNumber || d.taxReference) && (d.addressLine || d.city); return '<tr><td>' + nameCell(d.donorName || d.name || 'Giver') + '</td><td>' + esc(d.identificationNumber || d.taxReference || '—') + '</td><td>' + esc([d.addressLine, d.city].filter(Boolean).join(', ') || '—') + '</td><td class="num">' + esc(String(num(d.giftCount || d.gifts))) + '</td><td class="r num">' + esc(money(d.totalAmount)) + '</td><td class="r">' + stw(ok ? 'ok' : (d.identificationNumber || d.taxReference) ? 'wait' : 'late', ok ? 'Ready' : (d.identificationNumber || d.taxReference) ? 'Address' : 'ID needed') + '</td></tr>'; });
+    return subwrap('giving:18a', '<div class="nv-grid hy">' +
+      card('', 'Certificates', 'Tax year ' + (s.taxYear || new Date().getFullYear()) + (s.enabled === false ? ' · 18A off' : ''), '<div class="close-num"><b class="num">' + ready + '</b><span>giver' + (ready === 1 ? '' : 's') + ' on track</span></div>' + bricks(pct(ready, donors.length || 1), 13, 'wide') + '<p class="fine">Cash counts approved, refunds excluded' + (settings.pboNumber ? ', PBO ' + esc(settings.pboNumber) : ', PBO number not set') + '.</p>') +
+      card('', 'Needs a detail', 'Certificates that would fail', '<div class="rows">' + (needs || dupes.length ? [noId.length ? row('ob-cert', noId.length + ' giver' + (noId.length === 1 ? '' : 's') + ' · no ID number', 'Ask in the app before February', 'late', 'Ask') : '', noAddr.length ? row('ob-people', noAddr.length + ' giver' + (noAddr.length === 1 ? '' : 's') + ' · no address', 'Ask in the app', 'wait', 'Ask') : '', dupes.length ? row('ob-people', dupes.length + ' duplicate' + (dupes.length === 1 ? '' : 's'), shortName(dupes[0].donorName || dupes[0].name) + ' appears twice', 'late', 'Merge') : ''].join('') : quiet('ob-cert', 'Every giver has their details', 'Nothing would fail')) + '</div>' + (needs ? '<a class="btn block" data-go-panel="life" data-go-section="Broadcasts">Ask all ' + needs + ' in one message</a>' : '')) +
+      card('', 'Last tax year', (s.taxYear ? (s.taxYear - 1) + '/' + String(s.taxYear).slice(2) : 'Previous year') + (sum.issuedAt ? ' · issued ' + dayShort(sum.issuedAt) : ''), '<div class="kpis two"><div><span>Certificates</span><b class="num">' + first([sum.issued, sum.certificates, sum.certificateCount], 0) + '</b></div><div><span>Total</span><b class="num">' + money(first([sum.totalAmount, sum.total], 0)) + '</b></div><div><span>Resent</span><b class="num">' + first([sum.resent], 0) + '</b></div></div><div class="rows">' + row('ob-cert', 'Certificate template', [churchName() || 'Church logo', settings.pboNumber ? 'PBO ' + settings.pboNumber : 'PBO not set', settings.signatoryName ? 'signatory ' + shortName(settings.signatoryName) : null].filter(Boolean).join(', '), settings.pboNumber ? 'ok' : 'wait', settings.pboNumber ? 'Ready' : 'Set up') + '</div>') +
+      '</div><div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Givers', 'What each certificate will say', tbl(['Giver', 'ID number', 'Address', 'Gifts', 'r:Total', 'r:Status'], table, 'No qualifying givers yet')) + '</div>');
+  }
+
+  var STAFF_ROLES = { admin: 'Owner · all tabs', super: 'Owner · all tabs', finance: 'Finance', accountant: 'Finance · accountant', pastor: 'Pastor · pastors app', usher: 'Usher lead · kiosk', teacher: "Kids lead · children's desk", kids_team: 'Kids team', comms: 'Comms', prayer_team_lead: 'Prayer team lead' };
+  function subAdminUsers() {
+    var l = live(); var me = l.profile || {};
+    var staff = arr(l.profiles).filter(function (p) { return STAFF_ROLES[String(p.role || '').toLowerCase()]; }).slice(0, 6);
+    var people = staff.map(function (p) { var isMe = String(p.memberPk || p.id) === String(me.id || me.memberPk); return row('ob-people', p.fullName || p.name || 'Member', STAFF_ROLES[String(p.role || '').toLowerCase()] + (isMe ? ' · signed in now' : p.lastSeenAt ? ' · last seen ' + ago(p.lastSeenAt) : p.hasCounterPin ? ' · counter PIN set' : ''), isMe ? 'ok' : p.invitePending ? 'wait' : 'ok', isMe ? 'You' : p.invitePending ? 'Invite sent' : 'Active'); });
+    var devices = arr(l.deviceAccounts && l.deviceAccounts.accounts).slice(0, 4).map(function (d) { var kids = /kid|child|teacher/i.test(String(d.mode || d.deviceMode || d.role || d.label || d.username || '')); return row('ob-qr', d.label || d.name || d.username || 'Tablet', (kids ? 'Kids desk' : 'Main entrance') + (d.lastSeenAt ? ' · last seen ' + dayWeek(d.lastSeenAt) + ' ' + hhmm(d.lastSeenAt) : ' · not signed in yet'), d.lastSeenAt ? 'ok' : 'off', d.lastSeenAt ? 'Locked' : 'New'); });
+    var counters = arr(l.cashCounters).slice(0, 5).map(function (c) { var has = c.hasCounterPin !== false && (c.hasCounterPin || c.pinSet); return row('ob-coins', c.fullName || c.name || 'Counter', (has ? 'PIN set' : 'No PIN') + (num(c.countCount || c.counts) ? ' · ' + num(c.countCount || c.counts) + ' counts' : ''), has ? 'ok' : 'off', has ? 'Can count' : 'Set a PIN'); });
+    var seats = l.portalAccess && l.portalAccess.platformTier && l.portalAccess.platformTier.memberLimit;
+    return subwrap('admin:users', '<div class="nv-grid hy">' +
+      card('', 'People with access', staff.length + (seats && seats.max ? ' of ' + seats.max + ' seats' : ' with a role') + ' on ' + (planName() || 'the plan'), '<div class="rows">' + (people.length ? people.join('') : quiet('ob-people', 'Only you so far', 'Invite the finance team and the pastor')) + '</div>' + revealBtn('Invite someone')) +
+      card('', 'Kiosk devices', 'Door and Kids tablets', '<div class="rows">' + (devices.length ? devices.join('') : quiet('ob-qr', 'No tablets yet', 'Create a door or kids account')) + '</div>' + revealBtn('Add a device')) +
+      card('', 'Counter PINs', 'Who may count cash', '<div class="rows">' + (counters.length ? counters.join('') : quiet('ob-coins', 'No counters yet', 'Give two trusted members a PIN')) + '</div>' + (counters.length ? '' : revealBtn('Add a counter'))) + '</div>');
+  }
+
+  var ROLE_MATRIX = [['See giving totals', 'Yes', 'Yes', 'Yes', 'No', 'Read only'], ['See individual gifts', 'Yes', 'Yes', 'No', 'No', 'Read only'], ['Approve cash counts', 'Yes', 'Yes', 'No', 'No', 'No'], ['Approve refunds', 'Yes', 'Yes', 'No', 'No', 'Request only'], ['Run payouts', 'Yes', 'No', 'No', 'No', 'No'], ['Check people in', 'Yes', 'No', 'Yes', 'Yes', 'No'], ['Kids pickup release', 'Yes', 'No', 'Yes', 'Yes', 'No'], ['Send broadcasts', 'Yes', 'No', 'Yes', 'No', 'No'], ['Change funds and branding', 'Yes', 'No', 'No', 'No', 'No'], ['Invite users', 'Yes', 'No', 'No', 'No', 'No']];
+  function subAdminRoles() {
+    var cell = function (v) { return '<td><b class="' + (v === 'Yes' ? 'yes' : v === 'No' ? 'no' : 'part') + '">' + esc(v) + '</b></td>'; };
+    var rows = ROLE_MATRIX.map(function (r) { return '<tr><td><span class="name">' + esc(r[0]) + '</span></td>' + r.slice(1).map(cell).join('') + '</tr>'; });
+    return subwrap('admin:roles', '<div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'What each role can do', 'Change with care · owner only', '<table class="tbl full"><thead><tr><th>Area</th><th>Owner</th><th>Finance</th><th>Pastor</th><th>Usher lead</th><th>Support (Churpay)</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>') + '</div>');
+  }
+
+  function subAdminSettings() {
+    var l = live(); var c = l.church || {}; var ps = (l.portalSettings && (l.portalSettings.settings || l.portalSettings)) || {};
+    var quick = arr(ps.quickAmounts || c.quickAmounts).length ? arr(ps.quickAmounts || c.quickAmounts).map(function (v) { return 'R' + v; }).join(' · ') : 'R50 · R100 · R200 · R500';
+    var sched = arr(c.serviceSchedule).filter(function (s) { return s.active !== false; }).map(function (s) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][num(s.dayOfWeek)] + ' ' + (s.startTime || '09:00'); });
+    var rooms = arr(ROOMS).map(function (r) { return r.name; });
+    return subwrap('admin:settings', '<div class="nv-grid hy">' +
+      card('', 'Giving', 'What members see when they give', '<div class="rows">' + row('ob-coins', 'Quick amounts', quick, 'ok', 'Set') + row('ob-people', 'Guest giving', ps.guestGiving === false ? 'Off' : 'On · receipt by email', ps.guestGiving === false ? 'off' : 'ok', ps.guestGiving === false ? 'Off' : 'On') + row('ob-more', 'Anonymous option', ps.anonymousGiving === false ? 'Off' : 'On', ps.anonymousGiving === false ? 'off' : 'ok', ps.anonymousGiving === false ? 'Off' : 'On') + '</div>') +
+      card('', 'Sundays', 'Services and check-in', '<div class="rows">' + row('ob-church', 'Services', sched.length ? sched.join(', ') : 'No weekly times yet', sched.length ? 'ok' : 'wait', sched.length ? 'Given' : 'Add') + row('ob-tent', 'Kids rooms', rooms.length ? rooms.join(', ') : 'No rooms yet', rooms.length ? 'ok' : 'wait', rooms.length ? 'Set' : 'Add') + row('ob-people', 'Household check-in', 'On · one family pickup code', 'ok', 'On') + '</div>') +
+      card('', 'Language and look', 'What the app shows', '<div class="rows">' + row('ob-globe', 'Languages', 'English, isiZulu, Sesotho', 'ok', 'On') + row('ob-more', 'Illustration palette', c.illustrationPalette ? String(c.illustrationPalette).replace(/-/g, ' ').replace(/^./, function (m) { return m.toUpperCase(); }) : 'Soweto sunset', 'ok', 'Default') + row('ob-cert', 'Login shortcuts', 'Give, Scan, Apologies, Check in, Prayer', 'ok', 'Set') + '</div>') + '</div>');
+  }
+
+  function subAdminIntegrations() {
+    var l = live(); var pay = l.paystackStatus || {}; var c = l.church || {}; var wa = (l.whatsappSettings && l.whatsappSettings.settings) || {}; var bank = arr(pay.bankAccountCandidates)[0] || {};
+    var last4 = String(bank.accountLast || bank.accountNumberLast4 || c.bankAccountNumber || '').slice(-4);
+    var provider = String(wa.provider || 'LOG').toUpperCase();
+    return subwrap('admin:integrations', '<div class="nv-grid hy">' +
+      card('', 'Payments', 'Rails members can give on', '<div class="rows">' + row('ob-coins', 'Paystack', pay.connected ? 'Connected' + (last4 ? ' · settles to ····' + last4 : '') + ' · weekly' : 'Not connected yet', pay.connected ? 'ok' : 'late', pay.connected ? 'Connected' : 'Connect') + row('ob-qr', 'PayShap', pay.connected ? 'On · instant, fee-free for the giver' : 'Available once Paystack is connected', pay.connected ? 'ok' : 'off', pay.connected ? 'On' : 'Off') + row('ob-cert', 'Cards', 'Visa, Mastercard · 3-D Secure', pay.connected ? 'ok' : 'off', pay.connected ? 'On' : 'Off') + '</div>') +
+      card('', 'Messages', 'How the church talks', '<div class="rows">' + row('ob-more', 'WhatsApp Business', provider === 'WHATSAPP_CLOUD' ? (churchName() || 'Church') + (wa.phoneNumber || wa.fromNumber ? ' · ' + (wa.phoneNumber || wa.fromNumber) : '') : 'Not connected · messages log only', provider === 'WHATSAPP_CLOUD' ? 'ok' : 'wait', provider === 'WHATSAPP_CLOUD' ? 'On' : 'Set up') + row('ob-people', 'SMS', provider === 'TWILIO' ? 'Twilio · fallback for members without WhatsApp' : 'Fallback for members without WhatsApp', provider === 'TWILIO' ? 'ok' : 'off', provider === 'TWILIO' ? 'On' : 'Off') + row('ob-cert', 'Email receipts', 'From giving@churpay.com on behalf of ' + (churchName() || 'the church'), 'ok', 'On') + '</div>') +
+      card('', 'Printers and screens', 'Sunday hardware', '<div class="rows">' + row('ob-qr', 'Label printer', 'Pair a Brother QL printer on the Kids tablet', 'off', 'Not yet') + row('ob-church', 'Foyer screen', 'Church QR · open the poster pack under Funds', 'ok', 'Ready') + '</div>') + '</div>');
+  }
+
+  var FIELD_TYPES = ['Short answer', 'Paragraph', 'Choice', 'Date', 'Phone', 'Household member', 'Medical note', 'Payment', 'Proof of payment', 'Consent'];
+  function subFormsBuilder() {
+    var f = live().forms || {}; var forms = arr(f.forms); var form = forms[0] || null;
+    var fields = form ? arr(form.fields || form.schema && form.schema.fields) : [];
+    var canvasRows = fields.length ? fields.slice(0, 6).map(function (x) { return '<div><span><b>' + esc(x.label || x.name || 'Field') + '</b><small>' + esc([x.type || 'Short answer', x.required ? 'required' : 'optional'].join(' · ')) + '</small></span>' + stw(x.required ? 'ok' : 'off', x.required ? 'Required' : 'Optional') + '</div>'; }) : [['Camper', 'Household member · required'], ['Parent phone', 'Phone · required · prefilled from member'], ['Medical notes', 'Medical note · optional · visible to kids lead'], ['Camp fee', 'Payment · full, deposit or proof of payment'], ['Consent', 'Consent · required']].map(function (x) { return '<div class="quiet"><span><b>' + esc(x[0]) + '</b><small>' + esc(x[1]) + '</small></span>' + stw('off', 'Example') + '</div>'; });
+    return subwrap('forms:builder', '<div class="nv-grid hy" style="grid-template-columns:.7fr 1.6fr 1fr">' +
+      card('', 'Fields', 'Drag onto the form', '<div class="rows compact">' + FIELD_TYPES.map(function (t) { return '<div>' + svg(/payment|proof/i.test(t) ? 'ob-coins' : /household|phone/i.test(t) ? 'ob-people' : /medical|consent/i.test(t) ? 'ob-cert' : /date/i.test(t) ? 'ob-cal' : 'ob-more') + '<span><b>' + esc(t) + '</b></span></div>'; }).join('') + '</div>') +
+      '<section class="card sunset canvas"><h3>' + esc(form ? form.title || form.name : 'Youth camp registration') + '</h3><div class="sub">' + esc(form ? ((/organi[sz]er/i.test(String(form.ownerType || '')) ? 'Organiser form' : 'Church form') + (form.paymentRequired || form.hasPayment ? ' · payments' : '')) : 'Church form · example · start from a template') + '</div><div class="rows">' + canvasRows.join('') + '</div>' + revealBtn(form ? 'Open the builder' : 'Start from a template') + '</section>' +
+      card('', 'Form settings', 'Who, where, money', '<div class="rows">' + row('ob-church', 'Owner', (churchName() || 'Church') + ' · church form', 'ok', 'Set') + row('ob-people', 'Links to', 'Member and household · check-in list', 'ok', 'On') + row('ob-coins', 'Payments', 'Paystack · deposits allowed · POP allowed', 'ok', 'On') + row('ob-cal', 'Closes', form && form.closesAt ? dayWeek(form.closesAt) + (form.capacity ? ' · ' + form.capacity + ' places' : '') : 'No close date', form && form.closesAt ? 'wait' : 'off', form && form.closesAt ? 'Open' : 'Not set') + row('ob-qr', 'Share', 'One link and QR · WhatsApp ready', 'new', 'Ready') + '</div>' + (form ? '<p class="fine">' + num(form.submissionCount || form.responsesCount) + ' responses so far keep their answers.</p>' : '')) + '</div>');
+  }
+
+  var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:roles': subAdminRoles, 'admin:settings': subAdminSettings, 'admin:integrations': subAdminIntegrations, 'forms:builder': subFormsBuilder };
+  function placeSubviews() {
+    if (!IS_ADMIN) return;
+    $$('.panel').forEach(function (panel) {
+      var panelName = panel.getAttribute('data-panel'); var active = $('.section-tabs button.active', panel); var key = active ? sectionKey(active) : '';
+      var fn = SUBVIEWS[panelName + ':' + key]; var host = $(':scope > .sunset-subview', panel);
+      if (!fn) { if (host) host.remove(); panel.classList.remove('sunset-subpage'); return; }
+      var html; try { html = fn(); } catch (err) { if (window.console) console.warn('sunset subview', panelName, key, err); return; }
+      if (!host || host.getAttribute('data-sub') !== panelName + ':' + key) { var fresh = el(html); if (host) host.replaceWith(fresh); else { var tabs = $(':scope > .section-tabs', panel); if (tabs) panel.insertBefore(fresh, tabs.nextSibling); else panel.insertBefore(fresh, panel.firstChild); } host = fresh; }
+      else if (host.getAttribute('data-html') !== html) { var next = el(html); host.replaceWith(next); host = next; }
+      host.setAttribute('data-html', html);
+      panel.classList.add('sunset-subpage');
+    });
+  }
+
   /* ---------- placing overviews ---------- */
   var OVERVIEWS = { home: homeOverview, giving: financeOverview, people: peopleOverview, life: lifeOverview, forms: formsOverview, admin: adminOverview };
   var FIRST_SECTION = { giving: 'overview', people: 'members', life: 'attendance', forms: 'overview', admin: 'church-profile' };
@@ -537,7 +703,7 @@
   function lifeButton(key) { var panel = $('.panel[data-panel="life"]'); return panel ? $$('.section-tabs button', panel).filter(function (b) { return sectionKey(b) === key; })[0] : null; }
 
   /* ---------- boot ---------- */
-  function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); placeOverviews(); syncLifeNav(); rewordAll(); markFailures(); }
+  function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); placeOverviews(); placeSubviews(); syncLifeNav(); rewordAll(); markFailures(); }
   function boot() {
     injectSprite(); buildShell(); renderAll(); loadRooms();
     document.documentElement.classList.add('sunset-ready');
@@ -545,7 +711,7 @@
     var pending = false;
     var mo = new MutationObserver(function (muts) {
       if (pending) return;
-      if (muts.every(function (m) { return m.target.closest && m.target.closest('.sunset-overview, .greet.sun, .nv-top, .rail, .page-pills'); })) return;
+      if (muts.every(function (m) { return m.target.closest && m.target.closest('.sunset-overview, .sunset-subview, .greet.sun, .nv-top, .rail, .page-pills'); })) return;
       pending = true; requestAnimationFrame(function () { pending = false; renderAll(); });
     });
     mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
@@ -557,10 +723,11 @@
     });
     document.addEventListener('click', function (e) {
       var b = e.target.closest('.section-tabs button'); if (!b) return;
-      window.setTimeout(function () { placeOverviews(); syncLifeNav(); }, 30);
+      window.setTimeout(function () { placeOverviews(); placeSubviews(); syncLifeNav(); }, 30);
     });
     document.addEventListener('click', function (e) {
       var pill = e.target.closest('[data-life-page]'); if (pill) { var btn = lifeButton(pill.getAttribute('data-life-page')); if (btn) btn.click(); return; }
+      var rv = e.target.closest('[data-reveal-page]'); if (rv) { var pnl = rv.closest('.panel'); if (pnl) { pnl.classList.add('sunset-records'); var pg = $(':scope > .section-page-generated', pnl); if (pg) pg.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
       var rec = e.target.closest('.sunset-overview .card .ic span'); if (rec && !rec.hasAttribute('data-go-panel')) { var panel = rec.closest('.panel'); if (panel) { panel.classList.add('sunset-records'); var page = $(':scope > .section-page-generated', panel) || $(':scope > .grp[data-section-page], :scope > .row[data-section-page]', panel); if (page) page.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
     });
   }

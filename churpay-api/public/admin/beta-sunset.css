@@ -400,3 +400,84 @@ body.has-live-errors .foot,#betaLiveStatus.failbar{display:grid;grid-template-co
 html:not(.sunset-ready) body{visibility:hidden}
 /* icon font guard: glyph boxes never show; icons appear once the font is confirmed */
 html:not(.icons-ready) .ti{visibility:hidden}
+
+/* =====================================================================================================
+   Generated sub-pages (every beta section page) in the lock language: transparent container, chips for
+   actions, KPI tiles, cards for tables, lock table rhythm, status words instead of pills.
+   ===================================================================================================== */
+.panel.has-sunset .section-page-generated{margin:0}
+.panel.has-sunset .section-page-generated > .card{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;border-radius:0!important;display:flex;flex-direction:column;gap:12px}
+.panel.has-sunset .section-page-generated .page-head{margin:0 0 2px;flex-direction:row!important;align-items:flex-end;padding:0 4px}
+.panel.has-sunset .section-page-generated .page-head h3{font-size:17px;font-weight:500;letter-spacing:-.01em}
+.panel.has-sunset .section-page-generated .page-head p{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+.panel.has-sunset .section-page-generated .page-actions,.panel.has-sunset .section-page-generated .inline-page-actions,.panel.has-sunset .section-page-generated .page-head-actions{gap:6px;margin:0}
+.panel.has-sunset .section-page-generated .btn{height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:500;font-family:var(--font);letter-spacing:0;text-transform:none;border:1px solid var(--line);background:var(--card);color:var(--ink);display:inline-flex;align-items:center;gap:6px;box-shadow:none;cursor:pointer}
+.panel.has-sunset .section-page-generated .btn:hover{background:var(--page)}
+.panel.has-sunset .section-page-generated .btn.primary,.panel.has-sunset .section-page-generated .btn-primary{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.panel.has-sunset .section-page-generated .btn.primary:hover{background:var(--action-hi)}
+.panel.has-sunset .section-page-generated .btn.danger{background:var(--card);color:var(--bad);border-color:var(--line)}
+.panel.has-sunset .section-page-generated .btn.ghost{background:transparent}
+.panel.has-sunset .section-page-generated .btn:disabled{opacity:.5}
+.panel.has-sunset .section-page-generated .beta-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0}
+.panel.has-sunset .section-page-generated .beta-stat-card{background:var(--card);border:0;border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);display:grid;gap:2px}
+.panel.has-sunset .section-page-generated .beta-stat-card h3{font-size:11.5px;font-weight:400;color:var(--muted);margin:0;letter-spacing:0;text-transform:none}
+.panel.has-sunset .section-page-generated .beta-stat-card .lead,.panel.has-sunset .section-page-generated .beta-stat-card strong{font-size:20px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.panel.has-sunset .section-page-generated .beta-stat-card small,.panel.has-sunset .section-page-generated .beta-stat-card p{font-size:11.5px;color:var(--faint);margin:0}
+.panel.has-sunset .section-page-generated .page-subhead{margin:4px 0 0;background:var(--card);border-radius:20px 20px 0 0;padding:16px 18px 0;box-shadow:var(--shadow)}
+.panel.has-sunset .section-page-generated .page-subhead h4{font-size:15px;font-weight:500;letter-spacing:-.01em}
+.panel.has-sunset .section-page-generated .page-subhead p{font-size:12px;color:var(--muted)}
+.panel.has-sunset .section-page-generated .page-table-wrap{background:var(--card);border-radius:20px;padding:8px 18px 14px;box-shadow:var(--shadow);margin:0;border:0;max-height:none;overflow:auto}
+.panel.has-sunset .section-page-generated .page-subhead + .page-table-wrap{border-radius:0 0 20px 20px;box-shadow:var(--shadow);margin-top:0}
+.panel.has-sunset .section-page-generated .page-table-wrap + .page-subhead{margin-top:12px}
+.panel.has-sunset .beta-app-list table{border-collapse:collapse!important;border-spacing:0!important;min-width:0;width:100%}
+.panel.has-sunset .beta-app-list thead th{position:static;padding:8px 10px!important;font-size:11.5px;font-weight:400;color:var(--muted)!important;text-transform:none!important;letter-spacing:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important;text-align:left}
+.panel.has-sunset .beta-app-list thead th:first-child,.panel.has-sunset .beta-app-list tbody td:first-child{padding-left:0!important}
+.panel.has-sunset .beta-app-list thead th:last-child,.panel.has-sunset .beta-app-list tbody td:last-child{padding-right:0!important}
+.panel.has-sunset .beta-app-list tbody tr{filter:none;animation:none}
+.panel.has-sunset .beta-app-list tbody td{height:auto;padding:11px 10px!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;font-size:13px;color:var(--ink);font-weight:400;vertical-align:middle}
+.panel.has-sunset .beta-app-list tbody tr:first-child td{border-top:0!important}
+.panel.has-sunset .beta-app-list tbody td:first-child{font-weight:500!important;font-size:13px;color:var(--ink);box-shadow:none!important}
+.panel.has-sunset .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--page)!important;border-color:var(--line)!important;box-shadow:none!important}
+.panel.has-sunset .beta-app-list td.beta-list-number{font-weight:500;font-variant-numeric:tabular-nums}
+.panel.has-sunset .beta-app-list tr.is-empty td{color:var(--muted);font-size:12.5px;padding:18px 0!important}
+.panel.has-sunset .section-page-generated .page-table-actions{gap:4px}
+.panel.has-sunset .section-page-generated .page-table-actions .btn{height:28px;padding:0 11px;font-size:11.5px}
+.panel.has-sunset .section-page-generated .pip,.panel.has-sunset .section-page-generated .badge,.panel.has-sunset .section-page-generated .status-pill,.panel.has-sunset .section-page-generated .tag{display:inline-flex;align-items:center;gap:5px;height:auto;padding:0;border:0;border-radius:0;background:transparent!important;font-size:12px;font-weight:500;text-transform:none!important;letter-spacing:0!important;color:var(--muted)}
+.panel.has-sunset .section-page-generated .pip::before,.panel.has-sunset .section-page-generated .badge::before,.panel.has-sunset .section-page-generated .status-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.8}
+.panel.has-sunset .section-page-generated .pip.ok,.panel.has-sunset .section-page-generated .pip.is-ok,.panel.has-sunset .section-page-generated .pip.success,.panel.has-sunset .section-page-generated .badge.ok{color:var(--ok)}
+.panel.has-sunset .section-page-generated .pip.warn,.panel.has-sunset .section-page-generated .pip.is-pending,.panel.has-sunset .section-page-generated .pip.pending{color:var(--warn)}
+.panel.has-sunset .section-page-generated .pip.bad,.panel.has-sunset .section-page-generated .pip.is-danger,.panel.has-sunset .section-page-generated .pip.danger{color:var(--bad)}
+.panel.has-sunset .section-page-generated .field,.panel.has-sunset .section-page-generated .drawer-form .field,.panel.has-sunset .section-page-generated label.field{display:grid;gap:3px;background:var(--page);border-radius:14px;padding:9px 12px;margin:0}
+.panel.has-sunset .section-page-generated .field > span,.panel.has-sunset .section-page-generated .field label{font-size:11.5px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0}
+.panel.has-sunset .section-page-generated .field input,.panel.has-sunset .section-page-generated .field select,.panel.has-sunset .section-page-generated .field textarea{border:0;background:transparent;font:inherit;font-weight:500;font-size:14px;color:var(--ink);padding:0;outline:0;width:100%;box-shadow:none;border-radius:0;min-height:22px}
+.panel.has-sunset .section-page-generated .inline-action-card,.panel.has-sunset .section-page-generated .inline-action-form,.panel.has-sunset .section-page-generated .row-action-panel{background:var(--card);border:0;border-radius:20px;padding:16px 18px;box-shadow:var(--shadow)}
+.panel.has-sunset .section-page-generated .empty-state{background:var(--page);border-radius:16px;padding:18px;color:var(--muted);font-size:12.5px;text-align:center;border:0}
+.panel.has-sunset .section-page-generated .sub,.panel.has-sunset .section-page-generated .meta,.panel.has-sunset .section-page-generated .finance-report-note{font-size:12px;color:var(--muted)}
+.panel.has-sunset .section-page-generated h3,.panel.has-sunset .section-page-generated h4{font-weight:500}
+.panel.has-sunset .section-page-generated .search-people,.panel.has-sunset .section-page-generated input[type="search"]{border-radius:999px}
+/* the beta's "feeds could not load" band, in the warm language */
+.panel.has-sunset .load-retry,.load-retry{background:var(--art-pale2)!important;color:var(--art-dark)!important;border-radius:16px!important;font-weight:500}
+.load-retry .btn,.load-retry button{background:var(--card)!important;color:var(--ink)!important;border-radius:999px!important;border:1px solid var(--line)!important}
+
+/* ---------- sub-frames copied from the lock (finance cash/recurring/funds/pledges/18A, admin users/roles/settings/integrations, forms builder) ---------- */
+.sunset-subview .card h3 + .toolbar{margin-top:8px}
+.sunset-subview .close-num{margin-bottom:8px}
+.sunset-subview .fine{font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+.sunset-subview .tbl .av{width:26px;height:26px;border-radius:50%;background:var(--art-pale2);color:var(--art-dark);font-size:10.5px;font-weight:500;display:inline-grid;place-items:center;margin-right:8px;vertical-align:middle}
+.sunset-subview .rows.compact>div{padding:6px 10px;grid-template-columns:28px 1fr}
+.sunset-subview .rows.compact>div>svg{width:28px;height:26px}
+.sunset-subview .rows.compact>div>b{font-size:12.5px}
+.sunset-subview .card.canvas .rows>div{grid-template-columns:1fr auto}
+.sunset-subview .lnk{color:var(--teal-deep);font-size:12px;font-weight:500;cursor:pointer}
+.sunset-subview .tbl td b.yes{color:var(--ok);font-weight:500}.sunset-subview .tbl td b.no{color:var(--faint);font-weight:400}.sunset-subview .tbl td b.part{color:var(--warn);font-weight:500}
+/* a lock sub-frame hides the beta page beneath until a card arrow or button reveals it */
+.panel.has-sunset.sunset-subpage > .section-page-generated,.panel.has-sunset.sunset-subpage > .row[data-section-page],.panel.has-sunset.sunset-subpage > .grp[data-section-page]{display:none}
+.panel.has-sunset.sunset-subpage.sunset-records > .section-page-generated{display:block}
+.sunset-subview [data-reveal-page],.sunset-subview .tile[data-reveal-page]{cursor:pointer}
+.sunset-subview .kpis{margin-bottom:14px}
+/* status chips in generated tables become the lock's status words */
+.panel.has-sunset .beta-row-status{min-height:0;padding:0;border-radius:0;background:transparent!important;font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
+.panel.has-sunset .beta-row-status::before{width:7px;height:7px;opacity:.85}
+.panel.has-sunset .beta-row-status.is-positive{color:var(--ok)}
+.panel.has-sunset .beta-row-status.is-attention{color:var(--warn)}
+.panel.has-sunset .beta-row-status.is-negative{color:var(--bad)}
