@@ -18,6 +18,9 @@ const isoDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(str(v, 10)) ? str(v, 10) : nu
 const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(str(v, 5));
 const uuidLike = (v) => /^[0-9a-f-]{36}$/i.test(String(v || ""));
 function addDays(iso, n) { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+/** Services are only created this far ahead; the nightly job rolls recurring activities forward. */
+export const SERVICE_HORIZON_DAYS = 120;
+function capHorizon(iso) { const cap = addDays(todayIso(), SERVICE_HORIZON_DAYS); const v = isoDate(iso); return !v || v > cap ? cap : v; }
 function addMonths(iso, n) {
   const d = new Date(`${iso}T00:00:00Z`); const day = d.getUTCDate();
   d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
@@ -102,7 +105,7 @@ export async function materializeCalendarServices(db, churchId, { from, to, acti
 }
 
 /** Nightly: roll recurring SERVICE activities forward for every active church. */
-export async function materializeCalendarServicesForChurches(db, churchIds = [], { horizonDays = 120 } = {}) {
+export async function materializeCalendarServicesForChurches(db, churchIds = [], { horizonDays = SERVICE_HORIZON_DAYS } = {}) {
   let totalCreated = 0;
   for (const churchId of churchIds) {
     try {
@@ -204,7 +207,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     );
     let servicesCreated = 0;
     if (createsService) {
-      const result = await materializeCalendarServices(db, church(req), { from: startsOn, to: recurrenceUntil || startsOn, activityId: row.id, actorId: req.user.id });
+      const result = await materializeCalendarServices(db, church(req), { from: startsOn, to: capHorizon(recurrenceUntil || startsOn), activityId: row.id, actorId: req.user.id });
       servicesCreated = result.created;
     }
     res.status(201).json({ ok: true, activity: rowToActivity(row), servicesCreated });
@@ -239,7 +242,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
          where s.calendar_activity_id=$1 and s.church_id=$2 and s.service_date >= $8::date and not exists (select 1 from church_checkins c where c.service_id=s.id)`,
         [existing.id, church(req), title, venue, startTime, DEFAULT_TIMEZONE, endTime, today]
       );
-      if (row.kind === "SERVICE" && row.creates_service) await materializeCalendarServices(db, church(req), { from: today, to: row.recurrence_until || row.starts_on, activityId: row.id, actorId: req.user.id });
+      if (row.kind === "SERVICE" && row.creates_service) await materializeCalendarServices(db, church(req), { from: today, to: capHorizon(row.recurrence_until || row.starts_on), activityId: row.id, actorId: req.user.id });
     }
     res.json({ ok: true, activity: rowToActivity(row) });
   });

@@ -49,7 +49,7 @@
   function stw(kind, text) { var icon = { ok: 'circle-check-filled', new: 'sparkles', wait: 'clock', late: 'alert-circle', off: 'circle' }[kind] || 'circle'; return '<em class="stw ' + kind + '"><i class="ti ti-' + icon + '"></i>' + esc(text) + '</em>'; }
   function bricks(pctValue, count, cls) { var on = Math.round(Math.max(0, Math.min(100, pctValue)) / 100 * count); var s = '<div class="bricks ' + (cls || '') + '">'; for (var i = 0; i < count; i++) s += '<i' + (i < on ? ' class="on"' : '') + '></i>'; return s + '</div>'; }
   function row(illo, title, meta, kind, word) { return '<div>' + svg(illo) + '<span><b>' + esc(title) + '</b>' + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</span>' + (kind ? stw(kind, word) : '') + '</div>'; }
-  function card(cls, title, sub, body, icon) { return '<section class="card ' + (cls || '') + '"><h3>' + esc(title) + '</h3>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '<div class="ic"><span><i class="ti ti-' + (icon || 'arrow-up-right') + '"></i></span></div>' + body + '</section>'; }
+  function card(cls, title, sub, body, icon) { var attr = /^data-/.test(String(icon || '')) ? ' ' + icon : ''; if (attr) icon = ''; return '<section class="card ' + (cls || '') + '"><h3>' + esc(title) + '</h3>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '<div class="ic"><span' + attr + '><i class="ti ti-' + (icon || 'arrow-up-right') + '"></i></span></div>' + body + '</section>'; }
   function txKind(tx) {
     var raw = String((tx && (tx.status || tx.refundStatus || tx.refund_status)) || '').toLowerCase();
     var channel = String((tx && (tx.channel || tx.paymentSource || tx.payment_source || tx.provider)) || '').toLowerCase();
@@ -159,10 +159,10 @@
     var kids = next && (next.childrenCheckInOpensAt || next.checkInOpensAt) ? ' · kids check-in opens ' + hhmm(next.childrenCheckInOpensAt || next.checkInOpensAt) : '';
     var people = peopleCounts(), kidsIn = kidsSummary(), care = careCounts(), forms = formsSummary(), setup = setupChecklist();
     var H = {
-      home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: 'Week ' + isoWeek(new Date()) + ' · ' + gifts + ' gifts received · ' + awaiting + ' item' + (awaiting === 1 ? '' : 's') + ' need you · ' + monthName() + ' close ' + close.pct + '% there', ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Services'] },
+      home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: 'Week ' + isoWeek(new Date()) + ' · ' + gifts + ' gifts received · ' + awaiting + ' item' + (awaiting === 1 ? '' : 's') + ' need you · ' + monthName() + ' close ' + close.pct + '% there', ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Service plans'] },
       finance: { il: 'il-give', vb: '0 0 160 150', h1: 'Finance', p: monthName() + ' ' + new Date().getFullYear() + ' · all rails · ' + gifts + ' gifts received · ' + onItsWayCount() + ' on their way', ob: 'ob-coins', b: 'Month close · ' + close.pct + '% there', s: close.next + ' · payout batch ' + payoutDay(), chip: 'Open close', go: ['giving', 'Cash giving'] },
       people: { il: 'il-camper', vb: '0 0 150 104', h1: 'People', p: people.members + ' members · ' + people.visitorsMonth + ' visitors this month · ' + care.openFollowups + ' follow-ups open', ob: 'ob-people', b: 'Last Sunday · ' + people.visitorsLastSunday + ' visitors, ' + care.newConverts + ' new converts', s: 'Welcome calls queued for this week · ' + people.returned + ' visitors came back a second time', chip: 'Follow-ups', go: ['people', 'Follow-ups'] },
-      life: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Church Life', p: (lastSunday() ? 'Sunday ' + dayShort(lastSunday().date) + ' · ' + lastSunday().total + ' attended · ' : '') + kidsIn.present + ' children checked in' + (next ? ' · next service in ' + daysUntil(serviceDate(next)) : ''), ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + ' · check-in opens 08:15 · cash count after', chip: 'Service plan', go: ['life', 'Services'] },
+      life: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Church Life', p: (lastSunday() ? 'Sunday ' + dayShort(lastSunday().date) + ' · ' + lastSunday().total + ' attended · ' : '') + kidsIn.present + ' children checked in' + (next ? ' · next service in ' + daysUntil(serviceDate(next)) : ''), ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + (next && next.location ? ' · ' + next.location : '') + ' · cash count after', chip: 'Service plan', go: ['life', 'Service plans'] },
       forms: { il: 'il-builder', vb: '0 0 150 104', h1: 'Forms', p: 'Church forms link to members · organiser forms need KYB before money · payments by Paystack or proof of payment', ob: 'ob-tent', b: forms.lead ? forms.lead.title + ' · ' + forms.lead.count + ' responses' : 'No live form yet', s: forms.lead ? (forms.lead.paid ? money(forms.lead.paid) + ' paid · ' : '') + forms.pendingPayments + ' balances due' : 'Start from a template', chip: 'Responses', go: ['forms', 'Submissions'] },
       admin: { il: 'il-usher', vb: '0 0 150 104', h1: 'Admin', p: church + ' · ' + (planName() || 'Growth plan') + ' · ' + adminCount() + ' admins' + (verifiedAt() ? ' · verified ' + dayShort(verifiedAt()) : ''), ob: 'ob-cert', b: 'Setup · ' + setup.done + ' of ' + setup.items.length + ' done', s: setup.nextLine, chip: 'Checklist', go: ['admin', 'Settings'] }
     };
@@ -192,7 +192,7 @@
     var counts = {
       giving: { 'Transactions': first([l.recentMeta && l.recentMeta.total, l.recentMeta && l.recentMeta.count], arr(l.recent).length), 'Cash giving': pendingCash().length, 'Recurring': first([l.recurringGivings && l.recurringGivings.meta && l.recurringGivings.meta.total], arr(l.recurringGivings && l.recurringGivings.recurringGivings).length), 'Funds': arr(l.funds).length, 'Pledges': first([l.pledges && l.pledges.meta && l.pledges.meta.total], arr(l.pledges && l.pledges.pledges).length), '18A': first([l.section18a && l.section18a.summary && l.section18a.summary.certificates, l.section18a && l.section18a.summary && l.section18a.summary.count], arr(l.section18a && l.section18a.donors).length) },
       people: { 'Members': people.members, 'Visitors': people.visitorsMonth, 'Follow-ups': care.openFollowups, 'Groups': arr(l.groups).length },
-      life: { 'Services': servicesUpcoming().length, 'Children': kids.present, 'Care': care.openFollowups + care.newPrayer, 'Groups': arr(l.groups).length, 'Volunteers': arr(l.schedules).length },
+      life: { 'Services': servicesThisWeek().length, 'Children': kids.present, 'Care': care.openFollowups + care.newPrayer, 'Groups': arr(l.groups).length, 'Serving': arr(l.schedules).length },
       forms: { 'Church forms': forms.churchForms, 'Organizer forms': forms.organiserForms, 'Submissions': forms.responses, 'Payments': forms.paymentsTotal ? money(forms.paymentsTotal) : 0 },
       admin: { 'Users': adminCount(), 'Projects': arr(l.projects).length, 'Church Jobs': arr(l.jobs).length }
     };
@@ -201,7 +201,7 @@
       $$('.section-tabs button', panel).forEach(function (b) {
         var label = $('.qa-label', b); var key = label ? label.textContent.trim() : ''; var v = counts[panelName][key];
         var badge = $('b.sunset-count', b);
-        if (v === undefined || v === 0 || v === '0') { if (badge) badge.remove(); return; }
+        if (v === undefined || ((v === 0 || v === '0') && panelName !== 'life')) { if (badge) badge.remove(); return; }
         if (!badge) { badge = document.createElement('b'); badge.className = 'sunset-count'; b.appendChild(badge); }
         var text = typeof v === 'number' ? v.toLocaleString('en-ZA').replace(/,/g, ' ') : String(v);
         if (badge.textContent !== text) badge.textContent = text;
@@ -261,6 +261,12 @@
   function kidsSummary() { var l = live(); var s = (l.childrenCheckins && l.childrenCheckins.summary) || {}; var rows = arr(l.childrenCheckins && l.childrenCheckins.checkIns); var present = first([s.presentCount, s.open], rows.filter(function (r) { return !r.checkedOutAt; }).length); return { present: present, total: first([s.checkedInCount, s.total, s.count], rows.length), seats: first([s.capacity, s.seats], 60), rows: rows }; }
   function lastSunday() { var l = live(); var rows = arr(l.attendance && l.attendance.rows).map(function (r) { return { date: r.serviceDate || r.date || r.attendanceDate, total: first([r.attendanceTotal, r.total, r.totalAttendance, r.checkInsCount], 0) }; }).filter(function (r) { return dt(r.date); }).sort(function (a, b) { return dt(a.date) - dt(b.date); }); return rows[rows.length - 1] || null; }
   function attendanceSeries() { var l = live(); var rows = arr(l.attendance && l.attendance.rows).map(function (r) { return { date: r.serviceDate || r.date || r.attendanceDate, total: first([r.attendanceTotal, r.total, r.totalAttendance, r.checkInsCount], 0) }; }).filter(function (r) { return dt(r.date); }).sort(function (a, b) { return dt(a.date) - dt(b.date); }).slice(-9); return rows; }
+  function servicesThisWeek() { var next7 = new Date(); next7.setDate(next7.getDate() + 7); return servicesUpcoming().filter(function (s) { return dt(serviceDate(s)) <= next7; }); }
+  function isoDay(v) { var d = dt(v); return d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : ''; }
+  function timeWord(v) { var w = daysUntil(v); return w === 'today' ? 'Today' : w === '1 day' ? 'Tomorrow' : w; }
+  function api(path) { var headers = {}; try { var token = localStorage.getItem('churpay.admin.token'); if (token) headers.Authorization = 'Bearer ' + token; } catch (e) {} return fetch(path, { headers: headers, credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : {}; }); }
+  var ROOMS = null;
+  function loadRooms() { if (!IS_ADMIN) return; api('/api/admin/children/rooms').then(function (d) { ROOMS = arr(d && d.resources); placeOverviews(); }).catch(function () { ROOMS = []; }); }
   function daysUntil(v) { var d = dt(v); if (!d) return ''; var n = Math.round((new Date(d.toDateString()) - new Date(new Date().toDateString())) / 86400000); return n <= 0 ? 'today' : n === 1 ? '1 day' : n + ' days'; }
   function formsSummary() {
     var l = live(); var f = l.forms || {}; var forms = arr(f.forms), subs = arr(f.submissions), pays = arr(f.payments);
@@ -378,22 +384,37 @@
   function lifeOverview() {
     var l = live(); var series = attendanceSeries(); var last = series[series.length - 1]; var prev = series[series.length - 2]; var max = Math.max.apply(null, series.map(function (s) { return s.total; }).concat([1]));
     var delta = last && prev && prev.total ? Math.round(((last.total - prev.total) / prev.total) * 100) : 0;
-    var kids = kidsSummary(); var rooms = {}; kids.rows.forEach(function (r) { if (r.checkedOutAt) return; var k = r.roomName || r.ageGroup || 'Kids church'; rooms[k] = (rooms[k] || 0) + 1; });
-    var roomRows = Object.keys(rooms).map(function (k, i) { return row(i === 0 ? 'ob-tent' : i === 1 ? 'ob-people' : 'ob-shirt', k, rooms[k] + ' children', 'ok', 'Ready'); });
-    if (!roomRows.length) roomRows.push(row('ob-tent', 'Rooms open at check-in', 'Children appear here as they arrive', 'off', 'Not yet'));
+    var next = servicesUpcoming()[0] || null;
+    /* children: the church's rooms (church_resources ROOM) with who is in them now */
+    var kids = kidsSummary(); var inRoom = {}; kids.rows.forEach(function (r) { if (r.checkedOutAt || r.checked_out_at) return; var k = r.roomName || r.room_name || r.ageGroup || 'Kids church'; inRoom[k] = (inRoom[k] || 0) + 1; });
+    var rooms = arr(ROOMS); var seats = rooms.reduce(function (t, r) { return t + num(r.capacity); }, 0) || null;
+    var illos = ['ob-tent', 'ob-people', 'ob-shirt', 'ob-more'];
+    var roomRows = rooms.map(function (r, i) { var n = num(inRoom[r.name]); delete inRoom[r.name]; var cap = num(r.capacity); var full = cap && n >= cap; return row(illos[i % illos.length], r.name, n + (n === 1 ? ' child' : ' children') + (cap ? ' · ' + cap + ' seats' : ''), full ? 'late' : 'ok', full ? 'Full' : 'Ready'); });
+    Object.keys(inRoom).forEach(function (k, i) { roomRows.push(row(illos[(rooms.length + i) % illos.length], k, inRoom[k] + (inRoom[k] === 1 ? ' child' : ' children'), 'ok', 'Ready')); });
+    if (!roomRows.length) roomRows.push(row('ob-tent', ROOMS === null ? 'Loading rooms' : 'No rooms set up yet', ROOMS === null ? 'One moment' : 'Add rooms under Children › Child safety', 'off', ROOMS === null ? 'Wait' : 'Set up'));
+    /* services and events in the next seven days, with time words like the lock */
     var next7 = new Date(); next7.setDate(next7.getDate() + 7);
-    var upcoming = servicesUpcoming().filter(function (s) { return dt(serviceDate(s)) <= next7; }).map(function (s) { return { illo: 'ob-church', title: dayWeek(serviceDate(s)).split(' ')[0] + ' ' + serviceTime(s) + ' · ' + (s.serviceName || 'Service'), meta: dayShort(serviceDate(s)) + ' · check-in opens 08:15', kind: 'new', word: 'Open' }; })
-      .concat(arr(l.events).filter(function (e) { var d = dt(e.startsAt || e.starts_at); return d && d >= new Date() && d <= next7; }).map(function (e) { return { illo: 'ob-tent', title: e.title || 'Event', meta: dayWeek(e.startsAt || e.starts_at) + (e.venue ? ' · ' + e.venue : ''), kind: 'wait', word: daysUntil(e.startsAt || e.starts_at) }; })).slice(0, 4);
+    var upcoming = servicesThisWeek().map(function (s) { return { illo: 'ob-church', title: dayWeek(serviceDate(s)).split(' ')[0] + ' ' + serviceTime(s) + ' · ' + (s.serviceName || 'Service'), meta: dayShort(serviceDate(s)) + ' · ' + (s.location || s.campusName || 'check-in on the kiosk'), kind: 'ok', word: timeWord(serviceDate(s)) }; })
+      .concat(arr(l.events).filter(function (e) { var d = dt(e.startsAt || e.starts_at); return d && d >= new Date(new Date().toDateString()) && d <= next7; }).map(function (e) { var paid = num(e.paidCount || e.registrationsPaid), cap = num(e.capacity); return { illo: 'ob-tent', title: e.title || 'Event', meta: dayWeek(e.startsAt || e.starts_at) + (e.venue ? ' · ' + e.venue : '') + (cap ? ' · ' + paid + ' of ' + cap + ' paid' : ''), kind: 'wait', word: cap && paid < cap ? 'Deposits' : timeWord(e.startsAt || e.starts_at) }; })).slice(0, 4);
     if (!upcoming.length) upcoming.push({ illo: 'ob-church', title: 'Nothing in the next seven days', meta: 'Plan a service or an event', kind: 'off', word: 'Not yet' });
-    var sched = arr(l.schedules).slice(0, 5); var care = careCounts();
+    /* serving: rostered teams for the next service plus the cash count pair */
+    var sched = arr(l.schedules).filter(function (s) { var d = s.scheduleDate || s.schedule_date; return !next || !d || isoDay(d) === isoDay(serviceDate(next)); }).slice(0, 5);
+    if (!sched.length) sched = arr(l.schedules).slice(0, 5);
+    var care = careCounts();
+    var cc = arr(l.cashCountCandidates && l.cashCountCandidates.cashCounts).filter(function (r) { return next && isoDay(r.serviceDate) === isoDay(serviceDate(next)); })[0];
+    var counters = arr(l.cashCounters);
+    var ccNamed = cc ? [cc.recorderName, cc.witnessName].filter(Boolean).length : Math.min(counters.length, 2);
+    var ccLead = cc ? cc.recorderName : (counters[0] && (counters[0].fullName || counters[0].name || counters[0].memberName)) || '';
+    var teamRows = sched.map(function (s) { var r = num(s.assignmentCount || s.rostered), c = num(s.confirmedCount || s.confirmed); var kind = c >= r && r ? 'ok' : c ? 'wait' : 'late'; var word = c >= r && r ? 'Ready' : c ? (r - c) + ' unconfirmed' : 'Needs a team'; return '<tr><td><span class="name">' + esc(s.ministryName || s.ministry_name || s.roleName || s.teamName || s.title || 'Team') + '</span></td><td>' + esc((s.leadName || s.leaderName || s.lead_name) ? shortName(s.leadName || s.leaderName || s.lead_name) : '—') + '</td><td class="num">' + r + '</td><td class="num">' + c + '</td><td class="r">' + stw(kind, word) + '</td></tr>'; });
+    teamRows.push('<tr><td><span class="name">Cash count · recorder + witness</span></td><td>' + esc(ccLead ? shortName(ccLead) : '—') + '</td><td class="num">2</td><td class="num">' + ccNamed + '</td><td class="r">' + stw(ccNamed >= 2 ? 'ok' : 'late', ccNamed >= 2 ? 'Ready' : ccNamed === 1 ? 'Witness missing' : 'Needs counters') + '</td></tr>');
     var broadcast = arr(l.broadcasts).filter(function (b) { return /scheduled|queued/i.test(String(b.status || '')); })[0];
     return '<div class="sunset-overview" data-sunset="life"><div class="nv-grid hy">' +
-      card('', 'Attendance', 'By Sunday, last nine weeks', '<div class="close-num"><b class="num">' + (last ? last.total : 0) + '</b><span>last Sunday' + (delta ? ' · <em class="up">' + (delta > 0 ? '+' : '') + delta + '%</em>' : '') + '</span></div><div class="bars">' + (series.length ? series.map(function (s, i) { return '<i style="height:' + Math.max(4, Math.round((s.total / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + ' title="' + esc(dayShort(s.date) + ' · ' + s.total) + '"></i>'; }).join('') : '<i style="height:4%"></i>') + (last ? '<span class="tip num">' + last.total + '</span>' : '') + '</div><div class="bars-l">' + series.map(function (s) { return '<span>' + esc(dayShort(s.date).split(' ').slice(0, 2).join(' ')) + '</span>'; }).join('') + '</div>') +
-      card('', "Children's check-in", (servicesUpcoming()[0] ? serviceTime(servicesUpcoming()[0]) + ' service · ' : '') + kids.seats + ' seats', '<div class="close-num"><b class="num">' + kids.present + '</b><span>in rooms · ' + Math.max(kids.seats - kids.present, 0) + ' seats left</span></div>' + bricks(pct(kids.present, kids.seats), 10) + '<div class="rows">' + roomRows.join('') + '</div>') +
+      card('', 'Attendance', 'By Sunday, last nine weeks', '<div class="close-num"><b class="num">' + (last ? last.total : 0) + '</b><span>last Sunday' + (delta ? ' · <em class="up">' + (delta > 0 ? '+' : '') + delta + '%</em>' : '') + '</span></div><div class="bars">' + (series.length ? series.map(function (s, i) { return '<i style="height:' + Math.max(4, Math.round((s.total / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + '><span class="tip num">' + s.total + '</span></i>'; }).join('') : '<i style="height:4%"></i>') + '</div><div class="bars-x"><span>' + (series.length > 1 ? dayShort(series[0].date) : '') + '</span><span>' + (last ? dayShort(last.date) : '') + '</span></div>', 'data-life-records') +
+      card('', "Children's check-in", (next ? serviceTime(next) + ' service · ' : '') + (seats ? seats + ' seats' : 'seats not set'), '<div class="close-num"><b class="num">' + kids.present + '</b><span>in rooms' + (seats ? ' · ' + Math.max(seats - kids.present, 0) + ' seats left' : '') + '</span></div>' + bricks(seats ? pct(kids.present, seats) : (kids.present ? 100 : 0), 10) + '<div class="rows">' + roomRows.join('') + '</div>') +
       card('', 'Services and events', 'Next seven days', '<div class="rows">' + upcoming.map(function (u) { return row(u.illo, u.title, u.meta, u.kind, u.word); }).join('') + '</div>' + (broadcast ? '<div class="band">' + esc(broadcast.title || 'Sunday reminder') + ' · ' + esc(dayWeek(broadcast.scheduledFor || broadcast.sendAt)) + '</div>' : '<a class="band" data-go-panel="life" data-go-section="Broadcasts">Send a Sunday reminder</a>')) +
       '</div><div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' +
-      '<section class="card sunset"><h3>Serving' + (servicesUpcoming()[0] ? ' · ' + dayWeek(serviceDate(servicesUpcoming()[0])) : '') + '</h3><div class="sub">Teams rostered and confirmed</div><div class="ic"><span><i class="ti ti-arrow-up-right"></i></span></div><table class="tbl full"><thead><tr><th>Team</th><th>Lead</th><th>Rostered</th><th>Confirmed</th><th class="r">Status</th></tr></thead><tbody>' + (sched.length ? sched.map(function (s) { var r = num(s.assignmentCount || s.rostered), c = num(s.confirmedCount || s.confirmed); var kind = c >= r && r ? 'ok' : c ? 'wait' : 'late'; var word = c >= r && r ? 'Ready' : c ? (r - c) + ' unconfirmed' : 'Needs a team'; return '<tr><td><span class="name">' + esc(s.ministryName || s.roleName || s.teamName || s.title || 'Team') + '</span></td><td>' + esc(shortName(s.leadName || s.leaderName || '') || '—') + '</td><td class="num">' + r + '</td><td class="num">' + c + '</td><td class="r">' + stw(kind, word) + '</td></tr>'; }).join('') : '<tr><td colspan="5" style="color:var(--muted)">No teams rostered for the next service yet.</td></tr>') + '</tbody></table></section>' +
-      card('', 'Care', 'Prayer and follow-ups this week', '<div class="rows">' + row('il-give', 'Prayer requests', care.newPrayer + ' new · ' + care.answered + ' answered this year', care.newPrayer ? 'new' : 'ok', care.newPrayer + ' new') + row('ob-cal', 'Apologies', care.apologies + ' sent for Sunday', care.apologies ? 'wait' : 'ok', 'See who') + row('ob-people', 'New converts', care.newConverts + ' from the kiosk · welcome calls queued', care.newConverts ? 'new' : 'ok', 'Today') + '</div>') +
+      '<section class="card sunset"><h3>Serving' + (next ? ' · ' + dayWeek(serviceDate(next)) : '') + '</h3><div class="sub">Teams rostered and confirmed</div><div class="ic"><span data-go-panel="life" data-go-section="Serving"><i class="ti ti-arrow-up-right"></i></span></div><table class="tbl full"><thead><tr><th>Team</th><th>Lead</th><th>Rostered</th><th>Confirmed</th><th class="r">Status</th></tr></thead><tbody>' + teamRows.join('') + '</tbody></table></section>' +
+      card('', 'Care', 'Prayer and follow-ups this week', '<div class="rows">' + row('il-give', 'Prayer requests', care.newPrayer + ' new · ' + care.answered + ' answered this year', care.newPrayer ? 'new' : 'ok', care.newPrayer + ' new') + row('ob-cal', 'Apologies', care.apologies + ' sent for Sunday', care.apologies ? 'wait' : 'ok', 'See who') + row('ob-people', 'New converts', care.newConverts + ' from the kiosk' + (care.openFollowups ? ' · ' + care.openFollowups + ' follow-ups open' : ''), care.newConverts ? 'new' : 'ok', care.newConverts ? 'Today' : 'None yet') + '</div>') +
       '</div></div>';
   }
 
@@ -475,14 +496,52 @@
     var foot = document.getElementById('betaLiveStatus'); if (foot) foot.classList.toggle('failbar', document.body.classList.contains('has-live-errors'));
   }
 
+  /* ---------- Church Life sub-nav: the lock's pills; every other beta page becomes a page pill inside its group ---------- */
+  var LIFE_GROUPS = [
+    ['attendance', 'Attendance', []],
+    ['services', 'Services', [['services', 'Services'], ['calendar', 'Calendar'], ['events', 'Events'], ['broadcasts', 'Broadcasts'], ['planning', 'Service plans'], ['facilities', 'Rooms and equipment']]],
+    ['check-in', 'Check-in', []],
+    ['children', 'Children', [['children', 'Children'], ['safety', 'Child safety']]],
+    ['care', 'Care', [['care', 'Care'], ['new-converts', 'New converts'], ['prayer', 'Prayer'], ['insights', 'Follow-ups']]],
+    ['groups', 'Groups', []],
+    ['volunteers', 'Serving', [['volunteers', 'Serving'], ['availability', 'Volunteer coordination']]]
+  ];
+  function lifeGroupOf(key) { for (var i = 0; i < LIFE_GROUPS.length; i++) { var g = LIFE_GROUPS[i]; if (g[0] === key) return g; for (var j = 0; j < g[2].length; j++) if (g[2][j][0] === key) return g; } return null; }
+  function placeSubnav() {
+    $$('.panel').forEach(function (panel) { var hero = $(':scope > .greet.sun', panel), tabs = $(':scope > .section-tabs', panel); if (hero && tabs && hero.nextElementSibling !== tabs) panel.insertBefore(tabs, hero.nextSibling); });
+  }
+  function syncLifeNav() {
+    if (!IS_ADMIN) return;
+    var panel = $('.panel[data-panel="life"]'); if (!panel) return;
+    var tabs = $('.section-tabs', panel); if (!tabs) return;
+    var buttons = $$('button', tabs);
+    var active = $('button.active', tabs); var key = active ? sectionKey(active) : 'attendance';
+    var group = lifeGroupOf(key) || LIFE_GROUPS[0];
+    buttons.forEach(function (b) {
+      var k = sectionKey(b); var primary = LIFE_GROUPS.some(function (g) { return g[0] === k; });
+      b.classList.toggle('sunset-sub', !primary);
+      b.classList.toggle('sunset-on', primary && k === group[0]);
+      if (k === 'volunteers') { var lab = $('.qa-label', b); if (lab && lab.textContent.trim() !== 'Serving') lab.textContent = 'Serving'; }
+    });
+    panel.classList.toggle('sunset-landing', key === 'attendance');
+    if (key !== 'attendance') panel.classList.remove('sunset-records');
+    var page = $(':scope > .section-page-generated', panel);
+    var old = $('.page-pills', panel);
+    if (group[2].length > 1 && page) {
+      var html = '<div class="page-pills" data-life-group="' + group[0] + '">' + group[2].map(function (p) { return '<button type="button" class="page-pill' + (p[0] === key ? ' on' : '') + '" data-life-page="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>';
+      if (!old || old.getAttribute('data-html') !== html || old.parentNode !== page) { var node = el(html); node.setAttribute('data-html', html); if (old) old.remove(); page.insertBefore(node, page.firstChild); }
+    } else if (old) old.remove();
+  }
+  function lifeButton(key) { var panel = $('.panel[data-panel="life"]'); return panel ? $$('.section-tabs button', panel).filter(function (b) { return sectionKey(b) === key; })[0] : null; }
+
   /* ---------- boot ---------- */
-  function renderAll() { refreshWho(); placeHeroes(); subnavCounts(); placeOverviews(); rewordAll(); markFailures(); }
+  function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); placeOverviews(); syncLifeNav(); rewordAll(); markFailures(); }
   function boot() {
-    injectSprite(); buildShell(); renderAll();
+    injectSprite(); buildShell(); renderAll(); loadRooms();
     var pending = false;
     var mo = new MutationObserver(function (muts) {
       if (pending) return;
-      if (muts.every(function (m) { return m.target.closest && m.target.closest('.sunset-overview, .greet.sun, .nv-top, .rail'); })) return;
+      if (muts.every(function (m) { return m.target.closest && m.target.closest('.sunset-overview, .greet.sun, .nv-top, .rail, .page-pills'); })) return;
       pending = true; requestAnimationFrame(function () { pending = false; renderAll(); });
     });
     mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
@@ -494,7 +553,11 @@
     });
     document.addEventListener('click', function (e) {
       var b = e.target.closest('.section-tabs button'); if (!b) return;
-      window.setTimeout(placeOverviews, 30);
+      window.setTimeout(function () { placeOverviews(); syncLifeNav(); }, 30);
+    });
+    document.addEventListener('click', function (e) {
+      var pill = e.target.closest('[data-life-page]'); if (pill) { var btn = lifeButton(pill.getAttribute('data-life-page')); if (btn) btn.click(); return; }
+      var rec = e.target.closest('[data-life-records]'); if (rec) { var panel = $('.panel[data-panel="life"]'); if (panel) { panel.classList.add('sunset-records'); var page = $(':scope > .section-page-generated', panel); if (page) page.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

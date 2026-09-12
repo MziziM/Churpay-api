@@ -40,6 +40,8 @@
       try {
         notice.textContent = "Working…";
         await fn();
+        notice.textContent = "";
+        notice.removeAttribute("role");
       } catch (e) {
         notice.textContent = e.message;
         notice.setAttribute("role", "alert");

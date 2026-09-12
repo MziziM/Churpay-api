@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
+const sunset = await read("../public/admin/beta-sunset.js");
+const plans = await read("../public/admin/beta-plans.js");
+const beta = await read("../public/admin/beta.html");
+const calendar = await read("../src/church-calendar.js");
+const payments = await read("../src/routes.payments.js");
+const publicRoutes = await read("../src/routes.public.js");
+const pastor = await read("../../src/screens/PastorScreens.js");
+const loginPrefs = await read("../../src/lib/loginPrefs.js");
+const loginHome = await read("../../src/screens/LoginHomeScreen.js");
+const sunsetUi = await read("../../src/components/ui/sunset.js");
+
+test("Church Life keeps the lock's pills and folds the other beta pages into page pills", () => {
+  for (const key of ["attendance", "services", "check-in", "children", "care", "groups", "volunteers"]) assert.match(sunset, new RegExp(`\\['${key}', '`));
+  assert.match(sunset, /\['volunteers', 'Serving'/);
+  assert.match(sunset, /\['planning', 'Service plans'\]/);
+  assert.match(sunset, /function placeSubnav\(\)/);
+  assert.match(sunset, /chip: 'Service plan', go: \['life', 'Service plans'\]/);
+  assert.doesNotMatch(sunset, /check-in opens 08:15/);
+  assert.match(sunset, /Cash count · recorder \+ witness/);
+  assert.match(sunset, /\/api\/admin\/children\/rooms/);
+});
+
+test("Service plans page is the sunset module and the pastors app reads the running order", () => {
+  assert.match(beta, /window\.ChurpaySunsetPlans\.render\(card/);
+  assert.match(beta, /beta-plans\.js/);
+  assert.match(plans, /\/api\/admin\/planning\/services\/' \+ state\.serviceId, \{ method: 'PUT'/);
+  assert.match(plans, /Save as template/);
+  assert.match(pastor, /getChurchLifeServicePlan\(thisSunday\.id\)/);
+  assert.match(pastor, /<PMon>Running order<\/PMon>/);
+  assert.match(beta, /title:'Follow-ups'/);
+});
+
+test("services show local times, the nearest service is live, and calendar services stop at the horizon", () => {
+  assert.match(beta, /if\(rawMatch && !\/\(\?:Z\|\[\+-\]\\d\{2\}:\?\\d\{2\}\)\$\/i\.test\(raw\)\) return rawMatch\[1\];/);
+  assert.match(beta, /function sortServicesNearestFirst\(rows\)/);
+  assert.match(payments, /\(s\.service_date >= current_date\) desc,/);
+  assert.match(calendar, /SERVICE_HORIZON_DAYS = 120/);
+  assert.match(calendar, /to: capHorizon\(row\.recurrence_until \|\| row\.starts_on\)/);
+  assert.match(beta, /function parentDeliveryReason\(row\)/);
+});
+
+test("Find church is not a login shortcut and church logos appear where the lock has a slot", () => {
+  assert.doesNotMatch(loginPrefs, /key: "find"/);
+  assert.match(loginPrefs, /DEFAULT_SHORTCUTS = \["give", "scan", "apologies", "checkin", "prayer"\]/);
+  assert.match(loginHome, /<Illo id="ob-church" width=\{ui\(34\)\} \/>/);
+  assert.match(sunsetUi, /image \? <Image source=\{\{ uri: image \}\}/);
+  assert.match(publicRoutes, /nullif\(trim\(coalesce\(logo_url, ''\)\), ''\) as "logoUrl"/);
+});

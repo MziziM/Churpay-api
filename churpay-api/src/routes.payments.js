@@ -5480,7 +5480,12 @@ async function findLatestChurchService(churchId, campusId = null, options = {}) 
       and ($3::bool or s.service_date >= current_date)
       and (not $4::bool or s.published = true)
       and ($5::bool or coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') <> '${CHURCH_SERVICE_CONNECT_GROUP_CATEGORY}')
-    order by s.service_date desc, coalesce(s.starts_at, s.created_at) desc
+    order by
+      (s.service_date >= current_date) desc,
+      case when s.service_date >= current_date then s.service_date end asc,
+      case when s.service_date >= current_date then coalesce(s.starts_at, s.created_at) end asc,
+      s.service_date desc,
+      coalesce(s.starts_at, s.created_at) desc
     limit 1
     `,
     [churchId, campusId, includePast, requirePublished, includeConnectGroups]

@@ -1846,7 +1846,7 @@ router.get("/churches/search", async (req, res) => {
 
     const rows = await db.any(
       `
-      select id, name, join_code as "joinCode"
+      select id, name, join_code as "joinCode", nullif(trim(coalesce(logo_url, '')), '') as "logoUrl"
       from churches
       where coalesce(active, true) = true
         and (

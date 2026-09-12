@@ -314,7 +314,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260912sunset9" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260912sunset10" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -540,6 +540,7 @@
 <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
 <link rel="stylesheet" href="/admin/planning.css">
 <script src="/admin/planning.js" defer></script>
+<script src="/admin/beta-plans.js?v=20260912plans1" defer></script>
 <script src="/admin/support-continuity.js" defer></script>
 <script defer src="/admin/event-refunds.js"></script>
 <script defer src="/admin/event-households.js"></script>
@@ -4337,11 +4338,11 @@
       },
       life:{
         safety:{title:'Child safety',detail:'Medical alerts, rooms, collectors and pickup exceptions.',render:function(card){window.ChurpayChildSafety.render(card,{request:apiRequest,profile:live.profile});}},
-        planning:{title:'Service plans',detail:'Running orders, songs, rehearsal resources and templates.',render:function(card){window.ChurpayPlanning.render(card,'plans',{request:apiRequest,profile:live.profile});}},
+        planning:{title:'Service plans',detail:'The running order for each service, songs and templates.',render:function(card){window.ChurpaySunsetPlans.render(card,{request:apiRequest,profile:live.profile,live:live});}},
         availability:{title:'Volunteer coordination',detail:'Availability, conflicts and replacement requests.',render:function(card){window.ChurpayPlanning.render(card,'volunteers',{request:apiRequest,profile:live.profile});}},
         facilities:{title:'Rooms and equipment',detail:'Request bookings and resolve conflicts before Sunday.',render:function(card){window.ChurpayPlanning.render(card,'resources',{request:apiRequest,profile:live.profile});}},
         attendance:{ title:'Attendance', detail:'Review attendance records and live Sunday signals.', render:renderAttendancePage, actions:['recordAttendance'] },
-        insights:{ title:'Insights', detail:'Review ministry growth, engagement trend, and at-risk member signals.', render:renderInsightsPage },
+        insights:{ title:'Follow-ups', detail:'Ministry growth, engagement trend, and members at risk of drifting.', render:renderInsightsPage },
         services:{ title:'Services', detail:'Create, edit, stream, record attendance, share QR links, and remove services.', render:renderServicesPage, actions:['createService','recordAttendance','serviceCheckInQr','permanentCheckInQr'] },
         'check-in':{ title:'Check-in', detail:'Live service check-in rows plus member, visitor, event, child, CSV import, manual headcount, and QR controls.', render:renderCheckinPage, actions:['checkInMember','checkInVisitor','recordAttendance','importCheckinsCsv','eventCheckIn','childCheckIn','serviceCheckInQr','permanentCheckInQr'] },
         events:{ title:'Events', detail:'Create, edit, share, and export event registrations.', render:renderEventsPage, actions:['createEvent'] },
@@ -6705,7 +6706,7 @@
       ], rows, 'No attendance records yet.');
     }
     function renderCheckinPage(card){
-      var services = arrayOf(live.services).slice(0,20);
+      var services = sortServicesNearestFirst(live.services).slice(0,20);
       var childRows = firstArrayValue(live.childrenCheckins, ['checkIns']).slice(0,12);
       var liveRows = firstArrayValue(live.liveCheckins, ['rows']).slice(0,120);
       var liveSummary = live.liveCheckins && live.liveCheckins.summary || {};
@@ -6737,6 +6738,15 @@
           {label:'Attendance', action:'service-attendance', id:row.id}
         ]); }}
       ], services, 'No service check-in rows yet.');
+    }
+    function parentDeliveryReason(row){
+      var err = String(row.providerError || '').trim();
+      if(!err) return row.providerMessageId ? 'Delivered to the provider' : (/sent|delivered|read/i.test(String(row.status || '')) ? 'Delivered' : '-');
+      if(/credential|unauthori|auth|token|api key/i.test(err)) return 'Messaging not connected yet · set up WhatsApp or SMS under Admin › Integrations';
+      if(/NO_CHANNEL|no channel|no phone|no push/i.test(err)) return 'No phone or app channel for this parent';
+      if(/opt.?out|consent|blocked/i.test(err)) return 'Parent has not opted in';
+      if(/quota|limit|budget/i.test(err)) return 'Message allowance used up';
+      return err.length > 90 ? err.slice(0, 87) + '…' : err;
     }
     function renderChildrenPage(card){
       var rows = firstArrayValue(live.childrenCheckins, ['checkIns']).slice(0,60);
@@ -6780,7 +6790,7 @@
         {label:'Channel', render:function(row){ return labelize(row.channel || '-'); }},
         {label:'Message', render:function(row){ return labelize(row.templateKey || 'Notification'); }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
-        {label:'Provider', render:function(row){ return row.providerError || row.providerMessageId || '-'; }}
+        {label:'Why', render:function(row){ return parentDeliveryReason(row); }}
       ], deliveryRows, 'No parent message attempts in the last 14 days.');
     }
     function renderCarePage(card){
@@ -6839,8 +6849,17 @@
         {label:'Status', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }}
       ], templates, 'No broadcast templates yet.');
     }
+    function sortServicesNearestFirst(rows){
+      var today = new Date(new Date().toDateString()).getTime();
+      return arrayOf(rows).slice().sort(function(a,b){
+        var da = new Date(a.serviceDate || a.startsAt).getTime() || 0, db = new Date(b.serviceDate || b.startsAt).getTime() || 0;
+        var fa = da >= today, fb = db >= today;
+        if(fa !== fb) return fa ? -1 : 1;
+        return fa ? da - db : db - da;
+      });
+    }
     function renderServicesPage(card){
-      var rows = arrayOf(live.services).slice(0,60);
+      var rows = sortServicesNearestFirst(live.services).slice(0,60);
       renderMiniCard(card, [
         ['Services', formatCount(rows.length)],
         ['With attendance', formatCount(rows.filter(function(row){ return (attendanceRowTotal(row) || 0) > 0; }).length)],
@@ -7690,7 +7709,7 @@
       if(!value) return '';
       var raw = String(value || '').trim();
       var rawMatch = raw.match(/T(\d{2}:\d{2})/);
-      if(rawMatch) return rawMatch[1];
+      if(rawMatch && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) return rawMatch[1];
       var date = new Date(value);
       if(String(date) === 'Invalid Date'){
         var match = String(value).match(/T?(\d{2}:\d{2})/);
@@ -12953,7 +12972,7 @@
 })();
 </script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260911sunset8" defer></script>
+<script src="/admin/beta-sunset.js?v=20260912sunset9" defer></script>
 <script src="/admin/beta-calendar.js?v=20260911cal2" defer></script>
 </body>
 </html>

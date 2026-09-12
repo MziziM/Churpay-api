@@ -325,3 +325,36 @@ body.has-live-errors .foot,#betaLiveStatus.failbar{display:grid;grid-template-co
 .page-head p{color:var(--muted)}
 .legend b,.mini .m .v,.kpi .v{font-weight:500}
 .donut .mid b{font-weight:600}
+
+/* ---------- Church Life sub-nav: the lock's pills; other beta pages become page pills inside their group ---------- */
+.panel[data-panel="life"] .section-tabs button.sunset-sub{display:none}
+.section-tabs button.sunset-on{background:var(--action);color:var(--on-action);font-weight:500}
+.section-tabs button.sunset-on b.sunset-count{background:rgba(255,255,255,.18);color:var(--on-action)}
+.page-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.page-pills .page-pill{height:30px;padding:0 13px;font-size:12px;background:var(--card);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;font-family:var(--font)}
+.page-pills .page-pill.on{background:var(--art-pale2);color:var(--art-dark);box-shadow:none;font-weight:500}
+.panel.has-sunset.sunset-landing > .section-page-generated,.panel.has-sunset.sunset-landing > .row[data-section-page]{display:none}
+.panel.has-sunset.sunset-landing.sunset-records > .section-page-generated{display:block}
+.sunset-overview .card .ic span[data-life-records],.sunset-overview .card .ic span[data-go-panel]{cursor:pointer}
+
+/* ---------- Service plans (Church Life › Services › Service plans) ---------- */
+.plans .plan-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.plans .plan-head .fld{margin:0;min-width:320px}
+.plans .plan-head .sp{flex:1}
+.plans .plan-head .stw{margin-left:auto}
+.plans .rows>div{grid-template-columns:40px 1fr auto auto}
+.plans .rw-act{display:inline-flex;gap:4px}
+.plans .rw-act button{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);display:grid;place-items:center;cursor:pointer;font-size:12px;padding:0}
+.plans .rw-act button:hover{color:var(--ink);background:var(--page)}
+.plans .rows>div>span b em{font-style:normal;color:var(--faint);font-weight:400;margin-right:6px;font-variant-numeric:tabular-nums}
+.plans .plan-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0}
+.plans .plan-meta .fld{margin:0}
+.plans .plan-foot{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+.plans .plan-foot .sp{flex:1}
+.plans .plan-foot .stw{font-size:12px}
+.plans .card .chip{height:30px;font-size:12px}
+.plans .card .ic .chip{position:relative}
+.plans .band.link{cursor:pointer}
+.plans .rows.skel div{height:52px;background:var(--page);border-radius:14px}
+.plans .tiny{font-size:11.5px;color:var(--faint);margin:6px 0 0}
+@media print{body.print-order > *:not(.sunset-modal-backdrop){display:none!important}.print-order .sunset-modal-backdrop{position:static;background:none;padding:0}.print-order .modal{box-shadow:none;width:100%;max-height:none}.print-order .mf,.print-order .mh>i{display:none}}

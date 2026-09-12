@@ -135,3 +135,10 @@ Still open: super and support betas on the same shell; the Home "Calendar & task
 
 ### Church calendar (2026-09-11)
 Church Life › Calendar: the year's activities per church; Service activities create services automatically; weekly service times are "given". See `docs/church-calendar.md`.
+
+### Church Life gap pass (2026-09-12)
+- Sub-nav is the lock's pills (Attendance, Services, Check-in, Children, Care, Groups, Serving) with counts; the other beta pages live as page pills inside their group (Services: Calendar, Events, Broadcasts, Service plans, Rooms and equipment · Children: Child safety · Care: New converts, Prayer, Follow-ups · Serving: Volunteer coordination). The pill bar always sits under the hero (`placeSubnav`).
+- Landing shows only the locked grid; the Attendance card's arrow reveals the records table. Hero "Service plan" chip opens Service plans. Hero line no longer claims "check-in opens 08:15".
+- Children's card lists the church's rooms (`/api/admin/children/rooms`, church_resources ROOM) with seats; the Services and events card uses time words (Today, Tomorrow, N days, Deposits); the Serving table carries the "Cash count · recorder + witness" row from the cash count for the next service.
+- Service plans page rebuilt in the lock language (`beta-plans.js`): service picker defaults to the nearest service, running order rows with illustrations and status words, item modal, templates, song library, print. Changes save as you go; the pastors app reads the order through `/church-life/services/:id/plan`.
+- Fixes: service times render in local time on the Services and Check-in tables; services sort nearest-first; the live desk picks the nearest upcoming service (API `findLatestChurchService`); calendar activities only create services 120 days ahead (`SERVICE_HORIZON_DAYS`), the nightly job rolls forward; parent message delivery shows plain reasons; Child safety no longer sticks on "Working…"; the Follow-ups chip opens a page titled Follow-ups.
