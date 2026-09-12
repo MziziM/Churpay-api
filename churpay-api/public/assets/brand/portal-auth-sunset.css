@@ -1,0 +1,188 @@
+/* portal-auth-sunset.css — the portal sign-in pages (admin Classic entry, super and support workspace login)
+   in the locked sunset language (Figtree, page/card tokens, warm art panel, pill actions, status words).
+   Replaces portal-auth.css. Every id and class the login scripts use is kept; this only restyles. */
+@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+
+:root{
+  --sun-font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --sun-page:#F1F2F3;--sun-card:#FFFFFF;--sun-line:#E7ECEA;--sun-field:#F7F8F8;
+  --sun-ink:#141B22;--sun-muted:#6B7580;--sun-faint:#9AA3AD;
+  --sun-action:#1B2430;--sun-action-hi:#2A3646;--sun-on-action:#FFFFFF;
+  --sun-art:#E07A5F;--sun-art-dark:#A84B34;--sun-art-pale:#F6DCC8;--sun-art-pale2:#FBF0E6;--sun-sky:#CFE5F2;
+  --sun-teal:#09A895;--sun-teal-deep:#087F73;--sun-ok:#1D9E75;--sun-bad:#D85A30;--sun-bad-bg:#FBE9E5;
+  --sun-shadow:0 2px 10px rgba(16,24,40,.04),0 24px 60px rgba(20,27,34,.10);
+}
+:root[data-theme="dark"]{
+  --sun-page:#0B0C0E;--sun-card:#141518;--sun-line:rgba(255,255,255,.08);--sun-field:#1A1B1F;
+  --sun-ink:rgba(255,255,255,.92);--sun-muted:rgba(255,255,255,.58);--sun-faint:rgba(255,255,255,.38);
+  --sun-action:#E8ECEF;--sun-action-hi:#FFFFFF;--sun-on-action:#111827;
+  --sun-art:#E38A70;--sun-art-dark:#F0A98C;--sun-art-pale:#3A2E2A;--sun-art-pale2:#2A2320;--sun-sky:#22303A;
+  --sun-bad-bg:#3A2622;--sun-shadow:0 1px 2px rgba(0,0,0,.3),0 24px 60px rgba(0,0,0,.35);
+}
+
+/* ---------- page ---------- */
+#authView.portal-auth.auth-view,#workspaceAuthView.portal-auth.auth-view{
+  position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;margin:0;
+  background:var(--sun-page);color:var(--sun-ink);font-family:var(--sun-font);-webkit-font-smoothing:antialiased;overflow:auto
+}
+#authView.portal-auth.auth-view::after,#workspaceAuthView.portal-auth.auth-view::after{content:none}
+#authView.portal-auth *,#workspaceAuthView.portal-auth *{font-family:var(--sun-font);box-sizing:border-box}
+
+/* ---------- shell: art panel + card ---------- */
+#authView.portal-auth .portal-auth-shell,#workspaceAuthView.portal-auth .portal-auth-shell{
+  display:grid;grid-template-columns:minmax(300px,0.9fr) minmax(360px,1fr);width:min(960px,100%);min-height:0;
+  background:var(--sun-card);border-radius:26px;box-shadow:var(--sun-shadow);overflow:hidden;margin:0;padding:0;border:0
+}
+#authView.portal-auth .portal-auth-visual,#workspaceAuthView.portal-auth .portal-auth-visual{
+  position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:18px;min-height:520px;
+  background:var(--sun-art-pale2);padding:32px 30px 0;overflow:hidden;border:0
+}
+#authView.portal-auth .portal-auth-photo,#workspaceAuthView.portal-auth .portal-auth-photo,
+#authView.portal-auth .portal-auth-visual-shade,#workspaceAuthView.portal-auth .portal-auth-visual-shade,
+#authView.portal-auth .portal-auth-photo-credit,#workspaceAuthView.portal-auth .portal-auth-photo-credit{display:none}
+#authView.portal-auth .portal-auth-visual-copy,#workspaceAuthView.portal-auth .portal-auth-visual-copy{position:static;padding:0;margin:0;color:var(--sun-ink);text-shadow:none;max-width:320px}
+#authView.portal-auth .portal-auth-visual-kicker,#workspaceAuthView.portal-auth .portal-auth-visual-kicker{margin:0 0 8px;font-size:12.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--sun-muted);display:block}
+#authView.portal-auth .portal-auth-visual-kicker::before,#workspaceAuthView.portal-auth .portal-auth-visual-kicker::before{content:none}
+#authView.portal-auth .portal-auth-visual-copy h2,#workspaceAuthView.portal-auth .portal-auth-visual-copy h2{margin:0 0 8px;font-size:28px;line-height:1.15;font-weight:500;letter-spacing:-.02em;color:var(--sun-ink);text-wrap:balance}
+#authView.portal-auth .portal-auth-visual-copy > p:last-child,#workspaceAuthView.portal-auth .portal-auth-visual-copy > p:last-child{margin:0;font-size:13px;line-height:1.45;color:var(--sun-muted)}
+#authView.portal-auth .sun-art,#workspaceAuthView.portal-auth .sun-art{
+  margin:auto -30px 0;background:var(--sun-sky);border-radius:24px 24px 0 0;padding:22px 18px 0;display:flex;align-items:flex-end;justify-content:center;min-height:190px
+}
+#authView.portal-auth .sun-art svg,#workspaceAuthView.portal-auth .sun-art svg{width:100%;max-width:392px;height:auto;display:block}
+
+/* ---------- card ---------- */
+#authView.portal-auth .auth-card,#workspaceAuthView.portal-auth .auth-card{
+  position:relative;margin:0;padding:34px 36px 30px;width:auto;max-width:none;background:var(--sun-card);border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;gap:14px
+}
+#authView.portal-auth .auth-card::after,#workspaceAuthView.portal-auth .auth-card::after{content:none}
+#authView.portal-auth .auth-brand-lockup,#workspaceAuthView.portal-auth .auth-brand-lockup{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px;padding:0}
+#authView.portal-auth .auth-logo.auth-logo-lockup,#workspaceAuthView.portal-auth .auth-logo.auth-logo-lockup{height:30px;width:auto;max-width:none;display:block}
+#authView.portal-auth .auth-brand-lockup .sun-church,#workspaceAuthView.portal-auth .auth-brand-lockup .sun-church{width:44px;height:44px;border-radius:50%;background:var(--sun-art-pale2);display:grid;place-items:center}
+#authView.portal-auth .auth-brand-lockup .sun-church svg,#workspaceAuthView.portal-auth .auth-brand-lockup .sun-church svg{width:30px;height:28px;display:block}
+
+#authView.portal-auth .auth-copy,#workspaceAuthView.portal-auth .auth-copy{margin:0;padding:0;display:grid;gap:4px}
+#authView.portal-auth .auth-eyebrow,#workspaceAuthView.portal-auth .auth-eyebrow,
+#authView.portal-auth .auth-context-chip,#workspaceAuthView.portal-auth .auth-context-chip{
+  display:inline-flex;align-items:center;gap:6px;width:max-content;margin:0 0 6px;padding:0 10px;height:24px;border-radius:999px;
+  background:var(--sun-art-pale2);color:var(--sun-art-dark);font-size:11.5px;font-weight:500;letter-spacing:0;text-transform:none;border:0
+}
+#authView.portal-auth .auth-eyebrow::before,#workspaceAuthView.portal-auth .auth-eyebrow::before{content:none}
+#authView.portal-auth .auth-card h1,#workspaceAuthView.portal-auth .auth-card h1{margin:0;font-size:24px;line-height:1.2;font-weight:500;letter-spacing:-.02em;color:var(--sun-ink)}
+#authView.portal-auth .auth-card .auth-sub,#workspaceAuthView.portal-auth .auth-card .auth-sub{margin:0;font-size:13px;line-height:1.45;color:var(--sun-muted)}
+
+/* ---------- form ---------- */
+#authView.portal-auth .form-grid,#workspaceAuthView.portal-auth .form-grid{display:grid;gap:8px;margin:0}
+#authView.portal-auth #twoFactorFields,#workspaceAuthView.portal-auth #twoFactorFields{margin:0;padding:0;border:0;background:none}
+#authView.portal-auth .hidden,#workspaceAuthView.portal-auth .hidden{display:none!important}
+#authView.portal-auth .field,#workspaceAuthView.portal-auth .field{
+  display:grid;gap:3px;margin:0;padding:9px 12px;background:var(--sun-field);border-radius:14px;border:1px solid transparent
+}
+#authView.portal-auth .field:focus-within,#workspaceAuthView.portal-auth .field:focus-within{border-color:var(--sun-teal);background:var(--sun-card)}
+#authView.portal-auth .field span,#workspaceAuthView.portal-auth .field span{font-size:11.5px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--sun-muted);margin:0}
+#authView.portal-auth.auth-view :is(input,select,textarea,.input),#workspaceAuthView.portal-auth.auth-view :is(input,select,textarea,.input){
+  border:0;background:transparent;font-size:14px;font-weight:500;color:var(--sun-ink);padding:0;margin:0;height:auto;min-height:22px;line-height:22px;width:100%;box-shadow:none;border-radius:0;outline:0
+}
+#authView.portal-auth.auth-view :is(input,select,textarea,.input)::placeholder,#workspaceAuthView.portal-auth.auth-view :is(input,select,textarea,.input)::placeholder{color:var(--sun-faint);font-weight:400}
+#authView.portal-auth.auth-view :is(input,select,textarea,.input):focus,#workspaceAuthView.portal-auth.auth-view :is(input,select,textarea,.input):focus{box-shadow:none;outline:0;border:0}
+
+#authView.portal-auth .btn,#workspaceAuthView.portal-auth .btn{font-family:var(--sun-font);font-weight:500;border-radius:999px;cursor:pointer;transition:background .15s,color .15s}
+#authView.portal-auth .btn.primary.full,#workspaceAuthView.portal-auth .btn.primary.full{
+  height:46px;width:100%;border:0;background:var(--sun-action);color:var(--sun-on-action);font-size:14px;margin:6px 0 0;box-shadow:none
+}
+#authView.portal-auth .btn.primary.full:hover,#workspaceAuthView.portal-auth .btn.primary.full:hover{background:var(--sun-action-hi)}
+#authView.portal-auth .btn.primary.full:disabled,#workspaceAuthView.portal-auth .btn.primary.full:disabled{opacity:.55;cursor:wait}
+#authView.portal-auth .btn.ghost.full,#workspaceAuthView.portal-auth .btn.ghost.full,
+#authView.portal-auth .auth-secondary-action,#workspaceAuthView.portal-auth .auth-secondary-action{
+  height:auto;width:max-content;justify-self:end;margin:0;padding:4px 2px;border:0;background:transparent;color:var(--sun-ink);font-size:12.5px;font-weight:400;text-decoration:none;box-shadow:none
+}
+#authView.portal-auth .btn.ghost.full:hover,#workspaceAuthView.portal-auth .btn.ghost.full:hover{color:var(--sun-teal-deep);background:transparent}
+#authView.portal-auth #twoFactorResendBtn,#workspaceAuthView.portal-auth #twoFactorResendBtn{justify-self:start}
+#authView.portal-auth #twoFactorHint,#workspaceAuthView.portal-auth #twoFactorHint{
+  display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:center;background:var(--sun-art-pale2);border-radius:14px;padding:10px 12px;color:var(--sun-ink);font-size:13px
+}
+#authView.portal-auth #twoFactorHint::before,#workspaceAuthView.portal-auth #twoFactorHint::before{
+  content:"";width:36px;height:36px;border-radius:50%;background:var(--sun-card) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A84B34' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='11' width='18' height='10' rx='3'/><path d='M8 11V7a4 4 0 0 1 8 0v4'/></svg>") center/18px no-repeat
+}
+#authView.portal-auth .inline-error,#workspaceAuthView.portal-auth .inline-error{
+  margin:0;padding:9px 12px;border-radius:12px;background:var(--sun-bad-bg);color:var(--sun-bad);font-size:12.5px;font-weight:500;border:0
+}
+#authView.portal-auth .inline-note,#workspaceAuthView.portal-auth .inline-note{margin:0;padding:9px 12px;border-radius:12px;background:var(--sun-art-pale2);color:var(--sun-art-dark);font-size:12.5px;font-weight:500;border:0}
+#authView.portal-auth .auth-secure,#workspaceAuthView.portal-auth .auth-secure{
+  display:inline-flex;align-items:center;gap:6px;margin:4px 0 0;padding:0;font-size:12px;color:var(--sun-muted);background:none;border:0
+}
+#authView.portal-auth .auth-secure span,#workspaceAuthView.portal-auth .auth-secure span{
+  width:16px;height:16px;border-radius:50%;background:var(--sun-ok);color:#fff;font-size:10px;display:inline-grid;place-items:center;line-height:1
+}
+#authView.portal-auth .auth-foot,#workspaceAuthView.portal-auth .auth-foot{display:none}
+#authView.portal-auth .sun-foot,#workspaceAuthView.portal-auth .sun-foot{margin-top:auto;padding-top:14px;display:flex;justify-content:center}
+#authView.portal-auth .sun-foot svg,#workspaceAuthView.portal-auth .sun-foot svg{width:140px;height:auto;display:block}
+
+@media (max-width:760px){
+  #authView.portal-auth.auth-view,#workspaceAuthView.portal-auth.auth-view{padding:12px;align-items:start}
+  #authView.portal-auth .portal-auth-shell,#workspaceAuthView.portal-auth .portal-auth-shell{grid-template-columns:1fr}
+  #authView.portal-auth .portal-auth-visual,#workspaceAuthView.portal-auth .portal-auth-visual{min-height:0;padding:22px 22px 0}
+  #authView.portal-auth .sun-art,#workspaceAuthView.portal-auth .sun-art{margin:14px -22px 0;min-height:120px;padding-top:12px}
+  #authView.portal-auth .auth-card,#workspaceAuthView.portal-auth .auth-card{padding:24px 22px}
+  #authView.portal-auth .sun-foot,#workspaceAuthView.portal-auth .sun-foot{display:none}
+}
+@media (prefers-reduced-motion:reduce){#authView.portal-auth .btn,#workspaceAuthView.portal-auth .btn{transition:none}}
+
+/* ---------- overrides for the Classic stylesheet (styles.css uses !important and a photo scene) ---------- */
+#authView.portal-auth.auth-view,#workspaceAuthView.portal-auth.auth-view{
+  grid-template-columns:1fr!important;place-items:center!important;padding:24px!important;background:var(--sun-page)!important;color:var(--sun-ink)!important;
+  isolation:auto;min-height:100vh;animation:none
+}
+#authView.portal-auth.auth-view::before,#workspaceAuthView.portal-auth.auth-view::before,
+#authView.portal-auth.auth-view::after,#workspaceAuthView.portal-auth.auth-view::after{content:none!important;display:none!important;animation:none!important}
+#authView.portal-auth .auth-card,#workspaceAuthView.portal-auth .auth-card{
+  width:auto!important;max-width:none!important;padding:34px 36px 30px!important;text-align:left!important;justify-items:stretch!important;gap:14px!important;
+  background:var(--sun-card)!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important;backdrop-filter:none!important;color:var(--sun-ink)!important
+}
+#authView.portal-auth .auth-logo.auth-logo-lockup,#workspaceAuthView.portal-auth .auth-logo.auth-logo-lockup{width:auto!important;height:30px!important;max-width:none!important;filter:none!important}
+#authView.portal-auth .auth-card h1,#workspaceAuthView.portal-auth .auth-card h1{
+  text-align:left!important;font-family:var(--sun-font)!important;font-size:24px!important;font-weight:500!important;letter-spacing:-.02em!important;line-height:1.2!important;color:var(--sun-ink)!important;text-shadow:none!important
+}
+#authView.portal-auth .auth-card .auth-sub,#workspaceAuthView.portal-auth .auth-card .auth-sub{text-align:left!important;font-size:13px!important;color:var(--sun-muted)!important;text-shadow:none!important}
+#authView.portal-auth .auth-copy,#workspaceAuthView.portal-auth .auth-copy{text-align:left!important;justify-items:start!important}
+#authView.portal-auth .auth-card .form-grid,#workspaceAuthView.portal-auth .auth-card .form-grid,#authView.portal-auth .auth-card form,#workspaceAuthView.portal-auth .auth-card form{width:100%!important;gap:8px!important;text-align:left!important}
+#authView.portal-auth .field,#workspaceAuthView.portal-auth .field{text-align:left!important;background:var(--sun-field)!important;border:1px solid transparent!important;border-radius:14px!important;padding:9px 12px!important}
+#authView.portal-auth .field:focus-within,#workspaceAuthView.portal-auth .field:focus-within{border-color:var(--sun-teal)!important;background:var(--sun-card)!important}
+#authView.portal-auth .field span,#workspaceAuthView.portal-auth .field span{text-align:left!important;font-size:11.5px!important;font-weight:400!important;color:var(--sun-muted)!important;text-transform:none!important;letter-spacing:0!important}
+#authView.portal-auth.auth-view :is(input,select,textarea,.input),#workspaceAuthView.portal-auth.auth-view :is(input,select,textarea,.input){
+  background:transparent!important;border:0!important;box-shadow:none!important;color:var(--sun-ink)!important;font-size:14px!important;font-weight:500!important;padding:0!important;min-height:22px!important;height:auto!important;border-radius:0!important;font-family:var(--sun-font)!important
+}
+#authView.portal-auth.auth-view :is(input,select,textarea,.input)::placeholder,#workspaceAuthView.portal-auth.auth-view :is(input,select,textarea,.input)::placeholder{color:var(--sun-faint)!important;font-weight:400!important}
+#authView.portal-auth .btn.primary.auth-submit,#workspaceAuthView.portal-auth .btn.primary.auth-submit{
+  min-height:46px!important;height:46px!important;background:var(--sun-action)!important;color:var(--sun-on-action)!important;font-family:var(--sun-font)!important;font-size:14px!important;font-weight:500!important;letter-spacing:0!important;border:0!important;border-radius:999px!important;box-shadow:none!important
+}
+#authView.portal-auth .btn.primary.auth-submit:hover,#workspaceAuthView.portal-auth .btn.primary.auth-submit:hover,#authView.portal-auth .btn.primary.auth-submit:focus-visible,#workspaceAuthView.portal-auth .btn.primary.auth-submit:focus-visible{background:var(--sun-action-hi)!important;color:var(--sun-on-action)!important}
+#authView.portal-auth .btn.ghost,#workspaceAuthView.portal-auth .btn.ghost,#authView.portal-auth .btn.ghost.full,#workspaceAuthView.portal-auth .btn.ghost.full,
+#authView.portal-auth .auth-secondary-action,#workspaceAuthView.portal-auth .auth-secondary-action,
+#authView.portal-auth #twoFactorResendBtn,#workspaceAuthView.portal-auth #twoFactorResendBtn,#authView.portal-auth #twoFactorBackBtn,#workspaceAuthView.portal-auth #twoFactorBackBtn,
+#authView.portal-auth #forgotPasswordBtn,#workspaceAuthView.portal-auth #forgotPasswordBtn,#authView.portal-auth #forgotPasswordLink,#workspaceAuthView.portal-auth #forgotPasswordLink{
+  min-height:0!important;height:auto!important;width:max-content!important;padding:4px 2px!important;border:0!important;border-radius:0!important;background:transparent!important;
+  color:var(--sun-ink)!important;font-family:var(--sun-font)!important;font-size:12.5px!important;font-weight:400!important;letter-spacing:0!important;box-shadow:none!important;text-decoration:none!important
+}
+#authView.portal-auth .btn.ghost:hover,#workspaceAuthView.portal-auth .btn.ghost:hover,#authView.portal-auth .auth-secondary-action:hover,#workspaceAuthView.portal-auth .auth-secondary-action:hover,
+#authView.portal-auth #twoFactorResendBtn:hover,#workspaceAuthView.portal-auth #twoFactorResendBtn:hover,#authView.portal-auth #forgotPasswordBtn:hover,#workspaceAuthView.portal-auth #forgotPasswordBtn:hover,#authView.portal-auth #forgotPasswordLink:hover,#workspaceAuthView.portal-auth #forgotPasswordLink:hover{
+  color:var(--sun-teal-deep)!important;background:transparent!important;border:0!important;box-shadow:none!important
+}
+#authView.portal-auth .auth-secure,#workspaceAuthView.portal-auth .auth-secure{color:var(--sun-muted)!important;font-size:12px!important;text-shadow:none!important;background:none!important;border:0!important;padding:0!important;justify-content:flex-start!important}
+#authView.portal-auth .auth-secure span,#workspaceAuthView.portal-auth .auth-secure span{background:var(--sun-ok)!important;color:#fff!important}
+#authView.portal-auth .inline-error,#workspaceAuthView.portal-auth .inline-error{background:var(--sun-bad-bg)!important;color:var(--sun-bad)!important;border:0!important;text-align:left!important}
+#authView.portal-auth .inline-note,#workspaceAuthView.portal-auth .inline-note{background:var(--sun-art-pale2)!important;color:var(--sun-art-dark)!important;border:0!important;text-align:left!important}
+#authView.portal-auth #twoFactorHint,#workspaceAuthView.portal-auth #twoFactorHint{text-align:left!important;color:var(--sun-ink)!important;font-size:13px!important}
+
+/* ---------- Classic admin "auth scene" (styles.css) neutralised ---------- */
+#authView.portal-auth .auth-card{min-height:0!important;color:var(--sun-ink)!important;animation:none!important}
+#authView.portal-auth .auth-brand-lockup{position:static!important;top:auto!important;left:auto!important;justify-content:space-between!important;opacity:1!important;transform:none!important;animation:none!important;margin:0 0 4px!important;width:100%!important}
+#authView.portal-auth .auth-logo.auth-logo-lockup{width:auto!important;height:30px!important;filter:none!important;opacity:1!important}
+#authView.portal-auth .auth-copy,#authView.portal-auth #loginForm,#authView.portal-auth .auth-secure{width:100%!important;opacity:1!important;transform:none!important;animation:none!important}
+#authView.portal-auth .auth-copy{gap:4px!important}
+#authView.portal-auth .auth-eyebrow{margin:0 0 6px!important;font-size:11.5px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--sun-art-dark)!important;gap:6px!important}
+#authView.portal-auth .auth-card h1{max-width:none!important;font-size:24px!important;line-height:1.2!important}
+#authView.portal-auth .auth-card .auth-sub{max-width:none!important;margin:0!important;font-size:13px!important;line-height:1.45!important}
+#authView.portal-auth #loginForm,#authView.portal-auth #credentialFields,#authView.portal-auth #twoFactorFields{gap:8px!important}
+#authView.portal-auth .field{gap:3px!important}
+#authView.portal-auth .field input{min-height:22px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+#authView.portal-auth .field input:focus{box-shadow:none!important;border:0!important}
