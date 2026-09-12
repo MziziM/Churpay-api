@@ -481,3 +481,69 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .beta-row-status.is-positive{color:var(--ok)}
 .panel.has-sunset .beta-row-status.is-attention{color:var(--warn)}
 .panel.has-sunset .beta-row-status.is-negative{color:var(--bad)}
+
+/* =====================================================================================================
+   Forms, drawers, modals and the finance reports in the lock language
+   ===================================================================================================== */
+/* drawers (Record giving and every action drawer) */
+.panel.has-sunset .drawer,body .drawer#actionDrawer{border:0!important;border-radius:22px!important;background:var(--card)!important;box-shadow:0 24px 60px rgba(20,27,34,.18)!important;padding:18px!important;font-family:var(--font)}
+.drawer-backdrop.open{background:rgba(20,27,34,.45)!important}
+.drawer-head h2,.drawer-head h3{font-size:17px!important;font-weight:500!important;letter-spacing:-.01em!important;color:var(--ink)}
+.drawer-head p{font-size:12.5px!important;color:var(--muted)!important}
+.drawer-close{border:1px solid var(--line)!important;background:var(--card)!important;color:var(--faint)!important;width:32px!important;height:32px!important}
+.drawer-mode{border-radius:999px!important;font-size:11.5px!important;font-weight:500!important;text-transform:none!important;letter-spacing:0!important;background:var(--art-pale2)!important;color:var(--art-dark)!important;border:0!important}
+.drawer-form{gap:8px!important}
+.drawer-form label,.inline-action-form label,.drawer-form .field,.beta-modal label,.beta-modal .field,.inline-action-card .field,.inline-action-card label:not(.checkbox-field){display:grid!important;gap:3px!important;background:var(--page)!important;border-radius:14px!important;padding:9px 12px!important;margin:0!important;color:var(--muted)!important;font-size:11.5px!important;font-weight:400!important;text-transform:none!important;letter-spacing:0!important;border:0!important}
+.drawer-form label > span,.inline-action-form label > span,.beta-modal label > span,.inline-action-card label > span,.form-label,.beta-modal .field > span{font-size:11.5px!important;color:var(--muted)!important;font-weight:400!important;text-transform:none!important;letter-spacing:0!important;margin:0!important}
+.drawer-form input,.drawer-form select,.drawer-form textarea,.inline-action-form input,.inline-action-form select,.inline-action-form textarea,.beta-modal input,.beta-modal select,.beta-modal textarea,.inline-action-card input,.inline-action-card select,.inline-action-card textarea{border:0!important;background:transparent!important;font:inherit!important;font-weight:500!important;font-size:14px!important;color:var(--ink)!important;padding:0!important;min-height:22px!important;height:auto!important;box-shadow:none!important;outline:0!important;border-radius:0!important;width:100%}
+.drawer-form textarea,.inline-action-form textarea,.beta-modal textarea{min-height:72px!important;resize:vertical}
+.drawer-form input[type="checkbox"],.inline-action-form input[type="checkbox"],.beta-modal input[type="checkbox"],.inline-action-card input[type="checkbox"]{width:18px!important;height:18px!important;min-height:0!important;accent-color:var(--teal-deep)}
+.drawer-form label:has(input[type="checkbox"]),.inline-action-card label:has(input[type="checkbox"]),.beta-modal label:has(input[type="checkbox"]),.checkbox-field{display:flex!important;align-items:center!important;gap:10px!important;background:transparent!important;padding:4px 2px!important;color:var(--ink)!important;font-size:13px!important}
+.drawer-form label:focus-within,.inline-action-form label:focus-within,.beta-modal label:focus-within,.inline-action-card label:focus-within{box-shadow:inset 0 0 0 1px var(--teal)}
+.drawer-actions,.beta-modal-actions,.inline-action-form .actions,.inline-page-actions{gap:6px!important;padding-top:10px!important}
+.drawer .btn,.beta-modal .btn,.inline-action-card .btn,.inline-action-form .btn,.drawer-actions .btn,.beta-modal-actions .btn{height:36px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:500;font-family:var(--font);border:1px solid var(--line);background:var(--card);color:var(--ink);letter-spacing:0;text-transform:none;box-shadow:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.drawer .btn.primary,.beta-modal .btn.primary,.inline-action-card .btn.primary,.inline-action-form .btn.primary,.drawer-actions .btn.primary,.beta-modal-actions .btn.primary,.drawer .btn-primary,.beta-modal .btn-primary{background:var(--action)!important;color:var(--on-action)!important;border-color:var(--action)!important}
+.drawer .btn.danger,.beta-modal .btn.danger{background:var(--card)!important;color:var(--bad)!important;border-color:var(--line)!important}
+/* modals */
+.beta-modal-backdrop{background:rgba(20,27,34,.45)!important}
+.beta-modal,.beta-modal-card,.confirm-card,.beta-modal .card{border:0!important;border-radius:22px!important;background:var(--card)!important;box-shadow:0 24px 60px rgba(20,27,34,.18)!important;padding:18px!important;font-family:var(--font)}
+.beta-modal h2,.beta-modal h3,.confirm-card h3{font-size:17px!important;font-weight:500!important;letter-spacing:-.01em!important}
+.beta-modal p,.confirm-card p{font-size:12.5px!important;color:var(--muted)!important}
+.beta-modal table,.drawer table{width:100%;border-collapse:collapse;font-size:13px}
+.beta-modal th,.drawer th{font-size:11.5px;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;padding:8px 8px;border-bottom:1px solid var(--line);text-align:left}
+.beta-modal td,.drawer td{padding:10px 8px;border-top:1px solid var(--line);color:var(--ink)}
+/* inline action cards (Create service, Edit profile, etc.) */
+.inline-action-card{background:var(--card)!important;border:0!important;border-radius:20px!important;box-shadow:var(--shadow)!important;padding:16px 18px!important}
+.inline-action-card h3,.inline-action-card h4{font-size:15px!important;font-weight:500!important}
+.inline-action-form{display:grid;gap:8px}
+/* finance reports */
+.panel.has-sunset .finance-report-filter-panel{border:0!important;border-radius:20px!important;background:var(--card)!important;box-shadow:var(--shadow)}
+.panel.has-sunset .finance-report-filter-panel>summary{color:var(--ink)!important;font-weight:500!important;font-size:13px!important;text-transform:none!important;letter-spacing:0!important}
+.panel.has-sunset .finance-report-filters .field span{font-weight:400!important;text-transform:none!important;letter-spacing:0!important;font-size:11.5px!important}
+.panel.has-sunset .finance-report-filters input,.panel.has-sunset .finance-report-filters select{border:0!important;background:var(--page)!important;border-radius:12px!important;font-weight:500;box-shadow:none!important;padding:8px 12px!important}
+.panel.has-sunset .finance-report-actions .btn,.panel.has-sunset .finance-report-actions-main .btn{height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:500;border:1px solid var(--line);background:var(--card);color:var(--ink);letter-spacing:0;text-transform:none}
+.panel.has-sunset .finance-report-actions .btn.primary,.panel.has-sunset .finance-report-actions-main .btn.primary{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.panel.has-sunset .finance-report-cover{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:18px 20px;gap:28px;margin-top:0}
+.panel.has-sunset .finance-report-cover__eyebrow{color:var(--muted)!important;font-weight:400!important;letter-spacing:0!important;text-transform:none!important;font-size:12px!important}
+.panel.has-sunset .finance-report-cover__title{font-size:26px!important;font-weight:500!important;letter-spacing:-.02em!important}
+.panel.has-sunset .finance-report-cover__meta{font-size:12px!important}
+.panel.has-sunset .finance-report-story{border-top:0!important;margin-top:12px!important}
+.panel.has-sunset .finance-report-story__line{border-bottom:1px solid var(--line)!important;padding:11px 0!important}
+.panel.has-sunset .finance-report-story__line span{font-weight:400!important;font-size:12.5px!important;color:var(--muted)!important}
+.panel.has-sunset .finance-report-story__line strong{font-weight:500!important;font-size:14px!important}
+.panel.has-sunset .finance-report-story__line.is-closing strong{font-size:28px!important;font-weight:500!important;letter-spacing:-.02em}
+.panel.has-sunset .finance-report-callout{border:0!important;border-radius:14px!important;background:var(--art-pale2)!important;color:var(--art-dark)!important;font-weight:500!important;font-size:12.5px!important}
+.panel.has-sunset .finance-report-callout.is-ok{background:var(--tint)!important;color:var(--ok)!important}
+.panel.has-sunset .finance-report-callout button{font-weight:500!important;text-decoration:none!important;color:inherit!important;border-bottom:1px solid currentColor}
+.panel.has-sunset .finance-report-contents__group h4{font-weight:400!important;letter-spacing:0!important;text-transform:none!important;font-size:12px!important;color:var(--muted)!important;margin:0 0 4px!important}
+.panel.has-sunset .finance-report-line{padding:9px 0!important;border-bottom:1px solid var(--line)!important}
+.panel.has-sunset .finance-report-line__num{color:var(--faint)!important;font-weight:400!important;font-size:12px!important}
+.panel.has-sunset .finance-report-line__title{font-weight:500!important;font-size:13px!important}
+.panel.has-sunset .finance-report-line:hover .finance-report-line__title{color:var(--teal-deep)!important}
+.panel.has-sunset .finance-report-line__dots{border-bottom-color:var(--line)!important;border-bottom-style:solid!important}
+.panel.has-sunset .finance-report-line__figure{font-weight:500!important;font-size:12.5px!important}
+.panel.has-sunset .finance-report-line__figure.is-warn{color:var(--warn)!important}
+.panel.has-sunset .finance-report-line__figure.is-muted{color:var(--faint)!important;font-weight:400!important}
+.panel.has-sunset .finance-report-note,.panel.has-sunset .finance-report-meta{font-size:12px!important;color:var(--muted)!important}
+/* the "could not load" band */
+.beta-load-banner,.betaLoadBanner,[data-load-banner],.load-retry,.status-band,.beta-status-band{background:var(--art-pale2)!important;color:var(--art-dark)!important;border-radius:16px!important;border:0!important;font-weight:500!important;font-size:12.5px!important}
