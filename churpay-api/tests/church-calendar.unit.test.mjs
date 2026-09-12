@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { activityOccurrences, CALENDAR_KINDS, CALENDAR_RECURRENCES } from "../src/church-calendar.js";
+import { activityOccurrences, CALENDAR_KINDS, CALENDAR_RECURRENCES, SCHEDULE_AHEAD_DAYS, materializeScheduleServices } from "../src/church-calendar.js";
 
 const routes = await readFile(new URL("../src/routes.payments.js", import.meta.url), "utf8");
 const jobs = await readFile(new URL("../src/church-growth-jobs.js", import.meta.url), "utf8");
@@ -36,4 +36,12 @@ test("the portal has a Calendar section under Church Life with add, edit and the
   assert.match(calendarUi, /method: 'PATCH'/);
   assert.match(calendarUi, /stw\('ok', 'Given'\)/);
   assert.match(calendarUi, /A service will be created for check-in/);
+});
+
+test("the weekly schedule becomes service rows up to a week ahead through the same nightly path", async () => {
+  assert.equal(SCHEDULE_AHEAD_DAYS, 7);
+  assert.equal(typeof materializeScheduleServices, "function");
+  const calendar = await readFile(new URL("../src/church-calendar.js", import.meta.url), "utf8");
+  assert.match(calendar, /created \+= await materializeScheduleServices\(db, churchId/);
+  assert.match(calendar, /Auto-created from the church weekly service schedule/);
 });

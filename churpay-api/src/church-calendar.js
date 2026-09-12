@@ -101,7 +101,50 @@ export async function materializeCalendarServices(db, churchId, { from, to, acti
       if (inserted) created += 1;
     }
   }
+  created += await materializeScheduleServices(db, churchId, { from: start, to: end, timezone, actorId });
   return { created };
+}
+
+/** The weekly service schedule ("Given" Sundays and midweek services) becomes real service rows up to a week ahead,
+ * so the pastors app, the kiosk and the portal see this Sunday before Sunday. The nightly notification job still
+ * creates the day-of row and dedupes on date + category, so the two never double up. */
+export const SCHEDULE_AHEAD_DAYS = 7;
+export async function materializeScheduleServices(db, churchId, { from, to, timezone = DEFAULT_TIMEZONE, actorId = null } = {}) {
+  const church = await db.oneOrNone(`select id, admin_portal_settings from churches where id=$1`, [churchId]);
+  const schedule = Array.isArray(church?.admin_portal_settings?.serviceSchedule) ? church.admin_portal_settings.serviceSchedule : [];
+  const entries = schedule.filter((e) => e && e.active !== false && e.autoCreate !== false && /^[0-6]$/.test(String(e.dayOfWeek)) && isTime(e.startTime));
+  if (!entries.length) return 0;
+  const start = isoDate(from) || todayIso(timezone);
+  const cap = addDays(todayIso(timezone), SCHEDULE_AHEAD_DAYS);
+  const end = !isoDate(to) || isoDate(to) > cap ? cap : isoDate(to);
+  let created = 0;
+  for (let cur = start; cur <= end; cur = addDays(cur, 1)) {
+    const dow = new Date(`${cur}T00:00:00Z`).getUTCDay();
+    for (const entry of entries) {
+      if (Number(entry.dayOfWeek) !== dow) continue;
+      const name = str(entry.serviceName, 120) || "Main service";
+      const minutes = Math.max(15, Math.min(360, Number(entry.durationMinutes) || 120));
+      const tz = str(entry.timezone, 80) || timezone;
+      const inserted = await db.oneOrNone(
+        `
+        insert into church_services (church_id, organization_id, campus_id, service_name, service_date, starts_at, ends_at, location, notes, published, created_by, updated_by)
+        select $1, $1, null, $2, $3::date,
+          (($3::text || ' ' || $4::text)::timestamp at time zone $5),
+          ((($3::text || ' ' || $4::text)::timestamp + ($6::int * interval '1 minute')) at time zone $5),
+          null, 'Auto-created from the church weekly service schedule', true, $7, $7
+        where not exists (
+          select 1 from church_services s
+          where s.church_id=$1 and s.service_date=$3::date
+            and (lower(trim(s.service_name)) = lower(trim($2)) or coalesce(s.service_category, 'MAIN') = 'MAIN' and s.calendar_activity_id is null and s.notes like 'Auto-created from the church weekly service schedule%')
+        )
+        returning id
+        `,
+        [churchId, name, cur, entry.startTime, tz, minutes, actorId]
+      );
+      if (inserted) created += 1;
+    }
+  }
+  return created;
 }
 
 /** Nightly: roll recurring SERVICE activities forward for every active church. */
