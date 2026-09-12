@@ -114,3 +114,4 @@ Open: offline giving queue (no gift queue exists yet; only church-life actions q
 
 ### Sign-in form, leaner (2026-09-12)
 User: "the sign-in screen is too busy, lean towards sunset." The form now has one warm card (art-pale2, "Welcome back" + "Sign in to {church}." + the church logo in a white circle), the two fields, Sign in, Sign in with Google (Apple on iOS), and one line of links: Forgot password? · Create an account · Join with a code. The wordmark row, the "New to Churpay?" rows and the bottom illustration were removed from this screen. Dark mode follows the tokens.
+- 2026-09-12: the usher illustration returns to the foot of the lean sign-in form (centered, `il-usher`, 150pt at lock scale), per founder request.

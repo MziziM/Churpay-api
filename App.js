@@ -5529,6 +5529,9 @@ function LoginScreen({ navigation, route }) {
       <WideButton tone="ghost" icon="logo-google" label={googleLoading ? "Opening Google…" : "Sign in with Google"} onPress={onGoogleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} />
       <AltRow actions={[{ label: t("Forgot password?"), onPress: onForgotPassword }, { label: t("Create an account"), onPress: () => navigation.navigate("Register") }, { label: t("Join with a code"), onPress: () => navigation.navigate("Register", { step: "church" }) }]} />
       <View style={{ flex: 1 }} />
+      <View style={{ alignItems: "center" }}>
+        <SunsetIllo id="il-usher" width={ui(150)} />
+      </View>
 
       <Modal transparent animationType="fade" visible={!!adminTwoFactor?.challengeId} onRequestClose={closeAdminOtp}>
         <View
