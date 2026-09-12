@@ -533,20 +533,20 @@ function buildEventTicketReceiptEmail({ recipientName, eventRow, quantity, unitP
     ? [
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 0;border:2px dashed #0CA896;border-radius:16px;background:#F6F7F5;">',
         '<tr><td align="center" style="padding:18px 16px;">',
-        '<p style="margin:0 0 8px;font-size:12px;color:#6F756E;letter-spacing:1px;text-transform:uppercase;font-weight:800;">Ticket code</p>',
+        '<p style="margin:0 0 8px;font-size:12px;color:#6B7580;letter-spacing:1px;text-transform:uppercase;font-weight:800;">Ticket code</p>',
         `<p style="margin:0 0 14px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:1px;color:#111111;">${escapeHtml(
           ticket.ticketCode || "N/A"
         )}</p>`,
         ticket.qrImageUrl
           ? `<img src="${escapeHtml(
               ticket.qrImageUrl
-            )}" alt="Event ticket QR code" width="220" height="220" style="display:block;margin:0 auto 12px;border:1px solid #E4E6E1;border-radius:14px;background:#fff;" />`
+            )}" alt="Event ticket QR code" width="220" height="220" style="display:block;margin:0 auto 12px;border:1px solid #E7ECEA;border-radius:16px;background:#fff;" />`
           : "",
-        '<p style="margin:0;font-size:13px;color:#6F756E;">Present this QR code at check-in.</p>',
+        '<p style="margin:0;font-size:13px;color:#6B7580;">Present this QR code at check-in.</p>',
         ticket.webTicketUrl
           ? `<p style="margin:12px 0 0;"><a href="${escapeHtml(
               ticket.webTicketUrl
-            )}" style="display:inline-block;padding:10px 16px;border-radius:999px;background:#0CA896;color:#ffffff;text-decoration:none;font-size:13px;font-weight:800;">Open web ticket</a></p>`
+            )}" style="display:inline-block;padding:10px 16px;border-radius:999px;background:#1B2430;color:#ffffff;text-decoration:none;font-size:13px;font-weight:800;">Open web ticket</a></p>`
           : "",
         "</td></tr></table>",
       ]

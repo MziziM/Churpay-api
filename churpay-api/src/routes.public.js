@@ -4185,7 +4185,7 @@ router.get("/give/context", async (req, res) => {
     if (!joinCode) return res.status(400).json({ error: "joinCode is required" });
 
     const church = await db.oneOrNone(
-      `select id, name, join_code as "joinCode", created_at as "createdAt"
+      `select id, name, join_code as "joinCode", created_at as "createdAt", nullif(trim(coalesce(logo_url, '')), '') as "logoUrl"
        from churches
        where upper(join_code)=upper($1)`,
       [joinCode]

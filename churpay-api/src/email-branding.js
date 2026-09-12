@@ -1,24 +1,44 @@
 const BRAND = Object.freeze({
-  background: "#FFFFFF",
-  wrap: "#F5F7F4",
+  // Sunset tokens (brand/tokens.css · design-lock-2026-09-11)
+  background: "#F1F2F3",
+  wrap: "#F1F2F3",
   card: "#FFFFFF",
-  elevated: "#F7F8F5",
-  border: "#E4E6E1",
-  text: "#111111",
-  muted: "#6B716B",
-  mutedStrong: "#30352F",
-  teal: "#0CA896",
+  elevated: "#F7F8F8",
+  border: "#E7ECEA",
+  text: "#141B22",
+  muted: "#6B7580",
+  mutedStrong: "#5C6670",
+  faint: "#9AA3AD",
+  teal: "#09A895",
   tealDark: "#087F73",
-  tealSoft: "#E5F5F2",
-  red: "#c0392b",
-  ink: "#111111",
-  amber: "#b45309",
+  tealSoft: "#E3F5F2",
+  action: "#1B2430",
+  onAction: "#FFFFFF",
+  artPale: "#F6DCC8",
+  artPale2: "#FBF0E6",
+  artDark: "#A84B34",
+  ok: "#1D9E75",
+  red: "#D85A30",
+  redSoft: "#FBE9E5",
+  ink: "#141B22",
+  amber: "#C78312",
+  amberSoft: "#FBF0E6",
 });
 
-const EMAIL_LOGO_URL = "https://api.churpay.com/assets/brand/churpay-brandheader.png?v=20260510email4";
-const EMAIL_LOGO_LIGHT_URL = "https://api.churpay.com/assets/brand/churpay-brandheader-light.png?v=20260510email4";
-const FONT_BODY = "\"Codec Pro\", CodecPro, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, sans-serif";
-const FONT_DISPLAY = "\"Codec Pro\", CodecPro, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, sans-serif";
+const ASSET_BASE = "https://api.churpay.com";
+const EMAIL_LOGO_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark.png?v=20260912sunset1`;
+const EMAIL_LOGO_LIGHT_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark-light.png?v=20260912sunset1`;
+const EMAIL_ILLUSTRATIONS = Object.freeze({
+  church: `${ASSET_BASE}/assets/brand/email/ob-church.png?v=20260912sunset1`,
+  coins: `${ASSET_BASE}/assets/brand/email/ob-coins.png?v=20260912sunset1`,
+  cert: `${ASSET_BASE}/assets/brand/email/ob-cert.png?v=20260912sunset1`,
+  people: `${ASSET_BASE}/assets/brand/email/ob-people.png?v=20260912sunset1`,
+  cal: `${ASSET_BASE}/assets/brand/email/ob-cal.png?v=20260912sunset1`,
+  gift: `${ASSET_BASE}/assets/brand/email/ob-gift.png?v=20260912sunset1`,
+  usher: `${ASSET_BASE}/assets/brand/email/il-usher.png?v=20260912sunset1`,
+});
+const FONT_BODY = "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif";
+const FONT_DISPLAY = FONT_BODY;
 
 function normalize(value) {
   return String(value || "").trim();
@@ -73,24 +93,39 @@ function normalizeNotes(notes = []) {
   return (Array.isArray(notes) ? notes : [notes]).map((entry) => normalize(entry)).filter(Boolean);
 }
 
+/** Accents map to the lock's status colours: teal (ok), art-dark (warning), red (failed), ink (neutral). */
 function resolveAccent(accent) {
   const safeAccent = normalize(accent).toLowerCase();
-  if (safeAccent === BRAND.red.toLowerCase() || safeAccent === "red" || safeAccent.includes("c0392b")) return BRAND.red;
-  if (safeAccent === BRAND.ink.toLowerCase() || safeAccent === "ink" || safeAccent === "black" || safeAccent.includes("111111") || safeAccent.includes("000000")) return BRAND.ink;
-  if (safeAccent === BRAND.amber.toLowerCase() || safeAccent === "amber" || safeAccent.includes("b45309")) return BRAND.amber;
+  if (safeAccent === BRAND.red.toLowerCase() || safeAccent === "red" || safeAccent.includes("c0392b") || safeAccent.includes("d85a30")) return BRAND.red;
+  if (safeAccent === BRAND.ink.toLowerCase() || safeAccent === "ink" || safeAccent === "black" || safeAccent.includes("111111") || safeAccent.includes("000000") || safeAccent.includes("141b22")) return BRAND.ink;
+  if (safeAccent === BRAND.amber.toLowerCase() || safeAccent === "amber" || safeAccent.includes("b45309") || safeAccent.includes("c78312")) return BRAND.amber;
   return BRAND.teal;
+}
+
+/** Which illustration sits beside the headline. Callers may pass `illustration`; otherwise it is read from the accent and copy. */
+function resolveIllustration(illustration, { headline = "", statusPill = "", code = "" } = {}) {
+  const key = normalize(illustration).toLowerCase();
+  if (EMAIL_ILLUSTRATIONS[key]) return EMAIL_ILLUSTRATIONS[key];
+  if (code) return EMAIL_ILLUSTRATIONS.cert;
+  const text = `${headline} ${statusPill}`.toLowerCase();
+  if (/gift|giving|receipt|payment|payout|paid|cash|donation|subscription|invoice|amount/.test(text)) return EMAIL_ILLUSTRATIONS.coins;
+  if (/certificate|18a|verify|verification|password|code|security|reset/.test(text)) return EMAIL_ILLUSTRATIONS.cert;
+  if (/ticket|event|register|registration|camp|check-in/.test(text)) return EMAIL_ILLUSTRATIONS.cal;
+  if (/welcome|member|volunteer|team|onboard|demo|application/.test(text)) return EMAIL_ILLUSTRATIONS.people;
+  return EMAIL_ILLUSTRATIONS.church;
+}
+
+function statusWordColor(accent) {
+  if (accent === BRAND.red) return { color: BRAND.red, bg: BRAND.redSoft };
+  if (accent === BRAND.amber) return { color: BRAND.artDark, bg: BRAND.artPale2 };
+  if (accent === BRAND.ink) return { color: BRAND.text, bg: BRAND.elevated };
+  return { color: BRAND.tealDark, bg: BRAND.tealSoft };
 }
 
 function renderLogo() {
   return `
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
-      <tr>
-        <td style="padding:0;text-align:center;">
-          <img src="${EMAIL_LOGO_URL}" alt="Churpay" width="240" height="50" class="light-logo" style="display:block;width:240px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;margin:0 auto;" />
-          <img src="${EMAIL_LOGO_LIGHT_URL}" alt="Churpay" width="240" height="50" class="dark-logo" style="display:none;width:240px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;margin:0 auto;" />
-        </td>
-      </tr>
-    </table>
+    <img src="${EMAIL_LOGO_URL}" alt="Churpay" width="136" height="30" class="light-logo" style="display:block;width:136px;height:30px;border:0;outline:none;text-decoration:none;" />
+    <img src="${EMAIL_LOGO_LIGHT_URL}" alt="Churpay" width="136" height="30" class="dark-logo" style="display:none;width:136px;height:30px;border:0;outline:none;text-decoration:none;" />
   `;
 }
 
@@ -98,16 +133,17 @@ function renderDetailTable(rows = []) {
   const safeRows = normalizeRows(rows);
   if (!safeRows.length) return "";
   return `
-    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;font-family:${FONT_BODY};font-size:13px;margin:0 0 18px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" class="email-rows" style="border-collapse:separate;border-spacing:0;font-family:${FONT_BODY};font-size:13px;margin:0 0 16px;background:${BRAND.elevated};border-radius:16px;">
       ${safeRows
-        .map(([label, value]) => {
-          const isAmount = /amount/i.test(label);
+        .map(([label, value], index) => {
+          const isAmount = /amount|total/i.test(label);
+          const border = index === 0 ? "" : `border-top:1px solid ${BRAND.border};`;
           return `
             <tr>
-              <td class="email-detail-label" style="padding:7px 0;width:42%;color:${BRAND.muted};font-weight:600;${isAmount ? "font-size:15px;" : ""}">
+              <td class="email-detail-label" style="padding:11px 14px;${border}color:${BRAND.muted};font-weight:400;font-size:12.5px;">
                 ${escapeHtml(label)}
               </td>
-              <td class="email-detail-value" style="padding:7px 0;text-align:right;color:${isAmount ? BRAND.tealDark : BRAND.text};font-weight:${isAmount ? "800" : "700"};${isAmount ? `font-family:${FONT_DISPLAY};font-size:18px;` : ""}">
+              <td class="email-detail-value" style="padding:11px 14px;${border}text-align:right;color:${isAmount ? BRAND.tealDark : BRAND.text};font-weight:500;${isAmount ? "font-size:15px;" : ""}font-variant-numeric:tabular-nums;">
                 ${escapeHtml(value)}
               </td>
             </tr>
@@ -123,7 +159,7 @@ function renderNotes(notes = []) {
   return safeNotes
     .map(
       (entry) => `
-        <p class="email-note" style="font-family:${FONT_BODY};font-size:13px;color:${BRAND.mutedStrong};line-height:1.55;margin:0 0 18px;">
+        <p class="email-note" style="font-family:${FONT_BODY};font-size:13px;color:${BRAND.mutedStrong};line-height:1.55;margin:0 0 14px;">
           ${escapeHtml(entry)}
         </p>
       `
@@ -131,16 +167,19 @@ function renderNotes(notes = []) {
     .join("");
 }
 
-function renderAction(actionLabel = "", actionUrl = "", accent = BRAND.teal) {
+function renderAction(actionLabel = "", actionUrl = "", accent = BRAND.action) {
   if (!normalize(actionLabel) || !normalize(actionUrl)) return "";
+  const bg = accent === BRAND.red ? BRAND.red : BRAND.action;
   return `
-    <p style="margin:0;">
-      <a href="${escapeHtml(actionUrl)}" style="display:block;text-align:center;padding:12px 24px;background:${escapeHtml(
-        accent
-      )};color:#ffffff;font-family:${FONT_BODY};font-weight:800;font-size:14px;border-radius:999px;text-decoration:none;margin:0 auto;max-width:280px;">
-        ${escapeHtml(actionLabel)}
-      </a>
-    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin:4px 0 0;">
+      <tr>
+        <td align="center" style="padding:0;">
+          <a href="${escapeHtml(actionUrl)}" class="email-action" style="display:block;text-align:center;padding:14px 24px;background:${bg};color:${BRAND.onAction};font-family:${FONT_BODY};font-weight:500;font-size:14px;border-radius:999px;text-decoration:none;">
+            ${escapeHtml(actionLabel)}
+          </a>
+        </td>
+      </tr>
+    </table>
   `;
 }
 
@@ -153,9 +192,13 @@ function renderShell({
   actionLabel = "",
   actionUrl = "",
   footerText = "Churpay",
+  illustration = "",
+  code = "",
 }) {
   const safeAccent = resolveAccent(accent);
-  const actionAccent = safeAccent === BRAND.red ? BRAND.red : BRAND.tealDark;
+  const word = statusWordColor(safeAccent);
+  const illo = resolveIllustration(illustration, { headline, statusPill, code });
+  const pill = normalize(statusPill);
   return `
 <!doctype html>
 <html>
@@ -165,84 +208,78 @@ function renderShell({
     <meta name="color-scheme" content="light dark" />
     <meta name="supported-color-schemes" content="light dark" />
     <style>
-      @font-face { font-family: "Codec Pro"; font-style: normal; font-weight: 400; src: url("https://api.churpay.com/assets/fonts/CodecPro-Regular.woff2") format("woff2"); }
-      @font-face { font-family: "Codec Pro"; font-style: normal; font-weight: 800; src: url("https://api.churpay.com/assets/fonts/CodecPro-ExtraBold.woff2") format("woff2"); }
+      @font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 800; src: url("${ASSET_BASE}/assets/fonts/Figtree-Variable.woff2") format("woff2"); }
       :root { color-scheme: light dark; supported-color-schemes: light dark; }
       body, table, td, div, p, a { font-family: ${FONT_BODY}; }
       .dark-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
       .light-logo { display: block !important; }
       @media screen and (max-width: 560px) {
         .email-pad { padding-left: 20px !important; padding-right: 20px !important; }
-        .email-code { font-size: 34px !important; letter-spacing: 6px !important; }
+        .email-code { font-size: 32px !important; letter-spacing: 6px !important; }
+        .email-illo { width: 56px !important; height: 52px !important; }
       }
       @media (prefers-color-scheme: dark) {
-        .email-body, .email-shell, .email-inner, .email-pad { background: #0B0D0D !important; }
-        .email-heading { color: #FFFFFF !important; }
-        .email-intro, .email-note, .email-footer { color: #D8DEDA !important; }
-        .email-detail-label { color: #AEB8B3 !important; }
-        .email-detail-value { color: #FFFFFF !important; }
+        .email-body, .email-shell { background: #0B0C0E !important; }
+        .email-inner, .email-pad { background: #141518 !important; }
+        .email-heading, .email-detail-value { color: #F2F4F5 !important; }
+        .email-intro, .email-note, .email-footer, .email-detail-label { color: #A7AEB5 !important; }
+        .email-rows { background: #1A1B1F !important; }
+        .email-rows td { border-color: #262A30 !important; }
+        .email-panel { background: #2A2320 !important; }
+        .email-code { color: #F2F4F5 !important; }
+        .email-action { background: #E8ECEF !important; color: #111827 !important; }
         .light-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
         .dark-logo { display: block !important; max-height: none !important; overflow: visible !important; }
-        .email-code {
-          background: #17201E !important;
-          border-color: #2C3B37 !important;
-          color: #FFFFFF !important;
-        }
       }
-      [data-ogsc] .email-body, [data-ogsc] .email-shell, [data-ogsc] .email-inner, [data-ogsc] .email-pad { background: #0B0D0D !important; }
-      [data-ogsc] .email-heading { color: #FFFFFF !important; }
-      [data-ogsc] .email-intro, [data-ogsc] .email-note, [data-ogsc] .email-footer { color: #D8DEDA !important; }
-      [data-ogsc] .email-detail-label { color: #AEB8B3 !important; }
-      [data-ogsc] .email-detail-value { color: #FFFFFF !important; }
-      [data-ogsc] .light-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
-      [data-ogsc] .dark-logo { display: block !important; max-height: none !important; overflow: visible !important; }
-      [data-ogsb] .email-body, [data-ogsb] .email-shell, [data-ogsb] .email-inner, [data-ogsb] .email-pad { background: #0B0D0D !important; }
-      [data-ogsb] .email-heading { color: #FFFFFF !important; }
-      [data-ogsb] .email-intro, [data-ogsb] .email-note, [data-ogsb] .email-footer { color: #D8DEDA !important; }
-      [data-ogsb] .email-detail-label { color: #AEB8B3 !important; }
-      [data-ogsb] .email-detail-value { color: #FFFFFF !important; }
-      [data-ogsb] .light-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
-      [data-ogsb] .dark-logo { display: block !important; max-height: none !important; overflow: visible !important; }
-      [data-ogsc] .email-code, [data-ogsb] .email-code {
-        background: #17201E !important;
-        border-color: #2C3B37 !important;
-        color: #FFFFFF !important;
-      }
-      .email-body[data-ogsc], .email-body[data-ogsb] { background: #0B0D0D !important; }
-      .email-body[data-ogsc] .email-shell, .email-body[data-ogsc] .email-inner, .email-body[data-ogsc] .email-pad,
-      .email-body[data-ogsb] .email-shell, .email-body[data-ogsb] .email-inner, .email-body[data-ogsb] .email-pad { background: #0B0D0D !important; }
-      .email-body[data-ogsc] .light-logo, .email-body[data-ogsb] .light-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
-      .email-body[data-ogsc] .dark-logo, .email-body[data-ogsb] .dark-logo { display: block !important; max-height: none !important; overflow: visible !important; }
+      [data-ogsc] .email-body, [data-ogsc] .email-shell, [data-ogsb] .email-body, [data-ogsb] .email-shell { background: #0B0C0E !important; }
+      [data-ogsc] .email-inner, [data-ogsc] .email-pad, [data-ogsb] .email-inner, [data-ogsb] .email-pad { background: #141518 !important; }
+      [data-ogsc] .email-heading, [data-ogsc] .email-detail-value, [data-ogsb] .email-heading, [data-ogsb] .email-detail-value { color: #F2F4F5 !important; }
+      [data-ogsc] .email-intro, [data-ogsc] .email-note, [data-ogsc] .email-footer, [data-ogsc] .email-detail-label,
+      [data-ogsb] .email-intro, [data-ogsb] .email-note, [data-ogsb] .email-footer, [data-ogsb] .email-detail-label { color: #A7AEB5 !important; }
+      [data-ogsc] .email-rows, [data-ogsb] .email-rows { background: #1A1B1F !important; }
+      [data-ogsc] .email-panel, [data-ogsb] .email-panel { background: #2A2320 !important; }
+      [data-ogsc] .email-action, [data-ogsb] .email-action { background: #E8ECEF !important; color: #111827 !important; }
+      [data-ogsc] .light-logo, [data-ogsb] .light-logo { display: none !important; max-height: 0 !important; overflow: hidden !important; mso-hide: all !important; }
+      [data-ogsc] .dark-logo, [data-ogsb] .dark-logo { display: block !important; max-height: none !important; overflow: visible !important; }
     </style>
   </head>
   <body class="email-body" style="margin:0;padding:0;background:${BRAND.background};font-family:${FONT_BODY};color:${BRAND.text};">
     <table class="email-shell" role="presentation" cellpadding="0" cellspacing="0" width="100%" bgcolor="${BRAND.background}" style="border-collapse:collapse;background:${BRAND.background};">
       <tr>
-        <td align="center" style="padding:30px 14px;">
-          <table class="email-inner" role="presentation" cellpadding="0" cellspacing="0" width="600" bgcolor="${BRAND.background}" style="border-collapse:collapse;max-width:600px;width:100%;background:${BRAND.background};">
+        <td align="center" style="padding:28px 14px;">
+          <table class="email-inner" role="presentation" cellpadding="0" cellspacing="0" width="560" bgcolor="${BRAND.card}" style="border-collapse:separate;border-spacing:0;max-width:560px;width:100%;background:${BRAND.card};border-radius:22px;">
             <tr>
-              <td class="email-pad" style="padding:32px 34px 16px;background:${BRAND.background};text-align:center;">
-                ${renderLogo()}
-                <div style="display:inline-block;padding:6px 12px;border-radius:999px;font-family:${FONT_BODY};font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;background:${BRAND.tealSoft};color:${BRAND.tealDark};margin:20px 0 12px;">
-                  ${escapeHtml(statusPill)}
-                </div>
-                <div class="email-heading" style="font-family:${FONT_DISPLAY};font-weight:800;font-size:28px;color:${BRAND.text};letter-spacing:0;line-height:1.15;margin:0 0 8px;">
+              <td class="email-pad" style="padding:28px 32px 0;background:${BRAND.card};border-radius:22px 22px 0 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">
+                  <tr>
+                    <td style="padding:0;vertical-align:middle;">${renderLogo()}</td>
+                    <td align="right" style="padding:0;vertical-align:middle;">
+                      <img class="email-illo" src="${illo}" alt="" width="64" height="60" style="display:inline-block;width:64px;height:60px;border:0;" />
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td class="email-pad" style="padding:22px 32px 6px;background:${BRAND.card};">
+                ${pill ? `<div style="display:inline-block;padding:0 10px;line-height:24px;border-radius:999px;font-family:${FONT_BODY};font-size:11.5px;font-weight:500;background:${word.bg};color:${word.color};margin:0 0 10px;">${escapeHtml(pill)}</div>` : ""}
+                <div class="email-heading" style="font-family:${FONT_DISPLAY};font-weight:500;font-size:24px;color:${BRAND.text};letter-spacing:-0.02em;line-height:1.2;margin:0 0 6px;">
                   ${escapeHtml(headline)}
                 </div>
-                <div class="email-intro" style="font-family:${FONT_BODY};font-size:14px;color:${BRAND.mutedStrong};line-height:1.55;margin:0 auto;max-width:430px;">
+                <div class="email-intro" style="font-family:${FONT_BODY};font-size:14px;color:${BRAND.mutedStrong};line-height:1.55;margin:0;">
                   ${escapeHtml(intro)}
                 </div>
               </td>
             </tr>
             <tr>
-              <td class="email-pad" style="padding:10px 58px 0;background:${BRAND.background};">
+              <td class="email-pad" style="padding:16px 32px 6px;background:${BRAND.card};">
                 ${bodyHtml}
-                ${renderAction(actionLabel, actionUrl, actionAccent)}
+                ${renderAction(actionLabel, actionUrl, safeAccent)}
               </td>
             </tr>
             <tr>
-              <td class="email-pad email-footer" style="font-family:${FONT_BODY};text-align:center;padding:18px 34px 30px;font-size:12px;line-height:1.5;color:${BRAND.muted};background:${BRAND.background};">
-                ${escapeHtml(footerText)} &middot; <a href="mailto:support@churpay.com" style="color:${BRAND.tealDark};text-decoration:none;font-weight:700;">support@churpay.com</a>
+              <td class="email-pad email-footer" style="font-family:${FONT_BODY};padding:18px 32px 26px;font-size:12px;line-height:1.5;color:${BRAND.muted};background:${BRAND.card};border-radius:0 0 22px 22px;">
+                ${escapeHtml(footerText)} &middot; <a href="mailto:support@churpay.com" style="color:${BRAND.tealDark};text-decoration:none;font-weight:500;">support@churpay.com</a>
               </td>
             </tr>
           </table>
@@ -289,6 +326,7 @@ export function buildBrandedCodeEmail({
   actionUrl = "",
   accent = BRAND.teal,
   webBaseUrl = "https://churpay.com",
+  illustration = "",
 }) {
   const safeCode = normalize(code);
   const safeCodeLabel = normalize(codeLabel) || "Code";
@@ -296,16 +334,14 @@ export function buildBrandedCodeEmail({
   const detailRows = normalizeRows(details);
   const bodyHtml = [
     safeCode
-      ? `<div style="text-align:center;padding:10px 0 20px;margin:0 0 6px;">
-           <div style="font-family:${FONT_BODY};font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:${BRAND.muted};margin:0 0 8px;">${escapeHtml(
-             safeCodeLabel
-           )}</div>
-           <div class="email-code" style="font-family:${FONT_DISPLAY};font-weight:800;font-size:42px;letter-spacing:10px;color:${BRAND.text};line-height:1;">${escapeHtml(
+      ? `<div class="email-panel" style="text-align:center;padding:18px 16px;margin:0 0 16px;background:${BRAND.artPale2};border-radius:16px;">
+           <div style="font-family:${FONT_BODY};font-size:12px;color:${BRAND.muted};margin:0 0 6px;">${escapeHtml(safeCodeLabel)}</div>
+           <div class="email-code" style="font-family:${FONT_DISPLAY};font-weight:500;font-size:40px;letter-spacing:8px;color:${BRAND.text};line-height:1;font-variant-numeric:tabular-nums;">${escapeHtml(
              safeCode.split("").join(" ")
            )}</div>
            ${
              expiryLabel
-               ? `<div style="font-size:12px;color:${BRAND.tealDark};font-weight:700;margin-top:8px;">${escapeHtml(expiryLabel)}</div>`
+               ? `<div style="font-size:12px;color:${BRAND.artDark};font-weight:500;margin-top:8px;">${escapeHtml(expiryLabel)}</div>`
                : ""
            }
          </div>`
@@ -337,6 +373,8 @@ export function buildBrandedCodeEmail({
       actionLabel,
       actionUrl,
       webBaseUrl,
+      illustration,
+      code: safeCode,
     }),
   };
 }
@@ -355,6 +393,7 @@ export function buildBrandedInfoEmail({
   actionUrl = "",
   accent = BRAND.teal,
   webBaseUrl = "https://churpay.com",
+  illustration = "",
 }) {
   const detailRows = normalizeRows(details);
   const extraTextLines = (Array.isArray(extraText) ? extraText : [extraText]).map((entry) => normalize(entry)).filter(Boolean);
@@ -381,6 +420,7 @@ export function buildBrandedInfoEmail({
       actionLabel,
       actionUrl,
       webBaseUrl,
+      illustration,
     }),
   };
 }

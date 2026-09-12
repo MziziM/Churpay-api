@@ -13900,6 +13900,109 @@ function renderPayfastBridgePage({ title, message, deepLink, fallbackUrl }) {
 </html>`;
 }
 
+/** The page a giver lands on after Paystack (the app prototype's "Thank you" frame): warm illustration, amount, the
+ * fee/reference/receipt rows, then "Back to the Churpay app" when the checkout started in the app, or the church's page. */
+function renderGivingReturnPage({ kind = "done", summary = null, deepLink = "", fallbackUrl = "", churchUrl = "" }) {
+  const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const money = (v) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return "";
+    const whole = Math.floor(Math.abs(n));
+    const cents = Math.round((Math.abs(n) - whole) * 100);
+    return `R${whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${String(cents).padStart(2, "0")}`;
+  };
+  const failed = kind === "cancel";
+  const name = summary?.payerName ? String(summary.payerName).trim().split(/\s+/)[0] : "";
+  const title = failed ? "Payment cancelled" : name ? `Thank you, ${name}` : "Thank you";
+  const meta = [summary?.fundName, summary?.churchName, summary?.recurring ? "monthly" : null].filter(Boolean).join(" · ");
+  const rows = summary
+    ? [
+        summary.fee != null ? ["Fee", money(summary.fee)] : null,
+        summary.reference ? ["Reference", summary.reference] : null,
+        summary.payerEmail ? ["Receipt", summary.payerEmail] : null,
+      ].filter(Boolean)
+    : [];
+  const app = String(deepLink || "").trim();
+  const back = String(churchUrl || fallbackUrl || "https://churpay.com").trim();
+  const illo = failed ? "/assets/brand/email/ob-coins.png" : "/assets/brand/email/ob-gift.png";
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>${esc(failed ? "Payment cancelled" : "Gift complete")} · Churpay</title>
+  <style>
+    @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+    :root{--page:#F7F8F8;--card:#FFFFFF;--ink:#141B22;--muted:#5C6670;--faint:#626B74;--line:#E8EBEE;--teal-deep:#087F73;--action:#1B2430;--pale2:#FBF0E6;--bad:#FBE9E5}
+    @media (prefers-color-scheme:dark){:root{--page:#0E0F11;--card:#17191D;--ink:#F2F4F5;--muted:#A7AEB5;--faint:#8B929A;--line:#262A30;--teal-deep:#5FD3C0;--action:#E8ECEF;--pale2:#2A2320;--bad:#3A2622}}
+    *{box-sizing:border-box}html,body{margin:0;background:var(--page);color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+    .wrap{min-height:100vh;display:flex;flex-direction:column;gap:12px;padding:20px 16px 24px;max-width:430px;margin:0 auto}
+    .top{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:18px;padding:10px 14px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+    .top img{height:22px;width:auto;display:block}.top b{font-size:12px;font-weight:500;color:var(--teal-deep)}
+    .big{height:140px;display:grid;place-items:center;border-radius:22px;background:${failed ? "var(--bad)" : "transparent"}}.big img{width:132px;height:auto}
+    .youre{text-align:center;display:grid;gap:2px}.youre span{font-size:13px;color:var(--muted)}.youre b{font-size:36px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.youre small{font-size:12.5px;color:var(--muted)}
+    .rows{background:var(--card);border-radius:18px;padding:2px 14px;box-shadow:0 2px 10px rgba(16,24,40,.04)}.rows div{display:flex;justify-content:space-between;align-items:center;padding:11px 0;font-size:13px;border-top:1px solid var(--line)}.rows div:first-child{border-top:0}.rows span{color:var(--muted)}.rows b{font-weight:500;font-variant-numeric:tabular-nums}
+    .sp{flex:1}
+    .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;border-radius:999px;background:var(--teal-deep);color:#fff;font-size:14px;font-weight:500;text-decoration:none}
+    .btn.dark{background:var(--action);color:#fff}@media (prefers-color-scheme:dark){.btn.dark{color:#111827}}
+    .alt{text-align:center;font-size:12.5px;color:var(--ink);font-weight:500;padding:10px 0 0;text-decoration:none;display:block}
+    .note{text-align:center;font-size:12px;color:var(--faint)}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top"><img src="/assets/brand/churpay-wordmark.png" alt="Churpay" /><b>${failed ? "Nothing was charged" : "Secure checkout"}</b></div>
+    <div class="big"><img src="${illo}" alt="" /></div>
+    <div class="youre">
+      <span>${esc(title)}</span>
+      ${summary?.amount != null ? `<b class="num">${esc(money(summary.amount))}</b>` : `<b style="font-size:22px">${failed ? "Your gift was not taken" : "Your gift went through"}</b>`}
+      ${meta ? `<small>${esc(meta)}</small>` : failed ? `<small>You can try again whenever you are ready.</small>` : `<small>A receipt is on its way.</small>`}
+    </div>
+    ${rows.length ? `<div class="rows">${rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
+    <div class="sp"></div>
+    ${app ? `<a class="btn" href="${esc(app)}">Back to the Churpay app</a><a class="alt" href="${esc(back)}">${failed ? "Try again on the web" : "Give again on the web"}</a>` : `<a class="btn" href="${esc(back)}">${failed ? "Try again" : "Back to giving"}</a>`}
+    ${!failed && summary?.payerEmail ? `<p class="note">Receipt emailed to ${esc(summary.payerEmail)}</p>` : ""}
+  </main>
+  ${app ? `<script>(function(){var appUrl=${JSON.stringify(app)};if(appUrl){setTimeout(function(){window.location.replace(appUrl);},1200);}})();</script>` : ""}
+</body>
+</html>`;
+}
+
+async function loadGivingReturnSummary(paymentIntentId) {
+  const id = String(paymentIntentId || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  try {
+    const row = await db.oneOrNone(
+      `select pi.id, pi.amount, pi.platform_fee_amount as "fee", pi.amount_gross as "gross", pi.status, pi.payer_email as "payerEmail",
+              coalesce(nullif(pi.payer_name, ''), nullif(pi.member_name, '')) as "payerName", pi.m_payment_id as "reference", pi.recurring_giving_id as "recurringId", pi.channel,
+              f.name as "fundName", c.name as "churchName", c.join_code as "joinCode"
+       from payment_intents pi
+       left join funds f on f.id = pi.fund_id
+       left join churches c on c.id = pi.church_id
+       where pi.id = $1`,
+      [id]
+    );
+    if (!row) return null;
+    return {
+      amount: row.amount != null ? Number(row.amount) : null,
+      fee: row.fee != null ? Number(row.fee) : null,
+      payerEmail: row.payerEmail || "",
+      payerName: row.payerName || "",
+      reference: row.reference || String(row.id).slice(0, 8).toUpperCase(),
+      recurring: !!row.recurringId,
+      fundName: row.fundName || "",
+      churchName: row.churchName || "",
+      joinCode: row.joinCode || "",
+      status: String(row.status || "").toUpperCase(),
+      fromApp: String(row.channel || "").toLowerCase() === "app",
+    };
+  } catch (err) {
+    console.warn("[giving/return] summary lookup failed", err?.message || err);
+    return null;
+  }
+}
+
 function renderPayfastCheckoutPage({ actionUrl, fields, fallbackUrl }) {
   const safeActionUrl = String(actionUrl || "").trim();
   const safeFallbackUrl = String(fallbackUrl || "https://www.churpay.com").trim();
@@ -18119,7 +18222,7 @@ router.get("/payfast/cancel", (req, res) => {
   return res.status(200).send(html);
 });
 
-router.get("/paystack/return", (req, res) => {
+router.get("/paystack/return", async (req, res) => {
   const pi = typeof req.query?.pi === "string" ? req.query.pi.trim() : "";
   const mp = typeof req.query?.mp === "string" ? req.query.mp.trim() : "";
   const sharedDeepBase = String(process.env.APP_DEEP_LINK_BASE || "").trim();
@@ -18133,18 +18236,16 @@ router.get("/paystack/return", (req, res) => {
   deepLink = appendQueryParam(deepLink, "pi", pi);
   deepLink = appendQueryParam(deepLink, "mp", mp);
 
-  const html = renderPayfastBridgePage({
-    title: "Payment complete",
-    message: "Returning to Churpay app...",
-    deepLink,
-    fallbackUrl,
-  });
+  const summary = await loadGivingReturnSummary(pi);
+  const fromApp = !!summary?.fromApp || String(req.query?.app || "").trim() === "1" || /^(app|ios|android)$/i.test(String(req.query?.source || ""));
+  const churchUrl = summary?.joinCode ? `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/g/${encodeURIComponent(summary.joinCode)}` : "";
+  const html = renderGivingReturnPage({ kind: "done", summary, deepLink: fromApp || !summary ? deepLink : "", fallbackUrl, churchUrl });
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   return res.status(200).send(html);
 });
 
-router.get("/paystack/cancel", (req, res) => {
+router.get("/paystack/cancel", async (req, res) => {
   const pi = typeof req.query?.pi === "string" ? req.query.pi.trim() : "";
   const mp = typeof req.query?.mp === "string" ? req.query.mp.trim() : "";
   const sharedDeepBase = String(process.env.APP_DEEP_LINK_BASE || "").trim();
@@ -18158,12 +18259,10 @@ router.get("/paystack/cancel", (req, res) => {
   deepLink = appendQueryParam(deepLink, "pi", pi);
   deepLink = appendQueryParam(deepLink, "mp", mp);
 
-  const html = renderPayfastBridgePage({
-    title: "Payment cancelled",
-    message: "Returning to Churpay app...",
-    deepLink,
-    fallbackUrl,
-  });
+  const summary = await loadGivingReturnSummary(pi);
+  const fromApp = !!summary?.fromApp || String(req.query?.app || "").trim() === "1" || /^(app|ios|android)$/i.test(String(req.query?.source || ""));
+  const churchUrl = summary?.joinCode ? `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/g/${encodeURIComponent(summary.joinCode)}` : "";
+  const html = renderGivingReturnPage({ kind: "cancel", summary, deepLink: fromApp || !summary ? deepLink : "", fallbackUrl, churchUrl });
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   return res.status(200).send(html);
