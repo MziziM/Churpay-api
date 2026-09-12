@@ -88,7 +88,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260708fullpagemodals1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260911sunset8" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260912sunset9" />
   <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
 </head>
 <body>
@@ -404,8 +404,8 @@
     try{ value=getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }catch(_e){}
     return value || fallback;
   }
-  var T=cssToken('--teal','teal'), T1=cssToken('--teal-100','aquamarine'), CO=cssToken('--coral','coral');
-  var chartMuted=cssToken('--muted','slategray'), chartFaint=cssToken('--faint','lightslategray'), chartInk=cssToken('--ink','black'), chartGrid=cssToken('--line2','gainsboro'), chartFill=cssToken('--mint','honeydew'), chartLabel=cssToken('--icon','slategray');
+  var T=cssToken('--chart-data','teal'), T1=cssToken('--chart-data-soft','aquamarine'), CO=cssToken('--coral','coral');
+  var chartMuted=cssToken('--muted','slategray'), chartFaint=cssToken('--faint','lightslategray'), chartInk=cssToken('--ink','black'), chartGrid=cssToken('--line2','gainsboro'), chartFill=cssToken('--chart-fill','honeydew'), chartLabel=cssToken('--icon','slategray');
   function installChartFallback(){
     if(window.Chart) return;
     function prepareCanvas(canvas){
@@ -454,7 +454,7 @@
     var chartData=empty?[0,0,0,0,0,0]:(data||[]);
     setChartEmpty(id, empty ? emptyOptions : null);
     destroyChart(id);
-    chartRefs[id]=new Chart(e,{type:'line',data:{labels:chartLabels,datasets:[{data:chartData,borderColor:empty?chartGrid:T,backgroundColor:empty?cssToken('--mint','honeydew'):grad(e),fill:true,tension:0.4,borderWidth:empty?1.5:2.5,pointRadius:0,pointHoverRadius:empty?0:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{enabled:!empty,backgroundColor:chartInk,padding:8,displayColors:false,callbacks:{label:function(c){return fmt(c.parsed.y);}}}},scales:{x:{grid:{display:false},border:{display:false}},y:{min:0,suggestedMax:empty?1:undefined,grid:{color:chartGrid},border:{display:false},ticks:{maxTicksLimit:5,callback:empty?function(v){ return Number(v)===0 ? '0' : ''; }:fmt}}}}});
+    chartRefs[id]=new Chart(e,{type:'line',data:{labels:chartLabels,datasets:[{data:chartData,borderColor:empty?chartGrid:T,backgroundColor:empty?cssToken('--chart-fill','honeydew'):grad(e),fill:true,tension:0.4,borderWidth:empty?1.5:2.5,pointRadius:0,pointHoverRadius:empty?0:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{enabled:!empty,backgroundColor:chartInk,padding:8,displayColors:false,callbacks:{label:function(c){return fmt(c.parsed.y);}}}},scales:{x:{grid:{display:false},border:{display:false}},y:{min:0,suggestedMax:empty?1:undefined,grid:{color:chartGrid},border:{display:false},ticks:{maxTicksLimit:5,callback:empty?function(v){ return Number(v)===0 ? '0' : ''; }:fmt}}}}});
   }
   function hbar(id,labels,data,fmt){ var e=document.getElementById(id); if(!e) return; fmt=fmt||function(v){return 'R'+Math.round(v/1000)+'k';}; destroyChart(id); chartRefs[id]=new Chart(e,{type:'bar',data:{labels:labels,datasets:[{data:data,backgroundColor:T,borderRadius:999,borderSkipped:false,barThickness:13}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,layout:{padding:{right:52}},plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false,grace:'14%'},y:{grid:{display:false},border:{display:false},ticks:{color:chartMuted,font:{size:11.5}}}}},plugins:[{id:'bl'+id,afterDatasetsDraw:function(ch){var ctx=ch.ctx,m=ch.getDatasetMeta(0);ctx.save();ctx.font="600 11px 'Codec Pro',sans-serif";ctx.fillStyle=chartLabel;ctx.textBaseline='middle';m.data.forEach(function(bar,i){ctx.fillText(fmt(ch.data.datasets[0].data[i]),bar.x+9,bar.y);});ctx.restore();}}]}); }
   function donut(id,data,colors){ var e=document.getElementById(id); if(!e) return; destroyChart(id); chartRefs[id]=new Chart(e,{type:'doughnut',data:{labels:[''],datasets:[{data:data,backgroundColor:colors,borderWidth:0,borderRadius:10,spacing:4,cutout:'72%'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:chartInk,padding:8}}}}); }

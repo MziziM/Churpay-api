@@ -314,7 +314,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260911sunset8" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260912sunset9" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -960,8 +960,8 @@
     try{ value=getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }catch(_e){}
     return value || fallback;
   }
-  var chartTeal=cssToken('--teal','teal'), chartTealDark=cssToken('--teal-700','darkcyan'), chartTealMid=cssToken('--teal-300','mediumaquamarine'), chartTealSoft=cssToken('--teal-100','aquamarine'), chartCoral=cssToken('--coral','coral'), chartAmber=cssToken('--amber','peru');
-  var chartMuted=cssToken('--muted','slategray'), chartFaint=cssToken('--faint','lightslategray'), chartInk=cssToken('--ink','black'), chartGrid=cssToken('--line2','gainsboro'), chartFill=cssToken('--mint','honeydew'), chartLabel=cssToken('--icon','slategray'), chartCard=cssToken('--card','white');
+  var chartTeal=cssToken('--chart-data','teal'), chartTealDark=cssToken('--chart-data-dark','darkcyan'), chartTealMid=cssToken('--chart-data-mid','mediumaquamarine'), chartTealSoft=cssToken('--chart-data-soft','aquamarine'), chartCoral=cssToken('--coral','coral'), chartAmber=cssToken('--amber','peru');
+  var chartMuted=cssToken('--muted','slategray'), chartFaint=cssToken('--faint','lightslategray'), chartInk=cssToken('--ink','black'), chartGrid=cssToken('--line2','gainsboro'), chartFill=cssToken('--chart-fill','honeydew'), chartLabel=cssToken('--icon','slategray'), chartCard=cssToken('--card','white');
   function installChartFallback(){
     if(window.Chart) return;
     function prepareCanvas(canvas){
@@ -1063,17 +1063,17 @@
     var lastActivityAt = 0;
     var T=chartTeal, T7=chartTealDark, T3=chartTealMid, T1=chartTealSoft, CO=chartCoral, AM=chartAmber;
     function refreshChartTokens(){
-      chartTeal=cssToken('--teal', chartTeal || 'teal');
-      chartTealDark=cssToken('--teal-700', chartTealDark || 'darkcyan');
-      chartTealMid=cssToken('--teal-300', chartTealMid || 'mediumaquamarine');
-      chartTealSoft=cssToken('--teal-100', chartTealSoft || 'aquamarine');
+      chartTeal=cssToken('--chart-data', chartTeal || 'teal');
+      chartTealDark=cssToken('--chart-data-dark', chartTealDark || 'darkcyan');
+      chartTealMid=cssToken('--chart-data-mid', chartTealMid || 'mediumaquamarine');
+      chartTealSoft=cssToken('--chart-data-soft', chartTealSoft || 'aquamarine');
       chartCoral=cssToken('--coral', chartCoral || 'coral');
       chartAmber=cssToken('--amber', chartAmber || 'peru');
       chartMuted=cssToken('--muted', chartMuted || 'slategray');
       chartFaint=cssToken('--faint', chartFaint || 'lightslategray');
       chartInk=cssToken('--ink', chartInk || 'black');
       chartGrid=cssToken('--line2', chartGrid || 'gainsboro');
-      chartFill=cssToken('--mint', chartFill || 'honeydew');
+      chartFill=cssToken('--chart-fill', chartFill || 'honeydew');
       chartLabel=cssToken('--icon', chartLabel || 'slategray');
       chartCard=cssToken('--card', chartCard || 'white');
       T=chartTeal; T7=chartTealDark; T3=chartTealMid; T1=chartTealSoft; CO=chartCoral; AM=chartAmber;

@@ -12958,72 +12958,34 @@ function CashReceiptScreen({ navigation, route }) {
     await Share.share({ title: "Churpay receipt", message });
   };
 
+  const { t } = useI18n();
+  const firstName = String(profile?.firstName || profile?.fullName || "").trim().split(/\s+/)[0] || "";
+  const kind = status === "CONFIRMED" ? "ok" : status === "REJECTED" ? "fail" : "wait";
+  const label = status === "CONFIRMED" ? (firstName ? `Thank you, ${firstName}` : "Thank you") : status === "PREPARED" ? "Ready for Sunday" : status === "REJECTED" ? "Not accepted" : "Counted at church";
+  const statusWord = status === "CONFIRMED" ? "Confirmed" : status === "PREPARED" ? "Prepared" : status === "REJECTED" ? "Rejected" : "Recorded";
+  const goTransactions = () => navigation.navigate(isStaffRole(profile?.role, profile) ? "AdminTransactions" : "MemberTransactions");
+  const goHome = () => navigation.navigate(resolveMemberHomeRoute(profile));
   return (
-    <Screen
-      footer={
-        <View style={{ gap: spacing.sm }}>
-          <PrimaryButton label="Back home" onPress={() => navigation.navigate(resolveMemberHomeRoute(profile))} />
-          <PrimaryButton label="View transactions" variant="ghost" onPress={() => navigation.navigate("MemberTransactions")} />
-          <PrimaryButton label="Share receipt" variant="secondary" onPress={onShareReceipt} />
-        </View>
-      }
-    >
-      <BrandHeader />
-      <SectionTitle
-        title="Cash giving saved"
-        churchName={receiptChurchName}
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+      <Ttl title={status === "PREPARED" ? "Cash prepared" : status === "CONFIRMED" ? "Gift complete" : "Cash recorded"} right={<Circ icon="close" label={t("Close")} onPress={goHome} />} />
+      <BigObj id="ob-coins" wait={kind === "wait"} fail={kind === "fail"} />
+      <Youre label={label} amount={money(cash?.amount || 0)} sub={[fundName !== "-" ? fundName : null, reference].filter(Boolean).join(" · ")} />
+      <SumRows
+        rows={[
+          { label: "Church", value: receiptChurchName || "-" },
+          serviceDate ? { label: "Service date", value: formatDateLabel(serviceDate) } : null,
+          { label: "Status", value: statusWord },
+          reference ? { label: "Reference", value: reference } : null,
+        ]}
       />
-      <Card style={{ alignItems: "center", gap: spacing.md }}>
-        <View
-          style={{
-            width: 104,
-            height: 104,
-            borderRadius: 52,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: palette.focus,
-            borderWidth: 1,
-            borderColor: palette.border,
-          }}
-        >
-          <AppLineIcon name="cash" color={palette.primary} size={44} />
-        </View>
-        <StatusChip label={statusLabel} active={status !== "REJECTED"} />
-
-        <View
-          style={{
-            width: "100%",
-            paddingHorizontal: spacing.lg,
-            paddingVertical: spacing.sm,
-            borderRadius: radius.md,
-            backgroundColor: palette.focus,
-            borderWidth: 1,
-            borderColor: palette.border,
-            gap: spacing.sm,
-          }}
-        >
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <Text style={{ color: palette.muted, fontSize: typography.small }}>Fund</Text>
-            <Text style={{ color: palette.text, fontWeight: "700", maxWidth: "65%", textAlign: "right" }}>{fundName}</Text>
-          </View>
-          {serviceDate ? (
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>Service date</Text>
-              <Text style={{ color: palette.text, fontWeight: "700" }}>{serviceDate}</Text>
-            </View>
-          ) : null}
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <Text style={{ color: palette.muted, fontSize: typography.small }}>Amount</Text>
-            <Text style={{ color: palette.text, fontWeight: "800" }}>{money(cash?.amount || 0)}</Text>
-          </View>
-          {reference ? (
-            <View style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>Reference</Text>
-              <Text style={{ color: palette.text, fontWeight: "700" }}>{reference}</Text>
-            </View>
-          ) : null}
-        </View>
-      </Card>
+      {status === "RECORDED" ? (
+        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Hand the envelope in at church. It shows in your transactions once the count is confirmed.")}</Text>
+      ) : status === "PREPARED" ? (
+        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Bring it on Sunday. The ushers will count it with the offering.")}</Text>
+      ) : null}
+      <View style={{ flex: 1 }} />
+      <WideButton label={t("View transactions")} onPress={goTransactions} />
+      <AltRow actions={[{ label: t("Back home"), onPress: goHome }, { label: t("Share receipt"), onPress: onShareReceipt }]} />
     </Screen>
   );
 }
