@@ -36,9 +36,8 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 
 /* ---------- Nova shell: icon rail + main ---------- */
 .nova{display:grid;grid-template-columns:56px 1fr;min-height:100vh}
-.rail{padding:18px 0;display:flex;flex-direction:column;align-items:center;gap:8px;position:sticky;top:0;height:100vh}
-.rail .mark{width:30px;height:30px;border-radius:8px;background:var(--action);display:grid;place-items:center;margin-bottom:14px;color:var(--on-action)}
-.rail .mark svg{display:block}
+.rail{padding:16px 0 18px;display:flex;flex-direction:column;align-items:center;gap:8px;position:sticky;top:0;height:100vh}
+.rail .mark{display:none}
 .rail button{width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--muted);display:grid;place-items:center;font-size:15px;position:relative;cursor:pointer;padding:0}
 .rail button.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
 .rail button b{position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--bad)}
@@ -389,3 +388,15 @@ body.has-live-errors .foot,#betaLiveStatus.failbar{display:grid;grid-template-co
 .notification-item span + span{font-size:11.5px;color:var(--faint)}
 .notification-item button{justify-self:start;margin-top:4px;height:26px;padding:0 10px;border-radius:999px;border:0;background:var(--action);color:var(--on-action);font-size:11.5px;font-weight:500;cursor:pointer;font-family:var(--font)}
 .notification-item button:disabled{opacity:.55}
+
+/* ---------- the Churpay wordmark in the top bar (replaces the bars mark) ---------- */
+.nv-top .nv-wordmark{display:flex;align-items:center;height:34px;margin-right:6px;flex:none}
+.nv-top .nv-wordmark img{height:24px;width:auto;display:block}
+.nv-top .nv-wordmark img.dark{display:none}
+:root[data-theme="dark"] .nv-top .nv-wordmark img.light{display:none}
+:root[data-theme="dark"] .nv-top .nv-wordmark img.dark{display:block}
+.nv-top .nv-mark{display:none!important}
+/* no flash of the old beta shell: the page shows once the sunset shell is built (a head script lifts this after 4s regardless) */
+html:not(.sunset-ready) body{visibility:hidden}
+/* icon font guard: glyph boxes never show; icons appear once the font is confirmed */
+html:not(.icons-ready) .ti{visibility:hidden}

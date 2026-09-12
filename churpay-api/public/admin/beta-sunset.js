@@ -91,7 +91,6 @@
     var body = document.body;
     var nova = document.createElement('div'); nova.className = 'nova';
     var rail = el('<aside class="rail" aria-label="Portal">' +
-      '<div class="mark"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="9" width="3.5" height="6" rx="1" fill="#09A895"/><rect x="6.25" y="5" width="3.5" height="10" rx="1" fill="#09A895"/><rect x="11.5" y="1" width="3.5" height="14" rx="1" fill="#09A895"/></svg></div>' +
       '<button type="button" data-rail="search" aria-label="Search"><i class="ti ti-search"></i></button>' +
       '<button type="button" data-rail="bell" aria-label="Notifications"><i class="ti ti-bell"></i><b hidden></b></button>' +
       '<button type="button" class="on" data-rail="ai" aria-label="CHUR AI"><i class="ti ti-sparkles"></i></button>' +
@@ -110,7 +109,7 @@
     var top = el('<div class="nv-top"></div>');
     var nav = $('#nav');
     var topnav = $('.topnav');
-    top.appendChild(el('<span class="nv-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="9" width="3.5" height="6" rx="1" fill="#09A895"/><rect x="6.25" y="5" width="3.5" height="10" rx="1" fill="#09A895"/><rect x="11.5" y="1" width="3.5" height="14" rx="1" fill="#09A895"/></svg></span>'));
+    top.appendChild(el('<a class="nv-wordmark" href="/admin/beta.html" aria-label="Churpay"><img class="light" src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay" /><img class="dark" src="/assets/brand/churpay-wordmark-light.png?v=20260912sunset1" alt="Churpay" /></a>'));
     if (nav) top.appendChild(nav);
     top.appendChild(el('<span class="sp"></span>'));
     top.appendChild(el('<span class="chip" data-week><i class="ti ti-calendar"></i> ' + esc(weekRange(new Date())) + ' <i class="ti ti-chevron-down"></i></span>'));
@@ -541,6 +540,8 @@
   function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); placeOverviews(); syncLifeNav(); rewordAll(); markFailures(); }
   function boot() {
     injectSprite(); buildShell(); renderAll(); loadRooms();
+    document.documentElement.classList.add('sunset-ready');
+    try { if (document.fonts && document.fonts.load) document.fonts.load('1em "tabler-icons"').then(function (f) { if (f && f.length) document.documentElement.classList.add('icons-ready'); }).catch(function () {}); else document.documentElement.classList.add('icons-ready'); } catch (e) { document.documentElement.classList.add('icons-ready'); }
     var pending = false;
     var mo = new MutationObserver(function (muts) {
       if (pending) return;
