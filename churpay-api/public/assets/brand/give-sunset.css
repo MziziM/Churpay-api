@@ -40,9 +40,8 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .title,.project-mode .title{margin:0!important;font-size:26px!important;line-height:1.15!important;font-weight:500!important;letter-spacing:-.02em;color:var(--cp-text)!important;text-wrap:balance}
 #subtitle{font-size:12.5px;color:var(--cp-text-muted)}
 #subtitle.sun-hide{display:none}
-.mode-tabs{margin:0!important;padding:4px!important;border:0!important;background:var(--cp-surface)!important;box-shadow:var(--cp-shadow);width:100%;display:flex!important}
-.mode-tab{flex:1;height:36px;font-size:13px;font-weight:500;color:var(--cp-text-muted)}
-.mode-tab.is-active{background:var(--cp-teal-deep)!important;color:#fff!important}
+/* no Project / Church giving switcher on the web page — the fund chips carry the choice */
+#modeTabs,.mode-tabs{display:none!important}
 
 /* ---------- launcher (no join code yet) ---------- */
 .launcher{margin:0!important;border:0!important;border-radius:18px!important;background:var(--cp-surface)!important;padding:16px!important;box-shadow:var(--cp-shadow)}
