@@ -560,4 +560,4 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset > .row,.panel.has-sunset > .row.section-page-generated,.panel.has-sunset .row.c-1,.panel.has-sunset .row.c-2{animation:none!important;opacity:1!important;transform:none!important}
 /* an action page (Record giving, Create service…) always shows, even on a landing section */
 .panel.has-sunset > .section-page-generated[data-action-page]{display:block!important}
-.panel.has-sunset.sunset-landing > .section-page-generated[data-action-page] ~ .sunset-overview,.panel.has-sunset > .section-page-generated[data-action-page] ~ .sunset-subview{display:none}
+.panel.has-sunset:has(> .section-page-generated[data-action-page]) > .sunset-overview,.panel.has-sunset:has(> .section-page-generated[data-action-page]) > .sunset-subview{display:none!important}
