@@ -314,7 +314,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260912sunset20" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260912sunset21" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -549,7 +549,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260912sunset15" defer></script>
+<script src="/admin/beta-sunset.js?v=20260912sunset16" defer></script>
 <script src="/admin/beta-calendar.js?v=20260911cal2" defer></script>
 </head>
 <body>
@@ -4034,6 +4034,8 @@
         {label:'Payment mode', name:'paymentMode', type:'select', options:[{label:'No payment', value:'none'}, {label:'Full fee through Churpay', value:'full'}, {label:'Deposit first', value:'deposit'}, {label:'Proof of payment upload', value:'pop'}]},
         {label:'Fee amount', name:'feeAmount', placeholder:'R 650.00', inputmode:'decimal'},
         {label:'Deposit percent', name:'depositPercent', inputType:'number', placeholder:'50'},
+        {label:'Closes on (optional)', name:'closesAt', inputType:'date'},
+        {label:'Answers can be edited after submitting', name:'allowEdit', type:'select', options:[{label:'Yes, from the link in their receipt', value:'yes'}, {label:'No', value:'no'}]},
         {label:'Questions', name:'fields', type:'formFields'}
       ] },
       createOrganizerForm:{ title:'Create organizer form', detail:'Create a standalone event form request for a host that does not have a church workspace.', cta:'Request organizer access', mode:'Verification gated', modeClass:'live', fields:[
@@ -4689,6 +4691,8 @@
         requirePaymentProof:!!(row && row.requirePaymentProof) || paymentMode === 'POP' || paymentMode === 'DEPOSIT',
         description:row && row.description || undefined,
         fields:betaFormFieldRows(row),
+        closesAt:row && row.closesAt ? String(row.closesAt).slice(0, 10) : '',
+        allowEdit:!(row && row.allowEdit === false),
         currency:row && row.currency || 'ZAR',
         visibility:row && row.visibility || 'PUBLIC'
       };
@@ -4868,12 +4872,19 @@
       if(message){
         var sheet = make('div','beta-submission-sheet');
         var base = [['Form', form && form.title || row.formTitle || '-'], ['Submitted', formatDateTime(row.submittedAt)], ['Email', row.email || '-'], ['Phone', row.phone || '-'], ['Payment', row.payment || '-'], ['Status', row.status || '-'], ['Reference', row.note || '-']];
-        var answers = arrayOf(row.answers).map(function(entry){ return [entry.label, entry.value || '—']; });
+        var answers = arrayOf(row.answers).map(function(entry){ return [entry.label, entry.value || '—', entry.file || null]; });
         base.concat(answers.length ? [['__head','Answers']].concat(answers) : []).forEach(function(pair){
           if(pair[0] === '__head'){ sheet.appendChild(make('h4','', pair[1])); return; }
           var line = make('div','beta-submission-sheet__row');
           line.appendChild(make('span','', pair[0]));
-          line.appendChild(make('strong','', pair[1]));
+          if(pair[2] && pair[2].fileUrl){
+            var link = make('button','beta-submission-sheet__file', pair[1] + ' · download');
+            link.type = 'button';
+            link.addEventListener('click', function(){ downloadAuthenticatedFile(pair[2].fileUrl, pair[2].filename).catch(function(err){ showToast(err && err.message || 'Download failed.'); }); });
+            line.appendChild(link);
+          }else{
+            line.appendChild(make('strong','', pair[1]));
+          }
           sheet.appendChild(line);
         });
         message.appendChild(sheet);
@@ -9775,7 +9786,10 @@
               if(!label) return null;
               var type = String(row.type || 'text').trim().toLowerCase();
               var options = arrayOf(row.options).map(function(option){ return String(option || '').trim(); }).filter(Boolean);
-              var out = { label:label, type:type, required:!!row.required, options:type === 'select' ? options : [] };
+              var out = { label:label, type:type, required:!!row.required, options:BETA_FORM_CHOICE_TYPES.indexOf(type) >= 0 ? options : [] };
+              if(type === 'grid') out.rows = arrayOf(row.rows).map(function(item){ return String(item || '').trim(); }).filter(Boolean);
+              if(type === 'scale') out.max = Number(row.max) === 10 ? 10 : 5;
+              if(row.showIf && String(row.showIf.field || '').trim() && String(row.showIf.value || '').trim()) out.showIf = { field:String(row.showIf.field).trim(), value:String(row.showIf.value).trim() };
               if(String(row.placeholder || '').trim()) out.placeholder = String(row.placeholder).trim();
               if(String(row.help || '').trim()) out.help = String(row.help).trim();
               return out;
@@ -9788,10 +9802,11 @@
         .map(function(item){ return item.trim(); })
         .filter(Boolean);
     }
-    var BETA_FORM_FIELD_TYPES = [['text','Short answer'],['textarea','Paragraph'],['select','Dropdown'],['checkbox','Checkbox'],['number','Number'],['date','Date'],['email','Email'],['phone','Phone']];
+    var BETA_FORM_FIELD_TYPES = [['text','Short answer'],['textarea','Paragraph'],['radio','Multiple choice'],['checkboxes','Checkboxes'],['select','Dropdown'],['grid','Grid'],['scale','Linear scale'],['date','Date'],['number','Number'],['email','Email'],['phone','Phone'],['file','File upload'],['checkbox','Consent']];
+    var BETA_FORM_CHOICE_TYPES = ['select','radio','checkboxes','grid'];
     var BETA_FORM_TEMPLATE_FIELDS = {
       'event-registration':[{label:'Number attending',type:'number',required:true},{label:'Dietary needs',type:'text'},{label:'Emergency contact',type:'text',required:true}],
-      'trip-camp':[{label:'Camper name',type:'text',required:true},{label:'Date of birth',type:'date',required:true},{label:'T-shirt size',type:'select',options:['S','M','L','XL']},{label:'Medical notes',type:'textarea'},{label:'Emergency contact',type:'text',required:true},{label:'Transport needed',type:'checkbox'},{label:'I consent to the camp rules',type:'checkbox',required:true}],
+      'trip-camp':[{label:'Camper name',type:'text',required:true},{label:'Date of birth',type:'date',required:true},{label:'T-shirt size',type:'radio',options:['S','M','L','XL']},{label:'Medical notes',type:'textarea'},{label:'Emergency contact',type:'text',required:true},{label:'Transport needed',type:'checkbox'},{label:'I consent to the camp rules',type:'checkbox',required:true}],
       'volunteer-signup':[{label:'Where would you like to serve?',type:'select',options:['Ushering','Kids church','Worship','Media','Hospitality']},{label:'Availability',type:'text'},{label:'Notes',type:'textarea'}],
       'visitor-card':[{label:'How did you hear about us?',type:'text'},{label:'Prayer request',type:'textarea'},{label:'I would like a visit or a call',type:'checkbox'}],
       'project-pledge':[{label:'Amount pledged',type:'number',required:true},{label:'Pledge frequency',type:'select',options:['Once','Monthly']},{label:'Notes',type:'textarea'}],
@@ -9801,12 +9816,12 @@
       var raw = arrayOf(row && row.rawFields);
       if(raw.length){
         return raw.map(function(field){
-          return { label:field.label || field.name, type:field.type || 'text', required:!!field.required, options:arrayOf(field.options), placeholder:field.placeholder || '', help:field.help || '' };
+          return { label:field.label || field.name, type:field.type || 'text', required:!!field.required, options:arrayOf(field.options), rows:arrayOf(field.rows), max:field.max || 5, placeholder:field.placeholder || '', help:field.help || '', showIf:field.showIf && field.showIf.field ? { field:field.showIf.field, value:field.showIf.value } : null };
         });
       }
       return betaFormFieldLabels(row).map(function(label){ return { label:label, type:'text', required:false, options:[] }; });
     }
-    var BETA_FORM_FIELD_ICONS = { text:'ob-more', textarea:'ob-more', select:'ob-more', checkbox:'ob-cert', number:'ob-coins', date:'ob-cal', email:'ob-people', phone:'ob-people' };
+    var BETA_FORM_FIELD_ICONS = { text:'ob-more', textarea:'ob-more', select:'ob-more', radio:'ob-more', checkboxes:'ob-more', grid:'ob-cal', scale:'ob-coins', file:'ob-cert', checkbox:'ob-cert', number:'ob-coins', date:'ob-cal', email:'ob-people', phone:'ob-people' };
     function betaFormFieldIcon(type){ return '<svg viewBox="0 0 64 60" aria-hidden="true"><use href="#' + (BETA_FORM_FIELD_ICONS[type] || 'ob-more') + '"/></svg>'; }
     function renderBetaFormFieldsEditor(form, field){
       var wrapper = make('section','beta-form-fields');
@@ -9838,19 +9853,35 @@
       function sync(){
         var data = rows().map(function(row){
           var type = row.querySelector('[data-field-type]').value;
+          var list = function(sel){ return String((row.querySelector(sel) || {}).value || '').split(/[\n,]+/).map(function(option){ return option.trim(); }).filter(Boolean); };
           return {
             label:String(row.querySelector('[data-field-label]').value || '').trim(),
             type:type,
             required:row.getAttribute('data-required') === '1',
-            options:type === 'select' ? String(row.querySelector('[data-field-options]').value || '').split(/[\n,]+/).map(function(option){ return option.trim(); }).filter(Boolean) : [],
-            placeholder:String(row.querySelector('[data-field-placeholder]').value || '').trim()
+            options:BETA_FORM_CHOICE_TYPES.indexOf(type) >= 0 ? list('[data-field-options]') : [],
+            rows:type === 'grid' ? list('[data-field-rows]') : [],
+            max:Number(row.querySelector('[data-field-max]').value) === 10 ? 10 : 5,
+            placeholder:String(row.querySelector('[data-field-placeholder]').value || '').trim(),
+            showIf:{ field:String(row.querySelector('[data-field-show-field]').value || '').trim(), value:String(row.querySelector('[data-field-show-value]').value || '').trim() }
           };
         });
         hidden.value = JSON.stringify(data);
+        var labels = data.map(function(entry){ return entry.label; });
         rows().forEach(function(row, index){
           var type = row.querySelector('[data-field-type]').value;
           var required = row.getAttribute('data-required') === '1';
-          row.querySelector('[data-field-options]').hidden = type !== 'select';
+          var choice = BETA_FORM_CHOICE_TYPES.indexOf(type) >= 0;
+          row.querySelector('[data-field-options]').hidden = !choice;
+          row.querySelector('[data-field-options]').placeholder = type === 'grid' ? 'Columns, comma separated' : 'Choices, comma separated';
+          row.querySelector('[data-field-rows]').hidden = type !== 'grid';
+          row.querySelector('[data-field-max]').hidden = type !== 'scale';
+          row.querySelector('[data-field-placeholder]').hidden = ['file','checkbox','grid','scale','radio','checkboxes','select'].indexOf(type) >= 0;
+          var showField = row.querySelector('[data-field-show-field]');
+          var current = String(showField.getAttribute('data-current') || showField.value || '');
+          var slug = function(v){ return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); };
+          showField.innerHTML = '<option value="">Always shown</option>' + labels.map(function(label, i){ return i === index || !label ? '' : '<option value="' + label.replace(/"/g,'&quot;') + '"' + (slug(label) === slug(current) ? ' selected' : '') + '>Show when “' + label + '” is…</option>'; }).join('');
+          showField.setAttribute('data-current', showField.value);
+          row.querySelector('[data-field-show-value]').hidden = !showField.value;
           row.querySelector('.beta-form-fields__icon').innerHTML = betaFormFieldIcon(type);
           var pill = row.querySelector('[data-field-required]');
           pill.className = 'stw ' + (required ? 'ok' : 'off');
@@ -9870,13 +9901,20 @@
           + '<span class="beta-form-fields__main"><input data-field-label class="beta-form-fields__label" placeholder="Question, e.g. Emergency contact" />'
           + '<small><select data-field-type aria-label="Answer type">' + BETA_FORM_FIELD_TYPES.map(function(type){ return '<option value="' + type[0] + '">' + type[1] + '</option>'; }).join('') + '</select>'
           + '<input data-field-options placeholder="Choices, comma separated" aria-label="Choices" hidden />'
-          + '<input data-field-placeholder placeholder="Hint (optional)" aria-label="Hint" /></small></span>'
+          + '<input data-field-rows placeholder="Rows, comma separated" aria-label="Rows" hidden />'
+          + '<select data-field-max aria-label="Scale" hidden><option value="5">1 to 5</option><option value="10">1 to 10</option></select>'
+          + '<input data-field-placeholder placeholder="Hint (optional)" aria-label="Hint" />'
+          + '<select data-field-show-field aria-label="Show when"></select><input data-field-show-value placeholder="…this answer" aria-label="Show when value" hidden /></small></span>'
           + '<button type="button" class="stw off" data-field-required aria-label="Toggle required">Optional</button>'
           + '<span class="beta-form-fields__tools"><button type="button" data-field-up aria-label="Move up"><i class="ti ti-arrow-up"></i></button><button type="button" data-field-down aria-label="Move down"><i class="ti ti-arrow-down"></i></button><button type="button" data-field-remove aria-label="Remove"><i class="ti ti-x"></i></button></span>';
         row.querySelector('[data-field-label]').value = def.label || '';
         row.querySelector('[data-field-type]').value = BETA_FORM_FIELD_TYPES.some(function(type){ return type[0] === def.type; }) ? def.type : 'text';
         row.querySelector('[data-field-options]').value = arrayOf(def.options).join(', ');
+        row.querySelector('[data-field-rows]').value = arrayOf(def.rows).join(', ');
+        row.querySelector('[data-field-max]').value = Number(def.max) === 10 ? '10' : '5';
         row.querySelector('[data-field-placeholder]').value = def.placeholder || '';
+        row.querySelector('[data-field-show-field]').setAttribute('data-current', def.showIf && def.showIf.field ? def.showIf.field : '');
+        row.querySelector('[data-field-show-value]').value = def.showIf && def.showIf.value ? def.showIf.value : '';
         list.appendChild(row);
         sync();
         if(def.focus) row.querySelector('[data-field-label]').focus();
@@ -9968,6 +10006,8 @@
             depositPercent:parseMoneyInput(payload.depositPercent),
             requirePaymentProof:paymentMode === 'POP' || paymentMode === 'DEPOSIT',
             fields:betaFormFieldsPayload(payload.fields),
+            closesAt:String(payload.closesAt || '').trim() || '',
+            allowEdit:String(payload.allowEdit || 'yes') !== 'no',
             currency:'ZAR',
             visibility:'PUBLIC'
           }
@@ -11772,6 +11812,8 @@
             feeAmount:String(firstNumber([editableForm.fee, editableForm.amount],0) || ''),
             depositPercent:String(firstNumber([editableForm.depositPercent],0) || ''),
             fields:JSON.stringify(betaFormFieldRows(editableForm)),
+            closesAt:String(editableForm.closesAt || '').slice(0, 10),
+            allowEdit:editableForm.allowEdit === false ? 'no' : 'yes',
             status:betaFormStatusCode(editableForm)
           }));
           return;

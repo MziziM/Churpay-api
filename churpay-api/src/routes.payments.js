@@ -14359,19 +14359,12 @@ function adminFormRawFields(fields) {
       }
       const label = normalizeProjectText(field?.label || field?.name, 80);
       if (!label) return null;
-      const options = Array.isArray(field?.options)
-        ? field.options.map((option) => normalizeProjectText(typeof option === "string" ? option : option?.label || option?.value, 80)).filter(Boolean).slice(0, 30)
-        : [];
-      const placeholder = normalizeProjectText(field?.placeholder, 120);
-      const help = normalizeProjectText(field?.help || field?.hint, 200);
       return {
         name: normalizeProjectText(field?.name, 60) || `field_${index + 1}`,
         label,
-        type: normalizeProjectText(field?.type, 30) || "text",
+        type: adminFormFieldType(field?.type),
         required: Boolean(field?.required),
-        options,
-        ...(placeholder ? { placeholder } : {}),
-        ...(help ? { help } : {}),
+        ...adminFormFieldExtras(field),
       };
     })
     .filter(Boolean)
@@ -14388,12 +14381,20 @@ function adminFormAnswerText(value) {
   if (value === null || value === undefined) return "";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (Array.isArray(value)) return value.map((item) => adminFormAnswerText(item)).filter(Boolean).join(", ");
-  if (typeof value === "object") return normalizeProjectText(JSON.stringify(value), 500);
+  if (typeof value === "object") {
+    if (value.fileId && value.filename) return normalizeProjectText(value.filename, 180);
+    return Object.keys(value).map((key) => `${normalizeProjectText(key, 80)}: ${adminFormAnswerText(value[key])}`).filter((line) => !/: $/.test(line)).join("; ");
+  }
   return normalizeProjectText(value, 500);
 }
+function adminFormAnswerFile(value, submissionId) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || !value.fileId) return null;
+  return { fileId: value.fileId, filename: normalizeProjectText(value.filename, 180), fileUrl: `/api/admin/forms/submissions/${encodeURIComponent(submissionId)}/files/${encodeURIComponent(value.fileId)}` };
+}
 
-function adminFormAnswerRows(fields, answers) {
+function adminFormAnswerRows(fields, answers, submissionId) {
   const raw = adminFormJsonObject(answers);
+  if (submissionId) answers = { __submissionId: submissionId };
   const lookup = new Map();
   for (const key of Object.keys(raw)) lookup.set(adminFormAnswerKey(key), key);
   const used = new Set();
@@ -14401,7 +14402,8 @@ function adminFormAnswerRows(fields, answers) {
   for (const field of adminFormRawFields(fields)) {
     const match = [field.name, field.label].map(adminFormAnswerKey).map((key) => lookup.get(key)).find((key) => key !== undefined);
     if (match !== undefined) used.add(match);
-    rows.push({ key: field.name, label: field.label, value: match === undefined ? "" : adminFormAnswerText(raw[match]) });
+    const file = match === undefined ? null : adminFormAnswerFile(raw[match], answers?.__submissionId);
+    rows.push({ key: field.name, label: field.label, value: match === undefined ? "" : adminFormAnswerText(raw[match]), ...(file ? { file } : {}) });
   }
   for (const key of Object.keys(raw)) {
     if (used.has(key)) continue;
@@ -14454,6 +14456,8 @@ function mapAdminForm(row) {
     visibility: normalizeProjectText(row.visibility, 20).toUpperCase() || "PUBLIC",
     requirePaymentProof: Boolean(row?.requirePaymentProof),
     settings,
+    closesAt: row?.endsAt || null,
+    allowEdit: settings.allowEdit === undefined ? true : settings.allowEdit !== false,
     fundId: normalizeProjectText(settings.fundId || settings.fund_id, 80),
     fundCode: normalizeProjectText(settings.fundCode || settings.fund || settings.fund_code, 80),
     fundName: normalizeProjectText(settings.fundName || settings.fund_name, 140),
@@ -14524,19 +14528,50 @@ function normalizeAdminFormFields(value) {
         .replace(/^_+|_+$/g, "")
         .slice(0, 48) ||
       `field_${index + 1}`;
+    const obj = typeof item === "object" && item ? item : {};
+    const extras = adminFormFieldExtras(obj);
     fields.push({
       name,
       label,
-      type: normalizeProjectText(typeof item === "object" ? item?.type : "", 30) || "text",
-      required: typeof item === "object" ? Boolean(item?.required) : false,
-      ...(typeof item === "object" && Array.isArray(item?.options) && item.options.length
-        ? { options: item.options.map((o) => normalizeProjectText(typeof o === "string" ? o : o?.label || o?.value, 80)).filter(Boolean).slice(0, 30) }
-        : {}),
-      ...(typeof item === "object" && normalizeProjectText(item?.placeholder, 120) ? { placeholder: normalizeProjectText(item.placeholder, 120) } : {}),
-      ...(typeof item === "object" && normalizeProjectText(item?.help || item?.hint, 200) ? { help: normalizeProjectText(item.help || item.hint, 200) } : {}),
+      type: adminFormFieldType(obj.type),
+      required: Boolean(obj.required),
+      ...extras,
     });
   });
-  return fields.slice(0, 30);
+  return fields.slice(0, 40);
+}
+
+const ADMIN_FORM_FIELD_TYPES = ["text", "textarea", "select", "radio", "checkboxes", "grid", "scale", "checkbox", "number", "date", "email", "phone", "file"];
+function adminFormFieldType(value) {
+  const type = normalizeProjectText(value, 30).toLowerCase();
+  return ADMIN_FORM_FIELD_TYPES.includes(type) ? type : "text";
+}
+function adminFormTextList(value, max) {
+  if (!Array.isArray(value)) {
+    const text = normalizeProjectText(value, 2000);
+    if (!text) return [];
+    return text.split(/[\n,]+/).map((o) => normalizeProjectText(o, 80)).filter(Boolean).slice(0, max);
+  }
+  return value.map((o) => normalizeProjectText(typeof o === "string" ? o : o?.label || o?.value, 80)).filter(Boolean).slice(0, max);
+}
+/* options: choices (select/radio/checkboxes) or grid columns · rows: grid rows · max: linear scale top (5 or 10)
+   showIf: { field, value } shows the question only when another question's answer matches. */
+function adminFormFieldExtras(obj) {
+  const type = adminFormFieldType(obj?.type);
+  const out = {};
+  const options = adminFormTextList(obj?.options, 30);
+  if (["select", "radio", "checkboxes", "grid"].includes(type)) out.options = options;
+  else out.options = [];
+  if (type === "grid") out.rows = adminFormTextList(obj?.rows, 20);
+  if (type === "scale") out.max = Number(obj?.max) === 10 ? 10 : 5;
+  const placeholder = normalizeProjectText(obj?.placeholder, 120);
+  const help = normalizeProjectText(obj?.help || obj?.hint, 200);
+  if (placeholder) out.placeholder = placeholder;
+  if (help) out.help = help;
+  const showIfField = normalizeProjectText(obj?.showIf?.field, 60);
+  const showIfValue = normalizeProjectText(obj?.showIf?.value, 80);
+  if (showIfField && showIfValue) out.showIf = { field: showIfField, value: showIfValue };
+  return out;
 }
 
 function buildAdminFormPayload(body = {}) {
@@ -14547,7 +14582,12 @@ function buildAdminFormPayload(body = {}) {
   const requirePaymentProof = typeof body.requirePaymentProof === "boolean"
     ? body.requirePaymentProof
     : paymentMode === "POP" || paymentMode === "DEPOSIT";
+  const closesAtRaw = normalizeProjectText(body.closesAt ?? body.endsAt ?? body.closes_at, 40);
+  const closesAtDate = closesAtRaw ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(closesAtRaw) ? `${closesAtRaw}T23:59:59+02:00` : closesAtRaw) : null;
+  const closesAt = closesAtDate && !Number.isNaN(closesAtDate.getTime()) ? closesAtDate.toISOString() : null;
+  const allowEdit = body.allowEdit === undefined || body.allowEdit === null || body.allowEdit === "" ? true : !(body.allowEdit === false || /^(false|0|no|off)$/i.test(String(body.allowEdit)));
   const settings = {
+    allowEdit,
     connectedTo: normalizeProjectText(body.connectedTo, 120),
     fundId: normalizeProjectText(body.fundId || body.fund_id, 80),
     fundCode: normalizeProjectText(body.fundCode || body.fund || body.fund_code, 80),
@@ -14558,10 +14598,11 @@ function buildAdminFormPayload(body = {}) {
     notes: normalizeProjectText(body.notes, 500),
   };
   Object.keys(settings).forEach((key) => {
-    if (!settings[key]) delete settings[key];
+    if (key !== "allowEdit" && !settings[key]) delete settings[key];
   });
   return {
     title,
+    closesAt,
     slug: normalizeAdminFormSlug(body.slug || title, "form"),
     description: normalizeProjectText(body.description, 1200),
     formType: normalizeAdminFormType(body.formType || body.template),
@@ -14614,8 +14655,8 @@ function mapAdminFormSubmission(row) {
     processorStatus: row.processorStatus || "",
     processorProvider: row.processorProvider || "",
     note: adminSubmissionNote(row),
-    answers: adminFormAnswerRows(row.formFields, row.answers),
-    answersText: adminFormAnswerRows(row.formFields, row.answers).filter((entry) => entry.value).map((entry) => `${entry.label}: ${entry.value}`).join(" · "),
+    answers: adminFormAnswerRows(row.formFields, row.answers, row.id),
+    answersText: adminFormAnswerRows(row.formFields, row.answers, row.id).filter((entry) => entry.value).map((entry) => `${entry.label}: ${entry.value}`).join(" · "),
     proofFileName: row.proofFileName || "",
     proofMime: row.proofMime || "",
     proofBytes: Number.isFinite(proofBytes) ? proofBytes : 0,
@@ -14685,6 +14726,7 @@ async function listAdminFormsWorkspace(churchId) {
       f.require_payment_proof as "requirePaymentProof",
       coalesce(f.fields, '[]'::jsonb) as fields,
       coalesce(f.settings, '{}'::jsonb) as settings,
+      f.ends_at as "endsAt",
       f.updated_at as "updatedAt",
       c.name as "churchName",
       c.join_code as "joinCode",
@@ -14932,12 +14974,12 @@ router.post("/admin/forms", requireStaff, requireAdminPortalTabsAny("forms", "pr
         insert into churpay_forms (
           church_id, owner_type, slug, title, description, form_type, status, visibility,
           currency, amount, deposit_percent, payment_mode, require_payment_proof,
-          fields, settings, created_by
+          fields, settings, created_by, ends_at
         )
         values (
           $1, 'CHURCH', $2, $3, nullif($4, ''), $5, $6, $7,
           $8, $9, $10, $11, $12,
-          $13::jsonb, $14::jsonb, $15
+          $13::jsonb, $14::jsonb, $15, $16::timestamptz
         )
         returning *
       )
@@ -14957,6 +14999,7 @@ router.post("/admin/forms", requireStaff, requireAdminPortalTabsAny("forms", "pr
         f.require_payment_proof as "requirePaymentProof",
         coalesce(f.fields, '[]'::jsonb) as fields,
         coalesce(f.settings, '{}'::jsonb) as settings,
+        f.ends_at as "endsAt",
         f.updated_at as "updatedAt",
         c.name as "churchName",
         c.join_code as "joinCode",
@@ -14983,6 +15026,7 @@ router.post("/admin/forms", requireStaff, requireAdminPortalTabsAny("forms", "pr
         JSON.stringify(payload.fields),
         JSON.stringify(payload.settings),
         actorId,
+        payload.closesAt,
       ]
     );
 
@@ -15018,7 +15062,8 @@ router.patch("/admin/forms/:id", requireStaff, requireAdminPortalTabsAny("forms"
         payment_mode as "paymentMode",
         require_payment_proof as "requirePaymentProof",
         coalesce(fields, '[]'::jsonb) as fields,
-        coalesce(settings, '{}'::jsonb) as settings
+        coalesce(settings, '{}'::jsonb) as settings,
+        ends_at as "endsAt"
       from churpay_forms
       where id = $1
         and church_id = $2
@@ -15054,6 +15099,8 @@ router.patch("/admin/forms/:id", requireStaff, requireAdminPortalTabsAny("forms"
       projectTitle: Object.prototype.hasOwnProperty.call(body, "projectTitle") ? body.projectTitle : existingSettings.projectTitle,
       eventTitle: Object.prototype.hasOwnProperty.call(body, "eventTitle") ? body.eventTitle : existingSettings.eventTitle,
       notes: Object.prototype.hasOwnProperty.call(body, "notes") ? body.notes : existingSettings.notes,
+      closesAt: Object.prototype.hasOwnProperty.call(body, "closesAt") ? body.closesAt : existing.endsAt,
+      allowEdit: Object.prototype.hasOwnProperty.call(body, "allowEdit") ? body.allowEdit : existingSettings.allowEdit,
     };
     const payload = buildAdminFormPayload(merged);
     if (!payload.title) return res.status(400).json({ error: "Form title is required" });
@@ -15075,6 +15122,7 @@ router.patch("/admin/forms/:id", requireStaff, requireAdminPortalTabsAny("forms"
           require_payment_proof = $13,
           fields = $14::jsonb,
           settings = $15::jsonb,
+          ends_at = $16::timestamptz,
           updated_at = now()
         where id = $1
           and church_id = $2
@@ -15097,6 +15145,7 @@ router.patch("/admin/forms/:id", requireStaff, requireAdminPortalTabsAny("forms"
         f.require_payment_proof as "requirePaymentProof",
         coalesce(f.fields, '[]'::jsonb) as fields,
         coalesce(f.settings, '{}'::jsonb) as settings,
+        f.ends_at as "endsAt",
         f.updated_at as "updatedAt",
         c.name as "churchName",
         c.join_code as "joinCode",
@@ -15127,6 +15176,7 @@ router.patch("/admin/forms/:id", requireStaff, requireAdminPortalTabsAny("forms"
         payload.requirePaymentProof,
         JSON.stringify(payload.fields),
         JSON.stringify(payload.settings),
+        payload.closesAt,
       ]
     );
 
@@ -15229,6 +15279,36 @@ router.get("/admin/forms/submissions/export", requireStaff, requireAdminPortalTa
       return res.status(503).json({ error: "Churpay Forms are not available yet. Run migrations and retry." });
     }
     console.error("[admin/forms/submissions] export error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/admin/forms/submissions/:id/files/:fileId", requireStaff, requireAdminPortalTabsAny("forms", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const submissionId = normalizeProjectText(req.params?.id, 80);
+    const fileId = normalizeProjectText(req.params?.fileId, 80);
+    if (!UUID_REGEX.test(submissionId) || !UUID_REGEX.test(fileId)) return res.status(400).json({ error: "Valid ids are required" });
+    const row = await db.oneOrNone(
+      `
+      select x.filename, x.mime, x.content
+      from churpay_form_files x
+      join churpay_form_submissions s on s.id = x.submission_id
+      join churpay_forms f on f.id = s.form_id
+      where x.id = $1 and s.id = $2 and f.owner_type = 'CHURCH' and f.church_id = $3
+      limit 1
+      `,
+      [fileId, submissionId, churchId]
+    );
+    if (!row?.content) return res.status(404).json({ error: "File not found" });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Content-Type", row.mime || "application/octet-stream");
+    res.setHeader("Content-Disposition", `attachment; filename="${String(row.filename || "answer-file").replace(/"/g, "")}"`);
+    return res.send(Buffer.isBuffer(row.content) ? row.content : Buffer.from(row.content));
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.status(404).json({ error: "File not found" });
+    console.error("[admin/forms/submissions] file error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });

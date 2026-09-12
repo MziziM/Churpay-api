@@ -175,3 +175,14 @@ Forms now stand next to Google Forms, with payments on top.
 - **Emails.** Every public submission sends a receipt to the person (reference, host, amount, payment word, answers, "Complete payment" when checkout is pending) and a heads-up to the host (church contact or pastor email, or the organizer's) through the sunset email shell.
 - **Public page.** `public/forms.html` is in the locked member-app language: church header (wordmark + logo from the form context), one phone-width column, field cards, consent rows, teal action, receipt card with the reference. Ids and the `answer:` key scheme are unchanged.
 - Test: `churpay-api/tests/forms-flow-lock.unit.test.mjs`.
+
+### Forms, part two (2026-09-12, evening)
+
+Everything Google Forms has that a church needs, on the lock:
+
+- **Answer types.** Short answer, paragraph, multiple choice (`radio`), checkboxes (`checkboxes`), dropdown (`select`), grid (`grid`: `rows` × `options`), linear scale (`scale`, `max` 5 or 10), date, number, email, phone, file upload (`file`), consent (`checkbox`). The public page renders choices as pills, grids as a table, scales as a numbered row.
+- **Show when.** A question can carry `showIf: { field, value }`; the page hides it (inputs disabled) until the referenced answer matches, and the API drops hidden answers and only enforces `required` on visible questions.
+- **Files as answers.** Stored in `churpay_form_files` (migration 20260912_2200), 8MB each, five per submission, PDF/JPG/PNG/WebP. Answers hold `{ fileId, filename, mime, bytes }`; admins download via `/api/admin/forms/submissions/:id/files/:fileId` (the View sheet shows a download link).
+- **Edit after submit.** `settings.allowEdit` (default on) plus an HMAC edit link (`?edit=<submission>&token=`) in the receipt card and receipt email. `GET/PATCH /api/public/forms/submissions/:id?token=` load and save answers; payment fields never change; kept files stay unless replaced.
+- **Closing date.** `closesAt` → `churpay_forms.ends_at`; the page shows "Closes 31 Dec", the context answers 410 with `closed: true` after that, and submissions are refused.
+- Builder rows expose choices/columns, rows, scale top, hint, and the show-when pair; the form header adds "Closes on" and "Answers can be edited after submitting".

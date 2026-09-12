@@ -558,6 +558,121 @@ function normalizeFormCurrency(value) {
   return currency || "ZAR";
 }
 
+const PUBLIC_FORM_FIELD_TYPES = ["text", "textarea", "select", "radio", "checkboxes", "grid", "scale", "checkbox", "number", "date", "email", "phone", "file"];
+const MAX_FORM_ANSWER_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_FORM_ANSWER_FILES = 5;
+
+/* A question with showIf is only asked when another question's answer matches its value. */
+function formFieldVisible(field, answers) {
+  if (!field?.showIf?.field) return true;
+  const current = answers?.[field.showIf.field];
+  const wanted = normalize(field.showIf.value).toLowerCase();
+  if (Array.isArray(current)) return current.some((entry) => normalize(entry).toLowerCase() === wanted);
+  if (current && typeof current === "object") return false;
+  return normalize(current).toLowerCase() === wanted;
+}
+
+function formAnswerEmpty(value) {
+  if (value === null || value === undefined) return true;
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === "object") return Object.keys(value).length === 0;
+  return !normalize(value);
+}
+
+/* Shapes raw page answers to the form's questions: choices must be one of the options, grids become
+   { row: column }, files are decoded and returned separately for storage, hidden questions are dropped. */
+function normalizeFormAnswers(form, rawAnswers, { keepFiles = {} } = {}) {
+  const raw = rawAnswers && typeof rawAnswers === "object" && !Array.isArray(rawAnswers) ? rawAnswers : {};
+  const answers = {};
+  const files = [];
+  const byKey = new Map();
+  for (const key of Object.keys(raw)) byKey.set(normalizeSlug(key, ""), raw[key]);
+  const pick = (field) => (byKey.has(field.name) ? byKey.get(field.name) : raw[field.name]);
+  for (const field of form.fields) {
+    const value = pick(field);
+    const type = field.type;
+    if (type === "checkboxes") {
+      const list = (Array.isArray(value) ? value : normalize(value) ? String(value).split(/\s*[,|]\s*/) : []).map((v) => normalize(v).slice(0, 80)).filter(Boolean);
+      answers[field.name] = field.options.length ? list.filter((v) => field.options.includes(v)) : list.slice(0, 30);
+    } else if (type === "select" || type === "radio") {
+      const text = normalize(value).slice(0, 80);
+      answers[field.name] = field.options.length ? (field.options.includes(text) ? text : "") : text;
+    } else if (type === "grid") {
+      const obj = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+      const out = {};
+      for (const row of field.rows || []) {
+        const col = normalize(obj[row] ?? obj[normalizeSlug(row, "")]).slice(0, 80);
+        if (col && (!field.options.length || field.options.includes(col))) out[row] = col;
+      }
+      answers[field.name] = out;
+    } else if (type === "scale") {
+      const n = Number(value);
+      answers[field.name] = Number.isInteger(n) && n >= 1 && n <= (field.max || 5) ? String(n) : "";
+    } else if (type === "checkbox") {
+      answers[field.name] = value === true || /^(yes|true|on|1)$/i.test(normalize(value)) ? "Yes" : "No";
+    } else if (type === "file") {
+      if (value && typeof value === "object" && value.fileId && keepFiles[field.name]?.fileId === value.fileId) {
+        answers[field.name] = keepFiles[field.name];
+      } else if (value && typeof value === "object" && (value.data || value.base64 || value.content)) {
+        const parsed = parseUploadedDocument(value, `${field.name}-file`);
+        if (parsed?.error) return { error: parsed.error };
+        if (parsed?.buffer) {
+          if (parsed.buffer.length > MAX_FORM_ANSWER_FILE_BYTES) return { error: `${field.label}: files must be 8MB or smaller.` };
+          files.push({ fieldName: field.name, filename: parsed.filename, mime: parsed.mime, buffer: parsed.buffer });
+          answers[field.name] = { pending: true, filename: parsed.filename };
+        }
+      } else if (keepFiles[field.name]) {
+        answers[field.name] = keepFiles[field.name];
+      }
+    } else {
+      answers[field.name] = normalize(value).slice(0, type === "textarea" ? 4000 : 500);
+    }
+  }
+  // hidden questions never keep an answer
+  for (const field of form.fields) if (!formFieldVisible(field, answers)) delete answers[field.name];
+  if (files.length > MAX_FORM_ANSWER_FILES) return { error: `Up to ${MAX_FORM_ANSWER_FILES} files per submission.` };
+  const missing = form.fields.filter((field) => field.required && formFieldVisible(field, answers)).filter((field) => formAnswerEmpty(answers[field.name])).map((field) => field.label);
+  return { answers, files: files.filter((file) => !formFieldVisible(form.fields.find((f) => f.name === file.fieldName), answers) ? false : true), missing };
+}
+
+async function storeFormAnswerFiles(submissionId, answers, files) {
+  if (!files.length) return answers;
+  const next = { ...answers };
+  for (const file of files) {
+    const row = await db.one(
+      `insert into churpay_form_files (submission_id, field_name, filename, mime, bytes, content) values ($1, $2, $3, $4, $5, $6) returning id`,
+      [submissionId, file.fieldName, file.filename, file.mime, file.buffer.length, file.buffer]
+    );
+    next[file.fieldName] = { fileId: row.id, filename: file.filename, mime: file.mime, bytes: file.buffer.length };
+  }
+  await db.none(`update churpay_form_submissions set answers = $2::jsonb, updated_at = now() where id = $1`, [submissionId, JSON.stringify(next)]);
+  return next;
+}
+
+/* Edit-after-submit link: an HMAC of the submission id, valid while the form allows editing. */
+function formEditToken(submissionId) {
+  const secret = normalize(process.env.JWT_SECRET) || "churpay-dev-insecure-secret-change-me";
+  return crypto.createHmac("sha256", secret).update(`form-edit:${submissionId}`).digest("hex").slice(0, 40);
+}
+function formEditTokenValid(submissionId, token) {
+  const expected = formEditToken(submissionId);
+  const given = normalize(token);
+  return given.length === expected.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}
+function formEditAllowed(form) {
+  const allow = form?.settings?.allowEdit;
+  if (allow === false || /^(false|0|no|off)$/i.test(String(allow ?? ""))) return false;
+  return !(form?.endsAt && new Date(form.endsAt).getTime() < Date.now());
+}
+function formPublicUrl(form) {
+  return form.ownerType === "ORGANIZER"
+    ? `${normalizeApiBaseUrl()}/forms/o/${encodeURIComponent(form.owner.organizerSlug || "")}/${encodeURIComponent(form.slug)}`
+    : `${normalizeApiBaseUrl()}/forms/${encodeURIComponent(form.owner.joinCode || "")}/${encodeURIComponent(form.slug)}`;
+}
+function formEditUrl(form, submissionId) {
+  return formEditAllowed(form) ? `${formPublicUrl(form)}?edit=${encodeURIComponent(submissionId)}&token=${encodeURIComponent(formEditToken(submissionId))}` : "";
+}
+
 function normalizeFormFields(value) {
   const rows = Array.isArray(value) ? value : [];
   return rows
@@ -569,20 +684,24 @@ function normalizeFormFields(value) {
       const label = normalize(field?.label || field?.name).slice(0, 80);
       if (!label) return null;
       const type = normalize(field?.type || "text").toLowerCase();
-      const safeType = ["text", "textarea", "select", "checkbox", "number", "date", "email", "phone"].includes(type) ? type : "text";
-      const options = Array.isArray(field?.options)
-        ? field.options.map((option) => normalize(option).slice(0, 80)).filter(Boolean).slice(0, 20)
-        : [];
+      const safeType = PUBLIC_FORM_FIELD_TYPES.includes(type) ? type : "text";
+      const listOf = (value, max) => (Array.isArray(value) ? value.map((option) => normalize(typeof option === "string" ? option : option?.label || option?.value).slice(0, 80)).filter(Boolean).slice(0, max) : []);
+      const options = listOf(field?.options, 30);
       const placeholder = normalize(field?.placeholder).slice(0, 120);
       const help = normalize(field?.help || field?.hint).slice(0, 200);
+      const showIfField = normalize(field?.showIf?.field).slice(0, 60);
+      const showIfValue = normalize(field?.showIf?.value).slice(0, 80);
       return {
         name: normalizeSlug(field?.name || label, "field"),
         label,
         type: safeType,
         required: parseBool(field?.required, false),
         options,
+        ...(safeType === "grid" ? { rows: listOf(field?.rows, 20) } : {}),
+        ...(safeType === "scale" ? { max: Number(field?.max) === 10 ? 10 : 5 } : {}),
         ...(placeholder ? { placeholder } : {}),
         ...(help ? { help } : {}),
+        ...(showIfField && showIfValue ? { showIf: { field: normalizeSlug(showIfField, "field"), value: showIfValue } } : {}),
       };
     })
     .filter(Boolean)
@@ -3709,6 +3828,14 @@ router.get("/forms/context", async (req, res) => {
         [joinCode, formSlug]
       );
       if (!row) row = await ensureBuiltInChurchForm(joinCode, formSlug);
+      if (!row) {
+        const closed = await db.oneOrNone(
+          `select f.title, f.ends_at as "endsAt" from churpay_forms f join churches c on c.id = f.church_id
+           where f.owner_type = 'CHURCH' and upper(c.join_code) = upper($1) and lower(f.slug) = lower($2) and f.status = 'PUBLISHED' and f.ends_at is not null and f.ends_at < now() limit 1`,
+          [joinCode, formSlug]
+        );
+        if (closed) return res.status(410).json({ error: `${closed.title} has closed.`, closed: true, endsAt: closed.endsAt });
+      }
     }
 
     const form = normalizeFormRow(row);
@@ -3728,6 +3855,8 @@ router.get("/forms/context", async (req, res) => {
           depositPercent: Number(form.depositPercent || 0),
           paymentRequired,
           paymentReviewRequired,
+          allowEdit: formEditAllowed(form),
+          closesAt: form.endsAt || null,
         },
       },
     });
@@ -3914,7 +4043,7 @@ function formPaymentWord(submission, checkoutUrl) {
 
 /* Two emails per submission: a receipt to the person (when they gave an email) and a heads-up to the host's
    contact address (church contact/pastor email, or the organizer's). Both use the sunset email shell. */
-async function sendFormSubmissionEmails({ form, formRow, submission, answers, fullName, email, phone, checkoutUrl, proofFileName }) {
+async function sendFormSubmissionEmails({ form, formRow, submission, answers, fullName, email, phone, checkoutUrl, proofFileName, editUrl }) {
   const hostName = form.owner.churchName || form.owner.organizerName || "Your host";
   const title = normalize(form.title) || "Churpay form";
   const reference = normalize(submission?.receiptReference) || "";
@@ -3939,9 +4068,12 @@ async function sendFormSubmissionEmails({ form, formRow, submission, answers, fu
         ["Payment", paymentWord],
         ...answerRows,
       ].filter((row) => row && row[1]),
-      notes: proofFileName ? [`Proof of payment received: ${proofFileName}.`] : [],
-      actionLabel: checkoutUrl ? "Complete payment" : "",
-      actionUrl: checkoutUrl || "",
+      notes: [
+        ...(proofFileName ? [`Proof of payment received: ${proofFileName}.`] : []),
+        ...(editUrl && checkoutUrl ? [`Need to change an answer? Edit your form: ${editUrl}`] : []),
+      ],
+      actionLabel: checkoutUrl ? "Complete payment" : editUrl ? "Edit your answers" : "",
+      actionUrl: checkoutUrl || editUrl || "",
       webBaseUrl,
       illustration: "cal",
     });
@@ -3980,6 +4112,78 @@ async function sendFormSubmissionEmails({ form, formRow, submission, answers, fu
   }
 }
 
+async function loadEditableFormSubmission(req, res) {
+  const submissionId = normalize(req.params?.id);
+  if (!isUuid(submissionId)) { res.status(400).json({ error: "Invalid submission id." }); return null; }
+  if (!formEditTokenValid(submissionId, req.query?.token || req.body?.token)) { res.status(403).json({ error: "This edit link is not valid." }); return null; }
+  const row = await db.oneOrNone(
+    `
+    select f.*, s.id as "submissionId", s.full_name as "fullName", s.email, s.phone, s.status as "submissionStatus", coalesce(s.answers, '{}'::jsonb) as answers,
+      s.receipt_reference as "receiptReference", s.payment_status as "paymentStatus",
+      c.name as "churchName", c.join_code as "joinCode", c.logo_url as "churchLogoUrl", o.name as "organizerName", o.slug as "organizerSlug"
+    from churpay_form_submissions s
+    join churpay_forms f on f.id = s.form_id
+    left join churches c on c.id = f.church_id
+    left join churpay_form_organizers o on o.id = f.organizer_id
+    where s.id = $1
+    limit 1
+    `,
+    [submissionId]
+  );
+  if (!row) { res.status(404).json({ error: "Submission not found." }); return null; }
+  const form = normalizeFormRow(row);
+  if (!formEditAllowed(form)) { res.status(410).json({ error: "This form no longer allows editing." }); return null; }
+  if (["REJECTED", "CANCELLED"].includes(normalize(row.submissionStatus).toUpperCase())) { res.status(409).json({ error: "This submission can no longer be edited." }); return null; }
+  return { row, form, submissionId };
+}
+
+router.get("/forms/submissions/:id", async (req, res) => {
+  try {
+    const loaded = await loadEditableFormSubmission(req, res);
+    if (!loaded) return;
+    const { row, form, submissionId } = loaded;
+    const answers = row.answers && typeof row.answers === "object" ? row.answers : {};
+    return res.json({
+      data: {
+        submission: { id: submissionId, fullName: row.fullName, email: row.email || "", phone: row.phone || "", answers, receiptReference: row.receiptReference, paymentStatus: row.paymentStatus },
+        form,
+        meta: { publicUrl: formPublicUrl(form), allowEdit: true, amountDue: formAmountDue(form), paymentRequired: formPaymentRequired(form), paymentReviewRequired: formPaymentReviewRequired(form) },
+      },
+    });
+  } catch (err) {
+    console.error("[public/forms/submissions:get]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load submission." });
+  }
+});
+
+router.patch("/forms/submissions/:id", async (req, res) => {
+  try {
+    const loaded = await loadEditableFormSubmission(req, res);
+    if (!loaded) return;
+    const { row, form, submissionId } = loaded;
+    const fullName = normalize(req.body?.fullName || req.body?.name || row.fullName).slice(0, 160);
+    const email = validateEmail(req.body?.email ?? row.email);
+    const phone = normalizePhone(req.body?.phone ?? row.phone);
+    if (!fullName || (!email && !phone)) return res.status(400).json({ error: "Full name and email or phone are required." });
+    const previous = row.answers && typeof row.answers === "object" ? row.answers : {};
+    const keepFiles = {};
+    for (const field of form.fields) if (field.type === "file" && previous[field.name]?.fileId) keepFiles[field.name] = previous[field.name];
+    const shaped = normalizeFormAnswers(form, req.body?.answers, { keepFiles });
+    if (shaped.error) return res.status(400).json({ error: shaped.error });
+    if (shaped.missing.length) return res.status(400).json({ error: `Missing required field: ${shaped.missing[0]}` });
+    await db.none(
+      `update churpay_form_submissions set full_name = $2, email = nullif($3, ''), phone = nullif($4, ''), answers = $5::jsonb,
+         metadata = coalesce(metadata, '{}'::jsonb) || $6::jsonb, updated_at = now() where id = $1`,
+      [submissionId, fullName, email || "", phone || "", JSON.stringify(shaped.answers), JSON.stringify({ editedAt: new Date().toISOString() })]
+    );
+    const stored = await storeFormAnswerFiles(submissionId, shaped.answers, shaped.files);
+    return res.json({ data: { submission: { id: submissionId, fullName, email: email || "", phone: phone || "", answers: stored, receiptReference: row.receiptReference }, nextStep: "Your answers are updated." } });
+  } catch (err) {
+    console.error("[public/forms/submissions:patch]", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to update submission." });
+  }
+});
+
 router.post("/forms/:formId/submissions", async (req, res) => {
   try {
     const formId = normalize(req.params?.formId);
@@ -4015,7 +4219,13 @@ router.post("/forms/:formId/submissions", async (req, res) => {
     const fullName = normalize(req.body?.fullName || req.body?.name).slice(0, 160);
     const email = validateEmail(req.body?.email);
     const phone = normalizePhone(req.body?.phone);
-    const answers = req.body?.answers && typeof req.body.answers === "object" && !Array.isArray(req.body.answers) ? req.body.answers : {};
+    if (form.endsAt && new Date(form.endsAt).getTime() < Date.now()) {
+      return res.status(410).json({ error: `${form.title} has closed.`, closed: true });
+    }
+    const shaped = normalizeFormAnswers(form, req.body?.answers);
+    if (shaped.error) return res.status(400).json({ error: shaped.error });
+    const answers = shaped.answers;
+    const answerFiles = shaped.files;
     const proofDocument = parseUploadedDocument(req.body?.proofDocument || req.body?.proofFile || req.body?.popDocument, "payment-proof");
     if (proofDocument?.error) return res.status(400).json({ error: proofDocument.error });
     const proofFileName = proofDocument?.filename || sanitizeFilename(req.body?.proofFileName || "");
@@ -4026,12 +4236,8 @@ router.post("/forms/:formId/submissions", async (req, res) => {
     if (!fullName || (!email && !phone)) {
       return res.status(400).json({ error: "Full name and email or phone are required." });
     }
-    const missingRequired = form.fields
-      .filter((field) => field.required)
-      .filter((field) => !normalize(answers[field.name]))
-      .map((field) => field.label);
-    if (missingRequired.length) {
-      return res.status(400).json({ error: `Missing required field: ${missingRequired[0]}` });
+    if (shaped.missing.length) {
+      return res.status(400).json({ error: `Missing required field: ${shaped.missing[0]}` });
     }
 
     const needsProof = formPaymentReviewRequired(form);
@@ -4107,6 +4313,8 @@ router.post("/forms/:formId/submissions", async (req, res) => {
     let submission = row;
     let checkout = null;
     let checkoutError = null;
+    const storedAnswers = await storeFormAnswerFiles(row.id, answers, answerFiles);
+    const editUrl = formEditUrl(form, row.id);
 
     if (needsCheckout) {
       const pricing = await buildFeeBreakdown(amount, form.owner.churchId);
@@ -4261,12 +4469,13 @@ router.post("/forms/:formId/submissions", async (req, res) => {
       form,
       formRow,
       submission,
-      answers,
+      answers: storedAnswers,
       fullName,
       email,
       phone,
       checkoutUrl: checkout?.checkoutUrl || "",
       proofFileName,
+      editUrl,
     }).catch((err) => console.error("[public/forms/submissions] notify failed", err?.message || err));
 
     return res.status(201).json({
@@ -4281,6 +4490,7 @@ router.post("/forms/:formId/submissions", async (req, res) => {
         checkout,
         checkoutUrl: checkout?.checkoutUrl || null,
         paymentUrl: checkout?.paymentUrl || null,
+        editUrl: editUrl || null,
         checkoutError,
         nextStep: checkout?.checkoutUrl
           ? "Continue to secure checkout to complete payment."

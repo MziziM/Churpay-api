@@ -68,6 +68,29 @@
     label.fld input[type="file"]{font-size:13px;font-weight:400;color:var(--cp-text-muted)}
     label.fld:focus-within{box-shadow:0 0 0 2px var(--cp-teal)}
     label.fld.chk{grid-template-columns:auto 1fr;align-items:center;gap:10px}
+    .fld.group{display:grid;gap:6px;background:var(--cp-surface);border-radius:16px;padding:10px 14px;box-shadow:var(--cp-shadow)}
+    .fld.group > span{font-size:12px;color:var(--cp-text-faint)}
+    .fld.group > span i{font-style:normal;color:var(--cp-art);margin-left:2px}
+    .fld.group small{font-size:11.5px;color:var(--cp-text-faint);line-height:1.35}
+    .opts{display:flex;flex-wrap:wrap;gap:6px}
+    .opt{position:relative;display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;background:var(--cp-bg);font-size:13px;font-weight:500;color:var(--cp-text);cursor:pointer;box-shadow:inset 0 0 0 1px var(--cp-line)}
+    .opt input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+    .opt:has(input:checked){background:var(--cp-teal-deep);color:#fff;box-shadow:none}
+    .opt:has(input:focus-visible){outline:2px solid var(--cp-teal);outline-offset:2px}
+    .scale{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+    .scale .opt{justify-content:center;padding:0;font-variant-numeric:tabular-nums}
+    .scale-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--cp-text-faint)}
+    .grid-wrap{overflow-x:auto}
+    table.grid{border-collapse:collapse;width:100%;font-size:12.5px}
+    table.grid th{font-weight:400;color:var(--cp-text-faint);padding:4px 6px;text-align:center;white-space:nowrap}
+    table.grid th:first-child{text-align:left}
+    table.grid td{padding:6px;text-align:center;border-top:1px solid var(--cp-line)}
+    table.grid td:first-child{text-align:left;font-weight:500;white-space:nowrap}
+    table.grid input[type="radio"]{width:18px;height:18px;margin:0;accent-color:var(--cp-teal-deep)}
+    .file-note{font-size:12px;color:var(--cp-teal-deep)}
+    label.fld[hidden],.fld.group[hidden]{display:none}
+    .edit-note{background:var(--cp-pale2);color:var(--cp-art-dark);border-radius:14px;padding:11px 14px;font-size:13px;line-height:1.45}
+    .receipt-edit{display:flex;align-items:center;justify-content:center;height:46px;border-radius:999px;color:var(--cp-text);font-size:14px;font-weight:500;text-decoration:none;box-shadow:inset 0 0 0 1px var(--cp-line)}
     label.fld.chk input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--cp-teal-deep)}
     label.fld.chk > span{font-size:14px;color:var(--cp-text);font-weight:500}
 
@@ -157,6 +180,7 @@
       </form>
       <div id="organizerDirectory" class="organizer-directory hidden"></div>
       <form id="submissionForm" class="hidden">
+        <div id="editNote" class="edit-note hidden"></div>
         <label class="fld"><span>Full name<i>*</i></span><input name="fullName" required autocomplete="name" placeholder="Your name" /></label>
         <div class="two">
           <label class="fld"><span>Email</span><input name="email" type="email" autocomplete="email" placeholder="you@example.com" /></label>
@@ -183,6 +207,7 @@
   <script>
     (function () {
       var formContext = null;
+      var editState = null; // { id, token, answers } when editing an earlier submission
       var organizerForm = document.getElementById("organizerForm");
       var organizerDirectory = document.getElementById("organizerDirectory");
       var submissionForm = document.getElementById("submissionForm");
@@ -205,6 +230,7 @@
       var submissionSubmit = document.getElementById("submissionSubmit");
       var copyLink = document.getElementById("copyLink");
       var hostLogo = document.getElementById("hostLogo");
+      var editNote = document.getElementById("editNote");
 
       function api(path) {
         return "/api/public" + path;
@@ -341,64 +367,221 @@
         return row;
       }
 
-      function renderField(field) {
-        var label = document.createElement("label");
+      function esc(value) {
+        return String(value == null ? "" : value).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+      }
+
+      function captionFor(field) {
         var caption = document.createElement("span");
-        var input;
-        label.className = "fld";
         caption.textContent = field.label || field.name || "Field";
         if (field.required) {
           var star = document.createElement("i");
           star.textContent = "*";
           caption.appendChild(star);
         }
-        if (field.type === "textarea") {
-          input = document.createElement("textarea");
-        } else if (field.type === "select") {
-          input = document.createElement("select");
-          var empty = document.createElement("option");
-          empty.value = "";
-          empty.textContent = "Choose…";
-          input.appendChild(empty);
-          (field.options || []).forEach(function (option) {
-            var opt = document.createElement("option");
-            opt.value = option;
-            opt.textContent = option;
-            input.appendChild(opt);
-          });
+        return caption;
+      }
+
+      function optionInput(name, type, value) {
+        var opt = document.createElement("label");
+        opt.className = "opt";
+        var input = document.createElement("input");
+        input.type = type;
+        input.name = name;
+        input.value = value;
+        opt.appendChild(input);
+        opt.appendChild(document.createTextNode(value));
+        return opt;
+      }
+
+      function renderField(field) {
+        var name = "answer:" + (field.name || "field");
+        var wrap;
+        var input;
+        var type = field.type || "text";
+        if (type === "radio" || type === "checkboxes" || type === "scale" || type === "grid") {
+          wrap = document.createElement("div");
+          wrap.className = "fld group";
+          wrap.appendChild(captionFor(field));
+          if (type === "grid") {
+            var scroller = document.createElement("div");
+            scroller.className = "grid-wrap";
+            var cols = field.options || [];
+            var table = document.createElement("table");
+            table.className = "grid";
+            table.innerHTML = "<thead><tr><th></th>" + cols.map(function (c) { return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+              (field.rows || []).map(function (row) {
+                return "<tr><td>" + esc(row) + "</td>" + cols.map(function (c) { return '<td><input type="radio" name="' + esc(name + ":" + row) + '" value="' + esc(c) + '" aria-label="' + esc(row + ": " + c) + '" /></td>'; }).join("") + "</tr>";
+              }).join("") + "</tbody>";
+            scroller.appendChild(table);
+            wrap.appendChild(scroller);
+          } else if (type === "scale") {
+            var scale = document.createElement("div");
+            scale.className = "scale";
+            var max = Number(field.max) === 10 ? 10 : 5;
+            for (var n = 1; n <= max; n += 1) scale.appendChild(optionInput(name, "radio", String(n)));
+            wrap.appendChild(scale);
+            var ends = document.createElement("div");
+            ends.className = "scale-ends";
+            ends.innerHTML = "<span>Not at all</span><span>Very much</span>";
+            wrap.appendChild(ends);
+          } else {
+            var opts = document.createElement("div");
+            opts.className = "opts";
+            (field.options || []).forEach(function (option) { opts.appendChild(optionInput(name, type === "radio" ? "radio" : "checkbox", option)); });
+            wrap.appendChild(opts);
+          }
+          if (type === "radio" && field.required) {
+            var firstRadio = wrap.querySelector("input");
+            if (firstRadio) firstRadio.required = true;
+          }
         } else {
-          input = document.createElement("input");
-          input.type = field.type === "number"
-            ? "number"
-            : field.type === "date"
-              ? "date"
-              : field.type === "email"
-                ? "email"
-                : field.type === "phone"
-                  ? "tel"
-                  : field.type === "checkbox"
-                    ? "checkbox"
-                    : "text";
-          if (field.type === "phone") input.autocomplete = "tel";
-          if (field.type === "email") input.autocomplete = "email";
-        }
-        input.name = "answer:" + (field.name || "field");
-        input.required = !!field.required;
-        if (field.placeholder && input.tagName !== "SELECT" && input.type !== "checkbox") input.placeholder = field.placeholder;
-        if (input.type === "checkbox") {
-          label.className = "fld chk";
-          label.appendChild(input);
-          label.appendChild(caption);
-        } else {
-          label.appendChild(caption);
-          label.appendChild(input);
+          wrap = document.createElement("label");
+          wrap.className = "fld";
+          if (type === "textarea") {
+            input = document.createElement("textarea");
+          } else if (type === "select") {
+            input = document.createElement("select");
+            var empty = document.createElement("option");
+            empty.value = "";
+            empty.textContent = "Choose…";
+            input.appendChild(empty);
+            (field.options || []).forEach(function (option) {
+              var opt = document.createElement("option");
+              opt.value = option;
+              opt.textContent = option;
+              input.appendChild(opt);
+            });
+          } else {
+            input = document.createElement("input");
+            input.type = type === "number" ? "number" : type === "date" ? "date" : type === "email" ? "email" : type === "phone" ? "tel" : type === "checkbox" ? "checkbox" : type === "file" ? "file" : "text";
+            if (type === "phone") input.autocomplete = "tel";
+            if (type === "email") input.autocomplete = "email";
+            if (type === "file") input.accept = "application/pdf,image/png,image/jpeg,image/webp";
+          }
+          input.name = name;
+          input.required = !!field.required;
+          if (field.placeholder && input.tagName !== "SELECT" && input.type !== "checkbox" && input.type !== "file") input.placeholder = field.placeholder;
+          if (input.type === "checkbox") {
+            wrap.className = "fld chk";
+            wrap.appendChild(input);
+            wrap.appendChild(captionFor(field));
+          } else {
+            wrap.appendChild(captionFor(field));
+            wrap.appendChild(input);
+          }
+          if (type === "file") {
+            var note = document.createElement("small");
+            note.className = "file-note";
+            note.hidden = true;
+            wrap.appendChild(note);
+          }
         }
         if (field.help) {
           var help = document.createElement("small");
           help.textContent = field.help;
-          label.appendChild(help);
+          wrap.appendChild(help);
         }
-        return label;
+        wrap.setAttribute("data-field", field.name || "field");
+        wrap.setAttribute("data-type", type);
+        if (field.showIf && field.showIf.field) {
+          wrap.setAttribute("data-show-field", field.showIf.field);
+          wrap.setAttribute("data-show-value", field.showIf.value || "");
+        }
+        return wrap;
+      }
+
+      function currentAnswer(fieldName) {
+        var wrap = dynamicFields.querySelector('[data-field="' + fieldName + '"]');
+        if (!wrap) return "";
+        var type = wrap.getAttribute("data-type");
+        if (type === "checkboxes") return Array.prototype.map.call(wrap.querySelectorAll("input:checked"), function (i) { return i.value; });
+        if (type === "radio" || type === "scale") { var c = wrap.querySelector("input:checked"); return c ? c.value : ""; }
+        if (type === "grid") return {};
+        var input = wrap.querySelector("input, select, textarea");
+        if (!input) return "";
+        if (input.type === "checkbox") return input.checked ? "Yes" : "No";
+        return input.value || "";
+      }
+
+      /* Conditional questions: hide (and disable, so required does not fire) until the answer they wait for is given. */
+      function applyConditions() {
+        Array.prototype.forEach.call(dynamicFields.querySelectorAll("[data-show-field]"), function (wrap) {
+          var wanted = String(wrap.getAttribute("data-show-value") || "").trim().toLowerCase();
+          var current = currentAnswer(wrap.getAttribute("data-show-field"));
+          var visible = Array.isArray(current) ? current.some(function (v) { return String(v).trim().toLowerCase() === wanted; }) : String(current || "").trim().toLowerCase() === wanted;
+          wrap.hidden = !visible;
+          Array.prototype.forEach.call(wrap.querySelectorAll("input, select, textarea"), function (i) { i.disabled = !visible; });
+        });
+      }
+
+      function readAnswerFile(file, fallbackName) {
+        return new Promise(function (resolve, reject) {
+          if (!file) return resolve(null);
+          var allowed = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+          if (allowed.indexOf(String(file.type || "").toLowerCase()) < 0) return reject(new Error("Files must be PDF, JPG, PNG, or WebP."));
+          if (file.size > 8 * 1024 * 1024) return reject(new Error("Files must be 8MB or smaller."));
+          var reader = new FileReader();
+          reader.onerror = function () { reject(new Error("Could not read " + (file.name || "the file") + ".")); };
+          reader.onload = function () {
+            var result = String(reader.result || "");
+            resolve({ filename: file.name || fallbackName, mimeType: file.type || "application/octet-stream", data: result.indexOf(",") >= 0 ? result.split(",").pop() : result });
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function collectAnswers() {
+        var answers = {};
+        var wraps = Array.prototype.slice.call(dynamicFields.querySelectorAll("[data-field]"));
+        for (var i = 0; i < wraps.length; i += 1) {
+          var wrap = wraps[i];
+          if (wrap.hidden) continue;
+          var key = wrap.getAttribute("data-field");
+          var type = wrap.getAttribute("data-type");
+          if (type === "grid") {
+            var grid = {};
+            Array.prototype.forEach.call(wrap.querySelectorAll("input:checked"), function (input) { grid[input.name.split(":").slice(2).join(":")] = input.value; });
+            answers[key] = grid;
+          } else if (type === "file") {
+            var fileInput = wrap.querySelector('input[type="file"]');
+            var picked = fileInput && fileInput.files && fileInput.files[0];
+            if (picked) answers[key] = await readAnswerFile(picked, key + "-file");
+            else if (editState && editState.answers && editState.answers[key] && editState.answers[key].fileId) answers[key] = editState.answers[key];
+          } else {
+            answers[key] = currentAnswer(key);
+          }
+        }
+        return answers;
+      }
+
+      function prefillAnswers(answers) {
+        Object.keys(answers || {}).forEach(function (key) {
+          var wrap = dynamicFields.querySelector('[data-field="' + key + '"]');
+          if (!wrap) return;
+          var type = wrap.getAttribute("data-type");
+          var value = answers[key];
+          if (type === "checkboxes") {
+            Array.prototype.forEach.call(wrap.querySelectorAll("input"), function (i) { i.checked = Array.isArray(value) && value.indexOf(i.value) >= 0; });
+          } else if (type === "radio" || type === "scale") {
+            Array.prototype.forEach.call(wrap.querySelectorAll("input"), function (i) { i.checked = String(i.value) === String(value); });
+          } else if (type === "grid") {
+            Object.keys(value && typeof value === "object" ? value : {}).forEach(function (row) {
+              Array.prototype.forEach.call(wrap.querySelectorAll('input[name="answer:' + key + ":" + row + '"]'), function (i) { i.checked = i.value === value[row]; });
+            });
+          } else if (type === "file") {
+            var note = wrap.querySelector(".file-note");
+            if (note && value && value.filename) { note.textContent = "Uploaded: " + value.filename + " · choose a file only to replace it"; note.hidden = false; }
+            var fi = wrap.querySelector('input[type="file"]');
+            if (fi && value && value.fileId) fi.required = false;
+          } else {
+            var input = wrap.querySelector("input, select, textarea");
+            if (!input) return;
+            if (input.type === "checkbox") input.checked = /^yes$/i.test(String(value || ""));
+            else input.value = value == null ? "" : String(value);
+          }
+        });
+        applyConditions();
       }
 
       function readProofDocument(file) {
@@ -443,10 +626,15 @@
         if (total !== "No fee") facts.appendChild(fact("Fee", total));
         if (formContext.meta.amountDue && Number(formContext.meta.amountDue) !== Number(formContext.meta.amountTotal || formContext.amount)) facts.appendChild(fact("Due now", money(formContext.meta.amountDue, formContext.currency)));
         if (formContext.meta.paymentRequired) facts.appendChild(fact("Payment", paymentModeLabel(formContext.paymentMode)));
+        if (formContext.meta.closesAt) {
+          var closes = new Date(formContext.meta.closesAt);
+          if (!isNaN(closes.getTime())) facts.appendChild(fact("Closes", closes.toLocaleDateString("en-ZA", { day: "numeric", month: "short" })));
+        }
         dynamicFields.innerHTML = "";
         (formContext.fields || []).forEach(function (field) {
           dynamicFields.appendChild(renderField(field));
         });
+        applyConditions();
         renderPaymentSummary(data);
         if (data.meta && data.meta.paymentRequired) {
           paymentNotice.textContent = paymentInstruction(formContext, data.meta);
@@ -462,6 +650,18 @@
         receiptPanel.classList.add("hidden");
         receiptPanel.replaceChildren();
         submissionSubmit.textContent = submissionButtonLabel(formContext, data.meta || {});
+        if (editState) {
+          panelTitle.textContent = "Edit your answers";
+          panelCopy.textContent = "Change what you need and save. Your reference stays " + (editState.reference || "the same") + ".";
+          editNote.textContent = "You are editing an earlier submission. Payment details do not change here.";
+          editNote.classList.remove("hidden");
+          submissionSubmit.textContent = "Save changes";
+          paymentSummary.classList.add("hidden");
+          paymentNotice.classList.add("hidden");
+          proofBlock.classList.add("hidden");
+        } else {
+          editNote.classList.add("hidden");
+        }
         organizerForm.classList.add("hidden");
         organizerDirectory.classList.add("hidden");
         submissionForm.classList.remove("hidden");
@@ -552,7 +752,7 @@
         var ref = document.createElement("span");
         var grid = document.createElement("div");
         var actions = document.createElement("div");
-        title.textContent = checkoutUrl ? "Almost there" : "Thank you";
+        title.textContent = data.edited ? "Saved" : checkoutUrl ? "Almost there" : "Thank you";
         copy.textContent = data.nextStep || "Your host can see this in Churpay.";
         ref.className = "receipt-ref";
         ref.textContent = submission.receiptReference || "Churpay form";
@@ -569,6 +769,13 @@
           link.textContent = "Pay securely";
           actions.appendChild(link);
         }
+        if (data.editUrl) {
+          var edit = document.createElement("a");
+          edit.href = data.editUrl;
+          edit.className = "receipt-edit";
+          edit.textContent = "Edit your answers";
+          actions.appendChild(edit);
+        }
         receiptPanel.replaceChildren(ill, title, copy, ref, grid);
         if (actions.childNodes.length) receiptPanel.appendChild(actions);
         receiptPanel.classList.remove("hidden");
@@ -583,9 +790,29 @@
         params.set("slug", route.slug);
         if (route.type === "organizer-form") params.set("organizerSlug", route.organizerSlug);
         if (route.type === "church-form") params.set("joinCode", route.joinCode);
+        var query = new URLSearchParams(window.location.search);
+        var editId = query.get("edit");
+        var editToken = query.get("token");
+        if (editId && editToken) {
+          var editResponse = await fetch(api("/forms/submissions/" + encodeURIComponent(editId) + "?token=" + encodeURIComponent(editToken)));
+          var editJson = await editResponse.json().catch(function () { return {}; });
+          if (!editResponse.ok) throw new Error(editJson.error || "This edit link is not valid.");
+          var sub = editJson.data && editJson.data.submission || {};
+          editState = { id: editId, token: editToken, answers: sub.answers || {}, reference: sub.receiptReference || "" };
+          renderForm(editJson.data || {});
+          submissionForm.elements.fullName.value = sub.fullName || "";
+          submissionForm.elements.email.value = sub.email || "";
+          submissionForm.elements.phone.value = sub.phone || "";
+          prefillAnswers(sub.answers || {});
+          return;
+        }
         var response = await fetch(api("/forms/context?" + params.toString()));
         var json = await response.json().catch(function () { return {}; });
-        if (!response.ok) throw new Error(json.error || "Could not load this form.");
+        if (!response.ok) {
+          var err = new Error(json.error || "Could not load this form.");
+          if (json.closed) err.closed = true;
+          throw err;
+        }
         renderForm(json.data || {});
       }
 
@@ -634,10 +861,22 @@
           if (formContext.meta && formContext.meta.paymentReviewRequired && !proofDocument && !String(proofNote || "").trim()) {
             throw new Error("Upload proof of payment or enter a payment reference before submitting.");
           }
-          var answers = {};
-          Array.prototype.forEach.call(submissionForm.querySelectorAll("[name^='answer:']"), function (input) {
-            answers[input.name.slice(7)] = input.type === "checkbox" ? (input.checked ? "Yes" : "No") : input.value || "";
-          });
+          var answers = await collectAnswers();
+          if (editState) {
+            var editRes = await fetch(api("/forms/submissions/" + encodeURIComponent(editState.id) + "?token=" + encodeURIComponent(editState.token)), {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ fullName: data.get("fullName") || "", email: data.get("email") || "", phone: data.get("phone") || "", answers: answers })
+            });
+            var editOut = await editRes.json().catch(function () { return {}; });
+            if (!editRes.ok) throw new Error(editOut.error || "Could not save your changes.");
+            var saved = editOut.data || {};
+            saved.edited = true;
+            saved.form = { ownerName: formContext.owner.churchName || formContext.owner.organizerName || "" };
+            saved.editUrl = window.location.href;
+            renderReceipt(saved);
+            return;
+          }
           var payload = {
             fullName: data.get("fullName") || "",
             email: data.get("email") || "",
@@ -656,6 +895,7 @@
           if (!response.ok) throw new Error(json.error || "Could not submit form.");
           var checkoutUrl = json.data && (json.data.checkoutUrl || json.data.paymentUrl || json.data.checkout && json.data.checkout.checkoutUrl);
           if (json.data && json.data.submission) json.data.submission.email = payload.email;
+          if (json.data && !json.data.editUrl && json.data.submission && json.data.submission.editUrl) json.data.editUrl = json.data.submission.editUrl;
           renderReceipt(json.data || {});
           if (checkoutUrl) {
             window.setTimeout(function () {
@@ -670,6 +910,9 @@
           submissionSubmit.textContent = submissionButtonLabel(formContext, formContext.meta || {});
         }
       });
+
+      submissionForm.addEventListener("change", applyConditions);
+      submissionForm.addEventListener("input", applyConditions);
 
       copyLink.addEventListener("click", async function () {
         try {
@@ -701,10 +944,10 @@
       init().catch(function (err) {
         topStatus.textContent = "Unavailable";
         eyebrow.textContent = "Churpay forms";
-        headline.textContent = "This form is not available";
+        headline.textContent = err.closed ? "This form has closed" : "This form is not available";
         lead.textContent = err.message || "Ask the host for a fresh Churpay Forms link.";
-        panelTitle.textContent = "Nothing to submit";
-        panelCopy.textContent = "The link may be incomplete, paused, or not verified yet.";
+        panelTitle.textContent = err.closed ? "No longer taking answers" : "Nothing to submit";
+        panelCopy.textContent = err.closed ? "Ask the host if they can reopen it or take your details another way." : "The link may be incomplete, paused, or not verified yet.";
         facts.innerHTML = "";
         setMessage(submissionMessage, err.message || "", "error");
         organizerForm.classList.add("hidden");
