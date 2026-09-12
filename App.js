@@ -5044,6 +5044,7 @@ function MemberTabRedirectScreen({ navigation, route }) {
 }
 
 function LoginScreen({ navigation, route }) {
+  const { art: sunsetArt } = useTheme();
   const { spacing, palette, typography, fonts, scheme } = useTheme();
   const { t } = useI18n();
   const [loginChurchName, setLoginChurchName] = useState("");
@@ -5472,24 +5473,22 @@ function LoginScreen({ navigation, route }) {
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl title="" left={navigation.canGoBack() ? <Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} /> : null} />
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: ui(2), paddingTop: ui(6), paddingBottom: ui(2) }}>
-        <Image
-          source={scheme === "dark" ? require("./assets/brand/churpay-wordmark-light.png") : require("./assets/brand/churpay-wordmark.png")}
-          style={{ height: ui(30), width: ui(132) }}
-          resizeMode="contain"
-          accessibilityLabel="Churpay"
-        />
-        <View style={{ width: ui(48), height: ui(48), borderRadius: ui(24), backgroundColor: palette.card, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+      {/* Sunset sign-in (2026-09-12): one warm card, two fields, the buttons, one line of links. */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(14), backgroundColor: sunsetArt.pale2, borderRadius: ui(22), paddingVertical: ui(18), paddingHorizontal: ui(18) }}>
+        <View style={{ flex: 1, minWidth: 0, gap: ui(4) }}>
+          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Welcome back")}</Text>
+          <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(22), lineHeight: ui(27), letterSpacing: -0.4 }}>
+            {loginChurchName ? `Sign in to ${loginChurchName}.` : t("Sign in to your church.")}
+          </Text>
+        </View>
+        <View style={{ width: ui(56), height: ui(56), borderRadius: ui(28), backgroundColor: palette.card, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
           {loginChurchLogo ? (
-            <Image source={{ uri: loginChurchLogo }} style={{ width: ui(48), height: ui(48) }} accessibilityLabel={loginChurchName} />
+            <Image source={{ uri: loginChurchLogo }} style={{ width: ui(56), height: ui(56) }} accessibilityLabel={loginChurchName} />
           ) : (
-            <SunsetIllo id="ob-church" width={ui(34)} />
+            <SunsetIllo id="ob-church" width={ui(40)} />
           )}
         </View>
       </View>
-      <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(26), lineHeight: ui(31), letterSpacing: -0.5 }}>
-        {loginChurchName ? `Sign in to ${loginChurchName}.` : "Sign in to your church."}
-      </Text>
       <SunsetField
         label={t("Email, phone or username")}
         value={identifier}
@@ -5520,7 +5519,6 @@ function LoginScreen({ navigation, route }) {
       />
       <ErrorBanner message={error} />
       <WideButton
-        icon="log-in-outline"
         label={loading ? "Signing in…" : "Sign in"}
         onPress={onSubmit}
         disabled={!identifier || !password || loading || googleLoading || appleLoading || biometricUnlocking}
@@ -5529,14 +5527,8 @@ function LoginScreen({ navigation, route }) {
         <WideButton icon="logo-apple" label={appleLoading ? "Opening Apple…" : "Sign in with Apple"} onPress={onAppleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} style={{ backgroundColor: "#000000" }} />
       ) : null}
       <WideButton tone="ghost" icon="logo-google" label={googleLoading ? "Opening Google…" : "Sign in with Google"} onPress={onGoogleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} />
-      <AltRow actions={[{ label: "Forgot password?", onPress: onForgotPassword }]} />
-      <Mon>{t("New to Churpay?")}</Mon>
-      <TxRow icon="ob-cert" title={t("Create an account")} meta={t("Three short steps, no card needed")} onPress={() => navigation.navigate("Register")} />
-      <TxRow icon="ob-church" title={t("Have a join code?")} meta={loginChurchName ? `Join ${loginChurchName} in one tap` : "Join your church in one tap"} onPress={() => navigation.navigate("Register", { step: "church" })} />
+      <AltRow actions={[{ label: t("Forgot password?"), onPress: onForgotPassword }, { label: t("Create an account"), onPress: () => navigation.navigate("Register") }, { label: t("Join with a code"), onPress: () => navigation.navigate("Register", { step: "church" }) }]} />
       <View style={{ flex: 1 }} />
-      <View style={{ alignItems: "center" }}>
-        <SunsetIllo id="il-usher" width={ui(150)} />
-      </View>
 
       <Modal transparent animationType="fade" visible={!!adminTwoFactor?.challengeId} onRequestClose={closeAdminOtp}>
         <View
