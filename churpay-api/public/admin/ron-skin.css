@@ -1,0 +1,150 @@
+/* admin/ron-skin.css — Rondesignlab-inspired skin for the admin beta.
+   Load AFTER dashboard.css and experience.css. Overrides only; no markup
+   changes except the optional .qa-title block inside .qa on the home panel.
+   Brand stays: Codec Pro, --cp-primary teal, tokens.css radii. */
+
+/* mockup-only: the artifact host cannot serve root-relative /assets, so
+   tokens.css @font-face does not resolve there. Delete this block in prod. */
+@font-face{font-family:"Codec Pro";src:url("../assets/fonts/CodecPro-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Codec Pro";src:url("../assets/fonts/CodecPro-News.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Codec Pro";src:url("../assets/fonts/CodecPro-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
+
+:root{
+  --page:#EFEFEF;
+  --grp:transparent;
+  --card:rgba(255,255,255,.74);
+  --line:rgba(255,255,255,.92);
+  --line2:rgba(15,23,42,.06);
+  --chip:#FFFFFF;
+  --icon:#0F172A;
+  --r:22px; --r-grp:30px;
+  --shadow:0 12px 40px rgba(15,23,42,.06);
+  --ron-glass:rgba(255,255,255,.58);
+  --ron-glass-line:inset 0 0 0 1px rgba(255,255,255,.95);
+  --ron-teal-hi:#4ED8C6; --ron-teal-mid:#14B3A0; --ron-teal-deep:#087F73;
+  --ron-amber-hi:#FFC96B; --ron-amber:#F59E0B; --ron-amber-deep:#D97B06;
+}
+
+body{font-size:13.5px;font-weight:400;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1240px;padding:22px 24px 120px}
+b,strong{font-weight:500}
+
+/* ---------- top bar: airy, pill nav ---------- */
+.topnav{padding:6px 4px;margin-bottom:22px;gap:16px}
+.topnav .logo{height:30px}
+.church-context{border-left:0;padding:0 4px;font-weight:500;color:var(--muted);font-size:13px}
+.nav{background:var(--ron-glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:4px;border-radius:999px;box-shadow:var(--ron-glass-line),0 1px 2px rgba(15,23,42,.03);gap:2px}
+.nav button{font-size:12.5px;font-weight:500;padding:9px 16px;color:var(--muted)}
+.nav button.active{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 4px 14px rgba(15,23,42,.08)}
+.nav button.active i{color:var(--ink)}
+.theme-switch,.ic-btn{background:var(--ron-glass);border-color:transparent;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--ron-glass-line);color:var(--ink)}
+.ic-btn{width:40px;height:40px}
+.theme-switch{padding:0 16px;font-weight:500}
+
+/* ---------- home hero: quick actions float on the fluid gradient ---------- */
+.qa{position:relative;overflow:hidden;isolation:isolate;min-height:320px;align-items:flex-end;justify-content:flex-start;gap:8px;padding:30px 34px 96px;margin:0;border-radius:var(--r-grp);background:#E3E9E7}
+.qa::before{content:"";position:absolute;left:-12%;top:-70%;width:72%;height:200%;border-radius:50%;z-index:-1;filter:blur(40px);
+  background:radial-gradient(ellipse at 40% 40%,var(--ron-teal-hi) 0%,var(--ron-teal-mid) 38%,var(--ron-teal-deep) 72%,rgba(8,127,115,0) 100%)}
+.qa::after{content:"";position:absolute;right:-8%;bottom:-70%;width:40%;height:150%;border-radius:50%;z-index:-1;filter:blur(38px);
+  background:radial-gradient(ellipse at 45% 40%,var(--ron-amber-hi) 0%,var(--ron-amber) 45%,var(--ron-amber-deep) 80%,rgba(217,123,6,0) 100%)}
+.qa-title{margin-right:auto;align-self:flex-start;color:#fff}
+.qa-title h2{margin:0;font-size:44px;font-weight:400;letter-spacing:-.02em;line-height:1}
+.qa-title span{display:block;margin-top:8px;font-size:12px;color:rgba(255,255,255,.75)}
+.qa .a{width:74px;gap:8px}
+.qa .a .ci{width:46px;height:46px;background:#fff;color:var(--ink);font-size:18px;box-shadow:0 8px 20px rgba(15,23,42,.10)}
+.qa .a.primary .ci{background:var(--ron-teal-deep);color:#fff;box-shadow:0 8px 20px rgba(8,127,115,.35)}
+.qa .a span{color:#fff;font-weight:500;font-size:11.5px}
+@media (prefers-reduced-motion:no-preference){
+  .qa::before{animation:ronDrift 16s ease-in-out infinite alternate}
+  .qa::after{animation:ronDrift 20s ease-in-out infinite alternate-reverse}
+}
+@keyframes ronDrift{to{transform:translate(3%,4%) scale(1.05)}}
+
+/* snapshot row overlaps the hero as glass */
+.grp{background:transparent;padding:0 22px;margin:-72px 0 18px;position:relative;z-index:2;border-radius:0}
+.grp-row{gap:14px}
+.grp-row + .grp-row{margin-top:14px}
+.home-snapshot-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+.home-primary-row{padding:0}
+.row{gap:14px;margin-bottom:14px}
+
+/* ---------- cards: glass, thin numbers, quiet chrome ---------- */
+.card{border:0;background:var(--card);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:var(--ron-glass-line),var(--shadow);padding:20px 22px}
+button.card{font:inherit;text-align:left;color:inherit;cursor:pointer}
+.card > h3{font-size:13.5px;font-weight:500;letter-spacing:0}
+.card .sub{font-size:11.5px;color:var(--faint);margin-top:2px}
+.card .exp{font-size:16px;color:var(--muted);top:20px;right:20px}
+.lead{margin:14px 0 2px}
+.lead b{font-size:32px;font-weight:400;letter-spacing:-.02em}
+.home-snapshot-card{min-height:132px}
+.home-snapshot-card .lead b{font-size:30px}
+.lead .up{font-size:11.5px;font-weight:500;color:var(--ok)}
+.lead .up.warn{color:var(--warn)}
+.num,.lead b,td.r,.mini .v,.meta{font-variant-numeric:tabular-nums}
+
+/* needs attention → white rows */
+.attn{display:grid;gap:6px;margin-top:14px}
+.attn .a{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.65);align-items:center}
+.attn .pip{margin-top:0}
+.attn b{font-weight:500;font-size:12.5px}
+.attn .go{margin-left:auto;font-size:11.5px;font-weight:500;color:var(--ron-teal-deep);white-space:nowrap}
+
+/* card toolbar tabs → pill */
+.ctab{margin:14px 0 8px}
+.ctab .t{padding:6px 12px;border-radius:999px;font-size:12px;color:var(--muted)}
+.ctab .t.on{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 3px 10px rgba(15,23,42,.06)}
+.ctab .s,.ctab .f{color:var(--muted);font-size:12px}
+
+/* recent giving table */
+.page-table-wrap{background:transparent;border:0;padding:0}
+.page-table-wrap table{min-width:0;border-spacing:0 6px}
+.page-table-wrap th{font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:0 8px 4px;text-align:left}
+.page-table-wrap th.r,.page-table-wrap td.r{text-align:right}
+.page-table-wrap td{padding:10px 8px;background:rgba(255,255,255,.65);font-size:12.5px}
+.page-table-wrap td:first-child{border-radius:12px 0 0 12px}
+.page-table-wrap td:last-child{border-radius:0 12px 12px 0}
+.page-table-wrap td .name{font-weight:500}
+.page-table-wrap td .fund{color:var(--faint);font-size:11px;display:block}
+.status{display:inline-block;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:500}
+.status.ok{background:color-mix(in srgb,var(--ok) 12%,#fff);color:var(--ok)}
+.status.pend{background:color-mix(in srgb,var(--warn) 14%,#fff);color:var(--warn)}
+.status.counted{background:#F1F3F6;color:var(--muted)}
+
+/* reconciliation ring */
+.donut .mid b{font-size:26px;font-weight:400}
+.donut .legend span{font-size:11.5px;color:var(--muted)}
+
+/* mini stats, lists */
+.mini .m{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line2);font-size:12.5px}
+.mini .m:first-child{border-top:0}
+.mini .l{color:var(--muted)}
+.mini .v{font-weight:500}
+.lst .it{padding:10px 0}
+.lst .it .ic{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--ink);box-shadow:0 2px 8px rgba(15,23,42,.05)}
+.lst .it .tx b{font-weight:500;font-size:12.5px;display:block}
+.lst .it .tx span{font-size:11px;color:var(--faint)}
+.lst .it .meta{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+.lst .it .meta.warn{color:var(--warn);font-weight:500}
+
+/* ---------- CHUR AI launcher → floating glass "ask anything" bar ---------- */
+.chur-ai-launcher{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:50;width:min(560px,calc(100% - 40px));height:56px;border:0;border-radius:999px;
+  background:var(--ron-glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:var(--ron-glass-line),0 14px 40px rgba(15,23,42,.14);
+  display:flex;align-items:center;gap:12px;padding:0 8px;font:inherit;cursor:pointer;color:var(--ink)}
+.chur-ai-launcher__mark{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--teal);font-size:18px}
+.chur-ai-launcher__copy{display:flex;gap:10px;align-items:baseline;flex:1;text-align:left;min-width:0}
+.chur-ai-launcher__copy b{font-weight:500;font-size:11px;letter-spacing:.08em}
+.chur-ai-launcher__copy span{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chur-ai-launcher > .ti-arrow-up-right{width:40px;height:40px;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center;font-size:16px}
+
+@media (max-width:980px){
+  .home-snapshot-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .qa{padding:24px 22px 90px;min-height:280px}
+  .qa-title h2{font-size:34px}
+  .grp{padding:0 12px}
+}
+
+/* layout guards: canvases must not size the grid; list rows keep one line */
+.grp-row > *,.row > *{min-width:0}
+.cw canvas,.donut .ring canvas{display:block;width:100% !important;height:100% !important}
+.attn .a > div{flex:1;min-width:0}
+.attn b,.attn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}

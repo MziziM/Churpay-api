@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Admin · Ron skin</title>
+<!-- Real admin beta stylesheet stack, in production order, plus the skin last. -->
+<link rel="stylesheet" href="../../brand/tokens.css" />
+<link rel="stylesheet" href="../vendor/tabler-icons/tabler-icons.min.css" />
+<link rel="stylesheet" href="../dashboard.css" />
+<link rel="stylesheet" href="../../brand/experience.css" />
+<link rel="stylesheet" href="../ron-skin.css" />
+<style>.panel{display:none}.panel.active{display:block}</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- topnav: verbatim from admin/beta.html (search shell and drawers omitted) -->
+  <div class="topnav">
+    <img class="logo" src="../../assets/brand/churpay-brandheader.png" alt="Churpay" />
+    <div class="church-context" aria-label="Current church"><span id="betaChurchName">Grace Family Church · Soweto</span></div>
+    <button id="churAiLauncher" class="chur-ai-launcher" type="button" aria-haspopup="dialog" aria-controls="churAiDrawer">
+      <span class="chur-ai-launcher__mark"><i class="ti ti-sparkles" aria-hidden="true"></i></span>
+      <span class="chur-ai-launcher__copy"><b>CHUR AI</b><span>Ask anything · unwitnessed cash, missing 18A, refund queue</span></span>
+      <i class="ti ti-arrow-up-right" aria-hidden="true"></i>
+    </button>
+    <nav class="nav" id="nav">
+      <button type="button" class="active" data-tab="home"><i class="ti ti-home" aria-hidden="true"></i> Home</button>
+      <button type="button" data-tab="giving"><i class="ti ti-wallet" aria-hidden="true"></i> Finance</button>
+      <button type="button" data-tab="people"><i class="ti ti-users" aria-hidden="true"></i> People</button>
+      <button type="button" data-tab="life"><i class="ti ti-building-church" aria-hidden="true"></i> Church Life</button>
+      <button type="button" data-tab="forms"><i class="ti ti-forms" aria-hidden="true"></i> Forms</button>
+      <button type="button" data-tab="admin"><i class="ti ti-adjustments" aria-hidden="true"></i> Admin</button>
+    </nav>
+    <a class="theme-switch" href="/admin/" aria-label="Return to current admin">Classic</a>
+    <button class="ic-btn" type="button" id="betaRefreshBtn" aria-label="Refresh live data" title="Refresh live data"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+    <button class="ic-btn" type="button" data-action="notifications" aria-label="Notifications"><i class="ti ti-bell" aria-hidden="true"></i><b aria-hidden="true"></b></button>
+  </div>
+
+  <!-- home panel: same structure and ids as admin/beta.html, sample data in place of "Loading" -->
+  <section class="panel active" data-panel="home">
+    <div class="qa" aria-label="Home quick actions">
+      <div class="qa-title"><h2>Overview Panel</h2><span>updated 11.09.2026 at 07:30 · week 37</span></div>
+      <button class="a primary" type="button" data-jump-tab="giving" data-jump-sub="Transactions" data-jump-action="recordGiving"><span class="ci"><i class="ti ti-heart-handshake" aria-hidden="true"></i></span><span class="qa-label">Record giving</span></button>
+      <button class="a" type="button" data-jump-tab="life" data-jump-sub="Check-in" data-jump-action="checkInMember"><span class="ci"><i class="ti ti-checkbox" aria-hidden="true"></i></span><span class="qa-label">Check-in</span></button>
+      <button class="a" type="button" data-jump-tab="life" data-jump-sub="Services" data-jump-action="createService"><span class="ci"><i class="ti ti-building-church" aria-hidden="true"></i></span><span class="qa-label">New service</span></button>
+      <button class="a" type="button" data-jump-tab="life" data-jump-sub="Broadcasts" data-jump-action="broadcast"><span class="ci"><i class="ti ti-send" aria-hidden="true"></i></span><span class="qa-label">Broadcast</span></button>
+      <button class="a" type="button" data-jump-tab="people" data-jump-sub="Add member" data-jump-action="addMember"><span class="ci"><i class="ti ti-user-plus" aria-hidden="true"></i></span><span class="qa-label">Add member</span></button>
+      <button class="a" type="button" data-jump-tab="giving" data-jump-sub="Payouts" data-jump-action="payOut"><span class="ci"><i class="ti ti-cash-banknote" aria-hidden="true"></i></span><span class="qa-label">Pay out</span></button>
+    </div>
+    <div class="grp">
+      <div class="grp-row c-4 home-snapshot-row">
+        <div class="card home-snapshot-card home-finance-card"><h3>Giving</h3><div id="betaHomeSnapshotGivingSub" class="sub">This month</div>
+          <div class="lead"><b id="betaHomeSnapshotGiving">R186 420</b><span id="betaHomeSnapshotGivingTrend" class="up">▲ 12% vs August</span></div></div>
+        <div class="card home-snapshot-card home-finance-card"><h3>Cash to verify</h3><div id="betaHomeSnapshotAttendanceSub" class="sub">Pending cash</div>
+          <div class="lead"><b id="betaHomeSnapshotAttendance">R3 410</b><span id="betaHomeSnapshotAttendanceTrend" class="up warn">1 count awaiting witness</span></div></div>
+        <div class="card home-snapshot-card"><h3>People</h3><div id="betaHomeSnapshotPeopleSub" class="sub">Members and visitors</div>
+          <div class="lead"><b id="betaHomeSnapshotPeople">1 248</b><span id="betaHomeSnapshotPeopleMeta" class="up">63 visitors this month</span></div></div>
+        <div class="card home-snapshot-card"><h3>Follow-ups</h3><div id="betaHomeSnapshotCareSub" class="sub">Care queue</div>
+          <div class="lead"><b id="betaHomeSnapshotCare">7</b><span id="betaHomeSnapshotCareMeta" class="up warn">2 due today</span></div></div>
+        <button class="card home-snapshot-card" type="button" data-new-converts-jump>
+          <h3>New converts</h3><div class="sub">This month</div>
+          <div class="lead"><b id="betaHomeSnapshotNewConverts">4</b><span id="betaHomeSnapshotNewConvertsMeta" class="up">Care</span></div>
+        </button>
+      </div>
+      <div class="grp-row c-3 home-primary-row">
+        <div class="card"><i class="ti ti-refresh exp" aria-hidden="true"></i><h3>Needs attention</h3>
+          <div id="homeAttentionList" class="attn">
+            <div class="a"><span class="pip" style="background:var(--bad)"></span><div><b>Refund request · Thabo M · R500</b><span>Support raised 2h ago</span></div><span class="go">Review</span></div>
+            <div class="a"><span class="pip" style="background:var(--warn)"></span><div><b>Sunday cash count unwitnessed</b><span>Recorded by S. Dlamini · 12:05</span></div><span class="go">Witness</span></div>
+            <div class="a"><span class="pip" style="background:var(--warn)"></span><div><b>4 gifts missing 18A details</b><span>Needed for August certificates</span></div><span class="go">Fix</span></div>
+            <div class="a"><span class="pip" style="background:var(--teal)"></span><div><b>Payout of R44 120 lands Tuesday</b><span>Standard Bank ····4471</span></div><span class="go">View</span></div>
+          </div></div>
+        <div class="card home-finance-card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Giving trend</h3><div id="betaHomeGivingSub" class="sub">Daily · Sundays in green · refunds below the line</div>
+          <div class="cw"><canvas id="cpHomeArea" role="img" aria-label="Monthly giving trend">Giving area chart</canvas></div></div>
+        <div class="card home-finance-card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Giving by fund</h3><div class="sub">Share of this month</div>
+          <div class="cw sm"><canvas id="cpHomeFunds" role="img" aria-label="Giving by fund bars">Funds bar chart</canvas></div></div>
+      </div>
+    </div>
+    <div class="row c-2">
+      <div class="card home-finance-card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Recent giving</h3>
+        <div class="ctab"><span class="t on">Today</span><span class="t">This week</span><span class="s"><i class="ti ti-search"></i> Search</span><span class="f"><i class="ti ti-filter"></i> Filters</span></div>
+        <div class="page-table-wrap is-compact beta-app-list"><table><thead><tr><th><span class="ck"></span></th><th>Giver</th><th>Fund</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody>
+          <tr><td></td><td><span class="name">Lerato K.</span><span class="fund">Member · monthly</span></td><td>Tithe</td><td>PayShap</td><td class="r">R1 200,00</td><td class="r"><span class="status ok">Cleared</span></td></tr>
+          <tr><td></td><td><span class="name">Anonymous</span><span class="fund">Give link</span></td><td>Building</td><td>Card</td><td class="r">R250,00</td><td class="r"><span class="status ok">Cleared</span></td></tr>
+          <tr><td></td><td><span class="name">Sipho N.</span><span class="fund">Member</span></td><td>Offering</td><td>EFT</td><td class="r">R800,00</td><td class="r"><span class="status pend">Pending</span></td></tr>
+          <tr><td></td><td><span class="name">Kiosk · 10:30 service</span><span class="fund">Recorder S. Dlamini</span></td><td>Offering</td><td>Cash</td><td class="r">R3 410,00</td><td class="r"><span class="status counted">Counted</span></td></tr>
+        </tbody></table></div></div>
+      <div class="card home-finance-card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Reconciliation</h3>
+        <div class="donut"><div class="ring"><canvas id="cpHomeRecon" role="img" aria-label="Reconciliation status">Reconciliation donut</canvas><div class="mid"><b id="betaHomeReconPct">86%</b><span id="betaHomeReconLabel">matched</span></div></div>
+          <div id="betaHomeReconLegend" class="legend"><span><i style="background:var(--ok)"></i>184 matched to bank</span><span><i style="background:var(--warn)"></i>21 awaiting EFT</span><span><i style="background:var(--bad)"></i>9 unmatched</span></div></div></div>
+    </div>
+    <div class="row c-2">
+      <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Church Life</h3>
+        <div id="homeChurchLifeStats" class="mini">
+          <div class="m"><span class="l">Next service</span><span class="v">Sun 14 Sep · 09:00</span></div>
+          <div class="m"><span class="l">Latest attendance</span><span class="v">312</span></div>
+          <div class="m"><span class="l">Children checked in</span><span class="v">48</span></div>
+          <div class="m"><span class="l">Check-in</span><span class="v">Open</span></div>
+        </div></div>
+      <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>People care</h3>
+        <div id="homePeopleCareList" class="lst">
+          <div class="it"><span class="ic"><i class="ti ti-user-heart"></i></span><div class="tx"><b>Thabo Mokoena</b><span>Hospital · asked for a visit</span></div><span class="meta warn">Today</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-user-plus"></i></span><div class="tx"><b>Naledi B.</b><span>New member · 2nd Sunday</span></div><span class="meta">Welcome</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-heart"></i></span><div class="tx"><b>Khumalo family</b><span>Bereavement · visit Thursday</span></div><span class="meta">Thu</span></div>
+        </div></div>
+    </div>
+    <div class="row c-2">
+      <div class="card"><i class="ti ti-refresh exp" aria-hidden="true"></i><h3>Recent activity</h3>
+        <div id="homeRecentActivityList" class="lst">
+          <div class="it"><span class="ic"><i class="ti ti-cash"></i></span><div class="tx"><b>S. Dlamini recorded cash R3 410</b><span>10:30 service · awaiting witness</span></div><span class="meta">12:05</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-building-bank"></i></span><div class="tx"><b>Payout requested · R44 120</b><span>Standard Bank ····4471</span></div><span class="meta">Mon</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-send"></i></span><div class="tx"><b>Broadcast “Sunday reminder” sent</b><span>1 102 members · WhatsApp</span></div><span class="meta">Sat</span></div>
+        </div></div>
+      <div class="card"><i class="ti ti-arrow-up-right exp" aria-hidden="true"></i><h3>Upcoming</h3>
+        <div id="homeUpcomingList" class="lst">
+          <div class="it"><span class="ic"><i class="ti ti-calendar-event"></i></span><div class="tx"><b>Sunday service</b><span>14 Sep · 09:00 · check-in opens 08:15</span></div><span class="meta">3 days</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-tent"></i></span><div class="tx"><b>Youth camp deposits due</b><span>R450 · 38 of 60 paid</span></div><span class="meta">20 Sep</span></div>
+          <div class="it"><span class="ic"><i class="ti ti-certificate"></i></span><div class="tx"><b>Section 18A certificate run</b><span>4 gifts still missing details</span></div><span class="meta">1 Oct</span></div>
+        </div></div>
+    </div>
+  </section>
+
+</div>
+<script src="../ron-charts.js"></script>
+</body>
+</html>

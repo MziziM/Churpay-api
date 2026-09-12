@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Bank of Tomorrow</title>
+<link rel="stylesheet" href="../../brand/tokens.css" />
+<style>
+@font-face{font-family:"Figtree";src:url("../../assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 900;font-display:swap}
+:root{--ink:#141B22;--paper:#F7F5F1;--line:rgba(20,27,34,.12);--muted:#5C6670;--night:#0E1114;--night-2:#171B21;--teal:#09A895;--teal-deep:#087F73;--teal-hi:#4FE0CC;--sun:#E07A5F;--sun-light:#F2CC8F;--font:"Figtree",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:#fff;font:17px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-weight:500;letter-spacing:-.03em;line-height:1}
+.w{max-width:1240px;margin:0 auto;padding:0 32px}
+.nav{display:flex;align-items:center;gap:28px;height:84px}
+.nav img{height:40px;width:auto;display:block}
+.nav a{color:rgba(255,255,255,.8);text-decoration:none;font-size:15px;white-space:nowrap}.nav .sp{flex:1}
+.btn{height:44px;padding:0 20px;border-radius:999px;font-size:15px;font-weight:500;display:inline-flex;align-items:center;gap:8px;text-decoration:none;white-space:nowrap}
+.btn.teal{background:var(--teal-deep);color:#fff}.btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3)}.btn.paper{background:#fff;color:var(--ink)}.btn.lg{height:54px;padding:0 26px;font-size:16px}
+/* manifesto hero */
+.mani{padding:70px 0 40px}
+.mani .eyebrow{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal-hi);font-weight:500}
+.mani h1{font-size:clamp(56px,8.6vw,124px);font-weight:300;margin-top:22px;max-width:14ch;line-height:.98}
+.mani h1 b{font-weight:500}
+.mani .sub{display:grid;grid-template-columns:1fr auto;gap:30px;align-items:end;margin-top:34px}
+.mani .sub p{font-size:21px;color:rgba(255,255,255,.7);max-width:38ch;line-height:1.4}
+.mani .ctas{display:flex;gap:10px}
+.dusk{position:relative;margin-top:44px;height:min(58vw,600px);border-radius:36px;overflow:hidden;background:#22303A}
+.dusk svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.dusk .ledger{position:absolute;left:36px;bottom:36px;width:min(440px,80%);background:var(--night-2);border:1px solid rgba(255,255,255,.1);border-radius:24px;padding:20px 22px}
+.ledger .k{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.ledger .n{font-size:20px;font-weight:500;margin-top:6px}
+.ledger .rows{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;margin-top:16px;font-size:14px;color:rgba(255,255,255,.7)}
+.ledger .rows b{display:block;color:#fff;font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
+.ledger .foot{margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);font-size:13px;color:var(--teal-hi)}
+/* argument: the gap, on paper */
+.paper{background:var(--paper);color:var(--ink);border-radius:40px;margin:70px 0;padding:80px 64px}
+.paper h2{font-size:clamp(40px,5.4vw,72px);font-weight:300;max-width:16ch}.paper h2 b{font-weight:500}
+.paper .lead{font-size:19px;color:var(--muted);max-width:46ch;margin-top:18px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:54px}
+.stat b{display:block;font-size:clamp(56px,7vw,96px);font-weight:300;letter-spacing:-.04em;line-height:.9;font-variant-numeric:tabular-nums}
+.stat b em{font-style:normal;color:var(--sun)}
+.stat p{margin-top:14px;font-size:16px;color:var(--ink);max-width:24ch}.stat small{display:block;margin-top:8px;font-size:13px;color:var(--muted)}
+.paper .src{margin-top:40px;font-size:12.5px;color:var(--muted)}
+/* pivot */
+.pivot{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center;padding:30px 0 70px}
+.pivot h2{font-size:clamp(40px,5vw,66px);font-weight:300}.pivot h2 b{font-weight:500}
+.pivot ol{list-style:none;margin:0;padding:0;display:grid;gap:0;border-top:1px solid rgba(255,255,255,.12)}
+.pivot li{display:grid;grid-template-columns:110px 1fr;gap:20px;padding:20px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:18px}
+.pivot li span{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal-hi);padding-top:6px}
+.pivot li p{color:rgba(255,255,255,.75);font-size:16px;margin-top:4px}
+/* five pillars */
+.pillars{padding:20px 0 80px}
+.pillars h2{font-size:clamp(40px,5.4vw,72px);font-weight:300;max-width:16ch}.pillars h2 b{font-weight:500}
+.pillars ul{list-style:none;margin:46px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+.pillars li{border-top:2px solid var(--teal);padding-top:18px}
+.pillars .art{height:84px;display:flex;align-items:flex-end}.pillars .art svg{width:84px;height:80px}
+.pillars h3{font-size:26px;margin-top:16px}.pillars p{font-size:14.5px;color:rgba(255,255,255,.7);margin-top:8px;line-height:1.45}
+/* two audiences */
+.aud{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0 0 70px}
+.aud > div{border-radius:32px;padding:40px;background:var(--night-2);border:1px solid rgba(255,255,255,.08)}
+.aud > div.light{background:var(--paper);color:var(--ink);border-color:transparent}
+.aud .k{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal-hi);font-weight:500}.aud .light .k{color:var(--teal-deep)}
+.aud h3{font-size:32px;margin-top:12px;max-width:14ch}
+.aud ul{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:12px;font-size:16px}
+.aud li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center}.aud li svg{width:40px;height:38px}
+.aud li b{display:block;font-weight:500}.aud li span{font-size:14px;opacity:.7}
+.aud .note{margin-top:22px;font-size:13px;opacity:.6}
+/* record → readiness */
+.record{padding:0 0 80px;display:grid;grid-template-columns:1.1fr .9fr;gap:60px;align-items:center}
+.record h2{font-size:clamp(40px,5vw,66px);font-weight:300}.record h2 b{font-weight:500}
+.record p{color:rgba(255,255,255,.7);font-size:17px;max-width:44ch;margin-top:16px}
+.rail{position:relative;padding-left:26px;border-left:2px solid rgba(255,255,255,.14);display:grid;gap:22px}
+.rail div{position:relative}.rail div::before{content:"";position:absolute;left:-33px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--teal)}
+.rail b{display:block;font-size:20px;font-weight:500}.rail span{font-size:14px;color:rgba(255,255,255,.6)}
+/* sign off */
+.signoff{background:var(--paper);color:var(--ink);border-radius:40px;padding:80px 64px;margin:0 0 40px;position:relative;overflow:hidden}
+.signoff h2{font-size:clamp(64px,10vw,140px);font-weight:300;line-height:.95;letter-spacing:-.04em;max-width:10ch}.signoff h2 b{font-weight:500}
+.signoff ol{list-style:none;padding:0;margin:30px 0 0;display:flex;gap:26px;flex-wrap:wrap;font-size:18px}
+.signoff ol li::before{content:"→ ";color:var(--teal-deep)}
+.signoff .ctas{display:flex;gap:10px;margin-top:34px;flex-wrap:wrap}.signoff .btn.ghost{color:var(--ink);border-color:var(--line)}
+.signoff svg.art{position:absolute;right:40px;bottom:0;width:360px;height:250px}
+.reg{font-size:12.5px;color:rgba(255,255,255,.45);padding:0 0 60px;max-width:80ch;line-height:1.5}
+footer{display:flex;gap:30px;flex-wrap:wrap;padding:20px 0 60px;font-size:14px;color:rgba(255,255,255,.55)}footer a{color:inherit;text-decoration:none}footer .sp{flex:1}
+@media (max-width:980px){.mani .sub,.pivot,.aud,.record{grid-template-columns:1fr}.stats{grid-template-columns:1fr}.pillars ul{grid-template-columns:1fr 1fr}.paper,.signoff{padding:44px 28px}.signoff svg.art{display:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <!-- palette: teal #F2CC8F #E07A5F #C25E45 #9E4634 · pale #F6DCC8 #FBF0E6 · charcoal #3D405B #5B5F7A · grey #EAE4D9 #F4F1DE · skin #6B4630 #8A5A3B #A9754F -->
+
+    <!-- ===== HERO: Soweto street with church ===== -->
+    <symbol id="il-hero" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="190" fill="#CFE5F2"/>
+      <!-- clouds + birds -->
+      <g fill="#fff"><ellipse cx="70" cy="34" rx="26" ry="9"/><ellipse cx="86" cy="28" rx="16" ry="9"/><ellipse cx="300" cy="26" rx="22" ry="8"/><ellipse cx="314" cy="21" rx="14" ry="8"/></g>
+      <g fill="none" stroke="#5B5F7A" stroke-width="1.4" stroke-linecap="round"><path d="M230 30l4-3 4 3M242 24l4-3 4 3"/></g>
+      <!-- far skyline -->
+      <g fill="#F6DCC8"><rect x="0" y="86" width="40" height="50"/><rect x="44" y="72" width="30" height="64"/><rect x="78" y="94" width="36" height="42"/><rect x="266" y="80" width="34" height="56"/><rect x="304" y="92" width="44" height="44"/><rect x="352" y="76" width="40" height="60"/></g>
+      <g fill="#CFE5F2"><rect x="8" y="94" width="6" height="8"/><rect x="20" y="94" width="6" height="8"/><rect x="8" y="108" width="6" height="8"/><rect x="20" y="108" width="6" height="8"/><rect x="52" y="80" width="6" height="8"/><rect x="62" y="80" width="6" height="8"/><rect x="52" y="94" width="6" height="8"/><rect x="62" y="94" width="6" height="8"/><rect x="274" y="88" width="6" height="8"/><rect x="286" y="88" width="6" height="8"/><rect x="274" y="102" width="6" height="8"/><rect x="286" y="102" width="6" height="8"/><rect x="360" y="84" width="6" height="8"/><rect x="372" y="84" width="6" height="8"/><rect x="360" y="98" width="6" height="8"/><rect x="372" y="98" width="6" height="8"/></g>
+      <!-- left storefront: spaza shop -->
+      <rect x="14" y="104" width="86" height="58" fill="#fff"/>
+      <rect x="14" y="104" width="86" height="6" fill="#EAE4D9"/>
+      <path d="M10 122h94l-6 12H16z" fill="#3D405B"/><g fill="#fff"><rect x="22" y="122" width="8" height="12"/><rect x="38" y="122" width="8" height="12"/><rect x="54" y="122" width="8" height="12"/><rect x="70" y="122" width="8" height="12"/><rect x="86" y="122" width="8" height="12"/></g>
+      <rect x="24" y="112" width="66" height="7" rx="2" fill="#09A895"/>
+      <rect x="22" y="138" width="26" height="22" rx="2" fill="#F6DCC8"/><rect x="62" y="138" width="20" height="24" rx="3" fill="#C25E45"/><circle cx="78" cy="150" r="1.5" fill="#fff"/>
+      <!-- church -->
+      <rect x="120" y="100" width="150" height="62" fill="#fff"/>
+      <path d="M112 102l83-46 83 46z" fill="#E07A5F"/>
+      <rect x="176" y="34" width="38" height="70" fill="#F2CC8F"/><path d="M176 34l19-18 19 18z" fill="#C25E45"/>
+      <rect x="193" y="8" width="4" height="12" fill="#C25E45"/><rect x="189" y="11" width="12" height="4" fill="#C25E45"/>
+      <path d="M186 104V80a9 9 0 0 1 18 0v24z" fill="#C25E45"/>
+      <path d="M185 162v-26a10 10 0 0 1 20 0v26z" fill="#3D405B"/><rect x="194" y="140" width="2" height="20" fill="#F2CC8F"/>
+      <g fill="#F6DCC8"><path d="M140 146v-16a7 7 0 0 1 14 0v16z"/><path d="M160 146v-16a7 7 0 0 1 14 0v16z"/><path d="M216 146v-16a7 7 0 0 1 14 0v16z"/><path d="M236 146v-16a7 7 0 0 1 14 0v16z"/></g>
+      <rect x="176" y="156" width="38" height="6" fill="#EAE4D9"/><rect x="172" y="162" width="46" height="4" fill="#D3CBBD"/>
+      <!-- right storefront: salon -->
+      <rect x="292" y="108" width="84" height="54" fill="#FBF0E6"/><rect x="292" y="108" width="84" height="6" fill="#F6DCC8"/>
+      <path d="M288 124h92l-6 10h-80z" fill="#E07A5F"/><g fill="#fff"><rect x="300" y="124" width="8" height="10"/><rect x="318" y="124" width="8" height="10"/><rect x="336" y="124" width="8" height="10"/><rect x="354" y="124" width="8" height="10"/></g>
+      <rect x="300" y="140" width="30" height="20" rx="2" fill="#fff"/><rect x="342" y="138" width="20" height="24" rx="3" fill="#3D405B"/>
+      <rect x="302" y="114" width="48" height="6" rx="2" fill="#3D405B"/>
+      <!-- trees -->
+      <g><rect x="104" y="140" width="5" height="24" fill="#5B5F7A"/><circle cx="106" cy="134" r="13" fill="#C25E45"/><circle cx="100" cy="128" r="9" fill="#E07A5F"/><rect x="278" y="142" width="5" height="22" fill="#5B5F7A"/><circle cx="280" cy="136" r="14" fill="#C25E45"/><circle cx="286" cy="130" r="9" fill="#E07A5F"/></g>
+      <!-- pavement + road -->
+      <rect x="0" y="162" width="392" height="6" fill="#EAE4D9"/><rect x="0" y="168" width="392" height="22" fill="#DCD5C8"/><path d="M0 180h392" stroke="#fff" stroke-dasharray="14 12" stroke-width="2"/>
+      <!-- minibus taxi -->
+      <g transform="translate(224 146)"><rect x="0" y="6" width="76" height="26" rx="6" fill="#fff"/><rect x="0" y="6" width="76" height="9" rx="5" fill="#E07A5F"/><rect x="4" y="16" width="14" height="9" rx="2" fill="#3D405B"/><rect x="22" y="16" width="14" height="9" rx="2" fill="#3D405B"/><rect x="40" y="16" width="14" height="9" rx="2" fill="#3D405B"/><rect x="58" y="16" width="14" height="9" rx="2" fill="#3D405B"/><circle cx="16" cy="33" r="6" fill="#3D405B"/><circle cx="16" cy="33" r="2.5" fill="#fff"/><circle cx="60" cy="33" r="6" fill="#3D405B"/><circle cx="60" cy="33" r="2.5" fill="#fff"/><rect x="70" y="26" width="6" height="3" rx="1" fill="#F2CC8F"/></g>
+      <!-- courier on bicycle -->
+      <g transform="translate(124 138)"><circle cx="10" cy="30" r="9" fill="none" stroke="#3D405B" stroke-width="2.5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#3D405B" stroke-width="2.5"/><path d="M10 30l12-14h12l6 14M22 16l-4-8h10" fill="none" stroke="#3D405B" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="2" width="16" height="12" rx="2" fill="#E07A5F"/><circle cx="22" cy="-2" r="5.5" fill="#8A5A3B"/><path d="M16 -2c0-7 12-7 12-1z" fill="#3D405B"/><path d="M17 4h10l3 12h-6l-2-6-5 3z" fill="#C25E45"/><path d="M19 16l4 8 3-2" fill="none" stroke="#3D405B" stroke-width="3" stroke-linecap="round"/></g>
+      <!-- people on the pavement -->
+      <g transform="translate(36 132)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#3D405B"/><path d="M2 12h12v18H2z" fill="#E07A5F"/><rect x="3" y="30" width="4" height="10" fill="#3D405B"/><rect x="9" y="30" width="4" height="10" fill="#3D405B"/><rect x="14" y="14" width="3" height="12" rx="1.5" fill="#6B4630"/><rect x="12" y="24" width="8" height="8" rx="1" fill="#fff"/></g>
+      <g transform="translate(60 134)"><circle cx="7" cy="6" r="5.5" fill="#A9754F"/><path d="M1 5c1-7 12-7 12 0-2-3-9-3-12 0z" fill="#3D405B"/><path d="M2 11h10v16H2z" fill="#fff"/><rect x="3" y="27" width="3.5" height="10" fill="#5B5F7A"/><rect x="7.5" y="27" width="3.5" height="10" fill="#5B5F7A"/><rect x="-1" y="12" width="3" height="10" rx="1.5" fill="#A9754F"/></g>
+      <g transform="translate(76 142)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#3D405B"/><path d="M2 9h6v11H2z" fill="#F2CC8F"/><rect x="2" y="20" width="2.5" height="7" fill="#3D405B"/><rect x="5.5" y="20" width="2.5" height="7" fill="#3D405B"/></g>
+      <g transform="translate(330 134)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#3D405B"/><path d="M2 12h12v17H2z" fill="#3D405B"/><rect x="3" y="29" width="4" height="10" fill="#5B5F7A"/><rect x="9" y="29" width="4" height="10" fill="#5B5F7A"/><rect x="-2" y="13" width="3" height="10" rx="1.5" fill="#8A5A3B"/><rect x="-6" y="20" width="8" height="10" rx="2" fill="#E07A5F"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: camper character with tent ===== -->
+    <symbol id="il-camper" viewBox="0 0 150 104">
+      <ellipse cx="82" cy="100" rx="62" ry="4" fill="#F6DCC8"/>
+      <path d="M62 98l44-64 44 64z" fill="#E07A5F"/><path d="M106 34l-44 64h22l22-42z" fill="#C25E45" opacity=".6"/><path d="M92 98l14-28 14 28z" fill="#FBF0E6"/><rect x="105" y="26" width="2" height="10" fill="#3D405B"/><path d="M107 26l10 3-10 3z" fill="#F2CC8F"/>
+      <g transform="translate(14 22)"><circle cx="20" cy="14" r="12" fill="#6B4630"/><path d="M8 12c0-14 24-16 26-4-4-4-8-6-13-4-6-2-10 2-13 8z" fill="#3D405B"/><circle cx="16" cy="16" r="1.4" fill="#3D405B"/><circle cx="24" cy="16" r="1.4" fill="#3D405B"/><path d="M17 21c2 2 4 2 6 0" fill="none" stroke="#3D405B" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M8 28h24v34H8z" fill="#E07A5F"/><rect x="2" y="26" width="10" height="26" rx="4" fill="#3D405B"/><path d="M30 30l12 8-4 6-10-6z" fill="#E07A5F"/><rect x="38" y="30" width="8" height="12" rx="2" fill="#3D405B"/><rect x="40" y="32" width="4" height="7" fill="#FBF0E6"/>
+        <rect x="9" y="62" width="9" height="20" fill="#5B5F7A"/><rect x="22" y="62" width="9" height="20" fill="#5B5F7A"/><rect x="7" y="80" width="12" height="4" rx="2" fill="#3D405B"/><rect x="21" y="80" width="12" height="4" rx="2" fill="#3D405B"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: builder with roof frame ===== -->
+    <symbol id="il-builder" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#F6DCC8"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#C25E45" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#E07A5F" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#3D405B"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#EAE4D9"/><circle cx="22" cy="24" r="10" fill="#8A5A3B"/><circle cx="18" cy="24" r="1.3" fill="#3D405B"/><circle cx="26" cy="24" r="1.3" fill="#3D405B"/>
+        <path d="M10 36h24v30H10z" fill="#3D405B"/><path d="M14 36h16v30H14z" fill="#E07A5F"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#8A5A3B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#8A5A3B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#F6DCC8" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#5B5F7A"/><rect x="24" y="66" width="9" height="18" fill="#5B5F7A"/></g>
+    </symbol>
+
+    <!-- ===== GIVE hero: hands holding a heart ===== -->
+    <symbol id="il-give" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#F6DCC8"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#E07A5F"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#8A5A3B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#8A5A3B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#E07A5F"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#E07A5F"/>
+    </symbol>
+
+    <!-- ===== TILE OBJECTS 64x60 ===== -->
+    <symbol id="ob-coins" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#9E4634"/><rect x="12" y="42" width="44" height="8" fill="#C25E45"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#E07A5F"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#9E4634"/><rect x="8" y="30" width="44" height="8" fill="#C25E45"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#E07A5F"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#9E4634"/><rect x="12" y="18" width="44" height="8" fill="#C25E45"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#F2CC8F"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol>
+    <symbol id="ob-gift" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#E07A5F"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#F2CC8F"/>
+      <rect x="28" y="20" width="8" height="38" fill="#3D405B"/><rect x="6" y="24" width="52" height="4" fill="#3D405B"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#3D405B"/><circle cx="32" cy="20" r="3" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-church" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#F4F1DE"/><path d="M4 32l28-20 28 20" fill="none" stroke="#E07A5F" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#E07A5F"/><path d="M24 10l8-8 8 8z" fill="#C25E45"/><rect x="31" y="-2" width="2" height="7" fill="#C25E45"/><rect x="28.5" y="0" width="7" height="2" fill="#C25E45"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#3D405B"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#E07A5F"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#E07A5F"/><rect x="2" y="58" width="60" height="2" fill="#EAE4D9"/>
+    </symbol>
+    <symbol id="ob-globe" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#F2CC8F"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#C25E45"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#C25E45"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#3D405B"/><rect x="30" y="48" width="4" height="5" fill="#3D405B"/>
+    </symbol>
+    <symbol id="ob-cal" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#3D405B"/><rect x="6" y="20" width="52" height="6" fill="#3D405B"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#E07A5F"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#E07A5F"/>
+      <g fill="#EAE4D9"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#E07A5F"/><rect x="6" y="56" width="52" height="2" fill="#EAE4D9"/>
+    </symbol>
+    <symbol id="ob-people" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#6B4630"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#3D405B"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#E07A5F"/>
+      <circle cx="12" cy="22" r="8" fill="#A9754F"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#3D405B"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#3D405B"/>
+      <circle cx="52" cy="22" r="8" fill="#8A5A3B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#3D405B"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-qr" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#3D405B"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#5B5F7A"/>
+      <g fill="#3D405B"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#E07A5F"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ob-more" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#E07A5F"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#3D405B"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#F6DCC8"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#F2CC8F"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#C25E45"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+
+    <!-- ===== PRODUCT OBJECTS 80x76 ===== -->
+    <symbol id="ob-tent" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#F6DCC8"/><path d="M6 68L40 14l34 54z" fill="#E07A5F"/><path d="M40 14L6 68h18l16-30z" fill="#C25E45" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#FBF0E6"/><rect x="39" y="6" width="2" height="10" fill="#3D405B"/><path d="M41 6l9 3-9 3z" fill="#F2CC8F"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#3D405B" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ob-roof" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#C25E45" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#E07A5F" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#3D405B"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-shirt" viewBox="0 0 80 76">
+      <path d="M22 12l12-6c2 4 10 4 12 0l12 6 12 16-12 7v35H22V35l-12-7z" fill="#3D405B"/><path d="M34 6c2 4 10 4 12 0" fill="none" stroke="#5B5F7A" stroke-width="3"/>
+      <rect x="30" y="36" width="6" height="18" rx="2" fill="#F2CC8F"/><rect x="38" y="30" width="6" height="24" rx="2" fill="#F2CC8F"/><rect x="46" y="24" width="6" height="30" rx="2" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-bowl" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="38" rx="32" ry="10" fill="#F4F1DE"/><path d="M8 38c0 18 14 30 32 30s32-12 32-30z" fill="#3D405B"/><ellipse cx="40" cy="38" rx="32" ry="10" fill="#EAE4D9"/>
+      <ellipse cx="30" cy="36" rx="12" ry="6" fill="#fff"/><ellipse cx="48" cy="38" rx="11" ry="6" fill="#E07A5F"/><circle cx="54" cy="32" r="4" fill="#F2CC8F"/><circle cx="24" cy="33" r="3" fill="#F6DCC8"/>
+      <rect x="62" y="20" width="4" height="26" rx="2" fill="#5B5F7A" transform="rotate(20 64 33)"/>
+    </symbol>
+    <symbol id="ob-cert" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#EAE4D9" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#3D405B"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#EAE4D9"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#EAE4D9"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#EAE4D9"/>
+      <circle cx="42" cy="46" r="9" fill="#E07A5F"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#C25E45"/>
+    </symbol>
+      <symbol id="il-usher" viewBox="0 0 150 104">
+      <ellipse cx="76" cy="100" rx="56" ry="4" fill="#F6DCC8"/>
+      <g transform="translate(46 8)"><circle cx="30" cy="16" r="13" fill="#6B4630"/><path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#3D405B"/><circle cx="26" cy="18" r="1.4" fill="#3D405B"/><circle cx="34" cy="18" r="1.4" fill="#3D405B"/><path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#3D405B" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M14 32h32v36H14z" fill="#F4F1DE"/><path d="M26 32h8v36h-8z" fill="#EAE4D9"/><rect x="18" y="34" width="24" height="6" fill="#E07A5F"/>
+        <rect x="46" y="14" width="9" height="30" rx="4.5" fill="#6B4630" transform="rotate(-30 50 44)"/><circle cx="60" cy="10" r="5" fill="#6B4630"/>
+        <rect x="4" y="36" width="9" height="26" rx="4.5" fill="#6B4630"/><rect x="-10" y="54" width="24" height="16" rx="3" fill="#3D405B"/><rect x="-7" y="57" width="18" height="10" rx="1.5" fill="#CFE5F2"/>
+        <rect x="16" y="68" width="12" height="24" fill="#3D405B"/><rect x="32" y="68" width="12" height="24" fill="#3D405B"/><rect x="14" y="90" width="16" height="4" rx="2" fill="#5B5F7A"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#5B5F7A"/></g>
+    </symbol>
+    <symbol id="il-sunday" viewBox="0 0 392 150" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="150" fill="#CFE5F2"/><g fill="#fff"><ellipse cx="60" cy="30" rx="24" ry="8"/><ellipse cx="320" cy="24" rx="20" ry="7"/></g>
+      <rect x="126" y="70" width="140" height="60" fill="#fff"/><path d="M118 72l78-42 78 42z" fill="#E07A5F"/><rect x="180" y="18" width="32" height="56" fill="#F2CC8F"/><path d="M180 18l16-16 16 16z" fill="#C25E45"/><rect x="194" y="-2" width="4" height="10" fill="#C25E45"/><rect x="190" y="1" width="12" height="4" fill="#C25E45"/>
+      <path d="M188 130v-24a8 8 0 0 1 16 0v24z" fill="#3D405B"/><g fill="#F6DCC8"><path d="M144 116v-14a6 6 0 0 1 12 0v14z"/><path d="M236 116v-14a6 6 0 0 1 12 0v14z"/></g>
+      <rect x="0" y="130" width="392" height="20" fill="#EAE4D9"/>
+      <g><rect x="40" y="110" width="5" height="22" fill="#5B5F7A"/><circle cx="42" cy="104" r="14" fill="#C25E45"/><circle cx="36" cy="98" r="9" fill="#E07A5F"/><rect x="346" y="112" width="5" height="20" fill="#5B5F7A"/><circle cx="348" cy="106" r="13" fill="#C25E45"/></g>
+      <g transform="translate(84 96)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#3D405B"/><path d="M2 12h12v18H2z" fill="#E07A5F"/><rect x="3" y="30" width="4" height="8" fill="#3D405B"/><rect x="9" y="30" width="4" height="8" fill="#3D405B"/></g>
+      <g transform="translate(104 100)"><circle cx="6" cy="5" r="5" fill="#A9754F"/><path d="M1 4c1-6 10-6 10 0z" fill="#3D405B"/><path d="M1 10h10v14H1z" fill="#fff"/><rect x="2" y="24" width="3" height="10" fill="#5B5F7A"/><rect x="7" y="24" width="3" height="10" fill="#5B5F7A"/></g>
+      <g transform="translate(280 98)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#3D405B"/><path d="M2 12h12v17H2z" fill="#3D405B"/><rect x="3" y="29" width="4" height="8" fill="#5B5F7A"/><rect x="9" y="29" width="4" height="8" fill="#5B5F7A"/><rect x="-5" y="18" width="8" height="10" rx="2" fill="#E07A5F"/></g>
+      <g transform="translate(300 106)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#3D405B"/><path d="M2 9h6v10H2z" fill="#F2CC8F"/><rect x="2" y="19" width="2.5" height="6" fill="#3D405B"/><rect x="5.5" y="19" width="2.5" height="6" fill="#3D405B"/></g>
+    </symbol>
+
+    <!-- palette: teal #F0C98A #E38A70 #C9634A #9E4634 · pale #3A2E2A #2A2320 · charcoal #4A5260 #6B7380 · grey #2C3037 #23272C · skin #6B4630 #8A5A3B #A9754F -->
+
+    <!-- ===== HERO: Soweto street with church ===== -->
+    <symbol id="il-hero-dk" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="190" fill="#22303A"/>
+      <!-- clouds + birds -->
+      <g fill="#fff"><ellipse cx="70" cy="34" rx="26" ry="9"/><ellipse cx="86" cy="28" rx="16" ry="9"/><ellipse cx="300" cy="26" rx="22" ry="8"/><ellipse cx="314" cy="21" rx="14" ry="8"/></g>
+      <g fill="none" stroke="#6B7380" stroke-width="1.4" stroke-linecap="round"><path d="M230 30l4-3 4 3M242 24l4-3 4 3"/></g>
+      <!-- far skyline -->
+      <g fill="#3A2E2A"><rect x="0" y="86" width="40" height="50"/><rect x="44" y="72" width="30" height="64"/><rect x="78" y="94" width="36" height="42"/><rect x="266" y="80" width="34" height="56"/><rect x="304" y="92" width="44" height="44"/><rect x="352" y="76" width="40" height="60"/></g>
+      <g fill="#22303A"><rect x="8" y="94" width="6" height="8"/><rect x="20" y="94" width="6" height="8"/><rect x="8" y="108" width="6" height="8"/><rect x="20" y="108" width="6" height="8"/><rect x="52" y="80" width="6" height="8"/><rect x="62" y="80" width="6" height="8"/><rect x="52" y="94" width="6" height="8"/><rect x="62" y="94" width="6" height="8"/><rect x="274" y="88" width="6" height="8"/><rect x="286" y="88" width="6" height="8"/><rect x="274" y="102" width="6" height="8"/><rect x="286" y="102" width="6" height="8"/><rect x="360" y="84" width="6" height="8"/><rect x="372" y="84" width="6" height="8"/><rect x="360" y="98" width="6" height="8"/><rect x="372" y="98" width="6" height="8"/></g>
+      <!-- left storefront: spaza shop -->
+      <rect x="14" y="104" width="86" height="58" fill="#fff"/>
+      <rect x="14" y="104" width="86" height="6" fill="#2C3037"/>
+      <path d="M10 122h94l-6 12H16z" fill="#4A5260"/><g fill="#fff"><rect x="22" y="122" width="8" height="12"/><rect x="38" y="122" width="8" height="12"/><rect x="54" y="122" width="8" height="12"/><rect x="70" y="122" width="8" height="12"/><rect x="86" y="122" width="8" height="12"/></g>
+      <rect x="24" y="112" width="66" height="7" rx="2" fill="#09A895"/>
+      <rect x="22" y="138" width="26" height="22" rx="2" fill="#3A2E2A"/><rect x="62" y="138" width="20" height="24" rx="3" fill="#C9634A"/><circle cx="78" cy="150" r="1.5" fill="#fff"/>
+      <!-- church -->
+      <rect x="120" y="100" width="150" height="62" fill="#fff"/>
+      <path d="M112 102l83-46 83 46z" fill="#E38A70"/>
+      <rect x="176" y="34" width="38" height="70" fill="#F0C98A"/><path d="M176 34l19-18 19 18z" fill="#C9634A"/>
+      <rect x="193" y="8" width="4" height="12" fill="#C9634A"/><rect x="189" y="11" width="12" height="4" fill="#C9634A"/>
+      <path d="M186 104V80a9 9 0 0 1 18 0v24z" fill="#C9634A"/>
+      <path d="M185 162v-26a10 10 0 0 1 20 0v26z" fill="#4A5260"/><rect x="194" y="140" width="2" height="20" fill="#F0C98A"/>
+      <g fill="#3A2E2A"><path d="M140 146v-16a7 7 0 0 1 14 0v16z"/><path d="M160 146v-16a7 7 0 0 1 14 0v16z"/><path d="M216 146v-16a7 7 0 0 1 14 0v16z"/><path d="M236 146v-16a7 7 0 0 1 14 0v16z"/></g>
+      <rect x="176" y="156" width="38" height="6" fill="#2C3037"/><rect x="172" y="162" width="46" height="4" fill="#33383F"/>
+      <!-- right storefront: salon -->
+      <rect x="292" y="108" width="84" height="54" fill="#2A2320"/><rect x="292" y="108" width="84" height="6" fill="#3A2E2A"/>
+      <path d="M288 124h92l-6 10h-80z" fill="#E38A70"/><g fill="#fff"><rect x="300" y="124" width="8" height="10"/><rect x="318" y="124" width="8" height="10"/><rect x="336" y="124" width="8" height="10"/><rect x="354" y="124" width="8" height="10"/></g>
+      <rect x="300" y="140" width="30" height="20" rx="2" fill="#fff"/><rect x="342" y="138" width="20" height="24" rx="3" fill="#4A5260"/>
+      <rect x="302" y="114" width="48" height="6" rx="2" fill="#4A5260"/>
+      <!-- trees -->
+      <g><rect x="104" y="140" width="5" height="24" fill="#6B7380"/><circle cx="106" cy="134" r="13" fill="#C9634A"/><circle cx="100" cy="128" r="9" fill="#E38A70"/><rect x="278" y="142" width="5" height="22" fill="#6B7380"/><circle cx="280" cy="136" r="14" fill="#C9634A"/><circle cx="286" cy="130" r="9" fill="#E38A70"/></g>
+      <!-- pavement + road -->
+      <rect x="0" y="162" width="392" height="6" fill="#2C3037"/><rect x="0" y="168" width="392" height="22" fill="#2C3037"/><path d="M0 180h392" stroke="#fff" stroke-dasharray="14 12" stroke-width="2"/>
+      <!-- minibus taxi -->
+      <g transform="translate(224 146)"><rect x="0" y="6" width="76" height="26" rx="6" fill="#fff"/><rect x="0" y="6" width="76" height="9" rx="5" fill="#E38A70"/><rect x="4" y="16" width="14" height="9" rx="2" fill="#4A5260"/><rect x="22" y="16" width="14" height="9" rx="2" fill="#4A5260"/><rect x="40" y="16" width="14" height="9" rx="2" fill="#4A5260"/><rect x="58" y="16" width="14" height="9" rx="2" fill="#4A5260"/><circle cx="16" cy="33" r="6" fill="#4A5260"/><circle cx="16" cy="33" r="2.5" fill="#fff"/><circle cx="60" cy="33" r="6" fill="#4A5260"/><circle cx="60" cy="33" r="2.5" fill="#fff"/><rect x="70" y="26" width="6" height="3" rx="1" fill="#F0C98A"/></g>
+      <!-- courier on bicycle -->
+      <g transform="translate(124 138)"><circle cx="10" cy="30" r="9" fill="none" stroke="#4A5260" stroke-width="2.5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#4A5260" stroke-width="2.5"/><path d="M10 30l12-14h12l6 14M22 16l-4-8h10" fill="none" stroke="#4A5260" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="2" width="16" height="12" rx="2" fill="#E38A70"/><circle cx="22" cy="-2" r="5.5" fill="#8A5A3B"/><path d="M16 -2c0-7 12-7 12-1z" fill="#4A5260"/><path d="M17 4h10l3 12h-6l-2-6-5 3z" fill="#C9634A"/><path d="M19 16l4 8 3-2" fill="none" stroke="#4A5260" stroke-width="3" stroke-linecap="round"/></g>
+      <!-- people on the pavement -->
+      <g transform="translate(36 132)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#4A5260"/><path d="M2 12h12v18H2z" fill="#E38A70"/><rect x="3" y="30" width="4" height="10" fill="#4A5260"/><rect x="9" y="30" width="4" height="10" fill="#4A5260"/><rect x="14" y="14" width="3" height="12" rx="1.5" fill="#6B4630"/><rect x="12" y="24" width="8" height="8" rx="1" fill="#fff"/></g>
+      <g transform="translate(60 134)"><circle cx="7" cy="6" r="5.5" fill="#A9754F"/><path d="M1 5c1-7 12-7 12 0-2-3-9-3-12 0z" fill="#4A5260"/><path d="M2 11h10v16H2z" fill="#fff"/><rect x="3" y="27" width="3.5" height="10" fill="#6B7380"/><rect x="7.5" y="27" width="3.5" height="10" fill="#6B7380"/><rect x="-1" y="12" width="3" height="10" rx="1.5" fill="#A9754F"/></g>
+      <g transform="translate(76 142)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#4A5260"/><path d="M2 9h6v11H2z" fill="#F0C98A"/><rect x="2" y="20" width="2.5" height="7" fill="#4A5260"/><rect x="5.5" y="20" width="2.5" height="7" fill="#4A5260"/></g>
+      <g transform="translate(330 134)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#4A5260"/><path d="M2 12h12v17H2z" fill="#4A5260"/><rect x="3" y="29" width="4" height="10" fill="#6B7380"/><rect x="9" y="29" width="4" height="10" fill="#6B7380"/><rect x="-2" y="13" width="3" height="10" rx="1.5" fill="#8A5A3B"/><rect x="-6" y="20" width="8" height="10" rx="2" fill="#E38A70"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: camper character with tent ===== -->
+    <symbol id="il-camper-dk" viewBox="0 0 150 104">
+      <ellipse cx="82" cy="100" rx="62" ry="4" fill="#3A2E2A"/>
+      <path d="M62 98l44-64 44 64z" fill="#E38A70"/><path d="M106 34l-44 64h22l22-42z" fill="#C9634A" opacity=".6"/><path d="M92 98l14-28 14 28z" fill="#2A2320"/><rect x="105" y="26" width="2" height="10" fill="#4A5260"/><path d="M107 26l10 3-10 3z" fill="#F0C98A"/>
+      <g transform="translate(14 22)"><circle cx="20" cy="14" r="12" fill="#6B4630"/><path d="M8 12c0-14 24-16 26-4-4-4-8-6-13-4-6-2-10 2-13 8z" fill="#4A5260"/><circle cx="16" cy="16" r="1.4" fill="#4A5260"/><circle cx="24" cy="16" r="1.4" fill="#4A5260"/><path d="M17 21c2 2 4 2 6 0" fill="none" stroke="#4A5260" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M8 28h24v34H8z" fill="#E38A70"/><rect x="2" y="26" width="10" height="26" rx="4" fill="#4A5260"/><path d="M30 30l12 8-4 6-10-6z" fill="#E38A70"/><rect x="38" y="30" width="8" height="12" rx="2" fill="#4A5260"/><rect x="40" y="32" width="4" height="7" fill="#2A2320"/>
+        <rect x="9" y="62" width="9" height="20" fill="#6B7380"/><rect x="22" y="62" width="9" height="20" fill="#6B7380"/><rect x="7" y="80" width="12" height="4" rx="2" fill="#4A5260"/><rect x="21" y="80" width="12" height="4" rx="2" fill="#4A5260"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: builder with roof frame ===== -->
+    <symbol id="il-builder-dk" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#3A2E2A"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#C9634A" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#E38A70" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#4A5260"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#2C3037"/><circle cx="22" cy="24" r="10" fill="#8A5A3B"/><circle cx="18" cy="24" r="1.3" fill="#4A5260"/><circle cx="26" cy="24" r="1.3" fill="#4A5260"/>
+        <path d="M10 36h24v30H10z" fill="#4A5260"/><path d="M14 36h16v30H14z" fill="#E38A70"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#8A5A3B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#8A5A3B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#3A2E2A" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#6B7380"/><rect x="24" y="66" width="9" height="18" fill="#6B7380"/></g>
+    </symbol>
+
+    <!-- ===== GIVE hero: hands holding a heart ===== -->
+    <symbol id="il-give-dk" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#3A2E2A"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#E38A70"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#8A5A3B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#8A5A3B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#E38A70"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#E38A70"/>
+    </symbol>
+
+    <!-- ===== TILE OBJECTS 64x60 ===== -->
+    <symbol id="ob-coins-dk" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#9E4634"/><rect x="12" y="42" width="44" height="8" fill="#C9634A"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#E38A70"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#9E4634"/><rect x="8" y="30" width="44" height="8" fill="#C9634A"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#E38A70"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#9E4634"/><rect x="12" y="18" width="44" height="8" fill="#C9634A"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#F0C98A"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol>
+    <symbol id="ob-gift-dk" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#E38A70"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#F0C98A"/>
+      <rect x="28" y="20" width="8" height="38" fill="#4A5260"/><rect x="6" y="24" width="52" height="4" fill="#4A5260"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#4A5260"/><circle cx="32" cy="20" r="3" fill="#F0C98A"/>
+    </symbol>
+    <symbol id="ob-church-dk" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#23272C"/><path d="M4 32l28-20 28 20" fill="none" stroke="#E38A70" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#E38A70"/><path d="M24 10l8-8 8 8z" fill="#C9634A"/><rect x="31" y="-2" width="2" height="7" fill="#C9634A"/><rect x="28.5" y="0" width="7" height="2" fill="#C9634A"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#4A5260"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#E38A70"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#E38A70"/><rect x="2" y="58" width="60" height="2" fill="#2C3037"/>
+    </symbol>
+    <symbol id="ob-globe-dk" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#F0C98A"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#C9634A"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#C9634A"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#4A5260"/><rect x="30" y="48" width="4" height="5" fill="#4A5260"/>
+    </symbol>
+    <symbol id="ob-cal-dk" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#4A5260"/><rect x="6" y="20" width="52" height="6" fill="#4A5260"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#E38A70"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#E38A70"/>
+      <g fill="#2C3037"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#E38A70"/><rect x="6" y="56" width="52" height="2" fill="#2C3037"/>
+    </symbol>
+    <symbol id="ob-people-dk" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#6B4630"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#4A5260"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#E38A70"/>
+      <circle cx="12" cy="22" r="8" fill="#A9754F"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#4A5260"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#4A5260"/>
+      <circle cx="52" cy="22" r="8" fill="#8A5A3B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#4A5260"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#F0C98A"/>
+    </symbol>
+    <symbol id="ob-qr-dk" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#4A5260"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#6B7380"/>
+      <g fill="#4A5260"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#E38A70"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ob-more-dk" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#E38A70"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#4A5260"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#3A2E2A"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#F0C98A"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#C9634A"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+
+    <!-- ===== PRODUCT OBJECTS 80x76 ===== -->
+    <symbol id="ob-tent-dk" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#3A2E2A"/><path d="M6 68L40 14l34 54z" fill="#E38A70"/><path d="M40 14L6 68h18l16-30z" fill="#C9634A" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#2A2320"/><rect x="39" y="6" width="2" height="10" fill="#4A5260"/><path d="M41 6l9 3-9 3z" fill="#F0C98A"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#4A5260" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ob-roof-dk" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#C9634A" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#E38A70" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#4A5260"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#F0C98A"/>
+    </symbol>
+    <symbol id="ob-shirt-dk" viewBox="0 0 80 76">
+      <path d="M22 12l12-6c2 4 10 4 12 0l12 6 12 16-12 7v35H22V35l-12-7z" fill="#4A5260"/><path d="M34 6c2 4 10 4 12 0" fill="none" stroke="#6B7380" stroke-width="3"/>
+      <rect x="30" y="36" width="6" height="18" rx="2" fill="#F0C98A"/><rect x="38" y="30" width="6" height="24" rx="2" fill="#F0C98A"/><rect x="46" y="24" width="6" height="30" rx="2" fill="#F0C98A"/>
+    </symbol>
+    <symbol id="ob-bowl-dk" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="38" rx="32" ry="10" fill="#23272C"/><path d="M8 38c0 18 14 30 32 30s32-12 32-30z" fill="#4A5260"/><ellipse cx="40" cy="38" rx="32" ry="10" fill="#2C3037"/>
+      <ellipse cx="30" cy="36" rx="12" ry="6" fill="#fff"/><ellipse cx="48" cy="38" rx="11" ry="6" fill="#E38A70"/><circle cx="54" cy="32" r="4" fill="#F0C98A"/><circle cx="24" cy="33" r="3" fill="#3A2E2A"/>
+      <rect x="62" y="20" width="4" height="26" rx="2" fill="#6B7380" transform="rotate(20 64 33)"/>
+    </symbol>
+    <symbol id="ob-cert-dk" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#2C3037" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#4A5260"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#2C3037"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#2C3037"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#2C3037"/>
+      <circle cx="42" cy="46" r="9" fill="#E38A70"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#C9634A"/>
+    </symbol>
+      <symbol id="il-usher-dk" viewBox="0 0 150 104">
+      <ellipse cx="76" cy="100" rx="56" ry="4" fill="#3A2E2A"/>
+      <g transform="translate(46 8)"><circle cx="30" cy="16" r="13" fill="#6B4630"/><path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#4A5260"/><circle cx="26" cy="18" r="1.4" fill="#4A5260"/><circle cx="34" cy="18" r="1.4" fill="#4A5260"/><path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#4A5260" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M14 32h32v36H14z" fill="#23272C"/><path d="M26 32h8v36h-8z" fill="#2C3037"/><rect x="18" y="34" width="24" height="6" fill="#E38A70"/>
+        <rect x="46" y="14" width="9" height="30" rx="4.5" fill="#6B4630" transform="rotate(-30 50 44)"/><circle cx="60" cy="10" r="5" fill="#6B4630"/>
+        <rect x="4" y="36" width="9" height="26" rx="4.5" fill="#6B4630"/><rect x="-10" y="54" width="24" height="16" rx="3" fill="#4A5260"/><rect x="-7" y="57" width="18" height="10" rx="1.5" fill="#22303A"/>
+        <rect x="16" y="68" width="12" height="24" fill="#4A5260"/><rect x="32" y="68" width="12" height="24" fill="#4A5260"/><rect x="14" y="90" width="16" height="4" rx="2" fill="#6B7380"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#6B7380"/></g>
+    </symbol>
+    <symbol id="il-sunday-dk" viewBox="0 0 392 150" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="150" fill="#22303A"/><g fill="#fff"><ellipse cx="60" cy="30" rx="24" ry="8"/><ellipse cx="320" cy="24" rx="20" ry="7"/></g>
+      <rect x="126" y="70" width="140" height="60" fill="#fff"/><path d="M118 72l78-42 78 42z" fill="#E38A70"/><rect x="180" y="18" width="32" height="56" fill="#F0C98A"/><path d="M180 18l16-16 16 16z" fill="#C9634A"/><rect x="194" y="-2" width="4" height="10" fill="#C9634A"/><rect x="190" y="1" width="12" height="4" fill="#C9634A"/>
+      <path d="M188 130v-24a8 8 0 0 1 16 0v24z" fill="#4A5260"/><g fill="#3A2E2A"><path d="M144 116v-14a6 6 0 0 1 12 0v14z"/><path d="M236 116v-14a6 6 0 0 1 12 0v14z"/></g>
+      <rect x="0" y="130" width="392" height="20" fill="#2C3037"/>
+      <g><rect x="40" y="110" width="5" height="22" fill="#6B7380"/><circle cx="42" cy="104" r="14" fill="#C9634A"/><circle cx="36" cy="98" r="9" fill="#E38A70"/><rect x="346" y="112" width="5" height="20" fill="#6B7380"/><circle cx="348" cy="106" r="13" fill="#C9634A"/></g>
+      <g transform="translate(84 96)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#4A5260"/><path d="M2 12h12v18H2z" fill="#E38A70"/><rect x="3" y="30" width="4" height="8" fill="#4A5260"/><rect x="9" y="30" width="4" height="8" fill="#4A5260"/></g>
+      <g transform="translate(104 100)"><circle cx="6" cy="5" r="5" fill="#A9754F"/><path d="M1 4c1-6 10-6 10 0z" fill="#4A5260"/><path d="M1 10h10v14H1z" fill="#fff"/><rect x="2" y="24" width="3" height="10" fill="#6B7380"/><rect x="7" y="24" width="3" height="10" fill="#6B7380"/></g>
+      <g transform="translate(280 98)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#4A5260"/><path d="M2 12h12v17H2z" fill="#4A5260"/><rect x="3" y="29" width="4" height="8" fill="#6B7380"/><rect x="9" y="29" width="4" height="8" fill="#6B7380"/><rect x="-5" y="18" width="8" height="10" rx="2" fill="#E38A70"/></g>
+      <g transform="translate(300 106)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#4A5260"/><path d="M2 9h6v10H2z" fill="#F0C98A"/><rect x="2" y="19" width="2.5" height="6" fill="#4A5260"/><rect x="5.5" y="19" width="2.5" height="6" fill="#4A5260"/></g>
+    </symbol>
+</defs></svg>
+<div class="w">
+  <nav class="nav">
+    <img src="../../assets/brand/churpay-wordmark-light.png" alt="Churpay" />
+    <a href="#why">Why</a><a href="#bank">The bank</a><a href="#churches">For churches</a><a href="#members">For members</a><a href="#record">The record</a>
+    <span class="sp"></span><a href="#">Sign in</a><span class="btn ghost">Book a demo</span><span class="btn teal">Bring your church</span>
+  </nav>
+
+  <section class="mani">
+    <div class="eyebrow">Christianity’s bank of tomorrow</div>
+    <h1>We are not short of faith. <b>We are short of financial power.</b></h1>
+    <div class="sub">
+      <p>Churpay is not the vision. It is the infrastructure that makes the vision bankable. Every Sunday recorded becomes the financial memory a church needs to own, borrow, insure and invest.</p>
+      <div class="ctas"><span class="btn teal lg">Bring your church</span><span class="btn ghost lg">Read the vision</span></div>
+    </div>
+    <div class="dusk">
+      <svg class="scene" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#il-hero-dk"/></svg>
+      <div class="ledger">
+        <div class="k">Verified financial memory</div>
+        <div class="n">Grace Family Church · Soweto</div>
+        <div class="rows"><div>Recorded since<b>Mar 2022</b></div><div>Gifts on record<b>41 208</b></div><div>Given, verified<b>R6,14m</b></div><div>Sundays reconciled<b>182 of 182</b></div></div>
+        <div class="foot">Ready for property finance review · with consent, privacy and governance built in</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="paper" id="why">
+    <h2>The church inherits <b>the household balance sheet.</b></h2>
+    <p class="lead">A bank sees collateral and capital. It does not see how faithfully a church has served its community. South Africa’s wealth gap enters the offering basket every Sunday.</p>
+    <div class="stats">
+      <div class="stat"><b>4<em>,</em>7×</b><p>average annual household income, white versus Black African households</p><small>R676 375 vs R143 632</small></div>
+      <div class="stat"><b>20×</b><p>average income from capital</p><small>R21 521 vs R1 053</small></div>
+      <div class="stat"><b>70<em>%</em></b><p>of churches in rented facilities said the rental restricts ministry to Sundays</p><small>Vaal Triangle study, 270 respondents, 2012</small></div>
+    </div>
+    <p class="src">Sources: Statistics South Africa, IES 2022/23 and Census 2022 socioeconomic profile; ET Molapisi, North-West University, 2012. National household figures, not church balance sheets; directional evidence, not a national estimate.</p>
+  </section>
+
+  <section class="pivot">
+    <h2>Begging is what happens <b>when nothing compounds.</b></h2>
+    <ol>
+      <li><span>Today</span><div>Giving, records, governance and church operations.<p>The app and the admin you already run.</p></div></li>
+      <li><span>Creates</span><div>A verified financial memory for each church.<p>Every gift, count, payout and certificate, reconciled and auditable.</p></div></li>
+      <li><span>Unlocks</span><div>Financial readiness, collective evidence, bargaining power.<p>What others inherited or organised, we now build together.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="pillars" id="bank">
+    <h2>Turn oneness <b>into ownership.</b></h2>
+    <ul><li><div class="art"><svg viewBox="0 0 80 76"><use href="#ob-roof-dk"/></svg></div><h3>Own</h3><p>Finance church land, buildings and community infrastructure.</p></li><li><div class="art"><svg viewBox="0 0 64 60"><use href="#ob-coins-dk"/></svg></div><h3>Lend</h3><p>Support credible churches, ministries and Christian businesses.</p></li><li><div class="art"><svg viewBox="0 0 64 60"><use href="#ob-cert-dk"/></svg></div><h3>Protect</h3><p>Insure people, property and ministry continuity.</p></li><li><div class="art"><svg viewBox="0 0 64 60"><use href="#ob-globe-dk"/></svg></div><h3>Invest</h3><p>Help families and churches build long-term capital.</p></li><li><div class="art"><svg viewBox="0 0 64 60"><use href="#ob-people-dk"/></svg></div><h3>Circulate</h3><p>Keep Christian value working in Christian communities.</p></li></ul>
+  </section>
+
+  <section class="aud">
+    <div id="churches">
+      <div class="k">For churches</div>
+      <h3>An account that knows what a church is.</h3>
+      <ul>
+        <li><svg viewBox="0 0 64 60"><use href="#ob-church-dk"/></svg><div><b>Church account</b><span>Giving settles into it. Payouts, payroll and suppliers leave from it.</span></div></li>
+        <li><svg viewBox="0 0 64 60"><use href="#ob-more-dk"/></svg><div><b>Ministry virtual cards</b><span>Youth, kitchen, building. Limits and controls a ministry leader can see.</span></div></li>
+        <li><svg viewBox="0 0 80 76"><use href="#ob-roof-dk"/></svg><div><b>Property finance</b><span>Assessed on the record, not only on collateral. Land, buildings, infrastructure.</span></div></li>
+        <li><svg viewBox="0 0 64 60"><use href="#ob-cert-dk"/></svg><div><b>Ministry cover</b><span>People, property and continuity.</span></div></li>
+      </ul>
+      <div class="note">Regulated services are offered under licence and with partners. Availability follows approval.</div>
+    </div>
+    <div class="light" id="members">
+      <div class="k">For members</div>
+      <h3>Banking for the congregation.</h3>
+      <ul>
+        <li><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg><div><b>An account that remembers your giving</b><span>Tithe, offering and projects build your own record, and your 18A.</span></div></li>
+        <li><svg viewBox="0 0 64 60"><use href="#ob-people"/></svg><div><b>Savings circles</b><span>Stokvel-style circles inside the church, with the church as witness.</span></div></li>
+        <li><svg viewBox="0 0 160 150"><use href="#il-give"/></svg><div><b>Family cover</b><span>Funeral and life cover arranged through the congregation.</span></div></li>
+        <li><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg><div><b>Capital that circulates</b><span>Deposits fund churches and Christian businesses first.</span></div></li>
+      </ul>
+      <div class="note">The member app you know, with a bank behind it.</div>
+    </div>
+  </section>
+
+  <section class="record" id="record">
+    <div><h2>The record <b>starts this Sunday.</b></h2><p>Nothing about the bank requires waiting. Every church on Churpay today is building the financial memory the bank will read tomorrow. Consent, privacy and governance are built in from the first gift.</p></div>
+    <div class="rail">
+      <div><b>Give, count, reconcile</b><span>Sunday on Churpay, as it works today</span></div>
+      <div><b>Verified financial memory</b><span>Years of auditable giving, per church</span></div>
+      <div><b>Financial readiness</b><span>Evidence a lender, insurer or partner can read</span></div>
+      <div><b>Own · Lend · Protect · Invest · Circulate</b><span>Christianity’s bank of tomorrow</span></div>
+    </div>
+  </section>
+
+  <section class="signoff">
+    <h2>Stop building <b>alone.</b></h2>
+    <ol><li>Bring your church</li><li>Build the record</li><li>Shape the institution</li><li>Own the future</li></ol>
+    <div class="ctas"><span class="btn teal lg">Bring your church</span><span class="btn ghost lg">Chat to Churpay on WhatsApp</span></div>
+    <svg class="art" viewBox="0 0 150 104"><use href="#il-builder"/></svg>
+  </section>
+
+  <p class="reg">Churpay (Pty) Ltd is a giving and church-operations platform. Banking, lending and insurance products described here are a long-term regulated vision, earned through trust, evidence, partnership and responsible governance, and will be offered only under the applicable licences or with licensed partners.</p>
+  <footer><span>© Churpay</span><span class="sp"></span><a href="#">Security</a><a href="#">Governance</a><a href="#">About</a><a href="#">Contact</a><a href="#">Terms</a><a href="#">Privacy</a></footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Illustration Palettes</title>
+<link rel="stylesheet" href="../../brand/tokens.css" />
+<style>
+@font-face{font-family:"Codec Pro";src:url("../../assets/fonts/CodecPro-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Codec Pro";src:url("../../assets/fonts/CodecPro-News.woff2") format("woff2");font-weight:500;font-display:swap}
+:root{--ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;--line:#E8EBEE;--card:#fff;--page:#F4F5F6;--action:#1B2430;--teal:#09A895}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:13px/1.45 "Codec Pro",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,p{margin:0}
+.top{position:sticky;top:0;z-index:5;margin:14px 20px 0;height:52px;border-radius:999px;background:#0E1114;color:#fff;display:flex;align-items:center;gap:16px;padding:0 22px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.top .mark{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.top .sp{flex:1}
+.intro{padding:44px 32px 10px;max-width:70ch}
+.intro h1{font-size:28px;font-weight:500;letter-spacing:-.02em;line-height:1.15}
+.intro h1 span{color:var(--faint);font-weight:400}
+.intro p{margin-top:12px;color:var(--muted);font-size:13.5px}
+.row{display:grid;grid-template-columns:300px 1fr;gap:28px;margin:24px 32px;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:24px}
+.row.rec{border-color:var(--action);box-shadow:0 0 0 1px var(--action)}
+.sw{display:flex;gap:4px}.sw i{flex:1;height:34px;border-radius:8px;display:block}
+.meta h2{font-size:18px;font-weight:500;margin-top:14px;display:flex;align-items:center;gap:8px}
+.tag{font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--action);color:#fff;font-weight:500}
+.meta p{margin-top:8px;color:var(--muted);font-size:12.5px}
+.ui{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.pill{font-size:10.5px;padding:5px 10px;border-radius:999px;background:var(--action);color:#fff}
+.pill.teal{background:var(--teal)}
+.art{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:auto auto;gap:14px}
+.hero{border-radius:18px;overflow:hidden;height:210px;grid-row:1}
+.hero svg{width:100%;height:100%;display:block}
+.side{display:grid;gap:10px;grid-row:1}
+.promo{position:relative;overflow:hidden;border-radius:18px;background:var(--page);min-height:96px;display:flex;align-items:center;padding:12px 14px}
+.promo .t{position:relative;z-index:1;max-width:58%}
+.promo .t b{display:block;font-weight:500;font-size:13px}
+.promo .t span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.promo .t .btn{display:inline-flex;margin-top:8px;height:28px;padding:0 12px;border-radius:999px;background:var(--action);color:#fff;font-size:11px;align-items:center}
+.promo svg.c{position:absolute;right:2px;bottom:0;height:96px;width:140px}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.tile{background:var(--page);border-radius:14px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:500}
+.tile svg{width:52px;height:48px}
+.give{display:flex;align-items:center;gap:14px;background:var(--page);border-radius:14px;padding:8px 14px}
+.give svg{width:96px;height:90px}
+.give b{display:block;font-weight:500}.give span{font-size:11px;color:var(--muted)}
+.foot{margin:10px 32px 50px;padding:24px;border-radius:24px;background:var(--action);color:#fff;display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.foot h3{margin:0 0 8px;font-size:14px;font-weight:500}
+.foot p{font-size:12.5px;color:rgba(255,255,255,.7);line-height:1.5}
+@media (max-width:1000px){.row{grid-template-columns:1fr}.art{grid-template-columns:1fr}.hero,.side{grid-row:auto}.tiles{grid-template-columns:repeat(3,1fr)}.foot{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <!-- palette: teal #F2CC8F #E07A5F #C25E45 #9E4634 · pale #F6DCC8 #FBF0E6 · charcoal #3D405B #5B5F7A · grey #EAE4D9 #F4F1DE · skin #6B4630 #8A5A3B #A9754F -->
+
+    <!-- ===== HERO: Soweto street with church ===== -->
+    <symbol id="il-hero-sunset" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="190" fill="#CFE5F2"/>
+      <!-- clouds + birds -->
+      <g fill="#fff"><ellipse cx="70" cy="34" rx="26" ry="9"/><ellipse cx="86" cy="28" rx="16" ry="9"/><ellipse cx="300" cy="26" rx="22" ry="8"/><ellipse cx="314" cy="21" rx="14" ry="8"/></g>
+      <g fill="none" stroke="#5B5F7A" stroke-width="1.4" stroke-linecap="round"><path d="M230 30l4-3 4 3M242 24l4-3 4 3"/></g>
+      <!-- far skyline -->
+      <g fill="#F6DCC8"><rect x="0" y="86" width="40" height="50"/><rect x="44" y="72" width="30" height="64"/><rect x="78" y="94" width="36" height="42"/><rect x="266" y="80" width="34" height="56"/><rect x="304" y="92" width="44" height="44"/><rect x="352" y="76" width="40" height="60"/></g>
+      <g fill="#CFE5F2"><rect x="8" y="94" width="6" height="8"/><rect x="20" y="94" width="6" height="8"/><rect x="8" y="108" width="6" height="8"/><rect x="20" y="108" width="6" height="8"/><rect x="52" y="80" width="6" height="8"/><rect x="62" y="80" width="6" height="8"/><rect x="52" y="94" width="6" height="8"/><rect x="62" y="94" width="6" height="8"/><rect x="274" y="88" width="6" height="8"/><rect x="286" y="88" width="6" height="8"/><rect x="274" y="102" width="6" height="8"/><rect x="286" y="102" width="6" height="8"/><rect x="360" y="84" width="6" height="8"/><rect x="372" y="84" width="6" height="8"/><rect x="360" y="98" width="6" height="8"/><rect x="372" y="98" width="6" height="8"/></g>
+      <!-- left storefront: spaza shop -->
+      <rect x="14" y="104" width="86" height="58" fill="#fff"/>
+      <rect x="14" y="104" width="86" height="6" fill="#EAE4D9"/>
+      <path d="M10 122h94l-6 12H16z" fill="#3D405B"/><g fill="#fff"><rect x="22" y="122" width="8" height="12"/><rect x="38" y="122" width="8" height="12"/><rect x="54" y="122" width="8" height="12"/><rect x="70" y="122" width="8" height="12"/><rect x="86" y="122" width="8" height="12"/></g>
+      <rect x="24" y="112" width="66" height="7" rx="2" fill="#09A895"/>
+      <rect x="22" y="138" width="26" height="22" rx="2" fill="#F6DCC8"/><rect x="62" y="138" width="20" height="24" rx="3" fill="#C25E45"/><circle cx="78" cy="150" r="1.5" fill="#fff"/>
+      <!-- church -->
+      <rect x="120" y="100" width="150" height="62" fill="#fff"/>
+      <path d="M112 102l83-46 83 46z" fill="#E07A5F"/>
+      <rect x="176" y="34" width="38" height="70" fill="#F2CC8F"/><path d="M176 34l19-18 19 18z" fill="#C25E45"/>
+      <rect x="193" y="8" width="4" height="12" fill="#C25E45"/><rect x="189" y="11" width="12" height="4" fill="#C25E45"/>
+      <path d="M186 104V80a9 9 0 0 1 18 0v24z" fill="#C25E45"/>
+      <path d="M185 162v-26a10 10 0 0 1 20 0v26z" fill="#3D405B"/><rect x="194" y="140" width="2" height="20" fill="#F2CC8F"/>
+      <g fill="#F6DCC8"><path d="M140 146v-16a7 7 0 0 1 14 0v16z"/><path d="M160 146v-16a7 7 0 0 1 14 0v16z"/><path d="M216 146v-16a7 7 0 0 1 14 0v16z"/><path d="M236 146v-16a7 7 0 0 1 14 0v16z"/></g>
+      <rect x="176" y="156" width="38" height="6" fill="#EAE4D9"/><rect x="172" y="162" width="46" height="4" fill="#D3CBBD"/>
+      <!-- right storefront: salon -->
+      <rect x="292" y="108" width="84" height="54" fill="#FBF0E6"/><rect x="292" y="108" width="84" height="6" fill="#F6DCC8"/>
+      <path d="M288 124h92l-6 10h-80z" fill="#E07A5F"/><g fill="#fff"><rect x="300" y="124" width="8" height="10"/><rect x="318" y="124" width="8" height="10"/><rect x="336" y="124" width="8" height="10"/><rect x="354" y="124" width="8" height="10"/></g>
+      <rect x="300" y="140" width="30" height="20" rx="2" fill="#fff"/><rect x="342" y="138" width="20" height="24" rx="3" fill="#3D405B"/>
+      <rect x="302" y="114" width="48" height="6" rx="2" fill="#3D405B"/>
+      <!-- trees -->
+      <g><rect x="104" y="140" width="5" height="24" fill="#5B5F7A"/><circle cx="106" cy="134" r="13" fill="#C25E45"/><circle cx="100" cy="128" r="9" fill="#E07A5F"/><rect x="278" y="142" width="5" height="22" fill="#5B5F7A"/><circle cx="280" cy="136" r="14" fill="#C25E45"/><circle cx="286" cy="130" r="9" fill="#E07A5F"/></g>
+      <!-- pavement + road -->
+      <rect x="0" y="162" width="392" height="6" fill="#EAE4D9"/><rect x="0" y="168" width="392" height="22" fill="#DCD5C8"/><path d="M0 180h392" stroke="#fff" stroke-dasharray="14 12" stroke-width="2"/>
+      <!-- minibus taxi -->
+      <g transform="translate(224 146)"><rect x="0" y="6" width="76" height="26" rx="6" fill="#fff"/><rect x="0" y="6" width="76" height="9" rx="5" fill="#E07A5F"/><rect x="4" y="16" width="14" height="9" rx="2" fill="#3D405B"/><rect x="22" y="16" width="14" height="9" rx="2" fill="#3D405B"/><rect x="40" y="16" width="14" height="9" rx="2" fill="#3D405B"/><rect x="58" y="16" width="14" height="9" rx="2" fill="#3D405B"/><circle cx="16" cy="33" r="6" fill="#3D405B"/><circle cx="16" cy="33" r="2.5" fill="#fff"/><circle cx="60" cy="33" r="6" fill="#3D405B"/><circle cx="60" cy="33" r="2.5" fill="#fff"/><rect x="70" y="26" width="6" height="3" rx="1" fill="#F2CC8F"/></g>
+      <!-- courier on bicycle -->
+      <g transform="translate(124 138)"><circle cx="10" cy="30" r="9" fill="none" stroke="#3D405B" stroke-width="2.5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#3D405B" stroke-width="2.5"/><path d="M10 30l12-14h12l6 14M22 16l-4-8h10" fill="none" stroke="#3D405B" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="2" width="16" height="12" rx="2" fill="#E07A5F"/><circle cx="22" cy="-2" r="5.5" fill="#8A5A3B"/><path d="M16 -2c0-7 12-7 12-1z" fill="#3D405B"/><path d="M17 4h10l3 12h-6l-2-6-5 3z" fill="#C25E45"/><path d="M19 16l4 8 3-2" fill="none" stroke="#3D405B" stroke-width="3" stroke-linecap="round"/></g>
+      <!-- people on the pavement -->
+      <g transform="translate(36 132)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#3D405B"/><path d="M2 12h12v18H2z" fill="#E07A5F"/><rect x="3" y="30" width="4" height="10" fill="#3D405B"/><rect x="9" y="30" width="4" height="10" fill="#3D405B"/><rect x="14" y="14" width="3" height="12" rx="1.5" fill="#6B4630"/><rect x="12" y="24" width="8" height="8" rx="1" fill="#fff"/></g>
+      <g transform="translate(60 134)"><circle cx="7" cy="6" r="5.5" fill="#A9754F"/><path d="M1 5c1-7 12-7 12 0-2-3-9-3-12 0z" fill="#3D405B"/><path d="M2 11h10v16H2z" fill="#fff"/><rect x="3" y="27" width="3.5" height="10" fill="#5B5F7A"/><rect x="7.5" y="27" width="3.5" height="10" fill="#5B5F7A"/><rect x="-1" y="12" width="3" height="10" rx="1.5" fill="#A9754F"/></g>
+      <g transform="translate(76 142)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#3D405B"/><path d="M2 9h6v11H2z" fill="#F2CC8F"/><rect x="2" y="20" width="2.5" height="7" fill="#3D405B"/><rect x="5.5" y="20" width="2.5" height="7" fill="#3D405B"/></g>
+      <g transform="translate(330 134)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#3D405B"/><path d="M2 12h12v17H2z" fill="#3D405B"/><rect x="3" y="29" width="4" height="10" fill="#5B5F7A"/><rect x="9" y="29" width="4" height="10" fill="#5B5F7A"/><rect x="-2" y="13" width="3" height="10" rx="1.5" fill="#8A5A3B"/><rect x="-6" y="20" width="8" height="10" rx="2" fill="#E07A5F"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: camper character with tent ===== -->
+    <symbol id="il-camper-sunset" viewBox="0 0 150 104">
+      <ellipse cx="82" cy="100" rx="62" ry="4" fill="#F6DCC8"/>
+      <path d="M62 98l44-64 44 64z" fill="#E07A5F"/><path d="M106 34l-44 64h22l22-42z" fill="#C25E45" opacity=".6"/><path d="M92 98l14-28 14 28z" fill="#FBF0E6"/><rect x="105" y="26" width="2" height="10" fill="#3D405B"/><path d="M107 26l10 3-10 3z" fill="#F2CC8F"/>
+      <g transform="translate(14 22)"><circle cx="20" cy="14" r="12" fill="#6B4630"/><path d="M8 12c0-14 24-16 26-4-4-4-8-6-13-4-6-2-10 2-13 8z" fill="#3D405B"/><circle cx="16" cy="16" r="1.4" fill="#3D405B"/><circle cx="24" cy="16" r="1.4" fill="#3D405B"/><path d="M17 21c2 2 4 2 6 0" fill="none" stroke="#3D405B" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M8 28h24v34H8z" fill="#E07A5F"/><rect x="2" y="26" width="10" height="26" rx="4" fill="#3D405B"/><path d="M30 30l12 8-4 6-10-6z" fill="#E07A5F"/><rect x="38" y="30" width="8" height="12" rx="2" fill="#3D405B"/><rect x="40" y="32" width="4" height="7" fill="#FBF0E6"/>
+        <rect x="9" y="62" width="9" height="20" fill="#5B5F7A"/><rect x="22" y="62" width="9" height="20" fill="#5B5F7A"/><rect x="7" y="80" width="12" height="4" rx="2" fill="#3D405B"/><rect x="21" y="80" width="12" height="4" rx="2" fill="#3D405B"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: builder with roof frame ===== -->
+    <symbol id="il-builder-sunset" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#F6DCC8"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#C25E45" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#E07A5F" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#3D405B"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#EAE4D9"/><circle cx="22" cy="24" r="10" fill="#8A5A3B"/><circle cx="18" cy="24" r="1.3" fill="#3D405B"/><circle cx="26" cy="24" r="1.3" fill="#3D405B"/>
+        <path d="M10 36h24v30H10z" fill="#3D405B"/><path d="M14 36h16v30H14z" fill="#E07A5F"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#8A5A3B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#8A5A3B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#F6DCC8" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#5B5F7A"/><rect x="24" y="66" width="9" height="18" fill="#5B5F7A"/></g>
+    </symbol>
+
+    <!-- ===== GIVE hero: hands holding a heart ===== -->
+    <symbol id="il-give-sunset" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#F6DCC8"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#E07A5F"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#8A5A3B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#8A5A3B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#E07A5F"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#E07A5F"/>
+    </symbol>
+
+    <!-- ===== TILE OBJECTS 64x60 ===== -->
+    <symbol id="ob-coins-sunset" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#9E4634"/><rect x="12" y="42" width="44" height="8" fill="#C25E45"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#E07A5F"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#9E4634"/><rect x="8" y="30" width="44" height="8" fill="#C25E45"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#E07A5F"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#9E4634"/><rect x="12" y="18" width="44" height="8" fill="#C25E45"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#F2CC8F"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol>
+    <symbol id="ob-gift-sunset" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#E07A5F"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#F2CC8F"/>
+      <rect x="28" y="20" width="8" height="38" fill="#3D405B"/><rect x="6" y="24" width="52" height="4" fill="#3D405B"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#3D405B"/><circle cx="32" cy="20" r="3" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-church-sunset" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#F4F1DE"/><path d="M4 32l28-20 28 20" fill="none" stroke="#E07A5F" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#E07A5F"/><path d="M24 10l8-8 8 8z" fill="#C25E45"/><rect x="31" y="-2" width="2" height="7" fill="#C25E45"/><rect x="28.5" y="0" width="7" height="2" fill="#C25E45"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#3D405B"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#E07A5F"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#E07A5F"/><rect x="2" y="58" width="60" height="2" fill="#EAE4D9"/>
+    </symbol>
+    <symbol id="ob-globe-sunset" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#F2CC8F"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#C25E45"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#C25E45"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#3D405B"/><rect x="30" y="48" width="4" height="5" fill="#3D405B"/>
+    </symbol>
+    <symbol id="ob-cal-sunset" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#3D405B"/><rect x="6" y="20" width="52" height="6" fill="#3D405B"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#E07A5F"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#E07A5F"/>
+      <g fill="#EAE4D9"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#E07A5F"/><rect x="6" y="56" width="52" height="2" fill="#EAE4D9"/>
+    </symbol>
+    <symbol id="ob-people-sunset" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#6B4630"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#3D405B"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#E07A5F"/>
+      <circle cx="12" cy="22" r="8" fill="#A9754F"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#3D405B"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#3D405B"/>
+      <circle cx="52" cy="22" r="8" fill="#8A5A3B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#3D405B"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-qr-sunset" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#3D405B"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#5B5F7A"/>
+      <g fill="#3D405B"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#E07A5F"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ob-more-sunset" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#E07A5F"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#3D405B"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#F6DCC8"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#F2CC8F"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#C25E45"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+
+    <!-- ===== PRODUCT OBJECTS 80x76 ===== -->
+    <symbol id="ob-tent-sunset" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#F6DCC8"/><path d="M6 68L40 14l34 54z" fill="#E07A5F"/><path d="M40 14L6 68h18l16-30z" fill="#C25E45" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#FBF0E6"/><rect x="39" y="6" width="2" height="10" fill="#3D405B"/><path d="M41 6l9 3-9 3z" fill="#F2CC8F"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#3D405B" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ob-roof-sunset" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#C25E45" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#E07A5F" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#3D405B"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-shirt-sunset" viewBox="0 0 80 76">
+      <path d="M22 12l12-6c2 4 10 4 12 0l12 6 12 16-12 7v35H22V35l-12-7z" fill="#3D405B"/><path d="M34 6c2 4 10 4 12 0" fill="none" stroke="#5B5F7A" stroke-width="3"/>
+      <rect x="30" y="36" width="6" height="18" rx="2" fill="#F2CC8F"/><rect x="38" y="30" width="6" height="24" rx="2" fill="#F2CC8F"/><rect x="46" y="24" width="6" height="30" rx="2" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-bowl-sunset" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="38" rx="32" ry="10" fill="#F4F1DE"/><path d="M8 38c0 18 14 30 32 30s32-12 32-30z" fill="#3D405B"/><ellipse cx="40" cy="38" rx="32" ry="10" fill="#EAE4D9"/>
+      <ellipse cx="30" cy="36" rx="12" ry="6" fill="#fff"/><ellipse cx="48" cy="38" rx="11" ry="6" fill="#E07A5F"/><circle cx="54" cy="32" r="4" fill="#F2CC8F"/><circle cx="24" cy="33" r="3" fill="#F6DCC8"/>
+      <rect x="62" y="20" width="4" height="26" rx="2" fill="#5B5F7A" transform="rotate(20 64 33)"/>
+    </symbol>
+    <symbol id="ob-cert-sunset" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#EAE4D9" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#3D405B"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#EAE4D9"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#EAE4D9"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#EAE4D9"/>
+      <circle cx="42" cy="46" r="9" fill="#E07A5F"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#C25E45"/>
+    </symbol>
+  </defs></svg><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <!-- palette: teal #FFC145 #FF7F66 #E0603F #B8452B · pale #FFE0D6 #FFF1EC · charcoal #2E2A4A #4D4870 · grey #EDEBE4 #FFF6E5 · skin #6B4630 #8A5A3B #A9754F -->
+
+    <!-- ===== HERO: Soweto street with church ===== -->
+    <symbol id="il-hero-market" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="190" fill="#DCE0FF"/>
+      <!-- clouds + birds -->
+      <g fill="#fff"><ellipse cx="70" cy="34" rx="26" ry="9"/><ellipse cx="86" cy="28" rx="16" ry="9"/><ellipse cx="300" cy="26" rx="22" ry="8"/><ellipse cx="314" cy="21" rx="14" ry="8"/></g>
+      <g fill="none" stroke="#4D4870" stroke-width="1.4" stroke-linecap="round"><path d="M230 30l4-3 4 3M242 24l4-3 4 3"/></g>
+      <!-- far skyline -->
+      <g fill="#FFE0D6"><rect x="0" y="86" width="40" height="50"/><rect x="44" y="72" width="30" height="64"/><rect x="78" y="94" width="36" height="42"/><rect x="266" y="80" width="34" height="56"/><rect x="304" y="92" width="44" height="44"/><rect x="352" y="76" width="40" height="60"/></g>
+      <g fill="#DCE0FF"><rect x="8" y="94" width="6" height="8"/><rect x="20" y="94" width="6" height="8"/><rect x="8" y="108" width="6" height="8"/><rect x="20" y="108" width="6" height="8"/><rect x="52" y="80" width="6" height="8"/><rect x="62" y="80" width="6" height="8"/><rect x="52" y="94" width="6" height="8"/><rect x="62" y="94" width="6" height="8"/><rect x="274" y="88" width="6" height="8"/><rect x="286" y="88" width="6" height="8"/><rect x="274" y="102" width="6" height="8"/><rect x="286" y="102" width="6" height="8"/><rect x="360" y="84" width="6" height="8"/><rect x="372" y="84" width="6" height="8"/><rect x="360" y="98" width="6" height="8"/><rect x="372" y="98" width="6" height="8"/></g>
+      <!-- left storefront: spaza shop -->
+      <rect x="14" y="104" width="86" height="58" fill="#fff"/>
+      <rect x="14" y="104" width="86" height="6" fill="#EDEBE4"/>
+      <path d="M10 122h94l-6 12H16z" fill="#2E2A4A"/><g fill="#fff"><rect x="22" y="122" width="8" height="12"/><rect x="38" y="122" width="8" height="12"/><rect x="54" y="122" width="8" height="12"/><rect x="70" y="122" width="8" height="12"/><rect x="86" y="122" width="8" height="12"/></g>
+      <rect x="24" y="112" width="66" height="7" rx="2" fill="#09A895"/>
+      <rect x="22" y="138" width="26" height="22" rx="2" fill="#FFE0D6"/><rect x="62" y="138" width="20" height="24" rx="3" fill="#E0603F"/><circle cx="78" cy="150" r="1.5" fill="#fff"/>
+      <!-- church -->
+      <rect x="120" y="100" width="150" height="62" fill="#fff"/>
+      <path d="M112 102l83-46 83 46z" fill="#FF7F66"/>
+      <rect x="176" y="34" width="38" height="70" fill="#FFC145"/><path d="M176 34l19-18 19 18z" fill="#E0603F"/>
+      <rect x="193" y="8" width="4" height="12" fill="#E0603F"/><rect x="189" y="11" width="12" height="4" fill="#E0603F"/>
+      <path d="M186 104V80a9 9 0 0 1 18 0v24z" fill="#E0603F"/>
+      <path d="M185 162v-26a10 10 0 0 1 20 0v26z" fill="#2E2A4A"/><rect x="194" y="140" width="2" height="20" fill="#FFC145"/>
+      <g fill="#FFE0D6"><path d="M140 146v-16a7 7 0 0 1 14 0v16z"/><path d="M160 146v-16a7 7 0 0 1 14 0v16z"/><path d="M216 146v-16a7 7 0 0 1 14 0v16z"/><path d="M236 146v-16a7 7 0 0 1 14 0v16z"/></g>
+      <rect x="176" y="156" width="38" height="6" fill="#EDEBE4"/><rect x="172" y="162" width="46" height="4" fill="#DAD7CE"/>
+      <!-- right storefront: salon -->
+      <rect x="292" y="108" width="84" height="54" fill="#FFF1EC"/><rect x="292" y="108" width="84" height="6" fill="#FFE0D6"/>
+      <path d="M288 124h92l-6 10h-80z" fill="#FF7F66"/><g fill="#fff"><rect x="300" y="124" width="8" height="10"/><rect x="318" y="124" width="8" height="10"/><rect x="336" y="124" width="8" height="10"/><rect x="354" y="124" width="8" height="10"/></g>
+      <rect x="300" y="140" width="30" height="20" rx="2" fill="#fff"/><rect x="342" y="138" width="20" height="24" rx="3" fill="#2E2A4A"/>
+      <rect x="302" y="114" width="48" height="6" rx="2" fill="#2E2A4A"/>
+      <!-- trees -->
+      <g><rect x="104" y="140" width="5" height="24" fill="#4D4870"/><circle cx="106" cy="134" r="13" fill="#E0603F"/><circle cx="100" cy="128" r="9" fill="#FF7F66"/><rect x="278" y="142" width="5" height="22" fill="#4D4870"/><circle cx="280" cy="136" r="14" fill="#E0603F"/><circle cx="286" cy="130" r="9" fill="#FF7F66"/></g>
+      <!-- pavement + road -->
+      <rect x="0" y="162" width="392" height="6" fill="#EDEBE4"/><rect x="0" y="168" width="392" height="22" fill="#E4E1D9"/><path d="M0 180h392" stroke="#fff" stroke-dasharray="14 12" stroke-width="2"/>
+      <!-- minibus taxi -->
+      <g transform="translate(224 146)"><rect x="0" y="6" width="76" height="26" rx="6" fill="#fff"/><rect x="0" y="6" width="76" height="9" rx="5" fill="#FF7F66"/><rect x="4" y="16" width="14" height="9" rx="2" fill="#2E2A4A"/><rect x="22" y="16" width="14" height="9" rx="2" fill="#2E2A4A"/><rect x="40" y="16" width="14" height="9" rx="2" fill="#2E2A4A"/><rect x="58" y="16" width="14" height="9" rx="2" fill="#2E2A4A"/><circle cx="16" cy="33" r="6" fill="#2E2A4A"/><circle cx="16" cy="33" r="2.5" fill="#fff"/><circle cx="60" cy="33" r="6" fill="#2E2A4A"/><circle cx="60" cy="33" r="2.5" fill="#fff"/><rect x="70" y="26" width="6" height="3" rx="1" fill="#FFC145"/></g>
+      <!-- courier on bicycle -->
+      <g transform="translate(124 138)"><circle cx="10" cy="30" r="9" fill="none" stroke="#2E2A4A" stroke-width="2.5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#2E2A4A" stroke-width="2.5"/><path d="M10 30l12-14h12l6 14M22 16l-4-8h10" fill="none" stroke="#2E2A4A" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="2" width="16" height="12" rx="2" fill="#FF7F66"/><circle cx="22" cy="-2" r="5.5" fill="#8A5A3B"/><path d="M16 -2c0-7 12-7 12-1z" fill="#2E2A4A"/><path d="M17 4h10l3 12h-6l-2-6-5 3z" fill="#E0603F"/><path d="M19 16l4 8 3-2" fill="none" stroke="#2E2A4A" stroke-width="3" stroke-linecap="round"/></g>
+      <!-- people on the pavement -->
+      <g transform="translate(36 132)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#2E2A4A"/><path d="M2 12h12v18H2z" fill="#FF7F66"/><rect x="3" y="30" width="4" height="10" fill="#2E2A4A"/><rect x="9" y="30" width="4" height="10" fill="#2E2A4A"/><rect x="14" y="14" width="3" height="12" rx="1.5" fill="#6B4630"/><rect x="12" y="24" width="8" height="8" rx="1" fill="#fff"/></g>
+      <g transform="translate(60 134)"><circle cx="7" cy="6" r="5.5" fill="#A9754F"/><path d="M1 5c1-7 12-7 12 0-2-3-9-3-12 0z" fill="#2E2A4A"/><path d="M2 11h10v16H2z" fill="#fff"/><rect x="3" y="27" width="3.5" height="10" fill="#4D4870"/><rect x="7.5" y="27" width="3.5" height="10" fill="#4D4870"/><rect x="-1" y="12" width="3" height="10" rx="1.5" fill="#A9754F"/></g>
+      <g transform="translate(76 142)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#2E2A4A"/><path d="M2 9h6v11H2z" fill="#FFC145"/><rect x="2" y="20" width="2.5" height="7" fill="#2E2A4A"/><rect x="5.5" y="20" width="2.5" height="7" fill="#2E2A4A"/></g>
+      <g transform="translate(330 134)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#2E2A4A"/><path d="M2 12h12v17H2z" fill="#2E2A4A"/><rect x="3" y="29" width="4" height="10" fill="#4D4870"/><rect x="9" y="29" width="4" height="10" fill="#4D4870"/><rect x="-2" y="13" width="3" height="10" rx="1.5" fill="#8A5A3B"/><rect x="-6" y="20" width="8" height="10" rx="2" fill="#FF7F66"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: camper character with tent ===== -->
+    <symbol id="il-camper-market" viewBox="0 0 150 104">
+      <ellipse cx="82" cy="100" rx="62" ry="4" fill="#FFE0D6"/>
+      <path d="M62 98l44-64 44 64z" fill="#FF7F66"/><path d="M106 34l-44 64h22l22-42z" fill="#E0603F" opacity=".6"/><path d="M92 98l14-28 14 28z" fill="#FFF1EC"/><rect x="105" y="26" width="2" height="10" fill="#2E2A4A"/><path d="M107 26l10 3-10 3z" fill="#FFC145"/>
+      <g transform="translate(14 22)"><circle cx="20" cy="14" r="12" fill="#6B4630"/><path d="M8 12c0-14 24-16 26-4-4-4-8-6-13-4-6-2-10 2-13 8z" fill="#2E2A4A"/><circle cx="16" cy="16" r="1.4" fill="#2E2A4A"/><circle cx="24" cy="16" r="1.4" fill="#2E2A4A"/><path d="M17 21c2 2 4 2 6 0" fill="none" stroke="#2E2A4A" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M8 28h24v34H8z" fill="#FF7F66"/><rect x="2" y="26" width="10" height="26" rx="4" fill="#2E2A4A"/><path d="M30 30l12 8-4 6-10-6z" fill="#FF7F66"/><rect x="38" y="30" width="8" height="12" rx="2" fill="#2E2A4A"/><rect x="40" y="32" width="4" height="7" fill="#FFF1EC"/>
+        <rect x="9" y="62" width="9" height="20" fill="#4D4870"/><rect x="22" y="62" width="9" height="20" fill="#4D4870"/><rect x="7" y="80" width="12" height="4" rx="2" fill="#2E2A4A"/><rect x="21" y="80" width="12" height="4" rx="2" fill="#2E2A4A"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: builder with roof frame ===== -->
+    <symbol id="il-builder-market" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#FFE0D6"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#E0603F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#FF7F66" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#2E2A4A"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#EDEBE4"/><circle cx="22" cy="24" r="10" fill="#8A5A3B"/><circle cx="18" cy="24" r="1.3" fill="#2E2A4A"/><circle cx="26" cy="24" r="1.3" fill="#2E2A4A"/>
+        <path d="M10 36h24v30H10z" fill="#2E2A4A"/><path d="M14 36h16v30H14z" fill="#FF7F66"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#8A5A3B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#8A5A3B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#FFE0D6" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#4D4870"/><rect x="24" y="66" width="9" height="18" fill="#4D4870"/></g>
+    </symbol>
+
+    <!-- ===== GIVE hero: hands holding a heart ===== -->
+    <symbol id="il-give-market" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#FFE0D6"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#FF7F66"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#8A5A3B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#8A5A3B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#FF7F66"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#FF7F66"/>
+    </symbol>
+
+    <!-- ===== TILE OBJECTS 64x60 ===== -->
+    <symbol id="ob-coins-market" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#B8452B"/><rect x="12" y="42" width="44" height="8" fill="#E0603F"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#FF7F66"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#B8452B"/><rect x="8" y="30" width="44" height="8" fill="#E0603F"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#FF7F66"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#B8452B"/><rect x="12" y="18" width="44" height="8" fill="#E0603F"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#FFC145"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol>
+    <symbol id="ob-gift-market" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#FF7F66"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#FFC145"/>
+      <rect x="28" y="20" width="8" height="38" fill="#2E2A4A"/><rect x="6" y="24" width="52" height="4" fill="#2E2A4A"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#2E2A4A"/><circle cx="32" cy="20" r="3" fill="#FFC145"/>
+    </symbol>
+    <symbol id="ob-church-market" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#FFF6E5"/><path d="M4 32l28-20 28 20" fill="none" stroke="#FF7F66" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#FF7F66"/><path d="M24 10l8-8 8 8z" fill="#E0603F"/><rect x="31" y="-2" width="2" height="7" fill="#E0603F"/><rect x="28.5" y="0" width="7" height="2" fill="#E0603F"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#2E2A4A"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#FF7F66"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#FF7F66"/><rect x="2" y="58" width="60" height="2" fill="#EDEBE4"/>
+    </symbol>
+    <symbol id="ob-globe-market" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#FFC145"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#E0603F"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#E0603F"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#2E2A4A"/><rect x="30" y="48" width="4" height="5" fill="#2E2A4A"/>
+    </symbol>
+    <symbol id="ob-cal-market" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#2E2A4A"/><rect x="6" y="20" width="52" height="6" fill="#2E2A4A"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#FF7F66"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#FF7F66"/>
+      <g fill="#EDEBE4"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#FF7F66"/><rect x="6" y="56" width="52" height="2" fill="#EDEBE4"/>
+    </symbol>
+    <symbol id="ob-people-market" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#6B4630"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#2E2A4A"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#FF7F66"/>
+      <circle cx="12" cy="22" r="8" fill="#A9754F"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#2E2A4A"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#2E2A4A"/>
+      <circle cx="52" cy="22" r="8" fill="#8A5A3B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#2E2A4A"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#FFC145"/>
+    </symbol>
+    <symbol id="ob-qr-market" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#2E2A4A"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#4D4870"/>
+      <g fill="#2E2A4A"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#FF7F66"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ob-more-market" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#FF7F66"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#2E2A4A"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#FFE0D6"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#FFC145"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#E0603F"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+
+    <!-- ===== PRODUCT OBJECTS 80x76 ===== -->
+    <symbol id="ob-tent-market" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#FFE0D6"/><path d="M6 68L40 14l34 54z" fill="#FF7F66"/><path d="M40 14L6 68h18l16-30z" fill="#E0603F" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#FFF1EC"/><rect x="39" y="6" width="2" height="10" fill="#2E2A4A"/><path d="M41 6l9 3-9 3z" fill="#FFC145"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#2E2A4A" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ob-roof-market" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#E0603F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#FF7F66" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#2E2A4A"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#FFC145"/>
+    </symbol>
+    <symbol id="ob-shirt-market" viewBox="0 0 80 76">
+      <path d="M22 12l12-6c2 4 10 4 12 0l12 6 12 16-12 7v35H22V35l-12-7z" fill="#2E2A4A"/><path d="M34 6c2 4 10 4 12 0" fill="none" stroke="#4D4870" stroke-width="3"/>
+      <rect x="30" y="36" width="6" height="18" rx="2" fill="#FFC145"/><rect x="38" y="30" width="6" height="24" rx="2" fill="#FFC145"/><rect x="46" y="24" width="6" height="30" rx="2" fill="#FFC145"/>
+    </symbol>
+    <symbol id="ob-bowl-market" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="38" rx="32" ry="10" fill="#FFF6E5"/><path d="M8 38c0 18 14 30 32 30s32-12 32-30z" fill="#2E2A4A"/><ellipse cx="40" cy="38" rx="32" ry="10" fill="#EDEBE4"/>
+      <ellipse cx="30" cy="36" rx="12" ry="6" fill="#fff"/><ellipse cx="48" cy="38" rx="11" ry="6" fill="#FF7F66"/><circle cx="54" cy="32" r="4" fill="#FFC145"/><circle cx="24" cy="33" r="3" fill="#FFE0D6"/>
+      <rect x="62" y="20" width="4" height="26" rx="2" fill="#4D4870" transform="rotate(20 64 33)"/>
+    </symbol>
+    <symbol id="ob-cert-market" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#EDEBE4" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#2E2A4A"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#EDEBE4"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#EDEBE4"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#EDEBE4"/>
+      <circle cx="42" cy="46" r="9" fill="#FF7F66"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#E0603F"/>
+    </symbol>
+  </defs></svg><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <!-- palette: teal #F2B65C #D98E32 #B8721F #8C5514 · pale #F3E2C7 #F9F1E3 · charcoal #3B3A36 #5E5C55 · grey #E6E0D5 #F2EEE6 · skin #6B4630 #8A5A3B #A9754F -->
+
+    <!-- ===== HERO: Soweto street with church ===== -->
+    <symbol id="il-hero-highveld" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="190" fill="#D8EAF2"/>
+      <!-- clouds + birds -->
+      <g fill="#fff"><ellipse cx="70" cy="34" rx="26" ry="9"/><ellipse cx="86" cy="28" rx="16" ry="9"/><ellipse cx="300" cy="26" rx="22" ry="8"/><ellipse cx="314" cy="21" rx="14" ry="8"/></g>
+      <g fill="none" stroke="#5E5C55" stroke-width="1.4" stroke-linecap="round"><path d="M230 30l4-3 4 3M242 24l4-3 4 3"/></g>
+      <!-- far skyline -->
+      <g fill="#F3E2C7"><rect x="0" y="86" width="40" height="50"/><rect x="44" y="72" width="30" height="64"/><rect x="78" y="94" width="36" height="42"/><rect x="266" y="80" width="34" height="56"/><rect x="304" y="92" width="44" height="44"/><rect x="352" y="76" width="40" height="60"/></g>
+      <g fill="#D8EAF2"><rect x="8" y="94" width="6" height="8"/><rect x="20" y="94" width="6" height="8"/><rect x="8" y="108" width="6" height="8"/><rect x="20" y="108" width="6" height="8"/><rect x="52" y="80" width="6" height="8"/><rect x="62" y="80" width="6" height="8"/><rect x="52" y="94" width="6" height="8"/><rect x="62" y="94" width="6" height="8"/><rect x="274" y="88" width="6" height="8"/><rect x="286" y="88" width="6" height="8"/><rect x="274" y="102" width="6" height="8"/><rect x="286" y="102" width="6" height="8"/><rect x="360" y="84" width="6" height="8"/><rect x="372" y="84" width="6" height="8"/><rect x="360" y="98" width="6" height="8"/><rect x="372" y="98" width="6" height="8"/></g>
+      <!-- left storefront: spaza shop -->
+      <rect x="14" y="104" width="86" height="58" fill="#fff"/>
+      <rect x="14" y="104" width="86" height="6" fill="#E6E0D5"/>
+      <path d="M10 122h94l-6 12H16z" fill="#3B3A36"/><g fill="#fff"><rect x="22" y="122" width="8" height="12"/><rect x="38" y="122" width="8" height="12"/><rect x="54" y="122" width="8" height="12"/><rect x="70" y="122" width="8" height="12"/><rect x="86" y="122" width="8" height="12"/></g>
+      <rect x="24" y="112" width="66" height="7" rx="2" fill="#09A895"/>
+      <rect x="22" y="138" width="26" height="22" rx="2" fill="#F3E2C7"/><rect x="62" y="138" width="20" height="24" rx="3" fill="#B8721F"/><circle cx="78" cy="150" r="1.5" fill="#fff"/>
+      <!-- church -->
+      <rect x="120" y="100" width="150" height="62" fill="#fff"/>
+      <path d="M112 102l83-46 83 46z" fill="#D98E32"/>
+      <rect x="176" y="34" width="38" height="70" fill="#F2B65C"/><path d="M176 34l19-18 19 18z" fill="#B8721F"/>
+      <rect x="193" y="8" width="4" height="12" fill="#B8721F"/><rect x="189" y="11" width="12" height="4" fill="#B8721F"/>
+      <path d="M186 104V80a9 9 0 0 1 18 0v24z" fill="#B8721F"/>
+      <path d="M185 162v-26a10 10 0 0 1 20 0v26z" fill="#3B3A36"/><rect x="194" y="140" width="2" height="20" fill="#F2B65C"/>
+      <g fill="#F3E2C7"><path d="M140 146v-16a7 7 0 0 1 14 0v16z"/><path d="M160 146v-16a7 7 0 0 1 14 0v16z"/><path d="M216 146v-16a7 7 0 0 1 14 0v16z"/><path d="M236 146v-16a7 7 0 0 1 14 0v16z"/></g>
+      <rect x="176" y="156" width="38" height="6" fill="#E6E0D5"/><rect x="172" y="162" width="46" height="4" fill="#D2CCC0"/>
+      <!-- right storefront: salon -->
+      <rect x="292" y="108" width="84" height="54" fill="#F9F1E3"/><rect x="292" y="108" width="84" height="6" fill="#F3E2C7"/>
+      <path d="M288 124h92l-6 10h-80z" fill="#D98E32"/><g fill="#fff"><rect x="300" y="124" width="8" height="10"/><rect x="318" y="124" width="8" height="10"/><rect x="336" y="124" width="8" height="10"/><rect x="354" y="124" width="8" height="10"/></g>
+      <rect x="300" y="140" width="30" height="20" rx="2" fill="#fff"/><rect x="342" y="138" width="20" height="24" rx="3" fill="#3B3A36"/>
+      <rect x="302" y="114" width="48" height="6" rx="2" fill="#3B3A36"/>
+      <!-- trees -->
+      <g><rect x="104" y="140" width="5" height="24" fill="#5E5C55"/><circle cx="106" cy="134" r="13" fill="#B8721F"/><circle cx="100" cy="128" r="9" fill="#D98E32"/><rect x="278" y="142" width="5" height="22" fill="#5E5C55"/><circle cx="280" cy="136" r="14" fill="#B8721F"/><circle cx="286" cy="130" r="9" fill="#D98E32"/></g>
+      <!-- pavement + road -->
+      <rect x="0" y="162" width="392" height="6" fill="#E6E0D5"/><rect x="0" y="168" width="392" height="22" fill="#DCD6CA"/><path d="M0 180h392" stroke="#fff" stroke-dasharray="14 12" stroke-width="2"/>
+      <!-- minibus taxi -->
+      <g transform="translate(224 146)"><rect x="0" y="6" width="76" height="26" rx="6" fill="#fff"/><rect x="0" y="6" width="76" height="9" rx="5" fill="#D98E32"/><rect x="4" y="16" width="14" height="9" rx="2" fill="#3B3A36"/><rect x="22" y="16" width="14" height="9" rx="2" fill="#3B3A36"/><rect x="40" y="16" width="14" height="9" rx="2" fill="#3B3A36"/><rect x="58" y="16" width="14" height="9" rx="2" fill="#3B3A36"/><circle cx="16" cy="33" r="6" fill="#3B3A36"/><circle cx="16" cy="33" r="2.5" fill="#fff"/><circle cx="60" cy="33" r="6" fill="#3B3A36"/><circle cx="60" cy="33" r="2.5" fill="#fff"/><rect x="70" y="26" width="6" height="3" rx="1" fill="#F2B65C"/></g>
+      <!-- courier on bicycle -->
+      <g transform="translate(124 138)"><circle cx="10" cy="30" r="9" fill="none" stroke="#3B3A36" stroke-width="2.5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#3B3A36" stroke-width="2.5"/><path d="M10 30l12-14h12l6 14M22 16l-4-8h10" fill="none" stroke="#3B3A36" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="2" width="16" height="12" rx="2" fill="#D98E32"/><circle cx="22" cy="-2" r="5.5" fill="#8A5A3B"/><path d="M16 -2c0-7 12-7 12-1z" fill="#3B3A36"/><path d="M17 4h10l3 12h-6l-2-6-5 3z" fill="#B8721F"/><path d="M19 16l4 8 3-2" fill="none" stroke="#3B3A36" stroke-width="3" stroke-linecap="round"/></g>
+      <!-- people on the pavement -->
+      <g transform="translate(36 132)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#3B3A36"/><path d="M2 12h12v18H2z" fill="#D98E32"/><rect x="3" y="30" width="4" height="10" fill="#3B3A36"/><rect x="9" y="30" width="4" height="10" fill="#3B3A36"/><rect x="14" y="14" width="3" height="12" rx="1.5" fill="#6B4630"/><rect x="12" y="24" width="8" height="8" rx="1" fill="#fff"/></g>
+      <g transform="translate(60 134)"><circle cx="7" cy="6" r="5.5" fill="#A9754F"/><path d="M1 5c1-7 12-7 12 0-2-3-9-3-12 0z" fill="#3B3A36"/><path d="M2 11h10v16H2z" fill="#fff"/><rect x="3" y="27" width="3.5" height="10" fill="#5E5C55"/><rect x="7.5" y="27" width="3.5" height="10" fill="#5E5C55"/><rect x="-1" y="12" width="3" height="10" rx="1.5" fill="#A9754F"/></g>
+      <g transform="translate(76 142)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#3B3A36"/><path d="M2 9h6v11H2z" fill="#F2B65C"/><rect x="2" y="20" width="2.5" height="7" fill="#3B3A36"/><rect x="5.5" y="20" width="2.5" height="7" fill="#3B3A36"/></g>
+      <g transform="translate(330 134)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#3B3A36"/><path d="M2 12h12v17H2z" fill="#3B3A36"/><rect x="3" y="29" width="4" height="10" fill="#5E5C55"/><rect x="9" y="29" width="4" height="10" fill="#5E5C55"/><rect x="-2" y="13" width="3" height="10" rx="1.5" fill="#8A5A3B"/><rect x="-6" y="20" width="8" height="10" rx="2" fill="#D98E32"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: camper character with tent ===== -->
+    <symbol id="il-camper-highveld" viewBox="0 0 150 104">
+      <ellipse cx="82" cy="100" rx="62" ry="4" fill="#F3E2C7"/>
+      <path d="M62 98l44-64 44 64z" fill="#D98E32"/><path d="M106 34l-44 64h22l22-42z" fill="#B8721F" opacity=".6"/><path d="M92 98l14-28 14 28z" fill="#F9F1E3"/><rect x="105" y="26" width="2" height="10" fill="#3B3A36"/><path d="M107 26l10 3-10 3z" fill="#F2B65C"/>
+      <g transform="translate(14 22)"><circle cx="20" cy="14" r="12" fill="#6B4630"/><path d="M8 12c0-14 24-16 26-4-4-4-8-6-13-4-6-2-10 2-13 8z" fill="#3B3A36"/><circle cx="16" cy="16" r="1.4" fill="#3B3A36"/><circle cx="24" cy="16" r="1.4" fill="#3B3A36"/><path d="M17 21c2 2 4 2 6 0" fill="none" stroke="#3B3A36" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M8 28h24v34H8z" fill="#D98E32"/><rect x="2" y="26" width="10" height="26" rx="4" fill="#3B3A36"/><path d="M30 30l12 8-4 6-10-6z" fill="#D98E32"/><rect x="38" y="30" width="8" height="12" rx="2" fill="#3B3A36"/><rect x="40" y="32" width="4" height="7" fill="#F9F1E3"/>
+        <rect x="9" y="62" width="9" height="20" fill="#5E5C55"/><rect x="22" y="62" width="9" height="20" fill="#5E5C55"/><rect x="7" y="80" width="12" height="4" rx="2" fill="#3B3A36"/><rect x="21" y="80" width="12" height="4" rx="2" fill="#3B3A36"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: builder with roof frame ===== -->
+    <symbol id="il-builder-highveld" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#F3E2C7"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#B8721F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#D98E32" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#3B3A36"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#E6E0D5"/><circle cx="22" cy="24" r="10" fill="#8A5A3B"/><circle cx="18" cy="24" r="1.3" fill="#3B3A36"/><circle cx="26" cy="24" r="1.3" fill="#3B3A36"/>
+        <path d="M10 36h24v30H10z" fill="#3B3A36"/><path d="M14 36h16v30H14z" fill="#D98E32"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#8A5A3B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#8A5A3B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#F3E2C7" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#5E5C55"/><rect x="24" y="66" width="9" height="18" fill="#5E5C55"/></g>
+    </symbol>
+
+    <!-- ===== GIVE hero: hands holding a heart ===== -->
+    <symbol id="il-give-highveld" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#F3E2C7"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#D98E32"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#8A5A3B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#8A5A3B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#D98E32"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#D98E32"/>
+    </symbol>
+
+    <!-- ===== TILE OBJECTS 64x60 ===== -->
+    <symbol id="ob-coins-highveld" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#8C5514"/><rect x="12" y="42" width="44" height="8" fill="#B8721F"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#D98E32"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#8C5514"/><rect x="8" y="30" width="44" height="8" fill="#B8721F"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#D98E32"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#8C5514"/><rect x="12" y="18" width="44" height="8" fill="#B8721F"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#F2B65C"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol>
+    <symbol id="ob-gift-highveld" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#D98E32"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#F2B65C"/>
+      <rect x="28" y="20" width="8" height="38" fill="#3B3A36"/><rect x="6" y="24" width="52" height="4" fill="#3B3A36"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#3B3A36"/><circle cx="32" cy="20" r="3" fill="#F2B65C"/>
+    </symbol>
+    <symbol id="ob-church-highveld" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#F2EEE6"/><path d="M4 32l28-20 28 20" fill="none" stroke="#D98E32" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#D98E32"/><path d="M24 10l8-8 8 8z" fill="#B8721F"/><rect x="31" y="-2" width="2" height="7" fill="#B8721F"/><rect x="28.5" y="0" width="7" height="2" fill="#B8721F"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#3B3A36"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#D98E32"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#D98E32"/><rect x="2" y="58" width="60" height="2" fill="#E6E0D5"/>
+    </symbol>
+    <symbol id="ob-globe-highveld" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#F2B65C"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#B8721F"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#B8721F"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#3B3A36"/><rect x="30" y="48" width="4" height="5" fill="#3B3A36"/>
+    </symbol>
+    <symbol id="ob-cal-highveld" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#3B3A36"/><rect x="6" y="20" width="52" height="6" fill="#3B3A36"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#D98E32"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#D98E32"/>
+      <g fill="#E6E0D5"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#D98E32"/><rect x="6" y="56" width="52" height="2" fill="#E6E0D5"/>
+    </symbol>
+    <symbol id="ob-people-highveld" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#6B4630"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#3B3A36"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#D98E32"/>
+      <circle cx="12" cy="22" r="8" fill="#A9754F"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#3B3A36"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#3B3A36"/>
+      <circle cx="52" cy="22" r="8" fill="#8A5A3B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#3B3A36"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#F2B65C"/>
+    </symbol>
+    <symbol id="ob-qr-highveld" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#3B3A36"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#5E5C55"/>
+      <g fill="#3B3A36"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#D98E32"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ob-more-highveld" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#D98E32"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#3B3A36"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#F3E2C7"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#F2B65C"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#B8721F"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+
+    <!-- ===== PRODUCT OBJECTS 80x76 ===== -->
+    <symbol id="ob-tent-highveld" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#F3E2C7"/><path d="M6 68L40 14l34 54z" fill="#D98E32"/><path d="M40 14L6 68h18l16-30z" fill="#B8721F" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#F9F1E3"/><rect x="39" y="6" width="2" height="10" fill="#3B3A36"/><path d="M41 6l9 3-9 3z" fill="#F2B65C"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#3B3A36" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ob-roof-highveld" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#B8721F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#D98E32" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#3B3A36"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#F2B65C"/>
+    </symbol>
+    <symbol id="ob-shirt-highveld" viewBox="0 0 80 76">
+      <path d="M22 12l12-6c2 4 10 4 12 0l12 6 12 16-12 7v35H22V35l-12-7z" fill="#3B3A36"/><path d="M34 6c2 4 10 4 12 0" fill="none" stroke="#5E5C55" stroke-width="3"/>
+      <rect x="30" y="36" width="6" height="18" rx="2" fill="#F2B65C"/><rect x="38" y="30" width="6" height="24" rx="2" fill="#F2B65C"/><rect x="46" y="24" width="6" height="30" rx="2" fill="#F2B65C"/>
+    </symbol>
+    <symbol id="ob-bowl-highveld" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="38" rx="32" ry="10" fill="#F2EEE6"/><path d="M8 38c0 18 14 30 32 30s32-12 32-30z" fill="#3B3A36"/><ellipse cx="40" cy="38" rx="32" ry="10" fill="#E6E0D5"/>
+      <ellipse cx="30" cy="36" rx="12" ry="6" fill="#fff"/><ellipse cx="48" cy="38" rx="11" ry="6" fill="#D98E32"/><circle cx="54" cy="32" r="4" fill="#F2B65C"/><circle cx="24" cy="33" r="3" fill="#F3E2C7"/>
+      <rect x="62" y="20" width="4" height="26" rx="2" fill="#5E5C55" transform="rotate(20 64 33)"/>
+    </symbol>
+    <symbol id="ob-cert-highveld" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#E6E0D5" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#3B3A36"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#E6E0D5"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#E6E0D5"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#E6E0D5"/>
+      <circle cx="42" cy="46" r="9" fill="#D98E32"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#B8721F"/>
+    </symbol>
+  </defs></svg><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <!-- palette: teal #FFD84D #FF8A3D #E06A1F #B84F12 · pale #FFE6D1 #FFF4EA · charcoal #1E2A5A #3D4A80 · grey #E9ECF5 #F5F7FC · skin #6B4630 #8A5A3B #A9754F -->
+
+    <!-- ===== HERO: Soweto street with church ===== -->
+    <symbol id="il-hero-kasi" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="190" fill="#D6E4FF"/>
+      <!-- clouds + birds -->
+      <g fill="#fff"><ellipse cx="70" cy="34" rx="26" ry="9"/><ellipse cx="86" cy="28" rx="16" ry="9"/><ellipse cx="300" cy="26" rx="22" ry="8"/><ellipse cx="314" cy="21" rx="14" ry="8"/></g>
+      <g fill="none" stroke="#3D4A80" stroke-width="1.4" stroke-linecap="round"><path d="M230 30l4-3 4 3M242 24l4-3 4 3"/></g>
+      <!-- far skyline -->
+      <g fill="#FFE6D1"><rect x="0" y="86" width="40" height="50"/><rect x="44" y="72" width="30" height="64"/><rect x="78" y="94" width="36" height="42"/><rect x="266" y="80" width="34" height="56"/><rect x="304" y="92" width="44" height="44"/><rect x="352" y="76" width="40" height="60"/></g>
+      <g fill="#D6E4FF"><rect x="8" y="94" width="6" height="8"/><rect x="20" y="94" width="6" height="8"/><rect x="8" y="108" width="6" height="8"/><rect x="20" y="108" width="6" height="8"/><rect x="52" y="80" width="6" height="8"/><rect x="62" y="80" width="6" height="8"/><rect x="52" y="94" width="6" height="8"/><rect x="62" y="94" width="6" height="8"/><rect x="274" y="88" width="6" height="8"/><rect x="286" y="88" width="6" height="8"/><rect x="274" y="102" width="6" height="8"/><rect x="286" y="102" width="6" height="8"/><rect x="360" y="84" width="6" height="8"/><rect x="372" y="84" width="6" height="8"/><rect x="360" y="98" width="6" height="8"/><rect x="372" y="98" width="6" height="8"/></g>
+      <!-- left storefront: spaza shop -->
+      <rect x="14" y="104" width="86" height="58" fill="#fff"/>
+      <rect x="14" y="104" width="86" height="6" fill="#E9ECF5"/>
+      <path d="M10 122h94l-6 12H16z" fill="#1E2A5A"/><g fill="#fff"><rect x="22" y="122" width="8" height="12"/><rect x="38" y="122" width="8" height="12"/><rect x="54" y="122" width="8" height="12"/><rect x="70" y="122" width="8" height="12"/><rect x="86" y="122" width="8" height="12"/></g>
+      <rect x="24" y="112" width="66" height="7" rx="2" fill="#09A895"/>
+      <rect x="22" y="138" width="26" height="22" rx="2" fill="#FFE6D1"/><rect x="62" y="138" width="20" height="24" rx="3" fill="#E06A1F"/><circle cx="78" cy="150" r="1.5" fill="#fff"/>
+      <!-- church -->
+      <rect x="120" y="100" width="150" height="62" fill="#fff"/>
+      <path d="M112 102l83-46 83 46z" fill="#FF8A3D"/>
+      <rect x="176" y="34" width="38" height="70" fill="#FFD84D"/><path d="M176 34l19-18 19 18z" fill="#E06A1F"/>
+      <rect x="193" y="8" width="4" height="12" fill="#E06A1F"/><rect x="189" y="11" width="12" height="4" fill="#E06A1F"/>
+      <path d="M186 104V80a9 9 0 0 1 18 0v24z" fill="#E06A1F"/>
+      <path d="M185 162v-26a10 10 0 0 1 20 0v26z" fill="#1E2A5A"/><rect x="194" y="140" width="2" height="20" fill="#FFD84D"/>
+      <g fill="#FFE6D1"><path d="M140 146v-16a7 7 0 0 1 14 0v16z"/><path d="M160 146v-16a7 7 0 0 1 14 0v16z"/><path d="M216 146v-16a7 7 0 0 1 14 0v16z"/><path d="M236 146v-16a7 7 0 0 1 14 0v16z"/></g>
+      <rect x="176" y="156" width="38" height="6" fill="#E9ECF5"/><rect x="172" y="162" width="46" height="4" fill="#D5DBEA"/>
+      <!-- right storefront: salon -->
+      <rect x="292" y="108" width="84" height="54" fill="#FFF4EA"/><rect x="292" y="108" width="84" height="6" fill="#FFE6D1"/>
+      <path d="M288 124h92l-6 10h-80z" fill="#FF8A3D"/><g fill="#fff"><rect x="300" y="124" width="8" height="10"/><rect x="318" y="124" width="8" height="10"/><rect x="336" y="124" width="8" height="10"/><rect x="354" y="124" width="8" height="10"/></g>
+      <rect x="300" y="140" width="30" height="20" rx="2" fill="#fff"/><rect x="342" y="138" width="20" height="24" rx="3" fill="#1E2A5A"/>
+      <rect x="302" y="114" width="48" height="6" rx="2" fill="#1E2A5A"/>
+      <!-- trees -->
+      <g><rect x="104" y="140" width="5" height="24" fill="#3D4A80"/><circle cx="106" cy="134" r="13" fill="#E06A1F"/><circle cx="100" cy="128" r="9" fill="#FF8A3D"/><rect x="278" y="142" width="5" height="22" fill="#3D4A80"/><circle cx="280" cy="136" r="14" fill="#E06A1F"/><circle cx="286" cy="130" r="9" fill="#FF8A3D"/></g>
+      <!-- pavement + road -->
+      <rect x="0" y="162" width="392" height="6" fill="#E9ECF5"/><rect x="0" y="168" width="392" height="22" fill="#DFE4F0"/><path d="M0 180h392" stroke="#fff" stroke-dasharray="14 12" stroke-width="2"/>
+      <!-- minibus taxi -->
+      <g transform="translate(224 146)"><rect x="0" y="6" width="76" height="26" rx="6" fill="#fff"/><rect x="0" y="6" width="76" height="9" rx="5" fill="#FF8A3D"/><rect x="4" y="16" width="14" height="9" rx="2" fill="#1E2A5A"/><rect x="22" y="16" width="14" height="9" rx="2" fill="#1E2A5A"/><rect x="40" y="16" width="14" height="9" rx="2" fill="#1E2A5A"/><rect x="58" y="16" width="14" height="9" rx="2" fill="#1E2A5A"/><circle cx="16" cy="33" r="6" fill="#1E2A5A"/><circle cx="16" cy="33" r="2.5" fill="#fff"/><circle cx="60" cy="33" r="6" fill="#1E2A5A"/><circle cx="60" cy="33" r="2.5" fill="#fff"/><rect x="70" y="26" width="6" height="3" rx="1" fill="#FFD84D"/></g>
+      <!-- courier on bicycle -->
+      <g transform="translate(124 138)"><circle cx="10" cy="30" r="9" fill="none" stroke="#1E2A5A" stroke-width="2.5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#1E2A5A" stroke-width="2.5"/><path d="M10 30l12-14h12l6 14M22 16l-4-8h10" fill="none" stroke="#1E2A5A" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="2" width="16" height="12" rx="2" fill="#FF8A3D"/><circle cx="22" cy="-2" r="5.5" fill="#8A5A3B"/><path d="M16 -2c0-7 12-7 12-1z" fill="#1E2A5A"/><path d="M17 4h10l3 12h-6l-2-6-5 3z" fill="#E06A1F"/><path d="M19 16l4 8 3-2" fill="none" stroke="#1E2A5A" stroke-width="3" stroke-linecap="round"/></g>
+      <!-- people on the pavement -->
+      <g transform="translate(36 132)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#1E2A5A"/><path d="M2 12h12v18H2z" fill="#FF8A3D"/><rect x="3" y="30" width="4" height="10" fill="#1E2A5A"/><rect x="9" y="30" width="4" height="10" fill="#1E2A5A"/><rect x="14" y="14" width="3" height="12" rx="1.5" fill="#6B4630"/><rect x="12" y="24" width="8" height="8" rx="1" fill="#fff"/></g>
+      <g transform="translate(60 134)"><circle cx="7" cy="6" r="5.5" fill="#A9754F"/><path d="M1 5c1-7 12-7 12 0-2-3-9-3-12 0z" fill="#1E2A5A"/><path d="M2 11h10v16H2z" fill="#fff"/><rect x="3" y="27" width="3.5" height="10" fill="#3D4A80"/><rect x="7.5" y="27" width="3.5" height="10" fill="#3D4A80"/><rect x="-1" y="12" width="3" height="10" rx="1.5" fill="#A9754F"/></g>
+      <g transform="translate(76 142)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#1E2A5A"/><path d="M2 9h6v11H2z" fill="#FFD84D"/><rect x="2" y="20" width="2.5" height="7" fill="#1E2A5A"/><rect x="5.5" y="20" width="2.5" height="7" fill="#1E2A5A"/></g>
+      <g transform="translate(330 134)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#1E2A5A"/><path d="M2 12h12v17H2z" fill="#1E2A5A"/><rect x="3" y="29" width="4" height="10" fill="#3D4A80"/><rect x="9" y="29" width="4" height="10" fill="#3D4A80"/><rect x="-2" y="13" width="3" height="10" rx="1.5" fill="#8A5A3B"/><rect x="-6" y="20" width="8" height="10" rx="2" fill="#FF8A3D"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: camper character with tent ===== -->
+    <symbol id="il-camper-kasi" viewBox="0 0 150 104">
+      <ellipse cx="82" cy="100" rx="62" ry="4" fill="#FFE6D1"/>
+      <path d="M62 98l44-64 44 64z" fill="#FF8A3D"/><path d="M106 34l-44 64h22l22-42z" fill="#E06A1F" opacity=".6"/><path d="M92 98l14-28 14 28z" fill="#FFF4EA"/><rect x="105" y="26" width="2" height="10" fill="#1E2A5A"/><path d="M107 26l10 3-10 3z" fill="#FFD84D"/>
+      <g transform="translate(14 22)"><circle cx="20" cy="14" r="12" fill="#6B4630"/><path d="M8 12c0-14 24-16 26-4-4-4-8-6-13-4-6-2-10 2-13 8z" fill="#1E2A5A"/><circle cx="16" cy="16" r="1.4" fill="#1E2A5A"/><circle cx="24" cy="16" r="1.4" fill="#1E2A5A"/><path d="M17 21c2 2 4 2 6 0" fill="none" stroke="#1E2A5A" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M8 28h24v34H8z" fill="#FF8A3D"/><rect x="2" y="26" width="10" height="26" rx="4" fill="#1E2A5A"/><path d="M30 30l12 8-4 6-10-6z" fill="#FF8A3D"/><rect x="38" y="30" width="8" height="12" rx="2" fill="#1E2A5A"/><rect x="40" y="32" width="4" height="7" fill="#FFF4EA"/>
+        <rect x="9" y="62" width="9" height="20" fill="#3D4A80"/><rect x="22" y="62" width="9" height="20" fill="#3D4A80"/><rect x="7" y="80" width="12" height="4" rx="2" fill="#1E2A5A"/><rect x="21" y="80" width="12" height="4" rx="2" fill="#1E2A5A"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: builder with roof frame ===== -->
+    <symbol id="il-builder-kasi" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#FFE6D1"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#E06A1F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#FF8A3D" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#1E2A5A"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#E9ECF5"/><circle cx="22" cy="24" r="10" fill="#8A5A3B"/><circle cx="18" cy="24" r="1.3" fill="#1E2A5A"/><circle cx="26" cy="24" r="1.3" fill="#1E2A5A"/>
+        <path d="M10 36h24v30H10z" fill="#1E2A5A"/><path d="M14 36h16v30H14z" fill="#FF8A3D"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#8A5A3B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#8A5A3B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#FFE6D1" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#3D4A80"/><rect x="24" y="66" width="9" height="18" fill="#3D4A80"/></g>
+    </symbol>
+
+    <!-- ===== GIVE hero: hands holding a heart ===== -->
+    <symbol id="il-give-kasi" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#FFE6D1"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#FF8A3D"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#8A5A3B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#8A5A3B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#FF8A3D"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#FF8A3D"/>
+    </symbol>
+
+    <!-- ===== TILE OBJECTS 64x60 ===== -->
+    <symbol id="ob-coins-kasi" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#B84F12"/><rect x="12" y="42" width="44" height="8" fill="#E06A1F"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#FF8A3D"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#B84F12"/><rect x="8" y="30" width="44" height="8" fill="#E06A1F"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#FF8A3D"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#B84F12"/><rect x="12" y="18" width="44" height="8" fill="#E06A1F"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#FFD84D"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol>
+    <symbol id="ob-gift-kasi" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#FF8A3D"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#FFD84D"/>
+      <rect x="28" y="20" width="8" height="38" fill="#1E2A5A"/><rect x="6" y="24" width="52" height="4" fill="#1E2A5A"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#1E2A5A"/><circle cx="32" cy="20" r="3" fill="#FFD84D"/>
+    </symbol>
+    <symbol id="ob-church-kasi" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#F5F7FC"/><path d="M4 32l28-20 28 20" fill="none" stroke="#FF8A3D" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#FF8A3D"/><path d="M24 10l8-8 8 8z" fill="#E06A1F"/><rect x="31" y="-2" width="2" height="7" fill="#E06A1F"/><rect x="28.5" y="0" width="7" height="2" fill="#E06A1F"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#1E2A5A"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#FF8A3D"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#FF8A3D"/><rect x="2" y="58" width="60" height="2" fill="#E9ECF5"/>
+    </symbol>
+    <symbol id="ob-globe-kasi" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#FFD84D"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#E06A1F"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#E06A1F"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#1E2A5A"/><rect x="30" y="48" width="4" height="5" fill="#1E2A5A"/>
+    </symbol>
+    <symbol id="ob-cal-kasi" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#1E2A5A"/><rect x="6" y="20" width="52" height="6" fill="#1E2A5A"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#FF8A3D"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#FF8A3D"/>
+      <g fill="#E9ECF5"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#FF8A3D"/><rect x="6" y="56" width="52" height="2" fill="#E9ECF5"/>
+    </symbol>
+    <symbol id="ob-people-kasi" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#6B4630"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#1E2A5A"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#FF8A3D"/>
+      <circle cx="12" cy="22" r="8" fill="#A9754F"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#1E2A5A"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#1E2A5A"/>
+      <circle cx="52" cy="22" r="8" fill="#8A5A3B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#1E2A5A"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#FFD84D"/>
+    </symbol>
+    <symbol id="ob-qr-kasi" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#1E2A5A"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#3D4A80"/>
+      <g fill="#1E2A5A"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#FF8A3D"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ob-more-kasi" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#FF8A3D"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#1E2A5A"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#FFE6D1"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#FFD84D"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#E06A1F"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+
+    <!-- ===== PRODUCT OBJECTS 80x76 ===== -->
+    <symbol id="ob-tent-kasi" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#FFE6D1"/><path d="M6 68L40 14l34 54z" fill="#FF8A3D"/><path d="M40 14L6 68h18l16-30z" fill="#E06A1F" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#FFF4EA"/><rect x="39" y="6" width="2" height="10" fill="#1E2A5A"/><path d="M41 6l9 3-9 3z" fill="#FFD84D"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#1E2A5A" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ob-roof-kasi" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#E06A1F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#FF8A3D" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#1E2A5A"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#FFD84D"/>
+    </symbol>
+    <symbol id="ob-shirt-kasi" viewBox="0 0 80 76">
+      <path d="M22 12l12-6c2 4 10 4 12 0l12 6 12 16-12 7v35H22V35l-12-7z" fill="#1E2A5A"/><path d="M34 6c2 4 10 4 12 0" fill="none" stroke="#3D4A80" stroke-width="3"/>
+      <rect x="30" y="36" width="6" height="18" rx="2" fill="#FFD84D"/><rect x="38" y="30" width="6" height="24" rx="2" fill="#FFD84D"/><rect x="46" y="24" width="6" height="30" rx="2" fill="#FFD84D"/>
+    </symbol>
+    <symbol id="ob-bowl-kasi" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="38" rx="32" ry="10" fill="#F5F7FC"/><path d="M8 38c0 18 14 30 32 30s32-12 32-30z" fill="#1E2A5A"/><ellipse cx="40" cy="38" rx="32" ry="10" fill="#E9ECF5"/>
+      <ellipse cx="30" cy="36" rx="12" ry="6" fill="#fff"/><ellipse cx="48" cy="38" rx="11" ry="6" fill="#FF8A3D"/><circle cx="54" cy="32" r="4" fill="#FFD84D"/><circle cx="24" cy="33" r="3" fill="#FFE6D1"/>
+      <rect x="62" y="20" width="4" height="26" rx="2" fill="#3D4A80" transform="rotate(20 64 33)"/>
+    </symbol>
+    <symbol id="ob-cert-kasi" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#E9ECF5" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#1E2A5A"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#E9ECF5"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#E9ECF5"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#E9ECF5"/>
+      <circle cx="42" cy="46" r="9" fill="#FF8A3D"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#E06A1F"/>
+    </symbol>
+  </defs></svg>
+<div class="top"><span class="mark"><svg width="18" height="18" viewBox="0 0 22 22"><rect x="2" y="11" width="4" height="9" rx="1.5" fill="#09A895"/><rect x="9" y="6" width="4" height="14" rx="1.5" fill="#09A895"/><rect x="16" y="2" width="4" height="18" rx="1.5" fill="#09A895"/></svg></span>Churpay illustration palettes<span class="sp"></span>Interface: charcoal + teal · Artwork: candidate below</div>
+<div class="intro">
+  <h1>Brand colours for the interface. <span>A second palette for the artwork, the way Zevoa runs lime for the brand and warm colours for the pictures.</span></h1>
+  <p>Same street, same characters, same objects in each row. Only the artwork colours change. Charcoal buttons, tabs and pills and the teal brand mark stay constant in every option. Skin tones are constant too.</p>
+</div>
+
+  <section class="row rec">
+    <div class="meta">
+      <div class="sw"><i style="background:#E07A5F"></i><i style="background:#F2CC8F"></i><i style="background:#C25E45"></i><i style="background:#9E4634"></i><i style="background:#F6DCC8"></i><i style="background:#FBF0E6"></i><i style="background:#CFE5F2"></i><i style="background:#3D405B"></i></div>
+      <h2>Soweto sunset <span class="tag">Recommended</span></h2>
+      <p>Terracotta and mustard with a sky blue. Warm, grounded, unmistakably local. Complementary to teal, so the brand mark pops when it appears.</p>
+      <div class="ui"><span class="pill">Interface stays charcoal</span><span class="pill teal">Brand mark stays teal</span></div>
+    </div>
+    <div class="art">
+      <div class="hero"><svg viewBox="0 0 392 190"><use href="#il-hero-sunset"/></svg></div>
+      <div class="side">
+        <div class="promo"><div class="t"><b>Youth camp · 26–28 Sep</b><span>Deposits R450 · 38 of 60 places</span><span class="btn">Pay deposit</span></div><svg class="c" viewBox="0 0 150 104"><use href="#il-camper-sunset"/></svg></div>
+        <div class="promo"><div class="t"><b>Building fund at 44%</b><span>R52 300 of R120 000</span><span class="btn">Give R250</span></div><svg class="c" viewBox="0 0 150 104"><use href="#il-builder-sunset"/></svg></div>
+      </div>
+      <div class="tiles"><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins-sunset"/></svg>Tithe</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-gift-sunset"/></svg>Offering</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-church-sunset"/></svg>Building</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe-sunset"/></svg>Missions</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-people-sunset"/></svg>Groups</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr-sunset"/></svg>Check-in</div></div>
+      <div class="give"><svg viewBox="0 0 160 150"><use href="#il-give-sunset"/></svg><div><b>Give</b><span>hands and heart hero</span></div></div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="meta">
+      <div class="sw"><i style="background:#FF7F66"></i><i style="background:#FFC145"></i><i style="background:#E0603F"></i><i style="background:#B8452B"></i><i style="background:#FFE0D6"></i><i style="background:#FFF1EC"></i><i style="background:#DCE0FF"></i><i style="background:#2E2A4A"></i></div>
+      <h2>Jozi market</h2>
+      <p>Coral, saffron and periwinkle. The most energetic of the four, closest to Zevoa’s own vibrancy. Best for promos and onboarding.</p>
+      <div class="ui"><span class="pill">Interface stays charcoal</span><span class="pill teal">Brand mark stays teal</span></div>
+    </div>
+    <div class="art">
+      <div class="hero"><svg viewBox="0 0 392 190"><use href="#il-hero-market"/></svg></div>
+      <div class="side">
+        <div class="promo"><div class="t"><b>Youth camp · 26–28 Sep</b><span>Deposits R450 · 38 of 60 places</span><span class="btn">Pay deposit</span></div><svg class="c" viewBox="0 0 150 104"><use href="#il-camper-market"/></svg></div>
+        <div class="promo"><div class="t"><b>Building fund at 44%</b><span>R52 300 of R120 000</span><span class="btn">Give R250</span></div><svg class="c" viewBox="0 0 150 104"><use href="#il-builder-market"/></svg></div>
+      </div>
+      <div class="tiles"><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins-market"/></svg>Tithe</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-gift-market"/></svg>Offering</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-church-market"/></svg>Building</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe-market"/></svg>Missions</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-people-market"/></svg>Groups</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr-market"/></svg>Check-in</div></div>
+      <div class="give"><svg viewBox="0 0 160 150"><use href="#il-give-market"/></svg><div><b>Give</b><span>hands and heart hero</span></div></div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="meta">
+      <div class="sw"><i style="background:#D98E32"></i><i style="background:#F2B65C"></i><i style="background:#B8721F"></i><i style="background:#8C5514"></i><i style="background:#F3E2C7"></i><i style="background:#F9F1E3"></i><i style="background:#D8EAF2"></i><i style="background:#3B3A36"></i></div>
+      <h2>Highveld</h2>
+      <p>Ochre, olive and dusty sky. Calmer and more editorial. Reads well behind money and receipts without competing with the numbers.</p>
+      <div class="ui"><span class="pill">Interface stays charcoal</span><span class="pill teal">Brand mark stays teal</span></div>
+    </div>
+    <div class="art">
+      <div class="hero"><svg viewBox="0 0 392 190"><use href="#il-hero-highveld"/></svg></div>
+      <div class="side">
+        <div class="promo"><div class="t"><b>Youth camp · 26–28 Sep</b><span>Deposits R450 · 38 of 60 places</span><span class="btn">Pay deposit</span></div><svg class="c" viewBox="0 0 150 104"><use href="#il-camper-highveld"/></svg></div>
+        <div class="promo"><div class="t"><b>Building fund at 44%</b><span>R52 300 of R120 000</span><span class="btn">Give R250</span></div><svg class="c" viewBox="0 0 150 104"><use href="#il-builder-highveld"/></svg></div>
+      </div>
+      <div class="tiles"><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins-highveld"/></svg>Tithe</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-gift-highveld"/></svg>Offering</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-church-highveld"/></svg>Building</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe-highveld"/></svg>Missions</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-people-highveld"/></svg>Groups</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr-highveld"/></svg>Check-in</div></div>
+      <div class="give"><svg viewBox="0 0 160 150"><use href="#il-give-highveld"/></svg><div><b>Give</b><span>hands and heart hero</span></div></div>
+    </div>
+  </section>
+  <section class="row">
+    <div class="meta">
+      <div class="sw"><i style="background:#FF8A3D"></i><i style="background:#FFD84D"></i><i style="background:#E06A1F"></i><i style="background:#B84F12"></i><i style="background:#FFE6D1"></i><i style="background:#FFF4EA"></i><i style="background:#D6E4FF"></i><i style="background:#1E2A5A"></i></div>
+      <h2>Kasi bright</h2>
+      <p>Tangerine, lemon and cobalt with a navy ink. Loud and youthful. Works for a youth camp banner, tiring across a whole app.</p>
+      <div class="ui"><span class="pill">Interface stays charcoal</span><span class="pill teal">Brand mark stays teal</span></div>
+    </div>
+    <div class="art">
+      <div class="hero"><svg viewBox="0 0 392 190"><use href="#il-hero-kasi"/></svg></div>
+      <div class="side">
+        <div class="promo"><div class="t"><b>Youth camp · 26–28 Sep</b><span>Deposits R450 · 38 of 60 places</span><span class="btn">Pay deposit</span></div><svg class="c" viewBox="0 0 150 104"><use href="#il-camper-kasi"/></svg></div>
+        <div class="promo"><div class="t"><b>Building fund at 44%</b><span>R52 300 of R120 000</span><span class="btn">Give R250</span></div><svg class="c" viewBox="0 0 150 104"><use href="#il-builder-kasi"/></svg></div>
+      </div>
+      <div class="tiles"><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins-kasi"/></svg>Tithe</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-gift-kasi"/></svg>Offering</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-church-kasi"/></svg>Building</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe-kasi"/></svg>Missions</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-people-kasi"/></svg>Groups</div><div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr-kasi"/></svg>Check-in</div></div>
+      <div class="give"><svg viewBox="0 0 160 150"><use href="#il-give-kasi"/></svg><div><b>Give</b><span>hands and heart hero</span></div></div>
+    </div>
+  </section>
+<div class="foot">
+  <div><h3>Why Soweto sunset</h3><p>Terracotta and mustard sit opposite teal on the wheel, so the brand mark and any teal data reads instantly against the artwork instead of dissolving into it. Sky blue gives windows, awnings and the sky a second hue without touching the brand. It is warm, which giving should feel, and it is rooted in the place the app is for.</p></div>
+  <div><h3>How to apply it</h3><p>Artwork palette lives in one place: eleven role colours (primary, light, dark, darker, pale, pale-2, sky, ink, ink-2, grey, grey-2) plus three skin tones. Every illustration references roles, never hex, so swapping the whole set is a one-line change. Keep one teal cameo per scene, here the spaza shop sign, so the brand is present without being the subject.</p></div>
+</div>
+</body>
+</html>

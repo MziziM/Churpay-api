@@ -1,0 +1,1163 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Churpay Type Pairings</title>
+<link rel="stylesheet" href="../../brand/tokens.css" />
+<link rel="stylesheet" href="../vendor/tabler-icons/tabler-icons.min.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Nunito+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600&family=DM+Sans:wght@400;500;600&family=Source+Sans+3:wght@400;500;600&family=Instrument+Serif&family=Instrument+Sans:wght@400;500;600&family=Lora:wght@400;500;600&family=Karla:wght@400;500;600&family=Figtree:wght@400;500;600&family=Gabarito:wght@400;500;600&family=Hanken+Grotesk:wght@400;500;600&display=swap" />
+<style>
+@font-face{font-family:"Figtree";src:url("../../assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:"Codec Pro";src:url("../../assets/fonts/CodecPro-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Codec Pro";src:url("../../assets/fonts/CodecPro-News.woff2") format("woff2");font-weight:500;font-display:swap}
+:root{
+  --ink:#141B22; --muted:#5C6670; --faint:#626B74; --line:#E8EBEE; --page:#F7F8F8; --card:#FFFFFF;
+  --action:#1B2430; --teal:#09A895; --teal-hi:#0DC5AE; --teal-deep:#087F73; --ok:#1D9E75;
+  /* artwork palette: Soweto sunset */
+  --art:#E07A5F; --art-light:#F2CC8F; --art-dark:#A84B34; --art-pale:#F6DCC8; --art-pale2:#FBF0E6; --art-sky:#CFE5F2; --art-ink:#3D405B;
+  --font:"Figtree","Codec Pro",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:13px/1.4 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul{margin:0}
+.num{font-variant-numeric:tabular-nums}
+.topbar{font-family:"Figtree","Codec Pro",system-ui;position:sticky;top:0;z-index:20;margin:14px 20px 0;height:52px;border-radius:999px;background:#0E1114;color:#fff;display:flex;align-items:center;padding:0 22px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.topbar .mark{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center;margin-right:16px}
+.topbar .c{flex:1;text-align:center;color:rgba(255,255,255,.85)}.topbar .c b{font-weight:400;margin:0 12px;color:rgba(255,255,255,.35)}
+.slide{position:relative;padding:70px 32px 60px}
+.slide .lab{position:absolute;top:26px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.slide .lab.l{left:32px}.slide .lab.r{right:32px}.slide .lab.m{left:50%;transform:translateX(-50%)}
+.slide.dark{background:#0B0D0F;color:#fff}.slide.dark .lab{color:rgba(255,255,255,.4)}
+.h{font-size:28px;font-weight:500;line-height:1.15;letter-spacing:-.02em;max-width:22ch}.h span{color:var(--faint);font-weight:400}
+.small{font-size:13px;color:var(--muted);line-height:1.6;max-width:46ch;margin-top:14px}
+.pts{margin-top:18px;padding-left:18px;color:var(--muted);font-size:12.5px;line-height:1.6;max-width:46ch}.pts b{color:var(--ink);font-weight:500}
+.feat{font-size:40px;font-weight:400;line-height:1.08;letter-spacing:-.03em}.feat b{display:block;font-weight:400}
+.cap{margin-top:14px;text-align:center;font-size:12px;color:var(--muted);max-width:392px}.cap b{display:block;color:var(--ink);font-weight:500;font-size:12.5px}
+/* slides */
+.s1{background:linear-gradient(180deg,#FFFFFF 0%,#FBF0E6 40%,#F6DCC8 100%);overflow:hidden;min-height:820px}
+.s1grid{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start;position:relative}
+.s1 .txt{padding-top:60px}
+.s1 .stand{position:absolute;right:-8%;bottom:-140px;width:760px;height:300px;border-radius:200px 200px 0 0/140px 140px 0 0;background:linear-gradient(180deg,#2B3036,#0E1114);box-shadow:0 -30px 80px rgba(0,0,0,.25)}
+.s1 .ph{position:relative;z-index:2;width:392px;margin:0 auto;transform:perspective(1600px) rotateY(-14deg) rotateX(6deg) rotateZ(-2deg);transform-origin:50% 60%}
+.s2grid{display:grid;grid-template-columns:.8fr 1.6fr;gap:40px;align-items:center}
+.panel{border-radius:40px;background:linear-gradient(160deg,#FBF0E6 0%,#F6DCC8 55%,#CFE5F2 100%);padding:60px 30px 0;overflow:hidden;height:700px;display:flex;gap:30px;justify-content:center;align-items:flex-start}
+.panel .ph{transform:perspective(1600px) rotateY(-10deg) rotateX(5deg);transform-origin:50% 40%}
+.panel .ph.two{transform:perspective(1600px) rotateY(10deg) rotateX(5deg) translateY(60px)}
+.zig{height:110px;background:repeating-linear-gradient(115deg,#F2F3F4 0 120px,#fff 120px 160px);position:relative;overflow:hidden}
+.zig .z{position:absolute;left:50%;top:0;bottom:0;width:160px;transform:translateX(-50%) skewX(-25deg);background:#0E1114;display:grid;place-items:center}.zig .z svg{transform:skewX(25deg)}
+.s3{background:#FAFAFA;border-top:1px solid var(--line)}
+.three{display:grid;grid-template-columns:repeat(3,392px);gap:36px;justify-content:center}
+.s4{background:linear-gradient(180deg,#fff,#FBF0E6)}
+.four{display:grid;grid-template-columns:1fr 392px;gap:60px;align-items:center;max-width:1000px;margin:0 auto}
+.ruler{margin:0 32px 40px;height:36px;background:repeating-linear-gradient(to right,var(--faint) 0 1px,transparent 1px 8px) bottom/100% 12px no-repeat,repeating-linear-gradient(to right,var(--ink) 0 1px,transparent 1px 80px) bottom/100% 20px no-repeat;position:relative}
+.ruler span{position:absolute;bottom:22px;font-size:12px;color:var(--muted)}
+/* phone */
+.phone{width:392px;background:#2A1F1C;border-radius:56px;padding:12px;color:var(--ink);box-shadow:0 40px 90px rgba(42,31,28,.35),inset 0 0 0 2px #5A4038;flex:none}
+.scr{background:var(--page);border-radius:46px;overflow:hidden;height:844px;position:relative;display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;align-items:center;padding:14px 28px 0;font-size:14px;font-weight:600;position:relative;z-index:3}.sb .isl{width:110px;height:32px;background:#000;border-radius:20px}
+.body{flex:1;overflow:hidden;position:relative;padding:12px 16px 0;display:flex;flex-direction:column;gap:12px}
+.tabbar{margin:0 12px 14px;height:66px;border-radius:999px;background:var(--card);box-shadow:0 12px 34px rgba(16,24,40,.14);display:flex;align-items:center;padding:6px;gap:2px;position:relative;z-index:3}
+.tabbar span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:54px;border-radius:999px;font-size:11px;color:var(--muted);white-space:nowrap}
+.tabbar span i{font-size:19px}.tabbar span.on{background:var(--action);color:#fff;flex:1.3}
+.ind{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:110px;height:4px;border-radius:2px;background:rgba(0,0,0,.25);z-index:4}
+.av{width:38px;height:38px;border-radius:50%;background:#C98A5B;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(16,24,40,.15);position:relative;overflow:hidden}
+.av::after{content:"";position:absolute;left:9px;right:9px;top:8px;height:12px;border-radius:50%;background:#2B1B12}
+.av.big{width:56px;height:56px;border-color:rgba(255,255,255,.25)}.av.big::after{left:13px;right:13px;top:12px;height:18px}
+.circ{width:38px;height:38px;border-radius:50%;background:var(--card);display:grid;place-items:center;box-shadow:0 2px 10px rgba(16,24,40,.1);font-size:16px;position:relative}
+.circ b{position:absolute;top:6px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--art);border:1.5px solid #fff}
+.search{height:48px;border-radius:999px;background:var(--card);box-shadow:0 8px 24px rgba(16,24,40,.08);display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;color:var(--faint);font-size:12.5px;position:relative;z-index:2}
+.search i{font-size:16px}.search .sp{flex:1}.search .f{width:34px;height:34px;border-radius:50%;background:var(--page);color:var(--ink);display:grid;place-items:center;font-size:14px}
+.search.overlap{margin-top:-34px}
+.hero{margin:-12px -16px 0;height:190px;position:relative}.hero.tall{height:236px}
+.hero svg{width:100%;height:100%;display:block}
+.hero .brand{position:absolute;left:16px;right:16px;top:12px;z-index:2;display:flex;justify-content:space-between;align-items:center}
+.hero .brand .lg{display:flex;align-items:center;gap:7px;font-weight:500;font-size:17px;letter-spacing:-.01em;color:var(--art-ink)}
+.chip-l{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.85);font-size:12px;font-weight:500}
+.welcome h2{font-size:26px;font-weight:500;letter-spacing:-.02em}.welcome p{font-size:12px;color:var(--muted);margin-top:2px}
+.alt{text-align:center;font-size:12px;color:var(--muted);margin-bottom:14px}.alt b{color:var(--ink);font-weight:500}
+.wallet{background:var(--card);border-radius:22px;padding:14px 16px;box-shadow:0 8px 24px rgba(16,24,40,.06);position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.wallet::before{content:"";position:absolute;left:-30px;top:-50px;width:200px;height:160px;border-radius:50%;background:radial-gradient(circle,#FBF0E6,rgba(251,240,230,0) 70%)}
+.wallet > div{position:relative}.wallet .lg{display:flex;align-items:center;gap:6px;font-weight:500;font-size:13px}
+.wallet .amt{margin-top:8px;font-size:26px;font-weight:500;letter-spacing:-.02em;white-space:nowrap}.wallet .amt em{font-style:normal;color:var(--teal);font-size:16px;margin-right:2px;vertical-align:4px}
+.wallet .amt small{display:block;font-size:12px;color:var(--faint);font-weight:400;margin-top:2px;letter-spacing:0}
+.wallet .acts{display:flex;gap:8px}.wallet .acts div{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--ink);width:48px}
+.wallet .acts div i{width:38px;height:38px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:15px;color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 8px rgba(16,24,40,.06)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.grid.short{grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{background:var(--card);border-radius:18px;padding:8px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:500;box-shadow:0 3px 12px rgba(16,24,40,.05)}
+.tile svg{width:58px;height:54px;display:block}.grid.short .tile{padding:14px 6px 12px;font-size:12px;gap:6px}.grid.short .tile svg{width:74px;height:68px}
+.promo{border-radius:22px;padding:14px 16px;position:relative;overflow:hidden;background:linear-gradient(115deg,var(--art-pale2) 0%,#fff 45%,var(--art-sky) 100%);min-height:104px;display:flex;align-items:center}
+.promo.sky{background:linear-gradient(115deg,var(--art-sky) 0%,#fff 50%,var(--art-pale2) 100%)}
+.promo .t{position:relative;z-index:1;max-width:60%}.promo .t b{display:block;color:var(--art-dark);font-weight:500;font-size:13.5px}
+.promo .t span{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.35}.promo .t .btn{margin-top:9px}
+.promo svg.art{position:absolute;right:4px;bottom:0;height:104px;width:150px}
+.btn{height:32px;padding:0 14px;border-radius:999px;background:var(--action);color:#fff;font-size:12px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn.wide{width:100%;height:54px;justify-content:center;font-size:14px}
+.sec{display:flex;justify-content:space-between;align-items:baseline}.sec b{font-weight:500;font-size:14.5px}.sec a{font-size:12px;color:var(--art-dark);font-weight:500}
+.loc{display:flex;align-items:center;gap:10px}.loc span{display:block;font-size:12px;color:var(--faint)}.loc b{display:block;font-weight:500;font-size:13px}.loc .sp{flex:1}
+.cats{display:flex;gap:10px;overflow:hidden}.cats div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;flex:none;width:66px;text-align:center}
+.cats div i{width:60px;height:60px;border-radius:50%;background:var(--card);box-shadow:0 6px 16px rgba(16,24,40,.1);display:grid;place-items:center}.cats div i svg{width:40px;height:40px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pc{background:var(--card);border-radius:20px;padding:10px;position:relative;box-shadow:0 3px 12px rgba(16,24,40,.05)}
+.pc .img{height:92px;border-radius:14px;display:grid;place-items:center;background:var(--art-pale2)}.pc .img svg{width:80px;height:76px}
+.pc .badge{position:absolute;top:10px;left:10px;padding:2px 7px;border-radius:999px;background:var(--art);color:#fff;font-size:12px;font-weight:700}
+.pc b{display:block;margin-top:8px;font-weight:500;font-size:12px;line-height:1.25}.pc small{display:block;color:var(--faint);font-size:12px;margin-top:2px}
+.pc .row{display:flex;justify-content:space-between;align-items:center;margin-top:8px}.pc .row span{font-weight:500;font-size:13px}
+.pc .row .plus{width:30px;height:30px;border-radius:50%;background:var(--action);color:#fff;display:grid;place-items:center;font-size:14px}
+.ttl{display:grid;grid-template-columns:38px 1fr 38px;align-items:center;text-align:center;font-weight:500;font-size:14px}
+/* church life */
+.sunday{position:relative;border-radius:22px;overflow:hidden;height:196px}.sunday > svg{width:100%;height:100%;display:block}
+.sunday .ov{position:absolute;left:14px;right:14px;bottom:12px;display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center}
+.eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--art-ink);font-weight:500}
+.sunday .times{display:flex;gap:6px}.sunday .times b{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.9);font-weight:500;font-size:12px}.sunday .times b.on{background:var(--action);color:#fff}
+.sunday .ov .btn{grid-column:2;grid-row:1/3}.sunday small{grid-column:1;font-size:12px;color:var(--art-ink)}
+.streak{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 3px 12px rgba(16,24,40,.05)}
+.streak svg{width:44px;height:42px}.streak b{display:block;font-weight:500;font-size:12.5px}.streak span{font-size:12px;color:var(--faint)}.streak i{font-size:20px;color:var(--art)}
+.hscroll{display:flex;gap:10px;overflow:hidden}
+.ev{flex:none;width:126px;background:var(--card);border-radius:18px;padding:10px;box-shadow:0 3px 12px rgba(16,24,40,.05)}
+.ev svg{width:100%;height:64px;display:block;background:var(--art-pale2);border-radius:12px;padding:4px}.ev b{display:block;margin-top:8px;font-weight:500;font-size:12px}.ev span{font-size:12px;color:var(--faint)}
+.grp{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 3px 12px rgba(16,24,40,.05)}
+.grp .avs{display:flex}.grp .avs i{width:26px;height:26px;border-radius:50%;background:var(--art-pale);color:var(--art-dark);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:500;border:2px solid #fff;margin-left:-8px}.grp .avs i:first-child{margin-left:0}
+.grp b{display:block;font-weight:500;font-size:12.5px}.grp span{font-size:12px;color:var(--faint)}
+.pill{padding:4px 10px;border-radius:999px;background:var(--art-pale2);color:var(--art-dark);font-size:12px;font-weight:500}
+/* notifications */
+.seg{display:flex;background:var(--card);border-radius:999px;padding:4px;box-shadow:0 2px 10px rgba(16,24,40,.04)}.seg span{flex:1;text-align:center;padding:8px 0;border-radius:999px;font-size:12px;color:var(--muted)}.seg span.on{background:var(--action);color:#fff;font-weight:500}
+.digest{display:grid;grid-template-columns:1fr 120px;gap:8px;align-items:center;border-radius:22px;padding:14px 0 0 16px;background:linear-gradient(115deg,var(--art-pale2),var(--art-sky));overflow:hidden}
+.digest > div{min-width:0}.digest b{display:block;font-weight:500;font-size:12.5px;line-height:1.3;margin:4px 0 10px}.digest .btn{margin-bottom:14px}.digest svg{width:130px;height:104px;display:block}
+.mon{font-size:12px;color:var(--faint);font-weight:500;letter-spacing:.06em;text-transform:uppercase;margin-top:2px}
+.tx{display:grid;gap:8px}.tx > div{background:var(--card);border-radius:18px;padding:9px 12px;display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;box-shadow:0 2px 10px rgba(16,24,40,.04)}.tx > div > div{min-width:0}
+.tx > div > svg{width:40px;height:38px}.tx b{display:block;font-weight:500;font-size:12.5px}.tx span{font-size:12px;color:var(--faint);display:block}
+.tx .dot{width:8px;height:8px;border-radius:50%;background:var(--art)}
+/* profile */
+.mcard{background:var(--action);color:#fff;border-radius:22px;padding:16px;display:grid;gap:12px;position:relative;overflow:hidden}
+.mcard::after{content:"";position:absolute;right:-40px;top:-60px;width:180px;height:180px;border-radius:50%;background:rgba(224,122,95,.25)}
+.mcard .row1{display:flex;gap:12px;align-items:center;position:relative}.mcard .row1 b{display:block;font-weight:500;font-size:15px}.mcard .row1 span{font-size:12px;color:rgba(255,255,255,.65)}
+.mcard .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:relative}.mcard .row2 span{display:block;font-size:12px;color:rgba(255,255,255,.55);letter-spacing:.04em;text-transform:uppercase}.mcard .row2 b{font-weight:500;font-size:12.5px}
+.mcard .qrm{display:flex;align-items:center;gap:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12);font-size:12px;color:rgba(255,255,255,.7);position:relative}.mcard .qrm svg{width:40px;height:38px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats div{background:var(--card);border-radius:16px;padding:10px;text-align:center;box-shadow:0 2px 10px rgba(16,24,40,.04)}.stats b{display:block;font-weight:500;font-size:16px}.stats span{font-size:12px;color:var(--faint)}
+.plist{display:grid;gap:8px}.plist > div{background:var(--card);border-radius:18px;padding:9px 12px;display:grid;grid-template-columns:44px 1fr auto;gap:2px 10px;align-items:center;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.plist svg{width:40px;height:38px;grid-row:span 2}.plist span{font-weight:500;font-size:12.5px}.plist small{font-size:12px;color:var(--faint);grid-column:2}.plist i{grid-row:span 2;color:var(--faint)}
+/* give */
+.big-obj{height:200px;display:grid;place-items:center}.big-obj svg{width:200px;height:186px}
+.stepper{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:-10px}
+.stepper i{width:44px;height:44px;border-radius:50%;background:var(--card);box-shadow:0 8px 20px rgba(16,24,40,.12);display:grid;place-items:center;font-size:16px}.stepper i.k{background:var(--action);color:#fff}
+.stepper b{min-width:124px;height:44px;border-radius:999px;background:var(--card);box-shadow:0 8px 20px rgba(16,24,40,.12);display:grid;place-items:center;font-size:20px;font-weight:500}
+.dt{position:relative}.dt h2{font-size:17px;font-weight:500;line-height:1.25;padding-right:52px}
+.dt .ok{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ok);margin-top:5px}.dt .ok i{width:14px;height:14px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-size:12px}
+.dt .price{display:flex;align-items:baseline;gap:8px;margin-top:10px}.dt .price b{font-size:20px;font-weight:500}.dt .price s{color:var(--faint);font-size:12px}.dt .price em{font-style:normal;padding:2px 8px;border-radius:999px;background:var(--action);color:#fff;font-size:12px;font-weight:500}
+.dt .rate{position:absolute;right:0;top:34px;font-size:12px;display:flex;align-items:center;gap:4px}.dt .rate i{color:var(--art)}
+.dt .heart{position:absolute;right:0;top:-8px;width:40px;height:40px;border-radius:50%;background:var(--card);box-shadow:0 6px 16px rgba(16,24,40,.1);display:grid;place-items:center;color:var(--art);font-size:17px}
+.notice{border-radius:14px;padding:10px 12px;background:var(--art-pale2);display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.35}.notice i{font-size:14px;color:var(--art-dark);margin-top:1px}
+@media (max-width:1300px){.three{grid-template-columns:repeat(2,392px)}}
+@media (max-width:1000px){.s1grid,.s2grid,.four{grid-template-columns:1fr}.panel{flex-direction:column;height:auto;padding-bottom:40px}.panel .ph.two{transform:none}.three{grid-template-columns:392px}.s1 .stand{display:none}}
+
+.sun-strip{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 3px 12px rgba(16,24,40,.05)}
+.sun-strip svg{width:44px;height:42px}.sun-strip b{display:block;font-weight:500;font-size:12.5px}.sun-strip span{font-size:12px;color:var(--faint)}.sun-strip i{color:var(--faint)}
+
+/* ===== real-screen additions ===== */
+.grid.short .tile small{display:block;font-weight:400;font-size:12px;color:var(--faint);margin-top:1px}
+.grid.short .tile{padding:12px 6px 10px;font-size:12px;text-align:center;line-height:1.2}
+.grid.short .tile svg{width:56px;height:52px}
+.field{display:grid;gap:3px;background:var(--card);border-radius:16px;padding:10px 14px;box-shadow:0 2px 10px rgba(16,24,40,.04);position:relative}
+.field span{font-size:12px;color:var(--faint)}.field b{font-weight:500;font-size:13.5px}.field i{position:absolute;right:14px;top:18px;color:var(--faint)}
+.field .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em}
+.cursor{display:inline-block;width:2px;height:14px;background:var(--ink);margin-left:2px;vertical-align:-2px}
+.results{display:grid;gap:6px}
+.res{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;background:var(--card);border-radius:16px;padding:8px 12px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.res svg{width:40px;height:38px}.res b{display:block;font-weight:500;font-size:12.5px}.res span{font-size:12px;color:var(--faint)}
+.res.on{box-shadow:0 0 0 1.5px var(--action)}.res.on i{color:var(--teal);font-size:18px}
+.or{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--faint)}.or i{flex:1;height:1px;background:var(--line)}
+.mini-il{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center}.mini-il svg{width:90px;height:64px}.mini-il p{font-size:12px;color:var(--muted);line-height:1.4}
+.church-hd{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:18px;padding:10px 14px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.church-hd span{display:block;font-size:12px;color:var(--faint)}.church-hd b{font-weight:500;font-size:14px}.church-hd .chg{font-size:12px;font-weight:500;color:var(--art-dark);display:inline}
+.funds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.fund{background:var(--card);border-radius:16px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:500;text-align:center;line-height:1.15;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.fund svg{width:44px;height:40px}.fund.on{box-shadow:0 0 0 1.5px var(--action)}
+.amount{display:flex;align-items:baseline;justify-content:center;gap:4px;padding:6px 0 0}
+.amount span{font-size:18px;color:var(--teal);font-weight:500}.amount b{font-size:44px;font-weight:500;letter-spacing:-.03em;line-height:1}.amount i{font-style:normal;font-size:18px;color:var(--faint)}
+.quick{display:flex;gap:6px;justify-content:center}.quick span{padding:7px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px}.quick span.on{background:var(--action);color:#fff;border-color:var(--action)}
+.calc{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;background:var(--art-pale2);border-radius:16px;padding:10px 12px}
+.calc svg{width:40px;height:38px}.calc > div > span{font-size:12px;color:var(--art-dark);font-weight:500}
+.calc .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:2px}.calc label{font-size:12px;color:var(--muted)}.calc label b{display:block;font-weight:500;color:var(--ink);font-size:12px}
+.calc .out{font-size:16px;font-weight:500}.calc .use{font-size:12px;font-weight:500;color:var(--art-dark)}
+.hist{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;background:var(--card);border-radius:16px;padding:9px 12px;box-shadow:0 2px 10px rgba(16,24,40,.04);font-size:12px}
+.hist span{color:var(--faint);grid-column:1/-1}.hist b{font-weight:500;font-size:12px}.hist em{font-style:normal;font-size:12px;font-weight:700;letter-spacing:.06em;padding:3px 7px;border-radius:999px;background:#E3F5F2;color:var(--teal-deep)}
+.big-obj.sm{height:140px}.big-obj.sm svg{width:150px;height:140px}
+.youre{text-align:center}.youre span{font-size:12px;color:var(--faint)}.youre b{display:block;font-size:34px;font-weight:500;letter-spacing:-.03em;line-height:1.1}.youre small{font-size:12px;color:var(--muted)}
+.sum-rows{background:var(--card);border-radius:18px;padding:6px 14px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.sum-rows > div{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:12px}.sum-rows > div:first-child{border-top:0}.sum-rows span{color:var(--muted)}.sum-rows b{font-weight:500}
+.sum-rows .tot{font-size:13px}.sum-rows .tot span{color:var(--ink)}.sum-rows .tot b{font-size:15px}
+.opt{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:16px;padding:9px 14px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.opt span{display:block;font-size:12px;color:var(--faint)}.opt b{font-weight:500;font-size:12.5px}.opt i{color:var(--faint)}
+.opt.two{justify-content:flex-start;gap:24px}
+.svc{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;background:var(--card);border-radius:16px;padding:9px 12px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.svc span{display:block;font-size:12px;color:var(--faint)}.svc b{font-weight:500;font-size:12.5px}.svc .pill{display:inline-block}.svc .pill.on{background:var(--action);color:#fff}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tool{background:var(--card);border-radius:16px;padding:8px 4px 7px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.tool svg{width:46px;height:42px}.tool b{font-weight:500;font-size:12px;line-height:1.15}.tool span{font-size:12px;color:var(--faint);line-height:1.15}
+.card-il{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.card-il .eyebrow{display:block;font-size:12px;margin-bottom:2px}.card-il b{display:block;font-weight:500;font-size:12.5px}.card-il small{display:block;font-size:12px;color:var(--faint);line-height:1.3}.card-il svg{width:44px;height:42px}
+.btn.sm{height:28px;padding:0 11px;font-size:12px}.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.proj{background:var(--card);border-radius:20px;padding:10px;box-shadow:0 3px 12px rgba(16,24,40,.05)}
+.proj .gal{position:relative;height:120px;border-radius:14px;overflow:hidden;background:var(--art-pale2)}.proj .gal svg{width:100%;height:100%;display:block}
+.proj .gal .pic{position:absolute;right:8px;bottom:8px;padding:3px 8px;border-radius:999px;background:rgba(27,36,48,.85);color:#fff;font-size:12px}
+.proj > b{display:block;margin-top:10px;font-weight:500;font-size:13.5px}
+.proj .bar{height:6px;border-radius:999px;background:var(--line);margin-top:8px}.proj .bar i{display:block;height:100%;border-radius:999px;background:var(--art)}
+.proj .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}.proj .meta b{color:var(--ink);font-weight:500}
+.proj p{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}.proj .acts{display:flex;gap:6px;margin-top:10px}
+.proj.sm{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center}.proj.sm .gal{height:64px;display:grid;place-items:center}.proj.sm .gal svg{width:56px;height:52px}
+.proj.sm b{display:block;font-weight:500;font-size:12px}.proj.sm .bar{margin-top:5px;height:5px}.proj.sm span{font-size:12px;color:var(--faint);display:block;margin-top:4px}
+.push{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:var(--art-pale2);border-radius:16px;padding:10px 12px}
+.push > i{font-size:18px;color:var(--art-dark)}.push b{display:block;font-weight:500;font-size:12px}.push span{font-size:12px;color:var(--muted)}
+.nacts{display:flex;gap:6px;margin-top:8px}
+.panel.wide3{height:760px;gap:20px;padding:50px 20px 0}
+.panel .ph.mid{transform:perspective(1600px) rotateX(4deg) translateY(30px)}
+.caps3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:22px;font-size:12px;color:rgba(255,255,255,.5)}.caps3 b{display:block;color:#fff;font-weight:500;font-size:12.5px}
+@media (max-width:1300px){.panel.wide3{flex-wrap:wrap;height:auto;padding-bottom:40px}.panel .ph.mid,.panel .ph.two{transform:none}}
+
+/* ===== teal owns the giving moment ===== */
+.btn.wide{background:var(--teal-deep);color:#fff}
+.fund.on{box-shadow:0 0 0 2px var(--teal);background:var(--teal-soft, #E3F5F2)}
+.quick span.on{background:var(--teal-deep);border-color:var(--teal-deep);color:#fff}
+.seg span.on{background:var(--teal-deep)}
+.amount span{color:var(--teal-deep)}
+.proj .bar i{background:var(--teal)}
+.hist em{background:#E3F5F2;color:var(--teal-deep)}
+.res.on{box-shadow:0 0 0 2px var(--teal)}.res.on i{color:var(--teal)}
+.svc .pill.on{background:var(--teal-deep)}
+.tx .dot{background:var(--teal)}
+.push .btn.sm,.card-il .btn.sm,.nacts .btn.sm:first-child{background:var(--teal-deep)}
+.proj .acts .btn:first-child{background:var(--teal-deep)}
+.grid.short .tile:first-child{box-shadow:0 0 0 2px var(--teal)}
+.calc .use{color:var(--teal-deep)}
+.mcard::after{background:rgba(9,168,149,.28)}
+
+/* given-this-year strip, This Sunday card */
+.given{display:grid;grid-template-columns:40px 1fr auto auto;gap:10px;align-items:center;background:var(--card);border-radius:16px;padding:8px 12px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+.given svg{width:40px;height:38px}.given span{display:block;font-size:12px;color:var(--faint)}.given b{font-weight:500;font-size:14px}
+.given em{font-style:normal;font-size:12px;font-weight:500;padding:4px 9px;border-radius:999px;background:#E3F5F2;color:var(--teal-deep)}.given i{color:var(--faint)}
+.given.empty{background:var(--art-pale2)}.given.empty b{font-size:12.5px;font-weight:500}
+.today-card{position:relative;overflow:hidden;border-radius:22px;background:var(--art-sky);min-height:132px;display:grid;grid-template-columns:1fr 150px;align-items:center}
+.today-card .t{padding:14px 0 14px 16px;position:relative;z-index:1}.today-card .eyebrow{display:block;margin-bottom:2px}.today-card b{display:block;font-weight:500;font-size:16px}
+.today-card .acts{display:flex;gap:6px;margin-top:10px}.today-card > svg{width:100%;height:100%;display:block;align-self:end}
+
+.f-a{--font:"Codec Pro", system-ui, sans-serif;font-family:"Codec Pro", system-ui, sans-serif} .f-a .welcome h2,.f-a .site-bit h1,.f-a .meta h2,.f-a .youre b,.f-a .amount b{font-family:"Codec Pro", system-ui, sans-serif}
+.f-b{--font:"Nunito Sans", system-ui, sans-serif;font-family:"Nunito Sans", system-ui, sans-serif} .f-b .welcome h2,.f-b .site-bit h1,.f-b .meta h2,.f-b .youre b,.f-b .amount b{font-family:"Fraunces", Georgia, serif}
+.f-c{--font:"DM Sans", system-ui, sans-serif;font-family:"DM Sans", system-ui, sans-serif} .f-c .welcome h2,.f-c .site-bit h1,.f-c .meta h2,.f-c .youre b,.f-c .amount b{font-family:"Bricolage Grotesque", system-ui, sans-serif}
+.f-d{--font:"Source Sans 3", system-ui, sans-serif;font-family:"Source Sans 3", system-ui, sans-serif} .f-d .welcome h2,.f-d .site-bit h1,.f-d .meta h2,.f-d .youre b,.f-d .amount b{font-family:"Codec Pro", system-ui, sans-serif}
+.f-e{--font:"Instrument Sans", system-ui, sans-serif;font-family:"Instrument Sans", system-ui, sans-serif} .f-e .welcome h2,.f-e .site-bit h1,.f-e .meta h2,.f-e .youre b,.f-e .amount b{font-family:"Instrument Serif", Georgia, serif}
+.f-f{--font:"Karla", system-ui, sans-serif;font-family:"Karla", system-ui, sans-serif} .f-f .welcome h2,.f-f .site-bit h1,.f-f .meta h2,.f-f .youre b,.f-f .amount b{font-family:"Lora", Georgia, serif}
+.f-g{--font:"Figtree", system-ui, sans-serif;font-family:"Figtree", system-ui, sans-serif} .f-g .welcome h2,.f-g .site-bit h1,.f-g .meta h2,.f-g .youre b,.f-g .amount b{font-family:"Figtree", system-ui, sans-serif}
+.f-h{--font:"Hanken Grotesk", system-ui, sans-serif;font-family:"Hanken Grotesk", system-ui, sans-serif} .f-h .welcome h2,.f-h .site-bit h1,.f-h .meta h2,.f-h .youre b,.f-h .amount b{font-family:"Gabarito", system-ui, sans-serif}
+
+body{background:#F3F4F5}
+.top{position:sticky;top:0;z-index:5;margin:14px 20px 0;height:52px;border-radius:999px;background:#0E1114;color:#fff;display:flex;align-items:center;gap:16px;padding:0 22px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-family:"Codec Pro",system-ui}
+.top .mark{width:40px;height:40px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;padding:28px 20px 60px}
+.col{background:#fff;border:1px solid var(--line);border-radius:26px;padding:18px;display:grid;gap:16px;align-content:start}
+.col.f-b{border-color:var(--action);box-shadow:0 0 0 1px var(--action)}
+.meta .tag{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--art-pale2);color:var(--art-dark);font-weight:500}
+.meta h2{font-size:20px;font-weight:500;margin-top:10px;letter-spacing:-.01em;min-height:48px}
+.meta p{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.45;min-height:58px}
+.spec{margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--page)}.spec b{display:block;font-size:26px;font-weight:500;letter-spacing:-.01em}.spec span{display:block;font-size:13px;color:var(--muted);margin-top:4px}
+.site-bit{padding:18px;border-radius:18px;background:linear-gradient(115deg,var(--art-pale2),var(--art-sky))}
+.site-bit h1{font-size:26px;font-weight:500;line-height:1.08;letter-spacing:-.02em}.site-bit p{font-size:13px;color:var(--muted);margin:8px 0 12px}
+.btn.teal{background:var(--teal-deep);color:#fff}
+.phones{display:grid;gap:14px;justify-items:center}
+.phones .phone{transform:scale(.78);transform-origin:top center;margin-bottom:-190px}
+.phones .phone:last-child{margin-bottom:-160px}
+.verdict{margin:0 20px 50px;padding:24px;border-radius:24px;background:var(--action);color:#fff;display:grid;grid-template-columns:1fr 1fr;gap:24px;font-family:"Nunito Sans",system-ui}
+.verdict h3{font-family:"Fraunces",Georgia,serif;font-size:22px;font-weight:500;margin:0 0 8px}.verdict p{font-size:14px;color:rgba(255,255,255,.75);line-height:1.5;margin:0}
+@media (max-width:1300px){.board{grid-template-columns:1fr 1fr}}@media (max-width:760px){.board,.verdict{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <!-- palette: teal #F2CC8F #E07A5F #C25E45 #9E4634 · pale #F6DCC8 #FBF0E6 · charcoal #3D405B #5B5F7A · grey #EAE4D9 #F4F1DE · skin #6B4630 #8A5A3B #A9754F -->
+
+    <!-- ===== HERO: Soweto street with church ===== -->
+    <symbol id="il-hero" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="190" fill="#CFE5F2"/>
+      <!-- clouds + birds -->
+      <g fill="#fff"><ellipse cx="70" cy="34" rx="26" ry="9"/><ellipse cx="86" cy="28" rx="16" ry="9"/><ellipse cx="300" cy="26" rx="22" ry="8"/><ellipse cx="314" cy="21" rx="14" ry="8"/></g>
+      <g fill="none" stroke="#5B5F7A" stroke-width="1.4" stroke-linecap="round"><path d="M230 30l4-3 4 3M242 24l4-3 4 3"/></g>
+      <!-- far skyline -->
+      <g fill="#F6DCC8"><rect x="0" y="86" width="40" height="50"/><rect x="44" y="72" width="30" height="64"/><rect x="78" y="94" width="36" height="42"/><rect x="266" y="80" width="34" height="56"/><rect x="304" y="92" width="44" height="44"/><rect x="352" y="76" width="40" height="60"/></g>
+      <g fill="#CFE5F2"><rect x="8" y="94" width="6" height="8"/><rect x="20" y="94" width="6" height="8"/><rect x="8" y="108" width="6" height="8"/><rect x="20" y="108" width="6" height="8"/><rect x="52" y="80" width="6" height="8"/><rect x="62" y="80" width="6" height="8"/><rect x="52" y="94" width="6" height="8"/><rect x="62" y="94" width="6" height="8"/><rect x="274" y="88" width="6" height="8"/><rect x="286" y="88" width="6" height="8"/><rect x="274" y="102" width="6" height="8"/><rect x="286" y="102" width="6" height="8"/><rect x="360" y="84" width="6" height="8"/><rect x="372" y="84" width="6" height="8"/><rect x="360" y="98" width="6" height="8"/><rect x="372" y="98" width="6" height="8"/></g>
+      <!-- left storefront: spaza shop -->
+      <rect x="14" y="104" width="86" height="58" fill="#fff"/>
+      <rect x="14" y="104" width="86" height="6" fill="#EAE4D9"/>
+      <path d="M10 122h94l-6 12H16z" fill="#3D405B"/><g fill="#fff"><rect x="22" y="122" width="8" height="12"/><rect x="38" y="122" width="8" height="12"/><rect x="54" y="122" width="8" height="12"/><rect x="70" y="122" width="8" height="12"/><rect x="86" y="122" width="8" height="12"/></g>
+      <rect x="24" y="112" width="66" height="7" rx="2" fill="#09A895"/>
+      <rect x="22" y="138" width="26" height="22" rx="2" fill="#F6DCC8"/><rect x="62" y="138" width="20" height="24" rx="3" fill="#C25E45"/><circle cx="78" cy="150" r="1.5" fill="#fff"/>
+      <!-- church -->
+      <rect x="120" y="100" width="150" height="62" fill="#fff"/>
+      <path d="M112 102l83-46 83 46z" fill="#E07A5F"/>
+      <rect x="176" y="34" width="38" height="70" fill="#F2CC8F"/><path d="M176 34l19-18 19 18z" fill="#C25E45"/>
+      <rect x="193" y="8" width="4" height="12" fill="#C25E45"/><rect x="189" y="11" width="12" height="4" fill="#C25E45"/>
+      <path d="M186 104V80a9 9 0 0 1 18 0v24z" fill="#C25E45"/>
+      <path d="M185 162v-26a10 10 0 0 1 20 0v26z" fill="#3D405B"/><rect x="194" y="140" width="2" height="20" fill="#F2CC8F"/>
+      <g fill="#F6DCC8"><path d="M140 146v-16a7 7 0 0 1 14 0v16z"/><path d="M160 146v-16a7 7 0 0 1 14 0v16z"/><path d="M216 146v-16a7 7 0 0 1 14 0v16z"/><path d="M236 146v-16a7 7 0 0 1 14 0v16z"/></g>
+      <rect x="176" y="156" width="38" height="6" fill="#EAE4D9"/><rect x="172" y="162" width="46" height="4" fill="#D3CBBD"/>
+      <!-- right storefront: salon -->
+      <rect x="292" y="108" width="84" height="54" fill="#FBF0E6"/><rect x="292" y="108" width="84" height="6" fill="#F6DCC8"/>
+      <path d="M288 124h92l-6 10h-80z" fill="#E07A5F"/><g fill="#fff"><rect x="300" y="124" width="8" height="10"/><rect x="318" y="124" width="8" height="10"/><rect x="336" y="124" width="8" height="10"/><rect x="354" y="124" width="8" height="10"/></g>
+      <rect x="300" y="140" width="30" height="20" rx="2" fill="#fff"/><rect x="342" y="138" width="20" height="24" rx="3" fill="#3D405B"/>
+      <rect x="302" y="114" width="48" height="6" rx="2" fill="#3D405B"/>
+      <!-- trees -->
+      <g><rect x="104" y="140" width="5" height="24" fill="#5B5F7A"/><circle cx="106" cy="134" r="13" fill="#C25E45"/><circle cx="100" cy="128" r="9" fill="#E07A5F"/><rect x="278" y="142" width="5" height="22" fill="#5B5F7A"/><circle cx="280" cy="136" r="14" fill="#C25E45"/><circle cx="286" cy="130" r="9" fill="#E07A5F"/></g>
+      <!-- pavement + road -->
+      <rect x="0" y="162" width="392" height="6" fill="#EAE4D9"/><rect x="0" y="168" width="392" height="22" fill="#DCD5C8"/><path d="M0 180h392" stroke="#fff" stroke-dasharray="14 12" stroke-width="2"/>
+      <!-- minibus taxi -->
+      <g transform="translate(224 146)"><rect x="0" y="6" width="76" height="26" rx="6" fill="#fff"/><rect x="0" y="6" width="76" height="9" rx="5" fill="#E07A5F"/><rect x="4" y="16" width="14" height="9" rx="2" fill="#3D405B"/><rect x="22" y="16" width="14" height="9" rx="2" fill="#3D405B"/><rect x="40" y="16" width="14" height="9" rx="2" fill="#3D405B"/><rect x="58" y="16" width="14" height="9" rx="2" fill="#3D405B"/><circle cx="16" cy="33" r="6" fill="#3D405B"/><circle cx="16" cy="33" r="2.5" fill="#fff"/><circle cx="60" cy="33" r="6" fill="#3D405B"/><circle cx="60" cy="33" r="2.5" fill="#fff"/><rect x="70" y="26" width="6" height="3" rx="1" fill="#F2CC8F"/></g>
+      <!-- courier on bicycle -->
+      <g transform="translate(124 138)"><circle cx="10" cy="30" r="9" fill="none" stroke="#3D405B" stroke-width="2.5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#3D405B" stroke-width="2.5"/><path d="M10 30l12-14h12l6 14M22 16l-4-8h10" fill="none" stroke="#3D405B" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="2" width="16" height="12" rx="2" fill="#E07A5F"/><circle cx="22" cy="-2" r="5.5" fill="#8A5A3B"/><path d="M16 -2c0-7 12-7 12-1z" fill="#3D405B"/><path d="M17 4h10l3 12h-6l-2-6-5 3z" fill="#C25E45"/><path d="M19 16l4 8 3-2" fill="none" stroke="#3D405B" stroke-width="3" stroke-linecap="round"/></g>
+      <!-- people on the pavement -->
+      <g transform="translate(36 132)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#3D405B"/><path d="M2 12h12v18H2z" fill="#E07A5F"/><rect x="3" y="30" width="4" height="10" fill="#3D405B"/><rect x="9" y="30" width="4" height="10" fill="#3D405B"/><rect x="14" y="14" width="3" height="12" rx="1.5" fill="#6B4630"/><rect x="12" y="24" width="8" height="8" rx="1" fill="#fff"/></g>
+      <g transform="translate(60 134)"><circle cx="7" cy="6" r="5.5" fill="#A9754F"/><path d="M1 5c1-7 12-7 12 0-2-3-9-3-12 0z" fill="#3D405B"/><path d="M2 11h10v16H2z" fill="#fff"/><rect x="3" y="27" width="3.5" height="10" fill="#5B5F7A"/><rect x="7.5" y="27" width="3.5" height="10" fill="#5B5F7A"/><rect x="-1" y="12" width="3" height="10" rx="1.5" fill="#A9754F"/></g>
+      <g transform="translate(76 142)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#3D405B"/><path d="M2 9h6v11H2z" fill="#F2CC8F"/><rect x="2" y="20" width="2.5" height="7" fill="#3D405B"/><rect x="5.5" y="20" width="2.5" height="7" fill="#3D405B"/></g>
+      <g transform="translate(330 134)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#3D405B"/><path d="M2 12h12v17H2z" fill="#3D405B"/><rect x="3" y="29" width="4" height="10" fill="#5B5F7A"/><rect x="9" y="29" width="4" height="10" fill="#5B5F7A"/><rect x="-2" y="13" width="3" height="10" rx="1.5" fill="#8A5A3B"/><rect x="-6" y="20" width="8" height="10" rx="2" fill="#E07A5F"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: camper character with tent ===== -->
+    <symbol id="il-camper" viewBox="0 0 150 104">
+      <ellipse cx="82" cy="100" rx="62" ry="4" fill="#F6DCC8"/>
+      <path d="M62 98l44-64 44 64z" fill="#E07A5F"/><path d="M106 34l-44 64h22l22-42z" fill="#C25E45" opacity=".6"/><path d="M92 98l14-28 14 28z" fill="#FBF0E6"/><rect x="105" y="26" width="2" height="10" fill="#3D405B"/><path d="M107 26l10 3-10 3z" fill="#F2CC8F"/>
+      <g transform="translate(14 22)"><circle cx="20" cy="14" r="12" fill="#6B4630"/><path d="M8 12c0-14 24-16 26-4-4-4-8-6-13-4-6-2-10 2-13 8z" fill="#3D405B"/><circle cx="16" cy="16" r="1.4" fill="#3D405B"/><circle cx="24" cy="16" r="1.4" fill="#3D405B"/><path d="M17 21c2 2 4 2 6 0" fill="none" stroke="#3D405B" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M8 28h24v34H8z" fill="#E07A5F"/><rect x="2" y="26" width="10" height="26" rx="4" fill="#3D405B"/><path d="M30 30l12 8-4 6-10-6z" fill="#E07A5F"/><rect x="38" y="30" width="8" height="12" rx="2" fill="#3D405B"/><rect x="40" y="32" width="4" height="7" fill="#FBF0E6"/>
+        <rect x="9" y="62" width="9" height="20" fill="#5B5F7A"/><rect x="22" y="62" width="9" height="20" fill="#5B5F7A"/><rect x="7" y="80" width="12" height="4" rx="2" fill="#3D405B"/><rect x="21" y="80" width="12" height="4" rx="2" fill="#3D405B"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: builder with roof frame ===== -->
+    <symbol id="il-builder" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#F6DCC8"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#C25E45" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#E07A5F" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#3D405B"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#EAE4D9"/><circle cx="22" cy="24" r="10" fill="#8A5A3B"/><circle cx="18" cy="24" r="1.3" fill="#3D405B"/><circle cx="26" cy="24" r="1.3" fill="#3D405B"/>
+        <path d="M10 36h24v30H10z" fill="#3D405B"/><path d="M14 36h16v30H14z" fill="#E07A5F"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#8A5A3B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#8A5A3B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#F6DCC8" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#5B5F7A"/><rect x="24" y="66" width="9" height="18" fill="#5B5F7A"/></g>
+    </symbol>
+
+    <!-- ===== GIVE hero: hands holding a heart ===== -->
+    <symbol id="il-give" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#F6DCC8"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#E07A5F"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#8A5A3B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#8A5A3B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#E07A5F"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#E07A5F"/>
+    </symbol>
+
+    <!-- ===== TILE OBJECTS 64x60 ===== -->
+    <symbol id="ob-coins" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#9E4634"/><rect x="12" y="42" width="44" height="8" fill="#C25E45"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#E07A5F"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#9E4634"/><rect x="8" y="30" width="44" height="8" fill="#C25E45"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#E07A5F"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#9E4634"/><rect x="12" y="18" width="44" height="8" fill="#C25E45"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#F2CC8F"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol>
+    <symbol id="ob-gift" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#E07A5F"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#F2CC8F"/>
+      <rect x="28" y="20" width="8" height="38" fill="#3D405B"/><rect x="6" y="24" width="52" height="4" fill="#3D405B"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#3D405B"/><circle cx="32" cy="20" r="3" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-church" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#F4F1DE"/><path d="M4 32l28-20 28 20" fill="none" stroke="#E07A5F" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#E07A5F"/><path d="M24 10l8-8 8 8z" fill="#C25E45"/><rect x="31" y="-2" width="2" height="7" fill="#C25E45"/><rect x="28.5" y="0" width="7" height="2" fill="#C25E45"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#3D405B"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#E07A5F"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#E07A5F"/><rect x="2" y="58" width="60" height="2" fill="#EAE4D9"/>
+    </symbol>
+    <symbol id="ob-globe" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#F2CC8F"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#C25E45"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#C25E45"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#3D405B"/><rect x="30" y="48" width="4" height="5" fill="#3D405B"/>
+    </symbol>
+    <symbol id="ob-cal" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#3D405B"/><rect x="6" y="20" width="52" height="6" fill="#3D405B"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#E07A5F"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#E07A5F"/>
+      <g fill="#EAE4D9"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#E07A5F"/><rect x="6" y="56" width="52" height="2" fill="#EAE4D9"/>
+    </symbol>
+    <symbol id="ob-people" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#6B4630"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#3D405B"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#E07A5F"/>
+      <circle cx="12" cy="22" r="8" fill="#A9754F"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#3D405B"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#3D405B"/>
+      <circle cx="52" cy="22" r="8" fill="#8A5A3B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#3D405B"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-qr" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#3D405B"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#5B5F7A"/>
+      <g fill="#3D405B"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#E07A5F"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ob-more" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#E07A5F"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#3D405B"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#F6DCC8"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#F2CC8F"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#C25E45"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+
+    <!-- ===== PRODUCT OBJECTS 80x76 ===== -->
+    <symbol id="ob-tent" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#F6DCC8"/><path d="M6 68L40 14l34 54z" fill="#E07A5F"/><path d="M40 14L6 68h18l16-30z" fill="#C25E45" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#FBF0E6"/><rect x="39" y="6" width="2" height="10" fill="#3D405B"/><path d="M41 6l9 3-9 3z" fill="#F2CC8F"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#3D405B" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ob-roof" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#C25E45" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#E07A5F" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#3D405B"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-shirt" viewBox="0 0 80 76">
+      <path d="M22 12l12-6c2 4 10 4 12 0l12 6 12 16-12 7v35H22V35l-12-7z" fill="#3D405B"/><path d="M34 6c2 4 10 4 12 0" fill="none" stroke="#5B5F7A" stroke-width="3"/>
+      <rect x="30" y="36" width="6" height="18" rx="2" fill="#F2CC8F"/><rect x="38" y="30" width="6" height="24" rx="2" fill="#F2CC8F"/><rect x="46" y="24" width="6" height="30" rx="2" fill="#F2CC8F"/>
+    </symbol>
+    <symbol id="ob-bowl" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="38" rx="32" ry="10" fill="#F4F1DE"/><path d="M8 38c0 18 14 30 32 30s32-12 32-30z" fill="#3D405B"/><ellipse cx="40" cy="38" rx="32" ry="10" fill="#EAE4D9"/>
+      <ellipse cx="30" cy="36" rx="12" ry="6" fill="#fff"/><ellipse cx="48" cy="38" rx="11" ry="6" fill="#E07A5F"/><circle cx="54" cy="32" r="4" fill="#F2CC8F"/><circle cx="24" cy="33" r="3" fill="#F6DCC8"/>
+      <rect x="62" y="20" width="4" height="26" rx="2" fill="#5B5F7A" transform="rotate(20 64 33)"/>
+    </symbol>
+    <symbol id="ob-cert" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#EAE4D9" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#3D405B"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#EAE4D9"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#EAE4D9"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#EAE4D9"/>
+      <circle cx="42" cy="46" r="9" fill="#E07A5F"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#C25E45"/>
+    </symbol>
+      <symbol id="il-usher" viewBox="0 0 150 104">
+      <ellipse cx="76" cy="100" rx="56" ry="4" fill="#F6DCC8"/>
+      <g transform="translate(46 8)"><circle cx="30" cy="16" r="13" fill="#6B4630"/><path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#3D405B"/><circle cx="26" cy="18" r="1.4" fill="#3D405B"/><circle cx="34" cy="18" r="1.4" fill="#3D405B"/><path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#3D405B" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M14 32h32v36H14z" fill="#F4F1DE"/><path d="M26 32h8v36h-8z" fill="#EAE4D9"/><rect x="18" y="34" width="24" height="6" fill="#E07A5F"/>
+        <rect x="46" y="14" width="9" height="30" rx="4.5" fill="#6B4630" transform="rotate(-30 50 44)"/><circle cx="60" cy="10" r="5" fill="#6B4630"/>
+        <rect x="4" y="36" width="9" height="26" rx="4.5" fill="#6B4630"/><rect x="-10" y="54" width="24" height="16" rx="3" fill="#3D405B"/><rect x="-7" y="57" width="18" height="10" rx="1.5" fill="#CFE5F2"/>
+        <rect x="16" y="68" width="12" height="24" fill="#3D405B"/><rect x="32" y="68" width="12" height="24" fill="#3D405B"/><rect x="14" y="90" width="16" height="4" rx="2" fill="#5B5F7A"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#5B5F7A"/></g>
+    </symbol>
+    <symbol id="il-sunday" viewBox="0 0 392 150" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="150" fill="#CFE5F2"/><g fill="#fff"><ellipse cx="60" cy="30" rx="24" ry="8"/><ellipse cx="320" cy="24" rx="20" ry="7"/></g>
+      <rect x="126" y="70" width="140" height="60" fill="#fff"/><path d="M118 72l78-42 78 42z" fill="#E07A5F"/><rect x="180" y="18" width="32" height="56" fill="#F2CC8F"/><path d="M180 18l16-16 16 16z" fill="#C25E45"/><rect x="194" y="-2" width="4" height="10" fill="#C25E45"/><rect x="190" y="1" width="12" height="4" fill="#C25E45"/>
+      <path d="M188 130v-24a8 8 0 0 1 16 0v24z" fill="#3D405B"/><g fill="#F6DCC8"><path d="M144 116v-14a6 6 0 0 1 12 0v14z"/><path d="M236 116v-14a6 6 0 0 1 12 0v14z"/></g>
+      <rect x="0" y="130" width="392" height="20" fill="#EAE4D9"/>
+      <g><rect x="40" y="110" width="5" height="22" fill="#5B5F7A"/><circle cx="42" cy="104" r="14" fill="#C25E45"/><circle cx="36" cy="98" r="9" fill="#E07A5F"/><rect x="346" y="112" width="5" height="20" fill="#5B5F7A"/><circle cx="348" cy="106" r="13" fill="#C25E45"/></g>
+      <g transform="translate(84 96)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#3D405B"/><path d="M2 12h12v18H2z" fill="#E07A5F"/><rect x="3" y="30" width="4" height="8" fill="#3D405B"/><rect x="9" y="30" width="4" height="8" fill="#3D405B"/></g>
+      <g transform="translate(104 100)"><circle cx="6" cy="5" r="5" fill="#A9754F"/><path d="M1 4c1-6 10-6 10 0z" fill="#3D405B"/><path d="M1 10h10v14H1z" fill="#fff"/><rect x="2" y="24" width="3" height="10" fill="#5B5F7A"/><rect x="7" y="24" width="3" height="10" fill="#5B5F7A"/></g>
+      <g transform="translate(280 98)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#3D405B"/><path d="M2 12h12v17H2z" fill="#3D405B"/><rect x="3" y="29" width="4" height="8" fill="#5B5F7A"/><rect x="9" y="29" width="4" height="8" fill="#5B5F7A"/><rect x="-5" y="18" width="8" height="10" rx="2" fill="#E07A5F"/></g>
+      <g transform="translate(300 106)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#3D405B"/><path d="M2 9h6v10H2z" fill="#F2CC8F"/><rect x="2" y="19" width="2.5" height="6" fill="#3D405B"/><rect x="5.5" y="19" width="2.5" height="6" fill="#3D405B"/></g>
+    </symbol>
+
+    <!-- palette: teal #F2B65C #D98E32 #B8721F #8C5514 · pale #F3E2C7 #F9F1E3 · charcoal #3B3A36 #5E5C55 · grey #E6E0D5 #F2EEE6 · skin #6B4630 #8A5A3B #A9754F -->
+
+    <!-- ===== HERO: Soweto street with church ===== -->
+    <symbol id="il-hero-hv" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="190" fill="#D8EAF2"/>
+      <!-- clouds + birds -->
+      <g fill="#fff"><ellipse cx="70" cy="34" rx="26" ry="9"/><ellipse cx="86" cy="28" rx="16" ry="9"/><ellipse cx="300" cy="26" rx="22" ry="8"/><ellipse cx="314" cy="21" rx="14" ry="8"/></g>
+      <g fill="none" stroke="#5E5C55" stroke-width="1.4" stroke-linecap="round"><path d="M230 30l4-3 4 3M242 24l4-3 4 3"/></g>
+      <!-- far skyline -->
+      <g fill="#F3E2C7"><rect x="0" y="86" width="40" height="50"/><rect x="44" y="72" width="30" height="64"/><rect x="78" y="94" width="36" height="42"/><rect x="266" y="80" width="34" height="56"/><rect x="304" y="92" width="44" height="44"/><rect x="352" y="76" width="40" height="60"/></g>
+      <g fill="#D8EAF2"><rect x="8" y="94" width="6" height="8"/><rect x="20" y="94" width="6" height="8"/><rect x="8" y="108" width="6" height="8"/><rect x="20" y="108" width="6" height="8"/><rect x="52" y="80" width="6" height="8"/><rect x="62" y="80" width="6" height="8"/><rect x="52" y="94" width="6" height="8"/><rect x="62" y="94" width="6" height="8"/><rect x="274" y="88" width="6" height="8"/><rect x="286" y="88" width="6" height="8"/><rect x="274" y="102" width="6" height="8"/><rect x="286" y="102" width="6" height="8"/><rect x="360" y="84" width="6" height="8"/><rect x="372" y="84" width="6" height="8"/><rect x="360" y="98" width="6" height="8"/><rect x="372" y="98" width="6" height="8"/></g>
+      <!-- left storefront: spaza shop -->
+      <rect x="14" y="104" width="86" height="58" fill="#fff"/>
+      <rect x="14" y="104" width="86" height="6" fill="#E6E0D5"/>
+      <path d="M10 122h94l-6 12H16z" fill="#3B3A36"/><g fill="#fff"><rect x="22" y="122" width="8" height="12"/><rect x="38" y="122" width="8" height="12"/><rect x="54" y="122" width="8" height="12"/><rect x="70" y="122" width="8" height="12"/><rect x="86" y="122" width="8" height="12"/></g>
+      <rect x="24" y="112" width="66" height="7" rx="2" fill="#09A895"/>
+      <rect x="22" y="138" width="26" height="22" rx="2" fill="#F3E2C7"/><rect x="62" y="138" width="20" height="24" rx="3" fill="#B8721F"/><circle cx="78" cy="150" r="1.5" fill="#fff"/>
+      <!-- church -->
+      <rect x="120" y="100" width="150" height="62" fill="#fff"/>
+      <path d="M112 102l83-46 83 46z" fill="#D98E32"/>
+      <rect x="176" y="34" width="38" height="70" fill="#F2B65C"/><path d="M176 34l19-18 19 18z" fill="#B8721F"/>
+      <rect x="193" y="8" width="4" height="12" fill="#B8721F"/><rect x="189" y="11" width="12" height="4" fill="#B8721F"/>
+      <path d="M186 104V80a9 9 0 0 1 18 0v24z" fill="#B8721F"/>
+      <path d="M185 162v-26a10 10 0 0 1 20 0v26z" fill="#3B3A36"/><rect x="194" y="140" width="2" height="20" fill="#F2B65C"/>
+      <g fill="#F3E2C7"><path d="M140 146v-16a7 7 0 0 1 14 0v16z"/><path d="M160 146v-16a7 7 0 0 1 14 0v16z"/><path d="M216 146v-16a7 7 0 0 1 14 0v16z"/><path d="M236 146v-16a7 7 0 0 1 14 0v16z"/></g>
+      <rect x="176" y="156" width="38" height="6" fill="#E6E0D5"/><rect x="172" y="162" width="46" height="4" fill="#D2CCC0"/>
+      <!-- right storefront: salon -->
+      <rect x="292" y="108" width="84" height="54" fill="#F9F1E3"/><rect x="292" y="108" width="84" height="6" fill="#F3E2C7"/>
+      <path d="M288 124h92l-6 10h-80z" fill="#D98E32"/><g fill="#fff"><rect x="300" y="124" width="8" height="10"/><rect x="318" y="124" width="8" height="10"/><rect x="336" y="124" width="8" height="10"/><rect x="354" y="124" width="8" height="10"/></g>
+      <rect x="300" y="140" width="30" height="20" rx="2" fill="#fff"/><rect x="342" y="138" width="20" height="24" rx="3" fill="#3B3A36"/>
+      <rect x="302" y="114" width="48" height="6" rx="2" fill="#3B3A36"/>
+      <!-- trees -->
+      <g><rect x="104" y="140" width="5" height="24" fill="#5E5C55"/><circle cx="106" cy="134" r="13" fill="#B8721F"/><circle cx="100" cy="128" r="9" fill="#D98E32"/><rect x="278" y="142" width="5" height="22" fill="#5E5C55"/><circle cx="280" cy="136" r="14" fill="#B8721F"/><circle cx="286" cy="130" r="9" fill="#D98E32"/></g>
+      <!-- pavement + road -->
+      <rect x="0" y="162" width="392" height="6" fill="#E6E0D5"/><rect x="0" y="168" width="392" height="22" fill="#DCD6CA"/><path d="M0 180h392" stroke="#fff" stroke-dasharray="14 12" stroke-width="2"/>
+      <!-- minibus taxi -->
+      <g transform="translate(224 146)"><rect x="0" y="6" width="76" height="26" rx="6" fill="#fff"/><rect x="0" y="6" width="76" height="9" rx="5" fill="#D98E32"/><rect x="4" y="16" width="14" height="9" rx="2" fill="#3B3A36"/><rect x="22" y="16" width="14" height="9" rx="2" fill="#3B3A36"/><rect x="40" y="16" width="14" height="9" rx="2" fill="#3B3A36"/><rect x="58" y="16" width="14" height="9" rx="2" fill="#3B3A36"/><circle cx="16" cy="33" r="6" fill="#3B3A36"/><circle cx="16" cy="33" r="2.5" fill="#fff"/><circle cx="60" cy="33" r="6" fill="#3B3A36"/><circle cx="60" cy="33" r="2.5" fill="#fff"/><rect x="70" y="26" width="6" height="3" rx="1" fill="#F2B65C"/></g>
+      <!-- courier on bicycle -->
+      <g transform="translate(124 138)"><circle cx="10" cy="30" r="9" fill="none" stroke="#3B3A36" stroke-width="2.5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#3B3A36" stroke-width="2.5"/><path d="M10 30l12-14h12l6 14M22 16l-4-8h10" fill="none" stroke="#3B3A36" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="2" width="16" height="12" rx="2" fill="#D98E32"/><circle cx="22" cy="-2" r="5.5" fill="#8A5A3B"/><path d="M16 -2c0-7 12-7 12-1z" fill="#3B3A36"/><path d="M17 4h10l3 12h-6l-2-6-5 3z" fill="#B8721F"/><path d="M19 16l4 8 3-2" fill="none" stroke="#3B3A36" stroke-width="3" stroke-linecap="round"/></g>
+      <!-- people on the pavement -->
+      <g transform="translate(36 132)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#3B3A36"/><path d="M2 12h12v18H2z" fill="#D98E32"/><rect x="3" y="30" width="4" height="10" fill="#3B3A36"/><rect x="9" y="30" width="4" height="10" fill="#3B3A36"/><rect x="14" y="14" width="3" height="12" rx="1.5" fill="#6B4630"/><rect x="12" y="24" width="8" height="8" rx="1" fill="#fff"/></g>
+      <g transform="translate(60 134)"><circle cx="7" cy="6" r="5.5" fill="#A9754F"/><path d="M1 5c1-7 12-7 12 0-2-3-9-3-12 0z" fill="#3B3A36"/><path d="M2 11h10v16H2z" fill="#fff"/><rect x="3" y="27" width="3.5" height="10" fill="#5E5C55"/><rect x="7.5" y="27" width="3.5" height="10" fill="#5E5C55"/><rect x="-1" y="12" width="3" height="10" rx="1.5" fill="#A9754F"/></g>
+      <g transform="translate(76 142)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#3B3A36"/><path d="M2 9h6v11H2z" fill="#F2B65C"/><rect x="2" y="20" width="2.5" height="7" fill="#3B3A36"/><rect x="5.5" y="20" width="2.5" height="7" fill="#3B3A36"/></g>
+      <g transform="translate(330 134)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#3B3A36"/><path d="M2 12h12v17H2z" fill="#3B3A36"/><rect x="3" y="29" width="4" height="10" fill="#5E5C55"/><rect x="9" y="29" width="4" height="10" fill="#5E5C55"/><rect x="-2" y="13" width="3" height="10" rx="1.5" fill="#8A5A3B"/><rect x="-6" y="20" width="8" height="10" rx="2" fill="#D98E32"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: camper character with tent ===== -->
+    <symbol id="il-camper-hv" viewBox="0 0 150 104">
+      <ellipse cx="82" cy="100" rx="62" ry="4" fill="#F3E2C7"/>
+      <path d="M62 98l44-64 44 64z" fill="#D98E32"/><path d="M106 34l-44 64h22l22-42z" fill="#B8721F" opacity=".6"/><path d="M92 98l14-28 14 28z" fill="#F9F1E3"/><rect x="105" y="26" width="2" height="10" fill="#3B3A36"/><path d="M107 26l10 3-10 3z" fill="#F2B65C"/>
+      <g transform="translate(14 22)"><circle cx="20" cy="14" r="12" fill="#6B4630"/><path d="M8 12c0-14 24-16 26-4-4-4-8-6-13-4-6-2-10 2-13 8z" fill="#3B3A36"/><circle cx="16" cy="16" r="1.4" fill="#3B3A36"/><circle cx="24" cy="16" r="1.4" fill="#3B3A36"/><path d="M17 21c2 2 4 2 6 0" fill="none" stroke="#3B3A36" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M8 28h24v34H8z" fill="#D98E32"/><rect x="2" y="26" width="10" height="26" rx="4" fill="#3B3A36"/><path d="M30 30l12 8-4 6-10-6z" fill="#D98E32"/><rect x="38" y="30" width="8" height="12" rx="2" fill="#3B3A36"/><rect x="40" y="32" width="4" height="7" fill="#F9F1E3"/>
+        <rect x="9" y="62" width="9" height="20" fill="#5E5C55"/><rect x="22" y="62" width="9" height="20" fill="#5E5C55"/><rect x="7" y="80" width="12" height="4" rx="2" fill="#3B3A36"/><rect x="21" y="80" width="12" height="4" rx="2" fill="#3B3A36"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: builder with roof frame ===== -->
+    <symbol id="il-builder-hv" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#F3E2C7"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#B8721F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#D98E32" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#3B3A36"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#E6E0D5"/><circle cx="22" cy="24" r="10" fill="#8A5A3B"/><circle cx="18" cy="24" r="1.3" fill="#3B3A36"/><circle cx="26" cy="24" r="1.3" fill="#3B3A36"/>
+        <path d="M10 36h24v30H10z" fill="#3B3A36"/><path d="M14 36h16v30H14z" fill="#D98E32"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#8A5A3B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#8A5A3B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#F3E2C7" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#5E5C55"/><rect x="24" y="66" width="9" height="18" fill="#5E5C55"/></g>
+    </symbol>
+
+    <!-- ===== GIVE hero: hands holding a heart ===== -->
+    <symbol id="il-give-hv" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#F3E2C7"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#D98E32"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#8A5A3B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#8A5A3B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#D98E32"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#D98E32"/>
+    </symbol>
+
+    <!-- ===== TILE OBJECTS 64x60 ===== -->
+    <symbol id="ob-coins-hv" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#8C5514"/><rect x="12" y="42" width="44" height="8" fill="#B8721F"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#D98E32"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#8C5514"/><rect x="8" y="30" width="44" height="8" fill="#B8721F"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#D98E32"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#8C5514"/><rect x="12" y="18" width="44" height="8" fill="#B8721F"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#F2B65C"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol>
+    <symbol id="ob-gift-hv" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#D98E32"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#F2B65C"/>
+      <rect x="28" y="20" width="8" height="38" fill="#3B3A36"/><rect x="6" y="24" width="52" height="4" fill="#3B3A36"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#3B3A36"/><circle cx="32" cy="20" r="3" fill="#F2B65C"/>
+    </symbol>
+    <symbol id="ob-church-hv" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#F2EEE6"/><path d="M4 32l28-20 28 20" fill="none" stroke="#D98E32" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#D98E32"/><path d="M24 10l8-8 8 8z" fill="#B8721F"/><rect x="31" y="-2" width="2" height="7" fill="#B8721F"/><rect x="28.5" y="0" width="7" height="2" fill="#B8721F"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#3B3A36"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#D98E32"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#D98E32"/><rect x="2" y="58" width="60" height="2" fill="#E6E0D5"/>
+    </symbol>
+    <symbol id="ob-globe-hv" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#F2B65C"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#B8721F"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#B8721F"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#3B3A36"/><rect x="30" y="48" width="4" height="5" fill="#3B3A36"/>
+    </symbol>
+    <symbol id="ob-cal-hv" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#3B3A36"/><rect x="6" y="20" width="52" height="6" fill="#3B3A36"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#D98E32"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#D98E32"/>
+      <g fill="#E6E0D5"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#D98E32"/><rect x="6" y="56" width="52" height="2" fill="#E6E0D5"/>
+    </symbol>
+    <symbol id="ob-people-hv" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#6B4630"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#3B3A36"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#D98E32"/>
+      <circle cx="12" cy="22" r="8" fill="#A9754F"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#3B3A36"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#3B3A36"/>
+      <circle cx="52" cy="22" r="8" fill="#8A5A3B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#3B3A36"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#F2B65C"/>
+    </symbol>
+    <symbol id="ob-qr-hv" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#3B3A36"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#5E5C55"/>
+      <g fill="#3B3A36"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#D98E32"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ob-more-hv" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#D98E32"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#3B3A36"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#F3E2C7"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#F2B65C"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#B8721F"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+
+    <!-- ===== PRODUCT OBJECTS 80x76 ===== -->
+    <symbol id="ob-tent-hv" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#F3E2C7"/><path d="M6 68L40 14l34 54z" fill="#D98E32"/><path d="M40 14L6 68h18l16-30z" fill="#B8721F" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#F9F1E3"/><rect x="39" y="6" width="2" height="10" fill="#3B3A36"/><path d="M41 6l9 3-9 3z" fill="#F2B65C"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#3B3A36" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ob-roof-hv" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#B8721F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#D98E32" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#3B3A36"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#F2B65C"/>
+    </symbol>
+    <symbol id="ob-shirt-hv" viewBox="0 0 80 76">
+      <path d="M22 12l12-6c2 4 10 4 12 0l12 6 12 16-12 7v35H22V35l-12-7z" fill="#3B3A36"/><path d="M34 6c2 4 10 4 12 0" fill="none" stroke="#5E5C55" stroke-width="3"/>
+      <rect x="30" y="36" width="6" height="18" rx="2" fill="#F2B65C"/><rect x="38" y="30" width="6" height="24" rx="2" fill="#F2B65C"/><rect x="46" y="24" width="6" height="30" rx="2" fill="#F2B65C"/>
+    </symbol>
+    <symbol id="ob-bowl-hv" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="38" rx="32" ry="10" fill="#F2EEE6"/><path d="M8 38c0 18 14 30 32 30s32-12 32-30z" fill="#3B3A36"/><ellipse cx="40" cy="38" rx="32" ry="10" fill="#E6E0D5"/>
+      <ellipse cx="30" cy="36" rx="12" ry="6" fill="#fff"/><ellipse cx="48" cy="38" rx="11" ry="6" fill="#D98E32"/><circle cx="54" cy="32" r="4" fill="#F2B65C"/><circle cx="24" cy="33" r="3" fill="#F3E2C7"/>
+      <rect x="62" y="20" width="4" height="26" rx="2" fill="#5E5C55" transform="rotate(20 64 33)"/>
+    </symbol>
+    <symbol id="ob-cert-hv" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#E6E0D5" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#3B3A36"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#E6E0D5"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#E6E0D5"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#E6E0D5"/>
+      <circle cx="42" cy="46" r="9" fill="#D98E32"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#B8721F"/>
+    </symbol>
+      <symbol id="il-usher-hv" viewBox="0 0 150 104">
+      <ellipse cx="76" cy="100" rx="56" ry="4" fill="#F3E2C7"/>
+      <g transform="translate(46 8)"><circle cx="30" cy="16" r="13" fill="#6B4630"/><path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#3B3A36"/><circle cx="26" cy="18" r="1.4" fill="#3B3A36"/><circle cx="34" cy="18" r="1.4" fill="#3B3A36"/><path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#3B3A36" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M14 32h32v36H14z" fill="#F2EEE6"/><path d="M26 32h8v36h-8z" fill="#E6E0D5"/><rect x="18" y="34" width="24" height="6" fill="#D98E32"/>
+        <rect x="46" y="14" width="9" height="30" rx="4.5" fill="#6B4630" transform="rotate(-30 50 44)"/><circle cx="60" cy="10" r="5" fill="#6B4630"/>
+        <rect x="4" y="36" width="9" height="26" rx="4.5" fill="#6B4630"/><rect x="-10" y="54" width="24" height="16" rx="3" fill="#3B3A36"/><rect x="-7" y="57" width="18" height="10" rx="1.5" fill="#D8EAF2"/>
+        <rect x="16" y="68" width="12" height="24" fill="#3B3A36"/><rect x="32" y="68" width="12" height="24" fill="#3B3A36"/><rect x="14" y="90" width="16" height="4" rx="2" fill="#5E5C55"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#5E5C55"/></g>
+    </symbol>
+    <symbol id="il-sunday-hv" viewBox="0 0 392 150" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="150" fill="#D8EAF2"/><g fill="#fff"><ellipse cx="60" cy="30" rx="24" ry="8"/><ellipse cx="320" cy="24" rx="20" ry="7"/></g>
+      <rect x="126" y="70" width="140" height="60" fill="#fff"/><path d="M118 72l78-42 78 42z" fill="#D98E32"/><rect x="180" y="18" width="32" height="56" fill="#F2B65C"/><path d="M180 18l16-16 16 16z" fill="#B8721F"/><rect x="194" y="-2" width="4" height="10" fill="#B8721F"/><rect x="190" y="1" width="12" height="4" fill="#B8721F"/>
+      <path d="M188 130v-24a8 8 0 0 1 16 0v24z" fill="#3B3A36"/><g fill="#F3E2C7"><path d="M144 116v-14a6 6 0 0 1 12 0v14z"/><path d="M236 116v-14a6 6 0 0 1 12 0v14z"/></g>
+      <rect x="0" y="130" width="392" height="20" fill="#E6E0D5"/>
+      <g><rect x="40" y="110" width="5" height="22" fill="#5E5C55"/><circle cx="42" cy="104" r="14" fill="#B8721F"/><circle cx="36" cy="98" r="9" fill="#D98E32"/><rect x="346" y="112" width="5" height="20" fill="#5E5C55"/><circle cx="348" cy="106" r="13" fill="#B8721F"/></g>
+      <g transform="translate(84 96)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#3B3A36"/><path d="M2 12h12v18H2z" fill="#D98E32"/><rect x="3" y="30" width="4" height="8" fill="#3B3A36"/><rect x="9" y="30" width="4" height="8" fill="#3B3A36"/></g>
+      <g transform="translate(104 100)"><circle cx="6" cy="5" r="5" fill="#A9754F"/><path d="M1 4c1-6 10-6 10 0z" fill="#3B3A36"/><path d="M1 10h10v14H1z" fill="#fff"/><rect x="2" y="24" width="3" height="10" fill="#5E5C55"/><rect x="7" y="24" width="3" height="10" fill="#5E5C55"/></g>
+      <g transform="translate(280 98)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#3B3A36"/><path d="M2 12h12v17H2z" fill="#3B3A36"/><rect x="3" y="29" width="4" height="8" fill="#5E5C55"/><rect x="9" y="29" width="4" height="8" fill="#5E5C55"/><rect x="-5" y="18" width="8" height="10" rx="2" fill="#D98E32"/></g>
+      <g transform="translate(300 106)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#3B3A36"/><path d="M2 9h6v10H2z" fill="#F2B65C"/><rect x="2" y="19" width="2.5" height="6" fill="#3B3A36"/><rect x="5.5" y="19" width="2.5" height="6" fill="#3B3A36"/></g>
+    </symbol>
+
+    <!-- palette: teal #FFC145 #FF7F66 #E0603F #B8452B · pale #FFE0D6 #FFF1EC · charcoal #2E2A4A #4D4870 · grey #EDEBE4 #FFF6E5 · skin #6B4630 #8A5A3B #A9754F -->
+
+    <!-- ===== HERO: Soweto street with church ===== -->
+    <symbol id="il-hero-jm" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="190" fill="#DCE0FF"/>
+      <!-- clouds + birds -->
+      <g fill="#fff"><ellipse cx="70" cy="34" rx="26" ry="9"/><ellipse cx="86" cy="28" rx="16" ry="9"/><ellipse cx="300" cy="26" rx="22" ry="8"/><ellipse cx="314" cy="21" rx="14" ry="8"/></g>
+      <g fill="none" stroke="#4D4870" stroke-width="1.4" stroke-linecap="round"><path d="M230 30l4-3 4 3M242 24l4-3 4 3"/></g>
+      <!-- far skyline -->
+      <g fill="#FFE0D6"><rect x="0" y="86" width="40" height="50"/><rect x="44" y="72" width="30" height="64"/><rect x="78" y="94" width="36" height="42"/><rect x="266" y="80" width="34" height="56"/><rect x="304" y="92" width="44" height="44"/><rect x="352" y="76" width="40" height="60"/></g>
+      <g fill="#DCE0FF"><rect x="8" y="94" width="6" height="8"/><rect x="20" y="94" width="6" height="8"/><rect x="8" y="108" width="6" height="8"/><rect x="20" y="108" width="6" height="8"/><rect x="52" y="80" width="6" height="8"/><rect x="62" y="80" width="6" height="8"/><rect x="52" y="94" width="6" height="8"/><rect x="62" y="94" width="6" height="8"/><rect x="274" y="88" width="6" height="8"/><rect x="286" y="88" width="6" height="8"/><rect x="274" y="102" width="6" height="8"/><rect x="286" y="102" width="6" height="8"/><rect x="360" y="84" width="6" height="8"/><rect x="372" y="84" width="6" height="8"/><rect x="360" y="98" width="6" height="8"/><rect x="372" y="98" width="6" height="8"/></g>
+      <!-- left storefront: spaza shop -->
+      <rect x="14" y="104" width="86" height="58" fill="#fff"/>
+      <rect x="14" y="104" width="86" height="6" fill="#EDEBE4"/>
+      <path d="M10 122h94l-6 12H16z" fill="#2E2A4A"/><g fill="#fff"><rect x="22" y="122" width="8" height="12"/><rect x="38" y="122" width="8" height="12"/><rect x="54" y="122" width="8" height="12"/><rect x="70" y="122" width="8" height="12"/><rect x="86" y="122" width="8" height="12"/></g>
+      <rect x="24" y="112" width="66" height="7" rx="2" fill="#09A895"/>
+      <rect x="22" y="138" width="26" height="22" rx="2" fill="#FFE0D6"/><rect x="62" y="138" width="20" height="24" rx="3" fill="#E0603F"/><circle cx="78" cy="150" r="1.5" fill="#fff"/>
+      <!-- church -->
+      <rect x="120" y="100" width="150" height="62" fill="#fff"/>
+      <path d="M112 102l83-46 83 46z" fill="#FF7F66"/>
+      <rect x="176" y="34" width="38" height="70" fill="#FFC145"/><path d="M176 34l19-18 19 18z" fill="#E0603F"/>
+      <rect x="193" y="8" width="4" height="12" fill="#E0603F"/><rect x="189" y="11" width="12" height="4" fill="#E0603F"/>
+      <path d="M186 104V80a9 9 0 0 1 18 0v24z" fill="#E0603F"/>
+      <path d="M185 162v-26a10 10 0 0 1 20 0v26z" fill="#2E2A4A"/><rect x="194" y="140" width="2" height="20" fill="#FFC145"/>
+      <g fill="#FFE0D6"><path d="M140 146v-16a7 7 0 0 1 14 0v16z"/><path d="M160 146v-16a7 7 0 0 1 14 0v16z"/><path d="M216 146v-16a7 7 0 0 1 14 0v16z"/><path d="M236 146v-16a7 7 0 0 1 14 0v16z"/></g>
+      <rect x="176" y="156" width="38" height="6" fill="#EDEBE4"/><rect x="172" y="162" width="46" height="4" fill="#DAD7CE"/>
+      <!-- right storefront: salon -->
+      <rect x="292" y="108" width="84" height="54" fill="#FFF1EC"/><rect x="292" y="108" width="84" height="6" fill="#FFE0D6"/>
+      <path d="M288 124h92l-6 10h-80z" fill="#FF7F66"/><g fill="#fff"><rect x="300" y="124" width="8" height="10"/><rect x="318" y="124" width="8" height="10"/><rect x="336" y="124" width="8" height="10"/><rect x="354" y="124" width="8" height="10"/></g>
+      <rect x="300" y="140" width="30" height="20" rx="2" fill="#fff"/><rect x="342" y="138" width="20" height="24" rx="3" fill="#2E2A4A"/>
+      <rect x="302" y="114" width="48" height="6" rx="2" fill="#2E2A4A"/>
+      <!-- trees -->
+      <g><rect x="104" y="140" width="5" height="24" fill="#4D4870"/><circle cx="106" cy="134" r="13" fill="#E0603F"/><circle cx="100" cy="128" r="9" fill="#FF7F66"/><rect x="278" y="142" width="5" height="22" fill="#4D4870"/><circle cx="280" cy="136" r="14" fill="#E0603F"/><circle cx="286" cy="130" r="9" fill="#FF7F66"/></g>
+      <!-- pavement + road -->
+      <rect x="0" y="162" width="392" height="6" fill="#EDEBE4"/><rect x="0" y="168" width="392" height="22" fill="#E4E1D9"/><path d="M0 180h392" stroke="#fff" stroke-dasharray="14 12" stroke-width="2"/>
+      <!-- minibus taxi -->
+      <g transform="translate(224 146)"><rect x="0" y="6" width="76" height="26" rx="6" fill="#fff"/><rect x="0" y="6" width="76" height="9" rx="5" fill="#FF7F66"/><rect x="4" y="16" width="14" height="9" rx="2" fill="#2E2A4A"/><rect x="22" y="16" width="14" height="9" rx="2" fill="#2E2A4A"/><rect x="40" y="16" width="14" height="9" rx="2" fill="#2E2A4A"/><rect x="58" y="16" width="14" height="9" rx="2" fill="#2E2A4A"/><circle cx="16" cy="33" r="6" fill="#2E2A4A"/><circle cx="16" cy="33" r="2.5" fill="#fff"/><circle cx="60" cy="33" r="6" fill="#2E2A4A"/><circle cx="60" cy="33" r="2.5" fill="#fff"/><rect x="70" y="26" width="6" height="3" rx="1" fill="#FFC145"/></g>
+      <!-- courier on bicycle -->
+      <g transform="translate(124 138)"><circle cx="10" cy="30" r="9" fill="none" stroke="#2E2A4A" stroke-width="2.5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#2E2A4A" stroke-width="2.5"/><path d="M10 30l12-14h12l6 14M22 16l-4-8h10" fill="none" stroke="#2E2A4A" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="2" width="16" height="12" rx="2" fill="#FF7F66"/><circle cx="22" cy="-2" r="5.5" fill="#8A5A3B"/><path d="M16 -2c0-7 12-7 12-1z" fill="#2E2A4A"/><path d="M17 4h10l3 12h-6l-2-6-5 3z" fill="#E0603F"/><path d="M19 16l4 8 3-2" fill="none" stroke="#2E2A4A" stroke-width="3" stroke-linecap="round"/></g>
+      <!-- people on the pavement -->
+      <g transform="translate(36 132)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#2E2A4A"/><path d="M2 12h12v18H2z" fill="#FF7F66"/><rect x="3" y="30" width="4" height="10" fill="#2E2A4A"/><rect x="9" y="30" width="4" height="10" fill="#2E2A4A"/><rect x="14" y="14" width="3" height="12" rx="1.5" fill="#6B4630"/><rect x="12" y="24" width="8" height="8" rx="1" fill="#fff"/></g>
+      <g transform="translate(60 134)"><circle cx="7" cy="6" r="5.5" fill="#A9754F"/><path d="M1 5c1-7 12-7 12 0-2-3-9-3-12 0z" fill="#2E2A4A"/><path d="M2 11h10v16H2z" fill="#fff"/><rect x="3" y="27" width="3.5" height="10" fill="#4D4870"/><rect x="7.5" y="27" width="3.5" height="10" fill="#4D4870"/><rect x="-1" y="12" width="3" height="10" rx="1.5" fill="#A9754F"/></g>
+      <g transform="translate(76 142)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#2E2A4A"/><path d="M2 9h6v11H2z" fill="#FFC145"/><rect x="2" y="20" width="2.5" height="7" fill="#2E2A4A"/><rect x="5.5" y="20" width="2.5" height="7" fill="#2E2A4A"/></g>
+      <g transform="translate(330 134)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#2E2A4A"/><path d="M2 12h12v17H2z" fill="#2E2A4A"/><rect x="3" y="29" width="4" height="10" fill="#4D4870"/><rect x="9" y="29" width="4" height="10" fill="#4D4870"/><rect x="-2" y="13" width="3" height="10" rx="1.5" fill="#8A5A3B"/><rect x="-6" y="20" width="8" height="10" rx="2" fill="#FF7F66"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: camper character with tent ===== -->
+    <symbol id="il-camper-jm" viewBox="0 0 150 104">
+      <ellipse cx="82" cy="100" rx="62" ry="4" fill="#FFE0D6"/>
+      <path d="M62 98l44-64 44 64z" fill="#FF7F66"/><path d="M106 34l-44 64h22l22-42z" fill="#E0603F" opacity=".6"/><path d="M92 98l14-28 14 28z" fill="#FFF1EC"/><rect x="105" y="26" width="2" height="10" fill="#2E2A4A"/><path d="M107 26l10 3-10 3z" fill="#FFC145"/>
+      <g transform="translate(14 22)"><circle cx="20" cy="14" r="12" fill="#6B4630"/><path d="M8 12c0-14 24-16 26-4-4-4-8-6-13-4-6-2-10 2-13 8z" fill="#2E2A4A"/><circle cx="16" cy="16" r="1.4" fill="#2E2A4A"/><circle cx="24" cy="16" r="1.4" fill="#2E2A4A"/><path d="M17 21c2 2 4 2 6 0" fill="none" stroke="#2E2A4A" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M8 28h24v34H8z" fill="#FF7F66"/><rect x="2" y="26" width="10" height="26" rx="4" fill="#2E2A4A"/><path d="M30 30l12 8-4 6-10-6z" fill="#FF7F66"/><rect x="38" y="30" width="8" height="12" rx="2" fill="#2E2A4A"/><rect x="40" y="32" width="4" height="7" fill="#FFF1EC"/>
+        <rect x="9" y="62" width="9" height="20" fill="#4D4870"/><rect x="22" y="62" width="9" height="20" fill="#4D4870"/><rect x="7" y="80" width="12" height="4" rx="2" fill="#2E2A4A"/><rect x="21" y="80" width="12" height="4" rx="2" fill="#2E2A4A"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: builder with roof frame ===== -->
+    <symbol id="il-builder-jm" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#FFE0D6"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#E0603F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#FF7F66" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#2E2A4A"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#EDEBE4"/><circle cx="22" cy="24" r="10" fill="#8A5A3B"/><circle cx="18" cy="24" r="1.3" fill="#2E2A4A"/><circle cx="26" cy="24" r="1.3" fill="#2E2A4A"/>
+        <path d="M10 36h24v30H10z" fill="#2E2A4A"/><path d="M14 36h16v30H14z" fill="#FF7F66"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#8A5A3B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#8A5A3B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#FFE0D6" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#4D4870"/><rect x="24" y="66" width="9" height="18" fill="#4D4870"/></g>
+    </symbol>
+
+    <!-- ===== GIVE hero: hands holding a heart ===== -->
+    <symbol id="il-give-jm" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#FFE0D6"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#FF7F66"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#8A5A3B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#8A5A3B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#6B4630" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#FF7F66"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#FF7F66"/>
+    </symbol>
+
+    <!-- ===== TILE OBJECTS 64x60 ===== -->
+    <symbol id="ob-coins-jm" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#B8452B"/><rect x="12" y="42" width="44" height="8" fill="#E0603F"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#FF7F66"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#B8452B"/><rect x="8" y="30" width="44" height="8" fill="#E0603F"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#FF7F66"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#B8452B"/><rect x="12" y="18" width="44" height="8" fill="#E0603F"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#FFC145"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol>
+    <symbol id="ob-gift-jm" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#FF7F66"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#FFC145"/>
+      <rect x="28" y="20" width="8" height="38" fill="#2E2A4A"/><rect x="6" y="24" width="52" height="4" fill="#2E2A4A"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#2E2A4A"/><circle cx="32" cy="20" r="3" fill="#FFC145"/>
+    </symbol>
+    <symbol id="ob-church-jm" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#FFF6E5"/><path d="M4 32l28-20 28 20" fill="none" stroke="#FF7F66" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#FF7F66"/><path d="M24 10l8-8 8 8z" fill="#E0603F"/><rect x="31" y="-2" width="2" height="7" fill="#E0603F"/><rect x="28.5" y="0" width="7" height="2" fill="#E0603F"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#2E2A4A"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#FF7F66"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#FF7F66"/><rect x="2" y="58" width="60" height="2" fill="#EDEBE4"/>
+    </symbol>
+    <symbol id="ob-globe-jm" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#FFC145"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#E0603F"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#E0603F"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#2E2A4A"/><rect x="30" y="48" width="4" height="5" fill="#2E2A4A"/>
+    </symbol>
+    <symbol id="ob-cal-jm" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#2E2A4A"/><rect x="6" y="20" width="52" height="6" fill="#2E2A4A"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#FF7F66"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#FF7F66"/>
+      <g fill="#EDEBE4"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#FF7F66"/><rect x="6" y="56" width="52" height="2" fill="#EDEBE4"/>
+    </symbol>
+    <symbol id="ob-people-jm" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#6B4630"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#2E2A4A"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#FF7F66"/>
+      <circle cx="12" cy="22" r="8" fill="#A9754F"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#2E2A4A"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#2E2A4A"/>
+      <circle cx="52" cy="22" r="8" fill="#8A5A3B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#2E2A4A"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#FFC145"/>
+    </symbol>
+    <symbol id="ob-qr-jm" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#2E2A4A"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#4D4870"/>
+      <g fill="#2E2A4A"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#FF7F66"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ob-more-jm" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#FF7F66"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#2E2A4A"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#FFE0D6"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#FFC145"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#E0603F"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+
+    <!-- ===== PRODUCT OBJECTS 80x76 ===== -->
+    <symbol id="ob-tent-jm" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#FFE0D6"/><path d="M6 68L40 14l34 54z" fill="#FF7F66"/><path d="M40 14L6 68h18l16-30z" fill="#E0603F" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#FFF1EC"/><rect x="39" y="6" width="2" height="10" fill="#2E2A4A"/><path d="M41 6l9 3-9 3z" fill="#FFC145"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#2E2A4A" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ob-roof-jm" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#E0603F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#FF7F66" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#2E2A4A"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#FFC145"/>
+    </symbol>
+    <symbol id="ob-shirt-jm" viewBox="0 0 80 76">
+      <path d="M22 12l12-6c2 4 10 4 12 0l12 6 12 16-12 7v35H22V35l-12-7z" fill="#2E2A4A"/><path d="M34 6c2 4 10 4 12 0" fill="none" stroke="#4D4870" stroke-width="3"/>
+      <rect x="30" y="36" width="6" height="18" rx="2" fill="#FFC145"/><rect x="38" y="30" width="6" height="24" rx="2" fill="#FFC145"/><rect x="46" y="24" width="6" height="30" rx="2" fill="#FFC145"/>
+    </symbol>
+    <symbol id="ob-bowl-jm" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="38" rx="32" ry="10" fill="#FFF6E5"/><path d="M8 38c0 18 14 30 32 30s32-12 32-30z" fill="#2E2A4A"/><ellipse cx="40" cy="38" rx="32" ry="10" fill="#EDEBE4"/>
+      <ellipse cx="30" cy="36" rx="12" ry="6" fill="#fff"/><ellipse cx="48" cy="38" rx="11" ry="6" fill="#FF7F66"/><circle cx="54" cy="32" r="4" fill="#FFC145"/><circle cx="24" cy="33" r="3" fill="#FFE0D6"/>
+      <rect x="62" y="20" width="4" height="26" rx="2" fill="#4D4870" transform="rotate(20 64 33)"/>
+    </symbol>
+    <symbol id="ob-cert-jm" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#EDEBE4" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#2E2A4A"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#EDEBE4"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#EDEBE4"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#EDEBE4"/>
+      <circle cx="42" cy="46" r="9" fill="#FF7F66"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#E0603F"/>
+    </symbol>
+      <symbol id="il-usher-jm" viewBox="0 0 150 104">
+      <ellipse cx="76" cy="100" rx="56" ry="4" fill="#FFE0D6"/>
+      <g transform="translate(46 8)"><circle cx="30" cy="16" r="13" fill="#6B4630"/><path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#2E2A4A"/><circle cx="26" cy="18" r="1.4" fill="#2E2A4A"/><circle cx="34" cy="18" r="1.4" fill="#2E2A4A"/><path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#2E2A4A" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M14 32h32v36H14z" fill="#FFF6E5"/><path d="M26 32h8v36h-8z" fill="#EDEBE4"/><rect x="18" y="34" width="24" height="6" fill="#FF7F66"/>
+        <rect x="46" y="14" width="9" height="30" rx="4.5" fill="#6B4630" transform="rotate(-30 50 44)"/><circle cx="60" cy="10" r="5" fill="#6B4630"/>
+        <rect x="4" y="36" width="9" height="26" rx="4.5" fill="#6B4630"/><rect x="-10" y="54" width="24" height="16" rx="3" fill="#2E2A4A"/><rect x="-7" y="57" width="18" height="10" rx="1.5" fill="#DCE0FF"/>
+        <rect x="16" y="68" width="12" height="24" fill="#2E2A4A"/><rect x="32" y="68" width="12" height="24" fill="#2E2A4A"/><rect x="14" y="90" width="16" height="4" rx="2" fill="#4D4870"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#4D4870"/></g>
+    </symbol>
+    <symbol id="il-sunday-jm" viewBox="0 0 392 150" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="150" fill="#DCE0FF"/><g fill="#fff"><ellipse cx="60" cy="30" rx="24" ry="8"/><ellipse cx="320" cy="24" rx="20" ry="7"/></g>
+      <rect x="126" y="70" width="140" height="60" fill="#fff"/><path d="M118 72l78-42 78 42z" fill="#FF7F66"/><rect x="180" y="18" width="32" height="56" fill="#FFC145"/><path d="M180 18l16-16 16 16z" fill="#E0603F"/><rect x="194" y="-2" width="4" height="10" fill="#E0603F"/><rect x="190" y="1" width="12" height="4" fill="#E0603F"/>
+      <path d="M188 130v-24a8 8 0 0 1 16 0v24z" fill="#2E2A4A"/><g fill="#FFE0D6"><path d="M144 116v-14a6 6 0 0 1 12 0v14z"/><path d="M236 116v-14a6 6 0 0 1 12 0v14z"/></g>
+      <rect x="0" y="130" width="392" height="20" fill="#EDEBE4"/>
+      <g><rect x="40" y="110" width="5" height="22" fill="#4D4870"/><circle cx="42" cy="104" r="14" fill="#E0603F"/><circle cx="36" cy="98" r="9" fill="#FF7F66"/><rect x="346" y="112" width="5" height="20" fill="#4D4870"/><circle cx="348" cy="106" r="13" fill="#E0603F"/></g>
+      <g transform="translate(84 96)"><circle cx="8" cy="6" r="6" fill="#6B4630"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#2E2A4A"/><path d="M2 12h12v18H2z" fill="#FF7F66"/><rect x="3" y="30" width="4" height="8" fill="#2E2A4A"/><rect x="9" y="30" width="4" height="8" fill="#2E2A4A"/></g>
+      <g transform="translate(104 100)"><circle cx="6" cy="5" r="5" fill="#A9754F"/><path d="M1 4c1-6 10-6 10 0z" fill="#2E2A4A"/><path d="M1 10h10v14H1z" fill="#fff"/><rect x="2" y="24" width="3" height="10" fill="#4D4870"/><rect x="7" y="24" width="3" height="10" fill="#4D4870"/></g>
+      <g transform="translate(280 98)"><circle cx="8" cy="6" r="6" fill="#8A5A3B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#2E2A4A"/><path d="M2 12h12v17H2z" fill="#2E2A4A"/><rect x="3" y="29" width="4" height="8" fill="#4D4870"/><rect x="9" y="29" width="4" height="8" fill="#4D4870"/><rect x="-5" y="18" width="8" height="10" rx="2" fill="#FF7F66"/></g>
+      <g transform="translate(300 106)"><circle cx="5" cy="5" r="4" fill="#8A5A3B"/><path d="M1 4c0-5 8-5 8 0z" fill="#2E2A4A"/><path d="M2 9h6v10H2z" fill="#FFC145"/><rect x="2" y="19" width="2.5" height="6" fill="#2E2A4A"/><rect x="5.5" y="19" width="2.5" height="6" fill="#2E2A4A"/></g>
+    </symbol>
+
+    <!-- palette: teal #8A939C #3A4452 #0B0D0F #0B0D0F · pale #DCE0E3 #EEF0F2 · charcoal #0B0D0F #3A4452 · grey #CDD2D6 #E6E9EB · skin #4A5058 #7C838B #A5ABB2 -->
+
+    <!-- ===== HERO: Soweto street with church ===== -->
+    <symbol id="il-hero-bw" viewBox="0 0 392 190" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="190" fill="#F4F5F6"/>
+      <!-- clouds + birds -->
+      <g fill="#fff"><ellipse cx="70" cy="34" rx="26" ry="9"/><ellipse cx="86" cy="28" rx="16" ry="9"/><ellipse cx="300" cy="26" rx="22" ry="8"/><ellipse cx="314" cy="21" rx="14" ry="8"/></g>
+      <g fill="none" stroke="#3A4452" stroke-width="1.4" stroke-linecap="round"><path d="M230 30l4-3 4 3M242 24l4-3 4 3"/></g>
+      <!-- far skyline -->
+      <g fill="#DCE0E3"><rect x="0" y="86" width="40" height="50"/><rect x="44" y="72" width="30" height="64"/><rect x="78" y="94" width="36" height="42"/><rect x="266" y="80" width="34" height="56"/><rect x="304" y="92" width="44" height="44"/><rect x="352" y="76" width="40" height="60"/></g>
+      <g fill="#F4F5F6"><rect x="8" y="94" width="6" height="8"/><rect x="20" y="94" width="6" height="8"/><rect x="8" y="108" width="6" height="8"/><rect x="20" y="108" width="6" height="8"/><rect x="52" y="80" width="6" height="8"/><rect x="62" y="80" width="6" height="8"/><rect x="52" y="94" width="6" height="8"/><rect x="62" y="94" width="6" height="8"/><rect x="274" y="88" width="6" height="8"/><rect x="286" y="88" width="6" height="8"/><rect x="274" y="102" width="6" height="8"/><rect x="286" y="102" width="6" height="8"/><rect x="360" y="84" width="6" height="8"/><rect x="372" y="84" width="6" height="8"/><rect x="360" y="98" width="6" height="8"/><rect x="372" y="98" width="6" height="8"/></g>
+      <!-- left storefront: spaza shop -->
+      <rect x="14" y="104" width="86" height="58" fill="#fff"/>
+      <rect x="14" y="104" width="86" height="6" fill="#CDD2D6"/>
+      <path d="M10 122h94l-6 12H16z" fill="#0B0D0F"/><g fill="#fff"><rect x="22" y="122" width="8" height="12"/><rect x="38" y="122" width="8" height="12"/><rect x="54" y="122" width="8" height="12"/><rect x="70" y="122" width="8" height="12"/><rect x="86" y="122" width="8" height="12"/></g>
+      <rect x="24" y="112" width="66" height="7" rx="2" fill="#09A895"/>
+      <rect x="22" y="138" width="26" height="22" rx="2" fill="#DCE0E3"/><rect x="62" y="138" width="20" height="24" rx="3" fill="#0B0D0F"/><circle cx="78" cy="150" r="1.5" fill="#fff"/>
+      <!-- church -->
+      <rect x="120" y="100" width="150" height="62" fill="#fff"/>
+      <path d="M112 102l83-46 83 46z" fill="#3A4452"/>
+      <rect x="176" y="34" width="38" height="70" fill="#8A939C"/><path d="M176 34l19-18 19 18z" fill="#0B0D0F"/>
+      <rect x="193" y="8" width="4" height="12" fill="#0B0D0F"/><rect x="189" y="11" width="12" height="4" fill="#0B0D0F"/>
+      <path d="M186 104V80a9 9 0 0 1 18 0v24z" fill="#0B0D0F"/>
+      <path d="M185 162v-26a10 10 0 0 1 20 0v26z" fill="#0B0D0F"/><rect x="194" y="140" width="2" height="20" fill="#8A939C"/>
+      <g fill="#DCE0E3"><path d="M140 146v-16a7 7 0 0 1 14 0v16z"/><path d="M160 146v-16a7 7 0 0 1 14 0v16z"/><path d="M216 146v-16a7 7 0 0 1 14 0v16z"/><path d="M236 146v-16a7 7 0 0 1 14 0v16z"/></g>
+      <rect x="176" y="156" width="38" height="6" fill="#CDD2D6"/><rect x="172" y="162" width="46" height="4" fill="#BABFC3"/>
+      <!-- right storefront: salon -->
+      <rect x="292" y="108" width="84" height="54" fill="#EEF0F2"/><rect x="292" y="108" width="84" height="6" fill="#DCE0E3"/>
+      <path d="M288 124h92l-6 10h-80z" fill="#3A4452"/><g fill="#fff"><rect x="300" y="124" width="8" height="10"/><rect x="318" y="124" width="8" height="10"/><rect x="336" y="124" width="8" height="10"/><rect x="354" y="124" width="8" height="10"/></g>
+      <rect x="300" y="140" width="30" height="20" rx="2" fill="#fff"/><rect x="342" y="138" width="20" height="24" rx="3" fill="#0B0D0F"/>
+      <rect x="302" y="114" width="48" height="6" rx="2" fill="#0B0D0F"/>
+      <!-- trees -->
+      <g><rect x="104" y="140" width="5" height="24" fill="#3A4452"/><circle cx="106" cy="134" r="13" fill="#0B0D0F"/><circle cx="100" cy="128" r="9" fill="#3A4452"/><rect x="278" y="142" width="5" height="22" fill="#3A4452"/><circle cx="280" cy="136" r="14" fill="#0B0D0F"/><circle cx="286" cy="130" r="9" fill="#3A4452"/></g>
+      <!-- pavement + road -->
+      <rect x="0" y="162" width="392" height="6" fill="#CDD2D6"/><rect x="0" y="168" width="392" height="22" fill="#C4C9CD"/><path d="M0 180h392" stroke="#fff" stroke-dasharray="14 12" stroke-width="2"/>
+      <!-- minibus taxi -->
+      <g transform="translate(224 146)"><rect x="0" y="6" width="76" height="26" rx="6" fill="#fff"/><rect x="0" y="6" width="76" height="9" rx="5" fill="#3A4452"/><rect x="4" y="16" width="14" height="9" rx="2" fill="#0B0D0F"/><rect x="22" y="16" width="14" height="9" rx="2" fill="#0B0D0F"/><rect x="40" y="16" width="14" height="9" rx="2" fill="#0B0D0F"/><rect x="58" y="16" width="14" height="9" rx="2" fill="#0B0D0F"/><circle cx="16" cy="33" r="6" fill="#0B0D0F"/><circle cx="16" cy="33" r="2.5" fill="#fff"/><circle cx="60" cy="33" r="6" fill="#0B0D0F"/><circle cx="60" cy="33" r="2.5" fill="#fff"/><rect x="70" y="26" width="6" height="3" rx="1" fill="#8A939C"/></g>
+      <!-- courier on bicycle -->
+      <g transform="translate(124 138)"><circle cx="10" cy="30" r="9" fill="none" stroke="#0B0D0F" stroke-width="2.5"/><circle cx="40" cy="30" r="9" fill="none" stroke="#0B0D0F" stroke-width="2.5"/><path d="M10 30l12-14h12l6 14M22 16l-4-8h10" fill="none" stroke="#0B0D0F" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="2" width="16" height="12" rx="2" fill="#3A4452"/><circle cx="22" cy="-2" r="5.5" fill="#7C838B"/><path d="M16 -2c0-7 12-7 12-1z" fill="#0B0D0F"/><path d="M17 4h10l3 12h-6l-2-6-5 3z" fill="#0B0D0F"/><path d="M19 16l4 8 3-2" fill="none" stroke="#0B0D0F" stroke-width="3" stroke-linecap="round"/></g>
+      <!-- people on the pavement -->
+      <g transform="translate(36 132)"><circle cx="8" cy="6" r="6" fill="#4A5058"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#0B0D0F"/><path d="M2 12h12v18H2z" fill="#3A4452"/><rect x="3" y="30" width="4" height="10" fill="#0B0D0F"/><rect x="9" y="30" width="4" height="10" fill="#0B0D0F"/><rect x="14" y="14" width="3" height="12" rx="1.5" fill="#4A5058"/><rect x="12" y="24" width="8" height="8" rx="1" fill="#fff"/></g>
+      <g transform="translate(60 134)"><circle cx="7" cy="6" r="5.5" fill="#A5ABB2"/><path d="M1 5c1-7 12-7 12 0-2-3-9-3-12 0z" fill="#0B0D0F"/><path d="M2 11h10v16H2z" fill="#fff"/><rect x="3" y="27" width="3.5" height="10" fill="#3A4452"/><rect x="7.5" y="27" width="3.5" height="10" fill="#3A4452"/><rect x="-1" y="12" width="3" height="10" rx="1.5" fill="#A5ABB2"/></g>
+      <g transform="translate(76 142)"><circle cx="5" cy="5" r="4" fill="#7C838B"/><path d="M1 4c0-5 8-5 8 0z" fill="#0B0D0F"/><path d="M2 9h6v11H2z" fill="#8A939C"/><rect x="2" y="20" width="2.5" height="7" fill="#0B0D0F"/><rect x="5.5" y="20" width="2.5" height="7" fill="#0B0D0F"/></g>
+      <g transform="translate(330 134)"><circle cx="8" cy="6" r="6" fill="#7C838B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#0B0D0F"/><path d="M2 12h12v17H2z" fill="#0B0D0F"/><rect x="3" y="29" width="4" height="10" fill="#3A4452"/><rect x="9" y="29" width="4" height="10" fill="#3A4452"/><rect x="-2" y="13" width="3" height="10" rx="1.5" fill="#7C838B"/><rect x="-6" y="20" width="8" height="10" rx="2" fill="#3A4452"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: camper character with tent ===== -->
+    <symbol id="il-camper-bw" viewBox="0 0 150 104">
+      <ellipse cx="82" cy="100" rx="62" ry="4" fill="#DCE0E3"/>
+      <path d="M62 98l44-64 44 64z" fill="#3A4452"/><path d="M106 34l-44 64h22l22-42z" fill="#0B0D0F" opacity=".6"/><path d="M92 98l14-28 14 28z" fill="#EEF0F2"/><rect x="105" y="26" width="2" height="10" fill="#0B0D0F"/><path d="M107 26l10 3-10 3z" fill="#8A939C"/>
+      <g transform="translate(14 22)"><circle cx="20" cy="14" r="12" fill="#4A5058"/><path d="M8 12c0-14 24-16 26-4-4-4-8-6-13-4-6-2-10 2-13 8z" fill="#0B0D0F"/><circle cx="16" cy="16" r="1.4" fill="#0B0D0F"/><circle cx="24" cy="16" r="1.4" fill="#0B0D0F"/><path d="M17 21c2 2 4 2 6 0" fill="none" stroke="#0B0D0F" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M8 28h24v34H8z" fill="#3A4452"/><rect x="2" y="26" width="10" height="26" rx="4" fill="#0B0D0F"/><path d="M30 30l12 8-4 6-10-6z" fill="#3A4452"/><rect x="38" y="30" width="8" height="12" rx="2" fill="#0B0D0F"/><rect x="40" y="32" width="4" height="7" fill="#EEF0F2"/>
+        <rect x="9" y="62" width="9" height="20" fill="#3A4452"/><rect x="22" y="62" width="9" height="20" fill="#3A4452"/><rect x="7" y="80" width="12" height="4" rx="2" fill="#0B0D0F"/><rect x="21" y="80" width="12" height="4" rx="2" fill="#0B0D0F"/></g>
+    </symbol>
+
+    <!-- ===== PROMO: builder with roof frame ===== -->
+    <symbol id="il-builder-bw" viewBox="0 0 150 104">
+      <ellipse cx="86" cy="100" rx="60" ry="4" fill="#DCE0E3"/>
+      <g transform="translate(64 26)"><path d="M0 70L40 18l40 52z" fill="none" stroke="#0B0D0F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v52M20 44l20 26M60 44L40 70" stroke="#3A4452" stroke-width="4"/><rect x="-6" y="70" width="92" height="8" rx="3" fill="#0B0D0F"/></g>
+      <g transform="translate(10 20)"><path d="M6 18c0-10 8-16 16-16s16 6 16 16z" fill="#fff"/><rect x="2" y="16" width="40" height="5" rx="2.5" fill="#CDD2D6"/><circle cx="22" cy="24" r="10" fill="#7C838B"/><circle cx="18" cy="24" r="1.3" fill="#0B0D0F"/><circle cx="26" cy="24" r="1.3" fill="#0B0D0F"/>
+        <path d="M10 36h24v30H10z" fill="#0B0D0F"/><path d="M14 36h16v30H14z" fill="#3A4452"/><rect x="2" y="38" width="8" height="22" rx="4" fill="#7C838B"/><rect x="34" y="38" width="8" height="18" rx="4" fill="#7C838B"/><rect x="30" y="52" width="22" height="14" rx="2" fill="#fff"/><path d="M33 56h16M33 60h12" stroke="#DCE0E3" stroke-width="2"/>
+        <rect x="11" y="66" width="9" height="18" fill="#3A4452"/><rect x="24" y="66" width="9" height="18" fill="#3A4452"/></g>
+    </symbol>
+
+    <!-- ===== GIVE hero: hands holding a heart ===== -->
+    <symbol id="il-give-bw" viewBox="0 0 160 150">
+      <ellipse cx="80" cy="142" rx="56" ry="5" fill="#DCE0E3"/>
+      <path d="M80 104c-26-16-40-30-40-48 0-12 9-20 20-20 8 0 15 4 20 12 5-8 12-12 20-12 11 0 20 8 20 20 0 18-14 32-40 48z" fill="#3A4452"/>
+      <path d="M62 50c-6 0-10 4-10 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M16 92c0-8 6-12 12-12h18c6 0 10 4 10 10v18c0 10-6 18-14 22l-18 8c-6 2-12-2-12-8z" fill="#7C838B"/><path d="M22 96c4-4 10-4 14 0M30 88c4-4 10-4 14 0" fill="none" stroke="#4A5058" stroke-width="3" stroke-linecap="round"/>
+      <path d="M144 92c0-8-6-12-12-12h-18c-6 0-10 4-10 10v18c0 10 6 18 14 22l18 8c6 2 12-2 12-8z" fill="#7C838B"/><path d="M138 96c-4-4-10-4-14 0M130 88c-4-4-10-4-14 0" fill="none" stroke="#4A5058" stroke-width="3" stroke-linecap="round"/>
+      <rect x="6" y="122" width="40" height="18" rx="6" fill="#3A4452"/><rect x="114" y="122" width="40" height="18" rx="6" fill="#3A4452"/>
+    </symbol>
+
+    <!-- ===== TILE OBJECTS 64x60 ===== -->
+    <symbol id="ob-coins-bw" viewBox="0 0 64 60">
+      <ellipse cx="34" cy="50" rx="22" ry="7" fill="#0B0D0F"/><rect x="12" y="42" width="44" height="8" fill="#0B0D0F"/><ellipse cx="34" cy="42" rx="22" ry="7" fill="#3A4452"/>
+      <ellipse cx="30" cy="38" rx="22" ry="7" fill="#0B0D0F"/><rect x="8" y="30" width="44" height="8" fill="#0B0D0F"/><ellipse cx="30" cy="30" rx="22" ry="7" fill="#3A4452"/>
+      <ellipse cx="34" cy="26" rx="22" ry="7" fill="#0B0D0F"/><rect x="12" y="18" width="44" height="8" fill="#0B0D0F"/><ellipse cx="34" cy="18" rx="22" ry="7" fill="#8A939C"/>
+      <ellipse cx="34" cy="18" rx="14" ry="4.5" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/><text x="34" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="#fff" font-family="system-ui">R</text>
+    </symbol>
+    <symbol id="ob-gift-bw" viewBox="0 0 64 60">
+      <path d="M10 30h44v22a6 6 0 0 1-6 6H16a6 6 0 0 1-6-6z" fill="#3A4452"/><rect x="6" y="20" width="52" height="12" rx="3" fill="#8A939C"/>
+      <rect x="28" y="20" width="8" height="38" fill="#0B0D0F"/><rect x="6" y="24" width="52" height="4" fill="#0B0D0F"/>
+      <path d="M32 20c-8 0-14-6-12-12 4-3 10 4 12 12zm0 0c8 0 14-6 12-12-4-3-10 4-12 12z" fill="#0B0D0F"/><circle cx="32" cy="20" r="3" fill="#8A939C"/>
+    </symbol>
+    <symbol id="ob-church-bw" viewBox="0 0 64 60">
+      <path d="M6 30l26-18 26 18v28H6z" fill="#E6E9EB"/><path d="M4 32l28-20 28 20" fill="none" stroke="#3A4452" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="24" y="10" width="16" height="48" fill="#3A4452"/><path d="M24 10l8-8 8 8z" fill="#0B0D0F"/><rect x="31" y="-2" width="2" height="7" fill="#0B0D0F"/><rect x="28.5" y="0" width="7" height="2" fill="#0B0D0F"/>
+      <path d="M28 58V46a4 4 0 0 1 8 0v12z" fill="#0B0D0F"/><path d="M12 48v-6a3 3 0 0 1 6 0v6z" fill="#3A4452"/><path d="M46 48v-6a3 3 0 0 1 6 0v6z" fill="#3A4452"/><rect x="2" y="58" width="60" height="2" fill="#CDD2D6"/>
+    </symbol>
+    <symbol id="ob-globe-bw" viewBox="0 0 64 60">
+      <circle cx="32" cy="28" r="23" fill="#8A939C"/>
+      <path d="M26 12c5 0 9 2 10 6s-2 6-1 10 6 6 4 10-8 4-11 2-3-6-6-8-8-2-8-8 5-12 12-12z" fill="#0B0D0F"/><path d="M42 14c3 1 5 3 5 6s-3 3-4 1-3-6-1-7z" fill="#0B0D0F"/>
+      <ellipse cx="32" cy="28" rx="23" ry="9" fill="none" stroke="#fff" stroke-width="1.2" opacity=".55"/><path d="M32 5v46" stroke="#fff" stroke-width="1.2" opacity=".55"/>
+      <rect x="24" y="52" width="16" height="4" rx="2" fill="#0B0D0F"/><rect x="30" y="48" width="4" height="5" fill="#0B0D0F"/>
+    </symbol>
+    <symbol id="ob-cal-bw" viewBox="0 0 64 60">
+      <rect x="6" y="10" width="52" height="48" rx="8" fill="#fff"/><rect x="6" y="10" width="52" height="16" rx="8" fill="#0B0D0F"/><rect x="6" y="20" width="52" height="6" fill="#0B0D0F"/>
+      <rect x="16" y="4" width="6" height="12" rx="3" fill="#3A4452"/><rect x="42" y="4" width="6" height="12" rx="3" fill="#3A4452"/>
+      <g fill="#CDD2D6"><rect x="14" y="32" width="8" height="7" rx="2"/><rect x="28" y="32" width="8" height="7" rx="2"/><rect x="42" y="32" width="8" height="7" rx="2"/><rect x="14" y="44" width="8" height="7" rx="2"/><rect x="42" y="44" width="8" height="7" rx="2"/></g>
+      <rect x="28" y="44" width="8" height="7" rx="2" fill="#3A4452"/><rect x="6" y="56" width="52" height="2" fill="#CDD2D6"/>
+    </symbol>
+    <symbol id="ob-people-bw" viewBox="0 0 64 60">
+      <circle cx="32" cy="16" r="10" fill="#4A5058"/><path d="M22 14c0-10 20-12 20-2-3-3-13-4-20 2z" fill="#0B0D0F"/><path d="M14 58c0-14 8-20 18-20s18 6 18 20z" fill="#3A4452"/>
+      <circle cx="12" cy="22" r="8" fill="#A5ABB2"/><path d="M4 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#0B0D0F"/><path d="M0 58c0-12 5-18 12-18 4 0 7 2 9 5-5 4-7 8-7 13z" fill="#0B0D0F"/>
+      <circle cx="52" cy="22" r="8" fill="#7C838B"/><path d="M44 20c0-8 16-9 16-1-3-2-10-3-16 1z" fill="#0B0D0F"/><path d="M64 58c0-12-5-18-12-18-4 0-7 2-9 5 5 4 7 8 7 13z" fill="#8A939C"/>
+    </symbol>
+    <symbol id="ob-qr-bw" viewBox="0 0 64 60">
+      <rect x="14" y="2" width="36" height="58" rx="8" fill="#0B0D0F"/><rect x="18" y="8" width="28" height="44" rx="4" fill="#fff"/><rect x="26" y="4" width="12" height="2" rx="1" fill="#3A4452"/>
+      <g fill="#0B0D0F"><rect x="22" y="12" width="8" height="8"/><rect x="34" y="12" width="8" height="8"/><rect x="22" y="24" width="8" height="8"/><rect x="34" y="26" width="3" height="3"/><rect x="39" y="30" width="3" height="3"/><rect x="34" y="34" width="3" height="3"/></g>
+      <g fill="#fff"><rect x="24.5" y="14.5" width="3" height="3"/><rect x="36.5" y="14.5" width="3" height="3"/><rect x="24.5" y="26.5" width="3" height="3"/></g>
+      <circle cx="50" cy="48" r="10" fill="#3A4452"/><path d="M45 48l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ob-more-bw" viewBox="0 0 64 60">
+      <rect x="8" y="8" width="20" height="20" rx="7" fill="#3A4452"/><rect x="36" y="8" width="20" height="20" rx="7" fill="#0B0D0F"/><rect x="8" y="34" width="20" height="20" rx="7" fill="#DCE0E3"/><rect x="36" y="34" width="20" height="20" rx="7" fill="#8A939C"/>
+      <circle cx="18" cy="18" r="3" fill="#fff"/><circle cx="46" cy="18" r="3" fill="#fff"/><circle cx="18" cy="44" r="3" fill="#0B0D0F"/><circle cx="46" cy="44" r="3" fill="#fff"/>
+    </symbol>
+
+    <!-- ===== PRODUCT OBJECTS 80x76 ===== -->
+    <symbol id="ob-tent-bw" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="70" rx="34" ry="4" fill="#DCE0E3"/><path d="M6 68L40 14l34 54z" fill="#3A4452"/><path d="M40 14L6 68h18l16-30z" fill="#0B0D0F" opacity=".6"/><path d="M26 68l14-28 14 28z" fill="#EEF0F2"/><rect x="39" y="6" width="2" height="10" fill="#0B0D0F"/><path d="M41 6l9 3-9 3z" fill="#8A939C"/>
+      <path d="M4 68l-3 4M76 68l3 4" stroke="#0B0D0F" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ob-roof-bw" viewBox="0 0 80 76">
+      <path d="M6 62L40 18l34 44z" fill="none" stroke="#0B0D0F" stroke-width="5" stroke-linejoin="round"/><path d="M40 18v44M23 40l17 22M57 40L40 62" stroke="#3A4452" stroke-width="4"/>
+      <rect x="2" y="62" width="76" height="8" rx="3" fill="#0B0D0F"/><rect x="30" y="8" width="20" height="6" rx="3" fill="#8A939C"/>
+    </symbol>
+    <symbol id="ob-shirt-bw" viewBox="0 0 80 76">
+      <path d="M22 12l12-6c2 4 10 4 12 0l12 6 12 16-12 7v35H22V35l-12-7z" fill="#0B0D0F"/><path d="M34 6c2 4 10 4 12 0" fill="none" stroke="#3A4452" stroke-width="3"/>
+      <rect x="30" y="36" width="6" height="18" rx="2" fill="#8A939C"/><rect x="38" y="30" width="6" height="24" rx="2" fill="#8A939C"/><rect x="46" y="24" width="6" height="30" rx="2" fill="#8A939C"/>
+    </symbol>
+    <symbol id="ob-bowl-bw" viewBox="0 0 80 76">
+      <ellipse cx="40" cy="38" rx="32" ry="10" fill="#E6E9EB"/><path d="M8 38c0 18 14 30 32 30s32-12 32-30z" fill="#0B0D0F"/><ellipse cx="40" cy="38" rx="32" ry="10" fill="#CDD2D6"/>
+      <ellipse cx="30" cy="36" rx="12" ry="6" fill="#fff"/><ellipse cx="48" cy="38" rx="11" ry="6" fill="#3A4452"/><circle cx="54" cy="32" r="4" fill="#8A939C"/><circle cx="24" cy="33" r="3" fill="#DCE0E3"/>
+      <rect x="62" y="20" width="4" height="26" rx="2" fill="#3A4452" transform="rotate(20 64 33)"/>
+    </symbol>
+    <symbol id="ob-cert-bw" viewBox="0 0 64 60">
+      <rect x="10" y="4" width="44" height="54" rx="6" fill="#fff"/><rect x="10" y="4" width="44" height="54" rx="6" fill="none" stroke="#CDD2D6" stroke-width="2"/>
+      <rect x="18" y="14" width="28" height="4" rx="2" fill="#0B0D0F"/><rect x="18" y="22" width="20" height="3" rx="1.5" fill="#CDD2D6"/><rect x="18" y="29" width="24" height="3" rx="1.5" fill="#CDD2D6"/><rect x="18" y="36" width="16" height="3" rx="1.5" fill="#CDD2D6"/>
+      <circle cx="42" cy="46" r="9" fill="#3A4452"/><path d="M38 46l3 3 5-6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 54l-3 8 5-3 5 3-3-8" fill="#0B0D0F"/>
+    </symbol>
+      <symbol id="il-usher-bw" viewBox="0 0 150 104">
+      <ellipse cx="76" cy="100" rx="56" ry="4" fill="#DCE0E3"/>
+      <g transform="translate(46 8)"><circle cx="30" cy="16" r="13" fill="#4A5058"/><path d="M17 14c0-16 26-18 28-4-5-5-9-7-14-5-6-2-11 2-14 9z" fill="#0B0D0F"/><circle cx="26" cy="18" r="1.4" fill="#0B0D0F"/><circle cx="34" cy="18" r="1.4" fill="#0B0D0F"/><path d="M26 23c3 3 6 3 8 0" fill="none" stroke="#0B0D0F" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M14 32h32v36H14z" fill="#E6E9EB"/><path d="M26 32h8v36h-8z" fill="#CDD2D6"/><rect x="18" y="34" width="24" height="6" fill="#3A4452"/>
+        <rect x="46" y="14" width="9" height="30" rx="4.5" fill="#4A5058" transform="rotate(-30 50 44)"/><circle cx="60" cy="10" r="5" fill="#4A5058"/>
+        <rect x="4" y="36" width="9" height="26" rx="4.5" fill="#4A5058"/><rect x="-10" y="54" width="24" height="16" rx="3" fill="#0B0D0F"/><rect x="-7" y="57" width="18" height="10" rx="1.5" fill="#F4F5F6"/>
+        <rect x="16" y="68" width="12" height="24" fill="#0B0D0F"/><rect x="32" y="68" width="12" height="24" fill="#0B0D0F"/><rect x="14" y="90" width="16" height="4" rx="2" fill="#3A4452"/><rect x="30" y="90" width="16" height="4" rx="2" fill="#3A4452"/></g>
+    </symbol>
+    <symbol id="il-sunday-bw" viewBox="0 0 392 150" preserveAspectRatio="xMidYMax slice">
+      <rect width="392" height="150" fill="#F4F5F6"/><g fill="#fff"><ellipse cx="60" cy="30" rx="24" ry="8"/><ellipse cx="320" cy="24" rx="20" ry="7"/></g>
+      <rect x="126" y="70" width="140" height="60" fill="#fff"/><path d="M118 72l78-42 78 42z" fill="#3A4452"/><rect x="180" y="18" width="32" height="56" fill="#8A939C"/><path d="M180 18l16-16 16 16z" fill="#0B0D0F"/><rect x="194" y="-2" width="4" height="10" fill="#0B0D0F"/><rect x="190" y="1" width="12" height="4" fill="#0B0D0F"/>
+      <path d="M188 130v-24a8 8 0 0 1 16 0v24z" fill="#0B0D0F"/><g fill="#DCE0E3"><path d="M144 116v-14a6 6 0 0 1 12 0v14z"/><path d="M236 116v-14a6 6 0 0 1 12 0v14z"/></g>
+      <rect x="0" y="130" width="392" height="20" fill="#CDD2D6"/>
+      <g><rect x="40" y="110" width="5" height="22" fill="#3A4452"/><circle cx="42" cy="104" r="14" fill="#0B0D0F"/><circle cx="36" cy="98" r="9" fill="#3A4452"/><rect x="346" y="112" width="5" height="20" fill="#3A4452"/><circle cx="348" cy="106" r="13" fill="#0B0D0F"/></g>
+      <g transform="translate(84 96)"><circle cx="8" cy="6" r="6" fill="#4A5058"/><path d="M1 6c0-8 14-8 14-2-3-3-11-3-14 2z" fill="#0B0D0F"/><path d="M2 12h12v18H2z" fill="#3A4452"/><rect x="3" y="30" width="4" height="8" fill="#0B0D0F"/><rect x="9" y="30" width="4" height="8" fill="#0B0D0F"/></g>
+      <g transform="translate(104 100)"><circle cx="6" cy="5" r="5" fill="#A5ABB2"/><path d="M1 4c1-6 10-6 10 0z" fill="#0B0D0F"/><path d="M1 10h10v14H1z" fill="#fff"/><rect x="2" y="24" width="3" height="10" fill="#3A4452"/><rect x="7" y="24" width="3" height="10" fill="#3A4452"/></g>
+      <g transform="translate(280 98)"><circle cx="8" cy="6" r="6" fill="#7C838B"/><path d="M2 5c0-8 13-8 13 0-2-2-4-3-6-1-3-2-5-1-7 1z" fill="#0B0D0F"/><path d="M2 12h12v17H2z" fill="#0B0D0F"/><rect x="3" y="29" width="4" height="8" fill="#3A4452"/><rect x="9" y="29" width="4" height="8" fill="#3A4452"/><rect x="-5" y="18" width="8" height="10" rx="2" fill="#3A4452"/></g>
+      <g transform="translate(300 106)"><circle cx="5" cy="5" r="4" fill="#7C838B"/><path d="M1 4c0-5 8-5 8 0z" fill="#0B0D0F"/><path d="M2 9h6v10H2z" fill="#8A939C"/><rect x="2" y="19" width="2.5" height="6" fill="#0B0D0F"/><rect x="5.5" y="19" width="2.5" height="6" fill="#0B0D0F"/></g>
+    </symbol>
+</defs></svg>
+<div class="top"><span class="mark"><img src="../../assets/brand/churpay-auth-icon.png" alt="" style="width:18px;height:18px" /></span>Type pairings on the artwork<span style="margin-left:auto;opacity:.6">Logo stays Codec Pro in every option</span></div>
+<div class="board">
+  <section class="col f-a">
+    <div class="meta"><span class="tag">current</span><h2>Codec Pro</h2><p>Geometric, rounded, wide. Matches the logo, fights the drawings.</p><div class="spec"><b style="font-family:"Codec Pro", system-ui, sans-serif">Aa Give fast.</b><span style="font-family:"Codec Pro", system-ui, sans-serif">R1 218,00 · Tithe · Grace Family Church · Set Up Monthly</span></div></div>
+    <div class="site-bit"><h1>Give fast. Run church smarter.</h1><p>Giving software for South African churches.</p><span class="btn teal">Set up your church</span></div>
+    <div class="phones"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="hero tall"><svg><use href="#il-hero"/></svg><div class="brand"><img class="logo-img" src="../../assets/brand/churpay-brandheader.png" alt="Churpay" /><span class="church-logo" title="Grace Family Church"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span></div></div>
+  <div class="welcome"><h2>Welcome back to your church.</h2></div>
+  <div class="grid short">
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Give</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr"/></svg>Scan</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Find church</div>
+  </div>
+  <label class="field"><span>Email, phone or username</span><b>lerato@church.org</b></label>
+  <label class="field"><span>Password or PIN</span><b>••••••••</b><i class="ti ti-eye"></i></label>
+  <span class="btn wide"><i class="ti ti-login"></i>Sign in</span>
+  <div class="alt"><b>Create account</b> &nbsp;·&nbsp; <b>Forgot password?</b></div>
+</div><div class="ind"></div></div></div><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="church-hd"><div><span>Your church</span><b>Grace Family Church</b></div><span class="chg">Change</span></div>
+  <div class="given"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Given this year</span><b class="num">R14 400,00</b></div><em>18A · Feb</em><i class="ti ti-chevron-right"></i></div>
+  <div class="funds">
+    <div class="fund on"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>Offering</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Missions</div>
+  </div>
+  <div class="amount"><span>R</span><b class="num">500</b><i>,00</i></div>
+  <div class="quick"><span>R50</span><span>R100</span><span>R200</span><span class="on">R500</span></div>
+  <div class="seg"><span>Once</span><span>Weekly</span><span class="on">Monthly</span></div>
+  <div class="calc"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Suggested tithe</span><div class="row"><label>Income <b class="num">R 5 000,00</b></label><b class="num out">R500,00</b></div></div><span class="use">Use</span></div>
+  <span class="btn wide">Set Up Monthly</span>
+  <div class="hist"><b>3 Aug · Card · R500,00</b><em>COMPLETED</em></div>
+</div><div class="tabbar"><span class="on"><i class="ti ti-home"></i>Home</span><span><i class="ti ti-building-church"></i>Church Life</span><span><i class="ti ti-building"></i>Projects</span><span><i class="ti ti-bell"></i>Notifications</span><span><i class="ti ti-user"></i>Profile</span></div><div class="ind"></div></div></div></div>
+  </section>
+  <section class="col f-b">
+    <div class="meta"><span class="tag">warm editorial</span><h2>Fraunces + Nunito Sans</h2><p>A soft serif for headings gives the artwork a storybook frame; Nunito Sans keeps forms and numbers plain.</p><div class="spec"><b style="font-family:"Fraunces", Georgia, serif">Aa Give fast.</b><span style="font-family:"Nunito Sans", system-ui, sans-serif">R1 218,00 · Tithe · Grace Family Church · Set Up Monthly</span></div></div>
+    <div class="site-bit"><h1>Give fast. Run church smarter.</h1><p>Giving software for South African churches.</p><span class="btn teal">Set up your church</span></div>
+    <div class="phones"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="hero tall"><svg><use href="#il-hero"/></svg><div class="brand"><img class="logo-img" src="../../assets/brand/churpay-brandheader.png" alt="Churpay" /><span class="church-logo" title="Grace Family Church"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span></div></div>
+  <div class="welcome"><h2>Welcome back to your church.</h2></div>
+  <div class="grid short">
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Give</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr"/></svg>Scan</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Find church</div>
+  </div>
+  <label class="field"><span>Email, phone or username</span><b>lerato@church.org</b></label>
+  <label class="field"><span>Password or PIN</span><b>••••••••</b><i class="ti ti-eye"></i></label>
+  <span class="btn wide"><i class="ti ti-login"></i>Sign in</span>
+  <div class="alt"><b>Create account</b> &nbsp;·&nbsp; <b>Forgot password?</b></div>
+</div><div class="ind"></div></div></div><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="church-hd"><div><span>Your church</span><b>Grace Family Church</b></div><span class="chg">Change</span></div>
+  <div class="given"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Given this year</span><b class="num">R14 400,00</b></div><em>18A · Feb</em><i class="ti ti-chevron-right"></i></div>
+  <div class="funds">
+    <div class="fund on"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>Offering</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Missions</div>
+  </div>
+  <div class="amount"><span>R</span><b class="num">500</b><i>,00</i></div>
+  <div class="quick"><span>R50</span><span>R100</span><span>R200</span><span class="on">R500</span></div>
+  <div class="seg"><span>Once</span><span>Weekly</span><span class="on">Monthly</span></div>
+  <div class="calc"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Suggested tithe</span><div class="row"><label>Income <b class="num">R 5 000,00</b></label><b class="num out">R500,00</b></div></div><span class="use">Use</span></div>
+  <span class="btn wide">Set Up Monthly</span>
+  <div class="hist"><b>3 Aug · Card · R500,00</b><em>COMPLETED</em></div>
+</div><div class="tabbar"><span class="on"><i class="ti ti-home"></i>Home</span><span><i class="ti ti-building-church"></i>Church Life</span><span><i class="ti ti-building"></i>Projects</span><span><i class="ti ti-bell"></i>Notifications</span><span><i class="ti ti-user"></i>Profile</span></div><div class="ind"></div></div></div></div>
+  </section>
+  <section class="col f-c">
+    <div class="meta"><span class="tag">characterful</span><h2>Bricolage Grotesque + DM Sans</h2><p>Headings with quirk, body with none. Closest to Zevoa’s own tone without copying it.</p><div class="spec"><b style="font-family:"Bricolage Grotesque", system-ui, sans-serif">Aa Give fast.</b><span style="font-family:"DM Sans", system-ui, sans-serif">R1 218,00 · Tithe · Grace Family Church · Set Up Monthly</span></div></div>
+    <div class="site-bit"><h1>Give fast. Run church smarter.</h1><p>Giving software for South African churches.</p><span class="btn teal">Set up your church</span></div>
+    <div class="phones"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="hero tall"><svg><use href="#il-hero"/></svg><div class="brand"><img class="logo-img" src="../../assets/brand/churpay-brandheader.png" alt="Churpay" /><span class="church-logo" title="Grace Family Church"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span></div></div>
+  <div class="welcome"><h2>Welcome back to your church.</h2></div>
+  <div class="grid short">
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Give</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr"/></svg>Scan</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Find church</div>
+  </div>
+  <label class="field"><span>Email, phone or username</span><b>lerato@church.org</b></label>
+  <label class="field"><span>Password or PIN</span><b>••••••••</b><i class="ti ti-eye"></i></label>
+  <span class="btn wide"><i class="ti ti-login"></i>Sign in</span>
+  <div class="alt"><b>Create account</b> &nbsp;·&nbsp; <b>Forgot password?</b></div>
+</div><div class="ind"></div></div></div><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="church-hd"><div><span>Your church</span><b>Grace Family Church</b></div><span class="chg">Change</span></div>
+  <div class="given"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Given this year</span><b class="num">R14 400,00</b></div><em>18A · Feb</em><i class="ti ti-chevron-right"></i></div>
+  <div class="funds">
+    <div class="fund on"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>Offering</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Missions</div>
+  </div>
+  <div class="amount"><span>R</span><b class="num">500</b><i>,00</i></div>
+  <div class="quick"><span>R50</span><span>R100</span><span>R200</span><span class="on">R500</span></div>
+  <div class="seg"><span>Once</span><span>Weekly</span><span class="on">Monthly</span></div>
+  <div class="calc"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Suggested tithe</span><div class="row"><label>Income <b class="num">R 5 000,00</b></label><b class="num out">R500,00</b></div></div><span class="use">Use</span></div>
+  <span class="btn wide">Set Up Monthly</span>
+  <div class="hist"><b>3 Aug · Card · R500,00</b><em>COMPLETED</em></div>
+</div><div class="tabbar"><span class="on"><i class="ti ti-home"></i>Home</span><span><i class="ti ti-building-church"></i>Church Life</span><span><i class="ti ti-building"></i>Projects</span><span><i class="ti ti-bell"></i>Notifications</span><span><i class="ti ti-user"></i>Profile</span></div><div class="ind"></div></div></div></div>
+  </section>
+  <section class="col f-d">
+    <div class="meta"><span class="tag">brand-safe</span><h2>Codec Pro + Source Sans 3</h2><p>Keep Codec Pro only for headings and the logo; a humanist text face does the reading.</p><div class="spec"><b style="font-family:"Codec Pro", system-ui, sans-serif">Aa Give fast.</b><span style="font-family:"Source Sans 3", system-ui, sans-serif">R1 218,00 · Tithe · Grace Family Church · Set Up Monthly</span></div></div>
+    <div class="site-bit"><h1>Give fast. Run church smarter.</h1><p>Giving software for South African churches.</p><span class="btn teal">Set up your church</span></div>
+    <div class="phones"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="hero tall"><svg><use href="#il-hero"/></svg><div class="brand"><img class="logo-img" src="../../assets/brand/churpay-brandheader.png" alt="Churpay" /><span class="church-logo" title="Grace Family Church"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span></div></div>
+  <div class="welcome"><h2>Welcome back to your church.</h2></div>
+  <div class="grid short">
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Give</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr"/></svg>Scan</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Find church</div>
+  </div>
+  <label class="field"><span>Email, phone or username</span><b>lerato@church.org</b></label>
+  <label class="field"><span>Password or PIN</span><b>••••••••</b><i class="ti ti-eye"></i></label>
+  <span class="btn wide"><i class="ti ti-login"></i>Sign in</span>
+  <div class="alt"><b>Create account</b> &nbsp;·&nbsp; <b>Forgot password?</b></div>
+</div><div class="ind"></div></div></div><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="church-hd"><div><span>Your church</span><b>Grace Family Church</b></div><span class="chg">Change</span></div>
+  <div class="given"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Given this year</span><b class="num">R14 400,00</b></div><em>18A · Feb</em><i class="ti ti-chevron-right"></i></div>
+  <div class="funds">
+    <div class="fund on"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>Offering</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Missions</div>
+  </div>
+  <div class="amount"><span>R</span><b class="num">500</b><i>,00</i></div>
+  <div class="quick"><span>R50</span><span>R100</span><span>R200</span><span class="on">R500</span></div>
+  <div class="seg"><span>Once</span><span>Weekly</span><span class="on">Monthly</span></div>
+  <div class="calc"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Suggested tithe</span><div class="row"><label>Income <b class="num">R 5 000,00</b></label><b class="num out">R500,00</b></div></div><span class="use">Use</span></div>
+  <span class="btn wide">Set Up Monthly</span>
+  <div class="hist"><b>3 Aug · Card · R500,00</b><em>COMPLETED</em></div>
+</div><div class="tabbar"><span class="on"><i class="ti ti-home"></i>Home</span><span><i class="ti ti-building-church"></i>Church Life</span><span><i class="ti ti-building"></i>Projects</span><span><i class="ti ti-bell"></i>Notifications</span><span><i class="ti ti-user"></i>Profile</span></div><div class="ind"></div></div></div></div>
+  </section>
+  <section class="col f-e">
+    <div class="meta"><span class="tag">crisp editorial</span><h2>Instrument Serif + Instrument Sans</h2><p>Sharper than Fraunces. Reads like a good magazine; the drawings become illustrations to an article.</p><div class="spec"><b style="font-family:"Instrument Serif", Georgia, serif">Aa Give fast.</b><span style="font-family:"Instrument Sans", system-ui, sans-serif">R1 218,00 · Tithe · Grace Family Church · Set Up Monthly</span></div></div>
+    <div class="site-bit"><h1>Give fast. Run church smarter.</h1><p>Giving software for South African churches.</p><span class="btn teal">Set up your church</span></div>
+    <div class="phones"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="hero tall"><svg><use href="#il-hero"/></svg><div class="brand"><img class="logo-img" src="../../assets/brand/churpay-brandheader.png" alt="Churpay" /><span class="church-logo" title="Grace Family Church"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span></div></div>
+  <div class="welcome"><h2>Welcome back to your church.</h2></div>
+  <div class="grid short">
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Give</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr"/></svg>Scan</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Find church</div>
+  </div>
+  <label class="field"><span>Email, phone or username</span><b>lerato@church.org</b></label>
+  <label class="field"><span>Password or PIN</span><b>••••••••</b><i class="ti ti-eye"></i></label>
+  <span class="btn wide"><i class="ti ti-login"></i>Sign in</span>
+  <div class="alt"><b>Create account</b> &nbsp;·&nbsp; <b>Forgot password?</b></div>
+</div><div class="ind"></div></div></div><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="church-hd"><div><span>Your church</span><b>Grace Family Church</b></div><span class="chg">Change</span></div>
+  <div class="given"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Given this year</span><b class="num">R14 400,00</b></div><em>18A · Feb</em><i class="ti ti-chevron-right"></i></div>
+  <div class="funds">
+    <div class="fund on"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>Offering</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Missions</div>
+  </div>
+  <div class="amount"><span>R</span><b class="num">500</b><i>,00</i></div>
+  <div class="quick"><span>R50</span><span>R100</span><span>R200</span><span class="on">R500</span></div>
+  <div class="seg"><span>Once</span><span>Weekly</span><span class="on">Monthly</span></div>
+  <div class="calc"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Suggested tithe</span><div class="row"><label>Income <b class="num">R 5 000,00</b></label><b class="num out">R500,00</b></div></div><span class="use">Use</span></div>
+  <span class="btn wide">Set Up Monthly</span>
+  <div class="hist"><b>3 Aug · Card · R500,00</b><em>COMPLETED</em></div>
+</div><div class="tabbar"><span class="on"><i class="ti ti-home"></i>Home</span><span><i class="ti ti-building-church"></i>Church Life</span><span><i class="ti ti-building"></i>Projects</span><span><i class="ti ti-bell"></i>Notifications</span><span><i class="ti ti-user"></i>Profile</span></div><div class="ind"></div></div></div></div>
+  </section>
+  <section class="col f-f">
+    <div class="meta"><span class="tag">bookish</span><h2>Lora + Karla</h2><p>Lora is a calm text serif, Karla a plain grotesque. The most church-familiar pairing, closest to a printed bulletin.</p><div class="spec"><b style="font-family:"Lora", Georgia, serif">Aa Give fast.</b><span style="font-family:"Karla", system-ui, sans-serif">R1 218,00 · Tithe · Grace Family Church · Set Up Monthly</span></div></div>
+    <div class="site-bit"><h1>Give fast. Run church smarter.</h1><p>Giving software for South African churches.</p><span class="btn teal">Set up your church</span></div>
+    <div class="phones"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="hero tall"><svg><use href="#il-hero"/></svg><div class="brand"><img class="logo-img" src="../../assets/brand/churpay-brandheader.png" alt="Churpay" /><span class="church-logo" title="Grace Family Church"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span></div></div>
+  <div class="welcome"><h2>Welcome back to your church.</h2></div>
+  <div class="grid short">
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Give</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr"/></svg>Scan</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Find church</div>
+  </div>
+  <label class="field"><span>Email, phone or username</span><b>lerato@church.org</b></label>
+  <label class="field"><span>Password or PIN</span><b>••••••••</b><i class="ti ti-eye"></i></label>
+  <span class="btn wide"><i class="ti ti-login"></i>Sign in</span>
+  <div class="alt"><b>Create account</b> &nbsp;·&nbsp; <b>Forgot password?</b></div>
+</div><div class="ind"></div></div></div><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="church-hd"><div><span>Your church</span><b>Grace Family Church</b></div><span class="chg">Change</span></div>
+  <div class="given"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Given this year</span><b class="num">R14 400,00</b></div><em>18A · Feb</em><i class="ti ti-chevron-right"></i></div>
+  <div class="funds">
+    <div class="fund on"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>Offering</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Missions</div>
+  </div>
+  <div class="amount"><span>R</span><b class="num">500</b><i>,00</i></div>
+  <div class="quick"><span>R50</span><span>R100</span><span>R200</span><span class="on">R500</span></div>
+  <div class="seg"><span>Once</span><span>Weekly</span><span class="on">Monthly</span></div>
+  <div class="calc"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Suggested tithe</span><div class="row"><label>Income <b class="num">R 5 000,00</b></label><b class="num out">R500,00</b></div></div><span class="use">Use</span></div>
+  <span class="btn wide">Set Up Monthly</span>
+  <div class="hist"><b>3 Aug · Card · R500,00</b><em>COMPLETED</em></div>
+</div><div class="tabbar"><span class="on"><i class="ti ti-home"></i>Home</span><span><i class="ti ti-building-church"></i>Church Life</span><span><i class="ti ti-building"></i>Projects</span><span><i class="ti ti-bell"></i>Notifications</span><span><i class="ti ti-user"></i>Profile</span></div><div class="ind"></div></div></div></div>
+  </section>
+  <section class="col f-g">
+    <div class="meta"><span class="tag">friendly, one family</span><h2>Figtree</h2><p>One family for everything. Rounded but not geometric, so it agrees with the artwork without going soft.</p><div class="spec"><b style="font-family:"Figtree", system-ui, sans-serif">Aa Give fast.</b><span style="font-family:"Figtree", system-ui, sans-serif">R1 218,00 · Tithe · Grace Family Church · Set Up Monthly</span></div></div>
+    <div class="site-bit"><h1>Give fast. Run church smarter.</h1><p>Giving software for South African churches.</p><span class="btn teal">Set up your church</span></div>
+    <div class="phones"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="hero tall"><svg><use href="#il-hero"/></svg><div class="brand"><img class="logo-img" src="../../assets/brand/churpay-brandheader.png" alt="Churpay" /><span class="church-logo" title="Grace Family Church"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span></div></div>
+  <div class="welcome"><h2>Welcome back to your church.</h2></div>
+  <div class="grid short">
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Give</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr"/></svg>Scan</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Find church</div>
+  </div>
+  <label class="field"><span>Email, phone or username</span><b>lerato@church.org</b></label>
+  <label class="field"><span>Password or PIN</span><b>••••••••</b><i class="ti ti-eye"></i></label>
+  <span class="btn wide"><i class="ti ti-login"></i>Sign in</span>
+  <div class="alt"><b>Create account</b> &nbsp;·&nbsp; <b>Forgot password?</b></div>
+</div><div class="ind"></div></div></div><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="church-hd"><div><span>Your church</span><b>Grace Family Church</b></div><span class="chg">Change</span></div>
+  <div class="given"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Given this year</span><b class="num">R14 400,00</b></div><em>18A · Feb</em><i class="ti ti-chevron-right"></i></div>
+  <div class="funds">
+    <div class="fund on"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>Offering</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Missions</div>
+  </div>
+  <div class="amount"><span>R</span><b class="num">500</b><i>,00</i></div>
+  <div class="quick"><span>R50</span><span>R100</span><span>R200</span><span class="on">R500</span></div>
+  <div class="seg"><span>Once</span><span>Weekly</span><span class="on">Monthly</span></div>
+  <div class="calc"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Suggested tithe</span><div class="row"><label>Income <b class="num">R 5 000,00</b></label><b class="num out">R500,00</b></div></div><span class="use">Use</span></div>
+  <span class="btn wide">Set Up Monthly</span>
+  <div class="hist"><b>3 Aug · Card · R500,00</b><em>COMPLETED</em></div>
+</div><div class="tabbar"><span class="on"><i class="ti ti-home"></i>Home</span><span><i class="ti ti-building-church"></i>Church Life</span><span><i class="ti ti-building"></i>Projects</span><span><i class="ti ti-bell"></i>Notifications</span><span><i class="ti ti-user"></i>Profile</span></div><div class="ind"></div></div></div></div>
+  </section>
+  <section class="col f-h">
+    <div class="meta"><span class="tag">playful</span><h2>Gabarito + Hanken Grotesk</h2><p>Gabarito headings have a hand-lettered bounce that matches the characters; Hanken keeps the app sober.</p><div class="spec"><b style="font-family:"Gabarito", system-ui, sans-serif">Aa Give fast.</b><span style="font-family:"Hanken Grotesk", system-ui, sans-serif">R1 218,00 · Tithe · Grace Family Church · Set Up Monthly</span></div></div>
+    <div class="site-bit"><h1>Give fast. Run church smarter.</h1><p>Giving software for South African churches.</p><span class="btn teal">Set up your church</span></div>
+    <div class="phones"><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="hero tall"><svg><use href="#il-hero"/></svg><div class="brand"><img class="logo-img" src="../../assets/brand/churpay-brandheader.png" alt="Churpay" /><span class="church-logo" title="Grace Family Church"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span></div></div>
+  <div class="welcome"><h2>Welcome back to your church.</h2></div>
+  <div class="grid short">
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Give</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-qr"/></svg>Scan</div>
+    <div class="tile"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Find church</div>
+  </div>
+  <label class="field"><span>Email, phone or username</span><b>lerato@church.org</b></label>
+  <label class="field"><span>Password or PIN</span><b>••••••••</b><i class="ti ti-eye"></i></label>
+  <span class="btn wide"><i class="ti ti-login"></i>Sign in</span>
+  <div class="alt"><b>Create account</b> &nbsp;·&nbsp; <b>Forgot password?</b></div>
+</div><div class="ind"></div></div></div><div class="phone "><div class="scr"><div class="sb"><span>9:41</span><span class="isl"></span><span>●●●</span></div><div class="body">
+  <div class="church-hd"><div><span>Your church</span><b>Grace Family Church</b></div><span class="chg">Change</span></div>
+  <div class="given"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Given this year</span><b class="num">R14 400,00</b></div><em>18A · Feb</em><i class="ti ti-chevron-right"></i></div>
+  <div class="funds">
+    <div class="fund on"><svg viewBox="0 0 64 60"><use href="#ob-coins"/></svg>Tithe</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg>Offering</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg>Building</div><div class="fund"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg>Missions</div>
+  </div>
+  <div class="amount"><span>R</span><b class="num">500</b><i>,00</i></div>
+  <div class="quick"><span>R50</span><span>R100</span><span>R200</span><span class="on">R500</span></div>
+  <div class="seg"><span>Once</span><span>Weekly</span><span class="on">Monthly</span></div>
+  <div class="calc"><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><div><span>Suggested tithe</span><div class="row"><label>Income <b class="num">R 5 000,00</b></label><b class="num out">R500,00</b></div></div><span class="use">Use</span></div>
+  <span class="btn wide">Set Up Monthly</span>
+  <div class="hist"><b>3 Aug · Card · R500,00</b><em>COMPLETED</em></div>
+</div><div class="tabbar"><span class="on"><i class="ti ti-home"></i>Home</span><span><i class="ti ti-building-church"></i>Church Life</span><span><i class="ti ti-building"></i>Projects</span><span><i class="ti ti-bell"></i>Notifications</span><span><i class="ti ti-user"></i>Profile</span></div><div class="ind"></div></div></div></div>
+  </section></div>
+<div class="verdict">
+  <div><h3>My pick: Fraunces for headings, Nunito Sans for everything else.</h3><p>The drawings are warm and hand-made. A serif heading meets them as a story; a geometric sans meets them as a toy. Nunito Sans has the same soft terminals as the artwork so forms and numbers sit with the pictures without competing. Codec Pro stays in the logo, where it is an asset, not a voice.</p></div>
+  <div><h3>If you want to stay sans</h3><p>Bricolage Grotesque with DM Sans is the safer of the two. It keeps energy in headings and gets out of the way in the app. Either choice changes only the type tokens; every screen and the website keep their layout.</p></div>
+</div>
+</body>
+</html>
