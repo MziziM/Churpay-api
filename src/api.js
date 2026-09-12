@@ -922,6 +922,11 @@ export function getChurchLifeStatus() {
   return request("/church-life/status", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
+/** The running order for a published service (church_service_plans), read by the pastors app. */
+export function getChurchLifeServicePlan(serviceId) {
+  return request(`/church-life/services/${encodeURIComponent(serviceId)}/plan`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+
 export function listChurchLifeServices({ limit = 40, from } = {}) {
   const params = new URLSearchParams();
   if (limit) params.append("limit", String(limit));

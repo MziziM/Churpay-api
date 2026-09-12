@@ -6393,6 +6393,7 @@ function RegisterScreen({ navigation, route }) {
                   <SunsetRow
                     key={c.id || c.joinCode || c.name}
                     icon="ob-church"
+                    image={c.logoUrl || c.logo_url || undefined}
                     title={c.name}
                     meta={c.town || c.city || c.suburb || churchJoinCode}
                     selected={isSelected}
@@ -6828,6 +6829,7 @@ function JoinChurchScreen({ navigation, route }) {
               <SunsetRow
                 key={c.id || c.joinCode || c.name}
                 icon="ob-church"
+                image={c.logoUrl || c.logo_url || undefined}
                 title={c.name}
                 meta={c.town || c.city || c.suburb || churchJoinCode}
                 selected={isSelected}
@@ -8413,7 +8415,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       </View>
       {churchMatches?.length
         ? churchMatches.map((c) => (
-            <SunsetRow key={c.id || c.joinCode} icon="ob-church" title={c.name} meta={c.joinCode} onPress={() => pickChurch(c.joinCode || c.join_code)} />
+            <SunsetRow key={c.id || c.joinCode} icon="ob-church" image={c.logoUrl || c.logo_url || undefined} title={c.name} meta={c.joinCode} onPress={() => pickChurch(c.joinCode || c.join_code)} />
           ))
         : null}
       {churchSearching ? <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Searching\u2026")}</Text> : null}

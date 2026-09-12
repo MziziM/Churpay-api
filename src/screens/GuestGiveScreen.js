@@ -120,7 +120,7 @@ function ChurchPicker({ onPick, onClose, canClose }) {
       </View>
       {error ? <EmptyState failed title={t("Couldn't search")} text={error} /> : null}
       {results.map((c) => (
-        <Row key={c.id || c.joinCode} icon="ob-church" title={c.name} meta={c.joinCode} onPress={() => onPick(c)} />
+        <Row key={c.id || c.joinCode} icon="ob-church" image={c.logoUrl || c.logo_url || undefined} title={c.name} meta={c.joinCode} onPress={() => onPick(c)} />
       ))}
       {!searching && query.trim().length >= 2 && !results.length && !error ? (
         <EmptyState icon="ob-globe" title={t("No church with that name")} text={t("Try the join code printed on the church's card or screen.")} />

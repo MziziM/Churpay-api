@@ -9,13 +9,12 @@ const KEY_LAST_CHURCH = "churpay.login.lastChurch";
 export const SHORTCUT_OPTIONS = [
   { key: "give", label: "Give", icon: "ob-coins" },
   { key: "scan", label: "Scan", icon: "ob-qr" },
-  { key: "find", label: "Find church", icon: "ob-globe" },
   { key: "apologies", label: "Apologies", icon: "ob-cal" },
   { key: "checkin", label: "Check in", icon: "ob-people" },
   { key: "prayer", label: "Prayer", icon: "ob-more" },
   { key: "events", label: "Events", icon: "ob-tent" },
 ];
-export const DEFAULT_SHORTCUTS = ["give", "scan", "find", "apologies", "checkin"];
+export const DEFAULT_SHORTCUTS = ["give", "scan", "apologies", "checkin", "prayer"];
 export const MAX_SHORTCUTS = 5;
 
 const safeParse = (raw, fallback) => {

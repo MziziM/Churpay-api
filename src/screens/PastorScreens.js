@@ -32,6 +32,7 @@ import {
   listAdminExpenses,
   createAdminExpense,
   listAdminChurchLifeServices,
+  getChurchLifeServicePlan,
   listChurchLifeVolunteerSchedules,
   listAdminChurchLifeFollowups,
   updateAdminChurchLifeFollowup,
@@ -297,6 +298,8 @@ const summarizePastorServices = (services, todayIso) => {
   };
 };
 
+const PASTOR_PLAN_ILLOS = { SONG: "ob-more", READING: "ob-cert", PRAYER: "il-give", MESSAGE: "ob-church", OTHER: "ob-cal" };
+const PASTOR_PLAN_LABELS = { SONG: "Song", READING: "Reading", PRAYER: "Prayer", MESSAGE: "Message", OTHER: "Other" };
 const PASTOR_FOLLOWUP_LABELS = {
   NEW_CONVERTS: "New convert welcome",
   NEW_CONVERT: "New convert welcome",
@@ -1390,6 +1393,15 @@ function PastorServicesScreen({ navigation }) {
 
   const upcoming = useMemo(() => (Array.isArray(services) ? services : []).filter((row) => String(row?.serviceDate || "") >= todayIso).sort((a, b) => String(a?.serviceDate || "").localeCompare(String(b?.serviceDate || ""))), [services, todayIso]);
   const thisSunday = upcoming[0] || null;
+  const [plan, setPlan] = useState({ items: [], notes: "", serviceId: null });
+  useEffect(() => {
+    let cancelled = false;
+    if (!ready || !thisSunday?.id) { setPlan({ items: [], notes: "", serviceId: null }); return undefined; }
+    readPastorScreenData(() => getChurchLifeServicePlan(thisSunday.id), { plan: { items: [] } })
+      .then((res) => { if (!cancelled) setPlan({ items: Array.isArray(res?.plan?.items) ? res.plan.items : [], notes: res?.plan?.notes || "", serviceId: thisSunday.id }); })
+      .catch(() => { if (!cancelled) setPlan({ items: [], notes: "", serviceId: thisSunday.id }); });
+    return () => { cancelled = true; };
+  }, [ready, thisSunday?.id]);
   const laterThisMonth = useMemo(() => upcoming.slice(1).filter((row) => String(row?.serviceDate || "").slice(0, 7) === todayIso.slice(0, 7)), [todayIso, upcoming]);
   const pastServices = useMemo(() => (Array.isArray(services) ? services : []).filter((row) => String(row?.serviceDate || "") < todayIso).sort((a, b) => String(b?.serviceDate || "").localeCompare(String(a?.serviceDate || ""))), [services, todayIso]);
   const readinessFor = useCallback((service) => {
@@ -1449,6 +1461,15 @@ function PastorServicesScreen({ navigation }) {
             readiness={thisSunday ? (readinessFor(thisSunday).assigned ? `${readinessFor(thisSunday).confirmed} of ${readinessFor(thisSunday).assigned} confirmed${readinessFor(thisSunday).gaps ? ` · ${readinessFor(thisSunday).gaps} still needed` : ""}` : "No team scheduled yet") : ""}
             onPress={() => (thisSunday ? setShowPast(true) : navigation.navigate("ServiceComposerScreen"))}
           />
+          <PMon>Running order</PMon>
+          {plan.items.length ? (
+            <View style={{ gap: ui(8) }}>
+              {(() => { let elapsed = 0; return plan.items.map((item, index) => { const start = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`; elapsed += Number(item?.durationSeconds || 0); const mins = Math.round(Number(item?.durationSeconds || 0) / 60); return <PRow key={`${index}-${item?.title || ""}`} icon={PASTOR_PLAN_ILLOS[item?.kind] || "ob-cal"} title={`${start}  ${item?.title || "Item"}`} meta={[`${mins} min`, item?.leader || null, item?.key ? `key ${item.key}` : null].filter(Boolean).join(" · ")} status={PASTOR_PLAN_LABELS[item?.kind] || "Other"} kind={item?.kind === "SONG" ? "new" : item?.kind === "OTHER" ? "off" : "ok"} />; }); })()}
+              {plan.notes ? <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingHorizontal: ui(4) }}>{plan.notes}</RNText> : null}
+            </View>
+          ) : (
+            <PRow icon="ob-cal" title="No running order yet" meta="The office builds it under Church Life › Service plans" status="Not yet" kind="off" />
+          )}
           <PMon>Later this month</PMon>
           {laterThisMonth.length ? (
             <View style={{ gap: ui(8) }}>

@@ -74,7 +74,9 @@ export default function LoginHomeScreen({ navigation }) {
         <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: ui(6), paddingHorizontal: ui(2) }}>
             <Image source={scheme === "dark" ? wordmarkDark : wordmarkLight} style={{ width: ui(118), height: ui(26) }} resizeMode="contain" />
-            {church?.logoUrl ? <Image source={{ uri: church.logoUrl }} style={{ width: ui(48), height: ui(48), borderRadius: ui(24), backgroundColor: palette.card }} accessibilityLabel={church.name} /> : null}
+            <View style={{ width: ui(36), height: ui(36), borderRadius: ui(18), backgroundColor: art.pale2, alignItems: "center", justifyContent: "center", overflow: "hidden" }} accessibilityLabel={church?.name || t("Your church")}>
+              {church?.logoUrl ? <Image source={{ uri: church.logoUrl }} style={{ width: ui(36), height: ui(36) }} resizeMode="cover" /> : <Illo id="ob-church" width={ui(26)} />}
+            </View>
           </View>
           <View style={{ height: ui(140), alignItems: "center", justifyContent: "center" }}>
             <Illo id="il-usher" width={ui(150)} />
@@ -107,9 +109,9 @@ export default function LoginHomeScreen({ navigation }) {
             <View style={{ height: ui(40), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: "rgba(255,255,255,0.88)", justifyContent: "center" }}>
               <Image source={wordmarkLight} style={{ width: ui(112), height: ui(26) }} resizeMode="contain" />
             </View>
-            {church?.logoUrl ? (
-              <Image source={{ uri: church.logoUrl }} style={{ width: ui(40), height: ui(40), borderRadius: ui(20), backgroundColor: palette.card }} accessibilityLabel={church.name} />
-            ) : null}
+            <View style={{ width: ui(48), height: ui(48), borderRadius: ui(24), backgroundColor: "rgba(255,255,255,0.94)", alignItems: "center", justifyContent: "center", overflow: "hidden" }} accessibilityLabel={church?.name || t("Your church")}>
+              {church?.logoUrl ? <Image source={{ uri: church.logoUrl }} style={{ width: ui(48), height: ui(48) }} resizeMode="cover" /> : <Illo id="ob-church" width={ui(34)} />}
+            </View>
           </View>
         </View>
 

@@ -101,3 +101,6 @@ The six tabs now copy `pastor-sunset.html` frame for frame, sized from the 392pt
 Backend: `POST /admin/church-life/cash-counts/:id/confirm` (pastor role now holds `giving.cash.write`) confirms the counted envelopes; `GET /pastor/finance/overview` returns `biggestGiftThisWeek`. Verified on the phone emulator against headless renders of the lock (sheet `pastors-lock-vs-app.png`); Approve confirmed a pending count end to end.
 
 Still data-dependent: readiness numbers need volunteer schedules; read rates need broadcast read stats; "doors 08:15" needs a `doorsOpenAt` on the service.
+
+### 2026-09-12 · Running order
+Services shows a "Running order" section for this Sunday, read from the portal's Service plans (`GET /church-life/services/:id/plan`): one row per item (start clock, title, minutes, leader, key, type word). Empty state points the pastor to Church Life › Service plans on the portal.

@@ -1,7 +1,7 @@
 // Sunset component set — the member app's shared pieces (locked 2026-09-11).
 // Tile, Row, StatusWord, Bricks, Chips, SundayCard, EmptyState, SectionLabel.
 import React from "react";
-import { Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-native";
+import { Image, Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "./theme";
 import { ui } from "./scale";
@@ -58,11 +58,11 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
 };
 
 /** List row: illustration, title, meta, trailing status word or chevron. */
-export const Row = ({ icon = "ob-more", title, meta, trailing, onPress, style, selected }) => {
+export const Row = ({ icon = "ob-more", image, title, meta, trailing, onPress, style, selected }) => {
   const { palette, radius, fonts, typography } = useTheme();
   const inner = (
     <View style={[styles.row, { backgroundColor: palette.card, borderRadius: radius.md, borderWidth: selected ? 2 : 0, borderColor: palette.primary }, style]}>
-      <Illo id={icon} width={ui(40)} />
+      {image ? <Image source={{ uri: image }} style={{ width: ui(40), height: ui(40), borderRadius: ui(20), backgroundColor: palette.background }} resizeMode="cover" /> : <Illo id={icon} width={ui(40)} />}
       <View style={{ flex: 1, minWidth: ui(0) }}>
         <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{title}</Text>
         {meta ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny }}>{meta}</Text> : null}
