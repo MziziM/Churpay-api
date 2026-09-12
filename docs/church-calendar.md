@@ -22,3 +22,7 @@
 - The member app does not show non-service activities yet (the member endpoint exists; the locked member Church Life screen has no calendar rows).
 - Activities of kind Event are calendar-only; ticketed events still live under Church Life › Events.
 - Campus selection is accepted by the API but not exposed in the form.
+
+## Schedule-ahead services (2026-09-12)
+`materializeScheduleServices` turns the weekly service schedule into service rows up to 7 days ahead (`SCHEDULE_AHEAD_DAYS`), from the nightly growth job and from the calendar page load. The notification job still creates the day-of row at local midnight; both dedupe on date + name / auto-created MAIN service, so they never double up. This is why the pastors app, kiosk and portal see "This Sunday" during the week.
+
