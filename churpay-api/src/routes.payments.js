@@ -14359,15 +14359,57 @@ function adminFormRawFields(fields) {
       }
       const label = normalizeProjectText(field?.label || field?.name, 80);
       if (!label) return null;
+      const options = Array.isArray(field?.options)
+        ? field.options.map((option) => normalizeProjectText(typeof option === "string" ? option : option?.label || option?.value, 80)).filter(Boolean).slice(0, 30)
+        : [];
+      const placeholder = normalizeProjectText(field?.placeholder, 120);
+      const help = normalizeProjectText(field?.help || field?.hint, 200);
       return {
         name: normalizeProjectText(field?.name, 60) || `field_${index + 1}`,
         label,
         type: normalizeProjectText(field?.type, 30) || "text",
         required: Boolean(field?.required),
+        options,
+        ...(placeholder ? { placeholder } : {}),
+        ...(help ? { help } : {}),
       };
     })
     .filter(Boolean)
     .slice(0, 30);
+}
+
+/* Answers are stored under the public page's field names (slugs of the label, e.g. "camper-name"); the admin
+   side keeps underscore names. Match on a shared slug so every answer lands beside its question. */
+function adminFormAnswerKey(value) {
+  return normalizeProjectText(value, 80).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+function adminFormAnswerText(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) return value.map((item) => adminFormAnswerText(item)).filter(Boolean).join(", ");
+  if (typeof value === "object") return normalizeProjectText(JSON.stringify(value), 500);
+  return normalizeProjectText(value, 500);
+}
+
+function adminFormAnswerRows(fields, answers) {
+  const raw = adminFormJsonObject(answers);
+  const lookup = new Map();
+  for (const key of Object.keys(raw)) lookup.set(adminFormAnswerKey(key), key);
+  const used = new Set();
+  const rows = [];
+  for (const field of adminFormRawFields(fields)) {
+    const match = [field.name, field.label].map(adminFormAnswerKey).map((key) => lookup.get(key)).find((key) => key !== undefined);
+    if (match !== undefined) used.add(match);
+    rows.push({ key: field.name, label: field.label, value: match === undefined ? "" : adminFormAnswerText(raw[match]) });
+  }
+  for (const key of Object.keys(raw)) {
+    if (used.has(key)) continue;
+    const value = adminFormAnswerText(raw[key]);
+    if (!value) continue;
+    rows.push({ key, label: key.replace(/[-_]+/g, " ").replace(/^\w/, (c) => c.toUpperCase()), value });
+  }
+  return rows;
 }
 
 function mapAdminForm(row) {
@@ -14487,6 +14529,11 @@ function normalizeAdminFormFields(value) {
       label,
       type: normalizeProjectText(typeof item === "object" ? item?.type : "", 30) || "text",
       required: typeof item === "object" ? Boolean(item?.required) : false,
+      ...(typeof item === "object" && Array.isArray(item?.options) && item.options.length
+        ? { options: item.options.map((o) => normalizeProjectText(typeof o === "string" ? o : o?.label || o?.value, 80)).filter(Boolean).slice(0, 30) }
+        : {}),
+      ...(typeof item === "object" && normalizeProjectText(item?.placeholder, 120) ? { placeholder: normalizeProjectText(item.placeholder, 120) } : {}),
+      ...(typeof item === "object" && normalizeProjectText(item?.help || item?.hint, 200) ? { help: normalizeProjectText(item.help || item.hint, 200) } : {}),
     });
   });
   return fields.slice(0, 30);
@@ -14567,6 +14614,8 @@ function mapAdminFormSubmission(row) {
     processorStatus: row.processorStatus || "",
     processorProvider: row.processorProvider || "",
     note: adminSubmissionNote(row),
+    answers: adminFormAnswerRows(row.formFields, row.answers),
+    answersText: adminFormAnswerRows(row.formFields, row.answers).filter((entry) => entry.value).map((entry) => `${entry.label}: ${entry.value}`).join(" · "),
     proofFileName: row.proofFileName || "",
     proofMime: row.proofMime || "",
     proofBytes: Number.isFinite(proofBytes) ? proofBytes : 0,
@@ -14678,6 +14727,7 @@ async function listAdminFormsWorkspace(churchId) {
       s.email,
       s.phone,
       s.status,
+      f.fields as "formFields",
       coalesce(s.answers, '{}'::jsonb) as answers,
       coalesce(s.metadata, '{}'::jsonb) as metadata,
       s.currency,
@@ -15085,6 +15135,100 @@ router.patch("/admin/forms/:id", requireStaff, requireAdminPortalTabsAny("forms"
     if (err?.code === "23505") return res.status(409).json({ error: "A form with this title or slug already exists." });
     if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Forms tables are not ready yet." });
     console.error("[admin/forms] update error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/admin/forms/submissions/export", requireStaff, requireAdminPortalTabsAny("forms", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const formId = normalizeProjectText(req.query?.formId, 60);
+    if (formId && !UUID_REGEX.test(formId)) return res.status(400).json({ error: "Valid formId is required." });
+    const rows = await db.any(
+      `
+      select
+        s.id,
+        f.id as "formId",
+        f.title as "formTitle",
+        f.fields as "formFields",
+        s.full_name as "fullName",
+        s.email,
+        s.phone,
+        s.status,
+        coalesce(s.answers, '{}'::jsonb) as answers,
+        s.currency,
+        coalesce(s.amount, 0)::numeric as amount,
+        s.payment_status as "paymentStatus",
+        s.payment_method as "paymentMethod",
+        s.receipt_reference as "receiptReference",
+        s.review_note as "reviewNote",
+        s.reviewed_at as "reviewedAt",
+        s.confirmed_at as "confirmedAt",
+        s.created_at as "createdAt"
+      from churpay_form_submissions s
+      join churpay_forms f on f.id = s.form_id
+      where f.owner_type = 'CHURCH'
+        and f.church_id = $1
+        and ($2::uuid is null or f.id = $2::uuid)
+      order by f.title asc, s.created_at desc
+      limit 5000
+      `,
+      [churchId, formId || null]
+    );
+    const singleForm = formId && rows.length ? rows[0] : null;
+    const questionColumns = singleForm ? adminFormRawFields(singleForm.formFields).map((field) => field.label) : [];
+    const header = [
+      "Form",
+      "Submitted",
+      "Name",
+      "Email",
+      "Phone",
+      "Status",
+      "Payment",
+      "Amount",
+      "Currency",
+      "Reference",
+      ...(singleForm ? questionColumns : ["Answers"]),
+      "Review note",
+      "Confirmed at",
+    ];
+    const lines = [header.map(csvEscape).join(",")];
+    for (const row of rows) {
+      const answers = adminFormAnswerRows(row.formFields, row.answers);
+      const answerCells = singleForm
+        ? questionColumns.map((label) => (answers.find((entry) => entry.label === label) || {}).value || "")
+        : [answers.filter((entry) => entry.value).map((entry) => `${entry.label}: ${entry.value}`).join(" | ")];
+      lines.push(
+        [
+          row.formTitle || "",
+          row.createdAt ? new Date(row.createdAt).toISOString() : "",
+          row.fullName || "",
+          row.email || "",
+          row.phone || "",
+          adminFormTitleFromCode(row.status, "Submitted"),
+          adminFormPaymentStatusLabel(row.paymentStatus),
+          Number(row.amount || 0).toFixed(2),
+          row.currency || "ZAR",
+          row.receiptReference || "",
+          ...answerCells,
+          row.reviewNote || "",
+          row.confirmedAt ? new Date(row.confirmedAt).toISOString() : "",
+        ]
+          .map(csvEscape)
+          .join(",")
+      );
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    const baseName = singleForm ? String(singleForm.formTitle || "form").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "form" : "form-submissions";
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${baseName}-${stamp}.csv"`);
+    return res.send(`\ufeff${lines.join("\n")}`);
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") {
+      return res.status(503).json({ error: "Churpay Forms are not available yet. Run migrations and retry." });
+    }
+    console.error("[admin/forms/submissions] export error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });

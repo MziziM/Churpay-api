@@ -573,12 +573,16 @@ function normalizeFormFields(value) {
       const options = Array.isArray(field?.options)
         ? field.options.map((option) => normalize(option).slice(0, 80)).filter(Boolean).slice(0, 20)
         : [];
+      const placeholder = normalize(field?.placeholder).slice(0, 120);
+      const help = normalize(field?.help || field?.hint).slice(0, 200);
       return {
         name: normalizeSlug(field?.name || label, "field"),
         label,
         type: safeType,
         required: parseBool(field?.required, false),
         options,
+        ...(placeholder ? { placeholder } : {}),
+        ...(help ? { help } : {}),
       };
     })
     .filter(Boolean)
@@ -626,6 +630,7 @@ function normalizeFormRow(row) {
     owner: {
       churchId: row.churchId || row.church_id || null,
       churchName: row.churchName || row.church_name || "",
+      churchLogoUrl: row.churchLogoUrl || row.church_logo_url || "",
       joinCode: row.joinCode || row.join_code || "",
       organizerId: row.organizerId || row.organizer_id || null,
       organizerName: row.organizerName || row.organizer_name || "",
@@ -3688,7 +3693,8 @@ router.get("/forms/context", async (req, res) => {
         select
           f.*,
           c.name as "churchName",
-          c.join_code as "joinCode"
+          c.join_code as "joinCode",
+          c.logo_url as "churchLogoUrl"
         from churpay_forms f
         join churches c on c.id = f.church_id and coalesce(c.active, true) = true
         where f.owner_type = 'CHURCH'
@@ -3870,6 +3876,110 @@ router.post("/forms/organizer-requests", async (req, res) => {
   }
 });
 
+function formAnswerText(value) {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) return value.map((item) => formAnswerText(item)).filter(Boolean).join(", ");
+  if (typeof value === "object") return normalize(JSON.stringify(value)).slice(0, 300);
+  return normalize(value).slice(0, 300);
+}
+
+function formAnswerRows(form, answers) {
+  const raw = answers && typeof answers === "object" ? answers : {};
+  const rows = [];
+  const used = new Set();
+  for (const field of form?.fields || []) {
+    const key = Object.keys(raw).find((candidate) => normalizeSlug(candidate, "") === field.name);
+    if (key === undefined) continue;
+    used.add(key);
+    const value = formAnswerText(raw[key]);
+    if (value) rows.push([field.label, value]);
+  }
+  for (const key of Object.keys(raw)) {
+    if (used.has(key)) continue;
+    const value = formAnswerText(raw[key]);
+    if (value) rows.push([key.replace(/[-_]+/g, " "), value]);
+  }
+  return rows;
+}
+
+function formPaymentWord(submission, checkoutUrl) {
+  const status = normalize(submission?.paymentStatus).toUpperCase();
+  if (status === "PAID") return "Paid";
+  if (status === "PROOF_UPLOADED") return "Proof uploaded, awaiting review";
+  if (status === "PENDING") return checkoutUrl ? "Payment pending, complete it below" : "Payment pending";
+  if (status === "NOT_REQUIRED" || !status) return "No payment needed";
+  return status.replace(/_/g, " ").toLowerCase();
+}
+
+/* Two emails per submission: a receipt to the person (when they gave an email) and a heads-up to the host's
+   contact address (church contact/pastor email, or the organizer's). Both use the sunset email shell. */
+async function sendFormSubmissionEmails({ form, formRow, submission, answers, fullName, email, phone, checkoutUrl, proofFileName }) {
+  const hostName = form.owner.churchName || form.owner.organizerName || "Your host";
+  const title = normalize(form.title) || "Churpay form";
+  const reference = normalize(submission?.receiptReference) || "";
+  const amount = Number(submission?.amount || 0);
+  const amountLabel = amount > 0 ? `${normalize(submission?.currency || form.currency || "ZAR")} ${amount.toFixed(2)}` : "";
+  const answerRows = formAnswerRows(form, answers);
+  const paymentWord = formPaymentWord(submission, checkoutUrl);
+  const webBaseUrl = normalizeWebBaseUrl();
+  const firstName = normalize(fullName).split(/\s+/)[0] || "";
+
+  if (email) {
+    const receipt = buildBrandedInfoEmail({
+      subject: `Received: ${title}`,
+      recipientName: firstName,
+      headline: "We have your form",
+      intro: `${hostName} has received your ${title}. Keep this reference for any questions.`,
+      statusPill: amount > 0 && paymentWord !== "Paid" ? "PAYMENT PENDING" : "RECEIVED",
+      details: [
+        ["Reference", reference],
+        ["Host", hostName],
+        ...(amountLabel ? [["Amount", amountLabel]] : []),
+        ["Payment", paymentWord],
+        ...answerRows,
+      ].filter((row) => row && row[1]),
+      notes: proofFileName ? [`Proof of payment received: ${proofFileName}.`] : [],
+      actionLabel: checkoutUrl ? "Complete payment" : "",
+      actionUrl: checkoutUrl || "",
+      webBaseUrl,
+      illustration: "cal",
+    });
+    await sendEmail({ to: email, ...receipt });
+  }
+
+  const hostEmail =
+    validateEmail(formRow?.churchContactEmail) ||
+    validateEmail(formRow?.churchPastorEmail) ||
+    validateEmail(formRow?.organizerContactEmail);
+  if (hostEmail && hostEmail !== email) {
+    const portalUrl = `${normalizeApiBaseUrl()}/admin/beta.html#forms`;
+    const notice = buildBrandedInfoEmail({
+      subject: `New submission: ${title}`,
+      recipientName: "Team",
+      headline: "New form submission",
+      intro: `${fullName || "Someone"} just completed ${title}.`,
+      statusPill: amount > 0 ? paymentWord.toUpperCase() : "NEW",
+      details: [
+        ["Form", title],
+        ["Name", fullName],
+        ["Email", email || ""],
+        ["Phone", phone || ""],
+        ["Reference", reference],
+        ...(amountLabel ? [["Amount", amountLabel]] : []),
+        ["Payment", paymentWord],
+        ...answerRows,
+      ].filter((row) => row && row[1]),
+      notes: proofFileName ? [`Proof of payment attached in Churpay: ${proofFileName}.`] : [],
+      actionLabel: "Open in Churpay",
+      actionUrl: portalUrl,
+      webBaseUrl,
+      illustration: "people",
+    });
+    await sendEmail({ to: hostEmail, ...notice });
+  }
+}
+
 router.post("/forms/:formId/submissions", async (req, res) => {
   try {
     const formId = normalize(req.params?.formId);
@@ -3881,9 +3991,12 @@ router.post("/forms/:formId/submissions", async (req, res) => {
         f.*,
         c.name as "churchName",
         c.join_code as "joinCode",
+        c.contact_email as "churchContactEmail",
+        c.pastor_email as "churchPastorEmail",
         o.name as "organizerName",
         o.slug as "organizerSlug",
         o.status as "organizerStatus",
+        o.contact_email as "organizerContactEmail",
         coalesce(o.country, 'South Africa') as country,
         o.city
       from churpay_forms f
@@ -4142,6 +4255,19 @@ router.post("/forms/:formId/submissions", async (req, res) => {
         };
       }
     }
+
+    // Best-effort: receipt to the person, heads-up to the host. Never blocks the response.
+    sendFormSubmissionEmails({
+      form,
+      formRow,
+      submission,
+      answers,
+      fullName,
+      email,
+      phone,
+      checkoutUrl: checkout?.checkoutUrl || "",
+      proofFileName,
+    }).catch((err) => console.error("[public/forms/submissions] notify failed", err?.message || err));
 
     return res.status(201).json({
       data: {

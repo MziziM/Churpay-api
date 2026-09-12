@@ -6,429 +6,179 @@
   <title>Churpay Forms</title>
   <meta name="description" content="Register, submit details, and track payment proof through Churpay Forms." />
   <link rel="icon" type="image/png" href="/favicon.png?v=20260510transparentfavicon1" />
-  <link rel="stylesheet" href="/brand/tokens.css?v=20260509transparent1" />
   <style>
-    :root {
-      color-scheme: light;
-      --ink: #0b1220;
-      --muted: rgba(11, 18, 32, .64);
-      --line: rgba(11, 18, 32, .12);
-      --soft: #f5f7f8;
-      --surface: #ffffff;
-      --brand: #09a895;
-      --brand-dark: #057f72;
-      --warn: #b45309;
+    /* forms.html — public Churpay form in the locked member-app language (same tokens and shapes as the hosted
+       giving page /g/<join code>): one phone-width column, church header card, white field cards, teal action. */
+    @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800;font-display:swap}
+    :root{
+      color-scheme:light dark;
+      --cp-font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+      --cp-bg:#F7F8F8;--cp-surface:#FFFFFF;--cp-line:#E8EBEE;--cp-text:#141B22;--cp-text-muted:#5C6670;--cp-text-faint:#626B74;
+      --cp-teal:#09A895;--cp-teal-deep:#087F73;--cp-teal-soft:#E3F5F2;--cp-action:#1B2430;
+      --cp-pale:#F6DCC8;--cp-pale2:#FBF0E6;--cp-art:#E07A5F;--cp-art-dark:#A84B34;--cp-sky:#CFE5F2;--cp-bad-bg:#FBE9E5;--cp-bad:#D85A30;
+      --cp-shadow:0 2px 10px rgba(16,24,40,.04)
     }
-    * { box-sizing: border-box; }
-    html, body { min-height: 100%; }
-    body {
-      margin: 0;
-      background: linear-gradient(180deg, #ffffff 0%, #f7faf9 100%);
-      color: var(--ink);
-      font-family: var(--font-brand, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    @media (prefers-color-scheme:dark){
+      :root{--cp-bg:#0F1519;--cp-surface:#182028;--cp-line:#26303A;--cp-text:#EEF2F5;--cp-text-muted:#A5AFB8;--cp-text-faint:#8A949E;
+        --cp-teal-deep:#5FD3C0;--cp-teal-soft:rgba(9,168,149,.2);--cp-pale:#3A2E2A;--cp-pale2:#2A2320;--cp-art-dark:#F0A98C;--cp-sky:#22303A;--cp-bad-bg:#3A2622;--cp-bad:#F0705A;--cp-shadow:0 1px 2px rgba(0,0,0,.3)}
     }
-    .shell {
-      width: min(1040px, calc(100% - 32px));
-      margin: 0 auto;
-      padding: 22px 0 48px;
-    }
-    .topbar {
-      min-height: 48px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 16px;
-    }
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      color: var(--ink);
-      font-size: 13px;
-      font-weight: 900;
-      text-decoration: none;
-    }
-    .brand img { width: 112px; height: auto; display: block; }
-    .status-pill {
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 900;
-      padding: 9px 12px;
-      white-space: nowrap;
-    }
-    main {
-      display: grid;
-      grid-template-columns: minmax(0, .92fr) minmax(360px, .68fr);
-      gap: clamp(22px, 6vw, 72px);
-      align-items: start;
-      padding-top: clamp(34px, 8vw, 86px);
-    }
-    .intro {
-      position: sticky;
-      top: 24px;
-      padding-right: 8px;
-    }
-    .eyebrow {
-      margin: 0 0 18px;
-      color: var(--brand-dark);
-      font-size: 12px;
-      font-weight: 950;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-    }
-    h1 {
-      max-width: 680px;
-      margin: 0;
-      font-size: clamp(40px, 8vw, 86px);
-      letter-spacing: 0;
-      line-height: .94;
-    }
-    .lead {
-      max-width: 580px;
-      margin: 22px 0 0;
-      color: var(--muted);
-      font-size: clamp(16px, 2vw, 20px);
-      line-height: 1.5;
-    }
-    .facts {
-      display: grid;
-      gap: 12px;
-      margin-top: 34px;
-      padding-top: 24px;
-      border-top: 1px solid var(--line);
-    }
-    .fact {
-      display: flex;
-      justify-content: space-between;
-      gap: 18px;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.35;
-    }
-    .fact strong { color: var(--ink); text-align: right; }
-    .panel {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--surface);
-      box-shadow: 0 16px 40px rgba(15, 23, 42, .08);
-      overflow: hidden;
-    }
-    .panel-head {
-      padding: 24px 24px 0;
-    }
-    .panel-title {
-      margin: 0;
-      font-size: 22px;
-      line-height: 1.15;
-    }
-    .panel-copy {
-      margin: 8px 0 0;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.45;
-    }
-    form {
-      display: grid;
-      gap: 14px;
-      padding: 22px 24px 24px;
-    }
-    label {
-      display: grid;
-      gap: 7px;
-      color: rgba(11, 18, 32, .72);
-      font-size: 12px;
-      font-weight: 900;
-      letter-spacing: .05em;
-      text-transform: uppercase;
-    }
-    input, select, textarea {
-      width: 100%;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: #fff;
-      color: var(--ink);
-      font: inherit;
-      font-size: 16px;
-      letter-spacing: 0;
-      outline: 0;
-      padding: 13px 14px;
-      text-transform: none;
-    }
-    textarea { min-height: 106px; resize: vertical; }
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--brand);
-      box-shadow: 0 0 0 3px rgba(9, 168, 149, .14);
-    }
-    .two {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-    .notice {
-      border: 1px solid rgba(9, 168, 149, .22);
-      border-radius: 8px;
-      background: rgba(9, 168, 149, .07);
-      color: var(--brand-dark);
-      font-size: 14px;
-      font-weight: 800;
-      line-height: 1.45;
-      padding: 14px;
-    }
-    .notice.warn {
-      border-color: rgba(180, 83, 9, .25);
-      background: rgba(180, 83, 9, .08);
-      color: var(--warn);
-    }
-    .payment-summary {
-      display: grid;
-      gap: 12px;
-      border: 1px solid rgba(11, 18, 32, .1);
-      border-radius: 8px;
-      background: linear-gradient(180deg, #ffffff 0%, #f7fbfa 100%);
-      padding: 14px;
-    }
-    .payment-summary-head {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      align-items: baseline;
-    }
-    .payment-summary-head strong {
-      color: var(--ink);
-      font-size: 16px;
-      line-height: 1.2;
-    }
-    .payment-summary-head span,
-    .payment-summary-grid span,
-    .receipt-grid span {
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 900;
-      letter-spacing: .04em;
-      text-transform: uppercase;
-    }
-    .payment-summary-grid,
-    .receipt-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
-    .payment-summary-grid div,
-    .receipt-grid div {
-      display: grid;
-      gap: 4px;
-      min-width: 0;
-      border: 1px solid rgba(11, 18, 32, .08);
-      border-radius: 8px;
-      background: #fff;
-      padding: 12px;
-    }
-    .payment-summary-grid strong,
-    .receipt-grid strong {
-      min-width: 0;
-      color: var(--ink);
-      font-size: 15px;
-      overflow-wrap: anywhere;
-    }
-    .receipt-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 12px;
-    }
-    .checkout-link {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 44px;
-      border-radius: 8px;
-      background: var(--brand);
-      color: #fff;
-      padding: 0 16px;
-      font-weight: 900;
-      text-decoration: none;
-      box-shadow: 0 12px 28px rgba(9, 168, 149, .22);
-    }
-    .proof-block {
-      display: grid;
-      gap: 10px;
-      border: 1px dashed rgba(9, 168, 149, .36);
-      border-radius: 8px;
-      background: rgba(9, 168, 149, .05);
-      padding: 14px;
-    }
-    .proof-block p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.4;
-    }
-    .receipt-panel {
-      display: grid;
-      gap: 14px;
-      margin: 0 24px 24px;
-      border: 1px solid rgba(9, 168, 149, .24);
-      border-radius: 8px;
-      background: rgba(9, 168, 149, .06);
-      padding: 16px;
-    }
-    .receipt-panel h3 {
-      margin: 0;
-      font-size: 20px;
-      line-height: 1.2;
-    }
-    .receipt-panel p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.45;
-    }
-    .actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 4px;
-    }
-    button {
-      min-height: 48px;
-      border: 0;
-      border-radius: 999px;
-      background: var(--brand);
-      color: #fff;
-      cursor: pointer;
-      font: inherit;
-      font-size: 15px;
-      font-weight: 950;
-      padding: 0 18px;
-    }
-    button.secondary {
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--ink);
-    }
-    button:disabled {
-      cursor: not-allowed;
-      opacity: .55;
-    }
-    .message {
-      min-height: 22px;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.45;
-    }
-    .message.error { color: #b91c1c; }
-    .message.success { color: var(--brand-dark); font-weight: 800; }
-    .organizer-directory {
-      display: grid;
-      gap: 12px;
-      padding: 22px;
-    }
-    .organizer-card {
-      display: grid;
-      gap: 8px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 14px;
-      color: var(--ink);
-      text-decoration: none;
-    }
-    .organizer-card strong {
-      display: block;
-      font-size: 16px;
-    }
-    .organizer-card span {
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.4;
-    }
-    .organizer-empty {
-      border: 1px solid rgba(9, 168, 149, .22);
-      border-radius: 8px;
-      background: rgba(9, 168, 149, .05);
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.45;
-      padding: 14px;
-    }
-    .hidden { display: none !important; }
-    @media (max-width: 860px) {
-      .shell { width: min(100% - 24px, 640px); padding-top: 16px; }
-      main { grid-template-columns: 1fr; padding-top: 34px; }
-      .intro { position: static; }
-      .two { grid-template-columns: 1fr; }
-      .actions { align-items: stretch; flex-direction: column; }
-      button { width: 100%; }
-      h1 { font-size: clamp(38px, 15vw, 62px); }
-    }
+    *{box-sizing:border-box}
+    html,body{min-height:100%}
+    body{margin:0;background:var(--cp-bg);color:var(--cp-text);font-family:var(--cp-font);-webkit-font-smoothing:antialiased}
+    h1,h2,h3,h4,strong,b{font-weight:500}
+    .wrap{max-width:430px;margin:0 auto;padding:12px 16px 40px;display:flex;flex-direction:column;gap:12px}
+
+    /* church header: wordmark + the host's logo */
+    .hd{display:flex;justify-content:space-between;align-items:center;background:var(--cp-surface);border-radius:18px;padding:10px 14px;box-shadow:var(--cp-shadow)}
+    .hd .wm{height:22px;width:auto;display:block}
+    .hd .wm-dark{display:none}
+    @media (prefers-color-scheme:dark){.hd .wm-light{display:none}.hd .wm-dark{display:block}}
+    .hd .lg{width:36px;height:36px;border-radius:50%;background:var(--cp-pale2);display:grid;place-items:center;overflow:hidden}
+    .hd .lg svg{width:26px;height:24px;display:block}
+    .hd .lg img{width:36px;height:36px;object-fit:cover;display:block}
+    #topStatus{display:none}
+
+    /* title block */
+    .intro{display:grid;gap:4px;padding:4px 2px 0}
+    .kicker{margin:0;font-size:12.5px;color:var(--cp-text-muted)}
+    h1{margin:0;font-size:26px;line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
+    .lead{margin:2px 0 0;font-size:13px;line-height:1.45;color:var(--cp-text-muted)}
+    .facts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+    .facts:empty{display:none}
+    .fact{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;background:var(--cp-surface);box-shadow:var(--cp-shadow);font-size:12px;color:var(--cp-text-muted)}
+    .fact strong{color:var(--cp-text)}
+
+    /* the form itself */
+    .panel{display:flex;flex-direction:column;gap:12px}
+    .panel-head{display:grid;gap:2px;padding:2px 2px 0}
+    .panel-title{margin:0;font-size:16px}
+    .panel-copy{margin:0;font-size:12.5px;line-height:1.45;color:var(--cp-text-muted)}
+    form{display:flex;flex-direction:column;gap:8px}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    #dynamicFields{display:contents}
+    label.fld{display:grid;gap:3px;background:var(--cp-surface);border-radius:16px;padding:10px 14px;box-shadow:var(--cp-shadow);min-width:0}
+    label.fld > span{font-size:12px;color:var(--cp-text-faint)}
+    label.fld > span i{font-style:normal;color:var(--cp-art);margin-left:2px}
+    label.fld small{font-size:11.5px;color:var(--cp-text-faint);line-height:1.35}
+    label.fld input,label.fld select,label.fld textarea{width:100%;border:0;background:transparent;padding:0;min-height:22px;font:inherit;font-size:15px;font-weight:500;color:var(--cp-text);outline:0;border-radius:0}
+    label.fld select{appearance:none;-webkit-appearance:none;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23626B74' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 2px center;padding-right:20px}
+    label.fld textarea{min-height:64px;resize:vertical;line-height:1.4}
+    label.fld input::placeholder,label.fld textarea::placeholder{color:var(--cp-text-faint);font-weight:400}
+    label.fld input[type="date"]{min-height:24px}
+    label.fld input[type="file"]{font-size:13px;font-weight:400;color:var(--cp-text-muted)}
+    label.fld:focus-within{box-shadow:0 0 0 2px var(--cp-teal)}
+    label.fld.chk{grid-template-columns:auto 1fr;align-items:center;gap:10px}
+    label.fld.chk input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--cp-teal-deep)}
+    label.fld.chk > span{font-size:14px;color:var(--cp-text);font-weight:500}
+
+    /* payment summary and the proof block */
+    .payment-summary{display:grid;gap:8px;background:var(--cp-surface);border-radius:16px;padding:12px 14px;box-shadow:var(--cp-shadow)}
+    .payment-summary-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .payment-summary-head strong{font-size:18px;color:var(--cp-teal-deep)}
+    .payment-summary-head span{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:var(--cp-pale2);color:var(--cp-art-dark);font-size:11.5px}
+    .payment-summary-grid,.receipt-grid{display:grid;gap:0}
+    .payment-summary-grid div,.receipt-grid div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--cp-line);font-size:13px}
+    .payment-summary-grid div:first-child,.receipt-grid div:first-child{border-top:0}
+    .payment-summary-grid span,.receipt-grid span{color:var(--cp-text-muted)}
+    .payment-summary-grid strong,.receipt-grid strong{text-align:right;overflow-wrap:anywhere}
+    .notice{background:var(--cp-sky);color:var(--cp-text);border-radius:14px;padding:11px 14px;font-size:13px;line-height:1.45}
+    .notice.warn{background:var(--cp-pale2);color:var(--cp-art-dark)}
+    .proof-block{display:grid;gap:8px;background:var(--cp-surface);border-radius:16px;padding:12px 14px;box-shadow:var(--cp-shadow);outline:1px dashed var(--cp-teal);outline-offset:-1px}
+    .proof-block label.fld{box-shadow:none;background:var(--cp-bg);padding:9px 12px}
+    .proof-block p{margin:0;font-size:12px;line-height:1.4;color:var(--cp-text-muted)}
+
+    /* actions */
+    .actions{display:grid;gap:8px;margin-top:4px}
+    button{height:54px;border:0;border-radius:999px;background:var(--cp-teal-deep);color:#fff;font:inherit;font-size:14px;font-weight:500;cursor:pointer;padding:0 16px}
+    button.secondary{height:46px;background:transparent;color:var(--cp-text);box-shadow:inset 0 0 0 1px var(--cp-line)}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    .alt{margin:-2px 0 0;text-align:center;font-size:12px;color:var(--cp-text-muted)}
+    .message{min-height:0;font-size:13px;line-height:1.45;text-align:center;color:var(--cp-text-muted)}
+    .message:empty{display:none}
+    .message.error{background:var(--cp-bad-bg);color:var(--cp-bad);border-radius:14px;padding:12px 14px;font-weight:500}
+    .message.success{background:var(--cp-teal-soft);color:var(--cp-teal-deep);border-radius:14px;padding:12px 14px;font-weight:500}
+
+    /* receipt after submit */
+    .receipt-panel{display:grid;gap:10px;background:var(--cp-surface);border-radius:22px;padding:16px;box-shadow:var(--cp-shadow)}
+    .receipt-panel .ill{width:64px;height:60px;margin:2px auto 0;display:block}
+    .receipt-panel h3{margin:0;text-align:center;font-size:20px}
+    .receipt-panel p{margin:0;text-align:center;font-size:13px;line-height:1.45;color:var(--cp-text-muted)}
+    .receipt-ref{margin:2px auto 0;display:inline-flex;align-items:center;height:30px;padding:0 14px;border-radius:999px;background:var(--cp-teal-soft);color:var(--cp-teal-deep);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+    .receipt-actions{display:grid;gap:8px;margin-top:2px}
+    .checkout-link{display:flex;align-items:center;justify-content:center;height:54px;border-radius:999px;background:var(--cp-teal-deep);color:#fff;font-size:14px;font-weight:500;text-decoration:none}
+
+    /* organizer directory */
+    .organizer-directory{display:grid;gap:8px}
+    .organizer-card{display:grid;gap:4px;background:var(--cp-surface);border-radius:16px;padding:12px 14px;box-shadow:var(--cp-shadow);color:var(--cp-text);text-decoration:none}
+    .organizer-card strong{font-size:15px}
+    .organizer-card span{font-size:12.5px;line-height:1.4;color:var(--cp-text-muted)}
+    .organizer-empty{background:var(--cp-sky);border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.45}
+    .hidden{display:none !important}
+    #sunsetSprite{position:absolute;width:0;height:0;overflow:hidden}
+    @media (prefers-reduced-motion:no-preference){.wrap>*{animation:rise .32s ease both}.wrap>*:nth-child(2){animation-delay:.04s}.wrap>*:nth-child(3){animation-delay:.08s}@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
   </style>
 </head>
 <body>
-  <div class="shell">
-    <header class="topbar">
-      <a class="brand" href="https://churpay.com" aria-label="Churpay">
-        <img src="/assets/brand/churpay-logo.png?v=20260514portalbrand1" alt="Churpay" />
-      </a>
-      <span id="topStatus" class="status-pill">Forms</span>
+  <div class="wrap">
+    <header class="hd">
+      <a href="https://churpay.com" aria-label="Churpay"><img class="wm wm-light" src="/assets/brand/churpay-wordmark.png" alt="Churpay" /><img class="wm wm-dark" src="/assets/brand/churpay-wordmark-light.png" alt="" /></a>
+      <span class="lg" id="hostLogo" aria-hidden="true"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg></span>
+      <span id="topStatus">Forms</span>
     </header>
-    <main>
-      <section class="intro">
-        <p id="eyebrow" class="eyebrow">Churpay Forms</p>
-        <h1 id="headline">Ministry details, captured clearly.</h1>
-        <p id="lead" class="lead">Register for camps, trips, projects, and ministry events with a Churpay record your host can review.</p>
-        <div id="facts" class="facts"></div>
-      </section>
-      <section class="panel">
-        <div class="panel-head">
-          <h2 id="panelTitle" class="panel-title">Loading form</h2>
-          <p id="panelCopy" class="panel-copy">Please wait while Churpay prepares this form.</p>
+    <section class="intro">
+      <p id="eyebrow" class="kicker">Churpay forms</p>
+      <h1 id="headline">Loading form</h1>
+      <p id="lead" class="lead">One moment while Churpay opens this form.</p>
+      <div id="facts" class="facts"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head">
+        <h2 id="panelTitle" class="panel-title">Your details</h2>
+        <p id="panelCopy" class="panel-copy">Please wait while Churpay prepares this form.</p>
+      </div>
+      <form id="organizerForm" class="hidden">
+        <label class="fld"><span>Organizer or ministry name<i>*</i></span><input name="name" required autocomplete="organization" /></label>
+        <label class="fld"><span>Contact person<i>*</i></span><input name="contactName" required autocomplete="name" /></label>
+        <div class="two">
+          <label class="fld"><span>Email</span><input name="contactEmail" type="email" autocomplete="email" /></label>
+          <label class="fld"><span>Phone</span><input name="contactPhone" autocomplete="tel" /></label>
         </div>
-        <form id="organizerForm" class="hidden">
-          <label>Organizer or ministry name<input name="name" required autocomplete="organization" /></label>
-          <label>Contact person<input name="contactName" required autocomplete="name" /></label>
-          <div class="two">
-            <label>Email<input name="contactEmail" type="email" autocomplete="email" /></label>
-            <label>Phone<input name="contactPhone" autocomplete="tel" /></label>
-          </div>
-          <div class="two">
-            <label>City<input name="city" autocomplete="address-level2" /></label>
-            <label>Country<input name="country" value="South Africa" autocomplete="country-name" /></label>
-          </div>
-          <label>First event or form<input name="eventTitle" placeholder="Prophetic Camp 2026" /></label>
-          <label>Notes<textarea name="notes" placeholder="Tell us what you need to collect, fees, dates, and payout owner."></textarea></label>
-          <div class="notice warn">Payments stay verification-gated until Churpay confirms the organizer and payout owner.</div>
-          <div class="actions">
-            <button id="organizerSubmit" type="submit">Request organizer access</button>
-          </div>
-          <div id="organizerMessage" class="message"></div>
-        </form>
-        <div id="organizerDirectory" class="organizer-directory hidden"></div>
-        <form id="submissionForm" class="hidden">
-          <label>Full name<input name="fullName" required autocomplete="name" /></label>
-          <div class="two">
-            <label>Email<input name="email" type="email" autocomplete="email" /></label>
-            <label>Phone<input name="phone" autocomplete="tel" /></label>
-          </div>
-          <div id="dynamicFields"></div>
-          <div id="paymentSummary" class="payment-summary hidden"></div>
-          <div id="paymentNotice" class="notice hidden"></div>
-          <div id="proofBlock" class="proof-block hidden">
-            <label>Proof of payment<input id="proofFileInput" name="proofDocument" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" /></label>
-            <label>Reference or note<input name="proofFileName" placeholder="POP reference or file note" /></label>
-            <p>Upload PDF, JPG, PNG, or WebP proof. Churpay stores it for host review.</p>
-          </div>
-          <div class="actions">
-            <button id="submissionSubmit" type="submit">Submit form</button>
-            <button id="copyLink" class="secondary" type="button">Copy link</button>
-          </div>
-          <div id="submissionMessage" class="message"></div>
-        </form>
-        <div id="receiptPanel" class="receipt-panel hidden"></div>
-      </section>
-    </main>
+        <div class="two">
+          <label class="fld"><span>City</span><input name="city" autocomplete="address-level2" /></label>
+          <label class="fld"><span>Country</span><input name="country" value="South Africa" autocomplete="country-name" /></label>
+        </div>
+        <label class="fld"><span>First event or form</span><input name="eventTitle" placeholder="Prophetic Camp 2026" /></label>
+        <label class="fld"><span>Notes</span><textarea name="notes" placeholder="What you need to collect, fees, dates, and who receives payouts."></textarea></label>
+        <div class="notice warn">Payments stay off until Churpay confirms the organizer and the payout owner.</div>
+        <div class="actions">
+          <button id="organizerSubmit" type="submit">Request organizer access</button>
+        </div>
+        <div id="organizerMessage" class="message"></div>
+      </form>
+      <div id="organizerDirectory" class="organizer-directory hidden"></div>
+      <form id="submissionForm" class="hidden">
+        <label class="fld"><span>Full name<i>*</i></span><input name="fullName" required autocomplete="name" placeholder="Your name" /></label>
+        <div class="two">
+          <label class="fld"><span>Email</span><input name="email" type="email" autocomplete="email" placeholder="you@example.com" /></label>
+          <label class="fld"><span>Phone</span><input name="phone" autocomplete="tel" placeholder="082 000 0000" /></label>
+        </div>
+        <div id="dynamicFields"></div>
+        <div id="paymentSummary" class="payment-summary hidden"></div>
+        <div id="paymentNotice" class="notice hidden"></div>
+        <div id="proofBlock" class="proof-block hidden">
+          <label class="fld"><span>Proof of payment</span><input id="proofFileInput" name="proofDocument" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" /></label>
+          <label class="fld"><span>Reference or note</span><input name="proofFileName" placeholder="Payment reference" /></label>
+          <p>PDF, JPG, PNG or WebP. Your host reviews it in Churpay.</p>
+        </div>
+        <div class="actions">
+          <button id="submissionSubmit" type="submit">Submit form</button>
+          <p class="alt">Reference emailed · Secure with Churpay</p>
+          <button id="copyLink" class="secondary" type="button">Copy link</button>
+        </div>
+        <div id="submissionMessage" class="message"></div>
+      </form>
+      <div id="receiptPanel" class="receipt-panel hidden"></div>
+    </section>
   </div>
   <script>
     (function () {
@@ -454,9 +204,32 @@
       var organizerSubmit = document.getElementById("organizerSubmit");
       var submissionSubmit = document.getElementById("submissionSubmit");
       var copyLink = document.getElementById("copyLink");
+      var hostLogo = document.getElementById("hostLogo");
 
       function api(path) {
         return "/api/public" + path;
+      }
+
+      function injectSprite() {
+        if (document.getElementById("sunsetSprite")) return;
+        fetch("/admin/illustrations-sunset.svg.html", { cache: "force-cache" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+          if (!t) return;
+          var host = document.createElement("div");
+          host.id = "sunsetSprite";
+          host.setAttribute("aria-hidden", "true");
+          host.innerHTML = t;
+          document.body.insertBefore(host, document.body.firstChild);
+        }).catch(function () {});
+      }
+
+      function setHostLogo(url) {
+        if (!hostLogo) return;
+        if (url) {
+          var img = document.createElement("img");
+          img.src = url;
+          img.alt = "";
+          hostLogo.replaceChildren(img);
+        }
       }
 
       function setMessage(node, text, kind) {
@@ -501,11 +274,11 @@
 
       function paymentInstruction(form, meta) {
         var mode = String(form && form.paymentMode || "NONE").toUpperCase();
-        if (!(meta && meta.paymentRequired)) return "No payment is required for this form.";
-        if (mode === "DEPOSIT") return "Pay the deposit, then upload proof or enter the payment reference for host review.";
-        if (mode === "POP") return "Pay using the host's payment instruction, then upload proof or enter the payment reference.";
-        if (mode === "MANUAL") return "Submit your details and the host will review payment manually.";
-        if (mode === "PAYSTACK") return "Submit your details, then continue to secure Churpay checkout.";
+        if (!(meta && meta.paymentRequired)) return "No payment is needed for this form.";
+        if (mode === "DEPOSIT") return "Pay the deposit, then upload proof or enter the payment reference. Your host confirms it in Churpay.";
+        if (mode === "POP") return "Pay using your host's instructions, then upload proof or enter the payment reference.";
+        if (mode === "MANUAL") return "Submit your details. Your host will confirm payment by hand.";
+        if (mode === "PAYSTACK") return "Submit your details, then pay securely through Churpay.";
         return "Payment is linked to this form.";
       }
 
@@ -514,9 +287,9 @@
       }
 
       function submissionButtonLabel(form, meta) {
-        if (isPaystackForm(form, meta)) return "Continue to checkout";
+        if (isPaystackForm(form, meta)) return "Continue to pay";
         if (meta && meta.paymentReviewRequired) return "Submit for review";
-        return "Submit form";
+        return "Submit";
       }
 
       function renderPaymentSummary(data) {
@@ -539,7 +312,7 @@
         var grid = document.createElement("div");
         grid.className = "payment-summary-grid";
         addSummaryItem(grid, "Full fee", money(meta.amountTotal || form.amount, form.currency));
-        addSummaryItem(grid, "Deposit", Number(meta.depositPercent || form.depositPercent || 0) > 0 ? String(meta.depositPercent || form.depositPercent) + "%" : "Not set");
+        if (Number(meta.depositPercent || form.depositPercent || 0) > 0) addSummaryItem(grid, "Deposit", String(meta.depositPercent || form.depositPercent) + "%");
         addSummaryItem(grid, "Due now", due > 0 ? money(due, form.currency) : "No fee");
         addSummaryItem(grid, "Payment", isPaystackForm(form, meta) ? "Secure checkout" : meta.paymentReviewRequired ? "Proof review" : "Not required");
         paymentSummary.replaceChildren(head, grid);
@@ -557,7 +330,7 @@
       }
 
       function fact(label, value) {
-        var row = document.createElement("div");
+        var row = document.createElement("span");
         var left = document.createElement("span");
         var right = document.createElement("strong");
         row.className = "fact";
@@ -570,15 +343,22 @@
 
       function renderField(field) {
         var label = document.createElement("label");
+        var caption = document.createElement("span");
         var input;
-        label.textContent = field.label || field.name || "Field";
+        label.className = "fld";
+        caption.textContent = field.label || field.name || "Field";
+        if (field.required) {
+          var star = document.createElement("i");
+          star.textContent = "*";
+          caption.appendChild(star);
+        }
         if (field.type === "textarea") {
           input = document.createElement("textarea");
         } else if (field.type === "select") {
           input = document.createElement("select");
           var empty = document.createElement("option");
           empty.value = "";
-          empty.textContent = "Choose...";
+          empty.textContent = "Choose…";
           input.appendChild(empty);
           (field.options || []).forEach(function (option) {
             var opt = document.createElement("option");
@@ -599,10 +379,25 @@
                   : field.type === "checkbox"
                     ? "checkbox"
                     : "text";
+          if (field.type === "phone") input.autocomplete = "tel";
+          if (field.type === "email") input.autocomplete = "email";
         }
         input.name = "answer:" + (field.name || "field");
         input.required = !!field.required;
-        label.appendChild(input);
+        if (field.placeholder && input.tagName !== "SELECT" && input.type !== "checkbox") input.placeholder = field.placeholder;
+        if (input.type === "checkbox") {
+          label.className = "fld chk";
+          label.appendChild(input);
+          label.appendChild(caption);
+        } else {
+          label.appendChild(caption);
+          label.appendChild(input);
+        }
+        if (field.help) {
+          var help = document.createElement("small");
+          help.textContent = field.help;
+          label.appendChild(help);
+        }
         return label;
       }
 
@@ -637,17 +432,17 @@
         formContext.meta = data.meta || {};
         var ownerName = formContext.owner.churchName || formContext.owner.organizerName || "Churpay host";
         topStatus.textContent = formContext.ownerType === "ORGANIZER" ? "Organizer form" : "Church form";
+        setHostLogo(formContext.owner.churchLogoUrl || "");
         eyebrow.textContent = ownerName;
-        headline.textContent = formContext.title || "Churpay Form";
-        lead.textContent = formContext.description || "Submit your details securely through Churpay.";
+        headline.textContent = formContext.title || "Churpay form";
+        lead.textContent = formContext.description || "Fill in your details below. " + ownerName + " sees them in Churpay.";
         panelTitle.textContent = "Your details";
-        panelCopy.textContent = "Complete the required fields. Your host will see the submission in Churpay.";
+        panelCopy.textContent = "Fields marked * are required.";
         facts.innerHTML = "";
-        facts.appendChild(fact("Host", ownerName));
-        facts.appendChild(fact("Fee", money(formContext.meta.amountTotal || formContext.amount, formContext.currency)));
-        if (formContext.meta.amountDue) facts.appendChild(fact("Due now", money(formContext.meta.amountDue, formContext.currency)));
-        facts.appendChild(fact("Payment", paymentModeLabel(formContext.paymentMode)));
-        if (formContext.depositPercent) facts.appendChild(fact("Deposit", String(formContext.depositPercent) + "%"));
+        var total = money(formContext.meta.amountTotal || formContext.amount, formContext.currency);
+        if (total !== "No fee") facts.appendChild(fact("Fee", total));
+        if (formContext.meta.amountDue && Number(formContext.meta.amountDue) !== Number(formContext.meta.amountTotal || formContext.amount)) facts.appendChild(fact("Due now", money(formContext.meta.amountDue, formContext.currency)));
+        if (formContext.meta.paymentRequired) facts.appendChild(fact("Payment", paymentModeLabel(formContext.paymentMode)));
         dynamicFields.innerHTML = "";
         (formContext.fields || []).forEach(function (field) {
           dynamicFields.appendChild(renderField(field));
@@ -675,14 +470,13 @@
       function renderOrganizerStart() {
         topStatus.textContent = "Organizer access";
         eyebrow.textContent = "Standalone ministry events";
-        headline.textContent = "Run the form even when there is no church workspace.";
-        lead.textContent = "Request a verified organizer profile for camps, trips, conferences, and ministry events that need registrations or payment proof.";
+        headline.textContent = "Run a form without a church workspace";
+        lead.textContent = "Ask for a verified organizer profile for camps, trips, conferences and ministry events that need registrations or payment proof.";
         panelTitle.textContent = "Organizer request";
-        panelCopy.textContent = "Churpay verifies the host before payments are enabled.";
+        panelCopy.textContent = "Churpay verifies the host before payments switch on.";
         facts.innerHTML = "";
         facts.appendChild(fact("Best for", "Camps, trips, conferences"));
-        facts.appendChild(fact("Payments", "Verification gated"));
-        facts.appendChild(fact("Sharing", "Link and QR ready"));
+        facts.appendChild(fact("Sharing", "Link and QR"));
         submissionForm.classList.add("hidden");
         organizerDirectory.classList.add("hidden");
         organizerForm.classList.remove("hidden");
@@ -694,17 +488,16 @@
         var verificationRequired = !!(data.meta && data.meta.verificationRequired);
         topStatus.textContent = verificationRequired ? "Verification pending" : "Organizer forms";
         eyebrow.textContent = organizer.name || "Organizer";
-        headline.textContent = rows.length ? "Choose a form." : "Organizer access is being prepared.";
+        headline.textContent = rows.length ? "Choose a form" : "Organizer access is being prepared";
         lead.textContent = verificationRequired
           ? "Churpay is verifying this organizer before public payments are enabled."
-          : "Open the correct registration or event form below.";
+          : "Open the registration or event form you need.";
         panelTitle.textContent = rows.length ? "Available forms" : "No public forms yet";
         panelCopy.textContent = rows.length
-          ? "Select the form you want to complete."
+          ? "Pick the form you want to complete."
           : "The organizer can share this page once Churpay publishes their first form.";
         facts.innerHTML = "";
-        facts.appendChild(fact("Organizer", organizer.name || "Host"));
-        if (organizer.city || organizer.country) facts.appendChild(fact("Location", [organizer.city, organizer.country].filter(Boolean).join(", ")));
+        if (organizer.city || organizer.country) facts.appendChild(fact("Where", [organizer.city, organizer.country].filter(Boolean).join(", ")));
         facts.appendChild(fact("Status", verificationRequired ? "Verification pending" : "Approved"));
         organizerDirectory.innerHTML = "";
         if (rows.length) {
@@ -736,33 +529,53 @@
         organizerDirectory.classList.remove("hidden");
       }
 
+      function paymentWord(status) {
+        var key = String(status || "SUBMITTED").toUpperCase();
+        if (key === "PAID") return "Paid";
+        if (key === "PROOF_UPLOADED") return "Proof uploaded, awaiting review";
+        if (key === "PENDING") return "Payment pending";
+        if (key === "NOT_REQUIRED") return "No payment needed";
+        return key.replace(/_/g, " ").toLowerCase();
+      }
+
       function renderReceipt(data) {
         if (!receiptPanel) return;
         var submission = data && data.submission || {};
         var form = data && data.form || {};
         var checkoutUrl = data && (data.checkoutUrl || data.paymentUrl || data.checkout && data.checkout.checkoutUrl);
+        var ill = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        ill.setAttribute("viewBox", "0 0 64 60");
+        ill.setAttribute("class", "ill");
+        ill.innerHTML = '<use href="#ob-cert"/>';
         var title = document.createElement("h3");
         var copy = document.createElement("p");
+        var ref = document.createElement("span");
         var grid = document.createElement("div");
         var actions = document.createElement("div");
-        title.textContent = "Submission received";
-        copy.textContent = data.nextStep || "Your host can review this in Churpay.";
+        title.textContent = checkoutUrl ? "Almost there" : "Thank you";
+        copy.textContent = data.nextStep || "Your host can see this in Churpay.";
+        ref.className = "receipt-ref";
+        ref.textContent = submission.receiptReference || "Churpay form";
         grid.className = "receipt-grid";
         actions.className = "receipt-actions";
-        addSummaryItem(grid, "Reference", submission.receiptReference || "Churpay form");
         addSummaryItem(grid, "Host", form.ownerName || "Churpay host");
-        addSummaryItem(grid, "Amount", money(submission.amount || amountDueFor(formContext || {}, formContext && formContext.meta || {}), submission.currency || formContext && formContext.currency));
-        addSummaryItem(grid, "Payment", String(submission.paymentStatus || "SUBMITTED").replace(/_/g, " "));
+        var amount = Number(submission.amount || amountDueFor(formContext || {}, formContext && formContext.meta || {}) || 0);
+        if (amount > 0) addSummaryItem(grid, "Amount", money(amount, submission.currency || formContext && formContext.currency));
+        addSummaryItem(grid, "Payment", paymentWord(submission.paymentStatus));
         if (checkoutUrl) {
           var link = document.createElement("a");
           link.href = checkoutUrl;
           link.className = "checkout-link";
-          link.textContent = "Open secure checkout";
+          link.textContent = "Pay securely";
           actions.appendChild(link);
         }
-        receiptPanel.replaceChildren(title, copy, grid);
+        receiptPanel.replaceChildren(ill, title, copy, ref, grid);
         if (actions.childNodes.length) receiptPanel.appendChild(actions);
         receiptPanel.classList.remove("hidden");
+        submissionForm.classList.add("hidden");
+        panelTitle.textContent = "Submitted";
+        panelCopy.textContent = submission.email || (formContext && formContext.meta && formContext.meta.receiptEmail) ? "A copy is on its way to your email." : "Keep your reference for any questions.";
+        receiptPanel.scrollIntoView({ behavior: "smooth", block: "start" });
       }
 
       async function loadForm(route) {
@@ -787,7 +600,7 @@
         event.preventDefault();
         setMessage(organizerMessage, "", "");
         organizerSubmit.disabled = true;
-        organizerSubmit.textContent = "Submitting...";
+        organizerSubmit.textContent = "Submitting…";
         try {
           var payload = Object.fromEntries(new FormData(organizerForm).entries());
           var response = await fetch(api("/forms/organizer-requests"), {
@@ -813,7 +626,7 @@
         if (!formContext) return;
         setMessage(submissionMessage, "", "");
         submissionSubmit.disabled = true;
-        submissionSubmit.textContent = "Submitting...";
+        submissionSubmit.textContent = "Submitting…";
         try {
           var data = new FormData(submissionForm);
           var proofDocument = await readProofDocument(proofFileInput && proofFileInput.files ? proofFileInput.files[0] : null);
@@ -841,16 +654,13 @@
           });
           var json = await response.json().catch(function () { return {}; });
           if (!response.ok) throw new Error(json.error || "Could not submit form.");
-          var ref = json.data && json.data.submission && json.data.submission.receiptReference;
           var checkoutUrl = json.data && (json.data.checkoutUrl || json.data.paymentUrl || json.data.checkout && json.data.checkout.checkoutUrl);
+          if (json.data && json.data.submission) json.data.submission.email = payload.email;
           renderReceipt(json.data || {});
           if (checkoutUrl) {
-            setMessage(submissionMessage, "Submitted. Opening secure checkout. Reference: " + (ref || "Churpay form received") + ".", "success");
             window.setTimeout(function () {
               window.location.href = checkoutUrl;
-            }, 450);
-          } else {
-            setMessage(submissionMessage, "Submitted. Reference: " + (ref || "Churpay form received") + ".", "success");
+            }, 900);
           }
           submissionForm.reset();
         } catch (err) {
@@ -871,6 +681,7 @@
       });
 
       async function init() {
+        injectSprite();
         var route = parsePath();
         if (route.type === "organizer-start") {
           renderOrganizerStart();
@@ -889,8 +700,8 @@
 
       init().catch(function (err) {
         topStatus.textContent = "Unavailable";
-        eyebrow.textContent = "Churpay Forms";
-        headline.textContent = "This form is not available.";
+        eyebrow.textContent = "Churpay forms";
+        headline.textContent = "This form is not available";
         lead.textContent = err.message || "Ask the host for a fresh Churpay Forms link.";
         panelTitle.textContent = "Nothing to submit";
         panelCopy.textContent = "The link may be incomplete, paused, or not verified yet.";

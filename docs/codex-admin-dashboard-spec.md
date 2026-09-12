@@ -164,3 +164,14 @@ The three sign-in pages (Classic `/admin/` entry that the beta redirects to, `/s
 - Top bar (2026-09-12, late): the period chip opens a menu (this week, last week, this month, last month, custom range); the choice labels the Home hero and drives the Finance › Transactions filters. "Record giving" is hidden on Home and, elsewhere, opens the beta's Record giving action page on Finance after the live render, so the reload no longer wipes the form. Section jumps match the pill label, not its count badge.
 - CHUR AI drawer (2026-09-12, late): card with the lock radius, warm mark, welcome panel in pale2, prompt chips, page-toned assistant bubbles and dark user bubbles, page-toned composer with a dark round send button; the launcher tile matches.
 
+
+## Forms flow (2026-09-12)
+
+Forms now stand next to Google Forms, with payments on top.
+
+- **Builder.** Forms › Builder keeps the locked three-column frame (Fields · canvas · Form settings); the canvas shows the selected form's real questions with type and Required/Optional words. "Edit this form" opens the inline edit card and "New form" opens the create page. Both carry the question editor: a palette of answer types (short answer, paragraph, dropdown, checkbox, number, date, email, phone) and rows in the lock's row language (label, type, choices for dropdowns, hint, Required/Optional pill, move, remove). Templates seed questions until the admin edits a row. `betaFormFieldsPayload` sends typed objects; publish/pause resend `rawFields` so types survive.
+- **API.** `normalizeAdminFormFields` and `adminFormRawFields` keep `options`, `placeholder` and `help`. Workspace submissions carry `answers` (label + value, matched on a shared slug between admin `_` names and public `-` names) and `answersText`. `GET /api/admin/forms/submissions/export?formId=` returns CSV (one column per question for a single form, an Answers column across forms).
+- **Submissions.** Answers column, View sheet with every answer, Export CSV toolbar.
+- **Emails.** Every public submission sends a receipt to the person (reference, host, amount, payment word, answers, "Complete payment" when checkout is pending) and a heads-up to the host (church contact or pastor email, or the organizer's) through the sunset email shell.
+- **Public page.** `public/forms.html` is in the locked member-app language: church header (wordmark + logo from the form context), one phone-width column, field cards, consent rows, teal action, receipt card with the reference. Ids and the `answer:` key scheme are unchanged.
+- Test: `churpay-api/tests/forms-flow-lock.unit.test.mjs`.

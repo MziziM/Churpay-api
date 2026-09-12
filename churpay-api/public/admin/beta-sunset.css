@@ -596,3 +596,45 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .chur-ai-launcher__mark{border-radius:50%!important;background:var(--art-pale2)!important;color:var(--art-dark)!important}
 .chur-ai-launcher__copy b{font-weight:500!important;letter-spacing:0!important;font-size:12.5px!important}
 .chur-ai-launcher>i:last-child{color:var(--faint)!important}
+
+/* ---------- forms: question editor (the lock's builder canvas, live), submissions toolbar and the answer sheet (2026-09-12) ---------- */
+.panel.has-sunset:has(> .section-page-generated[data-action-page]) > .sunset-subview{display:none!important}
+/* editing a form from the lock's builder canvas: the inline edit card replaces the sub-frame */
+.panel.has-sunset:has(> .section-page-generated .inline-action-card) > .sunset-subview{display:none!important}
+.panel.has-sunset.sunset-subpage:has(> .section-page-generated .inline-action-card) > .section-page-generated{display:block}
+.panel.has-sunset:has(> .section-page-generated .inline-action-card) > .section-page-generated > :not(:has(.inline-action-card)){display:none}
+.panel.has-sunset > .section-page-generated .card:has(> .inline-action-card) > :not(.inline-action-card){display:none}
+.panel.has-sunset > .section-page-generated .card:has(> .inline-action-card){background:transparent;box-shadow:none;padding:0}
+.beta-form-fields{grid-column:1/-1;display:grid;gap:12px;background:var(--card);border-radius:20px;padding:16px 18px;box-shadow:var(--shadow)}
+.beta-form-fields__head h3{margin:0;font-size:15px;font-weight:500;color:var(--ink)}
+.beta-form-fields__head p{margin:2px 0 0;font-size:12px;color:var(--muted);line-height:1.45}
+.beta-form-fields__palette{display:flex;flex-wrap:wrap;gap:6px}
+.beta-form-fields__type{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 6px;border:0;border-radius:999px;background:var(--page);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
+.beta-form-fields__type svg{width:26px;height:24px;display:block}
+.beta-form-fields__type b{font-weight:500}
+.beta-form-fields__type:hover{box-shadow:inset 0 0 0 1.5px var(--teal-deep)}
+.beta-form-fields__list.rows{margin-top:0;gap:8px}
+.beta-form-fields__list.rows>div.beta-form-fields__row{grid-template-columns:40px 1fr auto auto;align-items:center}
+.beta-form-fields__icon svg{width:40px;height:38px;display:block}
+.beta-form-fields__main{display:grid;gap:2px;min-width:0}
+.beta-form-fields__main small{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:11.5px;color:var(--muted)}
+.inline-action-form .beta-form-fields__main input,.inline-action-form .beta-form-fields__main select,.beta-form-fields__main input,.beta-form-fields__main select{border:0!important;background:transparent!important;font:inherit!important;color:var(--ink)!important;padding:0!important;min-height:0!important;height:auto!important;box-shadow:none!important;outline:0!important;width:auto}
+.inline-action-form .beta-form-fields__label,.beta-form-fields__label{font-size:13.5px!important;font-weight:500!important;width:100%!important}
+.inline-action-form .beta-form-fields__main small input,.inline-action-form .beta-form-fields__main small select,.beta-form-fields__main small input,.beta-form-fields__main small select{font-size:11.5px!important;font-weight:400!important;color:var(--muted)!important;min-width:120px}
+.beta-form-fields__main small select{cursor:pointer;color:var(--teal-deep)!important}
+.beta-form-fields__main small input[hidden]{display:none}
+.beta-form-fields__main input::placeholder{color:var(--faint)}
+.beta-form-fields__row button.stw{border:0;background:transparent;font:inherit;cursor:pointer;padding:0 4px}
+.beta-form-fields__tools{display:flex;gap:2px}
+.beta-form-fields__tools button{width:28px;height:28px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:14px;cursor:pointer;display:grid;place-items:center}
+.beta-form-fields__tools button:hover{background:var(--card);color:var(--ink)}
+.beta-form-fields__tools button:disabled{opacity:.3;cursor:default}
+.beta-form-fields__tools [data-field-remove]:hover{color:var(--art-dark)}
+.beta-form-fields__empty{margin:0;font-size:12.5px;color:var(--muted)}
+.beta-page-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px}
+.beta-page-toolbar p{margin:0;font-size:12.5px;color:var(--muted)}
+.beta-submission-sheet{display:grid;gap:6px;margin:6px 0 0;text-align:left;max-height:60vh;overflow:auto}
+.beta-submission-sheet h4{margin:10px 0 2px;font-size:12px;font-weight:500;color:var(--muted)}
+.beta-submission-sheet__row{display:grid;grid-template-columns:120px 1fr;gap:10px;padding:8px 12px;background:var(--page);border-radius:12px;font-size:13px}
+.beta-submission-sheet__row span{color:var(--muted)}
+.beta-submission-sheet__row strong{font-weight:500;color:var(--ink);overflow-wrap:anywhere}
