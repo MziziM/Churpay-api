@@ -549,7 +549,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260913sunset17" defer></script>
+<script src="/admin/beta-sunset.js?v=20260913sunset18" defer></script>
 <script src="/admin/beta-calendar.js?v=20260911cal2" defer></script>
 </head>
 <body>
@@ -2472,6 +2472,13 @@
       var pendingAmount = pendingRows.reduce(function(sum,row){
         return sum + firstNumber([row.amount, row.amountGross, row.grossAmount, row.netAmount],0);
       },0);
+      // Kiosk counts waiting for approval are one record each; their fund lines are counted through the count, not the queue.
+      firstArrayValue(live.cashCounts, ['cashCounts']).forEach(function(row){
+        if(String(row.status || 'PENDING').toUpperCase() !== 'PENDING') return;
+        if(pendingRows.some(function(cashRow){ return String(cashRow.cashCountId || '') === String(row.id || ''); })) return;
+        pendingRows.push(row);
+        pendingAmount += Number(row.totalAmountCents || 0) / 100;
+      });
       var deposits = firstArrayValue(live.cashDeposits, ['deposits','rows','data']);
       var unexplained = deposits.reduce(function(sum,row){
         return sum + Math.abs(cashDepositDifference(row));
@@ -3245,6 +3252,8 @@
         '/api/admin/payouts',
         '/api/admin/cash-givings',
         '/api/admin/cash-deposits',
+        '/api/admin/cash-deposits/count-candidates',
+        '/api/admin/church-life/cash-counts',
         '/api/admin/operations/reliability/summary'
       ].indexOf(path.split('?')[0]) !== -1;
       if(area==='giving') return !/church-life\/(groups|events|followups|prayer|ministr|volunteer|schedules|broadcast|children)|\/forms\/|\/jobs|device-accounts/.test(path);
@@ -3355,7 +3364,8 @@
         workspaceRequest('/api/admin/church-life/children-message-delivery' + buildQuery({ limit:30 }), { rows:[], summary:{} }),
         workspaceRequest('/api/push-tokens/me', { tokens:[], meta:{ activeTokenCount:0 } }),
         workspaceRequest('/api/admin/counter-members', { counters:[] }),
-        workspaceRequest('/api/churches/paystack/status', { connected:false, bankAccountCandidates:[] })
+        workspaceRequest('/api/churches/paystack/status', { connected:false, bankAccountCandidates:[] }),
+        workspaceRequest('/api/admin/church-life/cash-counts' + buildQuery({ status:'ALL', limit:50 }), { cashCounts:[], meta:{} })
       ]).then(function(results){
         if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
@@ -3438,6 +3448,7 @@
         var pushTokensData=results[77] || {};
         var cashCountersData=results[78] || {};
         var paystackStatusData=results[79] || {};
+        var cashCountsData=results[80] || {};
         var unauthorized = live.errors.some(function(row){ return row.error && row.error.status === 401; });
         if(unauthorized){
           redirectToAdminLogin();
@@ -3540,6 +3551,7 @@
         live.operationsOverview = operationsOverviewData || { attention:{}, snapshot:{}, trend:{ weeks:[] } };
         live.liveCheckins = liveCheckinsData || { service:null, rows:[], summary:{} };
         live.cashCountCandidates = cashCountCandidatesData || { cashCounts:[], meta:{} };
+        live.cashCounts = cashCountsData || { cashCounts:[], meta:{} };
         live.payrollMemberOptions = arrayOf(payrollMemberOptionsData.members);
         live.childrenMessageDelivery = childrenMessageDeliveryData || { rows:[], summary:{} };
         live.pushTokens = pushTokensData || { tokens:[], meta:{ activeTokenCount:0 } };
@@ -6511,6 +6523,21 @@
           ]);
         }}
       ], cashRows.slice(0,20), 'No cash giving rows yet.');
+      var kioskCounts = firstArrayValue(live.cashCounts, ['cashCounts']);
+      var pendingKioskCounts = kioskCounts.filter(function(row){ return String(row.status || 'PENDING').toUpperCase() === 'PENDING'; });
+      appendPageSubhead(card, 'Kiosk counts to approve', 'Counted after the service by a recorder and a witness on the door tablet. Approving accepts every fund line in the count.');
+      appendGeneratedTable(card, [
+        {label:'Service', render:function(row){ return [row.serviceName || 'Service', formatDateOnly(row.serviceDate)].filter(Boolean).join(' · '); }},
+        {label:'Counted', render:function(row){ return formatDateTime(row.submittedAt); }},
+        {label:'Recorder', render:function(row){ return row.recorderName || '-'; }},
+        {label:'Witness', render:function(row){ return row.witnessName || '-'; }},
+        {label:'Device', render:function(row){ return row.deviceLabel || '-'; }},
+        {label:'Funds', align:'right', render:function(row){ return formatCount(row.entryCount || 0); }},
+        {label:'Count total', align:'right', render:function(row){ return formatMoney(Number(row.totalAmountCents || 0) / 100); }},
+        {label:'Actions', render:function(row){ return actionButtons([
+          {label:'Approve count', action:'cash-count-confirm', id:row.id, hidden:!row.id}
+        ]); }}
+      ], pendingKioskCounts, 'No kiosk counts are waiting for approval.');
       appendPageSubhead(card, 'Approved service counts ready to deposit', 'Create a bank-deposit record directly from a confirmed recorder and witness count.');
       appendGeneratedTable(card, [
         {label:'Service', render:function(row){ return [row.serviceName || 'Service', formatDateOnly(row.serviceDate)].filter(Boolean).join(' · '); }},
@@ -12059,6 +12086,11 @@
           cashReason = String(cashReason || '').trim();
           if(!cashReason) throw new Error('A rejection reason is required.');
           resultPromise = apiRequest('/api/admin/cash-givings/' + encodeURIComponent(id) + '/reject', { method:'POST', body:{ note:cashReason } }).then(function(){ return 'Cash giving rejected.'; });
+        }else if(action === 'cash-count-confirm'){
+          var pendingCount = firstArrayValue(live.cashCounts, ['cashCounts']).find(function(row){ return String(row.id || '') === id; }) || {};
+          var countLabel = [pendingCount.serviceName || 'this service', formatMoney(Number(pendingCount.totalAmountCents || 0) / 100)].join(' · ');
+          if(!await betaConfirm('Approve the kiosk cash count for ' + countLabel + '? Every fund line in the count is accepted.', { title:'Approve cash count', confirmText:'Approve' })) return;
+          resultPromise = apiRequest('/api/admin/church-life/cash-counts/' + encodeURIComponent(id) + '/confirm', { method:'POST', body:{} }).then(function(){ return 'Cash count approved.'; });
         }else if(action === 'cash-count-deposit'){
           var countRow = firstArrayValue(live.cashCountCandidates, ['cashCounts']).find(function(row){ return String(row.id || '') === id; }) || {};
           var countDate = dateInputValue(countRow.serviceDate || countRow.submittedAt) || isoTodayLocal();
