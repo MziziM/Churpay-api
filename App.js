@@ -22354,7 +22354,7 @@ function RootNavigator() {
       <I18nProvider>
       <IllustrationProvider>
       <NavigationContainer ref={navigationRef} key={navKey} theme={navTheme}>
-        <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
+        <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false, gestureEnabled: true, fullScreenGestureEnabled: true }}>
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
           <Stack.Screen name="Login" component={LoginHomeScreen} />
           <Stack.Screen name="LoginForm" component={LoginScreen} />

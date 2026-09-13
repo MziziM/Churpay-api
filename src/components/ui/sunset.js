@@ -1,7 +1,7 @@
 // Sunset component set — the member app's shared pieces (locked 2026-09-11).
 // Tile, Row, StatusWord, Bricks, Chips, SundayCard, EmptyState, SectionLabel.
 import React from "react";
-import { Image, Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-native";
+import { BackHandler, Image, Platform, Pressable, Text, TextInput, View, StyleSheet, Switch } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "./theme";
 import { ui } from "./scale";
@@ -268,8 +268,34 @@ export const Circ = ({ icon, onPress, label, dot, style, size = 38, color, backg
 };
 
 /** Title bar (prototype .ttl): 38px slots left and right, title centred. */
-export const Ttl = ({ title, left = null, right = null, style }) => {
+/** Android system back / gesture runs `onBack` while `active`. Listeners registered last are asked first, so
+    the screen or tool on top always wins over the tab bar's own handler and React Navigation's. */
+export const useSystemBack = (active, onBack) => {
+  const cb = React.useRef(onBack);
+  cb.current = onBack;
+  React.useEffect(() => {
+    if (!active || Platform.OS !== "android" || typeof cb.current !== "function") return undefined;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (typeof cb.current !== "function") return false;
+      cb.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [active]);
+};
+
+const backActionOf = (node, icons) =>
+  React.isValidElement(node) && icons.includes(String(node.props?.icon || "")) && typeof node.props?.onPress === "function"
+    ? node.props.onPress
+    : null;
+
+/** The lock's title row. The back circle stays the visible control; the platform's own back (Android button
+    or gesture) drives the same action, so `onBack` is derived from the chevron on the left (or a close on the
+    right) unless given explicitly. */
+export const Ttl = ({ title, left = null, right = null, onBack, style }) => {
   const { palette, fonts } = useTheme();
+  const systemBack = typeof onBack === "function" ? onBack : backActionOf(left, ["chevron-back"]) || backActionOf(right, ["close"]);
+  useSystemBack(!!systemBack, systemBack);
   return (
     <View style={[{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, style]}>
       <View style={{ width: ui(38) }}>{left}</View>
