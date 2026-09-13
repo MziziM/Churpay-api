@@ -30058,6 +30058,14 @@ router.post(
       const alternatePhoneRaw = String(req.body?.alternatePhone || "").trim();
       const newConvert = toBoolean(req.body?.newConvert) === true;
       const decisionDate = normalizeDecisionDate(req.body?.decisionDate, todayUtcIsoDate());
+      // The kiosk's "I'm new here" flow registers a visitor: a person record typed VISITOR with a welcome
+      // follow-up, not a member. Staff tools keep registering members.
+      const registerAsVisitor = String(req.body?.personType || "").trim().toUpperCase() === "VISITOR";
+      const registerProfileType = registerAsVisitor ? "VISITOR" : "MEMBER";
+      const registerProfileTags = buildNewConvertProfileTags(registerAsVisitor ? ["visitors"] : [], newConvert);
+      const registerNotes = registerAsVisitor ? "Captured from the kiosk · I'm new here." : "Captured from kiosk registration desk.";
+      const cameWith = normalizeImportText(req.body?.cameWith, 160) || null;
+      const heardAbout = normalizeImportText(req.body?.heardAbout, 160) || null;
       const serviceId = String(req.body?.serviceId || "").trim();
       const hasWhatsappOptInInput = Object.prototype.hasOwnProperty.call(req.body || {}, "whatsappOptIn");
       const hasConsentContactInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentContact");
@@ -30144,8 +30152,8 @@ router.post(
             memberId: existingMember.memberId || null,
             actorId,
             profilePatch: {
-              ministryTags: buildNewConvertProfileTags([], newConvert),
-              profileType: "MEMBER",
+              ministryTags: registerProfileTags,
+              profileType: registerProfileType,
               joinDate: todayUtcIsoDate(),
               addressLine1,
               suburb,
@@ -30195,6 +30203,7 @@ router.post(
             requiresPasswordSetup: true,
             requiresEmailVerification: !!(email || existingMember?.email),
           },
+          personType: registerProfileType,
           newConvert: newConvert
             ? { tagged: true, decisionDate, followupId: updateResult?.newConvertFollowupId || null }
             : null,
@@ -30214,8 +30223,8 @@ router.post(
             dateOfBirth,
           },
           profilePatch: {
-            ministryTags: buildNewConvertProfileTags([], newConvert),
-            profileType: "MEMBER",
+            ministryTags: registerProfileTags,
+            profileType: registerProfileType,
             joinDate: todayUtcIsoDate(),
             addressLine1,
             suburb,
@@ -30234,7 +30243,7 @@ router.post(
             baptismStatus,
             ...(typeof consentContact === "undefined" ? {} : { consentContact }),
             ...(typeof consentData === "undefined" ? {} : { consentData }),
-            notes: "Captured from kiosk registration desk.",
+            notes: registerNotes,
           },
         },
       });
@@ -30264,9 +30273,28 @@ router.post(
             actorId,
           })
         : null;
+      if (registerAsVisitor) {
+        await upsertVisitorIntakeFollowupFromDoorCheckIn({
+          churchId,
+          serviceId,
+          member: member || created,
+          visitorName: fullName,
+          visitorPhone: phone || null,
+          visitorEmail: email || null,
+          visitorAddress: [addressLine1, suburb, city].filter(Boolean).join(", ") || null,
+          visitorCameWith: cameWith,
+          visitorHeardAbout: heardAbout,
+          visitorDateOfBirth: dateOfBirth || null,
+          sourceLabel: "kiosk · I'm new here",
+          actorId,
+        }).catch((followupErr) => {
+          console.warn("[church-life/register-member] visitor follow-up skipped", followupErr?.message || followupErr);
+        });
+      }
       return res.status(201).json({
         ok: true,
         existing: false,
+        personType: registerProfileType,
         member: member || created,
         activation: {
           requiresPasswordSetup: true,

@@ -1661,6 +1661,8 @@ export function registerAdminChurchLifeMember({
   newConvert,
   decisionDate,
   serviceId,
+  personType,
+  cameWith,
 } = {}) {
   const body = {
     fullName,
@@ -1683,6 +1685,8 @@ export function registerAdminChurchLifeMember({
     newConvert: newConvert === true,
     decisionDate,
     serviceId,
+    personType: personType || undefined,
+    cameWith: cameWith || undefined,
   };
   return request("/admin/church-life/check-ins/register-member", { method: "POST", body });
 }

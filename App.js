@@ -16592,6 +16592,9 @@ function AdminCheckInsScreen({ navigation, route }) {
         newConvert: kioskMode && registerNewConvert,
         decisionDate: todayIso,
         serviceId: kioskMode ? selectedServiceId : undefined,
+        // Locked kiosk: "I'm new here" registers a visitor (typed VISITOR, welcome follow-up), never a member.
+        personType: kioskMode ? "VISITOR" : "MEMBER",
+        cameWith: kioskMode ? String(registerCameWith || "").trim() || undefined : undefined,
       });
       const memberLabel =
         String(response?.member?.fullName || response?.member?.memberId || fullName).trim() || "Member";
