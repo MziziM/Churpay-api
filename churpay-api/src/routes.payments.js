@@ -24542,6 +24542,8 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
         and s.published = true
         and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
         and s.service_date >= $3::date
+        -- members check in to and apologise for this week's services; the calendar can hold months of them
+        and s.service_date <= ($3::date + 7)
         and ($5::uuid is null or s.campus_id = $5::uuid)
       -- nearest first: today, then the coming days in order, then anything older newest-first
       order by
