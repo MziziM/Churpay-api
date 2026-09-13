@@ -3268,7 +3268,7 @@
       if(area==='people') return /member|followup|group|ministr|campuses/.test(path);
       if(area==='life') return /church-life|operations\/(attendance|insights)|member|campuses|\/funds/.test(path);
       if(area==='forms') return /\/forms\//.test(path);
-      if(area==='admin') return /device|projects|jobs|whatsapp|campuses|section18a\/settings|cash-counters/.test(path);
+      if(area==='admin') return /device|projects|jobs|whatsapp|campuses|section18a\/settings|cash-counters|counter-members|portal-settings|audit|subscription|reliability|paystack/.test(path);
       return false;
     }
     function workspaceRequest(path,fallback){
@@ -7616,6 +7616,8 @@
         {label:'Church name', value:church.name},
         {label:'Logo', value:logoDisplayValue(church.logoUrl)},
         {label:'Country', value:church.country || 'South Africa'},
+        {label:'Illustration palette', value:({ 'soweto-sunset':'Soweto sunset', highveld:'Highveld', 'jozi-market':'Jozi market', 'black-white':'Black and white' })[String((live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset')] || 'Soweto sunset'},
+        {label:'Login shortcuts', value:arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(', ') || 'give, scan, apologies, checkin, prayer'},
         {label:'Beta UI', value:'Simplified dashboard workspace'}
       ], 'No branding settings yet.');
     }
