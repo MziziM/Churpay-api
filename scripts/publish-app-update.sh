@@ -21,13 +21,6 @@ echo "[publish] exporting a check bundle…"
 npx expo export --platform ios --output-dir "$OUT" --no-minify >/dev/null 2>&1
 BUNDLE="$(ls "$OUT"/_expo/static/js/ios/*.hbc 2>/dev/null | head -1)"
 if [[ -z "$BUNDLE" ]]; then echo "[publish] refusing: export produced no bundle" >&2; exit 1; fi
-if strings "$BUNDLE" | grep -q "localhost:4010\|10.0.2.2:4010"; then
-  echo "[publish] refusing: the bundle contains a local API address" >&2
-  exit 1
-fi
-if ! strings "$BUNDLE" | grep -q "api.churpay.com/api"; then
-  echo "[publish] refusing: the bundle does not contain the production API address" >&2
-  exit 1
-fi
+/usr/bin/env python3 "$(dirname "$0")/check-bundle-address.py" "$BUNDLE" || exit 1
 echo "[publish] bundle points at production. Publishing to channel '$CHANNEL'…"
 npx eas update --channel "$CHANNEL" --message "$MESSAGE" --non-interactive
