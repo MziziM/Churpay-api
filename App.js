@@ -5,7 +5,7 @@ import { I18nProvider, useI18n } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
 import { Row as SunsetRow, Illo as SunsetIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
-import { IllustrationProvider } from "./src/illustrations";
+import { IllustrationProvider, resolvePalette } from "./src/illustrations";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
 import { GroupWorkspaceScreen } from "./src/screens/GroupWorkspaceScreen";
 import { ChildSafetyScreen } from "./src/screens/ChildSafetyScreen";
@@ -4336,31 +4336,50 @@ function BootScreen() {
     outputRange: ["0%", "100%"],
   });
 
+  // Drawn from vectors and the wordmark, not a phone-sized bitmap: crisp on phones, tablets and iPad, and the
+  // same sunset composition as the native splash (background colour, church hero at the foot, sand ground).
+  const { width: bootWidth, height: bootHeight } = useWindowDimensions();
+  const heroWidth = Math.min(bootWidth, Math.max(392, Math.round(bootHeight * 0.62)));
+  const heroHeight = Math.round(heroWidth / 392 * 190);
+  const groundColor = bootScheme === "dark" ? "#232220" : "#DAD5C8";
+  const groundHeight = Math.max(48, Math.round(bootHeight * 0.16));
+  // The hero's own sky runs edge to edge behind it, so a wide screen never shows the artwork as a boxed picture.
+  const skyColor = resolvePalette("soweto-sunset", bootScheme === "dark").sky;
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: bootScheme === "dark" ? "#2A2320" : "#FBF0E6" }}>
-      <Image
-        source={bootScheme === "dark" ? require("./assets/splash-sunset-dark.png") : require("./assets/splash-sunset.png")}
-        style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0, width: "100%", height: "100%" }}
-        resizeMode="cover"
-        accessible={false}
-      />
+    <View style={{ flex: 1, backgroundColor: bootScheme === "dark" ? "#2A2320" : "#FBF0E6" }}>
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" }}>
+        <View style={{ width: "100%", height: heroHeight, backgroundColor: skyColor, alignItems: "center" }}>
+          <IllustrationProvider palette="soweto-sunset" dark={bootScheme === "dark"}>
+            <SunsetIllo id="il-hero" width={heroWidth} />
+          </IllustrationProvider>
+        </View>
+        <View style={{ width: "100%", height: groundHeight, backgroundColor: groundColor }} />
+      </View>
       <Animated.View
         style={{
           opacity: heroOpacity,
           transform: [{ scale: heroScale }],
           alignItems: "center",
           justifyContent: "center",
-              width: 310,
-              height: 245,
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: 0,
+              height: Math.max(200, bootHeight - heroHeight - groundHeight),
             }}
           >
-            <View accessible accessibilityRole="image" accessibilityLabel="ChurPay" style={{ width: 260, height: 72 }} />
+            <Image
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel="ChurPay"
+              source={bootScheme === "dark" ? require("./assets/brand/churpay-wordmark-light.png") : require("./assets/brand/churpay-wordmark.png")}
+              style={{ width: 236, height: 52 }}
+              resizeMode="contain"
+            />
         <View
           style={{
-            position: "absolute",
-            left: 42,
-            right: 42,
-            bottom: 0,
+            width: 236,
+            marginTop: 28,
             gap: 10,
           }}
         >
