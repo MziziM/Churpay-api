@@ -1,0 +1,177 @@
+// Household (2026-09-13): who lives with you. One address for everyone, people confirmed by
+// the people themselves, kids from the parents' records. Locked member-app language.
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, Text, View } from "react-native";
+import { Screen } from "../components/ui/Screen";
+import { TextField } from "../components/ui/TextField";
+import { useTheme } from "../components/ui/theme";
+import { useI18n } from "../lib/i18n";
+import { ui } from "../components/ui/scale";
+import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, AltRow, Illo } from "../components/ui/sunset";
+import { getMyHousehold, createMyHousehold, updateMyHouseholdAddress, inviteToMyHousehold, confirmHousehold, removeFromMyHousehold } from "../api";
+
+const ROLE_WORD = { HEAD: "Head of household", SPOUSE: "Spouse", PARENT: "Parent", CHILD: "Child", RELATIVE: "Relative", LODGER: "Lives here", MEMBER: "Lives here" };
+const REASON_WORD = { address: "same address", surname: "same address and surname", kids: "parent of a child on record", invited: "invited you", import: "church records", admin: "added by the church", member: "you created it" };
+
+export function HouseholdScreen({ navigation }) {
+  const { palette, fonts, typography, spacing, radius, art } = useTheme();
+  const { t } = useI18n();
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [mode, setMode] = useState("view"); // view | address | invite
+  const [address, setAddress] = useState({ addressLine1: "", addressLine2: "", suburb: "", city: "", postalCode: "" });
+  const [invitePhone, setInvitePhone] = useState("");
+  const [inviteRole, setInviteRole] = useState("SPOUSE");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      setError("");
+      const next = await getMyHousehold();
+      setData(next);
+      const a = next.household || next.myAddress || {};
+      setAddress({ addressLine1: a.addressLine1 || "", addressLine2: a.addressLine2 || "", suburb: a.suburb || "", city: a.city || "", postalCode: a.postalCode || "" });
+    } catch (e) {
+      setError(e?.message || t("Could not load your household."));
+    }
+  }, [t]);
+  useEffect(() => { load(); }, [load]);
+
+  const run = async (fn, okMessage) => {
+    if (busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const out = await fn();
+      if (out?.household !== undefined || out?.ok) setData((prev) => ({ ...(prev || {}), ...out, kids: out.kids ?? prev?.kids ?? [], suggestions: out.suggestions ?? (out.household ? [] : prev?.suggestions ?? []) }));
+      if (okMessage || out?.message) setNotice(out?.message || okMessage);
+      setMode("view");
+      await load();
+    } catch (e) {
+      Alert.alert(t("Household"), e?.message || t("Something went wrong."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const household = data?.household || null;
+  const suggestions = data?.suggestions || [];
+  const kids = data?.kids || [];
+  const members = household?.members || [];
+  const confirmed = members.filter((m) => m.status === "CONFIRMED");
+  const pending = members.filter((m) => m.status !== "CONFIRMED");
+  const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(8) };
+  const label = { color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny };
+  const body = { color: palette.text, fontFamily: fonts.body, fontSize: typography.small, lineHeight: ui(19) };
+
+  const addressForm = (
+    <View style={{ gap: ui(8) }}>
+      <TextField label={t("Street address")} value={address.addressLine1} onChangeText={(v) => setAddress((a) => ({ ...a, addressLine1: v }))} placeholder="12 Vilakazi Street" />
+      <TextField label={t("Unit or complex (optional)")} value={address.addressLine2} onChangeText={(v) => setAddress((a) => ({ ...a, addressLine2: v }))} placeholder="Unit 4" />
+      <TextField label={t("Suburb")} value={address.suburb} onChangeText={(v) => setAddress((a) => ({ ...a, suburb: v }))} placeholder="Orlando West" />
+      <TextField label={t("City")} value={address.city} onChangeText={(v) => setAddress((a) => ({ ...a, city: v }))} placeholder="Johannesburg" />
+      <TextField label={t("Postal code")} value={address.postalCode} onChangeText={(v) => setAddress((a) => ({ ...a, postalCode: v }))} placeholder="1804" keyboardType="number-pad" />
+    </View>
+  );
+
+  return (
+    <Screen>
+      <Ttl title={t("Household")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      {error ? <EmptyState icon="ob-people" title={t("Not right now")} text={error} actionLabel={t("Try again")} onAction={load} failed /> : null}
+      {notice ? <Text style={{ ...body, color: palette.primary, textAlign: "center" }}>{notice}</Text> : null}
+
+      {suggestions.map((s) => (
+        <View key={s.id} style={[cardStyle, { backgroundColor: art.pale2 }]}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
+            <Illo id="ob-people" width={ui(44)} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{t("Do you live with")} {[...s.members.filter((m) => m.memberPk === s.headMemberPk), ...s.members.filter((m) => m.status === "CONFIRMED" && m.memberPk !== s.headMemberPk && m.role !== "CHILD")].map((m, i) => (i === 0 ? m.name : m.name.split(" ")[0])).slice(0, 3).join(", ") || s.name}?</Text>
+              <Text style={label}>{s.address || s.name} · {REASON_WORD[s.myReason] || t("suggested")}</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: "row", gap: ui(8) }}>
+            <WideButton label={t("Yes, that's my home")} onPress={() => run(() => confirmHousehold(s.id), t("Welcome home."))} loading={busy} style={{ flex: 1 }} />
+            <WideButton label={t("No")} tone="ghost" onPress={() => run(() => confirmHousehold(s.id, { decline: true }))} disabled={busy} style={{ flex: 0.5 }} />
+          </View>
+        </View>
+      ))}
+
+      {!household && data && !suggestions.length ? (
+        <>
+          <EmptyState icon="ob-church" title={t("No household yet")} text={t("Add your address once. Family at the same address is found for you, and your children and pickup rights follow it.")} band />
+          {addressForm}
+          <WideButton label={t("Create my household")} onPress={() => run(() => createMyHousehold(address), t("Household created."))} loading={busy} />
+        </>
+      ) : null}
+
+      {household ? (
+        <>
+          <View style={cardStyle}>
+            <Text style={label}>{t("Address")}</Text>
+            {mode === "address" ? (
+              <>
+                {addressForm}
+                <View style={{ flexDirection: "row", gap: ui(8) }}>
+                  <WideButton label={t("Save for everyone")} onPress={() => run(() => updateMyHouseholdAddress(address), t("Address updated for the whole household."))} loading={busy} style={{ flex: 1 }} />
+                  <WideButton label={t("Cancel")} tone="ghost" onPress={() => setMode("view")} style={{ flex: 0.6 }} />
+                </View>
+              </>
+            ) : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
+                <Text style={[body, { flex: 1 }]}>{household.address || t("No address yet")}</Text>
+                <Circ icon="create-outline" label={t("Edit address")} onPress={() => setMode("address")} />
+              </View>
+            )}
+            <Text style={label}>{t("One address for everyone here. Editing it updates every member's profile.")}</Text>
+          </View>
+
+          <SectionLabel>{t("Who lives here")}</SectionLabel>
+          {confirmed.map((m) => (
+            <Row
+              key={m.memberPk}
+              icon={m.role === "CHILD" ? "ob-tent" : "ob-people"}
+              title={m.name}
+              meta={t(ROLE_WORD[m.role] || "Lives here")}
+              trailing={
+                household.isHead && m.memberPk !== household.headMemberPk ? (
+                  <Circ icon="close" label={t("Remove")} size={30} onPress={() => Alert.alert(t("Remove from household?"), m.name, [{ text: t("Keep"), style: "cancel" }, { text: t("Remove"), style: "destructive", onPress: () => run(() => removeFromMyHousehold(m.memberPk)) }])} />
+                ) : (
+                  <StatusWord kind="ok">{m.memberPk === household.headMemberPk ? t("Head") : t("Confirmed")}</StatusWord>
+                )
+              }
+            />
+          ))}
+          {pending.map((m) => (
+            <Row key={m.memberPk} icon="ob-people" title={m.name} meta={m.reason === "invited" ? t("Invited, waiting for their yes") : t("Suggested from the address")} trailing={<StatusWord kind="wait">{t("Waiting")}</StatusWord>} />
+          ))}
+
+          {mode === "invite" ? (
+            <View style={cardStyle}>
+              <TextField label={t("Their phone number")} value={invitePhone} onChangeText={setInvitePhone} placeholder="083 000 0000" keyboardType="phone-pad" helper={t("They must already be on Churpay with your church. They confirm in their app.")} />
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(6) }}>
+                {["SPOUSE", "PARENT", "CHILD", "RELATIVE", "LODGER"].map((r) => (
+                  <Text key={r} onPress={() => setInviteRole(r)} style={{ paddingVertical: ui(6), paddingHorizontal: ui(12), borderRadius: 999, overflow: "hidden", backgroundColor: inviteRole === r ? palette.primary : palette.background, color: inviteRole === r ? palette.onPrimary || "#fff" : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>{t(ROLE_WORD[r])}</Text>
+                ))}
+              </View>
+              <View style={{ flexDirection: "row", gap: ui(8) }}>
+                <WideButton label={t("Send invite")} onPress={() => run(() => inviteToMyHousehold({ phone: invitePhone, role: inviteRole }))} loading={busy} disabled={!invitePhone.trim()} style={{ flex: 1 }} />
+                <WideButton label={t("Cancel")} tone="ghost" onPress={() => setMode("view")} style={{ flex: 0.6 }} />
+              </View>
+            </View>
+          ) : (
+            <WideButton label={t("Add someone by phone")} tone="ghost" icon="person-add-outline" onPress={() => setMode("invite")} />
+          )}
+
+          <SectionLabel>{t("Children")}</SectionLabel>
+          {kids.length ? kids.map((k) => (
+            <Row key={k.id} icon="ob-tent" title={k.childName} meta={k.parentName ? `${t("Parent")}: ${k.parentName.split(" ")[0]}` : ""} onPress={() => navigation.navigate("ChildSafety", { childId: k.id })} />
+          )) : (
+            <Text style={label}>{t("Children added under My children appear here for every adult in the household.")}</Text>
+          )}
+          <AltRow actions={[{ label: t("My children"), onPress: () => navigation.navigate("MemberTabs", { screen: "ChurchLife", params: { action: "household" } }) }]} />
+        </>
+      ) : null}
+    </Screen>
+  );
+}

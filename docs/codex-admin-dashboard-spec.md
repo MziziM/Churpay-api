@@ -186,3 +186,15 @@ Everything Google Forms has that a church needs, on the lock:
 - **Edit after submit.** `settings.allowEdit` (default on) plus an HMAC edit link (`?edit=<submission>&token=`) in the receipt card and receipt email. `GET/PATCH /api/public/forms/submissions/:id?token=` load and save answers; payment fields never change; kept files stay unless replaced.
 - **Closing date.** `closesAt` → `churpay_forms.ends_at`; the page shows "Closes 31 Dec", the context answers 410 with `closed: true` after that, and submissions are refused.
 - Builder rows expose choices/columns, rows, scale top, hint, and the show-when pair; the form header adds "Closes on" and "Answers can be edited after submitting".
+
+## Households (2026-09-13)
+
+A real household record, automated from addresses, confirmed by people.
+
+- **Data.** `church_households` (name, address, `address_key`, head, `source` AUTO/MEMBER/ADMIN/IMPORT, `status`) and `church_household_members` (role HEAD/SPOUSE/PARENT/CHILD/RELATIVE/LODGER/MEMBER, `status` SUGGESTED/CONFIRMED, `suggested_reason`). Migration 20260913_1000 backfills the old free-text household name/role fields.
+- **Engine** (`src/households.js › reconcileHouseholds`). Address key = normalised street line (abbreviations expanded, tokens sorted) + suburb/city + postal code. Rules, never moving anyone out of a confirmed household: a child on a parent's kids record joins the parent's household as CHILD; members sharing an address key with the same surname join confirmed (reason `surname`); a different surname at the same address is a SUGGESTED membership (reason `address`); a household of one is never created. Runs after every admin profile save (debounced), on the Households page at most once a minute, and on "Look at addresses again".
+- **Portal.** People › Households: counts, "Waiting for a yes" queue with Confirm / Not family, the households table (Open sheet with roles, confirm, remove, rename; Merge into…; Remove), New household action. Access: members or operations.
+- **App.** Church Life › Household (`HouseholdScreen`): suggestion card ("Do you live with…? Yes / No"), one address for everyone (editing updates every member's profile), who lives here with roles, invite by phone (the other person confirms in their app), children from every adult's records, links to My children and Child safety.
+- **Downstream.** The kids lookup used by the kiosk and the app now returns children of any confirmed adult in the household, so a spouse can drop off and pick up.
+- Routes: member `GET/POST /church-life/household`, `PATCH …/address`, `POST …/members`, `POST …/confirm`, `DELETE …/members/:memberPk`; admin `GET /admin/households/workspace`, `POST /admin/households`, `PATCH|DELETE /admin/households/:id`, `POST|PATCH|DELETE …/:id/members[/:memberPk]`, `POST /admin/households/merge`, `POST /admin/households/reconcile`.
+- Tests: `churpay-api/tests/households.unit.test.mjs`.

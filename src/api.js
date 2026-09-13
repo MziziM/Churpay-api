@@ -1179,6 +1179,26 @@ export function deleteChurchLifeFamilyRelationship(relationshipId) {
   return request(`/church-life/family/relationships/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
+/* ---------- household (2026-09-13): one record per home, confirmed by the people in it ---------- */
+export function getMyHousehold() {
+  return request("/church-life/household", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+export function createMyHousehold({ name, addressLine1, addressLine2, suburb, city, province, postalCode } = {}) {
+  return request("/church-life/household", { method: "POST", body: { name, addressLine1, addressLine2, suburb, city, province, postalCode } });
+}
+export function updateMyHouseholdAddress({ addressLine1, addressLine2, suburb, city, province, postalCode } = {}) {
+  return request("/church-life/household/address", { method: "PATCH", body: { addressLine1, addressLine2, suburb, city, province, postalCode } });
+}
+export function inviteToMyHousehold({ phone, memberPk, role } = {}) {
+  return request("/church-life/household/members", { method: "POST", body: { phone, memberPk, role } });
+}
+export function confirmHousehold(householdId, { decline = false } = {}) {
+  return request("/church-life/household/confirm", { method: "POST", body: { householdId, decline } });
+}
+export function removeFromMyHousehold(memberPk) {
+  return request(`/church-life/household/members/${encodeURIComponent(memberPk)}`, { method: "DELETE" });
+}
+
 export function listChurchLifeHouseholdChildren({ includeInactive = false, limit = 120 } = {}) {
   const params = new URLSearchParams();
   if (includeInactive) params.append("includeInactive", "1");

@@ -10,6 +10,7 @@ import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js"
 import express from "express";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
+import { reconcileHouseholds, listHouseholdsForChurch, householdsForMember, serializeHousehold, householdInternals, normalizeHouseholdRole, addressKey as householdAddressKey } from "./households.js";
 import { parseChurchLifeDateTime } from "./church-life-datetime.js";
 import { requireAuth, requireAdmin, requireStaff, normalizeAccountType, normalizeDeviceMode, signGivingHandoffToken } from "./auth.js";
 import { handlePayfastItn, payfastItnRawParser } from "./routes.webhooks.js";
@@ -4018,6 +4019,18 @@ function coalesceImportValue(nextValue, currentValue, fallback = null) {
   return nextValue;
 }
 
+const householdReconcileTimers = new Map();
+function scheduleHouseholdReconcile(churchId, delayMs = 2500) {
+  if (!churchId) return;
+  const prev = householdReconcileTimers.get(churchId);
+  if (prev) clearTimeout(prev);
+  householdReconcileTimers.set(churchId, setTimeout(() => {
+    householdReconcileTimers.delete(churchId);
+    reconcileHouseholds(db, churchId).catch((err) => { if (err?.code !== "42P01") console.error("[households] reconcile failed", err?.message || err); });
+  }, delayMs));
+}
+const householdReconcileLast = new Map();
+
 async function upsertChurchMemberProfileFromImport({
   tx,
   churchId,
@@ -4196,6 +4209,7 @@ async function upsertChurchMemberProfileFromImport({
       actorId || null,
     ]
   );
+  scheduleHouseholdReconcile(churchId);
 }
 
 async function upsertMemberMessageWhatsAppConsent({
@@ -34756,7 +34770,16 @@ async function listChurchHouseholdChildren({
     from church_household_children c
     ${fragments.joinsSql}
     where c.church_id = $1
-      and c.parent_member_pk = $2
+      and (
+        c.parent_member_pk = $2
+        or c.parent_member_pk in (
+          select hm2.member_pk
+          from church_household_members hm1
+          join church_household_members hm2 on hm2.household_id = hm1.household_id
+          where hm1.church_id = $1 and hm1.member_pk = $2 and hm1.status = 'CONFIRMED'
+            and hm2.status = 'CONFIRMED' and hm2.role <> 'CHILD'
+        )
+      )
       and ($3::boolean = true or c.active = true)
     order by c.active desc, ${fragments.dateOfBirthExpr} desc nulls last, c.created_at asc
     limit $4
@@ -35769,6 +35792,355 @@ router.delete(
     }
   }
 );
+
+/* ---------- households: member side ---------- */
+function householdAddressFromBody(body = {}) {
+  const t = (v, n) => normalizeProjectText(v, n);
+  return { addressLine1: t(body.addressLine1 ?? body.address_line1, 160), addressLine2: t(body.addressLine2 ?? body.address_line2, 160), suburb: t(body.suburb, 80), city: t(body.city, 80), province: t(body.province, 80), postalCode: t(body.postalCode ?? body.postal_code, 12) };
+}
+function serializeMemberHousehold(h, memberPk) {
+  if (!h) return null;
+  const out = serializeHousehold(h, { includePhones: false });
+  out.myRole = h.myRole || (out.members.find((m) => m.memberPk === memberPk) || {}).role || "MEMBER";
+  out.myStatus = h.myStatus || (out.members.find((m) => m.memberPk === memberPk) || {}).status || "";
+  out.myReason = h.myReason || "";
+  out.isHead = String(h.head_member_pk || "") === String(memberPk);
+  return out;
+}
+async function householdKidsForHousehold(churchId, householdId) {
+  const rows = await db.manyOrNone(
+    `select c.id, c.child_name as "childName", c.date_of_birth as "dateOfBirth", c.parent_member_pk as "parentMemberPk", m.full_name as "parentName", c.room_id as "roomId"
+     from church_household_children c
+     join church_household_members hm on hm.member_pk = c.parent_member_pk and hm.church_id = c.church_id and hm.status = 'CONFIRMED' and hm.role <> 'CHILD'
+     left join members m on m.id = c.parent_member_pk
+     where c.church_id = $1 and hm.household_id = $2 and c.active = true
+     order by c.date_of_birth desc nulls last, c.child_name`,
+    [churchId, householdId]
+  );
+  return rows;
+}
+
+router.get("/church-life/household", requireAuth, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = req.user.id;
+    const mine = await householdsForMember(db, churchId, memberPk);
+    const household = serializeMemberHousehold(mine.household, memberPk);
+    const kids = mine.household ? await householdKidsForHousehold(churchId, mine.household.id) : [];
+    const profile = await db.oneOrNone(`select address_line1 as "addressLine1", address_line2 as "addressLine2", suburb, city, province, postal_code as "postalCode" from church_member_profiles where church_id = $1 and member_pk = $2 limit 1`, [churchId, memberPk]);
+    return res.json({ ok: true, household, suggestions: mine.suggestions.map((h) => serializeMemberHousehold(h, memberPk)), kids, myAddress: profile || {} });
+  } catch (err) {
+    if (err?.code === "42P01") return res.status(503).json({ error: "Households are not available yet. Run migrations and retry." });
+    console.error("[church-life/household] get error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/church-life/household", requireAuth, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = req.user.id;
+    const mine = await householdsForMember(db, churchId, memberPk);
+    if (mine.household) return res.status(409).json({ error: "You are already in a household." });
+    const address = householdAddressFromBody(req.body || {});
+    const name = normalizeProjectText(req.body?.name, 120) || `${String(req.user.fullName || req.user.full_name || "My").trim().split(/\s+/).pop()} household`;
+    const created = await householdInternals.createHousehold(db, { churchId, name, address, headMemberPk: memberPk, source: "MEMBER", createdBy: memberPk });
+    await householdInternals.addMembership(db, { householdId: created.id, churchId, memberPk, role: "HEAD", status: "CONFIRMED", reason: "member", addedBy: memberPk });
+    await householdInternals.syncHouseholdAddressToProfiles(db, created);
+    scheduleHouseholdReconcile(churchId, 500);
+    const next = await householdsForMember(db, churchId, memberPk);
+    return res.status(201).json({ ok: true, household: serializeMemberHousehold(next.household, memberPk) });
+  } catch (err) {
+    console.error("[church-life/household] create error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/church-life/household/address", requireAuth, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = req.user.id;
+    const mine = await householdsForMember(db, churchId, memberPk);
+    if (!mine.household) return res.status(404).json({ error: "You are not in a household yet." });
+    const a = householdAddressFromBody(req.body || {});
+    const updated = await db.one(
+      `update church_households set address_line1 = $2, address_line2 = $3, suburb = $4, city = $5, province = $6, postal_code = $7, address_key = $8, updated_at = now() where id = $1 returning *`,
+      [mine.household.id, a.addressLine1 || null, a.addressLine2 || null, a.suburb || null, a.city || null, a.province || null, a.postalCode || null, householdAddressKey(a)]
+    );
+    await householdInternals.syncHouseholdAddressToProfiles(db, updated);
+    scheduleHouseholdReconcile(churchId, 500);
+    const next = await householdsForMember(db, churchId, memberPk);
+    return res.json({ ok: true, household: serializeMemberHousehold(next.household, memberPk) });
+  } catch (err) {
+    console.error("[church-life/household] address error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/church-life/household/members", requireAuth, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = req.user.id;
+    const mine = await householdsForMember(db, churchId, memberPk);
+    if (!mine.household) return res.status(404).json({ error: "Create your household first." });
+    const phone = normalizePhoneIdentity(req.body?.phone);
+    const targetPk = normalizeProjectText(req.body?.memberPk, 60);
+    const target = targetPk && UUID_REGEX.test(targetPk)
+      ? await db.oneOrNone(`select id, full_name as "fullName" from members where id = $1 and church_id = $2 and deleted_at is null limit 1`, [targetPk, churchId])
+      : phone
+        ? await db.oneOrNone(`select id, full_name as "fullName" from members where church_id = $1 and deleted_at is null and regexp_replace(coalesce(phone, ''), '\\D', '', 'g') like '%' || right($2, 9) order by created_at asc limit 1`, [churchId, phone])
+        : null;
+    if (!target) return res.status(404).json({ error: "No member of your church uses that number. Ask them to join the church on Churpay first." });
+    if (String(target.id) === String(memberPk)) return res.status(400).json({ error: "That is you." });
+    const existing = await householdsForMember(db, churchId, target.id);
+    if (existing.household && existing.household.id !== mine.household.id) return res.status(409).json({ error: `${target.fullName} is already in another household. Ask the church office to move them.` });
+    await householdInternals.addMembership(db, { householdId: mine.household.id, churchId, memberPk: target.id, role: normalizeHouseholdRole(req.body?.role), status: "SUGGESTED", reason: "invited", addedBy: memberPk });
+    const next = await householdsForMember(db, churchId, memberPk);
+    return res.status(201).json({ ok: true, household: serializeMemberHousehold(next.household, memberPk), message: `${target.fullName} will see your household in their app and can confirm.` });
+  } catch (err) {
+    console.error("[church-life/household] add member error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/church-life/household/confirm", requireAuth, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = req.user.id;
+    const householdId = normalizeProjectText(req.body?.householdId, 60);
+    if (!UUID_REGEX.test(householdId)) return res.status(400).json({ error: "householdId is required." });
+    const decline = req.body?.decline === true || String(req.body?.action || "").toLowerCase() === "decline";
+    if (decline) {
+      await db.none(`delete from church_household_members where household_id = $1 and member_pk = $2 and church_id = $3 and status = 'SUGGESTED'`, [householdId, memberPk, churchId]);
+    } else {
+      const mine = await householdsForMember(db, churchId, memberPk);
+      if (mine.household && mine.household.id !== householdId) return res.status(409).json({ error: "You are already in a household. Leave it first." });
+      const row = await db.oneOrNone(`update church_household_members set status = 'CONFIRMED', confirmed_at = now(), updated_at = now() where household_id = $1 and member_pk = $2 and church_id = $3 returning id`, [householdId, memberPk, churchId]);
+      if (!row) return res.status(404).json({ error: "That suggestion is no longer open." });
+      await db.none(`update church_households set status = 'CONFIRMED', confirmed_at = coalesce(confirmed_at, now()), updated_at = now() where id = $1`, [householdId]);
+      const h = await db.oneOrNone(`select * from church_households where id = $1`, [householdId]);
+      if (h) await householdInternals.syncHouseholdAddressToProfiles(db, h);
+    }
+    const next = await householdsForMember(db, churchId, memberPk);
+    return res.json({ ok: true, household: serializeMemberHousehold(next.household, memberPk), suggestions: next.suggestions.map((h) => serializeMemberHousehold(h, memberPk)) });
+  } catch (err) {
+    console.error("[church-life/household] confirm error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/church-life/household/members/:memberPk", requireAuth, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = req.user.id;
+    const targetPk = normalizeProjectText(req.params?.memberPk, 60);
+    if (!UUID_REGEX.test(targetPk)) return res.status(400).json({ error: "Invalid member." });
+    const mine = await householdsForMember(db, churchId, memberPk);
+    if (!mine.household) return res.status(404).json({ error: "You are not in a household." });
+    const isHead = String(mine.household.head_member_pk || "") === String(memberPk);
+    if (targetPk !== memberPk && !isHead) return res.status(403).json({ error: "Only the head of the household can remove others." });
+    await db.none(`delete from church_household_members where household_id = $1 and member_pk = $2 and church_id = $3`, [mine.household.id, targetPk, churchId]);
+    const next = await householdsForMember(db, churchId, memberPk);
+    return res.json({ ok: true, household: serializeMemberHousehold(next.household, memberPk) });
+  } catch (err) {
+    console.error("[church-life/household] remove error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+/* ---------- households: admin side ---------- */
+async function adminHouseholdsPayload(churchId) {
+  const households = await listHouseholdsForChurch(db, churchId);
+  const suggestions = [];
+  for (const h of households) for (const m of h.members) if (m.status === "SUGGESTED") suggestions.push({ householdId: h.id, householdName: h.name, address: h.address, memberPk: m.memberPk, name: m.name, phone: m.phone, reason: m.reason, role: m.role });
+  return { households, suggestions, meta: { count: households.filter((h) => h.status === "CONFIRMED").length, suggested: suggestions.length } };
+}
+
+router.get("/admin/households/workspace", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const last = householdReconcileLast.get(churchId) || 0;
+    if (Date.now() - last > 60 * 1000 || toBoolean(req.query?.reconcile) === true) {
+      householdReconcileLast.set(churchId, Date.now());
+      try { await reconcileHouseholds(db, churchId, { actorId: req.user?.id || null }); } catch (err) { console.error("[admin/households] reconcile", err?.message || err); }
+    }
+    return res.json(await adminHouseholdsPayload(churchId));
+  } catch (err) {
+    if (err?.code === "42P01") return res.json({ households: [], suggestions: [], meta: { count: 0, suggested: 0, unavailable: true } });
+    console.error("[admin/households] workspace error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/households/reconcile", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const counts = await reconcileHouseholds(db, churchId, { actorId: req.user?.id || null });
+    householdReconcileLast.set(churchId, Date.now());
+    return res.json({ ok: true, counts, ...(await adminHouseholdsPayload(churchId)) });
+  } catch (err) {
+    console.error("[admin/households] reconcile error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/households", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPks = (Array.isArray(req.body?.memberPks) ? req.body.memberPks : String(req.body?.memberPks || "").split(/[\s,]+/)).map((v) => normalizeProjectText(v, 60)).filter((v) => UUID_REGEX.test(v));
+    const headMemberPk = normalizeProjectText(req.body?.headMemberPk, 60) || memberPks[0] || null;
+    const headRow = headMemberPk ? await db.oneOrNone(`select full_name as "fullName" from members where id = $1 and church_id = $2`, [headMemberPk, churchId]) : null;
+    const name = normalizeProjectText(req.body?.name, 120) || (headRow ? `${headRow.fullName.trim().split(/\s+/).pop()} household` : "Household");
+    const created = await householdInternals.createHousehold(db, { churchId, name, address: householdAddressFromBody(req.body || {}), headMemberPk, source: "ADMIN", createdBy: req.user?.id || null });
+    for (const pk of memberPks) await householdInternals.addMembership(db, { householdId: created.id, churchId, memberPk: pk, role: pk === headMemberPk ? "HEAD" : normalizeHouseholdRole(req.body?.role), status: "CONFIRMED", reason: "admin", addedBy: req.user?.id || null });
+    await householdInternals.syncHouseholdAddressToProfiles(db, created);
+    return res.status(201).json({ ok: true, ...(await adminHouseholdsPayload(churchId)), message: `${name} saved.` });
+  } catch (err) {
+    console.error("[admin/households] create error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/admin/households/:id", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const id = normalizeProjectText(req.params?.id, 60);
+    if (!UUID_REGEX.test(id)) return res.status(400).json({ error: "Invalid household." });
+    const existing = await db.oneOrNone(`select * from church_households where id = $1 and church_id = $2`, [id, churchId]);
+    if (!existing) return res.status(404).json({ error: "Household not found." });
+    const body = req.body || {};
+    const hasAddress = ["addressLine1", "addressLine2", "suburb", "city", "province", "postalCode"].some((k) => Object.prototype.hasOwnProperty.call(body, k));
+    const a = hasAddress ? householdAddressFromBody(body) : { addressLine1: existing.address_line1, addressLine2: existing.address_line2, suburb: existing.suburb, city: existing.city, province: existing.province, postalCode: existing.postal_code };
+    const headMemberPk = normalizeProjectText(body.headMemberPk, 60) || existing.head_member_pk;
+    const updated = await db.one(
+      `update church_households set name = $2, address_line1 = $3, address_line2 = $4, suburb = $5, city = $6, province = $7, postal_code = $8, address_key = $9, head_member_pk = $10, status = 'CONFIRMED', confirmed_at = coalesce(confirmed_at, now()), updated_at = now() where id = $1 returning *`,
+      [id, normalizeProjectText(body.name, 120) || existing.name, a.addressLine1 || null, a.addressLine2 || null, a.suburb || null, a.city || null, a.province || null, a.postalCode || null, householdAddressKey(a), UUID_REGEX.test(String(headMemberPk || "")) ? headMemberPk : null]
+    );
+    if (updated.head_member_pk) {
+      await db.none(`update church_household_members set role = 'MEMBER' where household_id = $1 and role = 'HEAD' and member_pk <> $2`, [id, updated.head_member_pk]);
+      await db.none(`update church_household_members set role = 'HEAD', status = 'CONFIRMED', confirmed_at = coalesce(confirmed_at, now()) where household_id = $1 and member_pk = $2`, [id, updated.head_member_pk]);
+    }
+    if (hasAddress) await householdInternals.syncHouseholdAddressToProfiles(db, updated);
+    return res.json({ ok: true, ...(await adminHouseholdsPayload(churchId)), message: "Household updated." });
+  } catch (err) {
+    console.error("[admin/households] update error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/admin/households/:id", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const id = normalizeProjectText(req.params?.id, 60);
+    if (!UUID_REGEX.test(id)) return res.status(400).json({ error: "Invalid household." });
+    await db.none(`delete from church_households where id = $1 and church_id = $2`, [id, churchId]);
+    return res.json({ ok: true, ...(await adminHouseholdsPayload(churchId)), message: "Household removed. Members keep their profiles." });
+  } catch (err) {
+    console.error("[admin/households] delete error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/households/:id/members", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const id = normalizeProjectText(req.params?.id, 60);
+    const memberPk = normalizeProjectText(req.body?.memberPk, 60);
+    if (!UUID_REGEX.test(id) || !UUID_REGEX.test(memberPk)) return res.status(400).json({ error: "Household and member are required." });
+    const h = await db.oneOrNone(`select * from church_households where id = $1 and church_id = $2`, [id, churchId]);
+    if (!h) return res.status(404).json({ error: "Household not found." });
+    await db.none(`delete from church_household_members where church_id = $1 and member_pk = $2 and household_id <> $3`, [churchId, memberPk, id]);
+    await db.none(`delete from church_household_members where household_id = $1 and member_pk = $2 and status = 'SUGGESTED'`, [id, memberPk]);
+    await householdInternals.addMembership(db, { householdId: id, churchId, memberPk, role: normalizeHouseholdRole(req.body?.role), status: "CONFIRMED", reason: "admin", addedBy: req.user?.id || null });
+    if (req.body?.role && normalizeHouseholdRole(req.body.role) === "HEAD") {
+      await db.none(`update church_household_members set role = 'MEMBER' where household_id = $1 and role = 'HEAD' and member_pk <> $2`, [id, memberPk]);
+      await db.none(`update church_households set head_member_pk = $2 where id = $1`, [id, memberPk]);
+    }
+    await db.none(`update church_households set status = 'CONFIRMED', confirmed_at = coalesce(confirmed_at, now()), updated_at = now() where id = $1`, [id]);
+    await householdInternals.syncHouseholdAddressToProfiles(db, h);
+    return res.json({ ok: true, ...(await adminHouseholdsPayload(churchId)), message: "Member confirmed in the household." });
+  } catch (err) {
+    console.error("[admin/households] add member error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/admin/households/:id/members/:memberPk", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const id = normalizeProjectText(req.params?.id, 60);
+    const memberPk = normalizeProjectText(req.params?.memberPk, 60);
+    if (!UUID_REGEX.test(id) || !UUID_REGEX.test(memberPk)) return res.status(400).json({ error: "Household and member are required." });
+    const role = req.body?.role ? normalizeHouseholdRole(req.body.role) : null;
+    const confirm = req.body?.status ? String(req.body.status).toUpperCase() === "CONFIRMED" : null;
+    await db.none(
+      `update church_household_members set role = coalesce($4, role), status = case when $5::boolean is true then 'CONFIRMED' else status end, confirmed_at = case when $5::boolean is true then coalesce(confirmed_at, now()) else confirmed_at end, updated_at = now()
+       where household_id = $1 and member_pk = $2 and church_id = $3`,
+      [id, memberPk, churchId, role, confirm]
+    );
+    if (role === "HEAD") {
+      await db.none(`update church_household_members set role = 'MEMBER' where household_id = $1 and role = 'HEAD' and member_pk <> $2`, [id, memberPk]);
+      await db.none(`update church_households set head_member_pk = $2, updated_at = now() where id = $1`, [id, memberPk]);
+    }
+    return res.json({ ok: true, ...(await adminHouseholdsPayload(churchId)), message: "Updated." });
+  } catch (err) {
+    console.error("[admin/households] member update error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/admin/households/:id/members/:memberPk", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const id = normalizeProjectText(req.params?.id, 60);
+    const memberPk = normalizeProjectText(req.params?.memberPk, 60);
+    if (!UUID_REGEX.test(id) || !UUID_REGEX.test(memberPk)) return res.status(400).json({ error: "Household and member are required." });
+    await db.none(`delete from church_household_members where household_id = $1 and member_pk = $2 and church_id = $3`, [id, memberPk, churchId]);
+    return res.json({ ok: true, ...(await adminHouseholdsPayload(churchId)), message: "Removed from the household." });
+  } catch (err) {
+    console.error("[admin/households] member remove error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/admin/households/merge", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const sourceId = normalizeProjectText(req.body?.sourceId, 60);
+    const targetId = normalizeProjectText(req.body?.targetId, 60);
+    if (!UUID_REGEX.test(sourceId) || !UUID_REGEX.test(targetId) || sourceId === targetId) return res.status(400).json({ error: "Pick two different households." });
+    const target = await db.oneOrNone(`select * from church_households where id = $1 and church_id = $2`, [targetId, churchId]);
+    const source = await db.oneOrNone(`select * from church_households where id = $1 and church_id = $2`, [sourceId, churchId]);
+    if (!target || !source) return res.status(404).json({ error: "Household not found." });
+    await db.none(
+      `insert into church_household_members (household_id, church_id, member_pk, role, status, suggested_reason, confirmed_at)
+       select $2, church_id, member_pk, case when role = 'HEAD' then 'MEMBER' else role end, status, suggested_reason, confirmed_at from church_household_members where household_id = $1
+       on conflict (household_id, member_pk) do update set status = case when church_household_members.status = 'CONFIRMED' or excluded.status = 'CONFIRMED' then 'CONFIRMED' else 'SUGGESTED' end`,
+      [sourceId, targetId]
+    );
+    await db.none(`delete from church_households where id = $1`, [sourceId]);
+    await householdInternals.syncHouseholdAddressToProfiles(db, target);
+    return res.json({ ok: true, ...(await adminHouseholdsPayload(churchId)), message: `${source.name} merged into ${target.name}.` });
+  } catch (err) {
+    console.error("[admin/households] merge error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
 
 router.get("/church-life/household/children", requireAuth, requireChurchGrowthActive, async (req, res) => {
   try {

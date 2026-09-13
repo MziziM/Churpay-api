@@ -9,6 +9,7 @@ import { IllustrationProvider } from "./src/illustrations";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
 import { GroupWorkspaceScreen } from "./src/screens/GroupWorkspaceScreen";
 import { ChildSafetyScreen } from "./src/screens/ChildSafetyScreen";
+import { HouseholdScreen } from "./src/screens/HouseholdScreen";
 import { ServingScheduleScreen } from "./src/screens/ServingScheduleScreen";
 import { revokeSessions } from "./src/api";
 import { createOfflineActionQueue } from "./src/offline-actions.mjs";
@@ -8764,7 +8765,7 @@ function ChurchLifeScreen({ navigation, route }) {
       },
       { key: "events", label: "Events", meta: "Register or view tickets" },
       { key: "volunteer", label: "Volunteer", meta: "Serving availability" },
-      { key: "family", label: "Family", meta: "Household and family" },
+      { key: "family", label: "Household", meta: "Who lives with you" },
       { key: "household", label: "My children", meta: "Profiles and pickup" },
     ];
     return desired.filter((item) => visibleChurchLifeActionKeys.has(item.key));
@@ -10255,6 +10256,10 @@ function ChurchLifeScreen({ navigation, route }) {
   const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "il-give", children: "ob-people", events: "ob-tent", volunteer: "ob-shirt", family: "ob-people", household: "ob-more" };
   const lifeToolWidth = Math.floor((viewportWidth - ui(32) - ui(27)) / 4);
   const openLifeTool = (key) => {
+    if (key === "family") {
+      navigation.navigate("Household");
+      return;
+    }
     setLifeCheckInDone(false);
     setLifeApologySent(null);
     setLifeCheckInChildIds(null);
@@ -22413,6 +22418,7 @@ function RootNavigator() {
           <Stack.Screen name="EventHousehold" component={EventHouseholdScreen} />
           <Stack.Screen name="GroupWorkspace" component={GroupWorkspaceScreen} />
           <Stack.Screen name="ChildSafety" component={ChildSafetyScreen} />
+          <Stack.Screen name="Household" component={HouseholdScreen} />
           <Stack.Screen name="ServingSchedule" component={ServingScheduleScreen} />
           <Stack.Screen name="ChurchLife" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen name="Projects" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
