@@ -24557,9 +24557,14 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
       [churchId, memberPk, fromDate, limit, campusId]
     );
 
+    // On a service day members see that day's service(s) only; otherwise the coming week, so an apology
+    // for next Sunday is still possible. Nearest-first order is kept.
+    const todayRows = rows.filter((row) => toChurchLifeIsoDate(row?.serviceDate) === todayIsoDate);
+    const visibleRows = todayRows.length ? todayRows : rows;
+
     return res.json({
       ok: true,
-      services: rows.map((row) => ({
+      services: visibleRows.map((row) => ({
         ...normalizeChurchServiceRow(row),
         memberStatus: {
           checkedInAt: row?.checkedInAt || null,
