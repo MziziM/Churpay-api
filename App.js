@@ -1883,6 +1883,21 @@ const getChurchLifeServiceDateKey = (service) => {
   if (!parsed || Number.isNaN(parsed.getTime())) return "";
   return formatDateInput(parsed);
 };
+/* Nearest first: today's service, then the coming days in order, then older ones newest-first. The API
+   sends the same order, but every picker sorts again so a list never leads with next week's service. */
+const sortServicesNearestFirst = (serviceRows = []) => {
+  const todayIso = formatDateInput(new Date());
+  const key = (service) => getChurchLifeServiceDateKey(service);
+  return (Array.isArray(serviceRows) ? serviceRows : []).slice().sort((left, right) => {
+    const l = key(left);
+    const r = key(right);
+    const lu = l >= todayIso;
+    const ru = r >= todayIso;
+    if (lu !== ru) return lu ? -1 : 1;
+    if (l !== r) return lu ? l.localeCompare(r) : r.localeCompare(l);
+    return String(left?.startsAt || "").localeCompare(String(right?.startsAt || ""));
+  });
+};
 const pickPreferredCheckInService = (serviceRows = [], { campusId = "" } = {}) => {
   const todayIso = formatDateInput(new Date());
   const wantedCampusId = String(campusId || "").trim();
@@ -9226,7 +9241,7 @@ function ChurchLifeScreen({ navigation, route }) {
           return !serviceDateKey || serviceDateKey >= todayServiceIso;
         })
       );
-      setServices(visibleServiceRows);
+      setServices(sortServicesNearestFirst(visibleServiceRows));
       setEvents(Array.isArray(eventsRes?.events) ? eventsRes.events : []);
       setGroups(Array.isArray(groupsRes?.groups) ? groupsRes.groups : []);
       setVolunteerTerms(Array.isArray(volunteerTermsRes?.volunteerTerms) ? volunteerTermsRes.volunteerTerms : []);
@@ -16173,10 +16188,11 @@ function AdminCheckInsScreen({ navigation, route }) {
       const servicesRes = await listAdminChurchLifeServices({ limit: 120, activeOnly: true });
       const rows = Array.isArray(servicesRes?.services) ? servicesRes.services : [];
       const openRows = rows.filter((row) => isCheckInOpenService(row));
-      setServices(openRows);
+      setServices(sortServicesNearestFirst(openRows));
 
       const keepCurrent = openRows.some((service) => String(service?.id || "") === String(selectedServiceId || ""));
-      const fallbackServiceId = String(openRows[0]?.id || "");
+      // today's service first (the API used to hand back the newest date first, which put next Saturday on the tablet)
+      const fallbackServiceId = String((pickPreferredCheckInService(openRows) || sortServicesNearestFirst(openRows)[0])?.id || "");
       const nextServiceId = keepCurrent ? String(selectedServiceId || "") : fallbackServiceId;
       setSelectedServiceId(nextServiceId);
       const tasks = [];
@@ -20742,7 +20758,7 @@ function AdminQrScreen({ navigation, route }) {
         const rows = (Array.isArray(response?.services) ? response.services : [])
           .filter((service) => service?.published !== false && String(service?.serviceDate || "").slice(0, 10) >= today)
           .sort((left, right) => String(left?.serviceDate || "").localeCompare(String(right?.serviceDate || "")));
-        setServices(rows);
+        setServices(sortServicesNearestFirst(rows));
         setSelectedServiceId((current) => rows.some((service) => String(service?.id) === String(current)) ? current : String(rows[0]?.id || ""));
       })
       .catch((loadError) => setError(loadError?.message || "Could not load services."));

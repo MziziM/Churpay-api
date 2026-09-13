@@ -24543,7 +24543,13 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
         and coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') = '${CHURCH_SERVICE_MAIN_CATEGORY}'
         and s.service_date >= $3::date
         and ($5::uuid is null or s.campus_id = $5::uuid)
-      order by s.service_date desc, coalesce(s.starts_at, s.created_at) desc
+      -- nearest first: today, then the coming days in order, then anything older newest-first
+      order by
+        (s.service_date >= current_date) desc,
+        case when s.service_date >= current_date then s.service_date end asc,
+        case when s.service_date >= current_date then coalesce(s.starts_at, s.created_at) end asc,
+        s.service_date desc,
+        coalesce(s.starts_at, s.created_at) desc
       limit $4
       `,
       [churchId, memberPk, fromDate, limit, campusId]
@@ -28486,7 +28492,13 @@ router.get(
             or (s.published = true and s.service_date >= $5::date)
           )
           and ($6::bool or coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') <> '${CHURCH_SERVICE_CONNECT_GROUP_CATEGORY}')
-        order by s.service_date desc, coalesce(s.starts_at, s.created_at) desc
+        -- nearest first: today, then the coming days in order, then older services newest-first
+        order by
+          (s.service_date >= current_date) desc,
+          case when s.service_date >= current_date then s.service_date end asc,
+          case when s.service_date >= current_date then coalesce(s.starts_at, s.created_at) end asc,
+          s.service_date desc,
+          coalesce(s.starts_at, s.created_at) desc
         limit $3
         `,
         [churchId, campusId, limit, activeOnly, todayIsoDate, includeConnectGroups]
