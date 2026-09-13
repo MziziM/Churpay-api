@@ -15620,9 +15620,9 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [services, setServices] = useState([]);
   const [selectedServiceId, setSelectedServiceId] = useState("");
   const [activeMode, setActiveMode] = useState(defaultCheckInMode);
-  const kioskLayoutKey = kioskMode
-    ? `kiosk-${kioskLandscape ? "landscape" : "portrait"}-${Math.round(viewportWidth)}x${Math.round(viewportHeight)}`
-    : "desk";
+  // Stable key: the kiosk relayouts itself on rotation. Keying by orientation/size used to remount the
+  // whole tablet UI (every illustration, image and state) on each turn, which is what made rotation lag.
+  const kioskLayoutKey = kioskMode ? "kiosk" : "desk";
   const [operationsView, setOperationsView] = useState(operationsHomeEnabled ? "overview" : "desk");
   const [checkInSubject, setCheckInSubject] = useState("member");
   const [visitorDetailsExpanded, setVisitorDetailsExpanded] = useState(false);

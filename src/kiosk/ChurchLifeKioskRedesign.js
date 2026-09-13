@@ -384,7 +384,7 @@ function Sheet({ visible, onClose, children, width = 520 }) {
 /* ---------- 1. Idle ---------- */
 function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
   const k = useK();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const tiles = [
     deviceMode !== "KIDS" ? { key: "members", icon: "ob-people", title: "Check in", sub: "Members and families", first: true } : { key: "children", icon: "ob-tent", title: "Kids church", sub: "Drop off and pick up", first: true },
     deviceMode !== "KIDS" ? { key: "children", icon: "ob-tent", title: "Kids church", sub: "Drop off and pick up" } : { key: "pickup", icon: "ob-qr", title: "Pickup", sub: "Release to a guardian" },
@@ -394,12 +394,24 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
   const today = new Date().toDateString();
   const dayServices = (services || []).filter((s) => new Date(s?.startsAt || s?.startTime || 0).toDateString() === today);
   const pills = (dayServices.length ? dayServices : service ? [service] : []).slice(0, 3);
-  const [stage, setStage] = useState({ w: 0, h: 0 });
-  const stageH = stage.h;
+  // Stage size: estimate from the window straight away (window minus the top bar) so a rotation paints the
+  // full stage in the same frame; the measured size only replaces it when it differs for this orientation.
+  const stageKey = `${Math.round(width)}x${Math.round(height)}`;
+  const [measured, setMeasured] = useState(null);
+  const stageW = measured && measured.key === stageKey ? measured.w : width;
+  const stageH = measured && measured.key === stageKey ? measured.h : Math.max(1, Math.round(height - k(70)));
   const heroH = Math.round(stageH * 0.52);
+  const heroW = Math.min(width, heroH * IlHeroRatio);
+  const hero = useMemo(() => <Illo id="il-hero" width={heroW} />, [heroW]);
+  const onStageLayout = (e) => {
+    const { width: w, height: h } = e.nativeEvent.layout;
+    if (measured && measured.key === stageKey && Math.abs(measured.w - w) < 1 && Math.abs(measured.h - h) < 1) return;
+    if (Math.abs(w - stageW) < 1 && Math.abs(h - stageH) < 1) { if (!measured || measured.key !== stageKey) setMeasured({ key: stageKey, w, h }); return; }
+    setMeasured({ key: stageKey, w, h });
+  };
   return (
-    <View style={{ flex: 1, overflow: "hidden" }} onLayout={(e) => setStage({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-      <Svg width={stage.w || width} height={stageH || 1} style={StyleSheet.absoluteFillObject}>
+    <View style={{ flex: 1, overflow: "hidden" }} onLayout={onStageLayout}>
+      <Svg width={stageW} height={stageH} style={StyleSheet.absoluteFillObject}>
         <Defs>
           <LinearGradient id="stage" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor="#FFFFFF" />
@@ -407,11 +419,11 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
             <Stop offset="1" stopColor={C.artPale} />
           </LinearGradient>
         </Defs>
-        <Rect x="0" y="0" width={stage.w || width} height={stageH || 1} fill="url(#stage)" />
+        <Rect x="0" y="0" width={stageW} height={stageH} fill="url(#stage)" />
       </Svg>
       {heroH > 0 ? (
         <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: heroH, alignItems: "center", justifyContent: "flex-end" }}>
-          <Illo id="il-hero" width={Math.min(width, heroH * IlHeroRatio)} />
+          {hero}
         </View>
       ) : null}
       <View style={{ position: "absolute", left: k(64), top: k(56), maxWidth: k(520), gap: 0 }}>

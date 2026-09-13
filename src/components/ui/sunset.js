@@ -14,12 +14,13 @@ const ILLO_BY_ID = {
   "ob-qr": "ObQr", "ob-more": "ObMore", "ob-tent": "ObTent", "ob-roof": "ObRoof", "ob-shirt": "ObShirt", "ob-bowl": "ObBowl", "ob-cert": "ObCert",
 };
 
-/** Draws one illustration by symbol id, in the church's palette. */
-export const Illo = ({ id, width = ui(56), style }) => {
+/** Draws one illustration by symbol id, in the church's palette. Memoised: an illustration is dozens of
+    SVG paths, and a rotation or a parent re-render should not redraw every one of them. */
+export const Illo = React.memo(({ id, width = ui(56), style }) => {
   const Comp = Illos[ILLO_BY_ID[id] || "ObMore"];
   if (!Comp) return null;
   return <Comp width={width} style={style} />;
-};
+});
 
 /** Fund / shortcut tile. `tone`: "default" | "action" (charcoal) | "give" (teal ring). */
 export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected = false, onPress, style, iconWidth = ui(56), disabled }) => {
