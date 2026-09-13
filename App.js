@@ -1779,6 +1779,18 @@ const CHURCH_LIFE_PRAYER_CATEGORIES = [
   "THANKSGIVING",
   "OTHER",
 ];
+const lifePrayerCategoryLabel = (category) => {
+  const key = String(category || "").toUpperCase();
+  if (key === "MENTAL_HEALTH") return "Mental health";
+  if (key === "GENERAL") return "General";
+  return key ? key.charAt(0) + key.slice(1).toLowerCase().replaceAll("_", " ") : "General";
+};
+const lifePrayerVisibilityLabel = (visibility) => {
+  const key = String(visibility || "").toUpperCase();
+  if (key === "CHURCH") return "Whole church";
+  if (key === "TEAM_ONLY") return "Care team";
+  return "Pastor only";
+};
 const CHURCH_LIFE_PRAYER_URGENT_CATEGORIES = new Set(["MENTAL_HEALTH", "ADDICTION", "GRIEF", "HEALTH"]);
 const CHURCH_LIFE_PRAYER_VISIBILITIES = ["RESTRICTED", "TEAM_ONLY", "CHURCH"];
 const MINIMUM_GIFT_AMOUNT = 5;
@@ -9589,10 +9601,10 @@ function ChurchLifeScreen({ navigation, route }) {
         subject: prayerUrgency === "URGENT" && subject ? `URGENT • ${subject}` : subject || undefined,
         message,
       });
+      setLifePrayerSent({ category: prayerCategory, visibility: prayerVisibility, urgency: prayerUrgency, subject, message, at: Date.now() });
       setPrayerSubject("");
       setPrayerMessage("");
       setPrayerUrgency("NORMAL");
-      setFeedback("Prayer request sent to your church team.");
       await loadChurchLife({ silent: true });
     } catch (err) {
       if (isLikelyNetworkError(err)) {
@@ -10148,6 +10160,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const [lifeCheckInChildIds, setLifeCheckInChildIds] = useState(null);
   const [lifeCheckInDone, setLifeCheckInDone] = useState(false);
   const [lifeApologySent, setLifeApologySent] = useState(null);
+  const [lifePrayerSent, setLifePrayerSent] = useState(null);
   const lifeDayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const lifeTodayKey = formatDateInput(new Date());
   const lifeServiceDay = (service) => {
@@ -10208,6 +10221,7 @@ function ChurchLifeScreen({ navigation, route }) {
     }
     setLifeCheckInDone(false);
     setLifeApologySent(null);
+    setLifePrayerSent(null);
     setLifeCheckInChildIds(null);
     setError("");
     setFeedback("");
@@ -10216,6 +10230,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const closeLifeTool = () => {
     setLifeCheckInDone(false);
     setLifeApologySent(null);
+    setLifePrayerSent(null);
     setLifeCheckInChildIds(null);
     closeChurchLifeSheet();
   };
@@ -10633,58 +10648,70 @@ function ChurchLifeScreen({ navigation, route }) {
           </>
         ) : null}
 
-        {activeAction === "prayer" ? (
-          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title={t("Prayer request")} />
-            <ChoicePillRow
+        {activeAction === "prayer" && !lifePrayerSent ? (
+          <>
+            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>
+              {`Ask ${profile?.churchName || "your church"} to pray with you. Only the pastor and care team see this unless you choose to share it.`}
+            </Text>
+            <Mon>{t("What is it about")}</Mon>
+            <SunsetChips
+              options={CHURCH_LIFE_PRAYER_CATEGORIES.map((category) => ({ key: category, label: lifePrayerCategoryLabel(category) }))}
+              value={prayerCategory}
+              onChange={(next) => setPrayerCategory(String(next || "GENERAL"))}
+            />
+            <Mon>{t("How urgent")}</Mon>
+            <SunsetChips
               options={[
-                { value: "NORMAL", label: "Normal" },
-                { value: "URGENT", label: "Urgent" },
+                { key: "NORMAL", label: t("Whenever the team can") },
+                { key: "URGENT", label: t("Urgent") },
               ]}
               value={prayerUrgency}
               onChange={(next) => setPrayerUrgency(String(next || "NORMAL"))}
             />
-            {prayerUrgency === "URGENT" ? (
-              <Text style={{ color: palette.primary, fontSize: typography.small, lineHeight: ui(18) }}>{t("Urgent")}</Text>
-            ) : null}
-            <ChoicePillRow
-              options={CHURCH_LIFE_PRAYER_CATEGORIES.map((category) => ({
-                value: category,
-                label: category.replaceAll("_", " "),
-              }))}
-              value={prayerCategory}
-              onChange={(next) => setPrayerCategory(String(next))}
-              mapLabel={(option) => option.label}
-            />
-            <ChoicePillRow
-              options={CHURCH_LIFE_PRAYER_VISIBILITIES.map((visibility) => ({
-                value: visibility,
-                label: visibility.replaceAll("_", " "),
-              }))}
+            <Mon>{t("Who can see it")}</Mon>
+            <SunsetChips
+              options={CHURCH_LIFE_PRAYER_VISIBILITIES.map((visibility) => ({ key: visibility, label: lifePrayerVisibilityLabel(visibility) }))}
               value={prayerVisibility}
-              onChange={(next) => setPrayerVisibility(String(next))}
-              mapLabel={(option) => option.label}
+              onChange={(next) => setPrayerVisibility(String(next || "RESTRICTED"))}
             />
-            <TextField
-              label={t("Subject (optional)")}
-              value={prayerSubject}
-              onChangeText={setPrayerSubject}
-              placeholder={t("Short subject")}
+            <SunsetField label={t("Subject \u00b7 optional")} value={prayerSubject} onChangeText={setPrayerSubject} placeholder={t("e.g. Mom's operation on Tuesday")} />
+            <SunsetField label={t("Your prayer request")} value={prayerMessage} onChangeText={setPrayerMessage} placeholder={t("Tell us what to pray for")} multiline minHeight={110} />
+            <View style={{ flex: 1 }} />
+            <WideButton
+              icon="send"
+              label={t("Send prayer request")}
+              onPress={() => performAction(submitPrayer)}
+              disabled={busy || !String(prayerMessage || "").trim()}
+              loading={busy}
+              style={{ marginTop: ui(4) }}
             />
-            <View style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "600" }}>{t("Prayer message")}</Text>
-              <TextInput
-                value={prayerMessage}
-                onChangeText={setPrayerMessage}
-                multiline
-                numberOfLines={5}
-                placeholder={t("Share your prayer request")}
-                placeholderTextColor={palette.muted}
-                style={renderSheetTextAreaStyle(120)}
-              />
-            </View>
-            <PrimaryButton label={busy ? "Sending..." : "Send prayer request"} onPress={() => performAction(submitPrayer)} disabled={busy} />
-          </Card>
+          </>
+        ) : null}
+
+        {activeAction === "prayer" && lifePrayerSent ? (
+          <>
+            <BigObj id="ob-people" />
+            <Youre
+              label={t("Your church is praying with you")}
+              amount={lifePrayerSent.subject || lifePrayerCategoryLabel(lifePrayerSent.category)}
+              sub={[
+                lifePrayerSent.urgency === "URGENT" ? "Urgent" : null,
+                lifePrayerCategoryLabel(lifePrayerSent.category),
+                `Sent ${formatDateLabel(new Date(lifePrayerSent.at).toISOString().slice(0, 10))}`,
+              ]
+                .filter(Boolean)
+                .join(" \u00b7 ")}
+            />
+            <SumRows
+              rows={[
+                { label: "Sent to", value: lifePrayerSent.visibility === "CHURCH" ? "Pastor, care team and the church" : lifePrayerSent.visibility === "TEAM_ONLY" ? "Pastor and care team" : "Pastor only" },
+                { label: "What happens next", value: lifePrayerSent.urgency === "URGENT" ? "Someone reaches out today" : "The team prays this week" },
+              ]}
+            />
+            <View style={{ flex: 1 }} />
+            <WideButton tone="ghost" label={t("Send another request")} onPress={() => setLifePrayerSent(null)} style={{ marginTop: ui(4) }} />
+            <AltRow actions={[{ label: "Done", onPress: closeLifeTool }]} />
+          </>
         ) : null}
 
         {activeAction === "events" ? (

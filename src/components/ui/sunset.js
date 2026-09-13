@@ -439,7 +439,7 @@ export const SmallButton = ({ label, onPress, tone = "primary", icon, disabled, 
 };
 
 /** Field card (prototype .field): faint label over the value; editable when onChangeText is given. */
-export const Field = ({ label, value, onChangeText, placeholder, keyboardType, secureTextEntry, autoCapitalize, right, style, inputRef, onSubmitEditing, returnKeyType, textContentType, autoComplete }) => {
+export const Field = ({ label, value, onChangeText, placeholder, keyboardType, secureTextEntry, autoCapitalize, right, style, inputRef, onSubmitEditing, returnKeyType, textContentType, autoComplete, multiline = false, minHeight }) => {
   const { palette, fonts } = useTheme();
   return (
     <View style={[{ backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(14), gap: ui(3), flexDirection: "row", alignItems: "center" }, style]}>
@@ -459,7 +459,9 @@ export const Field = ({ label, value, onChangeText, placeholder, keyboardType, s
             autoComplete={autoComplete}
             onSubmitEditing={onSubmitEditing}
             returnKeyType={returnKeyType}
-            style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13.5), padding: ui(0), margin: ui(0) }}
+            multiline={multiline}
+            textAlignVertical={multiline ? "top" : undefined}
+            style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13.5), padding: ui(0), margin: ui(0), lineHeight: multiline ? ui(19) : undefined, minHeight: multiline ? ui(minHeight || 96) : undefined }}
           />
         ) : (
           <Text numberOfLines={1} style={{ color: value ? palette.text : palette.faint, fontFamily: fonts.bodyMedium, fontSize: ui(13.5) }}>{value || placeholder}</Text>
