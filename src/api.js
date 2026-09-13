@@ -1189,11 +1189,14 @@ export function createMyHousehold({ name, addressLine1, addressLine2, suburb, ci
 export function updateMyHouseholdAddress({ addressLine1, addressLine2, suburb, city, province, postalCode } = {}) {
   return request("/church-life/household/address", { method: "PATCH", body: { addressLine1, addressLine2, suburb, city, province, postalCode } });
 }
-export function inviteToMyHousehold({ phone, memberPk, role } = {}) {
-  return request("/church-life/household/members", { method: "POST", body: { phone, memberPk, role } });
+export function inviteToMyHousehold({ phone, memberPk, role, name } = {}) {
+  return request("/church-life/household/members", { method: "POST", body: { phone, memberPk, role, name } });
 }
 export function confirmHousehold(householdId, { decline = false } = {}) {
   return request("/church-life/household/confirm", { method: "POST", body: { householdId, decline } });
+}
+export function cancelHouseholdInvite(inviteId) {
+  return request(`/church-life/household/invites/${encodeURIComponent(inviteId)}`, { method: "DELETE" });
 }
 export function removeFromMyHousehold(memberPk) {
   return request(`/church-life/household/members/${encodeURIComponent(memberPk)}`, { method: "DELETE" });

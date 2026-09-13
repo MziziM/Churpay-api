@@ -29,6 +29,22 @@ test("surnames and household names", () => {
   assert.equal(normalizeHouseholdRole("boss"), "MEMBER");
 });
 
+test("invites reach people who are not on Churpay yet, and members get a push", () => {
+  const api = read("src/routes.payments.js");
+  assert.match(api, /router\.delete\("\/church-life\/household\/invites\/:id"/);
+  assert.match(api, /insert into church_household_invites/);
+  assert.match(api, /type: "HOUSEHOLD_INVITE"/);
+  assert.match(api, /deepLink: "churpaydemo:\/\/household"/);
+  const engine = read("src/households.js");
+  assert.match(engine, /export async function matchHouseholdInvites/);
+  assert.match(engine, /counts\.matchedInvites = matched/);
+  const app = fs.readFileSync(path.join(root, "..", "App.js"), "utf8");
+  assert.match(app, /host === "household"/);
+  const screen = fs.readFileSync(path.join(root, "..", "src", "screens", "HouseholdScreen.js"), "utf8");
+  assert.match(screen, /cancelHouseholdInvite\(inv\.id\)/);
+  assert.match(read("migrations/20260913_1300__household_invites.sql"), /create table if not exists church_household_invites/);
+});
+
 test("routes, portal page and app screen are wired", () => {
   const api = read("src/routes.payments.js");
   for (const route of ['router.get("/church-life/household"', 'router.post("/church-life/household/confirm"', 'router.post("/church-life/household/members"', 'router.get("/admin/households/workspace"', 'router.post("/admin/households/merge"']) assert.ok(api.includes(route), route);

@@ -10,7 +10,7 @@ import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js"
 import express from "express";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
-import { reconcileHouseholds, listHouseholdsForChurch, householdsForMember, serializeHousehold, householdInternals, normalizeHouseholdRole, addressKey as householdAddressKey } from "./households.js";
+import { reconcileHouseholds, listHouseholdsForChurch, householdsForMember, serializeHousehold, householdInternals, normalizeHouseholdRole, addressKey as householdAddressKey, matchHouseholdInvites, listHouseholdInvites, phoneDigits as householdPhoneDigits } from "./households.js";
 import { parseChurchLifeDateTime } from "./church-life-datetime.js";
 import { requireAuth, requireAdmin, requireStaff, normalizeAccountType, normalizeDeviceMode, signGivingHandoffToken } from "./auth.js";
 import { handlePayfastItn, payfastItnRawParser } from "./routes.webhooks.js";
@@ -4019,6 +4019,29 @@ function coalesceImportValue(nextValue, currentValue, fallback = null) {
   return nextValue;
 }
 
+/* "Sipho added you to the Dlamini household" — the nudge that gets invites answered the same day. */
+async function notifyHouseholdInvite({ churchId, memberPk, householdName, inviterName }) {
+  try {
+    await createNotification({
+      churchId,
+      memberId: memberPk,
+      type: "HOUSEHOLD_INVITE",
+      title: "Household invite",
+      body: `${inviterName || "Someone"} added you to the ${householdName || "household"}. Open Household to say yes or no.`,
+      data: { kind: "household_invite", deepLink: "churpaydemo://household", actions: ["household"], actionLabels: { household: "Open Household" }, actionDeepLinks: { household: "churpaydemo://household" } },
+      sendWhatsApp: false,
+    });
+  } catch (err) {
+    console.error("[households] invite notification failed", err?.message || err);
+  }
+}
+async function notifyMatchedHouseholdInvites(churchId, matched) {
+  for (const hit of Array.isArray(matched) ? matched : []) {
+    if (hit.alreadyInHousehold) continue;
+    const inviter = hit.invite?.invited_by ? await db.oneOrNone(`select full_name as "fullName" from members where id = $1`, [hit.invite.invited_by]).catch(() => null) : null;
+    await notifyHouseholdInvite({ churchId, memberPk: hit.member.id, householdName: hit.invite.householdName, inviterName: inviter?.fullName });
+  }
+}
 const householdReconcileTimers = new Map();
 function scheduleHouseholdReconcile(churchId, delayMs = 2500) {
   if (!churchId) return;
@@ -4026,7 +4049,9 @@ function scheduleHouseholdReconcile(churchId, delayMs = 2500) {
   if (prev) clearTimeout(prev);
   householdReconcileTimers.set(churchId, setTimeout(() => {
     householdReconcileTimers.delete(churchId);
-    reconcileHouseholds(db, churchId).catch((err) => { if (err?.code !== "42P01") console.error("[households] reconcile failed", err?.message || err); });
+    reconcileHouseholds(db, churchId)
+      .then((counts) => notifyMatchedHouseholdInvites(churchId, counts?.matchedInvites))
+      .catch((err) => { if (err?.code !== "42P01") console.error("[households] reconcile failed", err?.message || err); });
   }, delayMs));
 }
 const householdReconcileLast = new Map();
@@ -35825,11 +35850,16 @@ router.get("/church-life/household", requireAuth, async (req, res) => {
     const churchId = requireChurch(req, res);
     if (!churchId) return;
     const memberPk = req.user.id;
+    try {
+      const matched = await matchHouseholdInvites(db, churchId, { memberPk, phone: req.user.phone });
+      if (matched.length && !matched.some((hit) => hit.alreadyInHousehold)) { /* the card shows on this very load; no push needed */ }
+    } catch (err) { if (err?.code !== "42P01") console.error("[households] invite match", err?.message || err); }
     const mine = await householdsForMember(db, churchId, memberPk);
     const household = serializeMemberHousehold(mine.household, memberPk);
     const kids = mine.household ? await householdKidsForHousehold(churchId, mine.household.id) : [];
+    const invites = mine.household ? await listHouseholdInvites(db, mine.household.id).catch(() => []) : [];
     const profile = await db.oneOrNone(`select address_line1 as "addressLine1", address_line2 as "addressLine2", suburb, city, province, postal_code as "postalCode" from church_member_profiles where church_id = $1 and member_pk = $2 limit 1`, [churchId, memberPk]);
-    return res.json({ ok: true, household, suggestions: mine.suggestions.map((h) => serializeMemberHousehold(h, memberPk)), kids, myAddress: profile || {} });
+    return res.json({ ok: true, household, suggestions: mine.suggestions.map((h) => serializeMemberHousehold(h, memberPk)), kids, invites, myAddress: profile || {} });
   } catch (err) {
     if (err?.code === "42P01") return res.status(503).json({ error: "Households are not available yet. Run migrations and retry." });
     console.error("[church-life/household] get error", err?.message || err, err?.stack);
@@ -35894,13 +35924,26 @@ router.post("/church-life/household/members", requireAuth, async (req, res) => {
       : phone
         ? await db.oneOrNone(`select id, full_name as "fullName" from members where church_id = $1 and deleted_at is null and regexp_replace(coalesce(phone, ''), '\\D', '', 'g') like '%' || right($2, 9) order by created_at asc limit 1`, [churchId, phone])
         : null;
-    if (!target) return res.status(404).json({ error: "No member of your church uses that number. Ask them to join the church on Churpay first." });
+    if (!target) {
+      if (!phone || phone.length < 9) return res.status(400).json({ error: "Enter their phone number." });
+      const displayName = normalizeProjectText(req.body?.name, 80);
+      await db.none(
+        `insert into church_household_invites (household_id, church_id, phone_digits, display_name, role, invited_by)
+         select $1, $2, $3, nullif($4, ''), $5, $6 where not exists (select 1 from church_household_invites where household_id = $1 and right(phone_digits, 9) = right($3, 9) and status = 'PENDING')`,
+        [mine.household.id, churchId, phone, displayName, normalizeHouseholdRole(req.body?.role), memberPk]
+      );
+      const next = await householdsForMember(db, churchId, memberPk);
+      const invites = await listHouseholdInvites(db, mine.household.id);
+      return res.status(201).json({ ok: true, household: serializeMemberHousehold(next.household, memberPk), invites, pending: true, message: `${displayName ? `${displayName} is` : "They are"} not on Churpay yet. The moment they join your church with that number, they will see your household and can say yes.` });
+    }
     if (String(target.id) === String(memberPk)) return res.status(400).json({ error: "That is you." });
     const existing = await householdsForMember(db, churchId, target.id);
     if (existing.household && existing.household.id !== mine.household.id) return res.status(409).json({ error: `${target.fullName} is already in another household. Ask the church office to move them.` });
     await householdInternals.addMembership(db, { householdId: mine.household.id, churchId, memberPk: target.id, role: normalizeHouseholdRole(req.body?.role), status: "SUGGESTED", reason: "invited", addedBy: memberPk });
+    await notifyHouseholdInvite({ churchId, memberPk: target.id, householdName: mine.household.name, inviterName: req.user.fullName || req.user.full_name });
     const next = await householdsForMember(db, churchId, memberPk);
-    return res.status(201).json({ ok: true, household: serializeMemberHousehold(next.household, memberPk), message: `${target.fullName} will see your household in their app and can confirm.` });
+    const invites = await listHouseholdInvites(db, mine.household.id).catch(() => []);
+    return res.status(201).json({ ok: true, household: serializeMemberHousehold(next.household, memberPk), invites, message: `${target.fullName} has been told. They confirm in their app.` });
   } catch (err) {
     console.error("[church-life/household] add member error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
@@ -35930,6 +35973,24 @@ router.post("/church-life/household/confirm", requireAuth, async (req, res) => {
     return res.json({ ok: true, household: serializeMemberHousehold(next.household, memberPk), suggestions: next.suggestions.map((h) => serializeMemberHousehold(h, memberPk)) });
   } catch (err) {
     console.error("[church-life/household] confirm error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.delete("/church-life/household/invites/:id", requireAuth, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = req.user.id;
+    const id = normalizeProjectText(req.params?.id, 60);
+    if (!UUID_REGEX.test(id)) return res.status(400).json({ error: "Invalid invite." });
+    const mine = await householdsForMember(db, churchId, memberPk);
+    if (!mine.household) return res.status(404).json({ error: "You are not in a household." });
+    await db.none(`update church_household_invites set status = 'CANCELLED', updated_at = now() where id = $1 and household_id = $2 and status = 'PENDING'`, [id, mine.household.id]);
+    const invites = await listHouseholdInvites(db, mine.household.id);
+    return res.json({ ok: true, invites });
+  } catch (err) {
+    console.error("[church-life/household] cancel invite error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -35969,7 +36030,7 @@ router.get("/admin/households/workspace", requireStaff, requireAdminPortalTabsAn
     const last = householdReconcileLast.get(churchId) || 0;
     if (Date.now() - last > 60 * 1000 || toBoolean(req.query?.reconcile) === true) {
       householdReconcileLast.set(churchId, Date.now());
-      try { await reconcileHouseholds(db, churchId, { actorId: req.user?.id || null }); } catch (err) { console.error("[admin/households] reconcile", err?.message || err); }
+      try { const counts = await reconcileHouseholds(db, churchId, { actorId: req.user?.id || null }); await notifyMatchedHouseholdInvites(churchId, counts?.matchedInvites); } catch (err) { console.error("[admin/households] reconcile", err?.message || err); }
     }
     return res.json(await adminHouseholdsPayload(churchId));
   } catch (err) {

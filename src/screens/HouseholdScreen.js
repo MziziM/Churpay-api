@@ -8,7 +8,7 @@ import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
 import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, AltRow, Illo } from "../components/ui/sunset";
-import { getMyHousehold, createMyHousehold, updateMyHouseholdAddress, inviteToMyHousehold, confirmHousehold, removeFromMyHousehold } from "../api";
+import { getMyHousehold, createMyHousehold, updateMyHouseholdAddress, inviteToMyHousehold, confirmHousehold, removeFromMyHousehold, cancelHouseholdInvite } from "../api";
 
 const ROLE_WORD = { HEAD: "Head of household", SPOUSE: "Spouse", PARENT: "Parent", CHILD: "Child", RELATIVE: "Relative", LODGER: "Lives here", MEMBER: "Lives here" };
 const REASON_WORD = { address: "same address", surname: "same address and surname", kids: "parent of a child on record", invited: "invited you", import: "church records", admin: "added by the church", member: "you created it" };
@@ -22,6 +22,7 @@ export function HouseholdScreen({ navigation }) {
   const [mode, setMode] = useState("view"); // view | address | invite
   const [address, setAddress] = useState({ addressLine1: "", addressLine2: "", suburb: "", city: "", postalCode: "" });
   const [invitePhone, setInvitePhone] = useState("");
+  const [inviteName, setInviteName] = useState("");
   const [inviteRole, setInviteRole] = useState("SPOUSE");
   const [notice, setNotice] = useState("");
 
@@ -58,7 +59,9 @@ export function HouseholdScreen({ navigation }) {
   const household = data?.household || null;
   const suggestions = data?.suggestions || [];
   const kids = data?.kids || [];
+  const invites = data?.invites || [];
   const members = household?.members || [];
+  const prettyPhone = (digits) => { const d = String(digits || ""); return d.length >= 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : d; };
   const confirmed = members.filter((m) => m.status === "CONFIRMED");
   const pending = members.filter((m) => m.status !== "CONFIRMED");
   const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(8) };
@@ -145,17 +148,27 @@ export function HouseholdScreen({ navigation }) {
           {pending.map((m) => (
             <Row key={m.memberPk} icon="ob-people" title={m.name} meta={m.reason === "invited" ? t("Invited, waiting for their yes") : t("Suggested from the address")} trailing={<StatusWord kind="wait">{t("Waiting")}</StatusWord>} />
           ))}
+          {invites.map((inv) => (
+            <Row
+              key={inv.id}
+              icon="ob-people"
+              title={inv.displayName || prettyPhone(inv.phone)}
+              meta={t("Not on Churpay yet. They join the moment they sign up with") + " " + prettyPhone(inv.phone)}
+              trailing={<Circ icon="close" label={t("Cancel invite")} size={30} onPress={() => run(() => cancelHouseholdInvite(inv.id), t("Invite cancelled."))} />}
+            />
+          ))}
 
           {mode === "invite" ? (
             <View style={cardStyle}>
-              <TextField label={t("Their phone number")} value={invitePhone} onChangeText={setInvitePhone} placeholder="083 000 0000" keyboardType="phone-pad" helper={t("They must already be on Churpay with your church. They confirm in their app.")} />
+              <TextField label={t("Their phone number")} value={invitePhone} onChangeText={setInvitePhone} placeholder="083 000 0000" keyboardType="phone-pad" helper={t("If they are on Churpay they get a notification and confirm in their app. If not yet, they join your household the moment they sign up with this number.")} />
+              <TextField label={t("Their name (optional)")} value={inviteName} onChangeText={setInviteName} placeholder="Nomsa" />
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(6) }}>
                 {["SPOUSE", "PARENT", "CHILD", "RELATIVE", "LODGER"].map((r) => (
                   <Text key={r} onPress={() => setInviteRole(r)} style={{ paddingVertical: ui(6), paddingHorizontal: ui(12), borderRadius: 999, overflow: "hidden", backgroundColor: inviteRole === r ? palette.primary : palette.background, color: inviteRole === r ? palette.onPrimary || "#fff" : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>{t(ROLE_WORD[r])}</Text>
                 ))}
               </View>
               <View style={{ flexDirection: "row", gap: ui(8) }}>
-                <WideButton label={t("Send invite")} onPress={() => run(() => inviteToMyHousehold({ phone: invitePhone, role: inviteRole }))} loading={busy} disabled={!invitePhone.trim()} style={{ flex: 1 }} />
+                <WideButton label={t("Send invite")} onPress={() => run(async () => { const out = await inviteToMyHousehold({ phone: invitePhone, role: inviteRole, name: inviteName }); setInvitePhone(""); setInviteName(""); return out; })} loading={busy} disabled={!invitePhone.trim()} style={{ flex: 1 }} />
                 <WideButton label={t("Cancel")} tone="ghost" onPress={() => setMode("view")} style={{ flex: 0.6 }} />
               </View>
             </View>

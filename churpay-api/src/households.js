@@ -217,7 +217,50 @@ export async function reconcileHouseholds(db, churchId, { actorId = null } = {})
       if (family) counts.joined += 1; else counts.suggested += 1;
     }
   }
+  try {
+    const matched = await matchHouseholdInvites(db, churchId);
+    counts.invitesMatched = matched.length;
+    counts.matchedInvites = matched;
+  } catch (err) {
+    if (err?.code !== "42P01") throw err;
+  }
   return counts;
+}
+
+/* ---------- invites for people not on Churpay yet ---------- */
+export function phoneDigits(value) {
+  return String(value || "").replace(/\D/g, "");
+}
+
+/** Pending invites whose phone now belongs to a member of the church become SUGGESTED memberships.
+    Returns the matches so the caller can notify them. */
+export async function matchHouseholdInvites(db, churchId, { memberPk = null, phone = null } = {}) {
+  const invites = await db.manyOrNone(
+    `select i.*, h.name as "householdName" from church_household_invites i join church_households h on h.id = i.household_id
+     where i.church_id = $1 and i.status = 'PENDING' ${phone ? "and right(i.phone_digits, 9) = right($2, 9)" : ""}`,
+    [churchId, phoneDigits(phone)]
+  );
+  const matched = [];
+  for (const invite of invites) {
+    const member = memberPk
+      ? await db.oneOrNone(`select id, full_name as "fullName", phone from members where id = $1 and church_id = $2 and deleted_at is null`, [memberPk, churchId])
+      : await db.oneOrNone(
+          `select id, full_name as "fullName", phone from members where church_id = $1 and deleted_at is null and right(regexp_replace(coalesce(phone, ''), '\\D', '', 'g'), 9) = right($2, 9) order by created_at asc limit 1`,
+          [churchId, invite.phone_digits]
+        );
+    if (!member) continue;
+    const already = await db.oneOrNone(`select household_id, status from church_household_members where church_id = $1 and member_pk = $2 and status = 'CONFIRMED' limit 1`, [churchId, member.id]);
+    if (!already) {
+      await addMembership(db, { householdId: invite.household_id, churchId, memberPk: member.id, role: invite.role, status: "SUGGESTED", reason: "invited", addedBy: invite.invited_by });
+    }
+    await db.none(`update church_household_invites set status = 'MATCHED', matched_member_pk = $2, matched_at = now(), updated_at = now() where id = $1`, [invite.id, member.id]);
+    matched.push({ invite, member, alreadyInHousehold: !!already });
+  }
+  return matched;
+}
+
+export async function listHouseholdInvites(db, householdId) {
+  return db.manyOrNone(`select id, phone_digits as "phone", display_name as "displayName", role, status, created_at as "createdAt" from church_household_invites where household_id = $1 and status = 'PENDING' order by created_at`, [householdId]);
 }
 
 /* ---------- serialisers ---------- */

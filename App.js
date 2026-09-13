@@ -22048,6 +22048,14 @@ function RootNavigator() {
       return;
     }
 
+    if (isChurpayAppProtocol(proto) && host === "household") {
+      // "Sipho added you to the Dlamini household" push → straight to the Household screen once signed in
+      if (navigationRef.current?.navigate) {
+        setTimeout(() => navigationRef.current?.navigate("Household"), 50);
+      }
+      return;
+    }
+
     const isCustomCheckInLink = isChurpayAppProtocol(proto) && (host === "checkin" || host === "check-in");
     const isUniversalCheckInLink =
       proto === "https:" &&
