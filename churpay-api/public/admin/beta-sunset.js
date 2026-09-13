@@ -305,34 +305,106 @@
 
   /* ---------- overview: Home ---------- */
   function homeOverview() {
-    var l = live(); var close = closeProgress(); var awaiting = awaitingItems(); var recon = reconSummary(); var series = monthlySeries();
+    var l = live(); var close = closeProgress(); var awaiting = awaitingItems(); var recon = reconSummary(); var months = monthlySeries(); var rangeKey = homeLayout().range; var series = homeRangeSeries(rangeKey, months);
     var max = Math.max.apply(null, series.map(function (s) { return s.value; }).concat([1]));
     var recent = arr(l.recent).slice(0, 4); var kids = kidsSummary(); var care = careCounts(); var att = lastSunday();
     var okCount = arr(l.recent).filter(function (t) { return txKind(t).kind === 'ok'; }).length; var refunds = refundRequests().length;
     var monthTotal = first([l.totalsSummary && l.totalsSummary.currentMonthTotal], 0);
-    var prior = series.slice(0, -1).slice(-3).map(function (s) { return s.value; }).filter(function (v) { return v > 0; });
+    var prior = months.slice(0, -1).slice(-3).map(function (s) { return s.value; }).filter(function (v) { return v > 0; });
     var target = num(l.growth && l.growth.overview && (l.growth.overview.monthlyTarget || l.growth.overview.target)) || (prior.length ? Math.round(prior.reduce(function (a, b) { return a + b; }, 0) / prior.length) : 0);
-    var prevTotal = series.length > 1 ? series[series.length - 2].value : 0; var delta = prevTotal ? Math.round(((monthTotal - prevTotal) / prevTotal) * 100) : 0;
+    var prevTotal = months.length > 1 ? months[months.length - 2].value : 0; var delta = prevTotal ? Math.round(((monthTotal - prevTotal) / prevTotal) * 100) : 0;
     var s18 = l.section18a || {}; var s18count = first([s18.summary && s18.summary.certificates, s18.summary && s18.summary.count], arr(s18.donors).length); var givers = first([s18.summary && s18.summary.donors, s18.summary && s18.summary.eligibleDonors], arr(s18.donors).length);
     var checkins = (l.liveCheckins && l.liveCheckins.summary) || {}; var checkedIn = first([checkins.total, checkins.checkedIn, checkins.count], att ? att.total : 0);
     var week = weekDays(); var today = new Date(); var schedule = todaySchedule();
     var lifeRows = care.open.filter(function (r) { return /NEW_CONVERT/i.test(String(r.followupType || '')); }).slice(0, 1).map(function (r) { return row('ob-people', (r.personName || r.memberName || 'Member') + ' · new convert', 'Welcome follow-up' + (r.assignedMemberName ? ' · ' + r.assignedMemberName : ''), 'wait', r.dueAt ? dayWeek(r.dueAt).split(' ')[0] : 'Today'); })
       .concat(arr(l.events).slice(0, 1).map(function (e) { return row('ob-tent', e.title || 'Event', [dayWeek(e.startsAt || e.starts_at), num(e.capacity) ? num(e.registrationsCount || e.registrations) + ' of ' + e.capacity + ' places' : null].filter(Boolean).join(' · '), 'new', 'Open'); }));
     if (!lifeRows.length) lifeRows.push(row('ob-people', 'Nothing waiting from Sunday', 'Kiosk and app check-ins land here', 'off', 'Quiet'));
-    return '<div class="sunset-overview" data-sunset="home">' +
-      '<div class="nv-grid hy">' +
-      card('', monthName() + ' close', 'Where the month is', '<div class="close-num"><b class="num">' + close.pct + '%</b><span>there</span></div>' + bricks(close.pct, 10) + '<div class="phase"><b>Now</b><span>' + esc(close.now) + '</span></div><div class="steps">' + close.steps.map(function (s, i) { return '<div class="' + (s.done ? 'done' : i === close.nowIdx ? 'now' : '') + '">' + s.k + '<i></i></div>'; }).join('') + '</div>') +
-      card('', 'Awaiting you', 'Needs an admin before money moves', '<div class="big num">' + String(awaiting.length).padStart(2, '0') + '</div><div class="rows">' + (awaiting.length ? awaiting.map(function (a) { return '<div data-go-panel="' + a.go[0] + '" data-go-section="' + esc(a.go[1]) + '">' + svg(a.illo) + '<span><b>' + esc(a.title) + '</b><small>' + esc(a.meta) + '</small></span>' + stw(a.kind, a.word) + '</div>'; }).join('') : row('ob-coins', 'Nothing waiting', 'Counts, refunds and payouts land here', 'ok', 'Clear')) + '</div>' + (awaiting.length ? '<a class="btn block" data-go-panel="giving" data-go-section="Cash giving">Review all ' + (awaiting.length === 1 ? 'one' : awaiting.length === 2 ? 'two' : awaiting.length === 3 ? 'three' : awaiting.length) + '</a>' : '')) +
-      card('', 'Giving performance', 'Settled and pending by month', '<div class="range"><span>1W</span><span class="on">1M</span><span>6M</span><span>1Y</span></div><div class="kpis"><div><span>On target</span><b class="num">' + (target ? Math.min(100, pct(monthTotal, target)) + '%' : '0%') + (delta && Math.abs(delta) < 1000 ? '<em class="' + (delta < 0 ? 'dn' : '') + '">' + (delta > 0 ? '+' : '') + delta + '%</em>' : '') + '</b><i class="ti ti-chart-line"></i></div><div><span>Gifts settled</span><b class="num">' + okCount + '</b><i class="ti ti-chart-line"></i></div><div><span>Refund rate</span><b class="num">' + (arr(l.recent).length ? (Math.round((refunds / arr(l.recent).length) * 1000) / 10).toString().replace('.', ',') : '0') + '%</b><i class="ti ti-chart-line"></i></div></div><div class="bars">' + (series.length ? series.map(function (s, i) { return '<i style="height:' + Math.max(4, Math.round((s.value / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + ' title="' + esc(s.label + ' · ' + money(s.value)) + '"></i>'; }).join('') : '<i style="height:4%"></i>') + (delta && Math.abs(delta) < 1000 ? '<span class="tip num">' + (delta > 0 ? '+' : '') + delta + '%</span>' : '') + '</div><div class="bars-l">' + series.map(function (s) { return '<span>' + esc(s.label) + '</span>'; }).join('') + '</div>') +
-      '</div><div class="nv-grid hy2">' +
-      card('', 'Reconciliation', 'Register vs bank' + (recon.account ? ' ····' + recon.account.slice(-4) : ''), '<div class="stat-h"><b class="num">' + recon.pct + '%</b><div class="lg"><span><i></i>Matched</span><span><i class="b"></i>Awaiting EFT</span><span><i class="c"></i>Unmatched</span></div></div>' + bricks(recon.pct, 17, 'wide') + '<div class="two-num"><div><span>Bank statement</span><b class="num">' + money(recon.bank) + '</b></div><div><span>Churpay register</span><b class="num">' + money(recon.register) + '</b></div></div><div class="diff"><span>Difference to explain</span><b class="num">' + money2(recon.diff) + '</b></div><a class="band" data-go-panel="giving" data-go-section="Bank imports">Open suggested matches · ' + recon.pairs + ' pair' + (recon.pairs === 1 ? '' : 's') + '</a>') +
-      card('', 'Month-close timeline', '', (onItsWayCount() ? '<div class="alert"><i class="ti ti-alert-circle"></i><div><b>' + onItsWayCount() + ' gift' + (onItsWayCount() === 1 ? '' : 's') + ' still on the way</b><span>EFT and PayShap settle within two days</span></div></div>' : '<div class="alert"><i class="ti ti-circle-check"></i><div><b>Everything received has settled</b><span>No gifts waiting on the bank</span></div></div>') + '<div class="tl">' + tlRow('Record giving', close.steps[0].done ? 100 : 0, close.steps[0].done ? stw('ok', 'Done') : null) + tlRow('Cash counts witnessed', pendingCounts().length ? 50 : (close.steps[1].done ? 100 : 0)) + tlRow('Bank reconciliation', recon.pct) + tlRow('Payout approved', close.steps[3].done ? 100 : 0, close.steps[3].done ? null : '<span class="num faint">Not yet</span>') + tlRow('18A certificates', close.steps[4].done ? 100 : 0, close.steps[4].done ? null : '<span class="num faint">Not yet</span>') + '</div>') +
-      card('', 'Calendar & tasks', '', '<div class="today"><div class="today-num"><b class="num">' + schedule.done + '</b><small>/' + schedule.total + '</small></div><div class="t">Today\'s tasks<b>' + schedule.done + ' of ' + schedule.total + ' done</b>' + bricks(pct(schedule.done, schedule.total), 5, 'sm') + '</div></div><div class="days">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (d) { return '<span>' + d + '</span>'; }).join('') + week.map(function (d) { return '<b class="' + (d.today ? 'on' : d.busy ? 'l2' : '') + '">' + d.day + '</b>'; }).join('') + '</div><div class="sched"><h4>Today\'s schedule</h4>' + (schedule.items.length ? schedule.items.map(function (s) { return '<div><b>' + esc(s.title) + '</b><div class="m"><span>' + esc(s.time) + '</span><span class="tag">' + esc(s.tag) + '</span></div></div>'; }).join('') : '<div><b>Nothing scheduled today</b><div class="m"><span>' + esc(today.toLocaleDateString('en-ZA', { weekday: 'long' })) + '</span></div></div>') + '</div>', 'calendar') +
-      '</div><div class="nv-grid hy3">' +
-      card('', 'Recent giving', 'Last 24 hours · all rails', '<div class="rows">' + (recent.length ? recent.map(function (t) { var k = txKind(t); return row(fundIllo(t.fundName || t.fund), shortName(t.payerName || t.memberName || t.giverName || 'Anonymous') + ' · ' + (t.fundName || t.fund || 'Fund'), money2(t.amount) + ' · ' + methodName(t) + ' · ' + ago(t.createdAt || t.paidAt), k.kind, k.word); }).join('') : row('ob-gift', 'No gifts yet today', 'Gifts from every rail land here', 'off', 'Quiet')) + '</div>') +
-      card(s18count ? '' : 'empty', 'Section 18A', 'Tax year ' + taxYear(), s18count ? '<div class="close-num"><b class="num">' + s18count + '</b><span>certificates</span></div><div class="rows">' + row('ob-cert', givers + ' givers on track', 'Certificates go out in February', 'ok', 'Ready') + '</div>' : '<div class="empty-state sunset">' + svg('ob-cert', '0 0 64 60') + '<b>Nothing to issue yet</b><span>Certificates go out in February. ' + givers + ' giver' + (givers === 1 ? ' is' : 's are') + ' on track.</span><a class="btn block" data-go-panel="giving" data-go-section="18A">Preview a certificate</a></div>') +
-      card('', 'Church Life this week', 'From the kiosk and the app', '<div class="kpis two"><div><span>Checked in</span><b class="num">' + checkedIn + '</b></div><div><span>Kids in rooms</span><b class="num">' + kids.present + '</b></div><div><span>Apologies</span><b class="num">' + care.apologies + '</b></div><div><span>New converts</span><b class="num">' + care.newConverts + '</b></div></div><div class="rows">' + lifeRows.join('') + '</div>') +
-      '</div></div>';
+    var blocks = {
+      close: card('', monthName() + ' close', 'Where the month is', '<div class="close-num"><b class="num">' + close.pct + '%</b><span>there</span></div>' + bricks(close.pct, 10) + '<div class="phase"><b>Now</b><span>' + esc(close.now) + '</span></div><div class="steps">' + close.steps.map(function (s, i) { return '<div class="' + (s.done ? 'done' : i === close.nowIdx ? 'now' : '') + '">' + s.k + '<i></i></div>'; }).join('') + '</div>'),
+      awaiting: card('', 'Awaiting you', 'Needs an admin before money moves', '<div class="big num">' + String(awaiting.length).padStart(2, '0') + '</div><div class="rows">' + (awaiting.length ? awaiting.map(function (a) { return '<div data-go-panel="' + a.go[0] + '" data-go-section="' + esc(a.go[1]) + '">' + svg(a.illo) + '<span><b>' + esc(a.title) + '</b><small>' + esc(a.meta) + '</small></span>' + stw(a.kind, a.word) + '</div>'; }).join('') : row('ob-coins', 'Nothing waiting', 'Counts, refunds and payouts land here', 'ok', 'Clear')) + '</div>' + (awaiting.length ? '<a class="btn block" data-go-panel="giving" data-go-section="Cash giving">Review all ' + (awaiting.length === 1 ? 'one' : awaiting.length === 2 ? 'two' : awaiting.length === 3 ? 'three' : awaiting.length) + '</a>' : '')),
+      performance: card('', 'Giving performance', 'Settled and pending by ' + ({ '1W': 'day', '1M': 'week' }[rangeKey] || 'month'), '<div class="range">' + ['1W', '1M', '6M', '1Y'].map(function (r) { return '<span data-range="' + r + '"' + (r === rangeKey ? ' class="on"' : '') + '>' + r + '</span>'; }).join('') + '</div><div class="kpis"><div><span>On target</span><b class="num">' + (target ? Math.min(100, pct(monthTotal, target)) + '%' : '0%') + (delta && Math.abs(delta) < 1000 ? '<em class="' + (delta < 0 ? 'dn' : '') + '">' + (delta > 0 ? '+' : '') + delta + '%</em>' : '') + '</b><i class="ti ti-chart-line"></i></div><div><span>Gifts settled</span><b class="num">' + okCount + '</b><i class="ti ti-chart-line"></i></div><div><span>Refund rate</span><b class="num">' + (arr(l.recent).length ? (Math.round((refunds / arr(l.recent).length) * 1000) / 10).toString().replace('.', ',') : '0') + '%</b><i class="ti ti-chart-line"></i></div></div><div class="bars">' + (series.length ? series.map(function (s, i) { return '<i style="height:' + Math.max(4, Math.round((s.value / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + ' title="' + esc(s.label + ' · ' + money(s.value)) + '"></i>'; }).join('') : '<i style="height:4%"></i>') + (delta && Math.abs(delta) < 1000 ? '<span class="tip num">' + (delta > 0 ? '+' : '') + delta + '%</span>' : '') + '</div><div class="bars-l">' + series.map(function (s) { return '<span>' + esc(s.label) + '</span>'; }).join('') + '</div>'),
+      recon: card('', 'Reconciliation', 'Register vs bank' + (recon.account ? ' ····' + recon.account.slice(-4) : ''), '<div class="stat-h"><b class="num">' + recon.pct + '%</b><div class="lg"><span><i></i>Matched</span><span><i class="b"></i>Awaiting EFT</span><span><i class="c"></i>Unmatched</span></div></div>' + bricks(recon.pct, 17, 'wide') + '<div class="two-num"><div><span>Bank statement</span><b class="num">' + money(recon.bank) + '</b></div><div><span>Churpay register</span><b class="num">' + money(recon.register) + '</b></div></div><div class="diff"><span>Difference to explain</span><b class="num">' + money2(recon.diff) + '</b></div><a class="band" data-go-panel="giving" data-go-section="Bank imports">Open suggested matches · ' + recon.pairs + ' pair' + (recon.pairs === 1 ? '' : 's') + '</a>'),
+      timeline: card('', 'Month-close timeline', '', (onItsWayCount() ? '<div class="alert"><i class="ti ti-alert-circle"></i><div><b>' + onItsWayCount() + ' gift' + (onItsWayCount() === 1 ? '' : 's') + ' still on the way</b><span>EFT and PayShap settle within two days</span></div></div>' : '<div class="alert"><i class="ti ti-circle-check"></i><div><b>Everything received has settled</b><span>No gifts waiting on the bank</span></div></div>') + '<div class="tl">' + tlRow('Record giving', close.steps[0].done ? 100 : 0, close.steps[0].done ? stw('ok', 'Done') : null) + tlRow('Cash counts witnessed', pendingCounts().length ? 50 : (close.steps[1].done ? 100 : 0)) + tlRow('Bank reconciliation', recon.pct) + tlRow('Payout approved', close.steps[3].done ? 100 : 0, close.steps[3].done ? null : '<span class="num faint">Not yet</span>') + tlRow('18A certificates', close.steps[4].done ? 100 : 0, close.steps[4].done ? null : '<span class="num faint">Not yet</span>') + '</div>'),
+      calendar: card('', 'Calendar & tasks', '', '<div class="today"><div class="today-num"><b class="num">' + schedule.done + '</b><small>/' + schedule.total + '</small></div><div class="t">Today\'s tasks<b>' + schedule.done + ' of ' + schedule.total + ' done</b>' + bricks(pct(schedule.done, schedule.total), 5, 'sm') + '</div></div><div class="days">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (d) { return '<span>' + d + '</span>'; }).join('') + week.map(function (d) { return '<b class="' + (d.today ? 'on' : d.busy ? 'l2' : '') + '">' + d.day + '</b>'; }).join('') + '</div><div class="sched"><h4>Today\'s schedule</h4>' + (schedule.items.length ? schedule.items.map(function (s) { return '<div><b>' + esc(s.title) + '</b><div class="m"><span>' + esc(s.time) + '</span><span class="tag">' + esc(s.tag) + '</span></div></div>'; }).join('') : '<div><b>Nothing scheduled today</b><div class="m"><span>' + esc(today.toLocaleDateString('en-ZA', { weekday: 'long' })) + '</span></div></div>') + '</div>', 'calendar'),
+      recent: card('', 'Recent giving', 'Last 24 hours · all rails', '<div class="rows">' + (recent.length ? recent.map(function (t) { var k = txKind(t); return row(fundIllo(t.fundName || t.fund), shortName(t.payerName || t.memberName || t.giverName || 'Anonymous') + ' · ' + (t.fundName || t.fund || 'Fund'), money2(t.amount) + ' · ' + methodName(t) + ' · ' + ago(t.createdAt || t.paidAt), k.kind, k.word); }).join('') : row('ob-gift', 'No gifts yet today', 'Gifts from every rail land here', 'off', 'Quiet')) + '</div>'),
+      s18: card(s18count ? '' : 'empty', 'Section 18A', 'Tax year ' + taxYear(), s18count ? '<div class="close-num"><b class="num">' + s18count + '</b><span>certificates</span></div><div class="rows">' + row('ob-cert', givers + ' givers on track', 'Certificates go out in February', 'ok', 'Ready') + '</div>' : '<div class="empty-state sunset">' + svg('ob-cert', '0 0 64 60') + '<b>Nothing to issue yet</b><span>Certificates go out in February. ' + givers + ' giver' + (givers === 1 ? ' is' : 's are') + ' on track.</span><a class="btn block" data-go-panel="giving" data-go-section="18A">Preview a certificate</a></div>'),
+      life: card('', 'Church Life this week', 'From the kiosk and the app', '<div class="kpis two"><div><span>Checked in</span><b class="num">' + checkedIn + '</b></div><div><span>Kids in rooms</span><b class="num">' + kids.present + '</b></div><div><span>Apologies</span><b class="num">' + care.apologies + '</b></div><div><span>New converts</span><b class="num">' + care.newConverts + '</b></div></div><div class="rows">' + lifeRows.join('') + '</div>'),
+    };
+    return homeAssemble(blocks);
+  }
+  /* ---------- Home layout: the lock's nine blocks by default, per-admin order and visibility on top ---------- */
+  var HOME_BLOCKS = [
+    { key: 'close', title: 'Month close', meta: 'Where the month is' },
+    { key: 'awaiting', title: 'Awaiting you', meta: 'Refunds, cash counts, payouts' },
+    { key: 'performance', title: 'Giving performance', meta: 'Totals against target' },
+    { key: 'recon', title: 'Reconciliation', meta: 'Register vs bank' },
+    { key: 'timeline', title: 'Month-close timeline', meta: 'Record, count, reconcile, payout, 18A' },
+    { key: 'calendar', title: 'Calendar & tasks', meta: 'Today and this week' },
+    { key: 'recent', title: 'Recent giving', meta: 'Last gifts on every rail' },
+    { key: 's18', title: 'Section 18A', meta: 'Certificates this tax year' },
+    { key: 'life', title: 'Church Life this week', meta: 'Check-ins, kids, apologies' }
+  ];
+  var homeEditing = false, homeDraft = null;
+  function homeLayout() {
+    var l = live(); var p = l.portalPreferences && l.portalPreferences.homeLayout;
+    var order = HOME_BLOCKS.map(function (b) { return b.key; }); var on = {}; order.forEach(function (k) { on[k] = true; });
+    var custom = !!(p && Array.isArray(p.blocks) && p.blocks.length);
+    if (custom) {
+      var seen = [];
+      p.blocks.forEach(function (b) { var k = b && b.key; if (order.indexOf(k) >= 0 && seen.indexOf(k) < 0) { seen.push(k); on[k] = b.on !== false; } });
+      order = seen.concat(order.filter(function (k) { return seen.indexOf(k) < 0; }));
+    }
+    var range = String((p && p.range) || '1M').toUpperCase(); if (['1W', '1M', '6M', '1Y'].indexOf(range) < 0) range = '1M';
+    return { order: order, on: on, range: range, custom: custom };
+  }
+  function homeLayoutPayload(order, on, range) { return { blocks: order.map(function (k) { return { key: k, on: on[k] !== false }; }), range: range }; }
+  function homeSave(layout) {
+    var l = live(); l.portalPreferences = Object.assign({}, l.portalPreferences || {}, { homeLayout: layout });
+    placeOverviews();
+    var save = window.betaSavePortalPreferences; if (typeof save === 'function') save({ homeLayout: layout }).catch(function (err) { if (window.console) console.warn('home preferences not saved', err); });
+  }
+  function homeRangeSeries(range, months) {
+    var l = live();
+    if (range === '1Y') return months;
+    if (range === '6M') return months.slice(-6);
+    if (range === '1M') {
+      var weeks = arr(l.growth && l.growth.weeklyTrend).slice(-5).map(function (w) { var d = dt(w.weekStart || w.week_start); return { label: d ? 'w/c ' + d.getDate() + ' ' + d.toLocaleDateString('en-ZA', { month: 'short' }) : 'Week', value: num(w.amount) }; });
+      return weeks.length ? weeks : months.slice(-1);
+    }
+    var days = []; var today = new Date(); today.setHours(0, 0, 0, 0);
+    for (var i = 6; i >= 0; i--) { var d = new Date(today); d.setDate(today.getDate() - i); days.push({ key: d.toDateString(), label: d.toLocaleDateString('en-ZA', { weekday: 'short' }), value: 0 }); }
+    arr(l.recent).forEach(function (t) { var d = dt(t.paidAt || t.createdAt); if (!d) return; var key = d.toDateString(); days.forEach(function (day) { if (day.key === key) day.value += num(t.amount); }); });
+    return days;
+  }
+  function homeAssemble(blocks) {
+    var lay = homeLayout(); var visible = lay.order.filter(function (k) { return lay.on[k] && blocks[k]; });
+    var rows = []; for (var i = 0; i < visible.length; i += 3) rows.push(visible.slice(i, i + 3));
+    var html = rows.map(function (r, i) { return '<div class="nv-grid ' + (i === 0 ? 'hy' : i === 1 ? 'hy2' : 'hy3') + '">' + r.map(function (k) { return blocks[k]; }).join('') + '</div>'; }).join('');
+    if (!visible.length) html = '<div class="nv-grid hy">' + card('', 'Nothing on Home', 'Every block is switched off', '<div class="rows">' + quiet('ob-more', 'Home is empty', 'Switch a block back on below') + '</div>') + '</div>';
+    return '<div class="sunset-overview" data-sunset="home">' + html + homeCustomiser(lay) + '</div>';
+  }
+  function homeCustomiser(lay) {
+    if (!homeEditing) return '<div class="home-custom"><a class="btn ghost" data-home-customise><i class="ti ti-adjustments"></i> Customise Home</a>' + (lay.custom ? '<span class="fine">Your layout · other admins keep the standard one</span>' : '') + '</div>';
+    var d = homeDraft || (homeDraft = { order: lay.order.slice(), on: Object.assign({}, lay.on) });
+    var rows = d.order.map(function (k, i) {
+      var b = HOME_BLOCKS.filter(function (x) { return x.key === k; })[0]; var on = d.on[k] !== false;
+      return '<div data-home-key="' + k + '"' + (on ? '' : ' class="dim"') + '>' + svg('ob-more') + '<span><b>' + esc(b.title) + '</b><small>' + esc(b.meta) + '</small></span>' +
+        '<span class="home-acts"><button type="button" data-home-move="up" title="Move up"' + (i === 0 ? ' disabled' : '') + '><i class="ti ti-chevron-up"></i></button><button type="button" data-home-move="down" title="Move down"' + (i === d.order.length - 1 ? ' disabled' : '') + '><i class="ti ti-chevron-down"></i></button>' +
+        '<button type="button" data-home-toggle title="' + (on ? 'Hide' : 'Show') + '">' + stw(on ? 'ok' : 'off', on ? 'On' : 'Off') + '</button></span></div>';
+    }).join('');
+    return '<div class="nv-grid hy2 home-edit" style="grid-template-columns:1fr">' + card('', 'Show on Home', 'Your blocks and their order · saved to your admin profile', '<div class="rows">' + rows + '</div><div class="home-edit-actions"><a class="btn" data-home-save>Save</a><a class="btn ghost" data-home-reset>Back to the standard layout</a><a class="btn ghost" data-home-cancel>Cancel</a></div>') + '</div>';
+  }
+  function homeEditAction(e) {
+    var t = e.target;
+    var rg = t.closest('.sunset-overview[data-sunset="home"] [data-range]'); if (rg) { var lay = homeLayout(); homeSave(homeLayoutPayload(lay.order, lay.on, rg.getAttribute('data-range'))); return true; }
+    if (t.closest('[data-home-customise]')) { homeEditing = true; homeDraft = null; placeOverviews(); return true; }
+    if (t.closest('[data-home-cancel]')) { homeEditing = false; homeDraft = null; placeOverviews(); return true; }
+    if (t.closest('[data-home-reset]')) { homeEditing = false; homeDraft = null; homeSave(null); return true; }
+    if (t.closest('[data-home-save]')) { var d = homeDraft; homeEditing = false; homeDraft = null; if (d) homeSave(homeLayoutPayload(d.order, d.on, homeLayout().range)); else placeOverviews(); return true; }
+    var mv = t.closest('[data-home-move]'); var rowEl = t.closest('[data-home-key]');
+    if (mv && rowEl && homeDraft) { var k = rowEl.getAttribute('data-home-key'); var i = homeDraft.order.indexOf(k); var j = mv.getAttribute('data-home-move') === 'up' ? i - 1 : i + 1; if (i >= 0 && j >= 0 && j < homeDraft.order.length) { homeDraft.order.splice(i, 1); homeDraft.order.splice(j, 0, k); placeOverviews(); } return true; }
+    if (t.closest('[data-home-toggle]') && rowEl && homeDraft) { var key = rowEl.getAttribute('data-home-key'); homeDraft.on[key] = homeDraft.on[key] === false; placeOverviews(); return true; }
+    return false;
   }
   function tlRow(title, p, right) { return '<div><div class="h"><b>' + esc(title) + '</b>' + (right !== undefined && right !== null ? right : '<span class="num">' + p + '%</span>') + '</div>' + (p > 0 ? bricks(p, 10, 'sm') : '<div class="bar"></div>') + '</div>'; }
   function taxYear() { var d = new Date(); var y = d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; return y + '/' + String(y + 1).slice(2); }
@@ -801,6 +873,7 @@
       window.setTimeout(function () { placeOverviews(); placeSubviews(); syncLifeNav(); }, 30);
     });
     document.addEventListener('click', function (e) {
+      if (homeEditAction(e)) return;
       var pill = e.target.closest('[data-life-page]'); if (pill) { var btn = lifeButton(pill.getAttribute('data-life-page')); if (btn) btn.click(); return; }
       var fe = e.target.closest('[data-form-edit]'); if (fe) { triggerRowAction('form-edit', fe.getAttribute('data-form-edit')); return; }
       var fn = e.target.closest('[data-form-new]'); if (fn) { triggerPageAction('createChurchForm'); return; }

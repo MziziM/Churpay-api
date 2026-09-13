@@ -30323,6 +30323,69 @@ router.post(
   }
 );
 
+const PORTAL_HOME_BLOCK_KEYS = new Set(["close", "awaiting", "performance", "recon", "timeline", "calendar", "recent", "s18", "life"]);
+const PORTAL_HOME_RANGES = new Set(["1W", "1M", "6M", "1Y"]);
+
+function normalizePortalHomeLayout(input) {
+  if (!input || typeof input !== "object") return null;
+  const blocks = [];
+  const seen = new Set();
+  for (const row of Array.isArray(input.blocks) ? input.blocks : []) {
+    const key = String(row?.key || "").trim();
+    if (!PORTAL_HOME_BLOCK_KEYS.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    blocks.push({ key, on: row?.on !== false });
+  }
+  const range = String(input.range || "").trim().toUpperCase();
+  return {
+    blocks,
+    range: PORTAL_HOME_RANGES.has(range) ? range : "1M",
+  };
+}
+
+// Per-admin beta portal preferences: which Home blocks show, their order, and the giving range.
+router.get("/admin/me/portal-preferences", requireStaff, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = parseUuidOrNull(req.user?.id);
+    if (!memberPk) return res.json({ ok: true, preferences: {} });
+    const row = await db.oneOrNone(
+      `select home_layout as "homeLayout", updated_at as "updatedAt" from admin_portal_preferences where church_id=$1 and member_pk=$2`,
+      [churchId, memberPk]
+    );
+    return res.json({ ok: true, preferences: row ? { homeLayout: row.homeLayout || null, updatedAt: row.updatedAt } : {} });
+  } catch (err) {
+    if (err?.code === "42P01") return res.json({ ok: true, preferences: {} });
+    console.error("[admin/me/portal-preferences] read error", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.patch("/admin/me/portal-preferences", requireStaff, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = parseUuidOrNull(req.user?.id);
+    if (!memberPk) return res.status(400).json({ error: "This session has no member record to save preferences for." });
+    const homeLayout = normalizePortalHomeLayout(req.body?.homeLayout);
+    const row = await db.one(
+      `
+      insert into admin_portal_preferences (church_id, member_pk, home_layout, updated_at)
+      values ($1, $2, $3::jsonb, now())
+      on conflict (church_id, member_pk) do update set home_layout = excluded.home_layout, updated_at = now()
+      returning home_layout as "homeLayout", updated_at as "updatedAt"
+      `,
+      [churchId, memberPk, homeLayout ? JSON.stringify(homeLayout) : null]
+    );
+    return res.json({ ok: true, preferences: { homeLayout: row.homeLayout || null, updatedAt: row.updatedAt } });
+  } catch (err) {
+    if (err?.code === "42P01") return res.status(503).json({ error: "Portal preferences are not enabled yet. Run latest migrations and retry." });
+    console.error("[admin/me/portal-preferences] write error", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get(
   "/admin/church-life/check-ins/live",
   requireChurchLifeStaff,

@@ -314,7 +314,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260913sunset22" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260913sunset23" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -549,7 +549,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260913sunset18" defer></script>
+<script src="/admin/beta-sunset.js?v=20260913sunset19" defer></script>
 <script src="/admin/beta-calendar.js?v=20260911cal2" defer></script>
 </head>
 <body>
@@ -1175,6 +1175,13 @@
     };
     // Locked admin portal (admin/nexa/*-sunset.html): beta-sunset.js reads the live data to draw the sunset overview cards.
     window.betaLive = live;
+    // The sunset layer saves per-admin Home preferences through here so data calls stay in one place.
+    window.betaSavePortalPreferences = function(prefs){
+      return apiRequest('/api/admin/me/portal-preferences', { method:'PATCH', body:prefs }).then(function(data){
+        live.portalPreferences = (data && data.preferences) || prefs;
+        return live.portalPreferences;
+      });
+    };
     var currentDrawerAction = '';
     var activeBetaModalFinish = null;
     var commandPaletteState = { items:[], visible:[], activeIndex:0 };
@@ -3254,6 +3261,7 @@
         '/api/admin/cash-deposits',
         '/api/admin/cash-deposits/count-candidates',
         '/api/admin/church-life/cash-counts',
+        '/api/admin/me/portal-preferences',
         '/api/admin/operations/reliability/summary'
       ].indexOf(path.split('?')[0]) !== -1;
       if(area==='giving') return !/church-life\/(groups|events|followups|prayer|ministr|volunteer|schedules|broadcast|children)|\/forms\/|\/jobs|device-accounts/.test(path);
@@ -3365,7 +3373,8 @@
         workspaceRequest('/api/push-tokens/me', { tokens:[], meta:{ activeTokenCount:0 } }),
         workspaceRequest('/api/admin/counter-members', { counters:[] }),
         workspaceRequest('/api/churches/paystack/status', { connected:false, bankAccountCandidates:[] }),
-        workspaceRequest('/api/admin/church-life/cash-counts' + buildQuery({ status:'ALL', limit:50 }), { cashCounts:[], meta:{} })
+        workspaceRequest('/api/admin/church-life/cash-counts' + buildQuery({ status:'ALL', limit:50 }), { cashCounts:[], meta:{} }),
+        workspaceRequest('/api/admin/me/portal-preferences', { preferences:{} })
       ]).then(function(results){
         if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
@@ -3449,6 +3458,7 @@
         var cashCountersData=results[78] || {};
         var paystackStatusData=results[79] || {};
         var cashCountsData=results[80] || {};
+        var portalPreferencesData=results[81] || {};
         var unauthorized = live.errors.some(function(row){ return row.error && row.error.status === 401; });
         if(unauthorized){
           redirectToAdminLogin();
@@ -3552,6 +3562,7 @@
         live.liveCheckins = liveCheckinsData || { service:null, rows:[], summary:{} };
         live.cashCountCandidates = cashCountCandidatesData || { cashCounts:[], meta:{} };
         live.cashCounts = cashCountsData || { cashCounts:[], meta:{} };
+        live.portalPreferences = (portalPreferencesData && portalPreferencesData.preferences) || {};
         live.payrollMemberOptions = arrayOf(payrollMemberOptionsData.members);
         live.childrenMessageDelivery = childrenMessageDeliveryData || { rows:[], summary:{} };
         live.pushTokens = pushTokensData || { tokens:[], meta:{ activeTokenCount:0 } };
