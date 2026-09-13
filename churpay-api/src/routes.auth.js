@@ -803,6 +803,18 @@ function requiresAdminTwoFactor(role) {
   return normalizedRole === "admin" || normalizedRole === "super";
 }
 
+// Options the church sets in the beta Admin tab (Settings › Giving, Branding); the app reads them from here.
+function churchOptionsFromSettings(settings = {}) {
+  const palettes = new Set(["soweto-sunset", "highveld", "jozi-market", "black-white"]);
+  return {
+    quickAmounts: Array.isArray(settings?.quickAmounts) && settings.quickAmounts.length ? settings.quickAmounts.map(Number) : [50, 100, 200, 500],
+    guestGiving: settings?.guestGiving !== false,
+    anonymousGiving: settings?.anonymousGiving !== false,
+    illustrationPalette: palettes.has(String(settings?.illustrationPalette || "")) ? settings.illustrationPalette : "soweto-sunset",
+    loginShortcuts: Array.isArray(settings?.loginShortcuts) && settings.loginShortcuts.length ? settings.loginShortcuts : ["give", "scan", "apologies", "checkin", "prayer"],
+  };
+}
+
 function toChurchProfile(row) {
   if (!row) return null;
   const organizationId = row.id || null;
@@ -829,6 +841,7 @@ function toChurchProfile(row) {
     serviceSchedule: normalizeChurchServiceSchedule(
       row.admin_portal_settings?.serviceSchedule || row.adminPortalSettings?.serviceSchedule || []
     ),
+    ...churchOptionsFromSettings(row.admin_portal_settings || row.adminPortalSettings || {}),
     active: row.active !== false,
     createdAt: row.created_at || null,
   };

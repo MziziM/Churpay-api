@@ -19081,6 +19081,45 @@ router.post("/churches/paystack/disconnect", requireAdmin, async (req, res) => {
   }
 });
 
+// Church options the beta Admin tab edits (Settings › Giving, Branding). Stored in churches.admin_portal_settings
+// next to the service schedule and read by the member app through the church profile.
+const CHURCH_OPTION_KEYS = ["quickAmounts", "guestGiving", "anonymousGiving", "illustrationPalette", "loginShortcuts"];
+const CHURCH_ILLUSTRATION_PALETTES = new Set(["soweto-sunset", "highveld", "jozi-market", "black-white"]);
+const CHURCH_LOGIN_SHORTCUTS = new Set(["give", "scan", "apologies", "checkin", "prayer", "events"]);
+function normalizeChurchOptions(body, existing = {}) {
+  const values = {};
+  if (Object.prototype.hasOwnProperty.call(body, "quickAmounts")) {
+    const raw = Array.isArray(body.quickAmounts) ? body.quickAmounts : String(body.quickAmounts || "").split(/[,\s]+/);
+    const amounts = [...new Set(raw.map((v) => Math.round(Number(String(v).replace(/[^0-9.]/g, "")))).filter((n) => Number.isFinite(n) && n >= 5 && n <= 100000))].slice(0, 6);
+    if (amounts.length < 2) return { error: "Give at least two quick amounts between R5 and R100 000." };
+    values.quickAmounts = amounts.sort((a, b) => a - b);
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "guestGiving")) values.guestGiving = toBoolean(body.guestGiving) !== false;
+  if (Object.prototype.hasOwnProperty.call(body, "anonymousGiving")) values.anonymousGiving = toBoolean(body.anonymousGiving) !== false;
+  if (Object.prototype.hasOwnProperty.call(body, "illustrationPalette")) {
+    const palette = String(body.illustrationPalette || "").trim().toLowerCase();
+    if (!CHURCH_ILLUSTRATION_PALETTES.has(palette)) return { error: "Choose one of the illustration palettes." };
+    values.illustrationPalette = palette;
+  }
+  if (Object.prototype.hasOwnProperty.call(body, "loginShortcuts")) {
+    const raw = Array.isArray(body.loginShortcuts) ? body.loginShortcuts : String(body.loginShortcuts || "").split(/[,\s]+/);
+    const keys = [...new Set(raw.map((v) => String(v || "").trim().toLowerCase()).filter((k) => CHURCH_LOGIN_SHORTCUTS.has(k)))].slice(0, 6);
+    if (keys.length < 3) return { error: "Choose at least three login shortcuts (give, scan, apologies, checkin, prayer, events)." };
+    values.loginShortcuts = keys;
+  }
+  void existing;
+  return { values };
+}
+function serializeChurchOptions(settings = {}) {
+  return {
+    quickAmounts: Array.isArray(settings?.quickAmounts) && settings.quickAmounts.length ? settings.quickAmounts.map(Number) : [50, 100, 200, 500],
+    guestGiving: settings?.guestGiving !== false,
+    anonymousGiving: settings?.anonymousGiving !== false,
+    illustrationPalette: CHURCH_ILLUSTRATION_PALETTES.has(String(settings?.illustrationPalette || "")) ? settings.illustrationPalette : "soweto-sunset",
+    loginShortcuts: Array.isArray(settings?.loginShortcuts) && settings.loginShortcuts.length ? settings.loginShortcuts : ["give", "scan", "apologies", "checkin", "prayer"],
+  };
+}
+
 router.get("/admin/portal-settings", requireStaff, async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
@@ -19099,7 +19138,7 @@ router.get("/admin/portal-settings", requireStaff, async (req, res) => {
       ok: true,
       role: access.role,
       allowedTabs: access.allowedTabs,
-      settings: { accountantTabs, prayerPolicy, classicCutoverNudge },
+      settings: { accountantTabs, prayerPolicy, classicCutoverNudge, ...serializeChurchOptions(access.settings || {}) },
       churchOperations: access.churchOperations || { ...normalizeChurchOperationsSubscription(null), hasAccess: false },
       platformFee: {
         tierCode: platformFee.tierCode,
@@ -19125,12 +19164,18 @@ router.patch("/admin/portal-settings", requireAdmin, async (req, res) => {
     const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     const hasAccountantTabs = Object.prototype.hasOwnProperty.call(body, "accountantTabs");
     const hasPrayerPolicy = Object.prototype.hasOwnProperty.call(body, "prayerPolicy");
-    if (!hasAccountantTabs && !hasPrayerPolicy) {
+    const hasChurchOptions = CHURCH_OPTION_KEYS.some((key) => Object.prototype.hasOwnProperty.call(body, key));
+    if (!hasAccountantTabs && !hasPrayerPolicy && !hasChurchOptions) {
       return res.status(400).json({ error: "No portal settings changes provided." });
     }
 
     const existingSettings = await loadAdminPortalSettingsForChurch(churchId);
     const nextSettings = { ...existingSettings };
+    if (hasChurchOptions) {
+      const options = normalizeChurchOptions(body, existingSettings);
+      if (options.error) return res.status(400).json({ error: options.error });
+      Object.assign(nextSettings, options.values);
+    }
     if (hasAccountantTabs) {
       const accountantTabs = normalizeAdminPortalTabs(body.accountantTabs || []);
       if (!accountantTabs.length) {
@@ -19163,7 +19208,7 @@ router.patch("/admin/portal-settings", requireAdmin, async (req, res) => {
       throw err;
     }
 
-    return res.json({ ok: true, settings: { accountantTabs, prayerPolicy } });
+    return res.json({ ok: true, settings: { accountantTabs, prayerPolicy, ...serializeChurchOptions(nextSettings) } });
   } catch (err) {
     console.error("[admin/portal-settings] PATCH error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });

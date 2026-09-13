@@ -7292,7 +7292,9 @@ function GiveScreen({ navigation, route }) {
     return unsubscribe;
   }, [activeGivingMode, navigation, loadFunds]);
 
-  const quickAmounts = [50, 100, 200, 500];
+  // Quick amounts come from the church's giving options (beta Admin › Settings); the lock's four are the default.
+  const churchQuickAmounts = Array.isArray(profile?.church?.quickAmounts) ? profile.church.quickAmounts.map(Number).filter((n) => Number.isFinite(n) && n > 0) : [];
+  const quickAmounts = churchQuickAmounts.length >= 2 ? churchQuickAmounts.slice(0, 6) : [50, 100, 200, 500];
 
   const onChangeAmount = (raw) => {
     setAmount(normalizeCurrencyInput(raw));

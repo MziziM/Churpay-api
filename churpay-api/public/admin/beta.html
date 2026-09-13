@@ -549,7 +549,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260913sunset22" defer></script>
+<script src="/admin/beta-sunset.js?v=20260913sunset23" defer></script>
 <script src="/admin/beta-calendar.js?v=20260911cal2" defer></script>
 </head>
 <body>
@@ -4168,6 +4168,21 @@
       saveAccountantAccess:{ title:'Save accountant access', detail:'Choose which finance areas accountant users may access.', cta:'Save access', mode:'Live posting', modeClass:'live', fields:[
         {label:'Allowed tabs', name:'accountantTabs', value:accountantAccessValue, placeholder:'dashboard,transactions,statements,funds,members', required:true}
       ] },
+      saveGivingSettings:{ title:'Giving options', detail:'What members see when they give: quick amounts, guest giving and the anonymous option.', cta:'Save giving options', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Quick amounts (rand, comma separated)', name:'quickAmounts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.quickAmounts).join(',') || '50,100,200,500'; }, placeholder:'50,100,200,500', required:true},
+        {label:'Guest giving (give without signing in)', name:'guestGiving', inputType:'checkbox', value:function(){ return !(live.portalSettings && live.portalSettings.guestGiving === false); }},
+        {label:'Anonymous option on the Give screen', name:'anonymousGiving', inputType:'checkbox', value:function(){ return !(live.portalSettings && live.portalSettings.anonymousGiving === false); }}
+      ] },
+      saveBranding:{ title:'Branding', detail:'The illustration palette and the login shortcuts members see in the app.', cta:'Save branding', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Soweto sunset', value:'soweto-sunset'}, {label:'Highveld', value:'highveld'}, {label:'Jozi market', value:'jozi-market'}, {label:'Black and white', value:'black-white'}], value:function(){ return (live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset'; }, required:true},
+        {label:'Login shortcuts (comma separated: give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
+      ] },
+      saveCampus:{ title:'Add campus', detail:'A campus is a second site with its own services and check-in.', cta:'Save campus', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Campus id', name:'campusId', type:'hidden'},
+        {label:'Campus name', name:'name', placeholder:'e.g. Soweto campus', required:true},
+        {label:'Code', name:'code', placeholder:'SOWETO'},
+        {label:'Status', name:'status', type:'select', options:[{label:'Active', value:'ACTIVE'}, {label:'Inactive', value:'INACTIVE'}], value:'ACTIVE'}
+      ] },
       exportTransactions:{ title:'Export transactions', detail:'Download live finance transaction rows as CSV.', cta:'Download transactions', mode:'Live export', modeClass:'live', fields:[
         {label:'Scope', name:'scope', type:'select', options:[{label:'Current live export', value:'current'}]}
       ] },
@@ -4405,14 +4420,14 @@
       admin:{
         activation:{title:'Activation',detail:'Accountable owners and evidence for church readiness.',render:function(card){window.ChurpaySupportContinuity.render(card,'activation',{request:apiRequest,profile:live.profile});}},
         support:{title:'Support',detail:'Track requests, updates and escalation with Churpay support.',render:function(card){window.ChurpaySupportContinuity.render(card,'support',{request:apiRequest,profile:live.profile});}},
-        'church-profile':{ title:'Church profile', detail:'Live church profile and campuses with update controls.', render:renderChurchProfilePage, actions:['saveChurchProfile'] },
+        'church-profile':{ title:'Church profile', detail:'Live church profile and campuses with update controls.', render:renderChurchProfilePage, actions:['saveChurchProfile','saveCampus'] },
         users:{ title:'Users', detail:'Restricted usernames and PINs for kiosk, children, and visitor desks. Staff sign-in is managed under Roles.', render:renderUsersPage, actions:['saveDeviceAccount'] },
         roles:{ title:'Roles', detail:'Live portal role settings and accountant access controls.', render:renderRolesPage, action:'saveAccountantAccess' },
-        branding:{ title:'Branding', detail:'Church branding status and portal theme state.', render:renderBrandingPage, actions:['saveChurchProfile'] },
+        branding:{ title:'Branding', detail:'Church branding status and portal theme state.', render:renderBrandingPage, actions:['saveBranding','saveChurchProfile'] },
         integrations:{ title:'Integrations', detail:'Live payment reliability, Paystack setup, messaging usage, WhatsApp consent, templates, and compliance settings.', render:renderIntegrationsPage, actions:['verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate'] },
         projects:{ title:'Projects', detail:'Create and manage projects your members can give to.', render:renderProjectsPage, actions:['createProject'] },
         'church-jobs':{ title:'Church Jobs', detail:'Review church jobs, applications, and publish a new advert.', render:renderJobsPage, actions:['createJob'] },
-        settings:{ title:'Settings', detail:'Live subscription, reliability, Paystack, audit log, and core admin settings.', render:renderSettingsPage, actions:['saveChurchProfile','verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveDeviceAccount','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate','requestSubscription','cancelSubscription','saveAccountantAccess'] }
+        settings:{ title:'Settings', detail:'Live subscription, reliability, Paystack, audit log, and core admin settings.', render:renderSettingsPage, actions:['saveGivingSettings','saveBranding','saveChurchProfile','verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveDeviceAccount','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate','requestSubscription','cancelSubscription','saveAccountantAccess'] }
       }
     };
     var betaFinanceAccessTabs = ['finance','growth','transactions','statements','funds','payouts','budget','payroll','qr'];
@@ -7539,7 +7554,8 @@
       appendGeneratedTable(card, [
         {label:'Campus', render:function(row){ return row.name || '-'; }},
         {label:'Code', render:function(row){ return row.code || '-'; }},
-        {label:'Status', render:function(row){ return labelize(row.status || (row.active === false ? 'Inactive' : 'Active')); }}
+        {label:'Status', render:function(row){ return labelize(row.status || (row.active === false ? 'Inactive' : 'Active')); }},
+        {label:'Actions', render:function(row){ return actionButtons([{label:'Edit', action:'campus-edit', id:row.id, hidden:!row.id}]); }}
       ], campuses, 'No campuses yet.');
     }
     function renderUsersPage(card){
@@ -11571,6 +11587,21 @@
           return 'Subscription cancelled.';
         });
       },
+      saveGivingSettings:function(payload){
+        return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ quickAmounts:String(payload.quickAmounts || ''), guestGiving:payload.guestGiving === true, anonymousGiving:payload.anonymousGiving === true } })
+          .then(function(){ return refreshLiveResult('Giving options saved.'); });
+      },
+      saveBranding:function(payload){
+        return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ illustrationPalette:String(payload.illustrationPalette || 'soweto-sunset'), loginShortcuts:String(payload.loginShortcuts || '') } })
+          .then(function(){ return refreshLiveResult('Branding saved.'); });
+      },
+      saveCampus:function(payload){
+        var campusId = String(payload.campusId || '').trim();
+        var body = { name:requirePayload(payload, 'name', 'Campus name'), status:String(payload.status || 'ACTIVE') };
+        if(String(payload.code || '').trim()) body.code = String(payload.code).trim();
+        return apiRequest(campusId ? '/api/admin/campuses/' + encodeURIComponent(campusId) : '/api/admin/campuses', { method:campusId ? 'PATCH' : 'POST', body:body })
+          .then(function(){ return refreshLiveResult(campusId ? 'Campus updated.' : 'Campus added.'); });
+      },
       saveAccountantAccess:function(payload){
         var selectedTabs = String(payload.accountantTabs || '')
           .split(',')
@@ -12370,6 +12401,12 @@
             {label:'Postal code', name:'postalCode', value:donorRow.postalCode || '', placeholder:'Postal code'},
             {label:'Country', name:'country', value:donorRow.country || 'South Africa'}
           ]);
+          return;
+        }else if(action === 'campus-edit'){
+          var campusRow = rowById(live.campuses, id) || {};
+          openInlineActionCard('saveCampus', 'Edit campus', 'Update the campus name, code or status.', actionFields('saveCampus', {
+            campusId:id, name:campusRow.name || '', code:campusRow.code || '', status:String(campusRow.status || (campusRow.active === false ? 'INACTIVE' : 'ACTIVE')).toUpperCase()
+          }));
           return;
         }else if(action === 'fund-edit'){
           var fundRow = rowById(live.funds, id) || {};
