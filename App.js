@@ -1885,9 +1885,12 @@ const getChurchLifeServiceDateKey = (service) => {
 };
 /* Nearest first: today's service, then the coming days in order, then older ones newest-first. The API
    sends the same order, but every picker sorts again so a list never leads with next week's service. */
+// ChurchLifeScreen declares a local getChurchLifeServiceDateKey further down its body; code earlier in that
+// component must use this alias or it hits the local binding before it exists ("is not a function").
+const serviceDateKeyOf = getChurchLifeServiceDateKey;
 const sortServicesNearestFirst = (serviceRows = []) => {
   const todayIso = formatDateInput(new Date());
-  const key = (service) => getChurchLifeServiceDateKey(service);
+  const key = (service) => serviceDateKeyOf(service);
   return (Array.isArray(serviceRows) ? serviceRows : []).slice().sort((left, right) => {
     const l = key(left);
     const r = key(right);
@@ -8563,16 +8566,16 @@ function ChurchLifeScreen({ navigation, route }) {
   // Members check in to today's service, not to next week's list. When nothing is on today, the nearest one shows alone.
   const checkInServices = useMemo(() => {
     const todayIso = formatDateInput(new Date());
-    const today = services.filter((service) => getChurchLifeServiceDateKey(service) === todayIso);
+    const today = services.filter((service) => serviceDateKeyOf(service) === todayIso);
     if (today.length) return today;
-    const next = sortServicesNearestFirst(services).find((service) => getChurchLifeServiceDateKey(service) >= todayIso);
+    const next = sortServicesNearestFirst(services).find((service) => serviceDateKeyOf(service) >= todayIso);
     return next ? [next] : [];
   }, [services]);
   // Apologies can look a week ahead ("can't make next Sunday"), no further.
   const apologyServices = useMemo(() => {
     const todayIso = formatDateInput(new Date());
     const weekAhead = formatDateInput(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
-    const soon = sortServicesNearestFirst(services).filter((service) => { const key = getChurchLifeServiceDateKey(service); return key >= todayIso && key <= weekAhead; });
+    const soon = sortServicesNearestFirst(services).filter((service) => { const key = serviceDateKeyOf(service); return key >= todayIso && key <= weekAhead; });
     return soon.length ? soon : checkInServices;
   }, [services, checkInServices]);
 
