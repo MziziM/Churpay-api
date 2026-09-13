@@ -553,7 +553,14 @@
   function triggerPageAction(action, tab, sub) { var qa = $('.panel[data-panel="home"] .qa') || $('.qa'); if (!qa) return; var tmp = document.createElement('button'); tmp.type = 'button'; tmp.hidden = true; tmp.setAttribute('data-jump-tab', tab || ''); if (sub) tmp.setAttribute('data-jump-sub', sub); tmp.setAttribute('data-jump-action', action); tmp.textContent = 'Opening'; qa.appendChild(tmp); tmp.click(); tmp.remove(); }
   function revealBtn(label) { return '<a class="btn block" data-reveal-page>' + esc(label) + '</a>'; }
   /* Small approve / decline buttons inside a row; each hands its click to the beta's own row action. */
-  function rowActs(items) { return '<span class="row-acts">' + items.filter(function (i) { return i[2]; }).map(function (i) { return '<button type="button" class="' + (i[3] || '') + '" data-sun-row="' + esc(i[1]) + '" data-id="' + esc(i[2]) + '">' + esc(i[0]) + '</button>'; }).join('') + '</span>'; }
+  /* The buttons are the beta's own row actions (data-beta-row-action), so they work even if this layer's
+     click handling is ever broken by a script error. */
+  function rowActs(items) { return '<span class="row-acts">' + items.filter(function (i) { return i[2]; }).map(function (i) { return '<button type="button" class="' + (i[3] || '') + '" data-beta-row-action="' + esc(i[1]) + '" data-id="' + esc(i[2]) + '">' + esc(i[0]) + '</button>'; }).join('') + '</span>'; }
+  function sunsetFault(where, err) {
+    if (window.console) console.error('[sunset] ' + where, err);
+    var box = document.getElementById('sunsetFault') || document.body.appendChild(el('<div id="sunsetFault" style="position:fixed;left:16px;bottom:16px;z-index:2000;background:#1B2430;color:#fff;padding:10px 14px;border-radius:12px;font:12.5px/1.4 system-ui,sans-serif;max-width:520px;box-shadow:0 8px 24px rgba(16,24,40,.25)"></div>'));
+    box.textContent = 'Portal script problem in ' + where + ': ' + (err && err.message ? err.message : String(err)) + ' · tell Mzwakhe';
+  }
   /* Row and button wiring: `jump` opens one of the beta's inline action forms (tab · section · action),
      `go` opens a section. Rows built with either become real controls instead of status words. */
   function jump(action, tab, sub) { return ' data-sun-action="' + esc(action) + '" data-sun-tab="' + esc(tab) + '" data-sun-sub="' + esc(sub || '') + '"'; }
@@ -894,6 +901,9 @@
       window.setTimeout(function () { placeOverviews(); placeSubviews(); syncLifeNav(); }, 30);
     });
     document.addEventListener('click', function (e) {
+      try { sunsetClick(e); } catch (err) { sunsetFault('click', err); }
+    });
+    function sunsetClick(e) {
       if (homeEditAction(e)) return;
       var sr = e.target.closest('[data-sun-row]'); if (sr) { e.preventDefault(); e.stopPropagation(); triggerRowAction(sr.getAttribute('data-sun-row'), sr.getAttribute('data-id')); return; }
       var sa = e.target.closest('[data-sun-action]');
@@ -912,7 +922,8 @@
       var fn = e.target.closest('[data-form-new]'); if (fn) { triggerPageAction('createChurchForm'); return; }
       var rv = e.target.closest('[data-reveal-page]'); if (rv) { var pnl = rv.closest('.panel'); if (pnl) { pnl.classList.add('sunset-records'); var pg = $(':scope > .section-page-generated', pnl); if (pg) pg.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
       var rec = e.target.closest('.sunset-overview .card .ic span'); if (rec && !rec.hasAttribute('data-go-panel')) { var panel = rec.closest('.panel'); if (panel) { panel.classList.add('sunset-records'); var page = $(':scope > .section-page-generated', panel) || $(':scope > .grp[data-section-page], :scope > .row[data-section-page]', panel); if (page) page.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
-    });
+    }
   }
+  window.addEventListener('error', function (ev) { if (ev && ev.error && /beta-sunset/.test(String(ev.filename || ''))) sunsetFault('script', ev.error); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
