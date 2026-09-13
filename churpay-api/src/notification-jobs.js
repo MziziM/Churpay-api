@@ -408,6 +408,22 @@ export async function runSaturdayCashReminder({ tz } = {}) {
     where
       m.church_id is not null
       and lower(m.role) = 'member'
+      and m.deleted_at is null
+      -- only people who actually give cash: recorded cash in the app, or a cash gift matched to them, in the last 120 days
+      and (
+        exists (
+          select 1 from notifications n
+          where n.member_id = m.id and n.type in ('CASH_RECORDED', 'CASH_CONFIRMED') and n.created_at > now() - interval '120 days'
+        )
+        or exists (
+          select 1 from transactions t
+          where t.church_id = m.church_id and lower(coalesce(t.provider, '')) = 'cash' and t.created_at > now() - interval '120 days'
+            and (
+              t.on_behalf_of_member_id = m.id
+              or (nullif(t.payer_phone, '') is not null and right(regexp_replace(t.payer_phone, '\\D', '', 'g'), 9) = right(regexp_replace(coalesce(m.phone, ''), '\\D', '', 'g'), 9))
+            )
+        )
+      )
       and not exists (
         select 1
         from notifications n
@@ -935,6 +951,31 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
   };
 }
 
+/* Reminders are about a day; once that day has passed they should not sit unread and bury the real alerts.
+   Marks reminder-type notifications read after REMINDER_EXPIRY_DAYS (default 3). */
+export const REMINDER_NOTIFICATION_TYPES = Object.freeze([
+  "CASH_REMINDER",
+  "SUNDAY_SERVICE_REMINDER",
+  "SERVICE_LIVE_CHECKIN",
+  "CHECKIN_APOLOGY_REMINDER",
+  "CONNECT_GROUP_REMINDER",
+  "BIRTHDAY",
+]);
+export async function runReminderExpiry() {
+  const days = Math.min(Math.max(parseIntEnv("REMINDER_EXPIRY_DAYS", 3), 1), 60);
+  try {
+    const result = await db.result(
+      `update notifications set read_at = now()
+       where read_at is null and type = any($1::text[]) and created_at < now() - ($2::int * interval '1 day')`,
+      [REMINDER_NOTIFICATION_TYPES, days]
+    );
+    return { ok: true, expired: Number(result?.rowCount || 0), days };
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return { ok: true, skipped: true, reason: "notifications_table_missing" };
+    throw err;
+  }
+}
+
 export async function runNotificationJobs({ tz } = {}) {
   const timezone = tz || resolveTimezone();
   return db.tx(async (lockTx) => {
@@ -965,6 +1006,7 @@ export async function runNotificationJobs({ tz } = {}) {
     results.jobs.cashReminder = await runSaturdayCashReminder({ tz: timezone });
     results.jobs.checkInApologyReminder = await runSaturdayCheckInApologyReminder({ tz: timezone });
     results.jobs.liveServiceCheckIn = await runLiveServiceCheckInNotifications({ tz: timezone });
+    results.jobs.reminderExpiry = await runReminderExpiry();
     return results;
   });
 }

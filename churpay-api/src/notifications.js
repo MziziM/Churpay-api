@@ -28,7 +28,9 @@ function dedupeStringArray(values = []) {
 }
 
 function resolvePushTokenStaleCutoffDate() {
-  const staleDays = Math.min(Math.max(parseIntEnv("PUSH_TOKEN_STALE_DAYS", 45), 1), 365);
+  // Push tokens do not expire because a member has not opened the app; Expo/FCM/APNs tell us when a device is
+  // gone (DeviceNotRegistered) and that revokes the token. So only drop tokens after a full year unseen.
+  const staleDays = Math.min(Math.max(parseIntEnv("PUSH_TOKEN_STALE_DAYS", 365), 1), 730);
   const cutoff = new Date();
   cutoff.setUTCDate(cutoff.getUTCDate() - staleDays);
   return cutoff;

@@ -35,14 +35,37 @@ function authHeader() {
   return `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
 }
 
+/* One SMS segment is 160 GSM characters. A long church or service name used to make the whole send fail;
+   now the text is cut at a word boundary so the reminder still goes out. */
+export function fitSmsBody(body, max = 160) {
+  const text = String(body || "").replace(/\s+/g, " ").trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\-]+$/, "").trim();
+}
+
+/* Circuit breaker: when BulkSMS rejects the credentials, every further attempt only deepens the lockout
+   ("Too many failed auth attempts"). Pause SMS for a while and say so once. */
+let bulkSmsAuthPausedUntil = 0;
+const BULKSMS_AUTH_PAUSE_MS = Math.max(5, Number(process.env.BULKSMS_AUTH_PAUSE_MINUTES || 360)) * 60 * 1000;
+export function bulkSmsAuthPaused() {
+  return Date.now() < bulkSmsAuthPausedUntil;
+}
+function noteBulkSmsAuthFailure(message) {
+  bulkSmsAuthPausedUntil = Date.now() + BULKSMS_AUTH_PAUSE_MS;
+  console.error(`[messaging/bulksms] credentials rejected (${message}). SMS paused for ${Math.round(BULKSMS_AUTH_PAUSE_MS / 60000)} minutes; check BULKSMS_USERNAME / BULKSMS_PASSWORD.`);
+}
+
 export async function sendViaBulkSms({ to, template, vars = {} } = {}) {
   const templateKey = String(template || "").trim();
   try {
     if (!isKnownMessageTemplateKey(templateKey)) {
       return failure(`Unknown messaging template: ${templateKey || "missing"}`);
     }
-    const body = renderTemplate(MESSAGE_TEMPLATE_BODIES[templateKey], vars);
-    if (body.length > 160) return failure("SMS template is longer than 160 characters.");
+    if (bulkSmsAuthPaused()) return failure("SMS paused: BulkSMS credentials were rejected. Check BULKSMS_USERNAME and BULKSMS_PASSWORD.");
+    const body = fitSmsBody(renderTemplate(MESSAGE_TEMPLATE_BODIES[templateKey], vars));
+    if (!body) return failure("SMS body is empty.");
     const target = normalizePhone(to);
     if (!target) return failure("SMS recipient phone is required.");
 
@@ -70,10 +93,11 @@ export async function sendViaBulkSms({ to, template, vars = {} } = {}) {
       data = text;
     }
     if (!response.ok) {
-      return failure(
+      const message =
         (data && typeof data === "object" && (data.detail || data.title || data.error)) ||
-          `BulkSMS returned HTTP ${response.status}`
-      );
+        `BulkSMS returned HTTP ${response.status}`;
+      if (response.status === 401 || response.status === 403 || /auth|credential/i.test(String(message))) noteBulkSmsAuthFailure(String(message));
+      return failure(message);
     }
     const first = Array.isArray(data) ? data[0] : data;
     const messageId = first?.id || first?.message_id || null;

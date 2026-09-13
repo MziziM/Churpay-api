@@ -23,9 +23,9 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   service_reminder:
     "Hi {{firstName}}, this is a reminder from {{churchName}}. {{serviceName}} is coming up soon. Please open ChurPay for the latest service details.",
   cash_record_reminder:
-    "Hi {{firstName}}, if you give cash tomorrow at {{churchName}}, remember to record it in ChurPay so your church can reconcile it safely.",
+    "Hi {{firstName}}, giving cash tomorrow at {{churchName}}? Record it in ChurPay after the service so it is counted.",
   sunday_checkin_reminder:
-    "Hi {{firstName}}, {{serviceName}} is today at {{churchName}}. Please check in on ChurPay when you arrive, or send an apology if you cannot attend.",
+    "Hi {{firstName}}, {{serviceName}} is today at {{churchName}}. Check in on ChurPay when you arrive, or send an apology in the app.",
   event_invite:
     "Hi {{firstName}}, {{churchName}} invites you to {{eventName}}. Please open ChurPay to view the event details and register if you can attend.",
   event_ticket:
