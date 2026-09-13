@@ -29752,6 +29752,48 @@ router.post(
   }
 );
 
+router.post(
+  "/admin/church-life/cash-counts/:cashCountId/reject",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifePermission("giving.cash.write"),
+  requirePersonalCashReviewer,
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      const cashCountId = String(req.params?.cashCountId || "").trim();
+      if (!UUID_REGEX.test(cashCountId)) return res.status(400).json({ error: "cashCountId is required" });
+      const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 500) : "";
+      if (!note) return res.status(400).json({ error: "Say why the count is declined." });
+      const count = await db.oneOrNone(`select id, status from church_cash_counts where id=$1 and church_id=$2`, [cashCountId, churchId]);
+      if (!count) return res.status(404).json({ error: "Cash count not found" });
+      if (String(count.status || "").toUpperCase() === "CONFIRMED") {
+        return res.status(409).json({ error: "This count is already approved. Reject the individual cash records instead." });
+      }
+      const result = await db.one(
+        `
+        with updated as (
+          update payment_intents
+          set status='REJECTED', cash_verified_by_admin=false, cash_verified_by=$1, cash_verified_at=now(), cash_verification_note=$2, updated_at=now()
+          where church_id=$3 and cash_count_id=$4 and provider='cash'
+            and upper(coalesce(status,'')) = any($5)
+          returning amount
+        )
+        select count(*)::int as count, coalesce(sum(amount),0)::numeric as "totalAmount" from updated
+        `,
+        [req.user.id, note, churchId, cashCountId, ["PREPARED", "RECORDED"]]
+      );
+      await syncChurchCashCountReviewStatuses(churchId, req.user.id);
+      const refreshed = await db.oneOrNone(`select status, rejected_at as "rejectedAt" from church_cash_counts where id=$1`, [cashCountId]);
+      return res.json({ ok: true, cashCountId, status: refreshed?.status || "REJECTED", rejectedAt: refreshed?.rejectedAt || null, count: Number(result.count || 0), totalAmount: Number(result.totalAmount || 0), note });
+    } catch (err) {
+      console.error("[admin/church-life/cash-counts/reject] error", err?.message || err, err?.stack);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
 // Locked kiosk, cash count side: "Envelopes noted at the door" — cash envelopes captured at the door for the service.
 router.get(
   "/admin/church-life/door-envelopes",
