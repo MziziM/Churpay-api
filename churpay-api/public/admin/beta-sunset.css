@@ -658,3 +658,7 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .home-edit .home-acts button[data-home-toggle]{width:auto;padding:0 4px;background:transparent}
 .home-edit .home-acts button[disabled]{opacity:.3;cursor:default}
 .home-edit-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+/* Rows that open an action or a section */
+.rows>div.act{cursor:pointer}
+.rows>div.act:hover{background:var(--card);box-shadow:0 1px 3px rgba(16,24,40,.08)}
