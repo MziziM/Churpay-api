@@ -8560,6 +8560,21 @@ function ChurchLifeScreen({ navigation, route }) {
       null
     );
   }, [services, selectedServiceId]);
+  // Members check in to today's service, not to next week's list. When nothing is on today, the nearest one shows alone.
+  const checkInServices = useMemo(() => {
+    const todayIso = formatDateInput(new Date());
+    const today = services.filter((service) => getChurchLifeServiceDateKey(service) === todayIso);
+    if (today.length) return today;
+    const next = sortServicesNearestFirst(services).find((service) => getChurchLifeServiceDateKey(service) >= todayIso);
+    return next ? [next] : [];
+  }, [services]);
+  // Apologies can look a week ahead ("can't make next Sunday"), no further.
+  const apologyServices = useMemo(() => {
+    const todayIso = formatDateInput(new Date());
+    const weekAhead = formatDateInput(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    const soon = sortServicesNearestFirst(services).filter((service) => { const key = getChurchLifeServiceDateKey(service); return key >= todayIso && key <= weekAhead; });
+    return soon.length ? soon : checkInServices;
+  }, [services, checkInServices]);
 
   const selectedGroup = useMemo(() => {
     if (!groups.length) return null;
@@ -10467,14 +10482,14 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "checkin" && !lifeCheckInDone ? (
           <>
-            {services.length ? (
+            {checkInServices.length ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
                 <View style={{ flex: 1, minWidth: ui(0) }}>
                   <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{lifeServiceDateLine(selectedService)}</Text>
                   <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{profile?.churchName || "Your church"}</Text>
                 </View>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: ui(5), maxWidth: "55%" }}>
-                  {services.map((service) => {
+                  {checkInServices.map((service) => {
                     const on = String(service?.id || "") === String(selectedService?.id || "");
                     return (
                       <Pressable
@@ -10608,10 +10623,10 @@ function ChurchLifeScreen({ navigation, route }) {
               })
             )}
             <Mon>{t("Which service")}</Mon>
-            {services.length ? (
+            {apologyServices.length ? (
               <ChipRow
                 options={[
-                  ...services.map((service) => ({ key: String(service?.id || ""), label: lifeServicePill(service) })),
+                  ...apologyServices.map((service) => ({ key: String(service?.id || ""), label: lifeServicePill(service) })),
                   { key: "__longer", label: "Longer" },
                 ]}
                 value={lifeApologyLonger ? "__longer" : String(selectedService?.id || "")}
