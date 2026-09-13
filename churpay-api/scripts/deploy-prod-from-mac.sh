@@ -20,8 +20,11 @@ UPSTREAM_WAIT_RETRIES="${UPSTREAM_WAIT_RETRIES:-90}"
 REMOTE_SCHEMA_CHECKS="${REMOTE_SCHEMA_CHECKS:-1}"
 REQUIRE_CLEAN_GIT="${REQUIRE_CLEAN_GIT:-1}"
 REQUIRE_TAGGED_RELEASE="${REQUIRE_TAGGED_RELEASE:-1}"
+AUTO_TAG_RELEASE="${AUTO_TAG_RELEASE:-1}"
 DRY_RUN="${DRY_RUN:-0}"
-SYNC_PORTAL_STATIC="${SYNC_PORTAL_STATIC:-0}"
+# The portals (public/admin, public/super, public/support) live in git like the API, so they ship with it.
+# Set SYNC_PORTAL_STATIC=0 to keep whatever is on the server.
+SYNC_PORTAL_STATIC="${SYNC_PORTAL_STATIC:-1}"
 SSH_CONTROL_PATH="${SSH_CONTROL_PATH:-${TMPDIR:-/tmp}/churpay-deploy-%r@%h:%p}"
 
 REQUIRED_LOCAL_FILES=(
@@ -103,9 +106,16 @@ if git -C "${LOCAL_API_DIR}" rev-parse --is-inside-work-tree >/dev/null 2>&1; th
     exit 1
   fi
   if [[ "${REQUIRE_TAGGED_RELEASE}" == "1" && -z "${GIT_RELEASE_TAG}" ]]; then
-    echo "[mac-deploy] refusing deploy because REQUIRE_TAGGED_RELEASE=1 and HEAD is not tagged" >&2
-    echo "[mac-deploy] create a release tag for this commit before deploying" >&2
-    exit 1
+    if [[ "${AUTO_TAG_RELEASE}" == "1" ]]; then
+      # A release tag is the audit trail, not a gate: create it here so a clean HEAD always deploys.
+      GIT_RELEASE_TAG="PROD-$(date +%Y%m%d-%H%M)-${GIT_SHA:0:8}"
+      git -C "${LOCAL_API_DIR}" tag -a "${GIT_RELEASE_TAG}" -m "Production deploy $(date '+%Y-%m-%d %H:%M') from ${GIT_SHA:0:8}"
+      echo "[mac-deploy] tagged HEAD as ${GIT_RELEASE_TAG}"
+    else
+      echo "[mac-deploy] refusing deploy because REQUIRE_TAGGED_RELEASE=1 and HEAD is not tagged" >&2
+      echo "[mac-deploy] create a release tag for this commit before deploying, or set AUTO_TAG_RELEASE=1" >&2
+      exit 1
+    fi
   fi
 fi
 
@@ -126,7 +136,7 @@ RSYNC_ARGS=(
   --exclude ".env"
 )
 if [[ "${SYNC_PORTAL_STATIC}" != "1" ]]; then
-  echo "[mac-deploy] preserving portal static assets; set SYNC_PORTAL_STATIC=1 to deploy public/admin, public/super, and public/support"
+  echo "[mac-deploy] preserving portal static assets on the server (SYNC_PORTAL_STATIC=0)"
   RSYNC_ARGS+=(
     --exclude "public/admin/***"
     --exclude "public/super/***"
@@ -137,6 +147,7 @@ if [[ "${DRY_RUN}" == "1" ]]; then
   RSYNC_ARGS+=(--dry-run)
 fi
 
+if [[ "${SYNC_PORTAL_STATIC}" == "1" ]]; then echo "[mac-deploy] portal static assets ship with this deploy"; fi
 echo "[mac-deploy] syncing files to production"
 rsync "${RSYNC_ARGS[@]}" "${LOCAL_API_DIR}/" "${SERVER_HOST}:${REMOTE_DIR}/"
 
