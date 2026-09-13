@@ -10125,118 +10125,6 @@ function ChurchLifeScreen({ navigation, route }) {
     fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
     fontSize: ui(14),
   });
-  const renderActiveChildrenPickupCards = () => {
-    if (!activeChildrenPickupItems.length) return null;
-    return (
-      <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-        <SectionTitle title={t("Children to pick up")} subtitle="Show this QR at the kids desk." />
-        <View style={{ gap: spacing.md }}>
-          {activeChildrenPickupItems.map((item, index) => {
-            const pickup = item?.pickup || {};
-            const qrPayload = String(pickup?.qrPayload || "").trim();
-            const tokenValue = String(pickup?.token || "").trim();
-            const cardKey = String(item?.checkinId || tokenValue || item?.checkedInAt || `pickup-${index}`);
-            return (
-              <Card
-                key={cardKey}
-                padding={spacing.md}
-                style={{ gap: spacing.sm, alignItems: "center", borderWidth: 1, borderColor: palette.border }}
-              >
-                <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(20), lineHeight: ui(24), textAlign: "center" }}>
-                  {item?.childName || "Child"}
-                </Text>
-                <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
-                  {[item?.serviceName, item?.roomName, formatDateTimeLabel(item?.checkedInAt)].filter(Boolean).join(" • ")}
-                </Text>
-                {qrPayload ? (
-                  <View
-                    style={{
-                      padding: spacing.sm,
-                      borderRadius: radius.md,
-                      borderWidth: 1,
-                      borderColor: palette.border,
-                      backgroundColor: "#ffffff",
-                    }}
-                  >
-                    <QRCode value={qrPayload} size={ui(170)} />
-                  </View>
-                ) : null}
-                {tokenValue ? (
-                  <Text
-                    style={{
-                      color: palette.text,
-                      fontFamily: Brand.fonts.display,
-                      fontSize: ui(22),
-                      lineHeight: ui(26),
-                      letterSpacing: 1.2,
-                      textAlign: "center",
-                    }}
-                  >
-                    {tokenValue}
-                  </Text>
-                ) : null}
-                <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
-                  {pickup?.instructions || "Show this to the kids' desk volunteer."}
-                </Text>
-              </Card>
-            );
-          })}
-        </View>
-      </Card>
-    );
-  };
-  const renderHouseholdChildrenCheckInCards = () => (
-    <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-      <SectionTitle title={t("My children")} />
-      {householdChildren.length ? (
-        <View style={{ gap: spacing.sm }}>
-          {householdChildren.map((child) => {
-            const childId = String(child?.id || "").trim();
-            const childLabel =
-              String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || "Child";
-            const activeChildCheckIn = childId
-              ? childrenCheckIns.find(
-                  (item) =>
-                    String(item?.householdChildId || "") === childId &&
-                    String(item?.status || "").toUpperCase() !== "CHECKED_OUT"
-                )
-              : null;
-            const activePickupForChild = childId
-              ? activeChildrenPickupItems.find((item) => String(item?.householdChildId || "") === childId)
-              : null;
-            const isCheckedIn = Boolean(activeChildCheckIn || activePickupForChild);
-            return (
-              <Card key={String(child?.id || childLabel)} style={{ gap: spacing.sm }} padding={spacing.md}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{childLabel}</Text>
-                  <StatusChip label={isCheckedIn ? "CHECKED IN" : "READY"} active />
-                </View>
-                <PrimaryButton
-                  label={isCheckedIn ? "Checked in" : "Check in child"}
-                  onPress={() => performAction(() => submitHouseholdChildCheckIn(child))}
-                  disabled={busy || !childId || !selectedService?.id || isCheckedIn}
-                />
-              </Card>
-            );
-          })}
-        </View>
-      ) : (
-        <View style={{ gap: spacing.sm }}>
-          <EmptyStateCard icon="child" title={t("No children added yet")} />
-          <PrimaryButton
-            label={t("Add child")}
-            variant="secondary"
-            onPress={() => {
-              setError("");
-              setFeedback("");
-              setActiveAction("household");
-            }}
-            disabled={busy}
-          />
-        </View>
-      )}
-    </Card>
-  );
   // ---- Locked "life" layout (2026-09-11): helpers and local UI state ----
   const [lifeCheckInChildIds, setLifeCheckInChildIds] = useState(null);
   const [lifeCheckInDone, setLifeCheckInDone] = useState(false);
@@ -10977,44 +10865,110 @@ function ChurchLifeScreen({ navigation, route }) {
 
         {activeAction === "children" ? (
           <>
-            {renderActiveChildrenPickupCards()}
-            {renderHouseholdChildrenCheckInCards()}
-            <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-              <SectionTitle title={t("Children pickup")} />
-              {childrenCheckIns.length ? (
-                <View style={{ gap: spacing.sm }}>
-                  {childrenCheckIns.map((row) => {
-                    const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
-                    const childLabel = row?.childName || row?.childMemberId || "Child";
-                    const collectorLabel = formatPickupCollectorDisplayName(row);
-                    return (
-                      <Card key={String(row?.id || `${row?.childMemberId || "child"}-${row?.checkedInAt || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
-                        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{childLabel}</Text>
-                          <StatusChip label={checkedOut ? "CHECKED OUT" : "CHECKED IN"} active={!checkedOut} />
-                        </View>
-                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                          Checked in: {formatDateTimeLabel(row?.checkedInAt)}
-                        </Text>
-                        {!checkedOut ? (
-                          <PrimaryButton
-                            label={busy ? "Confirming..." : "Confirm pickup"}
-                            onPress={() => performAction(() => submitChildPickup(row?.id, childLabel))}
-                            disabled={busy || !row?.id}
-                          />
-                        ) : collectorLabel ? (
-                          <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                            Collected by: {collectorLabel}
-                          </Text>
-                        ) : null}
-                      </Card>
-                    );
-                  })}
+            {/* Lock language (checkin_done): pickup code block, person rows, summary rows, wide button, alt row. */}
+            {activeChildrenPickupItems.length ? (
+              <BigObj id="ob-people" />
+            ) : null}
+            {Object.values(
+              activeChildrenPickupItems.reduce((acc, item) => {
+                const pickup = item?.pickup || {};
+                const tokenValue = String(pickup?.token || item?.pickupToken || "").trim();
+                const qrPayload = String(pickup?.qrPayload || item?.pickupTokenQrPayload || item?.qrPayload || "").trim();
+                if (!tokenValue && !qrPayload) return acc;
+                const key = tokenValue || qrPayload;
+                if (!acc[key]) acc[key] = { key, tokenValue, qrPayload, names: [] };
+                const first = String(item?.childName || "").trim().split(/\s+/)[0];
+                if (first && !acc[key].names.includes(first)) acc[key].names.push(first);
+                return acc;
+              }, {})
+            ).map((group, index) => {
+              const names = group.names.length > 1 ? `${group.names.slice(0, -1).join(", ")} and ${group.names[group.names.length - 1]}` : group.names[0] || "";
+              return (
+                <View key={String(group.key || `pickup-${index}`)} style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: memberPalette.action, borderRadius: ui(20), paddingVertical: ui(14), paddingHorizontal: ui(16) }}>
+                  <View style={{ flex: 1, minWidth: 0, gap: ui(4) }}>
+                    <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Pickup code \u00b7 kids desk")}</Text>
+                    {group.tokenValue ? (
+                      <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(34), letterSpacing: 3, lineHeight: ui(40) }}>{group.tokenValue}</Text>
+                    ) : null}
+                    <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(16) }}>
+                      {[names, "show this at pickup, or the usher scans it"].filter(Boolean).join(" \u00b7 ")}
+                    </Text>
+                  </View>
+                  {group.qrPayload ? (
+                    <View style={{ padding: ui(6), borderRadius: ui(12), backgroundColor: "#ffffff" }}>
+                      <QRCode value={group.qrPayload} size={ui(72)} />
+                    </View>
+                  ) : null}
                 </View>
-              ) : (
-                <EmptyStateCard icon="child" title={t("No children to collect")} />
-              )}
-            </Card>
+              );
+            })}
+
+            <Mon>{t("My children")}</Mon>
+            {lifeChildRows.length ? (
+              <View style={{ gap: ui(8) }}>
+                {lifeChildRows.map((row) =>
+                  renderLifePerson({
+                    key: row.childId || row.label,
+                    name: row.label,
+                    sub: row.checkedIn ? row.room || "Kids church" : selectedService ? lifeServiceTitle(selectedService) : "Not checked in",
+                    on: row.checkedIn,
+                    trailing: row.checkedIn ? (
+                      <SunsetStatus kind="ok">{t("Pickup code")}</SunsetStatus>
+                    ) : row.childId && selectedService?.id ? (
+                      <SmallButton label={t("Check in")} onPress={() => performAction(() => submitHouseholdChildCheckIn(row.child))} disabled={busy} />
+                    ) : null,
+                  })
+                )}
+              </View>
+            ) : (
+              <SunsetEmpty
+                icon="ob-people"
+                title={t("No children added yet")}
+                text={t("Add your children once, then check them in on Sundays.")}
+                actionLabel={t("Add a child")}
+                onAction={() => {
+                  setError("");
+                  setFeedback("");
+                  setActiveAction("household");
+                }}
+              />
+            )}
+
+            {childrenCheckIns.length ? (
+              <>
+                <Mon>{t("Today at the kids desk")}</Mon>
+                <SumRows
+                  rows={childrenCheckIns.map((row) => {
+                    const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
+                    const childLabel = String(row?.childName || row?.childMemberId || "Child").trim().split(/\s+/)[0] || "Child";
+                    const collectorLabel = formatPickupCollectorDisplayName(row);
+                    const when = formatDateTimeLabel(checkedOut ? row?.checkedOutAt || row?.checkedInAt : row?.checkedInAt);
+                    return {
+                      label: childLabel,
+                      value: checkedOut ? [collectorLabel ? `Collected by ${collectorLabel}` : "Collected", when].filter(Boolean).join(" \u00b7 ") : [row?.roomName || "Checked in", when].filter(Boolean).join(" \u00b7 "),
+                    };
+                  })}
+                />
+                {childrenCheckIns.some((row) => String(row?.status || "").toUpperCase() !== "CHECKED_OUT") ? (
+                  <AltRow
+                    actions={childrenCheckIns
+                      .filter((row) => String(row?.status || "").toUpperCase() !== "CHECKED_OUT" && row?.id)
+                      .map((row) => {
+                        const childLabel = String(row?.childName || row?.childMemberId || "Child").trim().split(/\s+/)[0] || "Child";
+                        return { label: `${childLabel} collected`, onPress: () => performAction(() => submitChildPickup(row?.id, childLabel)) };
+                      })}
+                  />
+                ) : null}
+              </>
+            ) : null}
+
+            <WideButton label={t("Done")} onPress={closeLifeTool} style={{ marginTop: ui(4) }} />
+            <AltRow
+              actions={[
+                { label: "My children", onPress: () => { setError(""); setFeedback(""); setActiveAction("household"); } },
+                lifeChildRows.some((row) => !row.checkedIn) && visibleChurchLifeActionKeys.has("checkin") ? { label: "Check in the family", onPress: () => openLifeTool("checkin") } : null,
+              ]}
+            />
           </>
         ) : null}
 
