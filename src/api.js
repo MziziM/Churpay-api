@@ -75,6 +75,7 @@ function normalizeApiBase(rawBase) {
 }
 
 const NORMALIZED_API_BASE = normalizeApiBase(API_BASE_URL);
+if (__DEV__) console.log("[api] base", NORMALIZED_API_BASE, "| configured:", String(process.env.EXPO_PUBLIC_API_BASE_URL || ""), "| __DEV__:", String(__DEV__));
 
 function resolveUrl(path) {
   const base = NORMALIZED_API_BASE;
@@ -177,7 +178,11 @@ function buildSecureTokenOptions(SecureStore, { requireAuthentication = false, p
   if (SecureStore?.WHEN_UNLOCKED_THIS_DEVICE_ONLY) {
     options.keychainAccessible = SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY;
   }
-  if (requireAuthentication) {
+  // iOS: the keychain item itself is Face ID / Touch ID protected (silent to write, prompts on read).
+  // Android: an auth-bound Keystore key prompts on EVERY use, including the silent token refresh after an
+  // unlock, which showed as a second fingerprint prompt. There the item is Keystore-encrypted without the
+  // auth binding and the app shows one biometric prompt itself before reading (see readSecureToken).
+  if (requireAuthentication && Platform.OS === "ios") {
     options.requireAuthentication = true;
     options.authenticationPrompt = promptMessage;
   }
@@ -201,6 +206,7 @@ function isBiometricCancellationError(err) {
 }
 
 async function readSecureToken({ authenticate = false, promptMessage = "Unlock ChurPay" } = {}) {
+  if (__DEV__) console.log("[secure] read", { authenticate, promptMessage });
   try {
     const mods = await loadBiometricModules();
     if (!mods) return null;
@@ -208,12 +214,35 @@ async function readSecureToken({ authenticate = false, promptMessage = "Unlock C
 
     if (authenticate) {
       try {
+        if (Platform.OS !== "ios") await promptBiometricAuthentication(promptMessage);
         const protectedOptions = buildSecureTokenOptions(SecureStore, {
           requireAuthentication: true,
           promptMessage,
         });
-        const protectedToken = await SecureStore.getItemAsync(SECURE_TOKEN_KEY, protectedOptions);
-        if (protectedToken) return protectedToken;
+        if (Platform.OS === "ios") {
+          const protectedToken = await SecureStore.getItemAsync(SECURE_TOKEN_KEY, protectedOptions);
+          if (protectedToken) return protectedToken;
+        } else {
+          // Android: the item is Keystore-encrypted without auth binding (see buildSecureTokenOptions).
+          // Items saved before 2026-09-13 were bound to an auth-required key and throw on a plain read;
+          // read those the old way once (one more system prompt) and re-save them under the new scheme.
+          let plainToken = null;
+          try {
+            plainToken = await SecureStore.getItemAsync(SECURE_TOKEN_KEY, protectedOptions);
+          } catch (plainErr) {
+            if (__DEV__) console.log("[secure] plain read failed, trying legacy", plainErr?.message || plainErr);
+          }
+          if (plainToken) return plainToken;
+          const legacyToken = await SecureStore.getItemAsync(SECURE_TOKEN_KEY, { requireAuthentication: true, authenticationPrompt: promptMessage }).catch((legacyErr) => {
+            if (__DEV__) console.log("[secure] legacy read failed", legacyErr?.message || legacyErr);
+            return null;
+          });
+          if (legacyToken) {
+            await SecureStore.deleteItemAsync(SECURE_TOKEN_KEY).catch(() => {});
+            await SecureStore.setItemAsync(SECURE_TOKEN_KEY, legacyToken, protectedOptions).catch(() => {});
+            return legacyToken;
+          }
+        }
       } catch (err) {
         if (isBiometricCancellationError(err)) throw createBiometricAuthenticationError(err?.code || err?.message);
         throw err;
@@ -233,6 +262,7 @@ async function readSecureToken({ authenticate = false, promptMessage = "Unlock C
 }
 
 async function writeSecureToken(token, { requireAuthentication = false, promptMessage = "Unlock ChurPay" } = {}) {
+  if (__DEV__) console.log("[secure] write", { requireAuthentication, promptMessage, hasToken: !!token });
   const mods = await loadBiometricModules();
   if (!mods) {
     throw new Error(
@@ -304,9 +334,7 @@ export async function loadSessionToken({ authenticateBiometric = true } = {}) {
 
     const legacy = await readTokenFromStorage();
     if (legacy) {
-      if (Platform.OS === "ios") {
-        await promptBiometricAuthentication("Unlock ChurPay");
-      }
+      await promptBiometricAuthentication("Unlock ChurPay");
       await writeSecureToken(legacy, {
         requireAuthentication: true,
         promptMessage: "Unlock ChurPay",
@@ -392,9 +420,7 @@ export async function setBiometricEnabled(enabled) {
     if (!legacy) {
       throw new Error("Sign in again before enabling biometric unlock.");
     } else {
-      if (Platform.OS === "ios") {
-        await promptBiometricAuthentication("Enable biometric unlock");
-      }
+      await promptBiometricAuthentication("Enable biometric unlock");
       await writeSecureToken(legacy, {
         requireAuthentication: true,
         promptMessage: "Enable biometric unlock",
@@ -600,7 +626,31 @@ export async function login(payload) {
 // reads a token that was saved at last login; access tokens live only 12h, so without this
 // a returning user's biometric session is dead by the next day. Returns the fresh token,
 // or null if there is nothing to refresh / the server rejects it (caller falls back).
+/** Biometric unlock at launch: one prompt, read the protected token, swap it for a fresh one.
+    Returns null when biometrics are off, there is no saved session, or the person cancels. */
+export async function unlockSessionWithBiometrics() {
+  const enabled = await getBiometricEnabled().catch(() => false);
+  if (!enabled) return null;
+  let stored = null;
+  try {
+    stored = await loadSessionToken({ authenticateBiometric: true });
+  } catch (err) {
+    if (err?.isBiometricAuthError) return null;
+    throw err;
+  }
+  if (!stored) {
+    // Biometric unlock is on but no saved session exists anywhere (an earlier secure write failed or the
+    // session was cleared). Turn the flag off so the person is not asked for a fingerprint at every launch
+    // for nothing; signing in with the password offers to enable it again.
+    await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, "0").catch(() => {});
+    return null;
+  }
+  const fresh = await refreshSessionToken().catch(() => null);
+  return fresh || stored;
+}
+
 export async function refreshSessionToken() {
+  if (__DEV__) console.log("[secure] refresh start", { cached: !!cachedToken });
   const current = cachedToken || (await readSecureToken({ authenticate: false }).catch(() => null));
   if (!current) return null;
   const data = await request("/auth/refresh", {

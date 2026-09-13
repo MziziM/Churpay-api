@@ -188,6 +188,7 @@ import {
   rejectAdminCashGiving,
   deleteMyAccount,
   respondChurchLifeVolunteerSchedule,
+  unlockSessionWithBiometrics,
 } from "./src/api";
 import {
   discoverPrinters as discoverBrotherPrinters,
@@ -4552,10 +4553,14 @@ function AuthProvider({ children }) {
     (async () => {
       try {
         if (__DEV__) console.log("[boot] start");
+        // With biometric unlock on, ask for Face ID / fingerprint right at launch (outside the boot timeout,
+        // the prompt takes as long as the person takes). A cancel simply lands on the signed-out home.
+        const biometricOn = await safe(getBiometricEnabled());
+        const biometricToken = biometricOn ? await safe(unlockSessionWithBiometrics()) : null;
         await withTimeout(
           (async () => {
-            const stored = await safe(loadSessionToken({ authenticateBiometric: false }));
-            if (__DEV__) console.log("[boot] token loaded", !!stored);
+            const stored = biometricOn ? biometricToken : await safe(loadSessionToken({ authenticateBiometric: false }));
+            if (__DEV__) console.log("[boot] token loaded", !!stored, biometricOn ? "(biometric)" : "");
       if (stored) {
         setTokenState(stored);
 
@@ -4844,6 +4849,7 @@ function AuthProvider({ children }) {
   );
 
   const logout = useCallback(async () => {
+    if (__DEV__) console.log("[auth] logout called");
     const pushToken = pushTokenRef.current;
     const pushDeviceId = pushDeviceIdRef.current;
     pushTokenRef.current = null;
@@ -11102,158 +11108,118 @@ function ChurchLifeScreen({ navigation, route }) {
         ) : null}
 
         {activeAction === "household" ? (
-          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title={t("My children")} />
-            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>{t("Saved children")}</Text>
-              {householdChildren.length ? (
-                <View style={{ gap: spacing.sm }}>
-                  {householdChildren.map((child) => {
-                    const childId = String(child?.id || "").trim();
-                    const isEditingChild = childId && childId === editingHouseholdChildId;
-                    const childLabel = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || "Household member";
-                    const activeChildCheckIn = childId
-                      ? childrenCheckIns.find(
-                          (item) =>
-                            String(item?.householdChildId || "") === childId &&
-                            String(item?.status || "").toUpperCase() !== "CHECKED_OUT"
-                        )
-                      : null;
-                    const activePickupForChild = childId
-                      ? activeChildrenPickupItems.find((item) => String(item?.householdChildId || "") === childId)
-                      : null;
-                    const isCheckedIn = Boolean(activeChildCheckIn || activePickupForChild);
-                    return (
-                      <Card key={String(child?.id || childLabel)} style={{ gap: spacing.xs }} padding={spacing.sm}>
-                        <Text style={{ color: palette.text, fontWeight: "700" }}>{childLabel}</Text>
-                        <PrimaryButton label={t("Safety information and collectors")} variant="ghost" onPress={() => navigation.navigate("ChildSafety", { childId })} />
-                        {isEditingChild ? (
-                          <View style={{ gap: spacing.xs }}>
-                            <TextField
-                              label={t("Child name")}
-                              value={editingHouseholdChildName}
-                              onChangeText={setEditingHouseholdChildName}
-                              placeholder={t("Child name")}
-                              autoCapitalize="words"
-                            />
-                            <View style={{ flexDirection: "row", gap: spacing.xs }}>
-                              <PrimaryButton
-                                label={busy ? "Saving..." : "Save name"}
-                                onPress={() => performAction(() => submitHouseholdChildEdit(child))}
-                                disabled={busy || !String(editingHouseholdChildName || "").trim()}
-                                style={{ flex: 1 }}
-                              />
-                              <PrimaryButton label={t("Cancel")} variant="ghost" onPress={cancelHouseholdChildEdit} disabled={busy} style={{ flex: 1 }} />
-                            </View>
-                          </View>
+          <View style={{ gap: ui(10) }}>
+            <Mon>{t("My children")}</Mon>
+            {householdChildren.length ? (
+              householdChildren.map((child) => {
+                const childId = String(child?.id || "").trim();
+                const isEditingChild = childId && childId === editingHouseholdChildId;
+                const childLabel = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || "Household member";
+                const activeChildCheckIn = childId
+                  ? childrenCheckIns.find(
+                      (item) =>
+                        String(item?.householdChildId || "") === childId &&
+                        String(item?.status || "").toUpperCase() !== "CHECKED_OUT"
+                    )
+                  : null;
+                const activePickupForChild = childId
+                  ? activeChildrenPickupItems.find((item) => String(item?.householdChildId || "") === childId)
+                  : null;
+                const isCheckedIn = Boolean(activeChildCheckIn || activePickupForChild);
+                const meta = isCheckedIn
+                  ? t("Checked in to kids church")
+                  : [child?.schoolGrade ? String(child.schoolGrade) : "", child?.dateOfBirth ? String(child.dateOfBirth).slice(0, 10) : ""].filter(Boolean).join(" · ") || t("Tap for safety notes and collectors");
+                return (
+                  <View key={String(child?.id || childLabel)} style={{ gap: ui(6) }}>
+                    <SunsetRow
+                      icon="ob-tent"
+                      title={childLabel}
+                      meta={meta}
+                      onPress={childId ? () => navigation.navigate("ChildSafety", { childId }) : undefined}
+                      trailing={
+                        isCheckedIn ? (
+                          <SunsetStatus kind="ok">{t("In")}</SunsetStatus>
                         ) : (
-                          <View style={{ gap: spacing.xs }}>
-                            <PrimaryButton
-                              label={isCheckedIn ? "Checked in" : "Check in"}
-                              onPress={() => performAction(() => submitHouseholdChildCheckIn(child))}
-                              disabled={busy || !childId || !selectedService?.id || isCheckedIn}
-                            />
-                            <View style={{ flexDirection: "row", gap: spacing.xs }}>
-                            <PrimaryButton
-                              label={t("Edit name")}
-                              variant="secondary"
-                              onPress={() => {
-                                setError("");
-                                setFeedback("");
-                                startHouseholdChildEdit(child);
-                              }}
-                              disabled={busy || !childId}
-                              style={{ flex: 1 }}
-                            />
-                            <PrimaryButton
-                              label={t("Remove")}
-                              variant="ghost"
-                              onPress={() => confirmHouseholdChildRemove(child)}
-                              disabled={busy || !childId}
-                              style={{ flex: 1 }}
-                            />
-                            </View>
-                          </View>
-                        )}
-                      </Card>
-                    );
-                  })}
-                </View>
-              ) : (
-                <Body muted>{t("No children added yet.")}</Body>
-              )}
-            </Card>
-            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>{t("Add child")}</Text>
-              <TextField
-                label={t("Child full name")}
-                value={householdManualChildName}
-                onChangeText={setHouseholdManualChildName}
-                placeholder={t("Child full name")}
-                autoCapitalize="words"
-              />
-              <TextField
-                label={t("Date of birth (optional)")}
-                value={householdManualChildDateOfBirth}
-                onChangeText={setHouseholdManualChildDateOfBirth}
-                placeholder="YYYY-MM-DD"
-                autoCapitalize="none"
-              />
-              <TextField
-                label={t("School grade (optional)")}
-                value={householdManualChildGrade}
-                onChangeText={setHouseholdManualChildGrade}
-                placeholder="Grade 4"
-                autoCapitalize="words"
-              />
-              <PrimaryButton
-                label={busy ? "Saving..." : "Add to My Children"}
-                onPress={() => performAction(submitHouseholdManualChildAdd)}
-                disabled={busy || !String(householdManualChildName || "").trim()}
-              />
-            </Card>
-            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }} padding={spacing.md}>
-              <Text style={churchLifeCardHeadingStyle}>{t("Find child profile")}</Text>
-              <TextField
-                label={t("Child search")}
-                value={householdSearch}
-                onChangeText={(next) => {
-                  setHouseholdSearch(next);
-                  if (!String(next || "").trim()) setHouseholdCandidates([]);
-                }}
-                placeholder={t("Child name, phone, email, or member ID")}
-                autoCapitalize="none"
-              />
-              <PrimaryButton
-                label={householdSearching ? "Searching..." : "Search CRM"}
-                variant="secondary"
-                onPress={() => {
-                  setError("");
-                  setFeedback("");
-                  searchHouseholdMembers({ allowEmpty: false }).catch((err) => setError(err?.message || "Could not search CRM members."));
-                }}
-                disabled={householdSearching || busy || !String(householdSearch || "").trim()}
-              />
-              {householdCandidates.length ? (
-                <View style={{ gap: spacing.sm }}>
-                  {householdCandidates.map((member) => {
-                    const memberPk = String(member?.memberPk || "").trim();
-                    const memberLabel = String(member?.fullName || member?.memberId || "").trim() || "Member";
-                    return (
-                      <Card key={memberPk || memberLabel} style={{ gap: spacing.xs }} padding={spacing.sm}>
-                        <Text style={{ color: palette.text, fontWeight: "700" }}>{memberLabel}</Text>
-                        <PrimaryButton
-                          label={busy ? "Saving..." : "Add child"}
-                          onPress={() => performAction(() => submitHouseholdMemberAdd(member))}
-                          disabled={busy || !memberPk || member?.alreadyLinked === true}
-                        />
-                      </Card>
-                    );
-                  })}
-                </View>
-              ) : null}
-            </Card>
-          </Card>
+                          <SmallButton
+                            label={busy ? "…" : t("Check in")}
+                            onPress={() => performAction(() => submitHouseholdChildCheckIn(child))}
+                            disabled={busy || !childId || !selectedService?.id}
+                          />
+                        )
+                      }
+                    />
+                    {isEditingChild ? (
+                      <View style={{ gap: ui(8) }}>
+                        <TextField label={t("Child name")} value={editingHouseholdChildName} onChangeText={setEditingHouseholdChildName} placeholder={t("Child name")} autoCapitalize="words" />
+                        <View style={{ flexDirection: "row", gap: ui(8) }}>
+                          <WideButton label={busy ? "Saving…" : t("Save name")} onPress={() => performAction(() => submitHouseholdChildEdit(child))} disabled={busy || !String(editingHouseholdChildName || "").trim()} style={{ flex: 1 }} />
+                          <WideButton label={t("Cancel")} tone="ghost" onPress={cancelHouseholdChildEdit} disabled={busy} style={{ flex: 0.6 }} />
+                        </View>
+                      </View>
+                    ) : (
+                      <AltRow
+                        actions={[
+                          { label: t("Safety and collectors"), onPress: () => navigation.navigate("ChildSafety", { childId }) },
+                          { label: t("Edit name"), onPress: () => { setError(""); setFeedback(""); startHouseholdChildEdit(child); } },
+                          { label: t("Remove"), onPress: () => confirmHouseholdChildRemove(child) },
+                        ]}
+                      />
+                    )}
+                  </View>
+                );
+              })
+            ) : (
+              <SunsetRow icon="ob-tent" title={t("No children yet")} meta={t("Add a child below. Every adult in your household will see them.")} />
+            )}
+
+            <Mon>{t("Add a child")}</Mon>
+            <TextField label={t("Child full name")} value={householdManualChildName} onChangeText={setHouseholdManualChildName} placeholder="Lwazi Dlamini" autoCapitalize="words" />
+            <View style={{ flexDirection: "row", gap: ui(8) }}>
+              <View style={{ flex: 1 }}>
+                <TextField label={t("Date of birth")} value={householdManualChildDateOfBirth} onChangeText={setHouseholdManualChildDateOfBirth} placeholder="YYYY-MM-DD" autoCapitalize="none" helper={t("Optional")} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <TextField label={t("School grade")} value={householdManualChildGrade} onChangeText={setHouseholdManualChildGrade} placeholder="Grade 4" autoCapitalize="words" helper={t("Optional")} />
+              </View>
+            </View>
+            <WideButton label={busy ? "Saving…" : t("Add to My children")} onPress={() => performAction(submitHouseholdManualChildAdd)} disabled={busy || !String(householdManualChildName || "").trim()} />
+
+            <Mon>{t("Already a member?")}</Mon>
+            <TextField
+              label={t("Find their profile")}
+              value={householdSearch}
+              onChangeText={(next) => {
+                setHouseholdSearch(next);
+                if (!String(next || "").trim()) setHouseholdCandidates([]);
+              }}
+              placeholder={t("Name, phone, email or member ID")}
+              autoCapitalize="none"
+              helper={t("Link a child who already has a church record so their history stays in one place.")}
+            />
+            <WideButton
+              label={householdSearching ? "Searching…" : t("Search")}
+              tone="ghost"
+              onPress={() => {
+                setError("");
+                setFeedback("");
+                searchHouseholdMembers({ allowEmpty: false }).catch((err) => setError(err?.message || "Could not search church records."));
+              }}
+              disabled={householdSearching || busy || !String(householdSearch || "").trim()}
+            />
+            {householdCandidates.map((member) => {
+              const memberPk = String(member?.memberPk || "").trim();
+              const memberLabel = String(member?.fullName || member?.memberId || "").trim() || "Member";
+              return (
+                <SunsetRow
+                  key={memberPk || memberLabel}
+                  icon="ob-people"
+                  title={memberLabel}
+                  meta={member?.alreadyLinked === true ? t("Already linked to you") : String(member?.phone || member?.memberId || t("Church record"))}
+                  trailing={member?.alreadyLinked === true ? <SunsetStatus kind="ok">{t("Linked")}</SunsetStatus> : <SmallButton label={busy ? "…" : t("Add")} onPress={() => performAction(() => submitHouseholdMemberAdd(member))} disabled={busy || !memberPk} />}
+                />
+              );
+            })}
+          </View>
         ) : null}
 
         {activeAction === "groups" ? (
@@ -22303,6 +22269,7 @@ function RootNavigator() {
 
   const handleAutoLogout = useCallback(async () => {
     if (!token || autoLogoutInProgressRef.current) return;
+    if (__DEV__) console.log("[idle] auto logout", { sinceActivityMs: Date.now() - lastActivityRef.current, backgroundAt: backgroundAtRef.current });
     autoLogoutInProgressRef.current = true;
     clearInactivityTimer();
     clearInactivityWarningTimer();
