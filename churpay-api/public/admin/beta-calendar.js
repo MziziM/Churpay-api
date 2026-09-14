@@ -93,7 +93,7 @@
     function save(body) {
       var btn = form.querySelector('button[type="submit"]'); if (btn) btn.disabled = true;
       var req = isEdit ? api('/api/admin/church-life/calendar/activities/' + activity.id, { method: 'PATCH', body: body }) : api('/api/admin/church-life/calendar/activities', { method: 'POST', body: body });
-      req.then(function (out) { closeModal(); load(); if (out && out.servicesCreated) toast(out.servicesCreated + ' service' + (out.servicesCreated === 1 ? '' : 's') + ' created for check-in'); })
+      req.then(function (out) { closeModal(); load(); if (out && out.servicesCreated) toast(out.servicesCreated + ' service' + (out.servicesCreated === 1 ? '' : 's') + ' created for check-in'); else if (out && out.servicesRemoved) toast(out.servicesRemoved + ' check-in service' + (out.servicesRemoved === 1 ? '' : 's') + ' removed · it is not a service any more'); })
         .catch(function (err) { if (btn) btn.disabled = false; showError(err); });
     }
     var first = form.querySelector('input[name="title"]'); if (first) first.focus();

@@ -268,11 +268,28 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     const endTime = Object.hasOwn(body, "endTime") ? (body.endTime ? str(body.endTime, 5) : null) : existing.end_time; if (endTime && !isTime(endTime)) throw fail(400, "The end time must be HH:MM.");
     const status = Object.hasOwn(body, "status") ? str(body.status, 12).toUpperCase() : existing.status; if (!["ACTIVE", "CANCELLED"].includes(status)) throw fail(400, "Status must be active or cancelled.");
     const visible = Object.hasOwn(body, "visibleToMembers") ? (body.visibleToMembers !== false && body.visibleToMembers !== "false") : existing.visible_to_members;
+    // The kind can change (a weekly "service" that is really a prayer meeting). Leaving SERVICE removes the
+    // check-in services it created from today on, except ones people already checked in to.
+    const kind = Object.hasOwn(body, "kind") ? str(body.kind, 20).toUpperCase() : existing.kind;
+    if (!CALENDAR_KINDS.includes(kind)) throw fail(400, "Choose a kind for the activity.");
+    const createsService = kind === "SERVICE"
+      ? (Object.hasOwn(body, "createsService") ? (body.createsService !== false && body.createsService !== "false") : existing.creates_service !== false)
+      : false;
+    const wasService = existing.kind === "SERVICE" && existing.creates_service;
     const row = await db.one(
-      `update church_calendar_activities set title=$3, venue=$4, notes=$5, start_time=$6, end_time=$7, status=$8, visible_to_members=$9, updated_by=$10, updated_at=now() where id=$1 and church_id=$2 returning *`,
-      [existing.id, church(req), title, venue, notes, startTime, endTime, status, visible, req.user.id]
+      `update church_calendar_activities set title=$3, venue=$4, notes=$5, start_time=$6, end_time=$7, status=$8, visible_to_members=$9, updated_by=$10, kind=$11, creates_service=$12, updated_at=now() where id=$1 and church_id=$2 returning *`,
+      [existing.id, church(req), title, venue, notes, startTime, endTime, status, visible, req.user.id, kind, createsService]
     );
     const today = todayIso();
+    let servicesRemoved = 0;
+    if (wasService && !createsService) {
+      const removed = await db.result(
+        `delete from church_services s where s.calendar_activity_id=$1 and s.church_id=$2 and s.service_date >= $3::date and not exists (select 1 from church_checkins c where c.service_id=s.id)`,
+        [existing.id, church(req), today]
+      );
+      servicesRemoved = removed.rowCount || 0;
+      await db.none(`update church_services set published=false, updated_at=now() where calendar_activity_id=$1 and church_id=$2 and service_date >= $3::date`, [existing.id, church(req), today]);
+    }
     if (status === "CANCELLED") {
       await db.none(`delete from church_services s where s.calendar_activity_id=$1 and s.church_id=$2 and s.service_date >= $3::date and not exists (select 1 from church_checkins c where c.service_id=s.id)`, [existing.id, church(req), today]);
       await db.none(`update church_services set published=false, updated_at=now() where calendar_activity_id=$1 and church_id=$2 and service_date >= $3::date`, [existing.id, church(req), today]);
@@ -285,9 +302,9 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
          where s.calendar_activity_id=$1 and s.church_id=$2 and s.service_date >= $8::date and not exists (select 1 from church_checkins c where c.service_id=s.id)`,
         [existing.id, church(req), title, venue, startTime, DEFAULT_TIMEZONE, endTime, today]
       );
-      if (row.kind === "SERVICE" && row.creates_service) await materializeCalendarServices(db, church(req), { from: today, to: capHorizon(row.recurrence_until || row.starts_on), activityId: row.id, actorId: req.user.id });
+      if (row.kind === "SERVICE" && row.creates_service && !(wasService && !createsService)) await materializeCalendarServices(db, church(req), { from: today, to: capHorizon(row.recurrence_until || row.starts_on), activityId: row.id, actorId: req.user.id });
     }
-    res.json({ ok: true, activity: rowToActivity(row) });
+    res.json({ ok: true, activity: rowToActivity(row), servicesRemoved });
   });
 
   admin("delete", "/admin/church-life/calendar/activities/:id", "services.write", async (req, res) => {
