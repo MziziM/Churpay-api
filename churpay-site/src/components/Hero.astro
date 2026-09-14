@@ -1,8 +1,6 @@
 ---
 import Button from './Button.astro';
 import AppLinks from './AppLinks.astro';
-import ticker from '../data/ticker.json';
-const items = [...ticker, ...ticker];
 ---
 <section class="hero">
   <h1>Sunday, <b>sorted.</b></h1>
@@ -19,5 +17,4 @@ const items = [...ticker, ...ticker];
     <div class="note"><b>Example church: Grace Family Church, Soweto</b><span>Sunday 14 Sep · 312 attended · 214 gifts settled before the second service</span></div>
     <slot name="phone" />
   </div>
-  <div class="ticker" aria-hidden="true"><div class="track">{items.map(([n,f,a,m,ago]) => <span><b>{n}</b> gave <b>{a}</b> to {f} · {m} · {ago} ago</span>)}</div></div>
 </section>
