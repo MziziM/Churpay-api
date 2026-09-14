@@ -30430,6 +30430,15 @@ function normalizePortalHomeLayout(input) {
   };
 }
 
+// The beta reports client-side faults here (a request loop, a script error) so they show in the API log.
+router.post("/admin/client-log", requireStaff, async (req, res) => {
+  const level = String(req.body?.level || "warn").slice(0, 10);
+  const message = String(req.body?.message || "").slice(0, 400);
+  const detail = String(req.body?.detail || "").slice(0, 2000);
+  console.warn(`[beta/client-log] ${level} church=${req.user?.church_id || req.user?.churchId || "?"} member=${req.user?.id || "?"} ${message} :: ${detail}`);
+  return res.json({ ok: true });
+});
+
 // Per-admin beta portal preferences: which Home blocks show, their order, and the giving range.
 router.get("/admin/me/portal-preferences", requireStaff, async (req, res) => {
   try {

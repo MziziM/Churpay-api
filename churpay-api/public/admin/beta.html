@@ -1935,8 +1935,15 @@
       },5000);
       return true;
     }
+    var apiCooldowns = {};
     function apiRequest(path, options){
       options = options || {};
+      var coolKey = String(path || '').split('?')[0];
+      if((apiCooldowns[coolKey] || 0) > Date.now()){
+        var coolErr = new Error('Too many requests. Please wait ' + Math.ceil((apiCooldowns[coolKey] - Date.now()) / 1000) + 's and try again.');
+        coolErr.status = 429; coolErr.path = path;
+        return Promise.reject(coolErr);
+      }
       var headers = {};
       if(options.headers){ Object.keys(options.headers).forEach(function(key){ headers[key]=options.headers[key]; }); }
       if(live.token) headers.Authorization = 'Bearer ' + live.token;
@@ -1957,6 +1964,10 @@
               var err=new Error((json && (json.error || json.message)) || text || ('HTTP '+res.status));
               err.status=res.status;
               err.path=path;
+              if(res.status === 429){
+                var retryAfter = Number(res.headers && res.headers.get && res.headers.get('Retry-After')) || 15;
+                apiCooldowns[coolKey] = Date.now() + Math.min(30, Math.max(5, retryAfter)) * 1000;
+              }
               throw err;
             }
             return json;
@@ -5122,8 +5133,23 @@
         to:String(state.to || '').trim()
       });
     }
+    var transactionExplorerCalls = [];
     function loadTransactionExplorer(offset){
       var state = transactionExplorerState();
+      var now = Date.now();
+      transactionExplorerCalls = transactionExplorerCalls.filter(function(t){ return now - t < 5000; });
+      transactionExplorerCalls.push(now);
+      if(transactionExplorerCalls.length > 4){
+        var stack = String(new Error('transaction explorer burst').stack || '').split('\n').slice(1, 6).join(' | ');
+        if(window.console) console.error('[beta] transaction explorer called ' + transactionExplorerCalls.length + ' times in 5s; stopping', stack);
+        try{ fetch('/api/admin/client-log', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + live.token }, body:JSON.stringify({ level:'error', message:'transaction explorer loop stopped after ' + transactionExplorerCalls.length + ' calls in 5s', detail:stack + ' | ua=' + navigator.userAgent.slice(0, 80) + ' | section=' + ((document.querySelector('.panel.active .section-tabs button.active') || {}).textContent || '').trim() }) }); }catch(_e){}
+        state.loading = false;
+        state.error = 'Transactions stopped reloading in a loop. Reload the page; if it happens again tell Mzwakhe: ' + stack.slice(0, 240);
+        showToast('Transactions kept reloading in a loop and were stopped.');
+        return Promise.resolve();
+      }
+      if(state.loading) return Promise.resolve();
+      state.error = '';
       state.offset = Math.max(0, Number(offset || 0) || 0);
       state.loading = true;
       refreshActiveSectionPage();
@@ -5138,8 +5164,9 @@
         })
         .catch(function(err){
           state.loading = false;
+          state.error = err && err.message ? err.message : 'Could not load transactions';
           refreshActiveSectionPage();
-          showToast(err && err.message ? err.message : 'Could not load transactions');
+          showToast(state.error);
         });
     }
     function transactionExplorerActions(row){
@@ -5161,6 +5188,7 @@
       var end = rows.length ? state.offset + rows.length : state.offset;
       var block = make('div','inline-action-card');
       block.appendChild(make('h4','','Transaction filters'));
+      if(state.error) block.appendChild(make('p','finance-report-note is-error', state.error));
       block.appendChild(make('p','', state.loading ? 'Loading the current transaction page.' : (rows.length ? 'Showing ' + formatCount(state.offset + 1) + '-' + formatCount(end) + (count ? ' of ' + formatCount(count) : '') + '.' : 'No transactions match these filters.')));
       var form = make('form','drawer-form inline-action-form');
       form.setAttribute('aria-label','Transaction filters');
