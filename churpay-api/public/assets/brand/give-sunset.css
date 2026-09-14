@@ -140,3 +140,34 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 #givingReview form{display:flex;gap:8px;margin-top:12px}
 #givingReview form .btn{flex:1;height:46px}
 #givingReview form .btn.ghost{height:46px}
+
+/* ---------- laptop and up ----------
+   The phone column above is the locked prototype and stays as it is on a phone. On a wide screen that column
+   left a narrow ribbon, and in project mode the page's own two-column grid (436px + 322px) still ran inside it,
+   so the content overflowed. Here the page opens up in the same sunset language: warm ground, the story beside
+   a give card that follows the reader, everything on real cards. */
+@media (min-width: 900px) {
+  html, body { background: var(--cp-pale2) !important; }
+  .wrap { max-width: 560px !important; padding: 30px 20px 56px !important; }
+  .project-mode .wrap { max-width: 1060px !important; padding: 30px 24px 56px !important; }
+  .grid, .project-mode .grid { gap: 22px !important; align-items: start; }
+  .project-mode .grid { grid-template-columns: minmax(0, 1fr) 436px !important; }
+
+  /* both columns become proper sunset cards */
+  .card, .project-mode .card,
+  .summary-card, .project-mode .summary-card {
+    background: var(--cp-surface) !important;
+    border-radius: 22px !important;
+    padding: 20px !important;
+    box-shadow: var(--cp-shadow) !important;
+  }
+  /* the give card stays with the reader while the story scrolls */
+  .project-mode .card { position: sticky; top: 24px; }
+  /* the church header already carries its own card; inside one it would be a box in a box */
+  .sun-church-hd { background: transparent !important; box-shadow: none !important; padding: 0 0 4px !important; }
+  .title, .project-mode .title { font-size: 30px !important; }
+  .project-media { border-radius: 16px; overflow: hidden; }
+}
+@media (min-width: 1180px) {
+  .project-mode .wrap { max-width: 1140px !important; }
+}
