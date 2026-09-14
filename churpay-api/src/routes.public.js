@@ -171,13 +171,54 @@ router.get("/platform-stats", async (_req, res) => {
   }
 });
 
+/** Sends an image stored as a data URL (church logo, shop photo) as real image bytes, cached, so the website can
+ * reference it by URL instead of inlining base64. An http(s) logo just redirects. */
+const STORED_IMAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function sendStoredImage(res, value, fallbackStatus = 404) {
+  const raw = String(value || "").trim();
+  if (!raw) return res.status(fallbackStatus).end();
+  if (/^https?:\/\//i.test(raw)) return res.redirect(302, raw);
+  const match = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(raw);
+  if (!match) return res.status(fallbackStatus).end();
+  const bytes = Buffer.from(match[2], "base64");
+  res.set("Content-Type", match[1]);
+  res.set("Cache-Control", "public, max-age=86400");
+  res.set("Content-Length", String(bytes.length));
+  return res.end(bytes);
+}
+
+router.get("/churches/:churchId/logo", async (req, res) => {
+  try {
+    const id = String(req.params.churchId || "").trim();
+    if (!STORED_IMAGE_ID.test(id)) return res.status(404).end();
+    const row = await db.oneOrNone(`select logo_url from churches where id=$1`, [id]);
+    return sendStoredImage(res, row?.logo_url);
+  } catch (err) {
+    console.error("[public/churches/logo] error", err?.message || err);
+    return res.status(500).end();
+  }
+});
+
+router.get("/fundraising-shop/items/:itemId/photo", async (req, res) => {
+  try {
+    const id = String(req.params.itemId || "").trim();
+    if (!STORED_IMAGE_ID.test(id)) return res.status(404).end();
+    const row = await db.oneOrNone(`select photo_url, photo_urls from project_items where id=$1 and status <> 'ARCHIVED'`, [id]);
+    const first = Array.isArray(row?.photo_urls) && row.photo_urls.length ? row.photo_urls[0] : row?.photo_url;
+    return sendStoredImage(res, first);
+  } catch (err) {
+    console.error("[public/shop/photo] error", err?.message || err);
+    return res.status(500).end();
+  }
+});
+
 router.get("/churches/logos", async (req, res) => {
   try {
     const limitRaw = Number(req.query?.limit || 18);
     const limit = Math.min(Math.max(Number.isFinite(limitRaw) ? Math.round(limitRaw) : 18, 1), 48);
     const rows = await db.manyOrNone(
       `
-      select id, name, logo_url, created_at
+      select id, name, logo_url, join_code, created_at
       from churches
       where nullif(trim(coalesce(logo_url, '')), '') is not null
       order by created_at desc nulls last, name asc
@@ -191,6 +232,7 @@ router.get("/churches/logos", async (req, res) => {
         id: row.id,
         name: row.name,
         logoUrl: row.logo_url,
+        joinCode: row.join_code || null,
       })),
     });
   } catch (err) {
