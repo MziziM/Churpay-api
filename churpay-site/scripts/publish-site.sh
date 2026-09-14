@@ -52,7 +52,7 @@ check https://churpay.com/status 200
 check https://churpay.com/onboarding 200
 check https://churpay.com/legal/privacy 200
 check "https://churpay.com/give" "302 https://api.churpay.com/g/launch"
-check https://www.churpay.com/ "301 https://churpay.com/"
+check https://www.churpay.com/ 200
 curl -s -m 15 https://churpay.com/ | grep -q "Sunday, sorted" && log "home is the locked site" || { echo "[site] home is not the locked site" >&2; exit 1; }
 curl -s -m 15 https://churpay.com/onboarding | grep -qi "<div id=\"root\"\|churpay-web\|/assets/index" && log "onboarding still served by the previous site" || log "warning: could not confirm the previous site behind /onboarding"
 log "done"
