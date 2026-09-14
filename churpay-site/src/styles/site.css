@@ -291,3 +291,25 @@ button.btn[disabled]{opacity:.6;cursor:default}
 .pcard .cover{overflow:hidden}
 .proj-list img.thumb{width:72px;height:62px;border-radius:12px;object-fit:cover;display:block}
 .pcard .cover .date,.pcard .cover .badge{z-index:2}
+
+/* ---------- the hero street, gently alive ----------
+   Ambient only: clouds drift, birds glide, the taxi idles at the kerb and the courier rides through. Slow
+   enough to read as a Sunday morning rather than compete with the headline, and off entirely for anyone who
+   asks for less motion. Transform-only, so it costs no layout work. */
+@media (prefers-reduced-motion: no-preference) {
+  /* the sprite sits outside .hero, and a <use> clone inherits the source element's style, so these are styled
+     where they are defined rather than where they are drawn */
+  .il-cloud-a { animation: il-drift-a 46s ease-in-out infinite; }
+  .il-cloud-b { animation: il-drift-b 62s ease-in-out infinite; }
+  .il-birds { animation: il-glide 26s ease-in-out infinite; }
+  .il-taxi { animation: il-idle 3.6s ease-in-out infinite; }
+  .il-bike { animation: il-ride 26s linear infinite; }
+}
+@keyframes il-drift-a { 0%,100% { transform: translateX(0) } 50% { transform: translateX(20px) } }
+@keyframes il-drift-b { 0%,100% { transform: translateX(0) } 50% { transform: translateX(-16px) } }
+@keyframes il-glide { 0%,100% { transform: translate(0,0) } 50% { transform: translate(14px,-5px) } }
+@keyframes il-idle { 0%,100% { transform: translateY(0) } 50% { transform: translateY(0.8px) } }
+@keyframes il-ride {
+  0% { transform: translateX(-170px) }
+  100% { transform: translateX(285px) }
+}
