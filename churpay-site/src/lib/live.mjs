@@ -8,6 +8,12 @@ import churchSamples from '../data/churches.json';
 import legalFallback from '../data/legal.json';
 
 export const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
+
+/** Churpay's WhatsApp line, the number the previous site published. One home so no page carries a placeholder. */
+export const WHATSAPP_NUMBER = '+27 60 870 6840';
+export function whatsapp(text) {
+  return 'https://wa.me/27608706840' + (text ? '?text=' + encodeURIComponent(text) : '');
+}
 const TINTS = ['pale2', 'sky', 'pale', 'page'];
 
 async function get(path, ms = 8000) {

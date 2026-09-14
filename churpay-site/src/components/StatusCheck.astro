@@ -1,5 +1,6 @@
 ---
 // Live health of the giving API, read in the browser from /health like the previous status page.
+import { whatsapp, WHATSAPP_NUMBER } from '../lib/live.mjs';
 const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
 ---
 <section class="status-sec" data-status-check>
@@ -16,7 +17,7 @@ const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
     <div><dt>Checked</dt><dd data-row="at">…</dd></div>
     <div><dt>Payments</dt><dd>Paystack, PayShap, cards, EFT via the same API</dd></div>
   </dl>
-  <p class="status-note">Something wrong on a Sunday? WhatsApp support first, then email <a href="mailto:support@churpay.com">support@churpay.com</a>.</p>
+  <p class="status-note">Something wrong on a Sunday? WhatsApp us on <a href={whatsapp("Hi Churpay, something is wrong with giving.")} target="_blank" rel="noreferrer">{WHATSAPP_NUMBER}</a>, then email <a href="mailto:support@churpay.com">support@churpay.com</a>.</p>
 </section>
 <style>
 .status-sec{max-width:760px;margin:34px 0 70px}

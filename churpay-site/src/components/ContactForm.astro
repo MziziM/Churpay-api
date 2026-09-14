@@ -1,6 +1,7 @@
 ---
 import Form from './Form.astro';
 import Illo from './Illo.astro';
+import { whatsapp, WHATSAPP_NUMBER } from '../lib/live.mjs';
 // POST /api/public/contact, the same endpoint the previous site used.
 const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
 ---
@@ -19,7 +20,7 @@ const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
     <h3>Other ways in</h3>
     <ul>
       <li><span>Email</span><a href="mailto:support@churpay.com">support@churpay.com</a></li>
-      <li><span>WhatsApp</span><a href="https://wa.me/27000000000" target="_blank" rel="noreferrer">Message us</a></li>
+      <li><span>WhatsApp</span><a href={whatsapp("Hi Churpay, I need help.")} target="_blank" rel="noreferrer">{WHATSAPP_NUMBER}</a></li>
       <li><span>Staff</span><a href="https://api.churpay.com/admin/">Portal sign in</a></li>
       <li><span>Demo</span><a href="/book-demo">Book a demo</a></li>
     </ul>
