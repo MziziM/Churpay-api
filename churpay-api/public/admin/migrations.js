@@ -33,6 +33,7 @@
     const content = el("div");
     root.append(content);
     const format = await import("/admin/import-format.mjs");
+    const pack = await import("/admin/church-center-pack.mjs?v=20260914cc1");
     let selected = null,
       parsed = null,
       rows = null,
@@ -55,6 +56,96 @@
         "Rehearse with a copy of the export first. Imports preserve source IDs. New services and schedules start as drafts. Gift, attendance, booking and document history is kept separately for reconciliation before cutover."
       )
     );
+    // ---- Move from Church Center: drop the exports, we work out the rest ----
+    const mover = el("section");
+    mover.className = "planning-item church-center-move";
+    mover.append(
+      el("strong", "Move from Church Center"),
+      el(
+        "p",
+        "Export from Church Center (Planning Center): the People list as CSV with Person ID, household and campus columns; Groups › members; and Giving › donations. Choose all the files at once. People already on Churpay with the same email or phone are linked, not duplicated. Giving history is kept for statements and reconciliation; it does not charge anyone or post to the ledger."
+      )
+    );
+    const moverForm = el("div");
+    moverForm.className = "planning-toolbar";
+    const moverName = field(moverForm, "Migration name");
+    moverName.value = "Church Center move · " + new Date().toISOString().slice(0, 10);
+    const moverDates = field(moverForm, "Date format in the exports", "select", [
+      { value: "MDY", label: "Month / day / year (Church Center default)" },
+      { value: "DMY", label: "Day / month / year" },
+      { value: "ISO", label: "YYYY-MM-DD" },
+    ]);
+    const moverFiles = field(moverForm, "Church Center exports (CSV)", "file");
+    moverFiles.multiple = true;
+    moverFiles.accept = ".csv";
+    mover.append(moverForm);
+    const moverReview = el("div");
+    mover.append(moverReview);
+    let packResult = null;
+    async function readPack() {
+      const chosen = Array.from(moverFiles.files || []);
+      if (!chosen.length) { packResult = null; moverReview.replaceChildren(); return; }
+      const files = [];
+      for (const file of chosen) {
+        if (file.size > 40 * 1024 * 1024) throw new Error(file.name + " is over 40 MB. Export it in parts.");
+        files.push({ name: file.name, text: await file.text() });
+      }
+      packResult = pack.convertPack(files, { dateFormat: moverDates.value });
+      moverReview.replaceChildren();
+      const list = el("ul");
+      for (const k of packResult.kinds) {
+        list.append(el("li", k.name + " → " + (k.kind ? { people: "People", groups: "Groups", donations: "Giving", households: "Households" }[k.kind] : "not recognised") + " · " + k.rows + " rows"));
+      }
+      const s = packResult.summary;
+      const counts = el("p", [
+        s.person + " people", s.households + " households", s.child + " children with a pickup adult",
+        s.campus + " campuses", s.group + " groups", s.group_member + " memberships",
+        s.gift_history + " gifts" + (s.giftTotal ? " totalling R " + s.giftTotal.toLocaleString("en-ZA", { minimumFractionDigits: 2 }) : ""),
+      ].join(" · "));
+      moverReview.append(list, counts);
+      if (packResult.warnings.length) {
+        const warn = el("details");
+        warn.append(el("summary", packResult.warnings.length + " note" + (packResult.warnings.length === 1 ? "" : "s") + " to read before you run"));
+        const wl = el("ul");
+        packResult.warnings.slice(0, 60).forEach((w) => wl.append(el("li", w)));
+        if (packResult.warnings.length > 60) wl.append(el("li", "…and " + (packResult.warnings.length - 60) + " more."));
+        warn.append(wl);
+        moverReview.append(warn);
+      }
+      notice.textContent = packResult.rows.length + " records ready to prepare.";
+    }
+    moverFiles.onchange = () => run(readPack);
+    moverDates.onchange = () => { if (moverFiles.files && moverFiles.files.length) run(readPack); };
+    mover.append(
+      button("Prepare migration", (b) =>
+        run(async () => {
+          if (!packResult || !packResult.rows.length) throw new Error("Choose the Church Center exports first.");
+          if (!moverName.value.trim()) throw new Error("Name this migration.");
+          const created = await request("/api/admin/migrations", {
+            method: "POST",
+            body: { name: moverName.value.trim(), source: "planning_center" },
+          });
+          const id = created.batch.id;
+          for (let offset = 0; offset < packResult.rows.length; offset += 4000) {
+            await request("/api/admin/migrations/" + id + "/rows", {
+              method: "POST",
+              body: { rows: packResult.rows.slice(offset, offset + 4000) },
+            });
+            notice.textContent = Math.min(offset + 4000, packResult.rows.length) + " of " + packResult.rows.length + " records uploaded.";
+          }
+          const preview = await request("/api/admin/migrations/" + id + "/preview", { method: "POST" });
+          selected = created.batch;
+          await loadBatches();
+          await open(id);
+          notice.textContent = preview.ok
+            ? preview.rowCount + " records checked and ready. Review the counts, then run the import. Undo is one click if the rehearsal is wrong."
+            : "Some records point at missing sources: " + preview.errors.slice(0, 5).map((x) => x.externalId + ": " + x.error).join("; ");
+          detail.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, b)
+      )
+    );
+    content.append(mover);
+
     const create = el("div");
     create.className = "planning-toolbar";
     const name = field(create, "Migration name");

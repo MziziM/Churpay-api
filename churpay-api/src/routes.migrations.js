@@ -95,8 +95,8 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
         const b = await batch(t, req, true);
         if (b.status !== "DRAFT") throw fail(409, "Only a draft accepts additional files.");
         const total = await t.one("select count(*)::int as n from church_import_rows where batch_id=$1", [b.id]);
-        if (total.n + rows.length > 100000)
-          throw fail(400, "Split migrations above 100,000 records into separate batches.");
+        if (total.n + rows.length > 400000)
+          throw fail(400, "Split migrations above 400,000 records into separate batches.");
         for (let i = 0; i < rows.length; i++) {
           const row = rows[i];
           await t.none(
@@ -144,6 +144,19 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
     if (!row) throw fail(400, `${entity} source ${external} has not been imported. Correct dependencies and retry.`);
     return row.target_id;
   };
+  // A campus or group the church already has (same code or name) is linked to the source ID, never duplicated.
+  async function linkExisting(t, b, row, table, targetId, note) {
+    await t.none(
+      "insert into church_external_records(church_id,source,entity,external_id,target_table,target_id,batch_id)values($1,$2,$3,$4,$5,$6,$7)",
+      [b.church_id, b.source, row.entity, row.external_id, table, targetId, b.id]
+    );
+    await t.none("update church_import_rows set status='EXISTING',target_table=$2,target_id=$3,error=$4 where id=$1", [
+      row.id,
+      table,
+      targetId,
+      note,
+    ]);
+  }
   async function apply(t, req, b, row) {
     const data = row.payload,
       table = tableFor[row.entity];
@@ -159,12 +172,20 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
       return;
     }
     let record;
-    if (row.entity === "campus")
+    if (row.entity === "campus") {
+      const campusName = str(data.name, 180) || row.external_id;
+      const campusCode = str(data.code || row.external_id, 24).toUpperCase();
+      const known = await t.oneOrNone(
+        "select id from church_campuses where church_id=$1 and (upper(code)=$2 or lower(name)=lower($3)) limit 1",
+        [b.church_id, campusCode, campusName]
+      );
+      if (known) return linkExisting(t, b, row, "church_campuses", known.id, "Linked to the campus the church already has.");
       record = await t.one("insert into church_campuses(church_id,name,code)values($1,$2,$3)returning *", [
         b.church_id,
-        str(data.name, 180) || row.external_id,
-        str(data.code || row.external_id, 24).toUpperCase(),
+        campusName,
+        campusCode,
       ]);
+    }
     if (row.entity === "person") {
       const name =
         str(data.fullName, 180) || [str(data.firstName, 90), str(data.lastName, 90)].filter(Boolean).join(" ");
@@ -175,14 +196,20 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw fail(400, "Email is invalid.");
       if (email || phone) {
         const duplicate = await t.oneOrNone(
-          "select id from members where ($1::text is not null and lower(email)=$1)or($2::text is not null and phone=$2) limit 1",
+          "select id, church_id, deleted_at from members where ($1::text is not null and lower(email)=$1)or($2::text is not null and phone=$2) limit 1",
           [email, phone]
         );
-        if (duplicate)
+        if (duplicate) {
+          // Church Center packs ask for this: the same person already on Churpay (same email or phone, this church)
+          // is linked to the source ID, so their history and groups land on the profile they already use.
+          if (data.linkExisting === true && duplicate.church_id === b.church_id && !duplicate.deleted_at) {
+            return linkExisting(t, b, row, "members", duplicate.id, "Linked to the existing profile with this email or phone.");
+          }
           throw fail(
             409,
             "An existing profile uses this email or phone. Map this source record to the existing person before retrying."
           );
+        }
       }
       const target = crypto.randomUUID();
       record = await t.one(
@@ -238,6 +265,12 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
     }
     if (row.entity === "group") {
       const leader = await reference(t, b, "person", data.leaderId, false);
+      const groupName = str(data.name, 180) || row.external_id;
+      const knownGroup = await t.oneOrNone(
+        "select id from church_groups where church_id=$1 and lower(name)=lower($2) limit 1",
+        [b.church_id, groupName]
+      );
+      if (knownGroup) return linkExisting(t, b, row, "church_groups", knownGroup.id, "Linked to the group the church already has.");
       record = await t.one(
         "insert into church_groups(church_id,name,description,leader_member_pk)values($1,$2,$3,$4)returning *",
         [b.church_id, str(data.name, 180) || row.external_id, str(data.description), leader]
@@ -434,7 +467,7 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
             [b.id]
           );
         const rows = await t.manyOrNone(
-          "select * from church_import_rows where batch_id=$1 and status='PENDING' order by array_position($2::text[],entity),ordinal limit 50",
+          "select * from church_import_rows where batch_id=$1 and status='PENDING' order by array_position($2::text[],entity),ordinal limit 200",
           [b.id, order]
         );
         for (const row of rows) {
@@ -479,7 +512,7 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
           await t.none("update church_import_rows set error=null where batch_id=$1 and status='APPLIED' and error is not null", [b.id]);
         }
         const rows = await t.manyOrNone(
-          "select * from church_import_rows where batch_id=$1 and status='APPLIED' and error is null order by array_position($2::text[],entity)desc,ordinal desc limit 50",
+          "select * from church_import_rows where batch_id=$1 and status='APPLIED' and error is null order by array_position($2::text[],entity)desc,ordinal desc limit 200",
           [b.id, order]
         );
         let undone = 0;
@@ -515,6 +548,10 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
           "select count(*)::int as n from church_import_rows where batch_id=$1 and status='APPLIED'",
           [b.id]
         );
+        if (!pending.n) {
+          await t.none("delete from church_external_records where church_id=$1 and batch_id=$2", [church(req), b.id]);
+          await t.none("update church_import_rows set status='UNDONE',error=null where batch_id=$1 and status='EXISTING'", [b.id]);
+        }
         if (!pending.n)
           await t.none("update church_import_batches set status='UNDONE',updated_at=now()where id=$1", [b.id]);
         await audit(t, req, "IMPORT_UNDO_PART", b.id, { undone, conflicts: conflicts.length });
