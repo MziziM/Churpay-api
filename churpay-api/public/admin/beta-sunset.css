@@ -148,7 +148,11 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .bars{display:flex;align-items:flex-end;gap:6px;height:118px;margin-top:14px;position:relative;padding-top:18px}
 .bars i{flex:1;border-radius:6px 6px 3px 3px;background:var(--art-pale);min-height:4px}
 .bars i.on{background:var(--art)}
+.bars i{cursor:default;transition:background .12s}
+.bars i:hover{background:var(--art)}
 .bars .tip{position:absolute;top:0;right:0;font-size:10.5px;padding:2px 7px;border-radius:999px;background:var(--action);color:var(--on-action);font-weight:500}
+.bars .tip.hov{right:auto;transform:translateX(-50%);white-space:nowrap;pointer-events:none;z-index:2}
+.bars .tip[hidden]{display:none}
 .bars-l{display:flex;justify-content:space-between;font-size:9.5px;color:var(--faint);margin-top:6px}
 .stat-h{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}
 .stat-h b{font-size:22px;font-weight:500}
