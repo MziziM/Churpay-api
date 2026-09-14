@@ -2244,9 +2244,13 @@
           projectDetails.classList.add("hidden");
         }
         var progress = Number(project.progressPercent || 0);
+        var hasTarget = Number(project.targetAmount || 0) > 0;
         projectProgressBar.style.width = Math.max(0, Math.min(100, progress)) + "%";
+        // With no goal there is nothing to measure against, and an empty track beside "R 400 raised" reads as
+        // though nothing had been given. Show the meter only when the church has set a target.
+        if (projectProgressBar.parentElement) projectProgressBar.parentElement.classList.toggle("hidden", !hasTarget);
         projectRaised.textContent = money(project.raisedAmount || 0);
-        projectTarget.textContent = Number(project.targetAmount || 0) > 0 ? money(project.targetAmount) : "Open-ended";
+        projectTarget.textContent = hasTarget ? money(project.targetAmount) : "Open-ended";
       }
 
       function reviewGiving(quote, method, savedCardLabel, churchName) {
