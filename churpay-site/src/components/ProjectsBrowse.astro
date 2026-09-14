@@ -31,10 +31,13 @@ const days = (d) => d ? Math.max(0, Math.round((new Date(d) - new Date()) / 8640
         <div class="body">
           <b>{p.title}</b><small>{[p.church, p.town].filter(Boolean).join(' · ')}</small>
           <p>{p.summary}</p>
+          <div class="raised">{p.raised > 0
+            ? <><b class="num">{money(p.raised)}</b><span>{p.target ? `of ${money(p.target)} · ${pct}%` : 'given so far'}</span></>
+            : <span class="none">{p.target ? `Nothing given yet · goal ${money(p.target)}` : 'Nothing given yet'}</span>}</div>
           {pct !== null && <Bricks pct={pct} />}
           <div class="meta">
-            {p.target ? <span class="num">{money(p.raised)} of {money(p.target)} · {pct}%</span> : <span class="num">{p.raised ? money(p.raised) + ' raised' : (p.progressLabel || 'Open-ended')}</span>}
-            {p.givers > 0 && <span>{p.givers} givers</span>}
+            {p.givers > 0 && <span>{p.givers} {p.givers === 1 ? 'giver' : 'givers'}</span>}
+            {!p.target && <span>Open-ended</span>}
             {days(p.endsAt) !== null && p.status !== 'FUNDED' && <span>{days(p.endsAt)} days left</span>}
           </div>
           <div class="acts"><Button href={p.href} kind={p.status === 'FUNDED' ? 'outl' : 'teal'}>{p.status === 'FUNDED' ? 'Say thanks' : 'Support'}</Button><a class="share" href={p.href}>Open</a></div>

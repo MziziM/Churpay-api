@@ -275,3 +275,13 @@ button.btn[disabled]{opacity:.6;cursor:default}
 .site-form .hint{grid-column:1 / -1;margin:0;font-size:13px;color:var(--muted,#6B7580)}
 .site-form .hint:empty{display:none}
 @media (max-width:700px){.site-form{grid-template-columns:1fr;padding:20px;border-radius:22px}}
+
+/* what a project has actually been given, in the sunset language: the figure leads, the bricks follow */
+.pcard .raised{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin-top:4px}
+.pcard .raised b{font-size:26px;font-weight:500;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.pcard .raised span{font-size:13px;color:var(--muted)}
+.pcard .raised .none{font-size:14px;color:var(--muted)}
+.pcard .bricks{margin-top:8px}
+.proj-list .raised-cell{display:grid;gap:2px}
+.proj-list .raised-cell b{font-weight:500;font-variant-numeric:tabular-nums}
+.proj-list .raised-cell small{font-size:12.5px;color:var(--muted);font-weight:400}

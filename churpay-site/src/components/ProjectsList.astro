@@ -5,12 +5,12 @@ import Bricks from './Bricks.astro';
 import { loadProjects } from '../lib/live.mjs';
 const { projects: raw, live: isLive } = await loadProjects();
 const money = (n) => 'R' + Math.round(n).toLocaleString('en-ZA').replace(/,/g, ' ');
-const projects = raw.filter(p => p.status !== 'FUNDED').slice(0, 4).map(p => ({ ...p, pct: p.target ? Math.min(100, Math.round(100 * p.raised / p.target)) : null, label: p.target ? `${money(p.raised)} of ${money(p.target)}` : (p.raised ? `${money(p.raised)} raised` : 'Open-ended'), cta: 'Support' }));
+const projects = raw.filter(p => p.status !== 'FUNDED').slice(0, 4).map(p => ({ ...p, pct: p.target ? Math.min(100, Math.round(100 * p.raised / p.target)) : null, label: p.raised > 0 ? money(p.raised) : 'No gifts yet', sub: p.target ? `of ${money(p.target)}` : (p.raised > 0 ? 'given so far' : 'open-ended'), cta: 'Support' }));
 ---
 <section class="proj-sec" id="projects">
   <h2>Give to what your church <b>is building.</b></h2>{!isLive && <small class="ex">Example projects: the live list could not be reached when this page was built.</small>}
   {projects.length > 0 ? <ul class="proj-list">
-    {projects.map(p => <li><Illo name={p.art} vb={p.vb} /><div><b>{p.title}</b><small>{p.church}</small></div>{p.pct !== null ? <Bricks pct={p.pct} class="sm" /> : <span></span>}<span class="num">{p.label}</span><Button href={p.href} kind="teal">{p.cta}</Button></li>)}
+    {projects.map(p => <li><Illo name={p.art} vb={p.vb} /><div><b>{p.title}</b><small>{p.church}</small></div>{p.pct !== null ? <Bricks pct={p.pct} class="sm" /> : <span></span>}<span class="num raised-cell"><b>{p.label}</b><small>{p.sub}</small></span><Button href={p.href} kind="teal">{p.cta}</Button></li>)}
   </ul> : <p class="proj-none">No projects published yet. Churches publish them from the portal under Admin › Projects.</p>}
   <p class="more"><a href="/projects">All projects →</a></p>
 </section>
