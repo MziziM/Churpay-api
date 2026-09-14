@@ -501,14 +501,38 @@
   function feesAvoided(rails) { var ps = rails.filter(function (r) { return /payshap/i.test(r.name); }).reduce(function (s, r) { return s + r.total; }, 0); return Math.round(ps * 0.0125); }
 
   /* ---------- overview: People ---------- */
-  var dirState = { q: '', page: 0 };
-  function dirOpenMember(name) {
-    goTab('people'); goSection('people', 'Members');
-    window.setTimeout(function () { var inp = $('.panel[data-panel="people"] input[type="search"], .panel[data-panel="people"] [data-people-search], .panel[data-panel="people"] input[placeholder*="Search"]'); if (!inp) return; inp.value = name; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, 200);
+  var dirState = { open: '', kind: 'members', q: '', page: 0 };
+  function personKeyOf(m) { return String((m && (m.memberPk || m.member_pk || m.id)) || '').trim(); }
+  function dirOpenMember(key) {
+    dirState.open = String(key || '').trim(); placeOverviews();
+    var sheet = $('.person-sheet'); if (sheet && sheet.scrollIntoView) sheet.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  // The person, in the lock's row language: who they are, how to reach them, household, groups, journey, giving.
+  // Edit profile opens the beta's full form; Move to visitors / Mark as member fixes a wrong registration.
+  function personSheet(l) {
+    if (!dirState.open) return '';
+    var p = arr(l.profiles).filter(function (m) { return personKeyOf(m) === dirState.open; })[0];
+    if (!p) return '';
+    var key = personKeyOf(p), nm = p.fullName || p.name || 'Member', visitor = isVisitorProfile(p);
+    var joined = dt(p.joinDate || p.joinedAt || p.memberCreatedAt || p.createdAt);
+    var sub = [visitor ? 'Visitor' : 'Member', p.memberId || '', joined ? 'joined ' + joined.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/,/g, '') : ''].filter(Boolean).join(' · ');
+    var contact = [p.phone, p.whatsappNumber && p.whatsappNumber !== p.phone ? 'WhatsApp ' + p.whatsappNumber : '', p.email].filter(Boolean).join(' · ') || 'No phone or email yet';
+    var address = [p.addressLine1, p.suburb, p.city].filter(Boolean).join(', ');
+    var household = [p.householdName ? p.householdName + (p.householdRole ? ' · ' + String(p.householdRole).toLowerCase() : '') : '', p.childrenCount ? p.childrenCount + (p.childrenCount === 1 ? ' child' : ' children') : '', address].filter(Boolean).join(' · ') || 'No household or address yet';
+    var tags = arr(p.ministryTags || p.groups || p.groupNames).map(function (t) { return typeof t === 'string' ? t : (t && (t.name || t.label)) || ''; }).filter(Boolean);
+    var bapt = String(p.baptismStatus || '').toUpperCase();
+    var journey = [joined ? 'Joined ' + dayShort(joined) + ' ' + joined.getFullYear() : 'Join date not recorded', bapt === 'YES' ? 'baptised' : bapt === 'NO' ? 'not baptised' : '', p.notes ? String(p.notes).slice(0, 90) : ''].filter(Boolean).join(' · ');
+    var lastGift = dt(p.lastGiftAt || p.lastGivingAt);
+    var giving = [lastGift ? 'Last gift ' + dayShort(lastGift) : 'No gift on record', p.givingFrequency ? String(p.givingFrequency).toLowerCase() : ''].filter(Boolean).join(' · ');
+    return '<div class="person-sheet" data-person-sheet="' + esc(key) + '"><div class="ps-head"><span class="av">' + esc(initials(nm)) + '</span><div><b>' + esc(nm) + '</b><span class="sub">' + esc(sub) + '</span></div>' + stw(visitor ? 'new' : 'ok', visitor ? 'Visitor' : 'Member') + '<button type="button" class="ps-x" data-dir-close title="Close"><i class="ti ti-x"></i></button></div>' +
+      '<div class="rows">' + row('ob-people', 'Contact', contact) + row('ob-church', 'Household', household) + row('ob-more', 'Groups and ministries', tags.length ? tags.join(' · ') : 'None yet') + row('ob-cal', 'Journey', journey) + row('ob-gift', 'Giving', giving) + '</div>' +
+      '<div class="row-acts"><button type="button" class="primary" data-person-action="edit" data-person-id="' + esc(key) + '">Edit profile</button>' +
+      (visitor ? '<button type="button" data-person-action="mark-member" data-person-id="' + esc(key) + '">Mark as member</button>' : '<button type="button" data-person-action="mark-visitor" data-person-id="' + esc(key) + '">Move to visitors</button>') +
+      '<button type="button" data-dir-close>Close</button></div></div>';
   }
   function peopleOverview() {
     var l = live(); var p = peopleCounts(); var care = careCounts(); var profiles = arr(l.profiles).slice(0, 6);
-    var allMembers = arr(l.profiles).filter(function (m) { return !isVisitorProfile(m); });
+    var allMembers = arr(l.profiles).filter(function (m) { return dirState.kind === 'visitors' ? isVisitorProfile(m) : !isVisitorProfile(m); });
     var q = String(dirState.q || '').trim().toLowerCase();
     if (q) allMembers = allMembers.filter(function (m) { return [m.fullName, m.name, m.phone, m.email, m.memberId, m.householdName, m.household].filter(Boolean).join(' ').toLowerCase().indexOf(q) >= 0; });
     var dirPages = Math.max(1, Math.ceil(allMembers.length / 6)); if (dirState.page >= dirPages) dirState.page = dirPages - 1; if (dirState.page < 0) dirState.page = 0;
@@ -521,8 +545,9 @@
       card('', 'Visitors to members', p.visitorsMonth + ' visited this month', '<div class="close-num"><b class="num">' + p.joined60 + '</b><span>joined within 60 days</span></div>' + bricks(joinPct, 10) + '<p class="fine">' + joinPct + '% of visitors join. ' + p.returned + ' came a second time. The kiosk\'s new-convert tag adds ' + care.newConverts + ' to Care automatically.</p>') +
       card('', 'Follow-ups', care.openFollowups + ' open · ' + care.dueWeek + ' due this week', '<div class="rows">' + followRows.join('') + '</div>') +
       '</div><section class="card sunset" style="margin-top:14px"><h3>Directory</h3><div class="sub">Every member, household and group</div>' +
-      '<div class="toolbar"><label class="search"><i class="ti ti-search"></i><input placeholder="Search name, phone, household" data-dir-search value="' + esc(dirState.q || '') + '"></label><button class="btn ghost" type="button" data-go-panel="people" data-go-section="Members"><i class="ti ti-filter"></i> Group · Joined · Giving</button><span class="sp"></span><button class="btn ghost" type="button"' + jump('exportMembers', 'people', 'Members') + '><i class="ti ti-download"></i> Export</button></div>' +
-      '<table class="tbl full"><thead><tr><th>Member</th><th>Groups</th><th>Joined</th><th>Last attended</th><th>Giving</th><th class="r"></th></tr></thead><tbody>' + (members.length ? members.map(function (m) { var nm = m.fullName || m.name || 'Member'; var groups = arr(m.groups || m.groupNames).slice(0, 2); var giving = String(m.givingFrequency || m.giving || '').toLowerCase(); var gk = /month|week|regular/.test(giving) ? ['ok', giving.charAt(0).toUpperCase() + giving.slice(1)] : /first/.test(giving) ? ['new', 'First gift'] : /occasion/.test(giving) ? ['off', 'Occasional'] : m.lastGiftAt ? ['ok', 'Giving'] : ['off', 'No record']; return '<tr><td><span class="av">' + esc(initials(nm)) + '</span><span class="name">' + esc(nm) + '</span></td><td><div class="tags">' + (groups.length ? groups.map(function (g) { return '<span>' + esc(g.name || g) + '</span>'; }).join('') : '<span>' + (/(visitor|guest)/i.test(String(m.membershipStatus || m.status || '')) ? 'New' : 'Member') + '</span>') + '</div></td><td class="num">' + esc(dt(m.joinedAt || m.createdAt) ? dt(m.joinedAt || m.createdAt).toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' }) : '—') + '</td><td class="num">' + esc(dayShort(m.lastAttendedAt || m.lastCheckInAt) || '—') + '</td><td>' + stw(gk[0], gk[1]) + '</td><td class="r"><a class="lnk" data-dir-open="' + esc(nm) + '">Open</a></td></tr>'; }).join('') : '<tr><td colspan="6" style="color:var(--muted)">' + (q ? 'Nobody matches “' + esc(q) + '”.' : 'No members yet.') + '</td></tr>') + '</tbody></table>' +
+      '<div class="toolbar"><label class="search"><i class="ti ti-search"></i><input placeholder="Search name, phone, household" data-dir-search value="' + esc(dirState.q || '') + '"></label><span class="dir-kind"><button type="button" data-dir-kind="members"' + (dirState.kind !== 'visitors' ? ' class="on"' : '') + '>Members</button><button type="button" data-dir-kind="visitors"' + (dirState.kind === 'visitors' ? ' class="on"' : '') + '>Visitors</button></span><button class="btn ghost" type="button" data-go-panel="people" data-go-section="Members"><i class="ti ti-filter"></i> Group · Joined · Giving</button><span class="sp"></span><button class="btn ghost" type="button"' + jump('exportMembers', 'people', 'Members') + '><i class="ti ti-download"></i> Export</button></div>' +
+      personSheet(l) +
+      '<table class="tbl full"><thead><tr><th>Member</th><th>Groups</th><th>Joined</th><th>Last attended</th><th>Giving</th><th class="r"></th></tr></thead><tbody>' + (members.length ? members.map(function (m) { var nm = m.fullName || m.name || 'Member'; var groups = arr(m.groups || m.groupNames).slice(0, 2); var giving = String(m.givingFrequency || m.giving || '').toLowerCase(); var gk = /month|week|regular/.test(giving) ? ['ok', giving.charAt(0).toUpperCase() + giving.slice(1)] : /first/.test(giving) ? ['new', 'First gift'] : /occasion/.test(giving) ? ['off', 'Occasional'] : m.lastGiftAt ? ['ok', 'Giving'] : ['off', 'No record']; return '<tr><td><span class="av">' + esc(initials(nm)) + '</span><span class="name">' + esc(nm) + '</span></td><td><div class="tags">' + (groups.length ? groups.map(function (g) { return '<span>' + esc(g.name || g) + '</span>'; }).join('') : '<span>' + (/(visitor|guest)/i.test(String(m.membershipStatus || m.status || '')) ? 'New' : 'Member') + '</span>') + '</div></td><td class="num">' + esc(dt(m.joinedAt || m.createdAt) ? dt(m.joinedAt || m.createdAt).toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' }) : '—') + '</td><td class="num">' + esc(dayShort(m.lastAttendedAt || m.lastCheckInAt) || '—') + '</td><td>' + stw(gk[0], gk[1]) + '</td><td class="r"><a class="lnk" data-dir-open="' + esc(personKeyOf(m)) + '">Open</a></td></tr>'; }).join('') : '<tr><td colspan="6" style="color:var(--muted)">' + (q ? 'Nobody matches “' + esc(q) + '”.' : 'No members yet.') + '</td></tr>') + '</tbody></table>' +
       '<div class="pager dir-pager"><span>' + (allMembers.length ? 'Showing ' + (dirState.page * 6 + 1) + ' to ' + Math.min(allMembers.length, dirState.page * 6 + 6) + ' of ' + allMembers.length.toLocaleString('en-ZA').replace(/,/g, ' ') : 'Nobody to show') + (q ? ' · matching “' + esc(q) + '”' : '') + '</span><span class="sp"></span><button type="button" data-dir-page="prev" title="Previous"' + (dirState.page <= 0 ? ' disabled' : '') + '><i class="ti ti-chevron-left"></i></button><button type="button" data-dir-page="next" title="Next"' + (dirState.page >= dirPages - 1 ? ' disabled' : '') + '><i class="ti ti-chevron-right"></i></button></div></section></div>';
   }
 
@@ -1002,6 +1027,8 @@
 
     function sunsetClick(e) {
       if (homeEditAction(e)) return;
+      var dc = e.target.closest('[data-dir-close]'); if (dc) { dirState.open = ''; placeOverviews(); return; }
+      var dk = e.target.closest('[data-dir-kind]'); if (dk) { dirState.kind = dk.getAttribute('data-dir-kind'); dirState.page = 0; placeOverviews(); return; }
       var dp = e.target.closest('[data-dir-page]'); if (dp) { dirState.page += dp.getAttribute('data-dir-page') === 'next' ? 1 : -1; placeOverviews(); return; }
       var dopen = e.target.closest('[data-dir-open]'); if (dopen) { e.preventDefault(); dirOpenMember(dopen.getAttribute('data-dir-open')); return; }
       var sr = e.target.closest('[data-sun-row]'); if (sr) { e.preventDefault(); e.stopPropagation(); triggerRowAction(sr.getAttribute('data-sun-row'), sr.getAttribute('data-id')); return; }
