@@ -600,11 +600,11 @@ html:not(.icons-ready) .ti{visibility:hidden}
 /* ---------- forms: question editor (the lock's builder canvas, live), submissions toolbar and the answer sheet (2026-09-12) ---------- */
 .panel.has-sunset:has(> .section-page-generated[data-action-page]) > .sunset-subview{display:none!important}
 /* editing a form from the lock's builder canvas: the inline edit card replaces the sub-frame */
-.panel.has-sunset:has(> .section-page-generated .inline-action-card) > .sunset-subview{display:none!important}
-.panel.has-sunset.sunset-subpage:has(> .section-page-generated .inline-action-card) > .section-page-generated{display:block}
-.panel.has-sunset:has(> .section-page-generated .inline-action-card) > .section-page-generated > :not(:has(.inline-action-card)){display:none}
-.panel.has-sunset > .section-page-generated .card:has(> .inline-action-card) > :not(.inline-action-card){display:none}
-.panel.has-sunset > .section-page-generated .card:has(> .inline-action-card){background:transparent;box-shadow:none;padding:0}
+.panel.has-sunset:has(> .section-page-generated .inline-action-card.row-action-panel) > .sunset-subview{display:none!important}
+.panel.has-sunset.sunset-subpage:has(> .section-page-generated .inline-action-card.row-action-panel) > .section-page-generated{display:block}
+.panel.has-sunset:has(> .section-page-generated .inline-action-card.row-action-panel) > .section-page-generated > :not(:has(.inline-action-card.row-action-panel)){display:none}
+.panel.has-sunset > .section-page-generated .card:has(> .inline-action-card.row-action-panel) > :not(.inline-action-card.row-action-panel){display:none}
+.panel.has-sunset > .section-page-generated .card:has(> .inline-action-card.row-action-panel){background:transparent;box-shadow:none;padding:0}
 .beta-form-fields{grid-column:1/-1;display:grid;gap:12px;background:var(--card);border-radius:20px;padding:16px 18px;box-shadow:var(--shadow)}
 .beta-form-fields__head h3{margin:0;font-size:15px;font-weight:500;color:var(--ink)}
 .beta-form-fields__head p{margin:2px 0 0;font-size:12px;color:var(--muted);line-height:1.45}
@@ -670,3 +670,7 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .rows>div:has(.row-acts){grid-template-columns:40px 1fr auto auto}
 .rows>div:has(.row-acts) .stw{display:none}
 .rows>div:has(.row-acts){grid-template-columns:40px 1fr auto}
+
+/* rows that act like buttons are reachable from the keyboard */
+.rows>div.act:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.dir-pager button[disabled]{opacity:.35;cursor:default}
