@@ -22,7 +22,7 @@ const money = (n) => n ? 'R' + n : 'Free';
   <ul class="cards">
     {events.map(e => { const d = fmt(e.startsAt); const flags = ['all', e.ticketed ? 'ticketed' : 'free', within(e.startsAt, 7) ? 'week' : '', within(e.startsAt, 30) ? 'month' : ''].join(' ');
       return <li class={`pcard t-${e.tint}`} data-flags={flags} data-text={`${e.church} ${e.title} ${e.venue}`.toLowerCase()}>
-        <div class="cover"><div class="date"><b>{d.day}</b><span>{d.mon}</span></div><Illo name={e.art} vb={e.vb} />{e.ticketed && <em class="badge">Ticketed</em>}</div>
+        <div class="cover"><div class="date"><b>{d.day}</b><span>{d.mon}</span></div>{e.photo ? <img class="photo" src={e.photo} alt={e.title} loading="lazy" /> : <Illo name={e.art} vb={e.vb} />}{e.ticketed && <em class="badge">Ticketed</em>}</div>
         <div class="body">
           <b>{e.title}</b><small>{[e.church, e.venue].filter(Boolean).join(' · ')}</small>
           <p>{e.summary}</p>

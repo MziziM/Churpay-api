@@ -10,7 +10,7 @@ const projects = raw.filter(p => p.status !== 'FUNDED').slice(0, 4).map(p => ({ 
 <section class="proj-sec" id="projects">
   <h2>Give to what your church <b>is building.</b></h2>{!isLive && <small class="ex">Example projects: the live list could not be reached when this page was built.</small>}
   {projects.length > 0 ? <ul class="proj-list">
-    {projects.map(p => <li><Illo name={p.art} vb={p.vb} /><div><b>{p.title}</b><small>{p.church}</small></div>{p.pct !== null ? <Bricks pct={p.pct} class="sm" /> : <span></span>}<span class="num raised-cell"><b>{p.label}</b><small>{p.sub}</small></span><Button href={p.href} kind="teal">{p.cta}</Button></li>)}
+    {projects.map(p => <li>{p.photo ? <img class="thumb" src={p.photo} alt={p.title} loading="lazy" /> : <Illo name={p.art} vb={p.vb} />}<div><b>{p.title}</b><small>{p.church}</small></div>{p.pct !== null ? <Bricks pct={p.pct} class="sm" /> : <span></span>}<span class="num raised-cell"><b>{p.label}</b><small>{p.sub}</small></span><Button href={p.href} kind="teal">{p.cta}</Button></li>)}
   </ul> : <p class="proj-none">No projects published yet. Churches publish them from the portal under Admin › Projects.</p>}
   <p class="more"><a href="/projects">All projects →</a></p>
 </section>

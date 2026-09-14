@@ -72,6 +72,9 @@ export async function loadProjects() {
       endsAt: p.endsAt || null,
       status: target ? (raised >= target ? 'FUNDED' : 'RAISING') : 'OPEN',
       progressLabel: p.progressLabel || '',
+      photo: (p.coverImageUrl || (Array.isArray(p.imageUrls) && p.imageUrls.length))
+        ? `${API}/api/public/projects/${encodeURIComponent(p.id)}/cover-image`
+        : '',
       href: projectHref({ joinCode: p.joinCode, slug: p.slug, fundCode: p.fundCode }),
       sample: false,
     };
@@ -97,6 +100,9 @@ export async function loadEvents() {
       endsAt: e.endsAt || e.ends_at || null,
       price, ticketed,
       summary: clip(e.summary || e.description, 150),
+      photo: (e.posterUrl || e.posterDataUrl || e.posterImageUrl)
+        ? `${API}/api/public/church-life/events/${encodeURIComponent(e.id)}/poster-image`
+        : '',
       href: e.id ? `${API}/church-life/events/${encodeURIComponent(e.id)}` : '/events',
       sample: false,
     };
