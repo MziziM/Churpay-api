@@ -549,7 +549,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260914sunset36" defer></script>
+<script src="/admin/beta-sunset.js?v=20260914sunset37" defer></script>
 <script src="/admin/beta-calendar.js?v=20260914cal3" defer></script>
 </head>
 <body>
@@ -1985,8 +1985,24 @@
           throw err;
         });
     }
+    // A 403 that says the tool needs a bigger plan is not a broken feed: the page shows the plan message instead.
+    function betaRecordPlanGate(path, err){
+      if(!err || Number(err.status) !== 403) return false;
+      var text = String(err.message || '');
+      if(!/plan/i.test(text)) return false;
+      live.planGates = live.planGates || {};
+      live.planGates[String(path || '').split('?')[0]] = text;
+      return true;
+    }
+    function betaPlanGate(pathPrefix){
+      var gates = live.planGates || {};
+      var keys = Object.keys(gates);
+      for(var i = 0; i < keys.length; i++){ if(keys[i].indexOf(pathPrefix) === 0) return gates[keys[i]]; }
+      return '';
+    }
     function safeRequest(path, fallback){
       return apiRequest(path).catch(function(err){
+        if(betaRecordPlanGate(path, err)) return fallback;
         live.errors.push({ path:path, feed:feedNameFromPath(path), error:err });
         return fallback;
       });
@@ -3302,6 +3318,7 @@
       live.loaded = false;
       live.signedOut = false;
       live.errors = [];
+      live.planGates = {};
       liveStatus('Admin beta · connecting to live Churpay data...');
       var year = new Date().getFullYear();
       Promise.all([
@@ -3352,7 +3369,7 @@
         workspaceRequest('/api/admin/operations/reliability/summary', { severity:'OK', webhookInbox:{}, reconciliation:{}, alerts:{} }),
         workspaceRequest('/api/admin/statements/summary', { summary:{}, expenses:{ summary:{} } }),
         workspaceRequest('/api/admin/donors' + buildQuery({ limit:40, offset:0 }), { donors:[], meta:{} }),
-        workspaceRequest('/api/giving-links' + buildQuery({ limit:40, offset:0 }), { givingLinks:[], links:[], meta:{} }),
+        workspaceRequest('/api/admin/giving-links' + buildQuery({ limit:40, offset:0 }), { givingLinks:[], links:[], meta:{} }),
         workspaceRequest('/api/admin/expense-audit-logs' + buildQuery({ limit:30, offset:0 }), { logs:[], meta:{} }),
         workspaceRequest('/api/admin/church-life/apologies' + buildQuery({ limit:40 }), { apologies:[] }),
         workspaceRequest('/api/admin/church-life/broadcast-audiences' + buildQuery({ limit:40 }), { audiences:[] }),
@@ -3621,9 +3638,6 @@
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'Giving date', name:'donationDate', inputType:'date', value:isoTodayLocal, required:true},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Optional finance note'}
-      ] },
-      payOut:{ title:'Payouts', detail:'Refresh payout records and the next payout estimate.', cta:'Refresh payouts', mode:'Live data', modeClass:'live', fields:[
-        {label:'View', name:'view', type:'select', options:['Recent payouts','Next payout estimate']}
       ] },
       shopAddItem:{ title:'Add shop item', detail:'Sell a fundraising item on the public project page. Sales fill the project target but never count as donations.', cta:'Add item', mode:'Live posting', modeClass:'live', fields:[
         {label:'Item name', name:'name', placeholder:'Church Hoodie', required:true},
@@ -3962,9 +3976,6 @@
         {label:'Expires in hours', name:'expiresInHours', inputType:'number', value:'48', required:true},
         {label:'Max uses', name:'maxUses', inputType:'number', value:'1', required:true},
         {label:'Message', name:'message', type:'textarea', placeholder:'Optional message shown with the link'}
-      ] },
-      assignFollowups:{ title:'Assign follow-ups', detail:'Refresh the care follow-up queue.', cta:'Refresh follow-ups', mode:'Live data', modeClass:'live', fields:[
-        {label:'Queue', name:'queue', type:'select', options:['Open visitor follow-ups','First-time visitors','Returning visitors']}
       ] },
       createFollowup:{ title:'Create care follow-up', detail:'Create a live care case for a member or visitor.', cta:'Create follow-up', mode:'Live posting', modeClass:'live', fields:[
         {label:'Title', name:'title', placeholder:'Call Rebecca after Sunday visit', required:true},
@@ -4392,7 +4403,7 @@
         payroll:{ title:'Payroll', detail:'Live employees, pay runs, approvals, paid runs, EMP201, bank batches, payslips, and payroll tax exports.', render:renderPayrollPage, actions:['savePayrollEmployee','createPayrollRun','approvePayroll','markPayrollPaid','generateEmp201','exportPayrollBankBatch','generatePayrollTaxCertificates','exportPayrollTaxCsv'] },
         'bank-imports':{ title:'Bank statements', detail:'Bank statement imports: totals, load CSV or PDF, review and reconcile against the register.', render:renderStatementsPage, actions:['viewStatement','importStatement','loadStatement','exportStatement','statementPdf','statementPrint'] },
         reports:{ title:'Reports', detail:'Board and accountant reporting with finance pack, cashbook, trial balance, fund balances, ledger lines, reconciliation, and exports.', render:renderFinanceReportsPage, action:'annualSummary' },
-        payouts:{ title:'Payouts', detail:'Live payout rows and next payout estimate from Finance.', render:renderPayoutsPage, action:'payOut' },
+        payouts:{ title:'Payouts', detail:'Live payout rows and next payout estimate from Finance.', render:renderPayoutsPage },
         '18a':{ title:'18A certificates', detail:'Live Section 18A donors, issue controls, IT3(d) draft export, settings, and payroll tax exports.', render:renderSection18aPage, actions:['certs','updateIt3dDonor','exportIt3d','exportIt3dBrs','saveSection18aSettings','exportPayrollTaxCsv'] },
         pledges:{ title:'Pledges', detail:'Track donor commitments, received giving, remaining balances, and fulfilment.', render:renderPledgesPage, action:'recordPledge' },
         'cash-giving':{ title:'Cash giving', detail:'Live cash giving rows, cash confirmations, deposit creation, and deposit reconciliation.', render:renderCashGivingPage, actions:['confirmCashGivings','rejectCashGivings','cashDeposit'] },
@@ -4404,7 +4415,7 @@
         migration:{title:'Migration',detail:'Preview, resume, reconcile and undo imports.',render:function(card){window.ChurpayMigrations.render(card,{request:apiRequest});}},
         members:{ title:'Members', detail:'Add members, import a CSV, or edit any profile.', render:renderMembersPage, actions:['addMember','editMemberProfile','exportMembers','importMembersPreview','importMembersExecute'] },
         visitors:{ title:'Visitors', detail:'Review visitors, capture their details, and mark returning visitors as members.', render:renderVisitorsPage, actions:['editMemberProfile','exportMembers'] },
-        'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup','runAutoFollowups','assignFollowups'] },
+        'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup','runAutoFollowups'] },
         groups:{ title:'Groups', detail:'Review active groups and manage group membership/meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
         households:{ title:'Households', detail:'Homes found from addresses, suggestions to confirm, and who the kiosk lets collect the kids.', render:renderHouseholdsPage, actions:['createHousehold'] },
         'add-member':{ title:'Add member', detail:'Capture a full member profile in People.', action:'addMember' }
@@ -5364,6 +5375,7 @@
     }
     function renderExpensesPage(card){
       var rows = firstArrayValue(live.expenses, ['expenses']).slice(0,60);
+      var gateAudit = betaPlanGate('/api/admin/expense-audit-logs');
       var logs = firstArrayValue(live.expenseAuditLogs, ['logs']).slice(0,30);
       var expenseSummary = (live.expenses && live.expenses.summary) || {};
       renderMiniCard(card, [
@@ -5407,7 +5419,7 @@
         {label:'Actor', render:function(row){ return row.actorName || row.actorEmail || '-'; }},
         {label:'Reason', render:function(row){ return row.reason || '-'; }},
         {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
-      ], logs, 'No expense audit logs yet.');
+      ], logs, gateAudit || 'No expense audit logs yet.');
       if(window.ChurpayEventRefunds){
         var refunds = make('section','inline-action-card');
         card.appendChild(refunds);
@@ -6534,6 +6546,11 @@
       ], rows, 'No payout rows yet.');
     }
     function renderSection18aPage(card){
+      var gate18a = betaPlanGate('/api/admin/section18a');
+      if(gate18a){
+        appendPageSubhead(card, 'Section 18A is a Church+ finance feature', gate18a + ' Upgrade under Admin › Subscription to issue donation certificates and IT3(d) exports.');
+        return;
+      }
       var rows = firstArrayValue(live.section18a, ['donors']).slice(0,60);
       var summary = live.section18a && live.section18a.summary || {};
       if(live.loaded && live.section18a && live.section18a.enabled === false){
@@ -6570,7 +6587,7 @@
       ], rows, 'No Section 18A donor rows yet.');
     }
     function renderPledgesPage(card){
-      if(['CHURCH_PLUS','ENTERPRISE'].indexOf(betaPlatformTierCode()) < 0){
+      if(betaPlanGate('/api/admin/pledges') || ['CHURCH_PLUS','ENTERPRISE'].indexOf(betaPlatformTierCode()) < 0){
         renderMiniCard(card, [
           ['Current plan', betaPlatformTierCode().replace(/_/g,' ')],
           ['Required plan', 'CHURCH+']
@@ -7405,10 +7422,15 @@
       shopState.loading = true;
       renderShopPanel();
       return Promise.all([
-        apiRequest('/api/admin/projects/' + encodeURIComponent(shopState.projectId) + '/shop'),
+        apiRequest('/api/admin/shop'),
         apiRequest('/api/admin/project-orders' + buildQuery({ projectId:shopState.projectId, limit:200 }))
       ]).then(function(results){
-        shopState.data = results[0] || { items:[], summary:null };
+        // The API keeps one fundraising shop per church (as Classic does); items tagged with this project come
+        // first, otherwise the whole shop is shown here.
+        var shopData = results[0] || { items:[], summary:null };
+        var allItems = arrayOf(shopData.items);
+        var projectItems = allItems.filter(function(item){ return String(item.projectId || '') === String(shopState.projectId); });
+        shopState.data = { items: projectItems.length ? projectItems : allItems, summary: shopData.summary || null, notReady: !!shopData.notReady };
         shopState.orders = (results[1] && results[1].orders) || [];
         shopState.loading = false;
         shopState.error = '';
@@ -10464,9 +10486,15 @@
           ? readFileAsDataUrl(payload.photo, 800 * 1024).catch(function(){ throw new Error('Photo must be an image under 800KB.'); })
           : Promise.resolve('');
         return photoPromise.then(function(photoUrl){
-          return apiRequest('/api/admin/projects/' + encodeURIComponent(shopState.projectId) + '/items', {
+          var shopProject = arrayOf(live.projects).filter(function(row){ return String(row.id) === String(shopState.projectId); })[0] || null;
+          var activeFund = arrayOf(live.funds).filter(function(fund){ return fund && fund.active !== false; })[0] || null;
+          var salesFundId = String(payload.fundId || (shopProject && shopProject.fundId) || (activeFund && activeFund.id) || '').trim();
+          if(!salesFundId) throw new Error('Create an active fund first, then add shop items.');
+          return apiRequest('/api/admin/shop/items', {
             method:'POST',
             body:{
+              fundId:salesFundId,
+              projectId:shopState.projectId,
               name:requirePayload(payload, 'name', 'Item name'),
               price:price,
               unitCost:unitCostRaw ? parseMoneyInput(unitCostRaw) : null,
@@ -11835,8 +11863,6 @@
         filterCurrentPanel(search ? search.value : '');
         return { message:'Filters applied.', refresh:false };
       },
-      payOut:function(){ return refreshLiveResult('Payouts refreshed.'); },
-      assignFollowups:function(){ return refreshLiveResult('Follow-ups refreshed.'); },
       settings:function(){ return refreshLiveResult('Settings refreshed.'); },
       notifications:function(){ return refreshLiveResult('Alerts refreshed.'); }
     };

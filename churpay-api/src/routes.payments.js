@@ -15975,7 +15975,7 @@ router.get("/admin/shop", requireStaff, requireAdminPortalTabsAny(...PROJECT_SHO
     const items = await db.manyOrNone(
       `
       select
-        i.id, i.name, i.description, i.photo_url as "photoUrl", i.photo_urls as "photoUrls",
+        i.id, i.project_id as "projectId", i.name, i.description, i.photo_url as "photoUrl", i.photo_urls as "photoUrls",
         i.price, i.unit_cost as "unitCost",
         i.fee_bearer as "feeBearer", i.variants, i.fulfilment, i.collect_note as "collectNote",
         i.impact_note as "impactNote", i.status, i.sort_order as "sortOrder",
@@ -53670,6 +53670,52 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
 });
 
 // Member creates a shareable giving link for an external payer (no login) to donate on their behalf.
+// Finance › Giving links in the admin portal: every link this church has made, newest first.
+router.get("/admin/giving-links", requireStaff, async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const limit = Math.min(Math.max(Number(req.query.limit || 40), 1), 200);
+    const offset = Math.max(Number(req.query.offset || 0), 0);
+    const rows = await db.manyOrNone(
+      `
+      select
+        g.id, g.token, g.fund_id as "fundId", f.name as "fundName", f.code as "fundCode",
+        g.project_id as "projectId",
+        g.amount_type as "amountType", g.amount_fixed as "amountFixed", g.currency, g.message,
+        g.status, g.expires_at as "expiresAt", g.max_uses as "maxUses", g.use_count as "useCount",
+        g.paid_at as "paidAt", g.created_at as "createdAt",
+        m.full_name as "requesterName"
+      from giving_links g
+      left join funds f on f.id = g.fund_id
+      left join members m on m.id = g.requester_member_id
+      where g.church_id = $1
+      order by g.created_at desc
+      limit $2 offset $3
+      `,
+      [churchId, limit, offset]
+    );
+    const total = await db.one(`select count(*)::int as count from giving_links where church_id = $1`, [churchId]);
+    const base = normalizeSharePageBaseUrl();
+    const now = Date.now();
+    const givingLinks = rows.map((row) => {
+      const expired = row.expiresAt && new Date(row.expiresAt).getTime() < now;
+      const usedUp = Number(row.maxUses || 0) > 0 && Number(row.useCount || 0) >= Number(row.maxUses || 0);
+      return {
+        ...row,
+        amountFixed: row.amountFixed == null ? null : Number(row.amountFixed),
+        shareUrl: `${base}/l/${encodeURIComponent(row.token)}`,
+        state: String(row.status || "").toUpperCase() !== "ACTIVE" ? String(row.status || "").toUpperCase() : expired ? "EXPIRED" : usedUp ? "USED" : "ACTIVE",
+      };
+    });
+    return res.json({ givingLinks, meta: { count: total.count, limit, offset } });
+  } catch (err) {
+    if (err?.code === "42P01") return res.json({ givingLinks: [], meta: { count: 0, limit: 0, offset: 0 }, notReady: true });
+    console.error("[admin/giving-links] error", err?.message || err);
+    return res.status(500).json({ error: "Could not load giving links" });
+  }
+});
+
 router.post("/giving-links", requireAuth, async (req, res) => {
   try {
     const member = await loadMember(req.user.id);
