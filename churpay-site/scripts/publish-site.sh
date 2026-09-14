@@ -54,5 +54,5 @@ check https://churpay.com/legal/privacy 200
 check "https://churpay.com/give" "302 https://api.churpay.com/g/launch"
 check https://www.churpay.com/ 200
 curl -s -m 15 https://churpay.com/ | grep -c "Sunday, sorted" >/dev/null && log "home is the locked site" || { echo "[site] home is not the locked site" >&2; exit 1; }
-curl -s -m 15 https://churpay.com/onboarding | grep -ci "<div id=\"root\"\|churpay-web\|/assets/index" >/dev/null && log "onboarding still served by the previous site" || log "warning: could not confirm the previous site behind /onboarding"
+curl -s -m 15 https://churpay.com/paystack-review | grep -ci "/assets/index" >/dev/null && log "previous site still backs /paystack-review" || log "warning: the previous site is not answering behind /paystack-review"
 log "done"
