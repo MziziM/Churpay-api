@@ -1,0 +1,44 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import Illo from '../../components/Illo.astro';
+import { API } from '../../lib/live.mjs';
+// Jobs change weekly, so the list is read live in the browser rather than at build time.
+---
+<Base title="Church jobs on Churpay · Serve where you are called" description="Roles at churches on Churpay: pastoral, admin, worship, kids, finance. Apply with a CV in two minutes.">
+  <PageHead eyebrow="Church jobs" lead="Roles churches on Churpay are hiring for. Apply with your CV; the church replies to you directly.">Serve where <b>you are called.</b></PageHead>
+  <section class="browse" data-jobs>
+    <div class="tools"><div class="filters" data-types><button type="button" class="on" data-type="">All roles</button></div><label class="search"><input type="search" placeholder="Role, church or town" aria-label="Search jobs" data-search /></label></div>
+    <ul class="cards jobs-cards" data-list></ul>
+    <div class="pcard t-pale2 empty-card" data-empty hidden><div class="cover"><Illo name="ob-people" vb="0 0 64 60" /></div><div class="body"><b data-empty-title>No open roles right now.</b><p data-empty-text>Churches post jobs from the portal under Admin › Church jobs. New roles appear here the moment they are published.</p></div></div>
+  </section>
+</Base>
+<style>
+.jobs-cards .pcard .body b{font-size:19px}
+.empty-card{max-width:420px}.empty-card .body{padding:18px}.empty-card .body b{display:block;font-size:18px;font-weight:500;margin-bottom:6px}.empty-card .body p{color:var(--muted,#6B7580);font-size:14.5px;margin:0}
+</style>
+<script define:vars={{ API }}>
+  const root = document.querySelector('[data-jobs]');
+  if (root) {
+    const list = root.querySelector('[data-list]'), empty = root.querySelector('[data-empty]'), q = root.querySelector('[data-search]'), types = root.querySelector('[data-types]');
+    const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const tints = ['pale2', 'sky', 'pale', 'page'];
+    const label = (t) => ({ FULL_TIME: 'Full-time', PART_TIME: 'Part-time', CONTRACT: 'Contract', INTERNSHIP: 'Internship', VOLUNTEER: 'Volunteer' }[String(t || '').toUpperCase()] || String(t || '').replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()));
+    const when = (d) => d ? new Date(d).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }) : '';
+    let jobs = [], type = '';
+    const render = () => {
+      const t = (q.value || '').toLowerCase();
+      const shown = jobs.filter((j) => (!type || String(j.employmentType || '').toUpperCase() === type) && (!t || `${j.title} ${j.churchName} ${j.location} ${j.summary}`.toLowerCase().includes(t)));
+      list.innerHTML = shown.map((j, i) => `<li class="pcard t-${tints[i % 4]}"><div class="cover"><svg viewBox="0 0 64 60"><use href="#ob-people"/></svg>${j.employmentType ? `<em class="badge">${esc(label(j.employmentType))}</em>` : ''}</div><div class="body"><b>${esc(j.title)}</b><small>${esc([j.churchName, j.location].filter(Boolean).join(' · '))}</small><p>${esc(j.summary || '')}</p><div class="meta">${j.publishedAt ? `<span>Posted ${when(j.publishedAt)}</span>` : ''}${j.expiresAt ? `<span>Closes ${when(j.expiresAt)}</span>` : ''}</div><div class="acts"><a class="btn teal" href="/jobs/${encodeURIComponent(j.slug)}">View and apply</a></div></div></li>`).join('');
+      empty.hidden = shown.length > 0;
+      if (!shown.length && jobs.length) { root.querySelector('[data-empty-title]').textContent = 'Nothing matches that search.'; root.querySelector('[data-empty-text]').textContent = 'Try a different word, or clear the filter.'; }
+    };
+    fetch(`${API}/api/public/jobs?limit=60`, { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+      jobs = Array.isArray(j?.jobs) ? j.jobs : [];
+      [...new Set(jobs.map((x) => String(x.employmentType || '').toUpperCase()).filter(Boolean))].forEach((tp) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.type = tp; b.textContent = label(tp); types.append(b); });
+      types.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { type = b.dataset.type; types.querySelectorAll('button').forEach((o) => o.classList.toggle('on', o === b)); render(); }));
+      render();
+    }).catch(() => { root.querySelector('[data-empty-title]').textContent = 'The job list could not load.'; root.querySelector('[data-empty-text]').textContent = 'Check your connection and reload.'; empty.hidden = false; });
+    q.addEventListener('input', render);
+  }
+</script>

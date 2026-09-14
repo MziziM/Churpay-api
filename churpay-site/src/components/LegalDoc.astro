@@ -1,0 +1,19 @@
+---
+import { loadLegal, legalBlocks } from '../lib/live.mjs';
+const { docKey } = Astro.props;
+const doc = await loadLegal(docKey);
+const blocks = legalBlocks(doc.body);
+---
+<article class="legal">
+  {blocks.map((b) => b.type === 'meta' ? <p class="meta">{b.text}</p> : b.type === 'h' ? <h2>{b.text}</h2> : b.type === 'ul' ? <ul>{b.items.map((it) => <li>{it}</li>)}</ul> : <p>{b.text}</p>)}
+  <p class="meta">Questions about this policy: <a href="mailto:support@churpay.com">support@churpay.com</a>. Other policies: <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/legal/acceptable-use">Acceptable use</a> · <a href="/delete-account">Delete your account</a>.</p>
+</article>
+<style>
+.legal{max-width:72ch;margin:30px 0 70px;font-size:16px;line-height:1.6}
+.legal h2{font-size:22px;font-weight:500;margin:34px 0 8px}
+.legal p{margin:0 0 14px}
+.legal ul{margin:0 0 14px;padding-left:22px}
+.legal li{margin:6px 0}
+.legal .meta{color:var(--muted,#6B7580);font-size:14px}
+.legal a{color:var(--teal-deep,#087F73)}
+</style>

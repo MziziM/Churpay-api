@@ -1,0 +1,37 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Button from '../components/Button.astro';
+---
+<Base title="Delete your Churpay account" description="How to request deletion of your Churpay account and personal data, what is deleted, what is kept, and how long it takes.">
+  <PageHead eyebrow="Your account" lead="Email us from the address on your account and we do the rest. Seven to fourteen working days.">Delete your <b>account.</b></PageHead>
+  <section class="browse">
+    <div class="del">
+      <div class="del-card">
+        <h2>Send one email</h2>
+        <p>Write to <a href="mailto:support@churpay.com?subject=Delete%20my%20Churpay%20account">support@churpay.com</a> with:</p>
+        <ul><li>your full name</li><li>the email address on the account</li><li>your phone number, if you added one</li></ul>
+        <Button href="mailto:support@churpay.com?subject=Delete%20my%20Churpay%20account&body=Please%20delete%20my%20Churpay%20account.%0AFull%20name%3A%20%0AEmail%20on%20the%20account%3A%20%0APhone%3A%20" kind="teal">Email the request</Button>
+      </div>
+      <div class="del-grid">
+        <div><h3>What is deleted</h3><ul><li>Profile information</li><li>Login credentials</li><li>Your view of your giving history</li><li>Linked devices and push tokens</li></ul></div>
+        <div><h3>What is kept</h3><ul><li>Transaction records the church and Churpay must keep for financial compliance and audit, for the period South African financial regulations require. They are no longer linked to a login.</li></ul></div>
+        <div><h3>How long it takes</h3><p>Requests are processed within 7 to 14 working days. We confirm by email when it is done.</p></div>
+      </div>
+    </div>
+  </section>
+</Base>
+<style>
+.del{display:grid;grid-template-columns:1fr 1.2fr;gap:24px;margin:30px 0 70px;align-items:start}
+.del-card{background:var(--art-pale2,#FBF0E6);border-radius:26px;padding:28px}
+.del-card h2{font-size:24px;font-weight:500;margin:0 0 10px}
+.del-card p,.del-card li{font-size:16px;line-height:1.55}
+.del-card ul{margin:0 0 20px;padding-left:20px}
+.del-card a:not(.btn){color:var(--teal-deep,#087F73)}
+.del-grid{display:grid;gap:14px}
+.del-grid > div{background:#fff;border:1px solid var(--line,#E8EBEE);border-radius:22px;padding:20px 22px}
+.del-grid h3{font-size:17px;font-weight:500;margin:0 0 8px}
+.del-grid p,.del-grid li{color:var(--muted,#6B7580);font-size:15px;line-height:1.5;margin:0}
+.del-grid ul{margin:0;padding-left:20px}
+@media (max-width:860px){.del{grid-template-columns:1fr}}
+</style>

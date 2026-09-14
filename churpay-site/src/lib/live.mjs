@@ -1,7 +1,11 @@
-// Live projects and events from the Churpay API at build time. Real records only; the sample JSON is used solely
-// when the API cannot be reached while building, and pages say so.
+// Live data from the Churpay API at build time. Real records only; the sample JSON is used solely when the API
+// cannot be reached while building, and pages say so. Numbers that matter (stats, church list) are refreshed
+// again in the browser by the components that show them.
 import projectSamples from '../data/projects.json';
 import eventSamples from '../data/events.json';
+import statsSamples from '../data/stats.json';
+import churchSamples from '../data/churches.json';
+import legalFallback from '../data/legal.json';
 
 export const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
 const TINTS = ['pale2', 'sky', 'pale', 'page'];
@@ -22,6 +26,7 @@ async function get(path, ms = 8000) {
 
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s\S*$/, '') + '…' : t; };
+export const money = (n) => 'R' + Math.round(num(n)).toLocaleString('en-ZA').replace(/,/g, ' ');
 
 /** Which illustration fits a project or event, from its words. */
 export function artFor(text) {
@@ -29,7 +34,7 @@ export function artFor(text) {
   if (/roof|build|sanctuary|hall|renovat|plant|church/.test(t)) return { art: /roof|renovat/.test(t) ? 'ob-roof' : 'ob-church', vb: /roof|renovat/.test(t) ? '0 0 80 76' : '0 0 64 60' };
   if (/feed|food|meal|soup|kitchen|bowl/.test(t)) return { art: 'ob-bowl', vb: '0 0 80 76' };
   if (/camp|youth|retreat|tent|conference/.test(t)) return { art: 'ob-tent', vb: '0 0 80 76' };
-  if (/shirt|merch|shop|hoodie/.test(t)) return { art: 'ob-shirt', vb: '0 0 80 76' };
+  if (/shirt|merch|shop|hoodie|cap|bag/.test(t)) return { art: 'ob-shirt', vb: '0 0 80 76' };
   if (/mission|outreach|world|global/.test(t)) return { art: 'ob-globe', vb: '0 0 64 60' };
   if (/breakfast|women|men|people|fellowship|cell|group|marriage/.test(t)) return { art: 'ob-people', vb: '0 0 64 60' };
   if (/service|sunday|worship|prayer|night|vigil/.test(t)) return { art: 'ob-cal', vb: '0 0 64 60' };
@@ -91,4 +96,63 @@ export async function loadEvents() {
     };
   }).filter((e) => e.startsAt);
   return { events, live: true };
+}
+
+/** Platform numbers for the home page: giving processed, members, attendance. */
+export async function loadStats() {
+  const json = await get('/api/public/platform-stats');
+  const rows = json && Array.isArray(json.stats) ? json.stats : null;
+  if (!rows) return { stats: statsSamples, live: false, generatedAt: '' };
+  return { stats: rows.map((s) => ({ key: s.key, label: s.label, value: s.value })), live: true, generatedAt: json.generatedAt || '' };
+}
+
+/** Churches with a logo, newest first; logos served by URL from the API. */
+export async function loadChurches() {
+  const json = await get('/api/public/churches/logos?limit=24');
+  const rows = json && Array.isArray(json.churches) ? json.churches : null;
+  if (!rows) return { churches: churchSamples, live: false };
+  return { churches: rows.map((c) => ({ id: c.id, name: c.name, joinCode: c.joinCode || '', logo: `${API}/api/public/churches/${encodeURIComponent(c.id)}/logo`, href: c.joinCode ? `${API}/g/${encodeURIComponent(c.joinCode)}` : '/give' })), live: true };
+}
+
+/** Fundraising shop items across churches; Buy opens the church's give page with the item. */
+export async function loadShop() {
+  const json = await get('/api/public/fundraising-shop/items?limit=60');
+  const rows = json && Array.isArray(json.items) ? json.items : null;
+  if (!rows) return { items: [], live: false };
+  const items = rows.map((it, i) => {
+    const join = it.churchJoinCode || it.joinCode || '';
+    const { art, vb } = artFor(`${it.name} ${it.description || ''} shop`);
+    return {
+      id: it.id, name: it.name, description: clip(it.description, 140), price: num(it.price), church: it.churchName || 'Church', fund: it.fundName || '',
+      collectNote: it.collectNote || '', impactNote: it.impactNote || '', soldCount: num(it.soldCount), tint: TINTS[i % TINTS.length], art, vb,
+      photo: it.photoUrl || (Array.isArray(it.photoUrls) && it.photoUrls[0]) ? `${API}/api/public/fundraising-shop/items/${encodeURIComponent(it.id)}/photo` : '',
+      href: join ? `${API}/g/${encodeURIComponent(join)}?shop=1&item=${encodeURIComponent(it.id)}` : '/shop',
+    };
+  });
+  return { items, live: true };
+}
+
+/** Legal documents from the API, with the last published text as a fallback. */
+export async function loadLegal(key) {
+  const json = await get(`/api/public/legal-documents/${encodeURIComponent(key)}`);
+  const doc = json && json.data;
+  const titles = { terms: 'Terms and Conditions', privacy: 'Privacy Policy', 'acceptable-use': 'Acceptable Use Policy' };
+  if (doc && doc.body) return { title: doc.title || titles[key], body: String(doc.body), live: true };
+  return { title: titles[key] || 'Policy', body: legalFallback[key] || '', live: false };
+}
+
+/** Plain policy text → paragraphs and bullet lists. */
+export function legalBlocks(body) {
+  const lines = String(body || '').replace(/\r/g, '').split('\n');
+  const blocks = []; let list = null;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { list = null; continue; }
+    if (/^[-•]\s+/.test(line)) { if (!list) { list = { type: 'ul', items: [] }; blocks.push(list); } list.items.push(line.replace(/^[-•]\s+/, '')); continue; }
+    list = null;
+    if (/^last updated/i.test(line)) blocks.push({ type: 'meta', text: line });
+    else if (line.length < 60 && !/[.:]$/.test(line) && /^[A-Z]/.test(line) && line.split(' ').length <= 6) blocks.push({ type: 'h', text: line });
+    else blocks.push({ type: 'p', text: line });
+  }
+  return blocks;
 }

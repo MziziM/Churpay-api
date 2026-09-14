@@ -1,0 +1,50 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Button from '../components/Button.astro';
+import AppLinks from '../components/AppLinks.astro';
+import Illo from '../components/Illo.astro';
+import SignOff from '../components/SignOff.astro';
+const pillars = [
+  ['For members', 'Simple giving', 'Give to the right fund, keep receipts, see your giving history, and use the church QR without asking the finance team for bank details.', 'ob-people'],
+  ['For leaders', 'One church workspace', 'Funds, members, check-ins, projects, jobs, events, messages, expenses, budgets and staff tools in the portal.', 'ob-church'],
+  ['For finance teams', 'Clear records', 'Income by fund, payment status, cash and online reconciled, exports, and settlement you can follow, with less spreadsheet work.', 'ob-cert'],
+];
+const flow = [
+  ['Church joins', 'We verify church details, admins, documents and the settlement account.'],
+  ['Funds go live', 'The church creates giving funds and shares QR links in services, on posters and in WhatsApp groups.'],
+  ['Members give', 'By app, QR, card, PayShap, EFT, or a cash count recorded at the church.'],
+  ['Leaders reconcile', 'Transactions, receipts, settlement, budgets and exports in one place.'],
+];
+---
+<Base title="About Churpay · Giving first, then the whole Sunday" description="Churpay is South African software for churches: members give in seconds, churches keep the record, and Sunday runs from the car park to the 18A certificate.">
+  <PageHead eyebrow="Company" lead="Built in South Africa for South African churches. The member app, QR giving, church finance, attendance, messages and records in one trusted place.">Members give in seconds. <b>Churches keep the record.</b>
+    <div slot="aside" class="about-aside"><AppLinks /><Button href="/onboarding" kind="outl">Set up your church</Button></div>
+  </PageHead>
+  <section class="browse">
+    <div class="cgrid about-pillars">{pillars.map(([k, t, d, art], i) => <div class:list={['claim', { char: false }]}><span class="n">{k}</span><b>{t}</b><p>{d}</p><Illo name={art} vb="0 0 64 60" /></div>)}</div>
+  </section>
+  <section class="browse">
+    <h2 class="about-h2">From QR code <b>to clean report.</b></h2>
+    <ol class="tl about-tl">{flow.map(([t, d], i) => <li class="stop"><span class="t">Step {i + 1}</span><h3>{t}</h3><p>{d}</p></li>)}</ol>
+  </section>
+  <section class="browse">
+    <div class="about-beyond">
+      <h2>Beyond payments, <b>the operating system for church life.</b></h2>
+      <p>Giving came first. Kids check-in, cash counts with a witness, households, care follow-ups, events, volunteers, payroll and Section 18A grew out of the same records, so a church runs Sunday and Monday from one place. Every part is built from what South African churches actually do.</p>
+    </div>
+  </section>
+  <SignOff />
+</Base>
+<style>
+.about-aside{display:grid;gap:12px;justify-items:start}
+.about-pillars{grid-template-columns:repeat(3,1fr);margin-top:26px}
+.about-pillars .claim{padding-bottom:110px}
+.about-h2{font-size:clamp(36px,4.6vw,60px);font-weight:300;max-width:14ch;margin:20px 0 0}.about-h2 b{font-weight:500}
+.about-tl{grid-template-columns:repeat(4,1fr)}
+.about-tl .stop{padding-top:40px}
+.about-beyond{background:var(--art-sky,#CFE5F2);border-radius:40px;padding:60px 64px;margin:30px 0}
+.about-beyond h2{font-size:clamp(32px,4vw,52px);font-weight:300;max-width:16ch;margin:0}.about-beyond h2 b{font-weight:500}
+.about-beyond p{font-size:17px;color:var(--muted,#6B7580);max-width:60ch;margin:18px 0 0}
+@media (max-width:860px){.about-pillars{grid-template-columns:1fr}.about-tl{grid-template-columns:1fr 1fr}.about-beyond{padding:36px 26px}}
+</style>

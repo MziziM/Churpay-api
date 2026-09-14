@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import AppLinks from '../components/AppLinks.astro';
+import Button from '../components/Button.astro';
+import Illo from '../components/Illo.astro';
+---
+<Base title="The Churpay app · Your church, with you" description="Give, check in, see your giving and your church's week from the Churpay app on iPhone and Android.">
+  <PageHead eyebrow="For members" lead="Give in seconds, check in from the car park, keep every receipt, and see what is on at church.">Your church, <b>with you.</b>
+    <div slot="aside" class="app-aside"><AppLinks /></div>
+  </PageHead>
+  <section class="browse">
+    <div class="cgrid app-grid">
+      <div class="claim"><b>Have a church link or QR?</b><p>Open it and give in your browser with a card, PayShap or EFT. No account needed; the receipt still comes to you.</p><Button href="/give" kind="teal">Give to a church</Button><Illo name="ob-qr" vb="0 0 64 60" /></div>
+      <div class="claim"><b>Looking for your church?</b><p>Every church on Churpay has a page. Find yours and give from there, or ask your church for its join code to use in the app.</p><Button href="/churches" kind="outl">Find your church</Button><Illo name="ob-church" vb="0 0 64 60" /></div>
+      <div class="claim"><b>Need help getting in?</b><p>Lost your join code, changed your number, or the app will not open? Tell us and we sort it with your church.</p><Button href="/contact" kind="outl">Get help</Button><Illo name="ob-people" vb="0 0 64 60" /></div>
+    </div>
+  </section>
+</Base>
+<style>
+.app-aside{display:grid;justify-items:start}
+.app-grid{grid-template-columns:repeat(3,1fr);margin:26px 0 60px}
+.app-grid .claim{min-height:260px;padding-bottom:120px}.app-grid .claim b{margin-top:0}.app-grid .claim .btn{margin-top:14px;position:relative;z-index:1}
+@media (max-width:860px){.app-grid{grid-template-columns:1fr}}
+</style>

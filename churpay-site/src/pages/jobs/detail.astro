@@ -1,0 +1,88 @@
+---
+import Base from '../../layouts/Base.astro';
+import Form from '../../components/Form.astro';
+import Illo from '../../components/Illo.astro';
+import { API } from '../../lib/live.mjs';
+// Served for every /jobs/<slug> by nginx; the slug is read from the address and the role fetched live.
+---
+<Base title="Church job on Churpay" description="A role at a church on Churpay. Read the description and apply with your CV.">
+  <section class="browse phead" data-job>
+    <div class="bhead"><div><small class="eyebrow">Church job</small><h1 data-title>Loading the role…</h1><p data-lead></p></div><div class="job-side" data-side hidden><dl class="job-facts num" data-facts></dl></div></div>
+  </section>
+  <section class="browse job-body">
+    <div class="job-cols">
+      <div>
+        <div class="job-text" data-description hidden><h2>The role</h2><div data-description-body></div></div>
+        <div class="job-text" data-requirements hidden><h2>What you bring</h2><div data-requirements-body></div></div>
+        <p class="hint" data-missing hidden></p>
+      </div>
+      <div>
+        <Form action="apply" wide>
+          <div class="ob-head"><b>Apply for this role</b><span>The church gets your details and CV straight away and replies to you directly.</span></div>
+          <label>Your name<input name="fullName" type="text" autocomplete="name" required /></label>
+          <label>Email<input name="email" type="email" autocomplete="email" required /></label>
+          <label>Phone or WhatsApp<input name="phone" type="tel" autocomplete="tel" /></label>
+          <label class="ob-file">Your CV<input name="cvDocument" type="file" accept=".pdf,.doc,.docx,image/jpeg,image/png" required /><small>PDF or Word, up to 10 MB.</small></label>
+          <label>A short note to the church<textarea name="message" placeholder="Why this role, and when you could start."></textarea></label>
+          <p class="status" data-status role="status" aria-live="polite"></p>
+          <div class="actions"><button class="btn teal lg" type="submit">Send application</button><a class="btn outl" href="/jobs">All roles</a></div>
+        </Form>
+        <p class="hint job-alt" data-alt hidden></p>
+      </div>
+    </div>
+  </section>
+</Base>
+<style>
+.job-side{display:grid;justify-items:end}
+.job-facts{margin:0;display:grid;min-width:260px}
+.job-facts div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line,#E8EBEE);font-size:15px}
+.job-facts div:first-child{border-top:0}
+.job-facts dt{color:var(--muted,#6B7580)}.job-facts dd{margin:0;font-weight:500;text-align:right}
+.job-cols{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:start;margin:20px 0 60px}
+.job-text{max-width:66ch;font-size:16px;line-height:1.6;margin-bottom:26px}
+.job-text h2{font-size:22px;font-weight:500;margin:0 0 10px}
+.job-text p{margin:0 0 12px}.job-text ul{margin:0 0 12px;padding-left:20px}
+.job-cols .site-form{margin-top:0}
+.job-alt a{color:var(--teal-deep,#087F73)}
+@media (max-width:860px){.job-cols{grid-template-columns:1fr}.job-side{justify-items:start}}
+</style>
+<script define:vars={{ API }}>
+  const root = document.querySelector('[data-job]');
+  const fromPath = (location.pathname.match(/\/jobs\/([^/]+)\/?$/) || [])[1] || '';
+  const slug = decodeURIComponent(new URLSearchParams(location.search).get('slug') || (fromPath && fromPath !== 'detail' ? fromPath : ''));
+  const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const blocks = (text) => String(text || '').replace(/\r/g, '').split(/\n{2,}|\n(?=[-•])/).map((b) => b.trim()).filter(Boolean).map((b) => /^[-•]/m.test(b) ? `<ul>${b.split('\n').filter((l) => l.trim()).map((l) => `<li>${esc(l.replace(/^[-•]\s*/, ''))}</li>`).join('')}</ul>` : `<p>${esc(b).replace(/\n/g, '<br>')}</p>`).join('');
+  const label = (t) => ({ FULL_TIME: 'Full-time', PART_TIME: 'Part-time', CONTRACT: 'Contract', INTERNSHIP: 'Internship', VOLUNTEER: 'Volunteer' }[String(t || '').toUpperCase()] || String(t || '').replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()));
+  const when = (d) => d ? new Date(d).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const form = document.querySelector('[data-form="apply"]');
+  const say = (text, kind) => { const s = form.querySelector('[data-status]'); s.textContent = text || ''; s.className = 'status' + (kind ? ' ' + kind : ''); };
+  if (!slug) { document.querySelector('[data-title]').textContent = 'Which role?'; document.querySelector('[data-lead]').textContent = 'Open a role from the jobs list.'; form.hidden = true; }
+  else fetch(`${API}/api/public/jobs/${encodeURIComponent(slug)}`, { cache: 'no-store' }).then((r) => r.ok ? r.json() : Promise.reject(new Error(r.status === 404 ? 'This role is no longer open.' : 'Could not load the role.'))).then((j) => {
+    const job = j?.job || j?.data || j;
+    document.title = `${job.title} · ${job.churchName || 'Church job'} · Churpay`;
+    document.querySelector('[data-title]').textContent = job.title || 'Church job';
+    document.querySelector('[data-lead]').textContent = [job.churchName, job.location, job.employmentType ? label(job.employmentType) : ''].filter(Boolean).join(' · ');
+    const facts = [['Church', job.churchName], ['Where', job.location], ['Type', job.employmentType ? label(job.employmentType) : ''], ['Posted', when(job.publishedAt || job.createdAt)], ['Closes', when(job.expiresAt)]].filter(([, v]) => v);
+    document.querySelector('[data-facts]').innerHTML = facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+    document.querySelector('[data-side]').hidden = !facts.length;
+    if (job.description || job.summary) { document.querySelector('[data-description]').hidden = false; document.querySelector('[data-description-body]').innerHTML = blocks(job.description || job.summary); }
+    if (job.requirements) { document.querySelector('[data-requirements]').hidden = false; document.querySelector('[data-requirements-body]').innerHTML = blocks(job.requirements); }
+    const alt = document.querySelector('[data-alt]');
+    if (job.applicationUrl || job.applicationEmail) { alt.hidden = false; alt.innerHTML = `The church also takes applications ${job.applicationUrl ? `at <a href="${esc(job.applicationUrl)}" target="_blank" rel="noreferrer">its own link</a>` : ''}${job.applicationUrl && job.applicationEmail ? ' or ' : ''}${job.applicationEmail ? `by email at <a href="mailto:${esc(job.applicationEmail)}">${esc(job.applicationEmail)}</a>` : ''}.`; }
+  }).catch((err) => { document.querySelector('[data-title]').textContent = err.message; document.querySelector('[data-lead]').textContent = 'See the other roles churches are hiring for.'; form.hidden = true; });
+  const filePayload = (file) => new Promise((resolve, reject) => { if (!file) return resolve(null); if (file.size > 10 * 1024 * 1024) return reject(new Error('The CV must be 10 MB or smaller.')); const r = new FileReader(); r.onload = () => { const m = /^data:([^;]+);base64,(.+)$/i.exec(String(r.result || '')); m ? resolve({ filename: file.name, mimeType: m[1], base64: m[2] }) : reject(new Error('The CV could not be read.')); }; r.onerror = () => reject(new Error('The CV could not be read.')); r.readAsDataURL(file); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(form); const v = (k) => String(f.get(k) || '').trim();
+    if (!v('fullName') || !v('email')) { say('Add your name and email.', 'err'); return; }
+    const cv = form.elements.cvDocument.files[0]; if (!cv) { say('Attach your CV.', 'err'); return; }
+    const btn = form.querySelector('button[type=submit]'); btn.disabled = true; say('Sending…');
+    try {
+      const cvDocument = await filePayload(cv);
+      const res = await fetch(`${API}/api/public/jobs/${encodeURIComponent(slug)}/apply`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fullName: v('fullName'), email: v('email'), phone: v('phone'), message: v('message'), cvDocument }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j?.error || `Could not send (HTTP ${res.status}).`);
+      say('Sent. The church has your application and will reply to you directly.', 'ok'); form.reset();
+    } catch (err) { say((err && err.message) || 'Could not send the application.', 'err'); } finally { btn.disabled = false; }
+  });
+</script>

@@ -1,0 +1,54 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Button from '../components/Button.astro';
+import Illo from '../components/Illo.astro';
+import { loadChurches, loadStats, API } from '../lib/live.mjs';
+const { churches, live } = await loadChurches();
+const { stats } = await loadStats();
+const stat = (k) => (stats.find(s => s.key === k) || {}).value || '—';
+const steps = [
+  ['Onboard your church', 'Create your profile, get a unique join code, and assign your admin team.', 'ob-church', '0 0 64 60'],
+  ['Create your funds', 'Set up Tithe, Offering, Building projects, and any campaign-specific collection funds.', 'ob-coins', '0 0 64 60'],
+  ['Generate QR codes', 'Create QR codes per fund and share on screens, posters, and WhatsApp groups.', 'ob-qr', '0 0 64 60'],
+  ['Track performance', 'View transactions by fund and date and export CSV for finance and audit workflows.', 'ob-cert', '0 0 64 60'],
+];
+---
+<Base title="Churches on Churpay · Find your church, or bring yours" description="Every church giving on Churpay, and the four steps to bring yours: onboard, funds, QR codes, reports.">
+  <PageHead eyebrow="Churches" lead="Find your church below and give from its page, or bring your own church in an afternoon.">Churches already <b>on Churpay.</b>
+    <div class="bstats" slot="aside"><div><b data-stat="givingProcessed">{stat('givingProcessed')}</b><span>giving processed</span></div><div><b data-stat="membersManaged">{stat('membersManaged')}</b><span>members</span></div><div><b data-stat="avgWeeklyAttendance">{stat('avgWeeklyAttendance')}</b><span>avg. weekly attendance</span></div></div>
+  </PageHead>
+  <section class="browse" data-church-page>
+    <div class="tools"><div class="filters"><Button href="/onboarding" kind="teal">Set up your church</Button></div><label class="search"><input type="search" placeholder="Search a church name" aria-label="Search churches" data-search /></label></div>
+    {!live && <p class="ex">Shown from the last snapshot: the platform could not be reached when this page was built.</p>}
+    <ul class="cards church-cards" data-church-list>
+      {churches.map(c => <li class="pcard t-page" data-text={c.name.toLowerCase()}><div class="cover"><img src={c.logo} alt={c.name} loading="lazy" /></div><div class="body"><b>{c.name}</b><small>Verified · giving on Sundays</small><div class="acts"><Button href={c.href || '/give'} kind="outl">Give</Button></div></div></li>)}
+    </ul>
+    <p class="empty" hidden>No church by that name yet. Ask them to set up on Churpay, it takes an afternoon.</p>
+  </section>
+  <section class="browse">
+    <h2 class="ch-h2">Bring your church in <b>four steps.</b></h2>
+    <ol class="tl ch-tl">{steps.map(([t, d, art, vb], i) => <li class="stop"><span class="t">Step {i + 1}</span><div class="art"><Illo name={art} vb={vb} /></div><h3>{t}</h3><p>{d}</p></li>)}</ol>
+  </section>
+</Base>
+<style>
+.church-cards .cover img{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#fff}
+.ch-h2{font-size:clamp(36px,4.6vw,60px);font-weight:300;max-width:14ch;margin:20px 0 0}.ch-h2 b{font-weight:500}
+.ch-tl{grid-template-columns:repeat(4,1fr)}
+@media (max-width:860px){.ch-tl{grid-template-columns:1fr 1fr}}
+</style>
+<script define:vars={{ API }}>
+  const root = document.querySelector('[data-church-page]');
+  if (root) {
+    const q = root.querySelector('[data-search]'); const empty = root.querySelector('.empty');
+    const apply = () => { const t = (q.value || '').toLowerCase(); let n = 0; root.querySelectorAll('.cards > li').forEach((li) => { const ok = !t || li.dataset.text.includes(t); li.hidden = !ok; if (ok) n++; }); empty.hidden = n > 0; };
+    q.addEventListener('input', apply);
+    fetch(`${API}/api/public/churches/logos?limit=48`, { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+      const rows = Array.isArray(j?.churches) ? j.churches : []; if (!rows.length) return;
+      const list = root.querySelector('[data-church-list]'); list.innerHTML = '';
+      rows.forEach((c) => { const li = document.createElement('li'); li.className = 'pcard t-page'; li.dataset.text = String(c.name || '').toLowerCase(); li.innerHTML = `<div class="cover"><img alt="" loading="lazy" /></div><div class="body"><b></b><small>Verified · giving on Sundays</small><div class="acts"><a class="btn outl">Give</a></div></div>`; li.querySelector('img').src = `${API}/api/public/churches/${encodeURIComponent(c.id)}/logo`; li.querySelector('img').alt = c.name; li.querySelector('b').textContent = c.name; li.querySelector('a').href = c.joinCode ? `${API}/g/${encodeURIComponent(c.joinCode)}` : '/give'; list.append(li); });
+      apply();
+    }).catch(() => {});
+    fetch(`${API}/api/public/platform-stats`, { cache: 'no-store' }).then((r) => r.json()).then((j) => { (j?.stats || []).forEach((s) => { const el = document.querySelector(`[data-stat="${s.key}"]`); if (el && s.value) el.textContent = s.value; }); }).catch(() => {});
+  }
+</script>

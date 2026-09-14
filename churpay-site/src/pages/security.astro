@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Illo from '../components/Illo.astro';
+import Button from '../components/Button.astro';
+const points = [
+  ['Payments processed by Paystack', 'Cards, PayShap and EFT never touch Churpay servers. Paystack authorises, settles and stores card tokens; Churpay keeps the record.', 'ob-coins'],
+  ['Money settles to the church', 'Paystack pays the church\'s own verified bank account two days after the gift. Churpay is non-custodial and never holds funds.', 'ob-church'],
+  ['Encrypted in transit and at rest', 'TLS everywhere, secrets in managed stores, backups encrypted. Documents you upload for verification are stored, not emailed around.', 'ob-cert'],
+  ['Strict role-based permissions', 'Owner, admin, finance, pastor, usher, kids desk and kiosk each see only their part. Staff sign-in uses a second factor.', 'ob-people'],
+  ['Full audit logs', 'Every approval, edit, cash count, refund and export is logged with who and when. Cash counts need a recorder and a witness.', 'ob-more'],
+  ['Secure webhook validation', 'Payment events from Paystack are signature-checked and replayed safely, so a gift is recorded exactly once.', 'ob-qr'],
+];
+const flow = ['Member gives via Churpay', 'Paystack processes securely', 'Funds settle to the church bank', 'The portal updates the same minute'];
+---
+<Base title="Churpay security · How church money and records are protected" description="Paystack processing, non-custodial settlement, encryption, role-based access, audit logs and webhook validation.">
+  <PageHead eyebrow="Security" lead="A church trusts us with its offering and its people. Here is exactly what protects both.">Built like a bank, <b>run like a church.</b>
+    <div slot="aside" class="sec-aside"><Button href="/contact" kind="outl">Ask a security question</Button></div>
+  </PageHead>
+  <section class="browse">
+    <div class="cgrid sec-grid">{points.map(([t, d, art]) => <div class="claim"><b>{t}</b><p>{d}</p><Illo name={art} vb="0 0 64 60" /></div>)}</div>
+  </section>
+  <section class="browse">
+    <h2 class="sec-h2">Where the money <b>goes.</b></h2>
+    <ol class="tl sec-tl">{flow.map((t, i) => <li class="stop"><span class="t">{i + 1}</span><h3>{t}</h3></li>)}</ol>
+    <p class="sec-note">Churpay (Pty) Ltd is not a bank, wallet or money remitter. Payment processing, card authorisation, bank verification and settlement are provided by Paystack. <a href="/legal/terms">Terms</a> · <a href="/legal/privacy">Privacy</a> · <a href="/status">Live status</a>.</p>
+  </section>
+</Base>
+<style>
+.sec-aside{display:grid;justify-items:start}
+.sec-grid{grid-template-columns:repeat(3,1fr);margin-top:26px}
+.sec-grid .claim{min-height:220px;padding-bottom:100px}
+.sec-grid .claim b{margin-top:0}
+.sec-h2{font-size:clamp(36px,4.6vw,60px);font-weight:300;max-width:14ch;margin:20px 0 0}.sec-h2 b{font-weight:500}
+.sec-tl{grid-template-columns:repeat(4,1fr)}.sec-tl .stop{padding-top:40px}
+.sec-note{color:var(--muted,#6B7580);font-size:14.5px;max-width:70ch;margin:30px 0 60px}.sec-note a{color:var(--teal-deep,#087F73)}
+@media (max-width:860px){.sec-grid{grid-template-columns:1fr}.sec-tl{grid-template-columns:1fr 1fr}}
+</style>

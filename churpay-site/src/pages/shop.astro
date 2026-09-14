@@ -1,0 +1,37 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Button from '../components/Button.astro';
+import Illo from '../components/Illo.astro';
+import { loadShop, money } from '../lib/live.mjs';
+const { items, live } = await loadShop();
+---
+<Base title="Churpay shop · Buy from a church, fund its project" description="Hoodies, camp deposits and fundraising items sold by churches on Churpay. Every sale fills a church project; nothing counts as a donation.">
+  <PageHead eyebrow="Shop" lead="Items churches sell to fund what they are building. Checkout is on the church's own Churpay page; sales fill the project, never a donation record.">Buy from a church, <b>build the church.</b></PageHead>
+  <section class="browse" data-browse="shop">
+    {!live && <p class="ex">The shop could not be reached when this page was built.</p>}
+    {items.length > 0 && <div class="tools"><label class="search"><input type="search" placeholder="Item, church or fund" aria-label="Search the shop" data-search /></label></div>}
+    <ul class="cards">
+      {items.map(it => <li class={`pcard t-${it.tint}`} data-text={`${it.name} ${it.church} ${it.fund}`.toLowerCase()}>
+        <div class="cover">{it.photo ? <img class="photo" src={it.photo} alt={it.name} loading="lazy" /> : <Illo name={it.art} vb={it.vb} />}<em class="badge shop">Shop</em></div>
+        <div class="body"><b>{it.name}</b><small>{[it.church, it.fund].filter(Boolean).join(' · ')}</small>{it.description && <p>{it.description}</p>}
+          <div class="meta"><span class="num">{money(it.price)}</span>{it.soldCount > 0 && <span>{it.soldCount} sold</span>}{it.collectNote && <span>{it.collectNote}</span>}</div>
+          <div class="acts"><Button href={it.href} kind="teal">Buy</Button></div>
+        </div></li>)}
+    </ul>
+    {items.length === 0 && <div class="pcard t-pale2 empty-card"><div class="cover"><Illo name="ob-shirt" vb="0 0 80 76" /></div><div class="body"><b>Nothing for sale yet.</b><p>Churches add items from the portal under Admin › Projects › Shop. The first one appears here the same day.</p></div></div>}
+    <p class="empty" hidden>Nothing matches that search.</p>
+  </section>
+</Base>
+<style>
+.pcard .cover img.photo{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.pcard .cover{overflow:hidden}
+.empty-card{max-width:420px}.empty-card .body{padding:18px}.empty-card .body b{display:block;font-size:18px;font-weight:500;margin-bottom:6px}.empty-card .body p{color:var(--muted,#6B7580);font-size:14.5px;margin:0}
+</style>
+<script>
+  document.querySelectorAll('[data-browse="shop"]').forEach((root) => {
+    const cards = [...root.querySelectorAll('.cards > li')], empty = root.querySelector('.empty'), q = root.querySelector('[data-search]');
+    const apply = () => { const t = (q?.value || '').toLowerCase(); let n = 0; cards.forEach((c) => { const ok = !t || c.dataset.text.includes(t); c.hidden = !ok; if (ok) n++; }); if (empty) empty.hidden = n > 0 || !cards.length; };
+    q?.addEventListener('input', apply);
+  });
+</script>
