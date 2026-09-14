@@ -105,6 +105,8 @@ import PDFDocument from "pdfkit";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   DEVICE_PIN_HINT,
   DEVICE_USERNAME_HINT,
@@ -12200,11 +12202,133 @@ function createPayrollPdfDocument(info = {}) {
   return { doc, finished };
 }
 
-function createAdminPdfDocument(info = {}) {
+// ---- Statement document (Finance › Bank statements): the lock's sunset language on paper ----
+const STATEMENT_ASSETS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/assets");
+const STATEMENT_FONTS = {
+  regular: path.join(STATEMENT_ASSETS_DIR, "fonts/Figtree-Regular.ttf"),
+  medium: path.join(STATEMENT_ASSETS_DIR, "fonts/Figtree-Medium.ttf"),
+};
+const STATEMENT_WORDMARK_PATH = path.join(STATEMENT_ASSETS_DIR, "brand/churpay-wordmark.png");
+const STATEMENT_TONE = Object.freeze({
+  ink: "#141B22", muted: "#6B7580", faint: "#9AA3AD", line: "#E7ECEA", tint: "#EEF1F4",
+  pale: "#FBF0E6", artDark: "#A84B34", action: "#1B2430", bad: "#D85A30",
+});
+
+function statementFontsAvailable() {
+  return fs.existsSync(STATEMENT_FONTS.regular) && fs.existsSync(STATEMENT_FONTS.medium);
+}
+
+function registerStatementFonts(doc) {
+  // Figtree (the lock's face) stands in for Helvetica on this document only, so the shared table helpers set it too.
+  // The document must open with Figtree as its initial font (see buildStatementPdf); pdfkit caches the first
+  // "Helvetica" it draws with, and a later registration would not replace it.
+  if (!statementFontsAvailable()) return false;
+  doc.registerFont("Helvetica", STATEMENT_FONTS.regular);
+  doc.registerFont("Helvetica-Bold", STATEMENT_FONTS.medium);
+  return true;
+}
+
+async function loadChurchLogoBuffer(logoUrl) {
+  const raw = String(logoUrl || "").trim();
+  if (!raw) return null;
+  try {
+    if (/^data:image\/(png|jpe?g);base64,/i.test(raw)) {
+      const buffer = Buffer.from(raw.replace(/^data:[^,]+,/, ""), "base64");
+      return buffer.length > 0 ? buffer : null;
+    }
+    if (/^https?:\/\//i.test(raw)) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(raw, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) return null;
+      const type = String(res.headers.get("content-type") || "").toLowerCase();
+      if (!/image\/(png|jpe?g)/.test(type)) return null;
+      const buffer = Buffer.from(await res.arrayBuffer());
+      return buffer.length > 0 && buffer.length < 4 * 1024 * 1024 ? buffer : null;
+    }
+  } catch (err) {
+    console.warn("[statement] church logo skipped", err?.message || err);
+  }
+  return null;
+}
+
+function statementPeriodLabel(fromIso, toIso) {
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const fmt = (iso, withYear) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    if (Number.isNaN(d.getTime())) return String(iso || "");
+    return `${d.getUTCDate()} ${months[d.getUTCMonth()]}${withYear ? ` ${d.getUTCFullYear()}` : ""}`;
+  };
+  const sameYear = String(fromIso || "").slice(0, 4) === String(toIso || "").slice(0, 4);
+  return `${fmt(fromIso, !sameYear)} – ${fmt(toIso, true)}`;
+}
+
+function drawStatementHeader(doc, { church, logoBuffer, fromIso, toIso, totals }) {
+  const margin = doc.page.margins.left;
+  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const tone = STATEMENT_TONE;
+  const y = doc.page.margins.top;
+  const name = adminPdfText(church?.name, "Church");
+
+  // church logo (clipped to a circle) or the first letter on the action colour
+  if (logoBuffer) {
+    try {
+      doc.save();
+      doc.circle(margin + 18, y + 18, 18).clip();
+      doc.image(logoBuffer, margin, y, { cover: [36, 36], align: "center", valign: "center" });
+      doc.restore();
+    } catch (_err) {
+      doc.restore();
+      doc.circle(margin + 18, y + 18, 18).fill(tone.action);
+      doc.font("Helvetica-Bold").fontSize(14).fillColor("#FFFFFF").text(name.charAt(0).toUpperCase(), margin, y + 10, { width: 36, align: "center" });
+    }
+  } else {
+    doc.circle(margin + 18, y + 18, 18).fill(tone.action);
+    doc.font("Helvetica-Bold").fontSize(14).fillColor("#FFFFFF").text(name.charAt(0).toUpperCase(), margin, y + 10, { width: 36, align: "center" });
+  }
+  doc.font("Helvetica-Bold").fontSize(15).fillColor(tone.ink).text(name, margin + 46, y + 3, { width: width - 46 - 150, lineBreak: false });
+  doc.font("Helvetica").fontSize(8.5).fillColor(tone.muted).text(`Statement · ${statementPeriodLabel(fromIso, toIso)}`, margin + 46, y + 22, { width: width - 46 - 150, lineBreak: false });
+
+  // Churpay wordmark, generated stamp
+  if (fs.existsSync(STATEMENT_WORDMARK_PATH)) {
+    const wmHeight = 13;
+    const wmWidth = Math.round(wmHeight * (471 / 104));
+    doc.image(STATEMENT_WORDMARK_PATH, margin + width - wmWidth, y + 2, { height: wmHeight });
+  } else {
+    doc.font("Helvetica-Bold").fontSize(11).fillColor(tone.ink).text("churpay", margin + width - 60, y + 3, { width: 60, align: "right" });
+  }
+  doc.font("Helvetica").fontSize(7).fillColor(tone.faint).text(`Generated ${adminPdfGeneratedAt()}`, margin + width - 200, y + 23, { width: 200, align: "right", lineBreak: false });
+
+  // the warm band: net to church, then the four numbers that explain it
+  const bandY = y + 50;
+  const bandH = 66;
+  doc.roundedRect(margin, bandY, width, bandH, 10).fill(tone.pale);
+  doc.font("Helvetica").fontSize(8.5).fillColor(tone.muted).text("Net to church", margin + 14, bandY + 12, { lineBreak: false });
+  doc.font("Helvetica-Bold").fontSize(22).fillColor(tone.ink).text(formatMoneyZar(totals.netReceivedTotal), margin + 14, bandY + 26, { width: 190, lineBreak: false });
+  const tiles = [
+    ["Gross giving", formatMoneyZar(totals.donationTotal)],
+    ["Fees", formatMoneyZar(totals.churpayFeeTotal + totals.payfastFeeTotal)],
+    ["Expenses", formatMoneyZar(totals.expenseTotal)],
+    ["Net after expenses", formatMoneyZar(totals.netAfterExpenses)],
+  ];
+  const tileX0 = margin + 210;
+  const tileW = (width - 210 - 14) / tiles.length;
+  tiles.forEach(([label, value], index) => {
+    const x = tileX0 + index * tileW;
+    doc.font("Helvetica").fontSize(7).fillColor(tone.muted).text(label, x, bandY + 16, { width: tileW - 6, lineBreak: false });
+    const negative = label === "Net after expenses" && Number(totals.netAfterExpenses || 0) < 0;
+    doc.font("Helvetica-Bold").fontSize(10.5).fillColor(negative ? tone.bad : tone.ink).text(value, x, bandY + 30, { width: tileW - 6, lineBreak: false });
+  });
+  return bandY + bandH + 14;
+}
+
+function createAdminPdfDocument(info = {}, options = {}) {
   const doc = new PDFDocument({
     size: "A4",
     margins: { top: 30, bottom: 30, left: 30, right: 30 },
     bufferPages: true,
+    ...(options.font ? { font: options.font } : {}),
     info: {
       Producer: "Churpay",
       Creator: "Churpay admin",
@@ -12858,7 +12982,7 @@ async function buildSection18aCertificatePdf(row) {
   return finished;
 }
 
-async function buildStatementPdf({ church, data, fromIso, toIso, maxRows, allStatuses, status }) {
+async function buildStatementPdf({ church, logoBuffer = null, data, fromIso, toIso, maxRows, allStatuses, status }) {
   const rows = data?.rows || [];
   const summary = data?.summary || {};
   const byFund = data?.breakdown?.byFund || [];
@@ -12873,30 +12997,30 @@ async function buildStatementPdf({ church, data, fromIso, toIso, maxRows, allSta
   }) || null;
 
   const { doc, finished } = createAdminPdfDocument({
-    Title: `Churpay Statement - ${adminPdfText(church?.name, "Church")} - ${fromIso} to ${toIso}`,
+    Title: `Statement - ${adminPdfText(church?.name, "Church")} - ${statementPeriodLabel(fromIso, toIso)}`,
     Subject: "Giving statement",
     Author: adminPdfText(church?.name, "Churpay"),
-  });
-  let y = drawAdminPdfHeader(doc, {
-    eyebrow: "Churpay statement",
-    title: adminPdfText(church?.name, "Church statement"),
-    subtitle: `Giving statement for reconciliation and reporting / ${fromIso} to ${toIso}`,
-    metaLabel: "Generated",
-    metaValue: adminPdfGeneratedAt(),
-  });
+  }, statementFontsAvailable() ? { font: STATEMENT_FONTS.regular } : {});
+  registerStatementFonts(doc);
+  const totals = {
+    donationTotal: Number(summary?.givingIncomeTotal ?? summary?.donationTotal ?? 0),
+    churpayFeeTotal: Number(summary?.feeTotal || 0),
+    payfastFeeTotal: Number(summary?.payfastFeeTotal || 0),
+    netReceivedTotal: Number(summary?.netReceivedTotal || 0),
+    expenseTotal: Number(expenseSummary?.expenseTotal || 0),
+    netAfterExpenses: Number(expenseSummary?.netAfterExpenses || 0),
+  };
+  let y = drawStatementHeader(doc, { church, logoBuffer, fromIso, toIso, totals });
 
   y = drawAdminPdfCards(
     doc,
     [
-      { label: "Gross giving", value: formatMoneyZar(summary?.givingIncomeTotal ?? summary?.donationTotal), large: true },
       { label: "Other income", value: formatMoneyZar(summary?.otherIncomeTotal), large: true },
-      { label: "ChurPay fee", value: formatMoneyZar(summary?.feeTotal), large: true },
+      { label: "Churpay fee", value: formatMoneyZar(summary?.feeTotal), large: true },
       { label: "Paystack fee", value: formatMoneyZar(summary?.payfastFeeTotal), large: true },
-      { label: "Net to church", value: formatMoneyZar(summary?.netReceivedTotal), large: true },
-      { label: "Expenses", value: formatMoneyZar(expenseSummary?.expenseTotal), large: true },
-      { label: "Net after expenses", value: formatMoneyZar(expenseSummary?.netAfterExpenses), large: true, tone: Number(expenseSummary?.netAfterExpenses || 0) < 0 ? "danger" : "" },
-      { label: "Gifts", value: String(summary?.givingTransactionCount ?? summary?.transactionCount ?? 0) },
-      { label: "Rows shown", value: String(rows.length || 0) },
+      { label: "Member paid", value: formatMoneyZar(Number(summary?.totalCharged || 0) - Number(summary?.otherIncomeTotal || 0)), large: true },
+      { label: "Gifts", value: String(summary?.givingTransactionCount ?? summary?.transactionCount ?? 0), large: true },
+      { label: "Rows shown", value: String(rows.length || 0), large: true },
     ],
     y,
     { columns: 3 }
@@ -12916,7 +13040,7 @@ async function buildStatementPdf({ church, data, fromIso, toIso, maxRows, allSta
     columns: [
       { label: "Fund", width: 1.5, value: (row) => row.fundName || row.fundCode || "-", bold: true },
       { label: "Gross", width: 1, align: "right", value: (row) => formatMoneyZar(row.donationTotal) },
-      { label: "ChurPay fee", width: 1, align: "right", value: (row) => formatMoneyZar(row.feeTotal) },
+      { label: "Churpay fee", width: 1, align: "right", value: (row) => formatMoneyZar(row.feeTotal) },
       { label: "Paystack fee", width: 1, align: "right", value: (row) => formatMoneyZar(row.payfastFeeTotal) },
       { label: "Net", width: 1, align: "right", value: (row) => formatMoneyZar(row.netReceivedTotal), bold: true },
       { label: "Member paid", width: 1, align: "right", value: (row) => formatMoneyZar(row.totalCharged) },
@@ -12944,7 +13068,7 @@ async function buildStatementPdf({ church, data, fromIso, toIso, maxRows, allSta
     columns: [
       { label: "Method", width: 1.1, value: (row) => String(row.provider || "unknown").toUpperCase(), bold: true },
       { label: "Gross", width: 1, align: "right", value: (row) => formatMoneyZar(row.donationTotal) },
-      { label: "ChurPay fee", width: 1, align: "right", value: (row) => formatMoneyZar(row.feeTotal) },
+      { label: "Churpay fee", width: 1, align: "right", value: (row) => formatMoneyZar(row.feeTotal) },
       { label: "Paystack fee", width: 1, align: "right", value: (row) => formatMoneyZar(row.payfastFeeTotal) },
       { label: "Net", width: 1, align: "right", value: (row) => formatMoneyZar(row.netReceivedTotal), bold: true },
       { label: "Member paid", width: 1, align: "right", value: (row) => formatMoneyZar(row.totalCharged) },
@@ -12985,21 +13109,21 @@ async function buildStatementPdf({ church, data, fromIso, toIso, maxRows, allSta
     title: "Transactions",
     y,
     columns: [
-      { label: "Reference", width: 1.25, value: (row) => row.reference || "-", bold: true },
-      { label: "Status", width: 0.75, value: (row) => String(row.status || "-") },
-      { label: "Method", width: 0.75, value: (row) => String(row.provider || "-").toUpperCase() },
+      { label: "Reference", width: 1.8, value: (row) => row.reference || "-", bold: true },
+      { label: "Status", width: 0.95, value: (row) => String(row.status || "-") },
+      { label: "Method", width: 0.85, value: (row) => String(row.provider || "-").toUpperCase() },
       { label: "Gross", width: 0.8, align: "right", value: (row) => formatMoneyZar(row.amount) },
-      { label: "Fees", width: 0.8, align: "right", value: (row) => formatMoneyZar(Number(row.platformFeeAmount || 0) + Number(row.payfastFeeAmount || 0)) },
+      { label: "Fees", width: 0.7, align: "right", value: (row) => formatMoneyZar(Number(row.platformFeeAmount || 0) + Number(row.payfastFeeAmount || 0)) },
       { label: "Net", width: 0.8, align: "right", value: (row) => formatMoneyZar(row.churchNetAmount), bold: true },
       { label: "Fund", width: 1, value: (row) => row.fundName || row.fundCode || "-" },
-      { label: "Member", width: 1.2, value: (row) => row.memberName || row.memberPhone || "-" },
-      { label: "Date", width: 0.9, value: (row) => formatDateIsoLike(row.serviceDate || row.createdAt) },
+      { label: "Member", width: 1.05, value: (row) => row.memberName || row.memberPhone || "-" },
+      { label: "Date", width: 0.8, value: (row) => formatDateIsoLike(row.serviceDate || row.createdAt) },
     ],
     rows,
     emptyLabel: "No records for this period.",
   });
 
-  addAdminPdfFooters(doc, "Generated by Churpay finance");
+  addAdminPdfFooters(doc, `${adminPdfText(church?.name, "Church")} · Generated by Churpay finance`);
   doc.end();
   return finished;
 }
@@ -52299,19 +52423,22 @@ router.get("/admin/statements/pdf", requireStaff, requireAdminPortalTabsAny("sta
     const fromIso = typeof req.query.from === "string" && req.query.from.trim() ? req.query.from.trim() : startOfUtcMonthIsoDate();
     const toIso = typeof req.query.to === "string" && req.query.to.trim() ? req.query.to.trim() : todayUtcIsoDate();
 
-    const church = await db.oneOrNone(`select id, name, join_code from churches where id=$1`, [churchId]);
-    const data = await loadAdminStatementData({
-      churchId,
-      fundId,
-      channel,
-      status,
-      search,
-      allStatuses,
-      fromIso,
-      toIso,
-      maxRows,
-    });
-    const pdf = await buildStatementPdf({ church, data, fromIso, toIso, maxRows, allStatuses, status });
+    const church = await db.oneOrNone(`select id, name, join_code, logo_url from churches where id=$1`, [churchId]);
+    const [data, logoBuffer] = await Promise.all([
+      loadAdminStatementData({
+        churchId,
+        fundId,
+        channel,
+        status,
+        search,
+        allStatuses,
+        fromIso,
+        toIso,
+        maxRows,
+      }),
+      loadChurchLogoBuffer(church?.logo_url),
+    ]);
+    const pdf = await buildStatementPdf({ church, logoBuffer, data, fromIso, toIso, maxRows, allStatuses, status });
     const filename = `statement-${fromIso}-to-${toIso}-${safeAdminPdfFilename(church?.name, "church")}.pdf`;
     return sendInlinePdf(res, pdf, filename);
   } catch (err) {
@@ -52335,7 +52462,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
     const fromIso = (typeof req.query.from === "string" && req.query.from.trim()) ? req.query.from.trim() : startOfUtcMonthIsoDate();
     const toIso = (typeof req.query.to === "string" && req.query.to.trim()) ? req.query.to.trim() : todayUtcIsoDate();
 
-    const church = await db.oneOrNone(`select id, name, join_code from churches where id=$1`, [churchId]);
+    const church = await db.oneOrNone(`select id, name, join_code, logo_url from churches where id=$1`, [churchId]);
     const data = await loadAdminStatementData({
       churchId,
       fundId,
@@ -52361,8 +52488,18 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
       return fundCode === "tickets" || fundName === "tickets";
     }) || null;
 
-    const assetBase = normalizeBaseUrl() || "https://api.churpay.com";
-    const logoUrl = `${assetBase}/assets/brand/churpay-logo.svg?v=20260410brand`;
+    // The portal and this route share the API origin, so assets are relative; api.churpay.com is the fallback when
+    // the document is opened from somewhere else (a saved copy, a mail client).
+    const assetFallbackBase = "https://api.churpay.com";
+    const wordmarkUrl = "/assets/brand/churpay-wordmark.png?v=20260912sunset1";
+    const wordmarkFallbackUrl = `${assetFallbackBase}${wordmarkUrl}`;
+    const fontUrl = `${assetFallbackBase}/assets/fonts/Figtree-Variable.woff2`;
+    const churchLogo = String(church?.logo_url || "").trim();
+    const churchLogoSrc = /^(data:image\/|https?:\/\/)/i.test(churchLogo) ? churchLogo : "";
+    const churchName = (church && church.name) ? String(church.name) : "Church";
+    const churchInitial = churchName.trim().charAt(0).toUpperCase() || "C";
+    const periodLabel = statementPeriodLabel(fromIso, toIso);
+    const generatedAt = adminPdfGeneratedAt();
     const autoprint = ["1", "true", "yes"].includes(String(req.query.autoprint || "").toLowerCase());
 
     const totalsRow = {
@@ -52377,290 +52514,205 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
       expenseCount: Number(expenseSummary.expenseCount || 0),
       netAfterExpenses: Number(expenseSummary.netAfterExpenses || 0),
     };
+    const money = (value) => escapeHtml(formatMoneyZar(value));
+    const count = (value) => escapeHtml(String(Number(value || 0)));
+    const statusNote = data.meta?.defaultStatuses
+      ? `Finalized statuses only: ${data.meta.defaultStatuses.join(", ")}.`
+      : (allStatuses ? "All statuses included." : (status ? `Status filter: ${status}.` : "Statement filters applied."));
+    const breakdownHead = (label) => `<thead><tr><th>${escapeHtml(label)}</th><th class="num">Gross</th><th class="num">Churpay fee</th><th class="num">Paystack fee</th><th class="num">Net</th><th class="num">Member paid</th><th class="num">Count</th></tr></thead>`;
+    const breakdownRows = (list, labelOf, emptyText) => list.length
+      ? list.map((r) => `<tr><td class="strong">${escapeHtml(labelOf(r))}</td><td class="num">${money(r.donationTotal)}</td><td class="num">${money(r.feeTotal)}</td><td class="num">${money(r.payfastFeeTotal)}</td><td class="num strong">${money(r.netReceivedTotal)}</td><td class="num">${money(r.totalCharged)}</td><td class="num">${count(r.transactionCount)}</td></tr>`).join("")
+      : `<tr><td colspan="7" class="empty">${escapeHtml(emptyText)}</td></tr>`;
+    const createdLabel = (value) => {
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? "-" : d.toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    };
 
-    const title = `Churpay Statement - ${(church && church.name) ? church.name : "Church"} - ${fromIso} to ${toIso}`;
+    const title = `Statement · ${churchName} · ${periodLabel}`;
 
     const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
   <title>${escapeHtml(title)}</title>
   <style>
-    :root { --bg: #ffffff; --text: #111111; --muted: #5f7189; --line: #dbe4f0; --brand: #09a895; --soft: #f8fbfd; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); }
-    .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 40px; }
-    .header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 2px solid var(--line); padding-bottom: 14px; }
-    .brand { display:flex; align-items:center; gap: 14px; min-width: 260px; }
-    .brand img { height: 42px; width: auto; display:block; }
-    .hgroup h1 { margin: 0; font-size: 18px; letter-spacing: .2px; }
-    .hgroup p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
-    .meta { text-align: right; }
-    .meta .label { font-size: 12px; color: var(--muted); }
-    .meta .value { font-size: 14px; font-weight: 700; margin-top: 4px; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
-    .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: #fff; }
-    .card h2 { margin: 0 0 10px; font-size: 14px; }
-    .stats { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--soft); }
-    .stat .k { font-size: 12px; color: var(--muted); }
-    .stat .v { margin-top: 6px; font-size: 16px; font-weight: 800; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 12px; overflow-wrap: anywhere; word-break: break-word; }
-    th { font-size: 12px; color: var(--muted); font-weight: 700; }
-    .table-shell { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-    .table-scroll { width: 100%; overflow-x: auto; overflow-y: hidden; }
-    .table-scroll table { min-width: 680px; }
-    .table-scroll.tx table { min-width: 1220px; }
-    .pill { display:inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; }
-    .pill.ok { border-color: rgba(9, 168, 149, .35); background: rgba(9, 168, 149, .10); color: #0b4b57; }
-    .pill.warn { border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.12); color: #7c2d12; }
-    .section { margin-top: 16px; }
-    .section h3 { margin: 0 0 10px; font-size: 14px; }
-    .muted { color: var(--muted); }
-    .footer { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); display:flex; justify-content: space-between; gap: 10px; }
-    .print-note { margin-top: 12px; font-size: 11px; color: var(--muted); }
-    @media print {
-      @page { size: A4; margin: 12mm; }
-      body { background: #fff; }
-      .wrap { max-width: none; padding: 0; }
-      .card { break-inside: avoid; }
-      .section { break-inside: avoid; }
-      .table-scroll { overflow: visible !important; }
-      .table-scroll table { min-width: 0 !important; }
-      a { color: inherit; text-decoration: none; }
+    @font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2"),url("${escapeHtml(fontUrl)}") format("woff2");font-weight:300 800;font-display:swap}
+    :root{--page:#F1F2F3;--card:#FFFFFF;--line:#E7ECEA;--ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;--tint:#EEF1F4;--action:#1B2430;--art:#E07A5F;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--teal-deep:#087F73;--ok:#1D9E75;--warn:#C78312;--bad:#D85A30;--r:20px}
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--page);color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.4;-webkit-font-smoothing:antialiased}
+    b,strong,h1,h2,h3{font-weight:500}
+    .num{font-variant-numeric:tabular-nums}
+    .sheet{max-width:960px;margin:0 auto;padding:22px 20px 36px;display:grid;gap:12px}
+    .sheet>*{min-width:0}
+    .card{background:var(--card);border-radius:var(--r);padding:18px 20px;box-shadow:0 2px 10px rgba(16,24,40,.04)}
+    .hd{display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .hd .who{display:flex;align-items:center;gap:12px;min-width:0}
+    .hd .logo{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--tint);flex:none;display:block}
+    .hd .logo.letter{display:grid;place-items:center;background:var(--action);color:#fff;font-size:16px;font-weight:500}
+    .hd h1{margin:0;font-size:18px;letter-spacing:-.01em;line-height:1.2}
+    .hd .sub{margin:3px 0 0;font-size:12px;color:var(--muted)}
+    .hd .brand{text-align:right;flex:none}
+    .hd .brand img{height:22px;width:auto;display:block;margin-left:auto}
+    .hd .brand span{display:block;margin-top:6px;font-size:10.5px;color:var(--faint)}
+    .hero{background:var(--art-pale2);display:grid;grid-template-columns:1.1fr 2fr;gap:18px;align-items:end;box-shadow:none}
+    .hero .lead span{font-size:12px;color:var(--muted)}
+    .hero .lead b{display:block;font-size:44px;font-weight:600;letter-spacing:-.03em;line-height:1;margin-top:6px}
+    .hero .lead small{display:block;margin-top:8px;font-size:11px;color:var(--art-dark)}
+    .two-num{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .two-num div{padding:10px 12px;border-radius:9px;background:rgba(255,255,255,.72)}
+    .card:not(.hero) .two-num{margin-top:12px}
+    .card:not(.hero) .two-num div{background:var(--tint)}
+    .two-num span{display:block;font-size:10.5px;color:var(--muted)}
+    .two-num b{display:block;font-size:15px;margin-top:2px}
+    .two-num b.neg{color:var(--bad)}
+    .card h3{margin:0;font-size:14px}
+    .card .desc{margin:2px 0 0;font-size:12px;color:var(--muted)}
+    .tbl{margin-top:12px;overflow-x:auto}
+    table{width:100%;border-collapse:collapse}
+    .tbl.tx table{min-width:1180px}
+    .tbl.ex table{min-width:820px}
+    td.nowrap{white-space:nowrap}
+    th{font-size:10.5px;font-weight:500;color:var(--muted);text-align:left;padding:0 8px 8px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+    td{font-size:12px;padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+    tr:last-child td{border-bottom:0}
+    th.num,td.num{text-align:right;padding-left:10px;white-space:nowrap}
+    th:last-child,td:last-child{padding-right:0}
+    td.strong{font-weight:500}
+    td.empty{color:var(--faint);padding:14px 0}
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:500;background:var(--tint);color:var(--muted);white-space:nowrap}
+    .pill.ok{background:rgba(29,158,117,.12);color:var(--ok)}
+    .pill.warn{background:rgba(199,131,18,.14);color:var(--warn)}
+    .note{margin:10px 0 0;font-size:11px;color:var(--faint)}
+    .ft{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--faint);padding:4px 6px 0}
+    @media (max-width:640px){.hero{grid-template-columns:1fr}.two-num{grid-template-columns:1fr 1fr}.hd{flex-direction:column;align-items:flex-start}.hd .brand{text-align:left}.hd .brand img{margin-left:0}}
+    @media print{
+      @page{size:A4;margin:12mm}
+      html,body{background:#fff}
+      .sheet{max-width:none;padding:0;gap:10px}
+      .card{box-shadow:none;border:1px solid var(--line);break-inside:avoid;padding:14px 16px}
+      .hero{border-color:var(--art-pale);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .tbl{overflow:visible}
+      .tbl.tx table,.tbl.ex table{min-width:0}
+      .tbl.tx th,.tbl.tx td{font-size:9.5px;padding-right:5px}
+      .ft{break-inside:avoid}
     }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <header class="header">
-      <div class="brand">
-        <img src="${escapeHtml(logoUrl)}" alt="Churpay" />
-        <div class="hgroup">
-          <h1>${escapeHtml((church && church.name) ? church.name : "Church statement")}</h1>
-          <p>Giving statement for reconciliation and reporting.</p>
+  <main class="sheet">
+    <header class="card hd">
+      <div class="who">
+        ${churchLogoSrc ? `<img class="logo" src="${escapeHtml(churchLogoSrc)}" alt="" />` : `<div class="logo letter">${escapeHtml(churchInitial)}</div>`}
+        <div>
+          <h1>${escapeHtml(churchName)}</h1>
+          <p class="sub">Statement · ${escapeHtml(periodLabel)}</p>
         </div>
       </div>
-      <div class="meta">
-        <div class="label">Period</div>
-        <div class="value">${escapeHtml(fromIso)} to ${escapeHtml(toIso)}</div>
-        <div class="label" style="margin-top:6px;">Generated</div>
-        <div class="value" style="font-size:12px;font-weight:700;">${escapeHtml(adminPdfGeneratedAt())}</div>
+      <div class="brand">
+        <img src="${escapeHtml(wordmarkUrl)}" alt="Churpay" onerror="this.onerror=null;this.src='${escapeHtml(wordmarkFallbackUrl)}'" />
+        <span>Generated ${escapeHtml(generatedAt)}</span>
       </div>
     </header>
 
-    <section class="grid">
-      <div class="card">
-        <h2>Summary</h2>
-        <div class="stats">
-          <div class="stat"><div class="k">Gross giving</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.donationTotal))}</div></div>
-          <div class="stat"><div class="k">Other income</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.otherIncomeTotal))}</div></div>
-          <div class="stat"><div class="k">ChurPay platform fee</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.churpayFeeTotal))}</div></div>
-          <div class="stat"><div class="k">Paystack fee deducted</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.payfastFeeTotal))}</div></div>
-          <div class="stat"><div class="k">Net to church</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.netReceivedTotal))}</div></div>
-          <div class="stat"><div class="k">Member paid</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.totalCharged))}</div></div>
-          <div class="stat"><div class="k">Gifts</div><div class="v">${escapeHtml(String(totalsRow.transactionCount || 0))}</div></div>
-          <div class="stat"><div class="k">Expenses</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.expenseTotal))}</div></div>
-          <div class="stat"><div class="k">Net after expenses</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.netAfterExpenses))}</div></div>
-        </div>
-        <p class="muted" style="margin:10px 0 0;font-size:11px;">
-          ${escapeHtml(data.meta?.defaultStatuses ? ("Finalized statuses: " + data.meta.defaultStatuses.join(", ")) : (allStatuses ? "All statuses included." : "Status filter applied."))}
-        </p>
-        <p class="print-note">Use the browser print dialog to print this statement or save it as PDF.</p>
+    <section class="card hero">
+      <div class="lead">
+        <span>Net to church</span>
+        <b class="num">${money(totalsRow.netReceivedTotal)}</b>
+        <small>${count(totalsRow.transactionCount)} gift${totalsRow.transactionCount === 1 ? "" : "s"} · ${escapeHtml(periodLabel)}</small>
       </div>
+      <div class="two-num">
+        <div><span>Gross giving</span><b class="num">${money(totalsRow.donationTotal)}</b></div>
+        <div><span>Fees</span><b class="num">${money(totalsRow.churpayFeeTotal + totalsRow.payfastFeeTotal)}</b></div>
+        <div><span>Expenses</span><b class="num">${money(totalsRow.expenseTotal)}</b></div>
+        <div><span>Net after expenses</span><b class="num${totalsRow.netAfterExpenses < 0 ? " neg" : ""}">${money(totalsRow.netAfterExpenses)}</b></div>
+      </div>
+    </section>
 
-      <div class="card">
-        <h2>Breakdown</h2>
-        <div class="table-shell">
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th>Fund</th><th>Gross giving</th><th>ChurPay platform fee</th><th>Paystack fee deducted</th><th>Net to church</th><th>Member paid</th><th>Count</th></tr></thead>
-              <tbody>
-                ${byFund.length ? byFund.map((r) => `
-                  <tr>
-                    <td>${escapeHtml(r.fundName || r.fundCode || "-")}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.donationTotal))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.feeTotal))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.payfastFeeTotal))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.netReceivedTotal))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.totalCharged))}</td>
-                    <td>${escapeHtml(String(r.transactionCount || 0))}</td>
-                  </tr>
-                `).join("") : `<tr><td colspan="7" class="muted">No records.</td></tr>`}
-              </tbody>
-            </table>
-          </div>
-        </div>
+    <section class="card">
+      <h3>Summary</h3>
+      <p class="desc">${escapeHtml(statusNote)}</p>
+      <div class="two-num">
+        <div><span>Other income</span><b class="num">${money(totalsRow.otherIncomeTotal)}</b></div>
+        <div><span>Churpay fee</span><b class="num">${money(totalsRow.churpayFeeTotal)}</b></div>
+        <div><span>Paystack fee</span><b class="num">${money(totalsRow.payfastFeeTotal)}</b></div>
+        <div><span>Member paid</span><b class="num">${money(totalsRow.totalCharged)}</b></div>
       </div>
+    </section>
+
+    <section class="card">
+      <h3>By fund</h3>
+      <p class="desc">What each fund received in this period.</p>
+      <div class="tbl"><table>${breakdownHead("Fund")}<tbody>${breakdownRows(byFund, (r) => r.fundName || r.fundCode || "-", "No giving in this period.")}</tbody></table></div>
     </section>
 
     ${ticketFund ? `
-    <section class="section">
-      <h3>Ticket breakdown</h3>
-      <div class="card">
-        <div class="stats">
-          <div class="stat"><div class="k">Ticket sales</div><div class="v">${escapeHtml(formatMoneyZar(ticketFund.donationTotal))}</div></div>
-          <div class="stat"><div class="k">ChurPay platform fee</div><div class="v">${escapeHtml(formatMoneyZar(ticketFund.feeTotal))}</div></div>
-          <div class="stat"><div class="k">Paystack fee deducted</div><div class="v">${escapeHtml(formatMoneyZar(ticketFund.payfastFeeTotal))}</div></div>
-          <div class="stat"><div class="k">Net to church</div><div class="v">${escapeHtml(formatMoneyZar(ticketFund.netReceivedTotal))}</div></div>
-          <div class="stat"><div class="k">Member paid</div><div class="v">${escapeHtml(formatMoneyZar(ticketFund.totalCharged))}</div></div>
-          <div class="stat"><div class="k">Ticket payments</div><div class="v">${escapeHtml(String(ticketFund.transactionCount || 0))}</div></div>
-        </div>
-        <p class="print-note">${escapeHtml(String(ticketFund.transactionCount || 0))} ticket payment(s) are included in this statement range.</p>
+    <section class="card">
+      <h3>Tickets</h3>
+      <p class="desc">${count(ticketFund.transactionCount)} ticket payment${Number(ticketFund.transactionCount || 0) === 1 ? "" : "s"} are included in this statement.</p>
+      <div class="two-num">
+        <div><span>Ticket sales</span><b class="num">${money(ticketFund.donationTotal)}</b></div>
+        <div><span>Churpay fee</span><b class="num">${money(ticketFund.feeTotal)}</b></div>
+        <div><span>Paystack fee</span><b class="num">${money(ticketFund.payfastFeeTotal)}</b></div>
+        <div><span>Net to church</span><b class="num">${money(ticketFund.netReceivedTotal)}</b></div>
       </div>
     </section>` : ""}
 
-    <section class="section">
+    <section class="card">
       <h3>By method</h3>
-      <div class="card">
-        <div class="table-shell">
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th>Method</th><th>Gross giving</th><th>ChurPay platform fee</th><th>Paystack fee deducted</th><th>Net to church</th><th>Member paid</th><th>Count</th></tr></thead>
-              <tbody>
-                ${byMethod.length ? byMethod.map((r) => `
-                  <tr>
-                    <td>${escapeHtml(String(r.provider || "unknown").toUpperCase())}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.donationTotal))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.feeTotal))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.payfastFeeTotal))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.netReceivedTotal))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.totalCharged))}</td>
-                    <td>${escapeHtml(String(r.transactionCount || 0))}</td>
-                  </tr>
-                `).join("") : `<tr><td colspan="7" class="muted">No records.</td></tr>`}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      <p class="desc">How the money arrived.</p>
+      <div class="tbl"><table>${breakdownHead("Method")}<tbody>${breakdownRows(byMethod, (r) => String(r.provider || "unknown").toUpperCase(), "No giving in this period.")}</tbody></table></div>
     </section>
 
-    <section class="section">
+    <section class="card">
       <h3>Expenses</h3>
-      <div class="card">
-        <div class="stats">
-          <div class="stat"><div class="k">Expense total</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.expenseTotal))}</div></div>
-          <div class="stat"><div class="k">Expense records</div><div class="v">${escapeHtml(String(totalsRow.expenseCount || 0))}</div></div>
-          <div class="stat"><div class="k">Net after expenses</div><div class="v">${escapeHtml(formatMoneyZar(totalsRow.netAfterExpenses))}</div></div>
-          <div class="stat"><div class="k">Period</div><div class="v">${escapeHtml(fromIso)} → ${escapeHtml(toIso)}</div></div>
-        </div>
-        <p class="print-note">${escapeHtml(String(totalsRow.expenseCount || 0))} expense record(s) are included in this statement range.</p>
+      <p class="desc">${count(totalsRow.expenseCount)} expense record${totalsRow.expenseCount === 1 ? "" : "s"} in this period.</p>
+      <div class="two-num">
+        <div><span>Expense total</span><b class="num">${money(totalsRow.expenseTotal)}</b></div>
+        <div><span>Records</span><b class="num">${count(totalsRow.expenseCount)}</b></div>
+        <div><span>Net after expenses</span><b class="num${totalsRow.netAfterExpenses < 0 ? " neg" : ""}">${money(totalsRow.netAfterExpenses)}</b></div>
+        <div><span>Period</span><b>${escapeHtml(periodLabel)}</b></div>
+      </div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Category</th><th class="num">Amount</th><th class="num">Count</th></tr></thead>
+          <tbody>
+            ${expenseByCategory.length ? expenseByCategory.map((r) => `<tr><td class="strong">${escapeHtml(r.category || "Uncategorised")}</td><td class="num strong">${money(r.amount)}</td><td class="num">${count(r.expenseCount)}</td></tr>`).join("") : `<tr><td colspan="3" class="empty">No expenses for this period.</td></tr>`}
+          </tbody>
+        </table>
       </div>
     </section>
 
-    <section class="section">
-      <h3>Expenses by category</h3>
-      <div class="card">
-        <div class="table-shell">
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th>Category</th><th>Amount</th><th>Count</th></tr></thead>
-              <tbody>
-                ${expenseByCategory.length ? expenseByCategory.map((r) => `
-                  <tr>
-                    <td>${escapeHtml(r.category || "Uncategorised")}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.amount))}</td>
-                    <td>${escapeHtml(String(r.expenseCount || 0))}</td>
-                  </tr>
-                `).join("") : `<tr><td colspan="3" class="muted">No expenses for this period.</td></tr>`}
-              </tbody>
-            </table>
-          </div>
-        </div>
+    <section class="card">
+      <h3>Expense records</h3>
+      <p class="desc">Most recent first.</p>
+      <div class="tbl ex">
+        <table>
+          <thead><tr><th>Date</th><th>Payee</th><th>Category</th><th>Description</th><th>Reference</th><th>Source</th><th class="num">Amount</th><th class="num">VAT</th></tr></thead>
+          <tbody>
+            ${expenseRows.length ? expenseRows.map((r) => `<tr><td class="num">${escapeHtml(formatDateIsoLike(r.expenseDate) || "-")}</td><td class="strong">${escapeHtml(r.payee || "-")}</td><td>${escapeHtml(r.category || "Uncategorised")}</td><td>${escapeHtml(r.description || "-")}</td><td>${escapeHtml(r.reference || "-")}</td><td>${escapeHtml(String(r.source || "MANUAL").toUpperCase())}</td><td class="num strong">${money(r.amount)}</td><td class="num">${Number(r.vatAmount || 0) > 0 ? money(r.vatAmount) : "-"}</td></tr>`).join("") : `<tr><td colspan="8" class="empty">No expense records for this period.</td></tr>`}
+          </tbody>
+        </table>
       </div>
     </section>
 
-    <section class="section">
-      <h3>Expense records (most recent first)</h3>
-      <div class="card">
-        <div class="table-shell">
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Payee</th>
-                  <th>Category</th>
-                  <th>Description</th>
-                  <th>Reference</th>
-                  <th>Source</th>
-                  <th>Amount</th>
-                  <th>VAT</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${expenseRows.length ? expenseRows.map((r) => `
-                  <tr>
-                    <td>${escapeHtml(formatDateIsoLike(r.expenseDate))}</td>
-                    <td>${escapeHtml(r.payee || "-")}</td>
-                    <td>${escapeHtml(r.category || "Uncategorised")}</td>
-                    <td>${escapeHtml(r.description || "-")}</td>
-                    <td>${escapeHtml(r.reference || "-")}</td>
-                    <td>${escapeHtml(String(r.source || "MANUAL").toUpperCase())}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.amount))}</td>
-                    <td>${escapeHtml(Number(r.vatAmount || 0) > 0 ? formatMoneyZar(r.vatAmount) : "-")}</td>
-                  </tr>
-                `).join("") : `<tr><td colspan="8" class="muted">No expense records for this period.</td></tr>`}
-              </tbody>
-            </table>
-          </div>
-        </div>
+    <section class="card">
+      <h3>Transactions</h3>
+      <p class="desc">Most recent first · ${count(rows.length)} row${rows.length === 1 ? "" : "s"} shown (limit ${count(maxRows)}).</p>
+      <div class="tbl tx">
+        <table>
+          <thead><tr><th>Reference</th><th>Status</th><th>Method</th><th class="num">Gross</th><th class="num">Churpay fee</th><th class="num">Paystack fee</th><th class="num">Net</th><th class="num">Member paid</th><th>Fund</th><th>Member</th><th>Service date</th><th>Created</th></tr></thead>
+          <tbody>
+            ${rows.length ? rows.map((r) => `<tr><td class="strong nowrap">${escapeHtml(r.reference || "-")}</td><td><span class="pill ${STATEMENT_DEFAULT_STATUSES.includes(String(r.status || "").toUpperCase()) ? "ok" : "warn"}">${escapeHtml(String(r.status || "-"))}</span></td><td class="nowrap">${escapeHtml(String(r.provider || "-").toUpperCase())}</td><td class="num">${money(r.amount)}</td><td class="num">${money(r.platformFeeAmount)}</td><td class="num">${money(r.payfastFeeAmount)}</td><td class="num strong">${money(r.churchNetAmount)}</td><td class="num">${money(r.amountGross)}</td><td class="nowrap">${escapeHtml(r.fundName || r.fundCode || "-")}</td><td class="nowrap">${escapeHtml(r.memberName || r.memberPhone || "-")}</td><td class="num">${escapeHtml(formatDateIsoLike(r.serviceDate) || "-")}</td><td class="num">${escapeHtml(createdLabel(r.createdAt))}</td></tr>`).join("") : `<tr><td colspan="12" class="empty">No records for this period.</td></tr>`}
+          </tbody>
+        </table>
       </div>
     </section>
 
-    <section class="section">
-      <h3>Transactions (most recent first)</h3>
-      <div class="card">
-        <div class="table-shell">
-          <div class="table-scroll tx">
-            <table>
-              <thead>
-                <tr>
-                  <th>Reference</th>
-                  <th>Status</th>
-                  <th>Method</th>
-                  <th>Gross giving</th>
-                  <th>ChurPay platform fee</th>
-                  <th>Paystack fee deducted</th>
-                  <th>Net to church</th>
-                  <th>Member paid</th>
-                  <th>Fund</th>
-                  <th>Member</th>
-                  <th>Service date</th>
-                  <th>Created</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${rows.length ? rows.map((r) => `
-                  <tr>
-                    <td>${escapeHtml(r.reference || "-")}</td>
-                    <td><span class="pill ${STATEMENT_DEFAULT_STATUSES.includes(String(r.status || "").toUpperCase()) ? "ok" : "warn"}">${escapeHtml(String(r.status || "-"))}</span></td>
-                    <td>${escapeHtml(String(r.provider || "-").toUpperCase())}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.amount))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.platformFeeAmount))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.payfastFeeAmount))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.churchNetAmount))}</td>
-                    <td>${escapeHtml(formatMoneyZar(r.amountGross))}</td>
-                    <td>${escapeHtml(r.fundName || r.fundCode || "-")}</td>
-                    <td>${escapeHtml(r.memberName || r.memberPhone || "-")}</td>
-                    <td>${escapeHtml(formatDateIsoLike(r.serviceDate))}</td>
-                    <td>${escapeHtml(new Date(r.createdAt).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" }))}</td>
-                  </tr>
-                `).join("") : `<tr><td colspan="12" class="muted">No records for this period.</td></tr>`}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <p class="muted" style="margin:10px 0 0;font-size:11px;">Rows shown: ${escapeHtml(String(rows.length))} (limit=${escapeHtml(String(maxRows))}).</p>
-      </div>
-    </section>
-
-    <footer class="footer">
-      <div>Powered by Churpay</div>
-      <div class="muted">If you need help, contact Churpay support.</div>
+    <footer class="ft">
+      <div>${escapeHtml(churchName)} · Generated by Churpay finance</div>
+      <div>${escapeHtml(generatedAt)}</div>
     </footer>
   </main>
 

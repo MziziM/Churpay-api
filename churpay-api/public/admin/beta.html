@@ -314,7 +314,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260914sunset30" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260914sunset31" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -549,7 +549,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260914sunset35" defer></script>
+<script src="/admin/beta-sunset.js?v=20260914sunset36" defer></script>
 <script src="/admin/beta-calendar.js?v=20260914cal3" defer></script>
 </head>
 <body>
@@ -3831,12 +3831,17 @@
         {label:'To', name:'to', inputType:'date', value:isoTodayLocal, required:true},
         {label:'Statuses', name:'allStatuses', type:'select', options:[{label:'Finalized only', value:'false'}, {label:'All statuses', value:'true'}]}
       ] },
+      viewStatement:{ title:'View statement', detail:'See the statement on screen for a date range, then print it or download the PDF.', cta:'View statement', mode:'Live report', modeClass:'live', fields:[
+        {label:'From', name:'from', inputType:'date', value:function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; }, required:true},
+        {label:'To', name:'to', inputType:'date', value:isoTodayLocal, required:true},
+        {label:'Statuses', name:'allStatuses', type:'select', options:[{label:'Finalized only', value:'false'}, {label:'All statuses', value:'true'}]}
+      ] },
       statementPdf:{ title:'Statement PDF', detail:'Download the live finance statement PDF for a date range.', cta:'Download PDF', mode:'Live export', modeClass:'live', fields:[
         {label:'From', name:'from', inputType:'date', value:function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; }, required:true},
         {label:'To', name:'to', inputType:'date', value:isoTodayLocal, required:true},
         {label:'Statuses', name:'allStatuses', type:'select', options:[{label:'Finalized only', value:'false'}, {label:'All statuses', value:'true'}]}
       ] },
-      statementPrint:{ title:'Print statement', detail:'Open the live printable statement for review before printing.', cta:'Open print view', mode:'Live report', modeClass:'live', fields:[
+      statementPrint:{ title:'Print statement', detail:'Open the statement on screen and send it straight to the printer.', cta:'Print statement', mode:'Live report', modeClass:'live', fields:[
         {label:'From', name:'from', inputType:'date', value:function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'; }, required:true},
         {label:'To', name:'to', inputType:'date', value:isoTodayLocal, required:true},
         {label:'Statuses', name:'allStatuses', type:'select', options:[{label:'Finalized only', value:'false'}, {label:'All statuses', value:'true'}]}
@@ -4385,7 +4390,7 @@
         assets:{ title:'Assets', detail:'Track chairs, sound equipment, instruments, furniture, laptops, vehicles, and other church-owned items.', render:renderAssetsPage, actions:['registerAsset'] },
         liabilities:{ title:'Liabilities', detail:'Track loans, unpaid bills, payroll obligations, deposits held, and supplier balances.', render:renderLiabilitiesPage, actions:['registerLiability'] },
         payroll:{ title:'Payroll', detail:'Live employees, pay runs, approvals, paid runs, EMP201, bank batches, payslips, and payroll tax exports.', render:renderPayrollPage, actions:['savePayrollEmployee','createPayrollRun','approvePayroll','markPayrollPaid','generateEmp201','exportPayrollBankBatch','generatePayrollTaxCertificates','exportPayrollTaxCsv'] },
-        'bank-imports':{ title:'Bank statements', detail:'Bank statement imports: totals, load CSV or PDF, review and reconcile against the register.', render:renderStatementsPage, actions:['importStatement','loadStatement','exportStatement','statementPdf','statementPrint'] },
+        'bank-imports':{ title:'Bank statements', detail:'Bank statement imports: totals, load CSV or PDF, review and reconcile against the register.', render:renderStatementsPage, actions:['viewStatement','importStatement','loadStatement','exportStatement','statementPdf','statementPrint'] },
         reports:{ title:'Reports', detail:'Board and accountant reporting with finance pack, cashbook, trial balance, fund balances, ledger lines, reconciliation, and exports.', render:renderFinanceReportsPage, action:'annualSummary' },
         payouts:{ title:'Payouts', detail:'Live payout rows and next payout estimate from Finance.', render:renderPayoutsPage, action:'payOut' },
         '18a':{ title:'18A certificates', detail:'Live Section 18A donors, issue controls, IT3(d) draft export, settings, and payroll tax exports.', render:renderSection18aPage, actions:['certs','updateIt3dDonor','exportIt3d','exportIt3dBrs','saveSection18aSettings','exportPayrollTaxCsv'] },
@@ -8241,6 +8246,76 @@
         });
       });
     }
+    function ensureStatementViewer(){
+      var backdrop = document.getElementById('betaDocViewer');
+      if(backdrop) return backdrop;
+      backdrop = make('div','beta-modal-backdrop beta-doc-backdrop');
+      backdrop.id = 'betaDocViewer';
+      backdrop.hidden = true;
+      var modal = make('div','beta-modal beta-doc-viewer');
+      modal.setAttribute('role','dialog');
+      modal.setAttribute('aria-modal','true');
+      modal.setAttribute('aria-labelledby','betaDocViewerTitle');
+      modal.innerHTML = '<div class="beta-doc-head"><div><h2 id="betaDocViewerTitle">Statement</h2><p id="betaDocViewerMeta"></p></div><div class="beta-doc-actions"><button class="btn ghost" type="button" data-doc-print><i class="ti ti-printer"></i>Print</button><button class="btn ghost" type="button" data-doc-pdf><i class="ti ti-download"></i>Download PDF</button><button class="btn primary" type="button" data-doc-close>Close</button></div></div><iframe id="betaDocFrame" title="Statement"></iframe>';
+      backdrop.appendChild(modal);
+      document.body.appendChild(backdrop);
+      return backdrop;
+    }
+    // The statement is shown inside the portal (the same document that prints and the PDF follow), never a blob tab
+    // that some browsers download instead of opening.
+    function openStatementViewer(payload, printNow){
+      payload = payload || {};
+      var from = String(payload.from || '').trim();
+      var to = String(payload.to || '').trim();
+      var query = statementQuery(payload);
+      return fetch('/api/admin/statements/print' + query, {
+        headers: live.token ? { Authorization:'Bearer ' + live.token } : {},
+        credentials:'same-origin'
+      }).then(function(res){
+        if(!res.ok){
+          return res.text().then(function(text){
+            var json = parseJsonSafe(text);
+            throw new Error((json && (json.error || json.message)) || text || ('HTTP ' + res.status));
+          });
+        }
+        return res.text();
+      }).then(function(html){
+        var backdrop = ensureStatementViewer();
+        var frame = backdrop.querySelector('#betaDocFrame');
+        var meta = backdrop.querySelector('#betaDocViewerMeta');
+        meta.textContent = (from && to) ? (from + ' to ' + to) : 'This month';
+        function close(){
+          backdrop.hidden = true;
+          backdrop.classList.remove('open');
+          document.removeEventListener('keydown', onKey);
+          frame.removeAttribute('srcdoc');
+        }
+        function onKey(event){ if(event.key === 'Escape') close(); }
+        function printFrame(){
+          try{ frame.contentWindow.focus(); frame.contentWindow.print(); }
+          catch(_err){ showToast('Print is not available in this browser. Download the PDF instead.'); }
+        }
+        document.addEventListener('keydown', onKey);
+        backdrop.onclick = function(event){ if(event.target === backdrop) close(); };
+        backdrop.querySelector('[data-doc-close]').onclick = close;
+        backdrop.querySelector('[data-doc-print]').onclick = printFrame;
+        backdrop.querySelector('[data-doc-pdf]').onclick = function(){
+          downloadAuthenticatedFile('/api/admin/statements/pdf' + query, 'statement-' + (from || 'from') + '-to-' + (to || 'to') + '.pdf').then(function(){
+            showToast('Statement PDF downloaded.');
+          }).catch(function(err){ showToast(err && err.message || 'Could not download the PDF.'); });
+        };
+        if(printNow){
+          frame.addEventListener('load', function once(){
+            frame.removeEventListener('load', once);
+            setTimeout(printFrame, 350);
+          });
+        }
+        frame.srcdoc = html;
+        backdrop.hidden = false;
+        backdrop.classList.add('open');
+        return true;
+      });
+    }
     function publicBase(){
       return window.location.origin || '';
     }
@@ -10845,11 +10920,14 @@
           return { message:'Statement PDF downloaded.', refresh:false };
         });
       },
+      viewStatement:function(payload){
+        return openStatementViewer(payload, false).then(function(){
+          return { message:'Statement opened.', refresh:false };
+        });
+      },
       statementPrint:function(payload){
-        var from = String(payload.from || 'from').trim() || 'from';
-        var to = String(payload.to || 'to').trim() || 'to';
-        return openAuthenticatedDocument('/api/admin/statements/print' + statementQuery(payload), 'statement-' + from + '-to-' + to + '.html').then(function(){
-          return { message:'Statement print view opened.', refresh:false };
+        return openStatementViewer(payload, true).then(function(){
+          return { message:'Statement opened for printing.', refresh:false };
         });
       },
       exportTransactions:function(){
