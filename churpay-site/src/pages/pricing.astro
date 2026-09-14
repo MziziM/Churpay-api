@@ -3,9 +3,11 @@ import Base from '../layouts/Base.astro';
 import FeeCalculator from '../components/FeeCalculator.astro';
 import PlansTable from '../components/PlansTable.astro';
 import SignOff from '../components/SignOff.astro';
+import Faq from '../components/Faq.astro';
 ---
 <Base title="Churpay pricing · Three plans, one connected platform" description="Churpay pricing for church giving and Growth operations, including monthly and annual plan options and per-gift fees.">
   <PlansTable />
   <FeeCalculator />
+  <Faq set="pricing" title="Questions about plans" lead="Sizes, trials, guests and certificates." />
   <SignOff />
 </Base>

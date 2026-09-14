@@ -1,6 +1,7 @@
 ---
 import Illo from './Illo.astro';
 import Button from './Button.astro';
+import Bricks from './Bricks.astro';
 // items: [{ tint, art, vb, eyebrow, title, church, text, pct, line, meta: [..], cta, href }]
 const { items = [], label = 'Featured' } = Astro.props;
 ---
@@ -13,7 +14,7 @@ const { items = [], label = 'Featured' } = Astro.props;
         <h1>{it.title}</h1>
         <small>{it.church}</small>
         <p>{it.text}</p>
-        {it.pct !== null && it.pct !== undefined && <div class="bar"><i style={`width:${it.pct}%`}></i></div>}
+        {it.pct !== null && it.pct !== undefined && <Bricks pct={it.pct} class="wide" />}
         <div class="line"><b class="num">{it.line}</b>{it.meta.map(m => <span>{m}</span>)}</div>
         <div class="acts"><Button href={it.href} kind="teal">{it.cta}</Button>{it.href2 && <a class="share" href={it.href2}>{it.cta2}</a>}</div>
       </div>

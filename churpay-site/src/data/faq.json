@@ -1,0 +1,17 @@
+{
+  "home": [
+    { "q": "Which plan should our church choose?", "a": "Starter is for churches of 0–99 people and is free: giving, funds, QR codes and 18A certificates. Growth is for 100–499 people and adds the church operating side: people, attendance, volunteers, events, finance and reporting. Church+ is for 500 people and more, with higher capacity and governance. Each plan keeps everything from the one below it." },
+    { "q": "What does a gift cost the church?", "a": "R2,50 plus a percentage per successful gift: 1,5% on Starter, 1,25% on Growth, 1% on Church+. Paystack's processing fee is included. On a R500 tithe on Growth the church receives R491,25. The fee calculator above shows every amount." },
+    { "q": "Is the money safe?", "a": "Paystack processes every payment and settles straight into the church's own bank account, two days after the gift. Churpay never holds the money; it records the gift, the fee and the receipt so the treasurer has a full audit trail." },
+    { "q": "Do members need to download an app?", "a": "Members use the Churpay app on iPhone or Android to give, check in and see their giving. Guests can give from a QR code or a link without an account. Church teams use the portal on the web." },
+    { "q": "Can we move up a plan later?", "a": "Yes. Start on Starter or Growth and move up when the congregation, reporting or compliance needs grow. Moving up keeps everything and adds the next plan's features." },
+    { "q": "How quickly can we start?", "a": "Set up takes an afternoon: church details, the admin, the bank account and the papers. We review and verify within a day, and most churches take their first Sunday offering on Churpay the following week." }
+  ],
+  "pricing": [
+    { "q": "What counts toward the size of the church?", "a": "Everyone on the roll: adults, children, youth and regular attendees. Starter covers 0–99 people, Growth 100–499, Church+ 500 and more." },
+    { "q": "When does billing start?", "a": "Starter is free with no trial needed. Growth and Church+ start with a 30-day trial; monthly or annual billing begins after it, and you can cancel before the trial ends." },
+    { "q": "Can guests give without signing up?", "a": "Yes. The church QR code and giving links open a page where anyone can give with a card, PayShap or EFT, with or without their details." },
+    { "q": "Do you support QR codes and recurring giving?", "a": "Yes. Every fund has a QR code for the foyer screen or the bulletin, and members can set up a monthly gift from the app." },
+    { "q": "What about 18A certificates?", "a": "Churpay issues Section 18A certificates for registered churches and prepares the IT3(d) file for SARS, from the same giving records." }
+  ]
+}

@@ -1,52 +1,61 @@
 ---
 import Illo from './Illo.astro';
 import Button from './Button.astro';
+import Bricks from './Bricks.astro';
+import { loadProjects } from '../lib/live.mjs';
 const { compact = false } = Astro.props;
-import projects from '../data/projects.json';
+const { projects, live: isLive } = await loadProjects();
 const money = (n) => 'R' + Math.round(n).toLocaleString('en-ZA').replace(/,/g, ' ');
 const live = projects.filter(p => p.status !== 'SHOP');
 const totalRaised = live.reduce((a, p) => a + (p.raised || 0), 0);
 const totalGivers = live.reduce((a, p) => a + (p.givers || 0), 0);
-const days = (d) => d ? Math.max(0, Math.round((new Date(d) - new Date('2026-09-11')) / 86400000)) : null;
+const days = (d) => d ? Math.max(0, Math.round((new Date(d) - new Date()) / 86400000)) : null;
 ---
 <section class:list={["browse", { "after-feat": compact }]} data-browse="projects">
   <div class="bhead">
-    <div><h1>Give to what your church <b>is building.</b></h1><p>Browse approved Churpay Projects and support verified church projects with your details or anonymously. Shop by impact.</p><small class="ex">Example churches and figures. Live projects appear here once churches publish them.</small></div>
+    <div><h1>Give to what your church <b>is building.</b></h1><p>Approved projects from churches on Churpay. Give with your details or anonymously; every rand goes to the church's own account.</p>{!isLive && <small class="ex">Example projects: the live list could not be reached when this page was built.</small>}</div>
     <div class="bstats"><div><b>{live.length}</b><span>live projects</span></div><div><b>{money(totalRaised)}</b><span>raised</span></div><div><b>{totalGivers}</b><span>givers</span></div></div>
   </div>
-  <div class="tools">
+  {projects.length > 0 && <div class="tools">
     <div class="filters" role="tablist" aria-label="Project filters">
-      <button type="button" class="on" data-filter="all">All projects</button><button type="button" data-filter="raising">Still raising</button><button type="button" data-filter="funded">Funded</button><button type="button" data-filter="open">Open target</button><button type="button" data-filter="shop">Shop</button>
+      <button type="button" class="on" data-filter="all">All projects</button><button type="button" data-filter="raising">Still raising</button><button type="button" data-filter="funded">Funded</button><button type="button" data-filter="open">Open target</button>
     </div>
     <label class="search"><input type="search" placeholder="Church, project, or purpose..." aria-label="Search projects" data-search /></label>
-  </div>
+  </div>}
   <ul class="cards">
     {projects.map(p => {
       const pct = p.target ? Math.min(100, Math.round(100 * p.raised / p.target)) : null;
       const f = p.status === 'SHOP' ? 'shop' : p.status === 'FUNDED' ? 'funded' : (p.target ? 'raising' : 'open');
       return <li class={`pcard t-${p.tint}`} data-f={f} data-text={`${p.church} ${p.town} ${p.title} ${p.summary}`.toLowerCase()}>
-        <div class="cover"><Illo name={p.art} vb={p.vb} />{p.status === 'FUNDED' && <em class="badge funded">Funded</em>}{p.status === 'SHOP' && <em class="badge shop">Shop</em>}{f === 'open' && <em class="badge">Open target</em>}</div>
+        <div class="cover"><Illo name={p.art} vb={p.vb} />{p.status === 'FUNDED' && <em class="badge funded">Funded</em>}{f === 'open' && <em class="badge">Open target</em>}</div>
         <div class="body">
-          <b>{p.title}</b><small>{p.church} · {p.town}</small>
+          <b>{p.title}</b><small>{[p.church, p.town].filter(Boolean).join(' · ')}</small>
           <p>{p.summary}</p>
-          {pct !== null && <div class="bar"><i style={`width:${pct}%`}></i></div>}
+          {pct !== null && <Bricks pct={pct} />}
           <div class="meta">
-            {p.status === 'SHOP' ? <span class="num">{money(p.price)}</span> : p.target ? <span class="num">{money(p.raised)} of {money(p.target)} · {pct}%</span> : <span class="num">{money(p.raised)} raised</span>}
-            {p.givers && <span>{p.givers} givers</span>}
-            {days(p.endsAt) !== null && p.status === 'RAISING' && <span>{days(p.endsAt)} days left</span>}
+            {p.target ? <span class="num">{money(p.raised)} of {money(p.target)} · {pct}%</span> : <span class="num">{p.raised ? money(p.raised) + ' raised' : (p.progressLabel || 'Open-ended')}</span>}
+            {p.givers > 0 && <span>{p.givers} givers</span>}
+            {days(p.endsAt) !== null && p.status !== 'FUNDED' && <span>{days(p.endsAt)} days left</span>}
           </div>
-          <div class="acts">{p.status === 'SHOP' ? <Button href="/shop" kind="outl">Buy</Button> : <Button href="/projects" kind={p.status === 'FUNDED' ? 'outl' : 'teal'}>{p.status === 'FUNDED' ? 'Say thanks' : 'Support'}</Button>}<a class="share" href="/projects">Share</a></div>
+          <div class="acts"><Button href={p.href} kind={p.status === 'FUNDED' ? 'outl' : 'teal'}>{p.status === 'FUNDED' ? 'Say thanks' : 'Support'}</Button><a class="share" href={p.href}>Open</a></div>
         </div>
       </li>;
     })}
   </ul>
+  {projects.length === 0 && <div class="pcard t-pale2 empty-card"><div class="cover"><Illo name="ob-roof" vb="0 0 80 76" /></div><div class="body"><b>No projects published yet.</b><p>Churches publish projects from the portal under Admin › Projects. The first one will appear here the same day.</p></div></div>}
   <p class="empty" hidden>No projects match this filter.</p>
 </section>
+<style>
+.empty-card{max-width:420px}
+.empty-card .body{padding:18px}
+.empty-card .body b{display:block;font-size:18px;font-weight:500;margin-bottom:6px}
+.empty-card .body p{color:var(--muted,#6B7580);font-size:14.5px;margin:0}
+</style>
 <script>
   document.querySelectorAll('[data-browse]').forEach((root) => {
     const cards = [...root.querySelectorAll('.cards > li')], empty = root.querySelector('.empty'), q = root.querySelector('[data-search]');
     let f = 'all';
-    const apply = () => { const t = (q?.value || '').toLowerCase(); let n = 0; cards.forEach((c) => { const ok = (f === 'all' || c.dataset.f === f) && (!t || c.dataset.text.includes(t)); c.hidden = !ok; if (ok) n++; }); if (empty) empty.hidden = n > 0; };
+    const apply = () => { const t = (q?.value || '').toLowerCase(); let n = 0; cards.forEach((c) => { const ok = (f === 'all' || c.dataset.f === f) && (!t || c.dataset.text.includes(t)); c.hidden = !ok; if (ok) n++; }); if (empty) empty.hidden = n > 0 || !cards.length; };
     root.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { f = b.dataset.filter; root.querySelectorAll('[data-filter]').forEach((o) => o.classList.toggle('on', o === b)); apply(); }));
     q?.addEventListener('input', apply);
   });

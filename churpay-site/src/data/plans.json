@@ -13,7 +13,8 @@
       "growth": null,
       "trial": "No trial needed",
       "cta": "Start free",
-      "primary": false
+      "primary": false,
+      "members": "0–99 people"
     },
     {
       "id": "growth",
@@ -27,7 +28,8 @@
       "growth": "Finance, people, attendance, volunteers, events, reporting",
       "trial": "30-day Growth trial",
       "cta": "Start Growth trial",
-      "primary": true
+      "primary": true,
+      "members": "100–499 people"
     },
     {
       "id": "churchplus",
@@ -41,7 +43,8 @@
       "growth": "Higher capacity and governance",
       "trial": "30-day Church+ trial",
       "cta": "Book a demo",
-      "primary": false
+      "primary": false,
+      "members": "500+ people"
     }
   ]
 }

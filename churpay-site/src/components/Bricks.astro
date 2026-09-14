@@ -1,0 +1,6 @@
+---
+// Progress in the sunset language: ten skewed bricks, the filled ones in the art colour.
+const { pct = 0, count = 10, class: cls = '' } = Astro.props;
+const on = Math.round(Math.max(0, Math.min(100, Number(pct) || 0)) / (100 / count));
+---
+<div class={`bricks ${cls}`} role="img" aria-label={`${Math.round(pct)}% of target`}>{Array.from({ length: count }, (_, i) => <i class:list={[{ on: i < on }]}></i>)}</div>

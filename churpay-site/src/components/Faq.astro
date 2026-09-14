@@ -1,0 +1,29 @@
+---
+import faq from '../data/faq.json';
+import Illo from './Illo.astro';
+const { set = 'home', title = 'Questions churches ask', lead = '' } = Astro.props;
+const items = faq[set] || [];
+---
+<section class="faq" id="faq">
+  <div class="faq-head"><h2>{title.split(' ').slice(0, -1).join(' ')} <b>{title.split(' ').slice(-1)}.</b></h2>{lead && <p>{lead}</p>}<Illo name="ob-more" vb="0 0 64 60" class="faq-art" /></div>
+  <div class="faq-list">
+    {items.map((it, i) => <details open={i === 0}><summary>{it.q}</summary><p>{it.a}</p></details>)}
+  </div>
+</section>
+<style>
+.faq{display:grid;grid-template-columns:.8fr 1.2fr;gap:60px;padding:70px 0 40px;align-items:start}
+.faq-head{position:sticky;top:90px}
+.faq-head h2{font-size:clamp(36px,4.6vw,60px);font-weight:300;line-height:1.02;max-width:12ch;margin:0}.faq-head h2 b{font-weight:500}
+.faq-head p{color:var(--muted,#6B7580);font-size:17px;max-width:34ch;margin:16px 0 0}
+.faq-art{width:120px;height:auto;display:block;margin-top:26px}
+.faq-list{display:grid;gap:10px}
+.faq-list details{background:var(--art-pale2,#FBF0E6);border-radius:22px;padding:0 22px}
+.faq-list details:nth-child(3n+2){background:var(--art-sky,#CFE5F2)}
+.faq-list details:nth-child(3n){background:var(--page,#F7F8F8)}
+.faq-list summary{cursor:pointer;list-style:none;font-size:18px;font-weight:500;padding:20px 32px 20px 0;position:relative}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary::after{content:"+";position:absolute;right:0;top:16px;font-size:24px;font-weight:300;color:var(--art-dark,#A84B34)}
+.faq-list details[open] summary::after{content:"−"}
+.faq-list p{margin:0;padding:0 0 22px;color:var(--muted,#6B7580);font-size:15.5px;line-height:1.55;max-width:60ch}
+@media (max-width:860px){.faq{grid-template-columns:1fr;gap:26px;padding:50px 0 30px}.faq-head{position:static}.faq-art{display:none}}
+</style>

@@ -1,0 +1,455 @@
+---
+// Church onboarding in the lock's language. Same five steps and the same request the previous site sent to
+// POST /api/public/church-onboarding, then email verification and status on the same page.
+import Form from './Form.astro';
+import Illo from './Illo.astro';
+const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
+const steps = [
+  { t: 'Step 1', h: 'Church', p: 'Name, size and your join code', art: 'ob-church' },
+  { t: 'Step 2', h: 'You', p: 'Contact, pastor and the admin who owns the portal', art: 'ob-people' },
+  { t: 'Step 3', h: 'Church setup', p: 'Address, bank account, funds and service times', art: 'ob-coins' },
+  { t: 'Step 4', h: 'Verify', p: 'Identity papers and bank proof', art: 'ob-cert' },
+  { t: 'Step 5', h: 'Review', p: 'Plan, consent, send', art: 'ob-gift' },
+];
+const sizes = [
+  { code: '0_99', label: '0–99 people', plan: 'Starter', price: 'Free', fee: 'R2,50 + 1,5%', detail: 'Includes children, youth and regular attendees.' },
+  { code: '100_499', label: '100–499 people', plan: 'Growth', price: 'R499 a month or R4 999 a year', fee: 'R2,50 + 1,25%', detail: 'For growing churches with more teams and admin.' },
+  { code: '500_PLUS', label: '500+ people', plan: 'Church+', price: 'R1 499 a month or R14 999 a year', fee: 'R2,50 + 1%', detail: 'For large churches that need capacity and governance.' },
+];
+const plans = [
+  { code: 'STARTER_FREE', size: '0_99', title: 'Starter', price: 'Free', note: 'No trial needed. Starter stays free for churches with 0–99 people.' },
+  { code: 'GROWTH_MONTHLY', size: '100_499', title: 'Growth, monthly', price: '30-day trial, then R499 a month', note: 'Flexible monthly billing after the trial.' },
+  { code: 'GROWTH_ANNUAL', size: '100_499', title: 'Growth, annual', price: '30-day trial, then R4 999 a year', note: 'Saves R989 against monthly billing.' },
+  { code: 'CHURCH_PLUS_MONTHLY', size: '500_PLUS', title: 'Church+, monthly', price: '30-day trial, then R1 499 a month', note: 'For 500+ member churches.' },
+  { code: 'CHURCH_PLUS_ANNUAL', size: '500_PLUS', title: 'Church+, annual', price: '30-day trial, then R14 999 a year', note: 'Saves R2 989 against monthly billing.' },
+];
+const funds = [
+  { code: 'general', label: 'General Offering', required: true },
+  { code: 'tithe', label: 'Tithe', required: true },
+  { code: 'building', label: 'Building fund' },
+  { code: 'missions', label: 'Missions' },
+  { code: 'welfare', label: 'Welfare' },
+];
+const provinces = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'Northern Cape', 'North West', 'Western Cape'];
+const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const accept = '.pdf,image/jpeg,image/png,image/webp';
+---
+<section class="ob" data-onboarding>
+  <ol class="tl ob-tl" data-stepper>
+    {steps.map((s, i) => <li class:list={["stop", { on: i === 0 }]} data-stop={i + 1}><span class="t">{s.t}</span><div class="art"><Illo name={s.art} vb="0 0 64 60" /></div><h3>{s.h}</h3><p>{s.p}</p></li>)}
+  </ol>
+
+  <form class="ob-form" data-ob-form novalidate>
+    <!-- Step 1 · Church -->
+    <fieldset class="site-form ob-step" data-step="1">
+      <div class="ob-head"><b>Tell us about your church.</b><span>Just the basics. We make the join code for you.</span></div>
+      <label class="full">Church name<input name="churchName" type="text" autocomplete="organization" required /></label>
+      <p class="hint full" data-joincode>Your join code is made from the church name.</p>
+      <label>Country<input name="churchCountry" type="text" value="South Africa" required /></label>
+      <label>Church size<select name="churchSizeCategory" required><option value="">Choose a size</option>{sizes.map(s => <option value={s.code}>{s.label} · {s.plan} · {s.price}</option>)}</select></label>
+      <p class="hint full" data-sizehint></p>
+      <p class="hint full">Identity and bank-proof review happens before Paystack settlement is switched on.</p>
+      <p class="status" data-status role="status" aria-live="polite"></p>
+      <div class="actions"><button class="btn teal lg" type="button" data-next>Continue</button><button class="btn outl" type="button" data-save>Save and finish later</button></div>
+    </fieldset>
+
+    <!-- Step 2 · You -->
+    <fieldset class="site-form ob-step" data-step="2" hidden>
+      <div class="ob-head"><b>The people behind the church.</b><span>Who we call, who leads, and who runs the portal.</span></div>
+      <h4 class="full">Church contact</h4>
+      <label>Contact name<input name="churchContactName" type="text" required /></label>
+      <label>Contact phone<input name="churchContactPhone" type="tel" required placeholder="082 555 1234" /></label>
+      <label class="full">Contact email<input name="churchContactEmail" type="email" required /></label>
+      <h4 class="full">Pastor</h4>
+      <p class="hint full">The senior pastor or the ministry leader who can confirm this application.</p>
+      <label>Pastor's full name<input name="pastorFullName" type="text" required /></label>
+      <label>Pastor's phone<input name="pastorPhone" type="tel" required /></label>
+      <label class="full">Pastor's email<input name="pastorEmail" type="email" required /></label>
+      <h4 class="full">Admin access</h4>
+      <p class="hint full">The church admin who will own the portal after approval.</p>
+      <label>Admin full name<input name="adminFullName" type="text" required /></label>
+      <label>Admin phone<input name="adminPhone" type="tel" required /></label>
+      <label>Admin email<input name="adminEmail" type="email" required /></label>
+      <label>Confirm admin email<input name="adminEmailConfirm" type="email" required /></label>
+      <label>Password<input name="adminPassword" type="password" autocomplete="new-password" minlength="8" required /></label>
+      <label>Confirm password<input name="adminPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required /></label>
+      <p class="status" data-status role="status" aria-live="polite"></p>
+      <div class="actions"><button class="btn outl" type="button" data-back>Back</button><button class="btn teal lg" type="button" data-next>Continue</button><button class="btn outl" type="button" data-save>Save and finish later</button></div>
+    </fieldset>
+
+    <!-- Step 3 · Church setup -->
+    <fieldset class="site-form ob-step" data-step="3" hidden>
+      <div class="ob-head"><b>Where the church is, and where the money goes.</b><span>Paystack settles to the church's own bank account, two days after the gift. Churpay never holds the money.</span></div>
+      <h4 class="full">Address</h4>
+      <label class="full">Street address<input name="churchAddressLine1" type="text" required placeholder="123 Main Road" /></label>
+      <label class="full">Unit, suburb or extra detail<input name="churchAddressLine2" type="text" placeholder="Optional" /></label>
+      <label>City<input name="churchCity" type="text" required placeholder="Johannesburg" /></label>
+      <label>Province<select name="churchProvince" required><option value="">Choose a province</option>{provinces.map(p => <option value={p}>{p}</option>)}</select></label>
+      <label>Postal code<input name="churchPostalCode" type="text" placeholder="2000" /></label>
+      <h4 class="full">Settlement account</h4>
+      <label>Bank<select name="settlementBankName" required><option value="">Loading banks…</option></select></label>
+      <label>Branch code<input name="settlementBranchCode" type="text" placeholder="Filled from the bank" required /></label>
+      <label>Account type<select name="settlementAccountType"><option>Current</option><option>Savings</option><option>Transmission</option><option>Business</option></select></label>
+      <label>Account number<input name="settlementAccountNumber" type="text" inputmode="numeric" required placeholder="000 000 0000" /></label>
+      <label class="full">Account name<input name="settlementAccountName" type="text" required placeholder="As it appears on the bank account" /></label>
+      <p class="hint full">Churpay is non-custodial. The account is checked against the bank proof before approval.</p>
+      <h4 class="full">First giving funds</h4>
+      <p class="hint full">General Offering and Tithe are always created. Add the funds you want ready on day one.</p>
+      <div class="full ob-pills" data-funds>{funds.map(f => <label class:list={["pill", { req: f.required }]}><input type="checkbox" name="launchFunds" value={f.code} checked={f.required} disabled={f.required} /><span>{f.label}</span>{f.required && <small>Always</small>}</label>)}</div>
+      <h4 class="full">Weekly service times</h4>
+      <p class="hint full">Churpay creates services from these and sends check-in reminders. South African time. Change them later under Admin.</p>
+      <div class="full ob-services" data-services></div>
+      <div class="full"><button class="btn outl" type="button" data-add-service>Add another service</button></div>
+      <p class="status" data-status role="status" aria-live="polite"></p>
+      <div class="actions"><button class="btn outl" type="button" data-back>Back</button><button class="btn teal lg" type="button" data-next>Continue</button><button class="btn outl" type="button" data-save>Save and finish later</button></div>
+    </fieldset>
+
+    <!-- Step 4 · Verify -->
+    <fieldset class="site-form ob-step" data-step="4" hidden>
+      <div class="ob-head"><b>Prove the church is the church.</b><span>Paystack and our review need the church's papers and a recent bank proof in the church's name. PDF, JPG, PNG or WEBP, up to 10 MB each.</span></div>
+      <label class="full ob-file">Church logo <em>optional</em><input name="churchLogoDocument" type="file" accept="image/jpeg,image/png,image/webp" /><small>Square PNG, JPG or WEBP for the app, portal and website. You can add it after activation.</small></label>
+      <label class="ob-file">CIPC or NPO registration<input name="cipcDocument" type="file" accept={accept} required /></label>
+      <label class="ob-file">Proof of bank account<input name="bankProofDocument" type="file" accept={accept} required /><small>Bank letter or stamped statement in the church's name, not older than three months.</small></label>
+      <label class="ob-file">Representative's ID<input name="representativeIdDocument" type="file" accept={accept} required /><small>The person accountable for this application.</small></label>
+      <label class="ob-file">Proof of address<input name="proofOfAddressDocument" type="file" accept={accept} required /><small>Recent proof for the church address or the representative.</small></label>
+      <h4 class="full">Your authority to act for the church</h4>
+      <div class="full ob-choice">
+        <label><input type="radio" name="representativeAuthorityType" value="listed_on_registration" checked /><b>Listed on the registration papers</b><span>You appear on the church's CIPC or NPO documents.</span></label>
+        <label><input type="radio" name="representativeAuthorityType" value="authorized_by_resolution" /><b>Authorised by church resolution</b><span>You are not on the papers; the church resolved that you act for it.</span></label>
+      </div>
+      <label class="full ob-file" data-resolution hidden>Authorisation letter or church resolution<input name="representativeAuthorizationDocument" type="file" accept={accept} /><small>Needed when the representative is not on the registration papers.</small></label>
+      <label class="full ob-check"><input type="checkbox" name="bankProofFreshnessConfirmed" required /><span>The bank proof is in the church's name and not older than three months.</span></label>
+      <label class="full ob-check"><input type="checkbox" name="representativeAuthorityConfirmed" required /><span>I am authorised to act for this church.</span></label>
+      <p class="status" data-status role="status" aria-live="polite"></p>
+      <div class="actions"><button class="btn outl" type="button" data-back>Back</button><button class="btn teal lg" type="button" data-next>Continue</button><button class="btn outl" type="button" data-save>Save and finish later</button></div>
+    </fieldset>
+
+    <!-- Step 5 · Review -->
+    <fieldset class="site-form ob-step" data-step="5" hidden>
+      <div class="ob-head"><b>Choose the plan, then send it in.</b><span>Starter stays free. Growth and Church+ start with a 30-day trial before billing.</span></div>
+      <div class="full ob-choice" data-plans>{plans.map(p => <label data-size={p.size} hidden><input type="radio" name="subscriptionPlanCode" value={p.code} /><b>{p.title}</b><strong>{p.price}</strong><span>{p.note}</span></label>)}</div>
+      <p class="hint full" data-planhint>Choose a church size in step 1 to see the plan.</p>
+      <div class="full ob-summary" data-summary></div>
+      <label class="full ob-check"><input type="checkbox" name="acceptTerms" required /><span>I agree to the <a href="/legal/terms" target="_blank" rel="noreferrer">terms and conditions</a>.</span></label>
+      <label class="full ob-check"><input type="checkbox" name="acceptCookies" required /><span>I agree to cookies and the <a href="/legal/privacy" target="_blank" rel="noreferrer">privacy policy</a>.</span></label>
+      <p class="hint full">Every application is reviewed before approval. The admin login works after approval and a verified email.</p>
+      <p class="status" data-status role="status" aria-live="polite"></p>
+      <div class="actions"><button class="btn outl" type="button" data-back>Back</button><button class="btn teal lg" type="submit" data-submit>Send the application</button><button class="btn outl" type="button" data-save>Save and finish later</button></div>
+    </fieldset>
+  </form>
+
+  <!-- After submit: verify the admin email, track the request -->
+  <section class="site-form wide ob-after" data-after hidden>
+    <div class="ob-head"><b data-after-title>Application received.</b><span data-after-sub>Verify the admin email to move it into review.</span></div>
+    <p class="hint">Request ID <code data-request-id></code>. Keep it; it tracks the application.</p>
+    <div class="ob-verify" data-verify>
+      <label>Code sent to <b data-verify-email></b><input name="verifyCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" /></label>
+      <div class="actions"><button class="btn teal" type="button" data-verify-btn>Verify email</button><button class="btn outl" type="button" data-resend>Resend code</button><button class="btn outl" type="button" data-check>Check status</button></div>
+    </div>
+    <p class="status" data-after-status role="status" aria-live="polite"></p>
+    <dl class="ob-track num" data-track hidden></dl>
+  </section>
+
+  <p class="hint ob-draft" data-draft-note hidden></p>
+</section>
+
+<style is:global>
+.ob{margin:34px 0 70px}
+.ob-tl{grid-template-columns:repeat(5,1fr);margin:24px 0 30px}
+.ob-tl .stop{cursor:default;opacity:.55}
+.ob-tl .stop.on,.ob-tl .stop.done{opacity:1}
+.ob-tl .stop.done::before{background:var(--teal-deep,#087F73)}
+.ob-tl .stop.on::before{background:var(--art,#E07A5F);box-shadow:0 0 0 5px #fff,0 0 0 7px var(--art-pale,#F6DCC8)}
+.ob-tl .stop .art{height:60px}.ob-tl .stop .art svg{width:56px;height:52px}
+.ob-tl .stop h3{font-size:18px}
+.ob-form{display:block}
+.ob-step{border:0;margin:0;min-width:0}
+.ob-step[hidden]{display:none}
+.ob-head{grid-column:1 / -1;margin-bottom:6px}
+.ob-head b{display:block;font-size:24px;font-weight:500;line-height:1.15;letter-spacing:-.01em}
+.ob-head span{display:block;color:var(--muted,#6B7580);font-size:15px;margin-top:6px;max-width:60ch}
+.site-form h4{grid-column:1 / -1;margin:14px 0 0;font-size:16px;font-weight:500;padding-top:14px;border-top:1px solid rgba(0,0,0,.06)}
+.site-form h4.full:first-of-type{border-top:0;padding-top:0}
+.ob-pills{display:flex;flex-wrap:wrap;gap:8px}
+.ob-pills .pill{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#E8EBEE);background:#fff;font-size:14px;color:var(--ink,#141B22);cursor:pointer}
+.ob-pills .pill input{width:16px;height:16px;accent-color:var(--teal-deep,#087F73);margin:0}
+.ob-pills .pill:has(input:checked){border-color:var(--teal-deep,#087F73);background:rgba(9,168,149,.08)}
+.ob-pills .pill.req{color:var(--muted,#6B7580)}
+.ob-pills .pill small{font-size:11px;color:var(--muted,#6B7580)}
+.ob-services{display:grid;gap:10px}
+.ob-services .svc{display:grid;grid-template-columns:1.6fr 1fr .8fr .9fr auto;gap:8px;align-items:end}
+.ob-services .svc label{font-size:12.5px}
+.ob-services .svc button{height:48px;padding:0 12px;border-radius:14px;border:1px solid var(--line,#E8EBEE);background:#fff;font:inherit;font-size:13px;cursor:pointer;color:var(--muted,#6B7580)}
+.ob-services .svc button[disabled]{opacity:.4;cursor:default}
+.ob-file input[type=file]{height:auto;padding:12px 14px;background:#fff}
+.ob-file small{font-size:12.5px;color:var(--muted,#6B7580);line-height:1.4}
+.ob-file em{font-style:normal;color:var(--muted,#6B7580);font-weight:400}
+.ob-file.has-file input[type=file]{border-color:var(--teal-deep,#087F73)}
+.ob-choice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ob-choice label{display:grid;gap:4px;padding:16px 16px 16px 44px;border-radius:18px;background:#fff;border:1px solid var(--line,#E8EBEE);position:relative;cursor:pointer;font-size:14px;color:var(--muted,#6B7580)}
+.ob-choice label input{position:absolute;left:16px;top:19px;width:18px;height:18px;accent-color:var(--teal-deep,#087F73);margin:0}
+.ob-choice label b{font-size:15.5px;font-weight:500;color:var(--ink,#141B22)}
+.ob-choice label strong{font-weight:500;color:var(--ink,#141B22)}
+.ob-choice label:has(input:checked){border-color:var(--teal-deep,#087F73);box-shadow:0 0 0 2px rgba(9,168,149,.18)}
+.ob-choice label[hidden]{display:none}
+.ob-check{display:flex!important;align-items:flex-start;gap:10px;font-size:14.5px;color:var(--ink,#141B22)}
+.ob-check input{width:18px;height:18px;margin-top:2px;accent-color:var(--teal-deep,#087F73);flex:none}
+.ob-check a{color:var(--teal-deep,#087F73)}
+.ob-summary{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;font-size:14px;background:#fff;border-radius:18px;padding:16px}
+.ob-summary div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line,#E8EBEE)}
+.ob-summary span{color:var(--muted,#6B7580)}
+.ob-summary b{font-weight:500;text-align:right}
+.ob-after{margin-top:0}
+.ob-after code{font:inherit;font-weight:500;background:#fff;padding:2px 8px;border-radius:8px}
+.ob-verify{display:grid;gap:12px;max-width:420px}
+.ob-track{margin:0;display:grid;background:#fff;border-radius:18px;padding:6px 16px}
+.ob-track div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--line,#E8EBEE);font-size:14.5px}
+.ob-track div:first-child{border-top:0}
+.ob-track dt{color:var(--muted,#6B7580)}.ob-track dd{margin:0;font-weight:500;text-align:right}
+.ob-draft{margin-top:-40px}
+@media (max-width:860px){.ob-tl{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.ob-tl .stop p{display:none}.ob-tl .stop h3{font-size:14px}.ob-tl .stop .t{font-size:12px}.ob-choice,.ob-summary{grid-template-columns:1fr}.ob-services .svc{grid-template-columns:1fr 1fr}}
+</style>
+
+<script define:vars={{ API, plans, sizes, days }}>
+  const root = document.querySelector('[data-onboarding]');
+  if (root) {
+    const form = root.querySelector('[data-ob-form]');
+    const stops = [...root.querySelectorAll('[data-stop]')];
+    const stepEls = [...form.querySelectorAll('.ob-step')];
+    const after = root.querySelector('[data-after]');
+    const DRAFT_KEY = 'churpay.onboarding.draft';
+    const SECRET = new Set(['adminPassword', 'adminPasswordConfirm', 'settlementAccountNumber']);
+    let step = 1;
+    let joinCode = '';
+    let banks = [];
+    let request = { id: '', email: '', expiresAt: '' };
+
+    const $ = (sel, el = form) => el.querySelector(sel);
+    const val = (name) => { const el = form.elements[name]; return el ? String(el.value || '').trim() : ''; };
+    const say = (n, text, kind) => { const s = stepEls[n - 1].querySelector('[data-status]'); s.textContent = text || ''; s.className = 'status' + (kind ? ' ' + kind : ''); };
+    const show = (n) => {
+      step = n; stepEls.forEach((el, i) => { el.hidden = i !== n - 1; });
+      stops.forEach((el, i) => { el.classList.toggle('on', i === n - 1); el.classList.toggle('done', i < n - 1); });
+      if (n === 5) { rebuildPlans(); summary(); }
+      window.scrollTo({ top: root.getBoundingClientRect().top + window.scrollY - 20, behavior: 'smooth' });
+    };
+
+    // step 1: join code from the church name
+    let joinTimer = 0;
+    const joinLine = $('[data-joincode]');
+    form.elements.churchName.addEventListener('input', () => {
+      const name = val('churchName'); joinCode = '';
+      clearTimeout(joinTimer);
+      if (name.length < 3) { joinLine.textContent = 'Your join code is made from the church name.'; return; }
+      joinLine.textContent = 'Making your join code…';
+      joinTimer = setTimeout(async () => {
+        try {
+          const r = await fetch(`${API}/api/public/church-onboarding/join-code-suggestion?churchName=${encodeURIComponent(name)}`, { cache: 'no-store' });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j?.error || 'Could not make a join code');
+          joinCode = String(j?.data?.suggestedJoinCode || '');
+          joinLine.innerHTML = joinCode ? `Your join code will be <b>${joinCode}</b>. Members type it once in the app.` : 'Your join code is made from the church name.';
+        } catch (err) { joinLine.textContent = (err && err.message) || 'Could not make a join code; we will assign one.'; }
+      }, 500);
+    });
+    const sizeHint = $('[data-sizehint]');
+    form.elements.churchSizeCategory.addEventListener('change', () => {
+      const s = sizes.find((x) => x.code === val('churchSizeCategory'));
+      sizeHint.textContent = s ? `${s.plan}: ${s.price}. Fee per gift ${s.fee}. ${s.detail}` : '';
+      rebuildPlans();
+    });
+
+    // step 3: banks, funds, services
+    const bankSel = form.elements.settlementBankName;
+    fetch(`${API}/api/public/settlement-banks`, { cache: 'force-cache' })
+      .then((r) => r.json())
+      .then((j) => { banks = Array.isArray(j?.banks) ? j.banks : []; bankSel.innerHTML = '<option value="">Choose the bank</option>' + banks.map((b) => `<option value="${b.name}" data-code="${b.code || ''}">${b.name}</option>`).join(''); restoreDraft(['settlementBankName']); })
+      .catch(() => { bankSel.innerHTML = '<option value="">Banks could not load; type the branch code</option>'; bankSel.required = false; });
+    bankSel.addEventListener('change', () => { const o = bankSel.selectedOptions[0]; if (o && o.dataset.code) form.elements.settlementBranchCode.value = o.dataset.code; });
+    const services = $('[data-services]');
+    const addService = (svc = { serviceName: 'Sunday Main Service', dayOfWeek: 0, startTime: '09:00', durationMinutes: 120 }) => {
+      const row = document.createElement('div'); row.className = 'svc';
+      row.innerHTML = `<label>Service<input type="text" data-svc="serviceName" value="${svc.serviceName}" required /></label><label>Day<select data-svc="dayOfWeek">${days.map((d, i) => `<option value="${i}"${i === Number(svc.dayOfWeek) ? ' selected' : ''}>${d}</option>`).join('')}</select></label><label>Starts<input type="time" data-svc="startTime" value="${svc.startTime}" required /></label><label>Length<select data-svc="durationMinutes">${[60, 90, 120, 150, 180].map((m) => `<option value="${m}"${m === Number(svc.durationMinutes) ? ' selected' : ''}>${m === 60 ? '1 hour' : m === 90 ? '1½ hours' : m === 120 ? '2 hours' : m === 150 ? '2½ hours' : '3 hours'}</option>`).join('')}</select></label><button type="button" data-remove aria-label="Remove service">Remove</button>`;
+      row.querySelector('[data-remove]').addEventListener('click', () => { if (services.children.length > 1) row.remove(); syncRemove(); });
+      services.append(row); syncRemove();
+    };
+    const syncRemove = () => { [...services.querySelectorAll('[data-remove]')].forEach((b) => { b.disabled = services.children.length === 1; }); };
+    $('[data-add-service]').addEventListener('click', () => addService({ serviceName: 'Weekly service', dayOfWeek: 0, startTime: '11:00', durationMinutes: 120 }));
+    const readServices = () => [...services.querySelectorAll('.svc')].map((r) => ({ serviceName: r.querySelector('[data-svc="serviceName"]').value.trim(), dayOfWeek: Number(r.querySelector('[data-svc="dayOfWeek"]').value), startTime: r.querySelector('[data-svc="startTime"]').value, durationMinutes: Number(r.querySelector('[data-svc="durationMinutes"]').value), timezone: 'Africa/Johannesburg', active: true, autoCreate: true }));
+
+    // step 4: files, authority
+    form.querySelectorAll('input[type=file]').forEach((inp) => inp.addEventListener('change', () => inp.closest('label').classList.toggle('has-file', !!(inp.files && inp.files.length))));
+    const resolutionField = $('[data-resolution]');
+    form.querySelectorAll('[name="representativeAuthorityType"]').forEach((r) => r.addEventListener('change', () => { resolutionField.hidden = val('representativeAuthorityType') !== 'authorized_by_resolution'; }));
+    const fileOf = (name) => { const inp = form.elements[name]; return inp && inp.files && inp.files[0] ? inp.files[0] : null; };
+    const filePayload = (file, label) => new Promise((resolve, reject) => {
+      if (!file) return resolve(null);
+      if (file.size > 10 * 1024 * 1024) return reject(new Error(`${label} must be 10 MB or smaller.`));
+      const reader = new FileReader();
+      reader.onload = () => { const m = /^data:([^;]+);base64,(.+)$/i.exec(String(reader.result || '')); m ? resolve({ filename: file.name, mimeType: m[1], base64: m[2] }) : reject(new Error(`${label} could not be read.`)); };
+      reader.onerror = () => reject(new Error(`${label} could not be read.`));
+      reader.readAsDataURL(file);
+    });
+
+    // step 5: plans by size, summary
+    const planHint = $('[data-planhint]');
+    function rebuildPlans() {
+      const size = val('churchSizeCategory');
+      const opts = [...form.querySelectorAll('[data-plans] label')];
+      let first = null;
+      opts.forEach((l) => { const ok = l.dataset.size === size; l.hidden = !ok; if (ok && !first) first = l; });
+      const checked = form.querySelector('[name="subscriptionPlanCode"]:checked');
+      if (first && (!checked || checked.closest('label').hidden)) first.querySelector('input').checked = true;
+      planHint.textContent = size ? '' : 'Choose a church size in step 1 to see the plan.';
+    }
+    function summary() {
+      const rows = [
+        ['Church', val('churchName')], ['Join code', joinCode || 'assigned on approval'], ['Size', (sizes.find((s) => s.code === val('churchSizeCategory')) || {}).label || ''],
+        ['Admin', `${val('adminFullName')} · ${val('adminEmail')}`], ['Pastor', val('pastorFullName')], ['City', `${val('churchCity')}, ${val('churchProvince')}`],
+        ['Bank', `${val('settlementBankName')} · ${val('settlementAccountType')}`], ['Services', readServices().map((s) => `${days[s.dayOfWeek]} ${s.startTime}`).join(', ')],
+      ];
+      $('[data-summary]').innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${String(v || '—').replace(/</g, '&lt;')}</b></div>`).join('');
+    }
+
+    // validation per step, in plain words
+    const need = (n, names, msg) => { const missing = names.find((k) => !val(k)); if (missing) { say(n, msg, 'err'); form.elements[missing].focus(); return false; } return true; };
+    const valid = (n) => {
+      say(n, '');
+      if (n === 1) return need(1, ['churchName', 'churchCountry', 'churchSizeCategory'], 'Add the church name and choose a size.');
+      if (n === 2) {
+        if (!need(2, ['churchContactName', 'churchContactPhone', 'churchContactEmail', 'pastorFullName', 'pastorPhone', 'pastorEmail', 'adminFullName', 'adminPhone', 'adminEmail', 'adminEmailConfirm', 'adminPassword', 'adminPasswordConfirm'], 'Every field on this step is needed.')) return false;
+        if (val('adminEmail').toLowerCase() !== val('adminEmailConfirm').toLowerCase()) { say(2, 'The admin emails do not match.', 'err'); return false; }
+        if (val('adminPassword').length < 8) { say(2, 'The password needs at least 8 characters.', 'err'); return false; }
+        if (val('adminPassword') !== val('adminPasswordConfirm')) { say(2, 'The passwords do not match.', 'err'); return false; }
+        return true;
+      }
+      if (n === 3) {
+        if (!need(3, ['churchAddressLine1', 'churchCity', 'churchProvince', 'settlementAccountName', 'settlementAccountNumber', 'settlementBranchCode'], 'Add the address and the settlement account.')) return false;
+        if (bankSel.required && !val('settlementBankName')) { say(3, 'Choose the bank.', 'err'); return false; }
+        if (!readServices().length || readServices().some((s) => !s.serviceName || !s.startTime)) { say(3, 'Add at least one service with a name and a start time.', 'err'); return false; }
+        return true;
+      }
+      if (n === 4) {
+        if (!fileOf('cipcDocument')) { say(4, 'Upload the CIPC or NPO registration.', 'err'); return false; }
+        if (!fileOf('bankProofDocument')) { say(4, 'Upload proof of the bank account in the church name, not older than three months.', 'err'); return false; }
+        if (!fileOf('representativeIdDocument')) { say(4, "Upload the representative's ID.", 'err'); return false; }
+        if (!fileOf('proofOfAddressDocument')) { say(4, 'Upload proof of address.', 'err'); return false; }
+        if (val('representativeAuthorityType') === 'authorized_by_resolution' && !fileOf('representativeAuthorizationDocument')) { say(4, 'Upload the authorisation letter or church resolution.', 'err'); return false; }
+        if (!form.elements.bankProofFreshnessConfirmed.checked) { say(4, 'Confirm the bank proof is in the church name and recent.', 'err'); return false; }
+        if (!form.elements.representativeAuthorityConfirmed.checked) { say(4, 'Confirm you are authorised to act for the church.', 'err'); return false; }
+        return true;
+      }
+      if (n === 5) {
+        if (!form.querySelector('[name="subscriptionPlanCode"]:checked')) { say(5, 'Choose a plan.', 'err'); return false; }
+        if (!form.elements.acceptTerms.checked || !form.elements.acceptCookies.checked) { say(5, 'Agree to the terms and the privacy policy to send the application.', 'err'); return false; }
+        return true;
+      }
+      return true;
+    };
+    form.querySelectorAll('[data-next]').forEach((b) => b.addEventListener('click', () => { if (valid(step)) show(step + 1); }));
+    form.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => show(Math.max(1, step - 1))));
+    stops.forEach((s, i) => s.addEventListener('click', () => { if (i + 1 < step) show(i + 1); }));
+
+    // draft on this device: text fields only, never passwords, account numbers or files
+    const draftNote = root.querySelector('[data-draft-note]');
+    function saveDraft() {
+      const data = {};
+      [...form.elements].forEach((el) => { if (!el.name || el.type === 'file' || el.type === 'password' || SECRET.has(el.name)) return; if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked) data[el.name] = el.value; } else data[el.name] = el.value; });
+      data.__services = readServices(); data.__step = step;
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(data)); draftNote.hidden = false; draftNote.textContent = 'Saved on this device. Passwords, account numbers and documents are never saved; enter them again when you finish.'; } catch (_e) {}
+    }
+    function restoreDraft(only) {
+      let data; try { data = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (_e) { data = null; }
+      if (!data) return false;
+      Object.entries(data).forEach(([k, v]) => { if (k.startsWith('__') || (only && !only.includes(k))) return; const el = form.elements[k]; if (!el) return; if (el instanceof RadioNodeList) { [...el].forEach((r) => { r.checked = r.value === v; }); } else if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+      if (!only) { if (Array.isArray(data.__services) && data.__services.length) { services.innerHTML = ''; data.__services.forEach(addService); } form.elements.churchName.dispatchEvent(new Event('input')); form.elements.churchSizeCategory.dispatchEvent(new Event('change')); draftNote.hidden = false; draftNote.textContent = 'We restored what you saved on this device. Passwords, account numbers and documents need to be entered again.'; }
+      return true;
+    }
+    form.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', saveDraft));
+
+    // submit
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      for (let n = 1; n <= 5; n += 1) { if (!valid(n)) { show(n); return; } }
+      const btn = $('[data-submit]'); btn.disabled = true; say(5, 'Sending the application…');
+      try {
+        const [cipc, bank, logo, repId, addr, resolution] = await Promise.all([
+          filePayload(fileOf('cipcDocument'), 'CIPC document'), filePayload(fileOf('bankProofDocument'), 'Bank proof'), filePayload(fileOf('churchLogoDocument'), 'Church logo'),
+          filePayload(fileOf('representativeIdDocument'), "Representative's ID"), filePayload(fileOf('proofOfAddressDocument'), 'Proof of address'),
+          val('representativeAuthorityType') === 'authorized_by_resolution' ? filePayload(fileOf('representativeAuthorizationDocument'), 'Authorisation letter') : Promise.resolve(null),
+        ]);
+        const launchFunds = [...form.querySelectorAll('[name="launchFunds"]')].filter((c) => c.checked || c.disabled).map((c) => c.value);
+        const payload = {
+          churchName: val('churchName'), churchAddressLine1: val('churchAddressLine1'), churchAddressLine2: val('churchAddressLine2'), churchCity: val('churchCity'), churchProvince: val('churchProvince'), churchPostalCode: val('churchPostalCode'), churchCountry: val('churchCountry'),
+          churchContactName: val('churchContactName'), churchContactPhone: val('churchContactPhone'), churchContactEmail: val('churchContactEmail'),
+          pastorFullName: val('pastorFullName'), pastorPhone: val('pastorPhone'), pastorEmail: val('pastorEmail'),
+          serviceSchedule: readServices(), requestedJoinCode: joinCode,
+          adminFullName: val('adminFullName'), adminPhone: val('adminPhone'), adminEmail: val('adminEmail'), adminEmailConfirm: val('adminEmailConfirm'), adminPassword: form.elements.adminPassword.value, adminPasswordConfirm: form.elements.adminPasswordConfirm.value,
+          churchSizeCategory: val('churchSizeCategory'), subscriptionPlanCode: val('subscriptionPlanCode'), acceptTerms: true, acceptCookies: true,
+          activatePayments: true, paymentProvider: 'paystack', paystackConnectRequested: true,
+          settlementBankName: val('settlementBankName'), settlementAccountName: val('settlementAccountName'), settlementAccountNumber: val('settlementAccountNumber').replace(/\s+/g, ''), settlementBranchCode: val('settlementBranchCode'), settlementAccountType: val('settlementAccountType'),
+          bankProofFreshnessConfirmed: true, launchFunds,
+          cipcDocument: cipc, churchLogoDocument: logo, representativeIdDocument: repId, proofOfAddressDocument: addr,
+          representativeAuthorityType: val('representativeAuthorityType'), representativeAuthorityConfirmed: true, representativeAuthorizationDocument: resolution,
+          bankProofDocument: bank, bankConfirmationDocument: bank,
+        };
+        const res = await fetch(`${API}/api/public/church-onboarding`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const text = await res.text(); let json = null; try { json = JSON.parse(text); } catch (_e) { json = null; }
+        if (!res.ok) throw new Error((json && json.error) || (res.status === 413 ? 'The documents are too large. Keep each under 10 MB.' : `Could not send the application (HTTP ${res.status}).`));
+        request = { id: String(json?.data?.id || ''), email: String(json?.data?.adminEmail || val('adminEmail')).toLowerCase(), expiresAt: String(json?.meta?.verification?.expiresAt || '') };
+        try { localStorage.removeItem(DRAFT_KEY); } catch (_e) {}
+        form.hidden = true; draftNote.hidden = true; stops.forEach((s) => s.classList.add('done'));
+        after.hidden = false; root.querySelector('[data-request-id]').textContent = request.id; root.querySelector('[data-verify-email]').textContent = request.email;
+        const provider = String(json?.meta?.verification?.provider || '').toLowerCase();
+        afterSay(provider === 'log' ? 'We could not send the verification email yet. Contact support and we will verify you by hand.' : `We sent a 6-digit code to ${request.email}.${request.expiresAt ? ' It expires at ' + new Date(request.expiresAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' }) + '.' : ''}`, provider === 'log' ? 'err' : 'ok');
+        window.scrollTo({ top: after.getBoundingClientRect().top + window.scrollY - 20, behavior: 'smooth' });
+      } catch (err) {
+        say(5, (err && err.message) || 'Could not send the application.', 'err');
+      } finally { btn.disabled = false; }
+    });
+
+    // after: verify, resend, status
+    const afterStatus = root.querySelector('[data-after-status]');
+    const afterSay = (text, kind) => { afterStatus.textContent = text || ''; afterStatus.className = 'status' + (kind ? ' ' + kind : ''); };
+    const codeInput = root.querySelector('[name="verifyCode"]');
+    root.querySelector('[data-verify-btn]').addEventListener('click', async () => {
+      const code = codeInput.value.trim(); if (!code) { afterSay('Enter the code from the email.', 'err'); return; }
+      afterSay('Checking the code…');
+      try {
+        const r = await fetch(`${API}/api/public/church-onboarding/${encodeURIComponent(request.id)}/verify-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: request.email, code }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j?.error || 'That code did not work.');
+        afterSay('Email verified. Your application is now in review; we email you when it is approved.', 'ok');
+        root.querySelector('[data-after-title]').textContent = 'Email verified.'; root.querySelector('[data-after-sub]').textContent = 'Churpay is reviewing the application.';
+        root.querySelector('[data-verify]').hidden = true; checkStatus();
+      } catch (err) { afterSay((err && err.message) || 'That code did not work.', 'err'); }
+    });
+    root.querySelector('[data-resend]').addEventListener('click', async () => {
+      afterSay('Sending a new code…');
+      try {
+        const r = await fetch(`${API}/api/public/church-onboarding/${encodeURIComponent(request.id)}/resend-verification`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: request.email }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j?.error || 'Could not resend the code.');
+        afterSay(`A new code is on its way to ${request.email}.`, 'ok');
+      } catch (err) { afterSay((err && err.message) || 'Could not resend the code.', 'err'); }
+    });
+    async function checkStatus() {
+      try {
+        const r = await fetch(`${API}/api/public/church-onboarding/${encodeURIComponent(request.id)}`, { cache: 'no-store' });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j?.error || 'Could not read the status.');
+        const d = j?.data || {};
+        const rows = [['Church', d.churchName], ['Status', d.verificationStatus], ['Plan', d.subscriptionPlanLabel || d.subscriptionPlanCode], ['Bank', d.primaryBankName ? `${d.primaryBankName}${d.bankAccountLast ? ' ····' + d.bankAccountLast : ''}` : ''], ['Documents', [d.cipcFilename, d.representativeIdFilename, d.proofOfAddressFilename, d.bankConfirmationFilename].filter(Boolean).length + ' received']];
+        const track = root.querySelector('[data-track]'); track.hidden = false;
+        track.innerHTML = rows.filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${String(v).replace(/</g, '&lt;')}</dd></div>`).join('');
+      } catch (err) { afterSay((err && err.message) || 'Could not read the status.', 'err'); }
+    }
+    root.querySelector('[data-check]').addEventListener('click', checkStatus);
+
+    // boot
+    addService();
+    const params = new URLSearchParams(location.search);
+    if (params.get('request')) { request = { id: params.get('request'), email: (params.get('email') || '').toLowerCase(), expiresAt: '' }; form.hidden = true; after.hidden = false; root.querySelector('[data-request-id]').textContent = request.id; root.querySelector('[data-verify-email]').textContent = request.email || 'your admin email'; checkStatus(); }
+    else if (restoreDraft()) { show(1); } else { show(1); }
+  }
+</script>

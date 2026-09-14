@@ -1,42 +1,50 @@
 ---
 import Illo from './Illo.astro';
 import Button from './Button.astro';
+import { loadEvents } from '../lib/live.mjs';
 const { compact = false } = Astro.props;
-import events from '../data/events.json';
-const now = new Date('2026-09-11');
+const { events, live: isLive } = await loadEvents();
+const now = new Date();
 const fmt = (d) => { const x = new Date(d); return { day: x.getDate(), mon: x.toLocaleString('en-ZA', { month: 'short' }), time: x.toTimeString().slice(0, 5), wd: x.toLocaleString('en-ZA', { weekday: 'short' }) }; };
 const within = (d, days) => (new Date(d) - now) / 86400000 <= days;
 const money = (n) => n ? 'R' + n : 'Free';
 ---
 <section class:list={["browse", "events", { "after-feat": compact }]} data-browse="events">
   <div class="bhead">
-    <div><h1>What’s on at <b>your church.</b></h1><p>Browse upcoming church events, view posters, and register or buy tickets securely through Churpay.</p><small class="ex">Example churches and dates. Live events appear here once churches publish them.</small></div>
+    <div><h1>What’s on at <b>your church.</b></h1><p>Events churches on Churpay have published. Register or buy tickets, and the church sees you on the door list.</p>{!isLive && <small class="ex">Example events: the live list could not be reached when this page was built.</small>}</div>
   </div>
-  <div class="tools">
+  {events.length > 0 && <div class="tools">
     <div class="filters" role="tablist" aria-label="Event filters">
       <button type="button" class="on" data-filter="all">All events</button><button type="button" data-filter="ticketed">Ticketed</button><button type="button" data-filter="week">This week</button><button type="button" data-filter="month">This month</button>
     </div>
     <label class="search"><input type="search" placeholder="Church, event, or venue..." aria-label="Search events" data-search /></label>
-  </div>
+  </div>}
   <ul class="cards">
     {events.map(e => { const d = fmt(e.startsAt); const flags = ['all', e.ticketed ? 'ticketed' : 'free', within(e.startsAt, 7) ? 'week' : '', within(e.startsAt, 30) ? 'month' : ''].join(' ');
       return <li class={`pcard t-${e.tint}`} data-flags={flags} data-text={`${e.church} ${e.title} ${e.venue}`.toLowerCase()}>
         <div class="cover"><div class="date"><b>{d.day}</b><span>{d.mon}</span></div><Illo name={e.art} vb={e.vb} />{e.ticketed && <em class="badge">Ticketed</em>}</div>
         <div class="body">
-          <b>{e.title}</b><small>{e.church} · {e.venue}</small>
+          <b>{e.title}</b><small>{[e.church, e.venue].filter(Boolean).join(' · ')}</small>
           <p>{e.summary}</p>
           <div class="meta"><span>{d.wd} {d.day} {d.mon} · {d.time}</span><span class="num">{money(e.price)}</span></div>
-          <div class="acts"><Button href="/events" kind="teal">{e.ticketed ? 'Buy tickets' : 'Register'}</Button><a class="share" href="/events">Poster</a></div>
+          <div class="acts"><Button href={e.href} kind="teal">{e.ticketed ? 'Buy tickets' : 'Register'}</Button><a class="share" href={e.href}>Open</a></div>
         </div>
       </li>; })}
   </ul>
+  {events.length === 0 && <div class="pcard t-sky empty-card"><div class="cover"><Illo name="ob-cal" vb="0 0 64 60" /></div><div class="body"><b>No public events yet.</b><p>Churches publish events from the portal under Church Life › Events. Published events with a public page appear here.</p></div></div>}
   <p class="empty" hidden>No events match this filter.</p>
 </section>
+<style>
+.empty-card{max-width:420px}
+.empty-card .body{padding:18px}
+.empty-card .body b{display:block;font-size:18px;font-weight:500;margin-bottom:6px}
+.empty-card .body p{color:var(--muted,#6B7580);font-size:14.5px;margin:0}
+</style>
 <script>
   document.querySelectorAll('[data-browse="events"]').forEach((root) => {
     const cards = [...root.querySelectorAll('.cards > li')], empty = root.querySelector('.empty'), q = root.querySelector('[data-search]');
     let f = 'all';
-    const apply = () => { const t = (q?.value || '').toLowerCase(); let n = 0; cards.forEach((c) => { const ok = c.dataset.flags.split(' ').includes(f) && (!t || c.dataset.text.includes(t)); c.hidden = !ok; if (ok) n++; }); if (empty) empty.hidden = n > 0; };
+    const apply = () => { const t = (q?.value || '').toLowerCase(); let n = 0; cards.forEach((c) => { const ok = c.dataset.flags.split(' ').includes(f) && (!t || c.dataset.text.includes(t)); c.hidden = !ok; if (ok) n++; }); if (empty) empty.hidden = n > 0 || !cards.length; };
     root.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { f = b.dataset.filter; root.querySelectorAll('[data-filter]').forEach((o) => o.classList.toggle('on', o === b)); apply(); }));
     q?.addEventListener('input', apply);
   });

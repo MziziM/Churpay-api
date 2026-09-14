@@ -13,15 +13,16 @@ const worked = (p, gift = 500) => { const f = p.feeFixed + gift * p.feePct; retu
 <section class="plans-sec" id="plans">
   <h2>Three plans. <b>One connected platform.</b></h2>
   <table class="plan-t">
-    <thead><tr><th></th>{plans.map(p => <th class:list={['c', {rec: p.primary}]}><div class="obj"><Illo name={objs[p.id]} /></div>{p.name}{p.primary && <em>Most churches</em>}<small>{p.who}</small></th>)}</tr></thead>
+    <thead><tr><th></th>{plans.map(p => <th class:list={['c', {rec: p.primary}]}><div class="obj"><Illo name={objs[p.id]} /></div>{p.name}{p.primary && <em>Most churches</em>}<small><b class="members">{p.members}</b> · {p.who}</small></th>)}</tr></thead>
     <tbody>
+      <tr><td>Church size</td>{plans.map(p => <td class:list={[{rec: p.primary}]}><span class="chip">{p.members}</span></td>)}</tr>
       <tr><td>Price</td>{plans.map(p => <td class:list={['price', {rec: p.primary}]}>{p.price}{p.annual && <small>/mo · {p.annual}</small>}</td>)}</tr>
       <tr><td>Per successful gift</td>{plans.map(p => <td class:list={[{rec: p.primary}]}><span class="chip">{pct(p)}</span></td>)}</tr>
       <tr class="worked"><td>On a R500 tithe</td>{plans.map(p => { const w = worked(p); return <td class:list={['num', {rec: p.primary}]}>{w.fee} fee · church receives <b>{w.net}</b></td>; })}</tr>
       <tr><td>Giving</td>{plans.map(p => <td class:list={[{rec: p.primary}]}><Illo name={rowObj[p.id]} />{p.giving}</td>)}</tr>
       <tr><td>Growth operations</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.growth ? <><Illo name={opsObj[p.id]} />{p.growth}</> : <span class="dash">—</span>}</td>)}</tr>
       <tr><td>Trial</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.trial}</td>)}</tr>
-      <tr class="cta"><td></td>{plans.map(p => <td class:list={[{rec: p.primary}]}><Button href={`/start?plan=${p.id}`} kind={p.primary ? 'teal' : 'outl'}>{p.cta}</Button></td>)}</tr>
+      <tr class="cta"><td></td>{plans.map(p => <td class:list={[{rec: p.primary}]}><Button href="/onboarding" kind={p.primary ? 'teal' : 'outl'}>{p.cta}</Button></td>)}</tr>
     </tbody>
   </table>
 </section>
