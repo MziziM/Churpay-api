@@ -27,7 +27,7 @@ const days = (d) => d ? Math.max(0, Math.round((new Date(d) - new Date()) / 8640
       const pct = p.target ? Math.min(100, Math.round(100 * p.raised / p.target)) : null;
       const f = p.status === 'SHOP' ? 'shop' : p.status === 'FUNDED' ? 'funded' : (p.target ? 'raising' : 'open');
       return <li class={`pcard t-${p.tint}`} data-f={f} data-text={`${p.church} ${p.town} ${p.title} ${p.summary}`.toLowerCase()}>
-        <div class="cover">{p.photo ? <img class="photo" src={p.photo} alt={p.title} loading="lazy" /> : <Illo name={p.art} vb={p.vb} />}{p.status === 'FUNDED' && <em class="badge funded">Funded</em>}{f === 'open' && <em class="badge">Open target</em>}</div>
+        <div class="cover"><Illo name={p.art} vb={p.vb} />{p.photo && <img class="photo" src={p.photo} alt={p.title} loading="lazy" onerror="this.remove()" />}{p.status === 'FUNDED' && <em class="badge funded">Funded</em>}{f === 'open' && <em class="badge">Open target</em>}</div>
         <div class="body">
           <b>{p.title}</b><small>{[p.church, p.town].filter(Boolean).join(' · ')}</small>
           <p>{p.summary}</p>
