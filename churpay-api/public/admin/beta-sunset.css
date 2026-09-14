@@ -674,3 +674,7 @@ html:not(.icons-ready) .ti{visibility:hidden}
 /* rows that act like buttons are reachable from the keyboard */
 .rows>div.act:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .dir-pager button[disabled]{opacity:.35;cursor:default}
+
+/* row actions: secondary items fold behind More */
+.page-table-actions.beta-row-actions .btn.beta-row-more{display:none!important}
+.page-table-actions.beta-row-actions.show-more .btn.beta-row-more{display:inline-flex!important}

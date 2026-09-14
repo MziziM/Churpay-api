@@ -314,7 +314,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260914sunset27" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260914sunset29" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -939,7 +939,7 @@
 </div>
 
 <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
-<aside id="actionDrawer" class="drawer" aria-hidden="true" aria-labelledby="drawerTitle">
+<aside id="actionDrawer" class="drawer" aria-hidden="true" inert aria-labelledby="drawerTitle">
   <div class="drawer-head">
     <div>
       <h2 id="drawerTitle">Portal action</h2>
@@ -7171,10 +7171,10 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Check in member', action:'service-use', id:row.id},
           {label:'Attendance', action:'service-attendance', id:row.id},
-          {label:'QR PNG', action:'service-qr', id:row.id},
-          {label:'Edit', action:'service-edit', id:row.id},
-          {label:'Stream link', action:'service-stream', id:row.id},
-          {label:'Delete', action:'service-delete', id:row.id, cls:'danger'}
+          {label:'Edit', action:'service-edit', id:row.id, more:true},
+          {label:'QR PNG', action:'service-qr', id:row.id, more:true},
+          {label:'Stream link', action:'service-stream', id:row.id, more:true},
+          {label:'Delete', action:'service-delete', id:row.id, cls:'danger', more:true}
         ]); }}
       ], rows, 'No services yet.');
     }
@@ -7873,8 +7873,18 @@
             btn.setAttribute('data-' + key, String(item.extra[key]));
           });
         }
+        if(item.more) btn.classList.add('beta-row-more');
         wrap.appendChild(btn);
       });
+      if(wrap.querySelector('.beta-row-more')){
+        var more = make('button','btn ghost beta-row-secondary beta-row-more-toggle');
+        more.type = 'button';
+        more.setAttribute('data-row-more','true');
+        more.setAttribute('aria-expanded','false');
+        more.appendChild(make('i','ti ti-dots'));
+        more.appendChild(make('span','','More'));
+        wrap.insertBefore(more, wrap.querySelector('.beta-row-more'));
+      }
       return wrap;
     }
     function activeGeneratedCard(){
@@ -12671,6 +12681,8 @@
 	      backdrop.classList.remove('open');
 	      drawer.setAttribute('aria-hidden','true');
 	      backdrop.setAttribute('aria-hidden','true');
+	      drawer.setAttribute('inert','');
+	      backdrop.setAttribute('inert','');
 	      var save = document.getElementById('drawerSave');
 	      if(save){
 	        save.disabled = false;
@@ -13356,6 +13368,15 @@
       }
       var shell = document.getElementById('portalSearchShell');
       if(shell && !shell.contains(ev.target)) closeSearchFilters();
+      var moreToggle = ev.target && ev.target.closest ? ev.target.closest('[data-row-more]') : null;
+      if(moreToggle){
+        ev.preventDefault();
+        var group = moreToggle.closest('.beta-row-actions');
+        var open = group.classList.toggle('show-more');
+        moreToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        moreToggle.querySelector('span').textContent = open ? 'Less' : 'More';
+        return;
+      }
       var rowButton = ev.target && ev.target.closest ? ev.target.closest('[data-beta-row-action]') : null;
       if(rowButton){
         ev.preventDefault();
