@@ -5277,6 +5277,8 @@
     function renderGivingPage(card){
       var allRows = arrayOf(live.recent);
       var txState = transactionExplorerState();
+      // Load the full list on first open; the recent feed only stands in until the first page arrives.
+      if(!txState.loaded && !txState.loading && !txState.error) window.setTimeout(function(){ loadTransactionExplorer(0); }, 0);
       var rows = txState.loaded || txState.loading ? arrayOf(txState.rows) : allRows.slice(0, txState.limit);
       var donors = firstArrayValue(live.donors, ['donors']);
       var linkRows = firstArrayValue(live.givingLinks, ['givingLinks','links','rows','data']);
