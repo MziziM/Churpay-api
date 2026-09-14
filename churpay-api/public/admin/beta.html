@@ -3774,6 +3774,9 @@
         {label:'Bank code', name:'bankCode', placeholder:'Paystack bank code', required:true},
         {label:'Account number', name:'accountNumber', placeholder:'Settlement account number', required:true}
       ] },
+      testSms:{ title:'Send test SMS', detail:'One welcome SMS through the connected SMS gateway (SMSPortal, BulkSMS or Twilio) to prove the link works.', cta:'Send test SMS', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Mobile number', name:'phone', placeholder:'082 555 1234', inputmode:'tel', required:true}
+      ] },
       connectPaystack:{ title:'Connect Paystack subaccount', detail:'Connect or refresh this church Paystack settlement subaccount.', cta:'Connect Paystack', mode:'Live posting', modeClass:'live', fields:[
         {label:'Bank code', name:'bankCode', placeholder:'Optional if saved in church setup'},
         {label:'Account number', name:'accountNumber', placeholder:'Optional if saved in church setup'},
@@ -4453,7 +4456,7 @@
         users:{ title:'Users', detail:'Restricted usernames and PINs for kiosk, children, and visitor desks. Staff sign-in is managed under Roles.', render:renderUsersPage, actions:['saveDeviceAccount'] },
         roles:{ title:'Roles', detail:'Live portal role settings and accountant access controls.', render:renderRolesPage, action:'saveAccountantAccess' },
         branding:{ title:'Branding', detail:'Church branding status and portal theme state.', render:renderBrandingPage, actions:['saveBranding','saveChurchProfile'] },
-        integrations:{ title:'Integrations', detail:'Live payment reliability, Paystack setup, messaging usage, WhatsApp consent, templates, and compliance settings.', render:renderIntegrationsPage, actions:['verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate'] },
+        integrations:{ title:'Integrations', detail:'Live payment reliability, Paystack setup, messaging usage, WhatsApp consent, templates, and compliance settings.', render:renderIntegrationsPage, actions:['testSms','verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate'] },
         projects:{ title:'Projects', detail:'Create and manage projects your members can give to.', render:renderProjectsPage, actions:['createProject'] },
         'church-jobs':{ title:'Church Jobs', detail:'Review church jobs, applications, and publish a new advert.', render:renderJobsPage, actions:['createJob'] },
         settings:{ title:'Settings', detail:'Live subscription, reliability, Paystack, audit log, and core admin settings.', render:renderSettingsPage, actions:['saveGivingSettings','saveBranding','saveChurchProfile','verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveDeviceAccount','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate','requestSubscription','cancelSubscription','saveAccountantAccess'] }
@@ -10769,6 +10772,13 @@
           var account = data && (data.account || {});
           var accountName = account.accountName || data && data.accountName || '';
           return accountName ? 'Verified: ' + accountName : 'Paystack account verified.';
+        });
+      },
+      testSms:function(payload){
+        var phone = requirePayload(payload, 'phone', 'Mobile number');
+        return apiRequest('/api/admin/messaging/test-sms', { method:'POST', body:{ phone:phone } }).then(function(data){
+          if(!(data && data.ok)) throw new Error((data && data.error) || 'The SMS was not accepted.');
+          return { message:'Test SMS sent through ' + String(data.provider || 'the gateway') + (data.providerMessageId ? ' · reference ' + data.providerMessageId : '') + '.', refresh:false };
         });
       },
       connectPaystack:function(payload){

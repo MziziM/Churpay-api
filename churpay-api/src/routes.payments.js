@@ -94,7 +94,7 @@ import {
 } from "./platform-member-limits.js";
 import { addBusinessDays } from "./payouts.js";
 import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
-import { dispatchMessage } from "./messaging-router.js";
+import { dispatchMessage, sendProviderSms, smsProviderName } from "./messaging-router.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { calcOverage, resolveAllowance, unitsFromCounters } from "./messaging-pricing.js";
 import { isKnownMessageTemplateKey } from "./messaging-twilio.js";
@@ -42147,6 +42147,40 @@ router.get(
       }
       console.error("[admin/church-life/broadcast-audience] error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// Admin › Integrations › Send test SMS: one welcome SMS through the configured gateway (SMSPortal, BulkSMS or
+// Twilio) so the church can prove the connection before Sunday.
+router.post(
+  "/admin/messaging/test-sms",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations", "communications"),
+  async (req, res) => {
+    try {
+      const churchId = resolveChurchId(req, res, "me");
+      if (!churchId) return;
+      const to = String(req.body?.phone || "").trim();
+      if (!/^(\+?27|0)\d{9}$/.test(to.replace(/[\s()-]/g, ""))) {
+        return res.status(400).json({ error: "Enter a South African mobile number, for example 082 555 1234." });
+      }
+      const church = await db.oneOrNone(`select name from churches where id=$1`, [churchId]);
+      const provider = smsProviderName();
+      const result = await sendProviderSms({
+        to,
+        templateKey: "visitor_welcome",
+        vars: { firstName: "Friend", churchName: church?.name || "your church" },
+      });
+      return res.json({
+        ok: result?.ok === true,
+        provider,
+        providerMessageId: result?.providerMessageId || null,
+        error: result?.ok === true ? null : String(result?.error || "The SMS was not accepted."),
+      });
+    } catch (err) {
+      console.error("[admin/messaging/test-sms] error", err?.message || err);
+      return res.status(500).json({ error: "Could not send the test SMS." });
     }
   }
 );

@@ -8,6 +8,7 @@ import {
   unitsFromCounters,
 } from "./messaging-pricing.js";
 import { sendViaBulkSms } from "./messaging-bulksms.js";
+import { sendViaSmsPortal } from "./messaging-smsportal.js";
 import { sendViaTwilio } from "./messaging-twilio.js";
 
 const CHANNELS = new Set(["WHATSAPP", "SMS", "IN_APP"]);
@@ -39,10 +40,22 @@ function periodMonthSql() {
   return "date_trunc('month', now() at time zone 'Africa/Johannesburg')::date";
 }
 
+/** Which SMS gateway is configured: smsportal, bulksms or twilio. */
+export function smsProviderName() {
+  const name = String(process.env.SMS_PROVIDER || "twilio").trim().toLowerCase();
+  return name === "smsportal" || name === "bulksms" ? name : "twilio";
+}
+
+/** One templated SMS through the configured gateway (used by dispatch and by the admin test send). */
+export async function sendProviderSms({ to, templateKey, vars }) {
+  const provider = smsProviderName();
+  if (provider === "smsportal") return sendViaSmsPortal({ to, template: templateKey, vars });
+  if (provider === "bulksms") return sendViaBulkSms({ to, template: templateKey, vars });
+  return sendViaTwilio({ channel: "SMS", to, template: templateKey, vars });
+}
+
 async function sendExternalMessage({ channel, to, templateKey, vars }) {
-  if (channel === "SMS" && String(process.env.SMS_PROVIDER || "twilio").trim().toLowerCase() === "bulksms") {
-    return sendViaBulkSms({ to, template: templateKey, vars });
-  }
+  if (channel === "SMS") return sendProviderSms({ to, templateKey, vars });
   return sendViaTwilio({ channel, to, template: templateKey, vars });
 }
 
