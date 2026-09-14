@@ -549,7 +549,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260914sunset34" defer></script>
+<script src="/admin/beta-sunset.js?v=20260914sunset35" defer></script>
 <script src="/admin/beta-calendar.js?v=20260914cal3" defer></script>
 </head>
 <body>
@@ -1175,6 +1175,7 @@
     };
     // Locked admin portal (admin/nexa/*-sunset.html): beta-sunset.js reads the live data to draw the sunset overview cards.
     window.betaLive = live;
+    document.addEventListener('beta:live-rendered', function(){ window.setTimeout(betaRestoreRoute, 60); });
     // The sunset layer saves per-admin Home preferences through here so data calls stay in one place.
     window.betaSavePortalPreferences = function(prefs){
       return apiRequest('/api/admin/me/portal-preferences', { method:'PATCH', body:prefs }).then(function(data){
@@ -4080,6 +4081,7 @@
         {label:'Deposit percent', name:'depositPercent', inputType:'number', placeholder:'50'},
         {label:'Closes on (optional)', name:'closesAt', inputType:'date'},
         {label:'Answers can be edited after submitting', name:'allowEdit', type:'select', options:[{label:'Yes, from the link in their receipt', value:'yes'}, {label:'No', value:'no'}]},
+        {label:'Status', name:'status', type:'select', options:[{label:'Draft · not shared yet', value:'DRAFT'}, {label:'Published · link and QR live', value:'PUBLISHED'}, {label:'Paused · link stops taking answers', value:'PAUSED'}], value:'DRAFT'},
         {label:'Questions', name:'fields', type:'formFields'}
       ] },
       createOrganizerForm:{ title:'Create organizer form', detail:'Create a standalone event form request for a host that does not have a church workspace.', cta:'Request organizer access', mode:'Verification gated', modeClass:'live', fields:[
@@ -5192,6 +5194,7 @@
       block.appendChild(make('p','', state.loading ? 'Loading the current transaction page.' : (rows.length ? 'Showing ' + formatCount(state.offset + 1) + '-' + formatCount(end) + (count ? ' of ' + formatCount(count) : '') + '.' : 'No transactions match these filters.')));
       var form = make('form','drawer-form inline-action-form');
       form.setAttribute('aria-label','Transaction filters');
+      form.setAttribute('data-inline-search','1');
       var searchLabel = make('label','field field-wide');
       searchLabel.appendChild(make('span','','Search'));
       var search = document.createElement('input');
@@ -7166,7 +7169,7 @@
         {label:'Total', align:'right', render:function(row){ return formatCount(attendanceRowTotal(row)); }},
         {label:'Status', render:function(row){ return row.published === false ? 'Draft' : 'Published'; }},
         {label:'Actions', render:function(row){ return actionButtons([
-          {label:'Use', action:'service-use', id:row.id},
+          {label:'Check in member', action:'service-use', id:row.id},
           {label:'Attendance', action:'service-attendance', id:row.id},
           {label:'QR PNG', action:'service-qr', id:row.id},
           {label:'Edit', action:'service-edit', id:row.id},
@@ -7925,6 +7928,15 @@
       }
       getSectionBlocks(panel).forEach(function(block){ block.hidden = false; });
     }
+    function betaHasUnsavedWork(){
+      return !!document.querySelector('.section-page-generated[data-action-page="true"] form[data-dirty="1"], .inline-action-card form[data-dirty="1"], #actionDrawer form[data-dirty="1"]');
+    }
+    function betaConfirmLeave(){
+      if(!betaHasUnsavedWork()) return true;
+      var leave = window.confirm('You have unsaved changes on this form. Leave without saving?');
+      if(leave) document.querySelectorAll('form[data-dirty="1"]').forEach(function(f){ f.removeAttribute('data-dirty'); });
+      return leave;
+    }
     function closeActionPage(){
       document.querySelectorAll('.section-page-generated[data-action-page="true"]').forEach(function(page){
         restorePanelPage(page.closest('.panel'));
@@ -8319,7 +8331,24 @@
       placeSectionPage(panel, ensureSectionPage(panel), visibleBlocks);
       renderInlineActionPage(panel, key, visibleBlocks);
       enhanceResponsiveTables(panel);
-      if(!options || !options.silent) closeDrawer();
+      if(!options || !options.silent){ closeDrawer(); betaRememberRoute(panelName, key); }
+    }
+    // The address bar follows the workspace and section (#giving/transactions) so refresh, a bookmark and the
+    // sign-in return land on the same screen. Only the route is kept, never form contents.
+    var betaRouteRestored = false;
+    function betaRememberRoute(tab, key){
+      try{ var next = '#' + tab + (key ? '/' + key : ''); if(window.location.hash !== next) window.history.replaceState(null, '', next); }catch(_err){}
+    }
+    function betaRestoreRoute(){
+      if(betaRouteRestored) return; betaRouteRestored = true;
+      var m = /^#([a-z]+)(?:\/([a-z0-9-]+))?$/.exec(window.location.hash || ''); if(!m) return;
+      var navBtn = document.querySelector('#nav button[data-tab="' + m[1] + '"]'); if(!navBtn || navBtn.hidden) return;
+      if(!navBtn.classList.contains('active')) setActiveTab(m[1], navBtn);
+      if(m[2]){
+        var panel = document.querySelector('.panel[data-panel="' + m[1] + '"]');
+        var btn = panel && Array.prototype.find.call(panel.querySelectorAll('.section-tabs button'), function(b){ return (b.getAttribute('data-section') || sectionKeyFromLabel((b.querySelector('.qa-label') || b).textContent)) === m[2]; });
+        if(btn && !btn.hidden) btn.click();
+      }
     }
     function refreshActiveSectionPage(){
       var panel = document.querySelector('.panel.active');
@@ -8430,9 +8459,7 @@
       stack.appendChild(card);
       while(stack.children.length > 3) stack.removeChild(stack.firstElementChild);
       clearTimeout(card._receiptTimer);
-      card._receiptTimer = setTimeout(function(){
-        if(card.parentNode) card.remove();
-      }, 14000);
+      // The receipt stays until the admin closes it or records another gift; nothing disappears on a timer.
       return true;
     }
     function handleActionResult(result){
@@ -8447,7 +8474,9 @@
 	        showToast('This workspace is not available for your role or plan.');
 	        return;
 	      }
+	      if(!betaConfirmLeave()) return;
 	      closeTransientUi();
+	      betaRememberRoute(tab, '');
 	      document.querySelectorAll('#nav button').forEach(function(x){x.classList.toggle('active',x===button);});
 	      document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.getAttribute('data-panel')===tab);});
       var search = document.getElementById('portalSearch');
@@ -8839,6 +8868,11 @@
     function collectDrawerPayload(){
       return collectFormPayload(document.getElementById('drawerForm'));
     }
+    document.addEventListener('input', function(ev){
+      var form = ev.target && ev.target.closest ? ev.target.closest('.section-page-generated[data-action-page="true"] form, .inline-action-card form, #actionDrawer form') : null;
+      if(form && !form.hasAttribute('data-inline-search')) form.setAttribute('data-dirty','1');
+    });
+    document.addEventListener('submit', function(ev){ var f = ev.target; if(f && f.removeAttribute) f.removeAttribute('data-dirty'); }, true);
 
     function requirePayload(payload, name, label){
       var value = String(payload[name] || '').trim();
@@ -10215,7 +10249,7 @@
               donor:donorName,
               fund:fundLabel,
               date:body.donationDate,
-              search:donorMode === 'NAMED' ? donorName : fundLabel,
+              search:(data && (data.reference || data.transaction && data.transaction.reference)) || (donorMode === 'NAMED' ? donorName : fundLabel),
               reference:data && (data.reference || data.transaction && data.transaction.reference || data.donation && data.donation.reference)
             }
           };
@@ -10230,7 +10264,7 @@
           body:{
             title:title,
             formType:formTypeCode(payload.template),
-            status:String(payload.status || 'PUBLISHED').trim().toUpperCase(),
+            status:String(payload.status || 'DRAFT').trim().toUpperCase(),
             connectedTo:String(payload.connectedTo || '').trim() || undefined,
             paymentMode:paymentMode,
             amount:parseMoneyInput(payload.feeAmount),
@@ -10245,7 +10279,7 @@
         }).then(function(data){
           var form = data && data.form;
           return {
-            message:'Church form "' + (form && form.title || title) + '" ' + (formId ? 'updated.' : 'saved and ready to share.'),
+            message:'Church form "' + (form && form.title || title) + '" ' + (formId ? 'updated' : 'saved') + (String(payload.status || 'DRAFT').toUpperCase() === 'PUBLISHED' ? ' · live, copy its link from the forms list.' : String(payload.status || 'DRAFT').toUpperCase() === 'PAUSED' ? ' · paused.' : ' as a draft · Publish it from the forms list when it is ready.'),
             refresh:true
           };
         });
@@ -12375,9 +12409,23 @@
               'Gross: ' + formatMoney(firstNumber([payout.grossProcessedAmount, payout.amountZar],0)),
               'Paystack fees: ' + formatMoney(firstNumber([payout.providerFeeAmount],0)),
               'Churpay fees: ' + formatMoney(firstNumber([payout.platformFeeAmount],0)),
-              'Net paid: ' + formatMoney(firstNumber([payout.netToChurchAmount],0)),
+              (/paid|completed|settled/i.test(String(payout.status || '')) ? 'Net paid: ' : 'Expected net: ') + formatMoney(firstNumber([payout.netToChurchAmount],0)),
               'Transactions: ' + formatCount(transactions.length)
-            ].join(' · '), { title:'Payout details', confirmText:'Close', cancelText:'Close' }).then(function(){ return { message:'Payout details reviewed.', refresh:false }; });
+            ].join(' · '), { title:'Payout ' + (payout.reference || payout.batchReference || labelize(payout.status || '')), confirmText:'Close', cancelText:'Back to payouts' }).then(function(){ return { message:'Payout details reviewed.', refresh:false }; });
+            window.setTimeout(function(){
+              var message = document.getElementById('betaModalMessage');
+              if(!message || !transactions.length) return;
+              var table = make('table','tbl full beta-payout-lines');
+              table.innerHTML = '<thead><tr><th>Giver</th><th>Fund</th><th>Date</th><th class="r">Amount</th></tr></thead>';
+              var body = make('tbody');
+              transactions.slice(0, 40).forEach(function(tx){
+                var tr = make('tr');
+                [tx.payerName || tx.memberName || tx.donorName || 'Anonymous', tx.fundName || tx.fundCode || '-', formatDateOnly(tx.paidAt || tx.createdAt), formatMoney(firstNumber([tx.amount, tx.amountGross],0))].forEach(function(cell, i){ var td = make('td','', cell); if(i === 3) td.className = 'r'; tr.appendChild(td); });
+                body.appendChild(tr);
+              });
+              table.appendChild(body);
+              message.appendChild(table);
+            }, 30);
           });
         }else if(action === 'payroll-approve'){
           if(!await betaConfirm('Approve this payroll run?', { title:'Approve payroll', confirmText:'Approve' })) return;
@@ -13268,11 +13316,13 @@
         ev.stopPropagation();
         var searchText = receiptView.getAttribute('data-receipt-search') || '';
         jumpToSection('giving','Transactions');
-        window.setTimeout(function(){
-          var search = document.getElementById('portalSearch');
-          if(search) search.value = searchText;
-          filterCurrentPanel(searchText, { highlight:true });
-        }, 80);
+        var openExact = function(tries){
+          var txState = transactionExplorerState();
+          if(txState.loading && tries > 0){ window.setTimeout(function(){ openExact(tries - 1); }, 250); return; }
+          txState.search = searchText; txState.status = ''; txState.from = ''; txState.to = '';
+          loadTransactionExplorer(0);
+        };
+        window.setTimeout(function(){ openExact(20); }, 150);
         return;
       }
       var receiptAction = ev.target && ev.target.closest ? ev.target.closest('[data-receipt-action]') : null;
