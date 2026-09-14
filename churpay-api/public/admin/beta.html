@@ -314,7 +314,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260914sunset29" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260914sunset30" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -1098,7 +1098,7 @@
       funds:[],
       recent:[],
       recentMeta:{},
-      transactionExplorer:{ rows:[], meta:{}, limit:25, offset:0, search:'', status:'', from:'', to:'', loaded:false, loading:false },
+      transactionExplorer:{ rows:[], meta:{}, limit:20, offset:0, search:'', status:'', from:'', to:'', loaded:false, loading:false },
       donors:{ donors:[], meta:{} },
       givingLinks:{ givingLinks:[], links:[], meta:{} },
       statementSummary:{ summary:{}, expenses:{ summary:{} } },
@@ -4385,7 +4385,7 @@
         assets:{ title:'Assets', detail:'Track chairs, sound equipment, instruments, furniture, laptops, vehicles, and other church-owned items.', render:renderAssetsPage, actions:['registerAsset'] },
         liabilities:{ title:'Liabilities', detail:'Track loans, unpaid bills, payroll obligations, deposits held, and supplier balances.', render:renderLiabilitiesPage, actions:['registerLiability'] },
         payroll:{ title:'Payroll', detail:'Live employees, pay runs, approvals, paid runs, EMP201, bank batches, payslips, and payroll tax exports.', render:renderPayrollPage, actions:['savePayrollEmployee','createPayrollRun','approvePayroll','markPayrollPaid','generateEmp201','exportPayrollBankBatch','generatePayrollTaxCertificates','exportPayrollTaxCsv'] },
-        'bank-imports':{ title:'Bank imports', detail:'Live statement totals plus import, load, CSV, PDF, and print controls.', render:renderStatementsPage, actions:['importStatement','loadStatement','exportStatement','statementPdf','statementPrint'] },
+        'bank-imports':{ title:'Bank statements', detail:'Bank statement imports: totals, load CSV or PDF, review and reconcile against the register.', render:renderStatementsPage, actions:['importStatement','loadStatement','exportStatement','statementPdf','statementPrint'] },
         reports:{ title:'Reports', detail:'Board and accountant reporting with finance pack, cashbook, trial balance, fund balances, ledger lines, reconciliation, and exports.', render:renderFinanceReportsPage, action:'annualSummary' },
         payouts:{ title:'Payouts', detail:'Live payout rows and next payout estimate from Finance.', render:renderPayoutsPage, action:'payOut' },
         '18a':{ title:'18A certificates', detail:'Live Section 18A donors, issue controls, IT3(d) draft export, settings, and payroll tax exports.', render:renderSection18aPage, actions:['certs','updateIt3dDonor','exportIt3d','exportIt3dBrs','saveSection18aSettings','exportPayrollTaxCsv'] },
@@ -4594,8 +4594,26 @@
         if(first) activateSectionTabButton(first);
       });
     }
+    var BETA_PAGE_SIZES = [10, 20, 50, 100];
+    function betaTablePageSize(){
+      try{ var v = Number(window.localStorage.getItem('churpay.beta.pageSize')); return BETA_PAGE_SIZES.indexOf(v) >= 0 ? v : 20; }catch(_err){ return 20; }
+    }
+    var betaTablePages = {};
+    function betaTableKey(card, columns){
+      var head = card && card.querySelector ? (card.querySelectorAll('h4, h3')) : null;
+      var title = head && head.length ? head[head.length - 1].textContent.trim() : '';
+      return (activePanelName() || '') + '|' + title + '|' + columns.map(function(c){ return c.label || c.key || ''; }).join(',');
+    }
     function appendGeneratedTable(card, columns, rows, emptyMessage){
       var wrap = make('div','page-table-wrap beta-app-list');
+      rows = arrayOf(rows);
+      var allRows = rows;
+      var pageSize = betaTablePageSize();
+      var tableKey = betaTableKey(card, columns);
+      var pageCount = Math.max(1, Math.ceil(allRows.length / pageSize));
+      var pageIndex = Math.min(Math.max(0, Number(betaTablePages[tableKey] || 0)), pageCount - 1);
+      betaTablePages[tableKey] = pageIndex;
+      rows = allRows.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize);
       var table = document.createElement('table');
       table.setAttribute('aria-label', 'Data list');
       var thead = document.createElement('thead');
@@ -4646,6 +4664,22 @@
       table.appendChild(tbody);
       wrap.appendChild(table);
       card.appendChild(wrap);
+      if(allRows.length > pageSize || allRows.length > 10){
+        var foot = make('div','beta-table-foot');
+        var showing = make('span','', allRows.length ? 'Showing ' + (pageIndex * pageSize + 1) + '–' + Math.min(allRows.length, pageIndex * pageSize + pageSize) + ' of ' + allRows.length : 'Nothing to show');
+        foot.appendChild(showing);
+        var sizeLabel = make('label','beta-table-size');
+        sizeLabel.appendChild(make('span','','Rows'));
+        var sizeSel = document.createElement('select');
+        BETA_PAGE_SIZES.forEach(function(n){ var o = document.createElement('option'); o.value = String(n); o.textContent = String(n); if(n === pageSize) o.selected = true; sizeSel.appendChild(o); });
+        sizeSel.setAttribute('data-table-size','true');
+        sizeLabel.appendChild(sizeSel);
+        foot.appendChild(sizeLabel);
+        var prev = make('button','btn ghost','Previous'); prev.type = 'button'; prev.disabled = pageIndex <= 0; prev.setAttribute('data-table-page','prev'); prev.setAttribute('data-table-key', tableKey);
+        var next = make('button','btn ghost','Next'); next.type = 'button'; next.disabled = pageIndex >= pageCount - 1; next.setAttribute('data-table-page','next'); next.setAttribute('data-table-key', tableKey);
+        foot.appendChild(prev); foot.appendChild(next);
+        card.appendChild(foot);
+      }
     }
     function formPublicBase(){
       var host = window.location && window.location.hostname || '';
@@ -5120,7 +5154,7 @@
       return node;
     }
     function transactionExplorerState(){
-      if(!live.transactionExplorer) live.transactionExplorer = { rows:[], meta:{}, limit:25, offset:0, search:'', status:'', from:'', to:'', loaded:false, loading:false };
+      if(!live.transactionExplorer) live.transactionExplorer = { rows:[], meta:{}, limit:betaTablePageSize(), offset:0, search:'', status:'', from:'', to:'', loaded:false, loading:false };
       if(!live.transactionExplorer.limit) live.transactionExplorer.limit = 25;
       return live.transactionExplorer;
     }
@@ -5243,6 +5277,13 @@
       previous.type = 'button';
       var next = make('button','btn ghost','Next');
       next.type = 'button';
+      var rowsLabel = make('label','beta-table-size');
+      rowsLabel.appendChild(make('span','','Rows'));
+      var rowsSel = document.createElement('select');
+      BETA_PAGE_SIZES.forEach(function(n){ var o = document.createElement('option'); o.value = String(n); o.textContent = String(n); if(n === state.limit) o.selected = true; rowsSel.appendChild(o); });
+      rowsSel.setAttribute('data-table-size','true');
+      rowsLabel.appendChild(rowsSel);
+      actions.appendChild(rowsLabel);
       previous.disabled = state.loading || state.offset <= 0;
       next.disabled = state.loading || (count ? state.offset + rows.length >= count : rows.length < state.limit);
       actions.appendChild(apply);
@@ -8878,6 +8919,14 @@
     function collectDrawerPayload(){
       return collectFormPayload(document.getElementById('drawerForm'));
     }
+    document.addEventListener('change', function(ev){
+      var sizeSel = ev.target && ev.target.closest ? ev.target.closest('[data-table-size]') : null;
+      if(!sizeSel) return;
+      try{ window.localStorage.setItem('churpay.beta.pageSize', String(sizeSel.value)); }catch(_err){}
+      Object.keys(betaTablePages).forEach(function(k){ betaTablePages[k] = 0; });
+      var tx = transactionExplorerState(); tx.limit = Number(sizeSel.value) || 20; if(tx.loaded) loadTransactionExplorer(0);
+      refreshActiveSectionPage();
+    });
     document.addEventListener('input', function(ev){
       var form = ev.target && ev.target.closest ? ev.target.closest('.section-page-generated[data-action-page="true"] form, .inline-action-card form, #actionDrawer form') : null;
       if(form && !form.hasAttribute('data-inline-search')) form.setAttribute('data-dirty','1');
@@ -13368,6 +13417,14 @@
       }
       var shell = document.getElementById('portalSearchShell');
       if(shell && !shell.contains(ev.target)) closeSearchFilters();
+      var tablePage = ev.target && ev.target.closest ? ev.target.closest('[data-table-page]') : null;
+      if(tablePage){
+        ev.preventDefault();
+        var tk = tablePage.getAttribute('data-table-key');
+        betaTablePages[tk] = Math.max(0, Number(betaTablePages[tk] || 0) + (tablePage.getAttribute('data-table-page') === 'next' ? 1 : -1));
+        refreshActiveSectionPage();
+        return;
+      }
       var moreToggle = ev.target && ev.target.closest ? ev.target.closest('[data-row-more]') : null;
       if(moreToggle){
         ev.preventDefault();

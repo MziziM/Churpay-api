@@ -678,3 +678,14 @@ html:not(.icons-ready) .ti{visibility:hidden}
 /* row actions: secondary items fold behind More */
 .page-table-actions.beta-row-actions .btn.beta-row-more{display:none!important}
 .page-table-actions.beta-row-actions.show-more .btn.beta-row-more{display:inline-flex!important}
+
+/* tables: the page scrolls, not the table; compact rows; paging footer */
+.panel.has-sunset .beta-app-list,.beta-app-list{max-height:none!important;overflow:visible!important}
+.panel.has-sunset .beta-app-list.is-wide{overflow-x:auto!important}
+.panel.has-sunset .beta-app-list tbody td{padding:7px 10px!important;font-size:12.5px}
+.panel.has-sunset .beta-app-list thead th{padding:6px 10px!important}
+.beta-table-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0 2px;font-size:12px;color:var(--muted)}
+.beta-table-foot .btn{padding:6px 12px;font-size:12px}
+.beta-table-size{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:var(--muted)}
+.beta-table-size select{border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--card);color:var(--ink);font:inherit}
+.inline-page-actions .beta-table-size{margin-left:auto}
