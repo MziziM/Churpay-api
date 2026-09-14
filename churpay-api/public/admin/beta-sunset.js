@@ -856,12 +856,19 @@
     var lab = $('.nv-top [data-week-label]'); if (lab) lab.textContent = PERIOD ? PERIOD.label : weekRange(new Date());
     applyPeriodToTransactions(); placeHeroes();
   }
+  /* The filters form is rebuilt on every load, so the guard cannot live on the element: compare the values the
+     form already carries (the beta fills them from its own state) and only press Apply when they differ.
+     A stamp of the last applied period stops a second press while a load is still in flight. */
+  var periodApplied = '';
   function applyPeriodToTransactions() {
     var form = $('.panel[data-panel="giving"] form[aria-label="Transaction filters"]'); if (!form) return;
-    var stamp = PERIOD ? PERIOD.from + '|' + PERIOD.to : ''; if (form.getAttribute('data-period') === stamp) return;
-    form.setAttribute('data-period', stamp);
     var inputs = $$('input[type="date"]', form); if (inputs.length < 2) return;
-    inputs[0].value = PERIOD ? PERIOD.from : ''; inputs[1].value = PERIOD ? PERIOD.to : '';
+    var wantFrom = PERIOD ? PERIOD.from : '', wantTo = PERIOD ? PERIOD.to : '';
+    var stamp = wantFrom + '|' + wantTo;
+    if (inputs[0].value === wantFrom && inputs[1].value === wantTo) { periodApplied = stamp; return; }
+    if (periodApplied === stamp) return;
+    periodApplied = stamp;
+    inputs[0].value = wantFrom; inputs[1].value = wantTo;
     var apply = $$('button', form).filter(function (b) { return /apply/i.test(b.textContent); })[0]; if (apply) apply.click();
   }
   function periodGifts() { var rows = arr(live().recent); if (!PERIOD) return null; return rows.filter(function (t) { var d = isoDay(t.createdAt || t.paidAt); return d >= PERIOD.from && d <= PERIOD.to; }).length; }
