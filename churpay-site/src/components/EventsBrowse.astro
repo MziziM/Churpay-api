@@ -26,7 +26,7 @@ const money = (n) => n ? 'R' + n : 'Free';
           <b>{e.title}</b><small>{e.church} · {e.venue}</small>
           <p>{e.summary}</p>
           <div class="meta"><span>{d.wd} {d.day} {d.mon} · {d.time}</span><span class="num">{money(e.price)}</span></div>
-          <div class="acts"><Button href="https://churpay.com/events" kind="teal">{e.ticketed ? 'Buy tickets' : 'Register'}</Button><a class="share" href="https://churpay.com/events">Poster</a></div>
+          <div class="acts"><Button href="/events" kind="teal">{e.ticketed ? 'Buy tickets' : 'Register'}</Button><a class="share" href="/events">Poster</a></div>
         </div>
       </li>; })}
   </ul>

@@ -1,0 +1,9 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import StatusCheck from '../components/StatusCheck.astro';
+---
+<Base title="Churpay status · Is giving up right now?" description="Live status of the Churpay giving API, checked from your browser.">
+  <PageHead eyebrow="Status" lead="Checked live from your browser every time you open this page.">Is giving <b>up right now?</b></PageHead>
+  <section class="browse"><StatusCheck /></section>
+</Base>

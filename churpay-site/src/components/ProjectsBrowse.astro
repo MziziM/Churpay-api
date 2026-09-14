@@ -35,7 +35,7 @@ const days = (d) => d ? Math.max(0, Math.round((new Date(d) - new Date('2026-09-
             {p.givers && <span>{p.givers} givers</span>}
             {days(p.endsAt) !== null && p.status === 'RAISING' && <span>{days(p.endsAt)} days left</span>}
           </div>
-          <div class="acts">{p.status === 'SHOP' ? <Button href="https://churpay.com/shop" kind="outl">Buy</Button> : <Button href="https://churpay.com/projects" kind={p.status === 'FUNDED' ? 'outl' : 'teal'}>{p.status === 'FUNDED' ? 'Say thanks' : 'Support'}</Button>}<a class="share" href="https://churpay.com/projects">Share</a></div>
+          <div class="acts">{p.status === 'SHOP' ? <Button href="/shop" kind="outl">Buy</Button> : <Button href="/projects" kind={p.status === 'FUNDED' ? 'outl' : 'teal'}>{p.status === 'FUNDED' ? 'Say thanks' : 'Support'}</Button>}<a class="share" href="/projects">Share</a></div>
         </div>
       </li>;
     })}

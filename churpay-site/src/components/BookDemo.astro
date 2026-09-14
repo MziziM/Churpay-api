@@ -1,0 +1,103 @@
+---
+import Form from './Form.astro';
+import Button from './Button.astro';
+import Illo from './Illo.astro';
+// Same request the previous site sent: POST /api/public/book-demo with the fields below; availability from
+// /api/public/book-demo/availability keeps booked slots out of the picker.
+const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
+const times = ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'];
+---
+<div class="demo-wrap">
+  <Form action="book-demo">
+    <label>Your name<input name="fullName" type="text" autocomplete="name" required /></label>
+    <label>Church<input name="churchName" type="text" autocomplete="organization" required /></label>
+    <label>Email<input name="email" type="email" autocomplete="email" required /></label>
+    <label>Phone or WhatsApp<input name="phone" type="tel" autocomplete="tel" placeholder="082 555 1234" /></label>
+    <label>Preferred date<input name="preferredDate" type="date" required /></label>
+    <label>Preferred time<select name="preferredTime" required disabled><option value="">Pick a date first</option>{times.map(t => <option value={t}>{t}</option>)}</select></label>
+    <label>How we meet<select name="meetingType"><option value="Google Meet">Google Meet</option><option value="Phone call">Phone call</option><option value="WhatsApp call">WhatsApp call</option><option value="At the church">At the church</option></select></label>
+    <label>Anything we should know<input name="notes" type="text" placeholder="Number of members, campuses, current tools" /></label>
+    <p class="hint" data-hint>Checking which slots are still open…</p>
+    <p class="status" data-status role="status" aria-live="polite"></p>
+    <div class="actions"><button class="btn teal lg" type="submit">Book the demo</button><small>Thirty minutes. We confirm by email and WhatsApp.</small></div>
+  </Form>
+  <aside class="demo-side">
+    <Illo name="il-camper" vb="0 0 150 104" class="art" />
+    <h3>What we show you</h3>
+    <ul>
+      <li>A Sunday from kids check-in to the offering count.</li>
+      <li>Giving by PayShap, card, EFT and the kiosk, with the fee on screen.</li>
+      <li>The portal your treasurer and pastor will use on Monday.</li>
+    </ul>
+    <p>Rather talk now? <a href="/contact">Send us a message</a>.</p>
+  </aside>
+</div>
+<style>
+.demo-wrap{display:grid;grid-template-columns:1.3fr .7fr;gap:40px;align-items:start}
+.demo-side{padding-top:34px}
+.demo-side .art{width:220px;height:auto;display:block;margin-bottom:10px}
+.demo-side h3{font-size:22px;font-weight:500;margin:0 0 10px}
+.demo-side ul{margin:0;padding-left:18px;color:var(--muted,#6B7580);font-size:15.5px;line-height:1.5;display:grid;gap:8px}
+.demo-side p{color:var(--muted,#6B7580);font-size:15px;margin-top:18px}
+.demo-side a{color:var(--teal-deep,#087F73);font-weight:500}
+@media (max-width:860px){.demo-wrap{grid-template-columns:1fr}.demo-side{padding-top:0}}
+</style>
+<script define:vars={{ API, times }}>
+  const form = document.querySelector('[data-form="book-demo"]');
+  if (form) {
+    const status = form.querySelector('[data-status]');
+    const hint = form.querySelector('[data-hint]');
+    const date = form.querySelector('[name="preferredDate"]');
+    const time = form.querySelector('[name="preferredTime"]');
+    const submit = form.querySelector('button[type="submit"]');
+    const today = new Date(); const pad = (n) => String(n).padStart(2, '0');
+    date.min = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    let taken = new Map(); // date -> Set(times)
+    let fullDays = new Set();
+    let slots = times.slice();
+    const say = (text, kind) => { status.textContent = text || ''; status.className = 'status' + (kind ? ' ' + kind : ''); };
+    const rebuildTimes = () => {
+      const d = date.value;
+      const busy = taken.get(d) || new Set();
+      time.innerHTML = '';
+      if (!d) { time.disabled = true; time.append(new Option('Pick a date first', '')); return; }
+      if (fullDays.has(d)) { time.disabled = true; time.append(new Option('That day is full, pick another', '')); return; }
+      time.disabled = false; time.append(new Option('Choose a time', ''));
+      slots.forEach((t) => { const o = new Option(t, t); if (busy.has(t)) { o.disabled = true; o.textContent = t + ' · taken'; } time.append(o); });
+    };
+    fetch(`${API}/api/public/book-demo/availability?days=60`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((json) => {
+        (Array.isArray(json?.unavailableSlots) ? json.unavailableSlots : []).forEach((s) => {
+          const d = String(s?.date || ''), t = String(s?.time || '').slice(0, 5);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+          if (!taken.has(d)) taken.set(d, new Set());
+          if (t) taken.get(d).add(t);
+        });
+        (Array.isArray(json?.fullyUnavailableDates) ? json.fullyUnavailableDates : []).forEach((d) => fullDays.add(String(d)));
+        if (Array.isArray(json?.supportedTimeSlots) && json.supportedTimeSlots.length) slots = [...new Set(json.supportedTimeSlots.map((t) => String(t).slice(0, 5)))];
+        hint.textContent = fullDays.size ? `Full days: ${[...fullDays].slice(0, 6).join(', ')}${fullDays.size > 6 ? '…' : ''}` : '';
+        rebuildTimes();
+      })
+      .catch(() => { hint.textContent = 'We could not check the diary; we will confirm the slot by email.'; rebuildTimes(); });
+    date.addEventListener('change', rebuildTimes);
+    rebuildTimes();
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(form);
+      const payload = Object.fromEntries(['fullName','churchName','email','phone','preferredDate','preferredTime','meetingType','notes'].map((k) => [k, String(f.get(k) || '').trim()]));
+      if (!payload.fullName || !payload.churchName || !payload.email || !payload.preferredDate || !payload.preferredTime) { say('Add your name, church, email and a date and time.', 'err'); return; }
+      submit.disabled = true; say('Sending…');
+      try {
+        const res = await fetch(`${API}/api/public/book-demo`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 409) { say('That slot was just booked. Pick another time.', 'err'); if (!taken.has(payload.preferredDate)) taken.set(payload.preferredDate, new Set()); taken.get(payload.preferredDate).add(payload.preferredTime); rebuildTimes(); return; }
+        if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+        say(`Booked. We will confirm ${payload.preferredDate} at ${payload.preferredTime} by email.`, 'ok');
+        form.reset(); rebuildTimes();
+      } catch (err) {
+        say((err && err.message) || 'Could not send the booking. WhatsApp us instead.', 'err');
+      } finally { submit.disabled = false; }
+    });
+  }
+</script>

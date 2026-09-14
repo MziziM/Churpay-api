@@ -1,0 +1,27 @@
+---
+// Shared form language for the site: fields sit in the pale card the fee calculator uses, one column on phones.
+const { id = '', action = '', wide = false } = Astro.props;
+---
+<form class:list={["site-form", { wide }]} id={id} data-form={action} novalidate>
+  <slot />
+</form>
+<style is:global>
+.site-form{background:var(--art-pale2,#FBF0E6);border-radius:26px;padding:28px;display:grid;gap:14px;grid-template-columns:1fr 1fr;max-width:820px;margin:34px 0 60px}
+.site-form.wide{grid-template-columns:1fr}
+.site-form label{display:grid;gap:6px;font-size:14px;color:var(--muted,#6B7580)}
+.site-form label.full{grid-column:1 / -1}
+.site-form input,.site-form select,.site-form textarea{font:inherit;font-size:15px;color:var(--ink,#141B22);background:#fff;border:1px solid var(--line,#E8EBEE);border-radius:14px;height:48px;padding:0 14px;width:100%}
+.site-form textarea{height:auto;min-height:120px;padding:12px 14px;resize:vertical}
+.site-form input:focus,.site-form select:focus,.site-form textarea:focus{outline:2px solid var(--teal,#09A895);outline-offset:1px;border-color:transparent}
+.site-form select:disabled{color:var(--muted,#6B7580);background:var(--page,#F7F8F8)}
+.site-form .actions{grid-column:1 / -1;display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}
+.site-form button.btn{font:inherit;cursor:pointer;border:0}
+.site-form button.btn[disabled]{opacity:.6;cursor:default}
+.site-form .status{grid-column:1 / -1;margin:0;font-size:15px;line-height:1.45;border-radius:14px;padding:12px 14px;background:#fff}
+.site-form .status.ok{color:var(--teal-deep,#087F73)}
+.site-form .status.err{color:var(--art-dark,#A84B34)}
+.site-form .status:empty{display:none}
+.site-form .hint{grid-column:1 / -1;margin:0;font-size:13px;color:var(--muted,#6B7580)}
+.site-form .hint:empty{display:none}
+@media (max-width:700px){.site-form{grid-template-columns:1fr;padding:20px;border-radius:22px}}
+</style>

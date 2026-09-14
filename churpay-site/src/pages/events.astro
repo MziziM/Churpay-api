@@ -6,7 +6,7 @@ import events from '../data/events.json';
 const when = (d) => { const x = new Date(d); return `${x.toLocaleString('en-ZA', { weekday: 'long' })} ${x.getDate()} ${x.toLocaleString('en-ZA', { month: 'long' })} · ${x.toTimeString().slice(0, 5)}`; };
 const featured = [...events].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)).slice(0, 4).map(e => ({
   tint: e.tint, art: e.art, vb: e.vb, eyebrow: e.ticketed ? 'Ticketed event' : 'Free event', title: e.title, church: e.church, text: e.summary,
-  pct: null, line: e.price ? `R${e.price}` : 'Free', meta: [when(e.startsAt), e.venue], cta: e.ticketed ? 'Buy tickets' : 'Register', href: 'https://churpay.com/events', cta2: 'View poster', href2: 'https://churpay.com/events' }));
+  pct: null, line: e.price ? `R${e.price}` : 'Free', meta: [when(e.startsAt), e.venue], cta: e.ticketed ? 'Buy tickets' : 'Register', href: '/events', cta2: 'View poster', href2: '/events' }));
 import SignOff from '../components/SignOff.astro';
 ---
 <Base title="Churpay Events · What’s on at your church" description="Browse upcoming church events, view posters, and register or buy tickets securely through Churpay.">

@@ -1,0 +1,46 @@
+---
+// Live health of the giving API, read in the browser from /health like the previous status page.
+const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
+---
+<section class="status-sec" data-status-check>
+  <div class="status-card">
+    <div class="light" data-light></div>
+    <div>
+      <b data-headline>Checking the giving API…</b>
+      <p data-detail>One request to {API}/health from your browser.</p>
+    </div>
+  </div>
+  <dl class="status-rows num">
+    <div><dt>Giving API</dt><dd data-row="api">…</dd></div>
+    <div><dt>HTTP status</dt><dd data-row="code">…</dd></div>
+    <div><dt>Checked</dt><dd data-row="at">…</dd></div>
+    <div><dt>Payments</dt><dd>Paystack, PayShap, cards, EFT via the same API</dd></div>
+  </dl>
+  <p class="status-note">Something wrong on a Sunday? WhatsApp support first, then email <a href="mailto:support@churpay.com">support@churpay.com</a>.</p>
+</section>
+<style>
+.status-sec{max-width:760px;margin:34px 0 70px}
+.status-card{display:flex;align-items:center;gap:18px;background:var(--art-pale2,#FBF0E6);border-radius:26px;padding:24px 26px}
+.status-card .light{width:18px;height:18px;border-radius:50%;background:var(--line,#E8EBEE);flex:none;box-shadow:0 0 0 6px rgba(0,0,0,.04)}
+.status-card.ok .light{background:var(--teal,#09A895)}
+.status-card.bad .light{background:var(--art,#E07A5F)}
+.status-card b{display:block;font-size:22px;font-weight:500}
+.status-card p{margin:4px 0 0;color:var(--muted,#6B7580);font-size:15px}
+.status-rows{margin:18px 0 0;display:grid}
+.status-rows div{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-top:1px solid var(--line,#E8EBEE);font-size:15.5px}
+.status-rows dt{color:var(--muted,#6B7580)}
+.status-rows dd{margin:0;text-align:right;font-weight:500}
+.status-note{color:var(--muted,#6B7580);font-size:14.5px;margin-top:18px}
+.status-note a{color:var(--teal-deep,#087F73)}
+</style>
+<script define:vars={{ API }}>
+  const box = document.querySelector('[data-status-check]');
+  if (box) {
+    const card = box.querySelector('.status-card');
+    const set = (k, v) => { const el = box.querySelector(`[data-row="${k}"]`); if (el) el.textContent = v; };
+    const at = () => new Date().toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' });
+    fetch(`${API}/health`, { cache: 'no-store' })
+      .then((r) => { card.classList.add(r.ok ? 'ok' : 'bad'); box.querySelector('[data-headline]').textContent = r.ok ? 'All systems go.' : 'The giving API is not answering.'; box.querySelector('[data-detail]').textContent = r.ok ? 'Giving, check-in and the portal are up.' : 'Payments may fail until this clears. Support has been paged.'; set('api', r.ok ? 'Healthy' : 'Down'); set('code', String(r.status)); set('at', at()); })
+      .catch(() => { card.classList.add('bad'); box.querySelector('[data-headline]').textContent = 'Could not reach the giving API.'; box.querySelector('[data-detail]').textContent = 'Your connection or the API is down. Try again in a minute.'; set('api', 'Unreachable'); set('code', 'N/A'); set('at', at()); });
+  }
+</script>

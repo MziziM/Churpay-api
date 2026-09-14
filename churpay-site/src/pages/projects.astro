@@ -8,7 +8,7 @@ const days = (d) => d ? Math.max(0, Math.round((new Date(d) - new Date('2026-09-
 const featured = projects.filter(p => p.status === 'RAISING' && p.target).sort((a, b) => (b.raised / b.target) - (a.raised / a.target)).slice(0, 4).map(p => ({
   tint: p.tint, art: p.art, vb: p.vb, eyebrow: `Project · ${p.town}`, title: p.title, church: p.church, text: p.summary,
   pct: Math.min(100, Math.round(100 * p.raised / p.target)), line: `${money(p.raised)} of ${money(p.target)}`,
-  meta: [`${p.givers} givers`, `${days(p.endsAt)} days left`], cta: 'Support this project', href: 'https://churpay.com/projects', cta2: 'Share', href2: 'https://churpay.com/projects' }));
+  meta: [`${p.givers} givers`, `${days(p.endsAt)} days left`], cta: 'Support this project', href: '/projects', cta2: 'Share', href2: '/projects' }));
 import SignOff from '../components/SignOff.astro';
 ---
 <Base title="Churpay Projects · Give to what your church is building" description="Browse approved Churpay Projects and support verified church projects with your details or anonymously. ">

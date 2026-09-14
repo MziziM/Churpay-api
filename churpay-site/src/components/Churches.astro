@@ -18,12 +18,12 @@ const shown = stats.filter(s => s.key !== 'southAfricanBuilt');
   <div class="ch-row">
   <ul class="ch-list">
     {churches.map(c => <li><img src={c.logo} alt={c.name} loading="lazy" /><span>{c.name}</span></li>)}
-    <li class="ch-you"><a href="https://churpay.com/onboarding"><b>Your church</b><span>Set up in an afternoon</span></a></li>
+    <li class="ch-you"><a href="/onboarding"><b>Your church</b><span>Set up in an afternoon</span></a></li>
   </ul>
   <dl class="ch-stats">{shown.map(s => <div><dt>{s.label}</dt><dd class="num">{s.value}</dd></div>)}</dl>
   </div>
   <aside class="ch-how">
-    <div class="ch-how-head"><Illo name="ob-church" vb="0 0 64 60" class="ch-art" /><h3>Getting your church on.</h3><a class="btn teal" href="https://churpay.com/onboarding">Start church onboarding</a></div>
+    <div class="ch-how-head"><Illo name="ob-church" vb="0 0 64 60" class="ch-art" /><h3>Getting your church on.</h3><a class="btn teal" href="/onboarding">Start church onboarding</a></div>
     <ol>{steps.map(([t, d]) => <li><div><b>{t}</b><span>{d}</span></div></li>)}</ol>
   </aside>
 </section>

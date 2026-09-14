@@ -1,0 +1,14 @@
+---
+// The browse-page head from the lock (projects/events): a light h1 with one bold phrase, a lead, optional stats.
+const { eyebrow = '', lead = '' } = Astro.props;
+---
+<section class="browse phead">
+  <div class="bhead">
+    <div>{eyebrow && <small class="eyebrow">{eyebrow}</small>}<h1><slot /></h1>{lead && <p>{lead}</p>}</div>
+    <slot name="aside" />
+  </div>
+</section>
+<style>
+.phead{padding-bottom:0}
+.eyebrow{display:block;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--art-dark,#A84B34);font-weight:500;margin-bottom:14px}
+</style>

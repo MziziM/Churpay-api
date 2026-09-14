@@ -1,0 +1,62 @@
+---
+import Form from './Form.astro';
+import Illo from './Illo.astro';
+// POST /api/public/contact, the same endpoint the previous site used.
+const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
+---
+<div class="contact-wrap">
+  <Form action="contact">
+    <label>Your name<input name="fullName" type="text" autocomplete="name" required /></label>
+    <label>Church<input name="churchName" type="text" autocomplete="organization" /></label>
+    <label>Email<input name="email" type="email" autocomplete="email" required /></label>
+    <label>Phone or WhatsApp<input name="phone" type="tel" autocomplete="tel" /></label>
+    <label class="full">Message<textarea name="message" required placeholder="What do you need help with?"></textarea></label>
+    <p class="status" data-status role="status" aria-live="polite"></p>
+    <div class="actions"><button class="btn teal lg" type="submit">Send message</button><small>We answer within one working day.</small></div>
+  </Form>
+  <aside class="contact-side">
+    <Illo name="il-usher" vb="0 0 150 104" class="art" />
+    <h3>Other ways in</h3>
+    <ul>
+      <li><span>Email</span><a href="mailto:support@churpay.com">support@churpay.com</a></li>
+      <li><span>WhatsApp</span><a href="https://wa.me/27000000000" target="_blank" rel="noreferrer">Message us</a></li>
+      <li><span>Staff</span><a href="https://api.churpay.com/admin/">Portal sign in</a></li>
+      <li><span>Demo</span><a href="/book-demo">Book a demo</a></li>
+    </ul>
+  </aside>
+</div>
+<style>
+.contact-wrap{display:grid;grid-template-columns:1.3fr .7fr;gap:40px;align-items:start}
+.contact-side{padding-top:34px}
+.contact-side .art{width:220px;height:auto;display:block;margin-bottom:10px}
+.contact-side h3{font-size:22px;font-weight:500;margin:0 0 10px}
+.contact-side ul{list-style:none;margin:0;padding:0;display:grid}
+.contact-side li{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid var(--line,#E8EBEE);font-size:15px}
+.contact-side li span{color:var(--muted,#6B7580)}
+.contact-side a{color:var(--teal-deep,#087F73);font-weight:500}
+@media (max-width:860px){.contact-wrap{grid-template-columns:1fr}.contact-side{padding-top:0}}
+</style>
+<script define:vars={{ API }}>
+  const form = document.querySelector('[data-form="contact"]');
+  if (form) {
+    const status = form.querySelector('[data-status]');
+    const submit = form.querySelector('button[type="submit"]');
+    const say = (text, kind) => { status.textContent = text || ''; status.className = 'status' + (kind ? ' ' + kind : ''); };
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(form);
+      const payload = Object.fromEntries(['fullName','churchName','email','phone','message'].map((k) => [k, String(f.get(k) || '').trim()]));
+      if (!payload.fullName || !payload.email || !payload.message) { say('Add your name, email and a message.', 'err'); return; }
+      submit.disabled = true; say('Sending…');
+      try {
+        const res = await fetch(`${API}/api/public/contact`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+        say('Thanks. We have your message and will reply within a working day.', 'ok');
+        form.reset();
+      } catch (err) {
+        say((err && err.message) || 'Could not send. WhatsApp us instead.', 'err');
+      } finally { submit.disabled = false; }
+    });
+  }
+</script>
