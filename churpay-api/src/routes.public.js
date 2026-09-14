@@ -4625,7 +4625,15 @@ router.get("/give/context", async (req, res) => {
     if (projectKey) {
       selectedProject = await db.oneOrNone(
         `
-        with project_giving as (
+        with dedicated_funds as (
+          -- a fund counts toward a project only when it serves that one project, so nothing is claimed twice
+          select fund_id
+          from church_projects
+          where fund_id is not null
+          group by fund_id
+          having count(*) = 1
+        ),
+        project_giving as (
           select
             cp.id as project_id,
             coalesce(sum(coalesce(t.amount, 0))::numeric, 0) as raised_amount,
@@ -4638,7 +4646,17 @@ router.get("/give/context", async (req, res) => {
           from church_projects cp
           left join transactions t
             on t.church_id = cp.church_id
-           and t.project_id = cp.id
+           and (
+             t.project_id = cp.id
+             or (
+               -- gifts to the project's own fund count too: givers usually pick the fund, not the project
+               t.project_id is null
+               and cp.fund_id is not null
+               and t.fund_id = cp.fund_id
+               and exists (select 1 from dedicated_funds df where df.fund_id = cp.fund_id)
+               and t.created_at >= coalesce(cp.starts_at, cp.created_at)
+             )
+           )
           left join payment_intents pi
             on pi.id = t.payment_intent_id
           where cp.church_id = $1
