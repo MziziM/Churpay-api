@@ -725,3 +725,7 @@ html:not(.icons-ready) .ti{visibility:hidden}
 /* an edit card opened from the overview (the person sheet's Edit profile) shows on its own, overview hidden meanwhile */
 .panel.has-sunset.sunset-landing:has(> .section-page-generated .inline-action-card.row-action-panel) > .section-page-generated{display:block}
 .panel.has-sunset:has(> .section-page-generated .inline-action-card.row-action-panel) > .sunset-overview{display:none!important}
+
+/* Open is a control, not a text link */
+.tbl .lnk,[data-dir-open]{cursor:pointer}
+[data-dir-open]:hover{text-decoration:underline}

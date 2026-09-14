@@ -504,7 +504,7 @@
   var dirState = { open: '', kind: 'members', q: '', page: 0 };
   function personKeyOf(m) { return String((m && (m.memberPk || m.member_pk || m.id)) || '').trim(); }
   function dirOpenMember(key) {
-    dirState.open = String(key || '').trim(); placeOverviews();
+    dirState.open = String(key || '').trim(); placeOverviews(); placeSubviews();
     var sheet = $('.person-sheet'); if (sheet && sheet.scrollIntoView) sheet.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   // The person, in the lock's row language: who they are, how to reach them, household, groups, journey, giving.
@@ -530,25 +530,53 @@
       (visitor ? '<button type="button" data-person-action="mark-member" data-person-id="' + esc(key) + '">Mark as member</button>' : '<button type="button" data-person-action="mark-visitor" data-person-id="' + esc(key) + '">Move to visitors</button>') +
       '<button type="button" data-dir-close>Close</button></div></div>';
   }
-  function peopleOverview() {
-    var l = live(); var p = peopleCounts(); var care = careCounts(); var profiles = arr(l.profiles).slice(0, 6);
-    var allMembers = arr(l.profiles).filter(function (m) { return dirState.kind === 'visitors' ? isVisitorProfile(m) : !isVisitorProfile(m); });
+  // ---- People: the directory and the side cards are shared by the overview (Members) and the Visitors sub-page ----
+  function peopleSideCards(p, care) {
+    var joinPct = p.visitorsMonth ? pct(p.joined60, p.visitorsMonth) : 0;
+    var followRows = care.open.slice(0, 4).map(function (r) { var d = dt(r.dueAt); var overdue = d && d < new Date(); var kind = overdue ? 'late' : /NEW_CONVERT|WELCOME/i.test(String(r.followupType || '')) ? 'new' : 'wait'; var word = overdue ? 'Overdue' : d ? (d.toDateString() === new Date().toDateString() ? 'Today' : dayWeek(d).split(' ')[0]) : 'New'; return row('ob-people', r.personName || r.memberName || r.visitorName || 'Member', [String(r.title || r.followupType || 'Follow-up').replace(/_/g, ' ').replace(/:\s*.*$/, ''), r.assignedMemberName].filter(Boolean).join(' · '), kind, word); });
+    if (!followRows.length) followRows.push(row('ob-people', 'Nobody waiting', 'New visitors and care needs land here', 'ok', 'Clear'));
+    return card('', 'Visitors to members', p.visitorsMonth + ' visited this month', '<div class="close-num"><b class="num">' + p.joined60 + '</b><span>joined within 60 days</span></div>' + bricks(joinPct, 10) + '<p class="fine">' + joinPct + '% of visitors join. ' + p.returned + ' came a second time. The kiosk\'s new-convert tag adds ' + care.newConverts + ' to Care automatically.</p>') +
+      card('', 'Follow-ups', care.openFollowups + ' open · ' + care.dueWeek + ' due this week', '<div class="rows">' + followRows.join('') + '</div>');
+  }
+  function membersTable(members, q) {
+    return '<table class="tbl full"><thead><tr><th>Member</th><th>Groups</th><th>Joined</th><th>Last attended</th><th>Giving</th><th class="r"></th></tr></thead><tbody>' + (members.length ? members.map(function (m) { var nm = m.fullName || m.name || 'Member'; var groups = arr(m.groups || m.groupNames).slice(0, 2); var giving = String(m.givingFrequency || m.giving || '').toLowerCase(); var gk = /month|week|regular/.test(giving) ? ['ok', giving.charAt(0).toUpperCase() + giving.slice(1)] : /first/.test(giving) ? ['new', 'First gift'] : /occasion/.test(giving) ? ['off', 'Occasional'] : m.lastGiftAt ? ['ok', 'Giving'] : ['off', 'No record']; return '<tr><td><span class="av">' + esc(initials(nm)) + '</span><span class="name">' + esc(nm) + '</span></td><td><div class="tags">' + (groups.length ? groups.map(function (g) { return '<span>' + esc(g.name || g) + '</span>'; }).join('') : '<span>' + (/(visitor|guest)/i.test(String(m.membershipStatus || m.status || '')) ? 'New' : 'Member') + '</span>') + '</div></td><td class="num">' + esc(dt(m.joinedAt || m.createdAt) ? dt(m.joinedAt || m.createdAt).toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' }) : '—') + '</td><td class="num">' + esc(dayShort(m.lastAttendedAt || m.lastCheckInAt) || '—') + '</td><td>' + stw(gk[0], gk[1]) + '</td><td class="r"><a class="lnk" data-dir-open="' + esc(personKeyOf(m)) + '">Open</a></td></tr>'; }).join('') : '<tr><td colspan="6" style="color:var(--muted)">' + (q ? 'Nobody matches “' + esc(q) + '”.' : 'No members yet.') + '</td></tr>') + '</tbody></table>';
+  }
+  function visitorsTable(l, visitors, q) {
+    var care = careCounts();
+    return '<table class="tbl full"><thead><tr><th>Visitor</th><th>Visited</th><th>Came in through</th><th>Follow-up</th><th class="r"></th></tr></thead><tbody>' + (visitors.length ? visitors.map(function (m) {
+      var nm = m.fullName || m.name || 'Visitor'; var key = personKeyOf(m);
+      var visited = dt(m.joinDate || m.firstVisitAt || m.memberCreatedAt || m.createdAt);
+      var notes = String(m.notes || m.source || '');
+      var through = /kiosk/i.test(notes) ? 'Kiosk' : /form/i.test(notes) ? 'Form' : /app/i.test(notes) ? 'App' : /import|church center|planning/i.test(notes) ? 'Migration' : 'Desk';
+      var f = care.open.filter(function (r) { return String(r.memberPk || r.member_pk || '') === key || (nm && String(r.personName || r.memberName || r.visitorName || '').toLowerCase() === nm.toLowerCase()); })[0];
+      var fk = ['off', 'None yet'];
+      if (f) { var d = dt(f.dueAt); var overdue = d && d < new Date(); fk = overdue ? ['late', 'Overdue'] : d ? ['wait', d.toDateString() === new Date().toDateString() ? 'Today' : dayWeek(d).split(' ')[0]] : ['new', 'Open']; }
+      return '<tr><td><span class="av">' + esc(initials(nm)) + '</span><span class="name">' + esc(nm) + '</span></td><td class="num">' + esc(visited ? dayShort(visited) + ' ' + visited.getFullYear() : '—') + '</td><td><div class="tags"><span>' + through + '</span>' + (m.phone ? '' : '<span>No phone</span>') + '</div></td><td>' + stw(fk[0], fk[1]) + '</td><td class="r"><a class="lnk" data-dir-open="' + esc(key) + '">Open</a></td></tr>';
+    }).join('') : '<tr><td colspan="5" style="color:var(--muted)">' + (q ? 'Nobody matches “' + esc(q) + '”.' : 'No visitors yet. New people from the kiosk land here.') + '</td></tr>') + '</tbody></table>';
+  }
+  function directoryCard(l, kind, chips) {
+    var allMembers = arr(l.profiles).filter(function (m) { return kind === 'visitors' ? isVisitorProfile(m) : !isVisitorProfile(m); });
     var q = String(dirState.q || '').trim().toLowerCase();
     if (q) allMembers = allMembers.filter(function (m) { return [m.fullName, m.name, m.phone, m.email, m.memberId, m.householdName, m.household].filter(Boolean).join(' ').toLowerCase().indexOf(q) >= 0; });
     var dirPages = Math.max(1, Math.ceil(allMembers.length / 6)); if (dirState.page >= dirPages) dirState.page = dirPages - 1; if (dirState.page < 0) dirState.page = 0;
     var members = allMembers.slice(dirState.page * 6, dirState.page * 6 + 6);
+    return '<section class="card sunset" style="margin-top:14px"><h3>' + (kind === 'visitors' ? 'Visitors' : 'Directory') + '</h3><div class="sub">' + (kind === 'visitors' ? 'Everyone who came in through the kiosk, a form or the desk' : 'Every member, household and group') + '</div>' +
+      '<div class="toolbar"><label class="search"><i class="ti ti-search"></i><input placeholder="Search name, phone, household" data-dir-search value="' + esc(dirState.q || '') + '"></label>' + (chips ? '<span class="dir-kind"><button type="button" data-dir-kind="members"' + (kind !== 'visitors' ? ' class="on"' : '') + '>Members</button><button type="button" data-dir-kind="visitors"' + (kind === 'visitors' ? ' class="on"' : '') + '>Visitors</button></span>' : '') + '<button class="btn ghost" type="button" data-go-panel="people" data-go-section="Members"><i class="ti ti-filter"></i> Group · Joined · Giving</button><span class="sp"></span><button class="btn ghost" type="button"' + jump('exportMembers', 'people', 'Members') + '><i class="ti ti-download"></i> Export</button></div>' +
+      personSheet(l) +
+      (kind === 'visitors' ? visitorsTable(l, members, q) : membersTable(members, q)) +
+      '<div class="pager dir-pager"><span>' + (allMembers.length ? 'Showing ' + (dirState.page * 6 + 1) + ' to ' + Math.min(allMembers.length, dirState.page * 6 + 6) + ' of ' + allMembers.length.toLocaleString('en-ZA').replace(/,/g, ' ') : 'Nobody to show') + (q ? ' · matching “' + esc(q) + '”' : '') + '</span><span class="sp"></span><button type="button" data-dir-page="prev" title="Previous"' + (dirState.page <= 0 ? ' disabled' : '') + '><i class="ti ti-chevron-left"></i></button><button type="button" data-dir-page="next" title="Next"' + (dirState.page >= dirPages - 1 ? ' disabled' : '') + '><i class="ti ti-chevron-right"></i></button></div></section>';
+  }
+  function subVisitors() {
+    var l = live(); var p = peopleCounts(); var care = careCounts();
+    return subwrap('people:visitors', '<div class="nv-grid hy2">' + peopleSideCards(p, care) + '</div>' + directoryCard(l, 'visitors', false));
+  }
+  function peopleOverview() {
+    var l = live(); var p = peopleCounts(); var care = careCounts(); var profiles = arr(l.profiles).slice(0, 6);
     var joinPct = p.visitorsMonth ? pct(p.joined60, p.visitorsMonth) : 0;
-    var followRows = care.open.slice(0, 4).map(function (r) { var d = dt(r.dueAt); var overdue = d && d < new Date(); var kind = overdue ? 'late' : /NEW_CONVERT|WELCOME/i.test(String(r.followupType || '')) ? 'new' : 'wait'; var word = overdue ? 'Overdue' : d ? (d.toDateString() === new Date().toDateString() ? 'Today' : dayWeek(d).split(' ')[0]) : 'New'; return row('ob-people', r.personName || r.memberName || r.visitorName || 'Member', [String(r.title || r.followupType || 'Follow-up').replace(/_/g, ' ').replace(/:\s*.*$/, ''), r.assignedMemberName].filter(Boolean).join(' · '), kind, word); });
-    if (!followRows.length) followRows.push(row('ob-people', 'Nobody waiting', 'New visitors and care needs land here', 'ok', 'Clear'));
     return '<div class="sunset-overview" data-sunset="people"><div class="nv-grid hy">' +
       card('', 'Congregation', 'This quarter', '<div class="close-num"><b class="num">' + p.members.toLocaleString('en-ZA').replace(/,/g, ' ') + '</b><span>members</span></div><div class="kpis two" style="grid-template-columns:1fr 1fr 1fr"><div><span>Households</span><b class="num">' + p.households + '</b></div><div><span>Children</span><b class="num">' + p.children + '</b></div><div><span>Volunteers</span><b class="num">' + p.volunteers + '</b></div></div>') +
-      card('', 'Visitors to members', p.visitorsMonth + ' visited this month', '<div class="close-num"><b class="num">' + p.joined60 + '</b><span>joined within 60 days</span></div>' + bricks(joinPct, 10) + '<p class="fine">' + joinPct + '% of visitors join. ' + p.returned + ' came a second time. The kiosk\'s new-convert tag adds ' + care.newConverts + ' to Care automatically.</p>') +
-      card('', 'Follow-ups', care.openFollowups + ' open · ' + care.dueWeek + ' due this week', '<div class="rows">' + followRows.join('') + '</div>') +
-      '</div><section class="card sunset" style="margin-top:14px"><h3>Directory</h3><div class="sub">Every member, household and group</div>' +
-      '<div class="toolbar"><label class="search"><i class="ti ti-search"></i><input placeholder="Search name, phone, household" data-dir-search value="' + esc(dirState.q || '') + '"></label><span class="dir-kind"><button type="button" data-dir-kind="members"' + (dirState.kind !== 'visitors' ? ' class="on"' : '') + '>Members</button><button type="button" data-dir-kind="visitors"' + (dirState.kind === 'visitors' ? ' class="on"' : '') + '>Visitors</button></span><button class="btn ghost" type="button" data-go-panel="people" data-go-section="Members"><i class="ti ti-filter"></i> Group · Joined · Giving</button><span class="sp"></span><button class="btn ghost" type="button"' + jump('exportMembers', 'people', 'Members') + '><i class="ti ti-download"></i> Export</button></div>' +
-      personSheet(l) +
-      '<table class="tbl full"><thead><tr><th>Member</th><th>Groups</th><th>Joined</th><th>Last attended</th><th>Giving</th><th class="r"></th></tr></thead><tbody>' + (members.length ? members.map(function (m) { var nm = m.fullName || m.name || 'Member'; var groups = arr(m.groups || m.groupNames).slice(0, 2); var giving = String(m.givingFrequency || m.giving || '').toLowerCase(); var gk = /month|week|regular/.test(giving) ? ['ok', giving.charAt(0).toUpperCase() + giving.slice(1)] : /first/.test(giving) ? ['new', 'First gift'] : /occasion/.test(giving) ? ['off', 'Occasional'] : m.lastGiftAt ? ['ok', 'Giving'] : ['off', 'No record']; return '<tr><td><span class="av">' + esc(initials(nm)) + '</span><span class="name">' + esc(nm) + '</span></td><td><div class="tags">' + (groups.length ? groups.map(function (g) { return '<span>' + esc(g.name || g) + '</span>'; }).join('') : '<span>' + (/(visitor|guest)/i.test(String(m.membershipStatus || m.status || '')) ? 'New' : 'Member') + '</span>') + '</div></td><td class="num">' + esc(dt(m.joinedAt || m.createdAt) ? dt(m.joinedAt || m.createdAt).toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' }) : '—') + '</td><td class="num">' + esc(dayShort(m.lastAttendedAt || m.lastCheckInAt) || '—') + '</td><td>' + stw(gk[0], gk[1]) + '</td><td class="r"><a class="lnk" data-dir-open="' + esc(personKeyOf(m)) + '">Open</a></td></tr>'; }).join('') : '<tr><td colspan="6" style="color:var(--muted)">' + (q ? 'Nobody matches “' + esc(q) + '”.' : 'No members yet.') + '</td></tr>') + '</tbody></table>' +
-      '<div class="pager dir-pager"><span>' + (allMembers.length ? 'Showing ' + (dirState.page * 6 + 1) + ' to ' + Math.min(allMembers.length, dirState.page * 6 + 6) + ' of ' + allMembers.length.toLocaleString('en-ZA').replace(/,/g, ' ') : 'Nobody to show') + (q ? ' · matching “' + esc(q) + '”' : '') + '</span><span class="sp"></span><button type="button" data-dir-page="prev" title="Previous"' + (dirState.page <= 0 ? ' disabled' : '') + '><i class="ti ti-chevron-left"></i></button><button type="button" data-dir-page="next" title="Next"' + (dirState.page >= dirPages - 1 ? ' disabled' : '') + '><i class="ti ti-chevron-right"></i></button></div></section></div>';
+      peopleSideCards(p, care) +
+      '</div>' + directoryCard(l, dirState.kind, true) + '</div>';
   }
 
   /* ---------- overview: Church Life ---------- */
@@ -808,7 +836,7 @@
       card('', 'Form settings', 'Who, where, money', '<div class="rows">' + (function () { var org = !!(form && /organi[sz]er/i.test(String(form.ownerType || form.owner_type || form.scope || ''))); var pay = !!(form && (form.paymentRequired || form.hasPayment || form.paymentsEnabled || num(form.amount || form.fee))); return row('ob-church', 'Owner', org ? (form.ownerName || form.organiserName || 'Organiser') + ' · organiser form' : (churchName() || 'Church') + ' · church form', 'ok', form ? 'Set' : 'Example') + row('ob-people', 'Links to', 'Member and household · check-in list', 'ok', 'On') + row('ob-coins', 'Payments', pay ? 'Paystack · deposits and POP as set on the form' : 'This form takes no money', pay ? 'ok' : 'off', pay ? 'On' : 'Off'); })() + row('ob-cal', 'Closes', form && form.closesAt ? dayWeek(form.closesAt) + (form.capacity ? ' · ' + form.capacity + ' places' : '') : 'No close date', form && form.closesAt ? 'wait' : 'off', form && form.closesAt ? 'Open' : 'Not set') + (function () { var shared = !!(form && (form.shareUrl || form.publicUrl || form.slug || form.publicPath || form.status === 'PUBLISHED' || form.published)); return row('ob-qr', 'Share', shared ? 'One link and QR · WhatsApp ready' : 'Publish the form to get its link and QR', shared ? 'new' : 'off', shared ? 'Ready' : 'Not yet'); })() + '</div>' + (form ? '<p class="fine">' + num(form.submissions || form.submissionCount || form.responsesCount) + ' responses so far keep their answers.</p>' : '')) + '</div>');
   }
 
-  var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:roles': subAdminRoles, 'admin:settings': subAdminSettings, 'admin:integrations': subAdminIntegrations, 'forms:builder': subFormsBuilder };
+  var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:roles': subAdminRoles, 'admin:settings': subAdminSettings, 'admin:integrations': subAdminIntegrations, 'forms:builder': subFormsBuilder, 'people:visitors': subVisitors };
   function placeSubviews() {
     if (!IS_ADMIN) return;
     $$('.panel').forEach(function (panel) {
@@ -1027,9 +1055,9 @@
 
     function sunsetClick(e) {
       if (homeEditAction(e)) return;
-      var dc = e.target.closest('[data-dir-close]'); if (dc) { dirState.open = ''; placeOverviews(); return; }
-      var dk = e.target.closest('[data-dir-kind]'); if (dk) { dirState.kind = dk.getAttribute('data-dir-kind'); dirState.page = 0; placeOverviews(); return; }
-      var dp = e.target.closest('[data-dir-page]'); if (dp) { dirState.page += dp.getAttribute('data-dir-page') === 'next' ? 1 : -1; placeOverviews(); return; }
+      var dc = e.target.closest('[data-dir-close]'); if (dc) { dirState.open = ''; placeOverviews(); placeSubviews(); return; }
+      var dk = e.target.closest('[data-dir-kind]'); if (dk) { dirState.kind = dk.getAttribute('data-dir-kind'); dirState.page = 0; placeOverviews(); placeSubviews(); return; }
+      var dp = e.target.closest('[data-dir-page]'); if (dp) { dirState.page += dp.getAttribute('data-dir-page') === 'next' ? 1 : -1; placeOverviews(); placeSubviews(); return; }
       var dopen = e.target.closest('[data-dir-open]'); if (dopen) { e.preventDefault(); dirOpenMember(dopen.getAttribute('data-dir-open')); return; }
       var sr = e.target.closest('[data-sun-row]'); if (sr) { e.preventDefault(); e.stopPropagation(); triggerRowAction(sr.getAttribute('data-sun-row'), sr.getAttribute('data-id')); return; }
       var sa = e.target.closest('[data-sun-action]');
@@ -1051,7 +1079,7 @@
       var rec = e.target.closest('.sunset-overview .card .ic span'); if (rec && !rec.hasAttribute('data-go-panel')) { var panel = rec.closest('.panel'); if (panel) { panel.classList.add('sunset-records'); var page = $(':scope > .section-page-generated', panel) || $(':scope > .grp[data-section-page], :scope > .row[data-section-page]', panel); if (page) page.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
     }
   }
-  document.addEventListener('input', function (e) { var inp = e.target.closest && e.target.closest('[data-dir-search]'); if (!inp) return; dirState.q = inp.value; dirState.page = 0; window.clearTimeout(dirState.t); dirState.t = window.setTimeout(function () { placeOverviews(); var again = $('[data-dir-search]'); if (again) { again.focus(); var v = again.value; again.value = ''; again.value = v; } }, 220); });
+  document.addEventListener('input', function (e) { var inp = e.target.closest && e.target.closest('[data-dir-search]'); if (!inp) return; dirState.q = inp.value; dirState.page = 0; window.clearTimeout(dirState.t); dirState.t = window.setTimeout(function () { placeOverviews(); placeSubviews(); var again = $$('[data-dir-search]').filter(function (i) { return i.offsetParent; })[0]; if (again) { again.focus(); var v = again.value; again.value = ''; again.value = v; } }, 220); });
   document.addEventListener('keydown', function (e) { if (e.key !== 'Enter' && e.key !== ' ') return; var t = e.target; if (!t || !t.matches || !t.matches('.rows>div.act, [data-home-customise], [data-reveal-page], [data-dir-page]')) return; e.preventDefault(); t.click(); });
   window.addEventListener('error', function (ev) { if (ev && ev.error && /beta-sunset/.test(String(ev.filename || ''))) sunsetFault('script', ev.error); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
