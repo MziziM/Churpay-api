@@ -7351,6 +7351,7 @@ function normalizeChurchMemberProfileRow(row) {
     childrenCount: Number(row?.childrenCount || 0),
     updatedAt: row?.updatedAt || null,
     memberCreatedAt: row?.memberCreatedAt || null,
+    lastCheckInAt: row?.lastCheckInAt || null,
   };
 }
 
@@ -33370,6 +33371,10 @@ router.get(
           m.role,
           m.date_of_birth as "dateOfBirth",
           m.created_at as "memberCreatedAt",
+          (
+            select max(ck.checked_in_at) from church_checkins ck
+            where ck.church_id = m.church_id and ck.member_pk = m.id
+          ) as "lastCheckInAt",
           p.household_name as "householdName",
           p.household_role as "householdRole",
           p.address_line1 as "addressLine1",
@@ -33987,6 +33992,10 @@ router.put(
           m.role,
           m.date_of_birth as "dateOfBirth",
           m.created_at as "memberCreatedAt",
+          (
+            select max(ck.checked_in_at) from church_checkins ck
+            where ck.church_id = m.church_id and ck.member_pk = m.id
+          ) as "lastCheckInAt",
           p.household_name as "householdName",
           p.household_role as "householdRole",
           p.address_line1 as "addressLine1",
