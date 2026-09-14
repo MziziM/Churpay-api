@@ -1007,11 +1007,19 @@
     injectSprite(); buildShell(); renderAll(); loadRooms();
     document.documentElement.classList.add('sunset-ready');
     try { if (document.fonts && document.fonts.load) document.fonts.load('1em "tabler-icons"').then(function (f) { if (f && f.length) document.documentElement.classList.add('icons-ready'); }).catch(function () {}); else document.documentElement.classList.add('icons-ready'); } catch (e) { document.documentElement.classList.add('icons-ready'); }
+    // Re-render on the next frame, or on a short timer when frames are paused (background tab), so the layer never
+    // sits one click behind.
     var pending = false;
+    function scheduleRender() {
+      if (pending) return; pending = true;
+      var done = false; var run = function () { if (done) return; done = true; pending = false; renderAll(); };
+      try { requestAnimationFrame(run); } catch (_e) {}
+      window.setTimeout(run, 120);
+    }
     var mo = new MutationObserver(function (muts) {
       if (pending) return;
       if (muts.every(function (m) { return m.target.closest && m.target.closest('.sunset-overview, .sunset-subview, .greet.sun, .nv-top, .rail, .page-pills'); })) return;
-      pending = true; requestAnimationFrame(function () { pending = false; renderAll(); });
+      scheduleRender();
     });
     mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
     document.addEventListener('beta:live-rendered', function () { renderAll(); });
@@ -1022,7 +1030,8 @@
     });
     document.addEventListener('click', function (e) {
       var b = e.target.closest('.section-tabs button'); if (!b) return;
-      window.setTimeout(function () { placeOverviews(); placeSubviews(); syncLifeNav(); }, 30);
+      // the classic page marks the new section active a little after the click; place now and again once it has
+      [30, 250, 800].forEach(function (ms) { window.setTimeout(function () { placeOverviews(); placeSubviews(); syncLifeNav(); }, ms); });
     });
     document.addEventListener('click', function (e) {
       try { sunsetClick(e); } catch (err) { sunsetFault('click', err); }
