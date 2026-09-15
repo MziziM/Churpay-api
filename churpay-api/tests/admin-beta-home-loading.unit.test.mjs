@@ -16,7 +16,8 @@ function fixture({funds=[{id:'fund-1',active:true}],failedFund=false}={}){
   apiRequest:async path=>{calls.push(path);const key=path.split('?')[0];if(key==='/api/funds'){if(failedFund)throw new Error('Temporary feed failure');return {funds};}if(key==='/api/auth/me')return {profile:{id:'admin',role:'admin'}};if(key==='/api/auth/church/me')return {church:{name:'Test church',paystackConnected:true}};if(key==='/api/admin/portal-settings')return {ok:true,settings:{paystackConnected:true},allowedTabs:['dashboard','finance']};return {};}
  };
  vm.createContext(context);
- vm.runInContext(section('    function safeRequest(path, fallback){','    function safeOptionalRequest')+section('    function boolish(value){','    function cashToVerifySummary')+section('    function renderHomeActivationJourney(){','    function serviceDateValue')+section('    var workspaceLoadGeneration = 0;','    var charts = {'),context);
+ // starts at betaRecordPlanGate, not safeRequest: safeRequest calls it, so a narrower slice leaves it undefined
+ vm.runInContext(section('    function betaRecordPlanGate(path, err){','    function safeOptionalRequest')+section('    function boolish(value){','    function cashToVerifySummary')+section('    function renderHomeActivationJourney(){','    function serviceDateValue')+section('    var workspaceLoadGeneration = 0;','    var charts = {'),context);
  context.renderAllLive=()=>context.renderHomeActivationJourney();
  return {context,calls,visibility,errors,setArea:value=>area=value,async load(){context.loadLiveData();for(let i=0;i<100&&!live.loaded&&!errors.length;i++)await new Promise(r=>setImmediate(r));assert.deepEqual(errors,[]);assert.equal(live.loaded,true);}};
 }

@@ -1,3 +1,4 @@
+import { findOpenSubscriptionRecovery } from "./subscription-recovery.js";
 import { db } from "./db.js";
 import { churchSubscriptionPlanConfig } from "./church-subscriptions.js";
 import { PaymentGatewayFactory } from "./payments/index.js";
@@ -29,6 +30,7 @@ async function listDueRetries(limit) {
       cs.provider_subscription_id as "providerSubscriptionId",
       cs.price_cents as "priceCents",
       cs.currency,
+      cs.past_due_at as "pastDueAt",
       cs.renewal_retry_cycle_at as "retryCycleAt",
       cs.renewal_retry_count as "retryCount",
       cs.renewal_next_retry_at as "nextRetryAt"
@@ -160,97 +162,124 @@ export async function runGrowthSubscriptionRetryJobs({ limit = 25 } = {}) {
   let deferred = 0;
 
   for (const row of rows) {
-    if (!(await claimRetry(row))) continue;
-    processed += 1;
-    const attemptNumber = Number(row.retryCount || 0) + 1;
-    const reference = makeGrowthSubscriptionRetryReference(row.id, row.retryCycleAt, attemptNumber);
-    const plan = churchSubscriptionPlanConfig(row.planCode);
-    const amount = money(Number(row.priceCents || plan.priceCents || 0) / 100);
-    let intent = null;
+    await db.tx(async (t) => {
+      const lock = await t.one("select pg_try_advisory_xact_lock(hashtext($1)) as locked", [`subscription-collection:${row.churchId}`]);
+      if (!lock.locked) return;
+      if (!(await claimRetry(row))) return;
+      const recovery = await findOpenSubscriptionRecovery(db, row.churchId, row.pastDueAt);
+      if (recovery) {
+        try {
+          const event = await gateway.verifyIntent({ intentId: recovery.id, providerIntentRef: recovery.m_payment_id });
+          if (eventStatus(event) === "paid") {
+            await applySuccessfulRetry(event);
+            charged++;
+            return;
+          }
+          if (["failed", "cancelled"].includes(eventStatus(event))) {
+            await db.none("update payment_intents set status='FAILED', updated_at=now() where id=$1 and status <> 'PAID'", [recovery.id]);
+          } else {
+            await deferRetry(row, "Finish the subscription checkout already opened in the admin portal. Automatic retry is paused while that payment is unresolved.");
+            deferred++;
+            return;
+          }
+        } catch (err) {
+          await deferRetry(row, "Subscription checkout is awaiting verification; no additional debit attempted.");
+          deferred++;
+          return;
+        }
+      }
+      processed += 1;
+      const attemptNumber = Number(row.retryCount || 0) + 1;
+      const reference = makeGrowthSubscriptionRetryReference(row.id, row.retryCycleAt, attemptNumber);
+      const plan = churchSubscriptionPlanConfig(row.planCode);
+      const amount = money(Number(row.priceCents || plan.priceCents || 0) / 100);
+      let intent = null;
 
-    try {
-      const subscription = await gateway.fetchSubscription({ subscriptionCode: row.providerSubscriptionId });
-      intent = await loadOrCreateRetryIntent(
-        row,
-        attemptNumber,
-        reference,
-        amount,
-        subscription.nextPaymentDate
-      );
-      let event = null;
       try {
-        event = await gateway.verifyIntent({ intentId: intent.id, providerIntentRef: reference });
-      } catch (_err) {
-        event = null;
-      }
+        const subscription = await gateway.fetchSubscription({ subscriptionCode: row.providerSubscriptionId });
+        intent = await loadOrCreateRetryIntent(
+          row,
+          attemptNumber,
+          reference,
+          amount,
+          subscription.nextPaymentDate
+        );
+        let event = null;
+        try {
+          event = await gateway.verifyIntent({ intentId: intent.id, providerIntentRef: reference });
+        } catch (_err) {
+          event = null;
+        }
 
-      if (eventStatus(event) === "paid") {
-        await applySuccessfulRetry(event);
-        charged += 1;
-        continue;
-      }
-      if (eventStatus(event) === "failed" || eventStatus(event) === "cancelled") {
-        await markRetryFailed(row, attemptNumber, event?.payload?.gateway_response || event?.status);
-        failed += 1;
-        continue;
-      }
+        if (eventStatus(event) === "paid") {
+          await applySuccessfulRetry(event);
+          charged += 1;
+          return;
+        }
+        if (eventStatus(event) === "failed" || eventStatus(event) === "cancelled") {
+          await db.none("update payment_intents set status='FAILED', updated_at=now() where id=$1 and status <> 'PAID'", [intent.id]);
+          await markRetryFailed(row, attemptNumber, event?.payload?.gateway_response || event?.status);
+          failed += 1;
+          return;
+        }
 
-      const result = await gateway.chargeAuthorization({
-        churchId: row.churchId,
-        intent,
-        amount,
-        currency: row.currency || "ZAR",
-        source: SOURCE,
-        authorizationCode: subscription.authorizationCode,
-        payerEmail: subscription.customerEmail,
-        providerIntentRef: reference,
-        useMainAccount: true,
-        allowMainAccountSettlement: true,
-        metadata: {
-          type: SOURCE,
+        const result = await gateway.chargeAuthorization({
           churchId: row.churchId,
-          planCode: row.planCode,
-          providerSubscriptionId: row.providerSubscriptionId,
-          retryAttempt: attemptNumber,
-          retryCycleAt: row.retryCycleAt,
-          providerNextPaymentDate: subscription.nextPaymentDate,
-        },
-      });
-      event = result.event;
+          intent,
+          amount,
+          currency: row.currency || "ZAR",
+          source: SOURCE,
+          authorizationCode: subscription.authorizationCode,
+          payerEmail: subscription.customerEmail,
+          providerIntentRef: reference,
+          useMainAccount: true,
+          allowMainAccountSettlement: true,
+          metadata: {
+            type: SOURCE,
+            churchId: row.churchId,
+            planCode: row.planCode,
+            providerSubscriptionId: row.providerSubscriptionId,
+            retryAttempt: attemptNumber,
+            retryCycleAt: row.retryCycleAt,
+            providerNextPaymentDate: subscription.nextPaymentDate,
+          },
+        });
+        event = result.event;
 
-      if (eventStatus(event) === "paid") {
-        await applySuccessfulRetry(event);
-        charged += 1;
-      } else if (eventStatus(event) === "failed" || eventStatus(event) === "cancelled") {
-        await db.none("update payment_intents set status='FAILED', updated_at=now() where id=$1 and status <> 'PAID'", [intent.id]);
-        await markRetryFailed(row, attemptNumber, event?.payload?.gateway_response || event?.status);
-        failed += 1;
-      } else {
-        await deferRetry(row, "Paystack retry is awaiting final verification");
+        if (eventStatus(event) === "paid") {
+          await applySuccessfulRetry(event);
+          charged += 1;
+        } else if (eventStatus(event) === "failed" || eventStatus(event) === "cancelled") {
+          await db.none("update payment_intents set status='FAILED', updated_at=now() where id=$1 and status <> 'PAID'", [intent.id]);
+          await markRetryFailed(row, attemptNumber, event?.payload?.gateway_response || event?.status);
+          failed += 1;
+        } else {
+          await deferRetry(row, "Paystack retry is awaiting final verification");
+          deferred += 1;
+        }
+      } catch (err) {
+        try {
+          if (intent?.id) {
+            const verified = await gateway.verifyIntent({ intentId: intent.id, providerIntentRef: reference });
+            if (eventStatus(verified) === "paid") {
+              await applySuccessfulRetry(verified);
+              charged += 1;
+              return;
+            }
+            if (eventStatus(verified) === "failed" || eventStatus(verified) === "cancelled") {
+              await db.none("update payment_intents set status='FAILED', updated_at=now() where id=$1 and status <> 'PAID'", [intent.id]);
+              await markRetryFailed(row, attemptNumber, verified?.payload?.gateway_response || verified?.status);
+              failed += 1;
+              return;
+            }
+          }
+        } catch (_verifyErr) {
+          // The deterministic reference prevents another debit while verification is retried.
+        }
+        await deferRetry(row, err?.message || err);
         deferred += 1;
       }
-    } catch (err) {
-      try {
-        if (intent?.id) {
-          const verified = await gateway.verifyIntent({ intentId: intent.id, providerIntentRef: reference });
-          if (eventStatus(verified) === "paid") {
-            await applySuccessfulRetry(verified);
-            charged += 1;
-            continue;
-          }
-          if (eventStatus(verified) === "failed" || eventStatus(verified) === "cancelled") {
-            await db.none("update payment_intents set status='FAILED', updated_at=now() where id=$1 and status <> 'PAID'", [intent.id]);
-            await markRetryFailed(row, attemptNumber, verified?.payload?.gateway_response || verified?.status);
-            failed += 1;
-            continue;
-          }
-        }
-      } catch (_verifyErr) {
-        // The deterministic reference prevents another debit while verification is retried.
-      }
-      await deferRetry(row, err?.message || err);
-      deferred += 1;
-    }
+    });
   }
 
   return { processed, charged, failed, deferred };

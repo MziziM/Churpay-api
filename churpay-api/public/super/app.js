@@ -2880,7 +2880,7 @@
         tr.appendChild(codeTd);
 
         tr.appendChild(createTableCellWithBadge(active ? "active" : "inactive", active ? "Active" : "Paused"));
-        tr.appendChild(createTableCellWithBadge(growthBadgeClass, growthStatus || "Setup"));
+        tr.appendChild(createTableCellWithBadge(["PAST_DUE", "GRACE"].includes(growthStatus) ? "inactive" : growthBadgeClass, ["PAST_DUE", "GRACE"].includes(growthStatus) ? "Payment failed" : growthStatus || "Setup"));
 
         const dateTd = createTableCell(createdLabel);
         dateTd.className = "super-church-date-cell";
@@ -3596,7 +3596,9 @@
         : ["PAST_DUE", "CANCELLED"].includes(growthStatus)
         ? "This church needs subscription intervention before Growth can continue."
         : "Invite admins, confirm setup, and start a 30-day Growth trial.";
-      el.churchGrowthActionMeta.textContent = actionHint;
+      el.churchGrowthActionMeta.textContent = growthSubscription?.pastDueAt && ["PAST_DUE", "GRACE", "INACTIVE"].includes(growthStatus)
+        ? ["Subscription payment failed.", growthSubscription.renewalLastRetryError || "Payment was not completed.", growthSubscription.renewalNextRetryAt ? `Next retry: ${formatDate(growthSubscription.renewalNextRetryAt)}.` : "No further automatic retry scheduled.", growthSubscription.graceEndsAt ? `Grace ends: ${formatDate(growthSubscription.graceEndsAt)}.` : ""].filter(Boolean).join(" ")
+        : actionHint;
     }
     if (!txs.length) {
       renderEmpty(el.churchDetailTransactionsBody, 5, detailUnavailable ? unavailableMessage : "No transactions for this church yet.");

@@ -2468,7 +2468,7 @@ export async function applyPaymentEvent(event) {
           provider,
         ]
       );
-      if (isGrowthSubscription) {
+      if (isGrowthSubscription && !intent?.metadata?.subscriptionRecovery) {
         await applySubscriptionPaymentEvent({
           churchId: intent.church_id,
           eventType: "PAYMENT_FAILED",
@@ -2567,7 +2567,7 @@ export async function applyPaymentEvent(event) {
           provider,
         ]
       );
-      if (isGrowthSubscription) {
+      if (isGrowthSubscription && !intent?.metadata?.subscriptionRecovery) {
         await applySubscriptionPaymentEvent({
           churchId: intent.church_id,
           eventType: "CANCELED",

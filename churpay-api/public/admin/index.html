@@ -20,9 +20,9 @@
       document.documentElement.setAttribute("data-theme", "light");
     })();
   </script>
-  <link rel="icon" type="image/png" href="/favicon.png?v=20260510transparentfavicon1" />
-  <link rel="shortcut icon" href="/favicon.png?v=20260510transparentfavicon1" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260510transparentfavicon1" />
+  <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
   <link rel="manifest" href="/admin/manifest.webmanifest?v=20260628adminrestore1" />
   <!-- Codec Pro is local now (see @font-face below). -->
   <link rel="preload" href="/admin/fonts/CodecPro-Regular.woff2" as="font" type="font/woff2" crossorigin />
@@ -985,6 +985,11 @@
       </section>
 
       <main id="mainContent" class="content" tabindex="-1">
+        <div id="subscriptionFailureAlert" class="card hidden" role="status" aria-live="polite">
+          <strong>Subscription payment failed</strong>
+          <p id="subscriptionFailureAlertText"></p>
+          <a class="btn primary" href="/admin/setup?tab=settings#growthSubscriptionCard">Pay subscription</a>
+        </div>
         <section id="panel-dashboard" class="panel home-panel">
           <div class="card admin-churpay-home-hero">
             <div class="admin-churpay-home-copy">
@@ -5293,6 +5298,6 @@
   <script src="/admin/event-households.js?v=20260908classic1"></script>
   <script src="/admin/event-refunds.js?v=20260908classic1"></script>
   <script src="/admin/classic-workspaces.js?v=20260908classic1"></script>
-  <script src="/admin/app.js?v=20260908classic1"></script>
+  <script src="/admin/app.js?v=20260915subscription1"></script>
 </body>
 </html>

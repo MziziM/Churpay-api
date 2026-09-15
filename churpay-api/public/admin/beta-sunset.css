@@ -651,6 +651,13 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .beta-household-line__tools select{border:0;background:var(--card);border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;color:var(--ink)}
 .beta-household-line__tools .btn{height:28px;padding:0 10px;font-size:12px}
 .beta-household-line__why{font-style:normal;font-size:11.5px;color:var(--muted);width:100%;text-align:right}
+/* search the whole church roll to put someone into this household */
+.beta-household-add{display:grid;gap:8px}
+/* the sunset layer flattens every field inside .beta-modal, so the box lives on the wrapper, not the input */
+.beta-household-add__field{display:flex;align-items:center;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.beta-household-add__field:focus-within{border-color:var(--teal-deep)}
+.beta-household-add__results{display:grid;gap:6px;max-height:260px;overflow-y:auto}
+.beta-household-add__results:empty{display:none}
 
 /* Home customiser (per-admin block order and visibility) */
 .home-custom{display:flex;align-items:center;gap:12px;margin-top:14px}

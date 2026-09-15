@@ -839,6 +839,13 @@ export class PaystackGateway extends PaymentGateway {
     };
   }
 
+  async fetchPaymentFailureSummary({ reference } = {}) {
+    if (!normalize(reference)) return null;
+    const result = await paystackRequest(`/transaction/verify/${encodeURIComponent(normalize(reference))}`);
+    const data = result?.data || {};
+    return { status: normalize(data.status), amountCents: Number(data.amount), reason: normalize(data.gateway_response).slice(0, 1000) };
+  }
+
   async verifyIntent({ intentId, providerIntentRef } = {}) {
     const id = normalize(intentId);
     const referenceInput = normalize(providerIntentRef);

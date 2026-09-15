@@ -1,3 +1,4 @@
+import { isSubscriptionRecovery, subscriptionRecoveryMetadata, findOpenSubscriptionRecovery } from "./subscription-recovery.js";
 import { createEventHouseholdsRouter } from "./routes.event-households.js";
 import { enqueueEventRefund, createEventRefundProcessor } from "./event-refund-continuity.js";
 import { createHouseholdChildHandler } from "./household-creation.js";
@@ -13804,8 +13805,33 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
   const checkoutGateway = PaymentGatewayFactory.getByProvider("paystack", { strict: true });
   const checkoutProvider = "paystack";
   const checkoutCurrency = String(subscription?.currency || planConfig.currency || "ZAR").trim().toUpperCase() || "ZAR";
+  const recovering = isSubscriptionRecovery(subscription);
+  if (recovering) {
+    // A timed-out automatic debit may still settle. Verify it before opening
+    // another way to pay the same period; the collection lock covers both paths.
+    const inFlight = await db.oneOrNone(`select id, m_payment_id from payment_intents
+      where church_id=$1 and source='CHURPAY_GROWTH_SUBSCRIPTION' and channel='subscription_retry'
+        and (metadata->>'retryCycleAt')::timestamptz=$2 and status='PENDING'
+      order by created_at desc limit 1`, [churchId, subscription.renewalRetryCycleAt || subscription.pastDueAt]);
+    if (inFlight) {
+      const verified = await checkoutGateway.verifyIntent({ intentId: inFlight.id, providerIntentRef: inFlight.m_payment_id });
+      if (verified?.status === "paid") {
+        await applyPaymentEvent(verified);
+        throw new Error("Your subscription payment has been received. Refresh subscription status.");
+      }
+      if (!["failed", "cancelled"].includes(verified?.status)) throw new Error("An automatic subscription payment is awaiting confirmation. Please refresh shortly.");
+      await db.none("update payment_intents set status='FAILED', updated_at=now() where id=$1 and status <> 'PAID'", [inFlight.id]);
+    }
+    const existing = await findOpenSubscriptionRecovery(db, churchId, subscription.pastDueAt);
+    if (existing) {
+      if (existing.status === "PAID") throw new Error("Payment has already been received. Refresh subscription status before paying again.");
+      if (existing.metadata?.checkoutUrl) return { checkoutUrl: existing.metadata.checkoutUrl, paymentIntentId: existing.id, mPaymentId: existing.m_payment_id };
+      throw new Error("A subscription payment is being prepared. Please refresh shortly before trying again.");
+    }
+  }
+  const recovery = recovering ? subscriptionRecoveryMetadata(subscription, await checkoutGateway.fetchSubscription({ subscriptionCode: subscription.providerSubscriptionId })) : {};
   const priceOverrideCycleLimit = Math.trunc(Number(subscription?.priceOverrideCycleLimit || 0));
-  const hostedSubscriptionPlanCode = await resolveHostedPaystackGrowthPlanCode(planConfig, {
+  const hostedSubscriptionPlanCode = recovering ? null : await resolveHostedPaystackGrowthPlanCode(planConfig, {
     amountCents: effectivePriceCents,
     currency: checkoutCurrency,
     invoiceLimit: Number.isFinite(priceOverrideCycleLimit) && priceOverrideCycleLimit > 0 ? priceOverrideCycleLimit : null,
@@ -13840,6 +13866,7 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
       CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
       `ChurPay Growth subscription checkout (${planConfig.code})`,
       JSON.stringify({
+        ...recovery,
         type: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
         planCode: planConfig.code,
         churchId,
@@ -13877,6 +13904,7 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
         currency: intent.currency || "ZAR",
         source: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
         metadata: {
+          ...recovery,
           planCode: planConfig.code,
           paymentIntentId: intent.id,
           subscriptionKind: "church_growth",
@@ -13898,7 +13926,7 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
         reference4: CHURPAY_GROWTH_SUBSCRIPTION_SOURCE,
         payerName: member?.full_name || "Church admin",
         payerEmail: member?.email || undefined,
-        subscriptionType: 1,
+        subscriptionType: recovering ? undefined : 1,
         billingDate,
         recurringAmount: intent.amount,
         frequency: Number(planConfig.recurringFrequency || 3),
@@ -13925,6 +13953,9 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
   }
 
   const checkoutUrl = checkoutResult.checkoutUrl;
+  if (recovering) {
+    await db.none("update payment_intents set metadata=metadata || $2::jsonb where id=$1", [intent.id, JSON.stringify({ checkoutUrl })]);
+  }
 
   return {
     checkoutUrl,
@@ -21416,10 +21447,14 @@ router.post("/admin/church-operations/subscription/request", requireAdmin, async
     if (paymentRequired) {
       try {
         const member = await loadMember(req.user.id);
-        checkout = await createGrowthSubscriptionCheckout({
-          churchId,
-          member,
-          subscription: { ...subscription, planCode: requestedPlan },
+        checkout = await db.tx(async (t) => {
+          await t.one("select pg_advisory_xact_lock(hashtext($1))", [`subscription-collection:${churchId}`]);
+          const fresh = await loadChurchOperationsSubscription(churchId);
+          if (fresh.status === "ACTIVE") return null;
+          return createGrowthSubscriptionCheckout({
+            churchId, member,
+            subscription: { ...fresh, planCode: isSubscriptionRecovery(fresh) ? fresh.planCode : requestedPlan },
+          });
         });
       } catch (err) {
         if (err?.code === "PAYSTACK_SUBSCRIPTION_NOT_CONFIGURED") {
@@ -36307,6 +36342,64 @@ router.post("/church-life/household/members", requireAuth, async (req, res) => {
   }
 });
 
+// Find someone already in the church by name, to add to your household. Deliberately narrow: it matches on
+// name only and returns no phone, email, date of birth or street, so it cannot be used as a member directory.
+// A pick is still only a suggestion until that person says yes in their own app, so a wrong pick costs nothing.
+// Ungated like the rest of the household routes; the children search next door is a Growth feature and stays so.
+router.get("/church-life/household/search", requireAuth, async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const memberPk = req.user.id;
+    const search = String(req.query?.q || req.query?.search || "").trim();
+    if (search.length < 2) return res.json({ ok: true, people: [], meta: { search, returned: 0, tooShort: true } });
+    const limit = parseChurchLifeLimit(req.query?.limit, 10, 25);
+    const like = `%${search.replace(/[%_\\]/g, "\\$&")}%`;
+
+    const rows = await db.manyOrNone(
+      `select m.id as "memberPk", m.full_name as "fullName", p.suburb, p.city,
+              p.address_line1 as "addressLine1", p.address_line2 as "addressLine2", p.province, p.postal_code as "postalCode",
+              exists (select 1 from church_household_members hm
+                       where hm.church_id = m.church_id and hm.member_pk = m.id and hm.status = 'CONFIRMED') as "inHousehold"
+         from members m
+         left join church_member_profiles p on p.church_id = m.church_id and p.member_pk = m.id
+        where m.church_id = $1
+          and m.deleted_at is null
+          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and m.id <> $2
+          and coalesce(m.full_name, '') ilike $3 escape '\\'
+        order by case when lower(coalesce(m.full_name, '')) = lower($4) then 0 else 1 end asc, m.full_name asc nulls last
+        limit $5`,
+      [churchId, memberPk, like, search, limit * 4]
+    );
+
+    // People at your own address come first: that is who you are almost always looking for. This asks for a
+    // real match on both sides, not the "not contradictory" test the candidate filter uses, because the app
+    // prints this as "Same address as you" and someone with no address on file has not matched anything.
+    const mine = toChurchProfileAddressObject((await getChurchMemberProfileAddress(churchId, memberPk)) || {});
+    const iHaveAnAddress = hasChurchProfileAddressData(mine);
+    const people = rows
+      .map((row) => {
+        const theirs = toChurchProfileAddressObject(row || {});
+        return {
+          memberPk: row.memberPk,
+          name: row.fullName || "",
+          where: [row.suburb, row.city].filter(Boolean).join(", ") || null,
+          sameAddress: iHaveAnAddress && hasChurchProfileAddressData(theirs) && areChurchProfileAddressesEqual(mine, theirs),
+          inHousehold: row.inHousehold === true,
+        };
+      })
+      .sort((a, b) => (a.sameAddress === b.sameAddress ? 0 : a.sameAddress ? -1 : 1))
+      .slice(0, limit);
+
+    return res.json({ ok: true, people, meta: { search, returned: people.length, limit } });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.json({ ok: true, people: [], meta: { unavailable: true } });
+    console.error("[church-life/household] search error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/church-life/household/confirm", requireAuth, async (req, res) => {
   try {
     const churchId = requireChurch(req, res);
@@ -36393,6 +36486,61 @@ router.get("/admin/households/workspace", requireStaff, requireAdminPortalTabsAn
   } catch (err) {
     if (err?.code === "42P01") return res.json({ households: [], suggestions: [], meta: { count: 0, suggested: 0, unavailable: true } });
     console.error("[admin/households] workspace error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Staff search for a person to put into a household. The office already holds the directory, so this one
+// matches on name, member number or phone and says where each person already sits. Queried on demand rather
+// than shipped inside the workspace payload, which would mean sending a big church's whole roll on every load.
+router.get("/admin/households/people", requireStaff, requireAdminPortalTabsAny("people", "dashboard"), async (req, res) => {
+  try {
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const search = String(req.query?.q || req.query?.search || "").trim();
+    if (search.length < 2) return res.json({ ok: true, people: [], meta: { search, returned: 0, tooShort: true } });
+    const limit = parseChurchLifeLimit(req.query?.limit, 20, 50);
+    const like = `%${search.replace(/[%_\\]/g, "\\$&")}%`;
+    // Only match on phone when the search actually holds digits. Stripping a name to digits leaves an empty
+    // string, and 'like %' then matches every person in the church who has a number on file.
+    const digits = search.replace(/\D/g, "");
+    const phoneDigits = digits.length >= 4 ? digits : null;
+
+    const rows = await db.manyOrNone(
+      `select m.id as "memberPk", m.full_name as "fullName", m.member_id as "memberId", m.phone,
+              p.suburb, p.city,
+              hh.id as "householdId", hh.name as "householdName", hm.status as "householdStatus"
+         from members m
+         left join church_member_profiles p on p.church_id = m.church_id and p.member_pk = m.id
+         left join church_household_members hm on hm.church_id = m.church_id and hm.member_pk = m.id and hm.status = 'CONFIRMED'
+         left join church_households hh on hh.id = hm.household_id
+        where m.church_id = $1
+          and m.deleted_at is null
+          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and (coalesce(m.full_name, '') ilike $2 escape '\\'
+            or coalesce(m.member_id, '') ilike $2 escape '\\'
+            or ($4::text is not null and regexp_replace(coalesce(m.phone, ''), '\\D', '', 'g') like '%' || $4::text || '%'))
+        order by case when lower(coalesce(m.full_name, '')) = lower($3) then 0 else 1 end asc, m.full_name asc nulls last
+        limit $5`,
+      [churchId, like, search, phoneDigits, limit]
+    );
+
+    return res.json({
+      ok: true,
+      people: rows.map((row) => ({
+        memberPk: row.memberPk,
+        name: row.fullName || "",
+        memberId: row.memberId || null,
+        phone: row.phone || null,
+        where: [row.suburb, row.city].filter(Boolean).join(", ") || null,
+        householdId: row.householdId || null,
+        householdName: row.householdName || null,
+      })),
+      meta: { search, returned: rows.length, limit },
+    });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.json({ ok: true, people: [], meta: { unavailable: true } });
+    console.error("[admin/households] people search error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
 });

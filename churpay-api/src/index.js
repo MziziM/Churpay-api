@@ -1434,12 +1434,14 @@ function startSubscriptionJobsLoop() {
       const processed = Number(result?.processed || 0);
       const reminderEmailsSent = Number(result?.reminderEmailsSent || result?.reminderEmails?.sent || 0);
       const reminderEmailsFailed = Number(result?.reminderEmailsFailed || result?.reminderEmails?.failed || 0);
-      if (!processed && !transitioned && !reminderEmailsSent && !reminderEmailsFailed) return;
+      const failureEmails = result?.failureEmails || {};
+      if (!processed && !transitioned && !reminderEmailsSent && !reminderEmailsFailed && !failureEmails.sent && !failureEmails.failed) return;
       console.log("[jobs] subscription reconcile ran", {
         processed,
         transitioned,
         reminderEmailsSent,
         reminderEmailsFailed,
+        failureEmails,
       });
     } catch (err) {
       console.error("[jobs] subscription reconcile failed", err?.message || err);

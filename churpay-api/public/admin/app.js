@@ -18246,6 +18246,9 @@
       graceEndsAt: subscription?.graceEndsAt || subscription?.grace_ends_at || null,
       accessLevel: subscription?.accessLevel || subscription?.access_level || "",
       banner: subscription?.banner || "",
+      pastDueAt: subscription?.pastDueAt || null,
+      renewalNextRetryAt: subscription?.renewalNextRetryAt || null,
+      renewalLastRetryError: subscription?.renewalLastRetryError || null,
       note: subscription?.note || "",
     };
   }
@@ -18276,6 +18279,16 @@
   function renderGrowthSubscription(raw) {
     const normalized = normalizeGrowthSubscription(raw);
     state.growthSubscription = normalized;
+    const failed = ["PAST_DUE", "GRACE", "SUSPENDED"].includes(normalized.status) && !!normalized.pastDueAt;
+    const failureText = failed ? [
+      "Your subscription payment was unsuccessful.",
+      normalized.renewalLastRetryError || "Please check your funds and payment details.",
+      normalized.renewalNextRetryAt ? `Next automatic retry: ${formatDate(normalized.renewalNextRetryAt)}.` : "No further automatic retry is scheduled.",
+      normalized.graceEndsAt ? `Grace period ends ${formatDateOnly(normalized.graceEndsAt)}.` : "",
+    ].filter(Boolean).join(" ") : "";
+    document.getElementById("subscriptionFailureAlert")?.classList.toggle("hidden", !failed || !isChurchAdminRole(state.profile?.role));
+    const failureAlertText = document.getElementById("subscriptionFailureAlertText");
+    if (failureAlertText) failureAlertText.textContent = failureText;
     showGrowthSubscriptionCard(true);
 
     if (el.growthPlanSelect) {
@@ -18308,6 +18321,7 @@
       } else if (!normalized.hasAccess) {
         parts.push("Church Life tools stay locked until activation is complete.");
       }
+      if (failed) parts.push(failureText);
       if (normalized.checkoutWarning) parts.push(normalized.checkoutWarning);
       el.growthSubscriptionMeta.textContent = parts.join(" ");
     }
@@ -18316,7 +18330,7 @@
       const nextAction = normalized.nextAction || inferGrowthNextAction(normalized.status);
       let label = "Activate ChurPay Growth";
       if (nextAction === "PAYSTACK_CHECKOUT") label = "Continue activation";
-      if (nextAction === "UPDATE_PAYMENT") label = "Update Growth payment";
+      if (nextAction === "UPDATE_PAYMENT" || failed) label = "Pay subscription";
       if (nextAction === "RENEW") label = "Renew ChurPay Growth";
       if (nextAction === "NONE") label = "Growth is active";
       el.requestGrowthActivationBtn.textContent = label;

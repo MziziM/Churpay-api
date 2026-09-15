@@ -4,6 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Churpay admin beta</title>
+<link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
 <script>
   if (window.location.protocol === 'file:') {
     window.location.replace('http://localhost:8756/admin/beta.html' + window.location.search + window.location.hash);
@@ -314,7 +317,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260914sunset35" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260915sunset37" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -6973,6 +6976,52 @@
           line.appendChild(right);
           sheet.appendChild(line);
         });
+
+        // Put anyone in the church into this household by name, member number or phone. The office already
+        // holds the directory, so this searches the whole roll rather than only what the address engine guessed.
+        sheet.appendChild(make('h4','','Add someone'));
+        var addWrap = make('div','beta-household-add');
+        var addField = make('div','beta-household-add__field');
+        var addInput = make('input'); addInput.type = 'search'; addInput.placeholder = 'Search a name, member number or phone'; addInput.setAttribute('aria-label','Search people to add to this household');
+        addField.appendChild(addInput);
+        var addResults = make('div','beta-household-add__results');
+        addWrap.appendChild(addField); addWrap.appendChild(addResults); sheet.appendChild(addWrap);
+
+        var addTimer = 0, addSeq = 0;
+        function renderAddResults(people){
+          addResults.replaceChildren();
+          if(!people.length){ addResults.appendChild(make('em','beta-household-line__why','No one matches that yet.')); return; }
+          people.forEach(function(p){
+            if(row.members.some(function(m){ return m.memberPk === p.memberPk; })) return;
+            var hit = make('div','beta-submission-sheet__row beta-household-line');
+            hit.appendChild(make('span','', p.name + (p.memberId ? ' · ' + p.memberId : '') + (p.where ? ' · ' + p.where : '')));
+            var tools = make('div','beta-household-line__tools');
+            if(p.householdId && p.householdId !== row.id) tools.appendChild(make('em','beta-household-line__why','In ' + p.householdName));
+            var addRole = make('select');
+            ['MEMBER','HEAD','SPOUSE','PARENT','CHILD','RELATIVE','LODGER'].forEach(function(r){ var o = make('option','', labelize(r)); o.value = r; addRole.appendChild(o); });
+            var addBtn = make('button','btn primary', p.householdId && p.householdId !== row.id ? 'Move here' : 'Add'); addBtn.type = 'button';
+            addBtn.addEventListener('click', function(){
+              addBtn.disabled = true;
+              betaHouseholdRequest('/api/admin/households/' + encodeURIComponent(row.id) + '/members', { method:'POST', body:{ memberPk:p.memberPk, role:addRole.value } })
+                .then(function(r){ showToast(r.message); hit.remove(); })
+                .catch(function(err){ addBtn.disabled = false; showToast(err.message || 'Could not add them.'); });
+            });
+            tools.appendChild(addRole); tools.appendChild(addBtn);
+            hit.appendChild(tools); addResults.appendChild(hit);
+          });
+        }
+        addInput.addEventListener('input', function(){
+          window.clearTimeout(addTimer);
+          var q = addInput.value.trim();
+          if(q.length < 2){ addResults.replaceChildren(); return; }
+          var seq = ++addSeq;
+          addTimer = window.setTimeout(function(){
+            apiRequest('/api/admin/households/people?q=' + encodeURIComponent(q))
+              .then(function(data){ if(seq === addSeq) renderAddResults(arrayOf(data && data.people)); })
+              .catch(function(){ if(seq === addSeq) addResults.replaceChildren(make('em','beta-household-line__why','Could not search right now.')); });
+          }, 280);
+        });
+
         message.appendChild(sheet);
       }
       return dialog.then(function(value){

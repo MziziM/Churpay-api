@@ -20,7 +20,7 @@ function mailFromAddress() {
   return value || "Churpay <no-reply@churpay.com>";
 }
 
-async function sendByResend({ to, subject, html, text }) {
+async function sendByResend({ to, subject, html, text, idempotencyKey }) {
   const apiKey = normalize(process.env.RESEND_API_KEY);
   if (!apiKey) throw new Error("RESEND_API_KEY is missing");
 
@@ -29,6 +29,7 @@ async function sendByResend({ to, subject, html, text }) {
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     body: JSON.stringify({
       from: mailFromAddress(),
@@ -78,7 +79,7 @@ async function sendByLog({ to, subject, text }) {
   return { ok: true, provider: "log", detail: "logged" };
 }
 
-export async function sendEmail({ to, subject, html, text }) {
+export async function sendEmail({ to, subject, html, text, idempotencyKey }) {
   const recipient = normalize(to).toLowerCase();
   if (!recipient) throw new Error("Email recipient is required");
   const emailSubject = normalize(subject);
@@ -88,7 +89,7 @@ export async function sendEmail({ to, subject, html, text }) {
   const mustDeliver = parseBool(process.env.EMAIL_DELIVERY_REQUIRED, false);
 
   try {
-    if (mode === "resend") return await sendByResend({ to: recipient, subject: emailSubject, html, text });
+    if (mode === "resend") return await sendByResend({ to: recipient, subject: emailSubject, html, text, idempotencyKey });
     if (mode === "webhook") return await sendByWebhook({ to: recipient, subject: emailSubject, html, text });
     return await sendByLog({ to: recipient, subject: emailSubject, html, text });
   } catch (err) {
@@ -97,4 +98,3 @@ export async function sendEmail({ to, subject, html, text }) {
     return await sendByLog({ to: recipient, subject: emailSubject, html, text });
   }
 }
-
