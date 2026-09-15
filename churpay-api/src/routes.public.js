@@ -212,6 +212,48 @@ router.get("/fundraising-shop/items/:itemId/photo", async (req, res) => {
   }
 });
 
+/** Every church on Churpay, newest first, with paging and a name/join-code search.
+ * A church without a logo is still listed — the site shows its initial — and the logo itself is fetched by URL
+ * from /churches/:id/logo rather than inlined, so this response stays small however many churches there are. */
+router.get("/churches", async (req, res) => {
+  try {
+    const query = normalize(req.query?.q || req.query?.query || "");
+    const limitRaw = Number(req.query?.limit || 24);
+    const offsetRaw = Number(req.query?.offset || 0);
+    const limit = Number.isFinite(limitRaw) ? Math.max(1, Math.min(60, Math.floor(limitRaw))) : 24;
+    const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
+    const like = query ? `%${query}%` : null;
+
+    const where = `where coalesce(active, true) = true
+        and ($1::text is null or name ilike $1 or join_code ilike $1)`;
+    const rows = await db.manyOrNone(
+      `
+      select
+        id,
+        name,
+        join_code as "joinCode",
+        (nullif(trim(coalesce(logo_url, '')), '') is not null) as "hasLogo",
+        created_at as "createdAt"
+      from churches
+      ${where}
+      order by created_at desc nulls last, name asc
+      limit $2 offset $3
+      `,
+      [like, limit, offset]
+    );
+    const total = await db.one(`select count(*)::int as count from churches ${where}`, [like]);
+
+    res.set("Cache-Control", "public, max-age=120");
+    return res.json({
+      churches: rows,
+      meta: { count: total.count, limit, offset, returned: rows.length, query },
+    });
+  } catch (err) {
+    console.error("[public/churches] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load churches" });
+  }
+});
+
 router.get("/churches/logos", async (req, res) => {
   try {
     const limitRaw = Number(req.query?.limit || 18);
