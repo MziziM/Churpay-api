@@ -3756,6 +3756,22 @@
         {label:'Bank reference', name:'bankReference', placeholder:'Optional bank reference'},
         {label:'Source account', name:'sourceAccountName', placeholder:'Optional account name'}
       ] },
+      // A banked deposit rarely equals the counted cash to the cent. This explains the difference so the
+      // deposit can balance and be reconciled, which the API refuses while anything is left unexplained.
+      cashDepositExplain:{ title:'Explain the difference', detail:'Say what the rest of this bank deposit was, so it balances against the counted cash and can be reconciled.', cta:'Save explanation', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Deposit', name:'depositId', type:'hidden'},
+        {label:'What was it', name:'allocationType', type:'select', options:[
+          {label:'Cash that was never counted in', value:'UNRECORDED_CASH'},
+          {label:'A gift from a named giver', value:'DONOR_GIVING'},
+          {label:'Other giving', value:'OTHER_GIVING'},
+          {label:'Adjustment (bank fee, short count, rounding)', value:'ADJUSTMENT'}
+        ], required:true},
+        {label:'Amount (negative for an adjustment)', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
+        {label:'Fund (not needed for an adjustment)', name:'fundId', type:'select', options:fundSelectOptions},
+        {label:'Giver name', name:'donorName', placeholder:'Only for a named gift'},
+        {label:'Giving date', name:'donationDate', inputType:'date', value:isoTodayLocal},
+        {label:'Note', name:'description', placeholder:'What this was, in a few words'}
+      ] },
       createFund:{ title:'Create fund', detail:'Add a giving fund to the live church finance setup.', cta:'Create fund', mode:'Live posting', modeClass:'live', fields:[
         {label:'Fund ID', name:'fundId', type:'hidden'},
         {label:'Fund name', name:'name', placeholder:'Building Project', required:true},
@@ -6692,7 +6708,7 @@
           var status = String(row.status || '').toUpperCase();
           var balanced = Math.abs(cashDepositDifference(row)) < 0.005;
           return actionButtons([
-            {label:'Explain in Finance', action:'cash-deposit-open-finance', id:row.id, hidden:!row.id || balanced || status === 'RECONCILED'},
+            {label:'Explain the difference', action:'cash-deposit-explain', id:row.id, hidden:!row.id || balanced || status === 'RECONCILED'},
             {label:'Reconcile', action:'cash-deposit-reconcile', id:row.id, hidden:!row.id || status === 'RECONCILED' || !balanced}
           ]);
         }}
@@ -10775,9 +10791,31 @@
             bankReference:String(payload.bankReference || '').trim() || undefined,
             sourceAccountName:String(payload.sourceAccountName || '').trim() || undefined,
             cashCountIds:cashCountIds,
-            autoMatch:true
+            // only auto-match when no counts were hand-picked, otherwise the picked ones get overridden
+            autoMatch:cashCountIds.length === 0
           }
         }).then(function(){ return 'Cash deposit created. Recorded cash for the dates was subtracted automatically.'; });
+      },
+      cashDepositExplain:function(payload){
+        var depositId = String(payload.depositId || '').trim();
+        if(!depositId) throw new Error('Open this from a deposit row.');
+        var allocationType = String(payload.allocationType || 'UNRECORDED_CASH').trim().toUpperCase();
+        var amount = parseMoneyInput(payload.amount);
+        if(!Number.isFinite(amount) || (allocationType === 'ADJUSTMENT' ? amount === 0 : amount <= 0)){
+          throw new Error(allocationType === 'ADJUSTMENT' ? 'Enter an amount, positive or negative.' : 'Enter an amount greater than zero.');
+        }
+        var fundId = String(payload.fundId || '').trim();
+        if(allocationType !== 'ADJUSTMENT' && !fundId) throw new Error('Choose the fund this giving belongs to.');
+        var body = { allocationType:allocationType, amount:amount, description:String(payload.description || '').trim() };
+        if(allocationType !== 'ADJUSTMENT'){
+          body.fundId = fundId;
+          var donationDate = String(payload.donationDate || '').trim();
+          if(donationDate) body.donationDate = donationDate;
+          var donorName = String(payload.donorName || '').trim();
+          if(donorName) body.donorName = donorName;
+        }
+        return apiRequest('/api/admin/cash-deposits/' + encodeURIComponent(depositId) + '/allocations', { method:'POST', body:body })
+          .then(function(){ return 'Explanation saved. If the deposit now balances, Reconcile appears on the row.'; });
       },
       createFund:function(payload){
         var fundId = String(payload.fundId || '').trim();
@@ -12442,8 +12480,24 @@
             sourceAccountName:countRow.deviceLabel || ''
           }));
           return;
-        }else if(action === 'cash-deposit-open-finance'){
-          window.location.href = '/admin/finance/giving-analytics';
+        }else if(action === 'cash-deposit-explain'){
+          var depositRow = firstArrayValue(live.cashDeposits, ['deposits']).find(function(row){ return String(row.id || '') === id; }) || {};
+          var diff = Number(cashDepositDifference(depositRow) || 0);
+          var outstanding = Math.abs(diff);
+          // diff > 0: the bank took more than the counted cash, so name the extra giving.
+          // diff < 0: the counted cash is more than was banked, and only a negative adjustment can close that.
+          var detail = diff < 0
+            ? 'Recorded cash is R ' + outstanding.toFixed(2) + ' more than this deposit. Use an adjustment of -' + outstanding.toFixed(2) + ' to close it.'
+            : 'R ' + outstanding.toFixed(2) + ' of this deposit is still unexplained. Say what it was and the deposit can be reconciled.';
+          openInlineActionCard('cashDepositExplain', 'Explain the difference', detail, actionFields('cashDepositExplain', {
+            depositId:id,
+            allocationType:diff < 0 ? 'ADJUSTMENT' : 'UNRECORDED_CASH',
+            amount:outstanding ? String(diff < 0 ? -outstanding : outstanding) : '',
+            fundId:'',
+            donorName:'',
+            donationDate:dateInputValue(depositRow.depositDate) || isoTodayLocal(),
+            description:''
+          }));
           return;
         }else if(action === 'cash-deposit-reconcile'){
           if(!await betaConfirm('Reconcile this cash deposit? This confirms the bank deposit is fully explained by recorded cash plus saved explanations.', { title:'Reconcile cash deposit', confirmText:'Reconcile' })) return;
