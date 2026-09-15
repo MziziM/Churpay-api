@@ -4,7 +4,8 @@ import PageHead from '../components/PageHead.astro';
 import Button from '../components/Button.astro';
 import Illo from '../components/Illo.astro';
 import { loadChurches, loadStats, API } from '../lib/live.mjs';
-const { churches, live } = await loadChurches();
+const PAGE = 24;
+const { churches, live, total } = await loadChurches({ limit: PAGE });
 const { stats } = await loadStats();
 const stat = (k) => (stats.find(s => s.key === k) || {}).value || '—';
 const steps = [
@@ -18,13 +19,19 @@ const steps = [
   <PageHead eyebrow="Churches" lead="Find your church below and give from its page, or bring your own church in an afternoon.">Churches already <b>on Churpay.</b>
     <div class="bstats" slot="aside"><div><b data-stat="givingProcessed">{stat('givingProcessed')}</b><span>giving processed</span></div><div><b data-stat="membersManaged">{stat('membersManaged')}</b><span>members</span></div><div><b data-stat="avgWeeklyAttendance">{stat('avgWeeklyAttendance')}</b><span>avg. weekly attendance</span></div></div>
   </PageHead>
-  <section class="browse" data-church-page>
-    <div class="tools"><div class="filters"><Button href="/onboarding" kind="teal">Set up your church</Button></div><label class="search"><input type="search" placeholder="Search a church name" aria-label="Search churches" data-search /></label></div>
+  <section class="browse" data-church-page data-page-size={String(PAGE)}>
+    <div class="tools"><div class="filters"><Button href="/onboarding" kind="teal">Set up your church</Button></div><label class="search"><input type="search" placeholder="Search a church name or join code" aria-label="Search churches" data-search /></label></div>
     {!live && <p class="ex">Shown from the last snapshot: the platform could not be reached when this page was built.</p>}
     <ul class="cards church-cards" data-church-list>
-      {churches.map(c => <li class="pcard t-page" data-text={c.name.toLowerCase()}><div class="cover"><img src={c.logo} alt={c.name} loading="lazy" /></div><div class="body"><b>{c.name}</b><small>Verified · giving on Sundays</small><div class="acts"><Button href={c.href || '/give'} kind="outl">Give</Button></div></div></li>)}
+      {churches.map(c => <li class="pcard t-page"><div class="cover">{c.logo ? <img src={c.logo} alt={c.name} loading="lazy" /> : <span class="ch-initial lg" aria-hidden="true">{c.initials}</span>}</div><div class="body"><b>{c.name}</b><small>Verified · giving on Sundays</small><div class="acts"><Button href={c.href || '/give'} kind="outl">Give</Button></div></div></li>)}
     </ul>
     <p class="empty" hidden>No church by that name yet. Ask them to set up on Churpay, it takes an afternoon.</p>
+    <div class="pager ch-pager" data-pager hidden>
+      <span data-count>{total > PAGE ? `Showing 1 to ${Math.min(PAGE, total)} of ${total}` : ''}</span>
+      <span class="sp"></span>
+      <button type="button" data-prev disabled>Previous</button>
+      <button type="button" data-next>Next</button>
+    </div>
   </section>
   <section class="browse">
     <h2 class="ch-h2">Bring your church in <b>four steps.</b></h2>
@@ -35,20 +42,80 @@ const steps = [
 .church-cards .cover img{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#fff}
 .ch-h2{font-size:clamp(36px,4.6vw,60px);font-weight:300;max-width:14ch;margin:20px 0 0}.ch-h2 b{font-weight:500}
 .ch-tl{grid-template-columns:repeat(4,1fr)}
+.ch-pager{margin-top:22px}
+.ch-pager[hidden]{display:none}
 @media (max-width:860px){.ch-tl{grid-template-columns:1fr 1fr}}
 </style>
 <script define:vars={{ API }}>
   const root = document.querySelector('[data-church-page]');
   if (root) {
-    const q = root.querySelector('[data-search]'); const empty = root.querySelector('.empty');
-    const apply = () => { const t = (q.value || '').toLowerCase(); let n = 0; root.querySelectorAll('.cards > li').forEach((li) => { const ok = !t || li.dataset.text.includes(t); li.hidden = !ok; if (ok) n++; }); empty.hidden = n > 0; };
-    q.addEventListener('input', apply);
-    fetch(`${API}/api/public/churches/logos?limit=48`, { cache: 'no-store' }).then((r) => r.json()).then((j) => {
-      const rows = Array.isArray(j?.churches) ? j.churches : []; if (!rows.length) return;
-      const list = root.querySelector('[data-church-list]'); list.innerHTML = '';
-      rows.forEach((c) => { const li = document.createElement('li'); li.className = 'pcard t-page'; li.dataset.text = String(c.name || '').toLowerCase(); li.innerHTML = `<div class="cover"><img alt="" loading="lazy" /></div><div class="body"><b></b><small>Verified · giving on Sundays</small><div class="acts"><a class="btn outl">Give</a></div></div>`; li.querySelector('img').src = `${API}/api/public/churches/${encodeURIComponent(c.id)}/logo`; li.querySelector('img').alt = c.name; li.querySelector('b').textContent = c.name; li.querySelector('a').href = c.joinCode ? `${API}/g/${encodeURIComponent(c.joinCode)}` : '/give'; list.append(li); });
-      apply();
-    }).catch(() => {});
+    const PAGE = Number(root.dataset.pageSize) || 24;
+    const list = root.querySelector('[data-church-list]');
+    const empty = root.querySelector('.empty');
+    const pager = root.querySelector('[data-pager]');
+    const countEl = root.querySelector('[data-count]');
+    const prev = root.querySelector('[data-prev]');
+    const next = root.querySelector('[data-next]');
+    const q = root.querySelector('[data-search]');
+    const initials = (name) => {
+      const words = String(name || '').replace(/^(the|a)\s+/i, '').split(/\s+/).filter((w) => /[a-z0-9]/i.test(w));
+      return (words.slice(0, 2).map((w) => w[0]).join('') || 'C').toUpperCase();
+    };
+    let offset = 0, total = 0, term = '', busy = false;
+
+    const card = (c) => {
+      const li = document.createElement('li');
+      li.className = 'pcard t-page';
+      const cover = document.createElement('div'); cover.className = 'cover';
+      if (c.hasLogo) {
+        const img = document.createElement('img');
+        img.src = `${API}/api/public/churches/${encodeURIComponent(c.id)}/logo`;
+        img.alt = c.name; img.loading = 'lazy';
+        img.addEventListener('error', () => { const s = document.createElement('span'); s.className = 'ch-initial lg'; s.textContent = initials(c.name); img.replaceWith(s); });
+        cover.append(img);
+      } else {
+        const s = document.createElement('span'); s.className = 'ch-initial lg'; s.setAttribute('aria-hidden', 'true'); s.textContent = initials(c.name); cover.append(s);
+      }
+      const body = document.createElement('div'); body.className = 'body';
+      const name = document.createElement('b'); name.textContent = c.name;
+      const sub = document.createElement('small'); sub.textContent = 'Verified · giving on Sundays';
+      const acts = document.createElement('div'); acts.className = 'acts';
+      const give = document.createElement('a'); give.className = 'btn outl'; give.textContent = 'Give';
+      give.href = c.joinCode ? `${API}/g/${encodeURIComponent(c.joinCode)}` : '/give';
+      acts.append(give); body.append(name, sub, acts); li.append(cover, body);
+      return li;
+    };
+
+    async function load() {
+      if (busy) return;
+      busy = true;
+      const params = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
+      if (term) params.set('q', term);
+      try {
+        const res = await fetch(`${API}/api/public/churches?${params.toString()}`, { cache: 'no-store' });
+        const j = await res.json();
+        const rows = Array.isArray(j?.churches) ? j.churches : [];
+        total = Number(j?.meta?.count || rows.length);
+        list.replaceChildren(...rows.map(card));
+        empty.hidden = rows.length > 0;
+        if (!rows.length) empty.textContent = term ? `No church matches “${term}” yet. Ask them to set up on Churpay, it takes an afternoon.` : 'No churches listed yet.';
+        const from = total ? offset + 1 : 0;
+        const to = offset + rows.length;
+        countEl.textContent = total > PAGE ? `Showing ${from} to ${to} of ${total}` : (total ? `${total} ${total === 1 ? 'church' : 'churches'}` : '');
+        prev.disabled = offset === 0;
+        next.disabled = to >= total;
+        pager.hidden = total <= PAGE;
+      } catch (_e) {
+        // leave whatever the page was built with rather than emptying the list
+      } finally { busy = false; }
+    }
+
+    prev.addEventListener('click', () => { offset = Math.max(0, offset - PAGE); load(); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    next.addEventListener('click', () => { offset += PAGE; load(); root.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    let t = 0;
+    q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { term = q.value.trim(); offset = 0; load(); }, 280); });
+
+    load();
     fetch(`${API}/api/public/platform-stats`, { cache: 'no-store' }).then((r) => r.json()).then((j) => { (j?.stats || []).forEach((s) => { const el = document.querySelector(`[data-stat="${s.key}"]`); if (el && s.value) el.textContent = s.value; }); }).catch(() => {});
   }
 </script>

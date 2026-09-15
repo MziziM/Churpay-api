@@ -118,12 +118,32 @@ export async function loadStats() {
   return { stats: rows.map((s) => ({ key: s.key, label: s.label, value: s.value })), live: true, generatedAt: json.generatedAt || '' };
 }
 
-/** Churches with a logo, newest first; logos served by URL from the API. */
-export async function loadChurches() {
-  const json = await get('/api/public/churches/logos?limit=24');
+/** A church's initials for when it has not uploaded a logo: "The Great Commission…" → GC. */
+export function churchInitials(name) {
+  const words = String(name || '').replace(/^(the|a)\s+/i, '').split(/\s+/).filter((w) => /[a-z0-9]/i.test(w));
+  const letters = words.slice(0, 2).map((w) => w[0]);
+  return (letters.join('') || 'C').toUpperCase();
+}
+
+/** Churches on Churpay, newest first. Churches without a logo are included and shown by their initials. */
+export async function loadChurches({ limit = 24, offset = 0, q = '' } = {}) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (q) params.set('q', q);
+  const json = await get(`/api/public/churches?${params.toString()}`);
   const rows = json && Array.isArray(json.churches) ? json.churches : null;
-  if (!rows) return { churches: churchSamples, live: false };
-  return { churches: rows.map((c) => ({ id: c.id, name: c.name, joinCode: c.joinCode || '', logo: `${API}/api/public/churches/${encodeURIComponent(c.id)}/logo`, href: c.joinCode ? `${API}/g/${encodeURIComponent(c.joinCode)}` : '/give' })), live: true };
+  if (!rows) return { churches: churchSamples.map((c) => ({ ...c, initials: churchInitials(c.name) })), live: false, total: churchSamples.length };
+  return {
+    churches: rows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      joinCode: c.joinCode || '',
+      initials: churchInitials(c.name),
+      logo: c.hasLogo ? `${API}/api/public/churches/${encodeURIComponent(c.id)}/logo` : '',
+      href: c.joinCode ? `${API}/g/${encodeURIComponent(c.joinCode)}` : '/give',
+    })),
+    live: true,
+    total: Number(json?.meta?.count || rows.length),
+  };
 }
 
 /** Fundraising shop items across churches; Buy opens the church's give page with the item. */

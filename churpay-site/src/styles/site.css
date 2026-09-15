@@ -313,3 +313,11 @@ button.btn[disabled]{opacity:.6;cursor:default}
   0% { transform: translateX(-170px) }
   100% { transform: translateX(285px) }
 }
+
+/* a church that has not uploaded a logo is still listed, shown by its initials */
+.ch-initial{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--art-pale2);color:var(--art-dark);font-size:26px;font-weight:500;letter-spacing:.02em}
+.ch-initial.lg{width:96px;height:96px;font-size:30px}
+.ch-pager{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.ch-pager .sp{flex:1}
+.ch-pager button{font:inherit;font-size:14px;height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.ch-pager button[disabled]{opacity:.4;cursor:default}
