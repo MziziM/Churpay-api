@@ -10,6 +10,7 @@ import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
 import { GroupWorkspaceScreen } from "./src/screens/GroupWorkspaceScreen";
 import { ChildSafetyScreen } from "./src/screens/ChildSafetyScreen";
 import { HouseholdScreen } from "./src/screens/HouseholdScreen";
+import { CalendarScreen } from "./src/screens/CalendarScreen";
 import { ServingScheduleScreen } from "./src/screens/ServingScheduleScreen";
 import { revokeSessions } from "./src/api";
 import { createOfflineActionQueue } from "./src/offline-actions.mjs";
@@ -952,6 +953,8 @@ const SERVICE_NOTIFICATION_ACTION_CHECKIN = "CHECK_IN";
 const SERVICE_NOTIFICATION_ACTION_APOLOGY = "SEND_APOLOGY";
 const normalizeServiceNotificationAction = (value) => {
   const action = String(value || "").trim().toLowerCase();
+  // the day-before reminder asks "are you coming?", which is answered on the calendar, not at check-in
+  if (["rsvp", "coming", "not_coming"].includes(action)) return "rsvp";
   if (["apology", "apologies", "cant_attend", "can't_attend", "cannot_attend"].includes(action)) return "apologies";
   return "checkin";
 };
@@ -1752,8 +1755,9 @@ const CHURCH_LIFE_ACTIONS = [
   { key: "groups", label: "Groups" },
   { key: "volunteer", label: "Volunteer" },
   { key: "apologies", label: "Can't attend" },
+  { key: "calendar", label: "What's on" },
 ];
-const CHURCH_LIFE_MEMBER_ACTIONS = new Set(["checkin", "events", "prayer", "groups", "volunteer", "apologies", "family"]);
+const CHURCH_LIFE_MEMBER_ACTIONS = new Set(["checkin", "events", "prayer", "groups", "volunteer", "apologies", "family", "calendar"]);
 const CHURCH_LIFE_KIOSK_ACTIONS = Object.freeze({
   DOOR: new Set(["checkin", "events", "apologies"]),
   KIDS: new Set(["children"]),
@@ -8835,6 +8839,7 @@ function ChurchLifeScreen({ navigation, route }) {
           ? `${activeChildrenPickupItems.length} child${activeChildrenPickupItems.length === 1 ? "" : "ren"} checked in now`
           : "Family check-in",
       },
+      { key: "calendar", label: "What's on", meta: "The year at your church" },
       { key: "events", label: "Events", meta: "Register or view tickets" },
       { key: "volunteer", label: "Volunteer", meta: "Serving availability" },
       { key: "family", label: "Household", meta: "Who lives with you" },
@@ -8856,8 +8861,10 @@ function ChurchLifeScreen({ navigation, route }) {
                 ? "heart-outline"
                 : item.key === "children"
                   ? "people-outline"
+                  : item.key === "calendar"
+                  ? "calendar-outline"
                   : item.key === "events"
-                    ? "calendar-outline"
+                    ? "ticket-outline"
                     : item.key === "volunteer"
                       ? "list-outline"
                       : item.key === "family"
@@ -10214,11 +10221,15 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? "Away" : reason === "Sick" ? "Not well" : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
-  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "il-give", children: "ob-people", events: "ob-tent", volunteer: "ob-shirt", family: "ob-people", household: "ob-more" };
+  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "il-give", children: "ob-people", events: "ob-tent", volunteer: "ob-shirt", family: "ob-people", household: "ob-more", calendar: "ob-cal" };
   const lifeToolWidth = Math.floor((viewportWidth - ui(32) - ui(27)) / 4);
   const openLifeTool = (key) => {
     if (key === "family") {
       navigation.navigate("Household");
+      return;
+    }
+    if (key === "calendar") {
+      navigation.navigate("Calendar");
       return;
     }
     setLifeCheckInDone(false);
@@ -22083,6 +22094,12 @@ function RootNavigator() {
     ) {
       const checkInAction = String(parsed.searchParams.get("openAction") || parsed.searchParams.get("action") || "checkin").trim().toLowerCase();
       const checkInMethod = normalizeUpperToken(parsed.searchParams.get("checkInMethod") || parsed.searchParams.get("method") || "");
+      if (normalizeServiceNotificationAction(checkInAction) === "rsvp") {
+        if (navigationRef.current?.navigate) {
+          setTimeout(() => navigationRef.current?.navigate("Calendar", { serviceId: checkInServiceId, fromReminder: true }), 50);
+        }
+        return;
+      }
       applyServiceActionLink({
         serviceId: checkInServiceId,
         churchId: checkInChurchId,
@@ -22433,6 +22450,7 @@ function RootNavigator() {
           <Stack.Screen name="GroupWorkspace" component={GroupWorkspaceScreen} />
           <Stack.Screen name="ChildSafety" component={ChildSafetyScreen} />
           <Stack.Screen name="Household" component={HouseholdScreen} />
+          <Stack.Screen name="Calendar" component={CalendarScreen} />
           <Stack.Screen name="ServingSchedule" component={ServingScheduleScreen} />
           <Stack.Screen name="ChurchLife" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen name="Projects" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />

@@ -19,8 +19,12 @@ test("only one notification scheduler can run at a time", () => {
 });
 
 test("jobs with explicit external delivery do not enqueue a second WhatsApp send", () => {
+  // Every job that calls sendExternalReminder itself must also set sendWhatsApp:false, or the member gets the
+  // same message twice. Four such jobs: Sunday service, connect group, Saturday cash, and the day-before RSVP.
   const explicitExternalJobs = jobsSource.match(/sendWhatsApp: false/g) || [];
-  assert.equal(explicitExternalJobs.length, 3);
+  const ownExternalSends = jobsSource.match(/await sendExternalReminder\(/g) || [];
+  assert.equal(explicitExternalJobs.length, 4);
+  assert.equal(ownExternalSends.length, explicitExternalJobs.length);
 });
 
 test("admin service form sends an explicit Johannesburg offset", () => {

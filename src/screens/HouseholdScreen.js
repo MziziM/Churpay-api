@@ -8,7 +8,7 @@ import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
 import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, AltRow, Illo } from "../components/ui/sunset";
-import { getMyHousehold, createMyHousehold, updateMyHouseholdAddress, inviteToMyHousehold, confirmHousehold, removeFromMyHousehold, cancelHouseholdInvite } from "../api";
+import { getMyHousehold, createMyHousehold, updateMyHouseholdAddress, inviteToMyHousehold, confirmHousehold, removeFromMyHousehold, cancelHouseholdInvite, searchHouseholdPeople } from "../api";
 
 const ROLE_WORD = { HEAD: "Head of household", SPOUSE: "Spouse", PARENT: "Parent", CHILD: "Child", RELATIVE: "Relative", LODGER: "Lives here", MEMBER: "Lives here" };
 const REASON_WORD = { address: "same address", surname: "same address and surname", kids: "parent of a child on record", invited: "invited you", import: "church records", admin: "added by the church", member: "you created it" };
@@ -19,12 +19,15 @@ export function HouseholdScreen({ navigation }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [mode, setMode] = useState("view"); // view | address | invite
+  const [mode, setMode] = useState("view"); // view | address | find | invite
   const [address, setAddress] = useState({ addressLine1: "", addressLine2: "", suburb: "", city: "", postalCode: "" });
   const [invitePhone, setInvitePhone] = useState("");
   const [inviteName, setInviteName] = useState("");
   const [inviteRole, setInviteRole] = useState("SPOUSE");
   const [notice, setNotice] = useState("");
+  const [findName, setFindName] = useState("");
+  const [found, setFound] = useState(null); // null until a search has answered
+  const [finding, setFinding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -38,6 +41,24 @@ export function HouseholdScreen({ navigation }) {
     }
   }, [t]);
   useEffect(() => { load(); }, [load]);
+
+  // Look up the name while they type, one search per pause rather than one per keystroke.
+  useEffect(() => {
+    if (mode !== "find") return undefined;
+    const q = findName.trim();
+    if (q.length < 2) { setFound(null); setFinding(false); return undefined; }
+    let live = true;
+    setFinding(true);
+    const timer = setTimeout(() => {
+      searchHouseholdPeople(q)
+        .then((out) => { if (live) setFound(Array.isArray(out?.people) ? out.people : []); })
+        .catch(() => { if (live) setFound([]); })
+        .finally(() => { if (live) setFinding(false); });
+    }, 300);
+    return () => { live = false; clearTimeout(timer); };
+  }, [findName, mode]);
+
+  const leaveAdd = () => { setMode("view"); setFindName(""); setFound(null); setFinding(false); };
 
   const run = async (fn, okMessage) => {
     if (busy) return;
@@ -75,6 +96,15 @@ export function HouseholdScreen({ navigation }) {
       <TextField label={t("Suburb")} value={address.suburb} onChangeText={(v) => setAddress((a) => ({ ...a, suburb: v }))} placeholder="Orlando West" />
       <TextField label={t("City")} value={address.city} onChangeText={(v) => setAddress((a) => ({ ...a, city: v }))} placeholder="Johannesburg" />
       <TextField label={t("Postal code")} value={address.postalCode} onChangeText={(v) => setAddress((a) => ({ ...a, postalCode: v }))} placeholder="1804" keyboardType="number-pad" />
+    </View>
+  );
+
+  // Who they are to you. The same choice applies whether you find them by name or invite them by phone.
+  const roleChips = (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(6) }}>
+      {["SPOUSE", "PARENT", "CHILD", "RELATIVE", "LODGER"].map((r) => (
+        <Text key={r} onPress={() => setInviteRole(r)} style={{ paddingVertical: ui(6), paddingHorizontal: ui(12), borderRadius: 999, overflow: "hidden", backgroundColor: inviteRole === r ? palette.primary : palette.background, color: inviteRole === r ? palette.onPrimary || "#fff" : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>{t(ROLE_WORD[r])}</Text>
+      ))}
     </View>
   );
 
@@ -158,22 +188,40 @@ export function HouseholdScreen({ navigation }) {
             />
           ))}
 
-          {mode === "invite" ? (
+          {mode === "find" ? (
             <View style={cardStyle}>
+              {roleChips}
+              <TextField label={t("Their name")} value={findName} onChangeText={setFindName} placeholder="Nomsa Khumalo" autoCapitalize="words" autoCorrect={false} helper={t("Anyone in your church. They say yes in their own app before they join your household.")} />
+              {finding ? <Text style={label}>{t("Looking…")}</Text> : null}
+              {!finding && found ? (
+                found.length ? found.map((p) => (
+                  <Row
+                    key={p.memberPk}
+                    icon="ob-people"
+                    title={p.name}
+                    meta={p.inHousehold ? t("Already in a household") : ([p.sameAddress ? t("Same address as you") : null, p.where].filter(Boolean).join(" · ") || t("In your church"))}
+                    onPress={p.inHousehold ? undefined : () => run(async () => { const out = await inviteToMyHousehold({ memberPk: p.memberPk, role: inviteRole }); setFindName(""); setFound(null); return out; })}
+                    trailing={p.inHousehold ? <StatusWord kind="off">{t("Taken")}</StatusWord> : <StatusWord kind="ok">{t("Add")}</StatusWord>}
+                  />
+                )) : <Text style={label}>{t("No one by that name in your church. If they have not joined Churpay yet, add them by phone instead.")}</Text>
+              ) : null}
+              <View style={{ flexDirection: "row", gap: ui(8) }}>
+                <WideButton label={t("Not on Churpay yet")} tone="ghost" onPress={() => setMode("invite")} style={{ flex: 1 }} />
+                <WideButton label={t("Cancel")} tone="ghost" onPress={leaveAdd} style={{ flex: 0.6 }} />
+              </View>
+            </View>
+          ) : mode === "invite" ? (
+            <View style={cardStyle}>
+              {roleChips}
               <TextField label={t("Their phone number")} value={invitePhone} onChangeText={setInvitePhone} placeholder="083 000 0000" keyboardType="phone-pad" helper={t("If they are on Churpay they get a notification and confirm in their app. If not yet, they join your household the moment they sign up with this number.")} />
               <TextField label={t("Their name (optional)")} value={inviteName} onChangeText={setInviteName} placeholder="Nomsa" />
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(6) }}>
-                {["SPOUSE", "PARENT", "CHILD", "RELATIVE", "LODGER"].map((r) => (
-                  <Text key={r} onPress={() => setInviteRole(r)} style={{ paddingVertical: ui(6), paddingHorizontal: ui(12), borderRadius: 999, overflow: "hidden", backgroundColor: inviteRole === r ? palette.primary : palette.background, color: inviteRole === r ? palette.onPrimary || "#fff" : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>{t(ROLE_WORD[r])}</Text>
-                ))}
-              </View>
               <View style={{ flexDirection: "row", gap: ui(8) }}>
                 <WideButton label={t("Send invite")} onPress={() => run(async () => { const out = await inviteToMyHousehold({ phone: invitePhone, role: inviteRole, name: inviteName }); setInvitePhone(""); setInviteName(""); return out; })} loading={busy} disabled={!invitePhone.trim()} style={{ flex: 1 }} />
-                <WideButton label={t("Cancel")} tone="ghost" onPress={() => setMode("view")} style={{ flex: 0.6 }} />
+                <WideButton label={t("Search by name")} tone="ghost" onPress={() => setMode("find")} style={{ flex: 0.8 }} />
               </View>
             </View>
           ) : (
-            <WideButton label={t("Add someone by phone")} tone="ghost" icon="person-add-outline" onPress={() => setMode("invite")} />
+            <WideButton label={t("Add someone")} tone="ghost" icon="person-add-outline" onPress={() => setMode("find")} />
           )}
 
           <SectionLabel>{t("Children")}</SectionLabel>

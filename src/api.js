@@ -1242,6 +1242,29 @@ export function updateMyHouseholdAddress({ addressLine1, addressLine2, suburb, c
 export function inviteToMyHousehold({ phone, memberPk, role, name } = {}) {
   return request("/church-life/household/members", { method: "POST", body: { phone, memberPk, role, name } });
 }
+/** What is on at church this year: activities, services and events the church made visible to members. */
+export function getChurchCalendar(year) {
+  const y = Number(year) || new Date().getFullYear();
+  return request(`/church-life/calendar?year=${encodeURIComponent(y)}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+/** Answer "I'm coming" or "I can't make it" for one service. Answering again replaces the earlier answer. */
+export function rsvpToService(serviceId, { response = "COMING", guests = 0, note = "", source = "APP" } = {}) {
+  const id = String(serviceId || "").trim();
+  if (!id) return Promise.reject(new Error("A service is required."));
+  return request(`/church-life/services/${encodeURIComponent(id)}/rsvp`, {
+    method: "POST",
+    body: { response, guests, note, source },
+  });
+}
+
+// Find someone in your church by name to add to your household. Returns name and suburb only.
+export function searchHouseholdPeople(query, { limit = 10 } = {}) {
+  const q = String(query || "").trim();
+  if (q.length < 2) return Promise.resolve({ ok: true, people: [] });
+  const params = new URLSearchParams({ q });
+  if (limit) params.append("limit", String(limit));
+  return request(`/church-life/household/search?${params.toString()}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
 export function confirmHousehold(householdId, { decline = false } = {}) {
   return request("/church-life/household/confirm", { method: "POST", body: { householdId, decline } });
 }

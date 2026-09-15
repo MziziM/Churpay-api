@@ -45,7 +45,8 @@
     var grid = '<div class="cal-grid">' + MONTHS.map(function (name, m) {
       var rows = byMonth[m]; var shown = rows.slice(0, 8);
       return '<section class="card sunset cal-month" data-cal-month="' + m + '"><h3>' + name + '</h3><div class="sub">' + (rows.length ? rows.length + ' on the calendar' : 'Nothing planned yet') + '</div><div class="ic"><span data-cal-add-month="' + m + '" title="Add to ' + name + '"><i class="ti ti-plus"></i></span></div>' +
-        '<div class="rows">' + (shown.length ? shown.map(function (it) { var meta = [dayLabel(it.date) + (it.endsOn && it.endsOn !== it.date ? ' – ' + dayLabel(it.endsOn) : ''), it.time || null, it.venue || null].filter(Boolean).join(' · '); return '<div class="' + (it.type === 'activity' ? 'cal-activity' : 'quiet') + '"' + (it.activityId ? ' data-cal-activity="' + it.activityId + '"' : '') + '>' + svg(itemIllo(it)) + '<span><b>' + esc(it.title) + '</b><small>' + esc(meta) + '</small></span>' + itemWord(it) + '</div>'; }).join('') : '<div class="quiet">' + svg('ob-cal') + '<span><b>Open month</b><small>Add a service, a camp, a meeting or an outreach</small></span>' + stw('off', 'Free') + '</div>') + '</div>' +
+        '<div class="rows">' + (shown.length ? shown.map(function (it) { var coming = Number(it.comingCount || 0) + Number(it.guestCount || 0);
+          var meta = [dayLabel(it.date) + (it.endsOn && it.endsOn !== it.date ? ' – ' + dayLabel(it.endsOn) : ''), it.time || null, it.isOnline ? 'Online' : (it.venue || null), coming ? (coming + ' coming') : null].filter(Boolean).join(' · '); return '<div class="' + (it.type === 'activity' ? 'cal-activity' : 'quiet') + '"' + (it.activityId ? ' data-cal-activity="' + it.activityId + '"' : '') + '>' + svg(itemIllo(it)) + '<span><b>' + esc(it.title) + '</b><small>' + esc(meta) + '</small></span>' + itemWord(it) + '</div>'; }).join('') : '<div class="quiet">' + svg('ob-cal') + '<span><b>Open month</b><small>Add a service, a camp, a meeting or an outreach</small></span>' + stw('off', 'Free') + '</div>') + '</div>' +
         (rows.length > 8 ? '<div class="band" data-cal-more="' + m + '">' + (rows.length - 8) + ' more in ' + name + '</div>' : '') + '</section>';
     }).join('') + '</div>';
     host.innerHTML = '<div class="sunset-overview cal">' + head + (state.loading && !data ? '<div class="rows skel"><div></div><div></div><div></div></div>' : grid) + '</div>';
@@ -70,6 +71,9 @@
       '<label class="fld half"><span>Date</span><input name="startsOn" type="date" required value="' + esc(defaultDate) + '"' + (isEdit ? ' disabled' : '') + '></label><label class="fld half"><span>Ends (optional)</span><input name="endsOn" type="date" value="' + esc(activity && activity.endsOn ? activity.endsOn : '') + '"' + (isEdit ? ' disabled' : '') + '></label>' +
       '<label class="fld half"><span>Starts at</span><input name="startTime" type="time" value="' + esc(activity && activity.startTime ? activity.startTime : '') + '"></label><label class="fld half"><span>Ends at (optional)</span><input name="endTime" type="time" value="' + esc(activity && activity.endTime ? activity.endTime : '') + '"></label>' +
       '<label class="fld"><span>Venue</span><input name="venue" maxlength="180" placeholder="Main hall, Riverside, Youth hall" value="' + esc(activity && activity.venue ? activity.venue : '') + '"></label>' +
+      // Members see an "Online" badge and a Join button, so this is a real field rather than the word typed into Venue.
+      '<label class="fld cal-online"><input type="checkbox" name="isOnline" data-cal-online' + (activity && activity.isOnline ? ' checked' : '') + '><span>This one is online</span></label>' +
+      '<label class="fld" data-cal-online-url' + (activity && activity.isOnline ? '' : ' hidden') + '><span>Join link (optional)</span><input name="onlineUrl" maxlength="500" placeholder="meet.google.com/abc-defg-hij" value="' + esc(activity && activity.onlineUrl ? activity.onlineUrl : '') + '"></label>' +
       (isEdit ? '' : '<label class="fld half"><span>Repeats</span><select name="recurrence"><option value="NONE">Once</option><option value="WEEKLY">Every week</option><option value="MONTHLY">Every month</option><option value="YEARLY">Every year</option></select></label><label class="fld half"><span>Until</span><input name="recurrenceUntil" type="date" value="' + state.year + '-12-31"></label>') +
       '<label class="fld"><span>Notes</span><textarea name="notes" rows="2" maxlength="1000" placeholder="Anything the team should know">' + esc(activity && activity.notes ? activity.notes : '') + '</textarea></label>' +
       (isEdit ? '' : '<div class="note-row" data-cal-service-note' + (kind === 'SERVICE' ? '' : ' hidden') + '>' + svg('ob-church') + '<div><b>A service will be created for check-in</b><span>It shows in Services, the pastors app, the kiosk and the plans.</span></div></div>') +
@@ -78,6 +82,8 @@
     var form = wrap.querySelector('form');
     wrap.addEventListener('click', function (e) {
       if (e.target === wrap || e.target.closest('[data-cal-close]')) { closeModal(); return; }
+      var ob = e.target.closest('[data-cal-online]');
+      if (ob) { var urlField = wrap.querySelector('[data-cal-online-url]'); if (urlField) urlField.hidden = !ob.checked; return; }
       var kb = e.target.closest('[data-kind]'); if (kb) { wrap.querySelectorAll('[data-kind]').forEach(function (b) { b.classList.toggle('on', b === kb); }); var note = wrap.querySelector('[data-cal-service-note]'); if (note) note.hidden = kb.getAttribute('data-kind') !== 'SERVICE'; return; }
       if (e.target.closest('[data-cal-cancel-activity]')) { save({ status: activity.status === 'CANCELLED' ? 'ACTIVE' : 'CANCELLED' }); return; }
       if (e.target.closest('[data-cal-delete]')) { if (!window.confirm('Delete "' + activity.title + '" from the calendar? Future services it created without check-ins are removed too.')) return; api('/api/admin/church-life/calendar/activities/' + activity.id, { method: 'DELETE' }).then(function () { closeModal(); load(); }).catch(showError); return; }
@@ -86,6 +92,9 @@
       e.preventDefault();
       var f = new FormData(form); var body = {};
       ['title', 'startsOn', 'endsOn', 'startTime', 'endTime', 'venue', 'recurrence', 'recurrenceUntil', 'notes'].forEach(function (k) { var v = f.get(k); if (v != null && String(v).trim() !== '') body[k] = String(v).trim(); });
+      // always sent, both ways: leaving it out would keep an activity online after the box is unticked
+      body.isOnline = !!(wrap.querySelector('[data-cal-online]') || {}).checked;
+      body.onlineUrl = body.isOnline ? String(f.get('onlineUrl') || '').trim() : '';
       var kindBtn = wrap.querySelector('[data-kind].on'); body.kind = kindBtn ? kindBtn.getAttribute('data-kind') : 'EVENT';
       save(body);
     });

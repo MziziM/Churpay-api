@@ -1,0 +1,193 @@
+// What's on at church (2026-09-15): the year the church published, month by month, with the day-before
+// answer ("I'm coming" / "Can't make it") on anything that is a real service. Locked member-app language.
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Linking, Text, View } from "react-native";
+import { Screen } from "../components/ui/Screen";
+import { useTheme } from "../components/ui/theme";
+import { useI18n } from "../lib/i18n";
+import { ui } from "../components/ui/scale";
+import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, Chips, Illo } from "../components/ui/sunset";
+import { getChurchCalendar, rsvpToService } from "../api";
+
+const KIND_ICON = { SERVICE: "ob-church", EVENT: "ob-tent", MEETING: "ob-people", OUTREACH: "ob-more", CAMP: "ob-tent", CONFERENCE: "ob-people", HOLIDAY: "ob-cal", OTHER: "ob-cal" };
+const KIND_WORD = { SERVICE: "Service", EVENT: "Event", MEETING: "Meeting", OUTREACH: "Outreach", CAMP: "Camp", CONFERENCE: "Conference", HOLIDAY: "Holiday", OTHER: "On at church" };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const monthOf = (date) => Number(String(date || "").slice(5, 7)) - 1;
+const dayOf = (date) => String(date || "").slice(8, 10);
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+export function CalendarScreen({ navigation, route }) {
+  const { palette, fonts, typography, radius, art } = useTheme();
+  const { t } = useI18n();
+  const [year, setYear] = useState(new Date().getFullYear());
+  const [items, setItems] = useState([]);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const [notice, setNotice] = useState("");
+  const [range, setRange] = useState("ahead"); // ahead | all
+
+  const load = useCallback(async () => {
+    try {
+      setError("");
+      const out = await getChurchCalendar(year);
+      setItems(Array.isArray(out?.items) ? out.items : []);
+    } catch (e) {
+      setError(e?.message || t("Could not load the church calendar."));
+    }
+  }, [year, t]);
+  useEffect(() => { load(); }, [load]);
+
+  // a reminder can deep-link straight here to answer one service
+  const focusServiceId = route?.params?.serviceId ? String(route.params.serviceId) : "";
+
+  const answer = async (item, response) => {
+    if (busyId) return;
+    setBusyId(item.serviceId);
+    setNotice("");
+    try {
+      const out = await rsvpToService(item.serviceId, { response, source: route?.params?.fromReminder ? "REMINDER" : "APP" });
+      setItems((prev) => prev.map((i) => (i.serviceId === item.serviceId ? { ...i, myResponse: out.response, myGuests: out.guests } : i)));
+      setNotice(out?.message || "");
+    } catch (e) {
+      Alert.alert(t("Church calendar"), e?.message || t("Something went wrong."));
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  const openLink = (url) => {
+    Linking.openURL(String(url)).catch(() => Alert.alert(t("Church calendar"), t("That link could not be opened.")));
+  };
+
+  const today = todayIso();
+  const shown = useMemo(() => {
+    const list = range === "ahead" ? items.filter((i) => String(i.date) >= today) : items.slice();
+    return list;
+  }, [items, range, today]);
+
+  const months = useMemo(() => {
+    const map = new Map();
+    shown.forEach((i) => {
+      const m = monthOf(i.date);
+      if (!map.has(m)) map.set(m, []);
+      map.get(m).push(i);
+    });
+    return [...map.entries()].sort((a, b) => a[0] - b[0]);
+  }, [shown]);
+
+  const label = { color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny };
+  const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(10) };
+
+  const metaFor = (item) => {
+    const bits = [KIND_WORD[item.kind] || t("On at church")];
+    if (item.time) bits.push(item.time);
+    if (item.isOnline) bits.push(t("Online"));
+    else if (item.venue) bits.push(item.venue);
+    return bits.join(" · ");
+  };
+
+  const answerStrip = (item) => {
+    if (!item.serviceId) return null;
+    if (String(item.date) < today) return null;
+    const mine = item.myResponse;
+    return (
+      <View style={{ gap: ui(8) }}>
+        {mine ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: ui(8) }}>
+            <StatusWord kind={mine === "COMING" ? "ok" : "off"}>
+              {mine === "COMING"
+                ? (item.myGuests > 0 ? `${t("You are coming, with")} ${item.myGuests}` : t("You are coming"))
+                : t("You said you can't make it")}
+            </StatusWord>
+            <Text
+              onPress={() => answer(item, mine === "COMING" ? "NOT_COMING" : "COMING")}
+              style={{ ...label, color: palette.primary, textDecorationLine: "underline" }}
+            >
+              {t("Change")}
+            </Text>
+          </View>
+        ) : (
+          <View style={{ flexDirection: "row", gap: ui(8) }}>
+            <WideButton label={t("I'm coming")} onPress={() => answer(item, "COMING")} loading={busyId === item.serviceId} style={{ flex: 1 }} />
+            <WideButton label={t("Can't make it")} tone="ghost" onPress={() => answer(item, "NOT_COMING")} disabled={!!busyId} style={{ flex: 1 }} />
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  return (
+    <Screen>
+      <Ttl title={t("What's on")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      {error ? <EmptyState icon="ob-cal" title={t("Not right now")} text={error} actionLabel={t("Try again")} onAction={load} failed /> : null}
+      {notice ? <Text style={{ color: palette.primary, fontFamily: fonts.body, fontSize: typography.small, textAlign: "center" }}>{notice}</Text> : null}
+
+      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
+        <Chips
+          options={[{ key: "ahead", label: t("Still to come") }, { key: "all", label: t("Whole year") }]}
+          value={range}
+          onChange={setRange}
+          style={{ flex: 1 }}
+        />
+        <Circ icon="chevron-back" label={t("Previous year")} size={32} onPress={() => setYear((y) => y - 1)} />
+        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{year}</Text>
+        <Circ icon="chevron-forward" label={t("Next year")} size={32} onPress={() => setYear((y) => y + 1)} />
+      </View>
+
+      {!error && !months.length ? (
+        <EmptyState
+          icon="ob-cal"
+          title={t("Nothing on the calendar yet")}
+          text={t("When your church plans its services, meetings and events, they appear here with the times and places.")}
+          band
+        />
+      ) : null}
+
+      {months.map(([m, list]) => (
+        <View key={m} style={{ gap: ui(8) }}>
+          <SectionLabel>{t(MONTHS[m])}</SectionLabel>
+          {list.map((item, idx) => {
+            const key = `${item.date}-${item.serviceId || item.eventId || item.title}-${idx}`;
+            const focused = focusServiceId && item.serviceId === focusServiceId;
+            const strip = answerStrip(item);
+            const needsCard = !!strip || item.isOnline || focused;
+            const head = (
+              <Row
+                icon={KIND_ICON[item.kind] || "ob-cal"}
+                title={`${dayOf(item.date)} · ${item.title}`}
+                meta={metaFor(item)}
+                trailing={item.isOnline ? <StatusWord kind="new">{t("Online")}</StatusWord> : undefined}
+              />
+            );
+            if (!needsCard) return <View key={key}>{head}</View>;
+            return (
+              <View key={key} style={[cardStyle, focused ? { borderWidth: 1, borderColor: palette.primary } : null, item.isOnline ? { backgroundColor: art.pale2 } : null]}>
+                {head}
+                {item.isOnline && item.onlineUrl ? (
+                  <WideButton label={t("Join online")} icon="videocam-outline" tone="ghost" onPress={() => openLink(item.onlineUrl)} />
+                ) : null}
+                {item.isOnline && !item.onlineUrl ? <Text style={label}>{t("Your church will share the link closer to the time.")}</Text> : null}
+                {strip}
+              </View>
+            );
+          })}
+        </View>
+      ))}
+
+      {months.length ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: ui(8), paddingVertical: ui(6) }}>
+          <Illo id="ob-cal" width={ui(28)} />
+          <Text style={[label, { flex: 1 }]}>
+            {t("Saying you are coming helps your church set out enough chairs, and tells them who to expect.")}
+          </Text>
+        </View>
+      ) : null}
+    </Screen>
+  );
+}
+
+export default CalendarScreen;

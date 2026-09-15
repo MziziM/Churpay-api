@@ -50,10 +50,27 @@ function serviceActionDeepLink(serviceId, openAction = "checkin") {
   const id = String(serviceId || "").trim();
   if (!id) return null;
   const rawAction = String(openAction || "checkin").trim().toLowerCase();
-  const action = ["apology", "apologies", "cant_attend", "can't_attend", "cannot_attend"].includes(rawAction)
-    ? "apologies"
-    : "checkin";
+  // "rsvp" is the day-before answer ("are you coming?"); checkin/apologies stay the day-of actions
+  const action = ["rsvp", "coming", "not_coming"].includes(rawAction)
+    ? "rsvp"
+    : ["apology", "apologies", "cant_attend", "can't_attend", "cannot_attend"].includes(rawAction)
+      ? "apologies"
+      : "checkin";
   return `churpaydemo://checkin?serviceId=${encodeURIComponent(id)}&openAction=${encodeURIComponent(action)}`;
+}
+
+/** The day before, the two answers are "I'm coming" and "I can't make it", not check in. */
+function serviceRsvpNotificationData(serviceId) {
+  return {
+    openAction: "rsvp",
+    actions: ["coming", "not_coming"],
+    actionLabels: { coming: "I'm coming", not_coming: "Can't make it" },
+    actionDeepLinks: {
+      coming: serviceActionDeepLink(serviceId, "rsvp"),
+      not_coming: serviceActionDeepLink(serviceId, "rsvp"),
+    },
+    deepLink: serviceActionDeepLink(serviceId, "rsvp"),
+  };
 }
 
 function serviceActionNotificationData(serviceId, preferredAction = "checkin") {
@@ -691,6 +708,111 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
   };
 }
 
+/** The day before anything on the calendar, so people can answer while they can still plan around it.
+ *  The existing service reminder fires about an hour ahead, which is too late to say whether you are coming.
+ *  This one covers every published service, not just the main Sunday one, because midweek meetings are exactly
+ *  what people need notice of. One notification per member per service, skipping anyone who already answered. */
+export async function runDayBeforeServiceReminder({ tz } = {}) {
+  const timezone = tz || resolveTimezone();
+  const enabled = parseBool(process.env.DAY_BEFORE_SERVICE_REMINDER_ENABLED, true);
+  if (!enabled) return { ok: true, skipped: true, sent: 0 };
+
+  const members = await db.manyOrNone(
+    `
+    select distinct on (m.id, s.id)
+      m.id,
+      m.church_id as "churchId",
+      m.full_name as "fullName",
+      c.name as "churchName",
+      s.id as "serviceId",
+      s.service_name as "serviceName",
+      s.service_date as "serviceDate",
+      s.starts_at as "startsAt",
+      s.is_online as "isOnline",
+      s.online_url as "onlineUrl",
+      s.location
+    from members m
+    join churches c
+      on c.id = m.church_id
+     and coalesce(c.active, true) = true
+    join church_services s
+      on s.church_id = m.church_id
+     and s.published = true
+     and s.starts_at is not null
+     -- "tomorrow" in the church's own day, so a daily run catches each service exactly once
+     and (s.starts_at at time zone $1::text)::date = ((now() at time zone $1::text)::date + 1)
+    left join church_service_rsvps rs
+      on rs.service_id = s.id
+     and rs.member_pk = m.id
+    left join church_apologies ap
+      on ap.service_id = s.id
+     and ap.member_pk = m.id
+    where
+      m.church_id is not null
+      and lower(m.role) = 'member'
+      and m.deleted_at is null
+      and rs.id is null
+      and ap.id is null
+      and not exists (
+        select 1
+        from notifications n
+        where
+          n.member_id = m.id
+          and n.type = 'SERVICE_DAY_BEFORE_REMINDER'
+          and coalesce(n.data_json, n.data)::jsonb ->> 'serviceId' = s.id::text
+      )
+    order by m.id, s.id, s.starts_at asc
+    `,
+    [timezone]
+  );
+
+  let sent = 0;
+  let externalSent = 0;
+  for (const member of members) {
+    const name = firstName(member.fullName);
+    const label = String(member.serviceName || "").trim() || "a service";
+    const churchName = String(member.churchName || "your church").trim() || "your church";
+    const time = member.startsAt
+      ? new Date(member.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: timezone })
+      : null;
+    const where = member.isOnline === true ? "online" : String(member.location || "").trim();
+    const detail = [time ? `at ${time}` : null, where ? (member.isOnline === true ? "online" : `at ${where}`) : null].filter(Boolean).join(", ");
+    const body = `${name ? `Hi ${name}, ` : ""}${label} is tomorrow${detail ? ` ${detail}` : ""}. Are you coming?`;
+
+    await createNotification({
+      memberId: member.id,
+      type: "SERVICE_DAY_BEFORE_REMINDER",
+      title: `${label} is tomorrow`,
+      body,
+      sendWhatsApp: false,
+      data: {
+        timezone,
+        kind: "service_day_before_reminder",
+        categoryId: SERVICE_ACTION_NOTIFICATION_CATEGORY,
+        categoryIdentifier: SERVICE_ACTION_NOTIFICATION_CATEGORY,
+        ...serviceRsvpNotificationData(member.serviceId),
+        serviceId: member.serviceId || null,
+        serviceDate: member.serviceDate || null,
+        startsAt: member.startsAt || null,
+        isOnline: member.isOnline === true,
+        onlineUrl: member.onlineUrl || null,
+      },
+    });
+    const externalResult = await sendExternalReminder({
+      churchId: member.churchId,
+      memberPk: member.id,
+      templateKey: "service_day_before_reminder",
+      vars: { firstName: name || "Friend", churchName, serviceName: label },
+      title: `${label} is tomorrow`,
+      body,
+    });
+    if (externalResult?.ok) externalSent += 1;
+    sent += 1;
+  }
+
+  return { ok: true, sent, externalSent, eligibleRecipients: members.length };
+}
+
 export async function runConnectGroupServiceReminder({ tz } = {}) {
   const timezone = tz || resolveTimezone();
   const enabled = parseBool(process.env.CONNECT_GROUP_SERVICE_REMINDER_ENABLED, true);
@@ -1000,6 +1122,7 @@ export async function runNotificationJobs({ tz } = {}) {
     const results = { ok: true, timezone, jobs: {} };
     results.jobs.sundayMainServiceAutoCreate = await runSundayMainServiceAutoCreate({ tz: timezone });
     results.jobs.connectGroupMeetingAutoCreate = await runConnectGroupMeetingAutoCreate({ tz: timezone });
+    results.jobs.dayBeforeServiceReminder = await runDayBeforeServiceReminder({ tz: timezone });
     results.jobs.sundayMorningServiceReminder = await runSundayMorningServiceReminder({ tz: timezone });
     results.jobs.connectGroupServiceReminder = await runConnectGroupServiceReminder({ tz: timezone });
     results.jobs.birthdays = await runBirthdayNotifications({ tz: timezone });
