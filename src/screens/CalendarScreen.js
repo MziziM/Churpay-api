@@ -105,9 +105,20 @@ export function CalendarScreen({ navigation, route }) {
     return bits.join(" · ");
   };
 
+  // Once it has started there is nothing left to answer, so the strip goes entirely: no buttons, and no
+  // "you are coming" on something that already happened. Time is used when the church gave one.
+  const hasStarted = (item) => {
+    if (String(item.date) < today) return true;
+    if (String(item.date) > today) return false;
+    if (!item.time) return false;
+    const now = new Date();
+    const [h, m] = String(item.time).split(":").map(Number);
+    return Number.isFinite(h) && (now.getHours() > h || (now.getHours() === h && now.getMinutes() >= (m || 0)));
+  };
+
   const answerStrip = (item) => {
     if (!item.serviceId) return null;
-    if (String(item.date) < today) return null;
+    if (hasStarted(item)) return null;
     const mine = item.myResponse;
     return (
       <View style={{ gap: ui(8) }}>

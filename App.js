@@ -13806,10 +13806,25 @@ function NotificationsScreen({ navigation }) {
         ].includes(kind);
 
       if (!isServiceAction) return null;
+
+      // A reminder from last week must not still offer an answer. "Are you coming?" stops being answerable the
+      // moment the service starts; check in and can't-attend stay useful while it is on, so they get until it ends.
+      const openAction = normalizeServiceNotificationAction(data?.openAction || data?.action || "checkin");
+      const startsAtMs = Date.parse(data?.startsAt || "");
+      const now = Date.now();
+      if (Number.isFinite(startsAtMs)) {
+        const grace = openAction === "rsvp" ? 0 : 6 * 60 * 60 * 1000;
+        if (now > startsAtMs + grace) return null;
+      } else if (data?.serviceDate) {
+        const dayMs = Date.parse(`${String(data.serviceDate).slice(0, 10)}T23:59:59`);
+        if (Number.isFinite(dayMs) && now > dayMs) return null;
+      }
+
       return {
         serviceId,
         serviceDate: data?.serviceDate || null,
         startsAt: data?.startsAt || null,
+        openAction,
       };
     },
     [notificationDataFor]
@@ -13821,9 +13836,22 @@ function NotificationsScreen({ navigation }) {
       const labels = data?.actionLabels && typeof data.actionLabels === "object" && !Array.isArray(data.actionLabels)
         ? data.actionLabels
         : {};
+      // A day-before reminder asks whether you are coming; the day-of one asks you to check in. They are
+      // different questions, so the two buttons carry the wording and the action of whichever this is.
+      const openAction = normalizeServiceNotificationAction(data?.openAction || data?.action || "checkin");
+      if (openAction === "rsvp") {
+        return {
+          primaryLabel: String(labels.coming || "I'm coming").trim() || "I'm coming",
+          primaryAction: "rsvp",
+          secondaryLabel: String(labels.not_coming || labels.notComing || "Can't make it").trim() || "Can't make it",
+          secondaryAction: "rsvp",
+        };
+      }
       return {
-        checkin: String(labels.checkin || labels.checkIn || "Check in").trim() || "Check in",
-        apologies: String(labels.apologies || labels.apology || labels.cantAttend || "Can't attend").trim() || "Can't attend",
+        primaryLabel: String(labels.checkin || labels.checkIn || "Check in").trim() || "Check in",
+        primaryAction: "checkin",
+        secondaryLabel: String(labels.apologies || labels.apology || labels.cantAttend || "Can't attend").trim() || "Can't attend",
+        secondaryAction: "apologies",
       };
     },
     [notificationDataFor]
@@ -13904,6 +13932,10 @@ function NotificationsScreen({ navigation }) {
         await markNotificationReadLocally(notification);
         setOpenedNotification(null);
         const openAction = normalizeServiceNotificationAction(action);
+        if (openAction === "rsvp") {
+          navigation.navigate("Calendar", { serviceId: serviceAction.serviceId, fromReminder: true });
+          return;
+        }
         navigation.navigate("ChurchLife", {
           openAction,
           serviceId: serviceAction.serviceId,
@@ -13961,8 +13993,8 @@ function NotificationsScreen({ navigation }) {
         </View>
         {openedServiceAction ? (
           <View style={{ gap: ui(8) }}>
-            <WideButton label={openedActionLabels.checkin} onPress={() => openServiceNotificationAction(openedNotification, "checkin")} />
-            <WideButton label={openedActionLabels.apologies} tone="ghost" onPress={() => openServiceNotificationAction(openedNotification, "apologies")} />
+            <WideButton label={openedActionLabels.primaryLabel} onPress={() => openServiceNotificationAction(openedNotification, openedActionLabels.primaryAction)} />
+            <WideButton label={openedActionLabels.secondaryLabel} tone="ghost" onPress={() => openServiceNotificationAction(openedNotification, openedActionLabels.secondaryAction)} />
           </View>
         ) : null}
         <ErrorBanner message={error} />
@@ -14023,8 +14055,8 @@ function NotificationsScreen({ navigation }) {
                   >
                     {serviceAction ? (
                       <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(8) }}>
-                        <SmallButton label={serviceActionLabels.checkin} onPress={() => openServiceNotificationAction(n, "checkin")} />
-                        <SmallButton label={serviceActionLabels.apologies} tone="ghost" onPress={() => openServiceNotificationAction(n, "apologies")} />
+                        <SmallButton label={serviceActionLabels.primaryLabel} onPress={() => openServiceNotificationAction(n, serviceActionLabels.primaryAction)} />
+                        <SmallButton label={serviceActionLabels.secondaryLabel} tone="ghost" onPress={() => openServiceNotificationAction(n, serviceActionLabels.secondaryAction)} />
                       </View>
                     ) : null}
                   </TxRow>

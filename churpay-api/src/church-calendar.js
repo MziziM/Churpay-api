@@ -384,6 +384,10 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
       [serviceId, church(req)]
     );
     if (!service) throw fail(404, "That service is not on the calendar.");
+    // An old reminder or a stale link must not be able to answer for something that has already happened.
+    if (service.startsAt && new Date(service.startsAt).getTime() < Date.now()) {
+      throw fail(409, "That service has already started, so it can no longer be answered.");
+    }
 
     const row = await db.one(
       `insert into church_service_rsvps (church_id, organization_id, service_id, member_pk, response, guests, note, source)
