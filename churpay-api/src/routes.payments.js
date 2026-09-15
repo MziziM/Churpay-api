@@ -42994,14 +42994,22 @@ router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("d
       db.manyOrNone(
         `
         select
+          f.id,
           f.code,
           f.name,
-          coalesce(sum(case when ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL} then t.amount else 0 end),0)::numeric(12,2) as total
+          -- all-time, the long-standing meaning of "total" that the classic dashboard reads
+          coalesce(sum(case when ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL} then t.amount else 0 end),0)::numeric(12,2) as total,
+          -- the same figure bounded to this month, so a card headed "this month" can use a monthly number
+          coalesce(sum(case when ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL}
+            and ${TX_EFFECTIVE_DATE_SQL} >= date_trunc('month', now())::date
+            and ${TX_EFFECTIVE_DATE_SQL} < (date_trunc('month', now()) + interval '1 month')::date
+            then t.amount else 0 end),0)::numeric(12,2) as "currentMonthTotal"
         from funds f
         left join transactions t on t.fund_id=f.id and t.church_id=f.church_id
         left join payment_intents pi on pi.id = t.payment_intent_id
         where f.church_id=$1
-        group by f.code, f.name
+        -- grouped by id as well, so two funds sharing a name stay two rows
+        group by f.id, f.code, f.name
         order by f.name asc
         `,
         [churchId, STATEMENT_DEFAULT_STATUSES]

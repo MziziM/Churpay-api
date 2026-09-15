@@ -28,6 +28,7 @@ export function HouseholdScreen({ navigation }) {
   const [findName, setFindName] = useState("");
   const [found, setFound] = useState(null); // null until a search has answered
   const [finding, setFinding] = useState(false);
+  const [findError, setFindError] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -49,16 +50,19 @@ export function HouseholdScreen({ navigation }) {
     if (q.length < 2) { setFound(null); setFinding(false); return undefined; }
     let live = true;
     setFinding(true);
+    setFindError("");
     const timer = setTimeout(() => {
       searchHouseholdPeople(q)
-        .then((out) => { if (live) setFound(Array.isArray(out?.people) ? out.people : []); })
-        .catch(() => { if (live) setFound([]); })
+        .then((out) => { if (live) { setFound(Array.isArray(out?.people) ? out.people : []); setFindError(""); } })
+        // a failed search is not proof that nobody matches: saying "no one by that name" here would push
+        // people into inviting someone who is already in the church
+        .catch((e) => { if (live) { setFound(null); setFindError(e?.message || t("That search could not be completed.")); } })
         .finally(() => { if (live) setFinding(false); });
     }, 300);
     return () => { live = false; clearTimeout(timer); };
   }, [findName, mode]);
 
-  const leaveAdd = () => { setMode("view"); setFindName(""); setFound(null); setFinding(false); };
+  const leaveAdd = () => { setMode("view"); setFindName(""); setFound(null); setFinding(false); setFindError(""); };
 
   const run = async (fn, okMessage) => {
     if (busy) return;
@@ -193,7 +197,13 @@ export function HouseholdScreen({ navigation }) {
               {roleChips}
               <TextField label={t("Their name")} value={findName} onChangeText={setFindName} placeholder="Nomsa Khumalo" autoCapitalize="words" autoCorrect={false} helper={t("Anyone in your church. They say yes in their own app before they join your household.")} />
               {finding ? <Text style={label}>{t("Looking…")}</Text> : null}
-              {!finding && found ? (
+              {!finding && findError ? (
+                <View style={{ gap: ui(6) }}>
+                  <Text style={[body, { color: palette.danger || palette.text }]}>{findError}</Text>
+                  <WideButton label={t("Try again")} tone="ghost" onPress={() => setFindName((v) => `${v} `.trim())} />
+                </View>
+              ) : null}
+              {!finding && !findError && found ? (
                 found.length ? found.map((p) => (
                   <Row
                     key={p.memberPk}

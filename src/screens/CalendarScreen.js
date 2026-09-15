@@ -1,7 +1,7 @@
 // What's on at church (2026-09-15): the year the church published, month by month, with the day-before
 // answer ("I'm coming" / "Can't make it") on anything that is a real service. Locked member-app language.
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Linking, Text, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Linking, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
@@ -25,18 +25,33 @@ export function CalendarScreen({ navigation, route }) {
   const { t } = useI18n();
   const [year, setYear] = useState(new Date().getFullYear());
   const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadedYear, setLoadedYear] = useState(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [notice, setNotice] = useState("");
   const [range, setRange] = useState("ahead"); // ahead | all
 
+  // Tapping through years fires overlapping requests, and a slower earlier one must not paint over the year
+  // you are now looking at. Each run tags itself; only the latest is allowed to write.
+  const runRef = useRef(0);
   const load = useCallback(async () => {
+    const run = ++runRef.current;
+    const wanted = year;
+    setError("");
+    setLoading(true);
     try {
-      setError("");
-      const out = await getChurchCalendar(year);
+      const out = await getChurchCalendar(wanted);
+      if (runRef.current !== run) return;
       setItems(Array.isArray(out?.items) ? out.items : []);
+      setLoadedYear(wanted);
     } catch (e) {
+      if (runRef.current !== run) return;
+      setItems([]);
+      setLoadedYear(null);
       setError(e?.message || t("Could not load the church calendar."));
+    } finally {
+      if (runRef.current === run) setLoading(false);
     }
   }, [year, t]);
   useEffect(() => { load(); }, [load]);
@@ -138,7 +153,14 @@ export function CalendarScreen({ navigation, route }) {
         <Circ icon="chevron-forward" label={t("Next year")} size={32} onPress={() => setYear((y) => y + 1)} />
       </View>
 
-      {!error && !months.length ? (
+      {loading ? (
+        <View style={{ paddingVertical: ui(26), alignItems: "center", gap: ui(8) }}>
+          <ActivityIndicator color={palette.primary} />
+          <Text style={label}>{t("Loading the church calendar…")}</Text>
+        </View>
+      ) : null}
+
+      {!loading && !error && loadedYear === year && !months.length ? (
         <EmptyState
           icon="ob-cal"
           title={t("Nothing on the calendar yet")}
@@ -147,7 +169,7 @@ export function CalendarScreen({ navigation, route }) {
         />
       ) : null}
 
-      {months.map(([m, list]) => (
+      {!loading && loadedYear === year ? months.map(([m, list]) => (
         <View key={m} style={{ gap: ui(8) }}>
           <SectionLabel>{t(MONTHS[m])}</SectionLabel>
           {list.map((item, idx) => {
@@ -176,9 +198,9 @@ export function CalendarScreen({ navigation, route }) {
             );
           })}
         </View>
-      ))}
+      )) : null}
 
-      {months.length ? (
+      {!loading && loadedYear === year && months.length ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: ui(8), paddingVertical: ui(6) }}>
           <Illo id="ob-cal" width={ui(28)} />
           <Text style={[label, { flex: 1 }]}>
