@@ -47898,9 +47898,11 @@ router.post(
           settled_at, settled_by
         ) values (
           $1,$2,nullif($3,''),$4,nullif($5,''),nullif($6,''),nullif($7,''),
-          $8,$9,$10,$11,$12,nullif($13,''),$14,$14,
+          $8,$9,$10,$11,$12,nullif($13,''),$14::uuid,$14::uuid,
           case when $12 in ('PAID','SETTLED','WRITTEN_OFF') then now() else null end,
-          case when $12 in ('PAID','SETTLED','WRITTEN_OFF') then $14 else null end
+          -- $14 is cast at every use: the untyped null in this CASE otherwise leaves Postgres unable to settle
+          -- on one type for the parameter, and the insert fails with "inconsistent types deduced for parameter $14"
+          case when $12 in ('PAID','SETTLED','WRITTEN_OFF') then $14::uuid else null::uuid end
         )
         returning
           id, name, category, liability_type as "liabilityType", creditor_name as "creditorName", reference,

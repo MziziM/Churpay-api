@@ -435,6 +435,9 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .section-page-generated .page-table-wrap + .page-subhead{margin-top:12px}
 .panel.has-sunset .beta-app-list table{border-collapse:collapse!important;border-spacing:0!important;min-width:0;width:100%}
 .panel.has-sunset .beta-app-list thead th{position:static;padding:8px 10px!important;font-size:11.5px;font-weight:400;color:var(--muted)!important;text-transform:none!important;letter-spacing:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important;text-align:left}
+/* the rule above sets every header left, and it outranks dashboard.css's `thead th.r`, which left numeric
+   headings (Qty, Book value, Amount, Gross, Net to church, Fees) sitting left over right-aligned figures */
+.panel.has-sunset .beta-app-list thead th.r,.panel.has-sunset .beta-app-list tbody td.r{text-align:right}
 .panel.has-sunset .beta-app-list thead th:first-child,.panel.has-sunset .beta-app-list tbody td:first-child{padding-left:0!important}
 .panel.has-sunset .beta-app-list thead th:last-child,.panel.has-sunset .beta-app-list tbody td:last-child{padding-right:0!important}
 .panel.has-sunset .beta-app-list tbody tr{filter:none;animation:none}
