@@ -9,6 +9,7 @@
 // A need names a real household at a real address, often people who never asked to be listed. It is never
 // shown to the congregation, and the address is only ever returned to someone on that list.
 import express from "express";
+import { createNotification } from "./notifications.js";
 
 export const HELP_NEEDS = ["FOOD", "CLOTHES", "REPAIRS", "SCHOOL", "MEDICAL", "FUNERAL", "OTHER"];
 export const HELP_STATUSES = ["NEW", "ASSIGNED", "IN_PROGRESS", "HELPED", "DECLINED", "DUPLICATE"];
@@ -70,6 +71,70 @@ const SELECT = `
     left join members am on am.id = r.assigned_member_pk
 `;
 
+const NEED_WORD = {
+  FOOD: "food", CLOTHES: "clothes", REPAIRS: "repairs", SCHOOL: "school",
+  MEDICAL: "medical help", FUNERAL: "a funeral", OTHER: "help",
+};
+
+/** A need nobody sees is a need nobody meets, so the people who can act are told at once.
+ *  Pastors and admins only: this is not congregation-wide, and volunteers do not hold the queue. */
+async function notifyStaffOfNeed(db, { churchId, request, raisedByName }) {
+  try {
+    const staffRows = await db.manyOrNone(
+      `select id from members
+        where church_id = $1 and deleted_at is null
+          and lower(coalesce(role, '')) in ('pastor', 'admin')
+        limit 25`,
+      [churchId]
+    );
+    const where = [request.suburb, request.city].filter(Boolean).join(", ");
+    const urgent = request.urgency === "URGENT";
+    const body = `${raisedByName || "A member"} reported ${NEED_WORD[request.need_type] || "a need"}`
+      + `${request.household_name ? ` for ${request.household_name}` : ""}`
+      + `${where ? ` in ${where}` : ""}. ${urgent ? "Marked urgent. " : ""}Open Care to send someone.`;
+    for (const row of staffRows) {
+      await createNotification({
+        churchId,
+        memberId: row.id,
+        type: "COMMUNITY_HELP_REPORTED",
+        title: urgent ? "Urgent: someone needs help" : "Someone needs help",
+        body,
+        data: {
+          kind: "community_help_reported",
+          helpRequestId: request.id,
+          urgency: request.urgency,
+          needType: request.need_type,
+        },
+        sendWhatsApp: false,
+      });
+    }
+    return staffRows.length;
+  } catch (err) {
+    // telling the church is important, but never at the cost of losing the report itself
+    console.error("[church-help] staff notification failed", err?.message || err);
+    return 0;
+  }
+}
+
+/** Being sent somewhere is useless if you are not told. */
+async function notifyAssignee(db, { churchId, request, assignedMemberPk, assignedByName }) {
+  try {
+    const where = [request.address_line1, request.suburb].filter(Boolean).join(", ");
+    await createNotification({
+      churchId,
+      memberId: assignedMemberPk,
+      type: "COMMUNITY_HELP_ASSIGNED",
+      title: "Your church asked you to go",
+      body: `${assignedByName || "Your church"} asked you to help with "${request.title}"`
+        + `${where ? ` at ${where}` : ""}. Open Church Life › Someone needs help.`,
+      data: { kind: "community_help_assigned", helpRequestId: request.id, deepLink: "churpaydemo://help" },
+      sendWhatsApp: false,
+    });
+  } catch (err) {
+    console.error("[church-help] assignee notification failed", err?.message || err);
+  }
+}
+
 export function createChurchHelpRouter({ db, requireAuth, staff, permission, growth }) {
   const r = express.Router();
   const church = (req) => req.user.church_id;
@@ -110,10 +175,14 @@ export function createChurchHelpRouter({ db, requireAuth, staff, permission, gro
         b.householdKnows === true || b.householdKnows === "true",
       ]
     );
+    const told = await notifyStaffOfNeed(db, { churchId: church(req), request: row, raisedByName: req.user.fullName || req.user.full_name });
     res.status(201).json({
       ok: true,
       request: rowToRequest(row),
-      message: "Thank you. Your church can see this and will decide who goes.",
+      staffNotified: told,
+      message: told
+        ? "Thank you. Your church has been told and will decide who goes."
+        : "Thank you. Your church can see this and will decide who goes.",
     });
   });
 
@@ -212,6 +281,9 @@ export function createChurchHelpRouter({ db, requireAuth, staff, permission, gro
         closing, req.user.id,
       ]
     );
+    if (assignedMemberPk && String(assignedMemberPk) !== String(existing.assigned_member_pk || "")) {
+      await notifyAssignee(db, { churchId: church(req), request: row, assignedMemberPk, assignedByName: req.user.fullName || req.user.full_name });
+    }
     const full = await db.oneOrNone(`${SELECT} where r.id = $1`, [row.id]);
     res.json({ ok: true, request: rowToRequest(full), message: assignedMemberPk && !existing.assigned_member_pk ? "Assigned." : "Updated." });
   });
