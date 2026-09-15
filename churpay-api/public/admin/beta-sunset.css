@@ -385,6 +385,10 @@ body.has-live-errors .foot,#betaLiveStatus.failbar{display:grid;grid-template-co
 .notification-digest__head #notificationDigestClose{color:var(--faint)!important;font-size:18px!important}
 .notification-digest__list{padding:6px 12px 14px!important;max-height:min(520px,calc(100vh - 170px))!important;display:grid;gap:6px}
 .notification-item{grid-template-columns:40px minmax(0,1fr)!important;gap:10px!important;padding:9px 12px!important;border-radius:14px!important;background:var(--page)!important;align-items:start}
+/* a notification that goes somewhere should look like it does */
+.notification-item.is-linked{cursor:pointer}
+.notification-item.is-linked:hover{background:color-mix(in srgb,var(--teal-deep) 7%,var(--page))!important}
+.notification-item.is-linked:focus-visible{outline:2px solid var(--teal-deep);outline-offset:2px}
 .notification-item:hover{background:var(--tint)!important}
 .notification-item.unread{background:var(--art-pale2)!important}
 .notification-item .notification-item__icon{width:40px!important;height:38px!important;border-radius:50%!important;background:var(--card)!important;color:var(--art-dark)!important;font-size:18px!important}

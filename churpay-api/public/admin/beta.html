@@ -317,7 +317,7 @@
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260915sunset39" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260915sunset40" />
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -13307,8 +13307,16 @@
     function notificationDigestItems(){
       return arrayOf(live.notifications && live.notifications.notifications);
     }
+    /** Where a notification should take you, when there is somewhere sensible to go. */
+    function notificationDigestTarget(item){
+      var type = String((item && item.type) || '').toUpperCase();
+      if(type.indexOf('COMMUNITY_HELP') === 0) return { tab:'life', sub:'Care' };
+      return null;
+    }
     function notificationDigestVisual(item){
       var key = [item && item.type, item && item.title, item && item.body].filter(Boolean).join(' ').toUpperCase();
+      // a family with no food should not land in the digest looking like a generic grey bell
+      if(/COMMUNITY_HELP/.test(key)) return { icon:'ti ti-hand-love-you', tone:/URGENT/.test(key) ? 'is-danger' : 'is-pending' };
       if(/REJECT|FAILED|FAILURE|ERROR|ALERT/.test(key)) return { icon:'ti ti-alert-triangle', tone:'is-danger' };
       if(/CASH/.test(key)){
         if(/CONFIRM|APPROV|CLEARED/.test(key)) return { icon:'ti ti-circle-check', tone:'' };
@@ -13372,6 +13380,15 @@
           btn.type = 'button';
           btn.setAttribute('data-notification-id', item.id);
           text.appendChild(btn);
+        }
+        var target = notificationDigestTarget(item);
+        if(target){
+          row.classList.add('is-linked');
+          row.setAttribute('role', 'button');
+          row.setAttribute('tabindex', '0');
+          var go = function(){ closeNotificationDigest(); jumpToSection(target.tab, target.sub); };
+          row.addEventListener('click', function(e){ if(e.target.closest('[data-notification-id]')) return; go(); });
+          row.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
         }
         row.appendChild(text);
         list.appendChild(row);
