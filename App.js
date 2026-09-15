@@ -11,6 +11,7 @@ import { GroupWorkspaceScreen } from "./src/screens/GroupWorkspaceScreen";
 import { ChildSafetyScreen } from "./src/screens/ChildSafetyScreen";
 import { HouseholdScreen } from "./src/screens/HouseholdScreen";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
+import { HelpNeededScreen } from "./src/screens/HelpNeededScreen";
 import { ServingScheduleScreen } from "./src/screens/ServingScheduleScreen";
 import { revokeSessions } from "./src/api";
 import { createOfflineActionQueue } from "./src/offline-actions.mjs";
@@ -1756,8 +1757,9 @@ const CHURCH_LIFE_ACTIONS = [
   { key: "volunteer", label: "Volunteer" },
   { key: "apologies", label: "Can't attend" },
   { key: "calendar", label: "What's on" },
+  { key: "help", label: "Someone needs help" },
 ];
-const CHURCH_LIFE_MEMBER_ACTIONS = new Set(["checkin", "events", "prayer", "groups", "volunteer", "apologies", "family", "calendar"]);
+const CHURCH_LIFE_MEMBER_ACTIONS = new Set(["checkin", "events", "prayer", "groups", "volunteer", "apologies", "family", "calendar", "help"]);
 const CHURCH_LIFE_KIOSK_ACTIONS = Object.freeze({
   DOOR: new Set(["checkin", "events", "apologies"]),
   KIDS: new Set(["children"]),
@@ -8840,6 +8842,7 @@ function ChurchLifeScreen({ navigation, route }) {
           : "Family check-in",
       },
       { key: "calendar", label: "What's on", meta: "The year at your church" },
+      { key: "help", label: "Someone needs help", meta: "Tell your church about a need" },
       { key: "events", label: "Events", meta: "Register or view tickets" },
       { key: "volunteer", label: "Volunteer", meta: "Serving availability" },
       { key: "family", label: "Household", meta: "Who lives with you" },
@@ -8863,6 +8866,8 @@ function ChurchLifeScreen({ navigation, route }) {
                   ? "people-outline"
                   : item.key === "calendar"
                   ? "calendar-outline"
+                  : item.key === "help"
+                    ? "hand-left-outline"
                   : item.key === "events"
                     ? "ticket-outline"
                     : item.key === "volunteer"
@@ -10221,7 +10226,7 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? "Away" : reason === "Sick" ? "Not well" : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
-  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "il-give", children: "ob-people", events: "ob-tent", volunteer: "ob-shirt", family: "ob-people", household: "ob-more", calendar: "ob-cal" };
+  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "il-give", children: "ob-people", events: "ob-tent", volunteer: "ob-shirt", family: "ob-people", household: "ob-more", calendar: "ob-cal", help: "ob-people" };
   const lifeToolWidth = Math.floor((viewportWidth - ui(32) - ui(27)) / 4);
   const openLifeTool = (key) => {
     if (key === "family") {
@@ -10230,6 +10235,10 @@ function ChurchLifeScreen({ navigation, route }) {
     }
     if (key === "calendar") {
       navigation.navigate("Calendar");
+      return;
+    }
+    if (key === "help") {
+      navigation.navigate("HelpNeeded");
       return;
     }
     setLifeCheckInDone(false);
@@ -22483,6 +22492,7 @@ function RootNavigator() {
           <Stack.Screen name="ChildSafety" component={ChildSafetyScreen} />
           <Stack.Screen name="Household" component={HouseholdScreen} />
           <Stack.Screen name="Calendar" component={CalendarScreen} />
+          <Stack.Screen name="HelpNeeded" component={HelpNeededScreen} />
           <Stack.Screen name="ServingSchedule" component={ServingScheduleScreen} />
           <Stack.Screen name="ChurchLife" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen name="Projects" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />

@@ -1242,6 +1242,15 @@ export function updateMyHouseholdAddress({ addressLine1, addressLine2, suburb, c
 export function inviteToMyHousehold({ phone, memberPk, role, name } = {}) {
   return request("/church-life/household/members", { method: "POST", body: { phone, memberPk, role, name } });
 }
+/** Tell your church about a family that needs help. They do not have to be members. */
+export function raiseHelpRequest(body = {}) {
+  return request("/church-life/help-requests", { method: "POST", body });
+}
+/** What I reported, and what I have been asked to go and do. Never anyone else's. */
+export function listMyHelpRequests() {
+  return request("/church-life/help-requests", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+
 /** What is on at church this year: activities, services and events the church made visible to members. */
 export function getChurchCalendar(year) {
   const y = Number(year) || new Date().getFullYear();

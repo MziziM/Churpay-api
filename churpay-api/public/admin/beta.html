@@ -552,7 +552,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260915sunset46" defer></script>
+<script src="/admin/beta-sunset.js?v=20260915sunset47" defer></script>
 <script src="/admin/beta-calendar.js?v=20260915cal4" defer></script>
 </head>
 <body>
@@ -2196,6 +2196,21 @@
     function activeFunds(){
       return arrayOf(live.funds).filter(function(row){ return row && row.id && row.active !== false; });
     }
+    function helpAssigneeOptions(){
+      // live.profiles is the People directory the portal already loads; personKey/personName are its accessors
+      var people = arrayOf(live.profiles).concat(arrayOf(live.volunteerMemberOptions));
+      var seen = {}; var options = [];
+      people.forEach(function(m){
+        if(!m) return;
+        var pk = personKey(m);
+        var name = personName(m);
+        if(!pk || !name || name === 'Unnamed person' || seen[pk]) return;
+        seen[pk] = 1;
+        options.push({ label:name, value:pk });
+      });
+      options.sort(function(a, b){ return a.label.localeCompare(b.label); });
+      return options.length ? options : [{ label:'No members loaded', value:'' }];
+    }
     function fundSelectOptions(){
       var rows = activeFunds();
       if(!rows.length) return [{ label:'No active funds loaded', value:'' }];
@@ -3291,6 +3306,7 @@
         '/api/admin/cash-givings',
         '/api/admin/cash-deposits',
         '/api/admin/cash-deposits/count-candidates',
+        '/api/admin/church-life/help-requests',
         '/api/admin/church-life/cash-counts',
         '/api/admin/me/portal-preferences',
         '/api/admin/operations/reliability/summary'
@@ -3406,7 +3422,8 @@
         workspaceRequest('/api/admin/counter-members', { counters:[] }),
         workspaceRequest('/api/churches/paystack/status', { connected:false, bankAccountCandidates:[] }),
         workspaceRequest('/api/admin/church-life/cash-counts' + buildQuery({ status:'ALL', limit:50 }), { cashCounts:[], meta:{} }),
-        workspaceRequest('/api/admin/me/portal-preferences', { preferences:{} })
+        workspaceRequest('/api/admin/me/portal-preferences', { preferences:{} }),
+        workspaceRequest('/api/admin/church-life/help-requests' + buildQuery({ open:1 }), { requests:[], counts:{} })
       ]).then(function(results){
         if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
@@ -3491,6 +3508,7 @@
         var paystackStatusData=results[79] || {};
         var cashCountsData=results[80] || {};
         var portalPreferencesData=results[81] || {};
+        var helpRequestsData=results[82] || {};
         var unauthorized = live.errors.some(function(row){ return row.error && row.error.status === 401; });
         if(unauthorized){
           redirectToAdminLogin();
@@ -3593,6 +3611,7 @@
         live.operationsOverview = operationsOverviewData || { attention:{}, snapshot:{}, trend:{ weeks:[] } };
         live.liveCheckins = liveCheckinsData || { service:null, rows:[], summary:{} };
         live.cashCountCandidates = cashCountCandidatesData || { cashCounts:[], meta:{} };
+        live.helpRequests = helpRequestsData || { requests:[], counts:{} };
         live.cashCounts = cashCountsData || { cashCounts:[], meta:{} };
         live.portalPreferences = (portalPreferencesData && portalPreferencesData.preferences) || {};
         live.payrollMemberOptions = arrayOf(payrollMemberOptionsData.members);
@@ -3771,6 +3790,10 @@
         {label:'Giver name', name:'donorName', placeholder:'Only for a named gift'},
         {label:'Giving date', name:'donationDate', inputType:'date', value:isoTodayLocal},
         {label:'Note', name:'description', placeholder:'What this was, in a few words'}
+      ] },
+      assignHelp:{ title:'Send someone', detail:'Choose who goes. They see the address and how to find it; nobody else does.', cta:'Assign', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Request', name:'helpId', type:'hidden'},
+        {label:'Who goes', name:'assignedMemberPk', type:'select', options:helpAssigneeOptions, required:true}
       ] },
       createFund:{ title:'Create fund', detail:'Add a giving fund to the live church finance setup.', cta:'Create fund', mode:'Live posting', modeClass:'live', fields:[
         {label:'Fund ID', name:'fundId', type:'hidden'},
@@ -7239,6 +7262,32 @@
         {label:'Due', render:function(row){ return formatDateOnly(row.dueAt); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Open'); }}
       ], followups, 'No care follow-ups yet.');
+
+      // Needs a member spotted in the neighbourhood. The household is usually not in the church at all.
+      // The street address is shown here because whoever is sent has to find it; it is never in the app
+      // for anyone except the person who reported it and the person assigned.
+      var helpRows = arrayOf(live.helpRequests && live.helpRequests.requests);
+      var helpCounts = (live.helpRequests && live.helpRequests.counts) || {};
+      appendPageSubhead(card, 'Someone needs help', 'Reported by members, about families who mostly do not come here yet.');
+      renderMiniCard(card, [
+        ['Waiting for you', formatCount(firstNumber([helpCounts['new']], 0))],
+        ['Urgent', formatCount(firstNumber([helpCounts.urgent], 0))],
+        ['Someone is going', formatCount(firstNumber([helpCounts.inHand], 0))],
+        ['Helped', formatCount(firstNumber([helpCounts.helped], 0))]
+      ]);
+      appendGeneratedTable(card, [
+        {label:'Need', render:function(row){ return row.title || labelize(row.needType); }},
+        {label:'Who', render:function(row){ return row.householdName || (row.forWhom === 'SELF' ? 'Themselves' : 'Not given'); }},
+        {label:'Where', render:function(row){ return [row.addressLine1, row.suburb].filter(Boolean).join(', ') || row.area || '-'; }},
+        {label:'How soon', render:function(row){ return labelize(row.urgency); }},
+        {label:'Reported by', render:function(row){ return row.raisedByName || '-'; }},
+        {label:'Assigned', render:function(row){ return row.assignedName || 'Nobody yet'; }},
+        {label:'Status', render:function(row){ return labelize(row.status); }},
+        {label:'Actions', render:function(row){ return actionButtons([
+          {label:row.assignedMemberPk ? 'Reassign' : 'Assign', action:'help-assign', id:row.id},
+          {label:'Helped', action:'help-helped', id:row.id, hidden:['HELPED','DECLINED','DUPLICATE'].indexOf(String(row.status || '').toUpperCase()) >= 0}
+        ]); }}
+      ], helpRows, 'Nothing reported yet. Members report needs from Church Life in the app.');
     }
     function renderBroadcastsPage(card){
       var broadcasts = arrayOf(live.broadcasts).slice(0,40);
@@ -10796,6 +10845,14 @@
           }
         }).then(function(){ return 'Cash deposit created. Recorded cash for the dates was subtracted automatically.'; });
       },
+      assignHelp:function(payload){
+        var helpId = String(payload.helpId || '').trim();
+        var who = String(payload.assignedMemberPk || '').trim();
+        if(!helpId) throw new Error('Open this from a request row.');
+        if(!who) throw new Error('Choose who goes.');
+        return apiRequest('/api/admin/church-life/help-requests/' + encodeURIComponent(helpId), { method:'PATCH', body:{ assignedMemberPk:who } })
+          .then(function(out){ return (out && out.message) || 'Assigned.'; });
+      },
       cashDepositExplain:function(payload){
         var depositId = String(payload.depositId || '').trim();
         if(!depositId) throw new Error('Open this from a deposit row.');
@@ -12480,6 +12537,18 @@
             sourceAccountName:countRow.deviceLabel || ''
           }));
           return;
+        }else if(action === 'help-assign'){
+          // the people the pastor can send: the church's own members, by name
+          var helpRow = arrayOf(live.helpRequests && live.helpRequests.requests).find(function(r){ return String(r.id) === id; }) || {};
+          openInlineActionCard('assignHelp', 'Send someone to ' + (helpRow.householdName || 'this family'),
+            [helpRow.title, [helpRow.addressLine1, helpRow.suburb].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
+            actionFields('assignHelp', { helpId:id, assignedMemberPk:helpRow.assignedMemberPk || '' }));
+          return;
+        }else if(action === 'help-helped'){
+          var note = await betaPrompt('What was done? This is kept with the record.', { title:'Mark as helped', confirmText:'Save' });
+          if(note === null) return;
+          resultPromise = apiRequest('/api/admin/church-life/help-requests/' + encodeURIComponent(id), { method:'PATCH', body:{ status:'HELPED', resolutionNote:String(note || '').trim() } })
+            .then(function(){ refreshSectionPageNow(); return 'Marked as helped.'; });
         }else if(action === 'cash-deposit-explain'){
           var depositRow = firstArrayValue(live.cashDeposits, ['deposits']).find(function(row){ return String(row.id || '') === id; }) || {};
           var diff = Number(cashDepositDifference(depositRow) || 0);

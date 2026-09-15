@@ -1,0 +1,197 @@
+// Someone needs help (2026-09-15): a member tells the church about a family that needs something. The family
+// usually has nothing to do with the church, which is the point of it.
+//
+// What a member sees here is only what they reported and what they have been asked to go and do. There is no
+// browsing of other people's needs: a need names a real household at a real address, often people who never
+// asked to be listed. Locked member-app language.
+import React, { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Text, View } from "react-native";
+import { Screen } from "../components/ui/Screen";
+import { TextField } from "../components/ui/TextField";
+import { useTheme } from "../components/ui/theme";
+import { useI18n } from "../lib/i18n";
+import { ui } from "../components/ui/scale";
+import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, Chips, Illo } from "../components/ui/sunset";
+import { raiseHelpRequest, listMyHelpRequests } from "../api";
+
+const NEEDS = [
+  { key: "FOOD", label: "Food" },
+  { key: "CLOTHES", label: "Clothes" },
+  { key: "REPAIRS", label: "Repairs" },
+  { key: "SCHOOL", label: "School" },
+  { key: "MEDICAL", label: "Medical" },
+  { key: "FUNERAL", label: "Funeral" },
+  { key: "OTHER", label: "Something else" },
+];
+const NEED_ICON = { FOOD: "ob-coins", CLOTHES: "ob-shirt", REPAIRS: "ob-church", SCHOOL: "ob-cert", MEDICAL: "il-give", FUNERAL: "ob-more", OTHER: "ob-more" };
+const STATUS_WORD = {
+  NEW: ["wait", "With the church"],
+  ASSIGNED: ["ok", "Someone is going"],
+  IN_PROGRESS: ["ok", "Being helped"],
+  HELPED: ["ok", "Helped"],
+  DECLINED: ["off", "Not taken up"],
+  DUPLICATE: ["off", "Already reported"],
+};
+
+const EMPTY = { needType: "FOOD", title: "", householdName: "", addressLine1: "", suburb: "", city: "", directions: "", details: "", contactName: "", contactPhone: "" };
+
+export function HelpNeededScreen({ navigation }) {
+  const { palette, fonts, typography, radius, art } = useTheme();
+  const { t } = useI18n();
+  const [mode, setMode] = useState("list"); // list | report
+  const [loading, setLoading] = useState(true);
+  const [raised, setRaised] = useState([]);
+  const [assigned, setAssigned] = useState([]);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const [urgency, setUrgency] = useState("NORMAL");
+  const [knows, setKnows] = useState(false);
+
+  const load = useCallback(async () => {
+    setError("");
+    setLoading(true);
+    try {
+      const out = await listMyHelpRequests();
+      setRaised(Array.isArray(out?.raised) ? out.raised : []);
+      setAssigned(Array.isArray(out?.assigned) ? out.assigned : []);
+    } catch (e) {
+      setError(e?.message || t("Could not load what you reported."));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
+  useEffect(() => { load(); }, [load]);
+
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  const submit = async () => {
+    if (busy) return;
+    if (!form.title.trim()) { Alert.alert(t("Someone needs help"), t("Say in a few words what is needed.")); return; }
+    setBusy(true);
+    setNotice("");
+    try {
+      const out = await raiseHelpRequest({ ...form, forWhom: "COMMUNITY", urgency, householdKnows: knows });
+      setForm(EMPTY); setUrgency("NORMAL"); setKnows(false);
+      setMode("list");
+      setNotice(out?.message || t("Thank you."));
+      await load();
+    } catch (e) {
+      Alert.alert(t("Someone needs help"), e?.message || t("Something went wrong."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const label = { color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny };
+  const body = { color: palette.text, fontFamily: fonts.body, fontSize: typography.small, lineHeight: ui(19) };
+  const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(10) };
+
+  const requestRow = (r, showWhere) => {
+    const [kind, word] = STATUS_WORD[r.status] || ["wait", r.status];
+    const meta = [r.householdName, showWhere ? (r.addressLine1 || r.area) : r.area].filter(Boolean).join(" · ");
+    return <Row key={r.id} icon={NEED_ICON[r.needType] || "ob-more"} title={r.title} meta={meta} trailing={<StatusWord kind={kind}>{t(word)}</StatusWord>} />;
+  };
+
+  if (mode === "report") {
+    return (
+      <Screen>
+        <Ttl title={t("Someone needs help")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setMode("list")} />} />
+        <View style={[cardStyle, { backgroundColor: art.pale2 }]}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
+            <Illo id="ob-people" width={ui(40)} />
+            <Text style={[body, { flex: 1 }]}>
+              {t("They do not have to come to your church. Tell your church what you saw and they decide who goes.")}
+            </Text>
+          </View>
+        </View>
+
+        <SectionLabel>{t("What is needed")}</SectionLabel>
+        <Chips options={NEEDS.map((n) => ({ key: n.key, label: t(n.label) }))} value={form.needType} onChange={(v) => set("needType", v)} />
+        <TextField label={t("In a few words")} value={form.title} onChangeText={(v) => set("title", v)} placeholder={t("Two broken windows since the storm")} />
+        <TextField label={t("Anything else the church should know")} value={form.details} onChangeText={(v) => set("details", v)} placeholder={t("A grandmother and three children live there")} />
+
+        <SectionLabel>{t("Who and where")}</SectionLabel>
+        <TextField label={t("The family or person")} value={form.householdName} onChangeText={(v) => set("householdName", v)} placeholder={t("The Dlamini family")} />
+        <TextField label={t("Street address")} value={form.addressLine1} onChangeText={(v) => set("addressLine1", v)} placeholder="27 Vilakazi Street" />
+        <TextField label={t("Suburb")} value={form.suburb} onChangeText={(v) => set("suburb", v)} placeholder="Orlando West" />
+        <TextField label={t("How to find it")} value={form.directions} onChangeText={(v) => set("directions", v)} placeholder={t("Blue gate opposite the spaza")} />
+        <TextField label={t("A phone number, if you have one")} value={form.contactPhone} onChangeText={(v) => set("contactPhone", v)} keyboardType="phone-pad" placeholder="083 000 0000" />
+
+        <SectionLabel>{t("How soon")}</SectionLabel>
+        <Chips
+          options={[{ key: "URGENT", label: t("Urgent") }, { key: "NORMAL", label: t("Soon") }, { key: "LOW", label: t("When there is time") }]}
+          value={urgency}
+          onChange={setUrgency}
+        />
+
+        <View style={cardStyle}>
+          <Text style={body}>{t("Do they know you are telling the church?")}</Text>
+          <Chips
+            options={[{ key: "yes", label: t("Yes, they asked") }, { key: "no", label: t("No, I noticed it") }]}
+            value={knows ? "yes" : "no"}
+            onChange={(v) => setKnows(v === "yes")}
+          />
+          <Text style={label}>
+            {t("This is only so whoever goes knows how to start. Nobody else in the church sees this.")}
+          </Text>
+        </View>
+
+        <WideButton label={t("Tell my church")} onPress={submit} loading={busy} disabled={!form.title.trim()} />
+        <WideButton label={t("Cancel")} tone="ghost" onPress={() => setMode("list")} />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <Ttl title={t("Someone needs help")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      {error ? <EmptyState icon="ob-people" title={t("Not right now")} text={error} actionLabel={t("Try again")} onAction={load} failed /> : null}
+      {notice ? <Text style={{ ...body, color: palette.primary, textAlign: "center" }}>{notice}</Text> : null}
+
+      <WideButton label={t("Report a need")} icon="add-outline" onPress={() => setMode("report")} />
+
+      {loading ? (
+        <View style={{ paddingVertical: ui(24), alignItems: "center", gap: ui(8) }}>
+          <ActivityIndicator color={palette.primary} />
+          <Text style={label}>{t("Loading…")}</Text>
+        </View>
+      ) : null}
+
+      {!loading && assigned.length ? (
+        <>
+          <SectionLabel>{t("Your church asked you to go")}</SectionLabel>
+          {assigned.map((r) => requestRow(r, true))}
+        </>
+      ) : null}
+
+      {!loading && raised.length ? (
+        <>
+          <SectionLabel>{t("What you reported")}</SectionLabel>
+          {raised.map((r) => requestRow(r, true))}
+        </>
+      ) : null}
+
+      {!loading && !error && !raised.length && !assigned.length ? (
+        <EmptyState
+          icon="ob-people"
+          title={t("Nothing reported yet")}
+          text={t("If you see a family that needs food, clothes, repairs or anything else, tell your church here. They do not have to be members.")}
+          band
+        />
+      ) : null}
+
+      {!loading ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: ui(8), paddingVertical: ui(6) }}>
+          <Illo id="ob-church" width={ui(28)} />
+          <Text style={[label, { flex: 1 }]}>
+            {t("Only your church staff and whoever they send can see what you report. It is never shown to the congregation.")}
+          </Text>
+        </View>
+      ) : null}
+    </Screen>
+  );
+}
+
+export default HelpNeededScreen;
