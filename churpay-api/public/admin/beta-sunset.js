@@ -754,7 +754,21 @@
       '</div><div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Fund settings', 'Name, code, icon, target, visibility', tbl(['Fund', 'Code', 'Icon', 'Target', 'Visible', '18A', 'r:Status'], table, 'No funds yet')) + '</div>');
   }
 
+  // Below Church+ the server refuses the pledge feed, so painting the ordinary page would tell the church it has
+  // no pledges when the truth is the feature is not on their plan. The classic page has an upgrade panel for this;
+  // this layer replaces that page, so it has to carry the same check.
+  function planTier() {
+    var a = live().portalAccess || {};
+    return String((a.platformFee && a.platformFee.tierCode) || (a.platformTier && (a.platformTier.code || a.platformTier.tierCode)) || 'STARTER').trim().toUpperCase();
+  }
+  function belowChurchPlus() { return ['CHURCH_PLUS', 'ENTERPRISE'].indexOf(planTier()) < 0; }
+  function upgradePanel(key, title, what) {
+    return subwrap(key, '<div class="kpis"><div><span>Current plan</span><b>' + esc(planTier().replace(/_/g, ' ')) + '</b></div><div><span>Needed</span><b>Church+</b></div></div>' +
+      '<div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', title, 'Not on this church’s plan', '<div class="rows">' + quiet('ob-cert', what, 'Move this church to Church+ to switch it on') + '</div>') + '</div>');
+  }
+
   function subPledges() {
+    if (belowChurchPlus()) return upgradePanel('giving:pledges', 'Pledges are a Church+ feature', 'Record commitments and track what has come in');
     var l = live(); var p = l.pledges || {}; var rows = arr(p.pledges); var sum = p.summary || {};
     var received = first([sum.received], rows.reduce(function (t, r) { return t + num(r.receivedAmount); }, 0));
     var pledged = first([sum.pledged], rows.reduce(function (t, r) { return t + num(r.pledgedAmount); }, 0));
@@ -770,6 +784,7 @@
   }
 
   function subSection18a() {
+    if (belowChurchPlus()) return upgradePanel('giving:18a', '18A certificates are a Church+ feature', 'Issue tax certificates and file IT3(d)');
     var l = live(); var s = l.section18a || {}; var donors = arr(s.donors); var sum = s.summary || {}; var settings = (l.section18aSettings && l.section18aSettings.settings) || l.section18aSettings || {};
     var noId = donors.filter(function (d) { return !(d.identificationNumber || d.taxReference); }); var noAddr = donors.filter(function (d) { return !(d.addressLine || d.city || d.postalCode); });
     var seen = {}, dupes = []; donors.forEach(function (d) { var k = String(d.donorName || d.name || '').trim().toLowerCase(); if (!k) return; if (seen[k]) dupes.push(d); seen[k] = 1; });
