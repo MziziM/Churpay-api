@@ -242,6 +242,9 @@
   .finance-report-section summary span{display:block;margin-top:3px;color:var(--muted,#6b7280);font-size:11.5px;line-height:1.35}
   .finance-report-section summary em{flex:none;font-style:normal;color:var(--muted,#6b7280);font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
   .finance-report-section[open] summary{border-bottom:1px solid var(--line,#e4eaee);background:var(--faint,#f5f8fa)}
+  .cash-pick-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px}
+  .cash-pick-note{font-size:12px;color:var(--muted,#6b7280)}
+  .cash-pick{width:18px;height:18px;accent-color:var(--teal,#09a895);cursor:pointer}
   .ic-btn[data-action="notifications"] b{display:block;font-size:0;line-height:0;overflow:hidden}
   .ic-btn[data-action="notifications"] b[hidden]{display:none!important}
   @media (max-width: 760px){.topnav{grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"logo church classic refresh notify" "search search search search search" "nav nav nav nav nav"}.topnav .logo{height:32px;margin-left:0}.church-context{grid-area:church;height:34px;width:auto;max-width:none;margin-left:0;padding:0 12px}#portalSearchShell{width:100%}.nav{width:100%;justify-self:stretch}}
@@ -6555,8 +6558,20 @@
           {label:'Decline', action:'cash-count-reject', id:row.id, cls:'danger', hidden:!row.id}
         ]); }}
       ], pendingKioskCounts, 'No kiosk counts are waiting for approval.');
-      appendPageSubhead(card, 'Approved service counts ready to deposit', 'Create a bank-deposit record directly from a confirmed recorder and witness count.');
+      appendPageSubhead(card, 'Approved service counts ready to deposit', 'Tick the counts that went to the bank together and create one deposit, or deposit a single count from its row.');
+      var pickBar = make('div','inline-page-actions cash-pick-bar');
+      pickBar.appendChild(actionButtons([{label:'Deposit selected counts', action:'cash-counts-deposit-selected', id:'selected'}]));
+      var pickNote = make('span','cash-pick-note','Nothing picked yet.'); pickNote.setAttribute('data-cash-pick-note','true'); pickBar.appendChild(pickNote);
+      var pickBtn = pickBar.querySelector('[data-beta-row-action="cash-counts-deposit-selected"]'); if(pickBtn) pickBtn.disabled = !selectedCashCounts().length;
+      card.appendChild(pickBar);
       appendGeneratedTable(card, [
+        {label:'Pick', render:function(row){
+          if(String(row.reconciliationStatus || '').toUpperCase() !== 'READY_TO_DEPOSIT') return '-';
+          var box = make('input'); box.type = 'checkbox'; box.className = 'cash-pick';
+          box.setAttribute('data-cash-count-pick', String(row.id || '')); box.setAttribute('aria-label','Include this count in one deposit');
+          box.checked = selectedCashCountIds.has(String(row.id || ''));
+          return box;
+        }},
         {label:'Service', render:function(row){ return [row.serviceName || 'Service', formatDateOnly(row.serviceDate)].filter(Boolean).join(' · '); }},
         {label:'Recorder', render:function(row){ return row.recorderName || '-'; }},
         {label:'Witness', render:function(row){ return row.witnessName || '-'; }},
@@ -6567,6 +6582,7 @@
           {label:'Create deposit', action:'cash-count-deposit', id:row.id, hidden:String(row.reconciliationStatus || '').toUpperCase() !== 'READY_TO_DEPOSIT'}
         ]); }}
       ], countCandidates, 'No approved service counts are waiting for a deposit.');
+      window.setTimeout(updateCashPickNote, 0);
       appendPageSubhead(card, 'Cash deposits vs recorded cash', 'Bank deposit minus accepted cash records and saved explanations. Use Finance to explain any remaining balance.');
       appendGeneratedTable(card, [
         {label:'Deposit date', render:function(row){ return formatDateOnly(row.depositDate || row.createdAt); }},
@@ -10914,7 +10930,10 @@
             // only auto-match when no counts were hand-picked, otherwise the picked ones get overridden
             autoMatch:cashCountIds.length === 0
           }
-        }).then(function(){ return 'Cash deposit created. Recorded cash for the dates was subtracted automatically.'; });
+        }).then(function(){
+          selectedCashCountIds.clear();
+          return cashCountIds.length ? 'Cash deposit created from ' + formatCount(cashCountIds.length) + ' approved count' + (cashCountIds.length === 1 ? '' : 's') + '.' : 'Cash deposit created. Recorded cash for the dates was subtracted automatically.';
+        });
       },
       assignHelp:function(payload){
         var helpId = String(payload.helpId || '').trim();
@@ -12298,6 +12317,27 @@
         return { message:'Event registrations loaded.', refresh:false };
       });
     }
+    /* Several approved counts usually go to the bank as one deposit; the picks survive a page refresh until the
+       deposit is created (or the page reloads). */
+    var selectedCashCountIds = new Set();
+    function selectedCashCounts(){
+      return firstArrayValue(live.cashCountCandidates, ['cashCounts']).filter(function(row){ return selectedCashCountIds.has(String(row.id || '')) && String(row.reconciliationStatus || '').toUpperCase() === 'READY_TO_DEPOSIT'; });
+    }
+    function updateCashPickNote(){
+      var picked = selectedCashCounts();
+      var total = picked.reduce(function(t, row){ return t + Number(row.totalAmountCents || 0) / 100; }, 0);
+      document.querySelectorAll('[data-cash-pick-note]').forEach(function(node){
+        node.textContent = picked.length ? formatCount(picked.length) + ' count' + (picked.length === 1 ? '' : 's') + ' picked · ' + formatMoney(total) + ' in one deposit' : 'Nothing picked yet.';
+      });
+      document.querySelectorAll('[data-beta-row-action="cash-counts-deposit-selected"]').forEach(function(btn){ btn.disabled = !picked.length; });
+    }
+    document.addEventListener('change', function(ev){
+      var pick = ev.target && ev.target.closest ? ev.target.closest('[data-cash-count-pick]') : null;
+      if(!pick) return;
+      var id = pick.getAttribute('data-cash-count-pick');
+      if(pick.checked) selectedCashCountIds.add(id); else selectedCashCountIds.delete(id);
+      updateCashPickNote();
+    });
     async function handleBetaRowAction(button){
       var action = String(button.getAttribute('data-beta-row-action') || '').trim();
       var id = String(button.getAttribute('data-id') || '').trim();
@@ -12566,6 +12606,21 @@
           declineReason = String(declineReason || '').trim();
           if(!declineReason) throw new Error('A reason is required.');
           resultPromise = apiRequest('/api/admin/church-life/cash-counts/' + encodeURIComponent(id) + '/reject', { method:'POST', body:{ note:declineReason } }).then(function(){ return 'Cash count declined.'; });
+        }else if(action === 'cash-counts-deposit-selected'){
+          var picked = selectedCashCounts();
+          if(!picked.length){ showToast('Tick at least one approved count first.'); return; }
+          var pickedDates = picked.map(function(row){ return dateInputValue(row.serviceDate || row.submittedAt) || isoTodayLocal(); }).sort();
+          var pickedTotal = picked.reduce(function(t, row){ return t + Number(row.totalAmountCents || 0) / 100; }, 0);
+          openInlineActionCard('cashDeposit', 'Deposit ' + formatCount(picked.length) + ' approved count' + (picked.length === 1 ? '' : 's'), 'One bank deposit for ' + picked.map(function(row){ return (row.serviceName || 'Service') + ' ' + formatDateOnly(row.serviceDate); }).join(', ') + ' · ' + formatMoney(pickedTotal) + ' counted.', actionFields('cashDeposit', {
+            cashCountIds:picked.map(function(row){ return String(row.id); }).join(','),
+            amount:String(pickedTotal),
+            depositDate:isoTodayLocal(),
+            coverageStart:pickedDates[0],
+            coverageEnd:pickedDates[pickedDates.length - 1],
+            bankReference:'',
+            sourceAccountName:''
+          }));
+          return;
         }else if(action === 'cash-count-deposit'){
           var countRow = firstArrayValue(live.cashCountCandidates, ['cashCounts']).find(function(row){ return String(row.id || '') === id; }) || {};
           var countDate = dateInputValue(countRow.serviceDate || countRow.submittedAt) || isoTodayLocal();
