@@ -13,6 +13,14 @@
   <title>Churpay Super Admin Portal</title>
   <script>
     (function () {
+      /* The super portal is /super/beta.html; this Classic page is kept for ?classic=1 only. */
+      try {
+        if (new URLSearchParams(window.location.search).get("classic") !== "1") {
+          window.location.replace("/super/beta.html");
+          return;
+        }
+      } catch (_err) {
+      }
       try {
         window.localStorage.setItem("churpay.admin.theme", "light");
       } catch (_err) {

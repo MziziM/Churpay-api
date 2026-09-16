@@ -125,7 +125,7 @@
       if (k === 'bell') { var n = $('.topnav [data-action="notifications"]'); if (n) n.click(); }
       if (k === 'ai') { var a = $('#churAiLauncher'); if (a) a.click(); }
       if (k === 'theme') { var root = document.documentElement; var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', next); try { localStorage.setItem('churpay.admin.theme', next); } catch (err) {} b.querySelector('i').className = 'ti ' + (next === 'dark' ? 'ti-moon' : 'ti-sun'); }
-      if (k === 'back') { location.href = '/admin/'; }
+      if (k === 'back') { var portal = window.BETA_SUNSET && window.BETA_SUNSET.portal; location.href = (portal === 'super' || portal === 'support') ? '/super/?classic=1' : '/admin/'; }
     });
     top.addEventListener('click', function (e) {
       if (e.target.closest('[data-week]')) { if ($('.week-menu')) closeWeekMenu(); else openWeekMenu(); return; }

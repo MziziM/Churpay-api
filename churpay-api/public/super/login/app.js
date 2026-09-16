@@ -5,7 +5,8 @@
   const TOKEN_KEY = "churpay.super.token";
   const urlParams = new URLSearchParams(window.location.search);
   const loginContext = String(urlParams.get("for") || "").toLowerCase() === "support" ? "support" : "owner";
-  const loginDestination = loginContext === "support" ? "/super/support-beta.html" : "/super/";
+  // Both workspaces sign in to the beta portals; Classic stays reachable at /super/?classic=1.
+  const loginDestination = loginContext === "support" ? "/super/support-beta.html" : "/super/beta.html";
   const loginPath = loginContext === "support" ? "/super/login/?for=support" : "/super/login/";
   const signInLabel = () => (loginContext === "support" ? "Sign in to support" : "Sign in");
 
