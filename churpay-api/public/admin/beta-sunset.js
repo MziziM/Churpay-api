@@ -897,7 +897,7 @@
       var html; try { html = fn(); } catch (err) { if (window.console) console.warn('sunset subview', panelName, key, err); return; }
       if (!host || host.getAttribute('data-sub') !== panelName + ':' + key) { var fresh = el(html); if (host) host.replaceWith(fresh); else { var tabs = $(':scope > .section-tabs', panel); if (tabs) panel.insertBefore(fresh, tabs.nextSibling); else panel.insertBefore(fresh, panel.firstChild); } host = fresh; }
       else if (host.getAttribute('data-html') !== html) { var next = el(html); host.replaceWith(next); host = next; }
-      host.setAttribute('data-html', html);
+      if (host.getAttribute('data-html') !== html) host.setAttribute('data-html', html);
       panel.classList.add('sunset-subpage');
     });
   }
@@ -910,7 +910,7 @@
     Object.keys(OVERVIEWS).forEach(function (panelName) {
       var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
       var html; try { html = OVERVIEWS[panelName](); } catch (err) { if (window.console) console.warn('sunset overview', panelName, err); return; }
-      var hosts = $$(':scope > .sunset-overview', panel); var host = hosts[0] || null;
+      var hosts = $$(':scope > .sunset-overview:not(.sunset-subview)', panel); var host = hosts[0] || null;
       hosts.slice(1).forEach(function (extra) { extra.remove(); });
       if (!host) {
         host = el(html); var tabs = $('.section-tabs', panel);
@@ -921,7 +921,7 @@
       } else if (host.getAttribute('data-html') !== html) {
         var fresh = el(html); host.replaceWith(fresh); host = fresh;
       }
-      host.setAttribute('data-html', html);
+      if (host.getAttribute('data-html') !== html) host.setAttribute('data-html', html);
       var firstKey = FIRST_SECTION[panelName] || 'overview';
       if (panelName !== 'home') { var pageKeys = [firstKey]; var firstBtn = $('.section-tabs button', panel); if (firstBtn && pageKeys.indexOf(sectionKey(firstBtn)) < 0) pageKeys.push(sectionKey(firstBtn)); host.setAttribute('data-section-page', pageKeys.join(' ')); }
       var active = $('.section-tabs button.active', panel); var key = active ? sectionKey(active) : firstKey;
@@ -1012,6 +1012,39 @@
     });
     window.setTimeout(function () { document.addEventListener('click', onDocClickWeek, true); }, 0);
   }
+  /* Search results draw the illustration set instead of grey line icons. The beta renders the list; this
+     decorates each row as it appears (title words first, then the line icon it chose). */
+  function paletteIllo(row) {
+    var t = String((row.querySelector('b') || {}).textContent || '').toLowerCase();
+    var icon = String((row.querySelector('.ic i') || {}).className || '');
+    if (/statement|import/.test(t) || /file-import/.test(icon)) return 'ob-statement';
+    if (/cash|deposit|payout|fund|wallet/.test(t) || /cash|wallet|tags/.test(icon)) return 'ob-coins';
+    if (/giving|gift|tithe|offering/.test(t) || /heart-handshake/.test(icon)) return 'ob-gift';
+    if (/qr/.test(t) || /qrcode/.test(icon)) return 'ob-qr';
+    if (/attendance|service|check-in|sunday/.test(t) || /building-church|calendar-check/.test(icon)) return 'ob-church';
+    if (/prayer/.test(t)) return 'ob-pray';
+    if (/child|kids/.test(t)) return 'ob-child';
+    if (/household|family|help/.test(t)) return 'ob-house';
+    if (/event|camp|trip/.test(t) || /calendar-event/.test(icon)) return 'ob-tent';
+    if (/calendar/.test(t)) return 'ob-cal';
+    if (/member|people|visitor|volunteer|group|staff|user/.test(t) || /user|users/.test(icon)) return 'ob-people';
+    if (/report|18a|certificate|form/.test(t) || /report|file-certificate/.test(icon)) return 'ob-cert';
+    if (/broadcast|message|whatsapp|send/.test(t) || /send/.test(icon)) return 'ob-bell';
+    if (/church|profile|branding/.test(t) || /building/.test(icon)) return 'ob-church';
+    return 'ob-more';
+  }
+  function decoratePalette() {
+    var list = document.getElementById('commandPaletteList'); if (!list) return;
+    $$('.command-result', list).forEach(function (row) {
+      if (row.getAttribute('data-sunset-illo')) return;
+      var ic = row.querySelector('.ic'); if (!ic) return;
+      var id = paletteIllo(row); ic.innerHTML = svg(id); row.setAttribute('data-sunset-illo', id);
+    });
+  }
+  (function watchPalette() {
+    var list = document.getElementById('commandPaletteList'); if (!list) { window.setTimeout(watchPalette, 500); return; }
+    new MutationObserver(decoratePalette).observe(list, { childList: true }); decoratePalette();
+  })();
   function onDocClickWeek(e) { if (e.target.closest('.week-menu') || e.target.closest('[data-week]')) return; closeWeekMenu(); }
   function closeWeekMenu() { var m = $('.week-menu'); if (m) m.remove(); document.removeEventListener('click', onDocClickWeek, true); }
 
@@ -1064,17 +1097,17 @@
     var pending = false;
     function scheduleRender() {
       if (pending) return; pending = true;
-      var done = false; var run = function () { if (done) return; done = true; pending = false; renderAll(); };
+      var done = false; var run = function () { if (done) return; done = true; pending = false; renderAll(); if (mo) mo.takeRecords(); };
       try { requestAnimationFrame(run); } catch (_e) {}
       window.setTimeout(run, 120);
     }
     var mo = new MutationObserver(function (muts) {
       if (pending) return;
-      if (muts.every(function (m) { return m.target.closest && m.target.closest('.sunset-overview, .sunset-subview, .greet.sun, .nv-top, .rail, .page-pills'); })) return;
+      if (muts.every(function (m) { return m.target.closest && m.target.closest('.sunset-overview, .sunset-subview, .greet.sun, .nv-top, .rail, .page-pills, .command-palette, .notification-digest'); })) return;
       scheduleRender();
     });
     mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-    document.addEventListener('beta:live-rendered', function () { renderAll(); });
+    document.addEventListener('beta:live-rendered', function () { renderAll(); mo.takeRecords(); });
     document.addEventListener('beta:calendar-changed', function () { loadCalendar(true); });
     document.addEventListener('click', function (e) {
       var go = e.target.closest('[data-go-panel]'); if (!go) return;
