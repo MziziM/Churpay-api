@@ -396,22 +396,43 @@
   .notification-item span{display:block;color:var(--muted,#6b7280);font-size:11.5px;line-height:1.35}
   .notification-item button{margin-top:7px;border:1px solid var(--line,#e4eaee);border-radius:999px;background:var(--card,#fff);color:var(--ink,#0f172a);font-size:11px;font-weight:900;padding:6px 10px;cursor:pointer}
   .beta-statement-review-backdrop{position:fixed;inset:0;z-index:1100;background:rgba(15,23,42,.58);display:grid;place-items:center;padding:24px}
-  .beta-statement-review-backdrop[hidden]{display:none}
-  .beta-statement-review{width:min(920px,100%);max-height:min(760px,calc(100vh - 48px));overflow:hidden;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--card,#fff);border-radius:20px;box-shadow:0 28px 90px rgba(15,23,42,.3)}
+  .beta-statement-review{width:min(980px,100%);max-height:min(800px,calc(100vh - 48px));overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--card,#fff);border:1px solid var(--line,#e4eaee);border-radius:18px;box-shadow:0 30px 80px rgba(15,23,42,.28)}
   .beta-statement-review__head,.beta-statement-review__actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line,#e4eaee)}
+  .beta-statement-review__head .meta-line{margin:0 0 2px;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#6b7280)}
   .beta-statement-review__head h2{margin:0;font-size:18px;color:var(--ink,#0f172a)}
-  .beta-statement-review__summary{margin:0;padding:12px 18px;color:var(--muted,#6b7280);font-size:12px;background:var(--faint,#f5f8fa)}
-  .beta-statement-review__list{overflow:auto;padding:10px 18px;display:grid;gap:8px}
-  .beta-statement-review__row{display:grid;grid-template-columns:auto minmax(180px,1fr) minmax(170px,.7fr);gap:12px;align-items:center;border:1px solid var(--line,#e4eaee);border-radius:12px;padding:10px}
-  .beta-statement-review__row.is-protected{opacity:.65;background:var(--faint,#f5f8fa)}
-  .beta-statement-review__copy b,.beta-statement-review__copy span{display:block}
-  .beta-statement-review__copy b{font-size:12.5px;color:var(--ink,#0f172a)}
-  .beta-statement-review__copy span{font-size:11px;color:var(--muted,#6b7280);margin-top:3px}
-  .beta-statement-review__control{display:grid;gap:5px}
-  .beta-statement-review__control label{font-size:10px;font-weight:900;text-transform:uppercase;color:var(--muted,#6b7280)}
-  .beta-statement-review__control select,.beta-statement-review__control input{width:100%;border:1px solid var(--line,#e4eaee);border-radius:9px;background:var(--card,#fff);color:var(--ink,#0f172a);padding:8px;font:inherit;font-size:12px}
+  .beta-statement-review__summary{margin:4px 0 0;color:var(--muted,#6b7280);font-size:12px;line-height:1.4}
+  .beta-statement-review__body{overflow:auto;padding:14px 18px;display:grid;gap:12px;align-content:start;background:var(--faint,#f5f8fa)}
+  .beta-statement-review__summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .beta-statement-review__summary-card{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line,#e4eaee);border-radius:12px;background:var(--card,#fff)}
+  .beta-statement-review__summary-card span{font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#6b7280)}
+  .beta-statement-review__summary-card strong{font-size:13px;color:var(--ink,#0f172a);font-variant-numeric:tabular-nums}
+  .beta-statement-review__summary-card.success{border-color:color-mix(in srgb,var(--teal,#09a895) 45%,var(--line,#e4eaee))}
+  .beta-statement-review__summary-card.danger{border-color:#f3c4c4}
+  .beta-statement-review__summary-card.warning{border-color:#f2d9a6}
+  .beta-statement-review__help,.beta-statement-review__note{margin:0;font-size:12px;color:var(--muted,#6b7280);line-height:1.45}
+  .beta-statement-review__note{font-size:11px}
+  .beta-statement-review__reasons,.beta-statement-review__details{display:flex;flex-wrap:wrap;gap:6px}
+  .beta-statement-review__list{display:grid;gap:8px}
+  .beta-statement-review__row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(220px,1fr);grid-template-rows:auto auto;gap:8px 14px;padding:10px 12px;border:1px solid var(--line,#e4eaee);border-radius:12px;background:var(--card,#fff)}
+  .beta-statement-review__row.is-skipped{background:color-mix(in srgb,#fff4dd 55%,var(--card,#fff))}
+  .beta-statement-review__main{grid-column:1;grid-row:1}
+  .beta-statement-review__main strong{display:block;font-size:12.5px;color:var(--ink,#0f172a);overflow-wrap:anywhere}
+  .beta-statement-review__main span{display:block;margin-top:3px;font-size:11px;color:var(--muted,#6b7280)}
+  .beta-statement-review__details{grid-column:1;grid-row:2}
+  .beta-statement-review__controls{grid-column:2;grid-row:1 / span 2;display:grid;gap:6px;align-content:start}
+  .beta-statement-review__chip{display:inline-flex;align-items:center;min-height:22px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:800;background:var(--faint,#f5f8fa);color:var(--muted,#6b7280);white-space:nowrap}
+  .beta-statement-review__chip.success{background:color-mix(in srgb,var(--teal,#09a895) 12%,var(--card,#fff));color:var(--teal-700,#087f72)}
+  .beta-statement-review__chip.danger{background:#ffe9e9;color:#b42318}
+  .beta-statement-review__chip.warning{background:#fff4dd;color:#9a5b00}
+  .beta-statement-review__chip.primary{background:color-mix(in srgb,var(--teal,#09a895) 18%,#fff);color:var(--ink,#0f172a)}
+  .beta-statement-review__chip.muted{opacity:.7}
+  .beta-statement-review__controls select,.beta-statement-review__controls input{width:100%;border:1px solid var(--line,#e4eaee);border-radius:9px;background:var(--card,#fff);color:var(--ink,#0f172a);padding:7px 9px;font:inherit;font-size:12px}
+  .beta-statement-review__suggestions{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .beta-statement-review__option{border:1px solid var(--line,#e4eaee);border-radius:999px;background:var(--card,#fff);color:var(--ink,#0f172a);padding:3px 9px;font:inherit;font-size:10.5px;font-weight:800;cursor:pointer}
+  .beta-statement-review__option:hover{border-color:var(--teal,#09a895);color:var(--teal-700,#087f72)}
+  .beta-statement-review__hint{font-size:10.5px;line-height:1.4;color:var(--muted,#6b7280)}
   .beta-statement-review__actions{justify-content:flex-end;border-top:1px solid var(--line,#e4eaee);border-bottom:0}
-  @media(max-width:700px){.beta-statement-review-backdrop{padding:10px}.beta-statement-review__row{grid-template-columns:auto minmax(0,1fr)}.beta-statement-review__control{grid-column:2}}
+  @media(max-width:700px){.beta-statement-review-backdrop{padding:10px}.beta-statement-review__row{grid-template-columns:1fr;grid-template-rows:auto}.beta-statement-review__main,.beta-statement-review__details,.beta-statement-review__controls{grid-column:1;grid-row:auto}}
   .receipt-stack{position:fixed;right:22px;bottom:22px;z-index:540;display:grid;gap:10px;width:min(380px,calc(100vw - 32px))}
   .receipt-card{position:relative;border:1px solid color-mix(in srgb,var(--teal,#09a895) 32%,var(--line,#e4eaee));border-radius:18px;background:var(--card,#fff);box-shadow:0 18px 58px rgba(15,23,42,.18);padding:16px;display:grid;gap:10px}
   .receipt-card h3{margin:0;color:var(--ink,#0f172a);font-size:15px}
@@ -491,7 +512,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260916sunset48" defer></script>
+<script src="/admin/beta-sunset.js?v=20260916sunset49" defer></script>
 <script src="/admin/beta-calendar.js?v=20260915cal4" defer></script>
 </head>
 <body>
@@ -3657,6 +3678,7 @@
       ] },
       recordExpense:{ title:'Record expense', detail:'Submit an expense for finance approval.', cta:'Record expense', mode:'Live posting', modeClass:'live', fields:[
         {label:'Payee', name:'payee', placeholder:'Supplier or person paid', required:true},
+        {label:'Category', name:'category', placeholder:'Type or choose a category', required:true, suggestions:expenseCategorySuggestions},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
         {label:'Description', name:'description', type:'textarea', placeholder:'April utilities payment'}
@@ -3665,7 +3687,7 @@
         {label:'Expense ID', name:'expenseId', type:'hidden', required:true},
         {label:'Version', name:'version', type:'hidden', required:true},
         {label:'Payee', name:'payee', placeholder:'Supplier or person paid'},
-        {label:'Category', name:'category', placeholder:'Utilities / Missions / Supplies'},
+        {label:'Category', name:'category', placeholder:'Type or choose a category', suggestions:expenseCategorySuggestions},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
         {label:'Expense date', name:'expenseDate', inputType:'date', required:true},
@@ -5439,12 +5461,13 @@
       ], importHistory, 'No statement imports yet.');
       appendPageSubhead(card, 'Reconciliation rows', 'Review imported lines and clear rows matched to an existing finance record.');
       appendGeneratedTable(card, [
-        {label:'Date', render:function(row){ return formatDateOnly(row.transactionDate || row.date); }},
-        {label:'Statement line', render:function(row){ return [row.reference, row.description].filter(Boolean).join(' · ') || '-'; }},
+        {label:'Date', render:function(row){ return formatDateOnly(row.statementDate || row.transactionDate || row.date); }},
+        {label:'Reference / statement text', render:function(row){ return [row.reference, row.description].filter(Boolean).join(' · ') || '-'; }},
         {label:'Money in', align:'right', render:function(row){ return Number(row.incomeAmount || 0) > 0 ? formatMoney(row.incomeAmount) : '-'; }},
         {label:'Money out', align:'right', render:function(row){ return Number(row.expenseAmount || 0) > 0 ? formatMoney(row.expenseAmount) : '-'; }},
-        {label:'Allocation', render:function(row){ return [row.fundName, row.incomeCategory, row.expenseCategory].filter(Boolean).join(' · ') || 'No allocation'; }},
-        {label:'Status', render:function(row){ return labelize(row.importStatus || 'Skipped'); }},
+        {label:'Status', render:function(row){ return statementImportStatusMeta(row).label; }},
+        {label:'Review note', render:function(row){ return statementImportStatusMeta(row).note; }},
+        {label:'Posted / allocation', render:function(row){ return statementImportPostedLabel(row) || [row.fundName, row.incomeCategory, row.expenseCategory].filter(Boolean).join(' · ') || 'No allocation'; }},
         {label:'Action', render:function(row){ return actionButtons([
           {label:'Clear match', action:'statement-clear', id:row.id, hidden:String(row.importStatus || '').toUpperCase() !== 'MATCH_PENDING'}
         ]); }}
@@ -7834,6 +7857,7 @@
       if(target !== page) panel.insertBefore(page, target);
     }
     function appendActionForm(container, action){
+      if(action === 'importStatement') return appendStatementImportLauncher(container);
       var cfg = betaActionConfig(action);
       var block = make('div','inline-action-card');
       block.appendChild(make('h4','', cfg.title || 'Beta action'));
@@ -7948,6 +7972,13 @@
       headActions.appendChild(back);
       head.appendChild(headActions);
       card.appendChild(head);
+      if(action === 'importStatement'){
+        /* Classic goes straight to the file picker; no form step in between. */
+        appendStatementImportLauncher(card, { bare:true, onDone:function(){ restorePanelPage(panel); } });
+        page.appendChild(card);
+        window.scrollTo({ top:0, behavior:'smooth' });
+        return;
+      }
       var form = make('form','drawer-form inline-action-form beta-action-form');
       form.setAttribute('data-inline-action', action || 'betaAction');
       renderDrawerForm(form, cfg.fields || []);
@@ -8883,6 +8914,14 @@
           if(field.accept) input.accept = field.accept;
         }
         input.name = field.name || field.label;
+        var suggestions = input.tagName === 'INPUT' ? (typeof field.suggestions === 'function' ? field.suggestions() : field.suggestions) : null;
+        if(suggestions && suggestions.length){
+          var listId = 'beta-suggest-' + String(field.name || field.label || 'field').replace(/[^a-z0-9]+/gi,'-') + '-' + Math.random().toString(36).slice(2,7);
+          var datalist = make('datalist'); datalist.id = listId;
+          arrayOf(suggestions).forEach(function(option){ var o = make('option'); o.value = String(option); datalist.appendChild(o); });
+          input.setAttribute('list', listId);
+          label.appendChild(datalist);
+        }
         if(field.required) input.required = true;
         if(typeof field.value !== 'undefined'){
           var nextValue = typeof field.value === 'function' ? field.value() : field.value;
@@ -9763,6 +9802,150 @@
       if(/\b(deposit|cash deposit|credit)\b/.test(text)) return 'Bank deposit';
       return 'Other income';
     }
+    var STATEMENT_EXPENSE_CATEGORY_OPTIONS = ['Bank fees','Utilities','Rent','Payroll','Refunds','Subscriptions','Supplies','Transport','Fuel','Airtime','Repairs','Other expense'];
+    var STATEMENT_INCOME_CATEGORY_OPTIONS = ['Other income','Bank deposit','Grant','Rental income','Refund received','Interest','Project income','Sponsorship','Transfers'];
+    /* Same key and scope as Classic (app.js), so a category taught in either portal is remembered in both. */
+    var STATEMENT_IMPORT_RULES_KEY = 'churpay.admin.statementImportRules.v1';
+    function expenseCategorySuggestions(){
+      var seen = {}; var out = [];
+      function add(value){ var c = String(value || '').trim(); if(c && !seen[c.toLowerCase()]){ seen[c.toLowerCase()] = true; out.push(c); } }
+      arrayOf(live.expenses && live.expenses.expenses).forEach(function(row){ add(row && row.category); });
+      STATEMENT_EXPENSE_CATEGORY_OPTIONS.forEach(add);
+      return out;
+    }
+    function statementImportRulesScope(){
+      var church = live.church || {}; var profile = live.profile || {};
+      return String(church.id || church.churchId || profile.churchId || profile.church_id || church.name || 'default').trim().toLowerCase().replace(/[^a-z0-9-]+/g,'-').slice(0,80);
+    }
+    function loadStatementImportRules(){
+      try{ var raw = window.localStorage.getItem(STATEMENT_IMPORT_RULES_KEY + '.' + statementImportRulesScope()); var parsed = raw ? JSON.parse(raw) : {}; return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}; }catch(_err){ return {}; }
+    }
+    function saveStatementImportRules(rules){
+      try{ window.localStorage.setItem(STATEMENT_IMPORT_RULES_KEY + '.' + statementImportRulesScope(), JSON.stringify(rules || {})); }catch(_err){}
+    }
+    function statementImportRuleKeys(row){
+      var keys = [];
+      function addKey(value){ var key = String(value || '').replace(/\b\d{6,}\b/g,'').replace(/\s+/g,' ').trim().slice(0,140); if(key.length >= 4 && keys.indexOf(key) < 0) keys.push(key); }
+      addKey(normalizeStatementMatchText(row && row.reference));
+      addKey(normalizeStatementMatchText(row && row.description));
+      return keys;
+    }
+    function applyStatementManualRule(row, rule){
+      if(!row || !rule) return row;
+      var income = Number(row.incomeAmount || 0), expense = Number(row.expenseAmount || 0);
+      if(rule.kind === 'income' && income > 0 && expense <= 0){
+        var incomeCategory = String(rule.incomeCategory || '').trim(); var fundId = String(rule.fundId || '').trim();
+        return Object.assign({}, row, {
+          fundId:fundId || '', fundName:fundId ? (rule.fundName || row.fundName) : '',
+          incomeCategory:incomeCategory || row.incomeCategory || betaStatementIncomeCategory(row),
+          importType:fundId ? 'GIVING_INCOME' : (incomeCategory ? 'OTHER_INCOME' : row.importType),
+          reviewStatus:fundId || incomeCategory ? 'READY' : row.reviewStatus,
+          skipImport:fundId || incomeCategory ? false : row.skipImport,
+          skipReason:fundId || incomeCategory ? '' : row.skipReason
+        });
+      }
+      if(rule.kind === 'expense' && expense > 0 && income <= 0){
+        var category = String(rule.expenseCategory || '').trim();
+        return Object.assign({}, row, {
+          expenseCategory:category || row.expenseCategory,
+          importType:category ? 'EXPENSE' : row.importType,
+          reviewStatus:category ? 'READY' : row.reviewStatus,
+          skipImport:category ? false : row.skipImport,
+          skipReason:category ? '' : row.skipReason
+        });
+      }
+      return row;
+    }
+    function applySavedStatementImportRules(rows){
+      var rules = loadStatementImportRules();
+      return arrayOf(rows).map(function(row){ var rule = statementImportRuleKeys(row).map(function(key){ return rules[key]; }).filter(Boolean)[0]; return rule ? applyStatementManualRule(row, rule) : row; });
+    }
+    function statementImportSkipLabel(reason){
+      var key = String(reason || '').trim().toUpperCase();
+      if(key === 'PAYSTACK_SETTLEMENT') return 'Paystack settlement already recorded';
+      if(key === 'ALREADY_POSTED' || key === 'DUPLICATE') return 'Already posted';
+      if(key === 'TRANSFER') return 'Transfer skipped';
+      if(key === 'UNMATCHED_INCOME') return 'Needs income category';
+      if(key === 'GENERIC_EXPENSE') return 'Needs expense review';
+      if(key === 'MIXED_AMOUNTS') return 'Mixed row needs review';
+      if(key === 'NO_AMOUNT') return 'No amount on this line';
+      return 'Skipped';
+    }
+    function isProtectedStatementSkip(row){
+      var key = String(row && (row.skipReason || row.importType) || '').trim().toUpperCase();
+      return key === 'PAYSTACK_SETTLEMENT' || key === 'ALREADY_POSTED' || key === 'DUPLICATE';
+    }
+    function summarizeAnnotatedStatementRows(rows){
+      var summary = { readyIncomeCount:0, readyIncomeTotal:0, readyExpenseCount:0, readyExpenseTotal:0, skippedCount:0, protectedCount:0, protectedIncomeTotal:0, protectedExpenseTotal:0, needsActionCount:0, needsActionIncomeTotal:0, needsActionExpenseTotal:0, reasons:{} };
+      arrayOf(rows).forEach(function(row){
+        var income = Number(row && row.incomeAmount || 0), expense = Number(row && row.expenseAmount || 0);
+        var ready = row && row.reviewStatus === 'READY' && !row.skipImport;
+        if(ready && (row.importType === 'GIVING_INCOME' || row.importType === 'OTHER_INCOME')){ summary.readyIncomeCount += 1; summary.readyIncomeTotal += income; return; }
+        if(ready && row.importType === 'EXPENSE'){ summary.readyExpenseCount += 1; summary.readyExpenseTotal += expense; return; }
+        summary.skippedCount += 1;
+        var reason = String(row && (row.skipReason || row.importType) || 'SKIPPED').toUpperCase();
+        var bucket = isProtectedStatementSkip(row) ? 'protected' : 'needsAction';
+        summary[bucket + 'Count'] += 1; summary[bucket + 'IncomeTotal'] += income; summary[bucket + 'ExpenseTotal'] += expense;
+        if(!summary.reasons[reason]) summary.reasons[reason] = { count:0, incomeTotal:0, expenseTotal:0 };
+        summary.reasons[reason].count += 1; summary.reasons[reason].incomeTotal += income; summary.reasons[reason].expenseTotal += expense;
+      });
+      return summary;
+    }
+    function statementImportStatusMeta(row){
+      var status = String(row && row.importStatus || 'SKIPPED').trim().toUpperCase();
+      if(status === 'POSTED') return { label:'Posted', note:'Posted to the books' };
+      if(status === 'MATCH_PENDING') return { label:'Match pending', note:'Confirm to clear existing record' };
+      if(status === 'CLEARED') return { label:'Cleared', note:'Cleared against an existing record' };
+      if(status === 'DUPLICATE') return { label:'Duplicate', note:'Already in the books' };
+      if(status === 'SKIPPED' && isProtectedStatementSkip(row)) return { label:'Protected', note:statementImportSkipLabel(row.skipReason) };
+      if(status === 'SKIPPED') return { label:'Needs action', note:row && row.skipReason ? statementImportSkipLabel(row.skipReason) : 'Record it manually if it belongs in the books' };
+      return { label:labelize(status), note:'-' };
+    }
+    function statementImportPostedLabel(row){
+      row = row || {};
+      var txRef = row.matchedTransactionReference || row.matchedTransactionId;
+      if(txRef || row.matchedTransactionPayer) return ['Matched giving', row.matchedTransactionPayer || '', txRef ? 'Ref ' + txRef : ''].filter(Boolean).join(' · ');
+      var depRef = row.matchedCashDepositReference || row.matchedCashDepositId;
+      if(depRef || row.matchedCashDepositDate) return ['Matched cash deposit', depRef ? 'Ref ' + depRef : '', row.matchedCashDepositDate ? formatDateOnly(row.matchedCashDepositDate) : ''].filter(Boolean).join(' · ');
+      var expRef = row.matchedExpenseReference || row.matchedExpenseId;
+      if(expRef || row.matchedExpensePayee || row.matchedExpenseCategory) return ['Matched expense', row.matchedExpensePayee || row.matchedExpenseCategory || '', expRef ? 'Ref ' + expRef : ''].filter(Boolean).join(' · ');
+      var payRef = row.postedPaymentReference || row.postedPaymentIntentId;
+      if(payRef) return 'Giving transaction · ' + payRef;
+      var postedExp = row.postedExpenseReference || row.postedExpenseId;
+      if(postedExp || row.postedExpensePayee || row.postedExpenseCategory) return ['Expense', row.postedExpensePayee || row.postedExpenseCategory || '', postedExp ? 'Ref ' + postedExp : ''].filter(Boolean).join(' · ');
+      var incRef = row.postedIncomeReference || row.postedIncomeId;
+      if(incRef || row.postedIncomePayer || row.postedIncomeCategory) return ['Other income', row.postedIncomePayer || row.postedIncomeCategory || '', incRef ? 'Ref ' + incRef : ''].filter(Boolean).join(' · ');
+      return '';
+    }
+    function statementReviewRowKey(row){
+      return [row && row.date, row && row.reference, row && row.description, Number(row && row.incomeAmount || 0).toFixed(2), Number(row && row.expenseAmount || 0).toFixed(2)].map(function(part){ return String(part || '').trim(); }).join('|').slice(0,500);
+    }
+    function statementReviewChip(label, tone){ return make('span','beta-statement-review__chip ' + (tone || 'neutral'), label); }
+    function statementReviewSelect(options, value, placeholder){
+      var select = make('select');
+      var first = make('option','', placeholder || 'Choose...'); first.value = ''; select.appendChild(first);
+      arrayOf(options).forEach(function(option){ var isObject = option && typeof option === 'object'; var item = make('option','', isObject ? option.label : option); item.value = isObject ? option.value : option; select.appendChild(item); });
+      select.value = value || '';
+      return select;
+    }
+    function statementReviewCategoryInput(value, options, placeholder){
+      var wrapper = make('div','beta-statement-review__category');
+      var input = make('input'); input.type = 'text'; input.placeholder = placeholder || 'Type or choose category';
+      input.value = value && value !== 'Bank statement' ? value : '';
+      var suggestions = make('div','beta-statement-review__suggestions');
+      arrayOf(options).forEach(function(category){
+        var button = make('button','beta-statement-review__option', category); button.type = 'button';
+        button.addEventListener('click', function(){ input.value = category; input.dispatchEvent(new Event('change', { bubbles:true })); });
+        suggestions.appendChild(button);
+      });
+      wrapper.appendChild(input); wrapper.appendChild(suggestions);
+      return { wrapper:wrapper, input:input };
+    }
+    function defaultStatementIncomeFund(){
+      var funds = activeFunds();
+      function norm(v){ return normalizeStatementMatchText(v); }
+      return funds.filter(function(f){ return norm(f.name) === 'general offering'; })[0] || funds.filter(function(f){ return norm(f.code) === 'general'; })[0] || funds.filter(function(f){ return norm(f.name).indexOf('offering') >= 0; })[0] || funds.filter(function(f){ return norm(f.name).indexOf('tithe') >= 0; })[0] || funds[0] || null;
+    }
     function betaStatementExpenseCategory(row){
       var text = normalizeStatementMatchText([row && row.description, row && row.reference].filter(Boolean).join(' '));
       if(/\b(bank charge|bank fee|service fee|service charge|monthly fee|account fee|ledger fee|admin fee|transaction fee|commission|fees|charges)\b/.test(text)) return 'Bank fees';
@@ -9780,7 +9963,7 @@
       return 'Other expense';
     }
     function annotateBetaStatementRows(rows){
-      return arrayOf(rows).map(function(row){
+      return applySavedStatementImportRules(arrayOf(rows).map(function(row){
         var income = parseMoneyInput(row && row.incomeAmount);
         var expense = parseMoneyInput(row && row.expenseAmount);
         var base = {
@@ -9800,110 +9983,217 @@
         }
         if(expense > 0) return Object.assign(base, { importType:'EXPENSE', reviewStatus:'READY', skipImport:false, expenseCategory:betaStatementExpenseCategory(row) });
         return Object.assign(base, { importType:'IGNORE', reviewStatus:'SKIPPED', skipImport:true, skipReason:'NO_AMOUNT' });
-      });
+      }));
     }
     function reviewBetaStatementRows(rows, context){
       var reviewRows = arrayOf(rows).map(function(row){ return Object.assign({}, row); });
+      var fileLabel = String(context && context.fileName || 'Selected statement').trim();
       var backdrop = make('div','beta-statement-review-backdrop');
       var dialog = make('div','beta-statement-review');
-      dialog.setAttribute('role','dialog');
-      dialog.setAttribute('aria-modal','true');
+      dialog.setAttribute('role','dialog'); dialog.setAttribute('aria-modal','true'); dialog.setAttribute('aria-label','Review statement import');
       var head = make('div','beta-statement-review__head');
-      head.appendChild(make('h2','','Review statement import'));
-      head.appendChild(make('span','meta', String(context && context.fileName || 'Statement')));
-      var summary = make('p','beta-statement-review__summary');
-      var list = make('div','beta-statement-review__list');
+      var headCopy = make('div');
+      headCopy.appendChild(make('p','meta-line','Statement import'));
+      headCopy.appendChild(make('h2','','Review before import'));
+      var summary = make('p','beta-statement-review__summary','Only clear rows will be imported.');
+      headCopy.appendChild(summary);
+      head.appendChild(headCopy);
+      var body = make('div','beta-statement-review__body');
       var actions = make('div','beta-statement-review__actions');
       var cancel = make('button','btn ghost','Cancel');
-      var confirm = make('button','btn primary','Import selected rows');
+      var confirm = make('button','btn primary','Import ready rows');
       cancel.type = confirm.type = 'button';
-      actions.appendChild(cancel);
-      actions.appendChild(confirm);
-      dialog.appendChild(head);
-      dialog.appendChild(summary);
-      dialog.appendChild(list);
-      dialog.appendChild(actions);
+      actions.appendChild(cancel); actions.appendChild(confirm);
+      dialog.appendChild(head); dialog.appendChild(body); dialog.appendChild(actions);
       backdrop.appendChild(dialog);
       document.body.appendChild(backdrop);
-      function updateSummary(){
-        var selected = reviewRows.filter(function(row){ return row.reviewStatus === 'READY' && !row.skipImport; });
-        var incomeRows = selected.filter(function(row){ return Number(row.incomeAmount || 0) > 0; });
-        var expenseRows = selected.filter(function(row){ return Number(row.expenseAmount || 0) > 0; });
-        var incomeTotal = incomeRows.reduce(function(total,row){ return total + Number(row.incomeAmount || 0); },0);
-        var expenseTotal = expenseRows.reduce(function(total,row){ return total + Number(row.expenseAmount || 0); },0);
-        var protectedCount = reviewRows.filter(function(row){ return row.skipReason === 'PAYSTACK_SETTLEMENT'; }).length;
-        summary.textContent = formatCount(incomeRows.length) + ' income row(s) ' + formatMoney(incomeTotal) + ' · ' + formatCount(expenseRows.length) + ' expense row(s) ' + formatMoney(expenseTotal) + ' · ' + formatCount(protectedCount) + ' protected settlement row(s). Review each selected row before importing.';
-        confirm.disabled = !selected.length;
+
+      function readyRows(){ return reviewRows.filter(function(row){ return row.reviewStatus === 'READY' && !row.skipImport; }); }
+      function bindApply(input, apply){
+        input.addEventListener('change', apply);
+        input.addEventListener('blur', apply);
+        input.addEventListener('keydown', function(event){ if(event.key !== 'Enter') return; event.preventDefault(); apply(); });
       }
-      reviewRows.forEach(function(row, index){
-        var protectedRow = row.skipReason === 'PAYSTACK_SETTLEMENT' || row.skipReason === 'MIXED_AMOUNTS' || row.skipReason === 'NO_AMOUNT';
-        var item = make('div','beta-statement-review__row' + (protectedRow ? ' is-protected' : ''));
-        var include = document.createElement('input');
-        include.type = 'checkbox';
-        include.checked = row.reviewStatus === 'READY' && !row.skipImport;
-        include.disabled = protectedRow;
-        include.setAttribute('aria-label','Include statement row');
-        var copy = make('div','beta-statement-review__copy');
-        copy.appendChild(make('b','', row.description || row.reference || 'Statement row'));
-        copy.appendChild(make('span','', [row.date, row.reference, row.incomeAmount > 0 ? ('In ' + formatMoney(row.incomeAmount)) : ('Out ' + formatMoney(row.expenseAmount))].filter(Boolean).join(' · ')));
-        var control = make('div','beta-statement-review__control');
-        if(protectedRow){
-          control.appendChild(make('label','', row.skipReason === 'PAYSTACK_SETTLEMENT' ? 'Protected from duplicate posting' : 'Needs manual review'));
-        }else if(Number(row.incomeAmount || 0) > 0){
-          control.appendChild(make('label','','Income classification'));
-          var incomeSelect = document.createElement('select');
-          var otherOption = document.createElement('option');
-          otherOption.value = 'OTHER_INCOME';
-          otherOption.textContent = 'Other income · ' + (row.incomeCategory || 'Other income');
-          incomeSelect.appendChild(otherOption);
-          activeFunds().forEach(function(fund){
-            var option = document.createElement('option');
-            option.value = 'FUND:' + fund.id;
-            option.textContent = 'Giving · ' + (fund.name || fund.code || 'Fund');
-            if(String(row.fundId || '') === String(fund.id || '')) option.selected = true;
-            incomeSelect.appendChild(option);
-          });
-          incomeSelect.addEventListener('change',function(){
-            if(String(incomeSelect.value).indexOf('FUND:') === 0){
-              var fundId = String(incomeSelect.value).slice(5);
-              var fund = activeFunds().filter(function(candidate){ return String(candidate.id) === fundId; })[0];
-              Object.assign(reviewRows[index], { importType:'GIVING_INCOME', fundId:fundId, fundName:fund && (fund.name || fund.code) || 'Fund', incomeCategory:'Giving income' });
-            }else{
-              Object.assign(reviewRows[index], { importType:'OTHER_INCOME', fundId:null, fundName:null, incomeCategory:row.incomeCategory || betaStatementIncomeCategory(row) });
-            }
-          });
-          control.appendChild(incomeSelect);
+      /* A choice on one row is remembered for its reference/description and applied to every row that matches, like Classic. */
+      function applyManualRule(rowIndex, rule){
+        var sourceRow = reviewRows[rowIndex];
+        var keys = statementImportRuleKeys(sourceRow);
+        var anchorKey = statementReviewRowKey(sourceRow);
+        var anchorNode = Array.prototype.slice.call(body.querySelectorAll('.beta-statement-review__row')).filter(function(node){ return node.getAttribute('data-review-row-key') === anchorKey; })[0];
+        var anchorOffset = anchorNode ? anchorNode.offsetTop - body.scrollTop : null;
+        if(keys.length){
+          var rules = loadStatementImportRules();
+          var saved = Object.assign({}, rule, { updatedAt:new Date().toISOString() });
+          keys.forEach(function(key){ rules[key] = saved; });
+          saveStatementImportRules(rules);
+          reviewRows = reviewRows.map(function(row){ return statementImportRuleKeys(row).some(function(key){ return keys.indexOf(key) >= 0; }) ? applyStatementManualRule(row, rule) : row; });
         }else{
-          control.appendChild(make('label','','Expense category'));
-          var categoryInput = document.createElement('input');
-          categoryInput.type = 'text';
-          categoryInput.value = row.expenseCategory || betaStatementExpenseCategory(row);
-          categoryInput.placeholder = 'Expense category';
-          categoryInput.addEventListener('input',function(){ reviewRows[index].expenseCategory = String(categoryInput.value || '').trim(); });
-          control.appendChild(categoryInput);
+          reviewRows[rowIndex] = applyStatementManualRule(sourceRow, rule);
         }
-        include.addEventListener('change',function(){
-          reviewRows[index].skipImport = !include.checked;
-          reviewRows[index].reviewStatus = include.checked ? 'READY' : 'SKIPPED';
-          reviewRows[index].skipReason = include.checked ? null : 'EXCLUDED_BY_REVIEWER';
-          updateSummary();
+        renderReview({ anchorKey:anchorKey, anchorOffset:anchorOffset, scrollTop:body.scrollTop });
+      }
+      function renderRows(){
+        var wrap = make('div','beta-statement-review__list');
+        wrap.appendChild(make('p','beta-statement-review__note','Showing all ' + formatCount(reviewRows.length) + ' parsed statement row(s).'));
+        reviewRows.forEach(function(row, rowIndex){
+          var ready = row.reviewStatus === 'READY' && !row.skipImport;
+          var item = make('div','beta-statement-review__row ' + (ready ? 'is-ready' : 'is-skipped'));
+          item.setAttribute('data-review-row-key', statementReviewRowKey(row));
+          var sourceLine = String(row.sourceLine || '').trim(), description = String(row.description || '').trim(), reference = String(row.reference || '').trim();
+          var main = make('div','beta-statement-review__main');
+          main.appendChild(make('strong','', sourceLine || description || reference || 'Statement row'));
+          main.appendChild(make('span','', [row.date, reference ? 'Reference: ' + reference : '', description ? 'Description: ' + description : ''].filter(Boolean).join(' · ')));
+          var details = make('div','beta-statement-review__details');
+          if(Number(row.incomeAmount || 0) > 0) details.appendChild(statementReviewChip('In ' + formatMoney(row.incomeAmount), ready ? 'success' : 'muted'));
+          if(Number(row.expenseAmount || 0) > 0) details.appendChild(statementReviewChip('Out ' + formatMoney(row.expenseAmount), ready ? 'danger' : 'muted'));
+          if(row.fundName) details.appendChild(statementReviewChip(row.fundName, 'primary'));
+          if(row.importType === 'OTHER_INCOME' && row.incomeCategory) details.appendChild(statementReviewChip(row.incomeCategory, 'neutral'));
+          if(row.expenseCategory) details.appendChild(statementReviewChip(row.expenseCategory, 'neutral'));
+          details.appendChild(ready ? statementReviewChip('Ready', 'success') : statementReviewChip(statementImportSkipLabel(row.skipReason || row.importType), 'warning'));
+          var controls = make('div','beta-statement-review__controls');
+          var isIncome = Number(row.incomeAmount || 0) > 0 && Number(row.expenseAmount || 0) <= 0;
+          var isExpense = Number(row.expenseAmount || 0) > 0 && Number(row.incomeAmount || 0) <= 0;
+          if(isIncome && row.skipReason !== 'PAYSTACK_SETTLEMENT'){
+            var fundSelect = statementReviewSelect(activeFunds().map(function(fund){ return { value:fund.id, label:fund.name || fund.code || 'Fund' }; }), row.fundId, 'Post to giving fund');
+            fundSelect.addEventListener('change', function(){
+              var fund = activeFunds().filter(function(candidate){ return String(candidate.id) === String(fundSelect.value); })[0];
+              if(!fund || !fund.id) return;
+              applyManualRule(rowIndex, { kind:'income', fundId:fund.id, fundName:fund.name || fund.code || 'Fund' });
+            });
+            controls.appendChild(fundSelect);
+            var incomeControl = statementReviewCategoryInput(row.importType === 'OTHER_INCOME' ? row.incomeCategory : '', STATEMENT_INCOME_CATEGORY_OPTIONS, 'Or choose income category');
+            var lastIncome = String(row.importType === 'OTHER_INCOME' ? row.incomeCategory || '' : '').trim();
+            bindApply(incomeControl.input, function(){ var value = String(incomeControl.input.value || '').trim(); if(!value || value === lastIncome) return; lastIncome = value; applyManualRule(rowIndex, { kind:'income', fundId:'', fundName:'', incomeCategory:value }); });
+            controls.appendChild(incomeControl.wrapper);
+          }else if(isExpense){
+            var expenseControl = statementReviewCategoryInput(row.expenseCategory, STATEMENT_EXPENSE_CATEGORY_OPTIONS, 'Type or choose category');
+            var lastExpense = String(row.expenseCategory || '').trim();
+            bindApply(expenseControl.input, function(){ var value = String(expenseControl.input.value || '').trim(); if(!value || value === lastExpense) return; lastExpense = value; applyManualRule(rowIndex, { kind:'expense', expenseCategory:value }); });
+            controls.appendChild(expenseControl.wrapper);
+          }
+          if(controls.childElementCount) controls.appendChild(make('span','beta-statement-review__hint','For income, choose a giving fund or an income category. ChurPay remembers matching references and descriptions.'));
+          item.appendChild(main); item.appendChild(details);
+          if(controls.childElementCount) item.appendChild(controls);
+          wrap.appendChild(item);
         });
-        item.appendChild(include);
-        item.appendChild(copy);
-        item.appendChild(control);
-        list.appendChild(item);
-      });
-      updateSummary();
-      return new Promise(function(resolve){
-        function finish(value){
-          backdrop.remove();
-          resolve(value);
+        return wrap;
+      }
+      function renderReview(restore){
+        var stats = summarizeAnnotatedStatementRows(reviewRows);
+        var ready = readyRows();
+        var needsActionTotal = stats.needsActionIncomeTotal + stats.needsActionExpenseTotal;
+        var protectedTotal = stats.protectedIncomeTotal + stats.protectedExpenseTotal;
+        summary.textContent = fileLabel + ' · Ready: ' + formatCount(stats.readyIncomeCount) + ' income row(s) ' + formatMoney(stats.readyIncomeTotal) + ' and ' + formatCount(stats.readyExpenseCount) + ' expense row(s) ' + formatMoney(stats.readyExpenseTotal) + '. Needs action: ' + formatCount(stats.needsActionCount) + '. Protected: ' + formatCount(stats.protectedCount) + '.';
+        while(body.firstChild) body.removeChild(body.firstChild);
+        var grid = make('div','beta-statement-review__summary-grid');
+        [['Ready income', formatMoney(stats.readyIncomeTotal) + ' · ' + formatCount(stats.readyIncomeCount), 'success'],
+         ['Ready expenses', formatMoney(stats.readyExpenseTotal) + ' · ' + formatCount(stats.readyExpenseCount), 'danger'],
+         ['Needs action', formatMoney(needsActionTotal) + ' · ' + formatCount(stats.needsActionCount), 'warning'],
+         ['Protected', formatMoney(protectedTotal) + ' · ' + formatCount(stats.protectedCount), 'neutral']].forEach(function(entry){
+          var card = make('div','beta-statement-review__summary-card ' + entry[2]);
+          card.appendChild(make('span','', entry[0])); card.appendChild(make('strong','', entry[1]));
+          grid.appendChild(card);
+        });
+        body.appendChild(grid);
+        body.appendChild(make('p','beta-statement-review__help','Choose a fund or expense category for rows that need action. Paystack settlements are protected because those gifts are already counted from Paystack transactions; posting the bank line again would count them twice.'));
+        var reasons = make('div','beta-statement-review__reasons');
+        Object.keys(stats.reasons || {}).forEach(function(reason){
+          var info = stats.reasons[reason];
+          reasons.appendChild(statementReviewChip(statementImportSkipLabel(reason) + ' · ' + formatMoney(Number(info.incomeTotal || 0) + Number(info.expenseTotal || 0)) + ' · ' + formatCount(info.count || 0) + ' row(s)', isProtectedStatementSkip({ skipReason:reason }) ? 'neutral' : 'warning'));
+        });
+        if(reasons.childElementCount) body.appendChild(reasons);
+        body.appendChild(renderRows());
+        confirm.disabled = !ready.length;
+        confirm.textContent = ready.length ? 'Import ready rows' : 'Nothing ready to import';
+        if(restore){
+          window.requestAnimationFrame(function(){
+            var next = Number(restore.scrollTop) || 0;
+            if(restore.anchorKey && typeof restore.anchorOffset === 'number'){
+              var node = Array.prototype.slice.call(body.querySelectorAll('.beta-statement-review__row')).filter(function(n){ return n.getAttribute('data-review-row-key') === restore.anchorKey; })[0];
+              if(node) next = Math.max(0, node.offsetTop - restore.anchorOffset);
+            }
+            body.scrollTop = next;
+          });
         }
-        cancel.addEventListener('click',function(){ finish(null); });
-        confirm.addEventListener('click',function(){ finish(reviewRows); });
-        backdrop.addEventListener('click',function(event){ if(event.target === backdrop) finish(null); });
-        window.setTimeout(function(){ cancel.focus(); },30);
+      }
+      renderReview();
+      return new Promise(function(resolve){
+        function onKey(event){ if(event.key === 'Escape'){ event.preventDefault(); finish(null); } }
+        function finish(value){ document.removeEventListener('keydown', onKey); backdrop.remove(); resolve(value); }
+        cancel.addEventListener('click', function(){ finish(null); });
+        confirm.addEventListener('click', function(){ finish(reviewRows); });
+        backdrop.addEventListener('click', function(event){ if(event.target === backdrop) finish(null); });
+        document.addEventListener('keydown', onKey);
+        window.setTimeout(function(){ cancel.focus(); }, 30);
       });
+    }
+    /* One statement file, start to finish: parse, remember-and-review, post only ready rows. Resolves {cancelled} or {message}. */
+    function importOneStatementFile(file){
+      var fileName = String(file.name || 'statement.pdf');
+      var mimeType = String(file.type || 'application/pdf');
+      var isPdf = /\.pdf$/i.test(fileName) || mimeType === 'application/pdf';
+      var isCsv = /\.csv$/i.test(fileName) || /csv|text\/plain/i.test(mimeType);
+      if(!isPdf && !isCsv) throw new Error(fileName + ' is not supported yet. Upload a bank statement as CSV or PDF.');
+      if(!activeFunds().length) throw new Error('Create a fund first before importing statement income.');
+      var parsePromise = isPdf
+        ? readFileAsDataUrl(file, 12 * 1024 * 1024).then(function(fileBase64){
+          return apiRequest('/api/admin/statement-imports/parse-file', { method:'POST', body:{ fileName:fileName, mimeType:mimeType, fileBase64:fileBase64 } });
+        })
+        : readFileAsText(file, 12 * 1024 * 1024).then(parseStatementCsv);
+      return parsePromise.then(function(parsed){
+        var rows = annotateBetaStatementRows(parsed && parsed.rows);
+        if(!rows.length) throw new Error('No usable income or expense rows were found in ' + (isPdf ? 'that PDF' : 'that CSV') + '.');
+        var skipped = parsed && parsed.summary && parsed.summary.skipped || {};
+        if(Number(skipped.unclearDirection || 0) > 0) showToast(fileName + ': ' + formatCount(Number(skipped.unclearDirection)) + ' PDF row(s) were skipped because debit/credit direction was not clear.');
+        return reviewBetaStatementRows(rows, { fileName:fileName }).then(function(reviewedRows){
+          if(!reviewedRows) return { cancelled:true };
+          var ready = reviewedRows.filter(function(row){ return row.reviewStatus === 'READY' && !row.skipImport; });
+          if(!ready.length) return { message:'No statement rows were safe to import. Review the skipped rows and record them manually if needed.' };
+          var fallbackFund = defaultStatementIncomeFund();
+          var firstFundRow = reviewedRows.filter(function(row){ return row.fundId; })[0];
+          return apiRequest('/api/admin/statement-imports', {
+            method:'POST',
+            body:{
+              fundId:(fallbackFund && fallbackFund.id) || (firstFundRow && firstFundRow.fundId) || (activeFunds()[0] || {}).id,
+              donationMode:'UNATTRIBUTED',
+              fileName:fileName,
+              statementClosingBalance:parsed && typeof parsed.closingBalance !== 'undefined' ? parsed.closingBalance : null,
+              rows:reviewedRows
+            }
+          }).then(function(result){
+            var summary = result && result.summary || {};
+            var balance = summary.balanceCheck || {};
+            var balanceText = balance.statementClosingBalance === null || typeof balance.statementClosingBalance === 'undefined' ? '' : ' Balance variance ' + formatMoney(balance.variance || 0) + '.';
+            return { message:fileName + ' imported. ' + formatCount(firstNumber([summary.importedIncomeCount],0) + firstNumber([summary.importedOtherIncomeCount],0)) + ' income row(s), ' + formatCount(firstNumber([summary.importedExpenseCount],0)) + ' expense row(s), and ' + formatCount(firstNumber([summary.matchedCount],0)) + ' matched row(s) recorded.' + balanceText };
+          });
+        });
+      });
+    }
+    /* Classic opens the file picker straight from the button; the beta pill does the same. */
+    function appendStatementImportLauncher(container, options){
+      options = options || {};
+      var cfg = betaActionConfig('importStatement');
+      var block = make('div', (options.bare ? 'beta-statement-launch' : 'inline-action-card beta-statement-launch'));
+      if(!options.bare) block.appendChild(make('h4','', cfg.title || 'Import bank statement'));
+      block.appendChild(make('p','sub', 'Choose one or more CSV or PDF statements. You review every row, pick the fund or category, and only ready rows are posted.'));
+      var input = make('input'); input.type = 'file'; input.multiple = true; input.accept = '.pdf,.csv,application/pdf,text/csv,text/plain'; input.hidden = true; input.setAttribute('data-statement-files','true');
+      var actions = make('div','inline-page-actions');
+      var choose = make('button','btn primary','Choose statement files'); choose.type = 'button';
+      choose.addEventListener('click', function(){ input.value = ''; input.click(); });
+      input.addEventListener('change', function(){
+        var files = Array.prototype.slice.call(input.files || []);
+        if(!files.length) return;
+        choose.disabled = true; choose.textContent = 'Importing...';
+        Promise.resolve().then(function(){ return liveActionHandlers.importStatement({ statementFiles:files }); })
+          .then(function(result){ handleActionResult(result); if(typeof options.onDone === 'function' && !(result && result.refresh === false)) options.onDone(); })
+          .catch(function(err){ showToast(err && err.message ? err.message : 'Statement import failed.'); })
+          .then(function(){ choose.disabled = false; choose.textContent = 'Choose statement files'; });
+      });
+      actions.appendChild(choose);
+      block.appendChild(input); block.appendChild(actions);
+      container.appendChild(block);
+      try{ input.click(); }catch(_err){}
+      return block;
     }
     function statementQuery(payload){
       return buildQuery({
@@ -10505,6 +10795,7 @@
           method:'POST',
           body:{
             payee:requirePayload(payload, 'payee', 'Payee'),
+            category:requirePayload(payload, 'category', 'Category'),
             amount:amount,
             vatAmount:vatAmount || 0,
             description:String(payload.description || '').trim()
@@ -10821,45 +11112,16 @@
         });
       },
       importStatement:function(payload){
-        var file = payload.statementFile;
-        if(!file) throw new Error('Statement file is required.');
-        var fileName = String(file.name || 'statement.pdf');
-        var mimeType = String(file.type || 'application/pdf');
-        var isPdf = /\.pdf$/i.test(fileName) || mimeType === 'application/pdf';
-        var isCsv = /\.csv$/i.test(fileName) || /csv|text\/plain/i.test(mimeType);
-        if(!isPdf && !isCsv) throw new Error('Upload a bank statement as CSV or PDF.');
-        var parsePromise = isPdf
-          ? readFileAsDataUrl(file, 12 * 1024 * 1024).then(function(fileBase64){
-            return apiRequest('/api/admin/statement-imports/parse-file', {
-              method:'POST',
-              body:{ fileName:fileName, mimeType:mimeType, fileBase64:fileBase64 }
-            });
-          })
-          : readFileAsText(file, 4 * 1024 * 1024).then(parseStatementCsv);
-        return parsePromise
-          .then(function(parsed){
-            var rows = annotateBetaStatementRows(parsed && parsed.rows);
-            if(!rows.length) throw new Error('No statement rows were found in that file.');
-            return reviewBetaStatementRows(rows, { fileName:fileName }).then(function(reviewedRows){
-              if(!reviewedRows) return { cancelled:true };
-              return apiRequest('/api/admin/statement-imports', {
-                method:'POST',
-                body:{
-                  donationMode:'UNATTRIBUTED',
-                  fileName:fileName,
-                  statementClosingBalance:parsed && typeof parsed.closingBalance !== 'undefined' ? parsed.closingBalance : null,
-                  rows:reviewedRows
-                }
-              }).then(function(result){ return { result:result }; });
-            });
-          })
-          .then(function(outcome){
-            if(outcome && outcome.cancelled) return { message:'Statement import cancelled.', refresh:false };
-            var result = outcome && outcome.result || {};
-            var summary = result && result.summary || {};
-            var count = firstNumber([summary.importedIncomeCount],0) + firstNumber([summary.importedOtherIncomeCount],0) + firstNumber([summary.importedExpenseCount],0) + firstNumber([summary.matchedCount],0);
-            return formatCount(count) + ' statement row(s) imported or matched.';
-          });
+        var files = arrayOf(payload.statementFiles).filter(Boolean);
+        if(!files.length && payload.statementFile) files = [payload.statementFile];
+        if(!files.length) throw new Error('Statement file is required.');
+        var messages = [];
+        return files.reduce(function(chain, file){
+          return chain.then(function(){ return importOneStatementFile(file); }).then(function(outcome){ if(outcome && outcome.message) messages.push(outcome.message); });
+        }, Promise.resolve()).then(function(){
+          if(!messages.length) return { message:'Statement import cancelled.', refresh:false };
+          return messages.join(' ');
+        });
       },
       loadStatement:function(payload){
         return apiRequest('/api/admin/statements/summary' + statementQuery(payload)).then(function(data){
@@ -13103,11 +13365,11 @@
       if(/RECURRING|RECEIPT|18A|CERTIFICATE|TAX|STATEMENT/.test(key)) return { illo:/STATEMENT|RECONCIL/.test(key) ? 'ob-statement' : 'ob-cert', tone:'' };
       if(/CASH/.test(key)) return { illo:'ob-coins', tone:/CONFIRM|APPROV|CLEARED/.test(key) ? '' : 'is-pending' };
       if(/PAYOUT|SETTLEMENT/.test(key)) return { illo:'ob-coins', tone:'' };
-      if(/GIVING|DONATION|GIFT|TITHE|OFFERING|PAYMENT/.test(key)) return { illo:'ob-gift', tone:'' };
+      if(/GIVING|DONATION|GIFT|TITHE|OFFERING|PAYMENT/.test(key)) return { illo:'ob-coins', tone:'' };
       if(/CHILD|PICKUP/.test(key)) return { illo:'ob-child', tone:'' };
       if(/HOUSEHOLD/.test(key)) return { illo:'ob-house', tone:'' };
       if(/PRAYER/.test(key)) return { illo:'ob-pray', tone:'' };
-      if(/VOLUNTEER|USHER|ROSTER|SERVE/.test(key)) return { illo:'ob-shirt', tone:'' };
+      if(/VOLUNTEER|USHER|ROSTER|SERVE/.test(key)) return { illo:'ob-people', tone:'' };
       if(/MEMBER|VISITOR|FOLLOW.?UP|CONVERT|GROUP/.test(key)) return { illo:'ob-people', tone:'' };
       if(/EVENT|TICKET|CAMP/.test(key)) return { illo:'ob-tent', tone:'' };
       if(/ATTEND|CHECK.?IN|SERVICE|APOLOG|SUNDAY|REMINDER/.test(key)) return { illo:'ob-church', tone:'' };
