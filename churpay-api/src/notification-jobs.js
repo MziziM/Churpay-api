@@ -2,6 +2,7 @@ import { db } from "./db.js";
 import { createNotification, sendPushForNotification } from "./notifications.js";
 import { dispatchMessage } from "./messaging-router.js";
 import { sendWhatsAppMessage } from "./whatsapp-delivery.js";
+import { activityOccurrences } from "./church-calendar.js";
 
 const CHURCH_SERVICE_MAIN_CATEGORY = "MAIN";
 const CHURCH_SERVICE_CONNECT_GROUP_CATEGORY = "CONNECT_GROUP";
@@ -712,10 +713,19 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
  *  The existing service reminder fires about an hour ahead, which is too late to say whether you are coming.
  *  This one covers every published service, not just the main Sunday one, because midweek meetings are exactly
  *  what people need notice of. One notification per member per service, skipping anyone who already answered. */
+/** "Tomorrow" reminders wait for the evening before (17:00 church time by default); the job runs every minute,
+ *  so without this gate the first tick after midnight would wake people up. */
+async function dayBeforeReminderDue(timezone) {
+  const hourLocal = Math.min(Math.max(parseIntEnv("DAY_BEFORE_REMINDER_HOUR_LOCAL", 17), 0), 23);
+  const local = await db.one(`select extract(hour from (now() at time zone $1::text))::int as hour`, [timezone]);
+  return Number(local.hour) >= hourLocal;
+}
+
 export async function runDayBeforeServiceReminder({ tz } = {}) {
   const timezone = tz || resolveTimezone();
   const enabled = parseBool(process.env.DAY_BEFORE_SERVICE_REMINDER_ENABLED, true);
   if (!enabled) return { ok: true, skipped: true, sent: 0 };
+  if (!(await dayBeforeReminderDue(timezone))) return { ok: true, skipped: true, reason: "not_due", sent: 0 };
 
   const members = await db.manyOrNone(
     `
@@ -811,6 +821,105 @@ export async function runDayBeforeServiceReminder({ tz } = {}) {
   }
 
   return { ok: true, sent, externalSent, eligibleRecipients: members.length };
+}
+
+/** Church Life › Calendar activities that are not services — prayer and fasting, meetings, outreach, camps —
+ *  get the same "is tomorrow" nudge as services. Services made from the calendar already have a service row and
+ *  are covered by runDayBeforeServiceReminder, so an activity with a service on that day is skipped here. */
+export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
+  const timezone = tz || resolveTimezone();
+  const enabled = parseBool(process.env.DAY_BEFORE_ACTIVITY_REMINDER_ENABLED, true);
+  if (!enabled) return { ok: true, skipped: true, sent: 0 };
+  if (!(await dayBeforeReminderDue(timezone))) return { ok: true, skipped: true, reason: "not_due", sent: 0 };
+
+  const day = await db.one(`select ((now() at time zone $1::text)::date + 1)::text as tomorrow`, [timezone]);
+  const tomorrow = String(day.tomorrow);
+  const activities = await db.manyOrNone(
+    `
+    select
+      a.id, a.church_id as "churchId", a.title, a.kind, a.starts_on::text as "startsOn", a.ends_on::text as "endsOn",
+      a.start_time as "startTime", a.venue, a.is_online as "isOnline", a.online_url as "onlineUrl",
+      a.recurrence, a.recurrence_until::text as "recurrenceUntil",
+      c.name as "churchName"
+    from church_calendar_activities a
+    join churches c
+      on c.id = a.church_id
+     and coalesce(c.active, true) = true
+    where
+      a.status = 'ACTIVE'
+      and a.visible_to_members = true
+      and a.starts_on <= $1::date
+      and (a.recurrence_until is null or a.recurrence_until >= $1::date)
+      and (a.recurrence <> 'NONE' or a.starts_on = $1::date or (a.ends_on is not null and a.ends_on >= $1::date))
+      and not exists (
+        select 1 from church_services s
+        where s.calendar_activity_id = a.id and s.service_date = $1::date
+      )
+    `,
+    [tomorrow]
+  );
+
+  let sent = 0;
+  let activitiesDue = 0;
+  for (const activity of activities) {
+    const recurrence = String(activity.recurrence || "NONE").toUpperCase();
+    const happensTomorrow = recurrence === "NONE"
+      ? activity.startsOn === tomorrow || (activity.endsOn && activity.startsOn <= tomorrow && tomorrow <= activity.endsOn)
+      : activityOccurrences({ starts_on: activity.startsOn, recurrence, recurrence_until: activity.recurrenceUntil }, tomorrow, tomorrow).length > 0;
+    if (!happensTomorrow) continue;
+    activitiesDue += 1;
+
+    const members = await db.manyOrNone(
+      `
+      select m.id, m.full_name as "fullName"
+      from members m
+      where
+        m.church_id = $1
+        and lower(m.role) = 'member'
+        and m.deleted_at is null
+        and not exists (
+          select 1
+          from notifications n
+          where
+            n.member_id = m.id
+            and n.type = 'CALENDAR_ACTIVITY_REMINDER'
+            and coalesce(n.data_json, n.data)::jsonb ->> 'activityId' = $2::text
+            and coalesce(n.data_json, n.data)::jsonb ->> 'date' = $3::text
+        )
+      `,
+      [activity.churchId, activity.id, tomorrow]
+    );
+
+    const label = String(activity.title || "").trim() || "An activity";
+    const where = activity.isOnline === true ? "online" : String(activity.venue || "").trim();
+    const detail = [activity.startTime ? `at ${activity.startTime}` : null, where ? (activity.isOnline === true ? "online" : `at ${where}`) : null].filter(Boolean).join(", ");
+    for (const member of members) {
+      const name = firstName(member.fullName);
+      await createNotification({
+        churchId: activity.churchId,
+        memberId: member.id,
+        type: "CALENDAR_ACTIVITY_REMINDER",
+        title: `${label} is tomorrow`,
+        body: `${name ? `Hi ${name}, ` : ""}${label} is tomorrow${detail ? ` ${detail}` : ""}. See the church calendar for the details.`,
+        sendWhatsApp: false,
+        data: {
+          timezone,
+          kind: "calendar_activity_reminder",
+          activityId: activity.id,
+          activityKind: activity.kind,
+          date: tomorrow,
+          time: activity.startTime || null,
+          venue: activity.venue || null,
+          isOnline: activity.isOnline === true,
+          onlineUrl: activity.onlineUrl || null,
+          churchName: activity.churchName,
+          deepLink: "churpaydemo://calendar",
+        },
+      });
+      sent += 1;
+    }
+  }
+  return { ok: true, sent, activitiesDue, tomorrow };
 }
 
 export async function runConnectGroupServiceReminder({ tz } = {}) {
@@ -1081,6 +1190,8 @@ export const REMINDER_NOTIFICATION_TYPES = Object.freeze([
   "SERVICE_LIVE_CHECKIN",
   "CHECKIN_APOLOGY_REMINDER",
   "CONNECT_GROUP_REMINDER",
+  "SERVICE_DAY_BEFORE_REMINDER",
+  "CALENDAR_ACTIVITY_REMINDER",
   "BIRTHDAY",
 ]);
 export async function runReminderExpiry() {
@@ -1123,6 +1234,7 @@ export async function runNotificationJobs({ tz } = {}) {
     results.jobs.sundayMainServiceAutoCreate = await runSundayMainServiceAutoCreate({ tz: timezone });
     results.jobs.connectGroupMeetingAutoCreate = await runConnectGroupMeetingAutoCreate({ tz: timezone });
     results.jobs.dayBeforeServiceReminder = await runDayBeforeServiceReminder({ tz: timezone });
+    results.jobs.dayBeforeActivityReminder = await runDayBeforeCalendarActivityReminder({ tz: timezone });
     results.jobs.sundayMorningServiceReminder = await runSundayMorningServiceReminder({ tz: timezone });
     results.jobs.connectGroupServiceReminder = await runConnectGroupServiceReminder({ tz: timezone });
     results.jobs.birthdays = await runBirthdayNotifications({ tz: timezone });

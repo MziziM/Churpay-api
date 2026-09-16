@@ -13361,6 +13361,7 @@
       // the <use> simply renders nothing and the tinted circle still shows.
       var key = [item && item.type, item && item.title, item && item.body].filter(Boolean).join(' ').toUpperCase();
       if(/COMMUNITY_HELP/.test(key)) return { illo:'ob-house', tone:/URGENT/.test(key) ? 'is-danger' : 'is-pending' };
+      if(/CALENDAR_ACTIVITY/.test(key)) return { illo:'ob-cal', tone:'' };
       if(/REJECT|FAILED|FAILURE|ERROR|ALERT/.test(key)) return { illo:'ob-bell', tone:'is-danger' };
       if(/RECURRING|RECEIPT|18A|CERTIFICATE|TAX|STATEMENT/.test(key)) return { illo:/STATEMENT|RECONCIL/.test(key) ? 'ob-statement' : 'ob-cert', tone:'' };
       if(/CASH/.test(key)) return { illo:'ob-coins', tone:/CONFIRM|APPROV|CLEARED/.test(key) ? '' : 'is-pending' };

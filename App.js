@@ -13968,6 +13968,7 @@ function NotificationsScreen({ navigation }) {
     if (/service|checkin|check_in|apology|sunday/.test(key)) return "ob-church";
     if (/event|ticket|camp/.test(key)) return "ob-tent";
     if (/help|need|community/.test(key)) return "ob-house";
+    if (/calendar_activity|calendar/.test(key)) return "ob-cal";
     return "ob-bell";
   };
   const notificationMetaFor = (notification) => {
@@ -14007,6 +14008,15 @@ function NotificationsScreen({ navigation }) {
             <WideButton label={openedActionLabels.primaryLabel} onPress={() => openServiceNotificationAction(openedNotification, openedActionLabels.primaryAction)} />
             <WideButton label={openedActionLabels.secondaryLabel} tone="ghost" onPress={() => openServiceNotificationAction(openedNotification, openedActionLabels.secondaryAction)} />
           </View>
+        ) : null}
+        {!openedServiceAction && String(openedNotification?.data?.kind || "").toLowerCase() === "calendar_activity_reminder" ? (
+          <WideButton
+            label={t("Open the calendar")}
+            onPress={() => {
+              setOpenedNotification(null);
+              navigation.navigate("Calendar");
+            }}
+          />
         ) : null}
         <ErrorBanner message={error} />
       </Screen>
@@ -22220,6 +22230,18 @@ function RootNavigator() {
       let openAction = String(payload?.openAction || payload?.action || "checkin").trim().toLowerCase();
       if (actionIdentifier === SERVICE_NOTIFICATION_ACTION_CHECKIN) openAction = "checkin";
       if (actionIdentifier === SERVICE_NOTIFICATION_ACTION_APOLOGY) openAction = "apologies";
+      // calendar activity reminders (prayer and fasting, meetings, outreach) have no service: open the calendar
+      if (String(payload?.kind || "").trim().toLowerCase() === "calendar_activity_reminder") {
+        const calendarKey = `${requestId}:calendar`;
+        if (handledNotificationResponseRef.current === calendarKey) return true;
+        handledNotificationResponseRef.current = calendarKey;
+        setTimeout(() => {
+          try {
+            navigationRef.current?.navigate("Calendar");
+          } catch (_err) {}
+        }, 350);
+        return true;
+      }
       if (!UUID_REGEX.test(serviceId)) return false;
 
       openAction = normalizeServiceNotificationAction(openAction);
