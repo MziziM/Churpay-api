@@ -44,57 +44,6 @@
   .cash-balance-lines{display:grid;gap:2px;justify-items:end}
   .cash-balance-lines b{font-weight:800}
   .cash-balance-lines span{color:var(--muted,#6b7280);font-size:11px;line-height:1.35}
-  /* Shared app-list language for every generated beta data surface. */
-  .beta-app-list{max-height:min(62vh,640px);padding:2px 3px 10px;margin:0 -3px;overflow:auto}
-  .beta-app-list table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0 8px}
-  .beta-app-list thead th{position:sticky;top:0;z-index:3;padding:7px 13px!important;border:0!important;background:var(--card,#fff)!important;box-shadow:none!important;color:var(--muted,#6b7280);font-size:10px;font-weight:900;letter-spacing:.075em;text-transform:uppercase}
-  .beta-app-list tbody tr{--row-index:0;filter:drop-shadow(0 1px 1px rgba(15,23,42,.025));animation:beta-list-row-in .22s ease both;animation-delay:min(calc(var(--row-index) * 18ms),180ms)}
-  .beta-app-list tbody td{height:44px;padding:11px 13px!important;border-top:1px solid var(--line,#e4eaee)!important;border-bottom:1px solid var(--line,#e4eaee)!important;background:color-mix(in srgb,var(--card,#fff) 96%,var(--faint,#f5f8fa));color:var(--muted,#6b7280);font-size:12px;line-height:1.35;vertical-align:middle!important;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
-  .beta-app-list tbody td:first-child{border-left:1px solid var(--line,#e4eaee)!important;border-radius:14px 0 0 14px;color:var(--ink,#0f172a);font-weight:850}
-  .beta-app-list tbody td:last-child{border-right:1px solid var(--line,#e4eaee)!important;border-radius:0 14px 14px 0}
-  .beta-app-list tbody tr:not(.is-empty):hover td{border-color:color-mix(in srgb,var(--teal,#09a895) 27%,var(--line,#e4eaee))!important;background:color-mix(in srgb,var(--teal,#09a895) 4%,var(--card,#fff))}
-  .beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:inset 3px 0 0 var(--teal,#09a895)}
-  .beta-app-list td.beta-list-number{color:var(--ink,#0f172a);font-variant-numeric:tabular-nums;font-weight:800}
-  .beta-app-list td.beta-list-actions{width:1%;white-space:nowrap}
-  .beta-row-status{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 9px;border-radius:999px;background:var(--faint,#f5f8fa);color:var(--muted,#6b7280);font-size:10.5px;font-weight:900;white-space:nowrap}
-  .beta-row-status::before{content:"";width:6px;height:6px;border-radius:999px;background:currentColor;opacity:.7}
-  .beta-row-status.is-positive{background:color-mix(in srgb,var(--teal,#09a895) 12%,var(--card,#fff));color:var(--teal-700,#087f72)}
-  .beta-row-status.is-attention{background:#fff4dd;color:#9a5b00}
-  .beta-row-status.is-negative{background:#ffe9e9;color:#b42318}
-  .page-table-actions.beta-row-actions{gap:6px;flex-wrap:nowrap}
-  .page-table-actions.beta-row-actions .btn{min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border-radius:11px;font-size:11.5px;font-weight:850;white-space:nowrap;box-shadow:none;transition:transform .14s ease,box-shadow .14s ease,background .14s ease,border-color .14s ease}
-  .page-table-actions.beta-row-actions .btn i{font-size:15px}
-  .page-table-actions.beta-row-actions .btn.beta-row-primary{border-color:transparent;background:var(--teal,#09a895);color:#fff;box-shadow:0 6px 16px rgba(9,168,149,.16)}
-  .page-table-actions.beta-row-actions .btn.beta-row-secondary{background:var(--card,#fff);color:var(--ink,#0f172a)}
-  .page-table-actions.beta-row-actions .btn:hover{transform:translateY(-1px)}
-  .page-table-actions.beta-row-actions .btn:active{transform:translateY(0) scale(.98)}
-  @keyframes beta-list-row-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-  @media (max-width:1100px){
-    .beta-app-list{max-height:none;overflow:visible;margin:0;padding-bottom:8px}
-    .beta-app-list table{display:block;width:100%;min-width:0}
-    .beta-app-list thead{display:none}
-    .beta-app-list tbody{display:grid;gap:10px}
-    .beta-app-list tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border:1px solid var(--line,#e4eaee);border-radius:16px;background:var(--card,#fff);padding:6px 12px;filter:none;box-shadow:0 4px 18px rgba(15,23,42,.035)}
-    .beta-app-list tbody td{min-width:0;height:auto;display:grid;grid-template-columns:minmax(86px,.7fr) minmax(0,1fr);align-items:start;gap:10px;padding:8px 6px!important;border:0!important;border-bottom:1px solid var(--line2,#edf1f4)!important;border-radius:0!important;background:transparent!important;text-align:left!important;overflow-wrap:anywhere}
-    .beta-app-list tbody td::before{content:attr(data-label);color:var(--muted,#6b7280);font-size:9.5px;font-weight:900;letter-spacing:.065em;text-transform:uppercase;text-align:left}
-    .beta-app-list tbody td:first-child{grid-column:1/-1;display:block;padding-top:10px!important;color:var(--ink,#0f172a);font-size:14px;border-bottom-color:var(--line,#e4eaee)!important}
-    .beta-app-list tbody td:first-child::before{display:block;margin-bottom:3px}
-    .beta-app-list tbody td:nth-last-child(2){border-bottom:0!important}
-    .beta-app-list tbody td:last-child{grid-column:1/-1;display:flex;justify-content:flex-end;padding:10px 0 5px!important;border-bottom:0!important}
-    .beta-app-list tbody td.beta-list-actions::before{display:none}
-    .beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:none}
-    .beta-app-list tbody tr.is-empty{grid-template-columns:1fr;padding:18px}
-    .beta-app-list tbody tr.is-empty td{display:block!important;border:0!important;padding:0!important;text-align:center!important}
-  }
-  @media (max-width:640px){
-    .beta-app-list tbody tr{grid-template-columns:1fr;padding:6px 12px}
-    .beta-app-list tbody td,.beta-app-list tbody td:nth-last-child(2){grid-column:1;grid-template-columns:minmax(92px,40%) minmax(0,1fr);border-bottom:1px solid var(--line2,#edf1f4)!important}
-    .beta-app-list tbody td:first-child,.beta-app-list tbody td:last-child{grid-column:1}
-    .beta-app-list tbody td:last-child{border-bottom:0!important}
-    .page-table-actions.beta-row-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
-    .page-table-actions.beta-row-actions .btn{width:100%;min-height:40px}
-  }
-  @media (prefers-reduced-motion:reduce){.beta-app-list tbody tr{animation:none}.page-table-actions.beta-row-actions .btn{transition:none}}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
   .panel{position:relative;z-index:1}
   .nav,.section-tabs{pointer-events:auto}
@@ -293,18 +242,6 @@
   .finance-report-section summary span{display:block;margin-top:3px;color:var(--muted,#6b7280);font-size:11.5px;line-height:1.35}
   .finance-report-section summary em{flex:none;font-style:normal;color:var(--muted,#6b7280);font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
   .finance-report-section[open] summary{border-bottom:1px solid var(--line,#e4eaee);background:var(--faint,#f5f8fa)}
-  .finance-report-section .page-table-wrap{margin:0;border:0;border-radius:0;box-shadow:none}
-  .beta-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin:0 0 16px}
-  .inline-action-card .beta-stat-grid{margin-top:12px}
-  .beta-stat-grid.beta-stat-grid-compact{grid-template-columns:repeat(auto-fit,minmax(138px,1fr));margin:12px 0 0}
-  .beta-stat-card{min-width:0;min-height:96px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:16px 18px;border:1px solid var(--line,#e4eaee);border-radius:var(--r,16px);background:var(--card,#fff);box-shadow:var(--shadow,0 1px 2px rgba(16,24,40,.04));overflow:hidden}
-  .beta-stat-card h3{margin:0;color:var(--ink,#0f172a);font-size:13px;font-weight:800;letter-spacing:-.01em;line-height:1.15}
-  .beta-stat-card .sub{margin:0;color:var(--faint,#98a2b3);font-size:11px;line-height:1.25}
-  .beta-stat-card .lead{display:block;min-width:0;margin:0}
-  .beta-stat-value{display:block;max-width:100%;color:#657188;font-size:24px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;overflow-wrap:anywhere;word-break:break-word}
-  .beta-stat-card.is-compact .beta-stat-value{font-size:18px;line-height:1.12}
-  .beta-stat-card.is-long .beta-stat-value{font-size:13px;line-height:1.35;font-weight:800;letter-spacing:0}
-  .beta-stat-card.is-empty .beta-stat-value{color:var(--faint,#98a2b3)}
   .ic-btn[data-action="notifications"] b{display:block;font-size:0;line-height:0;overflow:hidden}
   .ic-btn[data-action="notifications"] b[hidden]{display:none!important}
   @media (max-width: 760px){.topnav{grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"logo church classic refresh notify" "search search search search search" "nav nav nav nav nav"}.topnav .logo{height:32px;margin-left:0}.church-context{grid-area:church;height:34px;width:auto;max-width:none;margin-left:0;padding:0 12px}#portalSearchShell{width:100%}.nav{width:100%;justify-self:stretch}}
@@ -314,10 +251,12 @@
   @media (max-width: 900px){.beta-service-schedule__row{grid-template-columns:1fr 1fr}.beta-service-schedule__remove{justify-self:start}}
   @media (max-width: 640px){.church-context{width:100%;max-width:none;border-left:0;padding-left:0}.brand-preview-card{align-items:flex-start}.brand-logo-preview{width:72px;height:72px}.project-setup__row{grid-template-columns:1fr}.project-setup-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.beta-service-schedule__head{display:grid}.beta-service-schedule__add{justify-self:start}.beta-service-schedule__row{grid-template-columns:1fr}}
 </style>
+<link rel="stylesheet" href="/admin/beta-tables.css?v=20260916tables2" />
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
 <link rel="stylesheet" href="/admin/beta-sunset.css?v=20260916sunset41" />
+<script src="/admin/beta-tables.js?v=20260916tables2"></script>
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
   .topnav{position:relative;z-index:120;isolation:isolate;display:grid;grid-template-columns:minmax(220px,320px) minmax(56px,1fr) max-content auto auto auto;grid-template-areas:"logo church church . . ." "search . nav classic refresh notify";align-items:center;column-gap:10px;row-gap:10px}
@@ -1754,12 +1693,8 @@
       if(channel.indexOf('cash') >= 0 && tx && !tx.cashVerifiedAt && !tx.cash_verified_at) return {label:'Needs approval', cls:'bad'};
       return {label:'Cleared', cls:'ok'};
     }
-    function statusNode(info){
-      var node=make('span','st '+info.cls);
-      node.appendChild(make('i'));
-      node.appendChild(document.createTextNode(info.label));
-      return node;
-    }
+    /* shared: admin/beta-tables.js */
+    function statusNode(info){ return BetaTables.statusNode(info); }
     function cell(content, cls){
       var td=document.createElement('td');
       if(cls) td.className=cls;
@@ -4660,93 +4595,14 @@
         if(first) activateSectionTabButton(first);
       });
     }
-    var BETA_PAGE_SIZES = [10, 20, 50, 100];
-    function betaTablePageSize(){
-      try{ var v = Number(window.localStorage.getItem('churpay.beta.pageSize')); return BETA_PAGE_SIZES.indexOf(v) >= 0 ? v : 20; }catch(_err){ return 20; }
-    }
-    var betaTablePages = {};
-    function betaTableKey(card, columns){
-      var head = card && card.querySelector ? (card.querySelectorAll('h4, h3')) : null;
-      var title = head && head.length ? head[head.length - 1].textContent.trim() : '';
-      return (activePanelName() || '') + '|' + title + '|' + columns.map(function(c){ return c.label || c.key || ''; }).join(',');
-    }
-    function appendGeneratedTable(card, columns, rows, emptyMessage){
-      var wrap = make('div','page-table-wrap beta-app-list');
-      rows = arrayOf(rows);
-      var allRows = rows;
-      var pageSize = betaTablePageSize();
-      var tableKey = betaTableKey(card, columns);
-      var pageCount = Math.max(1, Math.ceil(allRows.length / pageSize));
-      var pageIndex = Math.min(Math.max(0, Number(betaTablePages[tableKey] || 0)), pageCount - 1);
-      betaTablePages[tableKey] = pageIndex;
-      rows = allRows.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize);
-      var table = document.createElement('table');
-      table.setAttribute('aria-label', 'Data list');
-      var thead = document.createElement('thead');
-      var headRow = document.createElement('tr');
-      columns.forEach(function(column){
-        var th = document.createElement('th');
-        th.textContent = column.label || column.key || '';
-        if(column.align === 'right') th.className = 'r';
-        headRow.appendChild(th);
-      });
-      thead.appendChild(headRow);
-      table.appendChild(thead);
-      var tbody = document.createElement('tbody');
-      if(!rows.length){
-        var tr = document.createElement('tr');
-        tr.className = 'is-empty';
-        var td = cell(emptyMessage || 'No live rows returned.');
-        td.colSpan = columns.length;
-        tr.appendChild(td);
-        tbody.appendChild(tr);
-      }else{
-        rows.forEach(function(row, rowIndex){
-          var tr = document.createElement('tr');
-          tr.style.setProperty('--row-index', String(rowIndex));
-          columns.forEach(function(column, columnIndex){
-            var value = typeof column.render === 'function' ? column.render(row) : row[column.key];
-            var label = String(column.label || column.key || '');
-            var isActions = /actions?/i.test(label);
-            var isStatus = /status/i.test(label);
-            var cls = column.align === 'right' ? 'r beta-list-number' : '';
-            if(isActions) cls += ' beta-list-actions';
-            if(isStatus) cls += ' beta-list-status';
-            if(isStatus && (typeof value === 'string' || typeof value === 'number')){
-              var statusText = String(value == null || value === '' ? '-' : value);
-              var statusClass = /reject|fail|cancel|overdue|inactive|declin|abandon/i.test(statusText) ? ' is-negative' :
-                (/pending|review|attention|draft|waiting|approval|explain|due/i.test(statusText) ? ' is-attention' :
-                (/active|ready|paid|complete|clear|reconcil|approved|success|open/i.test(statusText) ? ' is-positive' : ''));
-              value = make('span','beta-row-status' + statusClass,statusText);
-            }
-            var td = cell(value == null || value === '' ? '-' : value, cls.trim());
-            td.setAttribute('data-label', label);
-            if(columnIndex === 0) td.classList.add('beta-list-primary');
-            tr.appendChild(td);
-          });
-          tbody.appendChild(tr);
-        });
-      }
-      table.appendChild(tbody);
-      wrap.appendChild(table);
-      card.appendChild(wrap);
-      if(allRows.length > pageSize || allRows.length > 10){
-        var foot = make('div','beta-table-foot');
-        var showing = make('span','', allRows.length ? 'Showing ' + (pageIndex * pageSize + 1) + '–' + Math.min(allRows.length, pageIndex * pageSize + pageSize) + ' of ' + allRows.length : 'Nothing to show');
-        foot.appendChild(showing);
-        var sizeLabel = make('label','beta-table-size');
-        sizeLabel.appendChild(make('span','','Rows'));
-        var sizeSel = document.createElement('select');
-        BETA_PAGE_SIZES.forEach(function(n){ var o = document.createElement('option'); o.value = String(n); o.textContent = String(n); if(n === pageSize) o.selected = true; sizeSel.appendChild(o); });
-        sizeSel.setAttribute('data-table-size','true');
-        sizeLabel.appendChild(sizeSel);
-        foot.appendChild(sizeLabel);
-        var prev = make('button','btn ghost','Previous'); prev.type = 'button'; prev.disabled = pageIndex <= 0; prev.setAttribute('data-table-page','prev'); prev.setAttribute('data-table-key', tableKey);
-        var next = make('button','btn ghost','Next'); next.type = 'button'; next.disabled = pageIndex >= pageCount - 1; next.setAttribute('data-table-page','next'); next.setAttribute('data-table-key', tableKey);
-        foot.appendChild(prev); foot.appendChild(next);
-        card.appendChild(foot);
-      }
-    }
+    var BETA_PAGE_SIZES = BetaTables.PAGE_SIZES;
+    /* shared: admin/beta-tables.js */
+    function betaTablePageSize(){ return BetaTables.betaTablePageSize(); }
+    var betaTablePages = BetaTables.pages;
+    /* shared: admin/beta-tables.js */
+    function betaTableKey(card, columns){ return BetaTables.betaTableKey(card, columns); }
+    /* shared: admin/beta-tables.js */
+    function appendGeneratedTable(card, columns, rows, emptyMessage){ return BetaTables.appendGeneratedTable(card, columns, rows, emptyMessage); }
     function formPublicBase(){
       var host = window.location && window.location.hostname || '';
       if(host.indexOf('churpay.com') >= 0) return 'https://api.churpay.com';
@@ -5115,44 +4971,14 @@
         {label:'Status', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }}
       ], arrayOf(live.funds).slice(0,12), 'No funds yet.');
     }
-    function appendBetaStatValue(node, value){
-      if(value && value.nodeType){
-        node.appendChild(value);
-        return;
-      }
-      node.textContent = String(value == null || value === '' ? '-' : value);
-    }
-    function betaStatValueText(value){
-      if(value && value.nodeType) return String(value.textContent || '').trim();
-      return String(value == null || value === '' ? '-' : value).trim();
-    }
-    function buildBetaStatCard(row){
-      var isArray = Array.isArray(row);
-      var label = isArray ? row[0] : row && row.label;
-      var value = isArray ? row[1] : row && row.value;
-      var note = isArray ? row[2] : row && (row.note || row.sub);
-      var valueText = betaStatValueText(value);
-      var item = make('div','beta-stat-card');
-      if(!valueText || valueText === '-' || valueText.toLowerCase() === 'loading') item.classList.add('is-empty');
-      if(valueText.length > 16) item.classList.add('is-compact');
-      if(valueText.length > 30) item.classList.add('is-long');
-      item.appendChild(make('h3','', label || 'Stat'));
-      if(note) item.appendChild(make('div','sub', note));
-      var lead = make('div','lead');
-      var valueNode = make('span','beta-stat-value');
-      appendBetaStatValue(valueNode, value);
-      lead.appendChild(valueNode);
-      item.appendChild(lead);
-      return item;
-    }
-    function buildBetaStatGrid(rows, options){
-      var grid = make('div','beta-stat-grid');
-      if(options && options.compact) grid.classList.add('beta-stat-grid-compact');
-      arrayOf(rows).forEach(function(row){
-        grid.appendChild(buildBetaStatCard(row));
-      });
-      return grid;
-    }
+    /* shared: admin/beta-tables.js */
+    function appendBetaStatValue(node, value){ return BetaTables.appendBetaStatValue(node, value); }
+    /* shared: admin/beta-tables.js */
+    function betaStatValueText(value){ return BetaTables.betaStatValueText(value); }
+    /* shared: admin/beta-tables.js */
+    function buildBetaStatCard(row){ return BetaTables.buildBetaStatCard(row); }
+    /* shared: admin/beta-tables.js */
+    function buildBetaStatGrid(rows, options){ return BetaTables.buildBetaStatGrid(rows, options); }
     function renderBetaStatGridInto(node, rows, options){
       clear(node);
       node.classList.remove('mini');
@@ -5163,9 +4989,8 @@
         node.appendChild(buildBetaStatCard(row));
       });
     }
-    function renderMiniCard(card, rows){
-      card.appendChild(buildBetaStatGrid(rows));
-    }
+    /* shared: admin/beta-tables.js */
+    function renderMiniCard(card, rows){ return BetaTables.renderMiniCard(card, rows); }
     function firstArrayValue(source, keys){
       if(Array.isArray(source)) return source;
       for(var i=0;i<keys.length;i++){
@@ -5378,12 +5203,8 @@
       previous.addEventListener('click',function(){ loadTransactionExplorer(Math.max(0, state.offset - state.limit)); });
       next.addEventListener('click',function(){ loadTransactionExplorer(state.offset + state.limit); });
     }
-    function appendPageSubhead(card, title, detail){
-      var head = make('div','page-subhead');
-      head.appendChild(make('h4','', title));
-      if(detail) head.appendChild(make('p','', detail));
-      card.appendChild(head);
-    }
+    /* shared: admin/beta-tables.js */
+    function appendPageSubhead(card, title, detail){ return BetaTables.appendPageSubhead(card, title, detail); }
     function renderGivingPage(card){
       var allRows = arrayOf(live.recent);
       var txState = transactionExplorerState();
@@ -8029,54 +7850,8 @@
       container.appendChild(block);
       return block;
     }
-    function actionButtons(items){
-      var wrap = make('div','page-table-actions beta-row-actions');
-      var primaryAssigned = false;
-      function actionIcon(action, label){
-        var value = String(action || label || '').toLowerCase();
-        if(/reject|remove|delete|cancel/.test(value)) return 'ti-x';
-        if(/approve|confirm|reconcile|complete|accept/.test(value)) return 'ti-check';
-        if(/edit|explain|update/.test(value)) return 'ti-pencil';
-        if(/download|export/.test(value)) return 'ti-download';
-        if(/deposit|pay|payout|cash/.test(value)) return 'ti-cash-banknote';
-        if(/send|invite|notify/.test(value)) return 'ti-send';
-        if(/view|open|details|review/.test(value)) return 'ti-arrow-up-right';
-        if(/add|create|new/.test(value)) return 'ti-plus';
-        return 'ti-arrow-right';
-      }
-      arrayOf(items).forEach(function(item){
-        if(!item || item.hidden) return;
-        var isDanger = item.cls === 'danger';
-        var isPrimary = !primaryAssigned && !isDanger && item.cls !== 'ghost';
-        if(isPrimary) primaryAssigned = true;
-        var visualClass = isDanger ? 'danger beta-row-secondary' : (isPrimary ? 'beta-row-primary' : 'ghost beta-row-secondary');
-        var btn = make('button','btn ' + visualClass);
-        var icon = make('i','ti ' + actionIcon(item.action, item.label));
-        icon.setAttribute('aria-hidden','true');
-        btn.appendChild(icon);
-        btn.appendChild(make('span','',item.label || 'Action'));
-        btn.type = 'button';
-        btn.setAttribute('data-beta-row-action', item.action || '');
-        if(item.id) btn.setAttribute('data-id', String(item.id));
-        if(item.extra){
-          Object.keys(item.extra).forEach(function(key){
-            btn.setAttribute('data-' + key, String(item.extra[key]));
-          });
-        }
-        if(item.more) btn.classList.add('beta-row-more');
-        wrap.appendChild(btn);
-      });
-      if(wrap.querySelector('.beta-row-more')){
-        var more = make('button','btn ghost beta-row-secondary beta-row-more-toggle');
-        more.type = 'button';
-        more.setAttribute('data-row-more','true');
-        more.setAttribute('aria-expanded','false');
-        more.appendChild(make('i','ti ti-dots'));
-        more.appendChild(make('span','','More'));
-        wrap.insertBefore(more, wrap.querySelector('.beta-row-more'));
-      }
-      return wrap;
-    }
+    /* shared: admin/beta-tables.js */
+    function actionButtons(items){ return BetaTables.actionButtons(items); }
     function activeGeneratedCard(){
       return document.querySelector('.panel.active .section-page-generated .card');
     }
@@ -13458,26 +13233,8 @@
       if(panel && panel.classList.contains('open')) closeNotificationDigest();
       else openNotificationDigest();
     }
-    function enhanceResponsiveTables(root){
-      root = root || document;
-      Array.prototype.slice.call(root.querySelectorAll('.beta-app-list table, .page-table-wrap.is-compact table, .section-page-generated table')).forEach(function(table){
-        var headers = Array.prototype.slice.call(table.querySelectorAll('thead th')).map(function(th){ return th.textContent.trim(); });
-        if(!headers.length) return;
-        Array.prototype.slice.call(table.querySelectorAll('tbody tr')).forEach(function(tr, rowIndex){
-          tr.style.setProperty('--row-index', String(rowIndex));
-          Array.prototype.slice.call(tr.children).forEach(function(td, index){
-            if(td.tagName !== 'TD') return;
-            if(td.hasAttribute('colspan')) return;
-            var label = headers[index] || '';
-            td.setAttribute('data-label', label);
-            if(index === 0) td.classList.add('beta-list-primary');
-            if(/actions?/i.test(label)) td.classList.add('beta-list-actions');
-            if(td.classList.contains('r') && !/status/i.test(label)) td.classList.add('beta-list-number');
-            if(/status/i.test(label)) td.classList.add('beta-list-status');
-          });
-        });
-      });
-    }
+    /* shared: admin/beta-tables.js */
+    function enhanceResponsiveTables(root){ return BetaTables.enhanceResponsiveTables(root); }
     function renderUtilitySurfaces(){
       renderNotificationBadge();
       enhanceResponsiveTables();

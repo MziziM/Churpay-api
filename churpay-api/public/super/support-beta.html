@@ -63,10 +63,12 @@
   .me-popover button{width:100%;justify-content:flex-start}
   @media (max-width:760px){.beta-full-panel{padding:8px}.beta-full-head .page-head{display:block}.beta-full-actions{justify-content:flex-start;margin-top:12px}.beta-form-card{padding:14px}}
 </style>
+<link rel="stylesheet" href="/admin/beta-tables.css?v=20260916tables2" />
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
 <link rel="stylesheet" href="/admin/beta-sunset.css?v=20260916sunset41" />
+<script src="/admin/beta-tables.js?v=20260916tables2"></script>
 </head>
 <body>
 <div class="wrap">
@@ -114,8 +116,7 @@
         <div class="card"><h3>Churches</h3><div class="lead"><b id="spChurches">—</b><span class="up">Live</span></div></div>
       </div></div>
       <div class="row c-1"><div class="card"><i class="ti ti-inbox exp" aria-hidden="true"></i><h3>Support tickets</h3>
-        <table><thead><tr><th>Church</th><th>Issue</th><th>Owner</th><th>Priority</th><th class="r">State</th><th class="r">Actions</th></tr></thead>
-          <tbody id="spTicketsBody"><tr><td colspan="6">Loading…</td></tr></tbody></table>
+        <div id="spTicketsBody" class="beta-table-host"></div>
         <div class="sub" style="margin-top:8px">Live support queue built from FICA reviews and payout anomalies.</div></div></div>
       <div class="row c-1"><div class="card"><i class="ti ti-building-church exp" aria-hidden="true"></i><h3>Find a church</h3>
         <div id="spChurchFind" class="lst"></div></div></div>
@@ -166,11 +167,11 @@
         <div class="sub" style="margin-top:8px">Support-safe actions only. Money movement, fees and owner settings stay hidden.</div></div></div>
     </div>
     <div class="section-page" data-page="giving"><div class="row c-1"><div class="card"><i class="ti ti-heart-handshake exp" aria-hidden="true"></i><h3>Recent giving (read-only)</h3>
-      <table><thead><tr><th>Giver</th><th>Fund</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th><th class="r">Actions</th></tr></thead><tbody id="sp360GivingBody"><tr><td colspan="6">Select a church to load read-only giving history.</td></tr></tbody></table>
+      <div id="sp360GivingBody" class="beta-table-host"></div>
       <div class="preview-footer"><p id="sp360GivingMeta" class="table-count-note">Select a church to load giving history</p><div class="preview-pager"><button id="sp360GivingPrev" class="btn ghost" type="button">Previous</button><button id="sp360GivingNext" class="btn ghost" type="button">Next</button></div></div>
     </div></div></div>
     <div class="section-page" data-page="payouts"><div class="row c-1"><div class="card"><i class="ti ti-cash exp" aria-hidden="true"></i><h3>Recent payouts (read-only)</h3>
-      <table><thead><tr><th>Provider</th><th>Date</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody id="sp360PayoutsBody"><tr><td colspan="4">Select a church to load read-only payout history.</td></tr></tbody></table>
+      <div id="sp360PayoutsBody" class="beta-table-host"></div>
       <div class="preview-footer"><p id="sp360PayoutsMeta" class="table-count-note">Select a church to load payout history</p><div class="preview-pager"><button id="sp360PayoutsPrev" class="btn ghost" type="button">Previous</button><button id="sp360PayoutsNext" class="btn ghost" type="button">Next</button></div></div>
     </div></div></div>
     <div class="section-page" data-page="people"><div class="row c-1"><div class="card"><i class="ti ti-users exp" aria-hidden="true"></i><h3>Contacts (read-only)</h3><div id="sp360People" class="lst"><div class="sub">Select a church to load admin/pastor contacts.</div></div></div></div></div>
@@ -192,8 +193,7 @@
     </div>
     <div class="section-page active" data-page="pending">
       <div class="row c-1"><div class="card"><i class="ti ti-file-certificate exp" aria-hidden="true"></i><h3>FICA review queue</h3>
-        <table><thead><tr><th>Church</th><th>Contact</th><th>Submitted</th><th class="r">Actions</th></tr></thead>
-          <tbody id="spOnbPendingBody"><tr><td colspan="4">Loading…</td></tr></tbody></table>
+        <div id="spOnbPendingBody" class="beta-table-host"></div>
         <div id="spOnbDetail" class="lst" style="margin-top:12px"></div>
         <div class="sub" style="margin-top:8px">Support can view documents, resend verification, approve, or reject with a reason.</div></div></div>
     </div>
@@ -260,8 +260,57 @@
   function feedSummary(limit){ var names=failedFeedNames(); limit=limit||2; if(!names.length) return 'Some data'; if(names.length<=limit) return names.join(', '); return names.slice(0,limit).join(', ')+' and '+(names.length-limit)+' more'; }
   function appendRetryAction(node){ if(!node || !hasLoadFailures()) return; var retry=make('button','load-retry','↻ Retry'); retry.type='button'; retry.setAttribute('data-retry-live','1'); node.appendChild(retry); }
   function emptyCue(){ if(hasLoadFailures()) return 'Loaded data is still accurate'; return live.signedOut?'Sign in to load':'Appears here as soon as there is data'; }
+  /* Tables are rendered by admin/beta-tables.js into .beta-table-host nodes; columns live here per host id. */
+  var TABLE_COLUMNS={
+    spTicketsBody:[{label:'Church',key:'church'},{label:'Issue',key:'issue'},{label:'Owner',key:'owner'},{label:'Priority',key:'priority',status:true},{label:'State',key:'state',status:true},{label:'Actions',render:ticketActions}],
+    sp360GivingBody:[{label:'Giver',key:'giver'},{label:'Fund',key:'fund'},{label:'Method',key:'method'},{label:'Amount',key:'amount',align:'right'},{label:'Status',key:'status'},{label:'Actions',render:supportRefundActions}],
+    sp360PayoutsBody:[{label:'Provider',key:'provider'},{label:'Date',key:'date'},{label:'Amount',key:'amount',align:'right'},{label:'Status',key:'status'}],
+    spOnbPendingBody:[{label:'Church',render:function(r){ return onbName(r); }},{label:'Contact',render:function(r){ return onbContact(r); }},{label:'Submitted',render:function(r){ return onbDate(r); }},{label:'Actions',render:onbActions}]
+  };
+  function hostEmpty(message){
+    var w=make('div','empty-state');
+    w.appendChild(make('i','ti ti-inbox'));
+    var t=make('div');
+    t.appendChild(make('b','',hasLoadFailures()?"Couldn't load":(message||'Nothing here yet')));
+    t.appendChild(make('span','', emptyCue()));
+    appendRetryAction(t);
+    w.appendChild(t);
+    return w;
+  }
+  function renderTable(host, columns, rows, message, options){
+    if(typeof host==='string') host=$(host);
+    if(!host || !window.BetaTables) return null;
+    columns=columns||(host.__betaTable&&host.__betaTable.columns)||TABLE_COLUMNS[host.getAttribute('data-columns')||host.id]||[{label:'Item',key:'label'}];
+    return BetaTables.renderInto(host, columns, rows, hostEmpty(message), options);
+  }
+  function ticketActions(t){
+    if(!t.id) return make('span','sub','Review source');
+    function x(a){ return {'ticket-action':a,'ticket-id':t.id}; }
+    var items=[
+      {label:'Resolve',action:'resolve',extra:x('resolve')},
+      {label:'Edit',action:'edit',cls:'ghost',extra:x('edit')},
+      {label:'Assign me',action:'assign-me',cls:'ghost',more:true,extra:x('assign-me')},
+      {label:'Pending',action:'pending',cls:'ghost',more:true,extra:x('pending')}
+    ];
+    if(t.raw&&t.raw.source==='church_portal') items.push({label:'Church conversation',action:'church-reply',cls:'ghost',more:true,extra:x('church-reply')});
+    return BetaTables.actionButtons(items);
+  }
+  function onbActions(r){
+    var id=onbId(r), name=onbName(r);
+    function x(a){ return {'onb-action':a,'onb-id':id,'onb-name':name}; }
+    return BetaTables.actionButtons([
+      {label:'Approve',action:'approve',extra:x('approve')},
+      {label:'View',action:'view',cls:'ghost',extra:x('view')},
+      {label:'Resend verification',action:'resend',cls:'ghost',more:true,extra:x('resend')},
+      {label:'Reject',action:'reject',cls:'danger',more:true,extra:x('reject')}
+    ]);
+  }
+  function supportRefundActions(row){
+    return BetaTables.actionButtons([{label:'Request refund',action:'refund',cls:'ghost',disabled:!row.id,extra:{'support-refund-id':row.id}}]);
+  }
   function emptyRow(body,cols,message){
     if(!body) return;
+    if(body.classList && body.classList.contains('beta-table-host')){ renderTable(body, null, [], message); return; }
     clear(body);
     var tr=document.createElement('tr');
     var td=document.createElement('td');
@@ -734,27 +783,10 @@
     if(prev) prev.disabled=offset<=0 || !length;
     if(next) next.disabled=(offset+limit)>=length || !length;
   }
-  function supportTransactionRow(t){
-    var tr=document.createElement('tr');
-    tr.appendChild(cell(String(pick(t,'giverName','memberName','donorName','customerName','payerName','name')||'Giving')));
-    tr.appendChild(cell(String(pick(t,'fundName','fund','fundCode')||'-')));
-    tr.appendChild(cell(labelize(pick(t,'provider','channel','paymentMethod','method'),'Method')));
-    tr.appendChild(cell(formatMoney(amountValue(t)),'r'));
-    var td=document.createElement('td');
-    td.className='r';
-    td.appendChild(statusChip(labelize(pick(t,'status','state'),'Paid'), pick(t,'status','state')));
-    tr.appendChild(td);
-    var actionTd=document.createElement('td');
-    actionTd.className='r';
-    var txId=String(pick(t,'id','transactionId')||'');
-    var request=make('button','btn ghost','Request refund');
-    request.type='button';
-    request.setAttribute('data-support-refund-id',txId);
-    request.disabled=!txId;
-    actionTd.appendChild(request);
-    tr.appendChild(actionTd);
-    return tr;
+  function supportTransactionRecord(t){
+    return { id:String(pick(t,'id','transactionId')||''), giver:String(pick(t,'giverName','memberName','donorName','customerName','payerName','name')||'Giving'), fund:String(pick(t,'fundName','fund','fundCode')||'-'), method:labelize(pick(t,'provider','channel','paymentMethod','method'),'Method'), amount:formatMoney(amountValue(t)), status:labelize(pick(t,'status','state'),'Paid') };
   }
+
   function renderSupportTransactionsPreview(transactions, offset){
     var body=$('sp360GivingBody');
     transactions=arrayOf(transactions);
@@ -767,7 +799,7 @@
     }
     var limit=8;
     live.supportTxOffset=previewOffset(typeof offset==='undefined'?live.supportTxOffset:offset,transactions.length,limit);
-    transactions.slice(live.supportTxOffset, live.supportTxOffset+limit).forEach(function(t){ body.appendChild(supportTransactionRow(t)); });
+    renderTable(body, TABLE_COLUMNS.sp360GivingBody, transactions.slice(live.supportTxOffset, live.supportTxOffset+limit).map(supportTransactionRecord), 'No giving history loaded for this church', {noPaging:true});
     setText('sp360GivingMeta','Showing '+formatCount(live.supportTxOffset+1)+'-'+formatCount(Math.min(live.supportTxOffset+limit,transactions.length))+' of '+formatCount(transactions.length)+' loaded');
     updatePreviewPager('sp360GivingPrev','sp360GivingNext',live.supportTxOffset,transactions.length,limit);
   }
@@ -827,11 +859,9 @@
     pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
     var card=make('div','card full-table-card');
     var scroll=make('div','full-table-scroll');
-    var table=document.createElement('table');
-    table.innerHTML='<thead><tr><th>Giver</th><th>Fund</th><th>Method</th><th class="r">Amount</th><th class="r">Status</th><th class="r">Actions</th></tr></thead>';
-    var body=document.createElement('tbody');
-    table.appendChild(body);
-    scroll.appendChild(table);
+    var body=make('div','beta-table-host');
+    body.setAttribute('data-columns','sp360GivingBody');
+    scroll.appendChild(body);
     card.appendChild(scroll);
     shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
     document.body.style.overflow='hidden';
@@ -853,7 +883,7 @@
         emptyRow(body,6,offset>0?'No more transactions':'No transactions loaded');
         meta.textContent=churchName(church)+' · '+(offset>0?'no more transactions':'no transactions loaded');
       } else {
-        transactions.forEach(function(t){ body.appendChild(supportTransactionRow(t)); });
+        renderTable(body, TABLE_COLUMNS.sp360GivingBody, transactions.map(supportTransactionRecord), 'No transactions loaded', {noPaging:true});
         meta.textContent=churchName(church)+' · showing '+formatCount(offset+1)+'-'+formatCount(offset+transactions.length);
       }
       prev.disabled=offset<=0;
@@ -867,17 +897,10 @@
     close.addEventListener('click',done);
     await loadPage(offset);
   }
-  function supportPayoutRow(p){
-    var tr=document.createElement('tr');
-    tr.appendChild(cell(labelize(pick(p,'provider','channel'),'Payout')));
-    tr.appendChild(cell(formatDateShort(pick(p,'createdAt','created_at','paidAt','updatedAt'))));
-    tr.appendChild(cell(formatMoney(amountValue(p)),'r'));
-    var td=document.createElement('td');
-    td.className='r';
-    td.appendChild(statusChip(labelize(pick(p,'status','state'),'Pending'), pick(p,'status','state')));
-    tr.appendChild(td);
-    return tr;
+  function supportPayoutRecord(p){
+    return { provider:labelize(pick(p,'provider','channel'),'Payout'), date:formatDateShort(pick(p,'createdAt','created_at','paidAt','updatedAt')), amount:formatMoney(amountValue(p)), status:labelize(pick(p,'status','state'),'Pending') };
   }
+
   function renderSupportPayoutsPreview(payouts, offset){
     var body=$('sp360PayoutsBody');
     payouts=arrayOf(payouts);
@@ -890,7 +913,7 @@
     }
     var limit=8;
     live.supportPayoutOffset=previewOffset(typeof offset==='undefined'?live.supportPayoutOffset:offset,payouts.length,limit);
-    payouts.slice(live.supportPayoutOffset, live.supportPayoutOffset+limit).forEach(function(p){ body.appendChild(supportPayoutRow(p)); });
+    renderTable(body, TABLE_COLUMNS.sp360PayoutsBody, payouts.slice(live.supportPayoutOffset, live.supportPayoutOffset+limit).map(supportPayoutRecord), 'No payouts loaded for this church', {noPaging:true});
     setText('sp360PayoutsMeta','Showing '+formatCount(live.supportPayoutOffset+1)+'-'+formatCount(Math.min(live.supportPayoutOffset+limit,payouts.length))+' of '+formatCount(payouts.length)+' loaded');
     updatePreviewPager('sp360PayoutsPrev','sp360PayoutsNext',live.supportPayoutOffset,payouts.length,limit);
   }
@@ -924,11 +947,9 @@
     pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead);
     var card=make('div','card full-table-card');
     var scroll=make('div','full-table-scroll');
-    var table=document.createElement('table');
-    table.innerHTML='<thead><tr><th>Provider</th><th>Date</th><th class="r">Amount</th><th class="r">Status</th></tr></thead>';
-    var body=document.createElement('tbody');
-    table.appendChild(body);
-    scroll.appendChild(table);
+    var body=make('div','beta-table-host');
+    body.setAttribute('data-columns','sp360PayoutsBody');
+    scroll.appendChild(body);
     card.appendChild(scroll);
     shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
     document.body.style.overflow='hidden';
@@ -950,7 +971,7 @@
         emptyRow(body,4,offset>0?'No more payouts':'No payouts loaded');
         meta.textContent=churchName(church)+' · '+(offset>0?'no more payouts':'no payouts loaded');
       } else {
-        payouts.forEach(function(p){ body.appendChild(supportPayoutRow(p)); });
+        renderTable(body, TABLE_COLUMNS.sp360PayoutsBody, payouts.map(supportPayoutRecord), 'No payouts loaded', {noPaging:true});
         meta.textContent=churchName(church)+' · showing '+formatCount(offset+1)+'-'+formatCount(offset+payouts.length);
       }
       prev.disabled=offset<=0;
@@ -1002,32 +1023,11 @@
     setText('spOpen', formatCount(activeTickets.length + pending.length + anomalies.length));
     setText('spFicaPending', formatCount(pending.length));
     setText('spChurches', formatCount(pick(meta,'count')!==null?pick(meta,'count'):churches.length));
-    var body=$('spTicketsBody'); clear(body);
+    var body=$('spTicketsBody');
     var tickets = activeTickets.map(function(t){ return { id:ticketId(t), raw:t, church:ticketChurch(t), issue:ticketSubject(t), owner:ticketOwner(t), priority:labelize(ticketPriority(t),'Normal'), state:labelize(ticketStatus(t),'Open'), kind:ticketKind(t), assignee:String(pick(t,'assigneeEmail')||'').toLowerCase() }; })
       .concat(pending.map(function(r){ return { church:onbName(r), issue:'FICA review', owner:'Support', state:onbStatus(r), kind:'review' }; }))
       .concat(anomalies.map(function(a){ return { church:String(pick(a,'churchName','church')||'Church'), issue:a._issue||'Payout anomaly', owner:'Finance support', state:labelize(pick(a,'status','state'),'Review'), kind:'bad' }; }));
-    if(!tickets.length){ emptyRow(body,6,'No open support issues'); }
-    else { tickets.slice(0,50).forEach(function(t){
-      var tr=document.createElement('tr');
-      tr.appendChild(cell(t.church));
-      tr.appendChild(cell(t.issue));
-      tr.appendChild(cell(t.owner));
-      tr.appendChild(cell(t.priority||'-'));
-      var td=document.createElement('td'); td.className='r'; td.appendChild(statusChip(t.state,(t.priority||'')+' '+t.state)); tr.appendChild(td);
-      var actionTd=document.createElement('td'); actionTd.className='r';
-      if(t.id){
-        var wrap=make('div','page-table-actions');
-        [['Edit','edit','ghost'],['Assign me','assign-me','ghost'],['Pending','pending','ghost'],['Resolve','resolve','primary']].forEach(function(a){
-          var b=make('button','btn '+a[2],a[0]); b.type='button'; b.setAttribute('data-ticket-action',a[1]); b.setAttribute('data-ticket-id',t.id); wrap.appendChild(b);
-        });
-        if(t.raw&&t.raw.source==='church_portal'){var reply=make('button','btn ghost','Church conversation');reply.type='button';reply.setAttribute('data-ticket-action','church-reply');reply.setAttribute('data-ticket-id',t.id);wrap.appendChild(reply);}
-        actionTd.appendChild(wrap);
-      } else {
-        actionTd.appendChild(make('span','sub','Review source'));
-      }
-      tr.appendChild(actionTd);
-      body.appendChild(tr);
-    }); }
+    renderTable(body, TABLE_COLUMNS.spTicketsBody, tickets.slice(0,50), 'No open support issues');
     fillList('spChurchFind', churches.slice(0,15), function(c){ return listItem('building-church', churchName(c), churchPlan(c)+' · '+churchMembers(c)+' members', churchState(c)); }, 'No churches yet');
     var me=profileEmail();
     var mine=tickets.filter(function(t){ return t.assignee && me && t.assignee===me; });
@@ -1042,18 +1042,7 @@
     var pending=onboarding.filter(function(r){ return onbBucket(r)==='pending'; });
     var needsInfo=onboarding.filter(function(r){ return onbBucket(r)==='needsinfo'; });
     var approved=onboarding.filter(function(r){ return onbBucket(r)==='approved'; });
-    var pbody=$('spOnbPendingBody'); clear(pbody);
-    if(!pending.length){ emptyRow(pbody,4,'No FICA reviews pending'); }
-    else { pending.forEach(function(r){
-      var tr=document.createElement('tr');
-      tr.appendChild(cell(onbName(r))); tr.appendChild(cell(onbContact(r))); tr.appendChild(cell(onbDate(r)));
-      var td=document.createElement('td'); td.className='r';
-      var wrap=make('div','page-table-actions');
-      [['View','view','ghost'],['Resend verification','resend','ghost'],['Approve','approve','primary'],['Reject','reject','ghost']].forEach(function(a){
-        var b=make('button','btn '+a[2], a[0]); b.type='button'; b.setAttribute('data-onb-action',a[1]); b.setAttribute('data-onb-id', onbId(r)); b.setAttribute('data-onb-name', onbName(r)); wrap.appendChild(b);
-      });
-      td.appendChild(wrap); tr.appendChild(td); pbody.appendChild(tr);
-    }); }
+    renderTable('spOnbPendingBody', TABLE_COLUMNS.spOnbPendingBody, pending, 'No FICA reviews pending');
     fillList('spOnbNeedsInfo', needsInfo, function(r){ return listItem('info-circle', onbName(r), onbStatus(r), onbDate(r)); }, 'Nothing waiting on churches');
     fillList('spOnbApproved', approved, function(r){ return listItem('circle-check', onbName(r), 'Approved', onbDate(r)); }, 'No approvals yet');
   }
@@ -1314,6 +1303,7 @@
   function setupNav(){
     if(live.bound) return;
     live.bound=true;
+    if(window.BetaTables) BetaTables.bindPager(document);
     setupUserMenu();
     var nav=$('nav');
     nav.querySelectorAll('button[data-tab]').forEach(function(btn){

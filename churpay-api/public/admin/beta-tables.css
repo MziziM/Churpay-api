@@ -1,0 +1,75 @@
+/* Shared table, row-action and stat-grid styles. Moved out of admin/beta.html so super and support can use
+   the same tables. Loaded by admin/beta.html, super/beta.html and super/support-beta.html after dashboard.css. */
+/* Shared app-list language for every generated beta data surface. */
+@keyframes beta-list-row-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+  .beta-app-list{max-height:min(62vh,640px);padding:2px 3px 10px;margin:0 -3px;overflow:auto}
+.beta-app-list table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0 8px}
+.beta-app-list thead th{position:sticky;top:0;z-index:3;padding:7px 13px!important;border:0!important;background:var(--card,#fff)!important;box-shadow:none!important;color:var(--muted,#6b7280);font-size:10px;font-weight:900;letter-spacing:.075em;text-transform:uppercase}
+.beta-app-list tbody tr{--row-index:0;filter:drop-shadow(0 1px 1px rgba(15,23,42,.025));animation:beta-list-row-in .22s ease both;animation-delay:min(calc(var(--row-index) * 18ms),180ms)}
+.beta-app-list tbody td{height:44px;padding:11px 13px!important;border-top:1px solid var(--line,#e4eaee)!important;border-bottom:1px solid var(--line,#e4eaee)!important;background:color-mix(in srgb,var(--card,#fff) 96%,var(--faint,#f5f8fa));color:var(--muted,#6b7280);font-size:12px;line-height:1.35;vertical-align:middle!important;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
+.beta-app-list tbody td:first-child{border-left:1px solid var(--line,#e4eaee)!important;border-radius:14px 0 0 14px;color:var(--ink,#0f172a);font-weight:850}
+.beta-app-list tbody td:last-child{border-right:1px solid var(--line,#e4eaee)!important;border-radius:0 14px 14px 0}
+.beta-app-list tbody tr:not(.is-empty):hover td{border-color:color-mix(in srgb,var(--teal,#09a895) 27%,var(--line,#e4eaee))!important;background:color-mix(in srgb,var(--teal,#09a895) 4%,var(--card,#fff))}
+.beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:inset 3px 0 0 var(--teal,#09a895)}
+.beta-app-list td.beta-list-number{color:var(--ink,#0f172a);font-variant-numeric:tabular-nums;font-weight:800}
+.beta-app-list td.beta-list-actions{width:1%;white-space:nowrap}
+.beta-row-status{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 9px;border-radius:999px;background:var(--faint,#f5f8fa);color:var(--muted,#6b7280);font-size:10.5px;font-weight:900;white-space:nowrap}
+.beta-row-status::before{content:"";width:6px;height:6px;border-radius:999px;background:currentColor;opacity:.7}
+.beta-row-status.is-positive{background:color-mix(in srgb,var(--teal,#09a895) 12%,var(--card,#fff));color:var(--teal-700,#087f72)}
+.beta-row-status.is-attention{background:#fff4dd;color:#9a5b00}
+.beta-row-status.is-negative{background:#ffe9e9;color:#b42318}
+.page-table-actions.beta-row-actions{gap:6px;flex-wrap:nowrap}
+.page-table-actions.beta-row-actions .btn{min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border-radius:11px;font-size:11.5px;font-weight:850;white-space:nowrap;box-shadow:none;transition:transform .14s ease,box-shadow .14s ease,background .14s ease,border-color .14s ease}
+.page-table-actions.beta-row-actions .btn i{font-size:15px}
+.page-table-actions.beta-row-actions .btn.beta-row-primary{border-color:transparent;background:var(--teal,#09a895);color:#fff;box-shadow:0 6px 16px rgba(9,168,149,.16)}
+.page-table-actions.beta-row-actions .btn.beta-row-secondary{background:var(--card,#fff);color:var(--ink,#0f172a)}
+.page-table-actions.beta-row-actions .btn:hover{transform:translateY(-1px)}
+.page-table-actions.beta-row-actions .btn:active{transform:translateY(0) scale(.98)}
+@media (max-width:1100px){
+  .beta-app-list{max-height:none;overflow:visible;margin:0;padding-bottom:8px}
+  .beta-app-list table{display:block;width:100%;min-width:0}
+  .beta-app-list thead{display:none}
+  .beta-app-list tbody{display:grid;gap:10px}
+  .beta-app-list tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border:1px solid var(--line,#e4eaee);border-radius:16px;background:var(--card,#fff);padding:6px 12px;filter:none;box-shadow:0 4px 18px rgba(15,23,42,.035)}
+  .beta-app-list tbody td{min-width:0;height:auto;display:grid;grid-template-columns:minmax(86px,.7fr) minmax(0,1fr);align-items:start;gap:10px;padding:8px 6px!important;border:0!important;border-bottom:1px solid var(--line2,#edf1f4)!important;border-radius:0!important;background:transparent!important;text-align:left!important;overflow-wrap:anywhere}
+  .beta-app-list tbody td::before{content:attr(data-label);color:var(--muted,#6b7280);font-size:9.5px;font-weight:900;letter-spacing:.065em;text-transform:uppercase;text-align:left}
+  .beta-app-list tbody td:first-child{grid-column:1/-1;display:block;padding-top:10px!important;color:var(--ink,#0f172a);font-size:14px;border-bottom-color:var(--line,#e4eaee)!important}
+  .beta-app-list tbody td:first-child::before{display:block;margin-bottom:3px}
+  .beta-app-list tbody td:nth-last-child(2){border-bottom:0!important}
+  .beta-app-list tbody td:last-child{grid-column:1/-1;display:flex;justify-content:flex-end;padding:10px 0 5px!important;border-bottom:0!important}
+  .beta-app-list tbody td.beta-list-actions{width:auto;white-space:normal}
+  .beta-app-list tbody td.beta-list-actions .page-table-actions.beta-row-actions{flex-wrap:wrap;justify-content:flex-end}
+  .beta-app-list tbody td.beta-list-actions::before{display:none}
+  .beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:none}
+  .beta-app-list tbody tr.is-empty{grid-template-columns:1fr;padding:18px}
+  .beta-app-list tbody tr.is-empty td{display:block!important;border:0!important;padding:0!important;text-align:center!important}
+}
+@media (max-width:640px){
+  .beta-app-list tbody tr{grid-template-columns:1fr;padding:6px 12px}
+  .beta-app-list tbody td,.beta-app-list tbody td:nth-last-child(2){grid-column:1;grid-template-columns:minmax(92px,40%) minmax(0,1fr);border-bottom:1px solid var(--line2,#edf1f4)!important}
+  .beta-app-list tbody td:first-child,.beta-app-list tbody td:last-child{grid-column:1}
+  .beta-app-list tbody td:last-child{border-bottom:0!important}
+  .page-table-actions.beta-row-actions{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+  .page-table-actions.beta-row-actions .btn{width:100%;min-height:40px}
+}
+@media (prefers-reduced-motion:reduce){
+  .beta-app-list tbody tr{animation:none}
+  .page-table-actions.beta-row-actions .btn{transition:none}
+}
+.finance-report-section .page-table-wrap{margin:0;border:0;border-radius:0;box-shadow:none}
+.beta-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin:0 0 16px}
+.inline-action-card .beta-stat-grid{margin-top:12px}
+.beta-stat-grid.beta-stat-grid-compact{grid-template-columns:repeat(auto-fit,minmax(138px,1fr));margin:12px 0 0}
+/* Stat cards used by renderMiniCard / buildBetaStatGrid. */
+.beta-stat-card{min-width:0;min-height:96px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:16px 18px;border:1px solid var(--line,#e4eaee);border-radius:var(--r,16px);background:var(--card,#fff);box-shadow:var(--shadow,0 1px 2px rgba(16,24,40,.04));overflow:hidden}
+.beta-stat-card h3{margin:0;color:var(--ink,#0f172a);font-size:13px;font-weight:800;letter-spacing:-.01em;line-height:1.15}
+.beta-stat-card .sub{margin:0;color:var(--faint,#98a2b3);font-size:11px;line-height:1.25}
+.beta-stat-card .lead{display:block;min-width:0;margin:0}
+.beta-stat-value{display:block;max-width:100%;color:#657188;font-size:24px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;overflow-wrap:anywhere;word-break:break-word}
+.beta-stat-card.is-compact .beta-stat-value{font-size:18px;line-height:1.12}
+.beta-stat-card.is-long .beta-stat-value{font-size:13px;line-height:1.35;font-weight:800;letter-spacing:0}
+.beta-stat-card.is-empty .beta-stat-value{color:var(--faint,#98a2b3)}
+/* A host is a card region that owns exactly one generated table (super and support portals). */
+.beta-table-host{min-width:0}
+.beta-table-host .page-table-wrap.beta-app-list{margin-top:4px}
+.beta-table-host .empty-state{padding:14px 6px}
