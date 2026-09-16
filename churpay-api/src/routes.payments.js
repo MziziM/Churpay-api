@@ -1024,7 +1024,28 @@ async function loadAdminPortalSettingsForChurch(churchId) {
   }
 }
 
+/* The tab guard runs on every admin request and used to make three DB round trips each time (settings,
+   operations subscription, platform tier). A portal page fires ~30 requests at once; on a 4-connection pool
+   those guards alone queued past the 10s connect timeout. Cache the answer per church+role for a short while;
+   saving portal settings clears it, and a tier or subscription change is picked up within the TTL. */
+const ADMIN_ACCESS_CACHE_MS = Math.max(0, Number(process.env.ADMIN_ACCESS_CACHE_MS || 30000) || 0);
+const adminAccessCache = new Map();
+function clearAdminPortalAccessCache(churchId = null) {
+  if (!churchId) { adminAccessCache.clear(); return; }
+  for (const key of adminAccessCache.keys()) if (key.startsWith(`${churchId}|`)) adminAccessCache.delete(key);
+}
 async function getAdminPortalAccess({ role, churchId }) {
+  const normalizedRole = normalizeChurchStaffRole(role);
+  const cacheKey = `${churchId}|${normalizedRole}`;
+  if (ADMIN_ACCESS_CACHE_MS > 0) {
+    const hit = adminAccessCache.get(cacheKey);
+    if (hit && hit.expiresAt > Date.now()) return { ...hit.value, allowedTabs: hit.value.allowedTabs.slice() };
+  }
+  const value = await computeAdminPortalAccess({ role: normalizedRole, churchId });
+  if (ADMIN_ACCESS_CACHE_MS > 0) adminAccessCache.set(cacheKey, { value, expiresAt: Date.now() + ADMIN_ACCESS_CACHE_MS });
+  return { ...value, allowedTabs: value.allowedTabs.slice() };
+}
+async function computeAdminPortalAccess({ role, churchId }) {
   const normalizedRole = normalizeChurchStaffRole(role);
   const settings = await loadAdminPortalSettingsForChurch(churchId);
   const churchOperations = await loadChurchOperationsSubscription(churchId);
@@ -19376,6 +19397,7 @@ router.patch("/admin/portal-settings", requireAdmin, async (req, res) => {
         `,
         [churchId, JSON.stringify(nextSettings)]
       );
+    clearAdminPortalAccessCache(churchId);
     } catch (err) {
       if (err?.code === "42703") {
         return res.status(503).json({ error: "Portal settings not available yet. Run migrations and retry." });
