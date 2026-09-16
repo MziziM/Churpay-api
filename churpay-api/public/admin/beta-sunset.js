@@ -490,12 +490,16 @@
   }
   function tlRow(title, p, right) { return '<div><div class="h"><b>' + esc(title) + '</b>' + (right !== undefined && right !== null ? right : '<span class="num">' + p + '%</span>') + '</div>' + (p > 0 ? bricks(p, 10, 'sm') : '<div class="bar"></div>') + '</div>'; }
   function taxYear() { var d = new Date(); var y = d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; return y + '/' + String(y + 1).slice(2); }
-  function weekDays() { var out = []; var s = new Date(); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); var busy = {}; arr(live().services).concat(arr(live().events)).forEach(function (x) { var d = dt(serviceDate(x) || x.startsAt); if (d) busy[d.toDateString()] = true; }); for (var i = 0; i < 7; i++) { var d = new Date(s); d.setDate(s.getDate() + i); out.push({ day: d.getDate(), today: d.toDateString() === new Date().toDateString(), busy: !!busy[d.toDateString()] }); } return out; }
+  function weekDays() { var out = []; var s = new Date(); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); var busy = {}; arr(live().services).concat(arr(live().events)).forEach(function (x) { var d = dt(serviceDate(x) || x.startsAt); if (d) busy[d.toDateString()] = true; }); var e7 = new Date(s); e7.setDate(s.getDate() + 6); calendarItems(isoLocal(s), isoLocal(e7)).forEach(function (it) { var d = dt(calDay(it)); if (d) busy[d.toDateString()] = true; }); for (var i = 0; i < 7; i++) { var d = new Date(s); d.setDate(s.getDate() + i); out.push({ day: d.getDate(), today: d.toDateString() === new Date().toDateString(), busy: !!busy[d.toDateString()] }); } return out; }
   function todaySchedule() {
     var items = []; var today = new Date().toDateString();
     pendingCounts().forEach(function (c) { items.push({ title: 'Witness ' + (c.serviceName || 'Sunday') + ' cash count', time: hhmm(c.submittedAt) || '12:05', tag: 'Finance', done: false }); });
     careCounts().open.filter(function (r) { var d = dt(r.dueAt); return d && d.toDateString() === today; }).slice(0, 2).forEach(function (r) { items.push({ title: (r.title || 'Follow-up') + ' · ' + (r.personName || r.memberName || 'Member'), time: hhmm(r.dueAt) || '15:00', tag: 'Care', done: false }); });
     arr(live().services).filter(function (s) { var d = dt(serviceDate(s)); return d && d.toDateString() === today; }).forEach(function (s) { items.push({ title: (s.serviceName || 'Service'), time: serviceTime(s), tag: 'Church Life', done: dt(s.endsAt || s.endedAt) ? dt(s.endsAt || s.endedAt) < new Date() : false }); });
+    /* calendar activities (prayer and fasting, meetings, outreach); services made from the calendar are already above */
+    var todayIso = isoLocal(new Date()); var nowHm = hhmm(new Date());
+    calendarItems(todayIso, todayIso).filter(function (it) { return it.type === 'activity' && it.kind !== 'SERVICE'; }).forEach(function (it) { items.push({ title: calItemTitle(it), time: it.time || '', tag: 'Calendar', done: !!(it.endTime && it.endTime < nowHm) }); });
+    items.sort(function (a, b) { return String(a.time || '99:99').localeCompare(String(b.time || '99:99')); });
     var done = items.filter(function (i) { return i.done; }).length;
     return { items: items.slice(0, 3), done: done, total: items.length };
   }
@@ -923,7 +927,7 @@
       var active = $('.section-tabs button.active', panel); var key = active ? sectionKey(active) : firstKey;
       var show = panelName === 'home' || key === firstKey || key === 'overview' || (active && active === $('.section-tabs button', panel));
       host.hidden = !show; host.style.display = show ? '' : 'none';
-      if (panelName !== 'home') { panel.classList.toggle('sunset-landing', !!show); if (!show) panel.classList.remove('sunset-records'); }
+      if (panelName !== 'home') { panel.classList.toggle('sunset-landing', !!show); var lastKey = panel.getAttribute('data-sunset-key'); if (lastKey !== key) { panel.setAttribute('data-sunset-key', key); panel.classList.remove('sunset-records'); } }
     });
   }
 
@@ -1039,7 +1043,7 @@
       if (k === 'volunteers') { var lab = $('.qa-label', b); if (lab && lab.textContent.trim() !== 'Serving') lab.textContent = 'Serving'; }
     });
     panel.classList.toggle('sunset-landing', key === 'attendance');
-    if (key !== 'attendance') panel.classList.remove('sunset-records');
+    if (panel.getAttribute('data-sunset-life-key') !== key) { panel.setAttribute('data-sunset-life-key', key); if (key !== 'attendance') panel.classList.remove('sunset-records'); }
     var page = $(':scope > .section-page-generated', panel);
     var old = $('.page-pills', panel);
     if (group[2].length > 1 && page) {
