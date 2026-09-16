@@ -159,11 +159,12 @@
     var l = live(), church = churchName() || 'Your church', next = servicesUpcoming()[0] || null, total = first([l.totalsSummary && l.totalsSummary.currentMonthTotal, l.growth && l.growth.overview && l.growth.overview.thisMonthAmount], 0);
     var gifts = first([l.totalsSummary && l.totalsSummary.currentMonthCount, l.growth && l.growth.overview && l.growth.overview.thisMonthCount], arr(l.recent).length);
     var awaiting = awaitingItems().length, close = closeProgress();
-    var svcLine = next ? serviceTime(next) + ' ' + (next.serviceName || next.name || 'Service') : 'No service planned yet';
-    var kids = next && (next.childrenCheckInOpensAt || next.checkInOpensAt) ? ' · kids check-in opens ' + hhmm(next.childrenCheckInOpensAt || next.checkInOpensAt) : '';
+    var sunday = nextSunday();
+    var svcLine = sunday ? serviceTime(sunday) + ' ' + (sunday.serviceName || sunday.name || 'Service') : 'No service planned yet';
+    var kids = sunday && (sunday.childrenCheckInOpensAt || sunday.checkInOpensAt) ? ' · kids check-in opens ' + hhmm(sunday.childrenCheckInOpensAt || sunday.checkInOpensAt) : '';
     var people = peopleCounts(), kidsIn = kidsSummary(), care = careCounts(), forms = formsSummary(), setup = setupChecklist();
     var H = {
-      home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: (PERIOD ? PERIOD.label : 'Week ' + isoWeek(new Date())) + ' · ' + homeHeroLine() + (function (n) { return n + (n === 1 ? ' gift received · ' : ' gifts received · '); })(periodGifts() != null ? periodGifts() : gifts) + awaiting + ' item' + (awaiting === 1 ? '' : 's') + ' need you · ' + monthName() + ' close ' + close.pct + '% there', ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Service plans'] },
+      home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: (PERIOD ? PERIOD.label : 'Week ' + isoWeek(new Date())) + ' · ' + homeHeroLine() + (function (n) { return n + (n === 1 ? ' gift received · ' : ' gifts received · '); })(periodGifts() != null ? periodGifts() : gifts) + awaiting + ' item' + (awaiting === 1 ? '' : 's') + ' need you · ' + monthName() + ' close ' + close.pct + '% there', ob: 'ob-church', b: 'This Sunday' + (sunday ? ' · ' + dayShort(serviceDate(sunday)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Service plans'] },
       finance: { il: 'il-give', vb: '0 0 160 150', h1: 'Finance', p: monthName() + ' ' + new Date().getFullYear() + ' · all rails · ' + gifts + ' gifts received · ' + onItsWayCount() + ' on their way', ob: 'ob-coins', b: 'Month close · ' + close.pct + '% there', s: close.next + ' · payout batch ' + payoutDay(), chip: 'Open close', go: ['giving', 'Cash giving'] },
       people: { il: 'il-greeter', vb: '0 0 150 104', h1: 'People', p: people.members + ' members · ' + people.visitorsMonth + ' visitors this month · ' + care.openFollowups + ' follow-ups open', ob: 'ob-people', b: 'Last Sunday · ' + people.visitorsLastSunday + ' visitors, ' + care.newConverts + ' new converts', s: 'Welcome calls queued for this week · ' + people.returned + ' visitors came back a second time', chip: 'Follow-ups', go: ['people', 'Follow-ups'] },
       life: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Church Life', p: (lastSunday() ? 'Sunday ' + dayShort(lastSunday().date) + ' · ' + lastSunday().total + ' attended · ' : '') + kidsIn.present + ' children checked in' + (next ? ' · next service in ' + daysUntil(serviceDate(next)) : ''), ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + (next && next.location ? ' · ' + next.location : '') + ' · cash count after', chip: 'Service plan', go: ['life', 'Service plans'] },
@@ -293,6 +294,30 @@
   function timeWord(v) { var w = daysUntil(v); return w === 'today' ? 'Today' : w === '1 day' ? 'Tomorrow' : w; }
   function api(path) { var headers = {}; try { var token = localStorage.getItem('churpay.admin.token'); if (token) headers.Authorization = 'Bearer ' + token; } catch (e) {} return fetch(path, { headers: headers, credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : {}; }); }
   var ROOMS = null;
+  /* The church calendar (Church Life › Calendar) is the source of truth for what is on this week. Home and the
+     Church Life overview read the same feed the calendar page renders, and the period chip drives all three. */
+  var CAL = null, CAL_YEAR = 0;
+  function loadCalendar(force) {
+    if (!IS_ADMIN) return;
+    var year = (PERIOD && Number(String(PERIOD.from).slice(0, 4))) || new Date().getFullYear();
+    if (!force && CAL && CAL_YEAR === year) return;
+    CAL_YEAR = year;
+    api('/api/admin/church-life/calendar?year=' + year).then(function (d) { CAL = arr(d && d.items); placeHeroes(); placeOverviews(); }).catch(function () { CAL = CAL || []; });
+  }
+  function periodWindow() { if (PERIOD) return { from: PERIOD.from, to: PERIOD.to }; var w = periodPreset('week'); return { from: w.from, to: w.to }; }
+  function calendarItems(from, to) { return arr(CAL).filter(function (it) { var d = String(it.date || '').slice(0, 10); return d >= from && d <= to; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.time || '').localeCompare(String(b.time || '')); }); }
+  function calItemTitle(it) { return it.title || it.serviceName || it.name || (it.type === 'schedule' ? 'Sunday service' : 'Activity'); }
+  function calItemIllo(it) { if (it.type === 'schedule' || it.type === 'service' || it.kind === 'SERVICE') return 'ob-church'; if (it.type === 'event' || it.kind === 'EVENT' || it.kind === 'CAMP') return 'ob-tent'; if (it.kind === 'MEETING') return 'ob-people'; if (it.kind === 'OUTREACH') return 'ob-globe'; if (it.kind === 'CONFERENCE') return 'ob-cert'; return 'ob-cal'; }
+  function calDay(it) { return String(it.date || '').slice(0, 10) + 'T00:00:00'; }
+  /* "This Sunday" is the coming Sunday, never the nearest midweek service. */
+  function nextSunday() {
+    var sun = servicesUpcoming().filter(function (s) { var d = dt(serviceDate(s)); return d && d.getDay() === 0; })[0];
+    if (sun) return sun;
+    var today = isoLocal(new Date());
+    var cal = arr(CAL).filter(function (it) { var d = String(it.date || '').slice(0, 10); var day = dt(d + 'T00:00:00'); return d >= today && day && day.getDay() === 0 && (it.type === 'service' || it.type === 'schedule' || it.kind === 'SERVICE'); })[0];
+    if (cal) return { serviceDate: cal.date, startTime: cal.time || '09:00', serviceName: calItemTitle(cal), location: cal.venue || '', fromCalendar: true };
+    return servicesUpcoming()[0] || null;
+  }
   function loadRooms() { if (!IS_ADMIN) return; api('/api/admin/children/rooms').then(function (d) { ROOMS = arr(d && d.resources); placeOverviews(); }).catch(function () { ROOMS = []; }); }
   function daysUntil(v) { var d = dt(v); if (!d) return ''; var n = Math.round((new Date(d.toDateString()) - new Date(new Date().toDateString())) / 86400000); return n <= 0 ? 'today' : n === 1 ? '1 day' : n + ' days'; }
   function formsSummary() {
@@ -375,7 +400,7 @@
     return (att && att.total ? att.total + ' with us last Sunday · ' : '') + (care.openFollowups ? care.openFollowups + ' follow-up' + (care.openFollowups === 1 ? '' : 's') + ' open · ' : '') + (care.newPrayer ? care.newPrayer + ' prayer request' + (care.newPrayer === 1 ? '' : 's') + ' waiting · ' : '');
   }
   function homeSundayBlock() {
-    var l = live(); var next = servicesUpcoming()[0] || null; var kids = kidsSummary(); var rooms = arr(ROOMS);
+    var l = live(); var next = nextSunday(); var kids = kidsSummary(); var rooms = arr(ROOMS);
     var sched = arr(l.schedules).filter(function (x) { var d = x.scheduleDate || x.schedule_date; return !next || !d || isoDay(d) === isoDay(serviceDate(next)); }).slice(0, 6);
     var rostered = sched.reduce(function (t, x) { return t + num(x.assignmentCount || x.rostered); }, 0), confirmed = sched.reduce(function (t, x) { return t + num(x.confirmedCount || x.confirmed); }, 0);
     var checkins = (l.liveCheckins && l.liveCheckins.summary) || {}; var checkedIn = first([checkins.total, checkins.checkedIn, checkins.count], 0);
@@ -383,6 +408,9 @@
     rows.push(next ? row('ob-church', dayWeek(serviceDate(next)) + ' · ' + serviceTime(next) + ' · ' + (next.serviceName || 'Service'), (next.location || next.campusName || churchName()) + (checkedIn ? ' · ' + checkedIn + ' checked in' : ''), 'ok', checkedIn ? 'Live' : 'Planned', go('life', 'Services')) : row('ob-church', 'No service planned yet', 'Add Sunday under Church Life › Calendar', 'wait', 'Add', go('life', 'Calendar')));
     rows.push(row('ob-people', 'Serving teams', sched.length ? confirmed + ' of ' + rostered + ' confirmed' : 'No roster for this service yet', sched.length ? (confirmed >= rostered && rostered ? 'ok' : 'wait') : 'off', sched.length ? (confirmed >= rostered && rostered ? 'Ready' : (rostered - confirmed) + ' to confirm') : 'Not yet', go('life', 'Serving')));
     rows.push(row('ob-child', 'Kids church', rooms.length ? rooms.length + (rooms.length === 1 ? ' room' : ' rooms') + (kids.present ? ' · ' + kids.present + ' in rooms now' : ' ready') : 'No rooms set up yet', rooms.length ? 'ok' : 'wait', rooms.length ? 'Ready' : 'Set up', go('life', 'Children')));
+    var w = periodWindow(); var sundayIso = next ? isoDay(serviceDate(next)) : '';
+    var onCal = calendarItems(w.from, w.to).filter(function (it) { return !(String(it.date || '').slice(0, 10) === sundayIso && (it.type === 'service' || it.type === 'schedule')); });
+    rows.push(row('ob-cal', 'Also on the calendar', CAL === null ? 'Loading the church calendar' : onCal.length ? onCal.slice(0, 3).map(function (it) { return dayWeek(calDay(it)).split(' ')[0] + (it.time ? ' ' + it.time : '') + ' ' + calItemTitle(it); }).join(' · ') + (onCal.length > 3 ? ' · +' + (onCal.length - 3) + ' more' : '') : 'Nothing else ' + (PERIOD ? 'in this period' : 'this week'), onCal.length ? 'new' : 'off', onCal.length ? onCal.length + (PERIOD ? ' in period' : ' this week') : 'Quiet', go('life', 'Calendar')));
     return card('', 'This Sunday', next ? dayWeek(serviceDate(next)) : 'Nothing planned', '<div class="rows">' + rows.join('') + '</div><a class="band" data-go-panel="life" data-go-section="Services">Service plan and check-in</a>');
   }
   function homeCareBlock() {
@@ -597,7 +625,9 @@
     var next7 = new Date(); next7.setDate(next7.getDate() + 7);
     var upcoming = servicesThisWeek().map(function (s) { return { illo: 'ob-church', title: dayWeek(serviceDate(s)).split(' ')[0] + ' ' + serviceTime(s) + ' · ' + (s.serviceName || 'Service'), meta: dayShort(serviceDate(s)) + ' · ' + (s.location || s.campusName || 'check-in on the kiosk'), kind: 'ok', word: timeWord(serviceDate(s)) }; })
       .concat(arr(l.events).filter(function (e) { var d = dt(e.startsAt || e.starts_at); return d && d >= new Date(new Date().toDateString()) && d <= next7; }).map(function (e) { var paid = num(e.paidCount || e.registrationsPaid), cap = num(e.capacity); return { illo: 'ob-tent', title: e.title || 'Event', meta: dayWeek(e.startsAt || e.starts_at) + (e.venue ? ' · ' + e.venue : '') + (cap ? ' · ' + paid + ' of ' + cap + ' paid' : ''), kind: 'wait', word: cap && paid < cap ? 'Deposits' : timeWord(e.startsAt || e.starts_at) }; })).slice(0, 4);
-    if (!upcoming.length) upcoming.push({ illo: 'ob-church', title: 'Nothing in the next seven days', meta: 'Plan a service or an event', kind: 'off', word: 'Not yet' });
+    var win = periodWindow(); var winFrom = PERIOD ? win.from : isoLocal(new Date()), winTo = PERIOD ? win.to : isoLocal(next7);
+    upcoming = upcoming.concat(calendarItems(winFrom, winTo).filter(function (it) { return it.type === 'activity' && it.kind !== 'SERVICE'; }).map(function (it) { return { illo: calItemIllo(it), title: calItemTitle(it), meta: dayWeek(calDay(it)) + (it.time ? ' · ' + it.time : '') + (it.isOnline ? ' · Online' : it.venue ? ' · ' + it.venue : ''), kind: 'new', word: timeWord(calDay(it)) }; }));
+    if (!upcoming.length) upcoming.push({ illo: 'ob-church', title: PERIOD ? 'Nothing on the calendar for ' + PERIOD.label : 'Nothing in the next seven days', meta: 'Plan a service or an event under Church Life › Calendar', kind: 'off', word: 'Not yet' });
     /* serving: rostered teams for the next service plus the cash count pair */
     var sched = arr(l.schedules).filter(function (s) { var d = s.scheduleDate || s.schedule_date; return !next || !d || isoDay(d) === isoDay(serviceDate(next)); }).slice(0, 5);
     if (!sched.length) sched = arr(l.schedules).slice(0, 5);
@@ -612,7 +642,7 @@
     return '<div class="sunset-overview" data-sunset="life"><div class="nv-grid hy">' +
       card('', 'Attendance', 'By Sunday, last nine weeks', '<div class="close-num"><b class="num">' + (last ? last.total : 0) + '</b><span>last Sunday' + (delta ? ' · <em class="up">' + (delta > 0 ? '+' : '') + delta + '%</em>' : '') + '</span></div><div class="bars">' + (series.length ? series.map(function (s, i) { return '<i style="height:' + Math.max(4, Math.round((s.total / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + ' data-l="' + esc(dayShort(s.date)) + '" data-v="' + s.total + '"></i>'; }).join('') + (last ? '<span class="tip num">' + last.total + '</span>' : '') : '<i style="height:4%"></i>') + '</div><div class="bars-x"><span>' + (series.length > 1 ? dayShort(series[0].date) : '') + '</span><span>' + (last ? dayShort(last.date) : '') + '</span></div>', 'data-life-records') +
       card('', "Children's check-in", (next ? serviceTime(next) + ' service · ' : '') + (seats ? seats + ' seats' : 'seats not set'), '<div class="close-num"><b class="num">' + kids.present + '</b><span>in rooms' + (seats ? ' · ' + Math.max(seats - kids.present, 0) + ' seats left' : '') + '</span></div>' + bricks(seats ? pct(kids.present, seats) : (kids.present ? 100 : 0), 10) + '<div class="rows">' + roomRows.join('') + '</div>') +
-      card('', 'Services and events', 'Next seven days', '<div class="rows">' + upcoming.map(function (u) { return row(u.illo, u.title, u.meta, u.kind, u.word); }).join('') + '</div>' + (broadcast ? '<div class="band">' + esc(broadcast.title || 'Sunday reminder') + ' · ' + esc(dayWeek(broadcast.scheduledFor || broadcast.sendAt)) + '</div>' : '<a class="band" data-go-panel="life" data-go-section="Broadcasts">Send a Sunday reminder</a>')) +
+      card('', 'Services and events', PERIOD ? PERIOD.label : 'Next seven days', '<div class="rows">' + upcoming.map(function (u) { return row(u.illo, u.title, u.meta, u.kind, u.word); }).join('') + '</div>' + (broadcast ? '<div class="band">' + esc(broadcast.title || 'Sunday reminder') + ' · ' + esc(dayWeek(broadcast.scheduledFor || broadcast.sendAt)) + '</div>' : '<a class="band" data-go-panel="life" data-go-section="Broadcasts">Send a Sunday reminder</a>')) +
       '</div><div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' +
       '<section class="card sunset"><h3>Serving' + (next ? ' · ' + dayWeek(serviceDate(next)) : '') + '</h3><div class="sub">Teams rostered and confirmed</div><div class="ic"><span data-go-panel="life" data-go-section="Serving"><i class="ti ti-arrow-up-right"></i></span></div><table class="tbl full"><thead><tr><th>Team</th><th>Lead</th><th>Rostered</th><th>Confirmed</th><th class="r">Status</th></tr></thead><tbody>' + teamRows.join('') + '</tbody></table></section>' +
       card('', 'Care', 'Prayer and follow-ups this week', '<div class="rows">' + row('ob-pray', 'Prayer requests', care.newPrayer + ' new · ' + care.answered + ' answered this year', care.newPrayer ? 'new' : 'ok', care.newPrayer + ' new') + row('ob-cal', 'Apologies', care.apologies + ' sent for Sunday', care.apologies ? 'wait' : 'ok', 'See who') + row('ob-people', 'New converts', care.newConverts + ' from the kiosk' + (care.openFollowups ? ' · ' + care.openFollowups + ' follow-ups open' : ''), care.newConverts ? 'new' : 'ok', care.newConverts ? 'Today' : 'None yet') + '</div>') +
@@ -943,7 +973,9 @@
   function setPeriod(p) {
     PERIOD = p && p.from && p.to ? { from: p.from, to: p.to, key: p.key || 'custom', label: rangeLabel(p.from, p.to) } : null;
     var lab = $('.nv-top [data-week-label]'); if (lab) lab.textContent = PERIOD ? PERIOD.label : weekRange(new Date());
-    applyPeriodToTransactions(); placeHeroes();
+    window.BETA_PERIOD = PERIOD;
+    applyPeriodToTransactions(); loadCalendar(); placeHeroes(); placeOverviews();
+    if (window.BetaCalendar && window.BetaCalendar.setPeriod) window.BetaCalendar.setPeriod(PERIOD);
   }
   /* The filters form is rebuilt on every load, so the guard cannot live on the element: compare the values the
      form already carries (the beta fills them from its own state) and only press Apply when they differ.
@@ -1020,7 +1052,7 @@
   /* ---------- boot ---------- */
   function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); placeOverviews(); placeSubviews(); syncLifeNav(); rewordAll(); markFailures(); }
   function boot() {
-    injectSprite(); buildShell(); renderAll(); loadRooms();
+    injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar();
     document.documentElement.classList.add('sunset-ready');
     try { if (document.fonts && document.fonts.load) document.fonts.load('1em "tabler-icons"').then(function (f) { if (f && f.length) document.documentElement.classList.add('icons-ready'); }).catch(function () {}); else document.documentElement.classList.add('icons-ready'); } catch (e) { document.documentElement.classList.add('icons-ready'); }
     // Re-render on the next frame, or on a short timer when frames are paused (background tab), so the layer never
@@ -1039,6 +1071,7 @@
     });
     mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
     document.addEventListener('beta:live-rendered', function () { renderAll(); });
+    document.addEventListener('beta:calendar-changed', function () { loadCalendar(true); });
     document.addEventListener('click', function (e) {
       var go = e.target.closest('[data-go-panel]'); if (!go) return;
       var panelName = go.getAttribute('data-go-panel'), section = go.getAttribute('data-go-section');
