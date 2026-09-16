@@ -115,13 +115,13 @@ export function HouseholdScreen({ navigation }) {
   return (
     <Screen>
       <Ttl title={t("Household")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
-      {error ? <EmptyState icon="ob-people" title={t("Not right now")} text={error} actionLabel={t("Try again")} onAction={load} failed /> : null}
+      {error ? <EmptyState icon="ob-house" title={t("Not right now")} text={error} actionLabel={t("Try again")} onAction={load} failed /> : null}
       {notice ? <Text style={{ ...body, color: palette.primary, textAlign: "center" }}>{notice}</Text> : null}
 
       {suggestions.map((s) => (
         <View key={s.id} style={[cardStyle, { backgroundColor: art.pale2 }]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-            <Illo id="ob-people" width={ui(44)} />
+            <Illo id="ob-house" width={ui(44)} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{t("Do you live with")} {[...s.members.filter((m) => m.memberPk === s.headMemberPk), ...s.members.filter((m) => m.status === "CONFIRMED" && m.memberPk !== s.headMemberPk && m.role !== "CHILD")].map((m, i) => (i === 0 ? m.name : m.name.split(" ")[0])).slice(0, 3).join(", ") || s.name}?</Text>
               <Text style={label}>{s.address || s.name} · {REASON_WORD[s.myReason] || t("suggested")}</Text>

@@ -12,6 +12,7 @@ const ILLO_BY_ID = {
   "il-hero": "IlHero", "il-sunday": "IlSunday", "il-usher": "IlUsher", "il-camper": "IlCamper", "il-builder": "IlBuilder", "il-give": "IlGive",
   "ob-coins": "ObCoins", "ob-gift": "ObGift", "ob-church": "ObChurch", "ob-globe": "ObGlobe", "ob-cal": "ObCal", "ob-people": "ObPeople",
   "ob-qr": "ObQr", "ob-more": "ObMore", "ob-tent": "ObTent", "ob-roof": "ObRoof", "ob-shirt": "ObShirt", "ob-bowl": "ObBowl", "ob-cert": "ObCert",
+  "ob-house": "ObHouse", "ob-pray": "ObPray", "ob-child": "ObChild", "ob-plate": "ObPlate", "ob-clothes": "ObClothes", "ob-medical": "ObMedical", "ob-candle": "ObCandle", "ob-bell": "ObBell", "ob-statement": "ObStatement", "ob-window": "ObWindow", "il-greeter": "IlGreeter", "il-clerk": "IlClerk", "il-keys": "IlKeys", "il-support": "IlSupport", "il-growth": "IlGrowth", "il-notes": "IlNotes", "il-counter": "IlCounter", "ob-profile": "ObProfile",
 };
 
 /** Draws one illustration by symbol id, in the church's palette. Memoised: an illustration is dozens of

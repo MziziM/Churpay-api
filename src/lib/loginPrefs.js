@@ -10,8 +10,8 @@ export const SHORTCUT_OPTIONS = [
   { key: "give", label: "Give", icon: "ob-coins" },
   { key: "scan", label: "Scan", icon: "ob-qr" },
   { key: "apologies", label: "Apologies", icon: "ob-cal" },
-  { key: "checkin", label: "Check in", icon: "ob-people" },
-  { key: "prayer", label: "Prayer", icon: "ob-more" },
+  { key: "checkin", label: "Check in", icon: "ob-qr" },
+  { key: "prayer", label: "Prayer", icon: "ob-pray" },
   { key: "events", label: "Events", icon: "ob-tent" },
 ];
 export const DEFAULT_SHORTCUTS = ["give", "scan", "apologies", "checkin", "prayer"];

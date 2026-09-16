@@ -18,6 +18,24 @@ export { default as ObBowl, ObBowlRatio } from './ObBowl';
 export { default as ObCert, ObCertRatio } from './ObCert';
 export { default as IlUsher, IlUsherRatio } from './IlUsher';
 export { default as IlSunday, IlSundayRatio } from './IlSunday';
+export { default as ObHouse, ObHouseRatio } from './ObHouse';
+export { default as ObPray, ObPrayRatio } from './ObPray';
+export { default as ObChild, ObChildRatio } from './ObChild';
+export { default as ObPlate, ObPlateRatio } from './ObPlate';
+export { default as ObClothes, ObClothesRatio } from './ObClothes';
+export { default as ObMedical, ObMedicalRatio } from './ObMedical';
+export { default as ObCandle, ObCandleRatio } from './ObCandle';
+export { default as ObBell, ObBellRatio } from './ObBell';
+export { default as ObStatement, ObStatementRatio } from './ObStatement';
+export { default as ObWindow, ObWindowRatio } from './ObWindow';
+export { default as IlGreeter, IlGreeterRatio } from './IlGreeter';
+export { default as IlClerk, IlClerkRatio } from './IlClerk';
+export { default as IlKeys, IlKeysRatio } from './IlKeys';
+export { default as IlSupport, IlSupportRatio } from './IlSupport';
+export { default as IlGrowth, IlGrowthRatio } from './IlGrowth';
+export { default as IlNotes, IlNotesRatio } from './IlNotes';
+export { default as IlCounter, IlCounterRatio } from './IlCounter';
+export { default as ObProfile, ObProfileRatio } from './ObProfile';
 export { IllustrationProvider, usePalette, resolvePalette, DEFAULT_PALETTE, PALETTE_NAMES } from './palette';
 
 /** Fund / tab icon lookup by symbol id, e.g. ILLUSTRATIONS["ob-coins"]. */
@@ -41,4 +59,22 @@ export const BY_ID = {
   'ob-cert': 'ObCert',
   'il-usher': 'IlUsher',
   'il-sunday': 'IlSunday',
+  'ob-house': 'ObHouse',
+  'ob-pray': 'ObPray',
+  'ob-child': 'ObChild',
+  'ob-plate': 'ObPlate',
+  'ob-clothes': 'ObClothes',
+  'ob-medical': 'ObMedical',
+  'ob-candle': 'ObCandle',
+  'ob-bell': 'ObBell',
+  'ob-statement': 'ObStatement',
+  'ob-window': 'ObWindow',
+  'il-greeter': 'IlGreeter',
+  'il-clerk': 'IlClerk',
+  'il-keys': 'IlKeys',
+  'il-support': 'IlSupport',
+  'il-growth': 'IlGrowth',
+  'il-notes': 'IlNotes',
+  'il-counter': 'IlCounter',
+  'ob-profile': 'ObProfile',
 };

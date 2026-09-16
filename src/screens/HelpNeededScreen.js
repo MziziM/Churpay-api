@@ -23,7 +23,7 @@ const NEEDS = [
   { key: "FUNERAL", label: "Funeral" },
   { key: "OTHER", label: "Something else" },
 ];
-const NEED_ICON = { FOOD: "ob-coins", CLOTHES: "ob-shirt", REPAIRS: "ob-church", SCHOOL: "ob-cert", MEDICAL: "il-give", FUNERAL: "ob-more", OTHER: "ob-more" };
+const NEED_ICON = { FOOD: "ob-plate", CLOTHES: "ob-clothes", REPAIRS: "ob-window", SCHOOL: "ob-cert", MEDICAL: "ob-medical", FUNERAL: "ob-candle", OTHER: "ob-house" };
 const STATUS_WORD = {
   NEW: ["wait", "With the church"],
   ASSIGNED: ["ok", "Someone is going"],
@@ -100,7 +100,7 @@ export function HelpNeededScreen({ navigation }) {
         <Ttl title={t("Someone needs help")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setMode("list")} />} />
         <View style={[cardStyle, { backgroundColor: art.pale2 }]}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-            <Illo id="ob-people" width={ui(40)} />
+            <Illo id="ob-house" width={ui(40)} />
             <Text style={[body, { flex: 1 }]}>
               {t("They do not have to come to your church. Tell your church what you saw and they decide who goes.")}
             </Text>
@@ -175,7 +175,7 @@ export function HelpNeededScreen({ navigation }) {
 
       {!loading && !error && !raised.length && !assigned.length ? (
         <EmptyState
-          icon="ob-people"
+          icon="ob-house"
           title={t("Nothing reported yet")}
           text={t("If you see a family that needs food, clothes, repairs or anything else, tell your church here. They do not have to be members.")}
           band

@@ -3,7 +3,7 @@
    Nova rail + pill tab bar + sunset hero + pill sub-nav, and draws the locked overview cards for each tab. */
 (function () {
   var cfg = window.BETA_SUNSET || { portal: 'admin' };
-  var SPRITE_URL = '/admin/illustrations-sunset.svg.html';
+  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20260916a';
   var TAB_BY_PANEL = { home: 'home', giving: 'finance', people: 'people', life: 'life', forms: 'forms', admin: 'admin' };
   var IS_ADMIN = (cfg.portal || 'admin') === 'admin';
   // super and support betas share the shell; their heroes are fixed copy (their data lives in their own engines)
@@ -12,14 +12,14 @@
       pulse: { il: 'il-hero', vb: '0 0 392 190', h1: 'Pulse', p: 'Platform health · churches, payouts, income, alerts', ob: 'ob-church', b: 'Payout run', s: 'Review anomalies before the batch goes.', chip: 'Payouts', go: ['money', ''] },
       money: { il: 'il-give', vb: '0 0 160 150', h1: 'Money', p: 'Income, payouts, transactions, funds', ob: 'ob-coins', b: 'Payout batch', s: 'Held churches need an owner before the run.', chip: 'Review batch', go: ['money', ''] },
       churches: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Churches', p: 'Directory, onboarding, members', ob: 'ob-church', b: 'Onboarding', s: 'FICA documents waiting for review.', chip: 'Review queue', go: ['churches', ''] },
-      growth: { il: 'il-camper', vb: '0 0 150 104', h1: 'Growth', p: 'Analytics, CRM, marketplace, projects', ob: 'ob-globe', b: 'Demos this week', s: 'Bookings from the website and the app store.', chip: 'Open CRM', go: ['growth', ''] },
-      admin: { il: 'il-usher', vb: '0 0 150 104', h1: 'Admin', p: 'Settings, audit, support', ob: 'ob-cert', b: 'Audit', s: 'Every owner and support action, today.', chip: 'Open audit', go: ['admin', ''] }
+      growth: { il: 'il-growth', vb: '0 0 150 104', h1: 'Growth', p: 'Analytics, CRM, marketplace, projects', ob: 'ob-globe', b: 'Demos this week', s: 'Bookings from the website and the app store.', chip: 'Open CRM', go: ['growth', ''] },
+      admin: { il: 'il-keys', vb: '0 0 150 104', h1: 'Admin', p: 'Settings, audit, support', ob: 'ob-cert', b: 'Audit', s: 'Every owner and support action, today.', chip: 'Open audit', go: ['admin', ''] }
     },
     support: {
-      queue: { il: 'il-usher', vb: '0 0 150 104', h1: 'Support queue', p: 'Open issues across churches', ob: 'ob-gift', b: 'Oldest open', s: 'Escalations go to the owner.', chip: 'Open queue', go: ['queue', ''] },
+      queue: { il: 'il-support', vb: '0 0 150 104', h1: 'Support queue', p: 'Open issues across churches', ob: 'ob-gift', b: 'Oldest open', s: 'Escalations go to the owner.', chip: 'Open queue', go: ['queue', ''] },
       church360: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Church 360', p: 'One church, everything support may see and do', ob: 'ob-church', b: 'Actions', s: 'Resend receipt, resend statement, nudge onboarding, resend verification.', chip: '', go: ['church360', ''] },
       onboarding: { il: 'il-builder', vb: '0 0 150 104', h1: 'Onboarding review', p: 'FICA documents waiting', ob: 'ob-cert', b: 'Queue', s: 'Approve, or request a resubmission with a reason.', chip: 'Pending', go: ['onboarding', ''] },
-      notes: { il: 'il-camper', vb: '0 0 150 104', h1: 'Notes', p: 'Per-church timeline', ob: 'ob-more', b: 'Latest', s: 'What the last person on the case wrote.', chip: '', go: ['notes', ''] }
+      notes: { il: 'il-notes', vb: '0 0 150 104', h1: 'Notes', p: 'Per-church timeline', ob: 'ob-more', b: 'Latest', s: 'What the last person on the case wrote.', chip: '', go: ['notes', ''] }
     }
   };
 
@@ -164,10 +164,10 @@
     var H = {
       home: { il: 'il-usher', vb: '0 0 150 104', h1: 'Welcome back' + (firstName(adminName()) ? ', ' + firstName(adminName()) : '') + '.', p: (PERIOD ? PERIOD.label : 'Week ' + isoWeek(new Date())) + ' · ' + homeHeroLine() + (function (n) { return n + (n === 1 ? ' gift received · ' : ' gifts received · '); })(periodGifts() != null ? periodGifts() : gifts) + awaiting + ' item' + (awaiting === 1 ? '' : 's') + ' need you · ' + monthName() + ' close ' + close.pct + '% there', ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + kids, chip: 'Service plan', go: ['life', 'Service plans'] },
       finance: { il: 'il-give', vb: '0 0 160 150', h1: 'Finance', p: monthName() + ' ' + new Date().getFullYear() + ' · all rails · ' + gifts + ' gifts received · ' + onItsWayCount() + ' on their way', ob: 'ob-coins', b: 'Month close · ' + close.pct + '% there', s: close.next + ' · payout batch ' + payoutDay(), chip: 'Open close', go: ['giving', 'Cash giving'] },
-      people: { il: 'il-camper', vb: '0 0 150 104', h1: 'People', p: people.members + ' members · ' + people.visitorsMonth + ' visitors this month · ' + care.openFollowups + ' follow-ups open', ob: 'ob-people', b: 'Last Sunday · ' + people.visitorsLastSunday + ' visitors, ' + care.newConverts + ' new converts', s: 'Welcome calls queued for this week · ' + people.returned + ' visitors came back a second time', chip: 'Follow-ups', go: ['people', 'Follow-ups'] },
+      people: { il: 'il-greeter', vb: '0 0 150 104', h1: 'People', p: people.members + ' members · ' + people.visitorsMonth + ' visitors this month · ' + care.openFollowups + ' follow-ups open', ob: 'ob-people', b: 'Last Sunday · ' + people.visitorsLastSunday + ' visitors, ' + care.newConverts + ' new converts', s: 'Welcome calls queued for this week · ' + people.returned + ' visitors came back a second time', chip: 'Follow-ups', go: ['people', 'Follow-ups'] },
       life: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Church Life', p: (lastSunday() ? 'Sunday ' + dayShort(lastSunday().date) + ' · ' + lastSunday().total + ' attended · ' : '') + kidsIn.present + ' children checked in' + (next ? ' · next service in ' + daysUntil(serviceDate(next)) : ''), ob: 'ob-church', b: 'This Sunday' + (next ? ' · ' + dayShort(serviceDate(next)) : ''), s: svcLine + (next && next.location ? ' · ' + next.location : '') + ' · cash count after', chip: 'Service plan', go: ['life', 'Service plans'] },
-      forms: { il: 'il-builder', vb: '0 0 150 104', h1: 'Forms', p: 'Church forms link to members · organiser forms need KYB before money · payments by Paystack or proof of payment', ob: 'ob-tent', b: forms.lead ? forms.lead.title + ' · ' + forms.lead.count + ' responses' : 'No live form yet', s: forms.lead ? (forms.lead.paid ? money(forms.lead.paid) + ' paid · ' : '') + forms.pendingPayments + ' balances due' : 'Start from a template', chip: 'Responses', go: ['forms', 'Submissions'] },
-      admin: { il: 'il-usher', vb: '0 0 150 104', h1: 'Admin', p: church + ' · ' + (planName() || 'Growth plan') + ' · ' + adminCount() + ' admins' + (verifiedAt() ? ' · verified ' + dayShort(verifiedAt()) : ''), ob: 'ob-cert', b: 'Setup · ' + setup.done + ' of ' + setup.items.length + ' done', s: setup.nextLine, chip: 'Checklist', go: ['admin', 'Settings'] }
+      forms: { il: 'il-clerk', vb: '0 0 150 104', h1: 'Forms', p: 'Church forms link to members · organiser forms need KYB before money · payments by Paystack or proof of payment', ob: 'ob-tent', b: forms.lead ? forms.lead.title + ' · ' + forms.lead.count + ' responses' : 'No live form yet', s: forms.lead ? (forms.lead.paid ? money(forms.lead.paid) + ' paid · ' : '') + forms.pendingPayments + ' balances due' : 'Start from a template', chip: 'Responses', go: ['forms', 'Submissions'] },
+      admin: { il: 'il-keys', vb: '0 0 150 104', h1: 'Admin', p: church + ' · ' + (planName() || 'Growth plan') + ' · ' + adminCount() + ' admins' + (verifiedAt() ? ' · verified ' + dayShort(verifiedAt()) : ''), ob: 'ob-cert', b: 'Setup · ' + setup.done + ' of ' + setup.items.length + ' done', s: setup.nextLine, chip: 'Checklist', go: ['admin', 'Settings'] }
     };
     return H[tab];
   }

@@ -10226,7 +10226,7 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? "Away" : reason === "Sick" ? "Not well" : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
-  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "il-give", children: "ob-people", events: "ob-tent", volunteer: "ob-shirt", family: "ob-people", household: "ob-more", calendar: "ob-cal", help: "ob-people" };
+  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-shirt", family: "ob-house", household: "ob-profile", calendar: "ob-cal", help: "ob-plate" };
   const lifeToolWidth = Math.floor((viewportWidth - ui(32) - ui(27)) / 4);
   const openLifeTool = (key) => {
     if (key === "family") {
@@ -13300,7 +13300,7 @@ function RecurringGivingsScreen({ navigation }) {
       {!loading && error ? <SunsetEmpty failed title={t("Couldn't load your plans")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
       <View style={{ flex: 1 }} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-        <SunsetIllo id="il-usher" width={ui(90)} />
+        <SunsetIllo id="il-counter" width={ui(90)} />
         <Text style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{t("Set the amount once. It goes out on the same day each time.")}</Text>
       </View>
       <WideButton icon="add" label={t("Create new setup")} onPress={() => navigation.navigate("Give")} />
@@ -13512,7 +13512,7 @@ function ProjectsScreen({ navigation, route }) {
             {heroImages.length ? (
               <Image source={{ uri: heroImages[0] }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
             ) : (
-              <SunsetIllo id="il-sunday" width={heroIlloWidth} />
+              <SunsetIllo id="il-builder" width={heroIlloWidth} />
             )}
             {heroImages.length > 1 ? (
               <View style={{ position: "absolute", right: ui(8), bottom: ui(8), paddingHorizontal: ui(8), paddingVertical: ui(3), borderRadius: 999, backgroundColor: "rgba(27,36,48,0.85)" }}>
@@ -13963,10 +13963,12 @@ function NotificationsScreen({ navigation }) {
     const key = String(notification?.type || data?.type || data?.kind || "").trim().toLowerCase();
     if (/recurring|receipt|18a|certificate|tax/.test(key)) return "ob-cert";
     if (/payment|donation|gift|tithe|offering|cash|giving/.test(key)) return "ob-coins";
-    if (/volunteer|usher|roster|serve|followup|follow_up|connect_group|group|child|pickup/.test(key)) return "ob-people";
+    if (/child|pickup/.test(key)) return "ob-child";
+    if (/volunteer|usher|roster|serve|followup|follow_up|connect_group|group/.test(key)) return "ob-people";
     if (/service|checkin|check_in|apology|sunday/.test(key)) return "ob-church";
     if (/event|ticket|camp/.test(key)) return "ob-tent";
-    return "ob-more";
+    if (/help|need|community/.test(key)) return "ob-house";
+    return "ob-bell";
   };
   const notificationMetaFor = (notification) => {
     const when = notificationRelativeTime(notification?.createdAt);
@@ -14076,7 +14078,7 @@ function NotificationsScreen({ navigation }) {
         : null}
 
       {!loading && !error && !items?.length ? (
-        <SunsetEmpty icon="ob-cal" title={t("Nothing this week")} text={t("Service reminders and gifts land here.")} />
+        <SunsetEmpty icon="ob-bell" title={t("Nothing this week")} text={t("Service reminders and gifts land here.")} />
       ) : null}
       {!loading && error && !items?.length ? (
         <SunsetEmpty failed title={t("Couldn't load notifications")} text={error} actionLabel={t("Try again")} onAction={load} />
@@ -14874,20 +14876,20 @@ function ProfileScreen({ navigation, route }) {
 
           <Mon>{t("Account")}</Mon>
           <View style={{ gap: ui(8) }}>
-            <TxRow icon="ob-people" title={t("Personal details")} onPress={() => setProfileWorkspace("details")} />
-            <TxRow icon="ob-cal" title={t("Notifications")} onPress={() => setProfileWorkspace("communications")} />
+            <TxRow icon="ob-profile" title={t("Personal details")} onPress={() => setProfileWorkspace("details")} />
+            <TxRow icon="ob-bell" title={t("Notifications")} onPress={() => setProfileWorkspace("communications")} />
             <TxRow icon="ob-qr" title={t("Security")} onPress={() => setProfileWorkspace("security")} />
           </View>
           <View style={{ gap: ui(8) }}>
-            <TxRow icon="ob-more" title={t("Language")} onPress={() => setProfileWorkspace("language")} />
-            <TxRow icon="ob-globe" title={t("Login shortcuts")} onPress={() => setProfileWorkspace("shortcuts")} />
+            <TxRow icon="ob-globe" title={t("Language")} onPress={() => setProfileWorkspace("language")} />
+            <TxRow icon="ob-more" title={t("Login shortcuts")} onPress={() => setProfileWorkspace("shortcuts")} />
           </View>
 
           <Mon>{t("Church")}</Mon>
           <View style={{ gap: ui(8) }}>
             <TxRow icon="ob-coins" title={t("Recurring plans")} onPress={() => navigation.navigate("RecurringGivings")} />
             {isChurchAdmin ? <TxRow icon="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} /> : null}
-            {canOpenStaffDesk ? <TxRow icon="ob-more" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} /> : null}
+            {canOpenStaffDesk ? <TxRow icon="ob-qr" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} /> : null}
           </View>
 
           <AltRow
@@ -15065,7 +15067,7 @@ function ProfileScreen({ navigation, route }) {
             {isChurchAdmin ? (
               <TxRow icon="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} />
             ) : canOpenStaffDesk ? (
-              <TxRow icon="ob-more" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} />
+              <TxRow icon="ob-qr" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} />
             ) : (
               <TxRow
                 icon="ob-church"

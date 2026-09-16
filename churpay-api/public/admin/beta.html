@@ -552,7 +552,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260915sunset47" defer></script>
+<script src="/admin/beta-sunset.js?v=20260916sunset48" defer></script>
 <script src="/admin/beta-calendar.js?v=20260915cal4" defer></script>
 </head>
 <body>
@@ -1718,20 +1718,25 @@
       return out;
     }
     function renderPersonActionButtons(row){
+      // Built through actionButtons() so a person row gets the same sunset treatment as every other table:
+      // one primary pill (Details) and the rest behind "More", instead of four full buttons forced to stack in
+      // a one-percent-wide cell. The clicks still go to handleBetaPersonAction, which owns the confirm dialogs,
+      // so the buttons are re-tagged with the person attributes and the generic row attributes removed.
       var key = personKey(row);
-      var wrap = make('div','page-table-actions');
-      if(!key) return wrap;
-      function button(label, action, cls){
-        var btn = make('button','btn ' + (cls || 'ghost'), label);
-        btn.type = 'button';
-        btn.setAttribute('data-person-action', action);
+      if(!key) return make('div','page-table-actions beta-row-actions');
+      var visitor = profileIsVisitor(row), convert = profileIsNewConvert(row);
+      var wrap = actionButtons([
+        {label:'Details', action:'details', id:key},
+        {label:'Edit', action:'edit', id:key, cls:'ghost', more:true},
+        {label:visitor ? 'Mark member' : 'Mark visitor', action:visitor ? 'mark-member' : 'mark-visitor', id:key, cls:'ghost', more:true},
+        {label:convert ? 'Delete convert' : 'Delete', action:'delete', id:key, cls:'danger', more:true}
+      ]);
+      wrap.querySelectorAll('[data-beta-row-action]').forEach(function(btn){
+        btn.setAttribute('data-person-action', btn.getAttribute('data-beta-row-action'));
         btn.setAttribute('data-person-id', key);
-        return btn;
-      }
-      wrap.appendChild(button('Details','details','ghost'));
-      wrap.appendChild(button('Edit','edit','ghost'));
-      wrap.appendChild(button(profileIsVisitor(row) ? 'Mark member' : 'Mark visitor', profileIsVisitor(row) ? 'mark-member' : 'mark-visitor','ghost'));
-      wrap.appendChild(button(profileIsNewConvert(row) ? 'Delete convert' : 'Delete','delete','danger'));
+        btn.removeAttribute('data-beta-row-action');
+        btn.removeAttribute('data-id');
+      });
       return wrap;
     }
     function setTrend(id,value){
@@ -7107,7 +7112,7 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Close', action:'followup-close', id:row.id, hidden:['CLOSED','CANCELLED'].indexOf(String(row.status || '').toUpperCase()) >= 0}
         ]); }}
-      ], rows, 'No new converts have been recorded yet.');
+      ], rows, 'No follow-ups open for new converts.');
       appendPageSubhead(card, 'New Convert members', 'Test entries can be deleted here without searching through the full member directory.');
       renderPeopleTable(card, metrics.profiles.slice(0,80), 'No New Convert member profiles are linked.');
     }
