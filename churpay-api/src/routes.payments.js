@@ -6,6 +6,7 @@ import { createSupportContinuityRouter } from "./routes.support-continuity.js";
 import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
+import { summaryCache } from "./summary-cache.js";
 import { createChurchHelpRouter } from "./church-help.js";
 import { createMigrationRouter } from "./routes.migrations.js";
 import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js";
@@ -22726,6 +22727,7 @@ router.get(
   requireAdminPortalTabsAny("operations"),
   requireChurchOperationsAccess,
   requireChurchLifePermission("ops.attendance.read"),
+  summaryCache(),
   async (req, res) => {
     try {
       const churchId = requireChurch(req, res);
@@ -43008,7 +43010,7 @@ router.post(
   }
 );
 
-router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("dashboard"), async (req, res) => {
+router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("dashboard"), summaryCache(), async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
@@ -51543,7 +51545,7 @@ router.post(
   }
 );
 
-router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabsAny("growth"), async (req, res) => {
+router.get("/admin/reports/digital-growth", requireStaff, requireAdminPortalTabsAny("growth"), summaryCache(), async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;

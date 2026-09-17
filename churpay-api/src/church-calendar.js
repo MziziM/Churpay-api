@@ -4,6 +4,7 @@
 // Activities of kind SERVICE (Good Friday, a conference, a midweek service) create church_services
 // rows immediately, so rosters, plans, the kiosk and the pastors app see them months ahead.
 import express from "express";
+import { cachedHandler } from "./summary-cache.js";
 
 export const CALENDAR_KINDS = ["SERVICE", "EVENT", "MEETING", "OUTREACH", "CAMP", "CONFERENCE", "HOLIDAY", "OTHER"];
 export const CALENDAR_RECURRENCES = ["NONE", "WEEKLY", "MONTHLY", "YEARLY"];
@@ -244,11 +245,11 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     return { year: Number(year), schedule, activities, items, counts: { activities: activities.length, services: services.length, events: events.length } };
   }
 
-  admin("get", "/admin/church-life/calendar", "services.read", async (req, res) => {
+  admin("get", "/admin/church-life/calendar", "services.read", cachedHandler(async (req, res) => {
     const year = Math.min(2100, Math.max(2020, Number(req.query.year) || Number(todayIso().slice(0, 4))));
     await materializeCalendarServices(db, church(req), { from: todayIso(), to: `${year}-12-31` >= todayIso() ? `${year}-12-31` : todayIso(), actorId: req.user.id });
     res.json(Object.assign({ ok: true }, await loadYear(church(req), year)));
-  });
+  }));
 
   admin("post", "/admin/church-life/calendar/activities", "services.write", async (req, res) => {
     const body = req.body || {};

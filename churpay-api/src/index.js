@@ -7,6 +7,7 @@ import compression from "compression";
 import jwt from "jsonwebtoken";
 import { createHash } from "node:crypto";
 import payments from "./routes.payments.js";
+import { summaryCacheInvalidator } from "./summary-cache.js";
 import webhooks from "./routes.webhooks.js";
 import superRoutes from "./routes.super.js";
 import publicRoutes from "./routes.public.js";
@@ -1314,6 +1315,8 @@ app.get("/l/:token", (_req, res) => {
 
 // Auth routes exposed under multiple mounts to survive external prefixing
 // Auth routes (keep mounts narrow so they don't intercept MVP open routes)
+// Any write from a church drops that church's cached summaries (see summary-cache.js).
+app.use("/api", summaryCacheInvalidator());
 app.use("/api/auth", authRoutes);
 app.use("/auth", authRoutes);
 app.use("/api/public", publicRoutes);
