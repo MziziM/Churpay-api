@@ -242,6 +242,8 @@
   .finance-report-section summary span{display:block;margin-top:3px;color:var(--muted,#6b7280);font-size:11.5px;line-height:1.35}
   .finance-report-section summary em{flex:none;font-style:normal;color:var(--muted,#6b7280);font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
   .finance-report-section[open] summary{border-bottom:1px solid var(--line,#e4eaee);background:var(--faint,#f5f8fa)}
+  .beta-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:320px;white-space:normal}
+  .beta-attendance-status{border:1px solid var(--line,#e4eaee);border-radius:9px;background:var(--card,#fff);padding:5px 8px;font:inherit;font-size:12px}
   .beta-audit-change{display:grid;gap:2px;font-size:11.5px}
   .beta-audit-change span{display:block}
   .beta-detail-body{display:grid;gap:12px}
@@ -4444,7 +4446,7 @@
         attendance:{ title:'Attendance', detail:'Review attendance records and live Sunday signals.', render:renderAttendancePage, actions:['recordAttendance'] },
         insights:{ title:'Follow-ups', detail:'Ministry growth, engagement trend, and members at risk of drifting.', render:renderInsightsPage },
         services:{ title:'Services', detail:'Create, edit, stream, record attendance, share QR links, and remove services.', render:renderServicesPage, actions:['createService','recordAttendance','serviceCheckInQr','permanentCheckInQr'] },
-        'check-in':{ title:'Check-in', detail:'Live service check-in rows plus member, visitor, event, child, CSV import, manual headcount, and QR controls.', render:renderCheckinPage, actions:['checkInMember','checkInVisitor','recordAttendance','importCheckinsCsv','eventCheckIn','childCheckIn','serviceCheckInQr','permanentCheckInQr'] },
+        'check-in':{ title:'Check-in', detail:'Live service check-in rows plus member, visitor, event, child, CSV import, manual headcount, and QR controls.', render:renderCheckinPage, actions:['checkInMember','checkInVisitor','addMember','recordAttendance','importCheckinsCsv','eventCheckIn','childCheckIn','serviceCheckInQr','permanentCheckInQr'] },
         events:{ title:'Events', detail:'Create, edit, share, and export event registrations.', render:renderEventsPage, actions:['createEvent'] },
         children:{ title:'Children', detail:'Child desk: individual child profiles, check-ins, and pickups. Sunday headcounts (including children) live under Check-in.', render:renderChildrenPage, actions:['addChildProfile','importChildrenCsv','childCheckIn','childPickup'] },
         care:{ title:'Care', detail:'Live care follow-ups and apologies plus care creation controls.', render:renderCarePage, actions:['createFollowup','runAutoFollowups'] },
@@ -4961,7 +4963,9 @@
       appendGeneratedTable(card, [
         {label:'Name', render:function(row){ return row.name; }},
         {label:'Form', render:function(row){ var form=betaFormById(row.formId); return form && form.title || row.formId; }},
+        {label:'Phone', render:function(row){ return row.phone || row.memberPhone || '-'; }},
         {label:'Answers', render:betaFormAnswersSummary},
+        {label:'Note', render:function(row){ var text = String(row.note || row.notes || '').trim(); if(!text) return '-'; var node = make('span','beta-clamp', text); node.title = text; return node; }},
         {label:'Submitted', render:function(row){ return formatDateTime(row.submittedAt); }},
         {label:'Payment', render:function(row){ return row.payment; }},
         {label:'Status', render:function(row){ return statusNode({ label:row.status || 'New', cls:String(row.status || '').toLowerCase().indexOf('confirmed') >= 0 ? 'ok' : 'warn' }); }},
@@ -7241,6 +7245,44 @@
         {label:'Due', render:function(row){ return formatDateOnly(row.dueAt); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Open'); }}
       ], followups, 'No care follow-ups yet.');
+      /* Classic's "Church members in follow-up": one row per person, however many cases they carry. */
+      var byPerson = {};
+      arrayOf(live.followups).forEach(function(row){
+        var key = String(row.memberPk || row.memberId || row.personName || row.visitorName || '').trim(); if(!key) return;
+        var open = String(row.status || 'OPEN').toUpperCase() !== 'CLOSED' && !row.completedAt;
+        var entry = byPerson[key] || (byPerson[key] = { name:row.personName || row.memberName || row.visitorName || 'Person', contact:[row.memberPhone, row.memberEmail, row.visitorContact].filter(Boolean)[0] || '', open:0, total:0, nextDue:null, memberPk:row.memberPk || '' });
+        entry.total += 1;
+        if(open){ entry.open += 1; var due = row.dueAt ? new Date(row.dueAt) : null; if(due && !isNaN(due) && (!entry.nextDue || due < entry.nextDue)) entry.nextDue = due; }
+      });
+      var people = Object.keys(byPerson).map(function(k){ return byPerson[k]; }).filter(function(p){ return p.open > 0; }).sort(function(a,b){ return (a.nextDue || 0) - (b.nextDue || 0); });
+      appendPageSubhead(card, 'Members in follow-up', 'Who is being cared for right now, and when the next step is due.');
+      appendGeneratedTable(card, [
+        {label:'Member', render:function(p){ return p.name; }},
+        {label:'Contact', render:function(p){ return p.contact || '-'; }},
+        {label:'Open follow-ups', align:'right', render:function(p){ return formatCount(p.open); }},
+        {label:'Next due', render:function(p){ return p.nextDue ? formatDateOnly(p.nextDue.toISOString()) : '-'; }},
+        {label:'Actions', render:function(p){ return p.memberPk ? actionButtons([{label:'Record', action:'person-record', id:p.memberPk, cls:'ghost'}]) : '-'; }}
+      ], people, 'Nobody in follow-up right now.');
+      /* Classic's "Care timeline": recent pastoral activity across follow-ups, prayer replies and apologies. */
+      var timeline = [];
+      arrayOf(live.followups).forEach(function(row){
+        timeline.push({ at:row.completedAt || row.updatedAt || row.createdAt, who:row.personName || row.memberName || row.visitorName || 'Person', what:(row.completedAt ? 'Follow-up closed' : String(row.status || '').toUpperCase() === 'CLOSED' ? 'Follow-up closed' : 'Follow-up ' + (row.updatedAt && row.updatedAt !== row.createdAt ? 'updated' : 'opened')) + ' · ' + (row.title || labelize(row.followupType || 'Care')), by:row.assignedMemberName || '' });
+      });
+      arrayOf(live.prayerRequests).forEach(function(row){
+        timeline.push({ at:row.createdAt, who:row.memberName || 'Member', what:'Prayer request · ' + (row.subject || labelize(row.category || 'Prayer')), by:'' });
+        if(row.pastoralReply) timeline.push({ at:row.pastoralRepliedAt || row.updatedAt, who:row.memberName || 'Member', what:'Pastoral reply sent', by:row.pastoralRepliedBy || '' });
+      });
+      arrayOf(live.apologies && (live.apologies.apologies || live.apologies)).forEach(function(row){
+        timeline.push({ at:row.createdAt || row.submittedAt, who:row.memberName || row.personName || 'Member', what:'Apology · ' + (row.serviceName || 'service') + (row.reason ? ' · ' + labelize(row.reason) : ''), by:'' });
+      });
+      timeline = timeline.filter(function(t){ return t.at; }).sort(function(a,b){ return new Date(b.at) - new Date(a.at); }).slice(0,30);
+      appendPageSubhead(card, 'Care timeline', 'Recent pastoral activity, newest first.');
+      appendGeneratedTable(card, [
+        {label:'When', render:function(t){ return formatDateTime(t.at); }},
+        {label:'Who', render:function(t){ return t.who; }},
+        {label:'What happened', render:function(t){ return t.what; }},
+        {label:'By', render:function(t){ return t.by || '-'; }}
+      ], timeline, 'No pastoral activity yet.');
 
       // Needs a member spotted in the neighbourhood. The household is usually not in the church at all.
       // The street address is shown here because whoever is sent has to find it; it is never in the app
@@ -7376,12 +7418,15 @@
         {label:'Leader', render:function(row){ return row.leaderName || '-'; }},
         {label:'Members', align:'right', render:function(row){ return formatCount(row.memberCount || 0); }},
         {label:'Meeting', render:function(row){ return [labelize(row.defaultLocation || ''), row.meetingStartTime || ''].filter(Boolean).join(' · ') || '-'; }},
+        {label:'Check-ins', align:'right', render:function(row){ return row.lastAttendanceCount == null ? '-' : formatCount(row.lastAttendanceCount); }},
+        {label:'Apologies', align:'right', render:function(row){ return row.lastExcusedCount == null ? '-' : formatCount(row.lastExcusedCount); }},
+        {label:'Attendance', align:'right', render:function(row){ return row.averageAttendance == null ? '-' : formatCount(Math.round(Number(row.averageAttendance) || 0)) + ' avg'; }},
         {label:'Status', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }},
         {label:'Actions', render:function(row){ return actionButtons([
-          {label:'Edit', action:'group-edit', id:row.id},
-          {label:'Members', action:'group-members', id:row.id},
-          {label:'New meeting', action:'group-meeting', id:row.id},
-          {label:'Delete', action:'group-delete', id:row.id, cls:'danger'}
+          {label:'Open', action:'group-open', id:row.id},
+          {label:'Edit', action:'group-edit', id:row.id, cls:'ghost'},
+          {label:'New meeting', action:'group-meeting', id:row.id, cls:'ghost', more:true},
+          {label:'Delete', action:'group-delete', id:row.id, cls:'danger', more:true}
         ]); }}
       ], rows, 'No groups yet.');
     }
@@ -7410,6 +7455,47 @@
         {label:'Drop', align:'right', render:function(row){ return formatPercent(row.attendanceDropPct || row.attendanceDrop); }},
         {label:'Risk', render:function(row){ return labelize(row.riskLevel || row.risk || 'Review'); }}
       ], atRisk, 'No at-risk members returned.');
+      /* Classic's "Visitor journey": the rules that flag a person, with who and why. */
+      var journey = live.autoPreview || {};
+      var journeyRows = [].concat(
+        arrayOf(journey.firstTimeVisitors).map(function(r){ return { rule:'First-time visitor', row:r }; }),
+        arrayOf(journey.missedThreeWeeks).map(function(r){ return { rule:'Missed three weeks', row:r }; }),
+        arrayOf(journey.atRiskPredicted).map(function(r){ return { rule:'At risk', row:r }; })
+      );
+      appendPageSubhead(card, 'Visitor journey', 'Who the follow-up rules are pointing at right now. Run auto follow-ups to open cases for them.');
+      appendGeneratedTable(card, [
+        {label:'Rule', render:function(j){ return j.rule; }},
+        {label:'Person', render:function(j){ var r = j.row; return r.personName || r.memberName || r.fullName || r.visitorName || personName(r) || '-'; }},
+        {label:'Contact', render:function(j){ var r = j.row; return [r.memberPhone || r.phone, r.memberEmail || r.email, r.visitorContact].filter(Boolean)[0] || '-'; }},
+        {label:'Signal', render:function(j){ var r = j.row; return r.signal || r.reason || r.detail || (r.lastServiceDate ? 'Last seen ' + formatDateOnly(r.lastServiceDate) : '') || (r.riskScore != null ? 'Risk score ' + r.riskScore : '') || (r.serviceDate ? 'Visited ' + formatDateOnly(r.serviceDate) : '-'); }}
+      ], journeyRows, 'Nobody flagged by the follow-up rules right now.');
+      var byService = arrayOf(live.insights && live.insights.byService);
+      appendPageSubhead(card, 'Attendance by service', 'Each service with check-ins, apologies and the giving allocated to it.');
+      appendGeneratedTable(card, [
+        {label:'Service', render:function(r){ return [r.serviceName || 'Service', formatDateOnly(r.serviceDate)].filter(Boolean).join(' · '); }},
+        {label:'Campus', render:function(r){ return r.campus || '-'; }},
+        {label:'Check-ins', align:'right', render:function(r){ return formatCount(firstNumber([r.checkInsCount],0)); }},
+        {label:'Attendance', align:'right', render:function(r){ return formatCount(firstNumber([r.attendanceCount],0)); }},
+        {label:'Apologies', align:'right', render:function(r){ return formatCount(firstNumber([r.apologiesCount],0)); }},
+        {label:'Giving', align:'right', render:function(r){ return formatMoney(firstNumber([r.allocatedGivingAmount],0)); }},
+        {label:'Per attendee', align:'right', render:function(r){ return formatMoney(firstNumber([r.givingPerAttendee],0)); }}
+      ], byService, 'No closed services in this period yet.');
+      var byCampus = arrayOf(live.insights && live.insights.byCampus);
+      if(byCampus.length > 1) appendGeneratedTable(card, [
+        {label:'Campus', render:function(r){ return r.campus || '-'; }},
+        {label:'Services', align:'right', render:function(r){ return formatCount(firstNumber([r.servicesCount],0)); }},
+        {label:'Attendance', align:'right', render:function(r){ return formatCount(firstNumber([r.attendanceCount],0)); }},
+        {label:'Giving', align:'right', render:function(r){ return formatMoney(firstNumber([r.allocatedGivingAmount],0)); }},
+        {label:'Per attendee', align:'right', render:function(r){ return formatMoney(firstNumber([r.givingPerAttendee],0)); }}
+      ], byCampus, '');
+      var byFundInsight = arrayOf(live.insights && live.insights.byFund);
+      appendPageSubhead(card, 'Giving by fund in this period', 'Share of giving and giving per attendee.');
+      appendGeneratedTable(card, [
+        {label:'Fund', render:function(r){ return r.fundName || r.fundCode || 'Fund'; }},
+        {label:'Giving', align:'right', render:function(r){ return formatMoney(firstNumber([r.givingAmount],0)); }},
+        {label:'Share', align:'right', render:function(r){ return formatPercent(firstNumber([r.sharePct],0)); }},
+        {label:'Per attendee', align:'right', render:function(r){ return formatMoney(firstNumber([r.givingPerAttendee],0)); }}
+      ], byFundInsight, 'No giving in this period.');
       appendPageSubhead(card, 'Operations attention', 'Classic operations signals that need an admin review.');
       appendGeneratedTable(card, [
         {label:'Signal', render:function(row){ return row.label; }},
@@ -7436,6 +7522,8 @@
       appendGeneratedTable(card, [
         {label:'Member', render:function(row){ return row.memberName || personName(row); }},
         {label:'Subject', render:function(row){ return row.subject || row.category || 'Prayer request'; }},
+        {label:'Prayer', render:function(row){ var text = String(row.message || row.request || row.body || row.details || '').trim(); if(!text) return '-'; var node = make('span','beta-clamp', text); node.title = text; return node; }},
+        {label:'Last reply', render:function(row){ if(!row.pastoralReply) return '-'; var node = make('span','beta-clamp', row.pastoralReply); node.title = row.pastoralReply + (row.pastoralRepliedAt ? ' · ' + formatDateTime(row.pastoralRepliedAt) : ''); return node; }},
         {label:'Category', render:function(row){ return labelize(row.category || '-'); }},
         {label:'Assigned to', render:function(row){ return row.assignedToUserName || labelize(row.assignedTeam || 'Unassigned'); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'New'); }},
@@ -7665,6 +7753,7 @@
         {label:'Applicant', render:function(row){ return row.fullName || '-'; }},
         {label:'Job', render:function(row){ return row.jobTitle || '-'; }},
         {label:'Contact', render:function(row){ return [row.phone, row.email].filter(Boolean).join(' | ') || '-'; }},
+        {label:'Message', render:function(row){ var text = String(row.message || row.coverLetter || '').trim(); if(!text) return '-'; var node = make('span','beta-clamp', text); node.title = text; return node; }},
         {label:'Received', render:function(row){ return formatDateOnly(row.createdAt); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Download CV', action:'job-cv', id:row.id, hidden:!row.cvFilename}
@@ -12273,30 +12362,105 @@
       key = String(key || '').trim();
       return arrayOf(live.profiles).find(function(row){ return personKey(row) === key; }) || null;
     }
+    /* The member record, everything Classic's record shows: contact, household and address, family, roles,
+       attendance, giving, and care — from /api/admin/people/:pk/record. Falls back to the profile row. */
     function showBetaPersonDetail(key){
-      var row = betaPersonByKey(key);
-      if(!row) throw new Error('Could not find that person. Refresh and try again.');
-      var page = document.querySelector('.panel.active .section-page-generated .card');
-      if(!page) return;
-      var existing = page.querySelector('.person-detail-panel');
-      if(existing) existing.remove();
-      var panel = make('div','inline-action-card person-detail-panel');
-      panel.appendChild(make('h4','', personName(row)));
-      panel.appendChild(make('p','',
-        [
-          profileIsVisitor(row) ? 'Visitor profile' : 'Member profile',
-          row.memberId || row.member_id || '',
-          row.phone || '',
-          row.email || ''
-        ].filter(Boolean).join(' | ')
-      ));
-      renderMiniCard(panel, [
-        ['Type', profileIsVisitor(row) ? 'Visitor' : labelize(row.role || row.profileType || 'Member')],
-        ['Joined', formatDateOnly(row.createdAt || row.created_at || row.joinedAt)],
-        ['Tags', personProfileTags(row).join(', ') || '-']
-      ]);
-      page.appendChild(panel);
-      showToast('Details opened');
+      var row = betaPersonByKey(key) || {};
+      var body = openBetaDetailPage(personName(row) || 'Member record', 'Loading record…');
+      if(!body) return;
+      body.appendChild(make('p','sub','Loading record…'));
+      var pk = String(row.memberPk || row.member_pk || row.id || key || '').trim();
+      return apiRequest('/api/admin/people/' + encodeURIComponent(pk) + '/record').catch(function(){ return null; }).then(function(data){
+        var record = data && data.record || {};
+        var member = record.member || {}; var profile = record.profile || row || {}; var family = record.family || {};
+        var roles = record.roles || {}; var giving = record.giving || {}; var gsum = giving.summary || {};
+        var followups = arrayOf(record.followups); var attendance = arrayOf(record.attendance);
+        var name = member.fullName || profile.fullName || personName(row) || 'Member';
+        var isVisitor = String(roles.profileType || (profileIsVisitor(row) ? 'VISITOR' : 'MEMBER')).toUpperCase() === 'VISITOR';
+        clear(body);
+        var card = body.closest('.beta-detail-page'); var head = card && card.querySelector('.page-head p');
+        if(head) head.textContent = [isVisitor ? 'Visitor profile' : 'Member profile', member.memberId || profile.memberId || '', labelize(roles.churchRole || member.role || profile.role || 'member'), profile.ageGroup && String(profile.ageGroup).toUpperCase() !== 'UNKNOWN' ? labelize(profile.ageGroup) + (profile.age ? ' · ' + profile.age : '') : ''].filter(Boolean).join(' · ');
+        var actions = make('div','inline-page-actions');
+        actions.appendChild(actionButtons([
+          {label:'Edit profile', action:'edit', id:key},
+          {label:isVisitor ? 'Mark as member' : 'Mark as visitor', action:isVisitor ? 'mark-member' : 'mark-visitor', id:key, cls:'ghost'},
+          {label:'New follow-up', action:'person-followup', id:key, cls:'ghost', more:true},
+          {label:'Delete', action:'delete', id:key, cls:'danger', more:true}
+        ]));
+        actions.querySelectorAll('[data-beta-row-action]').forEach(function(btn){ if(btn.getAttribute('data-beta-row-action') === 'person-followup') return; btn.setAttribute('data-person-action', btn.getAttribute('data-beta-row-action')); btn.setAttribute('data-person-id', key); btn.removeAttribute('data-beta-row-action'); btn.removeAttribute('data-id'); });
+        body.appendChild(actions);
+        renderMiniCard(body, [
+          ['Type', isVisitor ? 'Visitor' : labelize(roles.profileType || 'Member')],
+          ['Joined', formatDateOnly(profile.joinDate || member.createdAt || profile.memberCreatedAt || row.createdAt) || '-'],
+          ['Last check-in', formatDateOnly(profile.lastCheckInAt || (attendance[0] && attendance[0].checkedInAt)) || 'Never'],
+          ['Total given', formatMoney(firstNumber([gsum.totalAmount],0))],
+          ['Gifts', formatCount(firstNumber([gsum.transactionCount],0))],
+          ['Open follow-ups', formatCount(followups.filter(function(f){ return String(f.status || 'OPEN').toUpperCase() !== 'CLOSED' && !f.completedAt; }).length)]
+        ]);
+        function kv(pairs){ return pairs.filter(function(p){ return p[1] !== null && typeof p[1] !== 'undefined' && String(p[1]).trim() !== ''; }).map(function(p){ return { label:p[0], value:String(p[1]) }; }); }
+        var kvCols = [{label:'Field', render:function(r){ return r.label; }},{label:'Value', render:function(r){ return r.value; }}];
+        appendPageSubhead(body, 'Contact', 'How to reach ' + name.split(' ')[0] + '.');
+        appendGeneratedTable(body, kvCols, kv([
+          ['Phone', member.phone || profile.phone], ['Alternate phone', profile.alternatePhone], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''],
+          ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''],
+          ['Emergency contact', [profile.emergencyContactName, profile.emergencyContactRelation ? '(' + profile.emergencyContactRelation + ')' : '', profile.emergencyContactPhone].filter(Boolean).join(' ')],
+          ['Consent', [profile.consentContact ? 'contact' : '', profile.consentData ? 'data' : ''].filter(Boolean).join(' · ') || 'None recorded']
+        ]), 'No contact details on this record.');
+        appendPageSubhead(body, 'Household and address', profile.householdName ? 'Part of the ' + profile.householdName + ' household.' : 'Not linked to a household yet.');
+        appendGeneratedTable(body, kvCols, kv([
+          ['Household', profile.householdName], ['Role in household', labelize(profile.householdRole || '')],
+          ['Address', [profile.addressLine1, profile.addressLine2, profile.suburb, profile.city, profile.province, profile.postalCode, profile.country].filter(Boolean).join(', ')],
+          ['ID / passport', profile.identificationNumber], ['Tax reference', profile.taxReference], ['Baptism', labelize(profile.baptismStatus || '')], ['Occupation', profile.occupation], ['Notes', profile.notes]
+        ]), 'No household or address details yet.');
+        var children = arrayOf(family.children), relationships = arrayOf(family.relationships);
+        appendPageSubhead(body, 'Family', children.length ? formatCount(children.length) + ' child' + (children.length === 1 ? '' : 'ren') + ' on record.' : 'No children on record.');
+        appendGeneratedTable(body, [
+          {label:'Child', render:function(c){ return c.childName || c.childMemberName || 'Child'; }},
+          {label:'Age', render:function(c){ return c.age != null ? c.age + (c.ageGroup ? ' · ' + labelize(c.ageGroup) : '') : (c.dateOfBirth ? formatDateOnly(c.dateOfBirth) : '-'); }},
+          {label:'Grade', render:function(c){ return c.schoolGrade || '-'; }},
+          {label:'Allergies', render:function(c){ return c.allergyStatus && c.allergyStatus !== 'UNKNOWN' ? labelize(c.allergyStatus) + (c.allergyNotes ? ' · ' + c.allergyNotes : '') : '-'; }},
+          {label:'Status', render:function(c){ return c.active === false ? 'Inactive' : 'Active'; }}
+        ], children, 'No children linked.');
+        if(relationships.length) appendGeneratedTable(body, [
+          {label:'Relationship', render:function(r){ return labelize(r.relationship || r.type || 'Related'); }},
+          {label:'Person', render:function(r){ return r.fullName || r.memberName || r.name || '-'; }}
+        ], relationships, '');
+        var tags = arrayOf(roles.ministryTags).concat(personProfileTags(row)).filter(function(t, i, arr){ return t && arr.indexOf(t) === i; });
+        var terms = arrayOf(roles.volunteerTerms);
+        appendPageSubhead(body, 'Roles and serving', [labelize(roles.churchRole || member.role || 'member'), tags.length ? tags.join(', ') : 'no ministry tags', firstNumber([roles.activeVolunteerTerms],0) + ' active volunteer term' + (firstNumber([roles.activeVolunteerTerms],0) === 1 ? '' : 's')].join(' · '));
+        appendGeneratedTable(body, [
+          {label:'Team', render:function(t){ return t.ministryName || t.teamName || t.ministry || 'Team'; }},
+          {label:'Role', render:function(t){ return t.roleTitle || t.role || '-'; }},
+          {label:'From', render:function(t){ return formatDateOnly(t.startDate || t.startsOn || t.createdAt) || '-'; }},
+          {label:'Status', render:function(t){ return labelize(t.status || (t.endedAt || t.endDate ? 'Ended' : 'Active')); }}
+        ], terms, 'Not serving on a team yet.');
+        appendPageSubhead(body, 'Attendance', attendance.length ? 'Recent services, check-ins and apologies.' : 'No attendance recorded yet.');
+        appendGeneratedTable(body, [
+          {label:'Service', render:function(a){ return [a.serviceName || 'Service', formatDateOnly(a.serviceDate || a.serviceStartsAt)].filter(Boolean).join(' · '); }},
+          {label:'Checked in', render:function(a){ return a.checkedInAt ? formatDateTime(a.checkedInAt) + (a.checkInMethod ? ' · ' + labelize(a.checkInMethod) : '') : '-'; }},
+          {label:'Apology', render:function(a){ return a.apologyStatus ? labelize(a.apologyStatus) + (a.apologyPastoralReply ? ' · replied' : '') : '-'; }}
+        ], attendance.slice(0,40), 'No attendance recorded yet.');
+        appendPageSubhead(body, 'Giving', gsum.lastGiftAt ? formatMoney(firstNumber([gsum.totalAmount],0)) + ' over ' + formatCount(firstNumber([gsum.transactionCount],0)) + ' gift' + (firstNumber([gsum.transactionCount],0) === 1 ? '' : 's') + ' · last ' + formatDateOnly(gsum.lastGiftAt) : 'No gifts recorded.');
+        appendGeneratedTable(body, [
+          {label:'Date', render:function(t){ return formatDateOnly(t.paidAt || t.createdAt); }},
+          {label:'Reference', render:function(t){ return t.reference || '-'; }},
+          {label:'Fund', render:function(t){ return t.fundName || t.fundCode || 'Giving'; }},
+          {label:'Amount', align:'right', render:function(t){ return formatMoney(firstNumber([t.amount],0)); }},
+          {label:'Net to church', align:'right', render:function(t){ return formatMoney(firstNumber([t.churchNetAmount, t.amount],0)); }},
+          {label:'Method', render:function(t){ return labelize(t.provider || t.channel || '-'); }},
+          {label:'Status', render:function(t){ return labelize(t.status || '-'); }}
+        ], arrayOf(giving.transactions).slice(0,60), 'No gifts recorded.');
+        appendPageSubhead(body, 'Care', followups.length ? 'Follow-ups for this person, newest first.' : 'No follow-ups for this person.');
+        appendGeneratedTable(body, [
+          {label:'Follow-up', render:function(f){ return f.title || labelize(f.followupType || 'Care'); }},
+          {label:'Type', render:function(f){ return labelize(f.followupType || 'Care'); }},
+          {label:'Assigned', render:function(f){ return f.assignedMemberName || '-'; }},
+          {label:'Due', render:function(f){ return formatDateOnly(f.dueAt) || '-'; }},
+          {label:'Status', render:function(f){ return labelize(f.status || 'Open'); }},
+          {label:'Actions', render:function(f){ return actionButtons([{label:'Close', action:'followup-close', id:f.id, cls:'ghost', hidden:String(f.status || '').toUpperCase() === 'CLOSED' || !!f.completedAt}]); }}
+        ], followups, 'No follow-ups for this person.');
+        enhanceResponsiveTables(body);
+      });
     }
     async function updateBetaPersonType(key, profileType, triggerButton){
       var row = betaPersonByKey(key);
@@ -12465,6 +12629,86 @@
         })
         .then(function(){ return 'Group deleted.'; });
     }
+    /* Classic's "Selected group": members, recent meetings, and marking attendance for a meeting. */
+    function showBetaGroupDetail(groupId){
+      var group = rowById(live.groups, groupId) || {};
+      var body = openBetaDetailPage(group.name || 'Group', [labelize(group.groupType || 'Group'), group.leaderName ? 'led by ' + group.leaderName : '', group.defaultLocation || '', group.meetingStartTime ? 'meets ' + row_meetingDay(group) + ' ' + group.meetingStartTime : ''].filter(Boolean).join(' · '));
+      if(!body) return;
+      body.appendChild(make('p','sub','Loading group…'));
+      var base = '/api/admin/church-life/groups/' + encodeURIComponent(groupId);
+      return Promise.all([
+        apiRequest(base + '/members').catch(function(){ return { members:[] }; }),
+        apiRequest(base + '/meetings' + buildQuery({ limit:24 })).catch(function(){ return { meetings:[] }; })
+      ]).then(function(res){
+        var members = arrayOf(res[0] && res[0].members), meetings = arrayOf(res[1] && res[1].meetings);
+        clear(body);
+        renderMiniCard(body, [
+          ['Members', formatCount(members.length || group.memberCount || 0)],
+          ['Meetings', formatCount(meetings.length || group.meetingCount || 0)],
+          ['Last attendance', group.lastAttendanceCount == null ? '-' : formatCount(group.lastAttendanceCount)],
+          ['Average attendance', group.averageAttendance == null ? '-' : formatCount(Math.round(Number(group.averageAttendance) || 0))]
+        ]);
+        var actions = make('div','inline-page-actions');
+        actions.appendChild(actionButtons([
+          {label:'New meeting', action:'group-meeting', id:groupId},
+          {label:'Add member', action:'group-add-member', id:groupId, cls:'ghost'},
+          {label:'Edit group', action:'group-edit', id:groupId, cls:'ghost'}
+        ]));
+        body.appendChild(actions);
+        appendPageSubhead(body, 'Members', 'Everyone in this group.');
+        appendGeneratedTable(body, [
+          {label:'Member', render:function(row){ return row.fullName || personName(row); }},
+          {label:'Role', render:function(row){ return labelize(row.role || row.memberRole || 'Member'); }},
+          {label:'Contact', render:function(row){ return [row.phone, row.email].filter(Boolean).join(' · ') || '-'; }},
+          {label:'Joined', render:function(row){ return formatDateOnly(row.joinedOn || row.createdAt) || '-'; }}
+        ], members, 'No members in this group yet.');
+        appendPageSubhead(body, 'Recent meetings', 'Pick a meeting to mark who was there.');
+        appendGeneratedTable(body, [
+          {label:'Date', render:function(row){ return [formatDateOnly(row.meetingDate || row.startsAt), row.startsAt ? formatDateTime(row.startsAt).split(', ').pop() : ''].filter(Boolean).join(' · '); }},
+          {label:'Location', render:function(row){ return row.location || group.defaultLocation || '-'; }},
+          {label:'Status', render:function(row){ return labelize(row.status || 'Scheduled'); }},
+          {label:'Attendance', align:'right', render:function(row){ var p = firstNumber([row.presentCount],0) + firstNumber([row.lateCount],0); return row.attendanceCount ? p + ' of ' + formatCount(row.attendanceCount) + ' marked' : 'Not marked'; }},
+          {label:'Actions', render:function(row){ return actionButtons([{label:'Mark attendance', action:'group-meeting-attendance', id:row.id, extra:{ group:groupId }}]); }}
+        ], meetings, 'No meetings yet. Create the first one above.');
+        var host = make('div','beta-attendance-host'); host.setAttribute('data-attendance-host', groupId); body.appendChild(host);
+      }).catch(function(err){ clear(body); body.appendChild(make('p','beta-detail-warning', err && err.message ? err.message : 'Could not load this group.')); });
+    }
+    function row_meetingDay(group){ var d = Number(group && group.meetingDayOfWeek); return Number.isFinite(d) && d >= 0 && d <= 6 ? ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d] : ''; }
+    /* Attendance for one meeting: every member with Present / Late / Absent / Excused, saved in one go (Classic's "Meeting attendance"). */
+    function showBetaMeetingAttendance(groupId, meetingId){
+      var host = document.querySelector('[data-attendance-host="' + groupId + '"]'); if(!host) return;
+      clear(host); host.appendChild(make('p','sub','Loading attendance…'));
+      var url = '/api/admin/church-life/groups/' + encodeURIComponent(groupId) + '/meetings/' + encodeURIComponent(meetingId) + '/attendance';
+      return apiRequest(url).then(function(data){
+        var meeting = data && data.meeting || {}; var rows = arrayOf(data && data.attendance || data && data.rows || data && data.members);
+        clear(host);
+        appendPageSubhead(host, 'Meeting attendance · ' + (formatDateOnly(meeting.meetingDate || meeting.startsAt) || 'Meeting'), 'Mark each member, then save. Apologies sent in the app show as Excused.');
+        var statuses = [['PRESENT','Present'],['LATE','Late'],['ABSENT','Absent'],['EXCUSED','Excused']];
+        appendGeneratedTable(host, [
+          {label:'Member', render:function(row){ return row.fullName || personName(row); }},
+          {label:'Role', render:function(row){ return labelize(row.role || row.memberRole || 'Member'); }},
+          {label:'Status', render:function(row){
+            var sel = make('select'); sel.className = 'beta-attendance-status'; sel.setAttribute('data-member-pk', String(row.memberPk || row.memberId || ''));
+            var none = make('option','','Not marked'); none.value = ''; sel.appendChild(none);
+            statuses.forEach(function(st){ var o = make('option','', st[1]); o.value = st[0]; if(String(row.effectiveStatus || row.status || '').toUpperCase() === st[0]) o.selected = true; sel.appendChild(o); });
+            return sel;
+          }},
+          {label:'Apology', render:function(row){ return row.apologyId ? [labelize(row.apologyReason || 'Apology'), row.apologyMessage || ''].filter(Boolean).join(' · ') : '-'; }}
+        ], rows, 'No members to mark.');
+        var bar = make('div','inline-page-actions');
+        var save = make('button','btn primary','Save attendance'); save.type = 'button';
+        save.addEventListener('click', function(){
+          var attendance = Array.prototype.slice.call(host.querySelectorAll('.beta-attendance-status')).map(function(sel){ return { memberPk:sel.getAttribute('data-member-pk'), status:sel.value }; }).filter(function(item){ return item.memberPk && item.status; });
+          save.disabled = true; save.textContent = 'Saving…';
+          apiRequest(url, { method:'PUT', body:{ attendance:attendance } }).then(function(){
+            showToast('Attendance saved for ' + formatCount(attendance.length) + ' member' + (attendance.length === 1 ? '' : 's') + '.');
+            return loadLiveData();
+          }).then(function(){ showBetaGroupDetail(groupId); }).catch(function(err){ showToast(err && err.message ? err.message : 'Could not save attendance.'); }).then(function(){ save.disabled = false; save.textContent = 'Save attendance'; });
+        });
+        bar.appendChild(save); host.appendChild(bar);
+        host.scrollIntoView({ behavior:'smooth', block:'start' });
+      }).catch(function(err){ clear(host); host.appendChild(make('p','beta-detail-warning', err && err.message ? err.message : 'Could not load attendance.')); });
+    }
     function showGroupMembers(groupId){
       var group = rowById(live.groups, groupId);
       return apiRequest('/api/admin/church-life/groups/' + encodeURIComponent(groupId) + '/members').then(function(data){
@@ -12624,10 +12868,26 @@
             description:group && group.description || ''
           }));
           return;
+        }else if(action === 'group-open'){
+          showBetaGroupDetail(id);
+          return;
+        }else if(action === 'person-record'){
+          showBetaPersonDetail(id);
+          return;
+        }else if(action === 'person-followup'){
+          var who = betaPersonByKey(id) || {};
+          openInlineActionCard('createFollowup', 'New follow-up', 'Open a care follow-up for ' + (personName(who) || 'this person') + '.', actionFields('createFollowup', { memberRef:who.memberId || who.phone || who.email || id }));
+          return;
         }else if(action === 'group-members'){
           resultPromise = showGroupMembers(id);
         }else if(action === 'group-meeting'){
           openInlineActionCard('createGroupMeeting', 'Create group meeting', 'Create the next meeting for this group.', actionFields('createGroupMeeting', { groupId:id }));
+          return;
+        }else if(action === 'group-meeting-attendance'){
+          showBetaMeetingAttendance(String(button.getAttribute('data-group') || '').trim(), id);
+          return;
+        }else if(action === 'group-add-member'){
+          openInlineActionCard('addGroupMember', 'Add group member', 'Add a member to this group.', actionFields('addGroupMember', { groupId:id }));
           return;
         }else if(action === 'group-delete'){
           resultPromise = handleGroupDelete(id);
