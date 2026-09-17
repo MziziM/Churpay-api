@@ -58,6 +58,8 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .who i{width:32px;height:32px;border-radius:50%;background:var(--action);color:var(--on-action);display:grid;place-items:center;font-style:normal;font-size:11px;font-weight:500}
 .who b{display:block;font-size:12px;font-weight:500;color:var(--ink)}
 .who span{font-size:10.5px;color:var(--faint)}
+.nv-top.has-who-menu .who{cursor:pointer}.nv-top.has-who-menu .who:focus-visible{outline:2px solid var(--action);outline-offset:3px;border-radius:10px}
+.nv-top .who-menu{position:relative;align-self:stretch;width:0}.nv-top .who-menu .me{display:none!important}
 /* beta chrome the rail replaces */
 .topnav{display:contents}
 .topnav .logo,.topnav .church-context,#churAiLauncher,#portalSearchShell,.topnav .theme-switch,.topnav .ic-btn,.topnav .beta-badge{display:none!important}
@@ -86,6 +88,8 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .section-tabs button i.ti{font-size:14px}
 /* home has no quick-action circles in the lock; overview blocks the lock replaces */
 .panel[data-panel="home"] > .qa{display:none!important}
+/* owner portal: the classic page head and the landing pill's stat blocks that the sunset cards stand in for */
+.panel.has-sunset > [data-sunset-replaced],.panel.has-sunset > .section-page[data-sunset-replaced],.panel.has-sunset > .section-page > [data-sunset-replaced]{display:none!important}
 .panel.has-sunset > .grp[data-sunset-hidden],.panel.has-sunset > .row[data-sunset-hidden],.panel.has-sunset .grp[data-sunset-hidden]{display:none!important}
 
 /* ---------- cards ---------- */
@@ -281,6 +285,8 @@ body.has-live-errors .foot,#betaLiveStatus.failbar{display:grid;grid-template-co
 @media (max-width:760px){
   .nova{grid-template-columns:1fr}.rail{display:none}.nv-main{padding:12px}
   .nv-top{flex-wrap:wrap;gap:8px}.nv-top .nav{order:9;width:100%;overflow-x:auto}.nv-top .nav button{flex:none}.nv-top .who{display:none}.nv-top .chip:not(.dark){display:none}
+  /* the name block is hidden at this width, so the account chip comes back as the way to sign out */
+  .nv-top .who-menu{width:auto;align-self:center;margin-left:auto}.nv-top .who-menu .me{display:inline-flex!important}
   .greet.sun{grid-template-columns:1fr;padding:16px}.greet.sun h1{font-size:24px}.greet-art{display:none}
   .sun-line{grid-template-columns:36px 1fr;gap:10px}.sun-line .chip{grid-column:2}
   .nv-grid,.nv-grid.hy3{grid-template-columns:1fr}.section-tabs{flex-wrap:nowrap}.docs{grid-template-columns:1fr 1fr}
@@ -785,11 +791,17 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel[data-panel="giving"].has-sunset.sunset-subpage > .section-page-generated:not([hidden]),.panel[data-panel="giving"].has-sunset.sunset-landing > .section-page-generated:not([hidden]){display:block}
 .panel[data-panel="giving"] .section-page-generated > .card > .sunset-subview{margin:0}
 .panel[data-panel="giving"] .section-page-generated > .card > .sunset-subview .nv-grid.hy{margin-top:0}
-.panel[data-panel="giving"].has-sunset .section-page-generated .beta-stat-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
-.panel[data-panel="giving"].has-sunset .section-page-generated .beta-stat-card{background:var(--page);box-shadow:none;border-radius:14px;padding:10px 12px}
+/* figures strip: one standard on every tab, the Overview's kpis tiles */
+.panel.has-sunset .section-page-generated .beta-stat-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.panel.has-sunset .section-page-generated .beta-stat-card{background:var(--page);box-shadow:none;border:0;border-radius:14px;padding:10px 12px;min-height:0;gap:2px}
+.panel.has-sunset .section-page-generated .beta-stat-card h3{font-size:11.5px;font-weight:400;color:var(--muted)}
+.panel.has-sunset .section-page-generated .beta-stat-card .sub{font-size:11px;color:var(--faint)}
+.panel.has-sunset .section-page-generated .beta-stat-value{font-family:var(--font);font-size:20px;font-weight:500;line-height:1.2;color:var(--ink);letter-spacing:0;font-feature-settings:normal;font-variant-numeric:tabular-nums}
+.panel.has-sunset .section-page-generated .beta-stat-card.is-compact .beta-stat-value{font-size:18px}
+.panel.has-sunset .section-page-generated .beta-stat-card.is-long .beta-stat-value{font-size:13px;font-weight:500}
+.panel.has-sunset .section-page-generated .beta-stat-card.is-empty .beta-stat-value{color:var(--faint)}
 .sunset-page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:0 4px;margin:0 0 10px}
 .sunset-page-head h3{font-size:17px;font-weight:500;letter-spacing:-.01em;margin:0}
 .sunset-page-head p{font-size:12.5px;color:var(--muted);margin:2px 0 0}
 .sunset-page-head .acts{display:flex;gap:6px;flex:none}
 .sunset-page-head .chip{cursor:pointer}
-@media (max-width:1100px){.panel[data-panel="giving"].has-sunset .section-page-generated .beta-stat-grid{grid-template-columns:1fr 1fr}}

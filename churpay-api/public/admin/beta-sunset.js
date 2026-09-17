@@ -3,7 +3,7 @@
    Nova rail + pill tab bar + sunset hero + pill sub-nav, and draws the locked overview cards for each tab. */
 (function () {
   var cfg = window.BETA_SUNSET || { portal: 'admin' };
-  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20260916a';
+  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20260917a';
   var TAB_BY_PANEL = { home: 'home', giving: 'finance', people: 'people', life: 'life', forms: 'forms', admin: 'admin' };
   var IS_ADMIN = (cfg.portal || 'admin') === 'admin';
   // super and support betas share the shell; their heroes are fixed copy (their data lives in their own engines)
@@ -27,6 +27,11 @@
       account: { il: 'il-keys', vb: '0 0 150 104', h1: 'Account', p: 'Your sign-in', ob: 'ob-cert', b: 'Password', s: 'Replace a temporary password with your own.', chip: '', go: ['account', ''] }
     }
   };
+
+  // Portals other than the church admin one draw their own pages: they register a live hero, an overview per panel,
+  // pill counts and which pill is the landing (super/super-sunset.js does). The placing, hiding and re-rendering
+  // stay here so every portal behaves the same way.
+  var EXT = { hero: null, overviews: {}, subviews: {}, counts: null, firstSection: {} };
 
   /* ---------- helpers ---------- */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -121,6 +126,16 @@
     top.appendChild(el('<button type="button" class="chip" data-week aria-haspopup="true"><i class="ti ti-calendar"></i> <span data-week-label>' + esc(weekRange(new Date())) + '</span> <i class="ti ti-chevron-down"></i></button>'));
     if (IS_ADMIN) top.appendChild(el('<button type="button" class="chip dark" data-record-giving><i class="ti ti-plus"></i> Record giving</button>'));
     top.appendChild(el('<div class="who"><i data-who-initials>NM</i><div><b data-who-name>Admin</b><span data-who-church>Church</span></div></div>'));
+    // Owner, support and sales keep their account menu (sign out) in the classic bar; in the sunset bar it opens
+    // from the name, the way the locked pages show one identity block and nothing under the logo.
+    var accountMenu = IS_ADMIN ? null : $('.topnav .me-menu');
+    if (accountMenu) {
+      top.appendChild(accountMenu); accountMenu.classList.add('who-menu'); top.classList.add('has-who-menu');
+      var whoBlock = $('.who', top); whoBlock.setAttribute('role', 'button'); whoBlock.setAttribute('tabindex', '0'); whoBlock.setAttribute('aria-label', 'Account menu');
+      var openAccount = function (e) { e.stopPropagation(); var b = $('#betaUserMenuBtn'); if (b) b.click(); };
+      whoBlock.addEventListener('click', openAccount);
+      whoBlock.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAccount(e); } });
+    }
     if (topnav && topnav.parentNode) topnav.parentNode.insertBefore(top, topnav); else main.insertBefore(top, main.firstChild);
 
     rail.addEventListener('click', function (e) {
@@ -184,11 +199,14 @@
       var panelName = panel.getAttribute('data-panel');
       var d = null;
       if (IS_ADMIN) { var tab = TAB_BY_PANEL[panelName]; if (!tab) return; d = heroData(tab); }
-      else { d = (STATIC_HERO[cfg.portal] || {})[panelName] || null; }
+      else {
+        d = (STATIC_HERO[cfg.portal] || {})[panelName] || null;
+        if (d && EXT.hero) { try { var liveHero = EXT.hero(panelName, d); if (liveHero) d = liveHero; } catch (err) { if (window.console) console.warn('sunset hero', panelName, err); } }
+      }
       if (!d) return;
       var hero = $('[data-beta-hero]', panel);
       var html = '<div><h1>' + esc(d.h1) + '</h1><p>' + esc(d.p) + '</p><div class="sun-line">' + svg(d.ob) + '<div><b>' + esc(d.b) + '</b><span>' + esc(d.s) + '</span></div>' + (d.chip ? '<a class="chip" data-go-panel="' + d.go[0] + '" data-go-section="' + esc(d.go[1]) + '">' + esc(d.chip) + '</a>' : '') + '</div></div><div class="greet-art">' + svg(d.il, d.vb) + '</div>';
-      if (!hero) { hero = document.createElement('div'); hero.className = 'greet sun'; hero.setAttribute('data-beta-hero', tab); panel.insertBefore(hero, panel.firstChild); }
+      if (!hero) { hero = document.createElement('div'); hero.className = 'greet sun'; hero.setAttribute('data-beta-hero', tab || panelName); panel.insertBefore(hero, panel.firstChild); }
       // the beta shows blocks per section page; the hero belongs to every section of its tab
       var keys = IS_ADMIN ? sectionKeys(panel) : []; if (keys.length && hero.getAttribute('data-section-page') !== keys.join(' ')) hero.setAttribute('data-section-page', keys.join(' '));
       hero.hidden = false; hero.style.display = '';
@@ -197,8 +215,21 @@
   }
 
   /* ---------- sub-nav counts ---------- */
+  function paintCounts(counts, keepZero) {
+    Object.keys(counts).forEach(function (panelName) {
+      var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
+      $$('.section-tabs button', panel).forEach(function (b) {
+        var label = $('.qa-label', b); var key = label ? label.textContent.trim() : ''; var v = counts[panelName][key];
+        var badge = $('b.sunset-count', b);
+        if (v === undefined || ((v === 0 || v === '0') && panelName !== keepZero)) { if (badge) badge.remove(); return; }
+        if (!badge) { badge = document.createElement('b'); badge.className = 'sunset-count'; b.appendChild(badge); }
+        var text = typeof v === 'number' ? v.toLocaleString('en-ZA').replace(/,/g, ' ') : String(v);
+        if (badge.textContent !== text) badge.textContent = text;
+      });
+    });
+  }
   function subnavCounts() {
-    if (!IS_ADMIN) return;
+    if (!IS_ADMIN) { if (EXT.counts) { try { paintCounts(EXT.counts() || {}, ''); } catch (err) { if (window.console) console.warn('sunset counts', err); } } return; }
     var l = live(), people = peopleCounts(), kids = kidsSummary(), care = careCounts(), forms = formsSummary();
     var counts = {
       giving: { 'Transactions': first([l.recentMeta && l.recentMeta.total, l.recentMeta && l.recentMeta.count], arr(l.recent).length), 'Cash giving': pendingCash().length, 'Recurring': first([l.recurringGivings && l.recurringGivings.meta && l.recurringGivings.meta.total], arr(l.recurringGivings && l.recurringGivings.recurringGivings).length), 'Funds': arr(l.funds).length, 'Pledges': first([l.pledges && l.pledges.meta && l.pledges.meta.total], arr(l.pledges && l.pledges.pledges).length), '18A': first([l.section18a && l.section18a.summary && l.section18a.summary.certificates, l.section18a && l.section18a.summary && l.section18a.summary.count], arr(l.section18a && l.section18a.donors).length) },
@@ -207,17 +238,7 @@
       forms: { 'Church forms': forms.churchForms, 'Organizer forms': forms.organiserForms, 'Submissions': forms.responses, 'Payments': forms.paymentsTotal ? money(forms.paymentsTotal) : 0 },
       admin: { 'Access': adminCount(), 'Projects': arr(l.projects).length, 'Church Jobs': arr(l.jobs).length }
     };
-    Object.keys(counts).forEach(function (panelName) {
-      var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
-      $$('.section-tabs button', panel).forEach(function (b) {
-        var label = $('.qa-label', b); var key = label ? label.textContent.trim() : ''; var v = counts[panelName][key];
-        var badge = $('b.sunset-count', b);
-        if (v === undefined || ((v === 0 || v === '0') && panelName !== 'life')) { if (badge) badge.remove(); return; }
-        if (!badge) { badge = document.createElement('b'); badge.className = 'sunset-count'; b.appendChild(badge); }
-        var text = typeof v === 'number' ? v.toLocaleString('en-ZA').replace(/,/g, ' ') : String(v);
-        if (badge.textContent !== text) badge.textContent = text;
-      });
-    });
+    paintCounts(counts, 'life');
   }
 
   /* ---------- derived data ---------- */
@@ -994,6 +1015,30 @@
       card('', 'Awaiting approval', pending.length ? pending.length + ' to review' : 'Nothing waiting', '<div class="rows">' + (pending.length ? pending.map(function (r) { return '<div>' + svg('ob-cert') + '<span><b>' + esc(r.payee || r.vendor || r.category || 'Expense') + '</b><small>' + esc([money2(r.amount), r.category, dayShort(r.expenseDate || r.createdAt)].filter(Boolean).join(' · ')) + '</small></span>' + rowActs([['Approve', 'expense-approve', r.id], ['Reject', 'expense-reject', r.id, 'danger']]) + '</div>'; }).join('') : quiet('ob-cert', 'All clear', 'Expenses waiting for a second pair of eyes land here')) + '</div>') +
       card('', 'Recent', 'Newest first', '<div class="rows">' + (recent.length ? recent.map(function (r) { var s = String(r.status || '').toUpperCase(); return row('ob-statement', r.payee || r.vendor || r.category || 'Expense', [money2(r.amount), r.category, dayShort(r.expenseDate || r.createdAt), r.source ? String(r.source).toLowerCase() : null].filter(Boolean).join(' · '), /APPROVED|PAID/.test(s) ? 'ok' : /VOID|REJECT/.test(s) ? 'off' : 'wait', /APPROVED|PAID/.test(s) ? 'Approved' : /VOID|REJECT/.test(s) ? 'Closed' : 'Pending', ' data-beta-row-action="expense-edit" data-id="' + esc(r.id) + '"'); }).join('') : quiet('ob-statement', 'No expenses yet', 'Every rand out, with its receipt')) + '</div>') + '</div>');
   }
+  /* The illustration for an asset or a liability follows what the thing is: a speaker gets the speaker, a cable the cable. */
+  var ASSET_ILLOS = [
+    [/speaker|woofer|subwoofer|monitor wedge|pa system|\bpa\b|amplif|\bamp\b|\bsound\b|\baudio\b/, 'ob-speaker'], [/cable|lead|xlr|snake|extension|adaptor|adapter|charger|hdmi|jack/, 'ob-cable'],
+    [/\bmic|microphone|headset|lapel|wireless mic/, 'ob-mic'], [/mixer|mixing desk|sound desk|console|interface|di box|equalis|processor/, 'ob-mixer'],
+    [/piano|keyboard|keys|organ|synth/, 'ob-piano'], [/guitar|bass|violin|cello|string/, 'ob-guitar'], [/drum|cajon|percussion|cymbal|djembe/, 'ob-drum'],
+    [/chair|seat|bench|pew|table|desk|furniture|pulpit|lectern|podium/, 'ob-chair'], [/projector|screen|\btv\b|television|display|monitor|led wall/, 'ob-projector'],
+    [/laptop|computer|\bpc\b|macbook|tablet|ipad|printer|router|wifi|modem|phone/, 'ob-laptop'], [/light|lamp|spot|par can|led bar|stage lighting|floodlight/, 'ob-lights'],
+    [/\bbus\b|\btaxi\b|kombi|quantum|vehicle|\bvan\b|bakkie|\bcar\b|trailer|truck|minibus/, 'ob-bus'], [/fridge|freezer|stove|urn|kettle|microwave|kitchen|catering|oven/, 'ob-fridge'],
+    [/generator|solar|inverter|battery|ups|power/, 'ob-generator'], [/camera|gopro|tripod|streaming|video|gimbal/, 'ob-camera'],
+    [/tool|ladder|drill|spanner|mower|garden|maintenance|cleaning|vacuum/, 'ob-tools'], [/tent|gazebo|marquee|canopy/, 'ob-tent'],
+    [/building|hall|land|property|plot|erf|church/, 'ob-church'], [/house|manse|parsonage|flat|accommodation/, 'ob-house'], [/clothes|robe|gown|uniform|banner|cloth|linen/, 'ob-clothes'],
+    [/bible|book|hymn|library/, 'ob-statement'], [/child|kids|toy|creche|play/, 'ob-child'], [/medical|first aid|defib/, 'ob-medical'], [/plate|crockery|cutlery|cup|glass/, 'ob-plate']
+  ];
+  function illoFor(text) { var s = String(text || '').toLowerCase(); if (!s.trim()) return ''; for (var i = 0; i < ASSET_ILLOS.length; i++) if (ASSET_ILLOS[i][0].test(s)) return ASSET_ILLOS[i][1]; return ''; }
+  /* The item's own name decides first (an XLR cable in the Sound category is a cable); the category only breaks a tie. */
+  function assetIllo(a) { return illoFor([a && a.name, a && a.description, a && a.assetTag].filter(Boolean).join(' ')) || illoFor(a && a.category) || 'ob-window'; }
+  function liabilityIllo(l) {
+    var t = String((l && (l.liabilityType || l.type)) || '').toUpperCase(); var s = String([l && l.name, l && l.category, l && l.creditorName, l && l.description].filter(Boolean).join(' ')).toLowerCase();
+    if (/electric|eskom|municipal|water|rates|prepaid/.test(s)) return 'ob-lights'; if (/rent|lease|landlord|premises|hall hire/.test(s)) return 'ob-house';
+    if (/\bbus\b|minibus|vehicle|\btaxi\b|\bcar\b|kombi|quantum/.test(s)) return 'ob-bus'; if (/sound|speaker|piano|keyboard|instrument|equipment/.test(s)) return assetIllo({ name: s });
+    if (t === 'LOAN' || /loan|bank|bond|overdraft|capitec|fnb|absa|standard bank|nedbank/.test(s)) return 'ob-bank'; if (t === 'HIRE_PURCHASE') return 'ob-coins';
+    if (t === 'TAX' || /sars|tax|paye|vat|uif/.test(s)) return 'ob-cert'; if (t === 'PAYROLL' || /salary|stipend|payroll|wage/.test(s)) return 'ob-people';
+    if (t === 'SUPPLIER' || t === 'UNPAID_BILL' || /invoice|supplier|bill|account/.test(s)) return 'ob-statement'; if (t === 'DEPOSIT_HELD') return 'ob-coins'; return 'ob-statement';
+  }
   function subAssets() {
     var l = live(); var rows = arr(l.assets && l.assets.assets); var s = (l.assets && l.assets.summary) || {};
     var active = rows.filter(function (r) { return !/retired|disposed|sold/i.test(String(r.status || '')); });
@@ -1003,9 +1048,9 @@
     var maint = rows.filter(function (r) { return /maint|repair|poor|broken|fault/i.test(String((r.condition || '') + ' ' + (r.status || ''))); }).slice(0, 4);
     var recent = rows.slice().sort(function (a, b) { return dt(b.createdAt || b.acquiredAt || b.purchaseDate) - dt(a.createdAt || a.acquiredAt || a.purchaseDate); }).slice(0, 4);
     return subwrap('giving:assets', '<div class="nv-grid hy">' +
-      card('', 'The register', active.length + ' active item' + (active.length === 1 ? '' : 's'), '<div class="close-num"><b class="num">' + money(value) + '</b><span>book value</span></div><div class="rows">' + (cats.length ? cats.map(function (k) { return row(/sound|music|instrument/i.test(k) ? 'ob-bell' : /vehicle|bus|car/i.test(k) ? 'ob-more' : /building|property|land/i.test(k) ? 'ob-church' : /kitchen|furniture|chair/i.test(k) ? 'ob-plate' : 'ob-window', k, money(byCat[k]), 'ok', pct(byCat[k], value || 1) + '%'); }).join('') : quiet('ob-window', 'Nothing registered yet', 'Register the sound desk, the chairs, the bus')) + '</div>') +
-      card('', 'Needs attention', maint.length ? maint.length + ' item' + (maint.length === 1 ? '' : 's') : 'Everything in order', '<div class="rows">' + (maint.length ? maint.map(function (r) { return row('ob-medical', r.name || 'Asset', [r.condition ? String(r.condition).toLowerCase() : null, r.location].filter(Boolean).join(' · ') || 'Marked for maintenance', 'wait', 'Fix', ' data-beta-row-action="asset-edit" data-id="' + esc(r.id) + '"'); }).join('') : quiet('ob-window', 'No maintenance flagged', 'Mark an item’s condition to see it here')) + '</div>') +
-      card('', 'Recently added', 'Newest first', '<div class="rows">' + (recent.length ? recent.map(function (r) { return row('ob-window', r.name || 'Asset', [r.category, r.assetTag ? 'tag ' + r.assetTag : null, money(num(r.bookValue))].filter(Boolean).join(' · '), /retired|disposed/i.test(String(r.status || '')) ? 'off' : 'ok', /retired|disposed/i.test(String(r.status || '')) ? 'Retired' : 'Active', ' data-beta-row-action="asset-edit" data-id="' + esc(r.id) + '"'); }).join('') : quiet('ob-window', 'No assets yet', 'Start with the big items')) + '</div>') + '</div>');
+      card('', 'The register', active.length + ' active item' + (active.length === 1 ? '' : 's'), '<div class="close-num"><b class="num">' + money(value) + '</b><span>book value</span></div><div class="rows">' + (cats.length ? cats.map(function (k) { return row(assetIllo({ name: k, category: k }), k, money(byCat[k]), 'ok', pct(byCat[k], value || 1) + '%'); }).join('') : quiet('ob-window', 'Nothing registered yet', 'Register the sound desk, the chairs, the bus')) + '</div>') +
+      card('', 'Needs attention', maint.length ? maint.length + ' item' + (maint.length === 1 ? '' : 's') : 'Everything in order', '<div class="rows">' + (maint.length ? maint.map(function (r) { return row(assetIllo(r), r.name || 'Asset', [r.condition ? String(r.condition).toLowerCase() : null, r.location].filter(Boolean).join(' · ') || 'Marked for maintenance', 'wait', 'Fix', ' data-beta-row-action="asset-edit" data-id="' + esc(r.id) + '"'); }).join('') : quiet('ob-window', 'No maintenance flagged', 'Mark an item’s condition to see it here')) + '</div>') +
+      card('', 'Recently added', 'Newest first', '<div class="rows">' + (recent.length ? recent.map(function (r) { return row(assetIllo(r), r.name || 'Asset', [r.category, r.assetTag ? 'tag ' + r.assetTag : null, money(num(r.bookValue))].filter(Boolean).join(' · '), /retired|disposed/i.test(String(r.status || '')) ? 'off' : 'ok', /retired|disposed/i.test(String(r.status || '')) ? 'Retired' : 'Active', ' data-beta-row-action="asset-edit" data-id="' + esc(r.id) + '"'); }).join('') : quiet('ob-window', 'No assets yet', 'Start with the big items')) + '</div>') + '</div>');
   }
   function subLiabilities() {
     var l = live(); var rows = arr(l.liabilities && l.liabilities.liabilities); var s = (l.liabilities && l.liabilities.summary) || {};
@@ -1015,8 +1060,8 @@
     var due = open.filter(function (r) { return dt(r.dueDate) && dt(r.dueDate) >= new Date(); }).sort(function (a, b) { return dt(a.dueDate) - dt(b.dueDate); }).slice(0, 4);
     return subwrap('giving:liabilities', '<div class="nv-grid hy">' +
       card('', 'Still owed', open.length + ' open item' + (open.length === 1 ? '' : 's'), '<div class="close-num"><b class="num">' + money(outstanding) + '</b><span>outstanding</span></div>' + (overdue.length ? '<div class="rows">' + row('ob-cert', overdue.length + ' overdue', money(overdue.reduce(function (t, r) { return t + num(r.outstandingAmount); }, 0)) + ' past its date', 'late', 'Needs you') + '</div>' : '<p class="fine">Nothing is past its date.</p>')) +
-      card('', 'Overdue', overdue.length ? 'Past the due date' : 'Nothing overdue', '<div class="rows">' + (overdue.length ? overdue.map(function (r) { return '<div>' + svg('ob-cert') + '<span><b>' + esc(r.name || r.creditorName || 'Liability') + '</b><small>' + esc([money2(r.outstandingAmount), r.creditorName, r.dueDate ? 'due ' + dayShort(r.dueDate) : null].filter(Boolean).join(' · ')) + '</small></span>' + rowActs([['Settle', 'liability-settle', r.id]]) + '</div>'; }).join('') : quiet('ob-cert', 'All clear', 'Overdue items show here with a Settle button')) + '</div>') +
-      card('', 'Due next', 'Soonest first', '<div class="rows">' + (due.length ? due.map(function (r) { return row('ob-statement', r.name || r.creditorName || 'Liability', [money2(r.outstandingAmount), r.creditorName, 'due ' + dayShort(r.dueDate)].filter(Boolean).join(' · '), 'wait', dayShort(r.dueDate), ' data-beta-row-action="liability-edit" data-id="' + esc(r.id) + '"'); }).join('') : quiet('ob-statement', 'No dates coming up', 'Loans, accounts and rentals live here')) + '</div>') + '</div>');
+      card('', 'Overdue', overdue.length ? 'Past the due date' : 'Nothing overdue', '<div class="rows">' + (overdue.length ? overdue.map(function (r) { return '<div>' + svg(liabilityIllo(r)) + '<span><b>' + esc(r.name || r.creditorName || 'Liability') + '</b><small>' + esc([money2(r.outstandingAmount), r.creditorName, r.dueDate ? 'due ' + dayShort(r.dueDate) : null].filter(Boolean).join(' · ')) + '</small></span>' + rowActs([['Settle', 'liability-settle', r.id]]) + '</div>'; }).join('') : quiet('ob-cert', 'All clear', 'Overdue items show here with a Settle button')) + '</div>') +
+      card('', 'Due next', 'Soonest first', '<div class="rows">' + (due.length ? due.map(function (r) { return row(liabilityIllo(r), r.name || r.creditorName || 'Liability', [money2(r.outstandingAmount), r.creditorName, 'due ' + dayShort(r.dueDate)].filter(Boolean).join(' · '), 'wait', dayShort(r.dueDate), ' data-beta-row-action="liability-edit" data-id="' + esc(r.id) + '"'); }).join('') : quiet('ob-statement', 'No dates coming up', 'Loans, accounts and rentals live here')) + '</div>') + '</div>');
   }
   function subPayroll() {
     var l = live(); var p = l.payroll || {}; var emps = arr(p.employees); var runs = arr(p.runs); var s = p.summary || {};
@@ -1095,8 +1140,38 @@
   /* ---------- placing overviews ---------- */
   var OVERVIEWS = { home: homeOverview, giving: financeOverview, people: peopleOverview, life: lifeOverview, forms: formsOverview, admin: adminOverview };
   var FIRST_SECTION = { giving: 'overview', people: 'members', life: 'attendance', forms: 'overview', admin: 'church-profile' };
+  // Other portals: the overview stands in for the landing pill's classic blocks (the panel's page head, and the
+  // stat rows the cards replace). Blocks that carry live actions are kept; the portal tags what to hide.
+  function placePortalOverviews() {
+    Object.keys(EXT.overviews).forEach(function (panelName) {
+      var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
+      var html; try { html = EXT.overviews[panelName](); } catch (err) { if (window.console) console.warn('sunset overview', panelName, err); return; }
+      if (!html) return;
+      var host = $(':scope > .sunset-overview', panel);
+      if (!host) {
+        host = el(html); var tabs = $(':scope > .section-tabs', panel), hero = $(':scope > .greet.sun', panel);
+        var after = tabs || hero; if (after) panel.insertBefore(host, after.nextSibling); else panel.insertBefore(host, panel.firstChild);
+        panel.classList.add('has-sunset');
+      } else if (host.getAttribute('data-html') !== html) { var fresh = el(html); host.replaceWith(fresh); host = fresh; }
+      if (host.getAttribute('data-html') !== html) host.setAttribute('data-html', html);
+      var buttons = $$(':scope > .section-tabs button', panel); var active = buttons.filter(function (b) { return b.classList.contains('active'); })[0];
+      var show = !buttons.length || !active || active === buttons[0];
+      host.hidden = !show; host.style.display = show ? '' : 'none';
+      panel.classList.toggle('sunset-landing', !!show);
+    });
+    // inner pills: a strip of figures (and any cards) at the head of that pill's own page, above its live records
+    Object.keys(EXT.subviews || {}).forEach(function (key) {
+      var parts = key.split(':'); var page = $('.panel[data-panel="' + parts[0] + '"] > .section-page[data-page="' + parts[1] + '"]'); if (!page) return;
+      var html; try { html = EXT.subviews[key](); } catch (err) { if (window.console) console.warn('sunset subview', key, err); return; }
+      var host = $(':scope > .sunset-subview', page);
+      if (!html) { if (host) host.remove(); return; }
+      if (!host) { host = el(html); page.insertBefore(host, page.firstChild); }
+      else if (host.getAttribute('data-html') !== html) { var fresh = el(html); host.replaceWith(fresh); host = fresh; }
+      if (host.getAttribute('data-html') !== html) host.setAttribute('data-html', html);
+    });
+  }
   function placeOverviews() {
-    if (!IS_ADMIN) return;
+    if (!IS_ADMIN) { placePortalOverviews(); return; }
     Object.keys(OVERVIEWS).forEach(function (panelName) {
       var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
       var html; try { html = OVERVIEWS[panelName](); } catch (err) { if (window.console) console.warn('sunset overview', panelName, err); return; }
@@ -1277,6 +1352,12 @@
   function lifeButton(key) { var panel = $('.panel[data-panel="life"]'); return panel ? $$('.section-tabs button', panel).filter(function (b) { return sectionKey(b) === key; })[0] : null; }
 
   /* ---------- boot ---------- */
+  window.BetaSunsetKit = {
+    esc: esc, num: num, first: first, arr: arr, live: live, money: money, money2: money2, pct: pct, initials: initials, shortName: shortName,
+    dt: dt, dayShort: dayShort, dayWeek: dayWeek, hhmm: hhmm, ago: ago, monthName: monthName, daysUntil: function (v) { return daysUntil(v); },
+    svg: svg, stw: stw, bricks: bricks, row: row, card: card, tbl: function (c, r, e) { return tbl(c, r, e); }, go: function (p, sct) { return go(p, sct); },
+    register: function (ext) { Object.keys(ext || {}).forEach(function (k) { EXT[k] = ext[k]; }); try { renderAll(); } catch (err) { if (window.console) console.warn('sunset register', err); } }
+  };
   function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); placeOverviews(); placeSubviews(); syncLifeNav(); rewordAll(); markFailures(); }
   function boot() {
     injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar();
