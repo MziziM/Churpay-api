@@ -5,7 +5,7 @@ import test from "node:test";
 // auth.js loads db.js, which insists on a connection string at import. Nothing here runs a query.
 process.env.DATABASE_URL ||= "postgresql://localhost:5432/churpay_unit_unused";
 const { normalizeSuperRole, requireSuperAdmin, requireSuperRole, signSuperToken } = await import("../src/auth.js");
-const { leadStatus } = await import("../src/routes.super-sales.js");
+const { leadStatus, commissionKind, statementMonth } = await import("../src/routes.super-sales.js");
 
 function run(middleware, token) {
   return new Promise((resolve) => {
@@ -61,6 +61,12 @@ test("SALES is named only where a rep is meant to reach", async () => {
     assert.match(guard, /^(requireSales|requireOwner|requireSuperRole\("SALES"\))$/, `${path} must be guarded`);
     assert.match(path, /^\/sales\//, `${path} must stay under /sales`);
   }
+  // Paying commission and handing leads around are the owner's alone; a rep can only read their own statement.
+  const guardOf = (verb, path) => (guards.find(([, v, p]) => v === verb && p === path) || [])[3];
+  assert.equal(guardOf("post", "/sales/commission/pay"), "requireOwner");
+  assert.equal(guardOf("post", "/sales/leads/assign"), "requireOwner");
+  assert.equal(guardOf("get", "/sales/commission"), "requireSales");
+  assert.match(salesRoutes, /const repEmail = isRep\(req\) \? me\.email :/, "a rep's statement is always their own");
   // Managing reps and deleting leads are the owner's alone.
   for (const [, verb, path, guard] of guards) {
     if ((path.startsWith("/sales/reps") && verb !== "get") || verb === "delete") assert.equal(guard, "requireOwner", `${verb} ${path}`);
@@ -79,4 +85,27 @@ test("lead status is derived from the facts on the lead", () => {
   assert.deepEqual(leadStatus({ stage: "NEW" }, now), { label: "New", tone: "new" });
   assert.deepEqual(leadStatus({ stage: "WON", nextStepAt: past }, now), { label: "Won", tone: "ok" });
   assert.deepEqual(leadStatus({ stage: "LOST" }, now), { label: "Lost", tone: "off" });
+});
+
+test("commission follows the workbook: annual beats tier, Starter earns nothing", () => {
+  assert.equal(commissionKind("GROWTH"), "GROWTH_MONTHLY");
+  assert.equal(commissionKind("CHURPAY_GROWTH_MONTHLY_499"), "GROWTH_MONTHLY");
+  assert.equal(commissionKind("CHURCH_PLUS_MONTHLY"), "CHURCH_PLUS_MONTHLY");
+  assert.equal(commissionKind("GROWTH_ANNUAL"), "ANNUAL");
+  assert.equal(commissionKind("CHURCH_PLUS_ANNUAL"), "ANNUAL");
+  assert.equal(commissionKind("STARTER"), null);
+  assert.equal(commissionKind(""), null);
+});
+
+test("a statement month is a real month, else this month in church time", () => {
+  assert.equal(statementMonth("2026-08"), "2026-08-01");
+  assert.equal(statementMonth("2026-13", new Date("2026-09-17T08:00:00Z")), "2026-09-01");
+  assert.equal(statementMonth("drop table", new Date("2026-09-17T08:00:00Z")), "2026-09-01");
+  // 23:30 UTC on the 30th is already October in South Africa
+  assert.equal(statementMonth(null, new Date("2026-09-30T23:30:00Z")), "2026-10-01");
+});
+
+test("the onboarding form's rep code is cleaned before it is stored", async () => {
+  const publicRoutes = await readFile(new URL("../src/routes.public.js", import.meta.url), "utf8");
+  assert.match(publicRoutes, /salesRepCode[^;]+replace\(\/\[\^a-z0-9-\]\/g, ""\)\.slice\(0, 40\)/);
 });

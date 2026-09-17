@@ -3090,6 +3090,12 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
         ]
       );
 
+      // churpay.com/onboarding?rep=<code>: which sales rep's link the applicant came through. Growth › CRM reads it.
+      const salesRepCode = String(req.body?.salesRepCode || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+      if (salesRepCode && (await hasColumn("church_onboarding_requests", "sales_rep_code").catch(() => false))) {
+        await t.none(`update church_onboarding_requests set sales_rep_code = $2 where id = $1`, [inserted.id, salesRepCode]);
+      }
+
       try {
         await t.none(
           `

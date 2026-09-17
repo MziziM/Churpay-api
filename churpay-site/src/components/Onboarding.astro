@@ -218,6 +218,17 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
     const stepEls = [...form.querySelectorAll('.ob-step')];
     const after = root.querySelector('[data-after]');
     const DRAFT_KEY = 'churpay.onboarding.draft';
+    // A sales rep's link (churpay.com/onboarding?rep=code) says who brought this church in. The code rides along with
+    // the application, and is kept on this device for 60 days because the form is rarely finished in one sitting.
+    const REP_KEY = 'churpay.onboarding.rep';
+    const repCode = (() => {
+      try {
+        const fromUrl = (new URLSearchParams(location.search).get('rep') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+        if (fromUrl) { localStorage.setItem(REP_KEY, JSON.stringify({ code: fromUrl, at: Date.now() })); return fromUrl; }
+        const saved = JSON.parse(localStorage.getItem(REP_KEY) || 'null');
+        return saved && Date.now() - saved.at < 60 * 864e5 ? String(saved.code || '') : '';
+      } catch { return ''; }
+    })();
     const SECRET = new Set(['adminPassword', 'adminPasswordConfirm', 'settlementAccountNumber']);
     let step = 1;
     let joinCode = '';
@@ -392,6 +403,7 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
           cipcDocument: cipc, churchLogoDocument: logo, representativeIdDocument: repId, proofOfAddressDocument: addr,
           representativeAuthorityType: val('representativeAuthorityType'), representativeAuthorityConfirmed: true, representativeAuthorizationDocument: resolution,
           bankProofDocument: bank, bankConfirmationDocument: bank,
+          salesRepCode: repCode,
         };
         const res = await fetch(`${API}/api/public/church-onboarding`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         const text = await res.text(); let json = null; try { json = JSON.parse(text); } catch (_e) { json = null; }

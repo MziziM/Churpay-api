@@ -47,9 +47,9 @@
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
 <link rel="stylesheet" href="/admin/beta-sunset.css?v=20260917sunset56" />
-<link rel="stylesheet" href="/super/sales-crm.css?v=20260917crm4" />
+<link rel="stylesheet" href="/super/sales-crm.css?v=20260917crm5" />
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
-<script src="/super/sales-crm.js?v=20260917crm5"></script>
+<script src="/super/sales-crm.js?v=20260917crm8"></script>
 </head>
 <body>
 <div class="wrap">
@@ -59,6 +59,7 @@
     <span class="beta-badge">Sales</span>
     <nav class="nav" id="nav">
       <button class="active" data-tab="pipeline"><i class="ti ti-chart-line" aria-hidden="true"></i> Pipeline</button>
+      <button data-tab="commission"><i class="ti ti-coins" aria-hidden="true"></i> Commission</button>
       <button data-tab="account"><i class="ti ti-user-circle" aria-hidden="true"></i> Account</button>
     </nav>
     <div class="me-menu">
@@ -82,6 +83,17 @@
     <div id="slSalesCrm"></div>
   </section>
 
+  <!-- COMMISSION -->
+  <section class="panel" data-panel="commission">
+    <div class="page-head" data-sunset-head="1">
+      <div>
+        <h3>Commission</h3>
+        <p>What you have earned, month by month.</p>
+      </div>
+    </div>
+    <div id="slCommission"></div>
+  </section>
+
   <!-- ACCOUNT -->
   <section class="panel" data-panel="account">
     <div class="page-head" data-sunset-head="1">
@@ -97,6 +109,10 @@
           <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b id="slEmail">—</b><small>Sign-in email, and where your security code is sent</small></span></div>
           <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b id="slPhone">—</b><small>Phone</small></span></div>
         </div>
+      </section>
+      <section class="card" style="grid-column:1/-1"><h3>Your signup link</h3><div class="sub">Send this to a church. When they apply through it, the church is yours in the pipeline even if they use a different email or phone.</div>
+        <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b id="slSignupLink">—</b><small>Opens the Churpay onboarding form</small></span></div></div>
+        <a class="btn block" id="slCopyLinkBtn" role="button" tabindex="0">Copy link</a>
       </section>
       <section class="card"><h3>Password</h3><div class="sub">If you were given a temporary password, replace it now.</div>
         <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Your own password</b><small>At least 10 characters. You stay signed in on this device.</small></span></div></div>
@@ -140,8 +156,16 @@
       var me=state.me||{};
       setText('betaUserName', me.fullName); setText('betaAvatar', initials(me.fullName)); setText('betaWho', me.fullName);
       setText('slName', me.fullName); setText('slEmail', me.email); setText('slPhone', me.phone);
+      signupLink=SalesCrm.signupLink(me.referralCode); setText('slSignupLink', signupLink.replace(/^https:\/\//,''));
     }
   });
+
+  var signupLink='';
+  function copyLink(){ if(signupLink) SalesCrm.copyText(signupLink,'Signup link copied'); }
+  $('slCopyLinkBtn').addEventListener('click',copyLink);
+  $('slCopyLinkBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); copyLink(); } });
+  // the statement is fetched the first time the tab is opened, and again each time after
+  nav.querySelector('button[data-tab="commission"]').addEventListener('click',function(){ SalesCrm.renderCommission($('slCommission'),{canPay:false}); });
 
   $('slChangePasswordBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); this.click(); } });
   $('slChangePasswordBtn').addEventListener('click',function(){
@@ -159,6 +183,6 @@
 </script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"sales"};</script>
-<script src="/admin/beta-sunset.js?v=20260917sunset72" defer></script>
+<script src="/admin/beta-sunset.js?v=20260917sunset73" defer></script>
 </body>
 </html>

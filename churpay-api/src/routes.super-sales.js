@@ -31,7 +31,7 @@ const wrap = (fn) => async (req, res) => {
 
 export const LEAD_STAGES = ["NEW", "CONTACTED", "DEMO", "ONBOARDING", "TRIAL", "WON", "LOST"];
 const OPEN_STAGES = ["NEW", "CONTACTED", "DEMO", "ONBOARDING", "TRIAL"];
-const LEAD_SOURCES = ["BOOK_DEMO", "WEBSITE", "REFERRAL", "APP_STORE", "CONFERENCE", "NETWORK", "WALK_IN", "OTHER"];
+const LEAD_SOURCES = ["BOOK_DEMO", "WEBSITE", "REP_LINK", "REFERRAL", "APP_STORE", "CONFERENCE", "NETWORK", "WALK_IN", "OTHER"];
 const LEAD_INTERESTS = ["STARTER", "GROWTH", "CHURCH_PLUS", "UNSURE"];
 const SIZE_BANDS = ["SMALL", "MEDIUM", "LARGE"];
 const ACTIVITY_KINDS = ["CALL", "WHATSAPP", "VISIT", "DEMO", "EMAIL", "NOTE"];
@@ -110,6 +110,27 @@ const VIEW_SQL = {
   all: `true`,
 };
 
+const PAID_SUBSCRIPTION_SQL = `
+  upper(coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), '')) = 'CHURPAY_GROWTH_SUBSCRIPTION'
+  and upper(coalesce(pi.status, '')) in ('PAID', 'COMPLETE', 'COMPLETED', 'CONFIRMED', 'SUCCESS', 'SUCCESSFUL')`;
+
+// Which of the three commissions a plan earns. Annual wins over tier: the workbook pays R1,000 for any annual plan.
+export function commissionKind(planCode) {
+  const code = String(planCode || "").toUpperCase();
+  if (/ANNUAL|YEAR/.test(code)) return "ANNUAL";
+  if (/CHURCH_PLUS/.test(code)) return "CHURCH_PLUS_MONTHLY";
+  if (/GROWTH/.test(code)) return "GROWTH_MONTHLY";
+  return null;
+}
+
+// "2026-09" → the first of that month; anything else → this month in church time.
+export function statementMonth(value, now = new Date()) {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(value || ""));
+  if (match && Number(match[2]) >= 1 && Number(match[2]) <= 12) return `${match[1]}-${match[2]}-01`;
+  const local = now.toLocaleDateString("en-CA", { timeZone: SALES_TIMEZONE });
+  return `${local.slice(0, 7)}-01`;
+}
+
 export function createSalesCrmRouter({ db, requireSuperRole }) {
   const router = express.Router();
   const requireSales = requireSuperRole("OWNER", "SALES");
@@ -122,7 +143,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   async function loadActor(req) {
     const me = actor(req);
     let rep = await db.oneOrNone(
-      `select id, lower(email) as email, full_name as "fullName", phone, active, earns_commission as "earnsCommission"
+      `select id, lower(email) as email, full_name as "fullName", phone, active, earns_commission as "earnsCommission",
+              referral_code as "referralCode"
        from sales_reps where lower(email) = $1 limit 1`,
       [me]
     );
@@ -132,14 +154,20 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     }
     if (!rep) {
       rep = await db.one(
-        `insert into sales_reps (email, full_name, earns_commission)
-         values ($1, $2, false)
+        `insert into sales_reps (email, full_name, earns_commission, referral_code)
+         values ($1, $2, false, $3)
          on conflict (lower(email)) do update set updated_at = now()
-         returning id, lower(email) as email, full_name as "fullName", phone, active, earns_commission as "earnsCommission"`,
-        [me, text(process.env.SUPER_ADMIN_NAME, 80) || "Owner"]
+         returning id, lower(email) as email, full_name as "fullName", phone, active, earns_commission as "earnsCommission",
+                   referral_code as "referralCode"`,
+        [me, text(process.env.SUPER_ADMIN_NAME, 80) || "Owner", newReferralCode(text(process.env.SUPER_ADMIN_NAME, 80) || "owner")]
       );
     }
     return rep;
+  }
+
+  function newReferralCode(fullName) {
+    const first = String(fullName || "").trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z]/g, "") || "rep";
+    return `${first.slice(0, 16)}-${crypto.randomBytes(2).toString("hex")}`;
   }
 
   async function logActivity(t, leadId, { kind, outcome = null, note = null, actorEmail }) {
@@ -224,6 +252,39 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await logActivity(db, row.id, { kind: "STAGE", note: "Started onboarding on churpay.com", actorEmail: "system" });
     }
 
+    // A church that applied through a rep's link (churpay.com/onboarding?rep=code). If the contact match above
+    // already tied it to a lead nobody owns, the rep gets that lead; if no lead exists at all, one is made for them.
+    await db.none(
+      `
+      update sales_leads l
+      set owner_email = lower(r.email), updated_at = now()
+      from church_onboarding_requests o
+      join sales_reps r on lower(r.referral_code) = lower(o.sales_rep_code) and r.active
+      where l.onboarding_request_id = o.id and l.owner_email is null
+      `
+    );
+    const viaLink = await db.any(
+      `
+      insert into sales_leads (
+        church_name, contact_name, phone, email, area, source, source_detail, interest, stage,
+        owner_email, onboarding_request_id, created_by, created_at
+      )
+      select
+        o.church_name, o.admin_full_name, o.admin_phone, lower(o.admin_email), o.church_city, 'REP_LINK', 'Signed up with ' || r.full_name || '''s link',
+        case when upper(coalesce(o.subscription_plan_code, '')) like '%CHURCH_PLUS%' then 'CHURCH_PLUS'
+             when upper(coalesce(o.subscription_plan_code, '')) like '%GROWTH%' then 'GROWTH' else 'STARTER' end,
+        'ONBOARDING', lower(r.email), o.id, 'system', o.created_at
+      from church_onboarding_requests o
+      join sales_reps r on lower(r.referral_code) = lower(o.sales_rep_code) and r.active
+      where o.sales_rep_code is not null
+        and not exists (select 1 from sales_leads l where l.onboarding_request_id = o.id)
+      returning id
+      `
+    );
+    for (const row of viaLink) {
+      await logActivity(db, row.id, { kind: "STAGE", note: "Applied through the rep's signup link", actorEmail: "system" });
+    }
+
     const moved = await db.any(
       `
       with facts as (
@@ -258,6 +319,45 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         note: row.stage === "TRIAL" ? "Church approved; paid plan trial started" : "Church is live on Churpay",
         actorEmail: "system",
       });
+    }
+
+    await accrueCommissions();
+  }
+
+  // One commission per church, earned the moment its first paid subscription payment clears, for whoever owns the
+  // lead then. A church that was already paying before the lead existed earns nothing: nobody sold it.
+  async function accrueCommissions() {
+    const due = await db.any(
+      `
+      select distinct on (l.church_id)
+        l.id as "leadId", l.church_id as "churchId", lower(l.owner_email) as "repEmail", p.first_paid_at as "earnedAt",
+        (select s.plan_code from church_subscriptions s where s.church_id = l.church_id order by s.updated_at desc limit 1) as "planCode",
+        r.commission_growth_cents as growth, r.commission_church_plus_cents as plus, r.commission_annual_cents as annual
+      from sales_leads l
+      join sales_reps r on lower(r.email) = lower(l.owner_email) and r.earns_commission
+      join lateral (
+        select min(coalesce(pi.updated_at, pi.created_at)) as first_paid_at
+        from payment_intents pi
+        where pi.church_id = l.church_id and ${PAID_SUBSCRIPTION_SQL}
+      ) p on p.first_paid_at is not null and p.first_paid_at >= l.created_at
+      where l.church_id is not null
+        and not exists (select 1 from sales_commissions c where c.church_id = l.church_id)
+      order by l.church_id, l.created_at asc
+      `
+    );
+    for (const row of due) {
+      const kind = commissionKind(row.planCode);
+      if (!kind) continue;
+      const amount = kind === "ANNUAL" ? row.annual : kind === "CHURCH_PLUS_MONTHLY" ? row.plus : row.growth;
+      const inserted = await db.oneOrNone(
+        `insert into sales_commissions (rep_email, church_id, lead_id, plan_code, kind, amount_cents, earned_at)
+         values ($1,$2,$3,$4,$5,$6,$7) on conflict (church_id) do nothing returning id`,
+        [row.repEmail, row.churchId, row.leadId, row.planCode, kind, amount, row.earnedAt]
+      );
+      if (inserted) {
+        await logActivity(db, row.leadId, { kind: "STAGE", note: `First paid invoice cleared · commission R${(amount / 100).toFixed(0)} earned`, actorEmail: "system" });
+        await db.none(`update sales_leads set stage = 'WON', won_at = coalesce(won_at, $2), next_step = null, next_step_at = null, updated_at = now() where id = $1 and stage <> 'WON'`, [row.leadId, row.earnedAt]);
+      }
     }
   }
 
@@ -556,7 +656,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   // ---- the sales team (owner only) -------------------------------------------------------------------------
   const REP_COLUMNS = `
     r.id, lower(r.email) as email, r.full_name as "fullName", r.phone, r.active,
-    r.earns_commission as "earnsCommission", r.created_at as "createdAt",
+    r.earns_commission as "earnsCommission", r.created_at as "createdAt", r.referral_code as "referralCode",
+    r.commission_growth_cents as "commissionGrowthCents", r.commission_church_plus_cents as "commissionChurchPlusCents",
+    r.commission_annual_cents as "commissionAnnualCents", r.bonus_target as "bonusTarget", r.bonus_cents as "bonusCents",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage not in ('WON','LOST')) as "openLeads",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage = 'WON' and l.won_at >= now() - interval '30 days') as "won30d",
     (select max(a.created_at) from sales_activities a where lower(a.actor_email) = lower(r.email)) as "lastActivityAt",
@@ -601,10 +703,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const password = temporaryPassword();
       const passwordHash = await bcrypt.hash(password, 10);
       await db.tx(async (t) => {
-        await t.none(`insert into sales_reps (email, full_name, phone) values ($1, $2, nullif($3,''))`, [
+        await t.none(`insert into sales_reps (email, full_name, phone, referral_code) values ($1, $2, nullif($3,''), $4)`, [
           repEmail,
           fullName,
           text(req.body?.phone, 40),
+          newReferralCode(fullName),
         ]);
         await t.none(
           `insert into super_admin_credentials (email, password_hash, super_role, created_at, updated_at)
@@ -641,6 +744,20 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         has("phone") ? text(body.phone, 40) : rep.phone || "",
         active,
       ]);
+      // commission terms, in rands on the form; they apply to commissions earned from now on
+      const terms = [["commissionGrowth", "commission_growth_cents"], ["commissionChurchPlus", "commission_church_plus_cents"], ["commissionAnnual", "commission_annual_cents"], ["bonus", "bonus_cents"]];
+      for (const [key, column] of terms) {
+        if (!has(key)) continue;
+        const rands = Number(body[key]);
+        if (!Number.isFinite(rands) || rands < 0 || rands > 100000) throw failure(400, "Commission amounts must be between R0 and R100,000.");
+        await db.none(`update sales_reps set ${column} = $2, updated_at = now() where id = $1`, [rep.id, Math.round(rands * 100)]);
+      }
+      if (has("bonusTarget")) {
+        const target = Math.round(Number(body.bonusTarget));
+        if (!Number.isFinite(target) || target < 1 || target > 500) throw failure(400, "The bonus target is a number of churches.");
+        await db.none(`update sales_reps set bonus_target = $2, updated_at = now() where id = $1`, [rep.id, target]);
+      }
+      if (has("earnsCommission")) await db.none(`update sales_reps set earns_commission = $2, updated_at = now() where id = $1`, [rep.id, body.earnsCommission === true]);
 
       let password = null;
       if (body.resetPassword === true) {
@@ -657,6 +774,113 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       }
       const fresh = await db.one(`select ${REP_COLUMNS} from sales_reps r where r.id = $1`, [rep.id]);
       res.json({ rep: fresh, temporaryPassword: password });
+    })
+  );
+
+  // ---- bulk assign (owner): hand a batch of leads to one person ---------------------------------------------
+  router.post(
+    "/sales/leads/assign",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const ids = Array.isArray(req.body?.leadIds) ? req.body.leadIds.slice(0, 500).map(uuid) : [];
+      if (!ids.length) throw failure(400, "Choose at least one lead.");
+      const ownerEmail = await resolveOwner(req, req.body?.ownerEmail ?? "", null);
+      if (!ownerEmail) throw failure(400, "Choose who takes these leads.");
+      const moved = await db.tx(async (t) => {
+        const rows = await t.any(
+          `update sales_leads set owner_email = $2, updated_at = now()
+           where id = any($1::uuid[]) and coalesce(lower(owner_email), '') <> $2 returning id`,
+          [ids, ownerEmail]
+        );
+        for (const row of rows) await logActivity(t, row.id, { kind: "STAGE", note: `Assigned to ${ownerEmail}`, actorEmail: actor(req) });
+        return rows.length;
+      });
+      res.json({ ok: true, assigned: moved });
+    })
+  );
+
+  // ---- commission ------------------------------------------------------------------------------------------
+  async function commissionStatement(repEmail, month) {
+    const rep = await db.oneOrNone(
+      `select lower(email) as email, full_name as "fullName", earns_commission as "earnsCommission", bonus_target as "bonusTarget", bonus_cents as "bonusCents",
+              commission_growth_cents as "growthCents", commission_church_plus_cents as "churchPlusCents", commission_annual_cents as "annualCents"
+       from sales_reps where lower(email) = $1`,
+      [repEmail]
+    );
+    if (!rep) throw failure(404, "Sales team member not found.");
+    const rows = await db.any(
+      `select c.id, c.church_id as "churchId", coalesce(ch.name, l.church_name, 'Church') as "churchName", c.plan_code as "planCode", c.kind,
+              c.amount_cents as "amountCents", c.earned_at as "earnedAt", c.status, c.paid_at as "paidAt"
+       from sales_commissions c
+       left join churches ch on ch.id = c.church_id
+       left join sales_leads l on l.id = c.lead_id
+       where lower(c.rep_email) = $1
+         and date_trunc('month', c.earned_at at time zone '${SALES_TIMEZONE}')::date = $2::date
+       order by c.earned_at asc`,
+      [repEmail, month]
+    );
+    const paid = await db.oneOrNone(
+      `select churches, commission_cents as "commissionCents", bonus_cents as "bonusCents", note, paid_at as "paidAt", paid_by as "paidBy"
+       from sales_commission_statements where lower(rep_email) = $1 and month = $2::date`,
+      [repEmail, month]
+    );
+    const commissionCents = rows.reduce((sum, r) => sum + Number(r.amountCents || 0), 0);
+    const reached = rows.length >= Number(rep.bonusTarget || 0) && Number(rep.bonusTarget || 0) > 0;
+    const bonusCents = paid ? Number(paid.bonusCents || 0) : reached ? Number(rep.bonusCents || 0) : 0;
+    const history = await db.any(
+      `select to_char(date_trunc('month', c.earned_at at time zone '${SALES_TIMEZONE}'), 'YYYY-MM') as month,
+              count(*)::int as churches, sum(c.amount_cents)::int as "commissionCents",
+              bool_and(c.status = 'PAID') as paid
+       from sales_commissions c where lower(c.rep_email) = $1
+       group by 1 order by 1 desc limit 12`,
+      [repEmail]
+    );
+    return {
+      rep,
+      month: month.slice(0, 7),
+      rows,
+      churches: rows.length,
+      commissionCents,
+      bonus: { target: Number(rep.bonusTarget || 0), cents: bonusCents, reached: paid ? bonusCents > 0 : reached, toGo: Math.max(0, Number(rep.bonusTarget || 0) - rows.length) },
+      totalCents: commissionCents + bonusCents,
+      paid: paid || null,
+      history,
+    };
+  }
+
+  router.get(
+    "/sales/commission",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      await syncLeads().catch((err) => console.error("[super/sales] sync failed", err?.message || err));
+      const repEmail = isRep(req) ? me.email : email(req.query.rep) || me.email;
+      res.json(await commissionStatement(repEmail, statementMonth(req.query.month)));
+    })
+  );
+
+  // Paying a month freezes it: the rows are marked paid and the totals are kept as they were paid, bonus included.
+  router.post(
+    "/sales/commission/pay",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const repEmail = email(req.body?.repEmail);
+      const month = statementMonth(req.body?.month);
+      if (month >= statementMonth(null)) throw failure(400, "A month is paid after it has ended, so late payments are not missed.");
+      const statement = await commissionStatement(repEmail, month);
+      if (statement.paid) throw failure(409, "That month is already marked paid.");
+      if (!statement.rows.length) throw failure(400, "Nothing was earned in that month.");
+      await db.tx(async (t) => {
+        await t.none(
+          `insert into sales_commission_statements (rep_email, month, churches, commission_cents, bonus_cents, note, paid_by)
+           values ($1, $2::date, $3, $4, $5, nullif($6,''), $7)`,
+          [repEmail, month, statement.churches, statement.commissionCents, statement.bonus.cents, text(req.body?.note, 300), actor(req)]
+        );
+        await t.none(`update sales_commissions set status = 'PAID', paid_at = now(), paid_by = $2 where id = any($1::uuid[])`, [statement.rows.map((r) => r.id), actor(req)]);
+      });
+      res.json(await commissionStatement(repEmail, month));
     })
   );
 
