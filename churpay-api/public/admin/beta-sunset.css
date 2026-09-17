@@ -813,9 +813,9 @@ html:not(.icons-ready) .ti{visibility:hidden}
 [data-dir-open]:hover{text-decoration:underline}
 
 /* ---------- Finance sub tabs: one anatomy — head with actions, figures strip, cards, records (always visible) ---------- */
-.panel[data-panel="giving"].has-sunset.sunset-subpage > .section-page-generated:not([hidden]),.panel[data-panel="giving"].has-sunset.sunset-landing > .section-page-generated:not([hidden]){display:block}
-.panel[data-panel="giving"] .section-page-generated > .card > .sunset-subview{margin:0}
-.panel[data-panel="giving"] .section-page-generated > .card > .sunset-subview .nv-grid.hy{margin-top:0}
+.panel.has-sunset.sunset-subpage > .section-page-generated:not([hidden]),.panel.has-sunset.sunset-landing > .section-page-generated:not([hidden]){display:block}
+.panel.has-sunset .section-page-generated > .card > .sunset-overview{margin:0}
+.panel.has-sunset .section-page-generated > .card > .sunset-overview .nv-grid.hy{margin-top:0}
 /* figures strip: one standard on every tab, the Overview's kpis tiles */
 .panel.has-sunset .section-page-generated .beta-stat-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 .panel.has-sunset .section-page-generated .beta-stat-card{background:var(--page);box-shadow:none;border:0;border-radius:14px;padding:10px 12px;min-height:0;gap:2px}
@@ -831,6 +831,6 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .sunset-page-head .acts{display:flex;gap:6px;flex:none}
 .sunset-page-head .chip{cursor:pointer}
 /* Finance: the cards are the summary — the beta's figures strip stays in the DOM (the cards seat after it) but does not show */
-.panel[data-panel="giving"].has-sunset .section-page-generated > .card > .beta-stat-grid{display:none}
+.panel.has-sunset .section-page-generated > .card:has(> .sunset-overview) > .beta-stat-grid{display:none}
 /* Finance: the old beta Finance overview blocks (Giving trend, By method, Active giving links, Top givers) are retired — the sunset overview and the sub tabs carry all of it */
 .panel[data-panel="giving"] > .grp[data-section-page="overview"],.panel[data-panel="giving"] > .row[data-section-page="overview"]{display:none!important}
