@@ -916,6 +916,32 @@
       card('', 'Fundraising shop', 'Items sold on a project page fill its target', '<div class="rows">' + (shop.length ? shop.join('') : quiet('ob-shirt', 'No live project to sell on yet', 'The shop opens once a project is approved')) + '</div>') + '</div>');
   }
 
+  /* Church Jobs: adverts, who has applied, and how far the advert reaches. */
+  function jobType(v) { return ({ FULL_TIME: 'Full time', PART_TIME: 'Part time', CONTRACT: 'Contract', VOLUNTEER: 'Volunteer', INTERNSHIP: 'Internship', TEMPORARY: 'Temporary' })[String(v || '').toUpperCase()] || (v ? String(v).replace(/_/g, ' ').toLowerCase().replace(/^\w/, function (c) { return c.toUpperCase(); }) : 'Role'); }
+  function jobWord(j) {
+    var st = String(j.status || 'DRAFT').toUpperCase(); var ends = dt(j.expiresAt);
+    if (st === 'CLOSED') return ['off', 'Closed']; if (st === 'PUBLISHED') return ends && ends < new Date() ? ['late', 'Past closing date'] : ['ok', 'Live'];
+    if (/PENDING|REVIEW/.test(st)) return ['wait', 'In review']; return ['wait', 'Draft'];
+  }
+  function subJobs() {
+    var l = live(); var jobs = arr(l.jobs); var apps = arr(l.jobApplications);
+    var liveJobs = jobs.filter(function (j) { return String(j.status || '').toUpperCase() === 'PUBLISHED'; });
+    var soon = liveJobs.filter(function (j) { var d = dt(j.expiresAt); return d && d > new Date() && (d - new Date()) < 14 * 864e5; });
+    var appsMonth = apps.filter(function (a) { return thisMonth(a.createdAt); });
+    var order = { PUBLISHED: 0, PENDING: 1, DRAFT: 2, CLOSED: 3 };
+    var rows = jobs.slice().sort(function (a, b) { return (order[String(a.status || 'DRAFT').toUpperCase()] || 2) - (order[String(b.status || 'DRAFT').toUpperCase()] || 2); }).slice(0, 6).map(function (j) {
+      var w = jobWord(j); var meta = [jobType(j.employmentType), j.location || null, j.expiresAt ? 'closes ' + dayShort(j.expiresAt) : null, num(j.applicationCount) ? num(j.applicationCount) + ' applied' : null].filter(Boolean).join(' · ');
+      return row('ob-profile', j.title || 'Role', meta, w[0], w[1], ' data-beta-row-action="job-edit" data-id="' + esc(j.id) + '"');
+    });
+    var applicants = apps.slice(0, 5).map(function (a) { return '<div>' + svg('ob-people') + '<span><b>' + esc(a.fullName || 'Applicant') + '</b><small>' + esc([a.jobTitle || 'Role', a.createdAt ? 'received ' + dayShort(a.createdAt) : null, a.phone || a.email || null].filter(Boolean).join(' · ')) + '</small></span>' + (a.cvFilename ? rowActs([['CV', 'job-cv', a.id]]) : stw('wait', 'No CV')) + '</div>'; });
+    var share = liveJobs.slice(0, 4).map(function (j) { return '<div>' + svg('ob-qr') + '<span><b>' + esc(j.title || 'Role') + '</b><small>' + esc(j.applicationEmail ? 'Applications go to ' + j.applicationEmail : j.applicationUrl ? 'Applications go to the church’s own link' : 'Applications land here') + '</small></span>' + rowActs([['Share', 'job-share', j.id], ['Close', 'job-close', j.id, 'danger']]) + '</div>'; });
+    return subwrap('admin:church-jobs', '<div class="nv-grid hy">' +
+      card('', 'Open positions', liveJobs.length ? liveJobs.length + ' live on the website and in the app' : jobs.length ? 'None live · drafts and closed adverts below' : 'No adverts yet', '<div class="rows">' + (rows.length ? rows.join('') : quiet('ob-profile', 'No church jobs yet', 'Publish the first advert')) + '</div>' + actBtn('Publish a job', 'createJob', 'admin', 'Church Jobs')) +
+      card('', 'Applicants', apps.length ? apps.length + ' so far · ' + appsMonth.length + ' this month' : 'Nobody has applied yet', '<div class="rows">' + (applicants.length ? applicants.join('') : quiet('ob-people', 'No applications yet', liveJobs.length ? 'Share the advert to reach more people' : 'They arrive once an advert is live')) + '</div>' + (apps.length > 5 ? revealBtn('See all applicants') : '')) +
+      card('', 'Reach', 'Where the adverts show', '<div class="close-num"><b class="num">' + apps.length + '</b><span>application' + (apps.length === 1 ? '' : 's') + ' across ' + jobs.length + ' advert' + (jobs.length === 1 ? '' : 's') + '</span></div><div class="rows">' + row('ob-globe', 'Live adverts', liveJobs.length ? liveJobs.length + ' on the Churpay website and in the app' : 'Nothing live', liveJobs.length ? 'ok' : 'off', liveJobs.length ? 'Live' : 'None') + row('ob-cal', 'Closing soon', soon.length ? soon.length + ' within two weeks' : 'None closing in the next two weeks', soon.length ? 'wait' : 'off', soon.length ? 'Soon' : 'Clear') + '</div>' + (share.length ? '<div class="rows" style="margin-top:8px">' + share.join('') + '</div>' : '') + revealBtn('Open the full list')) +
+      '</div>');
+  }
+
   var FIELD_TYPES = ['Short answer', 'Paragraph', 'Choice', 'Date', 'Phone', 'Household member', 'Medical note', 'Payment', 'Proof of payment', 'Consent'];
   function subFormsBuilder() {
     var f = live().forms || {}; var forms = arr(f.forms).filter(function (x) { return !/organi[sz]er/i.test(String(x.ownerType || x.owner_type || x.scope || '')); }); var form = forms[0] || null;
@@ -928,7 +954,7 @@
       card('', 'Form settings', 'Who, where, money', '<div class="rows">' + (function () { var org = !!(form && /organi[sz]er/i.test(String(form.ownerType || form.owner_type || form.scope || ''))); var pay = !!(form && (form.paymentRequired || form.hasPayment || form.paymentsEnabled || num(form.amount || form.fee))); return row('ob-church', 'Owner', org ? (form.ownerName || form.organiserName || 'Organiser') + ' · organiser form' : (churchName() || 'Church') + ' · church form', 'ok', form ? 'Set' : 'Example') + row('ob-people', 'Links to', 'Member and household · check-in list', 'ok', 'On') + row('ob-coins', 'Payments', pay ? 'Paystack · deposits and POP as set on the form' : 'This form takes no money', pay ? 'ok' : 'off', pay ? 'On' : 'Off'); })() + row('ob-cal', 'Closes', form && form.closesAt ? dayWeek(form.closesAt) + (form.capacity ? ' · ' + form.capacity + ' places' : '') : 'No close date', form && form.closesAt ? 'wait' : 'off', form && form.closesAt ? 'Open' : 'Not set') + (function () { var shared = !!(form && (form.shareUrl || form.publicUrl || form.slug || form.publicPath || form.status === 'PUBLISHED' || form.published)); return row('ob-qr', 'Share', shared ? 'One link and QR · WhatsApp ready' : 'Publish the form to get its link and QR', shared ? 'new' : 'off', shared ? 'Ready' : 'Not yet'); })() + '</div>' + (form ? '<p class="fine">' + num(form.submissions || form.submissionCount || form.responsesCount) + ' responses so far keep their answers.</p>' : '')) + '</div>');
   }
 
-  var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:integrations': subAdminIntegrations, 'admin:messaging': subAdminMessaging, 'admin:projects': subProjects, 'forms:builder': subFormsBuilder, 'people:visitors': subVisitors };
+  var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:integrations': subAdminIntegrations, 'admin:messaging': subAdminMessaging, 'admin:projects': subProjects, 'admin:church-jobs': subJobs, 'forms:builder': subFormsBuilder, 'people:visitors': subVisitors };
   function placeSubviews() {
     if (!IS_ADMIN) return;
     $$('.panel').forEach(function (panel) {
