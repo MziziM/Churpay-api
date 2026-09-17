@@ -522,7 +522,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260916sunset55" defer></script>
+<script src="/admin/beta-sunset.js?v=20260917sunset56" defer></script>
 <script src="/admin/beta-calendar.js?v=20260916cal5" defer></script>
 </head>
 <body>
@@ -867,14 +867,15 @@
   <!-- ADMIN -->
   <section class="panel" data-panel="admin">
     <div class="section-tabs" aria-label="Admin sections">
-      <button class="active" type="button"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">Church profile</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-user-shield" aria-hidden="true"></i></span><span class="qa-label">Users</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-lock-access" aria-hidden="true"></i></span><span class="qa-label">Roles</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-palette" aria-hidden="true"></i></span><span class="qa-label">Branding</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-plug-connected" aria-hidden="true"></i></span><span class="qa-label">Integrations</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-folder" aria-hidden="true"></i></span><span class="qa-label">Projects</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-briefcase" aria-hidden="true"></i></span><span class="qa-label">Church Jobs</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-settings" aria-hidden="true"></i></span><span class="qa-label">Settings</span></button>
+      <button class="active" type="button" data-section="church-profile"><span class="ci"><i class="ti ti-building" aria-hidden="true"></i></span><span class="qa-label">Church profile</span></button>
+      <button type="button" data-section="users"><span class="ci"><i class="ti ti-user-shield" aria-hidden="true"></i></span><span class="qa-label">Access</span></button>
+      <button type="button" data-section="branding"><span class="ci"><i class="ti ti-palette" aria-hidden="true"></i></span><span class="qa-label">Branding</span></button>
+      <button type="button" data-section="integrations"><span class="ci"><i class="ti ti-credit-card" aria-hidden="true"></i></span><span class="qa-label">Payments</span></button>
+      <button type="button" data-section="messaging"><span class="ci"><i class="ti ti-message-circle" aria-hidden="true"></i></span><span class="qa-label">Messaging</span></button>
+      <button type="button" data-section="subscription"><span class="ci"><i class="ti ti-rosette" aria-hidden="true"></i></span><span class="qa-label">Subscription</span></button>
+      <button type="button" data-section="projects"><span class="ci"><i class="ti ti-folder" aria-hidden="true"></i></span><span class="qa-label">Projects</span></button>
+      <button type="button" data-section="church-jobs"><span class="ci"><i class="ti ti-briefcase" aria-hidden="true"></i></span><span class="qa-label">Church Jobs</span></button>
+      <button type="button" data-section="support"><span class="ci"><i class="ti ti-lifebuoy" aria-hidden="true"></i></span><span class="qa-label">Support</span></button>
     </div>
     <div class="grp" data-section-page="church-profile"><div class="grp-row c-3">
       <div class="card"><i class="ti ti-circle-plus exp" aria-hidden="true"></i><h3>Church setup</h3>
@@ -2548,7 +2549,7 @@
       var steps = make('div','setup-journey-list');
       [
         { icon:'ti ti-building', title:'Profile', detail:profileReady ? 'Church profile is available.' : 'Confirm the church profile.', done:profileReady, tab:'admin', sub:'Church profile' },
-        { icon:'ti ti-plug-connected', title:'Connect Paystack', detail:paymentConnected ? 'Payments look connected.' : 'Connect the settlement account.', done:paymentConnected, tab:'admin', sub:'Integrations', action:'connectPaystack' },
+        { icon:'ti ti-plug-connected', title:'Connect Paystack', detail:paymentConnected ? 'Payments look connected.' : 'Connect the settlement account.', done:paymentConnected, tab:'admin', sub:'Payments', action:'connectPaystack' },
         { icon:'ti ti-tags', title:'Create fund', detail:fundsReady ? activeFunds().length + ' active fund(s).' : 'Create at least one giving fund.', done:fundsReady, tab:'giving', sub:'Funds', action:'createFund' },
         { icon:'ti ti-qrcode', title:'Share link / QR', detail:linkReady ? 'Ready to share with donors.' : 'Generate a QR or giving link.', done:linkReady, tab:'giving', sub:'Funds', action:'generateQr' }
       ].forEach(function(step){
@@ -2567,7 +2568,7 @@
       var primary = make('button','btn primary', paymentConnected ? 'Create fund' : 'Connect Paystack');
       primary.type = 'button';
       primary.setAttribute('data-home-tab', paymentConnected ? 'giving' : 'admin');
-      primary.setAttribute('data-home-sub', paymentConnected ? 'Funds' : 'Integrations');
+      primary.setAttribute('data-home-sub', paymentConnected ? 'Funds' : 'Payments');
       primary.setAttribute('data-home-action', paymentConnected ? 'createFund' : 'connectPaystack');
       actions.appendChild(primary);
       var refresh = make('button','btn ghost','Refresh status');
@@ -4212,6 +4213,13 @@
       cancelSubscription:{ title:'Cancel Church+', detail:'Cancel the live Church+ renewal for this church.', cta:'Cancel subscription', mode:'Live posting', modeClass:'live', fields:[
         {label:'Confirmation', name:'confirm', type:'select', options:[{label:'Cancel the subscription', value:'yes'}, {label:'Do not cancel', value:'no'}], required:true}
       ] },
+      updateMyAccount:{ title:'Your account', detail:'Your name, phone and email, and a new password if you want one.', cta:'Update my account', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Full name', name:'fullName', value:function(){ return live.profile && live.profile.fullName || ''; }, required:true},
+        {label:'Phone', name:'phone', value:function(){ return live.profile && live.profile.phone || ''; }, placeholder:'0710000000'},
+        {label:'Email', name:'email', inputType:'email', value:function(){ return live.profile && live.profile.email || ''; }, required:true},
+        {label:'New password (optional)', name:'password', inputType:'password', value:'', placeholder:'Leave blank to keep the current one'},
+        {label:'Confirm new password', name:'passwordConfirm', inputType:'password', value:'', placeholder:'Repeat the new password'}
+      ] },
       saveAccountantAccess:{ title:'Save accountant access', detail:'Choose which finance areas accountant users may access.', cta:'Save access', mode:'Live posting', modeClass:'live', fields:[
         {label:'Allowed tabs', name:'accountantTabs', value:accountantAccessValue, placeholder:'dashboard,transactions,statements,funds,members', required:true}
       ] },
@@ -4220,7 +4228,7 @@
         {label:'Guest giving (give without signing in)', name:'guestGiving', inputType:'checkbox', value:function(){ return !(live.portalSettings && live.portalSettings.guestGiving === false); }},
         {label:'Anonymous option on the Give screen', name:'anonymousGiving', inputType:'checkbox', value:function(){ return !(live.portalSettings && live.portalSettings.anonymousGiving === false); }}
       ] },
-      saveBranding:{ title:'Branding', detail:'The illustration palette and the login shortcuts members see in the app.', cta:'Save branding', mode:'Live posting', modeClass:'live', fields:[
+      saveBranding:{ title:'Edit branding', detail:'The illustration palette and the login shortcuts members see in the app.', cta:'Save branding', mode:'Live posting', modeClass:'live', fields:[
         {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Soweto sunset', value:'soweto-sunset'}, {label:'Highveld', value:'highveld'}, {label:'Jozi market', value:'jozi-market'}, {label:'Black and white', value:'black-white'}], value:function(){ return (live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset'; }, required:true},
         {label:'Login shortcuts (comma separated: give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
       ] },
@@ -4465,16 +4473,15 @@
         payments:{ title:'Form payments', detail:'Track fees, deposits, POP uploads, and reconciliation for form-based events.', render:renderFormPaymentsPage }
       },
       admin:{
-        activation:{title:'Activation',detail:'Accountable owners and evidence for church readiness.',render:function(card){window.ChurpaySupportContinuity.render(card,'activation',{request:apiRequest,profile:live.profile});}},
-        support:{title:'Support',detail:'Track requests, updates and escalation with Churpay support.',render:function(card){window.ChurpaySupportContinuity.render(card,'support',{request:apiRequest,profile:live.profile});}},
-        'church-profile':{ title:'Church profile', detail:'Live church profile and campuses with update controls.', render:renderChurchProfilePage, actions:['saveChurchProfile','saveCampus'] },
-        users:{ title:'Users', detail:'Restricted usernames and PINs for kiosk, children, and visitor desks. Staff sign-in is managed under Roles.', render:renderUsersPage, actions:['saveDeviceAccount'] },
-        roles:{ title:'Roles', detail:'Live portal role settings and accountant access controls.', render:renderRolesPage, action:'saveAccountantAccess' },
-        branding:{ title:'Branding', detail:'Church branding status and portal theme state.', render:renderBrandingPage, actions:['saveBranding','saveChurchProfile'] },
-        integrations:{ title:'Integrations', detail:'Live payment reliability, Paystack setup, messaging usage, WhatsApp consent, templates, and compliance settings.', render:renderIntegrationsPage, actions:['testSms','verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate'] },
+        'church-profile':{ title:'Church profile', detail:'Church details, weekly service times and campuses.', render:renderChurchProfilePage, actions:['saveChurchProfile','saveCampus'] },
+        users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, kiosk and children logins, offering counters and accountant access.', render:renderAccessPage, actions:['saveDeviceAccount','saveAccountantAccess','updateMyAccount'] },
+        branding:{ title:'Branding', detail:'The logo, illustration palette and login shortcuts members see.', render:renderBrandingPage, actions:['saveBranding'] },
+        integrations:{ title:'Payments', detail:'Paystack settlement, what members see when they give, and Section 18A certificates.', render:renderPaymentsPage, actions:['connectPaystack','verifyPaystackAccount','saveGivingSettings','saveSection18aSettings'] },
+        messaging:{ title:'Messaging', detail:'WhatsApp and SMS: delivery settings, your consent, templates and usage.', render:renderMessagingPage, actions:['saveWhatsAppSettings','saveWhatsAppConsent','saveWhatsAppTemplate','testSms'] },
+        subscription:{ title:'Subscription', detail:'Your plan, what each gift costs, and the Church+ upgrade.', render:renderSubscriptionPage, actions:['requestSubscription','cancelSubscription'] },
         projects:{ title:'Projects', detail:'Create and manage projects your members can give to.', render:renderProjectsPage, actions:['createProject'] },
         'church-jobs':{ title:'Church Jobs', detail:'Review church jobs, applications, and publish a new advert.', render:renderJobsPage, actions:['createJob'] },
-        settings:{ title:'Settings', detail:'Live subscription, reliability, Paystack, audit log, and core admin settings.', render:renderSettingsPage, actions:['saveGivingSettings','saveBranding','saveChurchProfile','verifyPaystackAccount','connectPaystack','disconnectPaystack','saveSection18aSettings','saveDeviceAccount','saveWhatsAppConsent','saveWhatsAppSettings','saveWhatsAppTemplate','requestSubscription','cancelSubscription','saveAccountantAccess'] }
+        support:{ title:'Support', detail:'Talk to Churpay support, record readiness reviews, and see the audit log and what happened under the hood.', render:renderSupportPage }
       }
     };
     var betaFinanceAccessTabs = ['finance','growth','transactions','statements','funds','payouts','budget','payroll','qr'];
@@ -4530,15 +4537,15 @@
         payments:['forms']
       },
       admin:{
-        activation:['settings'],support:['settings'],
+        support:['settings'],
         projects:['projects'],
         'church-jobs':['jobs'],
         'church-profile':['settings'],
         users:['settings'],
-        roles:['settings'],
         branding:['settings'],
         integrations:['settings'],
-        settings:['settings']
+        messaging:['settings'],
+        subscription:['settings']
       }
     };
     function betaAllowedTabs(){
@@ -7845,14 +7852,35 @@
         {label:'Actions', render:function(row){ return actionButtons([{label:'Edit', action:'campus-edit', id:row.id, hidden:!row.id}]); }}
       ], campuses, 'No campuses yet.');
     }
-    function renderUsersPage(card){
-      var rows = firstArrayValue(live.deviceAccounts, ['accounts']).slice(0,50);
+    function staffRoleWord(role){
+      var r = String(role || '').toLowerCase();
+      return ({ admin:'Owner · all tabs', super:'Owner · all tabs', finance:'Finance', accountant:'Finance · accountant', pastor:'Pastor · pastors app', usher:'Usher lead · kiosk', teacher:'Kids lead · children’s desk', kids_team:'Kids team', comms:'Communications', connect_group_leader:'Group leader', prayer_team_lead:'Prayer team lead', volunteer:'Volunteer' })[r] || labelize(r || 'Member');
+    }
+    function renderAccessPage(card){
+      var staff = arrayOf(live.profiles).filter(function(row){ return /admin|super|finance|accountant|pastor|usher|teacher|kids_team|comms|connect_group_leader|prayer_team_lead/i.test(String(row.role || '')); });
+      var devices = firstArrayValue(live.deviceAccounts, ['accounts']).slice(0,50);
+      var counters = arrayOf(live.cashCounters);
+      var me = live.profile || {};
+      var accountantTabs = arrayOf(live.portalSettings && live.portalSettings.accountantTabs);
       renderMiniCard(card, [
-        ['Device accounts', formatCount(rows.length)],
-        ['Door desks', formatCount(rows.filter(function(row){ return String(row.deviceMode || '').toUpperCase() === 'DOOR'; }).length)],
-        ['Kids desks', formatCount(rows.filter(function(row){ return String(row.deviceMode || '').toUpperCase() === 'KIDS'; }).length)],
-        ['Visitor desks', formatCount(rows.filter(function(row){ return String(row.deviceMode || '').toUpperCase() === 'VISITOR'; }).length)]
+        ['Staff with a role', formatCount(staff.length)],
+        ['Kiosk and children logins', formatCount(devices.length)],
+        ['Offering counters', formatCount(counters.filter(function(row){ return row.hasCounterPin; }).length)],
+        ['Accountant tabs', accountantTabs.length ? accountantTabs.map(labelize).join(', ') : 'Default']
       ]);
+      appendPageSubhead(card, 'Your account', 'Signed in as ' + (me.fullName || me.email || 'you') + '. Use “Your account” above to change your name, phone, email or password.');
+      appendGeneratedTable(card, [
+        {label:'Field', render:function(row){ return row.label; }},
+        {label:'Value', render:function(row){ return row.value || '-'; }}
+      ], [
+        {label:'Name', value:me.fullName},
+        {label:'Email', value:me.email},
+        {label:'Phone', value:me.phone},
+        {label:'Role', value:staffRoleWord(me.role)}
+      ], 'Your profile has not loaded yet.');
+      appendPageSubhead(card, 'Staff access', 'Find a person and give them the role they need. Saving a changed role ends their existing sessions.');
+      renderDirectoryPage(card, '', true);
+      appendPageSubhead(card, 'Kiosk and children logins', 'Restricted usernames and PINs for the door, kids and visitor desks.');
       appendGeneratedTable(card, [
         {label:'Access', render:function(row){ return row.fullName || row.name || row.username || 'Desk access'; }},
         {label:'Mode', render:function(row){ return labelize(row.deviceMode || row.mode || '-'); }},
@@ -7862,7 +7890,7 @@
           {label:'Reset PIN', action:'device-reset', id:row.id || row.memberId},
           {label:'Delete', action:'device-delete', id:row.id || row.memberId, cls:'danger'}
         ]); }}
-      ], rows, 'No kiosk or children access yet.');
+      ], devices, 'No kiosk or children access yet. Use “Create kiosk or children access” above.');
       appendPageSubhead(card, 'Offering counters', 'Give a trusted church member a personal four-digit recorder or witness PIN.');
       appendGeneratedTable(card, [
         {label:'Member', render:function(row){ return row.fullName || '-'; }},
@@ -7873,27 +7901,19 @@
           {label:row.hasCounterPin ? 'Reset PIN' : 'Set PIN', action:'counter-pin-set', id:row.id},
           {label:'Remove access', action:'counter-pin-remove', id:row.id, cls:'danger', hidden:!row.hasCounterPin}
         ]); }}
-      ], arrayOf(live.cashCounters).slice(0,120), 'No personal church members are available for counter access.');
-      var pushRows = firstArrayValue(live.pushTokens, ['tokens']).slice(0,25);
-      appendPageSubhead(card, 'Linked push devices', 'Mobile devices currently registered to receive this admin account’s notifications.');
-      appendGeneratedTable(card, [
-        {label:'Platform', render:function(row){ return labelize(row.platform || 'Device'); }},
-        {label:'Device', render:function(row){ return row.deviceId || row.tokenMasked || '-'; }},
-        {label:'Token', render:function(row){ return row.tokenMasked || '-'; }},
-        {label:'Last seen', render:function(row){ return formatDateTime(row.lastSeenAt || row.createdAt); }}
-      ], pushRows, 'No linked mobile push devices found.');
+      ], counters.slice(0,120), 'No personal church members are available for counter access.');
     }
-    function renderRolesPage(card){
-      appendPageSubhead(card,'Staff access','Find a person and assign the role they need. Saving a changed role ends their existing sessions.');
-      renderDirectoryPage(card,'',true);
+    function paletteWord(key){
+      return ({ 'soweto-sunset':'Soweto sunset', highveld:'Highveld', 'jozi-market':'Jozi market', 'black-white':'Black and white' })[String(key || 'soweto-sunset').toLowerCase()] || 'Soweto sunset';
     }
     function renderBrandingPage(card){
       var church = live.church || {};
+      var settings = live.portalSettings || {};
+      var shortcuts = arrayOf(settings.loginShortcuts);
       renderMiniCard(card, [
-        ['Theme', 'Beta and Classic'],
-        ['Classic', 'Available'],
-        ['Logo', church.logoUrl ? 'Uploaded logo' : 'Missing'],
-        ['Brand header', 'Churpay']
+        ['Logo', church.logoUrl ? 'Uploaded' : 'Missing'],
+        ['Illustration palette', paletteWord(settings.illustrationPalette)],
+        ['Login shortcuts', formatCount(shortcuts.length || 5)]
       ]);
       appendLogoPreview(card, church, 'Change logo');
       appendGeneratedTable(card, [
@@ -7902,36 +7922,31 @@
       ], [
         {label:'Church name', value:church.name},
         {label:'Logo', value:logoDisplayValue(church.logoUrl)},
-        {label:'Country', value:church.country || 'South Africa'},
-        {label:'Illustration palette', value:({ 'soweto-sunset':'Soweto sunset', highveld:'Highveld', 'jozi-market':'Jozi market', 'black-white':'Black and white' })[String((live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset')] || 'Soweto sunset'},
-        {label:'Login shortcuts', value:arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(', ') || 'give, scan, apologies, checkin, prayer'},
-        {label:'Beta UI', value:'Simplified dashboard workspace'}
+        {label:'Illustration palette', value:paletteWord(settings.illustrationPalette)},
+        {label:'Login shortcuts', value:(shortcuts.length ? shortcuts : ['give','scan','apologies','checkin','prayer']).map(labelize).join(', ')}
       ], 'No branding settings yet.');
     }
-    function renderIntegrationsPage(card){
-      var consent = live.whatsappConsent && (live.whatsappConsent.consent || live.whatsappConsent) || {};
-      var usage = live.messagingUsage && (live.messagingUsage.usage || live.messagingUsage.summary) || {};
-      var alerts = live.paymentAlerts || {};
+    function feePercentWord(fee){
+      var pct = Number(fee.percent != null ? fee.percent : fee.pct);
+      if(!isFinite(pct)) return '';
+      if(pct > 0 && pct < 1) pct = pct * 100;
+      return String(Math.round(pct * 100) / 100);
+    }
+    function renderPaymentsPage(card){
       var paystack = live.paystackStatus || {};
-      var paystackCandidates = arrayOf(paystack.bankAccountCandidates);
-      var whatsappSettings = live.whatsappSettings && live.whatsappSettings.settings || {};
-      var whatsappTemplates = firstArrayValue(live.whatsappTemplates, ['templates']).slice(0,40);
+      var candidates = arrayOf(paystack.bankAccountCandidates);
+      var settings = live.portalSettings || {};
+      var s18 = live.section18aSettings || {};
+      var fee = live.portalAccess && live.portalAccess.platformFee || {};
+      var quick = arrayOf(settings.quickAmounts);
+      var churchPlus = ['CHURCH_PLUS','ENTERPRISE'].indexOf(betaPlatformTierCode()) >= 0;
       renderMiniCard(card, [
-        ['Payments', alerts.enabled === false ? 'Limited' : 'Connected'],
-        ['Reliability', labelize((live.reliability && live.reliability.severity) || alerts.severity || 'OK')],
-        ['WhatsApp', whatsappSettings.enabled ? 'Enabled' : consent.whatsappOptIn ? 'Consent only' : 'Not opted in'],
-        ['Messaging used', formatCount(firstNumber([usage.used, usage.sent, usage.totalSent],0))]
+        ['Paystack', paystack.connected ? 'Connected' : 'Not connected'],
+        ['Settlement account', paystack.accountLast4 ? 'Ending ' + paystack.accountLast4 : '-'],
+        ['Quick amounts', quick.length ? quick.map(function(v){ return 'R' + v; }).join(' · ') : 'R50 · R100 · R200 · R500'],
+        ['Section 18A', s18.section18aEnabled ? 'Enabled' : churchPlus ? 'Off' : 'Needs Church+']
       ]);
-      appendGeneratedTable(card, [
-        {label:'Integration', render:function(row){ return row.label; }},
-        {label:'Status', render:function(row){ return row.value; }}
-      ], [
-        {label:'Paystack reliability', value:labelize((live.reliability && live.reliability.severity) || alerts.severity || 'OK')},
-        {label:'Webhook inbox', value:formatCount(firstNumber([live.reliability && live.reliability.webhookInbox && live.reliability.webhookInbox.total],0)) + ' rows'},
-        {label:'Reconciliation alerts', value:formatCount(firstNumber([live.reliability && live.reliability.alerts && live.reliability.alerts.open, alerts.summary && alerts.summary.alerts && alerts.summary.alerts.open],0)) + ' open'},
-        {label:'WhatsApp consent', value:consent.whatsappOptIn ? 'Enabled' : 'Disabled'}
-      ], 'No integration status yet.');
-      appendPageSubhead(card, 'Paystack settlement', 'Connection, checkout capability, and saved onboarding bank-account status.');
+      appendPageSubhead(card, 'Paystack settlement', 'Connection, checkout capability and the saved settlement bank account.');
       appendGeneratedTable(card, [
         {label:'Setting', render:function(row){ return row.label; }},
         {label:'Value', render:function(row){ return row.value; }}
@@ -7941,23 +7956,69 @@
         {label:'Settlement account', value:paystack.accountLast4 ? 'Ending ' + paystack.accountLast4 : '-'},
         {label:'Settlement bank', value:paystack.settlementBank || '-'},
         {label:'Saved cards', value:paystack.capabilities && paystack.capabilities.savedCards ? 'Available' : 'Unavailable'},
-        {label:'Recurring giving', value:paystack.capabilities && paystack.capabilities.recurringGiving ? 'Available' : 'Unavailable'}
+        {label:'Recurring giving', value:paystack.capabilities && paystack.capabilities.recurringGiving ? 'Available' : 'Unavailable'},
+        {label:'Platform fee per gift', value:(fee.fixed != null || fee.percent != null || fee.pct != null) ? formatMoney(fee.fixed || 0) + ' + ' + feePercentWord(fee) + '% · Paystack fees shown separately' : 'Set by your plan'}
       ], 'Paystack status is unavailable.');
+      if(candidates.length){
+        appendGeneratedTable(card, [
+          {label:'Saved bank account', render:function(row){ return row.accountName || row.accountHolder || row.bankName || 'Bank account'; }},
+          {label:'Bank', render:function(row){ return row.bankName || row.bankCode || '-'; }},
+          {label:'Account', render:function(row){ return row.accountLast4 ? 'Ending ' + row.accountLast4 : '-'; }},
+          {label:'Use', render:function(row){ return row.isPrimary ? 'Primary' : 'Candidate'; }}
+        ], candidates, 'No saved onboarding bank-account candidates.');
+      }
+      if(paystack.connected){
+        var bar = make('div','page-actions');
+        bar.appendChild(actionButtons([{label:'Disconnect Paystack', action:'paystack-disconnect', id:'paystack', cls:'danger'}]));
+        card.appendChild(bar);
+      }
+      appendPageSubhead(card, 'Giving options', 'What members see when they give.');
       appendGeneratedTable(card, [
-        {label:'Saved bank account', render:function(row){ return row.accountName || row.accountHolder || row.bankName || 'Bank account'; }},
-        {label:'Bank', render:function(row){ return row.bankName || row.bankCode || '-'; }},
-        {label:'Account', render:function(row){ return row.accountLast4 ? 'Ending ' + row.accountLast4 : '-'; }},
-        {label:'Use', render:function(row){ return row.isPrimary ? 'Primary' : 'Candidate'; }}
-      ], paystackCandidates, 'No saved onboarding bank-account candidates.');
-      appendGeneratedTable(card, [
-        {label:'WhatsApp setting', render:function(row){ return row.label; }},
+        {label:'Option', render:function(row){ return row.label; }},
         {label:'Value', render:function(row){ return row.value; }}
       ], [
-        {label:'Delivery enabled', value:whatsappSettings.enabled ? 'Enabled' : 'Disabled'},
-        {label:'Provider', value:labelize(whatsappSettings.provider || 'LOG')},
-        {label:'Sender name', value:whatsappSettings.senderName || '-'},
-        {label:'Fallback to in-app', value:whatsappSettings.fallbackToInApp === false ? 'Disabled' : 'Enabled'}
+        {label:'Quick amounts', value:quick.length ? quick.map(function(v){ return 'R' + v; }).join(' · ') : 'R50 · R100 · R200 · R500'},
+        {label:'Guest giving (give without signing in)', value:settings.guestGiving === false ? 'Off' : 'On'},
+        {label:'Anonymous option on the Give screen', value:settings.anonymousGiving === false ? 'Off' : 'On'}
+      ], 'No giving options yet.');
+      appendPageSubhead(card, 'Section 18A', churchPlus ? 'Tax certificates for donors, issued in February.' : 'Tax certificates for donors need the Church+ plan. See Subscription.');
+      appendGeneratedTable(card, [
+        {label:'Setting', render:function(row){ return row.label; }},
+        {label:'Value', render:function(row){ return row.value || '-'; }}
+      ], [
+        {label:'Enabled', value:s18.section18aEnabled ? 'Yes' : 'No'},
+        {label:'Legal name', value:s18.legalName},
+        {label:'PBO number', value:s18.pboNumber},
+        {label:'Tax reference', value:s18.taxReference},
+        {label:'Receipt prefix', value:s18.receiptPrefix},
+        {label:'Signatory', value:[s18.signatoryName, s18.signatoryTitle].filter(Boolean).join(', ')}
+      ], 'Section 18A has not been set up.');
+    }
+    function renderMessagingPage(card){
+      var consent = live.whatsappConsent && (live.whatsappConsent.consent || live.whatsappConsent) || {};
+      var usage = live.messagingUsage && (live.messagingUsage.usage || live.messagingUsage.summary) || {};
+      var wa = live.whatsappSettings && live.whatsappSettings.settings || {};
+      var templates = firstArrayValue(live.whatsappTemplates, ['templates']).slice(0,40);
+      var provider = String(wa.provider || 'LOG').toUpperCase();
+      renderMiniCard(card, [
+        ['WhatsApp', wa.enabled ? 'Enabled' : consent.whatsappOptIn ? 'Consent only' : 'Not opted in'],
+        ['Provider', provider === 'WHATSAPP_CLOUD' ? 'WhatsApp Business' : provider === 'TWILIO' ? 'Twilio' : provider === 'LOG' ? 'Log only' : labelize(provider)],
+        ['Templates', formatCount(templates.length)],
+        ['Messages used', formatCount(firstNumber([usage.used, usage.sent, usage.totalSent],0))]
+      ]);
+      appendPageSubhead(card, 'WhatsApp delivery', 'How the church talks to members. SMS is the fallback for members without WhatsApp; in-app notices are the last resort.');
+      appendGeneratedTable(card, [
+        {label:'Setting', render:function(row){ return row.label; }},
+        {label:'Value', render:function(row){ return row.value; }}
+      ], [
+        {label:'Delivery enabled', value:wa.enabled ? 'Enabled' : 'Disabled'},
+        {label:'Provider', value:provider === 'LOG' ? 'Log only · messages are not sent' : labelize(provider)},
+        {label:'Sender name', value:wa.senderName || '-'},
+        {label:'Fallback to in-app', value:wa.fallbackToInApp === false ? 'Disabled' : 'Enabled'},
+        {label:'Your WhatsApp consent', value:consent.whatsappOptIn ? 'Given' : 'Not given'},
+        {label:'Messages used this period', value:formatCount(firstNumber([usage.used, usage.sent, usage.totalSent],0)) + (usage.limit || usage.included ? ' of ' + formatCount(usage.limit || usage.included) : '')}
       ], 'No WhatsApp settings yet.');
+      appendPageSubhead(card, 'Templates', 'Provider templates approved for this church.');
       appendGeneratedTable(card, [
         {label:'Template key', render:function(row){ return row.templateKey || '-'; }},
         {label:'Provider template', render:function(row){ return row.providerTemplateName || '-'; }},
@@ -7965,38 +8026,74 @@
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Active', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }},
         {label:'Fields', render:function(row){ return arrayOf(row.requiredFields).join(', ') || '-'; }}
-      ], whatsappTemplates, 'No WhatsApp templates yet.');
+      ], templates, 'No WhatsApp templates yet.');
     }
-    function renderSettingsPage(card){
-      var alerts = live.paymentAlerts || {};
-      var subscriptionData = live.subscription || {};
-      var subscription = subscriptionData.subscription || subscriptionData || {};
-      var auditRows = arrayOf(live.auditLogs).slice(0,40);
-      var webhookRows = firstArrayValue(live.reliabilityWebhookInbox, ['rows']).slice(0,30);
-      var reconciliationRows = firstArrayValue(live.reliabilityReconciliationIncidents, ['incidents']).slice(0,30);
-      var alertRows = firstArrayValue(live.reliabilityAlerts, ['incidents']).slice(0,30);
-      var outboxRows = firstArrayValue(live.notificationOutbox, ['rows']).slice(0,30);
-      var deliveryRows = firstArrayValue(live.notificationDeliveryEvents, ['rows']).slice(0,30);
+    function renderSubscriptionPage(card){
+      var data = live.subscription || {};
+      var sub = data.subscription || data || {};
+      var tier = live.portalAccess && live.portalAccess.platformTier || {};
+      var fee = live.portalAccess && live.portalAccess.platformFee || {};
+      var price = firstNumber([sub.amount, sub.price, sub.monthlyAmount, tier.price], 0);
+      var plan = sub.planName || sub.plan || sub.planCode || sub.operationsSubscriptionPlan || tier.name || tier.label || 'Growth';
+      var churchPlus = ['CHURCH_PLUS','ENTERPRISE'].indexOf(betaPlatformTierCode()) >= 0;
       renderMiniCard(card, [
-        ['Subscription', labelize(subscription.status || subscription.operationsSubscriptionStatus || subscriptionData.nextAction || 'Loaded')],
-        ['Reliability', labelize(alerts.severity || live.reliability.severity || 'OK')],
-        ['Audit logs', formatCount(auditRows.length)],
-        ['Webhook rows', formatCount(webhookRows.length)],
-        ['Outbox rows', formatCount(outboxRows.length)]
+        ['Plan', labelize(plan)],
+        ['Status', labelize(sub.status || sub.operationsSubscriptionStatus || data.nextAction || 'Active')],
+        ['Price', price ? formatMoney(price) + ' a month' : 'Not on file'],
+        ['Per gift', (fee.fixed != null || fee.percent != null || fee.pct != null) ? formatMoney(fee.fixed || 0) + ' + ' + feePercentWord(fee) + '%' : 'Platform fee']
       ]);
       appendGeneratedTable(card, [
         {label:'Setting', render:function(row){ return row.label; }},
         {label:'Value', render:function(row){ return row.value; }}
       ], [
-        {label:'Operations subscription', value:labelize(subscription.status || subscription.operationsSubscriptionStatus || 'Loaded')},
-        {label:'Plan', value:subscription.planCode || subscription.plan || subscription.operationsSubscriptionPlan || '-'},
-        {label:'Next action', value:labelize(subscriptionData.nextAction || '-')},
-        {label:'Trial days left', value:subscriptionData.trialDaysRemaining == null ? '-' : formatCount(subscriptionData.trialDaysRemaining)},
-        {label:'Grace days left', value:subscriptionData.graceDaysRemaining == null ? '-' : formatCount(subscriptionData.graceDaysRemaining)},
-        {label:'Payment alerts', value:labelize(alerts.severity || 'OK')},
-        {label:'Live load errors', value:formatCount(live.errors.length)}
-      ], 'No settings summary yet.');
+        {label:'Plan', value:labelize(plan)},
+        {label:'Status', value:labelize(sub.status || sub.operationsSubscriptionStatus || 'Active')},
+        {label:'Next action', value:labelize(data.nextAction || '-')},
+        {label:'Trial days left', value:data.trialDaysRemaining == null ? '-' : formatCount(data.trialDaysRemaining)},
+        {label:'Grace days left', value:data.graceDaysRemaining == null ? '-' : formatCount(data.graceDaysRemaining)},
+        {label:'Renews', value:formatDateTime(sub.renewsAt || sub.nextBillingAt || sub.currentPeriodEnd)},
+        {label:'Members allowed', value:tier.memberLimit && tier.memberLimit.max ? formatCount(tier.memberLimit.max) : 'No limit on file'},
+        {label:'Section 18A certificates', value:churchPlus ? 'Included' : 'Church+ only'}
+      ], 'No subscription details yet.');
+      card.appendChild(make('p','sub', churchPlus ? 'You are on Church+. Section 18A certificates and the full operations workspace are on.' : 'Church+ adds Section 18A certificates and the full operations workspace. Use “Activate Church+” above to open checkout.'));
+    }
+    function renderSupportPage(card){
+      var supportHost = make('div','');
+      card.appendChild(supportHost);
+      if(window.ChurpaySupportContinuity) window.ChurpaySupportContinuity.render(supportHost, 'support', { request:apiRequest, profile:live.profile });
+      appendPageSubhead(card, 'Readiness reviews', 'Evidence and an accountable person for each check. These reviews do not switch payments on.');
+      var activationHost = make('div','');
+      card.appendChild(activationHost);
+      if(window.ChurpaySupportContinuity) window.ChurpaySupportContinuity.render(activationHost, 'activation', { request:apiRequest, profile:live.profile });
+      var auditRows = arrayOf(live.auditLogs).slice(0,40);
+      appendPageSubhead(card, 'Audit log', 'Every owner and staff action, newest first.');
       appendGeneratedTable(card, [
+        {label:'Action', render:function(row){ return labelize(row.action || row.event || '-'); }},
+        {label:'Actor', render:function(row){ return row.actorName || row.actorEmail || row.userName || '-'; }},
+        {label:'Target', render:function(row){ return row.targetType || row.entityType || row.subject || '-'; }},
+        {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
+      ], auditRows, 'No audit log rows yet.');
+      var alerts = live.paymentAlerts || {};
+      var webhookRows = firstArrayValue(live.reliabilityWebhookInbox, ['rows']).slice(0,30);
+      var reconciliationRows = firstArrayValue(live.reliabilityReconciliationIncidents, ['incidents']).slice(0,30);
+      var alertRows = firstArrayValue(live.reliabilityAlerts, ['incidents']).slice(0,30);
+      var outboxRows = firstArrayValue(live.notificationOutbox, ['rows']).slice(0,30);
+      var deliveryRows = firstArrayValue(live.notificationDeliveryEvents, ['rows']).slice(0,30);
+      var pushRows = firstArrayValue(live.pushTokens, ['tokens']).slice(0,25);
+      appendPageSubhead(card, 'Under the hood', 'Payment webhooks, reconciliation, message delivery and this account’s push devices. Quiet is good; anything open shows below.');
+      renderMiniCard(card, [
+        ['Payments', labelize((live.reliability && live.reliability.severity) || alerts.severity || 'OK')],
+        ['Webhook rows', formatCount(webhookRows.length)],
+        ['Open incidents', formatCount(reconciliationRows.concat(alertRows).filter(function(row){ return String(row.status || '').toUpperCase() === 'OPEN'; }).length)],
+        ['Messages queued', formatCount(outboxRows.length)],
+        ['Push devices', formatCount(pushRows.length)]
+      ]);
+      var quiet = [];
+      function underTheHood(name, columns, rows, empty){
+        if(!rows.length){ quiet.push(name); return; }
+        appendGeneratedTable(card, columns, rows, empty);
+      }
+      underTheHood('webhook inbox', [
         {label:'Webhook event', render:function(row){ return row.eventType || row.type || row.providerEventId || row.id || '-'; }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Attempts', align:'right', render:function(row){ return formatCount(firstNumber([row.attempts, row.attemptCount],0)); }},
@@ -8006,7 +8103,7 @@
           {label:'Retry', action:'webhook-retry', id:row.id, hidden:['PROCESSED'].indexOf(String(row.status || '').toUpperCase()) >= 0}
         ]); }}
       ], webhookRows, 'No webhook inbox rows yet.');
-      appendGeneratedTable(card, [
+      underTheHood('reconciliation incidents', [
         {label:'Reconciliation incident', render:function(row){ return row.issueCode || row.intentId || row.id || '-'; }},
         {label:'Severity', render:function(row){ return labelize(row.severity || '-'); }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
@@ -8016,7 +8113,7 @@
           {label:'Ignore', action:'reconciliation-ignore', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'OPEN'}
         ]); }}
       ], reconciliationRows, 'No reconciliation incidents yet.');
-      appendGeneratedTable(card, [
+      underTheHood('webhook alerts', [
         {label:'Webhook alert', render:function(row){ return row.issueCode || row.scopeKey || row.id || '-'; }},
         {label:'Severity', render:function(row){ return labelize(row.severity || '-'); }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
@@ -8026,26 +8123,27 @@
           {label:'Ignore', action:'alert-ignore', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'OPEN'}
         ]); }}
       ], alertRows, 'No webhook alert incidents yet.');
-      appendGeneratedTable(card, [
+      underTheHood('message outbox', [
         {label:'Outbox', render:function(row){ return row.subject || row.title || row.id || '-'; }},
         {label:'Channel', render:function(row){ return labelize(row.channel || '-'); }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Recipient', render:function(row){ return row.recipientName || row.recipient || row.to || '-'; }},
         {label:'Updated', render:function(row){ return formatDateTime(row.updatedAt || row.createdAt); }}
       ], outboxRows, 'No notification outbox rows yet.');
-      appendGeneratedTable(card, [
+      underTheHood('delivery events', [
         {label:'Delivery event', render:function(row){ return row.eventType || row.messageType || row.id || '-'; }},
         {label:'Channel', render:function(row){ return labelize(row.channel || '-'); }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Error', render:function(row){ return row.errorMessage || row.reason || '-'; }},
         {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
       ], deliveryRows, 'No notification delivery events yet.');
-      appendGeneratedTable(card, [
-        {label:'Action', render:function(row){ return labelize(row.action || row.event || '-'); }},
-        {label:'Actor', render:function(row){ return row.actorName || row.actorEmail || row.userName || '-'; }},
-        {label:'Target', render:function(row){ return row.targetType || row.entityType || row.subject || '-'; }},
-        {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
-      ], auditRows, 'No church-life audit logs yet.');
+      underTheHood('push devices', [
+        {label:'Push device', render:function(row){ return labelize(row.platform || 'Device'); }},
+        {label:'Device', render:function(row){ return row.deviceId || row.tokenMasked || '-'; }},
+        {label:'Token', render:function(row){ return row.tokenMasked || '-'; }},
+        {label:'Last seen', render:function(row){ return formatDateTime(row.lastSeenAt || row.createdAt); }}
+      ], pushRows, 'No linked mobile push devices found.');
+      if(quiet.length) card.appendChild(make('p','sub','Nothing to show for ' + quiet.join(', ') + '.'));
     }
     function sectionKeyFromLabel(label){
       return String(label || '').trim().toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'overview';
@@ -8725,8 +8823,7 @@
       if(activeButton) showSectionPage(panel, activeButton.getAttribute('data-section') || sectionKeyFromLabel(activeButton.textContent), { silent:true });
     }
     function prepareSectionPages(){
-      var adminTabs=document.querySelector('.panel[data-panel="admin"] .section-tabs');
-      if(adminTabs&&!adminTabs.querySelector('[data-section="activation"]'))[['activation','Activation'],['support','Support']].forEach(function(item){var b=make('button','',item[1]);b.type='button';b.setAttribute('data-section',item[0]);adminTabs.appendChild(b);});
+      // Admin pills are in the markup (Support carries readiness reviews and support requests).
       var peopleTabs=document.querySelector('.panel[data-panel="people"] .section-tabs');
       if(peopleTabs&&!peopleTabs.querySelector('[data-section="migration"]')){var migration=make('button','','Migration');migration.type='button';migration.setAttribute('data-section','migration');peopleTabs.appendChild(migration);}
 
@@ -12325,6 +12422,18 @@
         return apiRequest(campusId ? '/api/admin/campuses/' + encodeURIComponent(campusId) : '/api/admin/campuses', { method:campusId ? 'PATCH' : 'POST', body:body })
           .then(function(){ return refreshLiveResult(campusId ? 'Campus updated.' : 'Campus added.'); });
       },
+      updateMyAccount:function(payload){
+        var body = { fullName:String(payload.fullName || '').trim(), phone:String(payload.phone || '').trim(), email:String(payload.email || '').trim() };
+        var password = String(payload.password || '').trim(), confirm = String(payload.passwordConfirm || '').trim();
+        if(password){
+          if(password !== confirm) throw new Error('The two passwords do not match.');
+          body.password = password;
+        }
+        Object.keys(body).forEach(function(key){ if(body[key] === '') delete body[key]; });
+        if(!Object.keys(body).length) throw new Error('Nothing to change.');
+        return apiRequest('/api/auth/profile/me', { method:'PATCH', body:body })
+          .then(function(){ return refreshLiveResult('Your account is updated.'); });
+      },
       saveAccountantAccess:function(payload){
         var selectedTabs = String(payload.accountantTabs || '')
           .split(',')
@@ -13427,6 +13536,9 @@
         }else if(action === 'counter-pin-remove'){
           if(!await betaConfirm('Remove this person’s offering counter access?', { title:'Remove counter access', confirmText:'Remove access', danger:true })) return;
           resultPromise = apiRequest('/api/admin/members/' + encodeURIComponent(id) + '/counter-pin', { method:'DELETE' }).then(function(){ return 'Offering counter access removed.'; });
+        }else if(action === 'paystack-disconnect'){
+          openActionPage('disconnectPaystack', { panel:document.querySelector('.panel[data-panel="admin"]') });
+          return;
         }else if(action === 'webhook-retry'){
           if(!await betaConfirm('Retry this webhook inbox row?', { title:'Retry webhook row', confirmText:'Retry' })) return;
           resultPromise = apiRequest('/api/admin/operations/reliability/webhook-inbox/' + encodeURIComponent(id) + '/retry', { method:'POST', body:{ provider:'paystack' } }).then(function(data){
@@ -13709,7 +13821,7 @@
         { type:'Page', icon:'ti ti-report-analytics', title:'Reports', detail:'Open finance pack and statements', tab:'giving', sub:'Reports' },
         { type:'Action', icon:'ti ti-user-plus', title:'Add member', detail:'Capture a member profile', tab:'people', sub:'Add member', action:'addMember' },
         { type:'Action', icon:'ti ti-send', title:'Broadcast', detail:'Send a church message', tab:'life', sub:'Broadcasts', action:'broadcast' },
-        { type:'Action', icon:'ti ti-plug-connected', title:'Connect Paystack', detail:'Open payment setup', tab:'admin', sub:'Integrations', action:'connectPaystack' }
+        { type:'Action', icon:'ti ti-plug-connected', title:'Connect Paystack', detail:'Open payment setup', tab:'admin', sub:'Payments', action:'connectPaystack' }
       ];
     }
     function buildCommandItems(){
@@ -14349,10 +14461,10 @@
       'life|groups':{tab:'life',sub:'Groups'},
       'life|recent broadcasts':{tab:'life',sub:'Broadcasts'},
       'admin|church setup':{tab:'admin',sub:'Church profile'},
-      'admin|access':{tab:'admin',sub:'Users'},
-      'admin|setup checklist':{tab:'admin',sub:'Settings'},
+      'admin|access':{tab:'admin',sub:'Access'},
+      'admin|setup checklist':{tab:'admin',sub:'Support'},
       'admin|recent activity':{refresh:true},
-      'admin|subscription':{tab:'admin',sub:'Settings'}
+      'admin|subscription':{tab:'admin',sub:'Subscription'}
     };
     function expConfig(exp){
       var card = exp.closest('.card'); var panel = exp.closest('.panel');
