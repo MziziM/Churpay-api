@@ -1,0 +1,282 @@
+/* The owner portal in the sunset language, to the locked pages in super/nexa/*-sunset.html.
+   admin/beta-sunset.js owns the shell, the placing and the re-rendering; this file only says what the five owner
+   tabs show. Every figure comes from the feeds super/beta.html already loads (window.betaLive) — nothing here is
+   typed in, and a figure the API does not give is left out rather than guessed. */
+(function () {
+  'use strict';
+  var K = window.BetaSunsetKit; if (!K) return;
+  var esc = K.esc, num = K.num, arr = K.arr, money = K.money, money2 = K.money2, pct = K.pct, svg = K.svg, stw = K.stw, row = K.row, card = K.card, bricks = K.bricks, tbl = K.tbl, go = K.go;
+
+  function L() { return K.live() || {}; }
+  function S() { return (L().summary && L().summary.summary) || {}; }
+  function count(n) { return Math.round(num(n)).toLocaleString('en-ZA').replace(/,/g, ' ').replace(/ /g, ' '); }
+  function plural(n, one, many) { return count(n) + ' ' + (num(n) === 1 ? one : many); }
+  function label(v) { var s = String(v || '').replace(/[_-]+/g, ' ').toLowerCase().trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+  function openFor(v) { var n = daysOld(v); return n ? plural(n, 'day', 'days') + ' open' : 'opened ' + (K.ago(v) || 'today'); }
+  function waitingFor(v) { var n = daysOld(v); return n ? plural(n, 'day', 'days') : 'today'; }
+  function daysOld(v) { var d = K.dt(v); return d ? Math.max(0, Math.floor((Date.now() - d.getTime()) / 864e5)) : 0; }
+  function goRow(illo, title, meta, kind, word, panel, section) { return row(illo, title, meta, kind, word, go(panel, section || '')); }
+  function goBtn(text, panel, section) { return '<a class="btn block"' + go(panel, section || '') + '>' + esc(text) + '</a>'; }
+  function openIcon(panel, section) { return 'data-go-panel="' + esc(panel) + '" data-go-section="' + esc(section || '') + '"'; }
+  function kpis(items) { return '<div class="kpis two">' + items.map(function (k) { return '<div><span>' + esc(k[0]) + '</span><b class="num">' + esc(k[1]) + (k[2] ? '<em>' + esc(k[2]) + '</em>' : '') + '</b></div>'; }).join('') + '</div>'; }
+  function kpis2(items) { return kpis(items).replace('class="kpis two"', 'class="kpis two" style="grid-template-columns:1fr 1fr;margin:12px 0 0"'); }
+  function barsCard(series, fmt) {
+    var max = Math.max.apply(null, series.map(function (s) { return s.value; }).concat([1])); var last = series[series.length - 1];
+    return '<div class="bars" style="height:130px">' + (series.length ? series.map(function (s, i) { return '<i style="height:' + Math.max(4, Math.round((s.value / max) * 100)) + '%"' + (i === series.length - 1 ? ' class="on"' : '') + ' data-l="' + esc(s.label) + '" data-v="' + esc(fmt(s.value)) + '"></i>'; }).join('') : '<i style="height:4%"></i>') + (last ? '<span class="tip num">' + esc(fmt(last.value)) + '</span>' : '') + '</div><div class="bars-l">' + series.map(function (s) { return '<span>' + esc(s.label) + '</span>'; }).join('') + '</div>';
+  }
+  function big(value, note) { return '<div class="close-num"><b class="num">' + esc(value) + '</b><span>' + esc(note || '') + '</span></div>'; }
+  function overview(inner) { return '<div class="sunset-overview">' + inner + '</div>'; }
+
+  /* ---------- the facts, read once per render ---------- */
+  function churches() { return arr(L().churches && L().churches.churches); }
+  function churchTotal() { var m = (L().churches && L().churches.meta) || {}; return num(m.count) || churches().length; }
+  function subStatus(c) { return String(c.operationsSubscriptionStatus || (c.churchOperationsSubscription && c.churchOperationsSubscription.status) || '').toUpperCase(); }
+  function churchWord(c) { if (c.active === false) return ['late', 'Paused']; if (subStatus(c) === 'TRIALING') return ['wait', 'Trial']; return ['ok', 'Live']; }
+  function churchPlan(c) { return (c.platformTier && (c.platformTier.label || c.platformTier.name)) || c.platformFeeTierLabel || label(c.platformFeeTier) || 'Starter'; }
+  function onboarding() { return arr(L().onboarding && L().onboarding.requests); }
+  function onbState(r) { return String(r.verificationStatus || r.verification_status || r.status || 'SUBMITTED').toUpperCase(); }
+  function onbPending() { return onboarding().filter(function (r) { return !/APPROV|REJECT|DECLIN/.test(onbState(r)); }); }
+  function onbNeedsInfo(r) { return /INFO|RESUBMI|CHANGES|INCOMPLETE/.test(onbState(r)); }
+  function onbName(r) { return r.churchName || r.church_name || 'Church'; }
+  function anomalies() { var f = L().fn || {}; return f.flattenAnomalies ? arr(f.flattenAnomalies(L().anomalies)) : []; }
+  function payouts() { return arr(L().payouts && L().payouts.payouts); }
+  function payoutNet(p) { return K.first([p.netToChurchAmount, p.amountZar], 0); }
+  function payoutWord(p) { var s = String(p.status || '').toUpperCase(); if (/SUCCESS|PAID|SETTLED|COMPLETE/.test(s)) return ['ok', 'Paid']; if (/FAIL|REVERS|HELD|BLOCK/.test(s)) return ['late', /HELD|BLOCK/.test(s) ? 'Held' : 'Failed']; return ['wait', 'On its way']; }
+  function transactions() { var t = arr(L().transactions && L().transactions.transactions); return t.length ? t : arr(L().summary && L().summary.recentTransactions); }
+  function txWord(t) { var s = String(t.status || '').toUpperCase(); var r = String(t.refundStatus || '').toUpperCase(); if (r && r !== 'NONE') return ['late', 'Refund ' + label(r).toLowerCase()]; if (/PAID|SUCCESS|CONFIRM|SETTLED|COMPLETE/.test(s)) return ['ok', 'Received']; if (/FAIL|CANCEL|ABANDON|REJECT/.test(s)) return ['late', "Didn't go through"]; return ['wait', 'On its way']; }
+  // Every owner request is logged by route; most are also logged by name ("support_ticket.create"). Keep the named one
+  // and drop its route echo, but keep route-only entries: for some actions that is the only record there is.
+  function auditLogs() {
+    var all = arr(L().audit && L().audit.logs).slice().sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
+    var named = all.filter(function (a) { return a.targetType !== 'super_api_route'; });
+    return all.filter(function (a) { if (a.targetType !== 'super_api_route') return true; var at = new Date(a.createdAt).getTime(); return !named.some(function (n) { return n.actor === a.actor && Math.abs(new Date(n.createdAt).getTime() - at) < 5000; }); });
+  }
+  function auditAction(a) { return label(String(a.action || '').replace(/\./g, ' ')) || '-'; }
+  function tickets() { return arr(L().tickets && L().tickets.tickets); }
+  function ticketOpen(t) { return !/RESOLVED|CLOSED/.test(String(t.status || '').toUpperCase()); }
+  function myEmail() { return String((L().profile && L().profile.email) || '').toLowerCase(); }
+  function leads() { return arr(L().salesLeads && L().salesLeads.leads); }
+  function leadCounts() { return (L().salesLeads && L().salesLeads.counts) || {}; }
+  function jobs() { return arr(L().jobs && L().jobs.jobs); }
+  function projects() { return arr(L().projects && L().projects.projects); }
+  function projectPending(p) { return /PENDING|NEEDS|REVIEW|SUBMITTED/.test(String(p.status || p.reviewStatus || '').toUpperCase()); }
+  function visitors() { var a = (L().analytics && L().analytics.analytics) || {}; var ga = a.ga4 || {}; var int = a.internal || {}; var t = int.totals || {}; return { total: K.first([ga.summary && ga.summary.users, ga.summary && ga.summary.sessions, t.visitors, t.uniqueVisitors, t.sessions, t.pageViews], 0), daily: arr(int.daily).length ? arr(int.daily) : arr(ga.trend), top: arr(ga.topPages)[0] || null }; }
+
+  /* ---------- heroes: the locked copy with today's numbers ---------- */
+  function hero(panelName, d) {
+    var s = S(); var out = {}; Object.keys(d).forEach(function (k) { out[k] = d[k]; });
+    var today = new Date().toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'short' }).replace(/,/g, '');
+    if (!L().loaded) return out;
+    if (panelName === 'pulse') {
+      var an = anomalies().length;
+      out.p = today + ' · ' + plural(s.activeChurches, 'live church', 'live churches') + ' · ' + money(s.totalProcessed) + ' processed all-time';
+      out.b = 'Payouts due · ' + money(s.providerPayoutNetPayable); out.s = plural(s.providerPayoutTransactions, 'gift', 'gifts') + ' to settle · ' + (an ? plural(an, 'anomaly', 'anomalies') + ' to clear first' : 'no anomalies'); out.chip = 'Open payouts'; out.go = ['money', 'Payouts'];
+    } else if (panelName === 'money') {
+      out.p = K.monthName() + ' · ' + money(s.monthTotal) + ' processed · platform fee ' + money2(s.monthFeeTotal) + ' · ' + plural(s.failedPayments, 'failed payment', 'failed payments');
+      var waiting = payouts().filter(function (p) { return payoutWord(p)[0] === 'wait'; });
+      out.b = waiting.length ? 'Payouts on their way · ' + money(waiting.reduce(function (t, p) { return t + payoutNet(p); }, 0)) : 'Payouts · nothing waiting'; out.s = waiting.length ? plural(waiting.length, 'church', 'churches') + ' · Paystack' : money(s.providerPayoutNetPayable) + ' payable to churches'; out.chip = 'Review payouts'; out.go = ['money', 'Payouts'];
+    } else if (panelName === 'churches') {
+      var all = churches(); var trial = all.filter(function (c) { return churchWord(c)[1] === 'Trial'; }).length; var paused = all.filter(function (c) { return c.active === false; }).length; var pend = onbPending();
+      out.p = plural(s.activeChurches, 'live church', 'live churches') + ' · ' + trial + ' on trial · ' + pend.length + ' onboarding · ' + paused + ' paused';
+      out.b = 'Onboarding · ' + pend.length + ' in review'; out.s = pend.length ? pend.filter(function (r) { return !onbNeedsInfo(r); }).length + ' to review, ' + pend.filter(onbNeedsInfo).length + ' need a document · oldest request ' + plural(Math.max.apply(null, pend.map(function (r) { return daysOld(r.createdAt); })), 'day', 'days') : 'No requests waiting'; out.chip = 'Review queue'; out.go = ['churches', 'Onboarding'];
+    } else if (panelName === 'growth') {
+      var lc = leadCounts(); var next = leads().filter(function (l) { return l.stage === 'DEMO' && l.nextStepAt && new Date(l.nextStepAt) > new Date(); })[0];
+      out.p = K.monthName() + ' · ' + plural(visitors().total, 'site visitor', 'site visitors') + ' · ' + plural(num(lc.booked), 'demo booked', 'demos booked') + ' · ' + plural(jobs().length, 'role', 'roles') + ' on Church jobs';
+      if (next) { out.b = 'Demo · ' + next.churchName + ' · ' + K.dayWeek(next.nextStepAt).split(' ')[0] + ' ' + K.hhmm(next.nextStepAt); out.s = [label(next.source).replace('Book demo', 'Demo booking'), next.ownerName ? 'with ' + String(next.ownerName).split(' ')[0] : 'nobody assigned yet'].join(' · '); }
+      else { out.b = 'Pipeline · ' + plural(num(lc.followup) + num(lc.booked), 'open lead', 'open leads'); out.s = num(lc.unassigned) ? plural(lc.unassigned, 'lead has', 'leads have') + ' no owner yet' : 'No demo booked this week'; }
+    } else if (panelName === 'admin') {
+      var logs = auditLogs(); var todayKey = new Date().toDateString(); var todays = logs.filter(function (a) { return K.dt(a.createdAt) && K.dt(a.createdAt).toDateString() === todayKey; });
+      out.p = 'Platform settings, legal, providers, audit · support queue ' + tickets().filter(ticketOpen).length + ' open';
+      out.b = 'Audit · ' + plural(todays.length, 'action', 'actions') + ' today'; out.s = todays.length ? plural(todays.filter(function (a) { return String(a.actorRole || '').toUpperCase() === 'OWNER'; }).length, 'owner action', 'owner actions') + ' · latest ' + K.ago(todays[0].createdAt) : 'Nothing recorded yet today'; out.go = ['admin', 'Audit'];
+    }
+    return out;
+  }
+
+  function counts() {
+    if (!L().loaded) return {};
+    var lc = leadCounts(); var tx = (L().transactions && L().transactions.meta) || {}; var mem = (L().members && L().members.meta) || {};
+    return {
+      money: { Payouts: payouts().filter(function (p) { return payoutWord(p)[0] !== 'ok'; }).length, Transactions: num(tx.count) || num(S().totalTransactions) },
+      churches: { Directory: churchTotal(), Onboarding: onbPending().length, Members: num(mem.count) },
+      growth: { CRM: num(lc.booked) + num(lc.followup), Projects: projects().filter(projectPending).length },
+      admin: { Support: tickets().filter(ticketOpen).length, Alerts: alertsList().length }
+    };
+  }
+
+  /* ---------- Pulse ---------- */
+  // Everything that needs someone, newest worry first. Pulse shows the top of it; Admin › Alerts shows all of it.
+  function alertsList() {
+    var out = [];
+    anomalies().forEach(function (a) { out.push({ illo: 'ob-church', church: a.churchName || a.title || 'Payout', alert: [a._issue || 'Payout anomaly', a.reason || a.detail || a.failureReason].filter(Boolean).join(' · '), rule: 'Payout check', kind: 'late', word: 'Owner', owner: 'Owner', raised: a.createdAt || a.initiatedAt || a.settlementDate, go: ['money', 'Payouts'] }); });
+    onbPending().forEach(function (r) { out.push({ illo: 'ob-people', church: onbName(r), alert: 'FICA ' + (onbNeedsInfo(r) ? 'resubmission' : 'review') + ' · ' + waitingFor(r.createdAt), rule: 'Onboarding queue', kind: 'wait', word: 'Review', owner: 'Support', raised: r.createdAt, go: ['churches', 'Onboarding'] }); });
+    tickets().filter(function (t) { return ticketOpen(t) && /HIGH|URGENT|ESCALAT/.test(String(t.priority || t.status || '').toUpperCase()); }).forEach(function (t) { out.push({ illo: 'ob-gift', church: t.churchName || 'Support', alert: (t.subject || 'Ticket') + ' · ' + openFor(t.createdAt), rule: 'Escalated ticket', kind: 'wait', word: 'Support', owner: t.assigneeEmail ? t.assigneeEmail.split('@')[0] : 'Unassigned', raised: t.createdAt, go: ['admin', 'Support'] }); });
+    churches().filter(function (c) { return churchWord(c)[1] === 'Trial'; }).forEach(function (c) { var end = c.operationsSubscriptionCurrentPeriodEnd || (c.churchOperationsSubscription && c.churchOperationsSubscription.trialEndsAt); out.push({ illo: 'ob-cal', church: c.name, alert: end ? 'Trial ends ' + K.dayWeek(end) : 'On trial', rule: 'Trial ending', kind: 'wait', word: 'Nudge', owner: 'Sales', raised: c.operationsSubscriptionStartedAt || c.createdAt, go: ['churches', 'Directory'] }); });
+    churches().filter(function (c) { return /PAST_DUE|GRACE|SUSPENDED/.test(subStatus(c)); }).forEach(function (c) { out.push({ illo: 'ob-coins', church: c.name, alert: 'Subscription ' + label(subStatus(c)).toLowerCase(), rule: 'Billing', kind: 'late', word: 'Billing', owner: 'Owner', raised: c.operationsSubscriptionCurrentPeriodEnd, go: ['churches', 'Directory'] }); });
+    return out;
+  }
+  function attention() { return alertsList().slice(0, 5).map(function (a) { return goRow(a.illo, a.church, a.alert, a.kind, a.word, a.go[0], a.go[1]); }); }
+  function pulseOverview() {
+    if (!L().loaded) return '';
+    var s = S(); var f = L().fn || {}; var an = anomalies();
+    var trend = arr(s.monthlyTrend).length > 1 ? arr(s.monthlyTrend) : (f.deriveMonthlyTrend ? arr(f.deriveMonthlyTrend(transactions(), s.monthFeeTotal)) : []);
+    var series = trend.map(function (t) { return { label: String(t.label || t.month || ''), value: num(t.value != null ? t.value : t.amount) }; });
+    // the bars are built from the payments on screen; the month's figure is the API's own total, so the two agree
+    if (series.length && !arr(s.monthlyTrend).length) series[series.length - 1].value = num(s.monthFeeTotal);
+    var byProv = f.aggregateProviders ? f.aggregateProviders(L().summary && L().summary.providerPayouts) : {};
+    var provRows = Object.keys(byProv).map(function (k) { return goRow(/paystack|card/i.test(k) ? 'ob-qr' : 'ob-coins', k, plural(byProv[k].churches, 'church', 'churches') + ' · ' + money(byProv[k].payable), 'ok', 'Healthy', 'money', 'Payouts'); })
+      .concat(an.slice(0, 2).map(function (a) { return goRow('ob-cert', a.churchName || 'Payout', a._issue || 'Needs review', 'late', 'Anomaly', 'money', 'Payouts'); }));
+    var att = attention();
+    var fresh = churches().slice().sort(function (a, b) { return new Date(b.createdAt) - new Date(a.createdAt); }); var recent = fresh.filter(function (c) { return daysOld(c.createdAt) <= 30; });
+    var pend = onbPending(); var info = pend.filter(onbNeedsInfo).length; var reviewed = num(s.onboardingApproved) + num(s.onboardingRejected);
+    return overview(
+      '<div class="nv-grid hy">' +
+      card('', 'Company income', 'Platform fees by month · owner only', big(money2(s.monthFeeTotal), K.monthName() + ' so far') + barsCard(series, money2), 'lock') +
+      card('', 'Payout health', 'By provider · payable to churches', big(money(s.providerPayoutNetPayable), 'due to churches') + '<div class="rows">' + (provRows.length ? provRows.join('') : row('ob-coins', 'No payouts yet', 'Provider totals land here after the first gifts', 'off', 'Quiet')) + '</div>', openIcon('money', 'Payouts')) +
+      card('', 'Needs attention', 'Anomalies, FICA, escalations, trials', '<div class="big num">' + String(alertsList().length).padStart(2, '0') + '</div><div class="rows">' + (att.length ? att.join('') : row('ob-coins', 'Nothing waiting', 'Payouts, FICA and support are clear', 'ok', 'Clear')) + '</div>', openIcon('admin', 'Support')) +
+      '</div><div class="nv-grid hy2" style="margin-top:14px">' +
+      card('', 'New churches', recent.length ? 'Last 30 days' : 'Most recent', big(count(s.activeChurches), (num(s.activeChurches) === 1 ? 'live church' : 'live churches') + (recent.length ? ' · ' + recent.length + ' new' : '')) + '<div class="rows">' + ((recent.length ? recent : fresh).slice(0, 3).map(function (c) { var w = churchWord(c); return goRow('ob-church', c.name, [w[1], churchPlan(c), c.city].filter(Boolean).join(' · '), w[0], w[1], 'churches', 'Directory'); }).join('') || row('ob-church', 'No churches yet', 'Approved churches land here', 'off', 'Quiet')) + '</div>', openIcon('churches', 'Directory')) +
+      card('', 'FICA review queue', 'Onboarding documents', '<div class="close-num"><b class="num">' + pend.length + '</b><span>waiting' + (pend.length ? ' · oldest ' + plural(Math.max.apply(null, pend.map(function (r) { return daysOld(r.createdAt); })), 'day', 'days') : '') + '</span></div>' + bricks(pct(reviewed, reviewed + pend.length), 10) + '<div class="rows" style="margin-top:12px">' + (pend.length ? (info ? goRow('ob-cert', info + ' need info', 'A document is missing or expired', 'wait', 'Needs info', 'churches', 'Onboarding') : '') + (pend.length - info ? goRow('ob-cert', (pend.length - info) + ' to review', 'Documents are in', 'new', 'Review', 'churches', 'Onboarding') : '') : row('ob-cert', 'Queue is clear', plural(reviewed, 'request', 'requests') + ' reviewed so far', 'ok', 'Clear')) + '</div>', openIcon('churches', 'Onboarding')) +
+      card('', 'Platform today', 'Live from the API', kpis2([['Given today', money(s.todayTotal)], ['This week', money(s.weekTotal)], ['Givers', count(s.totalDonors)], ['Active funds', count(s.activeFunds)]]), openIcon('money', 'Transactions')) +
+      '</div>');
+  }
+
+  /* ---------- Money ---------- */
+  function feeByTier() {
+    var tierOf = {}; churches().forEach(function (c) { tierOf[c.id] = churchPlan(c); });
+    var by = {}, total = 0; transactions().forEach(function (t) { if (txWord(t)[0] !== 'ok') return; var fee = num(t.platformFeeAmount); if (!fee) return; var k = tierOf[t.churchId] || 'Other'; by[k] = (by[k] || 0) + fee; total += fee; });
+    return { rows: Object.keys(by).map(function (k) { return { name: k, fee: by[k], share: pct(by[k], total) }; }).sort(function (a, b) { return b.fee - a.fee; }), total: total };
+  }
+  function txTable(limit) {
+    return tbl(['Church', 'Giver', 'Provider', 'Reference', 'Date', 'r:Amount', 'r:Fee', 'r:Status'], transactions().slice(0, limit).map(function (t) {
+      var w = txWord(t); var when = K.dt(t.createdAt);
+      return '<tr><td>' + esc(t.churchName || '-') + '</td><td>' + esc(K.shortName(t.onBehalfOfMemberName || t.memberName || 'Anonymous')) + '</td><td>' + esc([label(t.provider), label(t.channel)].filter(Boolean).join(' · ') || '-') + '</td><td>' + esc(t.reference || '-') + '</td><td>' + esc(when ? K.dayShort(when) + ' ' + K.hhmm(when) : '-') + '</td><td class="r">' + esc(money2(t.amount)) + '</td><td class="r">' + (num(t.platformFeeAmount) ? esc(money2(t.platformFeeAmount)) : '—') + '</td><td class="r">' + stw(w[0], w[1]) + '</td></tr>';
+    }), 'No payments yet');
+  }
+  function moneyOverview() {
+    if (!L().loaded) return '';
+    var s = S(); var fee = feeByTier(); var pays = payouts(); var funds = arr(L().funds && L().funds.funds); var fundMeta = (L().funds && L().funds.meta) || {};
+    return overview(
+      '<div class="nv-grid hy">' +
+      card('', 'Platform fee breakdown', 'Owner only · by plan from the last ' + plural(transactions().length, 'payment', 'payments'), big(money2(s.totalFeesCollected), 'of ' + money(s.totalProcessed) + ' processed') + (fee.rows.length ? '<div class="rails" style="margin-top:12px">' + fee.rows.map(function (r) { return '<div><div class="h"><b>' + esc(r.name) + '</b><span class="num">' + esc(money2(r.fee)) + ' · ' + r.share + '%</span></div>' + bricks(r.share, 20, 'sm') + '</div>'; }).join('') + '</div>' : '<div class="rows">' + row('ob-coins', 'No fees yet', 'Platform fees show here by plan', 'off', 'Quiet') + '</div>') + '<div class="rows">' + row('ob-cert', 'Super-admin cut', money2(s.totalSuperadminCut) + ' all-time', 'ok', 'Owner') + row('ob-gift', 'Failed payments', num(s.failedPayments) ? plural(s.failedPayments, 'payment', 'payments') + " didn't go through" : 'None', num(s.failedPayments) ? 'wait' : 'ok', num(s.failedPayments) ? count(s.failedPayments) : 'Clear') + '</div><div class="band num">Paystack fees passed through · ' + esc(money2(s.totalProviderFees)) + '</div>', 'lock') +
+      card('', 'Church payouts', 'Latest · by church', big(money(s.providerPayoutNetPayable), 'payable to churches') + '<div class="rows">' + (pays.length ? pays.slice(0, 4).map(function (p) { var w = payoutWord(p); return goRow('ob-church', p.churchName || 'Church', money(payoutNet(p)) + ' · ' + (p.bankName || 'Paystack') + (p.bankAccountLast4 ? ' ····' + p.bankAccountLast4 : ''), w[0], w[1], 'money', 'Payouts'); }).join('') : row('ob-church', 'No payouts yet', 'Settlements to churches land here', 'off', 'Quiet')) + '</div>' + goBtn('Open payouts', 'money', 'Payouts'), openIcon('money', 'Payouts')) +
+      card('', 'Funds', 'Across all churches', '<div class="close-num"><b class="num">' + count(num(fundMeta.count) || funds.length) + '</b><span>funds · ' + count(s.activeFunds) + ' active</span></div><div class="rows">' + (funds.slice(0, 3).map(function (f) { return goRow('ob-gift', f.name || 'Fund', [f.churchName, f.code].filter(Boolean).join(' · '), f.active === false ? 'off' : 'ok', f.active === false ? 'Inactive' : 'Active', 'money', 'Funds'); }).join('') || row('ob-gift', 'No funds yet', 'Church funds land here', 'off', 'Quiet')) + '</div>', openIcon('money', 'Funds')) +
+      '</div>' +
+      '<section class="card" style="margin-top:14px"><h3>Recent transactions</h3><div class="sub">Across all churches · payment records</div><div class="ic"><span ' + openIcon('money', 'Transactions') + '><i class="ti ti-arrow-up-right"></i></span></div><div style="overflow-x:auto">' + txTable(8) + '</div></section>');
+  }
+
+  /* ---------- Churches: the three cards; the live directory table stays beneath them ---------- */
+  function churchesOverview() {
+    if (!L().loaded) return '';
+    var all = churches(); var pend = onbPending(); var mem = (L().members && L().members.meta) || {}; var members = arr(L().members && L().members.members);
+    var live = all.filter(function (c) { return churchWord(c)[1] === 'Live'; }).length, trial = all.filter(function (c) { return churchWord(c)[1] === 'Trial'; }).length, paused = all.filter(function (c) { return c.active === false; }).length;
+    return overview('<div class="nv-grid hy">' +
+      card('', 'Directory', 'All churches by status', kpis([['Live', count(live)], ['Trial', count(trial)], ['Onboarding', count(pend.length)], ['Paused', count(paused)]]) + '<div class="rows">' + (all.slice(0, 4).map(function (c) { var w = churchWord(c); return row('ob-church', c.name, [c.city, churchPlan(c), c.joinCode].filter(Boolean).join(' · '), w[0], w[1], ' data-super-open-church="' + esc(c.id) + '"'); }).join('') || row('ob-church', 'No churches yet', 'Approved churches land here', 'off', 'Quiet')) + '</div>', openIcon('churches', 'Directory')) +
+      card('', 'Onboarding requests', 'FICA review', '<div class="rows">' + (pend.slice(0, 4).map(function (r) { var info = onbNeedsInfo(r); return goRow('ob-cert', onbName(r), (info ? 'Waiting on a document' : 'Documents in') + ' · ' + waitingFor(r.createdAt), info ? 'wait' : 'new', info ? 'Needs info' : 'Review', 'churches', 'Onboarding'); }).join('') || row('ob-cert', 'No requests waiting', 'New churches apply at churpay.com', 'ok', 'Clear')) + '</div>' + goBtn('Open review queue', 'churches', 'Onboarding'), openIcon('churches', 'Onboarding')) +
+      card('', 'Member directory', 'Across churches · read only', '<div class="close-num"><b class="num">' + count(num(mem.count) || members.length) + '</b><span>members on the platform</span></div><div class="rows">' + (members.slice(0, 2).map(function (m) { return goRow('ob-people', m.fullName || m.name || 'Member', [m.churchName, label(m.role)].filter(Boolean).join(' · '), 'ok', 'Member', 'churches', 'Members'); }).join('') || row('ob-people', 'No members yet', 'People appear as churches onboard', 'off', 'Quiet')) + '</div>', openIcon('churches', 'Members')) +
+      '</div>');
+  }
+
+  /* ---------- Growth ---------- */
+  function leadRow(l) { var st = l.status || {}; var due = l.nextStepAt ? K.dayWeek(l.nextStepAt).split(' ')[0] + ' ' + K.hhmm(l.nextStepAt) : ''; return goRow(l.stage === 'DEMO' ? 'ob-cal' : 'ob-people', l.churchName, [l.nextStep, due].filter(Boolean).join(' · ') || 'No next step yet', st.tone === 'off' ? 'off' : (st.tone || 'wait'), st.label || 'Follow up', 'growth', 'CRM'); }
+  function growthOverview() {
+    if (!L().loaded) return '';
+    var v = visitors(); var lc = leadCounts(); var open = num(lc.booked) + num(lc.followup);
+    var daily = v.daily.slice(-63); var weeks = []; for (var i = daily.length; i > 0; i -= 7) { var chunk = daily.slice(Math.max(0, i - 7), i); weeks.unshift({ label: K.dayShort(chunk[0].date || chunk[0].day), value: chunk.reduce(function (t, d) { return t + num(d.visitors != null ? d.visitors : (d.users != null ? d.users : (d.sessions != null ? d.sessions : d.pageViews))); }, 0) }); }
+    var market = jobs().slice(0, 2).map(function (j) { var pub = String(j.status || '').toUpperCase() === 'PUBLISHED'; return goRow('ob-shirt', (j.title || 'Role') + (j.churchName ? ' · ' + j.churchName : ''), pub ? 'Posted ' + K.dayShort(j.publishedAt || j.createdAt) : 'Needs moderation', pub ? 'ok' : 'wait', pub ? 'Live' : 'Review', 'growth', 'Marketplace'); })
+      .concat(projects().slice(0, 2).map(function (p) { var pending = projectPending(p); return goRow('ob-church', (p.title || p.name || 'Project') + (p.churchName ? ' · ' + p.churchName : ''), 'Project review' + (num(p.targetAmount) ? ' · ' + money(p.targetAmount) + ' target' : ''), pending ? 'new' : 'ok', pending ? 'Approve' : label(p.status || 'Approved'), 'growth', 'Projects'); }));
+    return overview(
+      '<div class="nv-grid hy">' +
+      card('', 'Site traffic', 'Weekly visitors · churpay.com', big(count(v.total), 'visitors · last 30 days') + (weeks.length ? barsCard(weeks.slice(-9), count) : '') + '<div class="rows">' + (v.top ? row('ob-globe', 'Top page · ' + (v.top.title || v.top.path || v.top.page || '/'), count(v.top.views || v.top.pageViews || v.top.sessions) + ' views', 'ok', 'Best') : row('ob-globe', weeks.length ? 'Top pages need Google Analytics' : 'No traffic recorded yet', 'Connect GA4 under Admin › Settings', 'off', 'Quiet')) + '</div>') +
+      card('', 'Demo bookings and CRM', 'This week', big(count(open), (open === 1 ? 'open lead' : 'open leads') + ' · ' + plural(num(lc.booked), 'demo booked', 'demos booked')) + '<div class="rows">' + (leads().slice(0, 4).map(leadRow).join('') || row('ob-cal', 'Nothing due this week', 'Demo bookings and new leads land here', 'off', 'Quiet')) + '</div>' + goBtn('Open CRM', 'growth', 'CRM'), openIcon('growth', 'CRM')) +
+      card('', 'Marketplace', 'Church jobs and projects', big(count(jobs().length), (jobs().length === 1 ? 'role' : 'roles') + ' · ' + plural(projects().filter(projectPending).length, 'project to review', 'projects to review')) + '<div class="rows">' + (market.join('') || row('ob-shirt', 'Nothing to moderate', 'Church jobs and project reviews land here', 'ok', 'Clear')) + '</div>', openIcon('growth', 'Marketplace')) +
+      '</div>');
+  }
+
+  /* ---------- Admin ---------- */
+  function adminOverview() {
+    if (!L().loaded) return '';
+    var st = (L().settings && L().settings.settings) || {}; var tiers = arr(st.platformTiers); var hooks = st.webhooks || {}; var rate = st.rateLimits || {}; var ga = st.analytics || {};
+    var docs = arr(L().legal && L().legal.documents); var logs = auditLogs(); var tk = tickets(); var open = tk.filter(ticketOpen); var me = myEmail();
+    var owner = String((L().profile && L().profile.superRole) || '').toUpperCase() === 'OWNER';
+    return overview('<div class="nv-grid hy">' +
+      card('', 'Platform settings', 'Owner only', '<div class="rows">' +
+        row('ob-coins', 'Plans and fees', tiers.map(function (t) { return (t.label || t.code) + ' ' + (t.feeDisplay || ''); }).join(' · ') || 'No tiers configured', tiers.length ? 'ok' : 'wait', tiers.length ? 'Live' : 'Set up') +
+        row('ob-more', 'Environment', label(st.environment || 'unknown') + (st.maintenanceMode ? ' · maintenance mode on' : ''), st.maintenanceMode ? 'late' : 'ok', st.maintenanceMode ? 'Maintenance' : 'Live') +
+        row('ob-cert', 'Rate limits', 'Global ' + (rate.globalMax || '-') + ' · sign-in ' + (rate.authMax || '-') + ' per window', 'ok', 'On') +
+        row('ob-globe', 'Analytics', ga.configured ? 'Google Analytics ' + (ga.measurementId || '') : 'Google Analytics not connected', ga.configured ? 'ok' : 'wait', ga.configured ? 'Connected' : 'Not yet') + '</div>', 'lock') +
+      card('', 'Payment providers', 'Keys and webhooks', '<div class="rows">' +
+        row('ob-qr', 'Paystack', hooks.paymentNotifyUrl || hooks.providerNotifyUrl ? 'Payment webhook configured' : 'Payment webhook missing', hooks.paymentNotifyUrl || hooks.providerNotifyUrl ? 'ok' : 'late', hooks.paymentNotifyUrl || hooks.providerNotifyUrl ? 'Healthy' : 'Set up') +
+        row('ob-coins', 'Provider callback', hooks.providerNotifyUrl ? 'Configured' : 'Not configured', hooks.providerNotifyUrl ? 'ok' : 'wait', hooks.providerNotifyUrl ? 'On' : 'Off') +
+        row('ob-cert', 'Failed payments', plural(S().failedPayments, 'payment', 'payments') + " didn't go through", num(S().failedPayments) ? 'wait' : 'ok', num(S().failedPayments) ? count(S().failedPayments) : 'None') + '</div>') +
+      card('', 'Legal and content', 'Privacy, terms, site copy', '<div class="rows">' + (docs.slice(0, 4).map(function (d) { return row('ob-cert', d.title || d.key, 'v' + (d.version || 1) + (d.updatedAt ? ' · ' + K.dayShort(d.updatedAt) + ' ' + new Date(d.updatedAt).getFullYear() : ''), 'ok', owner ? 'Edit' : 'Published', owner ? ' data-super-legal-action="edit" data-doc-key="' + esc(d.key) + '"' : ''); }).join('') || row('ob-cert', 'Legal documents unavailable', 'Owner-only', 'off', 'Locked')) + '</div>') +
+      '</div><div class="nv-grid hy2" style="margin-top:14px">' +
+      '<section class="card" style="grid-column:span 2"><h3>Audit log</h3><div class="sub">Every owner and support action · latest</div><div class="ic"><span ' + openIcon('admin', 'Audit') + '><i class="ti ti-arrow-up-right"></i></span></div><div style="overflow-x:auto">' +
+        tbl(['Time', 'Who', 'Action', 'r:Detail'], logs.slice(0, 6).map(function (a) { var when = K.dt(a.createdAt); return '<tr><td>' + esc(when ? (when.toDateString() === new Date().toDateString() ? K.hhmm(when) : K.dayShort(when)) : '-') + '</td><td>' + esc((a.actor || 'System') + (a.actorRole ? ' · ' + label(a.actorRole) : '')) + '</td><td>' + esc(auditAction(a)) + '</td><td class="r">' + esc(label(a.targetType) || '-') + '</td></tr>'; }), 'No actions recorded yet') + '</div></section>' +
+      card('', 'Support queue', 'What support sees', kpis([['Open', count(open.length)], ['Mine', count(open.filter(function (t) { return me && String(t.assigneeEmail || '').toLowerCase() === me; }).length)], ['Resolved', count(tk.length - open.length)]]) + '<div class="rows">' + (open.slice(0, 2).map(function (t) { var hot = /HIGH|URGENT|ESCALAT/.test(String(t.priority || '').toUpperCase()); return goRow(hot ? 'ob-gift' : 'ob-church', (t.churchName || 'Support') + ' · ' + (t.subject || 'ticket'), openFor(t.createdAt) + (t.assigneeEmail ? ' · ' + t.assigneeEmail.split('@')[0] : ' · unassigned'), hot ? 'late' : 'wait', hot ? 'Escalated' : label(t.status || 'Open'), 'admin', 'Support'); }).join('') || row('ob-gift', 'Queue is clear', 'Tickets from churches land here', 'ok', 'Clear')) + '</div><a class="btn block" href="/super/support-beta.html">Open support portal</a>', openIcon('admin', 'Support')) +
+      '</div>');
+  }
+
+  /* ---------- inner pills: the lock's figure strip above the live records ---------- */
+  function subview(inner) { return '<div class="sunset-overview sunset-subview">' + inner + '</div>'; }
+  function cards3(a, b, c) { return '<div class="nv-grid hy">' + a + b + (c || '') + '</div>'; }
+  function payoutsSubview() {
+    if (!L().loaded) return '';
+    var s = S(); var sum = (L().payouts && L().payouts.summary) || {}; var pays = payouts(); var an = anomalies(); var f = L().fn || {};
+    var byProv = f.aggregateProviders ? f.aggregateProviders(L().summary && L().summary.providerPayouts) : {};
+    var held = pays.filter(function (p) { return payoutWord(p)[0] === 'late'; });
+    return subview(cards3(
+      card('', 'Payable to churches', 'What the next run carries', big(money(s.providerPayoutNetPayable), plural(s.providerPayoutTransactions, 'gift', 'gifts') + ' to settle') + '<div class="rows">' + row('ob-qr', 'On their way', money(sum.pending && sum.pending.totalZar) + ' · ' + plural(sum.pending && sum.pending.count, 'payout', 'payouts'), num(sum.pending && sum.pending.count) ? 'wait' : 'ok', num(sum.pending && sum.pending.count) ? 'Settling' : 'Clear') + row('ob-coins', 'Settled', money(sum.settled && sum.settled.totalZar) + ' · ' + plural(sum.settled && sum.settled.count, 'payout', 'payouts'), 'ok', 'Paid') + '</div>'),
+      card('', 'By provider', 'Payable now', '<div class="rows">' + (Object.keys(byProv).map(function (k) { return row(/paystack|card/i.test(k) ? 'ob-qr' : 'ob-coins', k, plural(byProv[k].churches, 'church', 'churches') + ' · ' + money(byProv[k].payable), 'ok', 'Healthy'); }).join('') || row('ob-coins', 'No payouts yet', 'Provider totals land here after the first gifts', 'off', 'Quiet')) + '</div>'),
+      card('', 'Held or failed', 'Why something is not moving', '<div class="big num">' + String(held.length + an.length).padStart(2, '0') + '</div><div class="rows">' + (an.slice(0, 3).map(function (a) { return row('ob-cert', a.churchName || 'Payout', [a._issue, a.reason || a.failureReason || a.detail].filter(Boolean).join(' · ') || 'Needs review', 'late', 'Held'); }).concat(held.slice(0, 2).map(function (p) { return row('ob-church', p.churchName || 'Church', money(payoutNet(p)) + (p.failureReason ? ' · ' + p.failureReason : ''), 'late', payoutWord(p)[1]); })).join('') || row('ob-coins', 'Nothing held', 'Overdue, failed and drifting payouts land here', 'ok', 'Clear')) + '</div>')));
+  }
+  function supportSubview() {
+    if (!L().loaded) return '';
+    var tk = tickets(); var open = tk.filter(ticketOpen); var me = myEmail(); var mine = open.filter(function (t) { return me && String(t.assigneeEmail || '').toLowerCase() === me; });
+    var hot = open.filter(function (t) { return /HIGH|URGENT|ESCALAT/.test(String(t.priority || '').toUpperCase()); });
+    return subview(cards3(
+      card('', 'Open', 'Across all churches', big(count(open.length), (open.length === 1 ? 'ticket' : 'tickets') + ' open') + '<div class="rows">' + row('ob-profile', 'Assigned to me', plural(mine.length, 'ticket', 'tickets'), mine.length ? 'wait' : 'ok', mine.length ? 'Mine' : 'None') + row('ob-people', 'Unassigned', plural(open.filter(function (t) { return !t.assigneeEmail; }).length, 'ticket', 'tickets'), open.some(function (t) { return !t.assigneeEmail; }) ? 'wait' : 'ok', open.some(function (t) { return !t.assigneeEmail; }) ? 'Pick up' : 'Clear') + '</div>'),
+      card('', 'Escalated', 'Urgent and high priority', '<div class="rows">' + (hot.slice(0, 3).map(function (t) { return row('ob-gift', (t.churchName || 'Support') + ' · ' + (t.subject || 'ticket'), openFor(t.createdAt), 'late', label(t.priority)); }).join('') || row('ob-gift', 'Nothing escalated', 'Urgent tickets land here', 'ok', 'Clear')) + '</div>'),
+      card('', 'Resolved', 'Closed by support or the owner', big(count(tk.length - open.length), 'of ' + plural(tk.length, 'ticket', 'tickets') + ' loaded') + '<div class="rows">' + row('ob-bell', 'Support portal', 'Where the support team works the queue', 'ok', 'Open', ' data-click-id="suOpenSupportPortal"') + '</div>')));
+  }
+
+  // Transactions: the lock's status tabs over the loaded payments. The page owns the table; the tab it filters by is
+  // kept on betaLive.txFilter and the page re-renders when a tab is picked (data-super-tx-filter).
+  var TX_TABS = [['all', 'All'], ['received', 'Received'], ['onway', 'On its way'], ['failed', "Didn't go through"], ['refunds', 'Refunds']];
+  function txBucket(t) { var w = txWord(t); if (/^Refund/.test(w[1])) return 'refunds'; return w[0] === 'ok' ? 'received' : w[0] === 'late' ? 'failed' : 'onway'; }
+  function transactionsSubview() {
+    if (!L().loaded) return '';
+    var rows = transactions(); var on = L().txFilter || 'all'; var n = { all: rows.length }; rows.forEach(function (t) { var b = txBucket(t); n[b] = (n[b] || 0) + 1; });
+    return subview('<div class="tabs" role="tablist" aria-label="Payment status">' + TX_TABS.map(function (t) { return '<span role="tab" tabindex="0" aria-selected="' + (on === t[0]) + '" data-super-tx-filter="' + t[0] + '"' + (on === t[0] ? ' class="on"' : '') + '>' + esc(t[1]) + '<b>' + count(n[t[0]] || 0) + '</b></span>'; }).join('') + '</div>');
+  }
+  function fundsSubview() {
+    if (!L().loaded) return '';
+    var funds = arr(L().funds && L().funds.funds); var meta = (L().funds && L().funds.meta) || {}; var by = {}; funds.forEach(function (f) { var k = f.churchName || 'Church'; by[k] = (by[k] || 0) + 1; });
+    var inactive = funds.filter(function (f) { return f.active === false; });
+    return subview('<div class="nv-grid hy" style="grid-template-columns:1fr 1fr">' +
+      card('', 'Funds', 'Across all churches', big(count(num(meta.count) || funds.length), 'funds · ' + count(S().activeFunds) + ' active') + '<div class="rows">' + row('ob-gift', 'Inactive', inactive.length ? plural(inactive.length, 'fund', 'funds') + ' switched off' : 'None in this list', inactive.length ? 'off' : 'ok', inactive.length ? count(inactive.length) : 'None') + '</div>') +
+      card('', 'By church', 'Most funds first', '<div class="rows">' + (Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).slice(0, 4).map(function (k) { return row('ob-church', k, plural(by[k], 'fund', 'funds'), 'ok', 'Active'); }).join('') || row('ob-church', 'No funds yet', 'Church funds land here', 'off', 'Quiet')) + '</div>') + '</div>');
+  }
+  function onboardingSubview() {
+    if (!L().loaded) return '';
+    var pend = onbPending().slice().sort(function (a, b) { return new Date(a.createdAt) - new Date(b.createdAt); }); var info = pend.filter(onbNeedsInfo); var review = pend.filter(function (r) { return !onbNeedsInfo(r); }); var s = S();
+    return subview(cards3(
+      card('', 'Queue', 'Oldest first', big(count(review.length), 'to review' + (pend.length ? ' · oldest ' + waitingFor(pend[0].createdAt) : '')) + '<div class="rows">' + (review.slice(0, 4).map(function (r) { return row('ob-cert', onbName(r), 'Documents in · ' + waitingFor(r.createdAt), 'new', 'Review'); }).join('') || row('ob-cert', 'Nothing to review', 'New churches apply at churpay.com', 'ok', 'Clear')) + '</div>'),
+      card('', 'Waiting on the church', 'A document is missing or expired', '<div class="rows">' + (info.slice(0, 4).map(function (r) { return row('ob-cert', onbName(r), 'Asked ' + waitingFor(r.updatedAt || r.createdAt) + ' ago', 'wait', 'Needs info'); }).join('') || row('ob-cert', 'Nobody is being waited on', 'Resubmission requests land here', 'ok', 'Clear')) + '</div>'),
+      card('', 'Reviewed', 'All time', big(count(num(s.onboardingApproved) + num(s.onboardingRejected)), 'requests closed') + '<div class="rows">' + row('ob-church', 'Approved', plural(s.onboardingApproved, 'church', 'churches'), 'ok', 'Live') + row('ob-more', 'Rejected', plural(s.onboardingRejected, 'request', 'requests'), 'off', count(s.onboardingRejected)) + '</div>')));
+  }
+  function membersSubview() {
+    if (!L().loaded) return '';
+    var mem = (L().members && L().members.meta) || {}; var loaded = arr(L().members && L().members.members); var staff = loaded.filter(function (m) { return !/^member$/i.test(String(m.role || 'member')); });
+    return subview('<div class="nv-grid hy" style="grid-template-columns:1fr 1fr">' +
+      card('', 'Members', 'Across churches · read only', big(count(num(mem.count) || loaded.length), 'people on the platform') + '<div class="rows">' + row('ob-gift', 'Givers', plural(S().totalDonors, 'person has', 'people have') + ' given', 'ok', 'Giving') + row('ob-church', 'Live churches', plural(S().activeChurches, 'church', 'churches'), 'ok', 'Live') + '</div>') +
+      card('', 'Church staff', 'In the list below', '<div class="rows">' + (staff.slice(0, 4).map(function (m) { return row('ob-profile', m.fullName || m.name || 'Staff', [m.churchName, label(m.role)].filter(Boolean).join(' · '), 'ok', label(m.role)); }).join('') || row('ob-profile', 'No staff in this list', 'Admins, pastors and finance people show here', 'off', 'Quiet')) + '</div>') + '</div>');
+  }
+  function alertsSubview() {
+    if (!L().loaded) return '';
+    var list = alertsList();
+    return subview('<section class="card"><h3>Alerts</h3><div class="sub">Everything Pulse shows under Needs attention, in full</div><div style="overflow-x:auto">' +
+      tbl(['Raised', 'Church', 'Alert', 'Rule', 'Owner', 'r:Status'], list.map(function (a) { return '<tr class="act" role="button" tabindex="0"' + go(a.go[0], a.go[1]) + '><td>' + esc(a.raised ? K.dayShort(a.raised) : '-') + '</td><td>' + esc(a.church) + '</td><td>' + esc(a.alert) + '</td><td>' + esc(a.rule) + '</td><td>' + esc(a.owner) + '</td><td class="r">' + stw(a.kind, a.word) + '</td></tr>'; }), 'Nothing needs anyone right now') + '</div></section>');
+  }
+
+  K.register({ hero: hero, counts: counts, subviews: { 'money:payouts': payoutsSubview, 'money:transactions': transactionsSubview, 'money:funds': fundsSubview, 'churches:onboarding': onboardingSubview, 'churches:members': membersSubview, 'admin:support': supportSubview, 'admin:alerts': alertsSubview }, overviews: { pulse: pulseOverview, money: moneyOverview, churches: churchesOverview, growth: growthOverview, admin: adminOverview } });
+})();

@@ -25,6 +25,8 @@
   .section-page{display:none}.section-page.active{display:block}
   .support-picker{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
   .support-picker select{min-width:240px}
+  .panel[data-panel="church360"] .card .qa{flex-wrap:wrap} /* four action buttons ran off a phone screen */
+  @media (max-width:640px){.support-picker select{min-width:0;width:100%}}
   .beta-full-panel[hidden]{display:none}
   .beta-full-panel{position:fixed;inset:0;z-index:9997;background:var(--page);overflow:auto;padding:12px}
   .beta-full-shell{width:100%;min-height:100%;margin:0 auto}
@@ -63,11 +65,11 @@
   .me-popover button{width:100%;justify-content:flex-start}
   @media (max-width:760px){.beta-full-panel{padding:8px}.beta-full-head .page-head{display:block}.beta-full-actions{justify-content:flex-start;margin-top:12px}.beta-form-card{padding:14px}}
 </style>
-<link rel="stylesheet" href="/admin/beta-tables.css?v=20260916tables2" />
+<link rel="stylesheet" href="/admin/beta-tables.css?v=20260917tables3" />
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260916sunset44" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260917sunset56" />
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 </head>
 <body>
@@ -214,14 +216,14 @@
         <h3>Internal notes</h3>
         <p>Capture support notes against a church without leaving this portal.</p>
       </div>
-      <div class="page-head-actions"><span class="page-pill">Browser notes</span></div>
+      <div class="page-head-actions"><span class="page-pill">Team notes</span></div>
     </div>
     <div class="row c-1"><div class="card"><i class="ti ti-notes exp" aria-hidden="true"></i><h3>Internal notes</h3>
       <div class="support-picker"><i class="ti ti-building-store" aria-hidden="true"></i><select id="spNotesChurch" aria-label="Select a church for notes"><option value="">Select a church…</option></select></div>
       <textarea id="spNoteInput" rows="4" placeholder="Add a support note for this church..." style="width:100%;margin-bottom:10px"></textarea>
       <button id="spSaveNoteBtn" class="btn primary" type="button">Save note</button>
       <div id="spNotesList" class="lst"></div>
-      <div class="sub" style="margin-top:8px">Notes are saved in this browser for quick support follow-up.</div></div></div>
+      <div class="sub" style="margin-top:8px">Notes are saved on the church's record. Support and the owner both see them.</div></div></div>
   </section>
 
 </div>
@@ -1106,6 +1108,7 @@
   function renderChurch360(){
     var sel=$('spChurchSelect'); var id=sel?sel.value:'';
     if(!id){
+      publishChurch360(null);
       live.selectedChurchDetail=null;
       live.supportTransactions=[];
       live.supportPayouts=[];
@@ -1137,9 +1140,10 @@
     Promise.all([
       safeRequest('/api/super/churches/'+encodeURIComponent(id), {}),
       safeRequest('/api/super/transactions?limit=50&offset=0&status=ALL&churchId='+encodeURIComponent(id), { transactions:[] }),
-      safeRequest('/api/super/payouts?limit=20&offset=0&churchSearch='+encodeURIComponent(c?churchName(c):''), { payouts:[] })
+      safeRequest('/api/super/payouts?limit=20&offset=0&churchSearch='+encodeURIComponent(c?churchName(c):''), { payouts:[] }),
+      safeRequest('/api/super/members?limit=1&offset=0&churchId='+encodeURIComponent(id), { members:[], meta:{} })
     ]).then(function(res){
-      var detail=res[0]||{}, txRes=res[1]||{}, payoutsRes=res[2]||{};
+      var detail=res[0]||{}, txRes=res[1]||{}, payoutsRes=res[2]||{}, membersRes=res[3]||{};
       var d=(detail&&detail.church)||detail||c||{};
       live.selectedChurchDetail=d;
       setText('sp360State', churchState(d)); setText('sp360Plan', churchPlan(d)); setText('sp360Members', churchMembers(d));
@@ -1161,8 +1165,15 @@
         return listItem('user-circle', String(pick(p,'fullName','name','email')||'Contact'), String(pick(p,'email','phone','role')||'No contact detail'), labelize(pick(p,'role','churchRole'),''));
       }, 'No contacts loaded for this church');
       renderSupportErrors();
+      if(sel.value===id) publishChurch360({ detail:detail, transactions:transactions, payouts:payouts, memberCount:(membersRes.meta&&membersRes.meta.count)||0, onboarding:onboardingForChurch(d) });
     });
   }
+  // The request a church came in on: by the church it became, else by join code or name.
+  function onboardingForChurch(church){
+    var id=String(pick(church,'id')||''), join=String(pick(church,'joinCode')||'').toLowerCase(), name=churchName(church).toLowerCase();
+    return arrayOf(live.onboarding).filter(function(r){ return (id && String(pick(r,'approvedChurchId','approved_church_id')||'')===id) || (join && String(pick(r,'requestedJoinCode','requested_join_code')||'').toLowerCase()===join) || (name && onbName(r).toLowerCase()===name); })[0] || null;
+  }
+  function publishChurch360(facts){ if(!window.betaLive) return; window.betaLive.church360=facts; document.dispatchEvent(new CustomEvent('beta:live-rendered')); }
 
   function renderNotes(){
     var sel=$('spNotesChurch'), id=sel?sel.value:'';
@@ -1387,13 +1398,23 @@
       renderQueue(churchesRes, onboardingRes, anomaliesRes, ticketsRes);
       renderOnboarding(onboardingRes);
       renderNotes();
+      // the sunset pages (support-sunset.js) draw from the same feeds: one set of calls, one set of numbers
+      window.betaLive={ loaded:true, profile:live.profile, churches:churchesRes, onboarding:live.onboarding, anomalies:live.anomalies, tickets:live.tickets, church360:null };
+      document.dispatchEvent(new CustomEvent('beta:live-rendered'));
       renderChurch360();
       applyLoadFailureUi();
       renderSupportErrors();
     });
   }
+  // What the sunset hero and cards stand in for. Pages that carry live actions (ticket table, review table, the
+  // support actions, the notes form) are left alone.
+  function tagSunsetReplaced(){
+    document.querySelectorAll('.panel > .page-head').forEach(function(n){ n.setAttribute('data-sunset-head','1'); });
+    document.querySelectorAll('.section-page[data-page="open"] > .grp, .panel[data-panel="church360"] .section-page[data-page="overview"] > .grp').forEach(function(n){ n.setAttribute('data-sunset-replaced','1'); });
+  }
 
   function boot(){
+    tagSunsetReplaced();
     setupNav();
     live.token = getStoredToken();
     if(!live.token){ redirectToLogin(); return; }
@@ -1408,6 +1429,8 @@
 </script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"support"};</script>
-<script src="/admin/beta-sunset.js?v=20260916sunset55" defer></script>
+<script src="/admin/beta-sunset.js?v=20260917sunset72" defer></script>
+<script src="/super/church360-sunset.js?v=20260917c360d" defer></script>
+<script src="/super/support-sunset.js?v=20260917support3" defer></script>
 </body>
 </html>

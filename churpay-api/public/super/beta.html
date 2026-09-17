@@ -88,12 +88,14 @@
   .me-popover button{width:100%;justify-content:flex-start}
   @media (max-width:760px){.beta-full-panel{padding:8px}.beta-full-head .page-head{display:block}.beta-full-actions{justify-content:flex-start;margin-top:12px}.beta-form-card{padding:14px}}
 </style>
-<link rel="stylesheet" href="/admin/beta-tables.css?v=20260916tables2" />
+<link rel="stylesheet" href="/admin/beta-tables.css?v=20260917tables3" />
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260916sunset44" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260917sunset56" />
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
+<link rel="stylesheet" href="/super/sales-crm.css?v=20260917crm4" />
+<script src="/super/sales-crm.js?v=20260917crm5"></script>
   <link rel="stylesheet" href="/brand/experience.css?v=20260910" />
 </head>
 <body>
@@ -259,8 +261,7 @@
       </div></div>
     </div>
     <div class="section-page" data-page="crm">
-      <div class="row c-1"><div class="card"><i class="ti ti-address-book exp" aria-hidden="true"></i><h3>Demo bookings &amp; CRM</h3>
-        <div id="suBookingsList" class="lst"></div></div></div>
+      <div id="suSalesCrm"></div>
     </div>
     <div class="section-page" data-page="marketplace">
       <div class="row c-1"><div class="card"><i class="ti ti-briefcase exp" aria-hidden="true"></i><h3>Job listings</h3>
@@ -300,6 +301,7 @@
       <button class="active" type="button"><span class="ci"><i class="ti ti-settings" aria-hidden="true"></i></span><span class="qa-label">Settings</span></button>
       <button type="button"><span class="ci"><i class="ti ti-history" aria-hidden="true"></i></span><span class="qa-label">Audit</span></button>
       <button type="button"><span class="ci"><i class="ti ti-inbox" aria-hidden="true"></i></span><span class="qa-label">Support</span></button>
+      <button type="button"><span class="ci"><i class="ti ti-bell-ringing" aria-hidden="true"></i></span><span class="qa-label">Alerts</span></button>
     </div>
     <div class="section-page active" data-page="settings">
       <div class="row c-2">
@@ -319,9 +321,11 @@
         <div class="card"><h3>Resolved</h3><div class="lead"><b id="suSupportResolved">—</b><span class="up">Closed</span></div></div>
       </div></div>
       <div class="row c-1"><div class="card"><i class="ti ti-inbox exp" aria-hidden="true"></i><h3>Support queue</h3>
-        <div class="page-actions"><button id="suNewSupportTicketBtn" class="btn primary" type="button"><i class="ti ti-plus" aria-hidden="true"></i> New ticket</button><a class="btn ghost" href="/super/support-beta.html">Open support workspace</a></div>
+        <div class="page-actions"><button id="suNewSupportTicketBtn" class="btn primary" type="button"><i class="ti ti-plus" aria-hidden="true"></i> New ticket</button><a id="suOpenSupportPortal" class="btn ghost" href="/super/support-beta.html">Open support workspace</a></div>
         <div id="suSupportBody" class="beta-table-host"></div></div></div>
     </div>
+    <!-- Alerts: drawn by super-sunset.js from the same list Pulse's "Needs attention" reads -->
+    <div class="section-page" data-page="alerts"></div>
   </section>
 
   <section id="suChurchDetailPanel" class="beta-full-panel" hidden role="dialog" aria-modal="true" aria-labelledby="suChurchDetailTitle">
@@ -350,13 +354,13 @@
           </div>
         </div>
       </div>
-      <div class="grp"><div class="grp-row c-4">
+      <div class="grp" data-church360-replaced><div class="grp-row c-4">
         <div class="card"><h3>Status</h3><div class="lead"><b id="suDetailStatus">-</b></div></div>
         <div class="card"><h3>Plan</h3><div class="lead"><b id="suDetailPlan">-</b></div></div>
         <div class="card"><h3>Growth</h3><div class="lead"><b id="suDetailGrowth">-</b></div></div>
         <div class="card"><h3>Members</h3><div class="lead"><b id="suDetailMembers">-</b></div></div>
       </div></div>
-      <div class="row c-2">
+      <div class="row c-2" data-church360-replaced>
         <div class="card"><i class="ti ti-address-book exp" aria-hidden="true"></i><h3>Contacts</h3><div id="suDetailContacts" class="lst"></div></div>
         <div class="card"><i class="ti ti-cash exp" aria-hidden="true"></i><h3>Recent payouts</h3><div id="suDetailPayouts" class="lst"></div></div>
       </div>
@@ -2427,8 +2431,17 @@
     offset=previewOffset(offset,transactions.length,limit);
     renderTable(body, TABLE_COLUMNS.suTxBody, transactions.slice(offset, limit ? offset+limit : transactions.length).map(platformTransactionRecord), 'No transactions loaded', {noPaging:true});
   }
+  // The status tabs above the table (super-sunset.js) pick one of these buckets; 'all' is every loaded payment.
+  function platformTxBucket(t){
+    var refund=String(pick(t,'refundStatus')||'').toUpperCase(); if(refund && refund!=='NONE') return 'refunds';
+    var st=String(pick(t,'status')||'').toUpperCase();
+    if(/PAID|SUCCESS|CONFIRM|SETTLED|COMPLETE/.test(st)) return 'received';
+    if(/FAIL|CANCEL|ABANDON|REJECT/.test(st)) return 'failed';
+    return 'onway';
+  }
   function renderPlatformTransactionPreview(offset){
-    var transactions=arrayOf(live.platformTransactions);
+    var filter=(window.betaLive&&window.betaLive.txFilter)||'all';
+    var transactions=arrayOf(live.platformTransactions).filter(function(t){ return filter==='all' || platformTxBucket(t)===filter; });
     var limit=8;
     live.platformTxOffset=previewOffset(typeof offset==='undefined'?live.platformTxOffset:offset,transactions.length,limit);
     renderPlatformTransactionRows($('suTxBody'), transactions, limit, live.platformTxOffset);
@@ -2644,6 +2657,7 @@
     var members=arrayOf(membersRes && (membersRes.members||membersRes.rows));
     var payouts=arrayOf(payoutsRes && (payoutsRes.payouts||payoutsRes.rows));
 
+    renderChurch360Sunset({ detail:detailRes||{}, transactions:transactions, payouts:payouts, memberCount:(membersRes&&membersRes.meta&&membersRes.meta.count)||members.length, onboarding:findOnboardingForChurch(church,onboardingRes), tickets:live.supportTickets, owner:true });
     setText('suChurchDetailTitle', churchName(church));
     setText('suChurchDetailMeta', String(pick(church,'joinCode','churchJoinCode')||'-')+' · '+String(pick(church,'contactEmail','pastorEmail','email')||'No email'));
     setText('suDetailStatus', churchState(church));
@@ -2682,6 +2696,18 @@
     renderDetailTransactionPreview();
 
     renderTable('suDetailMembersBody', null, members.slice(0,80), 'No members loaded');
+  }
+  // The church page opens on the locked Church 360 (church360-sunset.js): hero, figures, status, payouts, open
+  // items, giving, contacts. The owner's actions and the full record tables stay beneath it.
+  function renderChurch360Sunset(facts){
+    var shell=document.querySelector('#suChurchDetailPanel .beta-full-shell'); var kit=window.BetaSunsetKit;
+    if(!shell || !window.Church360Sunset || !kit) return;
+    var host=$('suDetail360');
+    if(!host){ host=make('div'); host.id='suDetail360'; shell.insertBefore(host, shell.firstChild); }
+    var h=Church360Sunset.hero(facts); var body=Church360Sunset.html(facts);
+    if(!h || !body){ host.innerHTML=''; shell.classList.remove('has-church360'); return; }
+    host.innerHTML='<div class="greet sun"><div><h1>'+kit.esc(h.h1)+'</h1><p>'+kit.esc(h.p)+'</p><div class="sun-line">'+kit.svg('ob-church')+'<div><b>'+kit.esc(h.b)+'</b><span>'+kit.esc(h.s)+'</span></div></div></div><div class="greet-art">'+kit.svg('il-sunday','0 0 392 150')+'</div></div>'+body;
+    shell.classList.add('has-church360');
   }
   async function openChurchDetail(id){
     var panel=$('suChurchDetailPanel');
@@ -2857,6 +2883,17 @@
     if(live.bound) return;
     live.bound=true;
     if(window.BetaTables) BetaTables.bindPager(document);
+    // Growth › CRM is its own module (sales-crm.js). It mounts the first time the page is actually on screen, so
+    // opening the portal does not pay for a pipeline nobody is looking at.
+    var salesCrmMounted=false;
+    function mountSalesCrmWhenVisible(){
+      var crmHost=$('suSalesCrm');
+      if(salesCrmMounted || !crmHost || !window.SalesCrm || crmHost.offsetParent===null) return;
+      salesCrmMounted=true;
+      SalesCrm.mount(crmHost,{onCounts:function(counts){ setText('suLeads', formatCount((counts.booked||0)+(counts.followup||0))); }});
+    }
+    document.addEventListener('click',function(){ window.setTimeout(mountSalesCrmWhenVisible,60); });
+    window.setTimeout(mountSalesCrmWhenVisible,1200);
     setupUserMenu();
     var nav=$('nav');
     nav.querySelectorAll('button[data-tab]').forEach(function(btn){
@@ -2907,6 +2944,10 @@
       if(jobAction){ handleSuperJobAction(jobAction); }
       var projectAction=ev.target.closest && ev.target.closest('[data-super-project-action]');
       if(projectAction){ handleSuperProjectAction(projectAction); }
+      var txFilter=ev.target.closest && ev.target.closest('[data-super-tx-filter]');
+      if(txFilter && window.betaLive){ window.betaLive.txFilter=txFilter.getAttribute('data-super-tx-filter'); renderPlatformTransactionPreview(0); document.dispatchEvent(new CustomEvent('beta:live-rendered')); return; }
+      var sunsetChurch=ev.target.closest && ev.target.closest('[data-super-open-church]');
+      if(sunsetChurch){ openChurchDetail(sunsetChurch.getAttribute('data-super-open-church')).catch(function(err){ toast(err&&err.message?err.message:'Could not open the church'); }); return; }
       var legalAction=ev.target.closest && ev.target.closest('[data-super-legal-action]');
       if(legalAction){ openLegalDocumentEditor(legalAction.getAttribute('data-doc-key')).catch(function(err){ toast(err&&err.message?err.message:'Could not edit legal document'); }); }
     });
@@ -2983,11 +3024,32 @@
       renderGrowth(analytics, bookings, jobs, projects);
       renderAdmin(settings, legal, audit, tickets);
       applyLoadFailureUi();
+      publishSunsetLive({ summary:summary, churches:churches, onboarding:onboarding, anomalies:anomalies, payouts:payouts, funds:funds, analytics:analytics, bookings:bookings, jobs:jobs, projects:projects, transactions:transactions, members:members, settings:settings, legal:legal, audit:audit, tickets:tickets });
     });
+  }
+
+  // The sunset pages (super-sunset.js, through admin/beta-sunset.js) draw from the same feeds this page loads: one
+  // set of calls, one set of numbers. The pipeline counts come from the CRM's own endpoint.
+  function publishSunsetLive(feeds){
+    feeds.profile=live.profile; feeds.loaded=true;
+    feeds.fn={ flattenAnomalies:flattenAnomalies, aggregateProviders:aggregateProviders, deriveMonthlyTrend:deriveMonthlyTrend };
+    feeds.salesLeads=(window.betaLive&&window.betaLive.salesLeads)||null;
+    feeds.txFilter=(window.betaLive&&window.betaLive.txFilter)||'all';
+    window.betaLive=feeds;
+    document.dispatchEvent(new CustomEvent('beta:live-rendered'));
+    safeRequest('/api/super/sales/leads?view=week', { leads:[], counts:{} }).then(function(res){ if(window.betaLive!==feeds) return; feeds.salesLeads=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
+  }
+  // What the sunset cards stand in for: each tab's classic page head, and the landing pill's stat blocks. Pages that
+  // carry live actions (the directory, the record tables) are left alone. Hidden only once the layer is on.
+  function tagSunsetReplaced(){
+    document.querySelectorAll('.panel > .page-head').forEach(function(n){ n.setAttribute('data-sunset-head','1'); });
+    document.querySelectorAll('.section-page[data-page="support"] > .grp').forEach(function(n){ n.setAttribute('data-sunset-replaced','1'); });
+    document.querySelectorAll('.panel[data-panel="pulse"] > .grp, .panel[data-panel="pulse"] > .row, .section-page[data-page="income"], .section-page[data-page="analytics"], .section-page[data-page="settings"]').forEach(function(n){ n.setAttribute('data-sunset-replaced','1'); });
   }
 
   function boot(){
     setupNav();
+    tagSunsetReplaced();
     live.token = getStoredToken();
     if(!live.token){ redirectToLogin(); return; }
     apiRequest('/api/super/me').then(function(me){
@@ -3002,6 +3064,8 @@
 </script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"super"};</script>
-<script src="/admin/beta-sunset.js?v=20260916sunset55" defer></script>
+<script src="/admin/beta-sunset.js?v=20260917sunset72" defer></script>
+<script src="/super/church360-sunset.js?v=20260917c360d" defer></script>
+<script src="/super/super-sunset.js?v=20260917super8" defer></script>
 </body>
 </html>
