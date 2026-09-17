@@ -48,7 +48,7 @@ const formsPagePath = path.join(apiRoot, "public", "forms.html");
 const indexJs = readRequired(path.join(apiRoot, "src", "index.js"));
 const publicRoutes = readRequired(path.join(apiRoot, "src", "routes.public.js"));
 const adminApp = readRequired(path.join(apiRoot, "public", "admin", "app.js"));
-const betaHtml = readRequired(path.join(apiRoot, "public", "admin", "beta.html"));
+const betaHtml = readRequired(path.join(apiRoot, "public", "admin", "beta.html")) + readRequired(path.join(apiRoot, "public", "admin", "beta-app.js"));
 check("Public forms page exists", existsSync(formsPagePath), "public/forms.html is missing");
 check("Forms page route is registered", includesAll(indexJs, ["/forms/organizers/start", "sendFormsPage"]), "src/index.js is missing the public Forms page route");
 check("Forms API routes are registered", includesAll(publicRoutes, ["/forms/context", "/forms/organizer-requests", "/forms/:formId/submissions"]), "src/routes.public.js is missing one or more Forms API routes");

@@ -5,7 +5,7 @@ import { normalizeChurchServiceSchedule } from "../src/church-service-schedule.j
 
 const adminHtml = await readFile(new URL("../public/admin/index.html", import.meta.url), "utf8");
 const adminApp = await readFile(new URL("../public/admin/app.js", import.meta.url), "utf8");
-const adminBeta = await readFile(new URL("../public/admin/beta.html", import.meta.url), "utf8");
+const adminBeta = (await readFile(new URL("../public/admin/beta.html", import.meta.url), "utf8")) + (await readFile(new URL("../public/admin/beta-app.js", import.meta.url), "utf8"));
 const onboardingApp = await readFile(new URL("../../churpay-web/src/App.jsx", import.meta.url), "utf8");
 const publicRoutes = await readFile(new URL("../src/routes.public.js", import.meta.url), "utf8");
 const authRoutes = await readFile(new URL("../src/routes.auth.js", import.meta.url), "utf8");

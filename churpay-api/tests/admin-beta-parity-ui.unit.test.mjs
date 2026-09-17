@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-const betaHtml = fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8");
+const betaHtml = (fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8") + fs.readFileSync(new URL("../public/admin/beta-app.js", import.meta.url), "utf8"));
 
 test("Beta applies portal tab and subscription access before rendering", () => {
   assert.match(betaHtml, /portalAccess:\{ allowedTabs:\[\], loaded:false/);

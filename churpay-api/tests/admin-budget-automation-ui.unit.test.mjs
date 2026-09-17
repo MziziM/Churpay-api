@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const routes = await readFile(new URL("../src/routes.payments.js", import.meta.url), "utf8");
 const classicHtml = await readFile(new URL("../public/admin/index.html", import.meta.url), "utf8");
 const classicApp = await readFile(new URL("../public/admin/app.js", import.meta.url), "utf8");
-const betaHtml = await readFile(new URL("../public/admin/beta.html", import.meta.url), "utf8");
+const betaHtml = (await readFile(new URL("../public/admin/beta.html", import.meta.url), "utf8")) + (await readFile(new URL("../public/admin/beta-app.js", import.meta.url), "utf8"));
 const migration = await readFile(new URL("../migrations/20260814_0900__budget_drafts_and_approval.sql", import.meta.url), "utf8");
 const documentMigration = await readFile(new URL("../migrations/20260814_1000__church_budget_documents.sql", import.meta.url), "utf8");
 

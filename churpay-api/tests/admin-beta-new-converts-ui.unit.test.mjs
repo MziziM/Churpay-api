@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const betaSource = fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8");
+const betaSource = (fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8") + fs.readFileSync(new URL("../public/admin/beta-app.js", import.meta.url), "utf8"));
 const routesSource = fs.readFileSync(new URL("../src/routes.payments.js", import.meta.url), "utf8");
 
 test("Beta Home and Church Life expose New Converts", () => {

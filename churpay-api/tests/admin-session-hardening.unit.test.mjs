@@ -30,7 +30,7 @@ test("only verified token identities are treated as authenticated", () => {
 test("classic and beta admin register the same stable service-worker URL", async () => {
   const [classic, beta] = await Promise.all([
     readFile(new URL("index.html", ADMIN_PUBLIC_DIR), "utf8"),
-    readFile(new URL("beta.html", ADMIN_PUBLIC_DIR), "utf8"),
+    Promise.all([readFile(new URL("beta.html", ADMIN_PUBLIC_DIR), "utf8"), readFile(new URL("beta-app.js", ADMIN_PUBLIC_DIR), "utf8")]).then((parts) => parts.join("\n")),
   ]);
 
   for (const [name, html] of [

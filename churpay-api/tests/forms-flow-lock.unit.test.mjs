@@ -24,7 +24,7 @@ test("public form page speaks the locked member-app language", () => {
 });
 
 test("admin builder edits typed questions and keeps them on publish or pause", () => {
-  const html = read("public/admin/beta.html");
+  const html = read("public/admin/beta.html") + read("public/admin/beta-app.js");
   assert.match(html, /function renderBetaFormFieldsEditor\(form, field\)/);
   assert.match(html, /\{label:'Questions', name:'fields', type:'formFields'\}/, "createChurchForm uses the question editor");
   assert.match(html, /fields:JSON\.stringify\(betaFormFieldRows\(editableForm\)\)/, "edit prefills typed rows");
@@ -57,7 +57,7 @@ test("public API emails the person and the host on submission", () => {
 });
 
 test("public builder editor offers every Google Forms answer type", () => {
-  const html = read("public/admin/beta.html");
+  const html = read("public/admin/beta.html") + read("public/admin/beta-app.js");
   for (const type of ["radio", "checkboxes", "grid", "scale", "file"]) assert.match(html, new RegExp(`\\['${type}','`), `${type} in the palette`);
   assert.match(html, /data-field-show-field/, "show-when control");
   assert.match(html, /name:'closesAt', inputType:'date'/, "closing date");

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
-const html=fs.readFileSync(process.env.BETA_TEST_SOURCE || new URL('../public/admin/beta.html',import.meta.url),'utf8');
+const html=(fs.readFileSync(process.env.BETA_TEST_SOURCE || new URL('../public/admin/beta.html',import.meta.url),'utf8') + (process.env.BETA_TEST_SOURCE ? '' : fs.readFileSync(new URL('../public/admin/beta-app.js',import.meta.url),'utf8')));
 function section(from,to){const start=html.indexOf(from);assert.ok(start>=0);const end=html.indexOf(to,start+from.length);assert.ok(end>start);return html.slice(start,end);}
 function fixture({funds=[{id:'fund-1',active:true}],failedFund=false}={}){
  const calls=[],visibility=[],errors=[];let area='home';

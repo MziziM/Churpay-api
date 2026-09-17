@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-const betaHtml = fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8");
+const betaHtml = (fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8") + fs.readFileSync(new URL("../public/admin/beta-app.js", import.meta.url), "utf8"));
 const paymentRoutes = fs.readFileSync(new URL("../src/routes.payments.js", import.meta.url), "utf8");
 
 test("Beta statement upload does not ask for a default giving fund", () => {

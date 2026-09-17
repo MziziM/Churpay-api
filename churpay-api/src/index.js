@@ -1,7 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import path from "path";
-import { readFile } from "node:fs/promises";
+import { readFile, stat as fsStat } from "node:fs/promises";
 import cors from "cors";
 import compression from "compression";
 import jwt from "jsonwebtoken";
@@ -1042,6 +1042,31 @@ app.get(
     res.sendFile(path.join(process.cwd(), "public", "check-in.html"));
   }
 );
+
+// Beta portal shell: the app script lives in admin/beta-app.js and is cached for a year; the page carries the
+// script's content hash so every deploy busts the cache without a manual version bump. The page itself stays no-store.
+const BETA_SHELL_PATH = path.join(PUBLIC_DIR, "admin", "beta.html");
+const BETA_APP_PATH = path.join(PUBLIC_DIR, "admin", "beta-app.js");
+let betaShellCache = null;
+async function betaShellHtml() {
+  const [shellStat, appStat] = await Promise.all([fsStat(BETA_SHELL_PATH), fsStat(BETA_APP_PATH)]);
+  const key = `${shellStat.mtimeMs}:${shellStat.size}:${appStat.mtimeMs}:${appStat.size}`;
+  if (betaShellCache && betaShellCache.key === key) return betaShellCache.html;
+  const [shell, app] = await Promise.all([readFile(BETA_SHELL_PATH, "utf8"), readFile(BETA_APP_PATH)]);
+  const version = createHash("sha1").update(app).digest("hex").slice(0, 12);
+  const html = shell.replace(/__BETA_APP_V__/g, version);
+  betaShellCache = { key, html };
+  return html;
+}
+app.get("/admin/beta.html", async (req, res, next) => {
+  try {
+    const html = await betaShellHtml();
+    res.setHeader("Cache-Control", "no-store");
+    res.type("html").send(html);
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Serve static files from public directory.
 // Admin/super portals are no-store to prevent stale UI bundles in webviews.

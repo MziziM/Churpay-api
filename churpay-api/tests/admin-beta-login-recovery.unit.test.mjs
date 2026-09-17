@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 const appJs = fs.readFileSync(new URL("../public/admin/app.js", import.meta.url), "utf8");
-const betaHtml = fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8");
+const betaHtml = (fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8") + fs.readFileSync(new URL("../public/admin/beta-app.js", import.meta.url), "utf8"));
 const adminHtml = fs.readFileSync(new URL("../public/admin/index.html", import.meta.url), "utf8");
 
 test("successful admin login starts a fresh inactivity window before returning to beta", () => {

@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const read = (p) => readFile(new URL(p, import.meta.url), "utf8");
 const sunset = await read("../public/admin/beta-sunset.js");
 const plans = await read("../public/admin/beta-plans.js");
-const beta = await read("../public/admin/beta.html");
+const beta = (await read("../public/admin/beta.html")) + (await read("../public/admin/beta-app.js"));
 const calendar = await read("../src/church-calendar.js");
 const payments = await read("../src/routes.payments.js");
 const publicRoutes = await read("../src/routes.public.js");

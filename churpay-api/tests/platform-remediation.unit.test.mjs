@@ -23,7 +23,7 @@ test('a changed quoted total is rejected before payment creation',()=>{
 });
 
 test('shared section panel remains accessible when later tabs are inactive',()=>{
- const script=[...source('../public/admin/beta.html').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].at(-1)[1];
+ const script=source('../public/admin/beta-app.js');
  const panel={hidden:false,attrs:{},setAttribute(k,v){this.attrs[k]=v;}};
  const tabs=[true,false,false].map((active,i)=>({id:`tab-${i}`,classList:{contains:()=>active},setAttribute(){},getAttribute:()=> 'shared-panel'}));
  const document={querySelectorAll:()=>[{querySelectorAll:()=>tabs}],getElementById:()=>panel};

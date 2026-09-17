@@ -50,7 +50,7 @@ test("routes, portal page and app screen are wired", () => {
   for (const route of ['router.get("/church-life/household"', 'router.post("/church-life/household/confirm"', 'router.post("/church-life/household/members"', 'router.get("/admin/households/workspace"', 'router.post("/admin/households/merge"']) assert.ok(api.includes(route), route);
   assert.match(api, /hm2\.role <> 'CHILD'/, "kids lookup spans the household's adults");
   assert.match(api, /scheduleHouseholdReconcile\(churchId\);\n\}/, "profile saves trigger the address engine");
-  const portal = read("public/admin/beta.html");
+  const portal = read("public/admin/beta.html") + read("public/admin/beta-app.js");
   assert.match(portal, /households:\{ title:'Households'/);
   assert.match(portal, /households:\['members','operations'\]/);
   assert.match(portal, /<span class="qa-label">Households<\/span>/);

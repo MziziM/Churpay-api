@@ -6,7 +6,7 @@ import { activityOccurrences, CALENDAR_KINDS, CALENDAR_RECURRENCES, SCHEDULE_AHE
 const routes = await readFile(new URL("../src/routes.payments.js", import.meta.url), "utf8");
 const jobs = await readFile(new URL("../src/church-growth-jobs.js", import.meta.url), "utf8");
 const migration = await readFile(new URL("../migrations/20260911_2100__church_calendar.sql", import.meta.url), "utf8");
-const beta = await readFile(new URL("../public/admin/beta.html", import.meta.url), "utf8");
+const beta = (await readFile(new URL("../public/admin/beta.html", import.meta.url), "utf8")) + (await readFile(new URL("../public/admin/beta-app.js", import.meta.url), "utf8"));
 const calendarUi = await readFile(new URL("../public/admin/beta-calendar.js", import.meta.url), "utf8");
 
 test("a once-off activity has one occurrence and a weekly one repeats until the end date", () => {

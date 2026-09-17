@@ -5,7 +5,7 @@ import test from "node:test";
 process.env.DATABASE_URL ||= "postgres://test:test@127.0.0.1:5432/churpay_test";
 const { CHUR_AI_MODEL, extractChurAiText, sanitizeChurAiHistory } = await import("../src/routes.ai.js");
 
-const betaHtml = fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8");
+const betaHtml = (fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8") + fs.readFileSync(new URL("../public/admin/beta-app.js", import.meta.url), "utf8"));
 
 test("CHUR AI defaults to the Luna model", () => {
   assert.equal(CHUR_AI_MODEL, process.env.CHUR_AI_MODEL || "gpt-5.6-luna");
