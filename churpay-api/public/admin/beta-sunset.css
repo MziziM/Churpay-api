@@ -88,6 +88,23 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .section-tabs button i.ti{font-size:14px}
 /* home has no quick-action circles in the lock; overview blocks the lock replaces */
 .panel[data-panel="home"] > .qa{display:none!important}
+/* owner, support, sales record pages take the admin anatomy (normalisePortalRecords); these are the few pieces those
+   pages have that the admin's do not: their own pager row, the filter row, and the expand icon in the corner */
+.panel.has-sunset .section-page-generated .preview-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 4px;margin:0}
+.panel.has-sunset .section-page-generated .preview-footer .table-count-note,.panel.has-sunset .section-page-generated > .card > .table-count-note{font-size:12px;color:var(--muted);margin:0;padding:0 4px}
+.panel.has-sunset .section-page-generated .beta-tools.inline-action-card{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:0}
+.panel.has-sunset .section-page-generated .beta-tools.inline-action-card .field{flex:1 1 170px}
+.panel.has-sunset .section-page-generated .beta-tools.inline-action-card .field.field-wide{flex:2 1 260px}
+.panel.has-sunset .section-page-generated .beta-tools.inline-action-card .btn{align-self:center}
+.panel.has-sunset .section-page-generated .page-head-actions .exp{position:static;width:32px;height:32px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--muted);display:grid;place-items:center;font-size:14px;cursor:pointer;margin:0;opacity:1}
+.panel.has-sunset .section-page-generated .beta-table-host{margin:0}
+/* owner, support: the hero carries the tab's title, so the classic page head under it goes once the shell is built */
+body.sunset .panel > [data-sunset-head]{display:none!important}
+/* owner portal church page: the Church 360 cards stand in for the classic title, stat row and contact/payout lists */
+.has-church360 [data-church360-replaced],.has-church360 .beta-full-head .beta-full-title{display:none!important}
+.has-church360 .beta-full-head .page-head{justify-content:flex-end}
+#suDetail360 .greet.sun{margin-bottom:14px}
+.owner{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);background:var(--page);border-radius:999px;padding:4px 9px}
 /* owner portal: the classic page head and the landing pill's stat blocks that the sunset cards stand in for */
 .panel.has-sunset > [data-sunset-replaced],.panel.has-sunset > .section-page[data-sunset-replaced],.panel.has-sunset > .section-page > [data-sunset-replaced]{display:none!important}
 .panel.has-sunset > .grp[data-sunset-hidden],.panel.has-sunset > .row[data-sunset-hidden],.panel.has-sunset .grp[data-sunset-hidden]{display:none!important}
@@ -289,7 +306,7 @@ body.has-live-errors .foot,#betaLiveStatus.failbar{display:grid;grid-template-co
   .nv-top .who-menu{width:auto;align-self:center;margin-left:auto}.nv-top .who-menu .me{display:inline-flex!important}
   .greet.sun{grid-template-columns:1fr;padding:16px}.greet.sun h1{font-size:24px}.greet-art{display:none}
   .sun-line{grid-template-columns:36px 1fr;gap:10px}.sun-line .chip{grid-column:2}
-  .nv-grid,.nv-grid.hy3{grid-template-columns:1fr}.section-tabs{flex-wrap:nowrap}.docs{grid-template-columns:1fr 1fr}
+  .nv-grid,.nv-grid.hy3{grid-template-columns:1fr}.nv-grid > [style*="span 2"]{grid-column:auto!important}.section-tabs{flex-wrap:nowrap}.docs{grid-template-columns:1fr 1fr}
 }
 
 /* ---------- Church Life › Calendar ---------- */
@@ -805,3 +822,5 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .sunset-page-head p{font-size:12.5px;color:var(--muted);margin:2px 0 0}
 .sunset-page-head .acts{display:flex;gap:6px;flex:none}
 .sunset-page-head .chip{cursor:pointer}
+/* Finance: the cards are the summary — the beta's figures strip stays in the DOM (the cards seat after it) but does not show */
+.panel[data-panel="giving"].has-sunset .section-page-generated > .card > .beta-stat-grid{display:none}
