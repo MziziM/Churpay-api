@@ -43408,7 +43408,9 @@ function serializePayoutRow(row = {}) {
     platformFeeAmount,
     netToChurchAmount,
     unallocatedFeeAmount,
-    feeBreakdownPending: netToChurchAmount !== null && unallocatedFeeAmount > 0.01 && providerFeeAmount + platformFeeAmount <= 0.01,
+    feeBreakdownPending:
+      (netToChurchAmount !== null && unallocatedFeeAmount > 0.01 && providerFeeAmount + platformFeeAmount <= 0.01) ||
+      (Number(row.transactionCount ?? row.transaction_count ?? 0) === 0 && providerFeeAmount + platformFeeAmount <= 0.01),
     settlementDate: row.settlementDate || row.settlement_date || null,
     initiatedAt: row.initiatedAt || row.initiated_at || null,
     settledAt: row.settledAt || row.settled_at || null,
@@ -43421,9 +43423,11 @@ function serializePayoutRow(row = {}) {
   };
 }
 
+/* Gross is the sum of this church's own linked gifts. Paystack's settlement total_processed is the whole
+   settlement batch across every subaccount, so reading it per church inflated gross (and therefore fees) by
+   the other churches' money — a R508 payout showed R7,287 gross. */
 const PAYOUT_MONEY_SELECT = `
   coalesce(
-    nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric / 100,
     nullif(sum(
       case
         when coalesce(tx.church_net_amount, tx.amount, 0) > 0 and cpt.amount_share_zar is not null

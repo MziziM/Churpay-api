@@ -7130,9 +7130,9 @@ function serializeSuperPayout(row = {}) {
   };
 }
 
+/* Paystack's total_processed is the whole settlement across every subaccount; gross is this church's own gifts. */
 const SUPER_PAYOUT_MONEY_SELECT = `
   coalesce(
-    nullif(p.paystack_event_json #>> '{data,total_processed}', '')::numeric / 100,
     nullif(sum(
       case
         when coalesce(tx.church_net_amount, tx.amount, 0) > 0 and cpt.amount_share_zar is not null

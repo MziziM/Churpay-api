@@ -242,6 +242,9 @@
   .finance-report-section summary span{display:block;margin-top:3px;color:var(--muted,#6b7280);font-size:11.5px;line-height:1.35}
   .finance-report-section summary em{flex:none;font-style:normal;color:var(--muted,#6b7280);font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
   .finance-report-section[open] summary{border-bottom:1px solid var(--line,#e4eaee);background:var(--faint,#f5f8fa)}
+  .beta-detail-body{display:grid;gap:12px}
+  .beta-detail-body .beta-stat-grid{margin:0}
+  .beta-detail-warning{margin:0;padding:10px 12px;border-radius:12px;background:#fff4dd;color:#9a5b00;font-size:12.5px}
   .cash-pick-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px}
   .cash-pick-note{font-size:12px;color:var(--muted,#6b7280)}
   .cash-pick{width:18px;height:18px;accent-color:var(--teal,#09a895);cursor:pointer}
@@ -8013,6 +8016,79 @@
       var first = form.querySelector('select,input:not([type="hidden"]),textarea');
       if(first && first.focus) setTimeout(function(){ first.focus(); }, 120);
     }
+    /* A read-only record page: same frame as an action page (title, Back), but the body is built by the caller. */
+    function openBetaDetailPage(title, detail, build){
+      var panel = document.querySelector('.panel.active'); if(!panel) return null;
+      closeSearchFilters(); closeDrawer(); closeBetaModal();
+      getSectionBlocks(panel).forEach(function(block){ block.hidden = true; });
+      var page = ensureSectionPage(panel);
+      page.hidden = false; page.setAttribute('data-action-page','true');
+      clear(page);
+      var card = make('div','card beta-action-page-card beta-detail-page');
+      var head = make('div','page-head');
+      var titleWrap = make('div');
+      titleWrap.appendChild(make('h3','', title || 'Details'));
+      if(detail) titleWrap.appendChild(make('p','', detail));
+      head.appendChild(titleWrap);
+      var headActions = make('div','page-head-actions');
+      var back = make('button','btn ghost','Back'); back.type = 'button';
+      back.addEventListener('click', function(){ restorePanelPage(panel); });
+      headActions.appendChild(back); head.appendChild(headActions);
+      card.appendChild(head);
+      var body = make('div','beta-detail-body');
+      card.appendChild(body);
+      page.appendChild(card);
+      window.scrollTo({ top:0, behavior:'smooth' });
+      if(typeof build === 'function') build(body, card);
+      return body;
+    }
+    /* Payout details, everything Classic shows: the six figures, where the money went, and every gift with its fees. */
+    function showBetaPayoutDetail(id){
+      var row = firstArrayValue(live.payouts, ['payouts']).find(function(p){ return String(p.id || '') === String(id); }) || {};
+      var body = openBetaDetailPage('Payout' + (row.paystackTransferCode ? ' · ' + row.paystackTransferCode : ''), 'Loading payout details…');
+      if(!body) return;
+      body.appendChild(make('p','sub','Loading payout details…'));
+      return apiRequest('/api/admin/payouts/' + encodeURIComponent(id)).then(function(data){
+        var payout = data && data.payout || {};
+        var transactions = arrayOf(data && data.transactions);
+        var paid = /success|paid|completed|settled/i.test(String(payout.status || ''));
+        var pendingFees = payout.feeBreakdownPending === true;
+        clear(body);
+        var card = body.closest('.beta-detail-page');
+        var detailLine = card && card.querySelector('.page-head p');
+        if(detailLine) detailLine.textContent = [
+          payoutDateLabel(payout),
+          payout.bankName || '',
+          payout.bankAccountLast4 ? 'account ending ' + payout.bankAccountLast4 : '',
+          payout.recipientName || '',
+          payout.paystackTransferCode || ''
+        ].filter(Boolean).join(' · ') || 'Payout details';
+        renderMiniCard(body, [
+          ['Status', labelize(payout.status || 'Unknown')],
+          ['Gross processed', formatMoney(firstNumber([payout.grossProcessedAmount, payout.amountZar],0))],
+          ['Paystack fees', pendingFees ? 'Pending' : formatMoney(firstNumber([payout.providerFeeAmount],0))],
+          ['ChurPay fees', pendingFees ? 'Pending' : formatMoney(firstNumber([payout.platformFeeAmount],0))],
+          [paid ? 'Net paid' : 'Expected net', payout.netToChurchAmount == null ? '-' : formatMoney(firstNumber([payout.netToChurchAmount],0))],
+          ['Transactions', formatCount(transactions.length || payout.transactionCount || 0)]
+        ]);
+        if(payout.failureReason) body.appendChild(make('p','beta-detail-warning','Paystack reported: ' + payout.failureReason));
+        if(pendingFees) body.appendChild(make('p','sub','Paystack has not sent the fee breakdown for this payout yet; fees show once the settlement report arrives.'));
+        appendPageSubhead(body, 'Gifts in this payout', transactions.length ? 'Every gift Paystack settled in this payout, with the fee taken on each.' : 'Paystack has not linked gifts to this payout yet.');
+        appendGeneratedTable(body, [
+          {label:'Date', render:function(tx){ return formatDateOnly(tx.paidAt || tx.createdAt); }},
+          {label:'Donor', render:function(tx){ return tx.donorName || tx.payerName || tx.memberName || 'Anonymous'; }},
+          {label:'Fund', render:function(tx){ return tx.fundName || tx.fundCode || 'Giving'; }},
+          {label:'Amount', align:'right', render:function(tx){ return formatMoney(firstNumber([tx.amount, tx.amountGross],0)); }},
+          {label:'ChurPay fee', align:'right', render:function(tx){ return formatMoney(firstNumber([tx.platformFee, tx.platformFeeAmount],0)); }},
+          {label:'Paystack fee', align:'right', render:function(tx){ return formatMoney(firstNumber([tx.providerFee, tx.providerFeeAmount],0)); }},
+          {label:'Net', align:'right', render:function(tx){ return formatMoney(firstNumber([tx.netToChurch, tx.churchNetAmount, tx.amount],0)); }}
+        ], transactions, 'No transactions are linked to this payout yet.');
+        enhanceResponsiveTables(body);
+      }).catch(function(err){
+        clear(body);
+        body.appendChild(make('p','beta-detail-warning', err && err.message ? err.message : 'Could not load payout details.'));
+      });
+    }
     function hiddenField(name, value){
       return { label:name, name:name, inputType:'hidden', value:value || '' };
     }
@@ -12843,32 +12919,8 @@
           }));
           return;
         }else if(action === 'payout-details'){
-          resultPromise = apiRequest('/api/admin/payouts/' + encodeURIComponent(id)).then(function(data){
-            var payout = data && data.payout || {};
-            var transactions = arrayOf(data && data.transactions);
-            return betaConfirm([
-              'Status: ' + labelize(payout.status || 'Unknown'),
-              'Gross: ' + formatMoney(firstNumber([payout.grossProcessedAmount, payout.amountZar],0)),
-              'Paystack fees: ' + formatMoney(firstNumber([payout.providerFeeAmount],0)),
-              'Churpay fees: ' + formatMoney(firstNumber([payout.platformFeeAmount],0)),
-              (/paid|completed|settled/i.test(String(payout.status || '')) ? 'Net paid: ' : 'Expected net: ') + formatMoney(firstNumber([payout.netToChurchAmount],0)),
-              'Transactions: ' + formatCount(transactions.length)
-            ].join(' · '), { title:'Payout ' + (payout.reference || payout.batchReference || labelize(payout.status || '')), confirmText:'Close', cancelText:'Back to payouts' }).then(function(){ return { message:'Payout details reviewed.', refresh:false }; });
-            window.setTimeout(function(){
-              var message = document.getElementById('betaModalMessage');
-              if(!message || !transactions.length) return;
-              var table = make('table','tbl full beta-payout-lines');
-              table.innerHTML = '<thead><tr><th>Giver</th><th>Fund</th><th>Date</th><th class="r">Amount</th></tr></thead>';
-              var body = make('tbody');
-              transactions.slice(0, 40).forEach(function(tx){
-                var tr = make('tr');
-                [tx.payerName || tx.memberName || tx.donorName || 'Anonymous', tx.fundName || tx.fundCode || '-', formatDateOnly(tx.paidAt || tx.createdAt), formatMoney(firstNumber([tx.amount, tx.amountGross],0))].forEach(function(cell, i){ var td = make('td','', cell); if(i === 3) td.className = 'r'; tr.appendChild(td); });
-                body.appendChild(tr);
-              });
-              table.appendChild(body);
-              message.appendChild(table);
-            }, 30);
-          });
+          showBetaPayoutDetail(id);
+          return;
         }else if(action === 'payroll-approve'){
           if(!await betaConfirm('Approve this payroll run?', { title:'Approve payroll', confirmText:'Approve' })) return;
           resultPromise = liveActionHandlers.approvePayroll({ runId:id });
