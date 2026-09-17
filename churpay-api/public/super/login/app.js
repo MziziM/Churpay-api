@@ -4,11 +4,14 @@
   const THEME_KEY = "churpay.admin.theme";
   const TOKEN_KEY = "churpay.super.token";
   const urlParams = new URLSearchParams(window.location.search);
-  const loginContext = String(urlParams.get("for") || "").toLowerCase() === "support" ? "support" : "owner";
+  const requestedContext = String(urlParams.get("for") || "").toLowerCase();
+  const loginContext = requestedContext === "support" || requestedContext === "sales" ? requestedContext : "owner";
   // Both workspaces sign in to the beta portals; Classic stays reachable at /super/?classic=1.
-  const loginDestination = loginContext === "support" ? "/super/support-beta.html" : "/super/beta.html";
-  const loginPath = loginContext === "support" ? "/super/login/?for=support" : "/super/login/";
-  const signInLabel = () => (loginContext === "support" ? "Sign in to support" : "Sign in");
+  const loginDestination = loginContext === "support" ? "/super/support-beta.html" : loginContext === "sales" ? "/super/sales-beta.html" : "/super/beta.html";
+  const loginPath = loginContext === "owner" ? "/super/login/" : `/super/login/?for=${loginContext}`;
+  const signInLabel = () => (loginContext === "support" ? "Sign in to support" : loginContext === "sales" ? "Sign in to sales" : "Sign in");
+  // A sales rep can only use the sales workspace, whichever sign-in link they came through.
+  const destinationFor = (profile) => (String(profile?.superRole || "").toUpperCase() === "SALES" ? "/super/sales-beta.html" : loginDestination);
 
   function applyTheme() {
     try {
@@ -227,6 +230,24 @@
       if (portalVisualBody) portalVisualBody.textContent = "Resolve onboarding, verification and account issues with clarity and care.";
       identifierInput.placeholder = "support@churpay.com";
       loginBtn.textContent = signInLabel();
+    } else if (loginContext === "sales") {
+      if (authView) {
+        authView.classList.remove("portal-auth--super");
+        authView.classList.add("portal-auth--support");
+      }
+      document.title = "Churpay Sales Sign In";
+      const meta = document.querySelector('meta[name="description"]');
+      if (meta) meta.setAttribute("content", "Churpay sales workspace login");
+      if (authContextChip) authContextChip.textContent = "Sales workspace";
+      if (authTitle) authTitle.textContent = "Welcome back.";
+      if (authSub) authSub.textContent = "Sign in to your pipeline.";
+      if (portalVisualKicker) portalVisualKicker.textContent = "Church growth";
+      if (portalVisualTitle) portalVisualTitle.textContent = "Every church, one next step.";
+      if (portalVisualBody) portalVisualBody.textContent = "Your leads, your follow-ups and what happens next, in one place.";
+      identifierInput.placeholder = "you@churpay.com";
+      loginBtn.textContent = signInLabel();
+      // Reps do not reset by email: the owner issues a new temporary password from Growth › CRM › Sales team.
+      if (forgotPasswordLink) forgotPasswordLink.hidden = true;
     } else {
       if (authContextChip) authContextChip.textContent = "Owner workspace";
       if (authTitle) authTitle.textContent = "Welcome back.";
@@ -242,9 +263,10 @@
     const existingToken = window.localStorage.getItem(TOKEN_KEY);
     if (existingToken) {
       fetch("/api/super/me", { headers: { Authorization: `Bearer ${existingToken}` } })
-        .then((res) => {
+        .then(async (res) => {
           if (res.ok) {
-            window.location.assign(loginDestination);
+            const me = parseJson(await res.text()) || {};
+            window.location.assign(destinationFor(me.profile));
             return;
           }
           window.localStorage.removeItem(TOKEN_KEY);
@@ -431,7 +453,7 @@
 
         if (!finalPayload?.token) throw new Error("Login failed");
         window.localStorage.setItem(TOKEN_KEY, finalPayload.token);
-        window.location.assign(loginDestination);
+        window.location.assign(destinationFor(finalPayload.profile));
       } catch (err) {
         showError(err?.message || "Login failed");
       } finally {

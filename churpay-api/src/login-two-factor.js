@@ -117,15 +117,28 @@ function superTwoFactorPhone() {
   return normalizeWhatsAppPhone(process.env.LOGIN_2FA_WHATSAPP_SUPER_PHONE || process.env.SUPER_ADMIN_PHONE);
 }
 
+// A super challenge raised for a sales rep: resend to the rep's own number, never the owner's fallback.
+async function salesRepTwoFactorPhone(email) {
+  try {
+    const row = await db.oneOrNone("select phone from sales_reps where lower(email) = lower($1) limit 1", [email]);
+    return row ? { phone: normalizeWhatsAppPhone(row.phone) } : null;
+  } catch (err) {
+    if (err?.code === "42P01") return null;
+    throw err;
+  }
+}
+
 async function memberTwoFactorPhone(memberId) {
   if (!memberId) return null;
   const row = await db.oneOrNone("select phone from members where id = $1 limit 1", [memberId]);
   return normalizeWhatsAppPhone(row?.phone);
 }
 
-async function sendLoginTwoFactorWhatsApp({ role, phone, code }) {
+async function sendLoginTwoFactorWhatsApp({ role, phone, code, ownPhoneOnly = false }) {
   if (!loginTwoFactorWhatsAppEnabled()) return null;
-  const target = normalizeWhatsAppPhone(phone || (role === "super" ? superTwoFactorPhone() : null));
+  // The super fallback number is the owner's. A sales rep's code must never land there, so their sign-in passes
+  // ownPhoneOnly and goes to their own number or to email alone.
+  const target = normalizeWhatsAppPhone(phone || (role === "super" && !ownPhoneOnly ? superTwoFactorPhone() : null));
   if (!target) return null;
 
   const result = await sendWhatsAppContentViaTwilio({
@@ -140,7 +153,7 @@ async function sendLoginTwoFactorWhatsApp({ role, phone, code }) {
   return { phone: target, phoneMasked: maskPhone(target), providerMessageId: result.providerMessageId || null };
 }
 
-export async function issueLoginTwoFactorChallenge({ role, memberId = null, identifier = "", email, phone = null, recipientName = "" }) {
+export async function issueLoginTwoFactorChallenge({ role, memberId = null, identifier = "", email, phone = null, recipientName = "", ownPhoneOnly = false }) {
   const normalizedRole = String(role || "").toLowerCase();
   if (normalizedRole !== "admin" && normalizedRole !== "super") {
     throw new Error("Invalid two-factor role");
@@ -204,6 +217,7 @@ export async function issueLoginTwoFactorChallenge({ role, memberId = null, iden
     role: normalizedRole,
     phone: phone || (memberId ? await memberTwoFactorPhone(memberId) : null),
     code: challenge.code,
+    ownPhoneOnly,
   });
 
   return {
@@ -252,13 +266,15 @@ export async function resendLoginTwoFactorChallenge({ challengeId, role }) {
     return { ok: false, status: 400, code: "TWO_FACTOR_EXPIRED", error: "Two-factor code has expired. Please sign in again." };
   }
 
+  const salesRep = normalizedRole === "super" ? await salesRepTwoFactorPhone(row.email) : null;
   const challenge = await issueLoginTwoFactorChallenge({
     role: normalizedRole,
     memberId: row.member_id || null,
     identifier: row.identifier || row.email || "",
     email: row.email,
-    phone: row.member_id ? await memberTwoFactorPhone(row.member_id) : null,
+    phone: salesRep ? salesRep.phone : row.member_id ? await memberTwoFactorPhone(row.member_id) : null,
     recipientName: "there",
+    ownPhoneOnly: !!salesRep,
   });
 
   return { ok: true, challenge };

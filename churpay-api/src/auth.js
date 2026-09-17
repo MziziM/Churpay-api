@@ -12,7 +12,9 @@ if (!process.env.JWT_SECRET) {
   console.warn("[auth] JWT_SECRET missing; using insecure development fallback secret");
 }
 
-const SUPER_ROLE_VALUES = new Set(["OWNER", "SUPPORT"]);
+// SALES is a sales rep. It is the narrowest role: `requireSuperAdmin` refuses it outright, so a rep reaches only the
+// routes that name SALES through `requireSuperRole(...)` (the Growth › CRM ones) and nothing about a church's money.
+const SUPER_ROLE_VALUES = new Set(["OWNER", "SUPPORT", "SALES"]);
 
 export function normalizeSuperRole(value) {
   const role = String(value || "")
@@ -194,16 +196,45 @@ export async function authenticateSuperAdmin(identifier, password) {
     return { ok: false, status: 500, error: "Super admin not configured" };
   }
 
+  const superRole = normalizeSuperRole(config.superRole);
+  let salesRep = null;
+  if (superRole === "SALES") {
+    salesRep = await loadSalesRepForSignIn(config.email);
+    // A rep who has left keeps a credentials row (their leads still name them) but can no longer sign in.
+    if (!salesRep?.active) return { ok: false, status: 401, error: "Invalid credentials" };
+  }
+
   return {
     ok: true,
-    token: signSuperToken(config.email, config.superRole),
+    token: signSuperToken(config.email, superRole),
     profile: {
       role: "super",
-      superRole: normalizeSuperRole(config.superRole),
+      superRole,
       email: config.email,
-      fullName: normalizeSuperRole(config.superRole) === "SUPPORT" ? "Support Admin" : "Super Admin",
+      fullName: superProfileName(superRole, salesRep),
     },
+    twoFactorPhone: salesRep?.phone || null,
   };
+}
+
+export function superProfileName(superRole, salesRep = null) {
+  const role = normalizeSuperRole(superRole);
+  if (role === "SALES") return String(salesRep?.fullName || "").trim() || "Sales";
+  return role === "SUPPORT" ? "Support Admin" : "Super Admin";
+}
+
+export async function loadSalesRepForSignIn(email) {
+  const normalizedEmail = String(email || "").toLowerCase().trim();
+  if (!normalizedEmail) return null;
+  try {
+    return await db.oneOrNone(
+      `select id, lower(email) as email, full_name as "fullName", phone, active from sales_reps where lower(email) = $1 limit 1`,
+      [normalizedEmail]
+    );
+  } catch (err) {
+    if (err?.code === "42P01") return null;
+    throw err;
+  }
 }
 
 const ACCOUNT_TYPE_VALUES = new Set(["PERSONAL", "DEVICE"]);
@@ -431,6 +462,10 @@ export function requireStaff(req, res, next) {
 }
 
 export function requireSuperAdmin(req, res, next) {
+  return authenticateSuperRequest(req, res, next, { allowSales: false });
+}
+
+function authenticateSuperRequest(req, res, next, { allowSales = false } = {}) {
   try {
     const token = extractAuthToken(req.headers["authorization"]);
     if (!token) return res.status(401).json({ error: "Missing token" });
@@ -441,6 +476,9 @@ export function requireSuperAdmin(req, res, next) {
       return res.status(403).json({ error: "Forbidden" });
     }
     payload.superRole = normalizeSuperRole(payload.superRole || payload.super_role);
+    if (payload.superRole === "SALES" && !allowSales) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
     req.superAdmin = payload;
     attachSuperMutationAudit(req, res);
     return next();
@@ -494,13 +532,14 @@ function attachSuperMutationAudit(req, res) {
 
 export function requireSuperRole(...allowedRoles) {
   const allowed = new Set((allowedRoles || []).map(normalizeSuperRole));
+  const allowSales = allowed.has("SALES");
   return (req, res, next) => {
-    return requireSuperAdmin(req, res, () => {
+    return authenticateSuperRequest(req, res, () => {
       const role = normalizeSuperRole(req.superAdmin?.superRole);
       if (!allowed.has(role)) {
         return res.status(403).json({ error: "Owner super admin access required" });
       }
       return next();
-    });
+    }, { allowSales });
   };
 }

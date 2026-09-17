@@ -1,4 +1,5 @@
 import { createSupportRepliesRouter } from "./routes.support-continuity.js";
+import { createSalesCrmRouter } from "./routes.super-sales.js";
 import express from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -6,11 +7,13 @@ import {
   authenticateSuperAdmin,
   getResolvedSuperAdminConfig,
   getSuperAdminConfig,
+  loadSalesRepForSignIn,
   normalizeSuperRole,
   persistSuperAdminPasswordHash,
   requireSuperAdmin,
   requireSuperRole,
   signSuperToken,
+  superProfileName,
 } from "./auth.js";
 import { db } from "./db.js";
 import { ensureUniqueJoinCode } from "./join-code.js";
@@ -1748,6 +1751,8 @@ router.post("/login", superLoginRateLimiter, async (req, res) => {
       identifier: destinationEmail,
       email: destinationEmail,
       recipientName: result.profile?.fullName || "there",
+      phone: result.twoFactorPhone || null,
+      ownPhoneOnly: result.profile?.superRole === "SALES",
     });
 
     return res.json({
@@ -1954,6 +1959,10 @@ router.post("/login/verify-2fa", superLoginRateLimiter, async (req, res) => {
       return res.status(401).json({ error: "Invalid credentials" });
     }
     const role = normalizeSuperRole(config.superRole);
+    const salesRep = role === "SALES" ? await loadSalesRepForSignIn(config.email) : null;
+    if (role === "SALES" && !salesRep?.active) {
+      return res.status(401).json({ error: "Invalid credentials" });
+    }
 
     return res.json({
       ok: true,
@@ -1962,7 +1971,7 @@ router.post("/login/verify-2fa", superLoginRateLimiter, async (req, res) => {
         role: "super",
         superRole: role,
         email: config.email,
-        fullName: role === "SUPPORT" ? "Support Admin" : "Super Admin",
+        fullName: superProfileName(role, salesRep),
       },
     });
   } catch (err) {
@@ -2009,15 +2018,17 @@ router.post("/login/resend-2fa", superLoginRateLimiter, async (req, res) => {
   }
 });
 
-router.get("/me", requireSuperAdmin, async (req, res) => {
+router.get("/me", requireSuperRole("OWNER", "SUPPORT", "SALES"), async (req, res) => {
   const config = await getResolvedSuperAdminConfig();
   const role = normalizeSuperRole(req.superAdmin?.superRole || config.superRole);
+  const salesRep = role === "SALES" ? await loadSalesRepForSignIn(req.superAdmin?.email) : null;
+  if (role === "SALES" && !salesRep?.active) return res.status(401).json({ error: "Unauthorized" });
   return res.json({
     profile: {
       role: "super",
       superRole: role,
       email: normalizeEmail(req.superAdmin?.email) || config.email || "super@churpay.com",
-      fullName: role === "SUPPORT" ? "Support Admin" : "Super Admin",
+      fullName: superProfileName(role, salesRep),
     },
   });
 });
@@ -9999,5 +10010,6 @@ router.get("/audit-logs", requireSuperAdmin, async (req, res) => {
 });
 
 router.use(createSupportRepliesRouter({db,requireSuperAdmin}));
+router.use(createSalesCrmRouter({ db, requireSuperRole }));
 
 export default router;

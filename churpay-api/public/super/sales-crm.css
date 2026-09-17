@@ -1,0 +1,25 @@
+/* Growth › CRM. Only what the portal stylesheets do not already give: .tabs, .stw, .card, .btn, .field, .lst and
+   the full-panel shell all come from dashboard.css / beta-sunset.css. Colours are the portal's tokens. */
+.sales-crm .tabs{overflow-x:auto;scrollbar-width:none}
+.sales-crm .tabs::-webkit-scrollbar{display:none}
+.sales-crm .tabs span{white-space:nowrap}
+.sales-crm .tabs span:focus-visible{outline:2px solid var(--action);outline-offset:-2px;border-radius:6px}
+.sales-crm .tabs{margin-top:0}
+.sales-crm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sales-crm-head-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sales-crm-open{border:0;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.sales-crm-open:hover strong,.sales-crm-open:focus-visible strong{text-decoration:underline;text-underline-offset:3px}
+.sales-crm .beta-table-host tbody tr:not(.is-empty){cursor:pointer}
+.sales-crm-lead-body{display:grid;gap:14px}
+.sales-crm-reach,.sales-crm-quick{display:flex;flex-wrap:wrap;gap:8px}
+.sales-crm-quick{margin-top:12px}
+.sales-crm-reach a.btn{text-decoration:none}
+.sales-crm-lead .sub .stw{margin-right:6px}
+.sales-crm-secret code{display:inline-block;margin:6px 10px 0 0;padding:8px 12px;border-radius:10px;background:var(--tint);color:var(--ink);font-size:15px;letter-spacing:.04em;user-select:all}
+@media (max-width:720px){
+  .sales-crm-head-actions{width:100%}
+  .sales-crm-head-actions .btn{flex:1;justify-content:center}
+  .sales-crm-reach .btn,.sales-crm-quick .btn{flex:1 1 calc(50% - 8px);justify-content:center}
+}
+/* the area under a church name is a quiet second line, not a second title */
+.sales-crm .beta-muted-line,.sales-crm-panel .beta-muted-line{margin:2px 0 0;font-size:12px;font-weight:400;color:var(--muted)}

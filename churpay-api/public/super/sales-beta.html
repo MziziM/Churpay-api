@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Churpay sales</title>
+<link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
+<link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
+<script>
+  try {
+    if (!window.localStorage.getItem('churpay.super.token')) window.location.replace('/super/login/?for=sales');
+  } catch (_err) {
+    window.location.replace('/super/login/?for=sales');
+  }
+</script>
+<style>
+  .panel{display:none}.panel.active{display:block}
+  .section-page{display:none}.section-page.active{display:block}
+  .beta-full-panel[hidden]{display:none}
+  .beta-full-panel{position:fixed;inset:0;z-index:9997;background:var(--page);overflow:auto;padding:12px}
+  .beta-full-shell{width:100%;min-height:100%;margin:0 auto}
+  .beta-full-head{margin-bottom:16px}
+  .beta-full-head .page-head{align-items:flex-start}
+  .beta-full-title h2{margin:0 0 4px;font-size:20px;line-height:1.15;color:var(--ink)}
+  .beta-full-title p{margin:0;color:var(--muted);font-size:13px}
+  .beta-full-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .beta-form-panel{z-index:9999}
+  .beta-form-card{padding:18px}
+  .beta-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .beta-form-section-title{grid-column:1/-1;margin:8px 0 2px;color:var(--ink);font-size:13px;font-weight:800}
+  .beta-form-help{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px;line-height:1.45}
+  .table-count-note{color:var(--muted);font-size:12px;margin:8px 0 0}
+  .me-menu{position:relative}
+  .me{border:0;cursor:pointer}
+  .me-popover[hidden]{display:none}
+  .me-popover{position:absolute;right:0;top:calc(100% + 8px);z-index:10000;min-width:148px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px}
+  .me-popover button{width:100%;justify-content:flex-start}
+  @media (max-width:760px){.beta-full-panel{padding:8px}.beta-full-head .page-head{display:block}.beta-full-actions{justify-content:flex-start;margin-top:12px}.beta-form-card{padding:14px}}
+  /* a rep has no classic portal, church search, notifications or assistant to go to */
+  .nv-top [data-week]{display:none} /* the pipeline is not a weekly report; its own pills say what is due */
+  .rail [data-rail="back"],.rail [data-rail="search"],.rail [data-rail="bell"],.rail [data-rail="ai"]{display:none}
+</style>
+<link rel="stylesheet" href="/admin/beta-tables.css?v=20260917tables3" />
+<link rel="stylesheet" href="/brand/tokens.css" />
+<link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
+<link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260917sunset56" />
+<link rel="stylesheet" href="/super/sales-crm.css?v=20260917crm4" />
+<script src="/admin/beta-tables.js?v=20260916tables2"></script>
+<script src="/super/sales-crm.js?v=20260917crm5"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topnav">
+    <img class="logo" src="/assets/brand/churpay-brandheader.png?v=20260510header2" alt="Churpay" />
+    <span class="beta-badge">Sales</span>
+    <nav class="nav" id="nav">
+      <button class="active" data-tab="pipeline"><i class="ti ti-chart-line" aria-hidden="true"></i> Pipeline</button>
+      <button data-tab="account"><i class="ti ti-user-circle" aria-hidden="true"></i> Account</button>
+    </nav>
+    <div class="me-menu">
+      <button class="me" id="betaUserMenuBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="betaUserMenu"><span id="betaAvatar" class="av">CP</span><span id="betaUserName">Loading</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+      <div class="me-popover" id="betaUserMenu" role="menu" aria-labelledby="betaUserMenuBtn" hidden>
+        <button class="btn ghost" id="betaSignOutBtn" type="button" role="menuitem"><i class="ti ti-logout" aria-hidden="true"></i> Sign out</button>
+      </div>
+    </div>
+    <span id="betaWho" hidden></span>
+  </div>
+
+  <!-- PIPELINE -->
+  <section class="panel active" data-panel="pipeline">
+    <div class="page-head" data-sunset-head="1">
+      <div>
+        <h3>Pipeline</h3>
+        <p>Every church you are speaking to, what happens next, and when.</p>
+      </div>
+      <div class="page-head-actions"><span class="page-pill">Sales view</span></div>
+    </div>
+    <div id="slSalesCrm"></div>
+  </section>
+
+  <!-- ACCOUNT -->
+  <section class="panel" data-panel="account">
+    <div class="page-head" data-sunset-head="1">
+      <div>
+        <h3>Account</h3>
+        <p>Your sign-in to the sales workspace.</p>
+      </div>
+    </div>
+    <div class="sunset-overview"><div class="nv-grid hy" style="grid-template-columns:1.2fr 1fr">
+      <section class="card"><h3>You</h3><div class="sub">How you sign in and where codes go</div>
+        <div class="rows">
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b id="slName">—</b><small>Name</small></span></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b id="slEmail">—</b><small>Sign-in email, and where your security code is sent</small></span></div>
+          <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bell"/></svg><span><b id="slPhone">—</b><small>Phone</small></span></div>
+        </div>
+      </section>
+      <section class="card"><h3>Password</h3><div class="sub">If you were given a temporary password, replace it now.</div>
+        <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Your own password</b><small>At least 10 characters. You stay signed in on this device.</small></span></div></div>
+        <a class="btn block" id="slChangePasswordBtn" role="button" tabindex="0">Change password</a>
+      </section>
+    </div></div>
+  </section>
+
+</div>
+<script>
+(function(){
+  var TOKEN_KEY='churpay.super.token';
+  function $(id){ return document.getElementById(id); }
+  function setText(id,v){ var n=$(id); if(n) n.textContent=String(v||'—'); }
+  function redirectToLogin(){ try{ window.localStorage.removeItem(TOKEN_KEY); }catch(_e){} window.location.replace('/super/login/?for=sales'); }
+  function initials(name){ var p=String(name||'').trim().split(/\s+/).filter(Boolean); return ((p[0]||'S')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase(); }
+
+  var btn=$('betaUserMenuBtn'), menu=$('betaUserMenu');
+  function closeMenu(){ menu.hidden=true; btn.setAttribute('aria-expanded','false'); }
+  btn.addEventListener('click',function(ev){ ev.stopPropagation(); if(menu.hidden){ menu.hidden=false; btn.setAttribute('aria-expanded','true'); $('betaSignOutBtn').focus(); } else closeMenu(); });
+  document.addEventListener('click',function(ev){ if(!menu.hidden && !ev.target.closest('.me-menu')) closeMenu(); });
+  document.addEventListener('keydown',function(ev){ if(ev.key==='Escape' && !menu.hidden){ ev.preventDefault(); closeMenu(); btn.focus(); } });
+  $('betaSignOutBtn').addEventListener('click',redirectToLogin);
+
+  var nav=$('nav');
+  nav.querySelectorAll('button[data-tab]').forEach(function(tabBtn){
+    tabBtn.addEventListener('click',function(){
+      var tab=tabBtn.getAttribute('data-tab');
+      nav.querySelectorAll('button[data-tab]').forEach(function(b){ b.classList.toggle('active', b===tabBtn); });
+      document.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('active', p.getAttribute('data-panel')===tab); });
+      window.scrollTo(0,0);
+    });
+  });
+  if(window.BetaTables) BetaTables.bindPager(document);
+
+  SalesCrm.mount($('slSalesCrm'),{
+    onSignedOut:redirectToLogin,
+    onReady:function(state){
+      // The owner has the whole portal; this page is the rep's.
+      if(state.role!=='SALES'){ window.location.replace('/super/beta.html'); return; }
+      var me=state.me||{};
+      setText('betaUserName', me.fullName); setText('betaAvatar', initials(me.fullName)); setText('betaWho', me.fullName);
+      setText('slName', me.fullName); setText('slEmail', me.email); setText('slPhone', me.phone);
+    }
+  });
+
+  $('slChangePasswordBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); this.click(); } });
+  $('slChangePasswordBtn').addEventListener('click',function(){
+    SalesCrm.formPanel({title:'Change password',detail:'At least 10 characters. You stay signed in on this device.',mode:'Account',submitText:'Change password',fields:[
+      {key:'currentPassword',label:'Current password',type:'password',required:true,autocomplete:'current-password'},
+      {key:'newPassword',label:'New password',type:'password',required:true,autocomplete:'new-password'},
+      {key:'confirmPassword',label:'New password again',type:'password',required:true,autocomplete:'new-password'}
+    ]}).then(function(values){
+      if(!values) return;
+      if(values.newPassword!==values.confirmPassword){ SalesCrm.toast('The two new passwords do not match'); return; }
+      return SalesCrm.request('/me/password',{method:'POST',body:{currentPassword:values.currentPassword,newPassword:values.newPassword}}).then(function(){ SalesCrm.toast('Password changed'); });
+    }).catch(function(err){ SalesCrm.toast(err&&err.message?err.message:'Could not change the password'); });
+  });
+})();
+</script>
+<script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
+<script>window.BETA_SUNSET={portal:"sales"};</script>
+<script src="/admin/beta-sunset.js?v=20260917sunset72" defer></script>
+</body>
+</html>
