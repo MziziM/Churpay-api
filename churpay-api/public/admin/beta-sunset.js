@@ -797,10 +797,10 @@
     var byFund = {}; active.forEach(function (p) { var k = p.fundName || p.fundCode || 'General'; byFund[k] = byFund[k] || { n: 0, v: 0 }; byFund[k].n++; byFund[k].v += monthly(p); });
     var attn = failing.slice(0, 3).map(function (p) { return row('ob-people', shortName(name(p)) + ' · ' + money(p.amount || p.donationAmount) + ' ' + (String(p.frequency || 'monthly').toLowerCase()), (p.lastError || p.failureReason || 'Card declined') + (nextOf(p) ? ' · retry ' + dayShort(nextOf(p)) : ''), 'late', 'Failed'); });
     var table = plans.slice(0, 40).map(function (p) { var s = st(p); var kind = /active|live/.test(s) || !s ? 'ok' : /pause/.test(s) ? 'wait' : 'late'; return '<tr><td>' + nameCell(name(p)) + '</td><td>' + esc(p.fundName || p.fundCode || '—') + '</td><td>' + esc(/payshap/i.test(String(p.provider || p.channel || '')) ? 'PayShap' : 'Debit order') + '</td><td class="num">' + esc(money(p.amount || p.donationAmount)) + ' ' + esc(String(p.frequency || 'monthly').toLowerCase()) + '</td><td>' + esc(dayShort(p.createdAt || p.joinedAt || p.created_at) || '—') + '</td><td>' + esc(dayShort(nextOf(p)) || '—') + '</td><td class="r">' + stw(kind, kind === 'ok' ? 'Active' : kind === 'wait' ? 'Paused' : 'Failed') + '</td></tr>'; });
-    return subwrap('giving:recurring', '<div class="kpis two"><div><span>Monthly value</span><b class="num">' + money(value) + '</b></div><div><span>Active plans</span><b class="num">' + active.length + '<em>of ' + plans.length + '</em></b></div><div><span>Failing</span><b class="num">' + failing.length + '</b></div><div><span>Paused</span><b class="num">' + paused.length + '</b></div><div><span>Funds receiving</span><b class="num">' + Object.keys(byFund).length + '</b></div></div><div class="nv-grid hy">' +
+    return subwrap('giving:recurring', '<div class="nv-grid hy">' +
       card('', 'Needs attention', 'Failed and expiring', '<div class="rows">' + (attn.length ? attn.join('') : quiet('ob-people', 'Nothing failing', 'Declines and expiring cards land here')) + '</div>' + (failing.length ? '<a class="btn block" data-go-panel="life" data-go-section="Broadcasts">Message all ' + failing.length + '</a>' : '')) +
-      card('', 'Next run', nextDate ? dayWeek(nextDate) : 'No run scheduled', '<div class="close-num"><b class="num">' + money(value) + '</b><span>expected from ' + active.length + ' plan' + (active.length === 1 ? '' : 's') + '</span></div>' + bricks(active.length ? 100 : 0, 10) + '<div class="rows">' + (Object.keys(byRail).length ? Object.keys(byRail).map(function (k) { return row('ob-coins', k, byRail[k].n + ' plans · ' + money(byRail[k].v), 'new', 'Scheduled'); }).join('') : quiet('ob-coins', 'No plans yet', 'Members set these up in the app')) + '</div>') +
-      card('', 'By fund', 'Where recurring goes', '<div class="rows">' + (Object.keys(byFund).length ? Object.keys(byFund).slice(0, 4).map(function (k) { return row('ob-gift', k, byFund[k].n + ' plans · ' + money(byFund[k].v), 'ok', 'On track'); }).join('') : quiet('ob-gift', 'No funds receiving yet', 'Recurring gifts show here by fund')) + '</div>') +
+      card('', 'Next run', nextDate ? dayWeek(nextDate) : 'No run scheduled', '<div class="close-num"><b class="num">' + money(value) + '</b><span>expected from ' + active.length + ' plan' + (active.length === 1 ? '' : 's') + '</span></div>' + bricks(active.length ? 100 : 0, 10) + '<div class="rows">' + row('ob-people', active.length + ' active plan' + (active.length === 1 ? '' : 's'), plans.length + ' on record · ' + failing.length + ' failing · ' + paused.length + ' paused', failing.length ? 'late' : 'ok', failing.length ? 'Check' : 'Healthy') + (Object.keys(byRail).length ? Object.keys(byRail).map(function (k) { return row('ob-coins', k, byRail[k].n + ' plans · ' + money(byRail[k].v), 'new', 'Scheduled'); }).join('') : quiet('ob-coins', 'No plans yet', 'Members set these up in the app')) + '</div>') +
+      card('', 'By fund', Object.keys(byFund).length ? Object.keys(byFund).length + ' fund' + (Object.keys(byFund).length === 1 ? '' : 's') + ' receiving' : 'Where recurring goes', '<div class="rows">' + (Object.keys(byFund).length ? Object.keys(byFund).slice(0, 4).map(function (k) { return row('ob-gift', k, byFund[k].n + ' plans · ' + money(byFund[k].v), 'ok', 'On track'); }).join('') : quiet('ob-gift', 'No funds receiving yet', 'Recurring gifts show here by fund')) + '</div>') +
       '</div><div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Plans', 'Every recurring gift', tbl(['Giver', 'Fund', 'Rail', 'Amount', 'Started', 'Next', 'r:Status'], table, 'No recurring plans yet')) + '</div>');
   }
 
@@ -828,8 +828,7 @@
   }
   function belowChurchPlus() { return ['CHURCH_PLUS', 'ENTERPRISE'].indexOf(planTier()) < 0; }
   function upgradePanel(key, title, what) {
-    return subwrap(key, '<div class="kpis"><div><span>Current plan</span><b>' + esc(planTier().replace(/_/g, ' ')) + '</b></div><div><span>Needed</span><b>Church+</b></div></div>' +
-      '<div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', title, 'Not on this church’s plan', '<div class="rows">' + quiet('ob-cert', what, 'Move this church to Church+ to switch it on') + '</div>') + '</div>');
+    return subwrap(key, '<div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', title, 'Not on this church’s plan', '<div class="rows">' + row('ob-cert', 'Current plan', planTier().replace(/_/g, ' ').toLowerCase().replace(/^\w/, function (c) { return c.toUpperCase(); }), 'off', 'Now') + row('ob-gift', 'Needed', 'Church+ · ' + what, 'wait', 'Church+', jump('requestSubscription', 'admin', 'Subscription')) + '</div>') + '</div>');
   }
 
   function subPledges() {
@@ -840,10 +839,12 @@
     var dueMonth = rows.filter(function (r) { return thisMonth(r.targetDate || r.nextDueAt) && num(r.remainingAmount) > 0; }).reduce(function (t, r) { return t + num(r.remainingAmount); }, 0);
     var groups = {}; rows.forEach(function (r) { var k = r.campaignName || r.appeal || r.fundName || 'Pledges'; groups[k] = groups[k] || { pledged: 0, received: 0, n: 0, due: null }; groups[k].pledged += num(r.pledgedAmount); groups[k].received += num(r.receivedAmount); groups[k].n++; if (r.targetDate && (!groups[k].due || r.targetDate < groups[k].due)) groups[k].due = r.targetDate; });
     var appealCards = Object.keys(groups).slice(0, 2).map(function (k) { var g = groups[k]; var togo = Math.max(g.pledged - g.received, 0); return card('', k, money(g.pledged) + (g.due ? ' by ' + dayShort(g.due) : ''), '<div class="close-num"><b class="num">' + money(togo) + '</b><span>to go</span></div>' + bricks(pct(g.received, g.pledged), 10) + '<div class="rows">' + row('ob-people', g.n + ' pledger' + (g.n === 1 ? '' : 's'), money(g.pledged) + ' pledged · ' + money(g.received) + ' received', g.received >= g.pledged ? 'ok' : 'wait', g.received >= g.pledged ? 'Complete' : 'In progress') + '</div>'); });
-    while (appealCards.length < 2) appealCards.push(card('', appealCards.length ? 'Next appeal' : 'No appeal yet', 'Pledges group by fund or campaign', '<div class="rows">' + quiet('ob-cert', 'Nothing pledged yet', 'Members pledge from the app or a form') + '</div>'));
+    appealCards = appealCards.slice(0, 1);
+    var totals = card('', 'All pledges', rows.length ? first([sum.active], rows.length) + ' pledger' + (first([sum.active], rows.length) === 1 ? '' : 's') : 'Nothing pledged yet', '<div class="close-num"><b class="num">' + money(received) + '</b><span>of ' + money(pledged) + ' pledged · ' + pct(received, pledged) + '%</span></div>' + bricks(pct(received, pledged), 10) + '<div class="rows">' + row('ob-coins', 'Remaining', money(first([sum.remaining], Math.max(pledged - received, 0))) + ' still to come in', pledged > received ? 'wait' : 'ok', pledged > received ? 'Open' : 'Complete') + row('ob-cal', 'Due this month', dueMonth ? money(dueMonth) + ' falls due in ' + monthName() : 'Nothing due this month', dueMonth ? 'wait' : 'ok', dueMonth ? 'Due' : 'Clear') + '</div>');
+    if (!appealCards.length) appealCards.push(card('', 'No appeal yet', 'Pledges group by fund or campaign', '<div class="rows">' + quiet('ob-cert', 'Nothing pledged yet', 'Members pledge from the app or a form') + '</div>'));
     var tmpl = arr(l.whatsappTemplates && l.whatsappTemplates.templates).some(function (t) { return /pledge/i.test(String(t.name || t.templateName || t.key || '')); });
     var table = rows.slice(0, 40).map(function (r) { var rem = num(r.remainingAmount); var kind = rem <= 0 ? 'ok' : dt(r.targetDate) && dt(r.targetDate) < new Date() ? 'late' : 'wait'; return '<tr><td>' + nameCell(r.donorName || r.memberName || 'Member') + '</td><td>' + esc(r.campaignName || r.fundName || '—') + '</td><td class="num">' + esc(money(r.pledgedAmount)) + '</td><td class="num">' + esc(money(r.receivedAmount)) + '</td><td>' + esc(dayShort(r.targetDate || r.nextDueAt) || '—') + '</td><td class="r">' + stw(kind, kind === 'ok' ? 'Fulfilled' : kind === 'late' ? 'Overdue' : 'On track') + '</td></tr>'; });
-    return subwrap('giving:pledges', '<div class="kpis two"><div><span>Pledged</span><b class="num">' + money(pledged) + '</b></div><div><span>Received</span><b class="num">' + money(received) + ' <em>' + pct(received, pledged) + '%</em></b></div><div><span>Remaining</span><b class="num">' + money(first([sum.remaining], Math.max(pledged - received, 0))) + '</b></div><div><span>Pledgers</span><b class="num">' + first([sum.active], rows.length) + '</b></div><div><span>Due this month</span><b class="num">' + money(dueMonth) + '</b></div></div><div class="nv-grid hy">' + appealCards.join('') +
+    return subwrap('giving:pledges', '<div class="nv-grid hy">' + totals + appealCards.join('') +
       card('', 'Reminders', 'WhatsApp, the week before', '<div class="rows">' + row('ob-more', 'Reminder template', tmpl ? 'Pledge reminder ready to send' : 'Add a pledge template under Church Life › Broadcasts', tmpl ? 'ok' : 'wait', tmpl ? 'Set' : 'Not set') + row('ob-cert', 'Statements', "Pledge progress on the member's 18A statement", 'ok', 'On') + '</div>') +
       '</div><div class="nv-grid hy2" style="grid-template-columns:1fr">' + card('', 'Pledges', 'Every promise and what has come in', tbl(['Pledger', 'Appeal', 'Pledged', 'Received', 'Next due', 'r:Status'], table, 'No pledges yet')) + '</div>');
   }
@@ -1171,6 +1172,24 @@
       $$(':scope > .beta-tools', cardEl).forEach(function (tools) { tools.classList.add('inline-action-card'); });
     });
   }
+  // Owner/support lists were icon chips (tabler glyph in a tinted square). The admin's cards use illustrated rows;
+  // give these lists the same row and pick the illustration from what the glyph meant. Lists are re-filled by their
+  // pages, so this runs on every render and only touches items it has not seen.
+  var LIST_ILLO = [[/church|building/, 'ob-church'], [/cash|coin|wallet|percentage|businessplan/, 'ob-coins'], [/user|users|address-book|id/, 'ob-profile'], [/file|certificate|check|shield|lock/, 'ob-cert'], [/note|notes|message|mail/, 'ob-statement'], [/phone|bell|alert/, 'ob-bell'], [/calendar|clock|history/, 'ob-cal'], [/chart|globe|world|server|plug/, 'ob-globe'], [/heart|gift/, 'ob-gift']];
+  function upgradePortalLists() {
+    if (IS_ADMIN) return;
+    $$('.lst').forEach(function (list) {
+      var items = $$(':scope > .it', list); if (!items.length) return;
+      list.classList.add('sunset-rows');
+      items.forEach(function (it) {
+        if (it.getAttribute('data-sunset-illo')) return; it.setAttribute('data-sunset-illo', '1');
+        var chip = $(':scope > .ic', it); var glyph = chip && $('i', chip); if (!chip) return;
+        var name = glyph ? String(glyph.className).replace(/\bti\b|ti-/g, ' ').trim() : ''; var illo = 'ob-more';
+        for (var i = 0; i < LIST_ILLO.length; i++) { if (LIST_ILLO[i][0].test(name)) { illo = LIST_ILLO[i][1]; break; } }
+        chip.innerHTML = svg(illo);
+      });
+    });
+  }
   function placePortalOverviews() {
     Object.keys(EXT.overviews).forEach(function (panelName) {
       var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
@@ -1234,6 +1253,8 @@
     var text = ''; node.childNodes.forEach(function (n) { if (n.nodeType === 3) text += n.nodeValue; });
     var key = text.trim().toLowerCase();
     if (WORDS[key]) { node.childNodes.forEach(function (n) { if (n.nodeType === 3) n.nodeValue = ''; }); node.appendChild(document.createTextNode(WORDS[key])); if (WORDS[key] === 'Needs you' || WORDS[key] === "Didn't go through") { node.classList.remove('ok'); node.classList.add('bad'); } if (WORDS[key] === 'On its way') { node.classList.remove('ok'); node.classList.remove('bad'); node.classList.add('warn'); } }
+    // a reworded table status keeps its meaning in colour too ("Confirmed" became a grey "Received" otherwise)
+    if (WORDS[key] && node.classList.contains('beta-row-status')) { var tone = { 'Received': 'is-positive', 'Counted': 'is-positive', 'On its way': 'is-attention', "Didn't go through": 'is-negative', 'Needs you': 'is-negative' }[WORDS[key]]; if (tone && !/is-(positive|attention|negative)/.test(node.className)) node.classList.add(tone); }
     node.setAttribute('data-sunset-word', '1');
   }
   function rewordAll(root) { $$('.st, .beta-row-status', root).forEach(reword); }
@@ -1389,7 +1410,7 @@
     svg: svg, stw: stw, bricks: bricks, row: row, card: card, tbl: function (c, r, e) { return tbl(c, r, e); }, go: function (p, sct) { return go(p, sct); },
     register: function (ext) { Object.keys(ext || {}).forEach(function (k) { EXT[k] = ext[k]; }); try { renderAll(); } catch (err) { if (window.console) console.warn('sunset register', err); } }
   };
-  function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); normalisePortalRecords(); placeOverviews(); placeSubviews(); syncLifeNav(); rewordAll(); markFailures(); }
+  function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); rewordAll(); markFailures(); }
   function boot() {
     injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar();
     document.documentElement.classList.add('sunset-ready');
@@ -1405,7 +1426,7 @@
     }
     var mo = new MutationObserver(function (muts) {
       if (pending) return;
-      if (muts.every(function (m) { return m.target.closest && m.target.closest('.sunset-overview, .sunset-subview, .greet.sun, .nv-top, .rail, .page-pills, .command-palette, .notification-digest'); })) return;
+      if (muts.every(function (m) { return m.target.closest && m.target.closest('.sunset-overview, .sunset-subview, .greet.sun, .nv-top, .rail, .page-pills, .command-palette, .notification-digest, .it[data-sunset-illo] > .ic'); })) return;
       scheduleRender();
     });
     mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
