@@ -522,7 +522,7 @@
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260917sunset58" defer></script>
+<script src="/admin/beta-sunset.js?v=20260917sunset59" defer></script>
 <script src="/admin/beta-calendar.js?v=20260916cal5" defer></script>
 </head>
 <body>
@@ -8149,8 +8149,9 @@
       return String(label || '').trim().toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'overview';
     }
     function getSectionBlocks(panel){
+      // The sunset layer's sub-view cards (.sunset-subview) manage their own visibility; never hide them here.
       return Array.prototype.filter.call(panel ? panel.children : [], function(child){
-        return !child.classList.contains('section-tabs') && !child.classList.contains('section-page-generated');
+        return !child.classList.contains('section-tabs') && !child.classList.contains('section-page-generated') && !child.classList.contains('sunset-subview');
       });
     }
     function ensureSectionPage(panel){

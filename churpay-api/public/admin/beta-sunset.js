@@ -965,6 +965,10 @@
       if (!host || host.getAttribute('data-sub') !== panelName + ':' + key) { var fresh = el(html); if (host) host.replaceWith(fresh); else { var tabs = $(':scope > .section-tabs', panel); if (tabs) panel.insertBefore(fresh, tabs.nextSibling); else panel.insertBefore(fresh, panel.firstChild); } host = fresh; }
       else if (host.getAttribute('data-html') !== html) { var next = el(html); host.replaceWith(next); host = next; }
       if (host.getAttribute('data-html') !== html) host.setAttribute('data-html', html);
+      // The beta's section switcher hides every panel child that is not tagged for the active section; tag the
+      // sub-view for its own section and un-hide it if a refresh already hid it (cards vanished on Cash giving).
+      if (host.getAttribute('data-section-page') !== key) host.setAttribute('data-section-page', key);
+      if (host.hidden || host.style.display === 'none') { host.hidden = false; host.style.display = ''; }
       panel.classList.add('sunset-subpage');
     });
   }
