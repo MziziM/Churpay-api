@@ -834,3 +834,7 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .section-page-generated > .card:has(> .sunset-overview) > .beta-stat-grid{display:none}
 /* Finance: the old beta Finance overview blocks (Giving trend, By method, Active giving links, Top givers) are retired — the sunset overview and the sub tabs carry all of it */
 .panel[data-panel="giving"] > .grp[data-section-page="overview"],.panel[data-panel="giving"] > .row[data-section-page="overview"]{display:none!important}
+/* Calendar: the same page head as every page; the year sits with the actions */
+.sunset-page-head .acts .cal-year-word{font-size:15px;font-weight:500;padding:0 4px;align-self:center}
+.sunset-page-head .acts .chip i{font-size:14px}
+.cal .nv-grid.hy .cal-period{margin:0}
