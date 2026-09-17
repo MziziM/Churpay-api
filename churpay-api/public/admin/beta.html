@@ -242,6 +242,8 @@
   .finance-report-section summary span{display:block;margin-top:3px;color:var(--muted,#6b7280);font-size:11.5px;line-height:1.35}
   .finance-report-section summary em{flex:none;font-style:normal;color:var(--muted,#6b7280);font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
   .finance-report-section[open] summary{border-bottom:1px solid var(--line,#e4eaee);background:var(--faint,#f5f8fa)}
+  .beta-audit-change{display:grid;gap:2px;font-size:11.5px}
+  .beta-audit-change span{display:block}
   .beta-detail-body{display:grid;gap:12px}
   .beta-detail-body .beta-stat-grid{margin:0}
   .beta-detail-warning{margin:0;padding:10px 12px;border-radius:12px;background:#fff4dd;color:#9a5b00;font-size:12.5px}
@@ -1789,6 +1791,7 @@
       if(!method) method = 'Giving';
       return method.charAt(0).toUpperCase() + method.slice(1).replace(/_/g,' ');
     }
+    function txFeeAmount(tx){ return firstNumber([tx && tx.platformFeeAmount, tx && tx.platform_fee_amount],0) + firstNumber([tx && tx.payfastFeeAmount, tx && tx.providerFeeAmount, tx && tx.payfast_fee_amount],0); }
     function txAmount(tx){
       return firstNumber([tx && tx.amount, tx && tx.donationAmount, tx && tx.donation_amount, tx && tx.amountGross, tx && tx.amount_gross], 0);
     }
@@ -5264,13 +5267,48 @@
       appendPageSubhead(card, 'Transactions', 'Filter and page through giving records for this church.');
       appendGeneratedTable(card, [
         {label:'Giver', render:payerName},
+        {label:'Reference', render:function(row){ return row.reference || row.providerPaymentId || '-'; }},
         {label:'Fund', render:fundName},
-        {label:'Method', render:methodName},
         {label:'Amount', align:'right', render:function(row){ return formatMoney(txAmount(row)); }},
+        {label:'Gross charged', align:'right', render:function(row){ return formatMoney(firstNumber([row.amountGross, row.amount_gross], txAmount(row))); }},
+        {label:'Fees', align:'right', render:function(row){ return formatMoney(txFeeAmount(row)); }},
+        {label:'Net to church', align:'right', render:function(row){ return formatMoney(firstNumber([row.churchNetAmount, row.church_net_amount], txAmount(row))); }},
+        {label:'Method', render:methodName},
+        {label:'Channel', render:function(row){ return labelize(row.channel || row.paymentSource || '-'); }},
         {label:'Status', render:function(row){ return statusKind(row).label; }},
         {label:'Date', render:function(row){ return formatDateTime(row.createdAt || row.created_at || row.paidAt || row.paid_at); }},
         {label:'Actions', render:transactionExplorerActions}
       ], rows, txState.loading ? 'Loading transactions…' : 'No transactions match these filters.');
+      /* Classic's "Church donors": who gives, how much, last gift. */
+      appendPageSubhead(card, 'Church donors', 'Every giver with what they have given in total, how many gifts, and when they last gave.');
+      appendGeneratedTable(card, [
+        {label:'Donor', render:function(row){ return row.fullName || row.name || row.email || row.phone || 'Donor'; }},
+        {label:'Total given', align:'right', render:function(row){ return formatMoney(firstNumber([row.totalGivenAmount, row.totalGiven, row.total],0)); }},
+        {label:'Gifts', align:'right', render:function(row){ return formatCount(firstNumber([row.givingCount, row.count],0)); }},
+        {label:'Last source', render:function(row){ return labelize(row.lastSource || '-'); }},
+        {label:'Last given', render:function(row){ return formatDateOnly(row.lastGivenAt || row.updatedAt); }}
+      ], donors.slice(0,100), 'No donors recorded yet.');
+    }
+    /* What an audit entry changed, field by field (Classic's createAuditChangeNode). */
+    function expenseAuditChangeNode(row){
+      var action = String(row && row.action || '').trim().toUpperCase();
+      var before = row && row.beforeData || {}, after = row && row.afterData || {};
+      var node = make('div','beta-audit-change');
+      function line(text){ node.appendChild(make('span','', text)); }
+      function val(data, keys){ for(var i = 0; i < keys.length; i++){ var v = data && data[keys[i]]; if(v !== undefined && v !== null && String(v).trim() !== '') return v; } return ''; }
+      function fmt(label, v){ if(v === '' || v === null || typeof v === 'undefined') return '—'; if(label === 'Amount') return formatMoney(firstNumber([v],0)); if(label === 'Date') return formatDateOnly(v); if(label === 'Status' || label === 'Source') return labelize(String(v)); return String(v); }
+      if(action === 'RECEIPT_UPLOAD'){ line('Attached ' + (val(after, ['filename']) || 'receipt')); return node; }
+      if(action === 'RECEIPT_DELETE'){ line('Removed ' + (val(before, ['filename']) || 'receipt')); return node; }
+      if(action === 'CREATE'){ line('Created record'); return node; }
+      if(action === 'VOID'){ line('Status Active → Voided'); return node; }
+      if(action === 'APPROVE'){ line('Status → Approved'); return node; }
+      if(action === 'REJECT'){ line('Status → Rejected'); return node; }
+      [['Amount',['amount']],['Category',['category']],['Payee',['payee']],['Description',['description']],['Reference',['reference']],['Date',['expenseDate','expense_date']],['Source',['source']],['Status',['status']]].forEach(function(field){
+        var oldValue = val(before, field[1]), newValue = val(after, field[1]);
+        if(String(oldValue) !== String(newValue)) line(field[0] + ': ' + fmt(field[0], oldValue) + ' → ' + fmt(field[0], newValue));
+      });
+      if(!node.children.length) line('No visible field changes');
+      return node;
     }
     function renderExpensesPage(card){
       var rows = firstArrayValue(live.expenses, ['expenses']).slice(0,60);
@@ -5301,6 +5339,8 @@
         {label:'Payee', render:function(row){ return row.payee || row.vendor || '-'; }},
         {label:'Category', render:function(row){ return row.category || '-'; }},
         {label:'Amount', align:'right', render:function(row){ return formatMoney(firstNumber([row.amount],0)); }},
+        {label:'VAT', align:'right', render:function(row){ return firstNumber([row.vatAmount],0) > 0 ? formatMoney(row.vatAmount) : '-'; }},
+        {label:'Source', render:function(row){ return labelize(row.source || 'MANUAL'); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Submitted'); }},
         {label:'Date', render:function(row){ return formatDateOnly(row.expenseDate || row.createdAt); }},
         {label:'Actions', render:function(row){ return actionButtons([
@@ -5312,13 +5352,15 @@
           {label:'Void', action:'expense-void', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'VOIDED'}
         ]); }}
       ], rows, 'No expenses yet.');
+      appendPageSubhead(card, 'Expense change history', 'Every edit, approval, receipt and void, with what changed.');
       appendGeneratedTable(card, [
         {label:'Action', render:function(row){ return labelize(row.action || '-'); }},
-        {label:'Payee', render:function(row){ return row.payee || '-'; }},
-        {label:'Actor', render:function(row){ return row.actorName || row.actorEmail || '-'; }},
+        {label:'By', render:function(row){ return row.actorName || row.actorEmail || 'System'; }},
+        {label:'Expense', render:function(row){ var src = row.afterData || row.beforeData || {}; var amt = firstNumber([row.amount, src.amount],0); return [row.payee || src.payee || row.category || src.category || 'Expense', amt ? formatMoney(amt) : ''].filter(Boolean).join(' · '); }},
+        {label:'Change', render:function(row){ return expenseAuditChangeNode(row); }},
         {label:'Reason', render:function(row){ return row.reason || '-'; }},
-        {label:'Created', render:function(row){ return formatDateTime(row.createdAt); }}
-      ], logs, gateAudit || 'No expense audit logs yet.');
+        {label:'Date', render:function(row){ return formatDateOnly(row.createdAt); }}
+      ], logs, gateAudit || 'No expense changes yet.');
       if(window.ChurpayEventRefunds){
         var refunds = make('section','inline-action-card');
         card.appendChild(refunds);
@@ -5392,7 +5434,9 @@
       ]);
       appendGeneratedTable(card, [
         {label:'Run', render:function(row){ return row.title || row.periodLabel || row.id || '-'; }},
-        {label:'Period', render:function(row){ return [formatDateOnly(row.periodStart), formatDateOnly(row.periodEnd)].join(' - '); }},
+        {label:'Period', render:function(row){ return [formatDateOnly(row.periodStart), formatDateOnly(row.periodEnd)].join(' - ') + (row.payDate ? ' · pay ' + formatDateOnly(row.payDate) : ''); }},
+        {label:'Gross', align:'right', render:function(row){ return formatMoney(firstNumber([row.grossTotal],0)); }},
+        {label:'Deductions', align:'right', render:function(row){ return formatMoney(firstNumber([row.deductionTotal, row.deductionsTotal],0)); }},
         {label:'Net', align:'right', render:function(row){ return formatMoney(firstNumber([row.netTotal, row.netAmount],0)); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Draft'); }},
         {label:'Actions', render:function(row){
@@ -5416,10 +5460,12 @@
       ], 'No payroll reports available yet.');
       appendGeneratedTable(card, [
         {label:'Employee', render:function(row){ return row.fullName || row.name || '-'; }},
+        {label:'Employee no.', render:function(row){ return row.employeeNumber || '-'; }},
         {label:'Role', render:function(row){ return row.roleTitle || row.role || '-'; }},
         {label:'Pay type', render:function(row){ return labelize(row.payType || '-'); }},
         {label:'Base salary', align:'right', render:function(row){ return formatMoney(firstNumber([row.baseSalary],0)); }},
-        {label:'Status', render:function(row){ return row.active === false ? 'Inactive' : 'Active'; }},
+        {label:'Status', render:function(row){ return row.active === false || String(row.status || '').toUpperCase() === 'INACTIVE' ? 'Inactive' : 'Active'; }},
+        {label:'Contact', render:function(row){ return [row.email, row.phone].filter(Boolean).join(' · ') || '-'; }},
         {label:'Actions', render:function(row){ return actionButtons([{label:'Edit', action:'payroll-employee-edit', id:row.id}]); }}
       ], employees, 'No payroll employees yet.');
       var linkedMembers = new Set(employees.map(function(row){ return String(row.memberId || ''); }).filter(Boolean));
@@ -5455,6 +5501,33 @@
         {label:'Matched rows', value:formatCount(firstNumber([summary.matchedCount],0))},
         {label:'Unmatched rows', value:formatCount(firstNumber([summary.unmatchedCount],0))}
       ], 'No statement summary yet.');
+      var breakdown = live.statementSummary && live.statementSummary.breakdown || {};
+      var byFund = arrayOf(breakdown.byFund), byMethod = arrayOf(breakdown.byMethod);
+      function providerFeeOf(row){ return firstNumber([row.providerFeeTotal, row.paystackFeeTotal, row.gatewayFeeTotal, row.paymentProviderFeeTotal, row.payfastFeeTotal],0); }
+      var statementCols = function(first){ return [
+        first,
+        {label:'Gross giving', align:'right', render:function(row){ return formatMoney(firstNumber([row.donationTotal],0)); }},
+        {label:'ChurPay fee', align:'right', render:function(row){ return formatMoney(firstNumber([row.feeTotal],0)); }},
+        {label:'Paystack fee', align:'right', render:function(row){ return formatMoney(providerFeeOf(row)); }},
+        {label:'Net to church', align:'right', render:function(row){ return formatMoney(firstNumber([row.netReceivedTotal],0)); }},
+        {label:'Member paid', align:'right', render:function(row){ return formatMoney(firstNumber([row.totalCharged],0)); }},
+        {label:'Gifts', align:'right', render:function(row){ return formatCount(firstNumber([row.transactionCount],0)); }}
+      ]; };
+      var ticketsRow = byFund.filter(function(row){ return /^tickets$/i.test(String(row.fundCode || '').trim()) || /^tickets$/i.test(String(row.fundName || '').trim()); })[0];
+      if(ticketsRow){
+        appendPageSubhead(card, 'Tickets breakdown', formatCount(ticketsRow.transactionCount || 0) + ' ticket payment(s) in this statement range.');
+        renderMiniCard(card, [
+          ['Ticket giving', formatMoney(firstNumber([ticketsRow.donationTotal],0))],
+          ['ChurPay fee', formatMoney(firstNumber([ticketsRow.feeTotal],0))],
+          ['Paystack fee', formatMoney(providerFeeOf(ticketsRow))],
+          ['Net to church', formatMoney(firstNumber([ticketsRow.netReceivedTotal],0))],
+          ['Members paid', formatMoney(firstNumber([ticketsRow.totalCharged],0))]
+        ]);
+      }
+      appendPageSubhead(card, 'By fund', 'Gross giving, each fee, net to church and what members actually paid, per fund.');
+      appendGeneratedTable(card, statementCols({label:'Fund', render:function(row){ return row.fundName || row.fundCode || '-'; }}), byFund, 'No statement records for this period.');
+      appendPageSubhead(card, 'By method', 'The same split per payment method.');
+      appendGeneratedTable(card, statementCols({label:'Method', render:function(row){ return String(row.provider || '-').toUpperCase(); }}), byMethod, 'No statement records for this period.');
       appendPageSubhead(card, 'Import history', 'Every statement import for this church, newest first.');
       appendGeneratedTable(card, [
         {label:'Import', render:function(row){ return row.fileName || 'Statement import'; }},
@@ -5619,12 +5692,15 @@
           return null;
         };
       }
+      var annualYear = Number(String(query.from || query.to || '').slice(0,4)) || new Date().getFullYear();
       return Promise.all([
         apiRequest('/api/admin/reports/finance-pack' + queryString).catch(catchReport('Finance pack')),
-        apiRequest('/api/admin/reports/accounting-workbook' + queryString).catch(catchReport('Accounting workbook'))
+        apiRequest('/api/admin/reports/accounting-workbook' + queryString).catch(catchReport('Accounting workbook')),
+        apiRequest('/api/admin/reports/annual-summary' + buildQuery({ year:annualYear })).catch(function(err){ return { unavailable:true, error:(err && err.message) || 'unavailable', year:annualYear, months:[], summary:{} }; })
       ]).then(function(results){
         if(results[0]) state.financePack = results[0];
         if(results[1]) state.accountingWorkbook = results[1];
+        if(results[2]) state.annualSummary = results[2];
         state.loading = false;
         state.loaded = true;
         state.error = errors.join(' ');
@@ -6171,6 +6247,8 @@
     function betaScheduleFigure(scheduleId, pack, workbook){
       var packSummary = pack && pack.summary || {};
       var workbookSummary = workbook && workbook.summary || {};
+      if(scheduleId === '10'){ var annual = financeReportsState().annualSummary; var annualNet = annual && annual.summary && annual.summary.net; return { text:annual ? (annual.unavailable ? 'Not available' : betaReportMoneyOrDash(annualNet)) : 'Loading', tone:annual && !annual.unavailable ? '' : 'is-muted' }; }
+      if(scheduleId === '11'){ var recentCount = betaFinancePackRows(pack, 'recentRows').length; return { text:recentCount ? formatCount(recentCount) + ' row' + (recentCount === 1 ? '' : 's') : 'Nothing this period', tone:recentCount ? '' : 'is-muted' }; }
       if(scheduleId === '01') return { text:betaReportMoneyOrDash(packSummary.netToChurch), tone:'' };
       if(scheduleId === '02'){
         var funds = betaFinancePackRows(pack, 'byFund').length;
@@ -6211,7 +6289,9 @@
         { id:'06', group:'accountant', title:'Cashbook', detail:'Money in, money out, and running book balance.', figure:betaScheduleFigure('06', pack, workbook) },
         { id:'07', group:'accountant', title:'Trial balance & ledger', detail:'Account movement and double-entry lines.', figure:betaScheduleFigure('07', pack, workbook) },
         { id:'08', group:'accountant', title:'Fund balances', detail:'Restricted fund opening, movement, and closing balances.', figure:betaScheduleFigure('08', pack, workbook) },
-        { id:'09', group:'accountant', title:'Bank reconciliation', detail:'Imported statement match status.', figure:betaScheduleFigure('09', pack, workbook) }
+        { id:'09', group:'accountant', title:'Bank reconciliation', detail:'Imported statement match status.', figure:betaScheduleFigure('09', pack, workbook) },
+        { id:'10', group:'board', title:'Annual summary', detail:'Net to church, expenses and net after expenses, month by month.', figure:betaScheduleFigure('10', pack, workbook) },
+        { id:'11', group:'accountant', title:'Recent rows', detail:'The latest giving records behind the pack.', figure:betaScheduleFigure('11', pack, workbook) }
       ];
     }
     function appendBetaContentsGroup(node, title, schedules){
@@ -6339,16 +6419,20 @@
           appendGeneratedTable(card, [
             {label:'Fund', render:function(row){ return row.fundName || row.fundCode || 'Fund'; }},
             {label:'Gross', align:'right', render:function(row){ return formatMoney(row.gross || 0); }},
-            {label:'Fees', align:'right', render:function(row){ return formatMoney(row.fees || 0); }},
+            {label:'ChurPay fee', align:'right', render:function(row){ return formatMoney(firstNumber([row.platformFees],0)); }},
+            {label:'Paystack fee', align:'right', render:function(row){ return formatMoney(firstNumber([row.providerFees],0)); }},
             {label:'Net', align:'right', render:function(row){ return formatMoney(row.net || 0); }},
+            {label:'Member paid', align:'right', render:function(row){ return formatMoney(firstNumber([row.memberPaid],0)); }},
             {label:'Gifts', align:'right', render:function(row){ return formatCount(row.count || 0); }}
           ], betaFinancePackRows(pack, 'byFund'), 'Nothing this period.');
         }else if(openSchedule === '03'){
           appendGeneratedTable(card, [
             {label:'Source', render:betaFinanceSourceLabel},
             {label:'Gross', align:'right', render:function(row){ return formatMoney(row.gross || 0); }},
-            {label:'Fees', align:'right', render:function(row){ return formatMoney(row.fees || 0); }},
+            {label:'ChurPay fee', align:'right', render:function(row){ return formatMoney(firstNumber([row.platformFees],0)); }},
+            {label:'Paystack fee', align:'right', render:function(row){ return formatMoney(firstNumber([row.providerFees],0)); }},
             {label:'Net', align:'right', render:function(row){ return formatMoney(row.net || 0); }},
+            {label:'Member paid', align:'right', render:function(row){ return formatMoney(firstNumber([row.memberPaid],0)); }},
             {label:'Gifts', align:'right', render:function(row){ return formatCount(row.count || 0); }}
           ], betaFinancePackRows(pack, 'bySource'), 'Nothing this period.');
         }else if(openSchedule === '04'){
@@ -6415,6 +6499,30 @@
             {label:'Money in', align:'right', render:function(row){ return formatMoney(row.moneyIn || 0); }},
             {label:'Money out', align:'right', render:function(row){ return formatMoney(row.moneyOut || 0); }}
           ], betaFinancePackRows(workbook, 'reconciliation'), 'No bank statement imported for this period.');
+        }else if(openSchedule === '10'){
+          var annual = state.annualSummary || {}; var months = arrayOf(annual.months); var annualSum = annual.summary || {};
+          appendPageSubhead(card, 'Annual summary · ' + (annual.year || new Date().getFullYear()), annual.unavailable ? (annual.error || 'Annual summary is not available for this plan.') : 'Net to church after fees, approved expenses, and what is left, month by month.');
+          if(!annual.unavailable) renderMiniCard(card, [
+            ['Net to church', formatMoney(firstNumber([annualSum.income],0))],
+            ['Expenses', formatMoney(firstNumber([annualSum.expenses],0))],
+            ['Net after expenses', formatMoney(firstNumber([annualSum.net],0))]
+          ]);
+          appendGeneratedTable(card, [
+            {label:'Month', render:function(row){ return row.label || formatDateOnly(row.monthStart); }},
+            {label:'Net to church', align:'right', render:function(row){ return formatMoney(firstNumber([row.income],0)); }},
+            {label:'Expenses', align:'right', render:function(row){ return formatMoney(firstNumber([row.expenses],0)); }},
+            {label:'Net after expenses', align:'right', render:function(row){ return formatMoney(firstNumber([row.net],0)); }}
+          ], months, annual.unavailable ? 'Annual summary unavailable.' : 'No months with activity yet this year.');
+        }else if(openSchedule === '11'){
+          appendPageSubhead(card, 'Recent rows', 'The giving records this pack was built from, newest first.');
+          appendGeneratedTable(card, [
+            {label:'Reference', render:function(row){ return row.reference || '-'; }},
+            {label:'Giver', render:function(row){ return row.payerName || row.memberName || 'Anonymous donor'; }},
+            {label:'Fund', render:function(row){ return row.fundName || row.fundCode || 'Fund'; }},
+            {label:'Gross', align:'right', render:function(row){ return formatMoney(firstNumber([row.amountGross, row.amount],0)); }},
+            {label:'Net', align:'right', render:function(row){ return formatMoney(firstNumber([row.churchNetAmount, row.amount],0)); }},
+            {label:'Status', render:function(row){ return labelize(row.status || '-'); }}
+          ], betaFinancePackRows(pack, 'recentRows'), 'Nothing this period.');
         }
         if(metadata.scope) card.appendChild(make('p','finance-report-note', 'Current-period movement from Churpay registers. Accountant review is still required before statutory use.'));
       }
@@ -6469,6 +6577,8 @@
         {label:'Donor', render:function(row){ return row.donorName || row.name || row.email || row.phone || 'Donor'; }},
         {label:'Tax year', render:function(row){ return row.taxYear || live.section18a.taxYear || new Date().getFullYear(); }},
         {label:'Total', align:'right', render:function(row){ return formatMoney(firstNumber([row.totalAmount],0)); }},
+        {label:'Gifts', align:'right', render:function(row){ return formatCount(firstNumber([row.givingCount, row.count],0)); }},
+        {label:'Last given', render:function(row){ return formatDateOnly(row.lastGivenAt) || '-'; }},
         {label:'IT3(d)', render:function(row){
           if(row.it3dReady === true) return 'Ready';
           if(row.it3dValidationStatus === 'NEEDS_REVIEW') return 'Needs details';
@@ -6706,6 +6816,7 @@
         {label:'Fund', render:function(row){ return row.fundName || row.fundCode || '-'; }},
         {label:'Amount', align:'right', render:function(row){ var amt = firstNumber([row.amount, row.donationAmount],0); return amt ? formatMoney(amt) : '-'; }},
         {label:'Frequency', render:function(row){ return recurringFrequencyLabel(row.frequency); }},
+        {label:'Next billing', render:function(row){ return formatDateOnly(row.nextBillingDate || row.nextBillingAt || row.billingDate || row.nextChargeAt) || '-'; }},
         {label:'Status', render:function(row){ return labelize(row.status || '-'); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Cancel', action:'recurring-cancel', id:row.id, cls:'danger', hidden:String(row.status || '').toUpperCase() === 'CANCELLED'}
