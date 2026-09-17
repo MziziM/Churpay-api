@@ -832,3 +832,5 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .sunset-page-head .chip{cursor:pointer}
 /* Finance: the cards are the summary — the beta's figures strip stays in the DOM (the cards seat after it) but does not show */
 .panel[data-panel="giving"].has-sunset .section-page-generated > .card > .beta-stat-grid{display:none}
+/* Finance: the old beta Finance overview blocks (Giving trend, By method, Active giving links, Top givers) are retired — the sunset overview and the sub tabs carry all of it */
+.panel[data-panel="giving"] > .grp[data-section-page="overview"],.panel[data-panel="giving"] > .row[data-section-page="overview"]{display:none!important}
