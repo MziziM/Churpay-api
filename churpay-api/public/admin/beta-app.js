@@ -2315,6 +2315,11 @@
 	    }
     var workspaceLoadGeneration = 0;
     var workspaceFeedCache = new Map();
+    // A feed fetched in the last minute is reused when the user only switches tabs; explicit refreshes
+    // (after an action, the Refresh buttons) pass { fresh:true } and always go to the network.
+    var WORKSPACE_FRESH_MS = 60000;
+    var workspaceFeedFetchedAt = new Map();
+    var workspaceForceFresh = true;
     var workspaceRequestsInFlight = 0;
     var workspaceRequestWaiters = [];
     function workspaceFeedNeeded(path){
@@ -2349,7 +2354,7 @@
         '/api/admin/me/portal-preferences',
         '/api/admin/operations/reliability/summary'
       ].indexOf(path.split('?')[0]) !== -1;
-      if(area==='giving') return !/church-life\/(groups|events|followups|prayer|ministr|volunteer|schedules|broadcast|children)|\/forms\/|\/jobs|device-accounts/.test(path);
+      if(area==='giving') return !/church-life\/(groups|events|followups|prayer|ministr|volunteer|schedules|broadcast|children|whatsapp|audit-logs|apologies|help-requests)|\/forms\/|\/jobs|\/projects|device-accounts|push-tokens|reliability\/(webhook-inbox|reconciliation-incidents|alerts|notifications)|messaging\/usage|operations\/(overview|insights|attendance)/.test(path);
       if(area==='people') return /member|followup|group|ministr|campuses/.test(path);
       if(area==='life') return /church-life|operations\/(attendance|insights)|member|campuses|\/funds/.test(path);
       if(area==='forms') return /\/forms\//.test(path);
@@ -2359,16 +2364,19 @@
     function workspaceRequest(path,fallback){
       var cacheKey=live.token+':'+path;
       if(!workspaceFeedNeeded(path)) return Promise.resolve(workspaceFeedCache.get(cacheKey)||fallback);
+      var fetchedAt=workspaceFeedFetchedAt.get(cacheKey);
+      if(!workspaceForceFresh && fetchedAt && (Date.now()-fetchedAt)<WORKSPACE_FRESH_MS && workspaceFeedCache.has(cacheKey)) return Promise.resolve(workspaceFeedCache.get(cacheKey));
       return new Promise(function(resolve){
         function run(){
           workspaceRequestsInFlight++;
-          safeRequest(path,fallback).then(function(data){workspaceFeedCache.set(cacheKey,data);resolve(data);}).finally(function(){workspaceRequestsInFlight--;var next=workspaceRequestWaiters.shift();if(next)next();});
+          safeRequest(path,fallback).then(function(data){workspaceFeedCache.set(cacheKey,data);workspaceFeedFetchedAt.set(cacheKey,Date.now());resolve(data);}).finally(function(){workspaceRequestsInFlight--;var next=workspaceRequestWaiters.shift();if(next)next();});
         }
         if(workspaceRequestsInFlight<6)run();else workspaceRequestWaiters.push(run);
       });
     }
-    function loadLiveData(){
+    function loadLiveData(options){
       var loadGeneration=++workspaceLoadGeneration;
+      workspaceForceFresh = !(options && options.fresh === false);
       live.token = getStoredToken();
       if(!live.token){ renderSignedOut(); return; }
       if(!startBetaInactivityWatch()) return;
@@ -2672,6 +2680,7 @@
         liveStatus('Admin beta · could not load live data: ' + (err && err.message ? err.message : 'unknown error'));
         showToast('Could not load portal data');
       });
+      workspaceForceFresh = false;
     }
 
     var charts = {
@@ -8021,7 +8030,7 @@
 	        build(tab);
 	        refreshActiveSectionPage();
 	      });
-          loadLiveData();
+          loadLiveData({ fresh:false });
 	      showToast((button ? button.textContent.trim() : tab) + ' workspace');
 	      window.setTimeout(syncAllTabA11y,0);
 	    }
