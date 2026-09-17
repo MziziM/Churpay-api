@@ -780,3 +780,16 @@ html:not(.icons-ready) .ti{visibility:hidden}
 /* Open is a control, not a text link */
 .tbl .lnk,[data-dir-open]{cursor:pointer}
 [data-dir-open]:hover{text-decoration:underline}
+
+/* ---------- Finance sub tabs: one anatomy — head with actions, figures strip, cards, records (always visible) ---------- */
+.panel[data-panel="giving"].has-sunset.sunset-subpage > .section-page-generated:not([hidden]),.panel[data-panel="giving"].has-sunset.sunset-landing > .section-page-generated:not([hidden]){display:block}
+.panel[data-panel="giving"] .section-page-generated > .card > .sunset-subview{margin:0}
+.panel[data-panel="giving"] .section-page-generated > .card > .sunset-subview .nv-grid.hy{margin-top:0}
+.panel[data-panel="giving"].has-sunset .section-page-generated .beta-stat-grid{grid-template-columns:repeat(4,1fr)}
+.panel[data-panel="giving"].has-sunset .section-page-generated .beta-stat-card{background:var(--page);box-shadow:none;border-radius:14px;padding:10px 12px}
+.sunset-page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:0 4px;margin:0 0 10px}
+.sunset-page-head h3{font-size:17px;font-weight:500;letter-spacing:-.01em;margin:0}
+.sunset-page-head p{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+.sunset-page-head .acts{display:flex;gap:6px;flex:none}
+.sunset-page-head .chip{cursor:pointer}
+@media (max-width:1100px){.panel[data-panel="giving"].has-sunset .section-page-generated .beta-stat-grid{grid-template-columns:1fr 1fr}}
