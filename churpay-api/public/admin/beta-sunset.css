@@ -118,6 +118,9 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .rows{display:grid;gap:8px;margin-top:14px}
 .rows>div{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;background:var(--page);border-radius:14px;padding:9px 12px}
 .rows>div>svg{width:40px;height:38px;display:block}
+.rows>div>img.ph{width:40px;height:38px;border-radius:10px;object-fit:cover;display:block;background:var(--art-pale)}
+.tiles6 .tile img.ph{width:100%;aspect-ratio:4/3;border-radius:12px;object-fit:cover;display:block;margin:0 0 6px;background:var(--art-pale)}
+.tiles6 .tile[data-beta-row-action]:hover,.tiles6 .tile[data-sun-action]:hover{box-shadow:inset 0 0 0 1px var(--line)}
 .rows span b{display:block;font-weight:500;font-size:13px}
 .rows span small{display:block;font-size:11.5px;color:var(--muted)}
 .rows>div.quiet{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}

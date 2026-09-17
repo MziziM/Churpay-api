@@ -879,6 +879,43 @@
       card('', 'Test it', 'Before Sunday', '<div class="rows">' + row('ob-qr', 'Send a test SMS', 'One welcome SMS to your own phone through the gateway', 'ok', 'Try', jump('testSms', 'admin', 'Messaging')) + row('ob-church', 'Email receipts', 'From giving@churpay.com on behalf of ' + (churchName() || 'the church'), 'ok', 'On', go('giving', 'Transactions')) + '</div>') + '</div>');
   }
 
+  /* Projects: what members can give to beyond the funds — photos, targets, review state and the shop. */
+  function projectIllo(p) {
+    var s = String((p && (p.title || p.summary)) || '').toLowerCase();
+    if (/roof/.test(s)) return 'ob-roof'; if (/window|glass/.test(s)) return 'ob-window'; if (/build|hall|church|renovat|paint|floor|chair/.test(s)) return 'ob-church';
+    if (/camp|trip|retreat|conference/.test(s)) return 'ob-tent'; if (/mission|outreach|village|abroad/.test(s)) return 'ob-globe'; if (/child|kid|youth|school|creche|uniform|book/.test(s)) return 'ob-child';
+    if (/clinic|medic|health|hospital/.test(s)) return 'ob-medical'; if (/cloth|blanket|winter|jersey/.test(s)) return 'ob-clothes'; if (/food|feed|soup|meal|kitchen|hamper/.test(s)) return 'ob-bowl';
+    if (/house|home|shelter|orphan/.test(s)) return 'ob-house'; if (/sound|screen|projector|equip|instrument|music|bus|vehicle|car/.test(s)) return 'ob-more'; return 'ob-gift';
+  }
+  function projectPhoto(p) { var urls = [p.coverImageUrl, p.imageUrl, p.thumbnailUrl, p.photoUrl].concat(arr(p.imageUrls)).filter(function (u) { return /^https?:\/\/|^\//.test(String(u || '')); }); return urls[0] || ''; }
+  function projectArt(p, cls) { var u = projectPhoto(p); return u ? '<img class="ph' + (cls ? ' ' + cls : '') + '" src="' + esc(u) + '" alt="">' : svg(projectIllo(p)); }
+  function projectWord(p) {
+    var st = String(p.status || 'PENDING').toUpperCase(); var got = num(p.raisedAmount), target = num(p.targetAmount);
+    if (st === 'ARCHIVED') return ['off', 'Closed']; if (st === 'REJECTED' || st === 'CHANGES_REQUESTED') return ['late', 'Changes needed']; if (st !== 'APPROVED') return ['wait', 'In review'];
+    if (!target) return ['ok', 'Open-ended']; if (got >= target) return ['ok', 'Reached']; if (got >= target * 0.5) return ['wait', 'Halfway']; return [dt(p.endsAt) && dt(p.endsAt) < new Date() ? 'late' : 'wait', dt(p.endsAt) && dt(p.endsAt) < new Date() ? 'Past its date' : 'Building'];
+  }
+  function subProjects() {
+    var l = live(); var all = arr(l.projects); var live_ = all.filter(function (p) { return String(p.status || '').toUpperCase() === 'APPROVED'; });
+    var waiting = all.filter(function (p) { return /PENDING|REJECTED|CHANGES/.test(String(p.status || 'PENDING').toUpperCase()); });
+    var open = all.filter(function (p) { return String(p.status || '').toUpperCase() !== 'ARCHIVED'; });
+    var raised = open.reduce(function (s, p) { return s + num(p.raisedAmount); }, 0); var target = open.reduce(function (s, p) { return s + num(p.targetAmount); }, 0);
+    var meta = function (p) { var got = num(p.raisedAmount), tg = num(p.targetAmount); return [tg ? money(got) + ' of ' + money(tg) : money(got) + ' raised · no target', p.fundName ? 'into ' + p.fundName : null, p.endsAt ? 'ends ' + dayShort(p.endsAt) : null].filter(Boolean).join(' · '); };
+    var tiles = (live_.length ? live_ : open).slice(0, 5).map(function (p) { return '<div class="tile" data-beta-row-action="project-edit" data-id="' + esc(p.id) + '">' + projectArt(p) + '<b>' + esc(p.title || 'Project') + '</b><small>' + esc(num(p.targetAmount) ? money(num(p.raisedAmount)) + ' of ' + money(p.targetAmount) : money(num(p.raisedAmount)) + ' raised') + '</small></div>'; })
+      .concat(['<div class="tile"' + jump('createProject', 'admin', 'Projects') + '>' + svg('ob-more') + '<b>Start a project</b><small>Photos, target, story</small></div>']);
+    var progress = open.slice(0, 6).map(function (p) { var w = projectWord(p); return row(projectIllo(p), p.title || 'Project', meta(p), w[0], w[1], ' data-beta-row-action="project-edit" data-id="' + esc(p.id) + '"'); });
+    var review = waiting.slice(0, 5).map(function (p) { var w = projectWord(p); return row('ob-cert', p.title || 'Project', p.reviewComment ? 'Churpay says: ' + p.reviewComment : w[1] === 'In review' ? 'Sent ' + (p.createdAt ? dayShort(p.createdAt) : '') + ' · members cannot see it yet' : 'Fix the note and save to resend', w[0], w[1], ' data-beta-row-action="project-edit" data-id="' + esc(p.id) + '"'); });
+    var shop = live_.slice(0, 4).map(function (p) { return '<div>' + svg('ob-shirt') + '<span><b>' + esc(p.title || 'Project') + '</b><small>Sell items whose sales fill this target</small></span>' + rowActs([['Open shop', 'project-shop', p.id], ['Share', 'project-share', p.id]]) + '</div>'; });
+    var byVis = { pub: open.filter(function (p) { return String(p.visibility || 'PUBLIC').toUpperCase() === 'PUBLIC'; }).length, church: open.filter(function (p) { return String(p.visibility || 'PUBLIC').toUpperCase() !== 'PUBLIC'; }).length, closed: all.length - open.length };
+    return subwrap('admin:projects', '<div class="nv-grid hy2" style="grid-template-columns:1fr">' +
+      card('', 'Projects members can give to', live_.length ? live_.length + ' live · shown on the Give screen and the public page' : 'Nothing live yet · the first one goes public after Churpay reviews it', '<div class="tiles6">' + tiles.join('') + '</div><p class="fine">Tap a project to edit it. Up to five show here; the full list with photos, links and the shop sits below.</p>') +
+      '</div><div class="nv-grid hy">' +
+      card('', 'Targets', 'Where each project stands', '<div class="rows">' + (progress.length ? progress.join('') : quiet('ob-gift', 'No projects yet', 'Start one above')) + '</div>') +
+      card('', 'Awaiting review', waiting.length ? waiting.length + ' with Churpay' : 'Nothing waiting', '<div class="rows">' + (review.length ? review.join('') : quiet('ob-cert', 'All clear', 'Churpay reviews each new project before it goes public')) + '</div>') +
+      card('', 'Raised so far', open.length ? 'Across ' + open.length + ' open project' + (open.length === 1 ? '' : 's') : 'No open projects', '<div class="close-num"><b class="num">' + money(raised) + '</b><span>' + (target ? 'of ' + money(target) + ' · ' + pct(raised, target) + '%' : 'no targets set') + '</span></div>' + (target ? bricks(pct(raised, target), 10) : '') + '<div class="rows">' + row('ob-globe', 'Public', byVis.pub + ' on the public page', byVis.pub ? 'ok' : 'off', byVis.pub ? 'Live' : 'None') + row('ob-church', 'Church only', byVis.church + ' for members', byVis.church ? 'ok' : 'off', byVis.church ? 'Live' : 'None') + row('ob-more', 'Closed', byVis.closed + ' archived', 'off', byVis.closed ? 'Done' : 'None') + '</div>' + revealBtn('Open the full list')) +
+      '</div><div class="nv-grid hy2" style="grid-template-columns:1fr">' +
+      card('', 'Fundraising shop', 'Items sold on a project page fill its target', '<div class="rows">' + (shop.length ? shop.join('') : quiet('ob-shirt', 'No live project to sell on yet', 'The shop opens once a project is approved')) + '</div>') + '</div>');
+  }
+
   var FIELD_TYPES = ['Short answer', 'Paragraph', 'Choice', 'Date', 'Phone', 'Household member', 'Medical note', 'Payment', 'Proof of payment', 'Consent'];
   function subFormsBuilder() {
     var f = live().forms || {}; var forms = arr(f.forms).filter(function (x) { return !/organi[sz]er/i.test(String(x.ownerType || x.owner_type || x.scope || '')); }); var form = forms[0] || null;
@@ -891,7 +928,7 @@
       card('', 'Form settings', 'Who, where, money', '<div class="rows">' + (function () { var org = !!(form && /organi[sz]er/i.test(String(form.ownerType || form.owner_type || form.scope || ''))); var pay = !!(form && (form.paymentRequired || form.hasPayment || form.paymentsEnabled || num(form.amount || form.fee))); return row('ob-church', 'Owner', org ? (form.ownerName || form.organiserName || 'Organiser') + ' · organiser form' : (churchName() || 'Church') + ' · church form', 'ok', form ? 'Set' : 'Example') + row('ob-people', 'Links to', 'Member and household · check-in list', 'ok', 'On') + row('ob-coins', 'Payments', pay ? 'Paystack · deposits and POP as set on the form' : 'This form takes no money', pay ? 'ok' : 'off', pay ? 'On' : 'Off'); })() + row('ob-cal', 'Closes', form && form.closesAt ? dayWeek(form.closesAt) + (form.capacity ? ' · ' + form.capacity + ' places' : '') : 'No close date', form && form.closesAt ? 'wait' : 'off', form && form.closesAt ? 'Open' : 'Not set') + (function () { var shared = !!(form && (form.shareUrl || form.publicUrl || form.slug || form.publicPath || form.status === 'PUBLISHED' || form.published)); return row('ob-qr', 'Share', shared ? 'One link and QR · WhatsApp ready' : 'Publish the form to get its link and QR', shared ? 'new' : 'off', shared ? 'Ready' : 'Not yet'); })() + '</div>' + (form ? '<p class="fine">' + num(form.submissions || form.submissionCount || form.responsesCount) + ' responses so far keep their answers.</p>' : '')) + '</div>');
   }
 
-  var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:integrations': subAdminIntegrations, 'admin:messaging': subAdminMessaging, 'forms:builder': subFormsBuilder, 'people:visitors': subVisitors };
+  var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:integrations': subAdminIntegrations, 'admin:messaging': subAdminMessaging, 'admin:projects': subProjects, 'forms:builder': subFormsBuilder, 'people:visitors': subVisitors };
   function placeSubviews() {
     if (!IS_ADMIN) return;
     $$('.panel').forEach(function (panel) {
