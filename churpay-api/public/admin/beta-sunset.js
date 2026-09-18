@@ -1286,6 +1286,7 @@
   }
 
   var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:transactions': subTransactions, 'giving:payouts': subPayouts, 'giving:expenses': subExpenses, 'giving:assets': subAssets, 'giving:liabilities': subLiabilities, 'giving:payroll': subPayroll, 'giving:budget': subBudget, 'giving:bank-imports': subStatements, 'giving:reports': subReports, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:integrations': subAdminIntegrations, 'admin:messaging': subAdminMessaging, 'admin:projects': subProjects, 'admin:church-jobs': subJobs, 'people:follow-ups': subFollowups, 'people:groups': subPeopleGroups, 'life:groups': subLifeGroups, 'life:services': subServices, 'life:check-in': subCheckin, 'life:children': subChildren, 'life:care': subCare, 'life:new-converts': subNewConverts, 'life:prayer': subPrayer, 'life:volunteers': subVolunteers, 'life:broadcasts': subBroadcasts, 'life:events': subEvents, 'life:insights': subInsights, 'admin:branding': subBranding, 'admin:subscription': subSubscription, 'admin:support': subSupport, 'forms:builder': subFormsBuilder, 'people:visitors': subVisitors, 'people:households': subHouseholds };
+  function actionPageOpen(panel) { var pg = $(':scope > .section-page-generated', panel); return !!(pg && !pg.hidden && pg.getAttribute('data-action-page') === 'true'); }
   function placeSubviews() {
     if (!IS_ADMIN) return;
     $$('.panel').forEach(function (panel) {
@@ -1300,6 +1301,8 @@
       // sub-view for its own section and un-hide it if a refresh already hid it (cards vanished on Cash giving).
       if (host.getAttribute('data-section-page') !== key) host.setAttribute('data-section-page', key);
       if (host.hidden || host.style.display === 'none') { host.hidden = false; host.style.display = ''; }
+      // A record page (a member's profile, an edit form) is about one thing: the cards step aside until Back.
+      if (actionPageOpen(panel)) { host.hidden = true; host.style.display = 'none'; if (host.parentNode !== panel) { var tabsA = $(':scope > .section-tabs', panel); if (tabsA) panel.insertBefore(host, tabsA.nextSibling); else panel.insertBefore(host, panel.firstChild); } panel.classList.add('sunset-subpage'); return; }
       // Finance: one anatomy per sub tab — the cards sit inside the beta page, after the head and the figures strip,
       // with the records always visible beneath them.
       { var pageCard = $(':scope > .section-page-generated > .card', panel); if (pageCard) { var anchor = $(':scope > .beta-stat-grid', pageCard) || $(':scope > .page-actions', pageCard) || $(':scope > .page-head', pageCard); var want = anchor ? anchor.nextSibling : pageCard.firstChild; if (host.parentNode !== pageCard || host.previousSibling !== anchor) { if (want !== host) pageCard.insertBefore(host, want); } } }
@@ -1406,6 +1409,7 @@
       if (panelName !== 'home') { var pageKeys = [firstKey]; var firstBtn = $('.section-tabs button', panel); if (firstBtn && pageKeys.indexOf(sectionKey(firstBtn)) < 0) pageKeys.push(sectionKey(firstBtn)); host.setAttribute('data-section-page', pageKeys.join(' ')); }
       var active = $('.section-tabs button.active', panel); var key = active ? sectionKey(active) : firstKey;
       var show = panelName === 'home' || key === firstKey || key === 'overview' || (active && active === $('.section-tabs button', panel));
+      if (panelName !== 'home' && actionPageOpen(panel)) show = false;
       host.hidden = !show; host.style.display = show ? '' : 'none';
       // One anatomy on every tab: when the landing section has a page of its own, the cards sit inside it after the
       // head and the figures, with the records beneath; otherwise (Finance Overview) they stay on the panel.
