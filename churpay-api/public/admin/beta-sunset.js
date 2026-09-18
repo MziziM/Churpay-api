@@ -1555,7 +1555,19 @@
     svg: svg, stw: stw, bricks: bricks, row: row, card: card, tbl: function (c, r, e) { return tbl(c, r, e); }, go: function (p, sct) { return go(p, sct); },
     register: function (ext) { Object.keys(ext || {}).forEach(function (k) { EXT[k] = ext[k]; }); try { renderAll(); } catch (err) { if (window.console) console.warn('sunset register', err); } }
   };
-  function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); rewordAll(); markFailures(); }
+  /* Table photos: a project without a photo (or one that fails to load) shows its illustration instead of a dashed box. */
+  function dressTables() {
+    $$('.panel.has-sunset .beta-app-list .project-thumb').forEach(function (th) {
+      if (th.getAttribute('data-dressed')) return;
+      var tr = th.closest('tr'); var title = tr && tr.cells && tr.cells[1] ? tr.cells[1].textContent : '';
+      var swap = function () { if (th.getAttribute('data-dressed') === 'illo') return; th.setAttribute('data-dressed', 'illo'); th.classList.add('is-missing'); th.innerHTML = svg(projectIllo({ title: title })); };
+      var img = th.querySelector('img');
+      if (th.classList.contains('is-missing') || !img) { swap(); return; }
+      th.setAttribute('data-dressed', 'img');
+      if (img.complete && img.naturalWidth === 0) swap(); else img.addEventListener('error', swap, { once: true });
+    });
+  }
+  function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); rewordAll(); markFailures(); dressTables(); }
   function boot() {
     injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar();
     document.documentElement.classList.add('sunset-ready');

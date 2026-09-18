@@ -8535,8 +8535,10 @@
     }
     function normalizeProjectImageUrls(urls){
       var seen = {};
+      // Split on newlines first; a data: URI carries a comma after "base64" and must stay whole.
       return (Array.isArray(urls) ? urls.join('\n') : String(urls || ''))
-        .split(/\r?\n|,/)
+        .split(/\r?\n/)
+        .reduce(function(list, line){ line = String(line || '').trim(); if(!line) return list; return list.concat(/^data:/i.test(line) ? [line] : line.split(',')); }, [])
         .map(function(item){ return String(item || '').trim(); })
         .filter(function(item){
           if(!item || seen[item]) return false;
