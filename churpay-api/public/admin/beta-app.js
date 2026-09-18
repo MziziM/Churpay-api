@@ -5910,12 +5910,12 @@
     }
     function renderPeopleTable(card, rows, emptyMessage){
       appendGeneratedTable(card, [
-        {label:'Name', render:function(row){ return personName(row); }},
+        {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); var av = make('span','av', String(nm || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w[0]; }).join('').toUpperCase() || '·'); cell.appendChild(av); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Type', render:function(row){ return profileIsNewConvert(row) ? 'New convert' : profileIsVisitor(row) ? 'Visitor' : labelize(row.role || row.profileType || 'Member'); }},
         {label:'Phone', render:function(row){ return row.phone || row.mobile || '-'; }},
         {label:'Email', render:function(row){ return row.email || '-'; }},
         {label:'ID', render:function(row){ return row.memberId || row.member_id || row.id || '-'; }},
-        {label:'Joined', render:function(row){ return formatDateOnly(row.createdAt || row.created_at || row.joinedAt); }},
+        {label:'Joined', render:function(row){ return formatDateOnly(row.joinDate || row.memberCreatedAt || row.createdAt || row.created_at || row.joinedAt); }},
         {label:'Actions', render:renderPersonActionButtons}
       ], rows, emptyMessage);
     }
@@ -5934,11 +5934,12 @@
       var input = make('input',''); input.type='search'; input.value=state.search; input.placeholder='Name, member ID, phone or email'; label.appendChild(input);
       var searchButton=make('button','btn','Search');searchButton.type='submit';
       form.appendChild(label);form.appendChild(searchButton);card.appendChild(form);
-      var status=make('p','sub','Loading people…');status.setAttribute('role','status');card.appendChild(status);
+      var status=make('p','sub','Loading people…');status.setAttribute('role','status');
       var table=make('div','');card.appendChild(table);
-      var paging=make('div','page-actions');card.appendChild(paging);
+      var paging=make('div','page-actions directory-pager');card.appendChild(paging);
+      paging.appendChild(status);
       var previous=make('button','btn','Previous'), next=make('button','btn','Next');
-      previous.type=next.type='button';paging.appendChild(previous);paging.appendChild(next);
+      previous.type=next.type='button';previous.setAttribute('aria-label','Previous page');next.setAttribute('aria-label','Next page');paging.appendChild(previous);paging.appendChild(next);
       var generation=0;
       function load(){
         var requestGeneration=++generation;
@@ -5950,7 +5951,7 @@
           if(!rows.length && state.offset>0 && count>0){state.offset=Math.max(0,Math.floor((count-1)/state.limit)*state.limit);return load();}
           var byId=new Map(arrayOf(live.profiles).map(function(row){return [row.memberPk,row];}));rows.forEach(function(row){byId.set(row.memberPk,row);});live.profiles=Array.from(byId.values());
           table.replaceChildren();
-          status.textContent=count ? (state.offset+1)+'–'+(state.offset+rows.length)+' of '+count+' people'+(state.search?' matching your search':'') : 'No people match these filters.';
+          status.textContent=count ? 'Showing '+(state.offset+1)+' to '+(state.offset+rows.length)+' of '+count.toLocaleString('en-ZA').replace(/,/g,' ')+(state.search?' matching your search':'') : 'Nobody matches these filters.';
           renderPeopleTable(table,rows,'No matching people. Try another name or identifier.');
           if(manageRoles){
             rows.forEach(function(row){
@@ -6531,7 +6532,7 @@
         {label:'Giving', align:'right', render:function(row){ return formatMoney(firstNumber([row.givingAmount, row.giving],0)); }}
       ], trend, 'No insights trend yet.');
       appendGeneratedTable(card, [
-        {label:'Name', render:function(row){ return personName(row); }},
+        {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); var av = make('span','av', String(nm || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w[0]; }).join('').toUpperCase() || '·'); cell.appendChild(av); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Last seen', render:function(row){ return formatDateOnly(row.lastServiceDate || row.lastSeenAt || row.lastSeen || row.lastAttendanceDate || row.updatedAt || row.createdAt); }},
         {label:'Drop', align:'right', render:function(row){ return formatPercent(row.attendanceDropPct || row.attendanceDrop); }},
         {label:'Risk', render:function(row){ return labelize(row.riskLevel || row.risk || 'Review'); }}

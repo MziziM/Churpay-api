@@ -934,3 +934,19 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .beta-form-modal .inline-page-actions{justify-content:flex-end;margin-top:6px}
 body.beta-form-modal-open{overflow:hidden}
 @media (max-width:1100px){.beta-form-modal .project-setup{grid-template-columns:1fr!important}}
+/* Directory records in the lock's language: search pill, avatar names, chevron pager (2026-09-18) */
+.panel.has-sunset .drawer-form.directory-search{display:flex!important;align-items:center;gap:8px;max-width:none;margin:12px 0 10px!important;grid-template-columns:none!important}
+.panel.has-sunset .directory-search label{position:relative;flex:0 1 320px;display:flex!important;align-items:center;gap:8px;height:34px;padding:0 12px!important;background:var(--card)!important;border:1px solid var(--line)!important;border-radius:9px!important;color:var(--faint)}
+.panel.has-sunset .directory-search label::before{font-family:'tabler-icons';content:"\eb1c";font-size:15px;line-height:1}
+.panel.has-sunset .directory-search label > span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.panel.has-sunset .directory-search input{min-height:0!important;height:32px;padding:0!important;font-size:12.5px!important;font-weight:400!important}
+.panel.has-sunset .directory-search .btn{min-height:0;height:34px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:500}
+.panel.has-sunset .beta-person{display:inline-flex;align-items:center;gap:8px}
+.panel.has-sunset .beta-person .av{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--tint);color:var(--ink);font-size:9.5px;font-weight:500;flex:none}
+.panel.has-sunset .beta-person .name{font-weight:500;color:var(--ink)}
+.panel.has-sunset .page-actions.directory-pager{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11px;color:var(--faint)}
+.panel.has-sunset .directory-pager .sub{flex:1;margin:0!important;font-size:11px!important;color:var(--faint)!important}
+.panel.has-sunset .directory-pager .btn{width:26px;height:26px;min-height:0;padding:0;border-radius:7px;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);background:var(--card);font-size:0}
+.panel.has-sunset .directory-pager .btn::before{font-family:'tabler-icons';font-size:14px;line-height:1;content:"\ea60"}
+.panel.has-sunset .directory-pager .btn + .btn::before{content:"\ea61"}
+.panel.has-sunset .directory-pager .btn[disabled]{opacity:.35}

@@ -630,7 +630,30 @@
   }
   function subVisitors() {
     var l = live(); var p = peopleCounts(); var care = careCounts();
-    return subwrap('people:visitors', '<div class="nv-grid hy2">' + peopleSideCards(p, care) + '</div>' + directoryCard(l, 'visitors', false));
+    return subwrap('people:visitors', '<div class="nv-grid hy2">' + peopleSideCards(p, care) + '</div>');
+  }
+  function subHouseholds() {
+    var l = live(); var hw = l.households; var hs = arr(hw && hw.households); var sg = arr(hw && hw.suggestions);
+    var confirmed = hs.filter(function (h) { return h.status === 'CONFIRMED'; });
+    var placed = hs.reduce(function (n, h) { return n + num(h.confirmedCount); }, 0);
+    var src = { AUTO: 0, MEMBER: 0, ADMIN: 0, IMPORT: 0 }; hs.forEach(function (h) { if (src[h.source] != null) src[h.source]++; });
+    var needLook = hs.filter(function (h) { return num(h.suggestedCount); }).length;
+    var why = { address: 'Same address', surname: 'Same address and surname', kids: 'Parent of a child on record', invited: 'Invited from the app', import: 'From the old household field', admin: 'Added by the office', member: 'Created in the app' };
+    var p = peopleCounts(); var members = num(p.members);
+    return subwrap('people:households', '<div class="nv-grid hy">' +
+      card('', 'Households', hw ? confirmed.length + ' home' + (confirmed.length === 1 ? '' : 's') + ' on record' : 'Looking at addresses…',
+        '<div class="close-num"><b class="num">' + placed + '</b><span>people placed' + (members ? ' of ' + members + ' members' : '') + '</span></div>' + bricks(members ? pct(placed, members) : 0, 10) +
+        '<div class="kpis two" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px"><div><span>Suggestions</span><b class="num">' + sg.length + '</b></div><div><span>Found from addresses</span><b class="num">' + src.AUTO + '</b></div><div><span>Need a look</span><b class="num">' + needLook + '</b></div></div>') +
+      card('', 'Waiting for a yes', sg.length ? sg.length + ' to confirm' : 'Nobody waiting', '<div class="rows">' + (sg.length ? sg.slice(0, 4).map(function (r) {
+        var sid = r.householdId + ':' + r.memberPk;
+        return row('ob-house', r.name || 'Member', [r.householdName, why[r.reason] || r.reason].filter(Boolean).join(' · '), 'wait', 'Waiting').replace('</div>', rowActs([['Confirm', 'household-confirm', sid], ['Not family', 'household-dismiss', sid, 'ghost']]) + '</div>');
+      }).join('') + (sg.length > 4 ? quiet((sg.length - 4) + ' more below') : '') : quiet('Same address and surname join automatically. A different surname at the same address waits here.')) + '</div>') +
+      card('', 'How homes were found', hs.length + ' household' + (hs.length === 1 ? '' : 's'), '<div class="rows">' +
+        row('ob-house', 'From addresses', 'joined automatically', src.AUTO ? 'ok' : 'off', String(src.AUTO)) +
+        row('ob-people', 'In the app', 'made by members', src.MEMBER ? 'ok' : 'off', String(src.MEMBER)) +
+        row('ob-church', 'By the office', 'added here', src.ADMIN ? 'ok' : 'off', String(src.ADMIN)) +
+        row('ob-laptop', 'Old household field', 'from the import', src.IMPORT ? 'ok' : 'off', String(src.IMPORT)) + '</div>') +
+      '</div>');
   }
   function peopleOverview() {
     var l = live(); var p = peopleCounts(); var care = careCounts(); var profiles = arr(l.profiles).slice(0, 6);
@@ -638,7 +661,7 @@
     return '<div class="sunset-overview" data-sunset="people"><div class="nv-grid hy">' +
       card('', 'Congregation', 'This quarter', '<div class="close-num"><b class="num">' + p.members.toLocaleString('en-ZA').replace(/,/g, ' ') + '</b><span>members</span></div><div class="kpis two" style="grid-template-columns:1fr 1fr 1fr"><div><span>Households</span><b class="num">' + p.households + '</b></div><div><span>Children</span><b class="num">' + p.children + '</b></div><div><span>Volunteers</span><b class="num">' + p.volunteers + '</b></div></div>') +
       peopleSideCards(p, care) +
-      '</div>' + directoryCard(l, dirState.kind, true) + '</div>';
+      '</div></div>';
   }
 
   /* ---------- overview: Church Life ---------- */
@@ -1262,7 +1285,7 @@
       card('', 'Form settings', 'Who, where, money', '<div class="rows">' + (function () { var org = !!(form && /organi[sz]er/i.test(String(form.ownerType || form.owner_type || form.scope || ''))); var pay = !!(form && (form.paymentRequired || form.hasPayment || form.paymentsEnabled || num(form.amount || form.fee))); return row('ob-church', 'Owner', org ? (form.ownerName || form.organiserName || 'Organiser') + ' · organiser form' : (churchName() || 'Church') + ' · church form', 'ok', form ? 'Set' : 'Example') + row('ob-people', 'Links to', 'Member and household · check-in list', 'ok', 'On') + row('ob-coins', 'Payments', pay ? 'Paystack · deposits and POP as set on the form' : 'This form takes no money', pay ? 'ok' : 'off', pay ? 'On' : 'Off'); })() + row('ob-cal', 'Closes', form && form.closesAt ? dayWeek(form.closesAt) + (form.capacity ? ' · ' + form.capacity + ' places' : '') : 'No close date', form && form.closesAt ? 'wait' : 'off', form && form.closesAt ? 'Open' : 'Not set') + (function () { var shared = !!(form && (form.shareUrl || form.publicUrl || form.slug || form.publicPath || form.status === 'PUBLISHED' || form.published)); return row('ob-qr', 'Share', shared ? 'One link and QR · WhatsApp ready' : 'Publish the form to get its link and QR', shared ? 'new' : 'off', shared ? 'Ready' : 'Not yet'); })() + '</div>' + (form ? '<p class="fine">' + num(form.submissions || form.submissionCount || form.responsesCount) + ' responses so far keep their answers.</p>' : '')) + '</div>');
   }
 
-  var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:transactions': subTransactions, 'giving:payouts': subPayouts, 'giving:expenses': subExpenses, 'giving:assets': subAssets, 'giving:liabilities': subLiabilities, 'giving:payroll': subPayroll, 'giving:budget': subBudget, 'giving:bank-imports': subStatements, 'giving:reports': subReports, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:integrations': subAdminIntegrations, 'admin:messaging': subAdminMessaging, 'admin:projects': subProjects, 'admin:church-jobs': subJobs, 'people:follow-ups': subFollowups, 'people:groups': subPeopleGroups, 'life:groups': subLifeGroups, 'life:services': subServices, 'life:check-in': subCheckin, 'life:children': subChildren, 'life:care': subCare, 'life:new-converts': subNewConverts, 'life:prayer': subPrayer, 'life:volunteers': subVolunteers, 'life:broadcasts': subBroadcasts, 'life:events': subEvents, 'life:insights': subInsights, 'admin:branding': subBranding, 'admin:subscription': subSubscription, 'admin:support': subSupport, 'forms:builder': subFormsBuilder, 'people:visitors': subVisitors };
+  var SUBVIEWS = { 'giving:cash-giving': subCashGiving, 'giving:transactions': subTransactions, 'giving:payouts': subPayouts, 'giving:expenses': subExpenses, 'giving:assets': subAssets, 'giving:liabilities': subLiabilities, 'giving:payroll': subPayroll, 'giving:budget': subBudget, 'giving:bank-imports': subStatements, 'giving:reports': subReports, 'giving:recurring': subRecurring, 'giving:funds': subFunds, 'giving:pledges': subPledges, 'giving:18a': subSection18a, 'admin:users': subAdminUsers, 'admin:integrations': subAdminIntegrations, 'admin:messaging': subAdminMessaging, 'admin:projects': subProjects, 'admin:church-jobs': subJobs, 'people:follow-ups': subFollowups, 'people:groups': subPeopleGroups, 'life:groups': subLifeGroups, 'life:services': subServices, 'life:check-in': subCheckin, 'life:children': subChildren, 'life:care': subCare, 'life:new-converts': subNewConverts, 'life:prayer': subPrayer, 'life:volunteers': subVolunteers, 'life:broadcasts': subBroadcasts, 'life:events': subEvents, 'life:insights': subInsights, 'admin:branding': subBranding, 'admin:subscription': subSubscription, 'admin:support': subSupport, 'forms:builder': subFormsBuilder, 'people:visitors': subVisitors, 'people:households': subHouseholds };
   function placeSubviews() {
     if (!IS_ADMIN) return;
     $$('.panel').forEach(function (panel) {
