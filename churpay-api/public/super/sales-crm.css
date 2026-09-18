@@ -72,3 +72,9 @@
 .sales-crm-modal .beta-row-status.is-positive{color:var(--teal-deep)}.sales-crm-modal .beta-row-status.is-positive::before{content:"\ea67"}
 .sales-crm-modal .beta-row-status.is-attention{color:var(--art-dark)}.sales-crm-modal .beta-row-status.is-attention::before{content:"\ea6e"}
 .sales-crm-modal .beta-row-status.is-negative{color:var(--art-dark)}.sales-crm-modal .beta-row-status.is-negative::before{content:"\ea06"}
+/* the sheet takes focus for the keyboard trap, but never draws a ring; rows in its tables hover the portal's way */
+.sales-crm-modal:focus,.sales-crm-modal:focus-visible{outline:none!important;box-shadow:0 24px 60px rgba(20,27,34,.18)!important}
+.sales-crm-modal .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--page)!important;border-color:var(--line-2,var(--line))!important;box-shadow:none!important}
+.sales-crm-modal .beta-app-list tbody tr:not(.is-empty):hover td:first-child{box-shadow:none!important}
+.sales-crm-modal .beta-app-list tbody td:first-child{border-left:0!important;border-radius:0!important}
+.sales-crm-modal .beta-app-list tbody td:last-child{border-right:0!important;border-radius:0!important}
