@@ -3716,7 +3716,7 @@
     /* shared: admin/beta-tables.js */
     function betaTableKey(card, columns){ return BetaTables.betaTableKey(card, columns); }
     /* shared: admin/beta-tables.js */
-    function appendGeneratedTable(card, columns, rows, emptyMessage){ return BetaTables.appendGeneratedTable(card, columns, rows, emptyMessage); }
+    function appendGeneratedTable(card, columns, rows, emptyMessage, options){ return BetaTables.appendGeneratedTable(card, columns, rows, emptyMessage, options); }
     function formPublicBase(){
       var host = window.location && window.location.hostname || '';
       if(host.indexOf('churpay.com') >= 0) return 'https://api.churpay.com';
@@ -5908,7 +5908,7 @@
         ]); }}
       ], rows, 'No recurring giving rows yet.');
     }
-    function renderPeopleTable(card, rows, emptyMessage){
+    function renderPeopleTable(card, rows, emptyMessage, options){
       appendGeneratedTable(card, [
         {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); var av = make('span','av', String(nm || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w[0]; }).join('').toUpperCase() || '·'); cell.appendChild(av); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Type', render:function(row){ return profileIsNewConvert(row) ? 'New convert' : profileIsVisitor(row) ? 'Visitor' : labelize(row.role || row.profileType || 'Member'); }},
@@ -5917,7 +5917,7 @@
         {label:'ID', render:function(row){ return row.memberId || row.member_id || row.id || '-'; }},
         {label:'Joined', render:function(row){ return formatDateOnly(row.joinDate || row.memberCreatedAt || row.createdAt || row.created_at || row.joinedAt); }},
         {label:'Actions', render:renderPersonActionButtons}
-      ], rows, emptyMessage);
+      ], rows, emptyMessage, options);
     }
     // Each directory query runs against the whole church; results are not a dashboard snapshot.
     function renderDirectoryPage(card, profileType, manageRoles){
@@ -5925,7 +5925,8 @@
       var storageKey = 'churpay.directory:' + owner + ':' + (profileType || 'ALL');
       var saved = {};
       try { saved = JSON.parse(sessionStorage.getItem(storageKey) || '{}'); } catch(_err) {}
-      var state = { search:saved.search || '', offset:Math.max(0,Number(saved.offset)||0), limit:50 };
+      var pageSize = (window.BetaTables && typeof BetaTables.betaTablePageSize === 'function') ? BetaTables.betaTablePageSize() : 20;
+      var state = { search:saved.search || '', offset:Math.max(0,Number(saved.offset)||0), limit:pageSize };
       var form = make('form','drawer-form directory-search');
       form.setAttribute('role','search');
       form.setAttribute('aria-label','Search people');
@@ -5952,7 +5953,7 @@
           var byId=new Map(arrayOf(live.profiles).map(function(row){return [row.memberPk,row];}));rows.forEach(function(row){byId.set(row.memberPk,row);});live.profiles=Array.from(byId.values());
           table.replaceChildren();
           status.textContent=count ? 'Showing '+(state.offset+1)+' to '+(state.offset+rows.length)+' of '+count.toLocaleString('en-ZA').replace(/,/g,' ')+(state.search?' matching your search':'') : 'Nobody matches these filters.';
-          renderPeopleTable(table,rows,'No matching people. Try another name or identifier.');
+          renderPeopleTable(table,rows,'No matching people. Try another name or identifier.',{noPaging:true});
           if(manageRoles){
             rows.forEach(function(row){
               var line=make('form','inline-form'), name=make('label','',row.fullName || row.memberId || 'Member');
