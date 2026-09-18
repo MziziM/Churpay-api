@@ -846,7 +846,8 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .beta-app-list .st{font-size:12px!important;font-weight:500!important;gap:4px!important;white-space:nowrap}
 .panel.has-sunset .beta-app-list .st i{width:auto!important;height:auto!important;border-radius:0!important;background:transparent!important;font-family:"tabler-icons"!important;font-style:normal;font-size:14px;line-height:1;display:inline-block}
 .panel.has-sunset .beta-app-list .st.ok i::before{content:"\ea67"}.panel.has-sunset .beta-app-list .st.warn i::before{content:"\ea6e"}.panel.has-sunset .beta-app-list .st.bad i::before{content:"\ea06"}.panel.has-sunset .beta-app-list .st.muted i::before,.panel.has-sunset .beta-app-list .st.neutral i::before{content:"\ea6b"}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions{gap:14px!important;flex-wrap:wrap;justify-content:flex-start}
+.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions{gap:14px!important;flex-wrap:nowrap!important;justify-content:flex-start;width:auto!important;display:inline-flex!important}
+.panel.has-sunset .beta-app-list td.beta-list-actions{width:1%!important;white-space:nowrap!important}
 .panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn{min-height:0!important;height:auto!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--teal-deep)!important;font-size:12.5px!important;font-weight:500!important;transform:none!important;width:auto!important}
 .panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn:hover{text-decoration:underline}
 .panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.danger{color:var(--art-dark)!important}
@@ -861,3 +862,11 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .beta-app-list .project-thumb.is-missing{min-width:0;width:28px;padding:0;border:0;border-style:none}
 .panel.has-sunset .beta-app-list .project-thumb.is-missing i,.panel.has-sunset .beta-app-list .project-thumb.is-missing span{display:none}
 .panel.has-sunset .beta-app-list .project-thumb svg{width:28px;height:26px;display:block;margin:1px auto 0}
+/* status words: an icon and a word, as the lock's stw, instead of a dot */
+.panel.has-sunset .beta-row-status{gap:4px;font-weight:500;color:var(--faint)}
+.panel.has-sunset .beta-row-status::before{content:"\ea6b";font-family:"tabler-icons";font-size:14px;line-height:1;width:auto!important;height:auto!important;border-radius:0;background:transparent!important;opacity:1}
+.panel.has-sunset .beta-row-status.is-positive::before{content:"\ea67"}
+.panel.has-sunset .beta-row-status.is-attention::before{content:"\ea6e"}
+.panel.has-sunset .beta-row-status.is-negative::before{content:"\ea06"}
+.panel.has-sunset .beta-row-status.is-positive{color:var(--teal-deep)}
+.panel.has-sunset .beta-row-status.is-attention,.panel.has-sunset .beta-row-status.is-negative{color:var(--art-dark)}
