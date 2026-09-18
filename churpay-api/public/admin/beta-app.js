@@ -7455,6 +7455,15 @@
       if(first && first.focus) setTimeout(function(){ first.focus(); }, 120);
     }
     /* A read-only record page: same frame as an action page (title, Back), but the body is built by the caller. */
+    /* Record pages in the lock's language: cards (sunset kit) carry the figures, tables carry the records. */
+    function recordSum(K, pairs){
+      var rows = pairs.filter(function(p){ return p[1] != null && String(p[1]).trim() !== '' && String(p[1]).trim() !== '-'; });
+      return rows.length ? '<div class="sum">' + rows.map(function(p){ return '<div><span>' + K.esc(p[0]) + '</span><b>' + K.esc(String(p[1])) + '</b></div>'; }).join('') + '</div>' : '';
+    }
+    function recordFine(K, text){ return '<p class="fine">' + K.esc(text) + '</p>'; }
+    function recordGrid(body, first, second){
+      body.insertAdjacentHTML('beforeend', '<div class="sunset-overview sunset-record"><div class="nv-grid hy">' + first.join('') + '</div>' + (second && second.length ? '<div class="nv-grid hy2">' + second.join('') + '</div>' : '') + '</div>');
+    }
     function openBetaDetailPage(title, detail, build){
       var panel = document.querySelector('.panel.active'); if(!panel) return null;
       closeSearchFilters(); closeDrawer(); closeBetaModal();
@@ -7501,16 +7510,35 @@
           payout.recipientName || '',
           payout.paystackTransferCode || ''
         ].filter(Boolean).join(' · ') || 'Payout details';
-        renderMiniCard(body, [
-          ['Status', labelize(payout.status || 'Unknown')],
-          ['Gross processed', formatMoney(firstNumber([payout.grossProcessedAmount, payout.amountZar],0))],
-          ['Paystack fees', pendingFees ? 'Pending' : formatMoney(firstNumber([payout.providerFeeAmount],0))],
-          ['ChurPay fees', pendingFees ? 'Pending' : formatMoney(firstNumber([payout.platformFeeAmount],0))],
-          [paid ? 'Net paid' : 'Expected net', payout.netToChurchAmount == null ? '-' : formatMoney(firstNumber([payout.netToChurchAmount],0))],
-          ['Transactions', formatCount(transactions.length || payout.transactionCount || 0)]
-        ]);
-        if(payout.failureReason) body.appendChild(make('p','beta-detail-warning','Paystack reported: ' + payout.failureReason));
-        if(pendingFees) body.appendChild(make('p','sub','Paystack has not sent the fee breakdown for this payout yet; fees show once the settlement report arrives.'));
+        var K = window.BetaSunsetKit;
+        if(K){
+          var gross = firstNumber([payout.grossProcessedAmount, payout.amountZar],0), net = payout.netToChurchAmount == null ? null : firstNumber([payout.netToChurchAmount],0);
+          var statusWord = paid ? 'Received' : /fail|revers|cancel/i.test(String(payout.status || '')) ? "Didn't go through" : 'On its way';
+          var settlementCard = K.card('sunset', 'Settlement', [statusWord, payoutDateLabel(payout)].filter(Boolean).join(' · '),
+            '<div class="close-num"><b class="num">' + (net == null ? '—' : K.money2(net)) + '</b><span>' + (paid ? 'paid to the church' : 'expected to the church') + '</span></div>' +
+            recordSum(K, [['Gross processed', K.money2(gross)], ['Paystack fees', pendingFees ? 'Pending' : K.money2(firstNumber([payout.providerFeeAmount],0))], ['ChurPay fees', pendingFees ? 'Pending' : K.money2(firstNumber([payout.platformFeeAmount],0))], ['Transactions', formatCount(transactions.length || payout.transactionCount || 0)]]) +
+            (payout.failureReason ? recordFine(K, 'Paystack reported: ' + payout.failureReason) : '') +
+            (pendingFees ? recordFine(K, 'Paystack has not sent the fee breakdown yet; fees show once the settlement report arrives.') : ''));
+          var bankCard = K.card('sunset', 'Bank', payout.bankName || 'Bank details',
+            recordSum(K, [['Bank', payout.bankName], ['Account', payout.bankAccountLast4 ? 'ending ' + payout.bankAccountLast4 : ''], ['Recipient', payout.recipientName], ['Transfer code', payout.paystackTransferCode], ['Reference', payout.reference || payout.paystackReference], ['Status', labelize(payout.status || 'Unknown')]]) || recordFine(K, 'Paystack has not shared the bank details for this payout.'));
+          var byFund = {}; transactions.forEach(function(tx){ var f = tx.fundName || tx.fundCode || 'Giving'; byFund[f] = (byFund[f] || 0) + firstNumber([tx.amount, tx.amountGross],0); });
+          var funds = Object.keys(byFund).sort(function(a, b){ return byFund[b] - byFund[a]; });
+          var giftsCard = K.card('sunset', 'Gifts', transactions.length ? formatCount(transactions.length) + ' gift' + (transactions.length === 1 ? '' : 's') + ' settled' : 'No gifts linked yet',
+            '<div class="close-num"><b class="num">' + K.money(gross) + '</b><span>across ' + funds.length + ' fund' + (funds.length === 1 ? '' : 's') + '</span></div>' +
+            (funds.length ? '<div class="rows">' + funds.slice(0,4).map(function(f){ return K.row('ob-coins', f, gross ? Math.round(byFund[f] / gross * 100) + '% of this payout' : '', 'ok', K.money(byFund[f])); }).join('') + '</div>' : recordFine(K, 'Paystack has not linked gifts to this payout yet.')));
+          recordGrid(body, [settlementCard, bankCard, giftsCard]);
+        } else {
+          renderMiniCard(body, [
+            ['Status', labelize(payout.status || 'Unknown')],
+            ['Gross processed', formatMoney(firstNumber([payout.grossProcessedAmount, payout.amountZar],0))],
+            ['Paystack fees', pendingFees ? 'Pending' : formatMoney(firstNumber([payout.providerFeeAmount],0))],
+            ['ChurPay fees', pendingFees ? 'Pending' : formatMoney(firstNumber([payout.platformFeeAmount],0))],
+            [paid ? 'Net paid' : 'Expected net', payout.netToChurchAmount == null ? '-' : formatMoney(firstNumber([payout.netToChurchAmount],0))],
+            ['Transactions', formatCount(transactions.length || payout.transactionCount || 0)]
+          ]);
+          if(payout.failureReason) body.appendChild(make('p','beta-detail-warning','Paystack reported: ' + payout.failureReason));
+          if(pendingFees) body.appendChild(make('p','sub','Paystack has not sent the fee breakdown for this payout yet; fees show once the settlement report arrives.'));
+        }
         appendPageSubhead(body, 'Gifts in this payout', transactions.length ? 'Every gift Paystack settled in this payout, with the fee taken on each.' : 'Paystack has not linked gifts to this payout yet.');
         appendGeneratedTable(body, [
           {label:'Date', render:function(tx){ return formatDateOnly(tx.paidAt || tx.createdAt); }},
@@ -11658,8 +11686,8 @@
         if(K){
           // The record page in the lock's language: head, actions, then cards that carry every figure
           // (Contact / Giving / Care, then Household / Family / Serving) with the record tables beneath.
-          var sum = function(pairs){ var rows = pairs.filter(function(p){ return p[1] != null && String(p[1]).trim() !== ''; }); return rows.length ? '<div class="sum">' + rows.map(function(p){ return '<div><span>' + K.esc(p[0]) + '</span><b>' + K.esc(String(p[1])) + '</b></div>'; }).join('') + '</div>' : ''; };
-          var fine = function(t){ return '<p class="fine">' + K.esc(t) + '</p>'; };
+          var sum = function(pairs){ return recordSum(K, pairs); };
+          var fine = function(t){ return recordFine(K, t); };
           var tx = arrayOf(giving.transactions); var total = firstNumber([gsum.totalAmount],0); var gifts = firstNumber([gsum.transactionCount],0);
           var now = new Date();
           var contactCard = K.card('sunset', 'Contact', [isVisitor ? 'Visitor' : labelize(roles.profileType || 'Member'), joinedOn ? 'joined ' + joinedOn : ''].filter(Boolean).join(' · '),
@@ -11679,7 +11707,7 @@
           var servingRows = terms.slice(0,4).map(function(t){ var ended = !!(t.endedAt || t.endDate) || /ended|inactive|closed/i.test(String(t.status || '')); return K.row('ob-church', t.ministryName || t.teamName || t.ministry || 'Team', [t.roleTitle || t.role || '', formatDateOnly(t.startDate || t.startsOn || t.createdAt) ? 'since ' + formatDateOnly(t.startDate || t.startsOn || t.createdAt) : ''].filter(Boolean).join(' · '), ended ? 'off' : 'ok', ended ? 'Ended' : 'Active'); }).join('');
           var servingCard = K.card('sunset', 'Roles and serving', [labelize(roles.churchRole || member.role || 'member'), tags.length ? tags.map(function(t){ return labelize(t); }).join(', ') : ''].filter(Boolean).join(' · '),
             servingRows ? '<div class="rows">' + servingRows + '</div>' : fine('Not serving on a team yet.'));
-          body.insertAdjacentHTML('beforeend', '<div class="sunset-overview sunset-record"><div class="nv-grid hy">' + contactCard + givingCard + careCard + '</div><div class="nv-grid hy2">' + householdCard + familyCard + servingCard + '</div></div>');
+          recordGrid(body, [contactCard, givingCard, careCard], [householdCard, familyCard, servingCard]);
         } else {
           renderMiniCard(body, [
             ['Type', isVisitor ? 'Visitor' : labelize(roles.profileType || 'Member')],
@@ -11935,12 +11963,6 @@
       ]).then(function(res){
         var members = arrayOf(res[0] && res[0].members), meetings = arrayOf(res[1] && res[1].meetings);
         clear(body);
-        renderMiniCard(body, [
-          ['Members', formatCount(members.length || group.memberCount || 0)],
-          ['Meetings', formatCount(meetings.length || group.meetingCount || 0)],
-          ['Last attendance', group.lastAttendanceCount == null ? '-' : formatCount(group.lastAttendanceCount)],
-          ['Average attendance', group.averageAttendance == null ? '-' : formatCount(Math.round(Number(group.averageAttendance) || 0))]
-        ]);
         var actions = make('div','inline-page-actions');
         actions.appendChild(actionButtons([
           {label:'New meeting', action:'group-meeting', id:groupId},
@@ -11948,6 +11970,28 @@
           {label:'Edit group', action:'group-edit', id:groupId, cls:'ghost'}
         ]));
         body.appendChild(actions);
+        var K = window.BetaSunsetKit;
+        if(K){
+          var memberCount = members.length || group.memberCount || 0, lastAtt = group.lastAttendanceCount == null ? null : Number(group.lastAttendanceCount), avgAtt = group.averageAttendance == null ? null : Math.round(Number(group.averageAttendance) || 0);
+          var meetsOn = [row_meetingDay(group), group.meetingStartTime ? String(group.meetingStartTime).slice(0,5) : ''].filter(Boolean).join(' · ');
+          var groupCard = K.card('sunset', 'Group', [labelize(group.groupType || 'Group'), group.leaderName ? 'led by ' + group.leaderName : ''].filter(Boolean).join(' · '),
+            '<div class="close-num"><b class="num">' + formatCount(memberCount) + '</b><span>in the group</span></div>' +
+            recordSum(K, [['Meets', meetsOn], ['Where', group.defaultLocation], ['Leader', group.leaderName], ['Type', labelize(group.groupType || '')], ['Started', formatDateOnly(group.createdAt)]]));
+          var attCard = K.card('sunset', 'Attendance', meetings.length ? formatCount(meetings.length || group.meetingCount || 0) + ' meeting' + (meetings.length === 1 ? '' : 's') + ' recorded' : 'No meetings recorded yet',
+            '<div class="close-num"><b class="num">' + (lastAtt == null ? '—' : formatCount(lastAtt)) + '</b><span>at the last meeting' + (memberCount ? ' of ' + formatCount(memberCount) : '') + '</span></div>' +
+            (memberCount && lastAtt != null ? K.bricks(K.pct(lastAtt, memberCount), 10) : '') +
+            recordSum(K, [['Average attendance', avgAtt == null ? '' : formatCount(avgAtt)], ['Last meeting', meetings[0] ? formatDateOnly(meetings[0].meetingDate || meetings[0].startsAt) : '']]));
+          var meetRows = meetings.slice(0,4).map(function(m){ var p = firstNumber([m.presentCount],0) + firstNumber([m.lateCount],0); var done = /done|held|complete|closed/i.test(String(m.status || '')) || !!m.attendanceCount; return K.row('ob-cal', formatDateOnly(m.meetingDate || m.startsAt) || 'Meeting', [m.location || group.defaultLocation || '', labelize(m.status || 'Scheduled')].filter(Boolean).join(' · '), done ? 'ok' : 'wait', m.attendanceCount ? p + ' of ' + formatCount(m.attendanceCount) : 'Not marked'); }).join('');
+          var meetCard = K.card('sunset', 'Recent meetings', 'Newest first', meetRows ? '<div class="rows">' + meetRows + '</div>' : recordFine(K, 'The first meeting shows here once it is created.'));
+          recordGrid(body, [groupCard, attCard, meetCard]);
+        } else {
+          renderMiniCard(body, [
+            ['Members', formatCount(members.length || group.memberCount || 0)],
+            ['Meetings', formatCount(meetings.length || group.meetingCount || 0)],
+            ['Last attendance', group.lastAttendanceCount == null ? '-' : formatCount(group.lastAttendanceCount)],
+            ['Average attendance', group.averageAttendance == null ? '-' : formatCount(Math.round(Number(group.averageAttendance) || 0))]
+          ]);
+        }
         appendPageSubhead(body, 'Members', 'Everyone in this group.');
         appendGeneratedTable(body, [
           {label:'Member', render:function(row){ return row.fullName || personName(row); }},
