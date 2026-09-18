@@ -73,11 +73,46 @@
   function bigEl(value, note){ var d=make('div','close-num'); d.appendChild(make('b','num',value)); d.appendChild(make('span','',note||'')); return d; }
 
   /* ---- commission: one month for one person. The owner can mark an ended month paid; the rep only reads. ---- */
-  function printStatement(data){
+  /* The statement on paper, in the language of the bank statement (routes.payments.js): wordmark, letter avatar,
+     the total as the hero, then the churches. Opened in a new window and printed from there. */
+  function statementHtml(data){
     function e(v){ return String(v==null?'':v).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
-    var rows=data.rows.map(function(r){ return '<tr><td>'+e(r.churchName)+'</td><td>'+e(KIND_LABEL[r.kind]||r.kind)+'</td><td>'+e(new Date(r.earnedAt).toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',year:'numeric'}))+'</td><td class="r">'+e(rands(r.amountCents))+'</td></tr>'; }).join('');
-    var html='<!doctype html><html><head><meta charset="utf-8"><title>Commission · '+e(data.rep.fullName)+' · '+e(monthLabel(data.month))+'</title><style>body{font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;color:#141B22;margin:40px;font-size:13px}h1{font-size:22px;font-weight:600;margin:0}p{color:#6B7580;margin:4px 0 24px}table{width:100%;border-collapse:collapse}th{font-weight:400;color:#6B7580;font-size:11.5px;text-align:left;padding:6px 0;border-bottom:1px solid #E7ECEA}td{padding:9px 0;border-bottom:1px solid #F0F3F2}.r{text-align:right}tfoot td{border:0;font-weight:500}tfoot tr:last-child td{font-size:16px;font-weight:600;border-top:1px solid #141B22}.w{font-weight:700;letter-spacing:-.02em;font-size:18px;margin-bottom:28px}</style></head><body><div class="w">churpay</div><h1>Commission statement</h1><p>'+e(data.rep.fullName)+' · '+e(monthLabel(data.month))+(data.paid?' · paid '+e(new Date(data.paid.paidAt).toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',year:'numeric'})):' · not yet paid')+'</p><table><thead><tr><th>Church</th><th>Plan</th><th>First invoice cleared</th><th class="r">Commission</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">Nothing earned this month</td></tr>')+'</tbody><tfoot><tr><td colspan="3">Commission · '+data.churches+' church'+(data.churches===1?'':'es')+'</td><td class="r">'+e(rands(data.commissionCents))+'</td></tr><tr><td colspan="3">Target bonus · '+data.bonus.target+' paid churches in the month</td><td class="r">'+e(rands(data.bonus.cents))+'</td></tr><tr><td colspan="3">Total</td><td class="r">'+e(rands(data.totalCents))+'</td></tr></tfoot></table></body></html>';
-    var w=window.open('','_blank'); if(!w){ toast('Allow pop-ups to print the statement'); return; } w.document.write(html); w.document.close(); w.focus(); window.setTimeout(function(){ w.print(); },300);
+    function day(v){ return v?new Date(v).toLocaleDateString('en-ZA',{timeZone:ZONE,day:'numeric',month:'short',year:'numeric'}):''; }
+    var name=data.rep.fullName||'Sales rep'; var initial=name.trim().charAt(0).toUpperCase()||'S';
+    var rows=data.rows.map(function(r){ return '<tr><td>'+e(r.churchName)+'</td><td>'+e(KIND_LABEL[r.kind]||r.kind)+'</td><td>'+e(day(r.earnedAt))+'</td><td class="num">'+e(rands(r.amountCents))+'</td><td class="st">'+(r.status==='PAID'?'Paid':'Earned')+'</td></tr>'; }).join('');
+    var paidLine=data.paid?'Paid '+day(data.paid.paidAt)+(data.paid.note?' · '+data.paid.note:''):'Not yet paid';
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Commission · '+e(name)+' · '+e(monthLabel(data.month))+'</title><style>'+
+      '@font-face{font-family:"Figtree";src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2"),url("/assets/fonts/Figtree-Regular.ttf") format("truetype");font-weight:300 800;font-display:swap}'+
+      ':root{--page:#F1F2F3;--card:#FFFFFF;--line:#E7ECEA;--ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;--tint:#EEF1F4;--action:#1B2430;--art-dark:#A84B34;--art-pale:#F6DCC8;--art-pale2:#FBF0E6;--teal-deep:#087F73;--r:20px}'+
+      'html,body{margin:0;background:var(--page);color:var(--ink);font-family:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.4;-webkit-font-smoothing:antialiased}'+
+      '.num{font-variant-numeric:tabular-nums}.sheet{max-width:960px;margin:0 auto;padding:22px 20px 36px;display:grid;gap:12px}'+
+      '.card{background:var(--card);border-radius:var(--r);padding:18px 20px;box-shadow:0 2px 10px rgba(16,24,40,.04)}'+
+      '.hd{display:flex;align-items:center;justify-content:space-between;gap:16px}.hd .who{display:flex;align-items:center;gap:12px;min-width:0}'+
+      '.hd .logo{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--action);color:#fff;font-size:16px;font-weight:500}'+
+      '.hd h1{margin:0;font-size:18px;letter-spacing:-.01em;line-height:1.2}.hd .sub{margin:3px 0 0;font-size:12px;color:var(--muted)}'+
+      '.hd .brand{text-align:right;flex:none}.hd .brand img{height:22px;width:auto;display:block;margin-left:auto}.hd .brand span{display:block;margin-top:6px;font-size:10.5px;color:var(--faint)}'+
+      '.hero{background:var(--art-pale2);display:grid;grid-template-columns:1.1fr 2fr;gap:18px;align-items:end;box-shadow:none}'+
+      '.hero .lead span{font-size:12px;color:var(--muted)}.hero .lead b{display:block;font-size:44px;font-weight:600;letter-spacing:-.03em;line-height:1;margin-top:6px}.hero .lead small{display:block;margin-top:8px;font-size:11px;color:var(--art-dark)}'+
+      '.two-num{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.two-num div{background:rgba(255,255,255,.6);border-radius:14px;padding:10px 12px}.two-num span{display:block;font-size:11.5px;color:var(--muted)}.two-num b{display:block;font-size:18px;font-weight:500;margin-top:2px}'+
+      'h3{margin:0;font-size:15px;font-weight:500}.sub2{margin:2px 0 10px;font-size:12px;color:var(--muted)}'+
+      'table{width:100%;border-collapse:collapse}th{font-size:10.5px;font-weight:500;color:var(--faint);text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line)}td{padding:9px 8px 9px 0;border-top:1px solid var(--line);font-size:12.5px}th.num,td.num{text-align:right;white-space:nowrap}td.st{color:var(--teal-deep);font-weight:500;text-align:right}'+
+      'tfoot td{border-top:0;font-weight:500}tfoot tr:last-child td{font-size:15px;font-weight:600;border-top:1px solid var(--ink);padding-top:12px}'+
+      '.ft{font-size:11px;color:var(--faint);padding:0 4px}'+
+      '@media (max-width:640px){.hero{grid-template-columns:1fr}.two-num{grid-template-columns:1fr 1fr}.hd{flex-direction:column;align-items:flex-start}.hd .brand{text-align:left}.hd .brand img{margin-left:0}.card{overflow-x:auto}}'+
+      '@media print{html,body{background:#fff}.sheet{max-width:none;padding:0;gap:10px}.card{box-shadow:none;border:1px solid var(--line);break-inside:avoid}.hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'+
+      '</style></head><body><main class="sheet">'+
+      '<header class="card hd"><div class="who"><div class="logo">'+e(initial)+'</div><div><h1>'+e(name)+'</h1><p class="sub">Commission statement · '+e(monthLabel(data.month))+'</p></div></div>'+
+      '<div class="brand"><img src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay" /><span>Generated '+e(day(new Date()))+'</span></div></header>'+
+      '<section class="card hero"><div class="lead"><span>Total for '+e(monthLabel(data.month))+'</span><b class="num">'+e(rands(data.totalCents))+'</b><small>'+e(paidLine)+'</small></div>'+
+      '<div class="two-num"><div><span>Paid churches</span><b class="num">'+e(String(data.churches))+'</b></div><div><span>Commission</span><b class="num">'+e(rands(data.commissionCents))+'</b></div><div><span>Target bonus · '+e(String(data.bonus.target))+' churches</span><b class="num">'+e(rands(data.bonus.cents))+'</b></div></div></section>'+
+      '<section class="card"><h3>Churches</h3><p class="sub2">Each church earns once, when its first paid invoice clears</p><table><thead><tr><th>Church</th><th>Plan</th><th>First invoice cleared</th><th class="num">Commission</th><th class="num">Status</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" style="color:var(--muted)">Nothing earned in '+e(monthLabel(data.month))+'</td></tr>')+'</tbody>'+
+      '<tfoot><tr><td colspan="3">Commission · '+e(String(data.churches))+' church'+(data.churches===1?'':'es')+'</td><td class="num">'+e(rands(data.commissionCents))+'</td><td></td></tr><tr><td colspan="3">Target bonus</td><td class="num">'+e(rands(data.bonus.cents))+'</td><td></td></tr><tr><td colspan="3">Total</td><td class="num">'+e(rands(data.totalCents))+'</td><td></td></tr></tfoot></table></section>'+
+      '<p class="ft">Churpay (Pty) Ltd · Commission is earned per church when its first paid subscription payment clears, on the terms agreed with the rep.</p>'+
+      '</main></body></html>';
+  }
+  function printStatement(data){
+    var w=window.open('','_blank'); if(!w){ toast('Allow pop-ups to print the statement'); return; }
+    w.document.write(statementHtml(data)); w.document.close(); w.focus(); window.setTimeout(function(){ w.print(); },400);
   }
   function renderCommission(container, state){
     // state: { repEmail (owner only), month, canPay }
@@ -458,5 +493,5 @@
     return {reload:load,ready:ready,state:state};
   }
 
-  window.SalesCrm={mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
+  window.SalesCrm={mount:mount,request:request,formPanel:formPanel,toast:toast,renderCommission:renderCommission,statementHtml:statementHtml,copyText:copyText,signupLink:function(code){ return code?SIGNUP_BASE+code:''; }};
 })();
