@@ -8767,6 +8767,11 @@
           opt.value = isObject ? option.value : option;
           input.appendChild(opt);
         });
+        if(!options.value && !Array.prototype.some.call(input.options, function(o){ return o.value === ''; })){
+          var pick = make('option','', options.placeholder || (labelText ? 'Choose a ' + String(labelText).toLowerCase() : 'Choose one'));
+          pick.value = '';
+          input.insertBefore(pick, input.firstChild);
+        }
       }else{
         input = make('input');
         input.type = options.inputType || 'text';
