@@ -7333,12 +7333,75 @@
         restorePanelPage(page.closest('.panel'));
       });
     }
+    /* Big forms open as a centred modal over the page, the way the lock's modals do. */
+    var MODAL_ACTIONS = { createProject:true, editProject:true };
+    function closeActionModal(){
+      var backdrop = document.getElementById('betaFormModal');
+      if(backdrop) backdrop.remove();
+      document.body.classList.remove('beta-form-modal-open');
+    }
+    function openActionModal(action, options){
+      options = options || {};
+      // A row action arrives with its own fields and was already gated by its page; page pills are gated here.
+      if(!options.fields && !betaActionAllowed(action)){
+        showToast('This action is not available for your role or plan.');
+        return null;
+      }
+      var cfg = betaActionConfig(action);
+      closeActionModal();
+      closeSearchFilters();
+      closeDrawer();
+      closeBetaModal();
+      var backdrop = make('div','beta-modal-backdrop beta-form-backdrop open');
+      backdrop.id = 'betaFormModal';
+      var modal = make('div','beta-modal beta-form-modal');
+      modal.setAttribute('role','dialog');
+      modal.setAttribute('aria-modal','true');
+      var head = make('div','beta-form-modal__head');
+      var titleWrap = make('div');
+      titleWrap.appendChild(make('h3','', options.title || cfg.title || 'Action'));
+      titleWrap.appendChild(make('p','', options.detail || cfg.detail || ''));
+      head.appendChild(titleWrap);
+      var close = make('button','beta-form-modal__close');
+      close.type = 'button';
+      close.setAttribute('aria-label','Close');
+      close.appendChild(make('i','ti ti-x'));
+      close.addEventListener('click', closeActionModal);
+      head.appendChild(close);
+      modal.appendChild(head);
+      var block = make('div','inline-action-card beta-form-modal__body');
+      var form = make('form','drawer-form inline-action-form beta-action-form');
+      form.setAttribute('data-inline-action', action);
+      renderDrawerForm(form, options.fields || cfg.fields || []);
+      var actions = make('div','inline-page-actions');
+      var cancel = make('button','btn ghost','Cancel');
+      cancel.type = 'button';
+      cancel.addEventListener('click', closeActionModal);
+      actions.appendChild(cancel);
+      var submit = make('button','btn primary', cfg.cta || 'Save');
+      submit.type = 'submit';
+      actions.appendChild(submit);
+      form.appendChild(actions);
+      block.appendChild(form);
+      modal.appendChild(block);
+      backdrop.appendChild(modal);
+      backdrop.addEventListener('click', function(event){ if(event.target === backdrop) closeActionModal(); });
+      document.body.appendChild(backdrop);
+      document.body.classList.add('beta-form-modal-open');
+      var first = form.querySelector('input:not([type="hidden"]):not([type="file"]),textarea,select');
+      if(first) window.setTimeout(function(){ try{ first.focus(); }catch(_e){} }, 30);
+      return block;
+    }
+    document.addEventListener('keydown', function(ev){
+      if(ev.key === 'Escape' && document.getElementById('betaFormModal')){ ev.preventDefault(); closeActionModal(); }
+    }, true);
     function openActionPage(action, options){
       options = options || {};
       if(!betaActionAllowed(action)){
         showToast('This action is not available for your role or plan.');
         return;
       }
+      if(MODAL_ACTIONS[action]) return openActionModal(action, options);
       var panel = options.panel || document.querySelector('.panel.active');
       if(!panel) return;
       var cfg = betaActionConfig(action);
@@ -12109,7 +12172,7 @@
           return;
         }else if(action === 'project-edit'){
           var project = rowById(live.projects, id);
-          openInlineActionCard('editProject', 'Edit project', 'Update this project in this portal.', actionFields('editProject', {
+          openActionModal('editProject', { title:'Edit project', detail:'Update this project in this portal.', fields:actionFields('editProject', {
             projectId:id,
             title:project && project.title || '',
             fundId:project && project.fundId || '',
@@ -12119,7 +12182,7 @@
             summary:project && project.summary || '',
             story:project && project.story || '',
             imageUrls:normalizeProjectImageUrls([project && project.coverImageUrl].concat(project ? arrayOf(project.imageUrls) : [])).join('\n')
-          }));
+          }) });
           return;
         }else if(action === 'project-share'){
           resultPromise = copyText(projectPublicLink(rowById(live.projects, id))).then(function(){ return { message:'Project link copied.', refresh:false }; });
@@ -12675,6 +12738,16 @@
         .then(function(result){
           handleActionResult(result);
           if(action === 'createProject' || action === 'editProject') showProjectLinkResult(form, result);
+          // A modal closes once its work is done; a freshly created project stays up to hand over its share link.
+          var modalHost = form.closest('#betaFormModal');
+          if(modalHost){
+            if(action === 'createProject' && form.querySelector('.project-link-success')){
+              var doneBtn = form.querySelector('.inline-page-actions .btn.ghost'); if(doneBtn) doneBtn.textContent = 'Done';
+              var saveBtn = form.querySelector('.inline-page-actions button[type="submit"]'); if(saveBtn) saveBtn.hidden = true;
+            }else{
+              closeActionModal();
+            }
+          }
         })
         .catch(function(err){
           showToast(err && err.message ? err.message : 'Action failed.');

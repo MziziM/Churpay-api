@@ -911,3 +911,21 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .project-setup-ready__dot{width:18px!important;height:18px!important;background:var(--tint)!important;color:var(--faint)!important}
 .panel.has-sunset .project-setup-ready__item.ok .project-setup-ready__dot{background:transparent!important;color:var(--teal-deep)!important;font-size:14px!important}
 @media (max-width:1100px){.panel.has-sunset .project-setup{grid-template-columns:1fr!important}}
+/* ---------- form modal in the lock language: centred sheet, head with a close cross, the form's cards inside ---------- */
+.beta-modal-backdrop.beta-form-backdrop{padding:16px;align-items:flex-start;overflow:auto}
+.beta-modal.beta-form-modal{width:min(1180px,100%)!important;max-width:100%;max-height:calc(100dvh - 32px);margin:auto;overflow:auto;padding:18px 20px 16px!important;display:block}
+.beta-form-modal__head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:0 0 12px}
+.beta-form-modal__head h3{font-size:17px;font-weight:500;letter-spacing:-.01em;margin:0}
+.beta-form-modal__head p{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+.beta-form-modal__close{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);display:grid;place-items:center;cursor:pointer;font-size:16px}
+.beta-form-modal__close:hover{background:var(--page);color:var(--ink)}
+.beta-form-modal .inline-action-card.beta-form-modal__body{background:transparent!important;box-shadow:none!important;padding:0!important;border:0!important}
+.beta-form-modal .drawer-form.inline-action-form{max-width:none!important;width:100%!important;grid-template-columns:1fr!important}
+.beta-form-modal .project-setup{grid-template-columns:minmax(0,1.25fr) minmax(300px,380px)!important;gap:14px!important;align-items:start}
+.beta-form-modal .project-setup__main{min-width:0;gap:14px}
+.beta-form-modal .project-setup__side{position:static!important;min-width:0;gap:14px}
+.beta-form-modal .project-setup__panel,.beta-form-modal .project-setup-preview,.beta-form-modal .project-setup-ready{background:var(--page)!important;box-shadow:none!important;border:0!important;border-radius:16px!important;padding:14px 16px!important}
+.beta-form-modal .project-setup-ready__item,.beta-form-modal .project-setup__amount,.beta-form-modal .project-setup-drop,.beta-form-modal .project-setup-tile,.beta-form-modal .project-setup-add{background:var(--card)!important}
+.beta-form-modal .inline-page-actions{justify-content:flex-end;margin-top:6px}
+body.beta-form-modal-open{overflow:hidden}
+@media (max-width:1100px){.beta-form-modal .project-setup{grid-template-columns:1fr!important}}
