@@ -1,5 +1,6 @@
 import { createSupportRepliesRouter } from "./routes.support-continuity.js";
 import { createSalesCrmRouter } from "./routes.super-sales.js";
+import { churAiHandler, superSafetyIdentifier } from "./routes.ai.js";
 import express from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -10011,5 +10012,10 @@ router.get("/audit-logs", requireSuperAdmin, async (req, res) => {
 
 router.use(createSupportRepliesRouter({db,requireSuperAdmin}));
 router.use(createSalesCrmRouter({ db, requireSuperRole }));
+// CHUR AI for the owner, support and sales portals: each asks as itself and sends only what it has loaded.
+router.post("/ai/ask", requireSuperRole("OWNER", "SUPPORT", "SALES"), (req, res) => {
+  const role = String(req.superAdmin?.superRole || "OWNER").toLowerCase();
+  return churAiHandler(role === "owner" ? "super" : role, superSafetyIdentifier)(req, res);
+});
 
 export default router;

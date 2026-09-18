@@ -143,27 +143,30 @@
     document.addEventListener('keydown',key,true); (focusables()[1]||focusables()[0]||panel).focus();
     return function(){ document.removeEventListener('keydown',key,true); var at=panelStack.indexOf(panel); if(at>=0) panelStack.splice(at,1); if(previous&&previous.focus) try{ previous.focus(); }catch(_e){} };
   }
+  /* The portal's centred modal (admin/beta-app.js openActionModal): backdrop, sheet, head with a close cross, cards
+     inside, actions bottom-right. Modals can stack (a form over the lead page); the top one owns the keyboard. */
   function openPanel(titleText, detailText, pillText){
-    var previousOverflow=document.body.style.overflow;
-    var panel=make('section','beta-full-panel beta-form-panel sales-crm-panel'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true');
-    var shell=make('div','beta-full-shell'), head=make('div','card beta-full-head'), pageHead=make('div','page-head'), titleWrap=make('div','beta-full-title');
-    var title=make('h2','',titleText); title.id='salesCrmPanelTitle'+Date.now(); panel.setAttribute('aria-labelledby',title.id);
-    var detail=make('p','',detailText||''); titleWrap.appendChild(title); titleWrap.appendChild(detail);
-    var actions=make('div','beta-full-actions'); var pill=make('span','page-pill',pillText||''); if(pillText) actions.appendChild(pill);
-    var closeBtn=make('button','btn ghost','Close'); closeBtn.type='button'; actions.appendChild(closeBtn);
-    pageHead.appendChild(titleWrap); pageHead.appendChild(actions); head.appendChild(pageHead); shell.appendChild(head); panel.appendChild(shell);
-    document.body.appendChild(panel); document.body.style.overflow='hidden';
+    var backdrop=make('div','beta-modal-backdrop beta-form-backdrop open sales-crm-modal-backdrop'); backdrop.style.zIndex=String(1000+panelStack.length);
+    var panel=make('div','beta-modal beta-form-modal sales-crm-modal'); panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true');
+    var head=make('div','beta-form-modal__head'), titleWrap=make('div');
+    var title=make('h3','',titleText); title.id='salesCrmPanelTitle'+Date.now(); panel.setAttribute('aria-labelledby',title.id);
+    var detail=make('p','',detailText||''); titleWrap.appendChild(title); titleWrap.appendChild(detail); head.appendChild(titleWrap);
+    var actions=make('div','sales-crm-modal-actions'); if(pillText) actions.appendChild(make('span','page-pill',pillText));
+    var closeBtn=make('button','beta-form-modal__close'); closeBtn.type='button'; closeBtn.setAttribute('aria-label','Close'); closeBtn.appendChild(icon('x')); actions.appendChild(closeBtn); head.appendChild(actions);
+    var shell=make('div','sales-crm-modal-body'); panel.appendChild(head); panel.appendChild(shell); backdrop.appendChild(panel);
+    document.body.appendChild(backdrop); document.body.classList.add('beta-form-modal-open');
     var api={panel:panel,shell:shell,title:title,detail:detail,actions:actions,closeBtn:closeBtn,onClose:null,closed:false};
     var release=null;
-    api.close=function(value){ if(api.closed) return; api.closed=true; document.body.style.overflow=previousOverflow; if(panel.parentNode) panel.parentNode.removeChild(panel); if(release) release(); if(api.onClose) api.onClose(value); };
+    api.close=function(value){ if(api.closed) return; api.closed=true; if(backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); if(release) release(); if(!document.querySelector('.sales-crm-modal-backdrop')) document.body.classList.remove('beta-form-modal-open'); if(api.onClose) api.onClose(value); };
     api.focus=function(){ release=trapDialog(panel,function(){ api.close(null); }); };
     closeBtn.addEventListener('click',function(){ api.close(null); });
+    backdrop.addEventListener('click',function(ev){ if(ev.target===backdrop) api.close(null); });
     return api;
   }
   function formPanel(opts){
     return new Promise(function(resolve){
       var p=openPanel(opts.title,opts.detail,opts.mode||''); p.onClose=resolve;
-      var card=make('div','card beta-form-card'), form=make('form','drawer-form inline-action-form'), controls=[];
+      var card=make('div','inline-action-card beta-form-modal__body'), form=make('form','drawer-form inline-action-form beta-action-form'), controls=[];
       (opts.fields||[]).forEach(function(f){
         if(f.type==='section'){ form.appendChild(make('h3','beta-form-section-title',f.label)); if(f.help) form.appendChild(make('p','beta-form-help',f.help)); return; }
         if(f.type==='help'){ form.appendChild(make('p','beta-form-help',f.label)); return; }
@@ -177,9 +180,9 @@
         label.appendChild(input); if(f.help) label.appendChild(make('small','',f.help));
         controls.push({f:f,input:input}); form.appendChild(label);
       });
-      var actions=make('div','beta-form-actions'); var cancel=make('button','btn ghost','Cancel'); cancel.type='button';
-      var submit=make('button','btn '+(opts.danger?'danger':'primary'),opts.submitText||'Save'); submit.type='submit'; form.id='salesCrmForm'+(++formSeq); submit.setAttribute('form',form.id);
-      actions.appendChild(cancel); actions.appendChild(submit); card.appendChild(form); card.appendChild(actions); p.shell.appendChild(card); p.focus();
+      var actions=make('div','inline-page-actions'); var cancel=make('button','btn ghost','Cancel'); cancel.type='button';
+      var submit=make('button','btn '+(opts.danger?'danger':'primary'),opts.submitText||'Save'); submit.type='submit'; form.id='salesCrmForm'+(++formSeq);
+      actions.appendChild(cancel); actions.appendChild(submit); form.appendChild(actions); card.appendChild(form); p.shell.appendChild(card); p.focus();
       cancel.addEventListener('click',function(){ p.close(null); });
       form.addEventListener('submit',function(ev){
         ev.preventDefault(); var payload={};
@@ -238,7 +241,8 @@
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Owner')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
     tools.appendChild(searchField); tools.appendChild(ownerField);
     var meta=make('p','table-count-note','Loading leads'); var tableHost=make('div','beta-table-host'); tableHost.id=(host.id||'salesCrm')+'Table';
-    card.appendChild(head); card.appendChild(tabs); card.appendChild(tools); card.appendChild(tableHost); card.appendChild(meta);
+    var records=make('section','card sunset sales-crm-records'); records.appendChild(tabs); records.appendChild(tableHost); records.appendChild(meta);
+    card.appendChild(head); card.appendChild(tools); card.appendChild(records);
     host.appendChild(card);
 
     function columns(){
@@ -291,7 +295,7 @@
 
     /* ---- hand leads nobody owns to one person, in one go (owner only) ---- */
     function openAssign(){
-      var p=openPanel('Assign leads','Open leads nobody owns yet — demo bookings and website enquiries land here. Tick the ones to hand over.','Owner only'); p.panel.classList.remove('beta-form-panel'); p.focus(); p.onClose=function(){ load(); };
+      var p=openPanel('Assign leads','Open leads nobody owns yet — demo bookings and website enquiries land here. Tick the ones to hand over.','Owner only'); p.focus(); p.onClose=function(){ load(); };
       var card=make('div','card sunset-overview'); card.appendChild(make('h3','','Leads with no owner')); var list=make('div','rows'); card.appendChild(list);
       var foot=make('div','beta-tools inline-action-card'); foot.style.marginTop='14px';
       var field=make('label','field'); field.appendChild(make('span','','Give them to')); var sel=make('select'); state.reps.filter(function(r){ return r.active; }).sort(function(a,b){ return (b.canSignIn?1:0)-(a.canSignIn?1:0); }).forEach(function(r){ var o=make('option','',r.fullName); o.value=r.email; sel.appendChild(o); }); // reps first: handing over is the usual reason to be here field.appendChild(sel);
@@ -307,7 +311,7 @@
 
     /* ---- the lead page ---- */
     function openLead(leadId){
-      var p=openPanel('Loading…','', ''); p.panel.classList.remove('beta-form-panel'); p.panel.classList.add('sales-crm-lead'); p.focus(); p.onClose=function(){ load(); };
+      var p=openPanel('Loading…','', ''); p.panel.classList.add('sales-crm-lead'); p.focus(); p.onClose=function(){ load(); };
       var body=make('div','sales-crm-lead-body sunset-overview'); p.shell.appendChild(body);
       function paint(data){
         var lead=data.lead, acts=data.activities||[]; clear(body);
@@ -390,7 +394,7 @@
 
     /* ---- sales team (owner only) ---- */
     function openTeam(){
-      var p=openPanel('Sales team','Who can own leads. A rep signs in at '+SIGN_IN_URL+' and sees only their own leads.','Owner only'); p.panel.classList.remove('beta-form-panel'); p.focus(); p.onClose=function(){ loadReps().then(load); };
+      var p=openPanel('Sales team','Who can own leads. A rep signs in at '+SIGN_IN_URL+' and sees only their own leads.','Owner only'); p.focus(); p.onClose=function(){ loadReps().then(load); };
       var card=make('div','card'); var top=make('div','sales-crm-head'); top.appendChild(make('h3','','People')); var add=make('button','btn primary'); add.type='button'; add.appendChild(icon('plus')); add.appendChild(document.createTextNode(' Add sales rep')); top.appendChild(add); card.appendChild(top);
       var teamHost=make('div','beta-table-host'); teamHost.id='salesCrmTeamTable'; card.appendChild(teamHost); p.shell.appendChild(card);
       function showPassword(rep, password){
@@ -427,7 +431,7 @@
             {key:'commissionGrowth',label:'Growth · monthly',type:'number',inputmode:'numeric',value:rep.commissionGrowthCents/100},{key:'commissionChurchPlus',label:'Church+ · monthly',type:'number',inputmode:'numeric',value:rep.commissionChurchPlusCents/100},
             {key:'commissionAnnual',label:'Any annual plan',type:'number',inputmode:'numeric',value:rep.commissionAnnualCents/100},{key:'bonusTarget',label:'Bonus target (paid churches in a month)',type:'number',inputmode:'numeric',value:rep.bonusTarget},{key:'bonus',label:'Bonus',type:'number',inputmode:'numeric',value:rep.bonusCents/100}]:[])}).then(function(v){ if(!v) return; return request('/reps/'+rep.id,{method:'PATCH',body:v}).then(reload); }).catch(function(err){ toast(err.message); }); }
         if(action==='link'){ copyText(SIGNUP_BASE+rep.referralCode,'Signup link copied'); }
-        if(action==='commission'){ var cp=openPanel('Commission · '+rep.fullName,'What they have earned, month by month. A month can be marked paid once it has ended.','Owner only'); cp.panel.classList.remove('beta-form-panel'); cp.focus(); var host=make('div'); cp.shell.appendChild(host); renderCommission(host,{repEmail:rep.email,month:thisMonth(),canPay:true}); }
+        if(action==='commission'){ var cp=openPanel('Commission · '+rep.fullName,'What they have earned, month by month. A month can be marked paid once it has ended.','Owner only'); cp.focus(); var host=make('div'); cp.shell.appendChild(host); renderCommission(host,{repEmail:rep.email,month:thisMonth(),canPay:true}); }
         if(action==='reset'){ formPanel({title:'New password for '+rep.fullName,detail:'Their current password stops working at once.',mode:'Owner only',danger:true,submitText:'Make new password',fields:[]}).then(function(v){ if(!v) return; return request('/reps/'+rep.id,{method:'PATCH',body:{resetPassword:true}}).then(function(data){ showPassword(data.rep,data.temporaryPassword); }); }).catch(function(err){ toast(err.message); }); }
         if(action==='toggle'){ formPanel({title:(rep.active?'Deactivate ':'Enable ')+rep.fullName,detail:rep.active?'They are signed out at once and can no longer sign in. Their leads stay in their name until you reassign them.':'They can sign in again.',mode:'Owner only',danger:rep.active,submitText:rep.active?'Deactivate':'Enable',fields:[]}).then(function(v){ if(!v) return; return request('/reps/'+rep.id,{method:'PATCH',body:{active:!rep.active}}).then(reload); }).catch(function(err){ toast(err.message); }); }
       });

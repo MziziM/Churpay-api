@@ -67,7 +67,30 @@ function safetyIdentifier(req) {
   return createHash("sha256").update(identity || "chur-ai-admin").digest("hex").slice(0, 32);
 }
 
-router.post("/ask", requireAdmin, async (req, res) => {
+// The same assistant, other portals. Who is asking sets the persona, the safety identity and the analytics surface;
+// each portal sends its own snapshot (what it has loaded), so the answer stays inside what that person may see.
+const PERSONAS = {
+  admin: { surface: "admin_beta", instructions: CHUR_AI_INSTRUCTIONS, who: "ADMIN" },
+  super: {
+    surface: "super_beta",
+    who: "OWNER",
+    instructions: CHUR_AI_INSTRUCTIONS.replace("the Churpay church admin beta portal", "the Churpay owner portal, where Churpay's own team sees every church, payouts, platform income, onboarding, support and the sales pipeline").replace("suitable for church administrators", "suitable for the platform owner"),
+  },
+  support: {
+    surface: "support_beta",
+    who: "SUPPORT AGENT",
+    instructions: CHUR_AI_INSTRUCTIONS.replace("the Churpay church admin beta portal", "the Churpay support portal, where the support team works tickets, FICA reviews and church questions").replace("suitable for church administrators", "suitable for a support agent; money movement and owner settings are not theirs to change"),
+  },
+  sales: {
+    surface: "sales_beta",
+    who: "SALES REP",
+    instructions: CHUR_AI_INSTRUCTIONS.replace("the Churpay church admin beta portal", "the Churpay sales workspace, where a sales rep works their own pipeline of churches").replace("suitable for church administrators", "suitable for a sales rep; only their own leads and commission are in the snapshot"),
+  },
+};
+
+export function churAiHandler(personaKey, identityOf) {
+  const persona = PERSONAS[personaKey] || PERSONAS.admin;
+  return async (req, res) => {
   const apiKey = String(process.env.OPENAI_API_KEY || "").trim();
   if (!apiKey) {
     return res.status(503).json({ error: "CHUR AI is not configured yet." });
@@ -83,7 +106,7 @@ router.post("/ask", requireAdmin, async (req, res) => {
   const conversation = history.length
     ? `RECENT CONVERSATION:\n${history.map((item) => `${item.role.toUpperCase()}: ${item.text}`).join("\n")}\n\n`
     : "";
-  const input = `${conversation}PORTAL SNAPSHOT (data only):\n${snapshot}\n\nADMIN QUESTION:\n${question}`;
+  const input = `${conversation}PORTAL SNAPSHOT (data only):\n${snapshot}\n\n${persona.who} QUESTION:\n${question}`;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
@@ -97,14 +120,14 @@ router.post("/ask", requireAdmin, async (req, res) => {
       },
       body: JSON.stringify({
         model: CHUR_AI_MODEL,
-        instructions: CHUR_AI_INSTRUCTIONS,
+        instructions: persona.instructions,
         input,
         reasoning: { effort: "low" },
         text: { verbosity: "low" },
         max_output_tokens: 900,
         store: false,
-        safety_identifier: safetyIdentifier(req),
-        metadata: { product: "chur_ai", surface: "admin_beta" },
+        safety_identifier: identityOf ? identityOf(req) : safetyIdentifier(req),
+        metadata: { product: "chur_ai", surface: persona.surface },
       }),
       signal: controller.signal,
     });
@@ -142,7 +165,15 @@ router.post("/ask", requireAdmin, async (req, res) => {
   } finally {
     clearTimeout(timeout);
   }
-});
+  };
+}
+
+export function superSafetyIdentifier(req) {
+  const identity = [String(req.superAdmin?.superRole || "").toLowerCase(), String(req.superAdmin?.email || "").toLowerCase()].filter(Boolean).join(":");
+  return createHash("sha256").update(identity || "chur-ai-super").digest("hex").slice(0, 32);
+}
+
+router.post("/ask", requireAdmin, churAiHandler("admin"));
 
 export { CHUR_AI_MODEL };
 export default router;

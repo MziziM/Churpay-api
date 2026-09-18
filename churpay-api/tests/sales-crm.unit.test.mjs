@@ -51,8 +51,10 @@ test("only routes that name SALES let a rep through", async () => {
 test("SALES is named only where a rep is meant to reach", async () => {
   const superRoutes = await readFile(new URL("../src/routes.super.js", import.meta.url), "utf8");
   const named = superRoutes.split("\n").filter((line) => /requireSuperRole\([^)]*"SALES"/.test(line));
-  assert.equal(named.length, 1, "routes.super.js should open exactly one route to SALES");
-  assert.match(named[0], /router\.get\("\/me"/);
+  // /me (who am I) and CHUR AI, which answers from the rep's own snapshot; nothing else
+  assert.equal(named.length, 2, "routes.super.js should open exactly two routes to SALES");
+  assert.ok(named.some((line) => /router\.get\("\/me"/.test(line)));
+  assert.ok(named.some((line) => /router\.post\("\/ai\/ask"/.test(line)));
 
   const salesRoutes = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
   const guards = [...salesRoutes.matchAll(/router\.(get|post|patch|put|delete)\(\s*"([^"]+)",\s*([A-Za-z]+(?:\("SALES"\))?)/g)];

@@ -4,7 +4,10 @@
 .sales-crm .tabs::-webkit-scrollbar{display:none}
 .sales-crm .tabs span{white-space:nowrap}
 .sales-crm .tabs span:focus-visible{outline:2px solid var(--action);outline-offset:-2px;border-radius:6px}
-.sales-crm .tabs{margin-top:0}
+.sales-crm-records{padding:4px 18px 8px}
+.sales-crm-records .tabs{margin-top:0}
+.sales-crm-records .page-table-wrap{background:transparent;box-shadow:none;padding:0;border-radius:0;margin:0}
+.sales-crm-records .table-count-note{padding:8px 0 0}
 .sales-crm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .sales-crm-head-actions{display:flex;gap:8px;flex-wrap:wrap}
 .sales-crm-open{border:0;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -28,3 +31,42 @@
 .sales-crm-pick svg{width:40px;height:38px;display:block}
 .sales-crm-pick span b{display:block;font-weight:500;font-size:13px}.sales-crm-pick span small{font-size:11.5px;color:var(--muted)}
 .sales-crm-pick input{width:18px;height:18px;accent-color:var(--action)}
+/* the CRM's modals: the admin's centred sheet, with the page's tinted fields inside */
+.sales-crm-modal{width:min(1180px,100%)!important}
+.sales-crm-modal-actions{display:flex;align-items:center;gap:10px;flex:none;margin-left:auto}
+.sales-crm-modal-body{display:grid;gap:14px}
+.sales-crm-modal .beta-form-modal__body .drawer-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.sales-crm-modal .drawer-form .field{display:grid;gap:3px;background:var(--page);border-radius:14px;padding:9px 12px;margin:0;border:0;box-shadow:none}
+.sales-crm-modal .drawer-form .field.field-wide,.sales-crm-modal .drawer-form .beta-form-section-title,.sales-crm-modal .drawer-form .beta-form-help,.sales-crm-modal .drawer-form .inline-page-actions{grid-column:1/-1}
+.sales-crm-modal .drawer-form .field > span{font-size:11.5px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0}
+.sales-crm-modal .drawer-form .field input,.sales-crm-modal .drawer-form .field select,.sales-crm-modal .drawer-form .field textarea{border:0;background:transparent;font:inherit;font-weight:500;font-size:14px;color:var(--ink);padding:0;outline:0;width:100%;box-shadow:none;border-radius:0;min-height:22px}
+.sales-crm-modal .drawer-form .field small{font-size:11.5px;color:var(--faint)}
+.sales-crm-modal .beta-form-section-title{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--ink)}
+.sales-crm-modal .inline-page-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.sales-crm-modal .card{background:var(--page)!important;box-shadow:none!important;border:0!important;border-radius:16px!important;padding:14px 16px!important}
+.sales-crm-modal .card .rows>div,.sales-crm-modal .sales-crm-pick{background:var(--card)}
+.sales-crm-modal .sales-crm-lead-body{gap:14px}
+.sales-crm-modal .beta-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;background:transparent;padding:0;box-shadow:none}
+.sales-crm-modal .beta-tools .field{display:grid;gap:3px;background:var(--card);border-radius:14px;padding:9px 12px;flex:1 1 200px;border:0}
+.sales-crm-modal .beta-tools .field > span{font-size:11.5px;color:var(--muted)}
+.sales-crm-modal .beta-tools .field select{border:0;background:transparent;font:inherit;font-weight:500;font-size:14px;color:var(--ink);padding:0;outline:0;width:100%}
+.sales-crm-modal .beta-tools .btn{align-self:center}
+.sales-crm-modal .tbl{width:100%;border-collapse:collapse;font-size:12px}
+.sales-crm-modal .tbl th{font-size:10.5px;font-weight:500;color:var(--faint);text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+.sales-crm-modal .tbl td{padding:9px 8px;border-top:1px solid var(--line-2,var(--line))}
+.sales-crm-modal .tbl .r{text-align:right}
+.sales-crm-modal .beta-app-list tbody td{background:transparent!important;border:0!important;border-top:1px solid var(--line-2,var(--line))!important;padding:9px 8px!important;font-size:12px!important;height:auto}
+.sales-crm-modal .beta-app-list tbody tr{filter:none;animation:none}
+.sales-crm-modal .beta-app-list thead th{position:static;font-size:10.5px!important;font-weight:500!important;color:var(--faint)!important;padding:8px!important;background:transparent!important;text-transform:none!important;letter-spacing:0!important;border-bottom:1px solid var(--line)!important}
+.sales-crm-modal .beta-app-list table{border-collapse:collapse!important;border-spacing:0!important;min-width:0}
+.sales-crm-modal .beta-app-list .page-table-actions.beta-row-actions .btn{min-height:0;height:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--teal-deep);font-size:12.5px;font-weight:500}
+.sales-crm-modal .beta-app-list .page-table-actions.beta-row-actions .btn i{display:none}
+.sales-crm-modal .beta-app-list .page-table-actions.beta-row-actions .btn.danger{color:var(--art-dark)}
+.sales-crm-modal .beta-app-list .page-table-actions.beta-row-actions{gap:14px;display:inline-flex;flex-wrap:nowrap}
+.sales-crm-modal .beta-app-list{max-height:none;overflow:visible;margin:0;padding:0}
+/* status words inside the modal's tables: the lock's icon and word, as the portal's record pages show them */
+.sales-crm-modal .beta-row-status{display:inline-flex;align-items:center;gap:4px;min-height:0;padding:0;border:0;border-radius:0;background:transparent!important;font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--faint)}
+.sales-crm-modal .beta-row-status::before{content:"\ea6b";font-family:"tabler-icons";font-size:14px;line-height:1;width:auto;height:auto;border-radius:0;background:transparent;opacity:1}
+.sales-crm-modal .beta-row-status.is-positive{color:var(--teal-deep)}.sales-crm-modal .beta-row-status.is-positive::before{content:"\ea67"}
+.sales-crm-modal .beta-row-status.is-attention{color:var(--art-dark)}.sales-crm-modal .beta-row-status.is-attention::before{content:"\ea6e"}
+.sales-crm-modal .beta-row-status.is-negative{color:var(--art-dark)}.sales-crm-modal .beta-row-status.is-negative::before{content:"\ea06"}
