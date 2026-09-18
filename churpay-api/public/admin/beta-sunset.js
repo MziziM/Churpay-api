@@ -647,7 +647,7 @@
       card('', 'Waiting for a yes', sg.length ? sg.length + ' to confirm' : 'Nobody waiting', '<div class="rows">' + (sg.length ? sg.slice(0, 4).map(function (r) {
         var sid = r.householdId + ':' + r.memberPk;
         return row('ob-house', r.name || 'Member', [r.householdName, why[r.reason] || r.reason].filter(Boolean).join(' · '), 'wait', 'Waiting').replace('</div>', rowActs([['Confirm', 'household-confirm', sid], ['Not family', 'household-dismiss', sid, 'ghost']]) + '</div>');
-      }).join('') + (sg.length > 4 ? quiet((sg.length - 4) + ' more below') : '') : quiet('Same address and surname join automatically. A different surname at the same address waits here.')) + '</div>') +
+      }).join('') + (sg.length > 4 ? '<p class="fine">' + (sg.length - 4) + ' more in the table below.</p>' : '') : quiet('ob-house', 'Nobody waiting', 'A different surname at the same address lands here')) + '</div>') +
       card('', 'How homes were found', hs.length + ' household' + (hs.length === 1 ? '' : 's'), '<div class="rows">' +
         row('ob-house', 'From addresses', 'joined automatically', src.AUTO ? 'ok' : 'off', String(src.AUTO)) +
         row('ob-people', 'In the app', 'made by members', src.MEMBER ? 'ok' : 'off', String(src.MEMBER)) +

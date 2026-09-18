@@ -11645,51 +11645,88 @@
         ]));
         actions.querySelectorAll('[data-beta-row-action]').forEach(function(btn){ if(btn.getAttribute('data-beta-row-action') === 'person-followup') return; btn.setAttribute('data-person-action', btn.getAttribute('data-beta-row-action')); btn.setAttribute('data-person-id', key); btn.removeAttribute('data-beta-row-action'); btn.removeAttribute('data-id'); });
         body.appendChild(actions);
-        renderMiniCard(body, [
-          ['Type', isVisitor ? 'Visitor' : labelize(roles.profileType || 'Member')],
-          ['Joined', formatDateOnly(profile.joinDate || member.createdAt || profile.memberCreatedAt || row.createdAt) || '-'],
-          ['Last check-in', formatDateOnly(profile.lastCheckInAt || (attendance[0] && attendance[0].checkedInAt)) || 'Never'],
-          ['Total given', formatMoney(firstNumber([gsum.totalAmount],0))],
-          ['Gifts', formatCount(firstNumber([gsum.transactionCount],0))],
-          ['Open follow-ups', formatCount(followups.filter(function(f){ return String(f.status || 'OPEN').toUpperCase() !== 'CLOSED' && !f.completedAt; }).length)]
-        ]);
-        function kv(pairs){ return pairs.filter(function(p){ return p[1] !== null && typeof p[1] !== 'undefined' && String(p[1]).trim() !== ''; }).map(function(p){ return { label:p[0], value:String(p[1]) }; }); }
-        var kvCols = [{label:'Field', render:function(r){ return r.label; }},{label:'Value', render:function(r){ return r.value; }}];
-        appendPageSubhead(body, 'Contact', 'How to reach ' + name.split(' ')[0] + '.');
-        appendGeneratedTable(body, kvCols, kv([
-          ['Phone', member.phone || profile.phone], ['Alternate phone', profile.alternatePhone], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''],
-          ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''],
-          ['Emergency contact', [profile.emergencyContactName, profile.emergencyContactRelation ? '(' + profile.emergencyContactRelation + ')' : '', profile.emergencyContactPhone].filter(Boolean).join(' ')],
-          ['Consent', [profile.consentContact ? 'contact' : '', profile.consentData ? 'data' : ''].filter(Boolean).join(' · ') || 'None recorded']
-        ]), 'No contact details on this record.');
-        appendPageSubhead(body, 'Household and address', profile.householdName ? 'Part of the ' + profile.householdName + ' household.' : 'Not linked to a household yet.');
-        appendGeneratedTable(body, kvCols, kv([
-          ['Household', profile.householdName], ['Role in household', labelize(profile.householdRole || '')],
-          ['Address', [profile.addressLine1, profile.addressLine2, profile.suburb, profile.city, profile.province, profile.postalCode, profile.country].filter(Boolean).join(', ')],
-          ['ID / passport', profile.identificationNumber], ['Tax reference', profile.taxReference], ['Baptism', labelize(profile.baptismStatus || '')], ['Occupation', profile.occupation], ['Notes', profile.notes]
-        ]), 'No household or address details yet.');
+        var K = window.BetaSunsetKit;
         var children = arrayOf(family.children), relationships = arrayOf(family.relationships);
-        appendPageSubhead(body, 'Family', children.length ? formatCount(children.length) + ' child' + (children.length === 1 ? '' : 'ren') + ' on record.' : 'No children on record.');
-        appendGeneratedTable(body, [
-          {label:'Child', render:function(c){ return c.childName || c.childMemberName || 'Child'; }},
-          {label:'Age', render:function(c){ return c.age != null ? c.age + (c.ageGroup ? ' · ' + labelize(c.ageGroup) : '') : (c.dateOfBirth ? formatDateOnly(c.dateOfBirth) : '-'); }},
-          {label:'Grade', render:function(c){ return c.schoolGrade || '-'; }},
-          {label:'Allergies', render:function(c){ return c.allergyStatus && c.allergyStatus !== 'UNKNOWN' ? labelize(c.allergyStatus) + (c.allergyNotes ? ' · ' + c.allergyNotes : '') : '-'; }},
-          {label:'Status', render:function(c){ return c.active === false ? 'Inactive' : 'Active'; }}
-        ], children, 'No children linked.');
-        if(relationships.length) appendGeneratedTable(body, [
-          {label:'Relationship', render:function(r){ return labelize(r.relationship || r.type || 'Related'); }},
-          {label:'Person', render:function(r){ return r.fullName || r.memberName || r.name || '-'; }}
-        ], relationships, '');
         var tags = arrayOf(roles.ministryTags).concat(personProfileTags(row)).filter(function(t, i, arr){ return t && arr.indexOf(t) === i; });
         var terms = arrayOf(roles.volunteerTerms);
-        appendPageSubhead(body, 'Roles and serving', [labelize(roles.churchRole || member.role || 'member'), tags.length ? tags.join(', ') : 'no ministry tags', firstNumber([roles.activeVolunteerTerms],0) + ' active volunteer term' + (firstNumber([roles.activeVolunteerTerms],0) === 1 ? '' : 's')].join(' · '));
-        appendGeneratedTable(body, [
-          {label:'Team', render:function(t){ return t.ministryName || t.teamName || t.ministry || 'Team'; }},
-          {label:'Role', render:function(t){ return t.roleTitle || t.role || '-'; }},
-          {label:'From', render:function(t){ return formatDateOnly(t.startDate || t.startsOn || t.createdAt) || '-'; }},
-          {label:'Status', render:function(t){ return labelize(t.status || (t.endedAt || t.endDate ? 'Ended' : 'Active')); }}
-        ], terms, 'Not serving on a team yet.');
+        var openFollowups = followups.filter(function(f){ return String(f.status || 'OPEN').toUpperCase() !== 'CLOSED' && !f.completedAt; });
+        var joinedOn = formatDateOnly(profile.joinDate || member.createdAt || profile.memberCreatedAt || row.createdAt) || '';
+        var lastCheck = profile.lastCheckInAt || (attendance[0] && attendance[0].checkedInAt) || '';
+        var addressLine = [profile.addressLine1, profile.addressLine2, profile.suburb, profile.city, profile.province, profile.postalCode, profile.country].filter(Boolean).join(', ');
+        var emergency = [profile.emergencyContactName, profile.emergencyContactRelation ? '(' + profile.emergencyContactRelation + ')' : '', profile.emergencyContactPhone].filter(Boolean).join(' ');
+        var consent = [profile.consentContact ? 'contact' : '', profile.consentData ? 'data' : ''].filter(Boolean).join(' · ') || 'None recorded';
+        if(K){
+          // The record page in the lock's language: head, actions, then cards that carry every figure
+          // (Contact / Giving / Care, then Household / Family / Serving) with the record tables beneath.
+          var sum = function(pairs){ var rows = pairs.filter(function(p){ return p[1] != null && String(p[1]).trim() !== ''; }); return rows.length ? '<div class="sum">' + rows.map(function(p){ return '<div><span>' + K.esc(p[0]) + '</span><b>' + K.esc(String(p[1])) + '</b></div>'; }).join('') + '</div>' : ''; };
+          var fine = function(t){ return '<p class="fine">' + K.esc(t) + '</p>'; };
+          var tx = arrayOf(giving.transactions); var total = firstNumber([gsum.totalAmount],0); var gifts = firstNumber([gsum.transactionCount],0);
+          var now = new Date();
+          var contactCard = K.card('sunset', 'Contact', [isVisitor ? 'Visitor' : labelize(roles.profileType || 'Member'), joinedOn ? 'joined ' + joinedOn : ''].filter(Boolean).join(' · '),
+            sum([['Phone', member.phone || profile.phone], ['Alternate phone', profile.alternatePhone], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''], ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''], ['Emergency contact', emergency], ['Consent', consent]]) || fine('No contact details on this record.'));
+          var givingCard = K.card('sunset', 'Giving', gsum.lastGiftAt ? 'Last gift ' + formatDateOnly(gsum.lastGiftAt) : 'No gifts yet',
+            '<div class="close-num"><b class="num">' + K.money(total) + '</b><span>' + formatCount(gifts) + ' gift' + (gifts === 1 ? '' : 's') + ' in total</span></div>' +
+            (tx.length ? '<div class="rows">' + tx.slice(0,3).map(function(t){ var st = String(t.status || '').toLowerCase(); var ok = /paid|success|settled|complete|confirm/.test(st); return K.row('ob-coins', t.fundName || t.fundCode || 'Giving', [formatDateOnly(t.paidAt || t.createdAt), labelize(t.provider || t.channel || '')].filter(Boolean).join(' · '), ok ? 'ok' : 'wait', K.money2(firstNumber([t.amount],0))); }).join('') + '</div>' : fine('Gifts through the app or recorded here will show up in this card.')));
+          var careRows = openFollowups.slice(0,3).map(function(f){ var due = f.dueAt ? new Date(f.dueAt) : null; var late = due && due < now; return K.row('ob-people', f.title || labelize(f.followupType || 'Care'), [f.assignedMemberName || 'Unassigned', due ? 'due ' + formatDateOnly(f.dueAt) : ''].filter(Boolean).join(' · '), late ? 'late' : 'wait', late ? 'Overdue' : 'Open'); }).join('');
+          var checkRow = K.row('ob-cal', 'Last check-in', lastCheck ? formatDateTime(lastCheck) + (attendance[0] && attendance[0].serviceName ? ' · ' + attendance[0].serviceName : '') : 'No check-in recorded yet', lastCheck ? 'ok' : 'off', lastCheck ? K.dayShort(K.dt(lastCheck)) : 'None');
+          var careCard = K.card('sunset', 'Care', followups.length ? formatCount(followups.length) + ' follow-up' + (followups.length === 1 ? '' : 's') + ' on record' : 'No follow-ups yet',
+            '<div class="close-num"><b class="num">' + openFollowups.length + '</b><span>open follow-up' + (openFollowups.length === 1 ? '' : 's') + '</span></div><div class="rows">' + careRows + checkRow + '</div>');
+          var householdCard = K.card('sunset', 'Household and address', profile.householdName ? 'Part of the ' + profile.householdName + ' household' : 'Not linked to a household yet',
+            sum([['Household', profile.householdName], ['Role in household', labelize(profile.householdRole || '')], ['Address', addressLine], ['ID / passport', profile.identificationNumber], ['Tax reference', profile.taxReference], ['Baptism', labelize(profile.baptismStatus || '')], ['Occupation', profile.occupation], ['Notes', profile.notes]]) || fine('No household or address details yet.'));
+          var familyRows = children.slice(0,4).map(function(c){ var allergy = c.allergyStatus && c.allergyStatus !== 'UNKNOWN' && c.allergyStatus !== 'NONE'; return K.row('ob-child', c.childName || c.childMemberName || 'Child', [c.age != null ? c.age + ' yrs' : (c.dateOfBirth ? formatDateOnly(c.dateOfBirth) : ''), c.ageGroup ? labelize(c.ageGroup) : '', c.schoolGrade ? 'Grade ' + c.schoolGrade : ''].filter(Boolean).join(' · '), allergy ? 'late' : 'ok', allergy ? labelize(c.allergyStatus) : 'No allergies'); }).concat(relationships.slice(0,3).map(function(r){ return K.row('ob-people', r.fullName || r.memberName || r.name || 'Related', labelize(r.relationship || r.type || 'Related'), 'off', ''); })).join('');
+          var familyCard = K.card('sunset', 'Family', children.length ? formatCount(children.length) + ' child' + (children.length === 1 ? '' : 'ren') + ' on record' : 'No children on record',
+            familyRows ? '<div class="rows">' + familyRows + '</div>' : fine('Children checked in under this person show here.'));
+          var servingRows = terms.slice(0,4).map(function(t){ var ended = !!(t.endedAt || t.endDate) || /ended|inactive|closed/i.test(String(t.status || '')); return K.row('ob-church', t.ministryName || t.teamName || t.ministry || 'Team', [t.roleTitle || t.role || '', formatDateOnly(t.startDate || t.startsOn || t.createdAt) ? 'since ' + formatDateOnly(t.startDate || t.startsOn || t.createdAt) : ''].filter(Boolean).join(' · '), ended ? 'off' : 'ok', ended ? 'Ended' : 'Active'); }).join('');
+          var servingCard = K.card('sunset', 'Roles and serving', [labelize(roles.churchRole || member.role || 'member'), tags.length ? tags.join(', ') : ''].filter(Boolean).join(' · '),
+            servingRows ? '<div class="rows">' + servingRows + '</div>' : fine('Not serving on a team yet.'));
+          body.insertAdjacentHTML('beforeend', '<div class="sunset-overview sunset-record"><div class="nv-grid hy">' + contactCard + givingCard + careCard + '</div><div class="nv-grid hy2">' + householdCard + familyCard + servingCard + '</div></div>');
+        } else {
+          renderMiniCard(body, [
+            ['Type', isVisitor ? 'Visitor' : labelize(roles.profileType || 'Member')],
+            ['Joined', formatDateOnly(profile.joinDate || member.createdAt || profile.memberCreatedAt || row.createdAt) || '-'],
+            ['Last check-in', formatDateOnly(profile.lastCheckInAt || (attendance[0] && attendance[0].checkedInAt)) || 'Never'],
+            ['Total given', formatMoney(firstNumber([gsum.totalAmount],0))],
+            ['Gifts', formatCount(firstNumber([gsum.transactionCount],0))],
+            ['Open follow-ups', formatCount(followups.filter(function(f){ return String(f.status || 'OPEN').toUpperCase() !== 'CLOSED' && !f.completedAt; }).length)]
+          ]);
+          function kv(pairs){ return pairs.filter(function(p){ return p[1] !== null && typeof p[1] !== 'undefined' && String(p[1]).trim() !== ''; }).map(function(p){ return { label:p[0], value:String(p[1]) }; }); }
+          var kvCols = [{label:'Field', render:function(r){ return r.label; }},{label:'Value', render:function(r){ return r.value; }}];
+          appendPageSubhead(body, 'Contact', 'How to reach ' + name.split(' ')[0] + '.');
+          appendGeneratedTable(body, kvCols, kv([
+            ['Phone', member.phone || profile.phone], ['Alternate phone', profile.alternatePhone], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''],
+            ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''],
+            ['Emergency contact', [profile.emergencyContactName, profile.emergencyContactRelation ? '(' + profile.emergencyContactRelation + ')' : '', profile.emergencyContactPhone].filter(Boolean).join(' ')],
+            ['Consent', [profile.consentContact ? 'contact' : '', profile.consentData ? 'data' : ''].filter(Boolean).join(' · ') || 'None recorded']
+          ]), 'No contact details on this record.');
+          appendPageSubhead(body, 'Household and address', profile.householdName ? 'Part of the ' + profile.householdName + ' household.' : 'Not linked to a household yet.');
+          appendGeneratedTable(body, kvCols, kv([
+            ['Household', profile.householdName], ['Role in household', labelize(profile.householdRole || '')],
+            ['Address', [profile.addressLine1, profile.addressLine2, profile.suburb, profile.city, profile.province, profile.postalCode, profile.country].filter(Boolean).join(', ')],
+            ['ID / passport', profile.identificationNumber], ['Tax reference', profile.taxReference], ['Baptism', labelize(profile.baptismStatus || '')], ['Occupation', profile.occupation], ['Notes', profile.notes]
+          ]), 'No household or address details yet.');
+          var children = arrayOf(family.children), relationships = arrayOf(family.relationships);
+          appendPageSubhead(body, 'Family', children.length ? formatCount(children.length) + ' child' + (children.length === 1 ? '' : 'ren') + ' on record.' : 'No children on record.');
+          appendGeneratedTable(body, [
+            {label:'Child', render:function(c){ return c.childName || c.childMemberName || 'Child'; }},
+            {label:'Age', render:function(c){ return c.age != null ? c.age + (c.ageGroup ? ' · ' + labelize(c.ageGroup) : '') : (c.dateOfBirth ? formatDateOnly(c.dateOfBirth) : '-'); }},
+            {label:'Grade', render:function(c){ return c.schoolGrade || '-'; }},
+            {label:'Allergies', render:function(c){ return c.allergyStatus && c.allergyStatus !== 'UNKNOWN' ? labelize(c.allergyStatus) + (c.allergyNotes ? ' · ' + c.allergyNotes : '') : '-'; }},
+            {label:'Status', render:function(c){ return c.active === false ? 'Inactive' : 'Active'; }}
+          ], children, 'No children linked.');
+          if(relationships.length) appendGeneratedTable(body, [
+            {label:'Relationship', render:function(r){ return labelize(r.relationship || r.type || 'Related'); }},
+            {label:'Person', render:function(r){ return r.fullName || r.memberName || r.name || '-'; }}
+          ], relationships, '');
+          var tags = arrayOf(roles.ministryTags).concat(personProfileTags(row)).filter(function(t, i, arr){ return t && arr.indexOf(t) === i; });
+          var terms = arrayOf(roles.volunteerTerms);
+          appendPageSubhead(body, 'Roles and serving', [labelize(roles.churchRole || member.role || 'member'), tags.length ? tags.join(', ') : 'no ministry tags', firstNumber([roles.activeVolunteerTerms],0) + ' active volunteer term' + (firstNumber([roles.activeVolunteerTerms],0) === 1 ? '' : 's')].join(' · '));
+          appendGeneratedTable(body, [
+            {label:'Team', render:function(t){ return t.ministryName || t.teamName || t.ministry || 'Team'; }},
+            {label:'Role', render:function(t){ return t.roleTitle || t.role || '-'; }},
+            {label:'From', render:function(t){ return formatDateOnly(t.startDate || t.startsOn || t.createdAt) || '-'; }},
+            {label:'Status', render:function(t){ return labelize(t.status || (t.endedAt || t.endDate ? 'Ended' : 'Active')); }}
+          ], terms, 'Not serving on a team yet.');
+        }
         appendPageSubhead(body, 'Attendance', attendance.length ? 'Recent services, check-ins and apologies.' : 'No attendance recorded yet.');
         appendGeneratedTable(body, [
           {label:'Service', render:function(a){ return [a.serviceName || 'Service', formatDateOnly(a.serviceDate || a.serviceStartsAt)].filter(Boolean).join(' · '); }},
