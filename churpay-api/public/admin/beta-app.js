@@ -11677,7 +11677,7 @@
           var familyCard = K.card('sunset', 'Family', children.length ? formatCount(children.length) + ' child' + (children.length === 1 ? '' : 'ren') + ' on record' : 'No children on record',
             familyRows ? '<div class="rows">' + familyRows + '</div>' : fine('Children checked in under this person show here.'));
           var servingRows = terms.slice(0,4).map(function(t){ var ended = !!(t.endedAt || t.endDate) || /ended|inactive|closed/i.test(String(t.status || '')); return K.row('ob-church', t.ministryName || t.teamName || t.ministry || 'Team', [t.roleTitle || t.role || '', formatDateOnly(t.startDate || t.startsOn || t.createdAt) ? 'since ' + formatDateOnly(t.startDate || t.startsOn || t.createdAt) : ''].filter(Boolean).join(' · '), ended ? 'off' : 'ok', ended ? 'Ended' : 'Active'); }).join('');
-          var servingCard = K.card('sunset', 'Roles and serving', [labelize(roles.churchRole || member.role || 'member'), tags.length ? tags.join(', ') : ''].filter(Boolean).join(' · '),
+          var servingCard = K.card('sunset', 'Roles and serving', [labelize(roles.churchRole || member.role || 'member'), tags.length ? tags.map(function(t){ return labelize(t); }).join(', ') : ''].filter(Boolean).join(' · '),
             servingRows ? '<div class="rows">' + servingRows + '</div>' : fine('Not serving on a team yet.'));
           body.insertAdjacentHTML('beforeend', '<div class="sunset-overview sunset-record"><div class="nv-grid hy">' + contactCard + givingCard + careCard + '</div><div class="nv-grid hy2">' + householdCard + familyCard + servingCard + '</div></div>');
         } else {

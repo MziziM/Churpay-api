@@ -966,3 +966,4 @@ body.beta-form-modal-open{overflow:hidden}
 .panel.has-sunset .beta-detail-page .sunset-record .close-num{margin-bottom:0}
 .panel.has-sunset .beta-detail-page .sunset-record .fine{margin-top:10px}
 @media (max-width:1100px){.panel.has-sunset .beta-detail-page .sunset-record .nv-grid{grid-template-columns:1fr}}
+.panel.has-sunset .beta-detail-page .sunset-record .card > .ic{display:none}
