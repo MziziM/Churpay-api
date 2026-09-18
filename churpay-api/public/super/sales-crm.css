@@ -1,11 +1,13 @@
 /* Growth › CRM. Only what the portal stylesheets do not already give: .tabs, .stw, .card, .btn, .field, .lst and
    the full-panel shell all come from dashboard.css / beta-sunset.css. Colours are the portal's tokens. */
-.sales-crm .tabs{overflow-x:auto;scrollbar-width:none}
-.sales-crm .tabs::-webkit-scrollbar{display:none}
-.sales-crm .tabs span{white-space:nowrap}
-.sales-crm .tabs span:focus-visible{outline:2px solid var(--action);outline-offset:-2px;border-radius:6px}
-.sales-crm-records{padding:4px 18px 8px}
-.sales-crm-records .tabs{margin-top:0}
+.sales-crm-views{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 4px}
+.sales-crm-views::-webkit-scrollbar{display:none}
+.sales-crm-views .page-pill{flex:none;white-space:nowrap;border:0}
+.sales-crm-views .page-pill b{margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(20,27,34,.07);font-size:10px;font-weight:500;color:inherit}
+.sales-crm-views .page-pill.on b{background:rgba(255,255,255,.55)}
+.sales-crm-views .page-pill:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+/* the records block: white, whatever the page anatomy does to the cards around it */
+.panel.has-sunset .sales-crm .sales-crm-records{background:var(--card)!important;border:0!important;border-radius:20px!important;box-shadow:var(--shadow)!important;padding:14px 18px 8px!important;display:block}
 .sales-crm-records .page-table-wrap{background:transparent;box-shadow:none;padding:0;border-radius:0;margin:0}
 .sales-crm-records .table-count-note{padding:8px 0 0}
 .sales-crm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}

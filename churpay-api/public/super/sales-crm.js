@@ -226,7 +226,7 @@
     opts=opts||{};
     var state={role:'',me:{},reps:[],view:'week',search:'',owner:'',counts:{},leads:[],loading:false};
     clear(host); host.classList.add('sales-crm','section-page-generated');
-    var tabs=make('div','tabs'); tabs.setAttribute('role','tablist'); tabs.setAttribute('aria-label','Pipeline');
+    var tabs=make('div','page-pills sales-crm-views'); tabs.setAttribute('role','tablist'); tabs.setAttribute('aria-label','Pipeline');
     var card=make('section','card sales-crm-card'); card.setAttribute('data-sunset-record','1');
     // the portal's record-page anatomy: a page head on the page, then white blocks for the filters and the table
     var head=make('div','page-head'); var headText=make('div');
@@ -241,7 +241,9 @@
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Owner')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
     tools.appendChild(searchField); tools.appendChild(ownerField);
     var meta=make('p','table-count-note','Loading leads'); var tableHost=make('div','beta-table-host'); tableHost.id=(host.id||'salesCrm')+'Table';
-    var records=make('section','card sunset sales-crm-records'); records.appendChild(tabs); records.appendChild(tableHost); records.appendChild(meta);
+    // the white block the table lives in; flagged so the page's normaliser leaves it alone
+    var records=make('section','card sunset sales-crm-records'); records.setAttribute('data-sunset-record','1');
+    records.appendChild(tabs); records.appendChild(tableHost); records.appendChild(meta);
     card.appendChild(head); card.appendChild(tools); card.appendChild(records);
     host.appendChild(card);
 
@@ -265,7 +267,7 @@
     }
     function renderTabs(){
       clear(tabs);
-      VIEWS.forEach(function(v){ var s=make('span',state.view===v[0]&&!state.search?'on':''); s.setAttribute('role','tab'); s.setAttribute('tabindex','0'); s.setAttribute('aria-selected',state.view===v[0]?'true':'false'); s.setAttribute('data-view',v[0]); s.appendChild(document.createTextNode(v[1])); s.appendChild(make('b','',state.counts[v[0]]||0)); tabs.appendChild(s); });
+      VIEWS.forEach(function(v){ var s=make('button','page-pill'+(state.view===v[0]&&!state.search?' on':'')); s.type='button'; s.setAttribute('role','tab'); s.setAttribute('aria-selected',state.view===v[0]?'true':'false'); s.setAttribute('data-view',v[0]); s.appendChild(document.createTextNode(v[1])); s.appendChild(make('b','',state.counts[v[0]]||0)); tabs.appendChild(s); });
     }
     function renderTable(){
       renderTabs();
