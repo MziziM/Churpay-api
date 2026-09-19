@@ -1,0 +1,31 @@
+name: Uptime
+
+# Checks the production API and the website every ten minutes. A failed run emails the
+# repository owner (GitHub's default for failed workflows), which is the alert.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  health:
+    name: Production health
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: API health
+        run: |
+          body="$(curl -sS --max-time 20 https://api.churpay.com/health)" || { echo "::error::api.churpay.com/health unreachable"; exit 1; }
+          echo "$body" | grep -q '"ok":true' || { echo "::error::api.churpay.com/health returned: $body"; exit 1; }
+      - name: Portal shell
+        run: |
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://api.churpay.com/admin/beta.html)"
+          [ "$code" = "200" ] || { echo "::error::admin/beta.html returned $code"; exit 1; }
+      - name: Website
+        run: |
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://churpay.com/)"
+          [ "$code" = "200" ] || { echo "::error::churpay.com returned $code"; exit 1; }
+      - name: Giving page
+        run: |
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://api.churpay.com/g/test)"
+          [ "$code" = "200" ] || { echo "::error::giving page returned $code"; exit 1; }
