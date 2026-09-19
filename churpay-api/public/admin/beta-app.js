@@ -3561,21 +3561,21 @@
     var betaFinanceAccessTabs = ['finance','transactions','statements','funds','payouts','budget','payroll','qr'];
     var betaSectionAccessMap = {
       giving:{
-        overview:['finance'],
+        overview:['finance','transactions','statements'],
         transactions:['finance','transactions'],
-        'cash-giving':['finance'],
-        recurring:['finance'],
+        'cash-giving':['finance','transactions','statements'],
+        recurring:['finance','transactions','statements'],
         funds:['finance','funds'],
         pledges:['finance','transactions','statements'],
-        '18a':['finance'],
+        '18a':['finance','transactions','statements'],
         payouts:['finance','transactions','statements'],
-        expenses:['finance'],
-        assets:['finance'],
-        liabilities:['finance'],
+        expenses:['finance','transactions','statements'],
+        assets:['finance','transactions','statements'],
+        liabilities:['finance','transactions','statements'],
         payroll:['payroll'],
         budget:['finance','transactions','statements'],
         'bank-imports':['statements'],
-        reports:['finance']
+        reports:['finance','transactions','statements']
       },
       people:{
         migration:['settings'],
