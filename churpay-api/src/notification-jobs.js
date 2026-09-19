@@ -1,6 +1,7 @@
 import { db } from "./db.js";
 import { createNotification, sendPushForNotification } from "./notifications.js";
 import { dispatchMessage } from "./messaging-router.js";
+import { sendEmail } from "./email-delivery.js";
 import { sendWhatsAppMessage } from "./whatsapp-delivery.js";
 import { activityOccurrences } from "./church-calendar.js";
 
@@ -1222,6 +1223,63 @@ export async function runReminderExpiry() {
   }
 }
 
+/* Churches waiting for FICA review: one email a morning to the people who verify onboarding, listing
+   every request older than a day. The website promises "verified in a day", so a request that has waited
+   longer than that is the thing to look at first. Resend's idempotency key keeps it to one email per day
+   however often the job runner ticks. */
+export async function runOnboardingReviewNudge({ tz } = {}) {
+  const timezone = tz || resolveTimezone();
+  const enabled = parseBool(process.env.ONBOARDING_REVIEW_NUDGE_ENABLED, true);
+  if (!enabled) return { ok: true, skipped: true, sent: 0 };
+  const hourLocal = Math.min(Math.max(parseIntEnv("ONBOARDING_REVIEW_NUDGE_HOUR_LOCAL", 8), 0), 23);
+  const local = await db.one(
+    `select extract(hour from (now() at time zone $1::text))::int as hour, to_char(now() at time zone $1::text, 'YYYY-MM-DD') as day`,
+    [timezone]
+  );
+  if (Number(local.hour) !== hourLocal) return { ok: true, skipped: true, reason: "not_due", sent: 0 };
+  let rows = [];
+  try {
+    rows = await db.manyOrNone(
+      `
+      select id, church_name as "churchName", admin_full_name as "adminName", admin_email as "adminEmail",
+             verification_status as "status", created_at as "createdAt",
+             round(extract(epoch from (now() - created_at)) / 3600)::int as "hoursWaiting"
+      from church_onboarding_requests
+      where lower(coalesce(verification_status, 'pending')) in ('pending', 'proof_uploaded', 'payment_review')
+        and approved_church_id is null
+        and created_at < now() - interval '24 hours'
+      order by created_at asc
+      limit 50
+      `
+    );
+  } catch (err) {
+    if (err?.code === "42P01") return { ok: true, skipped: true, reason: "no_table", sent: 0 };
+    throw err;
+  }
+  if (!rows.length) return { ok: true, skipped: true, reason: "nothing_waiting", sent: 0 };
+  const recipients = String(
+    process.env.ONBOARDING_NOTIFICATION_EMAILS || process.env.CHURPAY_ONBOARDING_NOTIFICATION_EMAILS || process.env.SUPER_ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "super@churpay.com"
+  ).split(/[,;\s]+/).map((v) => v.trim().toLowerCase()).filter(Boolean);
+  const lines = rows.map((r) => `${r.churchName || "Church"} · ${r.adminName || ""} (${r.adminEmail || ""}) · waiting ${r.hoursWaiting} h · ${String(r.status || "pending").replace(/_/g, " ")}`);
+  const subject = `${rows.length} church${rows.length === 1 ? "" : "es"} waiting for FICA review`;
+  const text = `These churches signed up more than a day ago and are still waiting for verification:\n\n${lines.join("\n")}\n\nOpen the owner portal → Churches → FICA review queue.`;
+  const html = `<p>These churches signed up more than a day ago and are still waiting for verification:</p><ul>${rows.map((r) => `<li><b>${escapeHtml(r.churchName || "Church")}</b> · ${escapeHtml(r.adminName || "")} (${escapeHtml(r.adminEmail || "")}) · waiting ${r.hoursWaiting} h · ${escapeHtml(String(r.status || "pending").replace(/_/g, " "))}</li>`).join("")}</ul><p>Open the owner portal → Churches → FICA review queue.</p>`;
+  let sent = 0;
+  for (const to of recipients) {
+    try {
+      await sendEmail({ to, subject, html, text, idempotencyKey: `onboarding-review-nudge:${local.day}:${to}` });
+      sent += 1;
+    } catch (err) {
+      console.warn("[notification-jobs] onboarding review nudge failed", { to, error: err?.message || err });
+    }
+  }
+  return { ok: true, sent, waiting: rows.length, day: local.day };
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 export async function runNotificationJobs({ tz } = {}) {
   const timezone = tz || resolveTimezone();
   return db.tx(async (lockTx) => {
@@ -1254,6 +1312,7 @@ export async function runNotificationJobs({ tz } = {}) {
     results.jobs.cashReminder = await runSaturdayCashReminder({ tz: timezone });
     results.jobs.checkInApologyReminder = await runSaturdayCheckInApologyReminder({ tz: timezone });
     results.jobs.liveServiceCheckIn = await runLiveServiceCheckInNotifications({ tz: timezone });
+    results.jobs.onboardingReviewNudge = await runOnboardingReviewNudge({ tz: timezone });
     results.jobs.reminderExpiry = await runReminderExpiry();
     return results;
   });

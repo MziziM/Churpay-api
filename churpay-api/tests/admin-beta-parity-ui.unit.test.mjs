@@ -31,8 +31,8 @@ test("Beta notifications use the server feed and keep the header badge as a red 
 });
 
 test("Beta exposes the Classic finance lifecycle controls", () => {
-  assert.match(betaHtml, /payouts:\['dashboard','transactions','statements'\]/);
-  assert.match(betaHtml, /budget:\['dashboard','transactions','statements'\]/);
+  assert.match(betaHtml, /payouts:\['finance','transactions','statements'\]/);
+  assert.match(betaHtml, /budget:\['finance','transactions','statements'\]/);
   assert.match(betaHtml, /Pledges are a Church\+ finance feature/);
   assert.match(betaHtml, /action:'expense-edit'/);
   assert.match(betaHtml, /action:'expense-receipt'/);
