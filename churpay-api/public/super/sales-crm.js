@@ -283,15 +283,16 @@
   }
 
   /* ---- field notes: a photo, a voice note, where you were ---- */
+  function illoEl(illo){ var svg=document.createElementNS(SVGNS,'svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true'); var use=document.createElementNS(SVGNS,'use'); use.setAttribute('href','#'+illo); svg.appendChild(use); return svg; }
   function photoField(){
-    var wrap=make('div','sales-crm-attach-pick'); var input=make('input'); input.type='file'; input.accept='image/*'; input.setAttribute('capture','environment'); input.id='salesCrmPhoto'+(++formSeq);
+    var wrap=make('div','sales-crm-attach-pick'); wrap.appendChild(illoEl('ob-camera')); var input=make('input'); input.type='file'; input.accept='image/*'; input.setAttribute('capture','environment'); input.id='salesCrmPhoto'+(++formSeq);
     var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('camera')); btn.appendChild(document.createTextNode(' Take or choose a photo')); btn.addEventListener('click',function(){ input.click(); });
     var name=make('small','','Optional'); wrap.appendChild(input); wrap.appendChild(btn); wrap.appendChild(name);
     input.addEventListener('change',function(){ var f=input.files&&input.files[0]; name.textContent=f?f.name+' · '+Math.round(f.size/1024)+' KB':'Optional'; });
     wrap.read=function(){ return input.files&&input.files[0]?input.files[0]:null; }; return wrap;
   }
   function voiceField(){
-    var wrap=make('div','sales-crm-attach-pick sales-crm-recorder'); var rec=null, chunks=[], blob=null, timer=null, started=0, stream=null;
+    var wrap=make('div','sales-crm-attach-pick sales-crm-recorder'); wrap.appendChild(illoEl('ob-mic')); var rec=null, chunks=[], blob=null, timer=null, started=0, stream=null;
     var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('microphone')); var lbl=document.createTextNode(' Record a voice note'); btn.appendChild(lbl);
     var status=make('small','',window.MediaRecorder?'Optional':'Recording is not available in this browser'); var player=make('audio'); player.controls=true; player.hidden=true;
     if(!window.MediaRecorder) btn.disabled=true;
@@ -310,7 +311,7 @@
     wrap.read=function(){ stop(); return blob; }; return wrap;
   }
   function locationField(){
-    var wrap=make('div','sales-crm-attach-pick'); var value=null;
+    var wrap=make('div','sales-crm-attach-pick'); wrap.appendChild(illoEl('ob-globe')); var value=null;
     var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('map-pin')); btn.appendChild(document.createTextNode(' Use my location'));
     var place=make('input'); place.type='text'; place.placeholder='Where were you? (optional)'; place.setAttribute('aria-label','Place');
     var status=make('small','',navigator.geolocation?'Optional · pins the visit on a map':'Location is not available in this browser'); if(!navigator.geolocation) btn.disabled=true;
@@ -326,7 +327,7 @@
     files.forEach(function(f){ var path='/activities/'+a.id+'/files/'+f.id;
       if(f.kind==='PHOTO'){ var link=make('a','sales-crm-thumb'); link.target='_blank'; link.rel='noopener'; link.href='#'; link.setAttribute('aria-label','Open photo'); var img=make('img'); img.alt=f.filename||'Photo'; link.appendChild(img); strip.appendChild(link);
         blobUrl(path).then(function(u){ img.src=u; link.href=u; }).catch(function(){ link.textContent='Photo unavailable'; }); }
-      else { var audio=make('audio'); audio.controls=true; audio.preload='none'; audio.setAttribute('aria-label','Voice note'); strip.appendChild(audio); blobUrl(path).then(function(u){ audio.src=u; }).catch(function(){}); }
+      else { var voice=make('span','sales-crm-voice'); voice.appendChild(illoEl('ob-mic')); var audio=make('audio'); audio.controls=true; audio.preload='none'; audio.setAttribute('aria-label','Voice note'); voice.appendChild(audio); strip.appendChild(voice); blobUrl(path).then(function(u){ audio.src=u; }).catch(function(){}); }
     });
     if(a.lat!==null&&typeof a.lat!=='undefined'&&a.lat!==''&&a.lng!==null){ var m=make('a','btn ghost sales-crm-map'); m.href=mapLink(a.lat,a.lng); m.target='_blank'; m.rel='noopener'; m.appendChild(icon('map-pin')); m.appendChild(document.createTextNode(' '+(a.place||'On the map'))); strip.appendChild(m); }
     else if(a.place) strip.appendChild(make('small','',a.place));

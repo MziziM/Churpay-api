@@ -84,6 +84,9 @@
 .sales-crm-attach-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:relative;margin-top:12px}
 .sales-crm-modal .drawer-form .field .sales-crm-attach-pick{margin-top:2px}
 .sales-crm-attach-pick .btn,.sales-crm-attach-pick label.btn{display:inline-flex;align-items:center;gap:6px;flex:none;width:auto;white-space:nowrap;text-decoration:none;cursor:pointer;font:inherit;font-size:13px}
+.sales-crm-attach-pick > svg{width:40px;height:38px;flex:none;display:block}
+.sales-crm-voice{display:inline-flex;align-items:center;gap:6px}
+.sales-crm-voice svg{width:32px;height:30px;flex:none}
 .sales-crm-attach-pick input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .sales-crm-attach-pick small{font-size:11.5px;color:var(--muted)}
 .sales-crm-attach-pick input[type=text]{flex:1 1 160px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:var(--ink);padding:0;outline:0;min-width:0}
