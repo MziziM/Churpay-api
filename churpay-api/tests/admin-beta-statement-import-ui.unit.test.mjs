@@ -34,9 +34,11 @@ test("Beta statement import classifies rows before posting", () => {
 
 test("Beta statement import provides row-level review and exclusion before posting", () => {
   assert.match(betaHtml, /function reviewBetaStatementRows\(rows, context\)/);
-  assert.match(betaHtml, /Income classification/);
+  assert.match(betaHtml, /STATEMENT_INCOME_CATEGORY_OPTIONS/);
+  assert.match(betaHtml, /STATEMENT_EXPENSE_CATEGORY_OPTIONS/);
   assert.match(betaHtml, /Expense category/);
-  assert.match(betaHtml, /EXCLUDED_BY_REVIEWER/);
+  assert.match(betaHtml, /row\.reviewStatus === 'READY' && !row\.skipImport/);
+  assert.match(betaHtml, /is-skipped/);
   assert.match(betaHtml, /reviewBetaStatementRows\(rows, \{ fileName:fileName \}\)/);
   assert.match(betaHtml, /rows:reviewedRows/);
   assert.match(betaHtml, /action:'statement-clear'/);

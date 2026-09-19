@@ -860,6 +860,7 @@ export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
   );
 
   let sent = 0;
+  let externalSent = 0;
   let activitiesDue = 0;
   for (const activity of activities) {
     const recurrence = String(activity.recurrence || "NONE").toUpperCase();
@@ -895,12 +896,13 @@ export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
     const detail = [activity.startTime ? `at ${activity.startTime}` : null, where ? (activity.isOnline === true ? "online" : `at ${where}`) : null].filter(Boolean).join(", ");
     for (const member of members) {
       const name = firstName(member.fullName);
+      const reminderBody = `${name ? `Hi ${name}, ` : ""}${label} is tomorrow${detail ? ` ${detail}` : ""}. See the church calendar for the details.`;
       await createNotification({
         churchId: activity.churchId,
         memberId: member.id,
         type: "CALENDAR_ACTIVITY_REMINDER",
         title: `${label} is tomorrow`,
-        body: `${name ? `Hi ${name}, ` : ""}${label} is tomorrow${detail ? ` ${detail}` : ""}. See the church calendar for the details.`,
+        body: reminderBody,
         sendWhatsApp: false,
         data: {
           timezone,
@@ -916,10 +918,21 @@ export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
           deepLink: "churpaydemo://calendar",
         },
       });
+      // The push is created above with WhatsApp off; the day-before message goes out here on WhatsApp or SMS,
+      // the same way the service and RSVP reminders do, so members without the app still hear about tomorrow.
+      const externalResult = await sendExternalReminder({
+        churchId: activity.churchId,
+        memberPk: member.id,
+        templateKey: "service_day_before_reminder",
+        vars: { firstName: name || "Friend", churchName: String(activity.churchName || "your church").trim() || "your church", serviceName: label },
+        title: `${label} is tomorrow`,
+        body: reminderBody,
+      });
+      if (externalResult?.ok) externalSent += 1;
       sent += 1;
     }
   }
-  return { ok: true, sent, activitiesDue, tomorrow };
+  return { ok: true, sent, externalSent, activitiesDue, tomorrow };
 }
 
 export async function runConnectGroupServiceReminder({ tz } = {}) {

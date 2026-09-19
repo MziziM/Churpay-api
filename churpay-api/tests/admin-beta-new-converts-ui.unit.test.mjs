@@ -26,7 +26,8 @@ test("Beta People summary tile shows the linked New Convert profile count", () =
 
 test("Beta labels convert profiles and offers a confirmed delete action", () => {
   assert.match(betaSource, /function profileIsNewConvert\(row\)/);
-  assert.match(betaSource, /profileIsNewConvert\(row\) \? 'Delete convert' : 'Delete'/);
+  assert.match(betaSource, /convert = profileIsNewConvert\(row\)/);
+  assert.match(betaSource, /convert \? 'Delete convert' : 'Delete'/);
   assert.match(betaSource, /Delete test convert/);
   assert.match(betaSource, /linked New Converts care record/);
 });

@@ -1142,6 +1142,11 @@ app.get(/^\/admin(?:\/.*)?$/, (req, res, next) => {
   return sendPortalShell(res, "admin");
 });
 
+// The support workspace lives under the owner portal; /support is the address people are told.
+app.get(["/support", "/support/"], (_req, res) => {
+  res.redirect(302, "/super/support-beta.html");
+});
+
 // Super admin portal routes
 if (superRoutesEnabled) {
   app.get("/super", (_req, res) => {

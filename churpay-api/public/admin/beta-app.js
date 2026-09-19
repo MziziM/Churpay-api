@@ -3558,24 +3558,24 @@
         support:{ title:'Support', detail:'Talk to Churpay support, record readiness reviews, and see the audit log and what happened under the hood.', render:renderSupportPage }
       }
     };
-    var betaFinanceAccessTabs = ['finance','growth','transactions','statements','funds','payouts','budget','payroll','qr'];
+    var betaFinanceAccessTabs = ['finance','transactions','statements','funds','payouts','budget','payroll','qr'];
     var betaSectionAccessMap = {
       giving:{
-        overview:['finance','growth'],
-        transactions:['finance','growth','transactions'],
-        'cash-giving':['finance','growth'],
-        recurring:['finance','growth'],
+        overview:['finance'],
+        transactions:['finance','transactions'],
+        'cash-giving':['finance'],
+        recurring:['finance'],
         funds:['finance','funds'],
-        pledges:['dashboard','transactions','statements'],
-        '18a':['finance','growth'],
-        payouts:['dashboard','transactions','statements'],
-        expenses:['finance','growth'],
-        assets:['finance','growth'],
-        liabilities:['finance','growth'],
+        pledges:['finance','transactions','statements'],
+        '18a':['finance'],
+        payouts:['finance','transactions','statements'],
+        expenses:['finance'],
+        assets:['finance'],
+        liabilities:['finance'],
         payroll:['payroll'],
-        budget:['dashboard','transactions','statements'],
+        budget:['finance','transactions','statements'],
         'bank-imports':['statements'],
-        reports:['finance','growth']
+        reports:['finance']
       },
       people:{
         migration:['settings'],
@@ -3654,7 +3654,7 @@
     }
     function betaSectionVisible(panelName, sectionKey){
       if(betaSectionAllowed(panelName, sectionKey)) return true;
-      return panelName === 'giving' && sectionKey === 'pledges' && betaHasPortalAccess(['dashboard','transactions','statements']);
+      return panelName === 'giving' && sectionKey === 'pledges' && betaHasPortalAccess(['finance','transactions','statements']);
     }
     function betaMainPanelAllowed(panelName){
       if(panelName === 'home') return betaHasPortalAccess(['dashboard']);

@@ -49,6 +49,7 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .nv-top .sp{flex:1}
 .nv-top .nav{display:flex;gap:4px;margin:0;width:auto;order:0}
 .nv-top .nav button{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:400;cursor:pointer}
+.nv-top .nav button[hidden]{display:none!important}
 .nv-top .nav button i{font-size:14px;color:inherit}
 .nv-top .nav button.active{background:var(--action);color:var(--on-action);border-color:var(--action);font-weight:500}
 .nv-top .nav button.active i{color:var(--on-action)}
