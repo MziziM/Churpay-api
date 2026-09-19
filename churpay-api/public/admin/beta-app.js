@@ -7337,6 +7337,13 @@
     }
     /* Big forms open as a centred modal over the page, the way the lock's modals do. */
     var MODAL_ACTIONS = { createProject:true, editProject:true };
+    var MODAL_SIMPLE_FIELD_TYPES = { select:true, textarea:true, text:true, checkbox:true, number:true, radio:true, hidden:true, date:true, time:true, email:true, tel:true, password:true };
+    function betaActionPrefersModal(action, cfg){
+      if(MODAL_ACTIONS[action]) return true;
+      if(!cfg || !Array.isArray(cfg.fields) || !cfg.fields.length || cfg.fields.length > 14) return false;
+      if(cfg.render || cfg.inlineOnly || cfg.mode === 'Live read') return false;
+      return cfg.fields.every(function(f){ return !!MODAL_SIMPLE_FIELD_TYPES[String(f && f.type || 'text')]; });
+    }
     function closeActionModal(){
       var backdrop = document.getElementById('betaFormModal');
       if(backdrop) backdrop.remove();
@@ -7403,10 +7410,12 @@
         showToast('This action is not available for your role or plan.');
         return;
       }
-      if(MODAL_ACTIONS[action]) return openActionModal(action, options);
+      var cfg = betaActionConfig(action);
+      // Plain forms open as the lock's centred modal; flows that grow their own page (previews, tables,
+      // schedules) keep the inline page.
+      if(betaActionPrefersModal(action, cfg)) return openActionModal(action, options);
       var panel = options.panel || document.querySelector('.panel.active');
       if(!panel) return;
-      var cfg = betaActionConfig(action);
       currentDrawerAction = action || 'betaAction';
       closeSearchFilters();
       closeDrawer();
