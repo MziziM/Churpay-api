@@ -73,6 +73,13 @@ test("SALES is named only where a rep is meant to reach", async () => {
   for (const [, verb, path, guard] of guards) {
     if ((path.startsWith("/sales/reps") && verb !== "get") || verb === "delete") assert.equal(guard, "requireOwner", `${verb} ${path}`);
   }
+  // Import, CSV export and attachments are reachable by a rep, and the fixed paths are registered before the
+  // /sales/leads/:leadId routes, else Express would read "export.csv" as a lead id.
+  for (const path of ["/sales/leads/import", "/sales/leads/export.csv", "/sales/commission/export.csv", "/sales/report", "/sales/activities/:activityId/files/:fileId"]) {
+    assert.ok(guards.some(([, , p]) => p === path), `${path} exists`);
+    if (path.startsWith("/sales/leads/")) assert.ok(salesRoutes.indexOf(`"${path}"`) < salesRoutes.indexOf('"/sales/leads/:leadId"'), `${path} comes before /sales/leads/:leadId`);
+  }
+  assert.match(salesRoutes, /const repFilter = isRep\(req\) \? me\.email :/, "a rep's report is always their own");
 });
 
 test("lead status is derived from the facts on the lead", () => {

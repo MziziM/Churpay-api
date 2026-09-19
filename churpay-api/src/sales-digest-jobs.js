@@ -1,0 +1,90 @@
+// The sales team's morning email: what is due today, what has slipped, what arrived overnight. One per person per
+// day (sales_digest_log), sent at DIGEST hour church time by the worker. Quiet days send nothing.
+import { db } from "./db.js";
+import { sendEmail } from "./email-delivery.js";
+import { buildBrandedInfoEmail } from "./email-branding.js";
+
+const TZ = "Africa/Johannesburg";
+const portalBase = () => String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+const when = (v) => (v ? new Date(v).toLocaleTimeString("en-ZA", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }) : "");
+const day = (v) => (v ? new Date(v).toLocaleDateString("en-ZA", { timeZone: TZ, day: "numeric", month: "short" }) : "");
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+export async function buildSalesDigest(recipient) {
+  const isOwner = !recipient.canSignIn;
+  const scope = isOwner ? "" : "and lower(l.owner_email) = lower($1)";
+  const params = isOwner ? [] : [recipient.email];
+  const open = `l.stage not in ('WON','LOST')`;
+  const [due, overdue, fresh, unowned] = await Promise.all([
+    db.manyOrNone(`select l.church_name as church, l.next_step as step, l.next_step_at as at, l.stage from sales_leads l where ${open} and (l.next_step_at at time zone '${TZ}')::date = (now() at time zone '${TZ}')::date ${scope} order by l.next_step_at`, params),
+    db.manyOrNone(`select l.church_name as church, l.next_step as step, l.next_step_at as at, l.stage from sales_leads l where ${open} and l.next_step_at < date_trunc('day', now() at time zone '${TZ}') at time zone '${TZ}' ${scope} order by l.next_step_at limit 8`, params),
+    db.manyOrNone(`select l.church_name as church, l.source, l.stage, l.created_at as at from sales_leads l where l.created_at >= now() - interval '1 day' ${scope} order by l.created_at desc limit 8`, params),
+    isOwner ? db.manyOrNone(`select l.church_name as church, l.source, l.created_at as at from sales_leads l where ${open} and l.owner_email is null order by l.created_at desc limit 8`) : Promise.resolve([]),
+  ]);
+  const items = due.length + overdue.length + fresh.length + unowned.length;
+  if (!items) return null;
+
+  const rows = [];
+  due.forEach((r) => rows.push([`Due today · ${r.church}`, `${r.step || "Next step"}${r.at ? " · " + when(r.at) : ""}`]));
+  overdue.forEach((r) => rows.push([`Overdue · ${r.church}`, `${r.step || "Next step"} · was ${day(r.at)}`]));
+  fresh.forEach((r) => rows.push([`New · ${r.church}`, `${String(r.source || "").replace(/_/g, " ").toLowerCase()} · ${r.stage.toLowerCase()}`]));
+  unowned.forEach((r) => rows.push([`Nobody owns · ${r.church}`, `${String(r.source || "").replace(/_/g, " ").toLowerCase()} · ${day(r.at)}`]));
+
+  const headline = due.length ? `${plural(due.length, "step", "steps")} due today` : overdue.length ? `${plural(overdue.length, "step has", "steps have")} slipped` : `${plural(fresh.length + unowned.length, "new lead", "new leads")}`;
+  const intro = [
+    due.length ? `${plural(due.length, "step", "steps")} due today` : null,
+    overdue.length ? `${plural(overdue.length, "overdue", "overdue")}` : null,
+    fresh.length ? `${plural(fresh.length, "new lead", "new leads")} since yesterday` : null,
+    unowned.length ? `${plural(unowned.length, "lead", "leads")} with no owner` : null,
+  ].filter(Boolean).join(" · ") + ".";
+  const path = isOwner ? "/super/beta.html" : "/super/sales-beta.html";
+  return {
+    items,
+    mail: buildBrandedInfoEmail({
+      subject: `Your pipeline today · ${headline}`,
+      recipientName: String(recipient.fullName || "").split(" ")[0] || "there",
+      headline: "Your pipeline today",
+      intro,
+      statusPill: "SALES · " + new Date().toLocaleDateString("en-ZA", { timeZone: TZ, weekday: "long" }).toUpperCase(),
+      details: rows.slice(0, 24),
+      notes: ["Log each call, visit or WhatsApp on the lead and it sets the next step in the same move."],
+      actionLabel: "Open the pipeline",
+      actionUrl: `${portalBase()}${path}`,
+      webBaseUrl: "https://churpay.com",
+    }),
+  };
+}
+
+export async function runSalesDailyDigest() {
+  if (["0", "false", "no", "off"].includes(String(process.env.SALES_DIGEST_ENABLED || "true").toLowerCase())) return { ok: true, skipped: true, sent: 0 };
+  let recipients = [];
+  try {
+    recipients = await db.manyOrNone(
+      `select lower(r.email) as email, r.full_name as "fullName",
+              exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES') as "canSignIn"
+       from sales_reps r where r.active and r.digest_enabled`
+    );
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return { ok: true, skipped: true, reason: "not_migrated", sent: 0 };
+    throw err;
+  }
+  let sent = 0;
+  for (const recipient of recipients) {
+    const claimed = await db.oneOrNone(
+      `insert into sales_digest_log (recipient_email, digest_date, items) values ($1, (now() at time zone '${TZ}')::date, 0)
+       on conflict (lower(recipient_email), digest_date) do nothing returning id`,
+      [recipient.email]
+    );
+    if (!claimed) continue;
+    try {
+      const digest = await buildSalesDigest(recipient);
+      if (!digest) continue;
+      await sendEmail({ to: recipient.email, ...digest.mail, idempotencyKey: `sales-digest:${recipient.email}:${claimed.id}` });
+      await db.none(`update sales_digest_log set items = $2 where id = $1`, [claimed.id, digest.items]);
+      sent += 1;
+    } catch (err) {
+      console.error("[sales-digest] failed for", recipient.email, err?.message || err);
+    }
+  }
+  return { ok: true, sent, recipients: recipients.length };
+}

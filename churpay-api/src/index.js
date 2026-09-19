@@ -25,6 +25,7 @@ import { runPaymentIntentReconciliationJobs } from "./payment-intent-reconcile-j
 import { runPaystackRecurringGivingJobs } from "./recurring-giving-jobs.js";
 import { runPayoutPoller } from "./jobs/payout-poller.js";
 import { runPayoutReconciliation, runSuperPayoutDigestJob } from "./jobs/payout-reconciliation.js";
+import { runSalesDailyDigest } from "./sales-digest-jobs.js";
 import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
 import { db } from "./db.js";
 import { shouldSkipAuthRateLimit } from "./auth-rate-limit-policy.js";
@@ -1699,6 +1700,20 @@ function startSuperPayoutDigestLoop() {
   scheduleDailySast(run, 18, 0);
 }
 
+function startSalesDigestLoop() {
+  if (!parseBool(process.env.SALES_DIGEST_ENABLED, true)) return;
+  const hour = Math.min(Math.max(Number(process.env.SALES_DIGEST_HOUR_LOCAL) || 7, 0), 23);
+  const run = async () => {
+    try {
+      const result = await runSalesDailyDigest();
+      if (result?.sent) console.log("[jobs] sales digest ran", result);
+    } catch (err) {
+      console.error("[jobs] sales digest failed", err?.message || err);
+    }
+  };
+  scheduleDailySast(run, hour, 0);
+}
+
 const demoModeEnabled = parseBool(process.env.DEMO_MODE, false);
 if (demoModeEnabled) {
   // Demo-only open transactions routes intentionally mounted before protected payments router.
@@ -1818,6 +1833,7 @@ async function boot() {
     startPayoutPollerLoop();
     startPayoutReconciliationLoop();
     startSuperPayoutDigestLoop();
+    startSalesDigestLoop();
   } else {
     console.log("[runtime] background jobs disabled for api-only role");
   }

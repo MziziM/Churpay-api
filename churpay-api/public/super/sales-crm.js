@@ -29,9 +29,58 @@
     if(typeof opts.body!=='undefined') headers['Content-Type']='application/json';
     return fetch(API+path,{method:opts.method||'GET',headers:headers,credentials:'same-origin',body:typeof opts.body!=='undefined'?JSON.stringify(opts.body):undefined})
       .then(function(res){ return res.text().then(function(t){ var json=null; try{ json=t?JSON.parse(t):null; }catch(_e){}
-        if(!res.ok){ var err=new Error((json&&json.error)||('HTTP '+res.status)); err.status=res.status; throw err; }
+        if(!res.ok){ var err=new Error((json&&json.error)||('HTTP '+res.status)); err.status=res.status; err.body=json||{}; throw err; }
         return json; }); });
   }
+  /* a file the API serves only with the token: fetch it, hand back an object URL */
+  var blobUrls={};
+  function blobUrl(path){
+    if(blobUrls[path]) return blobUrls[path];
+    blobUrls[path]=fetch(API+path,{headers:{Authorization:'Bearer '+token()},credentials:'same-origin'}).then(function(res){ if(!res.ok) throw new Error('HTTP '+res.status); return res.blob(); }).then(function(b){ return URL.createObjectURL(b); });
+    return blobUrls[path];
+  }
+  function download(path, fallbackName){
+    return fetch(API+path,{headers:{Authorization:'Bearer '+token()},credentials:'same-origin'}).then(function(res){
+      if(!res.ok) return res.text().then(function(t){ var j=null; try{ j=JSON.parse(t); }catch(_e){} throw new Error((j&&j.error)||('HTTP '+res.status)); });
+      var cd=res.headers.get('Content-Disposition')||''; var m=/filename="([^"]+)"/.exec(cd);
+      return res.blob().then(function(b){ var a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=(m&&m[1])||fallbackName||'export.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a); window.setTimeout(function(){ URL.revokeObjectURL(a.href); },4000); });
+    }).catch(function(err){ toast(err.message||'Could not export'); });
+  }
+  /* RFC 4180-ish: quotes, doubled quotes, commas or semicolons, CRLF */
+  function parseCsv(input){
+    var rows=[], row=[], cell='', q=false, i=0, sep=',';
+    var head=input.split(/\r?\n/)[0]||''; if((head.match(/;/g)||[]).length>(head.match(/,/g)||[]).length) sep=';';
+    for(;i<input.length;i++){ var ch=input[i];
+      if(q){ if(ch==='"'){ if(input[i+1]==='"'){ cell+='"'; i++; } else q=false; } else cell+=ch; continue; }
+      if(ch==='"'){ q=true; continue; }
+      if(ch===sep){ row.push(cell); cell=''; continue; }
+      if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&input[i+1]==='\n') i++; row.push(cell); rows.push(row); row=[]; cell=''; continue; }
+      cell+=ch; }
+    if(cell!==''||row.length){ row.push(cell); rows.push(row); }
+    return rows.filter(function(r){ return r.some(function(c){ return String(c).trim()!==''; }); });
+  }
+  var CSV_KEYS=[[/^(church|church ?name|name|organisation|organization)$/,'churchName'],[/^(contact|contact ?name|pastor|person)$/,'contactName'],[/^(role|title|position)$/,'contactRole'],[/^(phone|cell|cellphone|mobile|whatsapp|tel|telephone|number)$/,'phone'],[/^(e-?mail)$/,'email'],[/^(area|town|city|suburb|location)$/,'area'],[/^(size|size ?band|members)$/,'sizeBand'],[/^(source|from|where)$/,'source'],[/^(detail|source ?detail|referred by)$/,'sourceDetail'],[/^(interest|plan|plan ?interest)$/,'interest'],[/^(next ?step)$/,'nextStep'],[/^(note|notes|comment|comments)$/,'note']];
+  function csvKey(header){ var h=String(header||'').trim().toLowerCase().replace(/[_-]+/g,' '); for(var i=0;i<CSV_KEYS.length;i++){ if(CSV_KEYS[i][0].test(h)) return CSV_KEYS[i][1]; } return null; }
+  function csvToLeads(textIn){
+    var rows=parseCsv(textIn); if(!rows.length) return {leads:[],columns:[],unknown:[]};
+    var keys=rows[0].map(csvKey); var unknown=rows[0].filter(function(h,i){ return !keys[i]&&String(h).trim(); });
+    if(keys.indexOf('churchName')<0){ if(keys.every(function(k){ return !k; })){ keys=rows[0].map(function(_h,i){ return ['churchName','contactName','phone','email','area'][i]||null; }); rows=[rows[0]].concat(rows); rows.shift(); return csvRows(rows,keys,unknown); } return {leads:[],columns:keys.filter(Boolean),unknown:unknown,noChurch:true}; }
+    return csvRows(rows.slice(1),keys,unknown);
+  }
+  function csvRows(rows,keys,unknown){ var leads=rows.map(function(r){ var o={}; keys.forEach(function(k,i){ if(k&&typeof r[i]!=='undefined'&&String(r[i]).trim()) o[k]=String(r[i]).trim(); }); return o; }); return {leads:leads,columns:keys.filter(Boolean),unknown:unknown}; }
+  function readFileText(file){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(String(r.result||'')); }; r.onerror=function(){ rej(new Error('Could not read the file')); }; r.readAsText(file); }); }
+  function readFileDataUrl(file){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(String(r.result||'')); }; r.onerror=function(){ rej(new Error('Could not read the file')); }; r.readAsDataURL(file); }); }
+  /* phone photos are 3–8 MB; the API takes 6. Shrink to 1600px JPEG first, keep the original when the canvas cannot */
+  function shrinkImage(file){
+    return new Promise(function(res){
+      if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<900*1024){ readFileDataUrl(file).then(res); return; }
+      var url=URL.createObjectURL(file), img=new Image();
+      img.onload=function(){ try{ var max=1600, w=img.naturalWidth, h=img.naturalHeight, k=Math.min(1,max/Math.max(w,h)); var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',.82)); }catch(_e){ readFileDataUrl(file).then(res); } URL.revokeObjectURL(url); };
+      img.onerror=function(){ URL.revokeObjectURL(url); readFileDataUrl(file).then(res); }; img.src=url;
+    });
+  }
+  function fileTooBig(dataUrl){ return dataUrl.length*0.75>6*1024*1024; }
+
   function toast(msg){
     var t=make('div','',msg); t.setAttribute('role','status');
     t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--on-dark);padding:10px 16px;border-radius:12px;font-size:13px;z-index:9999';
@@ -132,6 +181,7 @@
       var actions=make('div','sales-crm-quick');
       if(state.canPay&&ended&&!data.paid&&data.rows.length){ var pay=make('button','btn primary'); pay.type='button'; pay.appendChild(icon('check')); pay.appendChild(document.createTextNode(' Mark '+monthLabel(data.month).split(' ')[0]+' paid')); pay.addEventListener('click',function(){
         formPanel({title:'Mark '+monthLabel(data.month)+' paid',detail:data.rep.fullName+' · '+rands(data.totalCents)+'. This freezes the month at these figures.',mode:'Commission',submitText:'Mark paid',fields:[{key:'note',label:'Payment reference',placeholder:'EFT 1 Oct',wide:true}]}).then(function(v){ if(!v) return; return request('/commission/pay',{method:'POST',body:{repEmail:data.rep.email,month:data.month,note:v.note}}).then(function(){ toast('Marked paid'); return renderCommission(container,state); }); }).catch(function(err){ toast(err.message||'Could not mark it paid'); }); }); actions.appendChild(pay); }
+      var csvBtn=make('button','btn ghost'); csvBtn.type='button'; csvBtn.appendChild(icon('download')); csvBtn.appendChild(document.createTextNode(' Export '+data.month.slice(0,4)+' CSV')); csvBtn.addEventListener('click',function(){ download('/commission/export.csv?year='+data.month.slice(0,4)+(state.repEmail?'&rep='+encodeURIComponent(state.repEmail):''),'churpay-commission-'+data.month.slice(0,4)+'.csv'); }); actions.appendChild(csvBtn);
       var print=make('button','btn ghost'); print.type='button'; print.appendChild(icon('printer')); print.appendChild(document.createTextNode(' Print statement')); print.addEventListener('click',function(){ printStatement(data); }); actions.appendChild(print);
       total.appendChild(actions); grid.appendChild(total);
 
@@ -207,11 +257,12 @@
         if(f.type==='help'){ form.appendChild(make('p','beta-form-help',f.label)); return; }
         var label=make('label','field'+(f.wide?' field-wide':'')); label.appendChild(make('span','',f.label));
         var input;
-        if(f.type==='textarea'){ input=document.createElement('textarea'); input.rows=f.rows||3; }
+        if(f.type==='custom'){ input=f.build(); input.name=f.key; label.className+=' field-custom'; }
+        else if(f.type==='textarea'){ input=document.createElement('textarea'); input.rows=f.rows||3; }
         else if(f.type==='select'){ input=document.createElement('select'); (f.options||[]).forEach(function(o){ var op=document.createElement('option'); op.value=String(o.value); op.textContent=o.label; input.appendChild(op); }); }
         else { input=document.createElement('input'); input.type=f.type||'text'; if(f.inputmode) input.setAttribute('inputmode',f.inputmode); if(f.autocomplete) input.setAttribute('autocomplete',f.autocomplete); }
         input.name=f.key; if(f.placeholder) input.placeholder=f.placeholder; if(f.required) input.required=true;
-        if(typeof f.value!=='undefined'&&f.value!==null) input.value=String(f.value);
+        if(f.type!=='custom'&&typeof f.value!=='undefined'&&f.value!==null) input.value=String(f.value);
         label.appendChild(input); if(f.help) label.appendChild(make('small','',f.help));
         controls.push({f:f,input:input}); form.appendChild(label);
       });
@@ -221,12 +272,65 @@
       cancel.addEventListener('click',function(){ p.close(null); });
       form.addEventListener('submit',function(ev){
         ev.preventDefault(); var payload={};
-        for(var i=0;i<controls.length;i++){ var c=controls[i], v=String(c.input.value||'').trim();
+        for(var i=0;i<controls.length;i++){ var c=controls[i];
+          if(c.f.type==='custom'){ payload[c.f.key]=c.input.read(); continue; }
+          var v=String(c.input.value||'').trim();
           if(c.f.required&&!v){ c.input.focus(); c.input.style.borderColor='var(--bad)'; return; }
           payload[c.f.key]=v; }
         p.close(payload);
       });
     });
+  }
+
+  /* ---- field notes: a photo, a voice note, where you were ---- */
+  function photoField(){
+    var wrap=make('div','sales-crm-attach-pick'); var input=make('input'); input.type='file'; input.accept='image/*'; input.setAttribute('capture','environment'); input.id='salesCrmPhoto'+(++formSeq);
+    var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('camera')); btn.appendChild(document.createTextNode(' Take or choose a photo')); btn.addEventListener('click',function(){ input.click(); });
+    var name=make('small','','Optional'); wrap.appendChild(input); wrap.appendChild(btn); wrap.appendChild(name);
+    input.addEventListener('change',function(){ var f=input.files&&input.files[0]; name.textContent=f?f.name+' · '+Math.round(f.size/1024)+' KB':'Optional'; });
+    wrap.read=function(){ return input.files&&input.files[0]?input.files[0]:null; }; return wrap;
+  }
+  function voiceField(){
+    var wrap=make('div','sales-crm-attach-pick sales-crm-recorder'); var rec=null, chunks=[], blob=null, timer=null, started=0, stream=null;
+    var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('microphone')); var lbl=document.createTextNode(' Record a voice note'); btn.appendChild(lbl);
+    var status=make('small','',window.MediaRecorder?'Optional':'Recording is not available in this browser'); var player=make('audio'); player.controls=true; player.hidden=true;
+    if(!window.MediaRecorder) btn.disabled=true;
+    wrap.appendChild(btn); wrap.appendChild(status); wrap.appendChild(player);
+    function mimeChoice(){ var list=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus','audio/ogg']; for(var i=0;i<list.length;i++){ if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(list[i])) return list[i]; } return ''; }
+    function stop(){ if(rec&&rec.state!=='inactive') rec.stop(); window.clearInterval(timer); }
+    btn.addEventListener('click',function(){
+      if(rec&&rec.state==='recording'){ stop(); return; }
+      navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){ stream=st; chunks=[]; blob=null; var mime=mimeChoice(); rec=mime?new MediaRecorder(st,{mimeType:mime}):new MediaRecorder(st);
+        rec.ondataavailable=function(ev){ if(ev.data&&ev.data.size) chunks.push(ev.data); };
+        rec.onstop=function(){ st.getTracks().forEach(function(t){ t.stop(); }); blob=new Blob(chunks,{type:rec.mimeType||mime||'audio/webm'}); player.src=URL.createObjectURL(blob); player.hidden=false; lbl.textContent=' Record again'; btn.classList.remove('danger'); status.textContent=Math.round((Date.now()-started)/1000)+' s · '+Math.round(blob.size/1024)+' KB'; };
+        rec.start(); started=Date.now(); lbl.textContent=' Stop'; btn.classList.add('danger'); status.textContent='Recording… 0 s';
+        timer=window.setInterval(function(){ var sec=Math.round((Date.now()-started)/1000); status.textContent='Recording… '+sec+' s'; if(sec>=180) stop(); },500);
+      }).catch(function(){ status.textContent='Microphone not allowed'; });
+    });
+    wrap.read=function(){ stop(); return blob; }; return wrap;
+  }
+  function locationField(){
+    var wrap=make('div','sales-crm-attach-pick'); var value=null;
+    var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('map-pin')); btn.appendChild(document.createTextNode(' Use my location'));
+    var place=make('input'); place.type='text'; place.placeholder='Where were you? (optional)'; place.setAttribute('aria-label','Place');
+    var status=make('small','',navigator.geolocation?'Optional · pins the visit on a map':'Location is not available in this browser'); if(!navigator.geolocation) btn.disabled=true;
+    wrap.appendChild(btn); wrap.appendChild(place); wrap.appendChild(status);
+    btn.addEventListener('click',function(){ status.textContent='Finding you…'; navigator.geolocation.getCurrentPosition(function(pos){ value={lat:pos.coords.latitude,lng:pos.coords.longitude}; status.textContent='Pinned · '+value.lat.toFixed(4)+', '+value.lng.toFixed(4)+(pos.coords.accuracy?' · within '+Math.round(pos.coords.accuracy)+' m':''); },function(){ status.textContent='Could not get a location'; },{enableHighAccuracy:true,timeout:12000,maximumAge:60000}); });
+    wrap.read=function(){ if(!value&&!place.value.trim()) return null; return {lat:value?value.lat:null,lng:value?value.lng:null,place:place.value.trim()}; }; return wrap;
+  }
+  function mapLink(lat,lng){ return 'https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng); }
+  /* the attachments on a timeline row: thumbnails, a player, a map link */
+  function attachmentStrip(a){
+    var files=a.files||[]; var has=files.length||(a.lat!==null&&typeof a.lat!=='undefined'&&a.lat!==''); if(!has&&!a.place) return null;
+    var strip=make('div','sales-crm-attach');
+    files.forEach(function(f){ var path='/activities/'+a.id+'/files/'+f.id;
+      if(f.kind==='PHOTO'){ var link=make('a','sales-crm-thumb'); link.target='_blank'; link.rel='noopener'; link.href='#'; link.setAttribute('aria-label','Open photo'); var img=make('img'); img.alt=f.filename||'Photo'; link.appendChild(img); strip.appendChild(link);
+        blobUrl(path).then(function(u){ img.src=u; link.href=u; }).catch(function(){ link.textContent='Photo unavailable'; }); }
+      else { var audio=make('audio'); audio.controls=true; audio.preload='none'; audio.setAttribute('aria-label','Voice note'); strip.appendChild(audio); blobUrl(path).then(function(u){ audio.src=u; }).catch(function(){}); }
+    });
+    if(a.lat!==null&&typeof a.lat!=='undefined'&&a.lat!==''&&a.lng!==null){ var m=make('a','btn ghost sales-crm-map'); m.href=mapLink(a.lat,a.lng); m.target='_blank'; m.rel='noopener'; m.appendChild(icon('map-pin')); m.appendChild(document.createTextNode(' '+(a.place||'On the map'))); strip.appendChild(m); }
+    else if(a.place) strip.appendChild(make('small','',a.place));
+    return strip;
   }
 
   function leadFields(lead, state){
@@ -269,8 +373,10 @@
     var headActions=make('div','page-head-actions');
     var teamBtn=make('button','btn ghost'); teamBtn.type='button'; teamBtn.appendChild(icon('users')); teamBtn.appendChild(document.createTextNode(' Sales team')); teamBtn.hidden=true;
     var assignBtn=make('button','btn ghost'); assignBtn.type='button'; assignBtn.appendChild(icon('user-check')); assignBtn.appendChild(document.createTextNode(' Assign leads')); assignBtn.hidden=true;
+    var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
+    var moreBtn=make('button','btn ghost'); moreBtn.type='button'; moreBtn.appendChild(icon('file-spreadsheet')); moreBtn.appendChild(document.createTextNode(' Import / export'));
     var addBtn=make('button','btn primary'); addBtn.type='button'; addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode(' Add lead'));
-    headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
+    headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
     var ownerField=make('label','field'); ownerField.appendChild(make('span','','Owner')); var ownerSelect=make('select'); ownerField.appendChild(ownerSelect); ownerField.hidden=true;
@@ -326,8 +432,109 @@
 
     function addLead(){
       formPanel({title:'Add a lead',detail:'A church you are speaking to. It stays yours until it is won or lost.',mode:'Growth · CRM',submitText:'Add lead',fields:leadFields(null,state)})
-        .then(function(values){ if(!values) return; return request('/leads',{method:'POST',body:leadPayload(values)}).then(function(){ toast('Lead added'); return load(); }); })
+        .then(function(values){ if(!values) return; var body=leadPayload(values);
+          return request('/leads',{method:'POST',body:body}).then(function(){ toast('Lead added'); return load(); }).catch(function(err){
+            if(err.status!==409||!err.body.duplicateOf) throw err;
+            return duplicatePrompt(body, err.body.duplicateOf, err.message); }); })
         .catch(function(err){ toast(err.message||'Could not add the lead'); });
+    }
+    /* the API refused a twin: show who it is, open it, or add anyway */
+    function duplicatePrompt(body, twin, message){
+      return new Promise(function(resolve){
+          var p=openPanel('Looks like a duplicate',message||(twin.churchName+' is already in the pipeline.'),'Growth · CRM'); p.focus(); p.onClose=function(){ resolve(); };
+          var card=make('div','card sunset-overview'); var rows=make('div','rows');
+          rows.appendChild(illoRow('ob-church',twin.churchName,[labelOf(STAGES,twin.stage),twin.ownerName?'with '+twin.ownerName:'no owner yet'].join(' · '),make('em','stw wait','In the pipeline')));
+          card.appendChild(rows); var act=make('div','sales-crm-quick');
+          var open=make('button','btn primary'); open.type='button'; open.appendChild(icon('external-link')); open.appendChild(document.createTextNode(' Open that lead')); open.addEventListener('click',function(){ p.close(null); openLead(twin.id); });
+          var anyway=make('button','btn ghost'); anyway.type='button'; anyway.appendChild(icon('plus')); anyway.appendChild(document.createTextNode(' Add anyway')); anyway.addEventListener('click',function(){ var b={}; Object.keys(body).forEach(function(k){ b[k]=body[k]; }); b.force=true; request('/leads',{method:'POST',body:b}).then(function(){ toast('Lead added'); p.close(null); return load(); }).catch(function(err){ toast(err.message||'Could not add the lead'); }); });
+          act.appendChild(open); act.appendChild(anyway); card.appendChild(act); p.shell.appendChild(card);
+      });
+    }
+
+    /* ---- import a spreadsheet, export the list ---- */
+    function openImportExport(){
+      var p=openPanel('Import / export','Bring a spreadsheet of churches in, or take the list out as CSV.','Growth · CRM'); p.focus(); p.onClose=function(){ load(); };
+      var grid=make('div','nv-grid hy sales-crm-two');
+      var out=cardEl('Export','The leads you can see, as a CSV for Excel or Sheets'); var outRows=make('div','rows');
+      outRows.appendChild(illoRow('ob-statement','Leads · CSV','Church, contact, stage, next step, owner, dates',make('em','stw ok','Ready')));
+      out.appendChild(outRows); var oa=make('div','sales-crm-quick'); var ob=make('button','btn primary'); ob.type='button'; ob.appendChild(icon('download')); ob.appendChild(document.createTextNode(' Download leads'));
+      ob.addEventListener('click',function(){ download('/leads/export.csv'+(state.owner?'?owner='+encodeURIComponent(state.owner):''),'churpay-leads.csv'); }); oa.appendChild(ob); out.appendChild(oa); grid.appendChild(out);
+
+      var inn=cardEl('Import','A CSV with a Church column. Contact, Role, Phone, Email, Area, Size, Source, Interest, Next step and Note are read when present.');
+      var inRows=make('div','rows'); inRows.appendChild(illoRow('ob-cert','Duplicates are skipped','Same phone, email or church name as a lead already in the pipeline'));
+      inRows.appendChild(illoRow('ob-profile',state.role==='OWNER'?'Owner':'They become yours',state.role==='OWNER'?'Choose who the imported leads go to':'Every imported church lands in your list')); inn.appendChild(inRows);
+      var pick=make('div','sales-crm-attach-pick'); var file=make('input'); file.type='file'; file.accept='.csv,text/csv'; file.id='salesCrmCsv'+(++formSeq); var fl=make('button','btn primary'); fl.type='button'; fl.appendChild(icon('upload')); fl.appendChild(document.createTextNode(' Choose a CSV')); fl.addEventListener('click',function(){ file.click(); });
+      var tpl=make('a','btn ghost'); tpl.href='data:text/csv;charset=utf-8,'+encodeURIComponent('Church,Contact,Role,Phone,Email,Area,Size,Source,Interest,Next step,Note\nRhema Tembisa,Pastor N. Mahlangu,Senior pastor,082 123 4567,pastor@example.org,Tembisa,MEDIUM,REFERRAL,GROWTH,Call to book a demo,Met at the pastors breakfast\n'); tpl.download='churpay-leads-template.csv'; tpl.appendChild(icon('file-download')); tpl.appendChild(document.createTextNode(' Template'));
+      pick.appendChild(file); pick.appendChild(fl); pick.appendChild(tpl); inn.appendChild(pick);
+      var ownerSel=null; if(state.role==='OWNER'){ var of=make('label','field'); of.appendChild(make('span','','Give them to')); ownerSel=make('select'); [[state.me.email,'Me']].concat(state.reps.filter(function(r){ return r.active&&r.canSignIn; }).map(function(r){ return [r.email,r.fullName]; })).forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; ownerSel.appendChild(op); }); of.appendChild(ownerSel); var tools=make('div','beta-tools inline-action-card'); tools.appendChild(of); inn.appendChild(tools); }
+      grid.appendChild(inn); p.shell.appendChild(grid);
+      var preview=make('div'); p.shell.appendChild(preview);
+      file.addEventListener('change',function(){ var f=file.files&&file.files[0]; if(!f) return; readFileText(f).then(function(textIn){ clear(preview); var parsed=csvToLeads(textIn);
+        if(parsed.noChurch||!parsed.leads.length){ var bad=cardEl('Nothing to import',parsed.noChurch?'No Church column was found. Columns seen: '+parsed.unknown.join(', '):'The file has no rows'); preview.appendChild(bad); return; }
+        var card=cardEl(parsed.leads.length+' church'+(parsed.leads.length===1?'':'es')+' in '+f.name, 'Columns read: '+parsed.columns.join(', ')+(parsed.unknown.length?' · ignored: '+parsed.unknown.join(', '):''));
+        var wrap=make('div'); wrap.style.overflowX='auto'; var table=make('table','tbl full'); var thead=make('thead'); var hr=make('tr'); ['Church','Contact','Phone','Email','Area','Source'].forEach(function(h){ hr.appendChild(make('th','',h)); }); thead.appendChild(hr); table.appendChild(thead);
+        var tb=make('tbody'); parsed.leads.slice(0,12).forEach(function(l){ var tr=make('tr'); [l.churchName,l.contactName,l.phone,l.email,l.area,l.source].forEach(function(v){ tr.appendChild(make('td','',v||'-')); }); tb.appendChild(tr); });
+        if(parsed.leads.length>12){ var mr=make('tr'); var md=make('td','','… and '+(parsed.leads.length-12)+' more'); md.colSpan=6; md.style.color='var(--muted)'; mr.appendChild(md); tb.appendChild(mr); }
+        table.appendChild(tb); wrap.appendChild(table); card.appendChild(wrap);
+        var act=make('div','sales-crm-quick'); var go=make('button','btn primary'); go.type='button'; go.appendChild(icon('file-import')); go.appendChild(document.createTextNode(' Import '+parsed.leads.length+' lead'+(parsed.leads.length===1?'':'s'))); act.appendChild(go); card.appendChild(act); preview.appendChild(card);
+        go.addEventListener('click',function(){ go.disabled=true; go.textContent='Importing…';
+          request('/leads/import',{method:'POST',body:{rows:parsed.leads.slice(0,500),ownerEmail:ownerSel?ownerSel.value:undefined}}).then(function(res){ clear(preview);
+            var done=cardEl(res.imported+' lead'+(res.imported===1?'':'s')+' imported', res.skipped.length?res.skipped.length+' row'+(res.skipped.length===1?'':'s')+' skipped':'Every row came in'); var rows=make('div','rows');
+            rows.appendChild(illoRow('ob-church',res.imported+' added to the pipeline','They start as New',make('em','stw ok','Imported')));
+            res.skipped.forEach(function(sk){ rows.appendChild(illoRow('ob-more',sk.churchName||('Row '+sk.row),'Row '+sk.row+' · '+sk.reason,make('em','stw off','Skipped'))); });
+            done.appendChild(rows); preview.appendChild(done); toast(res.imported+' imported'); load();
+          }).catch(function(err){ go.disabled=false; go.textContent='Try again'; toast(err.message||'Could not import'); }); });
+      }).catch(function(err){ toast(err.message||'Could not read the file'); }); });
+    }
+
+    /* ---- the report: how the pipeline is doing ---- */
+    function openReport(){
+      var p=openPanel('Pipeline report','Where leads are, how they convert, and why they are lost. Leads older than 45 days count towards conversion.','Growth · CRM'); p.focus();
+      var body=make('div','sunset-overview'); p.shell.appendChild(body);
+      var repSel=null, monthsSel=null;
+      var tools=make('div','beta-tools inline-action-card');
+      if(state.role==='OWNER'){ var rf=make('label','field'); rf.appendChild(make('span','','Whose leads')); repSel=make('select'); [['','Everyone']].concat(state.reps.map(function(r){ return [r.email,r.fullName]; })).forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; repSel.appendChild(op); }); repSel.value=state.owner&&state.owner!=='unassigned'?state.owner:''; rf.appendChild(repSel); tools.appendChild(rf); }
+      var mf=make('label','field'); mf.appendChild(make('span','','Months')); monthsSel=make('select'); [['3','Last 3 months'],['6','Last 6 months'],['12','Last 12 months']].forEach(function(o){ var op=document.createElement('option'); op.value=o[0]; op.textContent=o[1]; monthsSel.appendChild(op); }); monthsSel.value='6'; mf.appendChild(monthsSel); tools.appendChild(mf);
+      var csvBtn=make('button','btn ghost'); csvBtn.type='button'; csvBtn.appendChild(icon('download')); csvBtn.appendChild(document.createTextNode(' Leads CSV')); csvBtn.addEventListener('click',function(){ download('/leads/export.csv'+(repSel&&repSel.value?'?owner='+encodeURIComponent(repSel.value):''),'churpay-leads.csv'); }); tools.appendChild(csvBtn);
+      p.shell.insertBefore(tools,body);
+      function paint(d){
+        clear(body);
+        var open=['NEW','CONTACTED','DEMO','ONBOARDING','TRIAL'].reduce(function(n,k){ return n+(d.stages[k]||0); },0); var total=open+(d.stages.WON||0)+(d.stages.LOST||0);
+        var grid=make('div','nv-grid hy');
+        var pipe=cardEl('Pipeline',d.rep?'Leads owned by '+(state.reps.filter(function(r){ return r.email===d.rep; })[0]||{}).fullName:'Every lead'); pipe.appendChild(bigEl(String(open),'open lead'+(open===1?'':'s')+' · '+total+' in all'));
+        var pr=make('div','rows'); STAGES.forEach(function(st){ var n=d.stages[st[0]]||0; var row=illoRow(st[0]==='WON'?'ob-coins':(st[0]==='LOST'?'ob-more':(st[0]==='DEMO'?'ob-laptop':'ob-church')),st[1],total?Math.round(n/total*100)+'% of all leads':'',make('em','stw '+(st[0]==='WON'?'ok':(st[0]==='LOST'?'off':'wait')),String(n))); var br=make('div','bricks sm'); for(var i=0;i<10;i++){ var b=make('i'); if(total&&i<Math.round(n/total*10)) b.className='on'; br.appendChild(b); } row.querySelector('span').appendChild(br); pr.appendChild(row); });
+        pipe.appendChild(pr); grid.appendChild(pipe);
+        var conv=cardEl('Conversion','Leads older than 45 days: won, lost, or still open'); conv.appendChild(bigEl(d.conversion.rate===null?'–':d.conversion.rate+'%','won of '+d.conversion.total+' lead'+(d.conversion.total===1?'':'s')));
+        var cr=make('div','rows'); cr.appendChild(illoRow('ob-coins','Won',d.conversion.won+' church'+(d.conversion.won===1?'':'es')+(d.conversion.avgDaysToWon?' · '+d.conversion.avgDaysToWon+' days from first contact on average':''),make('em','stw ok',String(d.conversion.won))));
+        cr.appendChild(illoRow('ob-more','Lost',(d.conversion.total?Math.round(d.conversion.lost/d.conversion.total*100):0)+'% of those leads',make('em','stw off',String(d.conversion.lost))));
+        cr.appendChild(illoRow('ob-bell','Still open','Older than 45 days and not yet decided',make('em','stw wait',String(Math.max(0,d.conversion.total-d.conversion.won-d.conversion.lost)))));
+        conv.appendChild(cr); grid.appendChild(conv);
+        var lost=cardEl('Why we lose','Reasons given when a lead is marked lost'); var lr=make('div','rows');
+        if(!d.lostReasons.length) lr.appendChild(illoRow('ob-gift','Nothing lost yet','Reasons show here as leads are marked lost'));
+        d.lostReasons.forEach(function(r){ lr.appendChild(illoRow('ob-more',r.reason.charAt(0).toUpperCase()+r.reason.slice(1),r.n+' lead'+(r.n===1?'':'s'),make('em','stw off',String(r.n)))); });
+        lost.appendChild(lr); grid.appendChild(lost); body.appendChild(grid);
+
+        var grid2=make('div','nv-grid hy2');
+        var mo=cardEl('Month by month','New leads, won and lost, in church time'); var mr=make('div','rows');
+        d.monthly.slice().reverse().forEach(function(m){ mr.appendChild(illoRow('ob-cal',monthLabel(m.month),m.created+' new · '+m.won+' won · '+m.lost+' lost',make('em','stw '+(m.won?'ok':'off'),m.won+' won'))); });
+        mo.appendChild(mr); grid2.appendChild(mo);
+        var src=cardEl('Where leads come from','And how many of each were won'); var sr=make('div','rows');
+        if(!d.sources.length) sr.appendChild(illoRow('ob-globe','No leads yet',''));
+        d.sources.forEach(function(x){ sr.appendChild(illoRow('ob-globe',labelOf(SOURCES,x.source)||x.source,x.n+' lead'+(x.n===1?'':'s')+' · '+x.won+' won',make('em','stw '+(x.won?'ok':'wait'),x.n?Math.round(x.won/x.n*100)+'%':'0%'))); });
+        src.appendChild(sr); grid2.appendChild(src);
+        var act=cardEl('Activity · 30 days','Calls, WhatsApps, visits, demos, emails and notes logged'); var ar=make('div','rows'); var totalActs=d.activity.reduce(function(n,a){ return n+a.n; },0);
+        if(!d.activity.length) ar.appendChild(illoRow('ob-bell','Nothing logged in the last 30 days','Log calls and visits from a lead'));
+        d.activity.forEach(function(a){ var k=KINDS[a.kind]||KINDS.NOTE; ar.appendChild(illoRow(KIND_ILLO[a.kind]||'ob-cert',k[1],totalActs?Math.round(a.n/totalActs*100)+'% of activity':'',make('em','stw wait',String(a.n)))); });
+        act.appendChild(ar); grid2.appendChild(act); body.appendChild(grid2);
+
+        if(d.byRep&&d.byRep.length){
+          var team=make('section','card'); team.style.marginTop='14px'; team.appendChild(make('h3','','By rep')); team.appendChild(make('div','sub','Open leads, wins and how active each person has been'));
+          var wrap=make('div'); wrap.style.overflowX='auto'; var table=make('table','tbl full'); var thead=make('thead'); var hr=make('tr'); [['Rep',''],['Open','r'],['Won',''+'r'],['Won · 30d','r'],['Lost','r'],['Activity · 30d','r']].forEach(function(h){ var th=make('th',h[1],h[0]); hr.appendChild(th); }); thead.appendChild(hr); table.appendChild(thead);
+          var tb=make('tbody'); d.byRep.forEach(function(r){ var tr=make('tr'); tr.appendChild(make('td','',r.name||r.email)); [r.open,r.won,r.won30d,r.lost,r.activities30d].forEach(function(v){ tr.appendChild(make('td','r',String(v||0))); }); tb.appendChild(tr); }); table.appendChild(tb); wrap.appendChild(table); team.appendChild(wrap); body.appendChild(team);
+        }
+      }
+      function run(){ clear(body); body.appendChild(make('p','table-count-note','Working it out')); var qs='?months='+monthsSel.value+(repSel&&repSel.value?'&rep='+encodeURIComponent(repSel.value):''); request('/report'+qs).then(paint).catch(function(err){ clear(body); body.appendChild(make('p','table-count-note',"Couldn't build the report. "+(err.message||''))); }); }
+      if(repSel) repSel.addEventListener('change',run); monthsSel.addEventListener('change',run); run();
     }
 
     /* ---- hand leads nobody owns to one person, in one go (owner only) ---- */
@@ -394,7 +601,8 @@
         var timeline=make('div','card'); timeline.appendChild(make('h3','','Timeline')); timeline.appendChild(make('div','sub',acts.length?acts.length+' entr'+(acts.length===1?'y':'ies')+', newest first':'Nothing logged yet'));
         var tl=make('div','rows');
         acts.forEach(function(a){ var k=KINDS[a.kind]||KINDS.NOTE; var noAnswer=a.outcome==='NO_ANSWER';
-          tl.appendChild(illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?' · no answer':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)))); });
+          var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?' · no answer':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
+          var strip=attachmentStrip(a); if(strip) row.querySelector('span').appendChild(strip); tl.appendChild(row); });
         if(!acts.length) tl.appendChild(illoRow('ob-bell','Nothing logged yet','Calls, visits, WhatsApps and notes land here'));
         timeline.appendChild(tl); body.appendChild(timeline);
 
@@ -410,10 +618,18 @@
           {key:'note',label:kind==='NOTE'?'Note':'What was said',type:'textarea',wide:true,required:kind==='NOTE',placeholder:noAnswer?'Optional':'What they use today, objections, who decides'},
           {type:'section',label:'Next step'},
           {key:'nextStep',label:'What happens next',value:noAnswer?'Call again':(lead.nextStep||''),placeholder:'Send onboarding link'},
-          {key:'nextStepAt',label:'When',type:'datetime-local',value:''}
-        ]}).then(function(values){ if(!values) return;
+          {key:'nextStepAt',label:'When',type:'datetime-local',value:''},
+          {type:'section',label:'Field notes',help:'A photo of the church or the meeting, a voice note when typing is slow'+(kind==='VISIT'||kind==='DEMO'?', and where you were':'')+'.'},
+          {key:'photo',label:'Photo',type:'custom',build:photoField},
+          {key:'voice',label:'Voice note',type:'custom',build:voiceField}
+        ].concat(kind==='VISIT'||kind==='DEMO'?[{key:'location',label:'Location',type:'custom',build:locationField,wide:true}]:[])}).then(function(values){ if(!values) return;
           var body={kind:kind,note:values.note}; if(outcome) body.outcome=outcome; if(kind!=='NOTE'||values.nextStep||values.nextStepAt){ body.nextStep=values.nextStep; body.nextStepAt=fromLocalInput(values.nextStepAt); }
-          return request('/leads/'+lead.id+'/activities',{method:'POST',body:body}).then(function(){ toast('Logged'); return refresh(); });
+          if(values.location) body.location=values.location;
+          var jobs=[];
+          if(values.photo) jobs.push(shrinkImage(values.photo).then(function(u){ if(fileTooBig(u)) throw new Error('That photo is too big even after shrinking'); return {kind:'PHOTO',name:values.photo.name,mime:u.slice(5,u.indexOf(';')),data:u}; }));
+          if(values.voice) jobs.push(readFileDataUrl(values.voice).then(function(u){ if(fileTooBig(u)) throw new Error('That voice note is too long'); var mime=String(values.voice.type||'audio/webm').split(';')[0]; return {kind:'VOICE',name:'voice-note.'+(mime.split('/')[1]||'webm').replace('x-m4a','m4a'),mime:mime,data:u}; }));
+          toast(jobs.length?'Saving…':'Logging…');
+          return Promise.all(jobs).then(function(files){ if(files.length) body.files=files; return request('/leads/'+lead.id+'/activities',{method:'POST',body:body}); }).then(function(){ toast('Logged'); return refresh(); });
         }).catch(function(err){ toast(err.message||'Could not log that'); });
       }
       function moveStage(lead){
@@ -479,7 +695,7 @@
     tabs.addEventListener('keydown',function(ev){ if(ev.key!=='Enter'&&ev.key!==' ') return; var s=ev.target.closest('[data-view]'); if(!s) return; ev.preventDefault(); s.click(); });
     var searchTimer=null; searchInput.addEventListener('input',function(){ window.clearTimeout(searchTimer); searchTimer=window.setTimeout(function(){ state.search=searchInput.value.trim(); load(); },280); });
     ownerSelect.addEventListener('change',function(){ state.owner=ownerSelect.value; load(); });
-    addBtn.addEventListener('click',addLead); teamBtn.addEventListener('click',openTeam); assignBtn.addEventListener('click',openAssign);
+    addBtn.addEventListener('click',addLead); teamBtn.addEventListener('click',openTeam); assignBtn.addEventListener('click',openAssign); reportBtn.addEventListener('click',openReport); moreBtn.addEventListener('click',openImportExport);
     tableHost.addEventListener('click',function(ev){ var b=ev.target.closest('[data-lead-id]'); if(b){ openLead(b.getAttribute('data-lead-id')); return; } var tr=ev.target.closest('tbody tr'); if(tr&&!ev.target.closest('button,a')){ var o=tr.querySelector('[data-lead-id]'); if(o) openLead(o.getAttribute('data-lead-id')); } });
 
     renderTabs();

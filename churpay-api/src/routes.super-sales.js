@@ -5,6 +5,8 @@
 import express from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
+import { sendEmail } from "./email-delivery.js";
+import { buildBrandedInfoEmail } from "./email-branding.js";
 
 const failure = (status, message) => Object.assign(new Error(message), { status });
 const text = (v, max = 300) =>
@@ -129,6 +131,29 @@ export function statementMonth(value, now = new Date()) {
   if (match && Number(match[2]) >= 1 && Number(match[2]) <= 12) return `${match[1]}-${match[2]}-01`;
   const local = now.toLocaleDateString("en-CA", { timeZone: SALES_TIMEZONE });
   return `${local.slice(0, 7)}-01`;
+}
+
+const csvCell = (v) => {
+  const t = v instanceof Date ? v.toLocaleString("en-CA", { timeZone: "Africa/Johannesburg", hour12: false }).replace(",", "").slice(0, 16) : String(v == null ? "" : v);
+  return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
+const csv = (headers, rows) => [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+const digits = (v) => String(v || "").replace(/\D/g, "").slice(-9);
+const FILE_KINDS = { PHOTO: /^image\/(jpeg|png|webp|heic|heif)$/i, VOICE: /^audio\/(webm|ogg|mp4|mpeg|aac|m4a|x-m4a|wav)/i };
+const MAX_FILE_BYTES = 6 * 1024 * 1024;
+// a photo or voice note arrives as a data URL or plain base64 with its mime; only the kinds a visit produces
+function decodeActivityFile(input) {
+  if (!input || typeof input !== "object") return null;
+  const kind = String(input.kind || "").toUpperCase();
+  if (!FILE_KINDS[kind]) throw failure(400, "Attachments are a photo or a voice note.");
+  let mime = text(input.mime, 80).toLowerCase(); let raw = String(input.data || "");
+  const m = /^data:([^;]+);base64,(.+)$/s.exec(raw);
+  if (m) { mime = mime || m[1].toLowerCase(); raw = m[2]; }
+  if (!FILE_KINDS[kind].test(mime)) throw failure(400, kind === "PHOTO" ? "Photos must be JPEG, PNG or WebP." : "Voice notes must be an audio recording.");
+  const bytes = Buffer.from(raw, "base64");
+  if (!bytes.length) throw failure(400, "The attachment is empty.");
+  if (bytes.length > MAX_FILE_BYTES) throw failure(400, "Each attachment must be 6 MB or smaller.");
+  return { kind, mime, bytes, filename: text(input.name, 120) || (kind === "PHOTO" ? "photo" : "voice-note") };
 }
 
 export function createSalesCrmRouter({ db, requireSuperRole }) {
@@ -376,6 +401,41 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
 
   const present = (lead) => ({ ...lead, status: leadStatus(lead) });
 
+  // an open or won lead that looks like this one: same phone (last nine digits), same email, or the same church name
+  async function findDuplicate({ churchName, phone, email: mail }) {
+    const row = await db.oneOrNone(
+      `select l.id, l.church_name as "churchName", l.stage, coalesce(r.full_name, l.owner_email) as "ownerName"
+       ${LEAD_FROM}
+       where l.stage <> 'LOST' and (
+         ($1 <> '' and right(regexp_replace(coalesce(l.phone, ''), '\\D', '', 'g'), 9) = $1)
+         or ($2 <> '' and lower(coalesce(l.email, '')) = $2)
+         or lower(l.church_name) = lower($3)
+       )
+       order by l.created_at desc limit 1`,
+      [digits(phone), email(mail), text(churchName, 160)]
+    );
+    return row || null;
+  }
+  // a rep hears about a lead the moment it becomes theirs; the owner assigning their own leads hears nothing
+  async function notifyAssigned(ownerEmail, leadNames, byEmail) {
+    try {
+      const rep = await db.oneOrNone(`select full_name as "fullName" from sales_reps r where lower(r.email) = $1 and r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')`, [ownerEmail]);
+      if (!rep || ownerEmail === byEmail) return;
+      const names = leadNames.slice(0, 12);
+      await sendEmail({ to: ownerEmail, ...buildBrandedInfoEmail({
+        subject: names.length === 1 ? `New lead for you · ${names[0]}` : `${names.length} new leads for you`,
+        recipientName: String(rep.fullName || "").split(" ")[0] || "there",
+        headline: names.length === 1 ? "A church is yours to call" : `${names.length} churches are yours to call`,
+        intro: "Assigned to you just now. Each one is in your pipeline with its next step.",
+        statusPill: "SALES · ASSIGNED",
+        details: names.map((n) => ["Church", n]),
+        actionLabel: "Open the pipeline",
+        actionUrl: `${String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/sales-beta.html`,
+        webBaseUrl: "https://churpay.com",
+      }) });
+    } catch (err) { console.error("[super/sales] assignment email failed", err?.message || err); }
+  }
+
   async function resolveOwner(req, requested, fallback) {
     if (isRep(req)) return actor(req);
     if (typeof requested === "undefined") return fallback;
@@ -480,6 +540,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (!churchName) throw failure(400, "Church name is required.");
       const ownerEmail = await resolveOwner(req, body.ownerEmail, actor(req));
       const stage = oneOf(body.stage, OPEN_STAGES, "NEW");
+      // The same church twice is the usual slip. Same phone, same email or the same name stops it unless forced.
+      if (body.force !== true) {
+        const twin = await findDuplicate({ churchName, phone: body.phone, email: body.email });
+        if (twin) return res.status(409).json({ error: `${twin.churchName} is already in the pipeline${twin.ownerName ? " with " + twin.ownerName : ""}.`, duplicateOf: twin });
+      }
       const lead = await db.tx(async (t) => {
         const row = await t.one(
           `insert into sales_leads (
@@ -517,6 +582,99 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
 
+  // a photo or voice note back to whoever may see the lead
+  router.get(
+    "/sales/activities/:activityId/files/:fileId",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const params = [uuid(req.params.activityId), uuid(req.params.fileId)];
+      const file = await db.oneOrNone(
+        `select f.kind, f.filename, f.mime, f.bytes from sales_activity_files f
+         join sales_activities a on a.id = f.activity_id join sales_leads l on l.id = a.lead_id
+         where a.id = $1 and f.id = $2 and ${scope(req, params)}`,
+        params
+      );
+      if (!file) throw failure(404, "Attachment not found.");
+      res.setHeader("Content-Type", file.mime);
+      res.setHeader("Cache-Control", "private, max-age=3600");
+      res.setHeader("Content-Disposition", `inline; filename="${String(file.filename || file.kind.toLowerCase()).replace(/[^\w.-]+/g, "_")}"`);
+      res.end(file.bytes);
+    })
+  );
+
+  // ---- CSV in and out ------------------------------------------------------------------------------------
+  // Import: rows from a spreadsheet. Church name is the only must; duplicates (phone, email or name) are skipped
+  // and named, never silently doubled.
+  router.post(
+    "/sales/leads/import",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 500) : [];
+      if (!rows.length) throw failure(400, "Nothing to import.");
+      const ownerEmail = await resolveOwner(req, req.body?.ownerEmail, actor(req));
+      const seen = new Set(); const skipped = []; let imported = 0;
+      for (let i = 0; i < rows.length; i += 1) {
+        const r = rows[i] || {}; const churchName = text(r.churchName || r.church || r.name, 160);
+        if (!churchName) { skipped.push({ row: i + 1, churchName: "", reason: "No church name" }); continue; }
+        const key = [churchName.toLowerCase(), digits(r.phone), email(r.email)].join("|");
+        const inBatch = [churchName.toLowerCase(), digits(r.phone) ? "p:" + digits(r.phone) : "", email(r.email) ? "e:" + email(r.email) : ""].filter(Boolean);
+        if (inBatch.some((k) => seen.has(k))) { skipped.push({ row: i + 1, churchName, reason: "Twice in this file" }); continue; }
+        const twin = await findDuplicate({ churchName, phone: r.phone, email: r.email });
+        if (twin) { skipped.push({ row: i + 1, churchName, reason: `Already in the pipeline${twin.ownerName ? " with " + twin.ownerName : ""}` }); inBatch.forEach((k) => seen.add(k)); continue; }
+        await db.tx(async (t) => {
+          const lead = await t.one(
+            `insert into sales_leads (church_name, contact_name, contact_role, phone, email, area, size_band, source, source_detail, interest, stage, next_step, owner_email, created_by)
+             values ($1, nullif($2,''), nullif($3,''), nullif($4,''), nullif($5,''), nullif($6,''), $7, $8, nullif($9,''), $10, 'NEW', nullif($11,''), $12, $13) returning id`,
+            [churchName, text(r.contactName || r.contact, 120), text(r.contactRole || r.role, 80), text(r.phone, 40), email(r.email), text(r.area || r.town || r.city, 120), oneOf(r.sizeBand || r.size, SIZE_BANDS, null), oneOf(r.source, LEAD_SOURCES, "OTHER"), text(r.sourceDetail, 160), oneOf(r.interest || r.plan, LEAD_INTERESTS, "UNSURE"), text(r.nextStep, 160), ownerEmail, actor(req)]
+          );
+          if (text(r.note || r.notes, 2000)) await logActivity(t, lead.id, { kind: "NOTE", note: r.note || r.notes, actorEmail: actor(req) });
+          await logActivity(t, lead.id, { kind: "STAGE", note: "Imported from a spreadsheet", actorEmail: actor(req) });
+        });
+        inBatch.forEach((k) => seen.add(k)); seen.add(key); imported += 1;
+      }
+      res.status(201).json({ imported, skipped });
+    })
+  );
+
+  router.get(
+    "/sales/leads/export.csv",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const params = []; const where = [scope(req, params)];
+      if (!isRep(req) && req.query.owner) { if (String(req.query.owner) === "unassigned") where.push("l.owner_email is null"); else { params.push(email(req.query.owner)); where.push(`lower(l.owner_email) = $${params.length}`); } }
+      const rows = await db.any(`select ${LEAD_COLUMNS} ${LEAD_FROM} where ${where.join(" and ")} order by l.created_at desc limit 5000`, params);
+      const stamp = new Date().toLocaleDateString("en-CA", { timeZone: SALES_TIMEZONE });
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="churpay-leads-${stamp}.csv"`);
+      res.send(csv(["Church", "Contact", "Role", "Phone", "Email", "Area", "Size", "Source", "Source detail", "Interest", "Stage", "Status", "Next step", "Next step at", "Owner", "Lost reason", "Created", "Won", "Lost", "Last activity"],
+        rows.map((l) => [l.churchName, l.contactName, l.contactRole, l.phone, l.email, l.area, l.sizeBand, l.source, l.sourceDetail, l.interest, l.stage, leadStatus(l).label, l.nextStep, l.nextStepAt, l.ownerName, l.lostReason, l.createdAt, l.wonAt, l.lostAt, l.lastActivityAt])));
+    })
+  );
+
+  router.get(
+    "/sales/commission/export.csv",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const repEmail = isRep(req) ? me.email : email(req.query.rep) || "";
+      const year = /^\d{4}$/.test(String(req.query.year || "")) ? String(req.query.year) : new Date().toLocaleDateString("en-CA", { timeZone: SALES_TIMEZONE }).slice(0, 4);
+      const params = [year + "-01-01", year + "-12-31"]; let repSql = "";
+      if (repEmail) { params.push(repEmail); repSql = ` and lower(c.rep_email) = $${params.length}`; }
+      const rows = await db.any(
+        `select coalesce(r.full_name, c.rep_email) as rep, coalesce(ch.name, l.church_name, 'Church') as church, c.plan_code as plan, c.kind, c.amount_cents as cents, c.earned_at as "earnedAt", c.status, c.paid_at as "paidAt"
+         from sales_commissions c left join sales_reps r on lower(r.email) = lower(c.rep_email) left join churches ch on ch.id = c.church_id left join sales_leads l on l.id = c.lead_id
+         where (c.earned_at at time zone '${SALES_TIMEZONE}')::date between $1::date and $2::date${repSql} order by c.earned_at`,
+        params
+      );
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="churpay-commission-${year}${repEmail ? "-" + repEmail.split("@")[0] : ""}.csv"`);
+      res.send(csv(["Rep", "Church", "Plan", "Commission", "Amount (R)", "Earned", "Status", "Paid"], rows.map((c) => [c.rep, c.church, c.plan, c.kind, (Number(c.cents) / 100).toFixed(2), c.earnedAt, c.status, c.paidAt])));
+    })
+  );
+
   router.get(
     "/sales/leads/:leadId",
     requireSales,
@@ -524,8 +682,10 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await loadActor(req);
       const lead = await loadLead(req, req.params.leadId);
       const activities = await db.any(
-        `select a.id, a.kind, a.outcome, a.note, a.created_at as "createdAt",
-                lower(a.actor_email) as "actorEmail", coalesce(r.full_name, a.actor_email) as "actorName"
+        `select a.id, a.kind, a.outcome, a.note, a.created_at as "createdAt", a.lat, a.lng, a.place,
+                lower(a.actor_email) as "actorEmail", coalesce(r.full_name, a.actor_email) as "actorName",
+                coalesce((select json_agg(json_build_object('id', f.id, 'kind', f.kind, 'mime', f.mime, 'filename', f.filename, 'size', f.size_bytes) order by f.created_at)
+                          from sales_activity_files f where f.activity_id = a.id), '[]'::json) as files
          from sales_activities a left join sales_reps r on lower(r.email) = lower(a.actor_email)
          where a.lead_id = $1 order by a.created_at desc limit 200`,
         [lead.id]
@@ -593,6 +753,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           });
         }
       });
+      if (next.ownerEmail && next.ownerEmail !== (lead.ownerEmail || null)) notifyAssigned(next.ownerEmail, [next.churchName], actor(req));
       // A rep who hands a lead away can no longer load it; the owner role always can.
       const params = [lead.id];
       const fresh = await db.oneOrNone(`select ${LEAD_COLUMNS} ${LEAD_FROM} where l.id = $1`, params);
@@ -614,8 +775,20 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (kind === "NOTE" && !note) throw failure(400, "Write the note first.");
       const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
 
+      const files = (Array.isArray(body.files) ? body.files.slice(0, 3) : []).map(decodeActivityFile).filter(Boolean);
+      const loc = body.location && typeof body.location === "object" ? body.location : null;
+      const lat = loc && Number.isFinite(Number(loc.lat)) ? Number(loc.lat) : null;
+      const lng = loc && Number.isFinite(Number(loc.lng)) ? Number(loc.lng) : null;
+      if ((lat !== null) !== (lng !== null) || (lat !== null && (Math.abs(lat) > 90 || Math.abs(lng) > 180))) throw failure(400, "That location is not a place on the map.");
+
       await db.tx(async (t) => {
-        await logActivity(t, lead.id, { kind, outcome, note, actorEmail: actor(req) });
+        const activity = await t.one(
+          `insert into sales_activities (lead_id, kind, outcome, note, actor_email, lat, lng, place) values ($1,$2,$3,nullif($4,''),$5,$6,$7,nullif($8,'')) returning id`,
+          [lead.id, kind, outcome, note, actor(req), lat, lng, loc ? text(loc.place, 160) : ""]
+        );
+        for (const file of files) {
+          await t.none(`insert into sales_activity_files (activity_id, kind, filename, mime, bytes, size_bytes) values ($1,$2,$3,$4,$5,$6)`, [activity.id, file.kind, file.filename, file.mime, file.bytes, file.bytes.length]);
+        }
         // Actually reaching them moves a NEW lead on by itself and clears the no-answer streak; an unanswered call does not.
         const reached = outcome === "REACHED" || ["VISIT", "DEMO"].includes(kind);
         await t.none(
@@ -650,6 +823,44 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const result = await db.result(`delete from sales_leads where id = $1`, [uuid(req.params.leadId)]);
       if (!result.rowCount) throw failure(404, "Lead not found.");
       res.json({ ok: true });
+    })
+  );
+
+  // ---- report: how the pipeline is performing ------------------------------------------------------------
+  router.get(
+    "/sales/report",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      await syncLeads().catch(() => {});
+      const months = Math.min(Math.max(Number(req.query.months) || 6, 1), 24);
+      const repFilter = isRep(req) ? me.email : email(req.query.rep) || "";
+      const params = repFilter ? [repFilter] : []; const where = repFilter ? "lower(l.owner_email) = $1" : "true";
+      const monthly_params = params.concat([months]); const M = `$${monthly_params.length}`;
+      const [funnel, monthly, conversion, lost, sources, activity, byRep] = await Promise.all([
+        db.any(`select l.stage, count(*)::int as n from sales_leads l where ${where} group by l.stage`, params),
+        db.any(`with m as (select generate_series(date_trunc('month', (now() at time zone '${SALES_TIMEZONE}')::date) - (${M}::int - 1) * interval '1 month', date_trunc('month', (now() at time zone '${SALES_TIMEZONE}')::date), interval '1 month')::date as month)
+                select to_char(m.month, 'YYYY-MM') as month,
+                  (select count(*)::int from sales_leads l where ${where} and date_trunc('month', (l.created_at at time zone '${SALES_TIMEZONE}'))::date = m.month) as created,
+                  (select count(*)::int from sales_leads l where ${where} and l.stage = 'WON' and date_trunc('month', (l.won_at at time zone '${SALES_TIMEZONE}'))::date = m.month) as won,
+                  (select count(*)::int from sales_leads l where ${where} and l.stage = 'LOST' and date_trunc('month', (l.lost_at at time zone '${SALES_TIMEZONE}'))::date = m.month) as lost
+                from m order by m.month`, monthly_params),
+        db.one(`select count(*)::int as total, count(*) filter (where l.stage = 'WON')::int as won, count(*) filter (where l.stage = 'LOST')::int as lost,
+                       round(avg(extract(epoch from (l.won_at - l.created_at)) / 86400) filter (where l.stage = 'WON'))::int as "avgDaysToWon"
+                from sales_leads l where ${where} and l.created_at < now() - interval '45 days'`, params),
+        db.any(`select lower(coalesce(nullif(trim(l.lost_reason), ''), 'no reason given')) as reason, count(*)::int as n from sales_leads l where ${where} and l.stage = 'LOST' group by 1 order by n desc limit 6`, params),
+        db.any(`select l.source, count(*)::int as n, count(*) filter (where l.stage = 'WON')::int as won from sales_leads l where ${where} group by l.source order by n desc`, params),
+        db.any(`select a.kind, count(*)::int as n from sales_activities a join sales_leads l on l.id = a.lead_id where ${where} and a.created_at >= now() - interval '30 days' and a.actor_email <> 'system' group by a.kind order by n desc`, params),
+        isRep(req) ? Promise.resolve([]) : db.any(`select lower(r.email) as email, r.full_name as name,
+                  (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage not in ('WON','LOST')) as open,
+                  (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage = 'WON') as won,
+                  (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage = 'WON' and l.won_at >= now() - interval '30 days') as "won30d",
+                  (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage = 'LOST') as lost,
+                  (select count(*)::int from sales_activities a join sales_leads l on l.id = a.lead_id where lower(a.actor_email) = lower(r.email) and a.created_at >= now() - interval '30 days' and a.kind <> 'STAGE') as "activities30d"
+                from sales_reps r where r.active order by r.created_at`),
+      ]);
+      const stages = {}; LEAD_STAGES.forEach((k) => { stages[k] = 0; }); funnel.forEach((f) => { stages[f.stage] = f.n; });
+      res.json({ months, rep: repFilter || null, stages, monthly, conversion: { ...conversion, rate: conversion.total ? Math.round((conversion.won / conversion.total) * 100) : null }, lostReasons: lost, sources, activity, byRep });
     })
   );
 
@@ -794,9 +1005,13 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           [ids, ownerEmail]
         );
         for (const row of rows) await logActivity(t, row.id, { kind: "STAGE", note: `Assigned to ${ownerEmail}`, actorEmail: actor(req) });
-        return rows.length;
+        return rows.map((r) => r.id);
       });
-      res.json({ ok: true, assigned: moved });
+      if (moved.length) {
+        const names = await db.any(`select church_name from sales_leads where id = any($1::uuid[]) order by church_name`, [moved]);
+        notifyAssigned(ownerEmail, names.map((n) => n.church_name), actor(req));
+      }
+      res.json({ ok: true, assigned: moved.length });
     })
   );
 
