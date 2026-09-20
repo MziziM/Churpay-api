@@ -36,6 +36,8 @@ admin_url="${dst_url%/*}/postgres${dst_url#*"$TARGET_DB"}"
 ssh -i "$KEY" "$SERVER" bash -s <<EOF
 set -e
 export PGSSLROOTCERT=/etc/churpay/cloudsql-server-ca.pem
+# The Johannesburg API must let go of the database before it is dropped; cutover-2 starts it again.
+pm2 stop all >/dev/null 2>&1 || true
 psql "$admin_url" -v ON_ERROR_STOP=1 -qc "select pg_terminate_backend(pid) from pg_stat_activity where datname='$TARGET_DB' and pid<>pg_backend_pid();" >/dev/null
 psql "$admin_url" -v ON_ERROR_STOP=1 -qc "drop database if exists $TARGET_DB;"
 psql "$admin_url" -v ON_ERROR_STOP=1 -qc "create database $TARGET_DB;"
