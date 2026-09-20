@@ -58,6 +58,8 @@
   function leads() { return arr(L().salesLeads && L().salesLeads.leads); }
   function leadCounts() { return (L().salesLeads && L().salesLeads.counts) || {}; }
   function jobs() { return arr(L().jobs && L().jobs.jobs); }
+  function bounces() { return arr(L().emailBounces && L().emailBounces.bounces); }
+  function bounceWhy(b) { return b.eventType === 'COMPLAINED' ? 'Marked as spam' : (String(b.reason || '').split(' · ')[0] || 'The address did not accept it'); }
   function projects() { return arr(L().projects && L().projects.projects); }
   function projectPending(p) { return /PENDING|NEEDS|REVIEW|SUBMITTED/.test(String(p.status || p.reviewStatus || '').toUpperCase()); }
   function visitors() { var a = (L().analytics && L().analytics.analytics) || {}; var ga = a.ga4 || {}; var int = a.internal || {}; var t = int.totals || {}; return { total: K.first([ga.summary && ga.summary.users, ga.summary && ga.summary.sessions, t.visitors, t.uniqueVisitors, t.sessions, t.pageViews], 0), daily: arr(int.daily).length ? arr(int.daily) : arr(ga.trend), top: arr(ga.topPages)[0] || null }; }
@@ -108,6 +110,7 @@
   function alertsList() {
     var out = [];
     anomalies().forEach(function (a) { out.push({ illo: 'ob-church', church: a.churchName || a.title || 'Payout', alert: [a._issue || 'Payout anomaly', a.reason || a.detail || a.failureReason].filter(Boolean).join(' · '), rule: 'Payout check', kind: 'late', word: 'Owner', owner: 'Owner', raised: a.createdAt || a.initiatedAt || a.settlementDate, go: ['money', 'Payouts'] }); });
+    bounces().forEach(function (b) { out.push({ illo: 'ob-bell', church: b.churchName || b.email, alert: 'Email to ' + b.email + (b.eventType === 'COMPLAINED' ? ' marked as spam' : ' bounced') + (b.times > 1 ? ' · ' + plural(b.times, 'time', 'times') : ''), rule: 'Email bounce', kind: 'late', word: 'Owner', owner: 'Owner', raised: b.occurredAt, go: ['admin', 'Alerts'] }); });
     onbPending().forEach(function (r) { out.push({ illo: 'ob-people', church: onbName(r), alert: 'FICA ' + (onbNeedsInfo(r) ? 'resubmission' : 'review') + ' · ' + waitingFor(r.createdAt), rule: 'Onboarding queue', kind: 'wait', word: 'Review', owner: 'Support', raised: r.createdAt, go: ['churches', 'Onboarding'] }); });
     tickets().filter(function (t) { return ticketOpen(t) && /HIGH|URGENT|ESCALAT/.test(String(t.priority || t.status || '').toUpperCase()); }).forEach(function (t) { out.push({ illo: 'ob-gift', church: t.churchName || 'Support', alert: (t.subject || 'Ticket') + ' · ' + openFor(t.createdAt), rule: 'Escalated ticket', kind: 'wait', word: 'Support', owner: t.assigneeEmail ? t.assigneeEmail.split('@')[0] : 'Unassigned', raised: t.createdAt, go: ['admin', 'Support'] }); });
     churches().filter(function (c) { return churchWord(c)[1] === 'Trial'; }).forEach(function (c) { var end = c.operationsSubscriptionCurrentPeriodEnd || (c.churchOperationsSubscription && c.churchOperationsSubscription.trialEndsAt); out.push({ illo: 'ob-cal', church: c.name, alert: end ? 'Trial ends ' + K.dayWeek(end) : 'On trial', rule: 'Trial ending', kind: 'wait', word: 'Nudge', owner: 'Sales', raised: c.operationsSubscriptionStartedAt || c.createdAt, go: ['churches', 'Directory'] }); });
@@ -275,8 +278,22 @@
     if (!L().loaded) return '';
     var list = alertsList();
     return subview('<section class="card"><h3>Alerts</h3><div class="sub">Everything Pulse shows under Needs attention, in full</div><div style="overflow-x:auto">' +
-      tbl(['Raised', 'Church', 'Alert', 'Rule', 'Owner', 'r:Status'], list.map(function (a) { return '<tr class="act" role="button" tabindex="0"' + go(a.go[0], a.go[1]) + '><td>' + esc(a.raised ? K.dayShort(a.raised) : '-') + '</td><td>' + esc(a.church) + '</td><td>' + esc(a.alert) + '</td><td>' + esc(a.rule) + '</td><td>' + esc(a.owner) + '</td><td class="r">' + stw(a.kind, a.word) + '</td></tr>'; }), 'Nothing needs anyone right now') + '</div></section>');
+      tbl(['Raised', 'Church', 'Alert', 'Rule', 'Owner', 'r:Status'], list.map(function (a) { return '<tr class="act" role="button" tabindex="0"' + go(a.go[0], a.go[1]) + '><td>' + esc(a.raised ? K.dayShort(a.raised) : '-') + '</td><td>' + esc(a.church) + '</td><td>' + esc(a.alert) + '</td><td>' + esc(a.rule) + '</td><td>' + esc(a.owner) + '</td><td class="r">' + stw(a.kind, a.word) + '</td></tr>'; }), 'Nothing needs anyone right now') + '</div></section>' + bouncesCard());
   }
+  /* Emails that never arrived (Resend's webhook). Fix the address with the church first; then send the payout notice
+     again, or just mark it fixed. The buttons hand over to beta.html, which owns the API calls. */
+  function bouncesCard() {
+    var list = bounces(); if (!list.length) return '';
+    return '<section class="card" style="margin-top:16px"><h3>Emails that did not arrive</h3><div class="sub">Fix the address with the church, then send again or mark it fixed</div><div class="rows">' + list.map(function (b) {
+      var acts = '<span class="row-acts">' + (b.payoutId ? '<button type="button" data-bounce-act="resend" data-id="' + esc(b.payoutId) + '">Send payout notice again</button>' : '') + '<button type="button" class="danger" data-bounce-act="resolve" data-id="' + esc(b.id) + '">Mark fixed</button></span>';
+      return row('ob-bell', b.email + (b.churchName ? ' · ' + b.churchName : ''), [b.subject, bounceWhy(b), K.dayShort(b.occurredAt) + (b.times > 1 ? ' · ' + plural(b.times, 'time', 'times') : '')].filter(Boolean).join(' · '), 'late', 'Bounced').replace(/<\/div>$/, acts + '</div>');
+    }).join('') + '</div></section>';
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-bounce-act]') : null; if (!btn || btn.disabled) return;
+    var f = L().fn || {}; var run = btn.getAttribute('data-bounce-act') === 'resend' ? f.resendPayoutNotice : f.resolveEmailBounce; if (!run) return;
+    btn.disabled = true; Promise.resolve(run(btn.getAttribute('data-id'))).then(function () { btn.disabled = false; }, function () { btn.disabled = false; });
+  });
 
   K.register({ hero: hero, counts: counts, subviews: { 'money:payouts': payoutsSubview, 'money:transactions': transactionsSubview, 'money:funds': fundsSubview, 'churches:onboarding': onboardingSubview, 'churches:members': membersSubview, 'admin:support': supportSubview, 'admin:alerts': alertsSubview }, overviews: { pulse: pulseOverview, money: moneyOverview, churches: churchesOverview, growth: growthOverview, admin: adminOverview } });
 })();

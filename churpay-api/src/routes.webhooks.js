@@ -2,6 +2,7 @@ import express from "express";
 import twilio from "twilio";
 import { db } from "./db.js";
 import { enqueueWebhookInbox, processWebhookInboxById } from "./payments/webhook-inbox.js";
+import { recordResendWebhookEvent, verifyResendWebhookSignature } from "./email-bounces.js";
 
 const router = express.Router();
 const BUILD = "v2026-02-24-payment-gateway";
@@ -143,6 +144,38 @@ router.post("/paystack", paystackRawParser, async (req, res) => {
       return res.status(statusCode).send(String(err?.publicMessage || err?.message || "invalid webhook"));
     }
     console.error("[webhooks/paystack] server error", err?.message || err, err?.stack);
+    return res.status(500).send("server error");
+  }
+});
+
+// Resend tells us when an email bounced or was marked as spam. Signed (Svix); unsigned calls are refused, and with no
+// secret configured the endpoint stays shut rather than trusting anyone who finds the URL.
+router.post("/resend", paystackRawParser, async (req, res) => {
+  try {
+    const rawBody = toRawBody(req.rawBody) || toRawBody(req.body);
+    const eventId = String(req.headers?.["svix-id"] || "").trim();
+    const verdict = verifyResendWebhookSignature({
+      secret: process.env.RESEND_WEBHOOK_SECRET,
+      id: eventId,
+      timestamp: req.headers?.["svix-timestamp"],
+      signature: req.headers?.["svix-signature"],
+      rawBody,
+    });
+    if (!verdict.ok) {
+      if (verdict.reason === "secret_missing") return res.status(503).send("webhook not configured");
+      return res.status(400).send("invalid signature");
+    }
+    let event = null;
+    try {
+      event = JSON.parse(rawBody);
+    } catch (_err) {
+      return res.status(400).send("invalid payload");
+    }
+    const result = await recordResendWebhookEvent({ eventId, event });
+    if (result.recorded) console.log("[webhooks/resend] recorded", { type: event?.type, recorded: result.recorded });
+    return res.status(200).send("OK");
+  } catch (err) {
+    console.error("[webhooks/resend] server error", err?.message || err);
     return res.status(500).send("server error");
   }
 });

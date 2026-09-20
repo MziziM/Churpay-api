@@ -60,6 +60,13 @@ import {
 import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform-member-limits.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { recordTransactionRefundRequest, requestTransactionRefund } from "./payment-refunds.js";
+import { listOpenEmailBounces, resolveEmailBounce } from "./email-bounces.js";
+import {
+  resolvePayoutRecipients,
+  sendPayoutFailedEmail,
+  sendPayoutInitiatedEmail,
+  sendPayoutSuccessEmail,
+} from "./payout-notification-email.js";
 
 const router = express.Router();
 
@@ -7171,6 +7178,61 @@ const SUPER_PAYOUT_MONEY_SELECT = `
     end
   ), 0)::numeric(14,2) as "providerFeeAmount"
 `;
+
+// Emails that bounced or were marked as spam (from the Resend webhook), one line per address, until someone marks
+// the address fixed.
+router.get("/email-bounces", requireSuperAdmin, async (_req, res) => {
+  try {
+    return res.json({ bounces: await listOpenEmailBounces({ limit: 200 }) });
+  } catch (err) {
+    console.error("[super/email-bounces] list error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/email-bounces/:bounceId/resolve", requireSuperAdmin, async (req, res) => {
+  try {
+    const bounceId = String(req.params.bounceId || "").trim();
+    if (!isUuid(bounceId)) return res.status(400).json({ error: "Invalid bounceId" });
+    const result = await resolveEmailBounce({ id: bounceId, resolvedBy: superAdminEmail(req) });
+    if (!result) return res.status(404).json({ error: "Bounce not found" });
+    await recordSuperAudit(req, { action: "email_bounce.resolve", targetType: "email_bounce", targetId: bounceId, metadata: result });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error("[super/email-bounces] resolve error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Send a payout's notice again, as it stands now: for the church whose first one bounced.
+router.post("/payouts/:payoutId/resend-notice", requireSuperAdmin, async (req, res) => {
+  try {
+    const payoutId = String(req.params.payoutId || "").trim();
+    if (!isUuid(payoutId)) return res.status(400).json({ error: "Invalid payoutId" });
+    const payout = await db.oneOrNone("select * from church_payouts where id = $1", [payoutId]);
+    if (!payout) return res.status(404).json({ error: "Payout not found" });
+    const church = await db.oneOrNone("select id, name, payout_email_recipients from churches where id = $1", [payout.church_id]);
+    if (!church) return res.status(404).json({ error: "Church not found" });
+    const recipients = await resolvePayoutRecipients(church);
+    if (!recipients.length) return res.status(409).json({ error: "This church has no payout email address" });
+    const status = normalize(payout.status).toUpperCase();
+    const send = status === "SUCCESS" ? sendPayoutSuccessEmail : status === "FAILED" || status === "REVERSED" ? sendPayoutFailedEmail : sendPayoutInitiatedEmail;
+    const results = await send({ church, payout, recipients });
+    const delivered = results.filter((item) => item?.ok && item.provider !== "log").length;
+    await recordSuperAudit(req, {
+      action: "payout.resend_notice",
+      targetType: "church_payout",
+      targetId: payoutId,
+      churchId: church.id,
+      metadata: { recipients, status, delivered },
+    });
+    if (!delivered) return res.status(502).json({ error: "The email provider did not accept the notice" });
+    return res.json({ ok: true, recipients, status });
+  } catch (err) {
+    console.error("[super/payouts] resend notice error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
 
 router.get("/payouts/anomalies", requireSuperAdmin, async (_req, res) => {
   try {

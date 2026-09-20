@@ -288,6 +288,7 @@ app.use((req, res, next) => {
 });
 app.use((req, res, next) => {
   if (req.originalUrl.startsWith("/webhooks/paystack")) return next();
+  if (req.originalUrl.startsWith("/webhooks/resend")) return next();
   return express.json({ limit: jsonBodyLimit })(req, res, next);
 });
 

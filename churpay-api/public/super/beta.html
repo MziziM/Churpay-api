@@ -3033,12 +3033,25 @@
   // set of calls, one set of numbers. The pipeline counts come from the CRM's own endpoint.
   function publishSunsetLive(feeds){
     feeds.profile=live.profile; feeds.loaded=true;
-    feeds.fn={ flattenAnomalies:flattenAnomalies, aggregateProviders:aggregateProviders, deriveMonthlyTrend:deriveMonthlyTrend };
+    feeds.fn={ flattenAnomalies:flattenAnomalies, aggregateProviders:aggregateProviders, deriveMonthlyTrend:deriveMonthlyTrend, resolveEmailBounce:resolveEmailBounce, resendPayoutNotice:resendPayoutNotice };
+    feeds.emailBounces=(window.betaLive&&window.betaLive.emailBounces)||null;
     feeds.salesLeads=(window.betaLive&&window.betaLive.salesLeads)||null;
     feeds.txFilter=(window.betaLive&&window.betaLive.txFilter)||'all';
     window.betaLive=feeds;
     document.dispatchEvent(new CustomEvent('beta:live-rendered'));
     safeRequest('/api/super/sales/leads?view=week', { leads:[], counts:{} }).then(function(res){ if(window.betaLive!==feeds) return; feeds.salesLeads=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
+    apiRequest('/api/super/email-bounces').catch(function(){ return { bounces:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.emailBounces=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
+  }
+  // Bounced emails (Admin › Alerts): the address is fixed, or the payout notice that never arrived goes out again.
+  function resolveEmailBounce(id){
+    return apiRequest('/api/super/email-bounces/'+encodeURIComponent(id)+'/resolve', { method:'POST', body:{} })
+      .then(function(){ toast('Marked fixed'); return reloadSuperData(); })
+      .catch(function(err){ toast((err&&err.message)||"Couldn't mark it fixed"); });
+  }
+  function resendPayoutNotice(payoutId){
+    return apiRequest('/api/super/payouts/'+encodeURIComponent(payoutId)+'/resend-notice', { method:'POST', body:{} })
+      .then(function(res){ toast('Payout notice sent to '+((res&&res.recipients)||[]).join(', ')); })
+      .catch(function(err){ toast((err&&err.message)||"Couldn't send the notice"); });
   }
   // What the sunset cards stand in for: each tab's classic page head, and the landing pill's stat blocks. Pages that
   // carry live actions (the directory, the record tables) are left alone. Hidden only once the layer is on.
@@ -3068,6 +3081,6 @@
 <script src="/admin/beta-sunset.js?v=20260917sunset73" defer></script>
 <script src="/super/portal-tools.js?v=20260918tools1" defer></script>
 <script src="/super/church360-sunset.js?v=20260917c360d" defer></script>
-<script src="/super/super-sunset.js?v=20260917super8" defer></script>
+<script src="/super/super-sunset.js?v=20260920super9" defer></script>
 </body>
 </html>
