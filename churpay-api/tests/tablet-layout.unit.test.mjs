@@ -5,6 +5,7 @@ import test from "node:test";
 const SCALE = new URL("../../src/components/ui/scale.js", import.meta.url);
 const SCREEN = new URL("../../src/components/ui/Screen.js", import.meta.url);
 const APP = new URL("../../App.js", import.meta.url);
+const LOGIN_HOME = new URL("../../src/screens/LoginHomeScreen.js", import.meta.url);
 
 test("a tablet is wide AND tall, so a folding phone never gets the iPad layout", async () => {
   const scale = await readFile(SCALE, "utf8");
@@ -64,4 +65,13 @@ test("the phone screens keep their order: the year card stays near the top, not 
   assert.match(app, /\{isTabletLayout \? null : lastGiftCard\}/);
   assert.match(app, /\{isTabletLayout \? null : givenThisYearPanel\}/);
   assert.match(app, /\{isTabletLayout \? null : notificationStatusPanel\}/);
+});
+
+test("the logged-out welcome screen — the first thing a tablet shows — is not a phone column either", async () => {
+  const home = await readFile(LOGIN_HOME, "utf8");
+  assert.match(home, /<Screen tabletWide/);
+  assert.match(home, /<TwoColumns/);
+  // il-hero is 392 x 190: at a tablet's full width the fixed 232-point band would cut the church's roof off
+  assert.match(home, /const heroHeight = isTabletLayout \? Math\.round\(width \* \(190 \/ 392\)\) \+ ui\(34\) : ui\(232\);/);
+  assert.match(home, /height: heroHeight/);
 });
