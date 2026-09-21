@@ -23,6 +23,17 @@ export const UI_CONTENT_MAX_WIDTH = 560;
 export const UI_SHORT_HEIGHT = 520;
 export const UI_SHORT_CONTENT_MAX_WIDTH = 440;
 
+// Tablets (2026-09-21): a 13" iPad is 1032 x 1376 points, so the centred 560-point column left about half the screen
+// empty. A tablet page is laid out as two columns instead — see TwoColumns in Screen.js. A tablet is wide AND tall:
+// an open Pixel Fold is 841 points wide but only about 740 tall, and a phone on its side is wider still, so width
+// alone would hand a folding phone a layout meant for an iPad.
+export const UI_TABLET_MIN_WIDTH = 820;
+export const UI_TABLET_MIN_HEIGHT = 980;
+export const UI_TABLET_MAX_SCALE = 1.35;
+// The left column carries the screen the phone already has; the right column carries what the phone can only reach
+// by scrolling. 0.615 puts the split where the mockup put it (586 / 366 on a 13" iPad).
+export const UI_TABLET_LEFT_SHARE = 0.615;
+
 // The width of the app's own root view, measured by the root component's onLayout. React Native's Dimensions are
 // not always told when an Android fold closes (wide inner screen back to the narrow cover: measured on the emulator,
 // 673 stayed 673 while the views were already laid out at 344), so the measured root width is the source of truth
@@ -41,8 +52,23 @@ export const setMeasuredWindowWidth = (value, heightValue) => {
 };
 const windowHeight = () => measuredHeight || Number(Dimensions.get("window").height) || 800;
 const isShortWindow = () => windowHeight() < UI_SHORT_HEIGHT;
+
+/** True on a real tablet: wide enough for two columns and tall enough not to be a folding phone or a phone on its side. */
+export const isTabletWindow = () => windowWidth() >= UI_TABLET_MIN_WIDTH && windowHeight() >= UI_TABLET_MIN_HEIGHT;
+
+/** Page padding, gap and the two column widths for a tablet page. */
+export const tabletColumns = (width) => {
+  const w = Number(width) || windowWidth();
+  const pad = Math.max(20, Math.min(34, Math.round(w * 0.027)));
+  const gap = Math.max(18, Math.min(30, Math.round(w * 0.025)));
+  const inner = Math.max(0, w - pad * 2 - gap);
+  const left = Math.round(inner * UI_TABLET_LEFT_SHARE);
+  return { pad, gap, left, right: inner - left };
+};
+
 /** The widest the content column gets in the current window. */
-export const contentColumnMaxWidth = () => (isShortWindow() ? UI_SHORT_CONTENT_MAX_WIDTH : UI_CONTENT_MAX_WIDTH);
+export const contentColumnMaxWidth = () =>
+  isTabletWindow() ? tabletColumns().left : isShortWindow() ? UI_SHORT_CONTENT_MAX_WIDTH : UI_CONTENT_MAX_WIDTH;
 const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
 export const windowWidth = () => measuredWidth || Number(Dimensions.get("window").width) || UI_BASE_WIDTH;
 
@@ -64,7 +90,9 @@ export const useWindowHeight = () => {
 export const uiScaleForWidth = (width) => {
   const w = Number(width) || UI_BASE_WIDTH;
   const column = w >= UI_WIDE_MIN_WIDTH ? Math.min(w, contentColumnMaxWidth()) : w;
-  const most = isShortWindow() ? 1 : UI_MAX_SCALE;
+  // A tablet scales from its left column, so type and touch targets grow with the bigger screen instead of staying
+  // at phone size. Everything else keeps the phone ceiling.
+  const most = isTabletWindow() ? UI_TABLET_MAX_SCALE : isShortWindow() ? 1 : UI_MAX_SCALE;
   return Math.min(most, Math.max(UI_MIN_SCALE, column / UI_BASE_WIDTH));
 };
 export const uiScale = () => uiScaleForWidth(windowWidth());
@@ -77,5 +105,17 @@ export const contentWidthFor = (width) => {
   return w >= UI_WIDE_MIN_WIDTH ? Math.min(w, contentColumnMaxWidth()) : w;
 };
 
+/** The width a row of tiles really has. On a phone the page gutter still has to come off the content width; on a
+ *  tablet the column is already inside the gutter, so taking it off again would leave a gap at the end of the row. */
+export const tileRowWidth = (width, gutter) =>
+  isTabletWindow() ? tabletColumns(width).left : contentWidthFor(width) - gutter;
+
 /** Call once in the root component: re-renders the tree when the window changes (fold, unfold, split screen). */
 export const useLayoutWidth = () => useWindowWidth();
+
+/** True on a tablet, live: re-renders when the window changes (a turn, split screen, an external display). */
+export const useIsTablet = () => {
+  const width = useWindowWidth();
+  const height = useWindowHeight();
+  return width >= UI_TABLET_MIN_WIDTH && height >= UI_TABLET_MIN_HEIGHT;
+};

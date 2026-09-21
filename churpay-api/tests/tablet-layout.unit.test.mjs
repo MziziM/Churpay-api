@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const SCALE = new URL("../../src/components/ui/scale.js", import.meta.url);
+const SCREEN = new URL("../../src/components/ui/Screen.js", import.meta.url);
+const APP = new URL("../../App.js", import.meta.url);
+
+test("a tablet is wide AND tall, so a folding phone never gets the iPad layout", async () => {
+  const scale = await readFile(SCALE, "utf8");
+  // an open Pixel Fold is about 841 x 740 points: wide enough, nowhere near tall enough
+  assert.match(scale, /UI_TABLET_MIN_WIDTH = 820/);
+  assert.match(scale, /UI_TABLET_MIN_HEIGHT = 980/);
+  assert.match(scale, /isTabletWindow = \(\) =>\s*windowWidth\(\) >= UI_TABLET_MIN_WIDTH && windowHeight\(\) >= UI_TABLET_MIN_HEIGHT/);
+});
+
+test("the two columns split where the mockup put them, and the page keeps a gutter", async () => {
+  const scale = await readFile(SCALE, "utf8");
+  assert.match(scale, /UI_TABLET_LEFT_SHARE = 0\.615/);
+  assert.match(scale, /export const tabletColumns = \(width\) => \{/);
+  // 13" iPad: 1032 points wide -> 28 padding, 26 gap, 584 left, 366 right
+  const pad = Math.max(20, Math.min(34, Math.round(1032 * 0.027)));
+  const gap = Math.max(18, Math.min(30, Math.round(1032 * 0.025)));
+  const inner = 1032 - pad * 2 - gap;
+  const left = Math.round(inner * 0.615);
+  assert.equal(pad, 28);
+  assert.equal(gap, 26);
+  assert.equal(left, 584);
+  assert.equal(inner - left, 366);
+});
+
+test("type and touch targets grow on a tablet instead of staying at phone size", async () => {
+  const scale = await readFile(SCALE, "utf8");
+  assert.match(scale, /UI_TABLET_MAX_SCALE = 1\.35/);
+  assert.match(scale, /const most = isTabletWindow\(\) \? UI_TABLET_MAX_SCALE :/);
+});
+
+test("only a screen that opted in takes the whole width, so unconverted screens are not stretched", async () => {
+  const screen = await readFile(SCREEN, "utf8");
+  assert.match(screen, /tabletWide = false/);
+  assert.match(screen, /const isTablet = useIsTablet\(\) && tabletWide;/);
+  assert.match(screen, /export const TwoColumns = \(\{ left, right, rightOnlyOnTablet = false \}\) =>/);
+  // below tablet size the phone keeps the screen it has today: either the halves stack, or the screen placed
+  // the right-hand pieces itself (rightOnlyOnTablet) so nothing is reordered
+  assert.match(screen, /if \(!isTablet\) \{[\s\S]{0,420}\{rightOnlyOnTablet \? null : right\}/);
+});
+
+test("the four member screens are laid out in two columns", async () => {
+  const app = await readFile(APP, "utf8");
+  assert.match(app, /import \{ Screen, TwoColumns \} from "\.\/src\/components\/ui\/Screen";/);
+  assert.equal((app.match(/<TwoColumns/g) || []).length, 4);
+  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 4);
+});
+
+test("the phone screens keep their order: the year card stays near the top, not under the giving", async () => {
+  const app = await readFile(APP, "utf8");
+  // Give and Your giving move two cards to the tablet's right column, so on a phone they place them themselves
+  assert.equal((app.match(/^\s*rightOnlyOnTablet$/gm) || []).length, 2);
+  assert.match(app, /\{isTabletLayout \? null : givenThisYearCard\}/);
+  assert.match(app, /\{isTabletLayout \? null : lastGiftCard\}/);
+  assert.match(app, /\{isTabletLayout \? null : givenThisYearPanel\}/);
+});

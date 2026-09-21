@@ -1,5 +1,5 @@
 import LoginHomeScreen from "./src/screens/LoginHomeScreen";
-import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowHeight, useWindowWidth } from "./src/components/ui/scale";
+import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowHeight, useWindowWidth, tileRowWidth, useIsTablet } from "./src/components/ui/scale";
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
 import { I18nProvider, useI18n } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
@@ -48,7 +48,7 @@ import * as Updates from "expo-updates";
 import BottomSheet, { BottomSheetBackdrop, BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { WebView } from "react-native-webview";
 import { loadCheckoutPresentation, openPaymentSheet, usesPaymentSheet } from "./src/paymentSheet";
-import { Screen } from "./src/components/ui/Screen";
+import { Screen, TwoColumns } from "./src/components/ui/Screen";
 import { Card } from "./src/components/ui/Card";
 import { PrimaryButton } from "./src/components/ui/PrimaryButton";
 import { TextField } from "./src/components/ui/TextField";
@@ -7134,6 +7134,7 @@ function IosGivingLinkScreen({ navigation }) {
 }
 
 function GiveScreen({ navigation, route }) {
+  const isTabletLayout = useIsTablet();
   const { spacing, palette, typography, radius, scheme, art } = useTheme();
   const { t } = useI18n();
   const windowWidth = useWindowWidth(); // live on a fold: see scale.js
@@ -7830,7 +7831,7 @@ function GiveScreen({ navigation, route }) {
     );
   }
 
-  const fundTileWidth = Math.floor((contentWidthFor(windowWidth) - ui(32) - ui(24)) / 4);
+  const fundTileWidth = Math.floor((tileRowWidth(windowWidth, ui(32)) - ui(24)) / 4);
   const totalGiven = Number(givingProfile.totalAmount || 0);
   const lastGift = recentGifts[0];
   const lastGiftStatus = lastGift ? statusWordFor(lastGift.status) : null;
@@ -7843,15 +7844,74 @@ function GiveScreen({ navigation, route }) {
   })();
   const externalAmount = Number.isFinite(Number(amount)) && Number(amount) > 0 ? Number(amount) : undefined;
 
+  // On a tablet these move to the right column (see TwoColumns): what you have given this year and your last gifts
+  // are what the phone can only reach by scrolling, so a wide screen shows them beside the giving instead of under it.
+  const givenThisYearCard = (
+  <Pressable
+    accessibilityRole="button"
+    onPress={() => navigation.navigate("MemberTransactions")}
+    style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12), opacity: pressed ? 0.85 : 1 })}
+  >
+    <SunsetIllo id="ob-cert" width={ui(40)} />
+    <View style={{ flex: 1, minWidth: ui(0) }}>
+      <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
+      <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(totalGiven)}</Text>
+    </View>
+    {totalGiven > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
+    <Ionicons name="chevron-forward" size={ui(16)} color={memberPalette.faint} />
+  </Pressable>
+  );
+  const lastGiftCard = lastGift ? (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => navigation.navigate("MemberTransactions")}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(8), backgroundColor: memberPalette.card, borderRadius: ui(16), paddingVertical: ui(9), paddingHorizontal: ui(12), opacity: pressed ? 0.85 : 1 })}
+    >
+      <Text numberOfLines={1} style={{ flex: 1, color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>
+        {[lastGift.createdAt ? formatDateLabel(lastGift.createdAt) : null, lastGiftProvider, money(Number(lastGift.amount || 0))].filter(Boolean).join(" · ")}
+      </Text>
+      {lastGiftStatus?.word ? <SunsetStatus kind={lastGiftStatus.kind}>{lastGiftStatus.word}</SunsetStatus> : null}
+    </Pressable>
+  ) : null;
+  const tabletGiftList = recentGifts.length ? (
+    <View style={{ gap: ui(8) }}>
+      <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your last gifts")}</Text>
+      {recentGifts.slice(0, 6).map((gift) => (
+        <Pressable
+          key={String(gift.id)}
+          accessibilityRole="button"
+          onPress={() => navigation.navigate("MemberTransactions")}
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12), opacity: pressed ? 0.85 : 1 })}
+        >
+          <View style={{ flex: 1, minWidth: ui(0) }}>
+            <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>
+              {[gift.fundName, money(Number(gift.amount || 0))].filter(Boolean).join(" \u00b7 ")}
+            </Text>
+            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11) }}>
+              {gift.createdAt ? formatDateLabel(gift.createdAt) : ""}
+            </Text>
+          </View>
+          <Ionicons name="checkmark-circle" size={ui(17)} color={memberPalette.primary} />
+        </Pressable>
+      ))}
+    </View>
+  ) : null;
+
   return (
     <Screen
       overlay={null}
+      tabletWide
+      tabletCenter
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Give" profile={profile} /> : null}
       backgroundColor={memberPalette.background}
       horizontalPadding={16}
       verticalPadding={12}
       sectionGap={12}
     >
+      <TwoColumns
+        rightOnlyOnTablet
+        left={
+          <>
       {/* church header */}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
         <View style={{ flex: 1, minWidth: ui(0) }}>
@@ -7863,20 +7923,7 @@ function GiveScreen({ navigation, route }) {
         </Pressable>
       </View>
 
-      {/* given this year */}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => navigation.navigate("MemberTransactions")}
-        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12), opacity: pressed ? 0.85 : 1 })}
-      >
-        <SunsetIllo id="ob-cert" width={ui(40)} />
-        <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
-          <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(totalGiven)}</Text>
-        </View>
-        {totalGiven > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
-        <Ionicons name="chevron-forward" size={ui(16)} color={memberPalette.faint} />
-      </Pressable>
+      {isTabletLayout ? null : givenThisYearCard}
 
       {loading && !funds.length ? <LoadingCards count={2} /> : null}
 
@@ -8017,22 +8064,18 @@ function GiveScreen({ navigation, route }) {
           {givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? "Set Up Weekly" : "Set Up Monthly")}
         </Text>
       </Pressable>
-
-      {/* last gift */}
-      {lastGift ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => navigation.navigate("MemberTransactions")}
-          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(8), backgroundColor: memberPalette.card, borderRadius: ui(16), paddingVertical: ui(9), paddingHorizontal: ui(12), opacity: pressed ? 0.85 : 1 })}
-        >
-          <Text numberOfLines={1} style={{ flex: 1, color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>
-            {[lastGift.createdAt ? formatDateLabel(lastGift.createdAt) : null, lastGiftProvider, money(Number(lastGift.amount || 0))].filter(Boolean).join(" · ")}
-          </Text>
-          {lastGiftStatus?.word ? <SunsetStatus kind={lastGiftStatus.kind}>{lastGiftStatus.word}</SunsetStatus> : null}
-        </Pressable>
-      ) : null}
-
-      <ErrorBanner message={error} />
+            {isTabletLayout ? null : lastGiftCard}
+            <ErrorBanner message={error} />
+          </>
+        }
+        right={
+          <>
+            {givenThisYearCard}
+            {tabletGiftList}
+            {lastGiftCard}
+          </>
+        }
+      />
     </Screen>
   );
 }
@@ -8325,7 +8368,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   };
 
   const externalQuick = [50, 100, 200, 500];
-  const externalTileWidth = Math.floor((contentWidthFor(windowWidth) - ui(32) - ui(24)) / 4);
+  const externalTileWidth = Math.floor((tileRowWidth(windowWidth, ui(32)) - ui(24)) / 4);
   const churchLoaded = Boolean(externalContext?.church?.id);
   const hostedOnly = USE_HOSTED_GIVING_IN_APP; // iPhone uses the same flow now: only the Paystack page opens, as a sheet
   const goHome = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"));
@@ -10233,7 +10276,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? "Away" : reason === "Sick" ? "Not well" : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
   const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-shirt", family: "ob-house", household: "ob-profile", calendar: "ob-cal", help: "ob-plate" };
-  const lifeToolWidth = Math.floor((contentWidthFor(viewportWidth) - ui(32) - ui(27)) / 4);
+  const lifeToolWidth = Math.floor((tileRowWidth(viewportWidth, ui(32)) - ui(27)) / 4);
   const openLifeTool = (key) => {
     if (key === "family") {
       navigation.navigate("Household");
@@ -11313,6 +11356,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
   return (
     <Screen
+      tabletWide
       contentContainerStyle={{ paddingBottom: spacing.xl, flexGrow: 1 }}
       footerContainerStyle={{ paddingTop: spacing.sm }}
       disableKeyboardAvoiding
@@ -11353,7 +11397,8 @@ function ChurchLifeScreen({ navigation, route }) {
       ) : null}
 
       {!loading && status?.active ? (
-        <>
+        <TwoColumns
+          left={<>
           {selectedService ? (
             <View style={{ overflow: "hidden", borderRadius: ui(22), backgroundColor: art.sky, minHeight: ui(132), flexDirection: "row", alignItems: "center" }}>
               <View style={{ flex: 1, minWidth: ui(0), paddingTop: ui(14), paddingBottom: ui(14), paddingLeft: ui(16) }}>
@@ -11388,7 +11433,8 @@ function ChurchLifeScreen({ navigation, route }) {
               />
             ))}
           </View>
-
+          </>}
+          right={<>
           {activeChildrenPickupItems.length && lifeHasChildrenTool
             ? renderLifeCard({
                 key: "pickup",
@@ -11439,7 +11485,8 @@ function ChurchLifeScreen({ navigation, route }) {
                 onPress: () => (visibleChurchLifeActionKeys.has("groups") ? openLifeTool("groups") : navigation.navigate("GroupWorkspace")),
               })
             : null}
-        </>
+          </>}
+        />
       ) : null}
 
       <Modal
@@ -13038,7 +13085,8 @@ function CashReceiptScreen({ navigation, route }) {
 }
 
 function MemberTransactionsScreen({ navigation }) {
-  const { spacing, palette } = useTheme();
+  const isTabletLayout = useIsTablet();
+  const { spacing, palette, art } = useTheme();
   const { t } = useI18n();
   const historyFontStrong = Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body;
   const historyFontMedium = Brand.fonts.bodyMedium || Brand.fonts.body;
@@ -13089,6 +13137,17 @@ function MemberTransactionsScreen({ navigation }) {
   }, 0);
   const fundNames = Array.from(new Set(txns.map((t) => String(t?.fundName || t?.fundCode || "").trim()).filter(Boolean)));
   const fundChips = [{ key: "all", label: "All" }, ...fundNames.slice(0, 3).map((name) => ({ key: name, label: name }))];
+  // A tablet has room beside the list for what the year actually looks like: where the giving went, fund by fund.
+  const fundTotals = (() => {
+    const totals = new Map();
+    for (const row of txns) {
+      if (!receivedStatuses.includes(String(row?.status || "").toUpperCase())) continue;
+      const name = String(row?.fundName || row?.fundCode || "Gift").trim() || "Gift";
+      totals.set(name, (totals.get(name) || 0) + Number(row?.amount || 0));
+    }
+    return Array.from(totals, ([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total).slice(0, 6);
+  })();
+  const fundTotalMax = fundTotals.reduce((most, row) => Math.max(most, row.total), 0) || 1;
   const shownTxns = txns.filter((t) => fundFilter === "all" || String(t?.fundName || t?.fundCode || "").trim() === fundFilter);
   const monthOf = (t) => {
     const when = new Date(t?.serviceDate || t?.createdAt || 0);
@@ -13113,8 +13172,36 @@ function MemberTransactionsScreen({ navigation }) {
     return provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Card";
   };
 
+  const givenThisYearPanel = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>
+      <SunsetIllo id="ob-cert" width={ui(40)} />
+      <View style={{ flex: 1, minWidth: ui(0) }}>
+        <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
+        <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(givenThisYear)}</Text>
+      </View>
+      {givenThisYear > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
+    </View>
+  );
+  const whereItWentPanel = fundTotals.length ? (
+    <View style={{ backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(12), paddingHorizontal: ui(14), gap: ui(10) }}>
+      <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Where it went")}</Text>
+      {fundTotals.map((row) => (
+        <View key={row.name} style={{ gap: ui(5) }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: ui(8) }}>
+            <Text numberOfLines={1} style={{ flex: 1, color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{row.name}</Text>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{money(row.total)}</Text>
+          </View>
+          <View style={{ height: ui(7), borderRadius: 999, backgroundColor: art.pale2, overflow: "hidden" }}>
+            <View style={{ width: `${Math.max(4, Math.round((row.total / fundTotalMax) * 100))}%`, height: "100%", borderRadius: 999, backgroundColor: art.art }} />
+          </View>
+        </View>
+      ))}
+    </View>
+  ) : null;
+
   return (
     <Screen
+      tabletWide
       horizontalPadding={16}
       verticalPadding={12}
       sectionGap={12}
@@ -13122,14 +13209,11 @@ function MemberTransactionsScreen({ navigation }) {
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Give" profile={profile} />}
     >
       <Ttl title={t("Transactions")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>
-        <SunsetIllo id="ob-cert" width={ui(40)} />
-        <View style={{ flex: 1, minWidth: ui(0) }}>
-          <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
-          <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(givenThisYear)}</Text>
-        </View>
-        {givenThisYear > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
-      </View>
+      <TwoColumns
+        rightOnlyOnTablet
+        left={
+          <>
+      {isTabletLayout ? null : givenThisYearPanel}
       {fundChips.length > 1 ? <ChipRow options={fundChips} value={fundFilter} onChange={setFundFilter} /> : null}
       {loading ? <LoadingCards count={3} /> : null}
       {!loading
@@ -13160,6 +13244,15 @@ function MemberTransactionsScreen({ navigation }) {
         <SunsetEmpty icon="ob-coins" title={t("No gifts yet")} text={t("Your gifts show here as soon as the first one lands.")} actionLabel={t("Give now")} onAction={() => navigation.navigate("Give")} />
       ) : null}
       {!loading && error ? <SunsetEmpty failed title={t("Couldn't load your transactions")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
+          </>
+        }
+        right={
+          <>
+            {givenThisYearPanel}
+            {whereItWentPanel}
+          </>
+        }
+      />
     </Screen>
   );
 }
@@ -13333,6 +13426,7 @@ function RecurringGivingsScreen({ navigation }) {
 }
 
 function ProjectsScreen({ navigation, route }) {
+  const isTabletLayout = useIsTablet();
   const { spacing, palette, radius, art } = useTheme();
   const { t } = useI18n();
   const windowWidth = useWindowWidth(); // live on a fold: see scale.js
@@ -13514,6 +13608,7 @@ function ProjectsScreen({ navigation, route }) {
 
   return (
     <Screen
+      tabletWide
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Projects" profile={profile} />}
       backgroundColor={palette.background}
@@ -13526,6 +13621,8 @@ function ProjectsScreen({ navigation, route }) {
 
       {loading ? <LoadingCards count={3} /> : null}
 
+      <TwoColumns
+        left={<>
       {!loading && heroProject ? (
         <View style={{ backgroundColor: palette.card, borderRadius: ui(20), padding: ui(10) }}>
           <Pressable
@@ -13560,6 +13657,11 @@ function ProjectsScreen({ navigation, route }) {
         </View>
       ) : null}
 
+        </>}
+        right={<>
+      {isTabletLayout && !loading && liveProjects.length > 1 ? (
+        <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Also being raised for")}</Text>
+      ) : null}
       {!loading
         ? liveProjects.slice(1).map((project) => {
             const figures = projectFigures(project);
@@ -13594,6 +13696,8 @@ function ProjectsScreen({ navigation, route }) {
           onAction={() => supportProject(null)}
         />
       ) : null}
+        </>}
+      />
       {!loading && error ? <SunsetEmpty failed title={t("Couldn't load projects")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
       <Modal visible={!!galleryViewer} transparent animationType="fade" onRequestClose={closeGallery}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.94)", paddingTop: ui(52), paddingHorizontal: ui(16), paddingBottom: ui(28) }}>

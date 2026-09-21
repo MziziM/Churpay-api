@@ -2,7 +2,31 @@ import React from "react";
 import { View, ScrollView, StyleSheet, useWindowDimensions, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "./theme";
-import { contentColumnMaxWidth, ui, UI_WIDE_MIN_WIDTH, useWindowWidth } from "./scale";
+import { contentColumnMaxWidth, tabletColumns, ui, UI_WIDE_MIN_WIDTH, useIsTablet, useWindowWidth } from "./scale";
+
+/** A tablet page: the screen the phone already has on the left, what it can only reach by scrolling on the right.
+ *  Below tablet size the two simply stack, so the phone keeps exactly the screen it has today. */
+export const TwoColumns = ({ left, right, rightOnlyOnTablet = false }) => {
+  const isTablet = useIsTablet();
+  const width = useWindowWidth();
+  if (!isTablet) {
+    // rightOnlyOnTablet: the screen places those pieces itself on a phone, because stacking the right column under
+    // the left one would reorder the phone screen. Without it the two simply stack, which keeps the phone order.
+    return (
+      <>
+        {left}
+        {rightOnlyOnTablet ? null : right}
+      </>
+    );
+  }
+  const { gap, left: leftWidth, right: rightWidth } = tabletColumns(width);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap, flex: 1 }}>
+      <View style={{ width: leftWidth, flexGrow: 0, flexShrink: 0, gap: ui(14) }}>{left}</View>
+      <View style={{ width: rightWidth, flexGrow: 0, flexShrink: 0, gap: ui(11) }}>{right}</View>
+    </View>
+  );
+};
 
 export const Screen = ({
   children,
@@ -24,14 +48,22 @@ export const Screen = ({
   disableKeyboardAvoiding = false,
   footerAvoidsKeyboard = true,
   safeAreaEdges,
+  tabletWide = false,
+  tabletCenter = false,
 }) => {
   const { palette, spacing } = useTheme();
   const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
+  // Only a screen that lays itself out in two columns takes the whole width of a tablet. Everything else keeps the
+  // centred column, so converting screens one at a time never stretches the ones still to come.
+  const isTablet = useIsTablet() && tabletWide;
+  const tablet = isTablet ? tabletColumns(viewportWidth) : null;
 
   const resolvedHorizontalPadding =
-    typeof horizontalPadding === "number"
-      ? horizontalPadding
-      : viewportWidth >= 1024
+    tablet // a two-column tablet page sets its own gutter, whatever the phone asked for
+      ? tablet.pad
+      : typeof horizontalPadding === "number"
+        ? horizontalPadding
+        : viewportWidth >= 1024
         ? spacing.xl
         : viewportWidth >= 768
           ? spacing.lg
@@ -43,15 +75,21 @@ export const Screen = ({
   const resolvedMaxWidth =
     typeof maxWidth === "number"
       ? maxWidth
-      : viewportWidth >= UI_WIDE_MIN_WIDTH
-        ? contentColumnMaxWidth() // an unfolded phone, a tablet or a phone on its side: a centred column, not a stretched screen
-        : viewportWidth;
+      : tablet
+        ? viewportWidth // a tablet page uses its whole width and splits it into columns itself
+        : viewportWidth >= UI_WIDE_MIN_WIDTH
+          ? contentColumnMaxWidth() // an unfolded phone or a phone on its side: a centred column, not a stretched screen
+          : viewportWidth;
   const detachedFooterInset = footer && !footerAvoidsKeyboard ? 104 : 0;
   const bottomInset = (bottomBar ? bottomBarHeight + spacing.sm : 0) + detachedFooterInset;
   const baseContentStyle = {
     paddingTop: resolvedVerticalPadding,
     paddingBottom: resolvedVerticalPadding + bottomInset,
     gap: resolvedSectionGap,
+    // A tablet page whose content cannot outgrow the screen sits in the middle of it, so the margin reads as
+    // deliberate instead of as a screen that stopped half way. Only pages with bounded content ask for this:
+    // centring a list that can overflow would push its first rows above the top of the scroll view.
+    ...(tablet && tabletCenter ? { flexGrow: 1, justifyContent: "center" } : null),
   };
   const combinedContentStyle = [baseContentStyle, contentContainerStyle];
 
