@@ -34,8 +34,8 @@ const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
 .contact-side ul{list-style:none;margin:0;padding:0;display:grid}
 .contact-side li{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid var(--line,#E8EBEE);font-size:15px}
 .contact-side li span{color:var(--muted,#6B7580)}
-.contact-side a{color:var(--teal-deep,#087F73);font-weight:500}
-@media (max-width:860px){.contact-wrap{grid-template-columns:1fr}.contact-side{padding-top:0}}
+.contact-side a{color:var(--teal-text,#066B61);font-weight:500}
+@media (max-width:860px){.contact-wrap{grid-template-columns:1fr}.contact-side{padding-top:0}.contact-side li{padding:0;align-items:center}.contact-side li a{display:inline-flex;align-items:center;min-height:44px}}
 </style>
 <script define:vars={{ API }}>
   const form = document.querySelector('[data-form="contact"]');
