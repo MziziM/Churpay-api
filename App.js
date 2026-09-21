@@ -13279,6 +13279,7 @@ function MemberTransactionsScreen({ navigation }) {
 }
 
 function RecurringGivingsScreen({ navigation }) {
+  const isTabletLayout = useIsTablet();
   const { spacing, palette, typography, radius } = useTheme();
   const { t } = useI18n();
   const { profile, token, logout } = useContext(AuthContext);
@@ -13387,6 +13388,7 @@ function RecurringGivingsScreen({ navigation }) {
 
   return (
     <Screen
+      tabletWide
       horizontalPadding={16}
       verticalPadding={12}
       sectionGap={12}
@@ -13395,6 +13397,8 @@ function RecurringGivingsScreen({ navigation }) {
       bottomBar={<MemberTabBar navigation={navigation} activeTab="Profile" profile={profile} />}
     >
       <Ttl title={t("Recurring plans")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      <TwoColumns
+        left={<>
       {loading ? <LoadingCards count={3} /> : null}
       {!loading
         ? visibleItems.map((row) => {
@@ -13436,12 +13440,16 @@ function RecurringGivingsScreen({ navigation }) {
         <SunsetEmpty icon="ob-coins" title={t("No recurring plans yet")} text={t("A monthly or weekly gift runs on its own. You can stop it any time.")} />
       ) : null}
       {!loading && error ? <SunsetEmpty failed title={t("Couldn't load your plans")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
-      <View style={{ flex: 1 }} />
+      {isTabletLayout ? null : <View style={{ flex: 1 }} />}
+        </>}
+        right={<>
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
         <SunsetIllo id="il-counter" width={ui(90)} />
         <Text style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{t("Set the amount once. It goes out on the same day each time.")}</Text>
       </View>
       <WideButton icon="add" label={t("Create new setup")} onPress={() => navigation.navigate("Give")} />
+        </>}
+      />
     </Screen>
   );
 }

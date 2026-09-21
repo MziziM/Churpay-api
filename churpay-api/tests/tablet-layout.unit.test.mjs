@@ -45,13 +45,14 @@ test("only a screen that opted in takes the whole width, so unconverted screens 
   assert.match(screen, /if \(!isTablet\) \{[\s\S]{0,420}\{rightOnlyOnTablet \? null : right\}/);
 });
 
-test("every member tab screen is laid out in two columns", async () => {
+test("every member page with the tab bar is laid out in two columns", async () => {
   const app = await readFile(APP, "utf8");
   assert.match(app, /import \{ Screen, TwoColumns \} from "\.\/src\/components\/ui\/Screen";/);
-  // Give, Your giving, Church Life, Projects, Notifications, Profile
-  assert.equal((app.match(/<TwoColumns/g) || []).length, 6);
-  // five opt in outright; Profile only in its overview, not in its forms
-  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 5);
+  // Give, Your giving, Church Life, Projects, Notifications, Profile, Recurring plans.
+  // Guest giving is deliberately left out: it builds its body as one variable across several picker states.
+  assert.equal((app.match(/<TwoColumns/g) || []).length, 7);
+  // six opt in outright; Profile only in its overview, not in its forms
+  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 6);
   assert.match(app, /tabletWide=\{profileWorkspace === "overview" && !requireCompletion\}/);
 });
 
