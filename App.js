@@ -12824,7 +12824,8 @@ function PendingScreen({ navigation, route }) {
     navigation.navigate("Give");
   };
 
-  const totalCharged = Number(intentContext?.pricing?.totalCharged || intent?.pricing?.totalCharged || intent?.totalCharged || intent?.amount || 0);
+  // A return link from Safari carries only the payment's id, so the amount also comes from the server's copy.
+  const totalCharged = Number(intentContext?.pricing?.totalCharged || intent?.pricing?.totalCharged || intent?.totalCharged || intentContext?.amount_gross || intentContext?.amountGross || intent?.amount || intentContext?.amount || 0);
   const startedAt = intentContext?.created_at || intentContext?.createdAt || intent?.createdAt || intent?.created_at || null;
   const failed = status === "FAILED" || status === "CANCELLED";
   const providerWord = providerName === "paystack" ? "Paystack" : "the bank";

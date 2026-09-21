@@ -14204,7 +14204,7 @@ async function loadGivingReturnSummary(paymentIntentId) {
   try {
     const row = await db.oneOrNone(
       `select pi.id, pi.amount, pi.platform_fee_amount as "fee", pi.amount_gross as "gross", pi.status, pi.payer_email as "payerEmail",
-              coalesce(nullif(pi.payer_name, ''), nullif(pi.member_name, '')) as "payerName", pi.m_payment_id as "reference", pi.recurring_giving_id as "recurringId", pi.channel,
+              coalesce(nullif(pi.payer_name, ''), nullif(pi.member_name, '')) as "payerName", pi.m_payment_id as "reference", pi.recurring_giving_id as "recurringId", pi.channel, pi.source,
               f.name as "fundName", c.name as "churchName", c.join_code as "joinCode"
        from payment_intents pi
        left join funds f on f.id = pi.fund_id
@@ -14224,7 +14224,8 @@ async function loadGivingReturnSummary(paymentIntentId) {
       churchName: row.churchName || "",
       joinCode: row.joinCode || "",
       status: String(row.status || "").toUpperCase(),
-      fromApp: String(row.channel || "").toLowerCase() === "app",
+      // Member gifts from the app are saved with source DIRECT_APP and no channel; both mean "send them back to the app".
+      fromApp: String(row.channel || "").toLowerCase() === "app" || String(row.source || "").toUpperCase() === "DIRECT_APP",
     };
   } catch (err) {
     console.warn("[giving/return] summary lookup failed", err?.message || err);

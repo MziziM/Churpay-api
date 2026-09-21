@@ -37,3 +37,10 @@ test("Safari itself is the default on iPhone; the sheet is only used when the se
   assert.match(sheet, /catch \(_err\) \{\s+checkoutPresentation = "safari";/);
   assert.match(routes, /IOS_CHECKOUT_PRESENTATION \|\| ""\)\.trim\(\)\.toLowerCase\(\) === "sheet" \? "sheet" : "safari"/);
 });
+
+test("the thank-you page sends app gifts back to the app, and the status screen shows the amount from the server copy", async () => {
+  const [app, routes] = await Promise.all([readFile(APP, "utf8"), readFile(new URL("../src/routes.payments.js", import.meta.url), "utf8")]);
+  // member gifts from the app are saved as source DIRECT_APP with no channel
+  assert.match(routes, /fromApp: String\(row\.channel \|\| ""\)\.toLowerCase\(\) === "app" \|\| String\(row\.source \|\| ""\)\.toUpperCase\(\) === "DIRECT_APP"/);
+  assert.match(app, /intentContext\?\.amount_gross \|\| intentContext\?\.amountGross/);
+});
