@@ -9,6 +9,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { IlHeroRatio } from "../illustrations/IlHero";
 import { Brand } from "../../brand/brand";
 import { Illo } from "../components/ui/sunset";
+import { useWindowHeight, useWindowWidth } from "../components/ui/scale";
 import {
   createChurchLifeCashCount,
   getAdminChurchLifeServiceCheckInLink,
@@ -384,7 +385,8 @@ function Sheet({ visible, onClose, children, width = 520 }) {
 /* ---------- 1. Idle ---------- */
 function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
   const k = useK();
-  const { width, height } = useWindowDimensions();
+  const width = useWindowWidth(); // live on a turn or a fold
+  const height = useWindowHeight();
   const tiles = [
     deviceMode !== "KIDS" ? { key: "members", icon: "ob-people", title: "Check in", sub: "Members and families", first: true } : { key: "children", icon: "ob-tent", title: "Kids church", sub: "Drop off and pick up", first: true },
     deviceMode !== "KIDS" ? { key: "children", icon: "ob-tent", title: "Kids church", sub: "Drop off and pick up" } : { key: "pickup", icon: "ob-qr", title: "Pickup", sub: "Release to a guardian" },
@@ -400,7 +402,7 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
   const [measured, setMeasured] = useState(null);
   const stageW = measured && measured.key === stageKey ? measured.w : width;
   const stageH = measured && measured.key === stageKey ? measured.h : Math.max(1, Math.round(height - k(70)));
-  const heroH = Math.round(stageH * 0.52);
+  const heroH = Math.round(stageH * (landscape ? 0.52 : 0.4)); // upright, the tiles need the middle of the screen
   const heroW = Math.min(width, heroH * IlHeroRatio);
   const hero = useMemo(() => <Illo id="il-hero" width={heroW} />, [heroW]);
   const onStageLayout = (e) => {
@@ -426,6 +428,8 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
           {hero}
         </View>
       ) : null}
+      {landscape ? (
+        <>
       <View style={{ position: "absolute", left: k(64), top: k(56), maxWidth: k(520), gap: 0 }}>
         <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(72), lineHeight: k(76), letterSpacing: -2 }}>Welcome home.</Text>
         <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(22), marginTop: k(14) }}>Tap what you're here for.</Text>
@@ -447,6 +451,32 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
           </View>
         ))}
       </View>
+        </>
+      ) : (
+        <View style={{ position: "absolute", left: k(56), right: k(56), top: k(48), gap: k(32) }}>
+          <View style={{ gap: 0 }}>
+        <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(72), lineHeight: k(76), letterSpacing: -2 }}>Welcome home.</Text>
+        <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(22), marginTop: k(14) }}>Tap what you're here for.</Text>
+        <View style={{ flexDirection: "row", gap: k(8), marginTop: k(22) }}>
+          {pills.map((item) => {
+            const on = String(item?.id || "") === String(service?.id || "");
+            return (
+              <View key={String(item?.id || serviceName(item))} style={{ paddingVertical: k(12), paddingHorizontal: k(18), borderRadius: 999, backgroundColor: on ? C.action : "#FFFFFF", shadowColor: "#101828", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 3 }, elevation: on ? 0 : 2 }}>
+                <Text style={{ color: on ? "#FFFFFF" : C.ink, fontFamily: F.medium, fontSize: k(16) }}>{serviceLabel(item) || serviceName(item)}</Text>
+              </View>
+            );
+          })}
+        </View>
+          </View>
+          <View style={{ gap: k(14) }}>
+            {[tiles.slice(0, 2), tiles.slice(2, 4)].map((pair, i) => (
+              <View key={i} style={{ flexDirection: "row", gap: k(14) }}>
+                {pair.map((t) => <Tile key={t.key} icon={t.icon} title={t.title} sub={t.sub} lg ring={!!t.first} soft={!!t.soft} onPress={() => onPick(t.key)} />)}
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -1120,8 +1150,10 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
 
 /* ---------- root ---------- */
 export function ChurchLifeKioskRedesign(props) {
-  const { width } = useWindowDimensions();
-  const scale = Math.min(1.2, Math.max(0.72, width / 1200));
+  const width = useWindowWidth(); // live on a turn or a fold: see components/ui/scale.js
+  // The frames were drawn 1200 points wide for a tablet on its side. Upright, the same tablet is about 820 points wide:
+  // it gets its own reference width and its own arrangement, instead of the landscape design shrunk to fit.
+  const scale = Math.min(1.2, Math.max(0.72, width / (props.kioskLandscape ? 1200 : 820)));
   const [idle, setIdle] = useState(!String(props.directMode || "").trim());
   const [visitorSaved, setVisitorSaved] = useState(null);
   const { kioskLandscape: landscape, kioskDeviceMode: deviceMode, activeMode, setActiveMode, selectedService, profile, effectiveAttendanceTotal, effectiveChildrenTotal, kioskDoorConfirmation, clearDoorConfirmation, childrenDeskFlow, setChildrenDeskFlow, pickupCodeModal, setPickupCodeModal } = props;
