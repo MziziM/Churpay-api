@@ -2,7 +2,7 @@ import React from "react";
 import { View, ScrollView, StyleSheet, useWindowDimensions, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "./theme";
-import { ui, UI_CONTENT_MAX_WIDTH, UI_WIDE_MIN_WIDTH, useWindowWidth } from "./scale";
+import { contentColumnMaxWidth, ui, UI_WIDE_MIN_WIDTH, useWindowWidth } from "./scale";
 
 export const Screen = ({
   children,
@@ -44,7 +44,7 @@ export const Screen = ({
     typeof maxWidth === "number"
       ? maxWidth
       : viewportWidth >= UI_WIDE_MIN_WIDTH
-        ? UI_CONTENT_MAX_WIDTH // an unfolded phone or a tablet: a centred column, not a stretched phone screen
+        ? contentColumnMaxWidth() // an unfolded phone, a tablet or a phone on its side: a centred column, not a stretched screen
         : viewportWidth;
   const detachedFooterInset = footer && !footerAvoidsKeyboard ? 104 : 0;
   const bottomInset = (bottomBar ? bottomBarHeight + spacing.sm : 0) + detachedFooterInset;

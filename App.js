@@ -22780,7 +22780,7 @@ export default function App() {
     <AppErrorBoundary>
       <GestureHandlerRootView style={{ flex: 1 }}>
         {/* the root view's own width is the app's window width: see scale.js */}
-        <View style={{ flex: 1 }} onLayout={(event) => setMeasuredWindowWidth(event.nativeEvent.layout.width)}>
+        <View style={{ flex: 1 }} onLayout={(event) => setMeasuredWindowWidth(event.nativeEvent.layout.width, event.nativeEvent.layout.height)}>
           <SafeAreaProvider>
             <AuthProvider>
               <RootNavigator />

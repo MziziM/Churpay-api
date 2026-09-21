@@ -4,7 +4,7 @@
     "slug": "churpay-demo",
     "owner": "mzizim",
     "version": "1.0.6",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/generated/icon-ios-1024.png",
     "splash": {
