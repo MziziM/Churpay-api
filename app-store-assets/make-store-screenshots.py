@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "app-store-assets", "screenshots-2026-09", "raw")
+RAW_IPAD = os.path.join(ROOT, "app-store-assets", "screenshots-2026-09", "raw-ipad")
 OUT = os.path.join(ROOT, "app-store-assets", "screenshots-2026-09")
 FONTS = os.path.join(ROOT, "node_modules", "@expo-google-fonts", "figtree")
 
@@ -27,6 +28,8 @@ MUTED = "#5C6670"
 
 # App Store: iPhone 6.9" is the one size Apple asks for and scales down from.
 APPLE = (1320, 2868)
+# App Store: iPad 13" is the one iPad size Apple asks for. The capture is already exactly this size.
+APPLE_IPAD = (2064, 2752)
 # Google Play phone: 9:16, longest side no more than twice the shortest.
 PLAY = (1080, 1920)
 
@@ -109,6 +112,48 @@ SLIDES = [
 ]
 
 
+IPAD_SLIDES = [
+    ("01-give.png", "Give in seconds.", "Your church's own funds, and your year beside them.", CREAM, False),
+    ("02-history.png", "Every gift gets a receipt.", "See where the year went, fund by fund.", TEAL, True),
+    ("03-church-life.png", "Church life in one place.", "Check in, prayer, kids and the week ahead.", SKY, False),
+    ("04-projects.png", "See what the giving builds.", "Follow everything your church is raising for.", PALE, False),
+]
+
+
+def ipad_slide(raw_name, headline, subline, background, on_dark):
+    """An iPad page: the same treatment as the phone slides, sized for the 13" iPad."""
+    w, h = APPLE_IPAD
+    card = Image.new("RGB", (w, h), background)
+    draw = ImageDraw.Draw(card)
+    text_colour = WHITE if on_dark else INK
+    sub_colour = "#D8E7E4" if on_dark else MUTED
+    margin = 150
+
+    head_font = font("600SemiBold", 118)
+    sub_font = font("400Regular", 56)
+    y = 150
+    for line in wrap(draw, headline, head_font, w - margin * 2):
+        draw.text((margin, y), line, font=head_font, fill=text_colour)
+        y += 138
+    y += 16
+    for line in wrap(draw, subline, sub_font, w - margin * 2):
+        draw.text((margin, y), line, font=sub_font, fill=sub_colour)
+        y += 72
+
+    shot_w = 1560
+    shot = rounded_shot(os.path.join(RAW_IPAD, raw_name), shot_w, 46)
+    shot_x = (w - shot_w) // 2
+    shot_y = 640
+    blur = 40
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        (shot_x, shot_y + 22, shot_x + shot_w, shot_y + shot.height + 22),
+        radius=46, fill=(12, 18, 24, 92 if on_dark else 66))
+    card.paste(Image.alpha_composite(card.convert("RGBA"), shadow.filter(ImageFilter.GaussianBlur(blur))).convert("RGB"), (0, 0))
+    card.paste(shot, (shot_x, shot_y), shot)
+    return card
+
+
 def feature_graphic():
     """Google Play's 1024x500 feature graphic: wordmark and promise left, the app itself right."""
     w, h = 1024, 500
@@ -143,6 +188,15 @@ def main():
             path = os.path.join(target, f"{i}-{raw_name.split('-', 1)[1]}")
             slide(size, raw_name, headline, subline, background, on_dark).save(path)
             print(f"[{store}] {path}")
+    ipad_dir = os.path.join(OUT, "app-store-ipad-13")
+    os.makedirs(ipad_dir, exist_ok=True)
+    for i, (raw_name, headline, subline, background, on_dark) in enumerate(IPAD_SLIDES, start=1):
+        if not os.path.exists(os.path.join(RAW_IPAD, raw_name)):
+            print(f"[skip] iPad {raw_name} not captured yet")
+            continue
+        path = os.path.join(ipad_dir, f"{i}-{raw_name.split('-', 1)[1]}")
+        ipad_slide(raw_name, headline, subline, background, on_dark).save(path)
+        print(f"[apple-ipad] {path}")
     feature_graphic().save(os.path.join(OUT, "google-play-feature-graphic-1024x500.png"))
     print("[play] feature graphic")
 
