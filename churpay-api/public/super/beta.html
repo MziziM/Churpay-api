@@ -3091,6 +3091,7 @@
     var run;
     if(act==='settings') run=editBillingSettings();
     else if(act==='pdf') run=openInvoicePdf(id, number);
+    else if(act==='send') run=actionModal({title:'Email this invoice',body:'Send the invoice to the church\'s admins and its contact email address?',okText:'Send email'}).then(function(ok){ if(!ok) return; return apiRequest('/api/super/subscription-invoices/'+encodeURIComponent(id)+'/send',{method:'POST',body:{}}).then(function(res){ toast('Invoice emailed to '+((res&&res.recipients)||[]).length+' address'+(((res&&res.recipients)||[]).length===1?'':'es')); return reloadSuperData(); }); });
     else if(act==='paid') run=formModal({
         title:'Mark invoice paid',
         detail:'Only once the money shows in Churpay\'s bank account. This extends the church\'s plan by the period on the invoice and cannot be undone here.',
@@ -3114,7 +3115,7 @@
       title:'Issue an invoice',
       detail:'For '+churchName(church)+' to pay its plan by EFT. The invoice covers the period after their free or paid-up time. An agreed discount price is used when one is set.',
       submitText:'Issue invoice',
-      fields:[{key:'planCode',label:'Plan',type:'select',value:'CHURCH_PLUS_MONTHLY',options:[{value:'GROWTH_MONTHLY',label:'Growth monthly · R499'},{value:'GROWTH_ANNUAL',label:'Growth annual · R4 999'},{value:'CHURCH_PLUS_MONTHLY',label:'Church+ monthly · R1 499'},{value:'CHURCH_PLUS_ANNUAL',label:'Church+ annual · R14 999'}]}]
+      fields:[{key:'kind',label:'Which invoice',type:'select',value:'UNPAID',options:[{value:'UNPAID',label:'Unpaid · for the church to pay by EFT'},{value:'PAID_CARD_PERIOD',label:'Paid · the current period they already paid by card'}],help:'A paid invoice asks for no money: it is for the church\'s books. The plan below is ignored for it.'},{key:'planCode',label:'Plan',type:'select',value:'CHURCH_PLUS_MONTHLY',options:[{value:'GROWTH_MONTHLY',label:'Growth monthly · R499'},{value:'GROWTH_ANNUAL',label:'Growth annual · R4 999'},{value:'CHURCH_PLUS_MONTHLY',label:'Church+ monthly · R1 499'},{value:'CHURCH_PLUS_ANNUAL',label:'Church+ annual · R14 999'}]}]
     });
     if(!payload) return;
     var res=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/subscription-invoices',{method:'POST',body:payload});
@@ -3162,6 +3163,6 @@
 <script src="/admin/beta-sunset.js?v=20260917sunset73" defer></script>
 <script src="/super/portal-tools.js?v=20260918tools1" defer></script>
 <script src="/super/church360-sunset.js?v=20260917c360d" defer></script>
-<script src="/super/super-sunset.js?v=20260921invoice1" defer></script>
+<script src="/super/super-sunset.js?v=20260921invoice2" defer></script>
 </body>
 </html>

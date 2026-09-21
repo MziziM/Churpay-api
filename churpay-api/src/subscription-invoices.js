@@ -9,6 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import PDFDocument from "pdfkit";
 import { db } from "./db.js";
+import { sendEmail } from "./email-delivery.js";
+import { buildBrandedInfoEmail } from "./email-branding.js";
 import {
   applySubscriptionPaymentEvent,
   churchSubscriptionPlanConfig,
@@ -25,7 +27,7 @@ const TONE = Object.freeze({ ink: "#141B22", muted: "#6B7580", faint: "#9AA3AD",
 const VAT_RATE = 0.15;
 const TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
-export const SUBSCRIPTION_INVOICE_PAID_METHODS = Object.freeze(["EFT", "CASH_DEPOSIT", "OTHER"]);
+export const SUBSCRIPTION_INVOICE_PAID_METHODS = Object.freeze(["EFT", "CASH_DEPOSIT", "OTHER"]); // what the owner may choose; CARD is recorded by the payment itself
 const PLAN_WORDS = Object.freeze({
   GROWTH_MONTHLY: "Churpay Growth · monthly",
   GROWTH_ANNUAL: "Churpay Growth · annual",
@@ -118,6 +120,8 @@ function shapeInvoice(row) {
     paidMethod: row.paid_method,
     paidReference: row.paid_reference,
     paidNote: row.paid_note,
+    emailedAt: row.emailed_at || null,
+    emailedTo: row.emailed_to || null,
     voidedAt: row.voided_at,
     voidReason: row.void_reason,
   };
@@ -183,6 +187,112 @@ export async function issueSubscriptionInvoice({ churchId, planCode = null, acto
     );
     return { invoice: shapeInvoice({ ...row, church_name: church.name }), reused: false };
   });
+}
+
+async function loadInvoiceParties(churchId) {
+  const settings = await loadBillingSettings();
+  const church = await db.oneOrNone(
+    `select c.id, c.name, c.address_line1, c.address_line2, c.city, c.province, c.postal_code, c.contact_name, c.contact_email,
+            (select m.email from members m where m.church_id = c.id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1) as admin_email
+     from churches c where c.id = $1`,
+    [churchId]
+  );
+  if (!church) throw fail("Church not found.", "CHURCH_NOT_FOUND", 404);
+  const billTo = {
+    name: church.name,
+    address: [church.address_line1, church.address_line2, [church.city, church.postal_code].filter(Boolean).join(" "), church.province].map((l) => text(l, 120)).filter(Boolean),
+    contactName: text(church.contact_name, 120),
+    email: text(church.contact_email || church.admin_email, 160),
+  };
+  const { ready: _ready, updatedAt: _at, updatedBy: _by, ...seller } = settings;
+  return { settings, church, billTo, seller };
+}
+
+/**
+ * The invoice for a payment that has already been made by card: issued PAID, once per Paystack payment.
+ * Called after every successful card payment, and by the owner for a period that was paid before invoices existed.
+ */
+export async function recordPaidCardInvoice({ churchId, planCode, periodStart, periodEnd, amountCents, paidAt = null, reference, actorType = "SYSTEM", actor = null } = {}) {
+  const ref = text(reference, 120);
+  if (!ref) throw fail("A card payment needs its payment reference.", "REFERENCE_REQUIRED");
+  const amount = Math.round(Number(amountCents));
+  if (!Number.isFinite(amount) || amount <= 0) throw fail("The amount paid is missing.", "INVALID_AMOUNT");
+  const start = new Date(periodStart); const end = new Date(periodEnd);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) throw fail("The paid period is not known.", "INVALID_PERIOD");
+  const existing = await db.oneOrNone("select i.*, c.name as church_name from church_subscription_invoices i join churches c on c.id = i.church_id where i.church_id = $1 and i.paid_reference = $2 and i.status = 'PAID' and i.paid_method = 'CARD'", [churchId, ref]);
+  if (existing) return { invoice: shapeInvoice(existing), reused: true };
+  const { settings, church, billTo, seller } = await loadInvoiceParties(churchId);
+  const plan = churchSubscriptionPlanConfig(normalizeChurchSubscriptionPlanCode(planCode));
+  const vatCents = text(settings.vatNumber) ? Math.round((amount * VAT_RATE) / (1 + VAT_RATE)) : 0;
+  const when = paidAt && Number.isFinite(new Date(paidAt).getTime()) ? new Date(paidAt) : new Date();
+  return db.tx(async (t) => {
+    const seq = await t.one("select nextval('church_subscription_invoice_seq') as n");
+    const number = `CP-${when.getUTCFullYear()}-${String(seq.n).padStart(5, "0")}`;
+    const row = await t.oneOrNone(
+      `insert into church_subscription_invoices
+         (church_id, invoice_number, plan_code, period_start, period_end, amount_cents, vat_cents, currency, status, issued_at, due_at,
+          bill_to, seller, issued_by_type, issued_by, paid_at, paid_amount_cents, paid_method, paid_reference, paid_marked_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,'PAID',$9,$9,$10::jsonb,$11::jsonb,$12,$13,$9,$6,'CARD',$14,$13)
+       on conflict (church_id, paid_reference) where status = 'PAID' and paid_method = 'CARD' do nothing
+       returning *`,
+      [churchId, number, plan.code, start, end, amount, vatCents, plan.currency || "ZAR", when, JSON.stringify(billTo), JSON.stringify(seller), text(actorType, 12).toUpperCase() || "SYSTEM", text(actor, 160) || null, ref]
+    );
+    if (row) return { invoice: shapeInvoice({ ...row, church_name: church.name }), reused: false };
+    const again = await t.one("select i.*, c.name as church_name from church_subscription_invoices i join churches c on c.id = i.church_id where i.church_id = $1 and i.paid_reference = $2 and i.status = 'PAID' and i.paid_method = 'CARD'", [churchId, ref]);
+    return { invoice: shapeInvoice(again), reused: true };
+  });
+}
+
+/** The invoice for the period a card-paying church is in now, from its subscription and its last card payment. */
+export async function recordCurrentCardPeriodInvoice({ churchId, actorType = "SUPER", actor = null } = {}) {
+  const sub = await db.oneOrNone("select plan_code, status, provider, provider_last_payment_id, current_period_start, current_period_end, price_cents from church_subscriptions where church_id = $1", [churchId]);
+  if (!sub || sub.status !== "ACTIVE" || String(sub.provider || "").toLowerCase() !== "paystack" || !sub.provider_last_payment_id) {
+    throw fail("This church has no card payment for its current period. Issue an unpaid invoice instead.", "NO_CARD_PAYMENT", 409);
+  }
+  const payment = await db.oneOrNone(
+    `select amount, updated_at from payment_intents where church_id = $1 and provider_payment_id = $2 and upper(status) = 'PAID' order by updated_at desc limit 1`,
+    [churchId, sub.provider_last_payment_id]
+  );
+  if (!payment) throw fail("The card payment for this period could not be found.", "NO_CARD_PAYMENT", 409);
+  return recordPaidCardInvoice({
+    churchId, planCode: sub.plan_code, periodStart: sub.current_period_start, periodEnd: sub.current_period_end,
+    amountCents: Math.round(Number(payment.amount) * 100), paidAt: payment.updated_at, reference: sub.provider_last_payment_id, actorType, actor,
+  });
+}
+
+/** Email the invoice PDF link to the church: its admins and its contact address. */
+export async function sendSubscriptionInvoiceEmail({ invoiceId, actor = null } = {}) {
+  const invoice = await getSubscriptionInvoice(invoiceId);
+  if (!invoice) throw fail("Invoice not found.", "INVOICE_NOT_FOUND", 404);
+  if (invoice.status === "VOID") throw fail("A voided invoice cannot be sent.", "INVOICE_VOID", 409);
+  const people = await db.manyOrNone(
+    `select lower(m.email) as email, m.full_name as name from members m where m.church_id = $1 and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' and m.deleted_at is null
+     union select lower(c.contact_email), c.contact_name from churches c where c.id = $1 and coalesce(c.contact_email,'') <> ''`,
+    [invoice.churchId]
+  );
+  const seen = new Set(); const recipients = people.filter((p) => p.email && !seen.has(p.email) && seen.add(p.email));
+  if (!recipients.length) throw fail("This church has no admin or contact email on file.", "NO_RECIPIENT", 409);
+  const paid = invoice.status === "PAID"; const url = subscriptionInvoicePdfUrl(invoice);
+  const period = `${day(invoice.periodStart)} to ${day(invoice.periodEnd)}`;
+  for (const person of recipients) {
+    const message = buildBrandedInfoEmail({
+      subject: paid ? `Your Churpay invoice ${invoice.invoiceNumber} · paid` : `Your Churpay invoice ${invoice.invoiceNumber} · due ${day(invoice.dueAt)}`,
+      recipientName: person.name || "Church admin",
+      headline: paid ? "Your invoice, paid" : "Your invoice",
+      intro: paid
+        ? `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")} plan, ${period}. It is already paid${invoice.paidMethod === "CARD" ? " by card" : ""}, so there is nothing to do: it is for your records.`
+        : `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")} plan, ${period}. Please pay by EFT with ${invoice.invoiceNumber} as the reference.`,
+      statusPill: paid ? "PAID" : "INVOICE",
+      details: [["Invoice", invoice.invoiceNumber], ["Plan", invoice.planLabel.replace("Churpay ", "")], ["Period", period], ["Amount", rand(invoice.amountCents)], paid ? ["Paid", `${day(invoice.paidAt)}${invoice.paidReference ? ` · reference ${invoice.paidReference}` : ""}`] : ["Due", day(invoice.dueAt)]],
+      notes: [paid ? "You will find every invoice in the portal under Admin, Subscription." : "Your plan is extended when Churpay confirms the money arrived, usually within one working day."],
+      actionLabel: "Open the invoice (PDF)",
+      actionUrl: url,
+    });
+    await sendEmail({ to: person.email, subject: message.subject, text: message.text, html: message.html, idempotencyKey: `subscription-invoice:${invoice.id}:${person.email}:${new Date().toISOString().slice(0, 13)}` });
+  }
+  const to = recipients.map((p) => p.email).join(", ");
+  await db.none("update church_subscription_invoices set emailed_at = now(), emailed_to = $2, updated_at = now() where id = $1", [invoice.id, `${to}${actor ? ` · by ${text(actor, 120)}` : ""}`.slice(0, 500)]);
+  return { invoice: { ...invoice, emailedAt: new Date().toISOString(), emailedTo: to }, recipients: recipients.map((p) => p.email) };
 }
 
 export async function listSubscriptionInvoices({ churchId = null, status = null, limit = 50 } = {}) {
@@ -316,7 +426,7 @@ export function buildSubscriptionInvoicePdf(invoice) {
     y = Math.max(fromEnd, toEnd) + 18;
 
     doc.moveTo(L, y).lineTo(L + W, y).lineWidth(0.7).strokeColor(TONE.line).stroke(); y += 12;
-    const cols = [["Invoice date", day(invoice.issuedAt)], ["Due", day(invoice.dueAt)], ["Payment reference", invoice.invoiceNumber]];
+    const cols = invoice.status === "PAID" ? [["Invoice date", day(invoice.issuedAt)], ["Paid", invoice.paidAt ? day(invoice.paidAt) : "-"], ["Invoice number", invoice.invoiceNumber]] : [["Invoice date", day(invoice.issuedAt)], ["Due", day(invoice.dueAt)], ["Payment reference", invoice.invoiceNumber]];
     cols.forEach(([k, v], i) => { const x = L + (W / 3) * i; doc.font(R).fontSize(8.5).fillColor(TONE.faint).text(k.toUpperCase(), x, y, { characterSpacing: 0.6 }); doc.font(M).fontSize(11).fillColor(TONE.ink).text(v, x, y + 13); });
     y += 44;
 
@@ -333,7 +443,8 @@ export function buildSubscriptionInvoicePdf(invoice) {
     total(invoice.status === "PAID" ? "Total paid" : "Total due", rand(invoice.amountCents), true);
 
     y += 14;
-    const bank = [["Bank", seller.bankName], ["Account holder", seller.bankAccountHolder], ["Account number", seller.bankAccountNumber], ["Branch code", seller.bankBranchCode], ["Account type", seller.bankAccountType], ["Reference", invoice.invoiceNumber]].filter(([, v]) => text(v));
+    const byCard = invoice.status === "PAID" && invoice.paidMethod === "CARD";
+    const bank = byCard ? [["Paid on", invoice.paidAt ? day(invoice.paidAt) : ""], ["Paid by", "Card, through Paystack"], ["Payment reference", invoice.paidReference]].filter(([, v]) => text(v)) : [["Bank", seller.bankName], ["Account holder", seller.bankAccountHolder], ["Account number", seller.bankAccountNumber], ["Branch code", seller.bankBranchCode], ["Account type", seller.bankAccountType], ["Reference", invoice.invoiceNumber]].filter(([, v]) => text(v));
     const boxH = 46 + bank.length * 17;
     doc.roundedRect(L, y, W, boxH, 12).fill(TONE.pale);
     doc.font(M).fontSize(11.5).fillColor(TONE.ink).text(invoice.status === "PAID" ? "Paid, thank you" : "How to pay by EFT", L + 16, y + 14);
@@ -341,7 +452,7 @@ export function buildSubscriptionInvoicePdf(invoice) {
     bank.forEach(([k, v]) => { doc.font(R).fontSize(10).fillColor(TONE.muted).text(k, L + 16, by, { width: 130 }); doc.font(M).fontSize(10.5).fillColor(TONE.ink).text(String(v), L + 150, by, { width: W - 170 }); by += 17; });
     y += boxH + 14;
     const closing = invoice.status === "PAID"
-      ? `Received ${invoice.paidAt ? day(invoice.paidAt) : ""}${invoice.paidReference ? ` · bank reference ${invoice.paidReference}` : ""}.`
+      ? (byCard ? "This invoice is paid in full. Nothing more is due; please keep it for your records." : `Received ${invoice.paidAt ? day(invoice.paidAt) : ""}${invoice.paidReference ? ` · bank reference ${invoice.paidReference}` : ""}.`)
       : `Please use ${invoice.invoiceNumber} as the payment reference so the payment is matched to your church. Your plan is extended as soon as Churpay confirms the money has arrived, usually within one working day. You can also pay by card in the portal under Admin, Subscription.`;
     doc.font(R).fontSize(9.5).fillColor(TONE.muted).text(closing, L, y, { width: W, lineGap: 2 });
 

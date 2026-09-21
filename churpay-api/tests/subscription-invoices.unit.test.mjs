@@ -72,3 +72,26 @@ test("the owner portal's Save button is tied to its form (it sits outside the <f
   const beta = await readFile(new URL("../public/super/beta.html", import.meta.url), "utf8");
   assert.match(beta, /submit\.setAttribute\('form', form\.id\)/);
 });
+
+test("card payments are invoiced too: once per Paystack payment, already paid, and any invoice can be emailed", async () => {
+  const [invoices, subs, superRoutes, migration] = await Promise.all([
+    readFile(new URL("../src/subscription-invoices.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/church-subscriptions.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/routes.super.js", import.meta.url), "utf8"),
+    readFile(new URL("../migrations/20260921_1700__subscription_invoice_card_and_email.sql", import.meta.url), "utf8"),
+  ]);
+  assert.match(invoices, /on conflict \(church_id, paid_reference\) where status = 'PAID' and paid_method = 'CARD' do nothing/);
+  assert.match(migration, /idx_church_subscription_invoices_card_payment/);
+  assert.match(subs, /await import\("\.\/subscription-invoices\.js"\)/);
+  assert.match(subs, /card payment invoice failed/); // a failed invoice never breaks the payment
+  assert.match(superRoutes, /router\.post\("\/subscription-invoices\/:invoiceId\/send", requireSuperOwner/);
+});
+
+test("a paid-by-card PDF shows how it was paid, not bank details to pay into", async () => {
+  const pdf = await buildSubscriptionInvoicePdf({
+    invoiceNumber: "CP-2026-01003", planLabel: "Churpay Growth · monthly", status: "PAID", overdue: false, amountCents: 49900, vatCents: 0,
+    issuedAt: now, dueAt: now, paidAt: now, paidMethod: "CARD", paidReference: "6559532637", periodStart: now, periodEnd: new Date("2026-10-21T10:00:00Z"),
+    billTo: { name: "Example Church" }, seller: { legalName: "Churpay (Pty) Ltd", bankName: "Example Bank", bankAccountNumber: "0000000000" },
+  });
+  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+});

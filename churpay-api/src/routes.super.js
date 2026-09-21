@@ -68,7 +68,9 @@ import {
   listSubscriptionInvoices,
   loadBillingSettings,
   markSubscriptionInvoicePaid,
+  recordCurrentCardPeriodInvoice,
   saveBillingSettings,
+  sendSubscriptionInvoiceEmail,
   subscriptionInvoicePdfUrl,
   voidSubscriptionInvoice,
 } from "./subscription-invoices.js";
@@ -7269,7 +7271,11 @@ router.post("/churches/:churchId/subscription-invoices", requireSuperOwner, asyn
   try {
     const churchId = normalize(req.params.churchId);
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
-    const { invoice, reused } = await issueSubscriptionInvoice({ churchId, planCode: req.body?.planCode || null, actorType: "SUPER", actor: superAdminEmail(req) });
+    // kind PAID_CARD_PERIOD: the church already paid this period by card and wants the invoice for its books.
+    const paidCardPeriod = String(req.body?.kind || "").toUpperCase() === "PAID_CARD_PERIOD";
+    const { invoice, reused } = paidCardPeriod
+      ? await recordCurrentCardPeriodInvoice({ churchId, actorType: "SUPER", actor: superAdminEmail(req) })
+      : await issueSubscriptionInvoice({ churchId, planCode: req.body?.planCode || null, actorType: "SUPER", actor: superAdminEmail(req) });
     await recordSuperAudit(req, { action: "subscription_invoice.issue", targetType: "church_subscription_invoice", targetId: invoice.id, churchId, metadata: { invoiceNumber: invoice.invoiceNumber, planCode: invoice.planCode, amountCents: invoice.amountCents, reused } });
     return res.status(reused ? 200 : 201).json({ ok: true, reused, invoice, pdfUrl: subscriptionInvoicePdfUrl(invoice) });
   } catch (err) {
@@ -7311,6 +7317,19 @@ router.post("/subscription-invoices/:invoiceId/mark-paid", requireSuperOwner, as
     return res.json({ ok: true, ...result });
   } catch (err) {
     return superInvoiceError(res, err, "mark paid");
+  }
+});
+
+// Email the invoice to the church's admins and contact address.
+router.post("/subscription-invoices/:invoiceId/send", requireSuperOwner, async (req, res) => {
+  try {
+    const invoiceId = normalize(req.params.invoiceId);
+    if (!isUuid(invoiceId)) return res.status(400).json({ error: "Invalid invoiceId" });
+    const result = await sendSubscriptionInvoiceEmail({ invoiceId, actor: superAdminEmail(req) });
+    await recordSuperAudit(req, { action: "subscription_invoice.send", targetType: "church_subscription_invoice", targetId: invoiceId, churchId: result.invoice.churchId, metadata: { invoiceNumber: result.invoice.invoiceNumber, recipients: result.recipients.length } });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return superInvoiceError(res, err, "send");
   }
 });
 

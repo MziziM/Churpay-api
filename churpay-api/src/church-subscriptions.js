@@ -1831,6 +1831,18 @@ export async function applySubscriptionPaymentEvent({
     return { ok: true, duplicate: false, subscription: after };
   });
 
+  // Every card payment gets its invoice (issued PAID, once per Paystack payment). Loaded lazily because the invoice
+  // module imports this one; it must never get in the way of the payment itself.
+  const paidSub = txResult?.subscription;
+  if (normalizedEvent === "PAYMENT_OK" && !txResult?.duplicate && String(provider || "").toLowerCase() === "paystack" && providerPaymentId && Number(amountCents) > 0 && paidSub?.currentPeriodStart && paidSub?.currentPeriodEnd) {
+    try {
+      const { recordPaidCardInvoice } = await import("./subscription-invoices.js");
+      await recordPaidCardInvoice({ churchId: id, planCode: paidSub.planCode, periodStart: paidSub.currentPeriodStart, periodEnd: paidSub.currentPeriodEnd, amountCents, reference: providerPaymentId });
+    } catch (err) {
+      console.error("[church-subscriptions] card payment invoice failed", err?.message || err);
+    }
+  }
+
   if (normalizedEvent === "PAYMENT_OK" && !txResult?.duplicate && !skipConfirmationEmail) {
     try {
       const emailPayload = await buildGrowthSubscriptionConfirmationPayload({

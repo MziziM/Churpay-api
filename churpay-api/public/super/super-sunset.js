@@ -290,10 +290,13 @@
     var setup = '<span class="row-acts"><button type="button" data-invoice-act="settings">' + (data.invoicingReady ? 'Edit' : 'Set up') + '</button></span>';
     var rows = row('ob-church', 'Billing details', data.invoicingReady ? 'Invoices carry Churpay\u2019s name and bank account' : 'Add Churpay\u2019s name and bank account before churches can ask for an invoice', data.invoicingReady ? 'ok' : 'late', data.invoicingReady ? 'Ready' : 'Missing').replace(/<\/div>$/, setup + '</div>') +
       open.map(function (i) {
-        var acts = '<span class="row-acts"><button type="button" data-invoice-act="pdf" data-id="' + esc(i.id) + '" data-number="' + esc(i.invoiceNumber) + '">PDF</button><button type="button" data-invoice-act="paid" data-id="' + esc(i.id) + '">Mark paid</button><button type="button" class="danger" data-invoice-act="void" data-id="' + esc(i.id) + '">Void</button></span>';
+        var acts = '<span class="row-acts"><button type="button" data-invoice-act="pdf" data-id="' + esc(i.id) + '" data-number="' + esc(i.invoiceNumber) + '">PDF</button><button type="button" data-invoice-act="send" data-id="' + esc(i.id) + '">' + (i.emailedAt ? 'Email again' : 'Email') + '</button><button type="button" data-invoice-act="paid" data-id="' + esc(i.id) + '">Mark paid</button><button type="button" class="danger" data-invoice-act="void" data-id="' + esc(i.id) + '">Void</button></span>';
         return row('ob-cert', (i.churchName || 'Church') + ' · ' + i.invoiceNumber, [money2(i.amount), String(i.planLabel || '').replace('Churpay ', ''), 'due ' + K.dayShort(i.dueAt)].join(' · '), i.overdue ? 'late' : 'wait', i.overdue ? 'Overdue' : 'Waiting').replace(/<\/div>$/, acts + '</div>');
       }).join('') +
-      paid.map(function (i) { return row('ob-cert', (i.churchName || 'Church') + ' · ' + i.invoiceNumber, [money2(i.amount), 'paid ' + K.dayShort(i.paidAt), i.paidReference].filter(Boolean).join(' · '), 'ok', 'Paid'); }).join('');
+      paid.map(function (i) {
+        var acts = '<span class="row-acts"><button type="button" data-invoice-act="pdf" data-id="' + esc(i.id) + '" data-number="' + esc(i.invoiceNumber) + '">PDF</button><button type="button" data-invoice-act="send" data-id="' + esc(i.id) + '">' + (i.emailedAt ? 'Email again' : 'Email') + '</button></span>';
+        return row('ob-cert', (i.churchName || 'Church') + ' · ' + i.invoiceNumber, [money2(i.amount), 'paid ' + K.dayShort(i.paidAt) + (i.paidMethod === 'CARD' ? ' by card' : ''), i.emailedAt ? 'emailed ' + K.dayShort(i.emailedAt) : 'not emailed yet'].filter(Boolean).join(' · '), 'ok', 'Paid').replace(/<\/div>$/, acts + '</div>');
+      }).join('');
     return '<section class="card" style="margin-top:14px"><h3>Subscription invoices</h3><div class="sub">Churches paying their plan by EFT · ' + (open.length ? plural(open.length, 'invoice', 'invoices') + ' waiting, ' + money2(owed) : 'nothing waiting') + '</div><div class="rows">' + rows + '</div></section>';
   }
   document.addEventListener('click', function (e) {
