@@ -12030,8 +12030,8 @@ function ConfirmScreen({ navigation, route }) {
           },
         };
         if (usesPaymentSheet) {
-          // iPhone: the app's status screen goes underneath and Paystack's page opens outside the app (Safari, or
-          // Safari's sheet when the server allows it). The return link brings the giver back to this status screen.
+          // iPhone: the app's status screen goes underneath and Paystack's page opens over it as Safari's sheet, which
+          // closes itself (or in the Safari app, if the server says so; the return link then brings the giver back).
           navigation.navigate("Pending", { intent });
           const outcome = await openPaymentSheet(checkoutUrl, { tint: palette.primary, background: palette.background });
           // Cancelled on Paystack's page: back to the Give screen. Closed by hand: stay on the status screen, which
@@ -22228,7 +22228,7 @@ function RootNavigator() {
     });
   }, [applyEventLink, applyEventTicketLink, applyGiveLink, applyPaymentCallbackLink, applyProjectLink, applyServiceActionLink]);
 
-  // iPhone: how Paystack's page opens (Safari, or Safari's sheet) is the server's choice. Read at start and whenever
+  // iPhone: how Paystack's page opens (Safari's sheet, or the Safari app) is the server's choice. Read at start and whenever
   // the app comes back to the front, so a change on the server reaches phones without a new build.
   useEffect(() => {
     if (!usesPaymentSheet) return undefined;

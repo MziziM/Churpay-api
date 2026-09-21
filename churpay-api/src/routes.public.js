@@ -2013,11 +2013,12 @@ router.post("/book-demo", async (req, res) => {
 });
 
 // Settings the mobile app reads at start. iosCheckout: how the iPhone app opens Paystack's page.
-//   "safari" (default)  the Safari app itself, the plain reading of App Store guideline 3.2.2 (iv)
-//   "sheet"             Safari's sheet over the app (SFSafariViewController); set IOS_CHECKOUT_PRESENTATION=sheet
+//   "sheet" (default)  Safari's sheet over the app (SFSafariViewController)
+//   "safari"           the Safari app itself, the plain reading of App Store guideline 3.2.2 (iv); the fallback if App
+//                      Review objects to the sheet: set IOS_CHECKOUT_PRESENTATION=safari
 router.get("/app-settings", (_req, res) => {
-  const iosCheckout = String(process.env.IOS_CHECKOUT_PRESENTATION || "").trim().toLowerCase() === "sheet" ? "sheet" : "safari";
-  res.setHeader("Cache-Control", "public, max-age=300");
+  const iosCheckout = String(process.env.IOS_CHECKOUT_PRESENTATION || "").trim().toLowerCase() === "safari" ? "safari" : "sheet";
+  res.setHeader("Cache-Control", "public, max-age=60"); // phones keep the answer for this long, so a change lands within a minute
   return res.json({ iosCheckout });
 });
 

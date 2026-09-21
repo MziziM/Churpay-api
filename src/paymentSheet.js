@@ -1,28 +1,28 @@
 // iPhone payment step. Apple's rule for apps that are not approved nonprofits (App Store guideline 3.2.2 iv) is that
 // the money itself must be collected outside the app "such as via Safari". So on iPhone the giver chooses the fund,
-// amount and frequency in the app's own Give screen, and only the Paystack page opens, outside the app:
-//   "safari" (default)  the Safari app itself opens on Paystack's page. When Paystack sends the giver to the return
-//                       page, that page opens churpaydemo://paystack/return and the giver is back on the app's status
-//                       screen. This is the plain reading of the rule, so it is what ships unless the server says otherwise.
-//   "sheet"             Safari's sheet over the app (SFSafariViewController), which closes itself on return. Smoother,
-//                       but a reviewer may read it as "inside the app", so the server turns it on (GET /public/app-settings,
-//                       IOS_CHECKOUT_PRESENTATION=sheet) and can turn it off again without a new build.
+// amount and frequency in the app's own Give screen, and only Paystack's page opens, in Safari:
+//   "sheet" (default)  Safari's sheet over the app (SFSafariViewController), dressed in the app's colours. When Paystack
+//                      sends the giver to the return page, that page opens churpaydemo://paystack/return and this helper
+//                      closes the sheet at once, so the giver never feels they left the app. Founder's choice, 2026-09-21.
+//   "safari"           the Safari app itself. The fallback if App Review ever objects to the sheet: the server turns it
+//                      on (GET /public/app-settings, IOS_CHECKOUT_PRESENTATION=safari) and phones follow within a minute,
+//                      without a new build.
 import { Linking, Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { getAppSettings } from "./api";
 
 export const usesPaymentSheet = Platform.OS === "ios";
 
-let checkoutPresentation = "safari";
+let checkoutPresentation = "sheet";
 
-/** Reads the server's choice once at start. Any failure keeps "safari". */
+/** Reads the server's choice. A failure keeps the last known answer. */
 export async function loadCheckoutPresentation() {
   if (!usesPaymentSheet) return checkoutPresentation;
   try {
     const settings = await getAppSettings();
-    checkoutPresentation = settings?.iosCheckout === "sheet" ? "sheet" : "safari";
+    checkoutPresentation = settings?.iosCheckout === "safari" ? "safari" : "sheet";
   } catch (_err) {
-    checkoutPresentation = "safari";
+    // offline or the server is down: keep what we had
   }
   return checkoutPresentation;
 }
@@ -39,7 +39,7 @@ const isPaymentReturnUrl = (url) => /^(churpaydemo|churpay):\/\/(paystack|payfas
 export async function openPaymentSheet(checkoutUrl, { tint = "#087F73", background = "#FFFFFF" } = {}) {
   const url = String(checkoutUrl || "").trim();
   if (!url) throw new Error("Checkout link missing");
-  if (checkoutPresentation !== "sheet") {
+  if (checkoutPresentation === "safari") {
     await Linking.openURL(url);
     return "opened";
   }
