@@ -15,7 +15,9 @@ export const UI_BASE_WIDTH = 368;
 export const UI_MIN_SCALE = 0.92;
 export const UI_MAX_SCALE = 1.25;
 export const UI_WIDE_MIN_WIDTH = 600; // from here up the screen is "wide": an unfolded phone or a tablet
-export const UI_CONTENT_MAX_WIDTH = 560; // the centred column on an unfolded phone
+// The centred column on any wide screen. An open Pixel Fold is 841 points wide (wider than tall), so "wide" cannot stop
+// at tablet width: every wide window gets the column unless a screen passes its own maxWidth (the kiosk does).
+export const UI_CONTENT_MAX_WIDTH = 560;
 
 // The width of the app's own root view, measured by the root component's onLayout. React Native's Dimensions are
 // not always told when an Android fold closes (wide inner screen back to the narrow cover: measured on the emulator,
@@ -52,7 +54,7 @@ export const ui = (n) => (typeof n === "number" ? Math.round(n * uiScale() * 2) 
  *  Use it wherever a tile or page width is worked out from the window width. */
 export const contentWidthFor = (width) => {
   const w = Number(width) || UI_BASE_WIDTH;
-  return w >= UI_WIDE_MIN_WIDTH && w < 768 ? Math.min(w, UI_CONTENT_MAX_WIDTH) : w;
+  return w >= UI_WIDE_MIN_WIDTH ? Math.min(w, UI_CONTENT_MAX_WIDTH) : w;
 };
 
 /** Call once in the root component: re-renders the tree when the window changes (fold, unfold, split screen). */

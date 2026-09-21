@@ -43,11 +43,9 @@ export const Screen = ({
   const resolvedMaxWidth =
     typeof maxWidth === "number"
       ? maxWidth
-      : viewportWidth >= 768
-        ? Math.max(420, viewportWidth - resolvedHorizontalPadding * 2)
-        : viewportWidth >= UI_WIDE_MIN_WIDTH
-          ? UI_CONTENT_MAX_WIDTH // an unfolded phone: a centred column, not a stretched phone screen
-          : viewportWidth;
+      : viewportWidth >= UI_WIDE_MIN_WIDTH
+        ? UI_CONTENT_MAX_WIDTH // an unfolded phone or a tablet: a centred column, not a stretched phone screen
+        : viewportWidth;
   const detachedFooterInset = footer && !footerAvoidsKeyboard ? 104 : 0;
   const bottomInset = (bottomBar ? bottomBarHeight + spacing.sm : 0) + detachedFooterInset;
   const baseContentStyle = {
