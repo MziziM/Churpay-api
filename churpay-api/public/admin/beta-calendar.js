@@ -5,13 +5,17 @@
   var TOKEN_KEY = 'churpay.admin.token';
   var KINDS = [['SERVICE', 'Service', 'ob-church'], ['EVENT', 'Event', 'ob-tent'], ['MEETING', 'Meeting', 'ob-people'], ['OUTREACH', 'Outreach', 'ob-globe'], ['CAMP', 'Camp or trip', 'ob-tent'], ['CONFERENCE', 'Conference', 'ob-cert'], ['HOLIDAY', 'Holiday', 'ob-cal'], ['OTHER', 'Other', 'ob-more']];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var state = { year: new Date().getFullYear(), data: null, loading: false, error: '', period: null };
+  var VIEW_KEY = 'churpay.beta.calendarView';
+  function savedView() { try { var v = localStorage.getItem(VIEW_KEY); return v === 'month' || v === 'week' || v === 'year' ? v : 'year'; } catch (e) { return 'year'; } }
+  function mondayOf(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+  var state = { year: new Date().getFullYear(), data: null, loading: false, error: '', period: null, view: savedView(), month: new Date().getMonth(), weekStart: null, showPast: false };
   /* The period chip on the top bar (Home) and this page look at the same range; default is this week. */
   function isoLocal(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function defaultPeriod() { var s = new Date(); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); var e = new Date(s); e.setDate(s.getDate() + 6); return { from: isoLocal(s), to: isoLocal(e), key: 'week', label: 'This week' }; }
   function activePeriod() { return state.period || (window.BETA_PERIOD && window.BETA_PERIOD.from ? window.BETA_PERIOD : null) || defaultPeriod(); }
   function inPeriod(it) { var p = activePeriod(); var d = String(it.date || '').slice(0, 10); return d >= p.from && d <= p.to; }
   function monthInPeriod(m) { var p = activePeriod(); var mm = String(m + 1).padStart(2, '0'); return (state.year + '-' + mm + '-01') <= p.to && (state.year + '-' + mm + '-31') >= p.from; }
+  state.weekStart = isoLocal(mondayOf(new Date()));
   function calendarChanged() { try { document.dispatchEvent(new CustomEvent('beta:calendar-changed')); } catch (e) {} }
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -50,8 +54,18 @@
     var counts = data ? data.counts : { activities: 0, services: 0, events: 0 };
     var sundays = data && data.schedule ? data.schedule.map(function (s) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][s.dayOfWeek] + ' ' + s.startTime + ' ' + s.serviceName; }) : [];
     var givenCount = items.filter(function (i) { return i.type === 'schedule' || (i.type === 'service' && i.source === 'schedule'); }).length;
+    var now = new Date(); var thisYear = now.getFullYear(), thisMonth = now.getMonth(); var todayIso = isoLocal(now);
+    var SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+    function parseIso(iso) { return new Date(iso + 'T00:00:00'); }
+    var wkStart = parseIso(state.weekStart); var wkEnd = new Date(wkStart); wkEnd.setDate(wkStart.getDate() + 6);
+    var stepWord = state.view === 'year' ? String(state.year)
+      : state.view === 'month' ? MONTHS[state.month] + ' ' + state.year
+      : wkStart.getDate() + (wkStart.getMonth() === wkEnd.getMonth() ? '' : ' ' + SHORT[wkStart.getMonth()]) + ' – ' + wkEnd.getDate() + ' ' + SHORT[wkEnd.getMonth()];
+    var onNow = state.view === 'year' ? state.year === thisYear : state.view === 'month' ? (state.year === thisYear && state.month === thisMonth) : state.weekStart === isoLocal(mondayOf(now));
+    var views = '<span class="cal-views" role="group" aria-label="Calendar view">' + [['year', 'Year'], ['month', 'Month'], ['week', 'Week']].map(function (v) { return '<button type="button" class="chip' + (state.view === v[0] ? ' on' : '') + '" data-cal-view="' + v[0] + '" aria-pressed="' + (state.view === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</span>';
     var head = '<div class="sunset-page-head"><div><h3>Calendar</h3><p>Sundays are given from the weekly service times. Add services, camps, meetings and outreach; members see them in the app.</p></div>' +
-      '<div class="acts"><button type="button" class="chip" data-cal-year="-1" title="Previous year"><i class="ti ti-chevron-left"></i></button><b class="num cal-year-word">' + state.year + '</b><button type="button" class="chip" data-cal-year="1" title="Next year"><i class="ti ti-chevron-right"></i></button>' +
+      '<div class="acts">' + views + (onNow ? '' : '<button type="button" class="chip" data-cal-today>Today</button>') +
+      '<button type="button" class="chip" data-cal-step="-1" title="Previous ' + state.view + '"><i class="ti ti-chevron-left"></i></button><b class="num cal-year-word">' + esc(stepWord) + '</b><button type="button" class="chip" data-cal-step="1" title="Next ' + state.view + '"><i class="ti ti-chevron-right"></i></button>' +
       '<button type="button" class="chip dark" data-cal-add><i class="ti ti-plus"></i> Add activity</button></div></div>' +
       (state.error ? '<div class="fail"><i class="ti ti-alert-circle"></i><div><b>' + esc(state.error) + '</b><span>Reload the calendar and try again.</span></div><button type="button" class="btn ghost sm" data-cal-reload>Reload</button></div>' : '');
     var year = '<section class="card sunset"><h3>This year</h3><div class="sub">' + state.year + ' · what is on the calendar</div><div class="ic"><span data-cal-add title="Add activity"><i class="ti ti-plus"></i></span></div>' +
@@ -60,12 +74,40 @@
       '<div>' + svg('ob-tent') + '<span><b>Events</b><small>' + (counts.events ? counts.events + ' with registrations, tickets or a deposit' : 'None yet') + '</small></span>' + stw(counts.events ? 'ok' : 'off', counts.events ? 'Live' : 'None') + '</div></div></section>';
     var times = '<section class="card sunset"><h3>Weekly service times</h3><div class="sub">' + (sundays.length ? 'Given every week · the kiosk and the pastors app read these' : 'None set yet') + '</div><div class="ic"><span data-go-panel="admin" data-go-section="Church profile" title="Change under Church profile"><i class="ti ti-arrow-up-right"></i></span></div><div class="rows">' +
       (sundays.length ? sundays.map(function (s) { return '<div>' + svg('ob-church') + '<span><b>' + esc(s.replace(/^\S+ \S+ /, '')) + '</b><small>' + esc(s.split(' ').slice(0, 2).join(' ')) + ' · every week</small></span>' + stw('ok', 'Given') + '</div>'; }).join('') : '<div class="quiet">' + svg('ob-church') + '<span><b>No weekly times</b><small>Set them under Admin › Church profile</small></span>' + stw('off', 'Not set') + '</div>') + '</div></section>';
-    var grid = '<div class="cal-grid">' + MONTHS.map(function (name, m) {
-      var rows = byMonth[m]; var shown = rows.slice(0, 8);
-      return '<section class="card sunset cal-month' + (monthInPeriod(m) ? ' in-period' : '') + '" data-cal-month="' + m + '"><h3>' + name + '</h3><div class="sub">' + (rows.length ? rows.length + ' on the calendar' : 'Nothing planned yet') + '</div><div class="ic"><span data-cal-add-month="' + m + '" title="Add to ' + name + '"><i class="ti ti-plus"></i></span></div>' +
-        '<div class="rows">' + (shown.length ? shown.map(function (it) { return itemRow(it, inPeriod(it) ? ' in-period' : ''); }).join('') : '<div class="quiet">' + svg('ob-cal') + '<span><b>Open month</b><small>Add a service, a camp, a meeting or an outreach</small></span>' + stw('off', 'Free') + '</div>') + '</div>' +
-        (rows.length > 8 ? '<div class="band" data-cal-more="' + m + '">' + (rows.length - 8) + ' more in ' + name + '</div>' : '') + '</section>';
-    }).join('') + '</div>';
+    function listCard(cls, attrs, title, sub, rows, addAttr, limit, emptyTitle, emptyText, more) {
+      var shown = limit ? rows.slice(0, limit) : rows;
+      return '<section class="card sunset cal-month' + cls + '"' + attrs + '><h3>' + esc(title) + '</h3><div class="sub">' + esc(sub) + '</div><div class="ic"><span ' + addAttr + ' title="Add here"><i class="ti ti-plus"></i></span></div>' +
+        '<div class="rows">' + (shown.length ? shown.map(function (it) { return itemRow(it, inPeriod(it) ? ' in-period' : ''); }).join('') : '<div class="quiet">' + svg('ob-cal') + '<span><b>' + esc(emptyTitle) + '</b><small>' + esc(emptyText) + '</small></span>' + stw('off', 'Free') + '</div>') + '</div>' + (more || '') + '</section>';
+    }
+    var grid;
+    if (state.view === 'week') {
+      grid = '<div class="cal-grid">' + [0, 1, 2, 3, 4, 5, 6].map(function (n) {
+        var d = new Date(wkStart); d.setDate(wkStart.getDate() + n); var iso = isoLocal(d);
+        var rows = items.filter(function (it) { var from = String(it.date).slice(0, 10), to = String(it.endsOn || it.date).slice(0, 10); return iso >= from && iso <= to; });
+        return listCard(iso === todayIso ? ' in-period' : '', ' data-cal-day="' + iso + '"', d.toLocaleDateString('en-ZA', { weekday: 'long' }) + ' ' + d.getDate() + ' ' + SHORT[d.getMonth()], rows.length ? rows.length + ' on the calendar' + (iso === todayIso ? ' · today' : '') : (iso === todayIso ? 'Today · nothing planned' : 'Nothing planned'), rows, 'data-cal-add-date="' + iso + '"', 0, 'Open day', 'Add a service, a meeting or an outreach');
+      }).join('') + '</div>';
+    } else if (state.view === 'month') {
+      var first = new Date(state.year, state.month, 1), last = new Date(state.year, state.month + 1, 0); var cards = []; var cursor = new Date(first);
+      while (cursor <= last) {
+        var ws = new Date(cursor); var we = new Date(cursor); we.setDate(we.getDate() + (6 - ((we.getDay() + 6) % 7))); if (we > last) we = new Date(last);
+        var fromIso = isoLocal(ws), toIso = isoLocal(we);
+        var wrows = byMonth[state.month].filter(function (it) { var d0 = String(it.date).slice(0, 10); return d0 >= fromIso && d0 <= toIso; });
+        var isNow = todayIso >= fromIso && todayIso <= toIso;
+        cards.push(listCard(isNow ? ' in-period' : '', ' data-cal-week="' + fromIso + '"', ws.getDate() + ' – ' + we.getDate() + ' ' + SHORT[state.month], wrows.length ? wrows.length + ' on the calendar' + (isNow ? ' · this week' : '') : (isNow ? 'This week · nothing planned' : 'Nothing planned'), wrows, 'data-cal-add-date="' + fromIso + '"', 0, 'Open week', 'Add a service, a camp, a meeting or an outreach'));
+        cursor = new Date(we); cursor.setDate(cursor.getDate() + 1);
+      }
+      grid = '<div class="cal-grid">' + cards.join('') + '</div>';
+    } else {
+      var foldable = state.year === thisYear && thisMonth > 0;
+      var pastCount = foldable ? byMonth.slice(0, thisMonth).reduce(function (n, r) { return n + r.length; }, 0) : 0;
+      var pastBand = foldable ? '<div class="cal-past"><span><b>Earlier this year</b><small>' + MONTHS[0] + (thisMonth > 1 ? ' to ' + MONTHS[thisMonth - 1] : '') + ' · ' + pastCount + ' on the calendar</small></span><button type="button" class="chip" data-cal-past aria-expanded="' + state.showPast + '">' + (state.showPast ? 'Hide earlier months' : 'Show earlier months') + '</button></div>' : '';
+      grid = pastBand + '<div class="cal-grid">' + MONTHS.map(function (name, m) {
+        if (foldable && !state.showPast && m < thisMonth) return '';
+        var rows = byMonth[m]; var past = foldable && m < thisMonth;
+        return listCard((monthInPeriod(m) ? ' in-period' : '') + (past ? ' is-past' : ''), ' data-cal-month="' + m + '"', name, rows.length ? rows.length + ' on the calendar' : 'Nothing planned yet', rows, 'data-cal-add-month="' + m + '"', 8, 'Open month', 'Add a service, a camp, a meeting or an outreach',
+          rows.length > 8 ? '<div class="band" data-cal-open-month="' + m + '">' + (rows.length - 8) + ' more · open ' + name + '</div>' : '');
+      }).join('') + '</div>';
+    }
     var p = activePeriod(); var pItems = items.filter(inPeriod).sort(function (x, y) { return String(x.date).localeCompare(String(y.date)) || String(x.time || '').localeCompare(String(y.time || '')); });
     var focus = '<section class="card sunset cal-period"><h3>' + esc(p.label || (p.from + ' – ' + p.to)) + '</h3><div class="sub">' + (pItems.length ? pItems.length + ' on the calendar · the same list Home shows' : 'Nothing on the calendar in this period') + '</div><div class="ic"><span data-cal-add title="Add activity"><i class="ti ti-plus"></i></span></div>' +
       '<div class="rows">' + (pItems.length ? pItems.map(function (it) { return itemRow(it, ' in-period'); }).join('') : '<div class="quiet">' + svg('ob-cal') + '<span><b>Free</b><small>Pick another period on the date chip, or add an activity</small></span>' + stw('off', 'Free') + '</div>') + '</div></section>';
@@ -78,11 +120,24 @@
       .catch(function (err) { state.loading = false; state.error = err.message || 'Could not load the calendar.'; render(); });
   }
 
+  function goYear(y) { if (y !== state.year || !state.data) { state.year = y; state.data = null; load(); } else render(); }
+  function setView(v) {
+    state.view = v === 'month' || v === 'week' ? v : 'year';
+    try { localStorage.setItem(VIEW_KEY, state.view); } catch (e) {}
+    var now = new Date();
+    if (state.view === 'week') { var ws = new Date(state.weekStart + 'T00:00:00'); if (ws.getFullYear() !== state.year) state.weekStart = isoLocal(mondayOf(state.year === now.getFullYear() ? now : new Date(state.year, state.month, 1))); }
+    render();
+  }
+  function step(n) {
+    if (state.view === 'year') { goYear(state.year + n); return; }
+    if (state.view === 'month') { var m = state.month + n; var y = state.year; if (m < 0) { m = 11; y -= 1; } else if (m > 11) { m = 0; y += 1; } state.month = m; goYear(y); return; }
+    var ws = new Date(state.weekStart + 'T00:00:00'); ws.setDate(ws.getDate() + 7 * n); state.weekStart = isoLocal(ws); state.month = ws.getMonth(); goYear(ws.getFullYear());
+  }
   function findActivity(id) { return state.data && state.data.activities.filter(function (a) { return a.id === id; })[0]; }
-  function openModal(activity, month) {
+  function openModal(activity, month, dateIso) {
     closeModal();
     var isEdit = !!activity;
-    var defaultDate = activity ? activity.startsOn : (month != null ? state.year + '-' + String(month + 1).padStart(2, '0') + '-01' : new Date().toISOString().slice(0, 10));
+    var defaultDate = activity ? activity.startsOn : dateIso ? dateIso : (month != null ? state.year + '-' + String(month + 1).padStart(2, '0') + '-01' : new Date().toISOString().slice(0, 10));
     var kind = activity ? activity.kind : 'EVENT';
     var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaCalendarModal';
     wrap.innerHTML = '<form class="modal cal-modal"><div class="mh"><div><b>' + (isEdit ? 'Edit activity' : 'Add to the calendar') + '</b><span>' + (isEdit ? esc(activity.title) : 'Services create a check-in service automatically. Sundays are already given.') + '</span></div><i class="ti ti-x" data-cal-close></i></div>' +
@@ -132,11 +187,15 @@
 
   document.addEventListener('click', function (e) {
     var host = e.target.closest('#betaLifeCalendar'); if (!host) return;
-    var y = e.target.closest('[data-cal-year]'); if (y) { state.year += Number(y.getAttribute('data-cal-year')); load(); return; }
+    var vw = e.target.closest('[data-cal-view]'); if (vw) { setView(vw.getAttribute('data-cal-view')); return; }
+    var st = e.target.closest('[data-cal-step]'); if (st) { step(Number(st.getAttribute('data-cal-step'))); return; }
+    if (e.target.closest('[data-cal-today]')) { var n = new Date(); state.month = n.getMonth(); state.weekStart = isoLocal(mondayOf(n)); goYear(n.getFullYear()); return; }
+    if (e.target.closest('[data-cal-past]')) { state.showPast = !state.showPast; render(); return; }
+    var om = e.target.closest('[data-cal-open-month]'); if (om) { state.month = Number(om.getAttribute('data-cal-open-month')); setView('month'); return; }
+    var ad = e.target.closest('[data-cal-add-date]'); if (ad) { openModal(null, null, ad.getAttribute('data-cal-add-date')); return; }
     if (e.target.closest('[data-cal-reload]')) { load(); return; }
     if (e.target.closest('[data-cal-add]')) { openModal(null); return; }
     var am = e.target.closest('[data-cal-add-month]'); if (am) { openModal(null, Number(am.getAttribute('data-cal-add-month'))); return; }
-    var more = e.target.closest('[data-cal-more]'); if (more) { var card = more.closest('.cal-month'); if (card) card.classList.toggle('show-all'); return; }
     var a = e.target.closest('[data-cal-activity]'); if (a) { var act = findActivity(a.getAttribute('data-cal-activity')); if (act) openModal(act); }
   });
   document.addEventListener('click', function (e) {
@@ -148,6 +207,7 @@
     setPeriod: function (p) {
       state.period = p && p.from && p.to ? { from: p.from, to: p.to, key: p.key || 'custom', label: p.label || (p.from + ' – ' + p.to) } : null;
       var host = document.getElementById('betaLifeCalendar'); var visible = !!(host && host.offsetParent);
+      var pf = new Date(String(activePeriod().from).slice(0, 10) + 'T00:00:00'); if (!isNaN(pf)) { state.month = pf.getMonth(); state.weekStart = isoLocal(mondayOf(pf)); }
       var y = Number(String(activePeriod().from).slice(0, 4));
       if (y && y !== state.year) { state.year = y; state.data = null; if (visible) load(); else render(); } else render();
       var focus = host && host.querySelector('.cal-period'); if (visible && focus) focus.scrollIntoView({ block: 'nearest', behavior: 'smooth' });

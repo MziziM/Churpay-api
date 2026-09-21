@@ -972,3 +972,14 @@ body.beta-form-modal-open{overflow:hidden}
 .panel.has-sunset .beta-detail-page .sunset-record .fine{margin-top:10px}
 @media (max-width:1100px){.panel.has-sunset .beta-detail-page .sunset-record .nv-grid{grid-template-columns:1fr}}
 .panel.has-sunset .beta-detail-page .sunset-record .card > .ic{display:none}
+/* Calendar views: Year (earlier months folded), Month (by week), Week (by day) (2026-09-21) */
+.cal-views{display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.cal-views .chip{height:28px;border:0;background:transparent;font-size:12px}
+.cal-views .chip.on{background:var(--action);color:var(--on-action);font-weight:500}
+.cal .sunset-page-head .acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.cal .cal-year-word{min-width:64px;text-align:center;white-space:nowrap}
+.cal-past{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border-radius:16px;padding:10px 14px;margin:0 0 14px;box-shadow:var(--shadow)}
+.cal-past b{display:block;font-weight:500;font-size:13.5px}
+.cal-past small{display:block;color:var(--muted);font-size:12px}
+.cal-month.is-past{opacity:.72}
+.cal-month .band[data-cal-open-month]{cursor:pointer}
