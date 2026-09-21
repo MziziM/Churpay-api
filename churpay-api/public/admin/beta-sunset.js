@@ -1070,13 +1070,16 @@
   function subAssets() {
     var l = live(); var rows = arr(l.assets && l.assets.assets); var s = (l.assets && l.assets.summary) || {};
     var active = rows.filter(function (r) { return !/retired|disposed|sold/i.test(String(r.status || '')); });
-    var value = first([s.activeValue], active.reduce(function (t, r) { return t + num(r.bookValue) * Math.max(1, num(r.quantity, 1)); }, 0));
-    var byCat = {}; active.forEach(function (r) { var k = r.category || 'Other'; byCat[k] = (byCat[k] || 0) + num(r.bookValue) * Math.max(1, num(r.quantity, 1)); });
+    var worth = function (r) { return num(r.currentValue != null ? r.currentValue : r.bookValue); };
+    var cost = first([s.activeCost, s.activeValue], active.reduce(function (t, r) { return t + num(r.cost != null ? r.cost : r.bookValue); }, 0));
+    var value = first([s.activeCurrentValue], active.reduce(function (t, r) { return t + worth(r); }, 0));
+    var written = Math.max(0, cost - value); var perMonth = num(s.monthlyDepreciation);
+    var byCat = {}; active.forEach(function (r) { var k = r.category || 'Other'; byCat[k] = (byCat[k] || 0) + worth(r); });
     var cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).slice(0, 4);
     var maint = rows.filter(function (r) { return /maint|repair|poor|broken|fault/i.test(String((r.condition || '') + ' ' + (r.status || ''))); }).slice(0, 4);
     var recent = rows.slice().sort(function (a, b) { return dt(b.createdAt || b.acquiredAt || b.purchaseDate) - dt(a.createdAt || a.acquiredAt || a.purchaseDate); }).slice(0, 4);
     return subwrap('giving:assets', '<div class="nv-grid hy">' +
-      card('', 'The register', active.length + ' active item' + (active.length === 1 ? '' : 's'), '<div class="close-num"><b class="num">' + money(value) + '</b><span>book value</span></div><div class="rows">' + (cats.length ? cats.map(function (k) { return row(assetIllo({ name: k, category: k }), k, money(byCat[k]), 'ok', pct(byCat[k], value || 1) + '%'); }).join('') : quiet('ob-window', 'Nothing registered yet', 'Register the sound desk, the chairs, the bus')) + '</div>') +
+      card('', 'The register', active.length + ' active item' + (active.length === 1 ? '' : 's'), '<div class="close-num"><b class="num">' + money(value) + '</b><span>value today</span></div>' + bricks(cost ? pct(value, cost) : 0, 10) + '<div class="kpis two" style="grid-template-columns:1fr 1fr 1fr;margin-top:12px"><div><span>Cost</span><b class="num">' + money(cost) + '</b></div><div><span>Depreciation so far</span><b class="num">' + (written ? '−' + money(written) : money(0)) + '</b></div><div><span>Each month</span><b class="num">' + (perMonth ? '−' + money(perMonth) : money(0)) + '</b></div></div><div class="rows">' + (cats.length ? cats.map(function (k) { return row(assetIllo({ name: k, category: k }), k, money(byCat[k]), 'ok', pct(byCat[k], value || 1) + '%'); }).join('') : quiet('ob-window', 'Nothing registered yet', 'Register the sound desk, the chairs, the bus')) + '</div>') +
       card('', 'Needs attention', maint.length ? maint.length + ' item' + (maint.length === 1 ? '' : 's') : 'Everything in order', '<div class="rows">' + (maint.length ? maint.map(function (r) { return row(assetIllo(r), r.name || 'Asset', [r.condition ? String(r.condition).toLowerCase() : null, r.location].filter(Boolean).join(' · ') || 'Marked for maintenance', 'wait', 'Fix', ' data-beta-row-action="asset-edit" data-id="' + esc(r.id) + '"'); }).join('') : quiet('ob-window', 'No maintenance flagged', 'Mark an item’s condition to see it here')) + '</div>') +
       card('', 'Recently added', 'Newest first · ' + rows.length + ' on the register' + (rows.length - active.length ? ' · ' + (rows.length - active.length) + ' retired' : ''), '<div class="rows">' + (recent.length ? recent.map(function (r) { return row(assetIllo(r), r.name || 'Asset', [r.category, r.assetTag ? 'tag ' + r.assetTag : null, money(num(r.bookValue))].filter(Boolean).join(' · '), /retired|disposed/i.test(String(r.status || '')) ? 'off' : 'ok', /retired|disposed/i.test(String(r.status || '')) ? 'Retired' : 'Active', ' data-beta-row-action="asset-edit" data-id="' + esc(r.id) + '"'); }).join('') : quiet('ob-window', 'No assets yet', 'Start with the big items')) + '</div>') + '</div>');
   }
@@ -1573,6 +1576,49 @@
       if (!old || old.getAttribute('data-html') !== html || old.parentNode !== page) { var node = el(html); node.setAttribute('data-html', html); if (old) old.remove(); page.insertBefore(node, page.firstChild); }
     } else if (old) old.remove();
   }
+  /* Finance areas. The pill that stays visible for a group is its first page the viewer may open, so a role or plan
+     that hides Expenses still gets a Books pill. Pill text is never rewritten: beta finds sections by that text, so
+     the area name is drawn over it with CSS (data-group-label on the label span). */
+  var FIN_GROUPS = [
+    ['overview', 'Overview', []],
+    ['transactions', 'Transactions', [['transactions', 'Transactions'], ['pledges', 'Pledges'], ['18a', '18A certificates']]],
+    ['cash-giving', 'Cash giving', []],
+    ['recurring', 'Recurring', []],
+    ['funds', 'Funds', []],
+    ['payouts', 'Payouts', []],
+    ['books', 'Books', [['expenses', 'Expenses'], ['assets', 'Assets'], ['liabilities', 'Liabilities'], ['budget', 'Budget'], ['payroll', 'Payroll'], ['bank-imports', 'Bank imports']]],
+    ['reports', 'Reports', []]
+  ];
+  function finPagesOf(g) { return g[2].length ? g[2] : [[g[0], g[1]]]; }
+  function finGroupOf(key) { for (var i = 0; i < FIN_GROUPS.length; i++) { var pages = finPagesOf(FIN_GROUPS[i]); for (var j = 0; j < pages.length; j++) if (pages[j][0] === key) return FIN_GROUPS[i]; } return null; }
+  function finButton(key) { var panel = $('.panel[data-panel="giving"]'); return panel ? $$('.section-tabs button', panel).filter(function (b) { return sectionKey(b) === key; })[0] : null; }
+  function finOpen(b) { return b && !b.hidden && b.getAttribute('aria-hidden') !== 'true'; }
+  function syncFinanceNav() {
+    if (!IS_ADMIN) return;
+    var panel = $('.panel[data-panel="giving"]'); if (!panel) return;
+    var tabs = $('.section-tabs', panel); if (!tabs) return;
+    var active = $('button.active', tabs); var key = active ? sectionKey(active) : 'overview';
+    var current = finGroupOf(key);
+    var grouped = {};
+    FIN_GROUPS.forEach(function (g) {
+      var open = finPagesOf(g).filter(function (p) { return finOpen(finButton(p[0])); });
+      var face = open.length ? open[0][0] : null;
+      finPagesOf(g).forEach(function (p) {
+        var b = finButton(p[0]); if (!b) return; grouped[p[0]] = true;
+        var isFace = p[0] === face; var lab = $('.qa-label', b);
+        b.classList.toggle('sunset-sub', !isFace);
+        b.classList.toggle('sunset-on', isFace && current === g);
+        if (lab) { if (isFace && g[1] !== p[1] && g[2].length) lab.setAttribute('data-group-label', g[1]); else lab.removeAttribute('data-group-label'); }
+      });
+    });
+    $$('button', tabs).forEach(function (b) { if (!grouped[sectionKey(b)]) { b.classList.remove('sunset-sub'); } });
+    var page = $(':scope > .section-page-generated', panel); var old = $(':scope > .section-page-generated > .page-pills[data-fin-group]', panel) || $('.page-pills[data-fin-group]', panel);
+    var pages = current ? current[2].filter(function (p) { return finOpen(finButton(p[0])); }) : [];
+    if (current && pages.length > 1 && page && !page.hidden && page.getAttribute('data-action-page') !== 'true') {
+      var html = '<div class="page-pills" data-fin-group="' + current[0] + '">' + pages.map(function (p) { return '<button type="button" class="page-pill' + (p[0] === key ? ' on' : '') + '" data-fin-page="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>';
+      if (!old || old.getAttribute('data-html') !== html || old.parentNode !== page) { var node = el(html); node.setAttribute('data-html', html); if (old) old.remove(); page.insertBefore(node, page.firstChild); }
+    } else if (old) old.remove();
+  }
   function lifeButton(key) { var panel = $('.panel[data-panel="life"]'); return panel ? $$('.section-tabs button', panel).filter(function (b) { return sectionKey(b) === key; })[0] : null; }
 
   /* ---------- boot ---------- */
@@ -1594,7 +1640,7 @@
       if (img.complete && img.naturalWidth === 0) swap(); else img.addEventListener('error', swap, { once: true });
     });
   }
-  function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); rewordAll(); markFailures(); dressTables(); }
+  function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); syncFinanceNav(); rewordAll(); markFailures(); dressTables(); }
   function boot() {
     injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar();
     document.documentElement.classList.add('sunset-ready');
@@ -1677,6 +1723,7 @@
         return;
       }
       var pill = e.target.closest('[data-life-page]'); if (pill) { var btn = lifeButton(pill.getAttribute('data-life-page')); if (btn) btn.click(); return; }
+      var fpill = e.target.closest('[data-fin-page]'); if (fpill) { var fbtn = finButton(fpill.getAttribute('data-fin-page')); if (fbtn) fbtn.click(); return; }
       var fe = e.target.closest('[data-form-edit]'); if (fe) { triggerRowAction('form-edit', fe.getAttribute('data-form-edit')); return; }
       var fn = e.target.closest('[data-form-new]'); if (fn) { triggerPageAction('createChurchForm'); return; }
       var ft = e.target.closest('[data-form-template]'); if (ft) { var tpl = ft.getAttribute('data-form-template'); goTab('forms'); goSection('forms', 'Church forms'); window.setTimeout(function () { triggerPageAction('createChurchForm', '', ''); window.setTimeout(function () { var sel = $('.panel[data-panel="forms"] select[name="template"]'); if (sel) { sel.value = tpl; sel.dispatchEvent(new Event('change', { bubbles: true })); } }, 250); }, 200); return; }

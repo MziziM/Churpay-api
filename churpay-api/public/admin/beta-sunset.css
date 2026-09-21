@@ -396,7 +396,10 @@ body .command-palette-backdrop .command-empty{padding:32px;font-family:var(--fon
 .donut .mid b{font-weight:600}
 
 /* ---------- Church Life sub-nav: the lock's pills; other beta pages become page pills inside their group ---------- */
-.panel[data-panel="life"] .section-tabs button.sunset-sub{display:none}
+.panel[data-panel="life"] .section-tabs button.sunset-sub,.panel[data-panel="giving"] .section-tabs button.sunset-sub{display:none}
+/* Finance area pills: the area name is drawn over the page's own label, which beta still needs as text. */
+.section-tabs .qa-label[data-group-label]{font-size:0}
+.section-tabs .qa-label[data-group-label]::after{content:attr(data-group-label);font-size:12px}
 .section-tabs button.sunset-on{background:var(--action);color:var(--on-action);font-weight:500}
 .section-tabs button.sunset-on b.sunset-count{background:rgba(255,255,255,.18);color:var(--on-action)}
 .page-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}

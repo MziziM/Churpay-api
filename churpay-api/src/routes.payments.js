@@ -7,6 +7,7 @@ import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
 import { summaryCache } from "./summary-cache.js";
+import { assetDepreciation, summariseDepreciation } from "./asset-depreciation.js";
 import { createChurchHelpRouter } from "./church-help.js";
 import { createMigrationRouter } from "./routes.migrations.js";
 import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js";
@@ -47398,6 +47399,15 @@ router.get(
         [churchId, CHURCH_ASSET_ACTIVE_STATUSES]
       );
 
+      // Depreciation is worked out per asset, so the register total is the sum over every active asset,
+      // not only the page being listed.
+      const activeDepreciationRows = await db.manyOrNone(
+        `select quantity, unit_cost, purchase_date, useful_life_months, salvage_value, depreciation_method
+           from church_assets where church_id = $1 and status = any($2)`,
+        [churchId, CHURCH_ASSET_ACTIVE_STATUSES]
+      );
+      const activeDepreciation = summariseDepreciation(activeDepreciationRows);
+
       const rows = await db.manyOrNone(
         `
         select
@@ -47446,8 +47456,14 @@ router.get(
           bookValue: toCurrencyNumber(row.bookValue || 0),
           salvageValue: toCurrencyNumber(row.salvageValue || 0),
           usefulLifeMonths: row.usefulLifeMonths == null ? null : Number(row.usefulLifeMonths || 0),
+          // Straight-line depreciation to today; bookValue above stays the cost so older readers keep working.
+          ...assetDepreciation(row),
         })),
         summary: {
+          activeCost: activeDepreciation.cost,
+          activeCurrentValue: activeDepreciation.currentValue,
+          accumulatedDepreciation: activeDepreciation.accumulatedDepreciation,
+          monthlyDepreciation: activeDepreciation.monthlyDepreciation,
           count: Number(summaryRow.count || 0),
           activeCount: Number(summaryRow.activeCount || 0),
           maintenanceCount: Number(summaryRow.maintenanceCount || 0),

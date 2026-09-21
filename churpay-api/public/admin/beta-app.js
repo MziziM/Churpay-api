@@ -2794,6 +2794,9 @@
         {label:'Location', name:'location', placeholder:'Main auditorium / Media room'},
         {label:'Condition', name:'condition', type:'select', options:[{label:'Good', value:'GOOD'}, {label:'New', value:'NEW'}, {label:'Fair', value:'FAIR'}, {label:'Poor', value:'POOR'}, {label:'Broken', value:'BROKEN'}, {label:'Unknown', value:'UNKNOWN'}]},
         {label:'Purchase date', name:'purchaseDate', inputType:'date'},
+        {label:'Useful life in years (optional)', name:'usefulLifeYears', placeholder:'5', inputmode:'decimal'},
+        {label:'Value left at the end of its life (optional)', name:'salvageValue', placeholder:'R 0.00', inputmode:'decimal'},
+        {label:'Depreciation', name:'depreciationMethod', type:'select', options:[{label:'Straight line', value:'STRAIGHT_LINE'}, {label:'None', value:'NONE'}]},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Serial number, supplier, insurance, warranty...'}
       ] },
       registerLiability:{ title:'Add church liability', detail:'Track loans, unpaid bills, supplier balances, payroll obligations, deposits held, and other money owed.', cta:'Add liability', mode:'Live posting', modeClass:'live', fields:[
@@ -4456,7 +4459,8 @@
       var rows = firstArrayValue(live.assets, ['assets']).slice(0,120);
       var summary = live.assets && live.assets.summary || {};
       renderMiniCard(card, [
-        ['Active value', formatMoney(firstNumber([summary.activeValue],0))],
+        ['Value today', formatMoney(firstNumber([summary.activeCurrentValue, summary.activeValue],0))],
+        ['Cost', formatMoney(firstNumber([summary.activeCost, summary.activeValue],0))],
         ['Active items', formatCount(firstNumber([summary.activeCount, rows.length],0))],
         ['Maintenance', formatCount(firstNumber([summary.maintenanceCount],0))],
         ['Total records', formatCount(firstNumber([summary.count, rows.length],0))]
@@ -4468,7 +4472,10 @@
           return title + (note ? ' · ' + note : '');
         }},
         {label:'Qty', align:'right', render:function(row){ return formatCount(firstNumber([row.quantity],0)); }},
-        {label:'Book value', align:'right', render:function(row){ return formatMoney(firstNumber([row.bookValue],0)); }},
+        {label:'Cost', align:'right', render:function(row){ return formatMoney(firstNumber([row.cost, row.bookValue],0)); }},
+        {label:'Depreciation', align:'right', render:function(row){ return row.depreciates ? '− ' + formatMoney(firstNumber([row.accumulatedDepreciation],0)) : '-'; }},
+        {label:'Value today', align:'right', render:function(row){ return formatMoney(firstNumber([row.currentValue, row.bookValue],0)); }},
+        {label:'Fully written off', render:function(row){ return row.depreciates && row.fullyDepreciatedOn ? formatDateOnly(row.fullyDepreciatedOn) : '-'; }},
         {label:'Location', render:function(row){ return row.location || '-'; }},
         {label:'Condition', render:function(row){ return labelize(row.condition || 'Good'); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Active'); }},
@@ -10418,6 +10425,12 @@
         var unitCost = parseMoneyInput(payload.unitCost);
         var assetId = String(payload.assetId || '').trim();
         if(unitCost < 0) throw new Error('Unit value must be zero or more.');
+        var lifeYears = Number(String(payload.usefulLifeYears || '').replace(',', '.').trim() || 0);
+        if(!isFinite(lifeYears) || lifeYears < 0) throw new Error('Useful life must be a number of years.');
+        var usefulLifeMonths = lifeYears > 0 ? Math.max(1, Math.round(lifeYears * 12)) : null;
+        var salvageValue = String(payload.salvageValue || '').trim() ? parseMoneyInput(payload.salvageValue) : 0;
+        if(salvageValue < 0) throw new Error('The value left at the end must be zero or more.');
+        if(salvageValue > unitCost * quantity) throw new Error('The value left at the end cannot be more than the asset cost.');
         return apiRequest(assetId ? ('/api/admin/assets/' + encodeURIComponent(assetId)) : '/api/admin/assets', {
           method:assetId ? 'PATCH' : 'POST',
           body:{
@@ -10428,6 +10441,9 @@
             location:String(payload.location || '').trim(),
             condition:String(payload.condition || 'GOOD').trim().toUpperCase(),
             purchaseDate:String(payload.purchaseDate || '').trim() || null,
+            usefulLifeMonths:usefulLifeMonths,
+            salvageValue:salvageValue,
+            depreciationMethod:String(payload.depreciationMethod || 'STRAIGHT_LINE').trim().toUpperCase(),
             notes:String(payload.notes || '').trim()
           }
         }).then(function(){ return assetId ? 'Asset updated.' : 'Asset added.'; });
@@ -12582,7 +12598,9 @@
           openInlineActionCard('registerAsset', 'Edit church asset', 'Update this asset record.', actionFields('registerAsset', {
             assetId:id, name:assetRow.name || '', category:assetRow.category || '', quantity:String(assetRow.quantity || 1),
             unitCost:String(firstNumber([assetRow.unitCost],0) || ''), location:assetRow.location || '',
-            condition:String(assetRow.condition || 'GOOD').toUpperCase(), purchaseDate:dateInputValue(assetRow.purchaseDate), notes:assetRow.notes || assetRow.description || ''
+            condition:String(assetRow.condition || 'GOOD').toUpperCase(), purchaseDate:dateInputValue(assetRow.purchaseDate),
+            usefulLifeYears:assetRow.usefulLifeMonths ? String(Math.round(Number(assetRow.usefulLifeMonths) / 12 * 100) / 100) : '', salvageValue:firstNumber([assetRow.salvageValue],0) ? String(firstNumber([assetRow.salvageValue],0)) : '',
+            depreciationMethod:String(assetRow.depreciationMethod || 'STRAIGHT_LINE').toUpperCase(), notes:assetRow.notes || assetRow.description || ''
           }));
           return;
         }else if(action === 'asset-retire'){
