@@ -1,6 +1,6 @@
 /* App screen used inside the hero. Same component CSS as the member app mockup. */
 :root{
-  --ink:#141B22; --muted:#5C6670; --faint:#626B74; --line:#E8EBEE; --page:#F7F8F8; --card:#FFFFFF;
+  --ink:#141B22; --muted:#525C66; --faint:#5A636C; --line:#E8EBEE; --page:#F7F8F8; --card:#FFFFFF;
   --action:#1B2430; --teal:#09A895; --teal-hi:#0DC5AE; --teal-deep:#087F73; --ok:#1D9E75;
   /* artwork palette: Soweto sunset */
   --art:#E07A5F; --art-light:#F2CC8F; --art-dark:#A84B34; --art-pale:#F6DCC8; --art-pale2:#FBF0E6; --art-sky:#CFE5F2; --art-ink:#3D405B;

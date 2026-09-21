@@ -9,7 +9,7 @@ h1,h2,h3,p{margin:0}
 .num{font-variant-numeric:tabular-nums}
 /* shared tokens (site + hero phone) */
 :root{
-  --ink:#141B22; --muted:#5C6670; --faint:#626B74; --line:#E8EBEE; --page:#F7F8F8; --card:#FFFFFF;
+  --ink:#141B22; --muted:#525C66; --faint:#5A636C; --line:#E8EBEE; --page:#F7F8F8; --card:#FFFFFF;
   --action:#1B2430; --teal:#09A895; --teal-hi:#0DC5AE; --teal-deep:#087F73; --ok:#1D9E75;
   /* artwork palette: Soweto sunset */
   --art:#E07A5F; --art-light:#F2CC8F; --art-dark:#A84B34; --art-pale:#F6DCC8; --art-pale2:#FBF0E6; --art-sky:#CFE5F2; --art-ink:#3D405B;
@@ -108,6 +108,8 @@ table.plan-t{width:100%;border-collapse:separate;border-spacing:0;margin-top:38p
 .claim{position:relative;overflow:hidden;border-radius:26px;padding:24px 24px 110px;background:var(--art-pale2);min-height:260px}
 .claim:nth-child(2){background:var(--art-sky)}.claim:nth-child(3){background:var(--page)}.claim:nth-child(4){background:var(--art-pale)}
 .claim .n{font-size:13px;letter-spacing:.08em;color:var(--art-dark);font-weight:500}
+/* the rust label is 4.3:1 on the sky card; this shade is 5.5:1 there and reads as the same colour */
+.claim:nth-child(2) .n{color:#8F3F2C}
 .claim b{display:block;font-size:22px;font-weight:500;line-height:1.15;margin-top:10px;max-width:14ch}
 .claim p{color:var(--muted);font-size:14.5px;line-height:1.5;margin-top:8px;max-width:28ch}
 .claim > svg{position:absolute;right:16px;bottom:14px;width:96px;height:90px}

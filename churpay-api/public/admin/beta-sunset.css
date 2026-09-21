@@ -1000,3 +1000,98 @@ body.beta-form-modal-open{overflow:hidden}
   .card .ic span,.card .ic button{width:40px;height:40px}
   .chur-ai-close{width:40px!important;height:40px!important}
 }
+
+/* Reading sizes. On phones and touch screens no label is smaller than 12px (the lock's 9.5 to 11.5px labels are a
+   desktop density). Initials inside avatars and the count bubbles keep their size: they sit in fixed circles.
+   One rule per selector, so a selector a browser rejects cannot void the rest. */
+@media (max-width:860px),(pointer:coarse){
+  .who i{font-size:12px}
+  .who span{font-size:12px}
+  .lst.sunset-rows > .it .tx span{font-size:12px}
+  .owner{font-size:12px}
+  .steps div{font-size:12px}
+  .rows span small{font-size:12px}
+  .range span{font-size:12px}
+  .kpis div span{font-size:12px}
+  .kpis div b em{font-size:12px}
+  .kpis.two span{font-size:12px}
+  .bars .tip{font-size:12px}
+  .bars-l{font-size:12px}
+  .stat-h .lg{font-size:12px}
+  .two-num div span{font-size:12px}
+  .alert{font-size:12px}
+  .alert span{font-size:12px}
+  .tl>div{font-size:12px}
+  .tl .h span{font-size:12px}
+  .today .t{font-size:12px}
+  .days span{font-size:12px}
+  .days b{font-size:12px}
+  .sched h4{font-size:12px}
+  .sched>div{font-size:12px}
+  .sched .m{font-size:12px}
+  .tiles6 .tile small{font-size:12px}
+  .brand-row small{font-size:12px}
+  .btn.ghost.sm{font-size:12px}
+  .toolbar .btn{font-size:12px}
+  .tbl th{font-size:12px}
+  .tbl .tags span{font-size:12px}
+  .pager{font-size:12px}
+  .beta-badge{font-size:12px}
+  .field span{font-size:12px}
+  label.field > span{font-size:12px}
+  .cal-tag{font-size:12px}
+  body .command-palette-backdrop .command-result em{font-size:12px}
+  .fld span{font-size:12px}
+  .page-pill{font-size:12px}
+  .plans .tiny{font-size:12px}
+  .notification-item span + span{font-size:12px}
+  .notification-item button{font-size:12px}
+  .panel.has-sunset .section-page-generated .beta-stat-card h3{font-size:12px}
+  .panel.has-sunset .section-page-generated .beta-stat-card small{font-size:12px}
+  .panel.has-sunset .section-page-generated .beta-stat-card p{font-size:12px}
+  .panel.has-sunset .beta-app-list thead th{font-size:12px}
+  .panel.has-sunset .section-page-generated .page-table-actions .btn{font-size:12px}
+  .panel.has-sunset .section-page-generated .field > span{font-size:12px}
+  .panel.has-sunset .section-page-generated .field label{font-size:12px}
+  .drawer-mode{font-size:12px}
+  .drawer-form label{font-size:12px}
+  .inline-action-form label{font-size:12px}
+  .drawer-form .field{font-size:12px}
+  .beta-modal label{font-size:12px}
+  .beta-modal .field{font-size:12px}
+  .inline-action-card .field{font-size:12px}
+  .inline-action-card label:not(.checkbox-field){font-size:12px}
+  .drawer-form label > span{font-size:12px}
+  .inline-action-form label > span{font-size:12px}
+  .beta-modal label > span{font-size:12px}
+  .inline-action-card label > span{font-size:12px}
+  .form-label{font-size:12px}
+  .beta-modal .field > span{font-size:12px}
+  .beta-modal th{font-size:12px}
+  .drawer th{font-size:12px}
+  .panel.has-sunset .finance-report-filters .field span{font-size:12px}
+  .chur-ai-message__label{font-size:12px}
+  .chur-ai-message__meta{font-size:12px}
+  .chur-ai-disclaimer{font-size:12px}
+  .beta-form-fields__main small{font-size:12px}
+  .inline-action-form .beta-form-fields__main small input{font-size:12px}
+  .inline-action-form .beta-form-fields__main small select{font-size:12px}
+  .beta-form-fields__main small input{font-size:12px}
+  .beta-form-fields__main small select{font-size:12px}
+  .beta-household-line__why{font-size:12px}
+  .home-custom .fine{font-size:12px}
+  .rows>div .row-acts button{font-size:12px}
+  .beta-doc-head p{font-size:12px}
+  .person-sheet .ps-head span.sub{font-size:12px}
+  .dir-kind button{font-size:12px}
+  .panel.has-sunset .section-page-generated .beta-stat-card .sub{font-size:12px}
+  .panel.has-sunset .beta-app-list .money-progress__label{font-size:12px}
+  :is(.panel.has-sunset,.beta-form-modal) .project-setup__count{font-size:12px}
+  :is(.panel.has-sunset,.beta-form-modal) .project-setup-add{font-size:12px}
+  :is(.panel.has-sunset,.beta-form-modal) .project-setup-cover{font-size:12px}
+  :is(.panel.has-sunset,.beta-form-modal) .project-setup-preview__count{font-size:12px}
+  .panel.has-sunset .page-actions.directory-pager{font-size:12px}
+  .panel.has-sunset .directory-pager .sub{font-size:12px}
+  .bars-l,.bars-l span{font-size:12px}
+  .chur-ai-disclaimer{font-size:12px!important}
+}
