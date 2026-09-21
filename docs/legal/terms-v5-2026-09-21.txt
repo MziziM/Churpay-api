@@ -34,7 +34,7 @@ Starter is free. Growth and Church+ are paid plans, billed monthly or annually a
 
 A church can pay for its plan by card through Paystack, in which case the plan renews automatically at the end of each period until it is cancelled, or by invoice and EFT, in which case the plan is extended once Churpay confirms that payment has been received. Churpay issues an invoice for every plan payment, and invoices are available in the portal.
 
-If a plan payment fails or an invoice is not paid by the end of the paid period, the church has a grace period of 30 days in which paid features stay on. After that, paid features are suspended until payment is made. Giving continues to work on the Starter terms, and the church's records are kept. A church can cancel its plan at any time in the portal; cancelling stops future renewals.
+If a plan payment fails or an invoice is not paid by the end of the paid period, the church has a grace period of 30 days in which paid features stay on. After that, paid features are suspended until payment is made. Giving keeps working throughout, and the church's records are kept. A church can cancel its plan at any time in the portal; cancelling stops future renewals.
 
 Fees and plan prices can change when product, payment-provider, tax, or regulatory requirements change. Churpay gives churches at least 30 days' notice of a price increase. Churches remain responsible for payment-provider fees, plan fees, and their own accounting, tax, and governance obligations.
 
