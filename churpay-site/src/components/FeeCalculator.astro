@@ -4,7 +4,7 @@ const plans = data.plans;
 const ps = data.paystack;
 ---
 <section class="calc-sec" id="fees">
-  <div><h2>See the fee <b>before your treasurer does.</b></h2><p>The platform fee is added on top of the gift, and the member sees it before paying, the same as in the app. Paystack's card processing fee comes off at payout. Both are shown here, so the amount in the payout is the amount in the bank.</p></div>
+  <div><h2>See the fee <b>before your treasurer does.</b></h2><p>The platform fee is added on top of the gift, and the member sees it before paying. Paystack's card fee comes off when the money is paid to your bank. Every card payment in South Africa carries a fee like this, a card machine included. Cash you record in Churpay carries no fee.</p></div>
   <div class="calc-box" data-calc data-ps-pct={ps.pct} data-ps-fixed={ps.fixed} data-ps-vat={ps.vat}>
     <div class="plans">{plans.map((p, i) => <button type="button" class:list={[{on: i === 0}]} data-fee={p.feePct} data-fixed={p.feeFixed}>{p.name}</button>)}</div>
     <label for="amt">A member gives</label>

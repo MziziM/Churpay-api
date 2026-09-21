@@ -24,7 +24,7 @@ const worked = (p, gift = 500) => { const f = p.feeFixed + gift * p.feePct; cons
       <tr><td>Per successful gift</td>{plans.map(p => <td class:list={[{rec: p.primary}]}><span class="chip">{pct(p)}</span></td>)}</tr>
       <tr class="worked"><td>On a R500 tithe</td>{plans.map(p => { const w = worked(p); return <td class:list={['num', {rec: p.primary}]}>member pays {w.total} · church receives <b>{w.net}</b> after Paystack's card fee</td>; })}</tr>
       <tr><td>Giving</td>{plans.map(p => <td class:list={[{rec: p.primary}]}><Illo name={rowObj[p.id]} />{p.giving}</td>)}</tr>
-      <tr><td>Growth operations</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.growth ? <><Illo name={opsObj[p.id]} />{p.growth}</> : <span class="dash">—</span>}</td>)}</tr>
+      <tr><td>Running the church</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.growth ? <><Illo name={opsObj[p.id]} />{p.growth}</> : <span class="dash">—</span>}</td>)}</tr>
       <tr><td>Trial</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.trial}</td>)}</tr>
       <tr class="cta"><td></td>{plans.map(p => <td class:list={[{rec: p.primary}]}><Button href="/onboarding" kind={p.primary ? 'teal' : 'outl'}>{p.cta}</Button></td>)}</tr>
     </tbody>

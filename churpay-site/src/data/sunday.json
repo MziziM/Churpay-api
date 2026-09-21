@@ -29,15 +29,15 @@
   },
   {
     "time": "Tue",
-    "title": "Payout.",
-    "text": "Settled gifts reach the church bank account. Fees itemised, nothing hidden.",
+    "title": "Money in your bank.",
+    "text": "The week's gifts are paid into the church's own bank account. Every fee is listed, nothing hidden.",
     "art": "ob-cert",
     "vb": "0 0 64 60"
   },
   {
     "time": "Feb",
-    "title": "18A certificates.",
-    "text": "Growth churches email every giver their certificate. Nobody phones the office.",
+    "title": "Tax certificates.",
+    "text": "Growth churches email every giver their Section 18A tax certificate. Nobody phones the office.",
     "art": "il-give",
     "vb": "0 0 160 150"
   }
