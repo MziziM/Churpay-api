@@ -29,3 +29,11 @@ test("recurring set-up and tickets do not use the sign-in style session on iPhon
   const app = await readFile(APP, "utf8");
   assert.match(app, /if \(usesPaymentSheet\) return \{ type: await openPaymentSheet\(startUrl\) \};/);
 });
+
+test("Safari itself is the default on iPhone; the sheet is only used when the server says so", async () => {
+  const [sheet, routes] = await Promise.all([readFile(SHEET, "utf8"), readFile(new URL("../src/routes.public.js", import.meta.url), "utf8")]);
+  assert.match(sheet, /let checkoutPresentation = "safari";/);
+  assert.match(sheet, /if \(checkoutPresentation !== "sheet"\) \{\s+await Linking\.openURL\(url\);\s+return "opened";/);
+  assert.match(sheet, /catch \(_err\) \{\s+checkoutPresentation = "safari";/);
+  assert.match(routes, /IOS_CHECKOUT_PRESENTATION \|\| ""\)\.trim\(\)\.toLowerCase\(\) === "sheet" \? "sheet" : "safari"/);
+});

@@ -610,6 +610,12 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = DE
   }
 }
 
+
+// Public settings for the app (no sign-in). Short timeout: the app must never wait on this.
+export async function getAppSettings() {
+  return request("/public/app-settings", { auth: false, timeoutMs: 6000 });
+}
+
 export async function registerMember(payload) {
   const data = await request("/auth/register", { method: "POST", body: payload, auth: false });
   if (data?.token) await setSessionToken(data.token);

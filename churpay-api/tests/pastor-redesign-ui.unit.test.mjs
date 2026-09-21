@@ -13,7 +13,7 @@ test("pastor main tabs use the locked time labels and the 392pt scale", () => {
   for (const label of ["This week", "Last Sunday", "Later this month", "This month", "This Sunday", "Say it once"]) {
     assert.ok(source.includes(`<PMon>${label}</PMon>`) || source.includes(`<PMon>{\`${label}`), `missing time label ${label}`);
   }
-  assert.match(source, /import \{ ui \} from "\.\.\/components\/ui\/scale"/);
+  assert.match(source, /import \{ ui, useWindowWidth \} from "\.\.\/components\/ui\/scale"/);
   assert.match(source, /horizontalPadding=\{ui\(16\)\} verticalPadding=\{ui\(12\)\} sectionGap=\{ui\(12\)\} bottomBarHeight=\{ui\(80\)\}/);
   assert.match(source, /const PMon = /);
   assert.match(source, /textTransform: "uppercase"/);

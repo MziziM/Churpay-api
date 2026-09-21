@@ -14,6 +14,7 @@ import {
 } from "../components/ui/sunset";
 import { getPublicGiveContext, searchChurchesPublic } from "../api";
 import { getRememberedChurch, rememberChurch } from "../lib/loginPrefs";
+import { openPaymentSheet, usesPaymentSheet } from "../paymentSheet";
 
 const GUEST_KEY = "churpay.guest.details";
 const MINIMUM_GIFT = 5;
@@ -364,6 +365,16 @@ export function GuestDetailsScreen({ navigation, route }) {
     if (remember) await setGuestDetails({ name: n, email: e, phone: phone.trim() });
     else await setGuestDetails(null);
     const checkoutUrl = buildGuestCheckoutUrl({ joinCode, fundCode: fund?.code, amount, anonymous, name: n, email: e, phone: phone.trim() });
+    if (usesPaymentSheet) {
+      // iPhone: the money is collected outside the app (App Store guideline 3.2.2 iv), so the giving page opens in
+      // Safari with the fund, amount and details already filled in. The guest gets the thank-you page and receipt there.
+      try {
+        await openPaymentSheet(checkoutUrl, { tint: palette.primary, background: palette.background });
+      } catch (err) {
+        setError(err?.message || "Could not open the giving page");
+      }
+      return;
+    }
     navigation.navigate("PaymentCheckout", {
       checkoutUrl,
       provider: "paystack",

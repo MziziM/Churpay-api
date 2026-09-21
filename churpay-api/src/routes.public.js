@@ -2012,6 +2012,15 @@ router.post("/book-demo", async (req, res) => {
   }
 });
 
+// Settings the mobile app reads at start. iosCheckout: how the iPhone app opens Paystack's page.
+//   "safari" (default)  the Safari app itself, the plain reading of App Store guideline 3.2.2 (iv)
+//   "sheet"             Safari's sheet over the app (SFSafariViewController); set IOS_CHECKOUT_PRESENTATION=sheet
+router.get("/app-settings", (_req, res) => {
+  const iosCheckout = String(process.env.IOS_CHECKOUT_PRESENTATION || "").trim().toLowerCase() === "sheet" ? "sheet" : "safari";
+  res.setHeader("Cache-Control", "public, max-age=300");
+  return res.json({ iosCheckout });
+});
+
 // Errors seen in a browser (the portals report their own crashes here). Small, truncated, and capped per address.
 const clientErrorHits = new Map();
 router.post("/client-errors", (req, res) => {

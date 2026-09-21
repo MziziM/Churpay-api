@@ -38,7 +38,8 @@ test("kiosk carries the ten locked frames' copy", () => {
 });
 
 test("sizes come from the 1200pt lock through k()", () => {
-  assert.match(kioskSource, /const scale = Math\.min\(1\.2, Math\.max\(0\.72, width \/ 1200\)\)/);
+  // landscape scales from the 1200pt lock; upright the same sizes scale from 820pt so nothing shrinks to fit
+  assert.match(kioskSource, /const scale = Math\.min\(1\.2, Math\.max\(0\.72, width \/ \(props\.kioskLandscape \? 1200 : 820\)\)\)/);
   assert.match(kioskSource, /height: k\(66\), borderRadius: 999/); // .big
   assert.match(kioskSource, /fontSize: k\(72\), lineHeight: k\(76\)/); // idle h1
   assert.match(kioskSource, /fontSize: k\(96\)/); // pickup code
@@ -68,8 +69,8 @@ test("staff desk branches remain separate from the kiosk component", () => {
   assert.match(appSource, /activeMode === "children" && \(!kioskMode \|\| !kioskRedesignEnabled\)/);
 });
 
-test("idle stage: hero at 52% of the stage, service pills, four tiles with the first ringed", () => {
-  assert.match(kioskSource, /const heroH = Math\.round\(stageH \* 0\.52\)/);
+test("idle stage: hero at 52% of the stage (40% upright), service pills, four tiles with the first ringed", () => {
+  assert.match(kioskSource, /const heroH = Math\.round\(stageH \* \(landscape \? 0\.52 : 0\.4\)\)/);
   assert.match(kioskSource, /Math\.min\(width, heroH \* IlHeroRatio\)/);
   assert.match(kioskSource, /const pills = \(dayServices\.length \? dayServices : service \? \[service\] : \[\]\)/);
   assert.match(kioskSource, /ring=\{!!t\.first\}/);

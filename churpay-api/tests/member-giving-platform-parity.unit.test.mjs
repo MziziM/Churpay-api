@@ -4,10 +4,11 @@ import test from "node:test";
 
 const MEMBER_APP = new URL("../../App.js", import.meta.url);
 
-test("iOS uses hosted giving and Android retains native giving", async () => {
+test("iPhone and Android both give from the app's own Give screen", async () => {
+  // iPhone used to get a link-out screen; since 2026-09-21 only Paystack's page opens outside the app (src/paymentSheet.js)
   const app = await readFile(MEMBER_APP, "utf8");
-  assert.match(app, /component=\{Platform\.OS === "ios" \? IosGivingLinkScreen : GiveScreen\}/);
-  assert.match(app, /function IosGivingLinkScreen/);
+  assert.match(app, /name="Give"[\s\S]{0,200}component=\{GiveScreen\}|component=\{GiveScreen\}/);
+  assert.doesNotMatch(app, /Platform\.OS === "ios" \? IosGivingLinkScreen : GiveScreen/);
   assert.match(app, /function GiveScreen/);
 });
 

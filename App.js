@@ -47,7 +47,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Updates from "expo-updates";
 import BottomSheet, { BottomSheetBackdrop, BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { WebView } from "react-native-webview";
-import { openPaymentSheet, usesPaymentSheet } from "./src/paymentSheet";
+import { loadCheckoutPresentation, openPaymentSheet, usesPaymentSheet } from "./src/paymentSheet";
 import { Screen } from "./src/components/ui/Screen";
 import { Card } from "./src/components/ui/Card";
 import { PrimaryButton } from "./src/components/ui/PrimaryButton";
@@ -12030,7 +12030,8 @@ function ConfirmScreen({ navigation, route }) {
           },
         };
         if (usesPaymentSheet) {
-          // iPhone: the app's status screen goes underneath, Paystack opens over it as a sheet and closes by itself.
+          // iPhone: the app's status screen goes underneath and Paystack's page opens outside the app (Safari, or
+          // Safari's sheet when the server allows it). The return link brings the giver back to this status screen.
           navigation.navigate("Pending", { intent });
           const outcome = await openPaymentSheet(checkoutUrl, { tint: palette.primary, background: palette.background });
           // Cancelled on Paystack's page: back to the Give screen. Closed by hand: stay on the status screen, which
@@ -12787,7 +12788,14 @@ function PendingScreen({ navigation, route }) {
     if (!paymentIntentId) return;
     checkStatus();
     const timer = setInterval(checkStatus, 7000);
-    return () => clearInterval(timer);
+    // Back from Safari (iPhone pays there): check at once instead of waiting for the next tick.
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") checkStatus();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
   }, [checkStatus, paymentIntentId]);
 
   useEffect(() => {
@@ -22218,6 +22226,17 @@ function RootNavigator() {
       amount: safeAmount,
     });
   }, [applyEventLink, applyEventTicketLink, applyGiveLink, applyPaymentCallbackLink, applyProjectLink, applyServiceActionLink]);
+
+  // iPhone: how Paystack's page opens (Safari, or Safari's sheet) is the server's choice. Read at start and whenever
+  // the app comes back to the front, so a change on the server reaches phones without a new build.
+  useEffect(() => {
+    if (!usesPaymentSheet) return undefined;
+    loadCheckoutPresentation();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") loadCheckoutPresentation();
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     const processIncomingUrl = (url) => {
