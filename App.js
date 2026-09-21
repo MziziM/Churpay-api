@@ -13787,6 +13787,7 @@ function ProjectsScreen({ navigation, route }) {
 }
 
 function NotificationsScreen({ navigation }) {
+  const isTabletLayout = useIsTablet();
   const { spacing, palette, typography, radius } = useTheme();
   const { t } = useI18n();
   const memberPalette = palette;
@@ -14172,8 +14173,18 @@ function NotificationsScreen({ navigation }) {
     );
   }
 
+  const notificationStatusPanel = !loading && notificationStatusCard ? (
+    <SunsetBanner
+      icon={notificationStatusCard.on ? "notifications-outline" : "notifications-off-outline"}
+      title={notificationStatusCard.title}
+      actionLabel={notificationStatusCard.on ? undefined : notificationsEnabled ? "Open profile" : "Turn on"}
+      onAction={notificationStatusCard.on ? undefined : () => navigation.navigate("Profile")}
+    />
+  ) : null;
+
   return (
     <Screen
+      tabletWide
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Notifications" profile={profile} /> : null}
       backgroundColor={palette.background}
@@ -14187,15 +14198,10 @@ function NotificationsScreen({ navigation }) {
         left={<Circ icon="refresh" label="Refresh" onPress={() => load()} />}
         right={<Circ icon="checkmark-done" label={t("Mark all as read")} dot={unreadCount > 0} onPress={onMarkAllRead} />}
       />
-
-      {!loading && notificationStatusCard ? (
-        <SunsetBanner
-          icon={notificationStatusCard.on ? "notifications-outline" : "notifications-off-outline"}
-          title={notificationStatusCard.title}
-          actionLabel={notificationStatusCard.on ? undefined : notificationsEnabled ? "Open profile" : "Turn on"}
-          onAction={notificationStatusCard.on ? undefined : () => navigation.navigate("Profile")}
-        />
-      ) : null}
+      <TwoColumns
+        rightOnlyOnTablet
+        left={<>
+      {isTabletLayout ? null : notificationStatusPanel}
 
       {loading ? <LoadingCards count={3} /> : null}
 
@@ -14243,6 +14249,11 @@ function NotificationsScreen({ navigation }) {
         <SunsetEmpty failed title={t("Couldn't load notifications")} text={error} actionLabel={t("Try again")} onAction={load} />
       ) : null}
       {!loading && error && items?.length ? <ErrorBanner message={error} /> : null}
+        </>}
+        right={<>
+          {notificationStatusPanel}
+        </>}
+      />
     </Screen>
   );
 }
@@ -15000,6 +15011,7 @@ function ProfileScreen({ navigation, route }) {
 
   return (
     <Screen
+      tabletWide={profileWorkspace === "overview" && !requireCompletion}
       horizontalPadding={16}
       verticalPadding={12}
       sectionGap={12}
@@ -15025,7 +15037,8 @@ function ProfileScreen({ navigation, route }) {
       {profileNotice ? <SunsetBanner icon="checkmark-circle-outline" title={profileNotice} /> : null}
 
       {!requireCompletion && profileWorkspace === "overview" ? (
-        <>
+        <TwoColumns
+          left={<>
           <MemberCard
             name={profileDisplayName}
             church={profileChurchName}
@@ -15044,6 +15057,8 @@ function ProfileScreen({ navigation, route }) {
             <TxRow icon="ob-more" title={t("Login shortcuts")} onPress={() => setProfileWorkspace("shortcuts")} />
           </View>
 
+          </>}
+          right={<>
           <Mon>{t("Church")}</Mon>
           <View style={{ gap: ui(8) }}>
             <TxRow icon="ob-coins" title={t("Recurring plans")} onPress={() => navigation.navigate("RecurringGivings")} />
@@ -15058,7 +15073,8 @@ function ProfileScreen({ navigation, route }) {
               { label: "Sign out all devices", onPress: onSignOutAllDevices, muted: true },
             ]}
           />
-        </>
+          </>}
+        />
       ) : null}
 
       {profileWorkspace === "details" ? (

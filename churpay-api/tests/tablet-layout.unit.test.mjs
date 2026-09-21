@@ -45,18 +45,22 @@ test("only a screen that opted in takes the whole width, so unconverted screens 
   assert.match(screen, /if \(!isTablet\) \{[\s\S]{0,420}\{rightOnlyOnTablet \? null : right\}/);
 });
 
-test("the four member screens are laid out in two columns", async () => {
+test("every member tab screen is laid out in two columns", async () => {
   const app = await readFile(APP, "utf8");
   assert.match(app, /import \{ Screen, TwoColumns \} from "\.\/src\/components\/ui\/Screen";/);
-  assert.equal((app.match(/<TwoColumns/g) || []).length, 4);
-  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 4);
+  // Give, Your giving, Church Life, Projects, Notifications, Profile
+  assert.equal((app.match(/<TwoColumns/g) || []).length, 6);
+  // five opt in outright; Profile only in its overview, not in its forms
+  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 5);
+  assert.match(app, /tabletWide=\{profileWorkspace === "overview" && !requireCompletion\}/);
 });
 
 test("the phone screens keep their order: the year card stays near the top, not under the giving", async () => {
   const app = await readFile(APP, "utf8");
   // Give and Your giving move two cards to the tablet's right column, so on a phone they place them themselves
-  assert.equal((app.match(/^\s*rightOnlyOnTablet$/gm) || []).length, 2);
+  assert.equal((app.match(/^\s*rightOnlyOnTablet$/gm) || []).length, 3);
   assert.match(app, /\{isTabletLayout \? null : givenThisYearCard\}/);
   assert.match(app, /\{isTabletLayout \? null : lastGiftCard\}/);
   assert.match(app, /\{isTabletLayout \? null : givenThisYearPanel\}/);
+  assert.match(app, /\{isTabletLayout \? null : notificationStatusPanel\}/);
 });
