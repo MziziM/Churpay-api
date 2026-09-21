@@ -1,3 +1,4 @@
+import { buildSubscriptionInvoicePdf, getSubscriptionInvoice, verifySubscriptionInvoiceToken } from "./subscription-invoices.js";
 import express from "express";
 import { db } from "./db.js";
 import crypto from "node:crypto";
@@ -2007,6 +2008,26 @@ router.post("/book-demo", async (req, res) => {
     }
     console.error("[public/book-demo]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Failed to submit demo booking request" });
+  }
+});
+
+// The invoice PDF from an email: the link carries a signed token, so a treasurer can open it without signing in.
+router.get("/subscription-invoices/:invoiceId/pdf", async (req, res) => {
+  try {
+    const invoiceId = String(req.params.invoiceId || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(invoiceId) || !verifySubscriptionInvoiceToken(req.query.token, invoiceId)) {
+      return res.status(401).json({ error: "This invoice link is not valid any more. Open the invoice from the portal under Admin, Subscription." });
+    }
+    const invoice = await getSubscriptionInvoice(invoiceId);
+    if (!invoice || invoice.status === "VOID") return res.status(404).json({ error: "Invoice not found" });
+    const pdf = await buildSubscriptionInvoicePdf(invoice);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Content-Disposition", `inline; filename="churpay-invoice-${invoice.invoiceNumber}.pdf"`);
+    return res.send(pdf);
+  } catch (err) {
+    console.error("[public/subscription-invoices] pdf error", err?.message || err);
+    return res.status(500).json({ error: "Could not open the invoice" });
   }
 });
 

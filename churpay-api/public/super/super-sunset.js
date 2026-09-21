@@ -164,6 +164,7 @@
       card('', 'Church payouts', 'Latest · by church', big(money(s.providerPayoutNetPayable), 'payable to churches') + '<div class="rows">' + (pays.length ? pays.slice(0, 4).map(function (p) { var w = payoutWord(p); return goRow('ob-church', p.churchName || 'Church', money(payoutNet(p)) + ' · ' + (p.bankName || 'Paystack') + (p.bankAccountLast4 ? ' ····' + p.bankAccountLast4 : ''), w[0], w[1], 'money', 'Payouts'); }).join('') : row('ob-church', 'No payouts yet', 'Settlements to churches land here', 'off', 'Quiet')) + '</div>' + goBtn('Open payouts', 'money', 'Payouts'), openIcon('money', 'Payouts')) +
       card('', 'Funds', 'Across all churches', '<div class="close-num"><b class="num">' + count(num(fundMeta.count) || funds.length) + '</b><span>funds · ' + count(s.activeFunds) + ' active</span></div><div class="rows">' + (funds.slice(0, 3).map(function (f) { return goRow('ob-gift', f.name || 'Fund', [f.churchName, f.code].filter(Boolean).join(' · '), f.active === false ? 'off' : 'ok', f.active === false ? 'Inactive' : 'Active', 'money', 'Funds'); }).join('') || row('ob-gift', 'No funds yet', 'Church funds land here', 'off', 'Quiet')) + '</div>', openIcon('money', 'Funds')) +
       '</div>' +
+      invoicesCard() +
       '<section class="card" style="margin-top:14px"><h3>Recent transactions</h3><div class="sub">Across all churches · payment records</div><div class="ic"><span ' + openIcon('money', 'Transactions') + '><i class="ti ti-arrow-up-right"></i></span></div><div style="overflow-x:auto">' + txTable(8) + '</div></section>');
   }
 
@@ -280,6 +281,27 @@
     return subview('<section class="card"><h3>Alerts</h3><div class="sub">Everything Pulse shows under Needs attention, in full</div><div style="overflow-x:auto">' +
       tbl(['Raised', 'Church', 'Alert', 'Rule', 'Owner', 'r:Status'], list.map(function (a) { return '<tr class="act" role="button" tabindex="0"' + go(a.go[0], a.go[1]) + '><td>' + esc(a.raised ? K.dayShort(a.raised) : '-') + '</td><td>' + esc(a.church) + '</td><td>' + esc(a.alert) + '</td><td>' + esc(a.rule) + '</td><td>' + esc(a.owner) + '</td><td class="r">' + stw(a.kind, a.word) + '</td></tr>'; }), 'Nothing needs anyone right now') + '</div></section>' + bouncesCard());
   }
+  /* Churches that pay Growth or Church+ by invoice and EFT. When the money is in Churpay's account the owner marks the
+     invoice paid, which extends the church's plan. The buttons hand over to beta.html, which owns the API calls. */
+  function subscriptionInvoices() { return L().subscriptionInvoices || { invoicingReady: false, invoices: [] }; }
+  function invoicesCard() {
+    var data = subscriptionInvoices(); var list = arr(data.invoices); var open = list.filter(function (i) { return i.status === 'ISSUED'; }); var paid = list.filter(function (i) { return i.status === 'PAID'; }).slice(0, 4);
+    var owed = open.reduce(function (s, i) { return s + num(i.amount); }, 0);
+    var setup = '<span class="row-acts"><button type="button" data-invoice-act="settings">' + (data.invoicingReady ? 'Edit' : 'Set up') + '</button></span>';
+    var rows = row('ob-church', 'Billing details', data.invoicingReady ? 'Invoices carry Churpay\u2019s name and bank account' : 'Add Churpay\u2019s name and bank account before churches can ask for an invoice', data.invoicingReady ? 'ok' : 'late', data.invoicingReady ? 'Ready' : 'Missing').replace(/<\/div>$/, setup + '</div>') +
+      open.map(function (i) {
+        var acts = '<span class="row-acts"><button type="button" data-invoice-act="pdf" data-id="' + esc(i.id) + '" data-number="' + esc(i.invoiceNumber) + '">PDF</button><button type="button" data-invoice-act="paid" data-id="' + esc(i.id) + '">Mark paid</button><button type="button" class="danger" data-invoice-act="void" data-id="' + esc(i.id) + '">Void</button></span>';
+        return row('ob-cert', (i.churchName || 'Church') + ' · ' + i.invoiceNumber, [money2(i.amount), String(i.planLabel || '').replace('Churpay ', ''), 'due ' + K.dayShort(i.dueAt)].join(' · '), i.overdue ? 'late' : 'wait', i.overdue ? 'Overdue' : 'Waiting').replace(/<\/div>$/, acts + '</div>');
+      }).join('') +
+      paid.map(function (i) { return row('ob-cert', (i.churchName || 'Church') + ' · ' + i.invoiceNumber, [money2(i.amount), 'paid ' + K.dayShort(i.paidAt), i.paidReference].filter(Boolean).join(' · '), 'ok', 'Paid'); }).join('');
+    return '<section class="card" style="margin-top:14px"><h3>Subscription invoices</h3><div class="sub">Churches paying their plan by EFT · ' + (open.length ? plural(open.length, 'invoice', 'invoices') + ' waiting, ' + money2(owed) : 'nothing waiting') + '</div><div class="rows">' + rows + '</div></section>';
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-invoice-act]') : null; if (!btn || btn.disabled) return;
+    var f = L().fn || {}; var run = f.subscriptionInvoiceAction; if (!run) return;
+    btn.disabled = true; Promise.resolve(run(btn.getAttribute('data-invoice-act'), btn.getAttribute('data-id'), btn.getAttribute('data-number'))).then(function () { btn.disabled = false; }, function () { btn.disabled = false; });
+  });
+
   /* Emails that never arrived (Resend's webhook). Fix the address with the church first; then send the payout notice
      again, or just mark it fixed. The buttons hand over to beta.html, which owns the API calls. */
   function bouncesCard() {

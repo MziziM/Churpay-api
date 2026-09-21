@@ -2469,7 +2469,8 @@
         workspaceRequest('/api/churches/paystack/status', { connected:false, bankAccountCandidates:[] }),
         workspaceRequest('/api/admin/church-life/cash-counts' + buildQuery({ status:'ALL', limit:50 }), { cashCounts:[], meta:{} }),
         workspaceRequest('/api/admin/me/portal-preferences', { preferences:{} }),
-        workspaceRequest('/api/admin/church-life/help-requests' + buildQuery({ open:1 }), { requests:[], counts:{} })
+        workspaceRequest('/api/admin/church-life/help-requests' + buildQuery({ open:1 }), { requests:[], counts:{} }),
+        workspaceRequest('/api/admin/church-operations/subscription/invoices', { invoicingReady:false, invoices:[] })
       ]).then(function(results){
         if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
@@ -2658,6 +2659,7 @@
         live.liveCheckins = liveCheckinsData || { service:null, rows:[], summary:{} };
         live.cashCountCandidates = cashCountCandidatesData || { cashCounts:[], meta:{} };
         live.helpRequests = helpRequestsData || { requests:[], counts:{} };
+        live.subscriptionInvoices = results[83] || { invoicingReady:false, invoices:[] };
         live.cashCounts = cashCountsData || { cashCounts:[], meta:{} };
         live.portalPreferences = (portalPreferencesData && portalPreferencesData.preferences) || {};
         live.payrollMemberOptions = arrayOf(payrollMemberOptionsData.members);
@@ -3284,8 +3286,11 @@
         {label:'Required fields', name:'requiredFields', placeholder:'name, service, pickupCode'},
         {label:'Active', name:'active', inputType:'checkbox', value:true}
       ] },
-      requestSubscription:{ title:'Activate Church+', detail:'Start or renew the live Church+ operations subscription checkout.', cta:'Open checkout', mode:'Live posting', modeClass:'live', fields:[
+      requestSubscription:{ title:'Pay by card', detail:'Opens the Paystack checkout for the plan you choose. It renews by itself and you can cancel any time.', cta:'Open checkout', mode:'Live posting', modeClass:'live', fields:[
         {label:'Plan', name:'planCode', type:'select', options:[{label:'Church+ monthly', value:'CHURCH_PLUS_MONTHLY'}, {label:'Church+ annual', value:'CHURCH_PLUS_ANNUAL'}, {label:'Growth monthly', value:'GROWTH_MONTHLY'}, {label:'Growth annual', value:'GROWTH_ANNUAL'}], required:true}
+      ] },
+      requestSubscriptionInvoice:{ title:'Get an invoice', detail:'For churches that pay by EFT. You get a PDF invoice with Churpay\'s bank details; use the invoice number as the payment reference. The plan is extended when Churpay confirms the money arrived, usually within one working day.', cta:'Create the invoice', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Plan', name:'planCode', type:'select', value:function(){ var s = live.subscription && (live.subscription.subscription || live.subscription) || {}; return String(s.planCode || 'GROWTH_MONTHLY'); }, options:[{label:'Growth monthly · R499', value:'GROWTH_MONTHLY'}, {label:'Growth annual · R4 999', value:'GROWTH_ANNUAL'}, {label:'Church+ monthly · R1 499', value:'CHURCH_PLUS_MONTHLY'}, {label:'Church+ annual · R14 999', value:'CHURCH_PLUS_ANNUAL'}], required:true}
       ] },
       cancelSubscription:{ title:'Cancel Church+', detail:'Cancel the live Church+ renewal for this church.', cta:'Cancel subscription', mode:'Live posting', modeClass:'live', fields:[
         {label:'Confirmation', name:'confirm', type:'select', options:[{label:'Cancel the subscription', value:'yes'}, {label:'Do not cancel', value:'no'}], required:true}
@@ -3555,7 +3560,7 @@
         branding:{ title:'Branding', detail:'The logo, illustration palette and login shortcuts members see.', render:renderBrandingPage, actions:['saveBranding'] },
         integrations:{ title:'Payments', detail:'Paystack settlement, what members see when they give, and Section 18A certificates.', render:renderPaymentsPage, actions:['connectPaystack','verifyPaystackAccount','saveGivingSettings','saveSection18aSettings'] },
         messaging:{ title:'Messaging', detail:'WhatsApp and SMS: delivery settings, your consent, templates and usage.', render:renderMessagingPage, actions:['saveWhatsAppSettings','saveWhatsAppConsent','saveWhatsAppTemplate','testSms'] },
-        subscription:{ title:'Subscription', detail:'Your plan, what each gift costs, and the Church+ upgrade.', render:renderSubscriptionPage, actions:['requestSubscription','cancelSubscription'] },
+        subscription:{ title:'Subscription', detail:'Your plan, what each gift costs, and the Church+ upgrade.', render:renderSubscriptionPage, actions:['requestSubscription','requestSubscriptionInvoice','cancelSubscription'] },
         projects:{ title:'Projects', detail:'Create and manage projects your members can give to.', render:renderProjectsPage, actions:['createProject'] },
         'church-jobs':{ title:'Church Jobs', detail:'Review church jobs, applications, and publish a new advert.', render:renderJobsPage, actions:['createJob'] },
         support:{ title:'Support', detail:'Talk to Churpay support, record readiness reviews, and see the audit log and what happened under the hood.', render:renderSupportPage }
@@ -7116,13 +7121,13 @@
       var sub = data.subscription || data || {};
       var tier = live.portalAccess && live.portalAccess.platformTier || {};
       var fee = live.portalAccess && live.portalAccess.platformFee || {};
-      var price = firstNumber([sub.amount, sub.price, sub.monthlyAmount, tier.price], 0);
+      var price = firstNumber([Number(sub.priceCents) > 0 ? Number(sub.priceCents) / 100 : null, sub.amount, sub.price, sub.monthlyAmount, tier.price], 0);
       var plan = sub.planName || sub.plan || sub.planCode || sub.operationsSubscriptionPlan || tier.name || tier.label || 'Growth';
       var churchPlus = ['CHURCH_PLUS','ENTERPRISE'].indexOf(betaPlatformTierCode()) >= 0;
       renderMiniCard(card, [
         ['Plan', labelize(plan)],
         ['Status', labelize(sub.status || sub.operationsSubscriptionStatus || data.nextAction || 'Active')],
-        ['Price', price ? formatMoney(price) + ' a month' : 'Not on file'],
+        ['Price', price ? formatMoney(price) + (/ANNUAL/i.test(String(sub.planCode || '')) ? ' a year' : ' a month') : 'Not on file'],
         ['Per gift', (fee.fixed != null || fee.percent != null || fee.pct != null) ? formatMoney(fee.fixed || 0) + ' + ' + feePercentWord(fee) + '%' : 'Platform fee']
       ]);
       appendGeneratedTable(card, [
@@ -7138,6 +7143,18 @@
         {label:'Members allowed', value:tier.memberLimit && tier.memberLimit.max ? formatCount(tier.memberLimit.max) : 'No limit on file'},
         {label:'Section 18A certificates', value:churchPlus ? 'Included' : 'Church+ only'}
       ], 'No subscription details yet.');
+      var invoiceData = live.subscriptionInvoices || {};
+      var invoices = arrayOf(invoiceData.invoices);
+      card.appendChild(make('h4','','Invoices'));
+      appendGeneratedTable(card, [
+        {label:'Invoice', render:function(row){ return row.invoiceNumber; }},
+        {label:'Plan', render:function(row){ return String(row.planLabel || '').replace('Churpay ', ''); }},
+        {label:'Covers', render:function(row){ return formatDateOnly(row.periodStart) + ' to ' + formatDateOnly(row.periodEnd); }},
+        {label:'Amount', render:function(row){ return formatMoney(row.amount); }},
+        {label:'Due', render:function(row){ return formatDateOnly(row.dueAt); }},
+        {label:'Status', render:function(row){ return row.status === 'PAID' ? 'Paid ' + formatDateOnly(row.paidAt) : row.overdue ? 'Overdue' : 'Waiting for payment'; }},
+        {label:'', render:function(row){ var b = make('button','btn ghost','PDF'); b.type = 'button'; b.addEventListener('click', function(){ downloadAuthenticatedFile('/api/admin/church-operations/subscription/invoices/' + encodeURIComponent(row.id) + '/pdf', 'churpay-invoice-' + row.invoiceNumber + '.pdf').catch(function(err){ showToast(err && err.message || 'Could not open the invoice'); }); }); return b; }}
+      ], invoices, invoiceData.invoicingReady ? 'No invoices yet. Choose Get an invoice to pay by EFT.' : 'No invoices yet. To pay by EFT, ask Churpay support for an invoice; card payment is open above.');
       card.appendChild(make('p','sub', churchPlus ? 'You are on Church+. Section 18A certificates and the full operations workspace are on.' : 'Church+ adds Section 18A certificates and the full operations workspace. Use “Activate Church+” above to open checkout.'));
     }
     function renderSupportPage(card){
@@ -11599,6 +11616,14 @@
           var checkoutUrl = String(data && data.checkoutUrl || '').trim();
           if(checkoutUrl) window.open(checkoutUrl, '_blank', 'noopener,noreferrer');
           return checkoutUrl ? 'Subscription checkout opened.' : (data && data.alreadyActive ? 'Subscription is already active.' : 'Subscription request saved.');
+        });
+      },
+      requestSubscriptionInvoice:function(payload){
+        return apiRequest('/api/admin/church-operations/subscription/invoices', { method:'POST', body:{ planCode:requirePayload(payload, 'planCode', 'Plan') } }).then(function(data){
+          var invoice = data && data.invoice || {};
+          var done = function(){ return refreshLiveResult('Invoice ' + (invoice.invoiceNumber || '') + ' is ready. Pay by EFT with the invoice number as the reference.'); };
+          if(!invoice.id) return done();
+          return downloadAuthenticatedFile('/api/admin/church-operations/subscription/invoices/' + encodeURIComponent(invoice.id) + '/pdf', 'churpay-invoice-' + invoice.invoiceNumber + '.pdf').then(done, done);
         });
       },
       cancelSubscription:function(payload){

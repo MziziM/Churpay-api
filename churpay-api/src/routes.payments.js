@@ -8,6 +8,14 @@ import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
 import { summaryCache } from "./summary-cache.js";
 import { assetDepreciation, summariseDepreciation } from "./asset-depreciation.js";
+import {
+  buildSubscriptionInvoicePdf,
+  getSubscriptionInvoice,
+  issueSubscriptionInvoice,
+  listSubscriptionInvoices,
+  loadBillingSettings,
+  subscriptionInvoicePdfUrl,
+} from "./subscription-invoices.js";
 import { createChurchHelpRouter } from "./church-help.js";
 import { createMigrationRouter } from "./routes.migrations.js";
 import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js";
@@ -21531,6 +21539,54 @@ router.post("/admin/church-operations/subscription/request", requireAdmin, async
     }
     console.error("[admin/church-operations/subscription] REQUEST error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Paying the subscription by invoice and EFT. The list also tells the portal whether invoicing is set up.
+function subscriptionInvoiceError(res, err, where) {
+  if (err?.status && err?.code) return res.status(err.status).json({ error: err.message, code: err.code });
+  if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Invoices are not available yet. Run migrations and retry." });
+  console.error(`[admin/subscription-invoices] ${where} error`, err?.message || err, err?.stack);
+  return res.status(500).json({ error: "Internal server error" });
+}
+
+router.get("/admin/church-operations/subscription/invoices", requireStaff, async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const [settings, invoices] = await Promise.all([loadBillingSettings(), listSubscriptionInvoices({ churchId, limit: 24 })]);
+    return res.json({ ok: true, invoicingReady: settings.ready, invoices: invoices.filter((i) => i.status !== "VOID") });
+  } catch (err) {
+    return subscriptionInvoiceError(res, err, "list");
+  }
+});
+
+router.post("/admin/church-operations/subscription/invoices", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const { invoice, reused } = await issueSubscriptionInvoice({ churchId, planCode: req.body?.planCode || null, actorType: "ADMIN", actor: req.user?.email || req.user?.id || null });
+    return res.status(reused ? 200 : 201).json({ ok: true, reused, invoice, pdfUrl: subscriptionInvoicePdfUrl(invoice) });
+  } catch (err) {
+    return subscriptionInvoiceError(res, err, "issue");
+  }
+});
+
+router.get("/admin/church-operations/subscription/invoices/:invoiceId/pdf", requireStaff, async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const invoiceId = String(req.params.invoiceId || "").trim();
+    if (!isUuid(invoiceId)) return res.status(400).json({ error: "Invalid invoiceId" });
+    const invoice = await getSubscriptionInvoice(invoiceId, { churchId });
+    if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+    const pdf = await buildSubscriptionInvoicePdf(invoice);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="churpay-invoice-${invoice.invoiceNumber}.pdf"`);
+    return res.send(pdf);
+  } catch (err) {
+    return subscriptionInvoiceError(res, err, "pdf");
   }
 });
 

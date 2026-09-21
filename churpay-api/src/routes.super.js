@@ -62,6 +62,17 @@ import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { recordTransactionRefundRequest, requestTransactionRefund } from "./payment-refunds.js";
 import { listOpenEmailBounces, resolveEmailBounce } from "./email-bounces.js";
 import {
+  buildSubscriptionInvoicePdf,
+  getSubscriptionInvoice,
+  issueSubscriptionInvoice,
+  listSubscriptionInvoices,
+  loadBillingSettings,
+  markSubscriptionInvoicePaid,
+  saveBillingSettings,
+  subscriptionInvoicePdfUrl,
+  voidSubscriptionInvoice,
+} from "./subscription-invoices.js";
+import {
   resolvePayoutRecipients,
   sendPayoutFailedEmail,
   sendPayoutInitiatedEmail,
@@ -7213,6 +7224,105 @@ router.post("/email-bounces/:bounceId/resolve", requireSuperAdmin, async (req, r
   } catch (err) {
     console.error("[super/email-bounces] resolve error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Subscription invoices: churches that pay Growth or Church+ by EFT ──────────────────────────────────────────
+function superInvoiceError(res, err, where) {
+  if (err?.status && err?.code) return res.status(err.status).json({ error: err.message, code: err.code });
+  if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Invoices are not available yet. Run migrations and retry." });
+  console.error(`[super/subscription-invoices] ${where} error`, err?.message || err, err?.stack);
+  return res.status(500).json({ error: "Internal server error" });
+}
+
+// Who invoices come from and which account churches pay into. Only the owner changes the bank account.
+router.get("/billing-settings", requireSuperAdmin, async (_req, res) => {
+  try {
+    return res.json({ ok: true, settings: await loadBillingSettings() });
+  } catch (err) {
+    return superInvoiceError(res, err, "settings");
+  }
+});
+
+router.put("/billing-settings", requireSuperOwner, async (req, res) => {
+  try {
+    const settings = await saveBillingSettings(req.body || {}, superAdminEmail(req));
+    await recordSuperAudit(req, { action: "billing_settings.save", targetType: "platform_billing_settings", targetId: "1", metadata: { ready: settings.ready, bankName: settings.bankName, accountLast4: String(settings.bankAccountNumber || "").replace(/\s+/g, "").slice(-4) } });
+    return res.json({ ok: true, settings });
+  } catch (err) {
+    return superInvoiceError(res, err, "settings save");
+  }
+});
+
+router.get("/subscription-invoices", requireSuperAdmin, async (req, res) => {
+  try {
+    const status = ["ISSUED", "PAID", "VOID"].includes(String(req.query.status || "").toUpperCase()) ? String(req.query.status).toUpperCase() : null;
+    const churchId = isUuid(String(req.query.churchId || "")) ? String(req.query.churchId) : null;
+    const [settings, invoices] = await Promise.all([loadBillingSettings(), listSubscriptionInvoices({ status, churchId, limit: 200 })]);
+    return res.json({ ok: true, invoicingReady: settings.ready, invoices });
+  } catch (err) {
+    return superInvoiceError(res, err, "list");
+  }
+});
+
+router.post("/churches/:churchId/subscription-invoices", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const { invoice, reused } = await issueSubscriptionInvoice({ churchId, planCode: req.body?.planCode || null, actorType: "SUPER", actor: superAdminEmail(req) });
+    await recordSuperAudit(req, { action: "subscription_invoice.issue", targetType: "church_subscription_invoice", targetId: invoice.id, churchId, metadata: { invoiceNumber: invoice.invoiceNumber, planCode: invoice.planCode, amountCents: invoice.amountCents, reused } });
+    return res.status(reused ? 200 : 201).json({ ok: true, reused, invoice, pdfUrl: subscriptionInvoicePdfUrl(invoice) });
+  } catch (err) {
+    return superInvoiceError(res, err, "issue");
+  }
+});
+
+router.get("/subscription-invoices/:invoiceId/pdf", requireSuperAdmin, async (req, res) => {
+  try {
+    const invoiceId = normalize(req.params.invoiceId);
+    if (!isUuid(invoiceId)) return res.status(400).json({ error: "Invalid invoiceId" });
+    const invoice = await getSubscriptionInvoice(invoiceId);
+    if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+    const pdf = await buildSubscriptionInvoicePdf(invoice);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="churpay-invoice-${invoice.invoiceNumber}.pdf"`);
+    return res.send(pdf);
+  } catch (err) {
+    return superInvoiceError(res, err, "pdf");
+  }
+});
+
+// The money is in Churpay's account: close the invoice and extend the church's plan.
+router.post("/subscription-invoices/:invoiceId/mark-paid", requireSuperOwner, async (req, res) => {
+  try {
+    const invoiceId = normalize(req.params.invoiceId);
+    if (!isUuid(invoiceId)) return res.status(400).json({ error: "Invalid invoiceId" });
+    const amountRand = req.body?.amountRand;
+    const result = await markSubscriptionInvoicePaid({
+      id: invoiceId,
+      amountCents: amountRand === undefined || amountRand === null || amountRand === "" ? null : Math.round(Number(amountRand) * 100),
+      method: req.body?.method,
+      reference: req.body?.reference,
+      note: req.body?.note,
+      paidAt: req.body?.paidAt || null,
+      actor: superAdminEmail(req),
+    });
+    await recordSuperAudit(req, { action: "subscription_invoice.mark_paid", targetType: "church_subscription_invoice", targetId: invoiceId, churchId: result.invoice.churchId, metadata: { invoiceNumber: result.invoice.invoiceNumber, paidAmountCents: result.invoice.paidAmountCents, method: result.invoice.paidMethod, reference: result.invoice.paidReference } });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return superInvoiceError(res, err, "mark paid");
+  }
+});
+
+router.post("/subscription-invoices/:invoiceId/void", requireSuperOwner, async (req, res) => {
+  try {
+    const invoiceId = normalize(req.params.invoiceId);
+    if (!isUuid(invoiceId)) return res.status(400).json({ error: "Invalid invoiceId" });
+    const invoice = await voidSubscriptionInvoice({ id: invoiceId, reason: normalize(req.body?.reason), actor: superAdminEmail(req) });
+    await recordSuperAudit(req, { action: "subscription_invoice.void", targetType: "church_subscription_invoice", targetId: invoiceId, churchId: invoice.churchId, metadata: { invoiceNumber: invoice.invoiceNumber } });
+    return res.json({ ok: true, invoice });
+  } catch (err) {
+    return superInvoiceError(res, err, "void");
   }
 });
 

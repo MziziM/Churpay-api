@@ -55,6 +55,7 @@ check https://churpay.com/legal/privacy 200
 check "https://churpay.com/give" "302 https://api.churpay.com/g/launch"
 check https://www.churpay.com/ "301 https://churpay.com/"
 check https://churpay.com/no-such-page 404
+check https://churpay.com/admin "302 https://api.churpay.com/admin/"
 check https://churpay.com/og/sunday.png 200
 check https://churpay.com/check-in 200
 curl -s -m 15 https://churpay.com/ | grep -c "Sunday, sorted" >/dev/null && log "home is the locked site" || { echo "[site] home is not the locked site" >&2; exit 1; }

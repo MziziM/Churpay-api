@@ -343,6 +343,7 @@
             <button id="suDetailInviteAdmin" class="btn ghost" type="button"><i class="ti ti-user-plus" aria-hidden="true"></i> Invite admin</button>
             <button id="suDetailGrowthTrial" class="btn ghost" type="button"><i class="ti ti-rocket" aria-hidden="true"></i> Growth trial</button>
             <button id="suDetailAnchorTrial" class="btn ghost" type="button"><i class="ti ti-anchor" aria-hidden="true"></i> Free months</button>
+            <button id="suDetailIssueInvoice" class="btn ghost" type="button"><i class="ti ti-file-invoice" aria-hidden="true"></i> Issue invoice</button>
             <button id="suDetailChurchPlusDiscount" class="btn ghost" type="button"><i class="ti ti-discount-2" aria-hidden="true"></i> Church+ R499</button>
             <button id="suDetailGrowthGrace" class="btn ghost" type="button"><i class="ti ti-clock" aria-hidden="true"></i> Grace</button>
             <button id="suDetailGrowthCancel" class="btn ghost" type="button"><i class="ti ti-ban" aria-hidden="true"></i> Cancel Growth</button>
@@ -2974,6 +2975,7 @@
     var editChurch=$('suDetailEditChurch'); if(editChurch) editChurch.addEventListener('click',function(){ showChurchProfileForm(detailChurch()).catch(function(err){ toast(err&&err.message?err.message:'Could not edit church'); }); });
     var inviteAdmin=$('suDetailInviteAdmin'); if(inviteAdmin) inviteAdmin.addEventListener('click',function(){ inviteChurchAdmin().catch(function(err){ toast(err&&err.message?err.message:'Could not invite admin'); }); });
     var growthTrial=$('suDetailGrowthTrial'); if(growthTrial) growthTrial.addEventListener('click',function(){ setGrowthState('TRIAL').catch(function(err){ toast(err&&err.message?err.message:'Could not start trial'); }); });
+    var issueInvoice=$('suDetailIssueInvoice'); if(issueInvoice) issueInvoice.addEventListener('click',function(){ issueChurchInvoice().catch(function(err){ toast(err&&err.message?err.message:'Could not issue the invoice'); }); });
     var anchorTrial=$('suDetailAnchorTrial'); if(anchorTrial) anchorTrial.addEventListener('click',function(){ grantAnchorTrial().catch(function(err){ toast(err&&err.message?err.message:'Could not grant Anchor trial'); }); });
     var churchPlusDiscount=$('suDetailChurchPlusDiscount'); if(churchPlusDiscount) churchPlusDiscount.addEventListener('click',function(){ setChurchPlusDiscount().catch(function(err){ toast(err&&err.message?err.message:'Could not save discount'); }); });
     var growthGrace=$('suDetailGrowthGrace'); if(growthGrace) growthGrace.addEventListener('click',function(){ setGrowthState('GRACE').catch(function(err){ toast(err&&err.message?err.message:'Could not start grace'); }); });
@@ -3035,14 +3037,87 @@
   // set of calls, one set of numbers. The pipeline counts come from the CRM's own endpoint.
   function publishSunsetLive(feeds){
     feeds.profile=live.profile; feeds.loaded=true;
-    feeds.fn={ flattenAnomalies:flattenAnomalies, aggregateProviders:aggregateProviders, deriveMonthlyTrend:deriveMonthlyTrend, resolveEmailBounce:resolveEmailBounce, resendPayoutNotice:resendPayoutNotice };
+    feeds.fn={ flattenAnomalies:flattenAnomalies, aggregateProviders:aggregateProviders, deriveMonthlyTrend:deriveMonthlyTrend, resolveEmailBounce:resolveEmailBounce, resendPayoutNotice:resendPayoutNotice, subscriptionInvoiceAction:subscriptionInvoiceAction };
     feeds.emailBounces=(window.betaLive&&window.betaLive.emailBounces)||null;
+    feeds.subscriptionInvoices=(window.betaLive&&window.betaLive.subscriptionInvoices)||null;
     feeds.salesLeads=(window.betaLive&&window.betaLive.salesLeads)||null;
     feeds.txFilter=(window.betaLive&&window.betaLive.txFilter)||'all';
     window.betaLive=feeds;
     document.dispatchEvent(new CustomEvent('beta:live-rendered'));
     safeRequest('/api/super/sales/leads?view=week', { leads:[], counts:{} }).then(function(res){ if(window.betaLive!==feeds) return; feeds.salesLeads=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
+    apiRequest('/api/super/subscription-invoices').catch(function(){ return { invoicingReady:false, invoices:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.subscriptionInvoices=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/email-bounces').catch(function(){ return { bounces:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.emailBounces=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
+  }
+  // Subscription invoices (Money): Churpay's billing details, and closing an invoice once the EFT has arrived.
+  async function editBillingSettings(){
+    var res=await apiRequest('/api/super/billing-settings'); var s=(res&&res.settings)||{};
+    var payload=await formModal({
+      title:'Billing details',
+      detail:'These appear on every subscription invoice. Churches pay into this bank account, so check the numbers against a bank letter.',
+      submitText:'Save billing details',
+      fields:[
+        {type:'section',label:'Who the invoice is from'},
+        {key:'legalName',label:'Registered company name',value:s.legalName,required:true},
+        {key:'tradingName',label:'Trading name',value:s.tradingName},
+        {key:'registrationNumber',label:'Company registration number',value:s.registrationNumber},
+        {key:'vatNumber',label:'VAT number',value:s.vatNumber,help:'Leave empty if Churpay is not registered for VAT. With a VAT number, invoices become tax invoices and show the 15% VAT inside the price.'},
+        {key:'address',label:'Address',type:'textarea',rows:3,value:s.address,wide:true},
+        {key:'contactEmail',label:'Accounts email',type:'email',value:s.contactEmail},
+        {key:'contactPhone',label:'Accounts phone',value:s.contactPhone},
+        {type:'section',label:'Where churches pay'},
+        {key:'bankName',label:'Bank',value:s.bankName,required:true},
+        {key:'bankAccountHolder',label:'Account holder',value:s.bankAccountHolder,required:true},
+        {key:'bankAccountNumber',label:'Account number',value:s.bankAccountNumber,required:true},
+        {key:'bankBranchCode',label:'Branch code',value:s.bankBranchCode,required:true},
+        {key:'bankAccountType',label:'Account type',value:s.bankAccountType,placeholder:'Business cheque'},
+        {key:'paymentTermsDays',label:'Days to pay',type:'number',value:s.paymentTermsDays==null?7:s.paymentTermsDays}
+      ]
+    });
+    if(!payload) return;
+    await apiRequest('/api/super/billing-settings',{method:'PUT',body:payload});
+    toast('Billing details saved');
+    await reloadSuperData();
+  }
+  async function openInvoicePdf(id, number){
+    var res=await fetch('/api/super/subscription-invoices/'+encodeURIComponent(id)+'/pdf',{headers:{Authorization:'Bearer '+(live.token||'')}});
+    if(!res.ok) throw new Error('Could not open the invoice');
+    var url=URL.createObjectURL(await res.blob()); var a=document.createElement('a'); a.href=url; a.download='churpay-invoice-'+(number||id)+'.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(url); },4000);
+  }
+  function subscriptionInvoiceAction(act, id, number){
+    var run;
+    if(act==='settings') run=editBillingSettings();
+    else if(act==='pdf') run=openInvoicePdf(id, number);
+    else if(act==='paid') run=formModal({
+        title:'Mark invoice paid',
+        detail:'Only once the money shows in Churpay\'s bank account. This extends the church\'s plan by the period on the invoice and cannot be undone here.',
+        submitText:'Mark paid and extend the plan',
+        fields:[
+          {key:'reference',label:'Reference on the bank statement',required:true,wide:true},
+          {key:'amountRand',label:'Amount received (R)',type:'number',help:'Leave empty if the full invoice amount arrived.'},
+          {key:'paidAt',label:'Date received',type:'date'},
+          {key:'method',label:'How it arrived',type:'select',value:'EFT',options:[{value:'EFT',label:'EFT'},{value:'CASH_DEPOSIT',label:'Cash deposit'},{value:'OTHER',label:'Other'}]},
+          {key:'note',label:'Note',type:'textarea',rows:2,wide:true}
+        ]
+      }).then(function(payload){ if(!payload) return; return apiRequest('/api/super/subscription-invoices/'+encodeURIComponent(id)+'/mark-paid',{method:'POST',body:payload}).then(function(){ toast('Invoice paid · plan extended'); return reloadSuperData(); }); });
+    else if(act==='void') run=formModal({ title:'Void invoice', detail:'The church will no longer be able to pay this invoice. They can ask for a new one.', submitText:'Void invoice', danger:true, fields:[{key:'reason',label:'Reason',required:true,wide:true}] })
+      .then(function(payload){ if(!payload) return; return apiRequest('/api/super/subscription-invoices/'+encodeURIComponent(id)+'/void',{method:'POST',body:payload}).then(function(){ toast('Invoice voided'); return reloadSuperData(); }); });
+    return Promise.resolve(run).catch(function(err){ toast((err&&err.message)||'That did not work'); });
+  }
+  async function issueChurchInvoice(){
+    var church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var payload=await formModal({
+      title:'Issue an invoice',
+      detail:'For '+churchName(church)+' to pay its plan by EFT. The invoice covers the period after their free or paid-up time. An agreed discount price is used when one is set.',
+      submitText:'Issue invoice',
+      fields:[{key:'planCode',label:'Plan',type:'select',value:'CHURCH_PLUS_MONTHLY',options:[{value:'GROWTH_MONTHLY',label:'Growth monthly · R499'},{value:'GROWTH_ANNUAL',label:'Growth annual · R4 999'},{value:'CHURCH_PLUS_MONTHLY',label:'Church+ monthly · R1 499'},{value:'CHURCH_PLUS_ANNUAL',label:'Church+ annual · R14 999'}]}]
+    });
+    if(!payload) return;
+    var res=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/subscription-invoices',{method:'POST',body:payload});
+    var invoice=(res&&res.invoice)||{};
+    toast('Invoice '+(invoice.invoiceNumber||'')+' issued');
+    if(invoice.id) await openInvoicePdf(invoice.id, invoice.invoiceNumber).catch(function(){});
+    await reloadSuperData();
   }
   // Bounced emails (Admin › Alerts): the address is fixed, or the payout notice that never arrived goes out again.
   function resolveEmailBounce(id){
@@ -3083,6 +3158,6 @@
 <script src="/admin/beta-sunset.js?v=20260917sunset73" defer></script>
 <script src="/super/portal-tools.js?v=20260918tools1" defer></script>
 <script src="/super/church360-sunset.js?v=20260917c360d" defer></script>
-<script src="/super/super-sunset.js?v=20260920super9" defer></script>
+<script src="/super/super-sunset.js?v=20260921invoice1" defer></script>
 </body>
 </html>

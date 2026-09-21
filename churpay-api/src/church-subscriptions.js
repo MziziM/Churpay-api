@@ -2115,6 +2115,7 @@ export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, not
           and s.trial_ends_at is not null
           and s.trial_ends_at >= now()
           and s.trial_ends_at <= now() + ($1::int * interval '1 day')
+          and false -- trial notices moved to subscription-notice-jobs.js (30, 14, 7 and 2 days, church and owner)
         union all
         select
           'RENEWAL_NOTICE'::text as "reminderType",
@@ -2146,6 +2147,7 @@ export async function sendSubscriptionLifecycleReminderEmails({ limit = 250, not
           and s.current_period_end is not null
           and s.current_period_end >= now()
           and s.current_period_end <= now() + ($1::int * interval '1 day')
+          and lower(coalesce(s.provider, '')) <> 'eft' -- invoice payers get their invoice from subscription-notice-jobs.js
       )
       select *
       from due_reminders r
