@@ -1,4 +1,21 @@
 ---
 import AppLinks from './AppLinks.astro';
+// Grouped by who is looking: what Churpay is, a church getting started, things members do, and the company.
+const groups = [
+  ['Churpay', [['/#sunday', 'A Sunday'], ['/pricing', 'Plans and fees'], ['/app', 'The app'], ['/security', 'Security'], ['/status', 'Status']]],
+  ['For your church', [['/onboarding', 'Set up your church'], ['/book-demo', 'Book a demo'], ['/churches', 'Churches on Churpay'], ['https://api.churpay.com/admin/', 'Church sign in']]],
+  ['For members', [['/projects', 'Projects'], ['/events', 'Events'], ['/shop', 'Shop'], ['/jobs', 'Church jobs']]],
+  ['Company', [['/about', 'About'], ['/contact', 'Contact'], ['/#faq', 'Questions'], ['/legal/terms', 'Terms and Conditions'], ['/legal/privacy', 'Privacy Policy']]],
+];
 ---
-<footer><AppLinks size="sm light" class="foot-apps" /><span>© Churpay · Giving software and church records for South African churches</span><span class="sp"></span><a href="/churches">Churches</a><a href="/shop">Shop</a><a href="/jobs">Church jobs</a><a href="/app">The app</a><a href="/security">Security</a><a href="/#faq">Questions</a><a href="/about">About</a><a href="/contact">Contact</a><a href="/status">Status</a><a href="https://api.churpay.com/admin/">Church sign in</a><a href="/legal/terms">Terms and Conditions</a><a href="/legal/privacy">Privacy Policy</a></footer>
+<footer class="foot">
+  <div class="foot-brand">
+    <img src="/assets/brand/churpay-wordmark.png" alt="Churpay" width="471" height="104" loading="lazy" />
+    <p>Giving software and church records for South African churches.</p>
+    <AppLinks size="sm light" class="foot-apps" />
+  </div>
+  <nav class="foot-cols" aria-label="Footer">
+    {groups.map(([title, links]) => <div><b>{title}</b>{links.map(([href, label]) => <a href={href}>{label}</a>)}</div>)}
+  </nav>
+  <small class="foot-legal">© {new Date().getFullYear()} Churpay · Made in South Africa</small>
+</footer>
