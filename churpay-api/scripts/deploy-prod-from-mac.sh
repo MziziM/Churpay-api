@@ -207,7 +207,22 @@ for i in $(seq 1 "${UPSTREAM_WAIT_RETRIES}"); do
   sleep 1
 done
 if [[ "${upstream_ok}" != "1" ]]; then
-  echo "[remote] local upstream did not become healthy" >&2
+  # A zero-downtime reload cannot recover from some changes (2026-09-21: the listen address changed, and the new
+  # workers could not bind while the old ones held the port). Do not leave production down: restart fully, once.
+  echo "[remote] reload did not come up; restarting ${APP_NAME:-churpay-api} fully" >&2
+  pm2 restart "${APP_NAME:-churpay-api}" --update-env >/dev/null 2>&1 || true
+  for i in $(seq 1 30); do
+    if curl -fsS "http://127.0.0.1:${UPSTREAM_PORT}/health" >/dev/null 2>&1; then
+      echo "[remote] healthy after a full restart (${i}s)"
+      upstream_ok=1
+      pm2 save >/dev/null 2>&1 || true
+      break
+    fi
+    sleep 1
+  done
+fi
+if [[ "${upstream_ok}" != "1" ]]; then
+  echo "[remote] local upstream did not become healthy, even after a full restart" >&2
   exit 1
 fi
 
