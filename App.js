@@ -47,6 +47,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Updates from "expo-updates";
 import BottomSheet, { BottomSheetBackdrop, BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { WebView } from "react-native-webview";
+import { openPaymentSheet, usesPaymentSheet } from "./src/paymentSheet";
 import { Screen } from "./src/components/ui/Screen";
 import { Card } from "./src/components/ui/Card";
 import { PrimaryButton } from "./src/components/ui/PrimaryButton";
@@ -482,6 +483,9 @@ async function openIntegratedCheckout(checkoutUrl, { provider } = {}) {
   if (!startUrl) throw new Error("Checkout link missing");
   const providerKey = "paystack";
   const returnUrl = `${CHURPAY_LEGACY_APP_SCHEME}://${providerKey}`;
+  // iPhone: the payment sheet (src/paymentSheet.js). The sign-in style session below shows an "wants to use
+  // paystack.com to sign in" alert on iOS, which reads as leaving the app.
+  if (usesPaymentSheet) return { type: await openPaymentSheet(startUrl) };
   try {
     const result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl, {
       showInRecents: true,
@@ -4292,7 +4296,7 @@ function MemberTabsNavigator({ navigation }) {
     >
       <Tab.Screen
         name="Give"
-        component={Platform.OS === "ios" ? IosGivingLinkScreen : GiveScreen}
+        component={GiveScreen}
         initialParams={{ __memberTabs: true }}
       />
       <Tab.Screen name="ChurchLife" component={ChurchLifeScreen} initialParams={{ __memberTabs: true }} />
@@ -8323,7 +8327,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   const externalQuick = [50, 100, 200, 500];
   const externalTileWidth = Math.floor((contentWidthFor(windowWidth) - ui(32) - ui(24)) / 4);
   const churchLoaded = Boolean(externalContext?.church?.id);
-  const hostedOnly = USE_HOSTED_GIVING_IN_APP || Platform.OS === "ios";
+  const hostedOnly = USE_HOSTED_GIVING_IN_APP; // iPhone uses the same flow now: only the Paystack page opens, as a sheet
   const goHome = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"));
   const resetChurch = () => {
     setExternalContext(null);
@@ -12025,11 +12029,20 @@ function ConfirmScreen({ navigation, route }) {
             totalCharged: Number(payload?.totalCharged || pricing.totalCharged),
           },
         };
-        navigation.navigate("PaymentCheckout", {
-          checkoutUrl,
-          provider: intent.provider,
-          intent,
-        });
+        if (usesPaymentSheet) {
+          // iPhone: the app's status screen goes underneath, Paystack opens over it as a sheet and closes by itself.
+          navigation.navigate("Pending", { intent });
+          const outcome = await openPaymentSheet(checkoutUrl, { tint: palette.primary, background: palette.background });
+          // Cancelled on Paystack's page: back to the Give screen. Closed by hand: stay on the status screen, which
+          // checks the payment (they may have paid and closed the sheet before it closed itself).
+          if (outcome === "cancel") navigation.navigate("Give");
+        } else {
+          navigation.navigate("PaymentCheckout", {
+            checkoutUrl,
+            provider: intent.provider,
+            intent,
+          });
+        }
       } else if (payload?.paymentIntentId || payload?.id) {
         navigation.navigate("Pending", {
           intent: {
