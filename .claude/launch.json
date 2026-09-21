@@ -110,6 +110,24 @@
       ],
       "cwd": "churpay-api",
       "port": 4011
+    },
+    {
+      "name": "api-harness-fakepay",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "set -a; source .env; set +a; DATABASE_URL=postgresql://localhost:5432/churpay_test PORT=4010 PAYSTACK_API_BASE_URL=http://localhost:4020 PAYSTACK_SECRET_KEY=sk_test_local_demo_only PAYSTACK_MODE=test NODE_ENV=development CORS_ORIGINS=http://localhost:4010 PUBLIC_BASE_URL=http://localhost:4010 RATE_LIMIT_MAX=100000 RESEND_WEBHOOK_SECRET=whsec_bG9jYWwtaGFybmVzcy1vbmx5LXNlY3JldA== exec node src/index.js"
+      ],
+      "cwd": "churpay-api",
+      "port": 4010
+    },
+    {
+      "name": "fake-paystack",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "churpay-api/scripts/dev-fake-paystack.mjs"
+      ],
+      "port": 4020
     }
   ]
 }
