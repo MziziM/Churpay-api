@@ -10,7 +10,8 @@ const pct = (p) => `R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`;
 const money = (n) => 'R' + n.toFixed(2).replace('.', ',');
 const { top = false } = Astro.props; // the pricing page has no other heading, so its title is the h1
 const H = top ? 'h1' : 'h2';
-const worked = (p, gift = 500) => { const f = p.feeFixed + gift * p.feePct; return { fee: money(f), net: money(gift - f) }; };
+// the fee is added on top of the gift (as the app charges it): the member pays gift + fee, the church keeps the gift
+const worked = (p, gift = 500) => { const f = p.feeFixed + gift * p.feePct; return { fee: money(f), total: money(gift + f), net: money(gift) }; };
 ---
 <section class="plans-sec" id="plans">
   <H>Three plans. <b>One connected platform.</b></H>
@@ -20,7 +21,7 @@ const worked = (p, gift = 500) => { const f = p.feeFixed + gift * p.feePct; retu
       <tr><td>Church size</td>{plans.map(p => <td class:list={[{rec: p.primary}]}><span class="chip">{p.members}</span></td>)}</tr>
       <tr><td>Price</td>{plans.map(p => <td class:list={['price', {rec: p.primary}]}>{p.price}{p.annual && <small>/mo · {p.annual}</small>}</td>)}</tr>
       <tr><td>Per successful gift</td>{plans.map(p => <td class:list={[{rec: p.primary}]}><span class="chip">{pct(p)}</span></td>)}</tr>
-      <tr class="worked"><td>On a R500 tithe</td>{plans.map(p => { const w = worked(p); return <td class:list={['num', {rec: p.primary}]}>{w.fee} fee · church receives <b>{w.net}</b></td>; })}</tr>
+      <tr class="worked"><td>On a R500 tithe</td>{plans.map(p => { const w = worked(p); return <td class:list={['num', {rec: p.primary}]}>member pays {w.total} · church receives <b>{w.net}</b></td>; })}</tr>
       <tr><td>Giving</td>{plans.map(p => <td class:list={[{rec: p.primary}]}><Illo name={rowObj[p.id]} />{p.giving}</td>)}</tr>
       <tr><td>Growth operations</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.growth ? <><Illo name={opsObj[p.id]} />{p.growth}</> : <span class="dash">—</span>}</td>)}</tr>
       <tr><td>Trial</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.trial}</td>)}</tr>

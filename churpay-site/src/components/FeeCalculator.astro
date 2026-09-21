@@ -3,15 +3,16 @@ import data from '../data/plans.json';
 const plans = data.plans;
 ---
 <section class="calc-sec" id="fees">
-  <div><h2>See the fee <b>before your treasurer does.</b></h2><p>Automated fee calculation. Every gift shows the platform fee and what the church receives. Paystack processing fees are shown separately in finance reporting.</p></div>
+  <div><h2>See the fee <b>before your treasurer does.</b></h2><p>The platform fee is added on top of the gift, and the member sees it before paying, the same as in the app. A R500 tithe stays R500 for the church. Paystack's processing fee comes off at payout and is itemised on every payout.</p></div>
   <div class="calc-box" data-calc>
     <div class="plans">{plans.map((p, i) => <button type="button" class:list={[{on: i === 0}]} data-fee={p.feePct} data-fixed={p.feeFixed}>{p.name}</button>)}</div>
     <label for="amt">A member gives</label>
     <div class="amt num"><em>R</em><span data-out="amt">500,00</span></div>
     <input id="amt" type="range" min="20" max="5000" step="10" value="500" aria-label="Gift amount" />
     <div class="rows num">
-      <div><span>Platform fee · R2,50 + <span data-out="pct">1,5%</span></span><b data-out="fee">R10,00</b></div>
-      <div class="big"><span>Church receives</span><b data-out="net">R490,00</b></div>
+      <div><span>Platform fee · R2,50 + <span data-out="pct">1,5%</span>, added on top</span><b data-out="fee">R10,00</b></div>
+      <div><span>Member pays</span><b data-out="total">R510,00</b></div>
+      <div class="big"><span>Church receives</span><b data-out="net">R500,00</b></div>
     </div>
     <small>{plans.map(p => `${p.name} R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`).join(', ')} per successful transaction.</small>
   </div>
@@ -22,7 +23,7 @@ const plans = data.plans;
     const out = (k) => box.querySelector(`[data-out="${k}"]`);
     let fee = 0.015, fixed = 2.5;
     const money = (n) => 'R' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-    const calc = () => { const a = +r.value, f = fixed + a * fee; out('amt').textContent = money(a).slice(1); out('fee').textContent = money(f); out('net').textContent = money(a - f); out('pct').textContent = (fee * 100).toString().replace('.', ',') + '%'; };
+    const calc = () => { const a = +r.value, f = fixed + a * fee; out('amt').textContent = money(a).slice(1); out('fee').textContent = money(f); out('total').textContent = money(a + f); out('net').textContent = money(a); out('pct').textContent = (fee * 100).toString().replace('.', ',') + '%'; };
     r.addEventListener('input', calc);
     box.querySelectorAll('.plans button').forEach((b) => b.addEventListener('click', () => { fee = +b.dataset.fee; fixed = +b.dataset.fixed; box.querySelectorAll('.plans button').forEach((o) => o.classList.toggle('on', o === b)); calc(); }));
     calc();
