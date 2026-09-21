@@ -841,6 +841,10 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .sunset-page-head .acts .cal-year-word{font-size:15px;font-weight:500;padding:0 4px;align-self:center}
 .sunset-page-head .acts .chip i{font-size:14px}
 .cal .nv-grid.hy .cal-period{margin:0}
+/* The three head cards sit on the same thirds as the months beneath them, with the same gap between the rows. */
+.cal .nv-grid.hy{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 14px;align-items:stretch}
+@media (max-width:1100px){.cal .nv-grid.hy{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){.cal .nv-grid.hy{grid-template-columns:1fr}}
 /* ---------- generated tables in the lock language: .tbl rhythm, status words, quiet text actions, brick progress ---------- */
 .panel.has-sunset .beta-app-list table{font-size:12px}
 .panel.has-sunset .beta-app-list thead th{font-size:10.5px!important;font-weight:500!important;color:var(--faint)!important;padding:8px 8px!important;white-space:nowrap}
