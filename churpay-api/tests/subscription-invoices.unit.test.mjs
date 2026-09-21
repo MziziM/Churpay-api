@@ -67,3 +67,8 @@ test("routes exist for the church, the owner and the emailed link; trial notices
   assert.match(subs, /and false -- trial notices moved to subscription-notice-jobs\.js/);
   assert.match(jobs, /sendSubscriptionStageNotices/);
 });
+
+test("the owner portal's Save button is tied to its form (it sits outside the <form> element)", async () => {
+  const beta = await readFile(new URL("../public/super/beta.html", import.meta.url), "utf8");
+  assert.match(beta, /submit\.setAttribute\('form', form\.id\)/);
+});

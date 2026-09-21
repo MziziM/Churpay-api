@@ -930,6 +930,10 @@
       var cancel=make('button','btn ghost',opts.cancelText||'Cancel'); cancel.type='button';
       var submit=make('button','btn '+(opts.danger?'danger':'primary'),opts.submitText||'Save'); submit.type='submit';
       formActions.appendChild(cancel); formActions.appendChild(submit);
+      // The buttons sit outside the <form> (so they stay put while the fields scroll): tie Save to the form by id,
+      // or the click submits nothing.
+      form.id='betaFormSuper'+Date.now().toString(36);
+      submit.setAttribute('form', form.id);
       card.appendChild(form); card.appendChild(formActions); shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
       document.body.style.overflow='hidden';
       var releaseFocus=activateDialog(panel,function(){ done(null); });
