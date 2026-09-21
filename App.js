@@ -8648,6 +8648,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const handledEventDeepLinkRef = useRef("");
   const handledEventTicketDeepLinkRef = useRef("");
 
+  const isTabletLayout = useIsTablet();
   const selectedService = useMemo(() => {
     if (!services.length) return null;
     return (
@@ -11435,6 +11436,26 @@ function ChurchLifeScreen({ navigation, route }) {
           </View>
           </>}
           right={<>
+          {isTabletLayout && services.length > 1 ? (
+            <View style={{ gap: ui(8) }}>
+              <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("The week ahead")}</Text>
+              {services
+                .filter((service) => String(service?.id || "") !== String(selectedService?.id || ""))
+                .slice(0, 5)
+                .map((service) => (
+                  <View
+                    key={String(service?.id || lifeServicePill(service))}
+                    style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}
+                  >
+                    <SunsetIllo id="ob-church" width={ui(30)} />
+                    <View style={{ flex: 1, minWidth: ui(0) }}>
+                      <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{lifeServiceTitle(service)}</Text>
+                      <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11) }}>{lifeServiceDateLine(service)}</Text>
+                    </View>
+                  </View>
+                ))}
+            </View>
+          ) : null}
           {activeChildrenPickupItems.length && lifeHasChildrenTool
             ? renderLifeCard({
                 key: "pickup",
