@@ -1,5 +1,5 @@
 import LoginHomeScreen from "./src/screens/LoginHomeScreen";
-import { ui } from "./src/components/ui/scale";
+import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowWidth } from "./src/components/ui/scale";
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
 import { I18nProvider, useI18n } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
@@ -2932,7 +2932,7 @@ const MemberFaceRow = ({ icon, title, meta, value, unread, onPress }) => {
 
 const TopHeroHeader = ({ title, subtitle, churchName, badge, tone = "member", actions = [] }) => {
   const { palette, spacing, typography, radius, fonts } = useTheme();
-  const { width: viewportWidth } = useWindowDimensions();
+  const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
   const compact = viewportWidth < 380;
   const backgroundColor = palette.card;
   const borderColor = palette.border;
@@ -4356,7 +4356,8 @@ function BootScreen() {
 
   // Drawn from vectors and the wordmark, not a phone-sized bitmap: crisp on phones, tablets and iPad, and the
   // same sunset composition as the native splash (background colour, church hero at the foot, sand ground).
-  const { width: bootWidth, height: bootHeight } = useWindowDimensions();
+  const { height: bootHeight } = useWindowDimensions();
+  const bootWidth = useWindowWidth(); // live on a fold: see scale.js
   const heroWidth = Math.min(bootWidth, Math.max(392, Math.round(bootHeight * 0.62)));
   const heroHeight = Math.round(heroWidth / 392 * 190);
   const groundColor = bootScheme === "dark" ? "#232220" : "#DAD5C8";
@@ -5120,7 +5121,7 @@ function LoginScreen({ navigation, route }) {
       })
       .catch(() => {});
   }, []);
-  const { width: viewportWidth } = useWindowDimensions();
+  const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
   const { setSession } = useContext(AuthContext);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -5637,7 +5638,7 @@ function LoginScreen({ navigation, route }) {
 
 function PasswordResetScreen({ navigation, route }) {
   const { palette, spacing } = useTheme();
-  const { width: viewportWidth } = useWindowDimensions();
+  const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
 
   const [step, setStep] = useState("request"); // request -> confirm
   const [identifier, setIdentifier] = useState(String(route?.params?.identifier || "").trim());
@@ -7131,7 +7132,7 @@ function IosGivingLinkScreen({ navigation }) {
 function GiveScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, scheme, art } = useTheme();
   const { t } = useI18n();
-  const { width: windowWidth } = useWindowDimensions();
+  const windowWidth = useWindowWidth(); // live on a fold: see scale.js
   const { profile, token, refreshProfile } = useContext(AuthContext);
   const showMemberTabs = !isKioskMode(profile);
   const activeGivingMode = String(route?.params?.givingMode || "OWN").trim().toUpperCase() === "EXTERNAL" ? "EXTERNAL" : "OWN";
@@ -7825,7 +7826,7 @@ function GiveScreen({ navigation, route }) {
     );
   }
 
-  const fundTileWidth = Math.floor((windowWidth - ui(32) - ui(24)) / 4);
+  const fundTileWidth = Math.floor((contentWidthFor(windowWidth) - ui(32) - ui(24)) / 4);
   const totalGiven = Number(givingProfile.totalAmount || 0);
   const lastGift = recentGifts[0];
   const lastGiftStatus = lastGift ? statusWordFor(lastGift.status) : null;
@@ -8035,7 +8036,7 @@ function GiveScreen({ navigation, route }) {
 function ExternalGivingScreen({ navigation, route, embedded = false }) {
   const { spacing, palette, typography, radius, art } = useTheme();
   const { t } = useI18n();
-  const { width: windowWidth } = useWindowDimensions();
+  const windowWidth = useWindowWidth(); // live on a fold: see scale.js
   const { profile, token } = useContext(AuthContext);
   const memberPalette = palette;
   const [funds, setFunds] = useState([]);
@@ -8320,7 +8321,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   };
 
   const externalQuick = [50, 100, 200, 500];
-  const externalTileWidth = Math.floor((windowWidth - ui(32) - ui(24)) / 4);
+  const externalTileWidth = Math.floor((contentWidthFor(windowWidth) - ui(32) - ui(24)) / 4);
   const churchLoaded = Boolean(externalContext?.church?.id);
   const hostedOnly = USE_HOSTED_GIVING_IN_APP || Platform.OS === "ios";
   const goHome = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"));
@@ -8529,7 +8530,8 @@ function ChurchLifeScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, art } = useTheme();
   const { t } = useI18n();
   const memberPalette = palette;
-  const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
+  const { height: viewportHeight } = useWindowDimensions();
+  const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
   const { token, profile, booting } = useContext(AuthContext);
   const sessionToken = token || getToken();
   const kioskMode = isKioskMode(profile);
@@ -10227,7 +10229,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? "Away" : reason === "Sick" ? "Not well" : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
   const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-shirt", family: "ob-house", household: "ob-profile", calendar: "ob-cal", help: "ob-plate" };
-  const lifeToolWidth = Math.floor((viewportWidth - ui(32) - ui(27)) / 4);
+  const lifeToolWidth = Math.floor((contentWidthFor(viewportWidth) - ui(32) - ui(27)) / 4);
   const openLifeTool = (key) => {
     if (key === "family") {
       navigation.navigate("Household");
@@ -13311,7 +13313,7 @@ function RecurringGivingsScreen({ navigation }) {
 function ProjectsScreen({ navigation, route }) {
   const { spacing, palette, radius, art } = useTheme();
   const { t } = useI18n();
-  const { width: windowWidth } = useWindowDimensions();
+  const windowWidth = useWindowWidth(); // live on a fold: see scale.js
   const { token, logout, profile } = useContext(AuthContext);
   const linkedProjectKey = String(
     route?.params?.projectSlug ||
@@ -13329,7 +13331,7 @@ function ProjectsScreen({ navigation, route }) {
   const galleryScrollRef = useRef(null);
   const galleryImages = Array.isArray(galleryViewer?.images) ? galleryViewer.images : [];
   const galleryIndex = Math.max(0, Math.min(Number(galleryViewer?.index || 0), Math.max(0, galleryImages.length - 1)));
-  const galleryPageWidth = Math.max(1, windowWidth - 32);
+  const galleryPageWidth = Math.max(1, contentWidthFor(windowWidth) - 32);
 
   const openGallery = useCallback((images, index = 0) => {
     const cleanImages = Array.isArray(images) ? images.filter(Boolean).slice(0, 8) : [];
@@ -15641,7 +15643,8 @@ function AdminFundsScreen({ navigation }) {
 
 function AdminCheckInsScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, fonts } = useTheme();
-  const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
+  const { height: viewportHeight } = useWindowDimensions();
+  const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
   const { profile, logout } = useContext(AuthContext);
   const roleKey = normalizeStaffRole(profile?.role);
   const kioskMode = isKioskMode(profile);
@@ -22679,6 +22682,9 @@ class AppErrorBoundary extends React.Component {
 export default function App() {
   if (__DEV__) console.log("[boot] App render");
 
+  // Folding phones: re-render everything when the window changes size, so ui() sizes follow a fold or unfold.
+  useLayoutWidth();
+
   const [fontsLoaded] = useFonts({
     Figtree_300Light,
     Figtree_400Regular,
@@ -22773,7 +22779,8 @@ export default function App() {
   return (
     <AppErrorBoundary>
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <View style={{ flex: 1 }}>
+        {/* the root view's own width is the app's window width: see scale.js */}
+        <View style={{ flex: 1 }} onLayout={(event) => setMeasuredWindowWidth(event.nativeEvent.layout.width)}>
           <SafeAreaProvider>
             <AuthProvider>
               <RootNavigator />

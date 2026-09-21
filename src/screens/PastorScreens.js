@@ -21,7 +21,7 @@ import { TextField } from "../components/ui/TextField";
 import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
 import { AuthContext } from "../context/AuthContext";
 import { Illo, Bricks, StatusWord, Avatar, Circ, SmallButton } from "../components/ui/sunset";
-import { ui } from "../components/ui/scale";
+import { ui, useWindowWidth } from "../components/ui/scale";
 import {
   getPastorOverview,
   getPastorFinanceOverview,
@@ -917,7 +917,7 @@ const RoleActionRow = ({ actions = [] }) => {
 // TopHeroHeader — used in ServiceComposerScreen, BroadcastComposerScreen, CareDetailScreen
 const TopHeroHeader = ({ title, subtitle, churchName, badge, actions = [] }) => {
   const { palette, spacing, typography, radius, fonts } = useTheme();
-  const { width: viewportWidth } = useWindowDimensions();
+  const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
   const compact = viewportWidth < 380;
   const backgroundColor = palette.card;
   const borderColor = palette.border;
@@ -2405,7 +2405,7 @@ const EXPENSE_CATEGORIES = [
 // ---------------------------------------------------------------------------
 function MonthlyBarChart({ data = [], color, height = 160 }) {
   const { palette, fonts, typography } = useTheme();
-  const { width: screenWidth } = useWindowDimensions();
+  const screenWidth = useWindowWidth(); // live on a fold: see scale.js
   const chartWidth = screenWidth - 32 - 32; // card padding
   const labelHeight = 18;
   const barAreaHeight = height - labelHeight;

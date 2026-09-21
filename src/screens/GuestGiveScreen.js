@@ -8,7 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
-import { ui } from "../components/ui/scale";
+import { contentWidthFor, ui, useWindowWidth } from "../components/ui/scale";
 import {
   Tile, Illo, Row, SundayCard, StatusWord, Ttl, Circ, BigObj, Youre, SumRows, OptToggle, AltRow, WideButton, SmallButton, Field, EmptyState, fundIconId,
 } from "../components/ui/sunset";
@@ -138,7 +138,7 @@ function ChurchPicker({ onPick, onClose, canClose }) {
 export function GuestGiveScreen({ navigation, route }) {
   const { palette, art, fonts } = useTheme();
   const { t } = useI18n();
-  const { width } = useWindowDimensions();
+  const width = useWindowWidth(); // live on a fold: see scale.js
   const [church, setChurch] = useState(null);
   const [joinCode, setJoinCode] = useState(String(route?.params?.joinCode || "").trim().toUpperCase());
   const [picking, setPicking] = useState(!!route?.params?.pick);
@@ -187,7 +187,7 @@ export function GuestGiveScreen({ navigation, route }) {
   useEffect(() => { load(); }, [load]);
 
   const funds = useMemo(() => (context?.funds || []).filter((f) => f && f.active !== false), [context]);
-  const tileWidth = Math.floor((width - ui(32) - ui(24)) / 4);
+  const tileWidth = Math.floor((contentWidthFor(width) - ui(32) - ui(24)) / 4);
   const amt = Number.parseFloat(amount || "");
   const canConfirm = !!selected && Number.isFinite(amt) && amt >= MINIMUM_GIFT;
   const times = timesFrom(church?.serviceSchedule);

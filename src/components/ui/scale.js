@@ -1,11 +1,59 @@
 // UI scale (2026-09-11): the member app is a copy of the locked prototype, which was drawn on a
 // 368-point screen. Every size in the rebuilt screens goes through ui() so wider phones show the
 // same proportions instead of the same points.
-import { Dimensions } from "react-native";
+//
+// Folding phones (2026-09-21): the narrow cover screen of a book-style fold is about 344 points, so
+// the scale may now go a little below 1 instead of clipping the 368-point design; on the wide inner
+// screen the content sits in a centred column (see Screen.js) and the scale is taken from that
+// column, not from the whole display. ui() reads the window each time it is called and the screens
+// build their styles while rendering, so a fold or unfold only needs a re-render: the root component
+// calls useLayoutWidth() for that.
+import { useSyncExternalStore } from "react";
+import { Dimensions, useWindowDimensions } from "react-native";
 
 export const UI_BASE_WIDTH = 368;
-export const uiScale = () => {
-  const width = Number(Dimensions.get("window").width) || UI_BASE_WIDTH;
-  return Math.min(1.25, Math.max(1, width / UI_BASE_WIDTH));
+export const UI_MIN_SCALE = 0.92;
+export const UI_MAX_SCALE = 1.25;
+export const UI_WIDE_MIN_WIDTH = 600; // from here up the screen is "wide": an unfolded phone or a tablet
+export const UI_CONTENT_MAX_WIDTH = 560; // the centred column on an unfolded phone
+
+// The width of the app's own root view, measured by the root component's onLayout. React Native's Dimensions are
+// not always told when an Android fold closes (wide inner screen back to the narrow cover: measured on the emulator,
+// 673 stayed 673 while the views were already laid out at 344), so the measured root width is the source of truth
+// and Dimensions is only the value before the first layout.
+let measuredWidth = 0;
+const listeners = new Set();
+export const setMeasuredWindowWidth = (value) => {
+  const next = Math.round((Number(value) || 0) * 2) / 2;
+  if (next > 0 && Math.abs(next - measuredWidth) >= 1) {
+    measuredWidth = next;
+    listeners.forEach((listener) => listener());
+  }
 };
+const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
+export const windowWidth = () => measuredWidth || Number(Dimensions.get("window").width) || UI_BASE_WIDTH;
+
+/** The window width, live. Use this instead of useWindowDimensions().width when a layout is worked out from it. */
+export const useWindowWidth = () => {
+  const reported = useWindowDimensions().width; // still subscribes, so a change React Native does report re-renders too
+  const measured = useSyncExternalStore(subscribe, () => measuredWidth);
+  return measured || reported || UI_BASE_WIDTH;
+};
+
+export const uiScaleForWidth = (width) => {
+  const w = Number(width) || UI_BASE_WIDTH;
+  const column = w >= UI_WIDE_MIN_WIDTH ? Math.min(w, UI_CONTENT_MAX_WIDTH) : w;
+  return Math.min(UI_MAX_SCALE, Math.max(UI_MIN_SCALE, column / UI_BASE_WIDTH));
+};
+export const uiScale = () => uiScaleForWidth(windowWidth());
 export const ui = (n) => (typeof n === "number" ? Math.round(n * uiScale() * 2) / 2 : n);
+
+/** The width a screen's content really has: the centred column on an unfolded phone, the window everywhere else.
+ *  Use it wherever a tile or page width is worked out from the window width. */
+export const contentWidthFor = (width) => {
+  const w = Number(width) || UI_BASE_WIDTH;
+  return w >= UI_WIDE_MIN_WIDTH && w < 768 ? Math.min(w, UI_CONTENT_MAX_WIDTH) : w;
+};
+
+/** Call once in the root component: re-renders the tree when the window changes (fold, unfold, split screen). */
+export const useLayoutWidth = () => useWindowWidth();

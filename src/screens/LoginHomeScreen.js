@@ -7,7 +7,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
-import { ui } from "../components/ui/scale";
+import { contentWidthFor, ui, useWindowWidth } from "../components/ui/scale";
 import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/ui/sunset";
 import { IllustrationProvider } from "../illustrations";
 import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS, DEFAULT_SHORTCUTS } from "../lib/loginPrefs";
@@ -24,7 +24,8 @@ const timesFrom = (schedule) =>
 export default function LoginHomeScreen({ navigation }) {
   const { palette, art, fonts, typography, radius, scheme, spacing } = useTheme();
   const { t } = useI18n();
-  const { width } = useWindowDimensions();
+  const windowWidth = useWindowWidth(); // live on a fold: see scale.js
+  const width = contentWidthFor(windowWidth); // the centred column on an unfolded phone
   const [shortcuts, setShortcuts] = useState(DEFAULT_SHORTCUTS);
   const [last, setLast] = useState(null);
   const [church, setChurch] = useState(null);

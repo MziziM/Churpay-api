@@ -2,7 +2,7 @@ import React from "react";
 import { View, ScrollView, StyleSheet, useWindowDimensions, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "./theme";
-import { ui } from "./scale";
+import { ui, UI_CONTENT_MAX_WIDTH, UI_WIDE_MIN_WIDTH, useWindowWidth } from "./scale";
 
 export const Screen = ({
   children,
@@ -26,7 +26,7 @@ export const Screen = ({
   safeAreaEdges,
 }) => {
   const { palette, spacing } = useTheme();
-  const { width: viewportWidth } = useWindowDimensions();
+  const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
 
   const resolvedHorizontalPadding =
     typeof horizontalPadding === "number"
@@ -45,7 +45,9 @@ export const Screen = ({
       ? maxWidth
       : viewportWidth >= 768
         ? Math.max(420, viewportWidth - resolvedHorizontalPadding * 2)
-        : viewportWidth;
+        : viewportWidth >= UI_WIDE_MIN_WIDTH
+          ? UI_CONTENT_MAX_WIDTH // an unfolded phone: a centred column, not a stretched phone screen
+          : viewportWidth;
   const detachedFooterInset = footer && !footerAvoidsKeyboard ? 104 : 0;
   const bottomInset = (bottomBar ? bottomBarHeight + spacing.sm : 0) + detachedFooterInset;
   const baseContentStyle = {
