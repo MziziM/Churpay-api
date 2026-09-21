@@ -54,6 +54,13 @@ export const useWindowWidth = () => {
   return measured || reported || UI_BASE_WIDTH;
 };
 
+/** The window height, live (same source as useWindowWidth). */
+export const useWindowHeight = () => {
+  const reported = useWindowDimensions().height;
+  const measured = useSyncExternalStore(subscribe, () => measuredHeight);
+  return measured || reported || 800;
+};
+
 export const uiScaleForWidth = (width) => {
   const w = Number(width) || UI_BASE_WIDTH;
   const column = w >= UI_WIDE_MIN_WIDTH ? Math.min(w, contentColumnMaxWidth()) : w;

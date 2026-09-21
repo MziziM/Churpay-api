@@ -1,5 +1,5 @@
 import LoginHomeScreen from "./src/screens/LoginHomeScreen";
-import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowWidth } from "./src/components/ui/scale";
+import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowHeight, useWindowWidth } from "./src/components/ui/scale";
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
 import { I18nProvider, useI18n } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
@@ -4356,8 +4356,8 @@ function BootScreen() {
 
   // Drawn from vectors and the wordmark, not a phone-sized bitmap: crisp on phones, tablets and iPad, and the
   // same sunset composition as the native splash (background colour, church hero at the foot, sand ground).
-  const { height: bootHeight } = useWindowDimensions();
-  const bootWidth = useWindowWidth(); // live on a fold: see scale.js
+  const bootHeight = useWindowHeight(); // live on a fold or a turn: see scale.js
+  const bootWidth = useWindowWidth(); // live on a fold or a turn: see scale.js
   const heroWidth = Math.min(bootWidth, Math.max(392, Math.round(bootHeight * 0.62)));
   const heroHeight = Math.round(heroWidth / 392 * 190);
   const groundColor = bootScheme === "dark" ? "#232220" : "#DAD5C8";
@@ -8530,8 +8530,8 @@ function ChurchLifeScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, art } = useTheme();
   const { t } = useI18n();
   const memberPalette = palette;
-  const { height: viewportHeight } = useWindowDimensions();
-  const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
+  const viewportHeight = useWindowHeight(); // live on a fold or a turn: see scale.js
+  const viewportWidth = useWindowWidth(); // live on a fold or a turn: see scale.js
   const { token, profile, booting } = useContext(AuthContext);
   const sessionToken = token || getToken();
   const kioskMode = isKioskMode(profile);
@@ -15643,8 +15643,8 @@ function AdminFundsScreen({ navigation }) {
 
 function AdminCheckInsScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, fonts } = useTheme();
-  const { height: viewportHeight } = useWindowDimensions();
-  const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
+  const viewportHeight = useWindowHeight(); // live on a fold or a turn: see scale.js
+  const viewportWidth = useWindowWidth(); // live on a fold or a turn: see scale.js
   const { profile, logout } = useContext(AuthContext);
   const roleKey = normalizeStaffRole(profile?.role);
   const kioskMode = isKioskMode(profile);
