@@ -812,7 +812,8 @@ export async function runDayBeforeServiceReminder({ tz } = {}) {
     const externalResult = await sendExternalReminder({
       churchId: member.churchId,
       memberPk: member.id,
-      templateKey: "service_day_before_reminder",
+      // The registry (and WhatsApp's approved list) has no day-before template; service_reminder takes the same fields.
+      templateKey: "service_reminder",
       vars: { firstName: name || "Friend", churchName, serviceName: label },
       title: `${label} is tomorrow`,
       body,
@@ -924,7 +925,7 @@ export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
       const externalResult = await sendExternalReminder({
         churchId: activity.churchId,
         memberPk: member.id,
-        templateKey: "service_day_before_reminder",
+        templateKey: "service_reminder",
         vars: { firstName: name || "Friend", churchName: String(activity.churchName || "your church").trim() || "your church", serviceName: label },
         title: `${label} is tomorrow`,
         body: reminderBody,

@@ -31,3 +31,13 @@ test("jobs with explicit external delivery do not enqueue a second WhatsApp send
 test("admin service form sends an explicit Johannesburg offset", () => {
   assert.match(adminSource, /return `\$\{dateText\}T\$\{timeText\}:00\+02:00`;/);
 });
+
+test("every template the reminder jobs ask for exists in the messaging registry", () => {
+  // An unknown key fails every WhatsApp and SMS send silently ("Unknown messaging template"), as the day-before
+  // reminders did from 15 to 21 September 2026.
+  const registry = fs.readFileSync(new URL("../src/messaging-twilio.js", import.meta.url), "utf8");
+  const known = new Set([...registry.matchAll(/^\s{2}([a-z_]+): "(?:MARKETING|UTILITY|AUTH)"/gm)].map((m) => m[1]));
+  const used = [...jobsSource.matchAll(/templateKey: "([a-z_]+)"/g)].map((m) => m[1]);
+  assert.ok(used.length > 0);
+  for (const key of used) assert.ok(known.has(key), `unknown messaging template: ${key}`);
+});
