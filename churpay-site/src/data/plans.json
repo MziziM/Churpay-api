@@ -1,5 +1,7 @@
 {
   "note": "Prices and fees mirror churpay-web App.jsx. Change here, not in markup.",
+  "paystackNote": "Paystack card processing, checked against real payouts 2026-09-21: 2,9% + R1, plus 15% VAT, on the amount the member pays. It comes off the church's settlement (PAYSTACK_FEE_BEARER=subaccount).",
+  "paystack": { "pct": 0.029, "fixed": 1, "vat": 0.15 },
   "plans": [
     {
       "id": "starter",
