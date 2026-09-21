@@ -39,7 +39,10 @@ test("type and touch targets grow on a tablet instead of staying at phone size",
 test("only a screen that opted in takes the whole width, so unconverted screens are not stretched", async () => {
   const screen = await readFile(SCREEN, "utf8");
   assert.match(screen, /tabletWide = false/);
-  assert.match(screen, /const isTablet = useIsTablet\(\) && tabletWide;/);
+  assert.match(screen, /const onTablet = useIsTablet\(\);/);
+  assert.match(screen, /const isTablet = onTablet && tabletWide;/);
+  // centring does not need the wide page: a form keeps its readable column and just sits in the middle
+  assert.match(screen, /\.\.\.\(onTablet && tabletCenter \?/);
   assert.match(screen, /export const TwoColumns = \(\{ left, right, rightOnlyOnTablet = false \}\) =>/);
   // below tablet size the phone keeps the screen it has today: either the halves stack, or the screen placed
   // the right-hand pieces itself (rightOnlyOnTablet) so nothing is reordered
@@ -49,9 +52,9 @@ test("only a screen that opted in takes the whole width, so unconverted screens 
 test("every member page with the tab bar is laid out in two columns", async () => {
   const app = await readFile(APP, "utf8");
   assert.match(app, /import \{ Screen, TwoColumns \} from "\.\/src\/components\/ui\/Screen";/);
-  // Give, Your giving, Church Life, Projects, Notifications, Profile, Recurring plans.
+  // Give, Your giving, Church Life, Projects, Notifications, Profile, Recurring plans, sign-in.
   // Guest giving is deliberately left out: it builds its body as one variable across several picker states.
-  assert.equal((app.match(/<TwoColumns/g) || []).length, 7);
+  assert.equal((app.match(/<TwoColumns/g) || []).length, 8);
   // six opt in outright; Profile only in its overview, not in its forms
   assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 6);
   assert.match(app, /tabletWide=\{profileWorkspace === "overview" && !requireCompletion\}/);
@@ -74,4 +77,15 @@ test("the logged-out welcome screen — the first thing a tablet shows — is no
   // il-hero is 392 x 190: at a tablet's full width the fixed 232-point band would cut the church's roof off
   assert.match(home, /const heroHeight = isTabletLayout \? Math\.round\(width \* \(190 \/ 392\)\) \+ ui\(34\) : ui\(232\);/);
   assert.match(home, /height: heroHeight/);
+});
+
+test("sign-in keeps a phone-width column for its fields and says the greeting only once", async () => {
+  const app = await readFile(APP, "utf8");
+  const home = await readFile(LOGIN_HOME, "utf8");
+  assert.match(app, /<Screen tabletWide tabletCenter/);
+  // the welcome screen already greeted the person one tap earlier
+  assert.match(home, /Welcome back to your church\./);
+  assert.doesNotMatch(app, /\{t\("Welcome back"\)\}/);
+  assert.doesNotMatch(app, /Sign in to your church\./);
+  assert.match(app, /loginChurchName \? `Sign in to \$\{loginChurchName\}\.` : t\("Sign in\."\)/);
 });

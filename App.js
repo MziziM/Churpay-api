@@ -5116,16 +5116,19 @@ function LoginScreen({ navigation, route }) {
   const { t } = useI18n();
   const [loginChurchName, setLoginChurchName] = useState("");
   const [loginChurchLogo, setLoginChurchLogo] = useState("");
+  const [loginChurchTown, setLoginChurchTown] = useState("");
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   useEffect(() => {
     getRememberedChurch()
       .then((c) => {
         setLoginChurchName(String(c?.name || "").trim());
         setLoginChurchLogo(String(c?.logoUrl || "").trim());
+        setLoginChurchTown(String(c?.town || "").trim());
       })
       .catch(() => {});
   }, []);
   const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
+  const isTabletLayout = useIsTablet();
   const { setSession } = useContext(AuthContext);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -5538,14 +5541,20 @@ function LoginScreen({ navigation, route }) {
   };
 
   return (
-    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+    <Screen tabletWide tabletCenter horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
       <Ttl title="" left={navigation.canGoBack() ? <Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} /> : null} />
-      {/* Sunset sign-in (2026-09-12): one warm card, two fields, the buttons, one line of links. */}
+      {/* Sunset sign-in (2026-09-12): one warm card, two fields, the buttons, one line of links.
+          On a tablet the card and the usher take the left, the fields keep a phone-width column on the right:
+          an input stretched across an iPad is worse to use, not better. */}
+      <TwoColumns
+        left={<>
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(14), backgroundColor: sunsetArt.pale2, borderRadius: ui(22), paddingVertical: ui(18), paddingHorizontal: ui(18) }}>
         <View style={{ flex: 1, minWidth: 0, gap: ui(4) }}>
-          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Welcome back")}</Text>
+          {loginChurchTown ? (
+            <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{loginChurchTown}</Text>
+          ) : null}
           <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(22), lineHeight: ui(27), letterSpacing: -0.4 }}>
-            {loginChurchName ? `Sign in to ${loginChurchName}.` : t("Sign in to your church.")}
+            {loginChurchName ? `Sign in to ${loginChurchName}.` : t("Sign in.")}
           </Text>
         </View>
         <View style={{ width: ui(56), height: ui(56), borderRadius: ui(28), backgroundColor: palette.card, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
@@ -5556,6 +5565,13 @@ function LoginScreen({ navigation, route }) {
           )}
         </View>
       </View>
+      {isTabletLayout ? (
+        <View style={{ alignItems: "center", paddingTop: ui(18) }}>
+          <SunsetIllo id="il-usher" width={ui(220)} />
+        </View>
+      ) : null}
+        </>}
+        right={<>
       <SunsetField
         label={t("Email, phone or username")}
         value={identifier}
@@ -5595,10 +5611,14 @@ function LoginScreen({ navigation, route }) {
       ) : null}
       <WideButton tone="ghost" icon="logo-google" label={googleLoading ? "Opening Google…" : "Sign in with Google"} onPress={onGoogleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} />
       <AltRow actions={[{ label: t("Forgot password?"), onPress: onForgotPassword }, { label: t("Create an account"), onPress: () => navigation.navigate("Register") }, { label: t("Join with a code"), onPress: () => navigation.navigate("Register", { step: "church" }) }]} />
-      <View style={{ flex: 1 }} />
-      <View style={{ alignItems: "center" }}>
-        <SunsetIllo id="il-usher" width={ui(150)} />
-      </View>
+      {isTabletLayout ? null : <View style={{ flex: 1 }} />}
+      {isTabletLayout ? null : (
+        <View style={{ alignItems: "center" }}>
+          <SunsetIllo id="il-usher" width={ui(150)} />
+        </View>
+      )}
+        </>}
+      />
 
       <Modal transparent animationType="fade" visible={!!adminTwoFactor?.challengeId} onRequestClose={closeAdminOtp}>
         <View

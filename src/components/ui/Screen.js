@@ -55,7 +55,8 @@ export const Screen = ({
   const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
   // Only a screen that lays itself out in two columns takes the whole width of a tablet. Everything else keeps the
   // centred column, so converting screens one at a time never stretches the ones still to come.
-  const isTablet = useIsTablet() && tabletWide;
+  const onTablet = useIsTablet();
+  const isTablet = onTablet && tabletWide;
   const tablet = isTablet ? tabletColumns(viewportWidth) : null;
 
   const resolvedHorizontalPadding =
@@ -89,7 +90,9 @@ export const Screen = ({
     // A tablet page whose content cannot outgrow the screen sits in the middle of it, so the margin reads as
     // deliberate instead of as a screen that stopped half way. Only pages with bounded content ask for this:
     // centring a list that can overflow would push its first rows above the top of the scroll view.
-    ...(tablet && tabletCenter ? { flexGrow: 1, justifyContent: "center" } : null),
+    // Centring does not need the wide page: a form keeps its readable column on a tablet and simply sits in the
+    // middle of the screen, rather than at the top with a band of nothing under it.
+    ...(onTablet && tabletCenter ? { flexGrow: 1, justifyContent: "center" } : null),
   };
   const combinedContentStyle = [baseContentStyle, contentContainerStyle];
 
