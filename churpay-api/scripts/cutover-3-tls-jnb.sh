@@ -12,7 +12,8 @@ API_CONF="$HERE/deploy/nginx.churpay-api.conf"
 echo "[tls] waiting for DNS to answer $NEW_IP"
 for name in api.churpay.com churpay.com www.churpay.com; do
   for i in $(seq 1 60); do
-    got="$(nslookup -type=A "$name" 8.8.8.8 2>/dev/null | awk '/^Address: /{print $2}' | tail -1)"
+    # Ask the authoritative nameserver: public resolvers may hold the old answer for hours, Let's Encrypt does not.
+    got="$(nslookup -type=A "$name" ns.dns1.co.za 2>/dev/null | awk '/^Address: /{print $2}' | tail -1)"
     [[ "$got" == "$NEW_IP" ]] && { echo "  $name -> $got"; break; }
     [[ $i == 60 ]] && { echo "  $name still answers ${got:-nothing}; change the record and run this again" >&2; exit 1; }
     sleep 10
@@ -44,7 +45,7 @@ echo "[tls] nginx reloaded with TLS"
 EOF
 
 echo "[tls] verifying over HTTPS"
-check() { printf '  %-46s %s\n' "$1" "$(curl -s -m 20 -o /dev/null -w '%{http_code} %{remote_ip}' "$1")"; }
+check() { local host; host="$(echo "$1" | sed -E 's#https://([^/]+).*#\1#')"; printf '  %-46s %s\n' "$1" "$(curl -s -m 20 -o /dev/null -w '%{http_code} %{remote_ip}' --resolve "$host:443:$NEW_IP" "$1")"; }
 check https://api.churpay.com/health
 check https://api.churpay.com/admin/beta.html
 check https://api.churpay.com/g/test
