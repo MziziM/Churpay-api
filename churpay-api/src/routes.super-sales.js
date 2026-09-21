@@ -113,7 +113,7 @@ const VIEW_SQL = {
 };
 
 const PAID_SUBSCRIPTION_SQL = `
-  upper(coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), '')) = 'CHURPAY_GROWTH_SUBSCRIPTION'
+  upper(coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), '')) = 'CHURPAY_GROWTH_SUBSCRIPTION'
   and upper(coalesce(pi.status, '')) in ('PAID', 'COMPLETE', 'COMPLETED', 'CONFIRMED', 'SUCCESS', 'SUCCESSFUL')`;
 
 // Which of the three commissions a plan earns. Annual wins over tier: the workbook pays R1,000 for any annual plan.

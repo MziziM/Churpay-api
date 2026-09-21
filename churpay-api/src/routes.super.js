@@ -78,6 +78,16 @@ const CHURCH_OPERATIONS_PLAN_DEFAULT = "churpay_growth_monthly_499";
 const CHURCH_OPERATIONS_PRICE_CENTS_DEFAULT = 49900;
 const CHURCH_OPERATIONS_CURRENCY_DEFAULT = "ZAR";
 const ANCHOR_CHURCH_TRIAL_MONTHS = 6;
+// The owner can give a church free months (3 or 6 in the portal; 1–12 accepted). The older Anchor flag still means six.
+function resolveFreeTrialMonths(body) {
+  const months = Math.trunc(Number(body?.freeTrialMonths));
+  if (Number.isFinite(months) && months >= 1 && months <= 12) return months;
+  return body?.grantAnchorChurchTrial === true ? ANCHOR_CHURCH_TRIAL_MONTHS : null;
+}
+function freeTrialLabel(months) {
+  const words = { 1: "one month", 2: "two months", 3: "three months", 6: "six months", 12: "twelve months" };
+  return `${words[months] || `${months} months`} free`;
+}
 
 function memberCapacityResponse(res, err) {
   return res.status(Number(err?.statusCode || 402)).json({
@@ -105,8 +115,8 @@ const MESSAGING_TIER_INPUT_ALIASES = new Map([
 ]);
 const PI_NOTE_TYPE_TEXT_SQL =
   "nullif((regexp_match(coalesce(pi.notes, ''), '\"type\"\\s*:\\s*\"([A-Za-z_]+)\"'))[1], '')";
-const PI_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), ${PI_NOTE_TYPE_TEXT_SQL}, 'DIRECT_APP')`;
-const PI_DIRECT_SOURCE_TEXT_SQL = `coalesce(nullif(to_jsonb(pi)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'noteType', ''), 'DIRECT_APP')`;
+const PI_SOURCE_TEXT_SQL = `coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), ${PI_NOTE_TYPE_TEXT_SQL}, 'DIRECT_APP')`;
+const PI_DIRECT_SOURCE_TEXT_SQL = `coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'noteType', ''), 'DIRECT_APP')`;
 const TX_BASE_STATUS_EXPR =
   "coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else t.provider end)";
 const TX_REFUND_JSON_SQL =
@@ -4041,13 +4051,14 @@ router.post("/churches/:churchId/operations-subscription/trial", requireSuperOwn
   try {
     const churchId = normalize(req.params.churchId);
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
-    const grantAnchorChurchTrial = req.body?.grantAnchorChurchTrial === true;
+    const freeTrialMonths = resolveFreeTrialMonths(req.body);
+    const grantAnchorChurchTrial = freeTrialMonths !== null;
     const result = await startChurchTrialSubscription({
       churchId,
       trialDays: DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
-      trialMonths: grantAnchorChurchTrial ? ANCHOR_CHURCH_TRIAL_MONTHS : null,
-      note: grantAnchorChurchTrial
-        ? "Anchor church · six-month free trial granted from Super Admin church controls"
+      trialMonths: freeTrialMonths,
+      note: freeTrialMonths
+        ? `Anchor church · ${freeTrialLabel(freeTrialMonths)} granted from Super Admin church controls`
         : "Standard 30-day trial started from Super Admin church controls",
       actorType: "SUPER",
       // Super tokens identify the actor by email and intentionally have no member UUID.
@@ -4055,7 +4066,7 @@ router.post("/churches/:churchId/operations-subscription/trial", requireSuperOwn
       actorId: null,
     });
     const subscription = normalizeChurchOperationsSubscriptionFromCanonical(result);
-    return res.json({ ok: true, churchId, grantAnchorChurchTrial, subscription });
+    return res.json({ ok: true, churchId, grantAnchorChurchTrial, freeTrialMonths, subscription });
   } catch (err) {
     if (err?.code === "SUBSCRIPTION_NOT_READY" || err?.code === "42P01" || err?.code === "42703") {
       return res.status(503).json({ error: "ChurPay Growth subscription is not available yet. Run migrations and retry." });
@@ -5488,7 +5499,8 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
     const overrideAdminFullName = normalize(req.body?.adminFullName);
     const overrideAdminPhone = normalizePhone(req.body?.adminPhone);
     const overrideAdminEmail = normalizeEmail(req.body?.adminEmail);
-    const grantAnchorChurchTrial = req.body?.grantAnchorChurchTrial === true;
+    const freeTrialMonths = resolveFreeTrialMonths(req.body);
+    const grantAnchorChurchTrial = freeTrialMonths !== null;
     if (grantAnchorChurchTrial && normalizeSuperRole(req.superAdmin?.superRole) !== "OWNER") {
       return res.status(403).json({ error: "Only the owner super admin can grant an Anchor church trial." });
     }
@@ -6187,9 +6199,9 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           churchId: result.church.id,
           planCode: approvedPlanCode,
           trialDays: DEFAULT_CHURCH_SUBSCRIPTION_GRACE_DAYS,
-          trialMonths: grantAnchorChurchTrial ? ANCHOR_CHURCH_TRIAL_MONTHS : null,
-          note: grantAnchorChurchTrial
-            ? "Anchor church · six-month free trial granted during Super Admin approval"
+          trialMonths: freeTrialMonths,
+          note: freeTrialMonths
+            ? `Anchor church · ${freeTrialLabel(freeTrialMonths)} granted during Super Admin approval`
             : "Standard 30-day trial started during Super Admin approval",
           actorType: "SUPER",
           actorId: null,
@@ -6221,7 +6233,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           temporaryPassword: result.admin?.temporaryPassword || null,
           trialLabel: subscriptionTrial
             ? grantAnchorChurchTrial
-              ? "Anchor church · six months free"
+              ? `Anchor church · ${freeTrialLabel(freeTrialMonths)}`
               : "30-day free trial"
             : null,
           trialEndsAt: subscriptionTrial?.trialEndsAt || subscriptionTrial?.currentPeriodEnd || null,
@@ -6241,7 +6253,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
         churchName: result?.church?.name || null,
         adminEmail: result?.meta?.adminEmail || null,
         grantAnchorChurchTrial,
-        trialMonths: grantAnchorChurchTrial ? ANCHOR_CHURCH_TRIAL_MONTHS : null,
+        trialMonths: freeTrialMonths,
         trialEndsAt: subscriptionTrial?.trialEndsAt || subscriptionTrial?.currentPeriodEnd || null,
       },
     });

@@ -342,7 +342,7 @@
             <button id="suDetailEditChurch" class="btn ghost" type="button"><i class="ti ti-pencil" aria-hidden="true"></i> Edit</button>
             <button id="suDetailInviteAdmin" class="btn ghost" type="button"><i class="ti ti-user-plus" aria-hidden="true"></i> Invite admin</button>
             <button id="suDetailGrowthTrial" class="btn ghost" type="button"><i class="ti ti-rocket" aria-hidden="true"></i> Growth trial</button>
-            <button id="suDetailAnchorTrial" class="btn ghost" type="button"><i class="ti ti-anchor" aria-hidden="true"></i> 6-month Anchor trial</button>
+            <button id="suDetailAnchorTrial" class="btn ghost" type="button"><i class="ti ti-anchor" aria-hidden="true"></i> Free months</button>
             <button id="suDetailChurchPlusDiscount" class="btn ghost" type="button"><i class="ti ti-discount-2" aria-hidden="true"></i> Church+ R499</button>
             <button id="suDetailGrowthGrace" class="btn ghost" type="button"><i class="ti ti-clock" aria-hidden="true"></i> Grace</button>
             <button id="suDetailGrowthCancel" class="btn ghost" type="button"><i class="ti ti-ban" aria-hidden="true"></i> Cancel Growth</button>
@@ -1100,14 +1100,16 @@
   async function grantAnchorTrial(){
     var church=detailChurch(), id=live.detailChurchId||church.id;
     if(!id){ toast('Open a church first'); return; }
-    var ok=await actionModal({
-      title:'Grant six-month Anchor trial',
-      body:'Grant '+churchName(church)+' full Growth access free for six calendar months? This starts or resets the trial immediately.',
-      okText:'Grant 6 months free'
+    var grant=await formModal({
+      title:'Give free months',
+      detail:'Give '+churchName(church)+' full access with no subscription fee. This starts or resets the trial today; when it ends the church pays for its plan by card from Admin › Subscription.',
+      submitText:'Give free months',
+      fields:[{key:'freeTrialMonths',label:'Free for',type:'select',value:'6',options:[{value:'3',label:'3 months'},{value:'6',label:'6 months'}]}]
     });
-    if(!ok) return;
-    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/operations-subscription/trial',{method:'POST',body:{grantAnchorChurchTrial:true}});
-    toast('Six-month Anchor trial granted');
+    if(!grant) return;
+    var months=Number(grant.freeTrialMonths)||6;
+    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/operations-subscription/trial',{method:'POST',body:{grantAnchorChurchTrial:true,freeTrialMonths:months}});
+    toast(months+' months free granted');
     await reloadSuperData();
     await openChurchDetail(id);
   }
@@ -2085,13 +2087,13 @@
           detail:'Approve '+name+' and choose the trial entitlement.',
           submitText:'Approve church',
           fields:[
-            {type:'help',label:'The standard approval starts a 30-day Growth trial.'},
-            {key:'grantAnchorChurchTrial',label:'Anchor church · six months free',type:'checkbox',help:'Owner-only. Grants six calendar months of full access from approval.'}
+            {type:'help',label:'The standard approval starts a 30-day trial of the plan the church chose.'},
+            {key:'freeTrialMonths',label:'Subscription fee',type:'select',value:'0',options:[{value:'0',label:'Standard · 30-day trial'},{value:'3',label:'Anchor church · 3 months free'},{value:'6',label:'Anchor church · 6 months free'}],help:'Owner-only. Free months run from approval; after that the church pays for its plan by card from Admin › Subscription. Per-gift fees still apply.'}
           ]
         });
         if(!approve) return;
-        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:{verificationNote:'Approved from owner portal',grantAnchorChurchTrial:approve.grantAnchorChurchTrial===true}});
-        toast(approve.grantAnchorChurchTrial?'Anchor church approved · six months free':'Onboarding approved');
+        await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:Number(approve.freeTrialMonths)>0?{verificationNote:'Approved from owner portal',grantAnchorChurchTrial:true,freeTrialMonths:Number(approve.freeTrialMonths)}:{verificationNote:'Approved from owner portal'}});
+        toast(Number(approve.freeTrialMonths)>0?'Anchor church approved · '+Number(approve.freeTrialMonths)+' months free':'Onboarding approved');
         await reloadSuperData();
         await loadSuperOnboardingDetail(id).catch(function(){});
       } else if(action==='reject'){

@@ -28,7 +28,7 @@ import { runPayoutReconciliation, runSuperPayoutDigestJob } from "./jobs/payout-
 import { runSalesDailyDigest } from "./sales-digest-jobs.js";
 import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
 import { db } from "./db.js";
-import { shouldSkipAuthRateLimit } from "./auth-rate-limit-policy.js";
+import { authRateLimitSubject, shouldSkipAuthRateLimit } from "./auth-rate-limit-policy.js";
 
 process.on("unhandledRejection", (e) => console.error("UNHANDLED REJECTION", e));
 process.on("uncaughtException", (e) => console.error("UNCAUGHT EXCEPTION", e));
@@ -393,10 +393,14 @@ function createRateLimiter({ windowMs, max, keyPrefix = "", skip, keyBuilder, ma
 
 const globalRateWindowMs = parseIntEnv("RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000);
 const globalRateMax = parseIntEnv("RATE_LIMIT_MAX", 300);
-const globalRateAuthMultiplier = parseIntEnv("RATE_LIMIT_AUTH_MULTIPLIER", 4);
+const globalRateAuthMultiplier = parseIntEnv("RATE_LIMIT_AUTH_MULTIPLIER", 8);
+// Visitors without a token are counted by address. One address can be a whole congregation (church Wi-Fi, or a mobile
+// network sharing addresses), so this ceiling is sized for a big church giving from the QR page at offering time.
+const globalRateIpMax = parseIntEnv("RATE_LIMIT_IP_MAX", 6000);
 const globalRateChurchMultiplier = parseIntEnv("RATE_LIMIT_CHURCH_MULTIPLIER", 2);
 const authRateWindowMs = parseIntEnv("AUTH_RATE_LIMIT_WINDOW_MS", 15 * 60 * 1000);
 const authRateMax = parseIntEnv("AUTH_RATE_LIMIT_MAX", 30);
+const authRateIpMax = parseIntEnv("AUTH_RATE_LIMIT_IP_MAX", 1500);
 
 app.use(
   createRateLimiter({
@@ -411,7 +415,7 @@ app.use(
       if (tokenIdentity.startsWith("church:")) {
         return max * globalRateChurchMultiplier;
       }
-      return max;
+      return Math.max(max, globalRateIpMax);
     },
     skip: (req) => req.path === "/health" || req.path === "/api/health",
   })
@@ -420,13 +424,25 @@ app.use(
 // Compatibility layer while we migrate church* -> organization* paths.
 app.use(["/api", "/auth"], applyOrganizationPathAliases);
 
-const authRateLimiter = createRateLimiter({
+// Two limits on the sign-in routes. Per account (from one address): 30 tries in 15 minutes, which is what stops password
+// guessing. Per address across all accounts: a high ceiling, so a congregation signing in together is not locked out
+// while one address hammering thousands of accounts still is.
+const authAccountRateLimiter = createRateLimiter({
   windowMs: authRateWindowMs,
   max: authRateMax,
   keyPrefix: "auth:",
   maxBuckets: authRateBucketMax,
+  keyBuilder: (req, now) => `${resolveRateLimitIdentity(req, now)}|${authRateLimitSubject(req)}`,
+  skip: (req) => !authRateLimitSubject(req) || shouldSkipAuthRateLimit(req, resolveRateLimitIdentity(req, Date.now())),
+});
+const authAddressRateLimiter = createRateLimiter({
+  windowMs: authRateWindowMs,
+  max: authRateIpMax,
+  keyPrefix: "auth-ip:",
+  maxBuckets: authRateBucketMax,
   skip: (req) => shouldSkipAuthRateLimit(req, resolveRateLimitIdentity(req, Date.now())),
 });
+const authRateLimiter = [authAddressRateLimiter, authAccountRateLimiter];
 
 app.use("/api/auth", authRateLimiter);
 app.use("/auth", authRateLimiter);

@@ -31,11 +31,14 @@ test("Super approval exposes and protects the Anchor trial entitlement", async (
 
   assert.match(routes, /grantAnchorChurchTrial/);
   assert.match(routes, /normalizeSuperRole\(req\.superAdmin\?\.superRole\) !== "OWNER"/);
-  assert.match(routes, /trialMonths: grantAnchorChurchTrial \? ANCHOR_CHURCH_TRIAL_MONTHS : null/);
+  assert.match(routes, /function resolveFreeTrialMonths/);
+  assert.match(routes, /trialMonths: freeTrialMonths,/);
   assert.match(app, /grantAnchorChurchTrial/);
   assert.match(app, /Approve \+ grant 6 months/);
   assert.match(app, /Grant 6-month Anchor trial/);
   assert.match(app, /requestBody: \{ grantAnchorChurchTrial: true \}/);
   assert.match(beta, /id="suDetailAnchorTrial"/);
-  assert.match(beta, /grantAnchorChurchTrial:true/);
+  assert.match(beta, /grantAnchorChurchTrial:true,freeTrialMonths:/);
+  assert.match(beta, /Anchor church · 3 months free/);
+  assert.match(beta, /Anchor church · 6 months free/);
 });

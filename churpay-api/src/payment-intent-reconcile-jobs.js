@@ -74,7 +74,7 @@ async function listStalePendingIntents({ provider, staleMinutes, limit }) {
       pi.provider_payment_id as "providerPaymentId",
       pi.m_payment_id as "mPaymentId",
       pi.status,
-      coalesce(nullif(to_jsonb(pi)->>'source', ''), 'DIRECT_APP') as source,
+      coalesce(nullif(pi.source, ''), 'DIRECT_APP') as source,
       pi.amount,
       pi.currency,
       pi.created_at as "createdAt",
