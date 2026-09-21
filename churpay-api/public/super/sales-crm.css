@@ -111,3 +111,16 @@
 .sales-crm-modal-body{grid-template-columns:minmax(0,1fr)}
 .sales-crm-modal-body > *,.sales-crm-modal .nv-grid > *,.sales-crm-modal .rows > div,.sales-crm-modal .rows > div > span{min-width:0}
 @media (max-width:900px){ .sales-crm-modal .nv-grid,.sales-crm-two{grid-template-columns:minmax(0,1fr)} }
+
+/* text actions inside cards (Edit, Subscribe, Copy address): the portal's teal word, no chrome */
+.sales-crm-text-action{border:0;background:transparent;padding:0;font:inherit;font-size:12.5px;font-weight:500;color:var(--teal-deep);cursor:pointer;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.sales-crm-text-action:hover,.sales-crm-text-action:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.sales-crm-row-actions{display:inline-flex;align-items:center;gap:12px}
+.sales-crm-cal{margin-left:10px}
+/* a template to choose is a whole row to press */
+.sales-crm-choices > div{cursor:pointer}
+.sales-crm-choices > div:hover,.sales-crm-choices > div:focus-visible{outline:2px solid var(--art-pale2,var(--line));outline-offset:-2px}
+/* this month's target sits above the report's cards, its three facts side by side on a wide sheet */
+.sales-crm-target-rows{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:900px){ .sales-crm-target-rows{grid-template-columns:minmax(0,1fr)} }
+.sales-crm-waiting{color:var(--art-dark)}

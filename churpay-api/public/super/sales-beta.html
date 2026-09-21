@@ -14,6 +14,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />
 <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20260915icon2" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=20260915icon2" />
+<link rel="manifest" href="/super/sales.webmanifest" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Churpay sales" />
 <script>
   try {
     if (!window.localStorage.getItem('churpay.super.token')) window.location.replace('/super/login/?for=sales');
@@ -54,9 +57,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
 <link rel="stylesheet" href="/admin/portal-tools.css?v=20260918tools1" />
 <link rel="stylesheet" href="/admin/beta-sunset.css?v=20260921a11y5" />
-<link rel="stylesheet" href="/super/sales-crm.css?v=20260919crm16" />
+<link rel="stylesheet" href="/super/sales-crm.css?v=20260921crm17" />
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
-<script src="/super/sales-crm.js?v=20260919crm16"></script>
+<script src="/super/sales-crm.js?v=20260921crm18"></script>
 </head>
 <body>
 <div class="wrap">
@@ -121,6 +124,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-globe"/></svg><span><b id="slSignupLink">—</b><small>Opens the Churpay onboarding form</small></span></div></div>
         <a class="btn block" id="slCopyLinkBtn" role="button" tabindex="0">Copy link</a>
       </section>
+      <div id="slCalendar" style="grid-column:1/-1"></div>
+      <section class="card"><h3>Messages</h3><div class="sub">The WhatsApp and email messages you send again and again.</div>
+        <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-people"/></svg><span><b>Templates</b><small>Shared ones come from the owner. Add your own beside them.</small></span></div></div>
+        <a class="btn block" id="slTemplatesBtn" role="button" tabindex="0">Manage templates</a>
+      </section>
       <section class="card"><h3>Password</h3><div class="sub">If you were given a temporary password, replace it now.</div>
         <div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-cert"/></svg><span><b>Your own password</b><small>At least 10 characters. You stay signed in on this device.</small></span></div></div>
         <a class="btn block" id="slChangePasswordBtn" role="button" tabindex="0">Change password</a>
@@ -134,7 +142,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   var TOKEN_KEY='churpay.super.token';
   function $(id){ return document.getElementById(id); }
   function setText(id,v){ var n=$(id); if(n) n.textContent=String(v||'—'); }
-  function redirectToLogin(){ try{ window.localStorage.removeItem(TOKEN_KEY); }catch(_e){} window.location.replace('/super/login/?for=sales'); }
+  function redirectToLogin(){ try{ window.localStorage.removeItem(TOKEN_KEY); }catch(_e){} try{ if(navigator.serviceWorker&&navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({type:'CLEAR'}); }catch(_e){} window.location.replace('/super/login/?for=sales'); }
+  // with no signal the page, its files and the last pipeline it saw come from the service worker's cache
+  if('serviceWorker' in navigator){ window.addEventListener('load',function(){ navigator.serviceWorker.register('/super/sales-sw.js',{scope:'/super/sales-beta.html',updateViaCache:'none'}).catch(function(){}); }); }
   function initials(name){ var p=String(name||'').trim().split(/\s+/).filter(Boolean); return ((p[0]||'S')[0]+(p.length>1?p[p.length-1][0]:'')).toUpperCase(); }
 
   var btn=$('betaUserMenuBtn'), menu=$('betaUserMenu');
@@ -164,10 +174,14 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       setText('betaUserName', me.fullName); setText('betaAvatar', initials(me.fullName)); setText('betaWho', me.fullName);
       setText('slName', me.fullName); setText('slEmail', me.email); setText('slPhone', me.phone);
       signupLink=SalesCrm.signupLink(me.referralCode); setText('slSignupLink', signupLink.replace(/^https:\/\//,''));
+      SalesCrm.calendarCard($('slCalendar'), me); crmState=state;
     }
   });
 
-  var signupLink='';
+  var signupLink='', crmState=null;
+  function openTemplates(){ if(crmState) SalesCrm.openTemplateManager(crmState); }
+  $('slTemplatesBtn').addEventListener('click',openTemplates);
+  $('slTemplatesBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); openTemplates(); } });
   function copyLink(){ if(signupLink) SalesCrm.copyText(signupLink,'Signup link copied'); }
   $('slCopyLinkBtn').addEventListener('click',copyLink);
   $('slCopyLinkBtn').addEventListener('keydown',function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); copyLink(); } });

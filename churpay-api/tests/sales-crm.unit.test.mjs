@@ -5,7 +5,7 @@ import test from "node:test";
 // auth.js loads db.js, which insists on a connection string at import. Nothing here runs a query.
 process.env.DATABASE_URL ||= "postgresql://localhost:5432/churpay_unit_unused";
 const { normalizeSuperRole, requireSuperAdmin, requireSuperRole, signSuperToken } = await import("../src/auth.js");
-const { leadStatus, commissionKind, statementMonth } = await import("../src/routes.super-sales.js");
+const { leadStatus, commissionKind, statementMonth, forecastChurches, calendarFile } = await import("../src/routes.super-sales.js");
 
 function run(middleware, token) {
   return new Promise((resolve) => {
@@ -60,9 +60,15 @@ test("SALES is named only where a rep is meant to reach", async () => {
   const guards = [...salesRoutes.matchAll(/router\.(get|post|patch|put|delete)\(\s*"([^"]+)",\s*([A-Za-z]+(?:\("SALES"\))?)/g)];
   assert.ok(guards.length >= 9);
   for (const [, , path, guard] of guards) {
+    // The calendar feed is read by a phone's calendar app, which cannot sign in: its long private token is the key.
+    if (path.startsWith("/sales/calendar/")) { assert.equal(guard, "requireCalendarToken", `${path} answers to its token only`); continue; }
     assert.match(guard, /^(requireSales|requireOwner|requireSuperRole\("SALES"\))$/, `${path} must be guarded`);
     assert.match(path, /^\/sales\//, `${path} must stay under /sales`);
   }
+  assert.equal(guards.filter(([, , p]) => p.startsWith("/sales/calendar/")).length, 2, "two calendar routes: the feed and one event");
+  assert.match(salesRoutes, /\^\[0-9a-f\]\{64\}\$/, "a calendar token is 64 hex characters or it is refused");
+  // a rep may never edit a shared template
+  assert.match(salesRoutes, /current\.shared \? isRep\(req\) : current\.ownerEmail !== actor\(req\)/);
   // Paying commission and handing leads around are the owner's alone; a rep can only read their own statement.
   const guardOf = (verb, path) => (guards.find(([, v, p]) => v === verb && p === path) || [])[3];
   assert.equal(guardOf("post", "/sales/commission/pay"), "requireOwner");
@@ -117,4 +123,24 @@ test("a statement month is a real month, else this month in church time", () => 
 test("the onboarding form's rep code is cleaned before it is stored", async () => {
   const publicRoutes = await readFile(new URL("../src/routes.public.js", import.meta.url), "utf8");
   assert.match(publicRoutes, /salesRepCode[^;]+replace\(\/\[\^a-z0-9-\]\/g, ""\)\.slice\(0, 40\)/);
+});
+
+test("the month's forecast weighs open leads by stage", () => {
+  assert.equal(forecastChurches({}), 0);
+  assert.equal(Math.round(forecastChurches({ NEW: 2, CONTACTED: 1, DEMO: 2, ONBOARDING: 1, TRIAL: 1, WON: 9, LOST: 9 }) * 100) / 100, 2.2);
+});
+
+test("the calendar file is valid enough for a phone: escaped text, UTC times, folded lines", () => {
+  const ics = calendarFile("Churpay sales · Sarah", [
+    { id: "cbba73fc-41ef-4540-a211-afb6075ad283", churchName: "Grace, Hope; Love", nextStep: "Demo", nextStepAt: "2026-09-25T12:00:00Z", stage: "DEMO", contactName: "Pastor N. Mahlangu", phone: "082 123 4567", area: "Tembisa" },
+    { id: "x", churchName: "No date", nextStepAt: null },
+  ], new Date("2026-09-21T08:00:00Z"));
+  assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
+  assert.match(ics, /END:VCALENDAR\r\n$/);
+  assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 1, "a lead with no date is left out");
+  assert.match(ics, /DTSTART:20260925T120000Z/);
+  assert.match(ics, /DTEND:20260925T124500Z/, "a demo is 45 minutes");
+  assert.match(ics, /SUMMARY:Demo · Grace\\, Hope\\; Love/);
+  assert.match(ics, /TRIGGER:-PT30M/);
+  for (const line of ics.split("\r\n")) assert.ok(Buffer.byteLength(line) <= 75, `line too long: ${line}`);
 });

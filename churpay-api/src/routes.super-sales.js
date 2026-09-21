@@ -138,6 +138,34 @@ const csvCell = (v) => {
   return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 };
 const csv = (headers, rows) => [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+// How likely an open lead is to become a paid church, by stage. Used for the month's forecast only.
+export const STAGE_PROBABILITY = Object.freeze({ NEW: 0.05, CONTACTED: 0.1, DEMO: 0.3, ONBOARDING: 0.6, TRIAL: 0.8 });
+export function forecastChurches(stageCounts = {}) {
+  return Object.entries(STAGE_PROBABILITY).reduce((sum, [stage, p]) => sum + Number(stageCounts[stage] || 0) * p, 0);
+}
+
+// ---- calendar (RFC 5545). Times go out in UTC; text is escaped and lines folded at 75 octets.
+const icsText = (v) => String(v ?? "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
+const icsStamp = (d) => new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+const icsFold = (line) => { const out = []; let rest = line; while (Buffer.byteLength(rest) > 74) { let cut = 74; while (Buffer.byteLength(rest.slice(0, cut)) > 74) cut -= 1; out.push(rest.slice(0, cut)); rest = " " + rest.slice(cut); } out.push(rest); return out.join("\r\n"); };
+export function leadEvent(lead, now = new Date()) {
+  const start = new Date(lead.nextStepAt);
+  const minutes = String(lead.stage).toUpperCase() === "DEMO" ? 45 : 30;
+  const end = new Date(start.getTime() + minutes * 60000);
+  const who = [lead.contactName, lead.contactRole].filter(Boolean).join(", ");
+  const description = [lead.nextStep ? `Next step: ${lead.nextStep}` : "", who ? `Contact: ${who}` : "", lead.phone ? `Phone: ${lead.phone}` : "", lead.email ? `Email: ${lead.email}` : "", lead.ownerName ? `Owner: ${lead.ownerName}` : ""].filter(Boolean).join("\n");
+  return ["BEGIN:VEVENT", `UID:lead-${lead.id}@churpay.com`, `DTSTAMP:${icsStamp(now)}`, `DTSTART:${icsStamp(start)}`, `DTEND:${icsStamp(end)}`,
+    `SUMMARY:${icsText(`${lead.nextStep || "Follow up"} · ${lead.churchName}`)}`, lead.area ? `LOCATION:${icsText(lead.area)}` : null, description ? `DESCRIPTION:${icsText(description)}` : null,
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Churpay sales", "TRIGGER:-PT30M", "END:VALARM", "END:VEVENT"].filter(Boolean);
+}
+export function calendarFile(name, leads, now = new Date()) {
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Churpay//Sales CRM//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${icsText(name)}`, "X-WR-TIMEZONE:Africa/Johannesburg", "REFRESH-INTERVAL;VALUE=DURATION:PT30M", "X-PUBLISHED-TTL:PT30M"];
+  leads.filter((l) => l.nextStepAt).forEach((l) => lines.push(...leadEvent(l, now)));
+  lines.push("END:VCALENDAR");
+  return lines.map(icsFold).join("\r\n") + "\r\n";
+}
+const TEMPLATE_CHANNELS = ["WHATSAPP", "EMAIL"];
+
 const digits = (v) => String(v || "").replace(/\D/g, "").slice(-9);
 const FILE_KINDS = { PHOTO: /^image\/(jpeg|png|webp|heic|heif)$/i, VOICE: /^audio\/(webm|ogg|mp4|mpeg|aac|m4a|x-m4a|wav)/i };
 const MAX_FILE_BYTES = 6 * 1024 * 1024;
@@ -169,7 +197,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     const me = actor(req);
     let rep = await db.oneOrNone(
       `select id, lower(email) as email, full_name as "fullName", phone, active, earns_commission as "earnsCommission",
-              referral_code as "referralCode"
+              referral_code as "referralCode", calendar_token as "calendarToken", monthly_target as "monthlyTarget"
        from sales_reps where lower(email) = $1 limit 1`,
       [me]
     );
@@ -183,12 +211,36 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
          values ($1, $2, false, $3)
          on conflict (lower(email)) do update set updated_at = now()
          returning id, lower(email) as email, full_name as "fullName", phone, active, earns_commission as "earnsCommission",
-                   referral_code as "referralCode"`,
+                   referral_code as "referralCode", calendar_token as "calendarToken", monthly_target as "monthlyTarget"`,
         [me, text(process.env.SUPER_ADMIN_NAME, 80) || "Owner", newReferralCode(text(process.env.SUPER_ADMIN_NAME, 80) || "owner")]
       );
     }
+    if (!rep.calendarToken) rep.calendarToken = (await db.one(`update sales_reps set calendar_token = $2 where id = $1 returning calendar_token as token`, [rep.id, newCalendarToken()])).token;
     return rep;
   }
+  const newCalendarToken = () => crypto.randomBytes(32).toString("hex");
+  const apiBase = () => String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+  const calendarUrl = (token) => `${apiBase()}/api/super/sales/calendar/${token}.ics`;
+  // the private calendar address is the key: no sign-in, so it answers 404 for anything it does not know
+  async function requireCalendarToken(req, res, next) {
+    try {
+      const token = String(req.params.token || "");
+      const rep = /^[0-9a-f]{64}$/.test(token) ? await db.oneOrNone(
+        `select r.id, lower(r.email) as email, r.full_name as "fullName",
+                exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES') as "canSignIn"
+         from sales_reps r where r.calendar_token = $1 and r.active`, [token]) : null;
+      if (!rep) return res.status(404).type("text/plain").send("Not found");
+      req.calendarRep = rep; next();
+    } catch (err) { console.error("[super/sales] calendar", err?.message || err); res.status(500).type("text/plain").send("Try again"); }
+  }
+  async function calendarLeads(rep, leadId = null) {
+    const params = []; const where = [`l.next_step_at is not null`];
+    if (rep.canSignIn) { params.push(rep.email); where.push(`lower(l.owner_email) = $${params.length}`); }
+    if (leadId) { params.push(leadId); where.push(`l.id = $${params.length}`); }
+    else where.push(`l.stage not in ('WON','LOST') and l.next_step_at between now() - interval '14 days' and now() + interval '180 days'`);
+    return db.any(`select ${LEAD_COLUMNS} ${LEAD_FROM} where ${where.join(" and ")} order by l.next_step_at limit 500`, params);
+  }
+  const sendCalendar = (res, name, body) => { res.setHeader("Content-Type", "text/calendar; charset=utf-8"); res.setHeader("Cache-Control", "private, max-age=300"); res.setHeader("Content-Disposition", `inline; filename="${name}.ics"`); res.send(body); };
 
   function newReferralCode(fullName) {
     const first = String(fullName || "").trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z]/g, "") || "rep";
@@ -451,7 +503,89 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     requireSales,
     wrap(async (req, res) => {
       const me = await loadActor(req);
-      res.json({ role: isRep(req) ? "SALES" : "OWNER", me });
+      const { calendarToken, ...safe } = me;
+      res.json({ role: isRep(req) ? "SALES" : "OWNER", me: { ...safe, calendarUrl: calendarUrl(calendarToken) } });
+    })
+  );
+
+  // a leaked calendar address is cured by a new one; the old one stops answering at once
+  router.post(
+    "/sales/me/calendar/reset",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const row = await db.one(`update sales_reps set calendar_token = $2, updated_at = now() where id = $1 returning calendar_token as token`, [me.id, newCalendarToken()]);
+      res.json({ calendarUrl: calendarUrl(row.token) });
+    })
+  );
+
+  // ---- calendar: a feed to subscribe to once, and a single event a phone can add with one tap ----
+  router.get("/sales/calendar/:token.ics", requireCalendarToken, async (req, res) => {
+    try { sendCalendar(res, "churpay-sales", calendarFile(`Churpay sales · ${String(req.calendarRep.fullName).split(" ")[0]}`, await calendarLeads(req.calendarRep))); }
+    catch (err) { console.error("[super/sales] calendar feed", err?.message || err); res.status(500).type("text/plain").send("Try again"); }
+  });
+  router.get("/sales/calendar/:token/lead/:leadId.ics", requireCalendarToken, async (req, res) => {
+    try {
+      const id = String(req.params.leadId || "");
+      const leads = /^[0-9a-f-]{36}$/i.test(id) ? await calendarLeads(req.calendarRep, id) : [];
+      if (!leads.length) return res.status(404).type("text/plain").send("Nothing is planned for this lead");
+      sendCalendar(res, "churpay-next-step", calendarFile("Churpay sales", leads));
+    } catch (err) { console.error("[super/sales] calendar event", err?.message || err); res.status(500).type("text/plain").send("Try again"); }
+  });
+
+  // ---- message templates: shared ones are the owner's to edit, a rep's own are theirs ----
+  const TEMPLATE_COLUMNS = `t.id, t.channel, t.name, t.subject, t.body, t.active, t.sort_order as "sortOrder", (t.owner_email is null) as shared, lower(t.owner_email) as "ownerEmail"`;
+  router.get(
+    "/sales/templates",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const all = req.query.all === "1";
+      const templates = await db.any(
+        `select ${TEMPLATE_COLUMNS} from sales_templates t
+         where (t.owner_email is null or lower(t.owner_email) = $1) ${all ? "" : "and t.active"}
+         order by t.channel desc, (t.owner_email is null) desc, t.sort_order, t.created_at`,
+        [actor(req)]
+      );
+      res.json({ templates: templates.map((t) => ({ ...t, editable: t.shared ? !isRep(req) : true })) });
+    })
+  );
+  function templateInput(body, current = {}) {
+    const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+    const channel = has("channel") ? oneOf(body.channel, TEMPLATE_CHANNELS, null) : current.channel;
+    if (!channel) throw failure(400, "Choose WhatsApp or email.");
+    const name = has("name") ? text(body.name, 80) : current.name;
+    const message = has("body") ? text(body.body, 3000) : current.body;
+    if (!name) throw failure(400, "Give the template a name.");
+    if (!message) throw failure(400, "Write the message.");
+    const subject = channel === "EMAIL" ? (has("subject") ? text(body.subject, 160) : current.subject || "") : "";
+    return { channel, name, subject, body: message, active: has("active") ? body.active !== false && body.active !== "false" : current.active !== false };
+  }
+  router.post(
+    "/sales/templates",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const input = templateInput(req.body || {});
+      const shared = !isRep(req) && req.body?.shared !== false && req.body?.shared !== "false";
+      const row = await db.one(
+        `insert into sales_templates (channel, name, subject, body, owner_email, active, sort_order, created_by)
+         values ($1,$2,nullif($3,''),$4,$5,true,(select coalesce(max(sort_order),0)+10 from sales_templates),$6) returning id`,
+        [input.channel, input.name, input.subject, input.body, shared ? null : actor(req), actor(req)]
+      );
+      res.status(201).json({ id: row.id });
+    })
+  );
+  router.patch(
+    "/sales/templates/:templateId",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const current = await db.oneOrNone(`select ${TEMPLATE_COLUMNS} from sales_templates t where t.id = $1`, [uuid(req.params.templateId)]);
+      if (!current || (current.shared ? isRep(req) : current.ownerEmail !== actor(req))) throw failure(404, "Template not found.");
+      const input = templateInput(req.body || {}, current);
+      await db.none(`update sales_templates set channel = $2, name = $3, subject = nullif($4,''), body = $5, active = $6, updated_at = now() where id = $1`, [current.id, input.channel, input.name, input.subject, input.body, input.active]);
+      res.json({ ok: true });
     })
   );
 
@@ -860,7 +994,19 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
                 from sales_reps r where r.active order by r.created_at`),
       ]);
       const stages = {}; LEAD_STAGES.forEach((k) => { stages[k] = 0; }); funnel.forEach((f) => { stages[f.stage] = f.n; });
-      res.json({ months, rep: repFilter || null, stages, monthly, conversion: { ...conversion, rate: conversion.total ? Math.round((conversion.won / conversion.total) * 100) : null }, lostReasons: lost, sources, activity, byRep });
+      // This month: paid churches so far against the target, plus what the open pipeline is likely to add.
+      const monthStart = statementMonth(null);
+      const goal = await db.one(
+        repFilter
+          ? `select coalesce((select monthly_target from sales_reps where lower(email) = $1), 0)::int as target,
+                    (select count(*)::int from sales_leads l where lower(l.owner_email) = $1 and l.stage = 'WON' and (l.won_at at time zone '${SALES_TIMEZONE}')::date >= $2::date) as won`
+          : `select coalesce((select sum(r.monthly_target) from sales_reps r where r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')), 0)::int as target,
+                    (select count(*)::int from sales_leads l where l.stage = 'WON' and (l.won_at at time zone '${SALES_TIMEZONE}')::date >= $1::date) as won`,
+        repFilter ? [repFilter, monthStart] : [monthStart]
+      );
+      const likely = Math.round(forecastChurches(stages) * 10) / 10;
+      const target = { month: monthStart.slice(0, 7), target: goal.target, won: goal.won, likely, forecast: Math.round((goal.won + likely) * 10) / 10, gap: Math.max(0, goal.target - goal.won) };
+      res.json({ months, rep: repFilter || null, target, stages, monthly, conversion: { ...conversion, rate: conversion.total ? Math.round((conversion.won / conversion.total) * 100) : null }, lostReasons: lost, sources, activity, byRep });
     })
   );
 
@@ -870,6 +1016,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     r.earns_commission as "earnsCommission", r.created_at as "createdAt", r.referral_code as "referralCode",
     r.commission_growth_cents as "commissionGrowthCents", r.commission_church_plus_cents as "commissionChurchPlusCents",
     r.commission_annual_cents as "commissionAnnualCents", r.bonus_target as "bonusTarget", r.bonus_cents as "bonusCents",
+    r.monthly_target as "monthlyTarget", r.digest_sms_enabled as "digestSmsEnabled",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage not in ('WON','LOST')) as "openLeads",
     (select count(*)::int from sales_leads l where lower(l.owner_email) = lower(r.email) and l.stage = 'WON' and l.won_at >= now() - interval '30 days') as "won30d",
     (select max(a.created_at) from sales_activities a where lower(a.actor_email) = lower(r.email)) as "lastActivityAt",
@@ -968,6 +1115,12 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         if (!Number.isFinite(target) || target < 1 || target > 500) throw failure(400, "The bonus target is a number of churches.");
         await db.none(`update sales_reps set bonus_target = $2, updated_at = now() where id = $1`, [rep.id, target]);
       }
+      if (has("monthlyTarget")) {
+        const monthly = Math.round(Number(body.monthlyTarget));
+        if (!Number.isFinite(monthly) || monthly < 0 || monthly > 500) throw failure(400, "The monthly target is a number of churches.");
+        await db.none(`update sales_reps set monthly_target = $2, updated_at = now() where id = $1`, [rep.id, monthly]);
+      }
+      if (has("digestSmsEnabled")) await db.none(`update sales_reps set digest_sms_enabled = $2, updated_at = now() where id = $1`, [rep.id, body.digestSmsEnabled === true || body.digestSmsEnabled === "true"]);
       if (has("earnsCommission")) await db.none(`update sales_reps set earns_commission = $2, updated_at = now() where id = $1`, [rep.id, body.earnsCommission === true]);
 
       let password = null;

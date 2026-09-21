@@ -1103,6 +1103,7 @@ app.use(
       const isHtml = relPath.endsWith(".html");
       const isAdminRuntimeAsset =
         relPath === "admin/sw.js" ||
+        relPath === "super/sales-sw.js" ||
         relPath === "admin/dashboard.css";
       if (isHtml || isAdminRuntimeAsset) {
         // Keep HTML, service workers, and fast-moving beta runtime CSS non-cacheable.

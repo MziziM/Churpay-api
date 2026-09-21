@@ -1,0 +1,14 @@
+{
+  "name": "Churpay sales",
+  "short_name": "Churpay sales",
+  "description": "Your churches, from the first call to live on Churpay.",
+  "start_url": "/super/sales-beta.html",
+  "scope": "/super/",
+  "display": "standalone",
+  "background_color": "#F1F2F3",
+  "theme_color": "#F1F2F3",
+  "icons": [
+    { "src": "/favicon.png?v=20260915icon2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-touch-icon.png?v=20260915icon2", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

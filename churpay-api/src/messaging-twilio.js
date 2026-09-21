@@ -15,6 +15,7 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   pickup_ready: "UTILITY",
   pickup_code: "UTILITY",
   otp_code: "AUTH",
+  sales_pipeline_reminder: "UTILITY",
 });
 
 export const KNOWN_MESSAGE_TEMPLATE_KEYS = Object.freeze(Object.keys(TEMPLATE_CONVERSATION_TYPES));
@@ -42,6 +43,8 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   pickup_ready: "Hi {{firstName}}, your child pickup QR is ready in ChurPay. Open the app and show it at the kids desk.",
   pickup_code: "Hi {{firstName}}, your ChurPay pickup code is {{pickupCode}}. Show it at the kids desk.",
   otp_code: "Your ChurPay code is {{code}}.",
+  // Churpay's own sales team, from the morning digest (SMS only)
+  sales_pipeline_reminder: "Hi {{firstName}}, Churpay sales: {{summary}}. Open your pipeline: {{link}}",
 });
 
 export const WHATSAPP_CONTENT_TEMPLATE_BODIES = Object.freeze({

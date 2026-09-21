@@ -3,6 +3,7 @@
 import { db } from "./db.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
+import { sendProviderSms } from "./messaging-router.js";
 
 const TZ = "Africa/Johannesburg";
 const portalBase = () => String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
@@ -38,8 +39,13 @@ export async function buildSalesDigest(recipient) {
     unowned.length ? `${plural(unowned.length, "lead", "leads")} with no owner` : null,
   ].filter(Boolean).join(" · ") + ".";
   const path = isOwner ? "/super/beta.html" : "/super/sales-beta.html";
+  // the phone nudge only speaks of what needs doing today: due steps and slipped ones
+  const sms = due.length + overdue.length
+    ? { summary: [due.length ? `${plural(due.length, "step", "steps")} due today` : null, overdue.length ? `${overdue.length} overdue` : null].filter(Boolean).join(", "), link: `${portalBase().replace(/^https?:\/\//, "")}${path}` }
+    : null;
   return {
     items,
+    sms,
     mail: buildBrandedInfoEmail({
       subject: `Your pipeline today · ${headline}`,
       recipientName: String(recipient.fullName || "").split(" ")[0] || "there",
@@ -60,7 +66,7 @@ export async function runSalesDailyDigest() {
   let recipients = [];
   try {
     recipients = await db.manyOrNone(
-      `select lower(r.email) as email, r.full_name as "fullName",
+      `select lower(r.email) as email, r.full_name as "fullName", r.phone, coalesce(r.digest_sms_enabled, true) as "smsEnabled",
               exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES') as "canSignIn"
        from sales_reps r where r.active and r.digest_enabled`
     );
@@ -69,6 +75,7 @@ export async function runSalesDailyDigest() {
     throw err;
   }
   let sent = 0;
+  let smsSent = 0;
   for (const recipient of recipients) {
     const claimed = await db.oneOrNone(
       `insert into sales_digest_log (recipient_email, digest_date, items) values ($1, (now() at time zone '${TZ}')::date, 0)
@@ -82,9 +89,16 @@ export async function runSalesDailyDigest() {
       await sendEmail({ to: recipient.email, ...digest.mail, idempotencyKey: `sales-digest:${recipient.email}:${claimed.id}` });
       await db.none(`update sales_digest_log set items = $2 where id = $1`, [claimed.id, digest.items]);
       sent += 1;
+      // An SMS to the same person when something is due: a rep in the field sees a text before an email.
+      // (WhatsApp would need a Meta-approved template; SMS goes through the gateway the platform already uses.)
+      if (digest.sms && recipient.smsEnabled && recipient.phone && !["0", "false", "no", "off"].includes(String(process.env.SALES_DIGEST_SMS_ENABLED || "true").toLowerCase())) {
+        const result = await sendProviderSms({ to: recipient.phone, templateKey: "sales_pipeline_reminder", vars: { firstName: String(recipient.fullName || "").split(" ")[0] || "there", ...digest.sms } }).catch((err) => ({ ok: false, error: err?.message }));
+        if (result?.ok) { smsSent += 1; await db.none(`update sales_digest_log set sms_sent = true where id = $1`, [claimed.id]); }
+        else console.error("[sales-digest] sms failed for", recipient.email, result?.error || "");
+      }
     } catch (err) {
       console.error("[sales-digest] failed for", recipient.email, err?.message || err);
     }
   }
-  return { ok: true, sent, recipients: recipients.length };
+  return { ok: true, sent, smsSent, recipients: recipients.length };
 }
