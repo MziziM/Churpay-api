@@ -4,7 +4,7 @@ import '../styles/site.css';
 import Sprite from '../components/Sprite.astro';
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
-const { title = 'Churpay · Sunday, sorted.', description = 'Giving software for South African churches. From the car park to the 18A certificate.', image = '/og/sunday.png' } = Astro.props;
+const { title = 'Churpay · Sunday, sorted.', description = 'Giving software for South African churches. From the car park to the 18A certificate.', image = '/og/sunday.png', noindex = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 <!doctype html>
@@ -15,11 +15,15 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <title>{title}</title>
   <meta name="description" content={description} />
   <link rel="canonical" href={canonical} />
+  {noindex && <meta name="robots" content="noindex" />}
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:type" content="website" />
   <meta property="og:url" content={canonical} />
   <meta property="og:image" content={new URL(image, Astro.site)} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:site_name" content="Churpay" />
   <meta name="twitter:card" content="summary_large_image" />
   <!-- ?v=2 because browsers cache a favicon far longer than the page, and this one was reissued -->
   <link rel="icon" href="/favicon-32.png?v=2" sizes="32x32" type="image/png" />

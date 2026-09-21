@@ -1,10 +1,23 @@
 ---
 import Button from './Button.astro';
+const links = [['/#sunday', 'A Sunday'], ['/pricing', 'Plans'], ['/projects', 'Projects'], ['/events', 'Events']];
+const PORTAL = 'https://api.churpay.com/admin/';
 ---
 <nav class="nav">
   <a href="/" aria-label="Churpay home"><img class="logo-img" src="/assets/brand/churpay-wordmark.png" alt="Churpay" width="471" height="104" /></a>
-  <a href="/#sunday">A Sunday</a><a href="/pricing">Plans</a><a href="/projects">Projects</a><a href="/events">Events</a>
+  <span class="nav-links">{links.map(([href, label]) => <a href={href}>{label}</a>)}</span>
   <span class="sp"></span>
-  <Button href="/book-demo" kind="outl">Book a demo</Button>
+  <a class="nav-signin" href={PORTAL}>Sign in</a>
+  <Button href="/book-demo" kind="outl" class="nav-demo">Book a demo</Button>
   <Button href="/onboarding" kind="teal">Start free</Button>
+  <!-- phones: the links fold into one menu (styles in site.css) -->
+  <details class="nav-menu">
+    <summary>Menu</summary>
+    <div class="nav-sheet">
+      {links.map(([href, label]) => <a href={href}>{label}</a>)}
+      <a href="/book-demo">Book a demo</a>
+      <a href="/contact">Contact</a>
+      <a href={PORTAL}>Sign in</a>
+    </div>
+  </details>
 </nav>

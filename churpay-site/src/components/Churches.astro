@@ -4,12 +4,13 @@ import { loadChurches, loadStats, API } from '../lib/live.mjs';
 const { churches, live: churchesLive } = await loadChurches({ limit: 24 });
 const { stats, live: statsLive } = await loadStats();
 const steps = [
-  ['Onboard your church', 'Create your profile, get a unique join code, and assign your admin team.'],
-  ['Create your funds', 'Set up Tithe, Offering, Building projects, and any campaign-specific collection funds.'],
-  ['Generate QR codes', 'Create QR codes per fund and share on screens, posters, and WhatsApp groups.'],
-  ['Track performance', 'View transactions by fund and date and export CSV for finance and audit workflows.'],
+  ['Tell us about your church', 'Church details, your admin team and a join code your members use to find you.'],
+  ['Name your funds', 'Tithe, Offering, Building, and any project or camp you are collecting for.'],
+  ['Print your QR codes', 'One per fund. Put them on the screen, the foyer poster and the WhatsApp group.'],
+  ['See every gift', 'By fund and by date, ready for your treasurer and your auditor.'],
 ];
-const shown = stats.filter(s => s.key !== 'southAfricanBuilt');
+// Only the giving figure is shown: head counts stay off the page until they are worth showing.
+const shown = stats.filter(s => /giving|processed/i.test(`${s.key} ${s.label}`));
 ---
 <section class="ch-sec" id="churches" aria-label="Churches use Churpay" data-churches>
   <div class="ch-head">
@@ -24,7 +25,7 @@ const shown = stats.filter(s => s.key !== 'southAfricanBuilt');
   <dl class="ch-stats" data-stats>{shown.map(s => <div><dt>{s.label}</dt><dd class="num" data-stat={s.key}>{s.value}</dd></div>)}</dl>
   </div>
   <aside class="ch-how">
-    <div class="ch-how-head"><Illo name="ob-church" vb="0 0 64 60" class="ch-art" /><h3>Getting your church on.</h3><a class="btn teal" href="/onboarding">Start church onboarding</a></div>
+    <div class="ch-how-head"><Illo name="ob-church" vb="0 0 64 60" class="ch-art" /><h3>Getting your church on.</h3><a class="btn teal" href="/onboarding">Set up your church</a></div>
     <ol>{steps.map(([t, d]) => <li><div><b>{t}</b><span>{d}</span></div></li>)}</ol>
   </aside>
 </section>

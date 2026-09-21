@@ -8,10 +8,12 @@ const rowObj = { starter: 'ob-qr', growth: 'ob-coins', churchplus: 'ob-coins' };
 const opsObj = { growth: 'ob-people', churchplus: 'ob-cert' };
 const pct = (p) => `R2,50 + ${(p.feePct*100).toString().replace('.', ',')}%`;
 const money = (n) => 'R' + n.toFixed(2).replace('.', ',');
+const { top = false } = Astro.props; // the pricing page has no other heading, so its title is the h1
+const H = top ? 'h1' : 'h2';
 const worked = (p, gift = 500) => { const f = p.feeFixed + gift * p.feePct; return { fee: money(f), net: money(gift - f) }; };
 ---
 <section class="plans-sec" id="plans">
-  <h2>Three plans. <b>One connected platform.</b></h2>
+  <H>Three plans. <b>One connected platform.</b></H>
   <table class="plan-t">
     <thead><tr><th></th>{plans.map(p => <th class:list={['c', {rec: p.primary}]}><div class="obj"><Illo name={objs[p.id]} /></div>{p.name}{p.primary && <em>Most churches</em>}<small><b class="members">{p.members}</b> · {p.who}</small></th>)}</tr></thead>
     <tbody>

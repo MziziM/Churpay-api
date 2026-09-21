@@ -5,6 +5,7 @@ import sitemap from '@astrojs/sitemap';
 export default defineConfig({
   site: 'https://churpay.com',
   output: 'static',
-  integrations: [sitemap()],
+  // /jobs/detail is the shell nginx serves for every job slug, and /404 is the not-found page: neither is a page to index.
+  integrations: [sitemap({ filter: (page) => !/\/(jobs\/detail|404)\/?$/.test(page) })],
   build: { inlineStylesheets: 'auto' },
 });

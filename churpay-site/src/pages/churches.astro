@@ -9,15 +9,15 @@ const { churches, live, total } = await loadChurches({ limit: PAGE });
 const { stats } = await loadStats();
 const stat = (k) => (stats.find(s => s.key === k) || {}).value || '—';
 const steps = [
-  ['Onboard your church', 'Create your profile, get a unique join code, and assign your admin team.', 'ob-church', '0 0 64 60'],
-  ['Create your funds', 'Set up Tithe, Offering, Building projects, and any campaign-specific collection funds.', 'ob-coins', '0 0 64 60'],
-  ['Generate QR codes', 'Create QR codes per fund and share on screens, posters, and WhatsApp groups.', 'ob-qr', '0 0 64 60'],
-  ['Track performance', 'View transactions by fund and date and export CSV for finance and audit workflows.', 'ob-cert', '0 0 64 60'],
+  ['Tell us about your church', 'Church details, your admin team and a join code your members use to find you.', 'ob-church', '0 0 64 60'],
+  ['Name your funds', 'Tithe, Offering, Building, and any project or camp you are collecting for.', 'ob-coins', '0 0 64 60'],
+  ['Print your QR codes', 'One per fund. Put them on the screen, the foyer poster and the WhatsApp group.', 'ob-qr', '0 0 64 60'],
+  ['See every gift', 'By fund and by date, ready for your treasurer and your auditor.', 'ob-cert', '0 0 64 60'],
 ];
 ---
-<Base title="Churches on Churpay · Find your church, or bring yours" description="Every church giving on Churpay, and the four steps to bring yours: onboard, funds, QR codes, reports.">
+<Base title="Churches on Churpay · Find your church, or bring yours" description="Every church giving on Churpay, and the four steps to bring yours: church details, funds, QR codes, records.">
   <PageHead eyebrow="Churches" lead="Find your church below and give from its page, or bring your own church in an afternoon.">Churches already <b>on Churpay.</b>
-    <div class="bstats" slot="aside"><div><b data-stat="givingProcessed">{stat('givingProcessed')}</b><span>giving processed</span></div><div><b data-stat="membersManaged">{stat('membersManaged')}</b><span>members</span></div><div><b data-stat="avgWeeklyAttendance">{stat('avgWeeklyAttendance')}</b><span>avg. weekly attendance</span></div></div>
+    <div class="bstats" slot="aside"><div><b data-stat="givingProcessed">{stat('givingProcessed')}</b><span>giving processed</span></div></div>
   </PageHead>
   <section class="browse" data-church-page data-page-size={String(PAGE)}>
     <div class="tools"><div class="filters"><Button href="/onboarding" kind="teal">Set up your church</Button></div><label class="search"><input type="search" placeholder="Search a church name or join code" aria-label="Search churches" data-search /></label></div>

@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Button from '../components/Button.astro';
+---
+<Base noindex title="Page not found · Churpay" description="That page is not on churpay.com.">
+  <PageHead eyebrow="404" lead="The link may be old, or the address has a typing mistake. Everything on Churpay is a step or two from the home page.">
+    That page is <b>not here.</b>
+    <div slot="aside" class="nf-acts"><Button href="/">Go to the home page</Button><Button href="/contact" kind="outl">Contact us</Button></div>
+  </PageHead>
+</Base>
