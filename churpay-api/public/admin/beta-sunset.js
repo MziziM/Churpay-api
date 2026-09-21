@@ -1285,7 +1285,13 @@
     var st = subscriptionState(); var inv = st.invoice;
     return row('ob-coins', 'Pay by card', 'Paystack checkout · renews by itself', st.status === 'ACTIVE' ? 'ok' : 'new', st.status === 'ACTIVE' ? 'Change' : 'Pay', jump('requestSubscription', 'admin', 'Subscription')) +
       (inv ? row('ob-cert', 'Invoice ' + inv.invoiceNumber, money2(inv.amount) + ' · due ' + dayShort(inv.dueAt) + ' · EFT reference is the invoice number', inv.overdue ? 'late' : 'wait', inv.overdue ? 'Overdue' : 'To pay', ' data-reveal-page')
-        : row('ob-cert', 'Pay by invoice and EFT', st.ready ? 'A PDF invoice with our bank details, for your treasurer' : 'Ask Churpay support for an invoice', st.ready ? 'new' : 'off', st.ready ? 'Get invoice' : 'Support', st.ready ? jump('requestSubscriptionInvoice', 'admin', 'Subscription') : go('admin', 'Support')));
+        : row('ob-cert', 'Pay by invoice and EFT', st.ready ? 'A PDF invoice with our bank details, for your treasurer' : 'Ask Churpay support for an invoice', st.ready ? 'new' : 'off', st.ready ? 'Get invoice' : 'Support', st.ready ? jump('requestSubscriptionInvoice', 'admin', 'Subscription') : go('admin', 'Support'))) + invoiceHistoryRow();
+  }
+  function invoiceHistoryRow() {
+    var paid = arr(live().subscriptionInvoices && live().subscriptionInvoices.invoices).filter(function (i) { return i.status === 'PAID'; });
+    if (!paid.length) return '';
+    var total = paid.reduce(function (s, i) { return s + num(i.amount); }, 0);
+    return row('ob-statement', 'Invoice history', paid.length + ' paid invoice' + (paid.length === 1 ? '' : 's') + ' · ' + money2(total) + ' · last ' + dayShort(paid[0].paidAt), 'ok', 'Open', ' data-reveal-page');
   }
   function subSupport() {
     var l = live(); var sev = String((l.reliability && l.reliability.severity) || (l.paymentAlerts && l.paymentAlerts.severity) || 'OK').toUpperCase(); var wh = arr(l.reliabilityWebhookInbox && l.reliabilityWebhookInbox.rows); var inc = arr(l.reliabilityReconciliationIncidents && l.reliabilityReconciliationIncidents.incidents).concat(arr(l.reliabilityAlerts && l.reliabilityAlerts.incidents)).filter(function (r) { return String(r.status || '').toUpperCase() === 'OPEN'; }); var outbox = arr(l.notificationOutbox && l.notificationOutbox.rows); var push = arr(l.pushTokens && l.pushTokens.tokens); var logs = arr(l.auditLogs).slice(0, 4);

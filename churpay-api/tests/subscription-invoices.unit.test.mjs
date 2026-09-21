@@ -95,3 +95,15 @@ test("a paid-by-card PDF shows how it was paid, not bank details to pay into", a
   });
   assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
 });
+
+test("invoice history: past card payments are backfilled oldest first, and the portal calls the table Invoice history", async () => {
+  const [invoices, app, sunset] = await Promise.all([
+    readFile(new URL("../src/subscription-invoices.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin/beta-app.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/admin/beta-sunset.js", import.meta.url), "utf8"),
+  ]);
+  assert.match(invoices, /export async function backfillCardPaymentInvoices/);
+  assert.match(invoices, /order by pi\.updated_at asc/);
+  assert.match(app, /'Invoice history'/);
+  assert.match(sunset, /function invoiceHistoryRow\(\)/);
+});

@@ -7145,16 +7145,17 @@
       ], 'No subscription details yet.');
       var invoiceData = live.subscriptionInvoices || {};
       var invoices = arrayOf(invoiceData.invoices);
-      card.appendChild(make('h4','','Invoices'));
+      card.appendChild(make('h4','','Invoice history'));
+      card.appendChild(make('p','sub','Every payment for your Churpay plan, by card or by EFT, with its invoice. Newest first.'));
       appendGeneratedTable(card, [
         {label:'Invoice', render:function(row){ return row.invoiceNumber; }},
         {label:'Plan', render:function(row){ return String(row.planLabel || '').replace('Churpay ', ''); }},
         {label:'Covers', render:function(row){ return formatDateOnly(row.periodStart) + ' to ' + formatDateOnly(row.periodEnd); }},
         {label:'Amount', render:function(row){ return formatMoney(row.amount); }},
         {label:'Due', render:function(row){ return formatDateOnly(row.dueAt); }},
-        {label:'Status', render:function(row){ return row.status === 'PAID' ? 'Paid ' + formatDateOnly(row.paidAt) : row.overdue ? 'Overdue' : 'Waiting for payment'; }},
+        {label:'Status', render:function(row){ return row.status === 'PAID' ? 'Paid ' + formatDateOnly(row.paidAt) + (row.paidMethod === 'CARD' ? ' · card' : row.paidMethod === 'EFT' ? ' · EFT' : '') : row.overdue ? 'Overdue' : 'Waiting for payment'; }},
         {label:'', render:function(row){ var b = make('button','btn ghost','PDF'); b.type = 'button'; b.addEventListener('click', function(){ downloadAuthenticatedFile('/api/admin/church-operations/subscription/invoices/' + encodeURIComponent(row.id) + '/pdf', 'churpay-invoice-' + row.invoiceNumber + '.pdf').catch(function(err){ showToast(err && err.message || 'Could not open the invoice'); }); }); return b; }}
-      ], invoices, invoiceData.invoicingReady ? 'No invoices yet. Choose Get an invoice to pay by EFT.' : 'No invoices yet. To pay by EFT, ask Churpay support for an invoice; card payment is open above.');
+      ], invoices, invoiceData.invoicingReady ? 'No invoices yet. Each payment for your plan appears here with its invoice. To pay by EFT, choose Get an invoice.' : 'No invoices yet. To pay by EFT, ask Churpay support for an invoice; card payment is open above.');
       card.appendChild(make('p','sub', churchPlus ? 'You are on Church+. Section 18A certificates and the full operations workspace are on.' : 'Church+ adds Section 18A certificates and the full operations workspace. Use “Activate Church+” above to open checkout.'));
     }
     function renderSupportPage(card){

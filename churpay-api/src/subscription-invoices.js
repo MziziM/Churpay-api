@@ -260,6 +260,44 @@ export async function recordCurrentCardPeriodInvoice({ churchId, actorType = "SU
   });
 }
 
+/**
+ * Invoice history: one PAID invoice for every card payment made before invoices existed. The period comes from the
+ * subscription's own record of that payment (the PAYMENT_OK audit entry); a payment older than that record is given
+ * one plan interval from the day it was paid. Oldest first, so invoice numbers follow the payments. Safe to run again.
+ */
+export async function backfillCardPaymentInvoices({ churchId = null, actor = "invoice history backfill" } = {}) {
+  const rows = await db.manyOrNone(
+    `select pi.church_id as "churchId", pi.amount, pi.updated_at as "paidAt", pi.provider_payment_id as reference, l.after_json as after
+     from payment_intents pi
+     left join lateral (
+       select after_json from church_subscription_audit_logs a
+       where a.church_id = pi.church_id and a.action = 'PAYMENT_OK' and a.event_key = 'PAYMENT_OK:' || pi.provider_payment_id limit 1
+     ) l on true
+     where pi.source = 'CHURPAY_GROWTH_SUBSCRIPTION' and upper(pi.status) = 'PAID' and lower(coalesce(pi.provider,'')) = 'paystack'
+       and coalesce(pi.provider_payment_id,'') <> '' and ($1::uuid is null or pi.church_id = $1::uuid)
+     order by pi.updated_at asc`,
+    [churchId]
+  );
+  const out = { payments: rows.length, created: 0, existing: 0, failed: 0, errors: [] };
+  for (const row of rows) {
+    try {
+      const planCode = normalizeChurchSubscriptionPlanCode(row.after?.planCode);
+      const plan = churchSubscriptionPlanConfig(planCode);
+      let start = row.after?.currentPeriodStart ? new Date(row.after.currentPeriodStart) : null;
+      let end = row.after?.currentPeriodEnd ? new Date(row.after.currentPeriodEnd) : null;
+      if (!start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
+        start = new Date(row.paidAt); end = new Date(start.getTime());
+        if (plan.interval === "year") end.setUTCFullYear(end.getUTCFullYear() + 1); else end.setUTCMonth(end.getUTCMonth() + 1);
+      }
+      const made = await recordPaidCardInvoice({ churchId: row.churchId, planCode, periodStart: start, periodEnd: end, amountCents: Math.round(Number(row.amount) * 100), paidAt: row.paidAt, reference: row.reference, actorType: "SYSTEM", actor });
+      if (made.reused) out.existing += 1; else out.created += 1;
+    } catch (err) {
+      out.failed += 1; out.errors.push({ reference: row.reference, error: err?.message || String(err) });
+    }
+  }
+  return out;
+}
+
 /** Email the invoice PDF link to the church: its admins and its contact address. */
 export async function sendSubscriptionInvoiceEmail({ invoiceId, actor = null } = {}) {
   const invoice = await getSubscriptionInvoice(invoiceId);
