@@ -6,7 +6,8 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REMOTE="${REMOTE:-root@178.62.81.206}"
+# churpay.com moved to Google Cloud Johannesburg on 2026-09-21 ("churpay-jnb" is an ~/.ssh/config alias).
+REMOTE="${REMOTE:-churpay-jnb}"
 REMOTE_DIR="${REMOTE_DIR:-/var/www/churpay/site-astro}"
 NGINX_SITE="${NGINX_SITE:-/etc/nginx/sites-available/churpay-web}"
 CONF="$HERE/deploy/nginx-churpay.conf"
@@ -34,11 +35,11 @@ scp -q "$CONF" "$REMOTE:/tmp/churpay-web.nginx"
 ssh "$REMOTE" bash -s <<EOF
 set -e
 STAMP=\$(date +%Y%m%d%H%M)
-if [[ -f "$NGINX_SITE" ]] && ! cmp -s /tmp/churpay-web.nginx "$NGINX_SITE"; then cp "$NGINX_SITE" "$NGINX_SITE.bak-\$STAMP"; fi
-cp /tmp/churpay-web.nginx "$NGINX_SITE"
-ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/churpay-web
-nginx -t
-systemctl reload nginx
+if [[ -f "$NGINX_SITE" ]] && ! cmp -s /tmp/churpay-web.nginx "$NGINX_SITE"; then sudo cp "$NGINX_SITE" "$NGINX_SITE.bak-\$STAMP"; fi
+sudo cp /tmp/churpay-web.nginx "$NGINX_SITE"
+sudo ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/churpay-web
+sudo nginx -t
+sudo systemctl reload nginx
 echo "[site] nginx reloaded"
 EOF
 

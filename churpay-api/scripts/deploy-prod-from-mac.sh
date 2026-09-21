@@ -8,7 +8,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOCAL_API_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-SERVER_HOST="${SERVER_HOST:-root@178.62.81.206}"
+# Production moved from the London droplet (root@178.62.81.206) to Google Cloud Johannesburg on 2026-09-21.
+# "churpay-jnb" is an ~/.ssh/config alias: mzizimzwakhe@34.35.48.102 with ~/.ssh/google_compute_engine.
+SERVER_HOST="${SERVER_HOST:-churpay-jnb}"
 REMOTE_DIR="${REMOTE_DIR:-/var/www/churpay/repo/churpay-api}"
 APP_CFG="${APP_CFG:-/var/www/churpay/repo/churpay-api/deploy/ecosystem.config.cjs}"
 APP_NAME="${APP_NAME:-churpay-api}"
@@ -25,7 +27,7 @@ DRY_RUN="${DRY_RUN:-0}"
 # The portals (public/admin, public/super, public/support) live in git like the API, so they ship with it.
 # Set SYNC_PORTAL_STATIC=0 to keep whatever is on the server.
 SYNC_PORTAL_STATIC="${SYNC_PORTAL_STATIC:-1}"
-SSH_CONTROL_PATH="${SSH_CONTROL_PATH:-${TMPDIR:-/tmp}/churpay-deploy-%r@%h:%p}"
+SSH_CONTROL_PATH="${SSH_CONTROL_PATH:-/tmp/cpd-%C}"
 
 REQUIRED_LOCAL_FILES=(
   "package.json"
