@@ -7,7 +7,7 @@
 :root{
   --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --page:#F1F2F3;--card:#FFFFFF;--line:#E7ECEA;--line-2:#F0F3F2;--line2:#F0F3F2;
-  --ink:#141B22;--muted:#6B7580;--faint:#9AA3AD;
+  --ink:#141B22;--muted:#525C66;--faint:#636D78;
   --action:#1B2430;--action-hi:#2A3646;--on-action:#FFFFFF;
   --tint:#EEF1F4;--tint-2:#DCE2E9;--tint-3:#B9C3CF;--tint-4:#8D9BAC;
   --ok:#1D9E75;--warn:#C78312;--bad:#D85A30;
@@ -985,3 +985,18 @@ body.beta-form-modal-open{overflow:hidden}
 .cal-past small{display:block;color:var(--muted);font-size:12px}
 .cal-month.is-past{opacity:.72}
 .cal-month .band[data-cal-open-month]{cursor:pointer}
+
+/* Touch sizes. On phones, tablets and any touch screen every control is at least 40px tall, the size a thumb hits
+   reliably. The desktop rhythm from the lock (34px pills, 32px chips) is unchanged for mouse users. */
+@media (max-width:860px),(pointer:coarse){
+  .nv-top .nav button{height:40px;padding:0 16px}
+  .rail button{width:40px;height:40px}
+  .chip,.panel .chip{height:40px;min-width:40px}
+  .section-tabs button,.page-pills button{min-height:40px;padding-top:9px;padding-bottom:9px}
+  .btn,.btn.block,.row-acts button{min-height:40px}
+  .band{min-height:40px;display:flex;align-items:center;justify-content:center}
+  .drawer-close{width:40px!important;height:40px!important}
+  .nv-wordmark{min-height:40px;display:inline-flex;align-items:center}
+  .card .ic span,.card .ic button{width:40px;height:40px}
+  .chur-ai-close{width:40px!important;height:40px!important}
+}

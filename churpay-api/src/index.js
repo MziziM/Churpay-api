@@ -29,6 +29,7 @@ import { runSalesDailyDigest } from "./sales-digest-jobs.js";
 import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
 import { db } from "./db.js";
 import { authRateLimitSubject, shouldSkipAuthRateLimit } from "./auth-rate-limit-policy.js";
+import { errorTrackingMiddleware, installErrorTracking } from "./error-tracking.js";
 
 process.on("unhandledRejection", (e) => console.error("UNHANDLED REJECTION", e));
 process.on("uncaughtException", (e) => console.error("UNCAUGHT EXCEPTION", e));
@@ -41,6 +42,8 @@ const jwtSecret = process.env.JWT_SECRET || (isProduction ? null : "churpay-dev-
 const runtimeRole = String(process.env.RUNTIME_ROLE || process.env.APP_ROLE || "all")
   .trim()
   .toLowerCase();
+// Errors are recorded and the owner is told (error-tracking.js); "worker" and "api" are kept apart.
+installErrorTracking({ source: /worker|jobs/i.test(runtimeRole) ? "worker" : "api" });
 const runApiServer = runtimeRole !== "worker";
 const runBackgroundJobs = runtimeRole !== "api";
 const keepJobTimersReferenced = runBackgroundJobs && !runApiServer;
@@ -254,6 +257,7 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions));
+app.use(errorTrackingMiddleware);
 app.options("*", cors(corsOptions));
 app.use(
   compression({
@@ -1856,8 +1860,11 @@ async function boot() {
   }
 
   if (runApiServer) {
-    app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Churpay API running on port ${PORT}`);
+    // In production nginx is the only caller, so listen on the loopback address only; elsewhere (emulators, phones on
+    // the same Wi-Fi) the API has to be reachable from other machines. HOST overrides either way.
+    const LISTEN_HOST = String(process.env.HOST || "").trim() || (process.env.NODE_ENV === "production" ? "127.0.0.1" : "0.0.0.0");
+    app.listen(PORT, LISTEN_HOST, () => {
+      console.log(`Churpay API running on ${LISTEN_HOST}:${PORT}`);
       console.log(`[runtime] role=${runtimeRole || "all"} api=true jobs=${runBackgroundJobs}`);
     });
   } else {

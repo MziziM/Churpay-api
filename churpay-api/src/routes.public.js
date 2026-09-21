@@ -1,3 +1,4 @@
+import { recordError } from "./error-tracking.js";
 import { buildSubscriptionInvoicePdf, getSubscriptionInvoice, verifySubscriptionInvoiceToken } from "./subscription-invoices.js";
 import express from "express";
 import { db } from "./db.js";
@@ -2008,6 +2009,26 @@ router.post("/book-demo", async (req, res) => {
     }
     console.error("[public/book-demo]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Failed to submit demo booking request" });
+  }
+});
+
+// Errors seen in a browser (the portals report their own crashes here). Small, truncated, and capped per address.
+const clientErrorHits = new Map();
+router.post("/client-errors", (req, res) => {
+  try {
+    const ip = req.ip || "unknown"; const now = Date.now(); const hit = clientErrorHits.get(ip);
+    if (!hit || now - hit.at > 60000) clientErrorHits.set(ip, { at: now, n: 1 }); else if ((hit.n += 1) > 10) return res.status(204).end();
+    if (clientErrorHits.size > 5000) clientErrorHits.clear();
+    const source = ["admin-portal", "owner-portal", "support-portal", "sales-portal", "give-page"].includes(String(req.body?.source)) ? String(req.body.source) : "browser";
+    const message = String(req.body?.message || "").slice(0, 500);
+    // Not errors: a session that ran out, a phone that lost signal, a request the page cancelled itself.
+    const noise = /^Script error\.?$|unauthori[sz]ed|session (has )?expired|failed to fetch|networkerror|load failed|aborted|cancell?ed/i;
+    if (message && !noise.test(message)) {
+      recordError({ source, tag: `[${source}] ${String(req.body?.kind || "error").slice(0, 40)}`, message, stack: String(req.body?.stack || "").slice(0, 3000), route: String(req.body?.page || "").slice(0, 200) });
+    }
+    return res.status(204).end();
+  } catch {
+    return res.status(204).end();
   }
 });
 

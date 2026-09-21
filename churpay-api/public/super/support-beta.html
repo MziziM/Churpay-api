@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="en" data-theme="light">
 <head>
+<script>
+/* Reports this page's crashes to Churpay (src/error-tracking.js), so a broken screen is seen before a church phones. */
+(function(){var n=0;function send(kind,msg,stack){if(n++>=5)return;try{fetch('/api/public/client-errors',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({source:'support-portal',kind:kind,message:String(msg||'').slice(0,500),stack:String(stack||'').slice(0,3000),page:location.pathname+location.hash})}).catch(function(){});}catch(e){}}
+window.addEventListener('error',function(e){if(e&&e.message)send('error',e.message,e.error&&e.error.stack);});
+window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send('promise',r&&r.message||String(r),r&&r.stack);});})();
+</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Churpay support beta</title>
@@ -70,7 +76,7 @@
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
 <link rel="stylesheet" href="/admin/portal-tools.css?v=20260918tools1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260918sunset57" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260921a11y2" />
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 </head>
 <body>

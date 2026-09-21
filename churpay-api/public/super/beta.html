@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="en" data-theme="light">
 <head>
+<script>
+/* Reports this page's crashes to Churpay (src/error-tracking.js), so a broken screen is seen before a church phones. */
+(function(){var n=0;function send(kind,msg,stack){if(n++>=5)return;try{fetch('/api/public/client-errors',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({source:'owner-portal',kind:kind,message:String(msg||'').slice(0,500),stack:String(stack||'').slice(0,3000),page:location.pathname+location.hash})}).catch(function(){});}catch(e){}}
+window.addEventListener('error',function(e){if(e&&e.message)send('error',e.message,e.error&&e.error.stack);});
+window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send('promise',r&&r.message||String(r),r&&r.stack);});})();
+</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Churpay super beta</title>
@@ -93,7 +99,7 @@
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
 <link rel="stylesheet" href="/admin/portal-tools.css?v=20260918tools1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260918sunset57" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260921a11y2" />
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 <link rel="stylesheet" href="/super/sales-crm.css?v=20260919crm16" />
 <script src="/super/sales-crm.js?v=20260919crm16"></script>
@@ -3041,14 +3047,16 @@
   // set of calls, one set of numbers. The pipeline counts come from the CRM's own endpoint.
   function publishSunsetLive(feeds){
     feeds.profile=live.profile; feeds.loaded=true;
-    feeds.fn={ flattenAnomalies:flattenAnomalies, aggregateProviders:aggregateProviders, deriveMonthlyTrend:deriveMonthlyTrend, resolveEmailBounce:resolveEmailBounce, resendPayoutNotice:resendPayoutNotice, subscriptionInvoiceAction:subscriptionInvoiceAction };
+    feeds.fn={ flattenAnomalies:flattenAnomalies, aggregateProviders:aggregateProviders, deriveMonthlyTrend:deriveMonthlyTrend, resolveEmailBounce:resolveEmailBounce, resendPayoutNotice:resendPayoutNotice, subscriptionInvoiceAction:subscriptionInvoiceAction, resolveAppError:resolveAppError };
     feeds.emailBounces=(window.betaLive&&window.betaLive.emailBounces)||null;
     feeds.subscriptionInvoices=(window.betaLive&&window.betaLive.subscriptionInvoices)||null;
+    feeds.appErrors=(window.betaLive&&window.betaLive.appErrors)||null;
     feeds.salesLeads=(window.betaLive&&window.betaLive.salesLeads)||null;
     feeds.txFilter=(window.betaLive&&window.betaLive.txFilter)||'all';
     window.betaLive=feeds;
     document.dispatchEvent(new CustomEvent('beta:live-rendered'));
     safeRequest('/api/super/sales/leads?view=week', { leads:[], counts:{} }).then(function(res){ if(window.betaLive!==feeds) return; feeds.salesLeads=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
+    apiRequest('/api/super/app-errors').catch(function(){ return { errors:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.appErrors=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/subscription-invoices').catch(function(){ return { invoicingReady:false, invoices:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.subscriptionInvoices=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/email-bounces').catch(function(){ return { bounces:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.emailBounces=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
   }
@@ -3124,6 +3132,11 @@
     if(invoice.id) await openInvoicePdf(invoice.id, invoice.invoiceNumber).catch(function(){});
     await reloadSuperData();
   }
+  function resolveAppError(id){
+    return apiRequest('/api/super/app-errors/'+encodeURIComponent(id)+'/resolve', { method:'POST', body:{} })
+      .then(function(){ toast('Marked fixed'); return reloadSuperData(); })
+      .catch(function(err){ toast((err&&err.message)||"Couldn't mark it fixed"); });
+  }
   // Bounced emails (Admin › Alerts): the address is fixed, or the payout notice that never arrived goes out again.
   function resolveEmailBounce(id){
     return apiRequest('/api/super/email-bounces/'+encodeURIComponent(id)+'/resolve', { method:'POST', body:{} })
@@ -3163,6 +3176,6 @@
 <script src="/admin/beta-sunset.js?v=20260917sunset73" defer></script>
 <script src="/super/portal-tools.js?v=20260918tools1" defer></script>
 <script src="/super/church360-sunset.js?v=20260917c360d" defer></script>
-<script src="/super/super-sunset.js?v=20260921invoice2" defer></script>
+<script src="/super/super-sunset.js?v=20260921errors1" defer></script>
 </body>
 </html>

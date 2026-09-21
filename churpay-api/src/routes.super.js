@@ -61,6 +61,7 @@ import { assertChurchCanAddMember, isMemberCapacityLimitError } from "./platform
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { recordTransactionRefundRequest, requestTransactionRefund } from "./payment-refunds.js";
 import { listOpenEmailBounces, resolveEmailBounce } from "./email-bounces.js";
+import { listOpenAppErrors, resolveAppError } from "./error-tracking.js";
 import {
   buildSubscriptionInvoicePdf,
   getSubscriptionInvoice,
@@ -7206,6 +7207,31 @@ const SUPER_PAYOUT_MONEY_SELECT = `
 
 // Emails that bounced or were marked as spam (from the Resend webhook), one line per address, until someone marks
 // the address fixed.
+// Errors the platform noticed itself (error-tracking.js): the open ones, and marking one fixed.
+router.get("/app-errors", requireSuperAdmin, async (_req, res) => {
+  try {
+    return res.json({ errors: await listOpenAppErrors({ limit: 100 }) });
+  } catch (err) {
+    if (err?.code === "42P01") return res.json({ errors: [] });
+    console.error("[super/app-errors] list error", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/app-errors/:errorId/resolve", requireSuperAdmin, async (req, res) => {
+  try {
+    const errorId = String(req.params.errorId || "").trim();
+    if (!isUuid(errorId)) return res.status(400).json({ error: "Invalid errorId" });
+    const result = await resolveAppError({ id: errorId, resolvedBy: superAdminEmail(req) });
+    if (!result) return res.status(404).json({ error: "Error not found" });
+    await recordSuperAudit(req, { action: "app_error.resolve", targetType: "app_error_event", targetId: errorId, metadata: result });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error("[super/app-errors] resolve error", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/email-bounces", requireSuperAdmin, async (_req, res) => {
   try {
     return res.json({ bounces: await listOpenEmailBounces({ limit: 200 }) });

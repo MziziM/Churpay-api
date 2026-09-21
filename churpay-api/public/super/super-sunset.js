@@ -59,6 +59,7 @@
   function leadCounts() { return (L().salesLeads && L().salesLeads.counts) || {}; }
   function jobs() { return arr(L().jobs && L().jobs.jobs); }
   function bounces() { return arr(L().emailBounces && L().emailBounces.bounces); }
+  function appErrors() { return arr(L().appErrors && L().appErrors.errors); }
   function bounceWhy(b) { return b.eventType === 'COMPLAINED' ? 'Marked as spam' : (String(b.reason || '').split(' · ')[0] || 'The address did not accept it'); }
   function projects() { return arr(L().projects && L().projects.projects); }
   function projectPending(p) { return /PENDING|NEEDS|REVIEW|SUBMITTED/.test(String(p.status || p.reviewStatus || '').toUpperCase()); }
@@ -110,6 +111,7 @@
   function alertsList() {
     var out = [];
     anomalies().forEach(function (a) { out.push({ illo: 'ob-church', church: a.churchName || a.title || 'Payout', alert: [a._issue || 'Payout anomaly', a.reason || a.detail || a.failureReason].filter(Boolean).join(' · '), rule: 'Payout check', kind: 'late', word: 'Owner', owner: 'Owner', raised: a.createdAt || a.initiatedAt || a.settlementDate, go: ['money', 'Payouts'] }); });
+    appErrors().slice(0, 5).forEach(function (e) { out.push({ illo: 'ob-more', church: e.churchName || 'Platform', alert: (e.tag || e.source) + ' · ' + String(e.message || '').slice(0, 80) + (e.occurrences > 1 ? ' · ' + plural(e.occurrences, 'time', 'times') : ''), rule: 'Error', kind: 'late', word: 'Owner', owner: 'Owner', raised: e.lastSeenAt, go: ['admin', 'Alerts'] }); });
     bounces().forEach(function (b) { out.push({ illo: 'ob-bell', church: b.churchName || b.email, alert: 'Email to ' + b.email + (b.eventType === 'COMPLAINED' ? ' marked as spam' : ' bounced') + (b.times > 1 ? ' · ' + plural(b.times, 'time', 'times') : ''), rule: 'Email bounce', kind: 'late', word: 'Owner', owner: 'Owner', raised: b.occurredAt, go: ['admin', 'Alerts'] }); });
     onbPending().forEach(function (r) { out.push({ illo: 'ob-people', church: onbName(r), alert: 'FICA ' + (onbNeedsInfo(r) ? 'resubmission' : 'review') + ' · ' + waitingFor(r.createdAt), rule: 'Onboarding queue', kind: 'wait', word: 'Review', owner: 'Support', raised: r.createdAt, go: ['churches', 'Onboarding'] }); });
     tickets().filter(function (t) { return ticketOpen(t) && /HIGH|URGENT|ESCALAT/.test(String(t.priority || t.status || '').toUpperCase()); }).forEach(function (t) { out.push({ illo: 'ob-gift', church: t.churchName || 'Support', alert: (t.subject || 'Ticket') + ' · ' + openFor(t.createdAt), rule: 'Escalated ticket', kind: 'wait', word: 'Support', owner: t.assigneeEmail ? t.assigneeEmail.split('@')[0] : 'Unassigned', raised: t.createdAt, go: ['admin', 'Support'] }); });
@@ -279,7 +281,7 @@
     if (!L().loaded) return '';
     var list = alertsList();
     return subview('<section class="card"><h3>Alerts</h3><div class="sub">Everything Pulse shows under Needs attention, in full</div><div style="overflow-x:auto">' +
-      tbl(['Raised', 'Church', 'Alert', 'Rule', 'Owner', 'r:Status'], list.map(function (a) { return '<tr class="act" role="button" tabindex="0"' + go(a.go[0], a.go[1]) + '><td>' + esc(a.raised ? K.dayShort(a.raised) : '-') + '</td><td>' + esc(a.church) + '</td><td>' + esc(a.alert) + '</td><td>' + esc(a.rule) + '</td><td>' + esc(a.owner) + '</td><td class="r">' + stw(a.kind, a.word) + '</td></tr>'; }), 'Nothing needs anyone right now') + '</div></section>' + bouncesCard());
+      tbl(['Raised', 'Church', 'Alert', 'Rule', 'Owner', 'r:Status'], list.map(function (a) { return '<tr class="act" role="button" tabindex="0"' + go(a.go[0], a.go[1]) + '><td>' + esc(a.raised ? K.dayShort(a.raised) : '-') + '</td><td>' + esc(a.church) + '</td><td>' + esc(a.alert) + '</td><td>' + esc(a.rule) + '</td><td>' + esc(a.owner) + '</td><td class="r">' + stw(a.kind, a.word) + '</td></tr>'; }), 'Nothing needs anyone right now') + '</div></section>' + errorsCard() + bouncesCard());
   }
   /* Churches that pay Growth or Church+ by invoice and EFT. When the money is in Churpay's account the owner marks the
      invoice paid, which extends the church's plan. The buttons hand over to beta.html, which owns the API calls. */
@@ -303,6 +305,21 @@
     var btn = e.target && e.target.closest ? e.target.closest('[data-invoice-act]') : null; if (!btn || btn.disabled) return;
     var f = L().fn || {}; var run = f.subscriptionInvoiceAction; if (!run) return;
     btn.disabled = true; Promise.resolve(run(btn.getAttribute('data-invoice-act'), btn.getAttribute('data-id'), btn.getAttribute('data-number'))).then(function () { btn.disabled = false; }, function () { btn.disabled = false; });
+  });
+
+  /* Errors the platform noticed itself (src/error-tracking.js): server errors, crashed jobs and portal crashes, grouped.
+     Mark one fixed and you are emailed if it ever returns. */
+  function errorsCard() {
+    var list = appErrors(); if (!list.length) return '';
+    return '<section class="card" style="margin-top:16px"><h3>Errors the platform noticed</h3><div class="sub">Grouped · newest first · mark one fixed and you are told if it comes back</div><div class="rows">' + list.slice(0, 30).map(function (e) {
+      var acts = '<span class="row-acts"><button type="button" class="danger" data-error-act="resolve" data-id="' + esc(e.id) + '">Mark fixed</button></span>';
+      return row('ob-more', String(e.tag || e.source || 'Error'), [String(e.message || '').slice(0, 160), e.route, plural(e.occurrences, 'time', 'times'), 'last ' + K.dayShort(e.lastSeenAt), e.churchName].filter(Boolean).join(' · '), 'late', e.status ? String(e.status) : 'Error').replace(/<\/div>$/, acts + '</div>');
+    }).join('') + '</div></section>';
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-error-act]') : null; if (!btn || btn.disabled) return;
+    var run = (L().fn || {}).resolveAppError; if (!run) return;
+    btn.disabled = true; Promise.resolve(run(btn.getAttribute('data-id'))).then(function () { btn.disabled = false; }, function () { btn.disabled = false; });
   });
 
   /* Emails that never arrived (Resend's webhook). Fix the address with the church first; then send the payout notice
