@@ -12,6 +12,9 @@ import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/u
 import { IllustrationProvider } from "../illustrations";
 import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS, DEFAULT_SHORTCUTS } from "../lib/loginPrefs";
 
+// How long the "we closed your session" notice still describes something the person remembers.
+const SESSION_ENDED_NOTICE_MS = 10 * 60 * 1000;
+
 const wordmarkLight = require("../../assets/brand/churpay-wordmark.png");
 const wordmarkDark = require("../../assets/brand/churpay-wordmark-light.png");
 
@@ -38,9 +41,20 @@ export default function LoginHomeScreen({ navigation }) {
   const [church, setChurch] = useState(null);
   const [ended, setEnded] = useState(null);
 
+  // "We closed your session" explains a sign-out that just happened. It is a notice, not a state to come
+  // back to, so it is consumed the moment it is read: force-quitting from this screen used to leave the
+  // flag behind and every relaunch told you again that you had been away, with no way out but tapping
+  // one of the buttons. A flag from hours ago describes nothing the person remembers either, so it is
+  // dropped rather than shown.
   useEffect(() => {
     AsyncStorage.getItem("churpay.session.ended")
-      .then((raw) => { if (raw) setEnded(JSON.parse(raw)); })
+      .then((raw) => {
+        if (!raw) return;
+        AsyncStorage.removeItem("churpay.session.ended").catch(() => {});
+        const notice = JSON.parse(raw);
+        if (notice?.at && Date.now() - notice.at > SESSION_ENDED_NOTICE_MS) return;
+        setEnded(notice);
+      })
       .catch(() => {});
   }, []);
   const clearEnded = useCallback(() => {
