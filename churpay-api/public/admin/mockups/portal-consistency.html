@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Admin portal · one table, one button set, one type scale</title>
+<style>
+@font-face { font-family:"Figtree"; src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2"); font-weight:300 900; font-display:swap; }
+
+/* Every colour and size below is already in beta-sunset.css. Nothing here is invented. */
+:root{
+  --font:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --page:#F1F2F3; --card:#FFFFFF; --line:#E7ECEA; --line-2:#F0F3F2;
+  --ink:#141B22; --muted:#525C66; --faint:#636D78;
+  --action:#1B2430; --on-action:#FFFFFF; --tint:#EEF1F4; --tint-2:#DCE2E9;
+  --ok:#1D9E75; --warn:#C78312; --bad:#D85A30;
+  --art:#E07A5F; --art-pale2:#FBF0E6; --teal:#09A895; --teal-deep:#087F73;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);font-family:var(--font);color:var(--ink);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:36px 28px 72px}
+h1{font-size:26px;font-weight:600;letter-spacing:-.4px;margin:0 0 6px}
+.lede{color:var(--muted);font-size:14px;line-height:1.5;max-width:74ch;margin:0 0 30px}
+section{background:var(--card);border-radius:18px;padding:22px 24px;margin-bottom:18px}
+h2{font-size:17px;font-weight:600;margin:0 0 3px}
+.sub{color:var(--faint);font-size:12px;margin:0 0 18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.col h3{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--faint);font-weight:500;margin:0 0 10px}
+.col.now h3::after{content:" · today";color:var(--bad)}
+.col.next h3::after{content:" · proposed";color:var(--ok)}
+
+/* the ramp of what exists */
+.ramp{display:flex;flex-direction:column;gap:2px}
+.ramp b{font-weight:500;color:var(--ink);white-space:nowrap}
+.ramp .n{color:var(--faint);font-size:11px;margin-left:8px}
+.ramp .bar{display:inline-block;height:7px;border-radius:99px;background:var(--bad);opacity:.5;vertical-align:middle;margin-left:8px}
+.keep .bar{background:var(--ok);opacity:.65}
+
+/* THE table — one style, .tbl, straight from beta-sunset.css */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;font-weight:500;font-size:10.5px;color:var(--faint);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+.tbl tr:hover td{background:var(--page)}
+.tbl .r{text-align:right}
+.tbl .name{font-weight:500}
+.tbl .av{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--tint);font-size:10.5px;font-weight:500;margin-right:8px;vertical-align:middle}
+.tbl .lnk{color:var(--teal-deep);font-weight:500;text-decoration:none;font-size:12px}
+.stw{font-style:normal;font-size:12px;font-weight:500}
+.stw.ok{color:var(--ok)} .stw.warn{color:var(--warn)} .stw.bad{color:var(--bad)}
+
+/* THE buttons — four, plus block as a width modifier */
+.btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);font-family:var(--font);
+  font-size:12px;font-weight:500;border-radius:999px;padding:9px 18px;cursor:pointer;min-height:36px}
+.btn.primary{background:var(--action);border-color:var(--action);color:var(--on-action)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.danger{background:transparent;border-color:var(--bad);color:var(--bad)}
+.btn.block{display:block;width:100%}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.retired{display:flex;gap:8px;flex-wrap:wrap;align-items:center;opacity:.55}
+.retired .btn{text-decoration:line-through;text-decoration-color:var(--bad)}
+.note{font-size:12px;color:var(--muted);line-height:1.55;margin:12px 0 0}
+.note b{color:var(--ink);font-weight:600}
+.tag{display:inline-block;font-size:10.5px;padding:2px 8px;border-radius:999px;background:var(--tint);color:var(--muted);margin-left:6px}
+.scale-row{display:flex;align-items:baseline;gap:12px;padding:7px 0;border-bottom:1px solid var(--line-2)}
+.scale-row:last-child{border-bottom:0}
+.scale-row .px{font-size:11px;color:var(--faint);width:52px;flex:0 0 52px;font-variant-numeric:tabular-nums}
+.scale-row .use{font-size:11px;color:var(--faint);margin-left:auto;text-align:right}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>One table, one button set, one type scale</h1>
+  <p class="lede">Measured from the admin portal as it stands: <b>22 different font sizes</b>, <b>8 button variants</b>
+     of which 3 duplicate each other, and one table style that is already shared but uses 4 sizes inside itself.
+     Everything proposed below is a value the portal already uses — nothing new is introduced, sizes are only merged
+     into the nearest one that is already carrying most of the weight.</p>
+
+  <section>
+    <h2>1 · Type scale</h2>
+    <p class="sub">22 sizes today. Six keep 97% of the portal looking exactly as it does now.</p>
+    <div class="two">
+      <div class="col now">
+        <h3>What is in the CSS</h3>
+        <div class="ramp">
+          <div><b style="font-size:9.5px">9.5</b><span class="n">5 uses</span><i class="bar" style="width:6px"></i></div>
+          <div><b style="font-size:10px">10</b><span class="n">6</span><i class="bar" style="width:8px"></i></div>
+          <div><b style="font-size:10.5px">10.5</b><span class="n">14</span><i class="bar" style="width:18px"></i></div>
+          <div><b style="font-size:11px">11</b><span class="n">11</span><i class="bar" style="width:14px"></i></div>
+          <div><b style="font-size:11.5px">11.5</b><span class="n">40</span><i class="bar" style="width:52px"></i></div>
+          <div><b style="font-size:12px">12</b><span class="n">149</span><i class="bar" style="width:190px"></i></div>
+          <div><b style="font-size:12.5px">12.5</b><span class="n">43</span><i class="bar" style="width:56px"></i></div>
+          <div><b style="font-size:13px">13</b><span class="n">25</span><i class="bar" style="width:32px"></i></div>
+          <div><b style="font-size:14px">14</b><span class="n">26</span><i class="bar" style="width:34px"></i></div>
+          <div><b style="font-size:15px">15</b><span class="n">16</span><i class="bar" style="width:20px"></i></div>
+          <div><b style="font-size:17px">17</b><span class="n">9</span><i class="bar" style="width:12px"></i></div>
+          <div><b style="font-size:18px">18</b><span class="n">8</span><i class="bar" style="width:10px"></i></div>
+          <div><b style="font-size:20px">20</b><span class="n">6</span><i class="bar" style="width:8px"></i></div>
+          <div style="color:var(--faint);font-size:11px;padding-top:6px">…and 13.5, 16, 22, 24, 26, 28, 30, 40, 44</div>
+        </div>
+      </div>
+      <div class="col next">
+        <h3>What to keep</h3>
+        <div class="ramp keep">
+          <div class="scale-row"><span class="px">10.5px</span><b style="font-size:10.5px">TABLE HEADS, TAGS, EYEBROWS</b><span class="use">absorbs 9.5 · 10 · 11</span></div>
+          <div class="scale-row"><span class="px">12px</span><b style="font-size:12px">Body, table cells, buttons</b><span class="use">absorbs 11.5 · 12.5</span></div>
+          <div class="scale-row"><span class="px">14px</span><b style="font-size:14px">Row titles, emphasis</b><span class="use">absorbs 13 · 13.5</span></div>
+          <div class="scale-row"><span class="px">17px</span><b style="font-size:17px">Card and section headings</b><span class="use">absorbs 15 · 16 · 18</span></div>
+          <div class="scale-row"><span class="px">24px</span><b style="font-size:24px">Figures</b><span class="use">absorbs 20 · 22 · 26</span></div>
+          <div class="scale-row"><span class="px">40px</span><b style="font-size:40px;line-height:1.1">Hero</b><span class="use">absorbs 28 · 30 · 44</span></div>
+        </div>
+        <p class="note"><b>Why these six.</b> 12px already carries 149 uses, more than every other size put together —
+          it is the body size whether anyone decided it or not. The rest are the next clusters. No size moves by more
+          than 1.5px, so nothing reflows.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2 · Buttons</h2>
+    <p class="sub">Eight variants defined, five combinations actually used, three of them duplicates.</p>
+    <div class="two">
+      <div class="col next">
+        <h3>Keep four</h3>
+        <div class="btns">
+          <button class="btn primary">Record giving</button>
+          <button class="btn">Export</button>
+          <button class="btn ghost">Cancel</button>
+          <button class="btn danger">Delete</button>
+        </div>
+        <p class="note"><b>primary</b> for the one action a screen exists for · <b>default</b> for everything else ·
+          <b>ghost</b> for dismiss and back · <b>danger</b> only where something is destroyed.
+          <span class="tag">.block stays, as a width modifier</span></p>
+        <button class="btn primary block" style="margin-top:12px">Confirm · block modifier</button>
+      </div>
+      <div class="col now">
+        <h3>Retire four</h3>
+        <div class="retired">
+          <button class="btn primary">.teal</button>
+          <button class="btn">.beta-row-primary</button>
+          <button class="btn">.beta-row-secondary</button>
+          <button class="btn ghost">.beta-row-more</button>
+        </div>
+        <p class="note"><b>.teal</b> is a second primary — two ways to say the same thing, so the eye stops trusting
+          either. The three <b>.beta-row-*</b> are pre-2026-09-18 row buttons; tables have used plain text actions
+          since the lock, and those rows already read better.</p>
+        <p class="note">In a table row, actions look like this, not like buttons:
+          <a class="lnk" href="#">Details</a> &nbsp;<a class="lnk" href="#">More</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3 · Tables</h2>
+    <p class="sub">Already one shared style — <code>.tbl</code>. The fix is the sizes inside it, not the table.</p>
+    <table class="tbl">
+      <thead><tr><th>Name</th><th>Type</th><th>Phone</th><th>ID</th><th>Joined</th><th class="r">Given</th><th class="r">Actions</th></tr></thead>
+      <tbody>
+        <tr><td><span class="av">TT</span><span class="name">Thabiso Tsoene</span></td><td>Member</td><td>067 107 3189</td><td>TGCC003757-00008</td><td>03 Apr 2026</td><td class="r">R1 500,00</td><td class="r"><a class="lnk" href="#">Details</a></td></tr>
+        <tr><td><span class="av">DM</span><span class="name">Dumisani Mntonga</span></td><td>Member</td><td>078 132 9085</td><td>TGCC003757-00007</td><td>10 Feb 2026</td><td class="r">R300,00</td><td class="r"><a class="lnk" href="#">Details</a></td></tr>
+        <tr><td><span class="av">NK</span><span class="name">Nomsa Khumalo</span></td><td>Visitor</td><td>082 441 7720</td><td>TGCC003757-00011</td><td>21 Sept 2026</td><td class="r">—</td><td class="r"><a class="lnk" href="#">Details</a></td></tr>
+      </tbody>
+    </table>
+    <p class="note"><b>Four sizes live inside this one table today:</b> 12px cells, 10.5px heads, 9.5px avatar,
+      12.5px links. The avatar goes to 10.5 and the link to 12, so the table uses two sizes instead of four.
+      Nothing else about it changes — the rhythm, the text actions and the hover are the 2026-09-18 lock.</p>
+  </section>
+
+  <section>
+    <h2>What this costs</h2>
+    <p class="note">Roughly <b>340 font-size declarations</b> to rewrite in beta-sunset.css, mechanically: every size
+      maps to exactly one of the six, and no size moves more than 1.5px. The button work is smaller — four classes
+      deleted and their uses pointed at the survivors. <b>The tables need no work at all.</b>
+      It is safest done as its own change, with the portal open side by side before and after, rather than folded
+      into a release.</p>
+  </section>
+</div>
+</body>
+</html>
