@@ -27,7 +27,19 @@ Then **iPad 13" Display**, from `app-store-ipad-13/`:
 | 3 | `app-store-ipad-13/3-church-life.png` | Church life in one place. |
 | 4 | `app-store-ipad-13/4-projects.png` | See what the giving builds. |
 
-13" is the only iPad size Apple asks for. These show the two-column tablet layout the app got on
+**If App Store Connect rejects a size, you are in the wrong slot.** Its box tells you what it wants, and each
+size lives in its own folder here:
+
+| The slot ASC shows | Folder | Pixels |
+|---|---|---|
+| iPhone 6.9" Display | `app-store-iphone-6.9/` | 1320 x 2868 |
+| iPhone 6.5" Display | `app-store-iphone-6.5/` | 1242 x 2688 |
+| iPad 13" Display | `app-store-ipad-13/` | 2064 x 2752 |
+| iPad 12.9" Display | `app-store-ipad-12.9/` | 2048 x 2732 |
+
+Same five (iPhone) or four (iPad) slides in each, same order. All RGB with no alpha channel, which Apple requires.
+
+13" is the iPad size Apple asks for on a current listing. These show the two-column tablet layout the app got on
 2026-09-21; before that the iPad ran a phone column centred on a half-empty screen.
 
 **Google Play Console** → Store listing → Phone screenshots: the five files in

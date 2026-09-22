@@ -30,6 +30,9 @@ MUTED = "#5C6670"
 APPLE = (1320, 2868)
 # App Store: iPad 13" is the one iPad size Apple asks for. The capture is already exactly this size.
 APPLE_IPAD = (2064, 2752)
+# Older slots App Store Connect still shows on some listings. Same art, the sizes those boxes accept.
+APPLE_65 = (1242, 2688)      # iPhone 6.5" Display
+APPLE_IPAD_129 = (2048, 2732)  # iPad 12.9" Display
 # Google Play phone: 9:16, longest side no more than twice the shortest.
 PLAY = (1080, 1920)
 
@@ -178,7 +181,7 @@ def feature_graphic():
 
 
 def main():
-    for store, size, folder in (("apple", APPLE, "app-store-iphone-6.9"), ("play", PLAY, "google-play-phone")):
+    for store, size, folder in (("apple", APPLE, "app-store-iphone-6.9"), ("apple-6.5", APPLE_65, "app-store-iphone-6.5"), ("play", PLAY, "google-play-phone")):
         target = os.path.join(OUT, folder)
         os.makedirs(target, exist_ok=True)
         for i, (raw_name, headline, subline, background, on_dark) in enumerate(SLIDES, start=1):
@@ -188,15 +191,19 @@ def main():
             path = os.path.join(target, f"{i}-{raw_name.split('-', 1)[1]}")
             slide(size, raw_name, headline, subline, background, on_dark).save(path)
             print(f"[{store}] {path}")
-    ipad_dir = os.path.join(OUT, "app-store-ipad-13")
-    os.makedirs(ipad_dir, exist_ok=True)
-    for i, (raw_name, headline, subline, background, on_dark) in enumerate(IPAD_SLIDES, start=1):
-        if not os.path.exists(os.path.join(RAW_IPAD, raw_name)):
-            print(f"[skip] iPad {raw_name} not captured yet")
-            continue
-        path = os.path.join(ipad_dir, f"{i}-{raw_name.split('-', 1)[1]}")
-        ipad_slide(raw_name, headline, subline, background, on_dark).save(path)
-        print(f"[apple-ipad] {path}")
+    for label, ipad_size, ipad_folder in (("13", APPLE_IPAD, "app-store-ipad-13"), ("12.9", APPLE_IPAD_129, "app-store-ipad-12.9")):
+        ipad_dir = os.path.join(OUT, ipad_folder)
+        os.makedirs(ipad_dir, exist_ok=True)
+        for i, (raw_name, headline, subline, background, on_dark) in enumerate(IPAD_SLIDES, start=1):
+            if not os.path.exists(os.path.join(RAW_IPAD, raw_name)):
+                print(f"[skip] iPad {raw_name} not captured yet")
+                continue
+            path = os.path.join(ipad_dir, f"{i}-{raw_name.split('-', 1)[1]}")
+            card = ipad_slide(raw_name, headline, subline, background, on_dark)
+            if card.size != ipad_size:
+                card = card.resize(ipad_size, Image.LANCZOS)
+            card.save(path)
+            print(f"[apple-ipad-{label}] {path}")
     feature_graphic().save(os.path.join(OUT, "google-play-feature-graphic-1024x500.png"))
     print("[play] feature graphic")
 
