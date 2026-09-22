@@ -17,12 +17,19 @@ const files = [];
 })(path.join(root, "src"));
 files.push(path.join(root, "App.js"));
 
+// The source writes escapes ("Notes \\u00b7 optional"), but t() is handed the DECODED string at runtime.
+// Comparing the raw source text against the tables makes every escaped string look permanently missing.
+function unescapeJs(raw) {
+  return raw.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+}
+
 export function keysAskedForByTheApp() {
   const keys = new Set();
   for (const file of files) {
     const source = fs.readFileSync(file, "utf8");
     for (const m of source.matchAll(/\bt\(\s*"((?:[^"\\]|\\.){3,160})"\s*[,)]/g)) {
-      keys.add(m[1].replace(/\\"/g, '"'));
+      keys.add(unescapeJs(m[1]));
     }
   }
   return keys;

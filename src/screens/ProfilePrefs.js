@@ -19,7 +19,7 @@ export function LanguageWorkspace() {
   const { lang, setLang, t } = useI18n();
   return (
     <View style={{ gap: ui(8) }}>
-      <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.small }}>{t("Amounts and dates stay in South African format.")}) === "profile.language.hint" ? "Amounts and dates stay in South African format." : t("profile.language.hint")}</Text>
+      <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.small }}>{t("Amounts and dates stay in South African format.")}</Text>
       {LANGUAGES.map((l) => (
         <Pressable
           key={l.code}
