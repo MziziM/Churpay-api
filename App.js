@@ -6521,10 +6521,22 @@ function RegisterScreen({ navigation, route }) {
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
             <SunsetIllo id="il-usher" width={ui(110)} />
             <View style={{ flex: 1, gap: ui(4) }}>
-              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20), lineHeight: ui(24), letterSpacing: -0.4 }}>{t("That\u2019s all we need.")}</Text>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20), lineHeight: ui(24), letterSpacing: -0.4 }}>{t("Your birthday, then you\u2019re in.")}</Text>
               <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>{t("Your address, emergency contact and the rest can wait for your profile.")}</Text>
             </View>
           </View>
+          {/* Date of birth stays on sign-up: the church wishes members well on the day (notification-jobs.js) and
+              age groups in the church's own reports are worked out from it. Everything else waits for Profile. */}
+          <SunsetField
+            label={t("Date of birth")}
+            value={birthDate}
+            onChangeText={(value) => setBirthDate(String(value || "").slice(0, 10))}
+            placeholder="14-03-1991"
+            keyboardType="numbers-and-punctuation"
+          />
+          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>
+            {t("So your church can wish you well, and group ages for its own reports.")}
+          </Text>
           <Mon>{t("Terms")}</Mon>
           <OptToggle
             title={t("I accept the Terms and Privacy")}
