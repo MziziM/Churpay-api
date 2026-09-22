@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Admin portal · one table, one button set, one type scale</title>
+<title>Every portal · one table, one button set, one type scale</title>
 <style>
 @font-face { font-family:"Figtree"; src:url("/assets/fonts/Figtree-Variable.woff2") format("woff2"); font-weight:300 900; font-display:swap; }
 
@@ -70,17 +70,36 @@ h2{font-size:17px;font-weight:600;margin:0 0 3px}
 <body>
 <div class="wrap">
   <h1>One table, one button set, one type scale</h1>
-  <p class="lede">Measured from the admin portal as it stands: <b>22 different font sizes</b>, <b>8 button variants</b>
-     of which 3 duplicate each other, and one table style that is already shared but uses 4 sizes inside itself.
-     Everything proposed below is a value the portal already uses — nothing new is introduced, sizes are only merged
-     into the nearest one that is already carrying most of the weight.</p>
+  <p class="lede">Measured across <b>every portal</b>, not just admin. Admin, owner and sales already load the same
+     stylesheets, and support redirects into the owner portal — so there is one place to fix and it fixes all four.
+     What is in those shared files today: <b>26 different font sizes</b> across <b>503 declarations</b>, and
+     <b>12 button variants</b> including two different conventions for "primary". Everything proposed below is a
+     value the portals already use — nothing new is introduced, sizes only merge into the nearest one already
+     carrying the weight.</p>
+
+  <section>
+    <h2>0 · The portals already share their CSS</h2>
+    <p class="sub">This is the good news: no portal has its own table or button styles to reconcile.</p>
+    <table class="tbl">
+      <thead><tr><th>Portal</th><th>Loads</th><th class="r">Own styles</th></tr></thead>
+      <tbody>
+        <tr><td class="name">Admin</td><td>beta-tables · dashboard · beta-sunset · tokens · experience</td><td class="r"><em class="stw ok">none</em></td></tr>
+        <tr><td class="name">Owner</td><td>the same five, plus portal-tools and sales-crm</td><td class="r"><em class="stw ok">none</em></td></tr>
+        <tr><td class="name">Sales</td><td>the same as owner</td><td class="r"><em class="stw ok">none</em></td></tr>
+        <tr><td class="name">Support</td><td>redirects to the owner portal</td><td class="r"><em class="stw ok">none</em></td></tr>
+      </tbody>
+    </table>
+    <p class="note"><b>So the work happens in five shared files</b> — beta-sunset.css (371 declarations),
+      dashboard.css (83), sales-crm.css (23), portal-tools.css (14), beta-tables.css (12) — and every portal
+      changes together. There is nothing to keep in sync afterwards.</p>
+  </section>
 
   <section>
     <h2>1 · Type scale</h2>
-    <p class="sub">22 sizes today. Six keep 97% of the portal looking exactly as it does now.</p>
+    <p class="sub">26 sizes across the shared files. Six keep every portal looking as it does now.</p>
     <div class="two">
       <div class="col now">
-        <h3>What is in the CSS</h3>
+        <h3>In beta-sunset.css alone</h3>
         <div class="ramp">
           <div><b style="font-size:9.5px">9.5</b><span class="n">5 uses</span><i class="bar" style="width:6px"></i></div>
           <div><b style="font-size:10px">10</b><span class="n">6</span><i class="bar" style="width:8px"></i></div>
@@ -117,7 +136,7 @@ h2{font-size:17px;font-weight:600;margin:0 0 3px}
 
   <section>
     <h2>2 · Buttons</h2>
-    <p class="sub">Eight variants defined, five combinations actually used, three of them duplicates.</p>
+    <p class="sub">Twelve variants across the shared files, including two spellings of the same button.</p>
     <div class="two">
       <div class="col next">
         <h3>Keep four</h3>
@@ -139,10 +158,13 @@ h2{font-size:17px;font-weight:600;margin:0 0 3px}
           <button class="btn">.beta-row-primary</button>
           <button class="btn">.beta-row-secondary</button>
           <button class="btn ghost">.beta-row-more</button>
+          <button class="btn primary">.btn-primary</button>
         </div>
-        <p class="note"><b>.teal</b> is a second primary — two ways to say the same thing, so the eye stops trusting
-          either. The three <b>.beta-row-*</b> are pre-2026-09-18 row buttons; tables have used plain text actions
-          since the lock, and those rows already read better.</p>
+        <p class="note"><b>.teal</b> and <b>.btn-primary</b> are both second primaries — three ways to say "this is the
+          main action", so the eye stops trusting any of them. <b>.btn-primary</b> is also the only one written with
+          a hyphen instead of a modifier class, so it does not compose with <b>.block</b> or <b>.sm</b> like the rest.
+          The three <b>.beta-row-*</b> are pre-2026-09-18 row buttons; tables have used plain text actions since the
+          lock, and those rows already read better.</p>
         <p class="note">In a table row, actions look like this, not like buttons:
           <a class="lnk" href="#">Details</a> &nbsp;<a class="lnk" href="#">More</a></p>
       </div>
@@ -167,9 +189,10 @@ h2{font-size:17px;font-weight:600;margin:0 0 3px}
 
   <section>
     <h2>What this costs</h2>
-    <p class="note">Roughly <b>340 font-size declarations</b> to rewrite in beta-sunset.css, mechanically: every size
-      maps to exactly one of the six, and no size moves more than 1.5px. The button work is smaller — four classes
-      deleted and their uses pointed at the survivors. <b>The tables need no work at all.</b>
+    <p class="note"><b>503 font-size declarations</b> across five shared files, mechanically: every size maps to
+      exactly one of the six, and no size moves more than 1.5px. The button work is smaller — five classes deleted
+      and their uses pointed at the survivors. <b>The tables need no work at all</b>, and because the portals share
+      their stylesheets, admin, owner, sales and support all change in the same edit.
       It is safest done as its own change, with the portal open side by side before and after, rather than folded
       into a release.</p>
   </section>
