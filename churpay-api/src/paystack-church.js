@@ -660,6 +660,13 @@ export async function autoConnectChurchPaystackAfterApproval({ churchId, churchN
     const existing = await resolveChurchPaystackSubaccount(churchId);
     if (existing?.subaccountCode) return { connected: true, reason: "already connected" };
 
+    // A practice church must never get a real settlement account pointed at a real bank.
+    const columns = await getChurchColumns().catch(() => new Set());
+    if (columns.has("is_demo")) {
+      const demo = await db.oneOrNone("select coalesce(is_demo, false) as is_demo from churches where id=$1", [churchId]);
+      if (demo?.is_demo) return { connected: false, reason: "demo church: left unconnected on purpose" };
+    }
+
     const bank = await getPrimaryChurchPaystackBankAccount(churchId);
     const settlementBank = normalize(bank?.branchCode || bank?.bankName);
     const accountNumber = normalize(bank?.accountNumber);

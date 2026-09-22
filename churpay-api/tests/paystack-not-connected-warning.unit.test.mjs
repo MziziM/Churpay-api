@@ -41,3 +41,16 @@ test("the church's own home says it before a member finds out", async () => {
   assert.match(ui, /Your church cannot receive gifts yet/);
   assert.match(ui, /go: \['admin', 'Payments'\]/);
 });
+
+test("a demo church reads as Demo, not as a fault, and is never auto-connected", async () => {
+  const routes = await readFile(SUPER_ROUTES, "utf8");
+  const ui = await readFile(SUPER_UI, "utf8");
+  const helper = await readFile(new URL("../src/paystack-church.js", import.meta.url), "utf8");
+  assert.match(routes, /as "isDemo"/);
+  // Demo is checked BEFORE the unconnected warning: a warning shown every day stops being read,
+  // and that is exactly when a real church needs it to be noticed.
+  assert.ok(ui.indexOf("c.isDemo") < ui.indexOf("c.paystackConnected === false"), "demo must be checked before the warning");
+  assert.match(ui, /c\.isDemo\) return \['off', 'Demo/);
+  // and a practice church must never get a real settlement account pointed at a real bank
+  assert.match(helper, /demo church: left unconnected on purpose/);
+});
