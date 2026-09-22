@@ -109,7 +109,7 @@ import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage, sendProviderSms, smsProviderName } from "./messaging-router.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { calcOverage, resolveAllowance, unitsFromCounters } from "./messaging-pricing.js";
-import { isKnownMessageTemplateKey } from "./messaging-twilio.js";
+import { isKnownMessageTemplateKey, resolveTwilioContentSid } from "./messaging-twilio.js";
 import crypto from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 import PDFParser from "pdf2json";
@@ -4987,12 +4987,15 @@ async function sendVisitorAppInvite({ churchId, member, whatsappConsent = false 
       });
     }
     const church = await db.oneOrNone(`select name from churches where id=$1 limit 1`, [churchId]);
+    // Until Meta approves the WhatsApp template there is no Content SID for it, and asking Twilio anyway only buys a
+    // failed send and a failed log line. SMS carries the link on its own in the meantime.
+    const whatsAppReady = Boolean(resolveTwilioContentSid("visitor_welcome_app"));
     const result = await dispatchMessage({
       churchId,
       memberPk,
       templateKey: "visitor_welcome_app",
       // No IN_APP fallback: the point of the message is that they do not have the app yet.
-      preferredChannels: ["WHATSAPP", "SMS"],
+      preferredChannels: whatsAppReady ? ["WHATSAPP", "SMS"] : ["SMS"],
       vars: {
         churchName: String(church?.name || "your church").trim().slice(0, 50),
         link: memberAppInviteLink(),

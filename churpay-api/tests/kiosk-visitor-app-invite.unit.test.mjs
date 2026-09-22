@@ -43,7 +43,8 @@ test("only a visitor who was asked at the desk, and left a phone, gets the invit
 test("the invite records WhatsApp consent and prefers WhatsApp with an SMS fallback", () => {
   const helper = routes.slice(routes.indexOf("async function sendVisitorAppInvite"), routes.indexOf("async function upsertNewConvertFollowup"));
   assert.match(helper, /consentSource: "kiosk_visitor_checkin"/);
-  assert.match(helper, /preferredChannels: \["WHATSAPP", "SMS"\]/);
+  assert.match(helper, /const whatsAppReady = Boolean\(resolveTwilioContentSid\("visitor_welcome_app"\)\);/);
+  assert.match(helper, /preferredChannels: whatsAppReady \? \["WHATSAPP", "SMS"\] : \["SMS"\],/);
   assert.match(helper, /templateKey: "visitor_welcome_app"/);
 });
 
