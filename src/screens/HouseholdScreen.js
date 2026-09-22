@@ -108,6 +108,19 @@ export function HouseholdScreen({ navigation }) {
     ...confirmed.map((m) => { const role = m.role || "MEMBER"; return { key: `m${m.memberPk}`, name: m.name, role, member: m, kid: deskFor(role, kidRecordFor(m.memberPk)) }; }),
     ...relationsOnly.map((k) => { const role = k.role || "CHILD"; return { key: `k${k.id}`, name: k.childName, role, member: null, kid: deskFor(role, k) }; }),
   ].sort((a, b) => rank(a.role) - rank(b.role) || String(a.name).localeCompare(String(b.name)));
+
+  // The server only returns a household at all when YOUR OWN membership is confirmed, so you belong in
+  // this list by definition. If the roster comes back without you, show yourself rather than a list of
+  // your home that you are not in — which is what "the app does not show my household" looks like.
+  // No confirmed member can be missing you specifically, because the server only returns a household at
+  // all once YOUR membership is confirmed — so an empty confirmed list means the roster lost everyone,
+  // including you. Show yourself rather than a list of your own home that you are not in.
+  const roster = household && !confirmed.length
+    ? [{ key: "me", name: t("You"), role: household.myRole || "MEMBER", member: null, kid: null }, ...people]
+    : people;
+  // The roster can no longer be empty here — a household means at least you — so the state worth saying
+  // out loud is a home with nobody in it but you, which is where the prompt to add family belongs.
+  const onlyMe = roster.length <= 1 && !pending.length && !invites.length;
   const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(8) };
   const label = { color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny };
   const body = { color: palette.text, fontFamily: fonts.body, fontSize: typography.small, lineHeight: ui(19) };
@@ -183,7 +196,7 @@ export function HouseholdScreen({ navigation }) {
           </View>
 
           <SectionLabel>{t("Who lives here")}</SectionLabel>
-          {people.map((p) => (
+          {roster.map((p) => (
             <Row
               key={p.key}
               icon={p.role === "CHILD" ? "ob-tent" : "ob-people"}
@@ -203,6 +216,15 @@ export function HouseholdScreen({ navigation }) {
           {pending.map((m) => (
             <Row key={m.memberPk} icon="ob-people" title={m.name} meta={m.reason === "invited" ? t("Invited, waiting for their yes") : t("Suggested from the address")} trailing={<StatusWord kind="wait">{t("Waiting")}</StatusWord>} />
           ))}
+          {onlyMe ? (
+            <EmptyState
+              icon="ob-people"
+              title={t("Nobody here yet")}
+              text={t("Add the people you live with. They confirm in their own app, and anyone not on Churpay yet joins the moment they sign up.")}
+              actionLabel={t("Add someone")}
+              onAction={() => setMode("find")}
+            />
+          ) : null}
           {invites.map((inv) => (
             <Row
               key={inv.id}

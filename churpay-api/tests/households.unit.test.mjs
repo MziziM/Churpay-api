@@ -154,3 +154,27 @@ test("only a child carries the kids-desk record, so an adult is never sent to a 
   assert.match(screen, /kid: deskFor\(role, k\)/);
   assert.doesNotMatch(screen, /kid: kidRecordFor\(m\.memberPk\) \}\)/);
 });
+
+test("your own home never renders as a bare heading with nobody under it", () => {
+  const screen = fs.readFileSync(path.join(root, "..", "src", "screens", "HouseholdScreen.js"), "utf8");
+  // the server only returns a household once YOUR membership is confirmed, so an empty confirmed list
+  // means the roster lost everyone including you — which reads as "the app does not show my household"
+  assert.match(screen, /const roster = household && !confirmed\.length/);
+  assert.match(screen, /name: t\("You"\), role: household\.myRole \|\| "MEMBER"/);
+  assert.match(screen, /\{roster\.map\(\(p\) => \(/);
+  assert.doesNotMatch(screen, /\{people\.map\(\(p\) => \(/);
+});
+
+test("a home with nobody but you says so, and offers the way to add someone", () => {
+  const screen = fs.readFileSync(path.join(root, "..", "src", "screens", "HouseholdScreen.js"), "utf8");
+  assert.match(screen, /const onlyMe = roster\.length <= 1 && !pending\.length && !invites\.length;/);
+  assert.match(screen, /\{onlyMe \? \(/);
+  assert.match(screen, /actionLabel=\{t\("Add someone"\)\}/);
+  // EmptyState takes `icon`, not `illo` — an illo prop is silently ignored and the default icon shows.
+  // Match the block by its own title: the screen has another EmptyState for the failure case.
+  const at = screen.indexOf('title={t("Nobody here yet")}');
+  assert.notEqual(at, -1, "the empty state is gone");
+  const empty = screen.slice(screen.lastIndexOf("<EmptyState", at), screen.indexOf("/>", at) + 2);
+  assert.match(empty, /icon="ob-people"/);
+  assert.doesNotMatch(empty, /illo=/);
+});
