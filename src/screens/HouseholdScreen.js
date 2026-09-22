@@ -278,7 +278,7 @@ export function HouseholdScreen({ navigation }) {
           )}
 
           <Text style={label}>{t("Everyone in this home, in one list. Tap a child for their kids desk record \u2014 grade, allergies and who may collect them.")}</Text>
-          <AltRow actions={[{ label: t("My children"), onPress: () => navigation.navigate("MemberTabs", { screen: "ChurchLife", params: { action: "household" } }) }]} />
+          <AltRow actions={[{ label: t("Add a child"), onPress: () => navigation.navigate("MemberTabs", { screen: "ChurchLife", params: { action: "household" } }) }]} />
         </>
       ) : null}
     </Screen>

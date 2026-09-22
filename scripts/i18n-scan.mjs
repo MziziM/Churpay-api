@@ -24,6 +24,18 @@ function unescapeJs(raw) {
     .replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
 }
 
+// Church Life's tiles are data: the labels live in an array and are rendered with `t(item.label)`, so a
+// scan for literal t("...") calls never sees them. Renaming a tile therefore used to leave it silently
+// English with nothing to catch it. These are literals in a known block, so they can be read directly.
+function dynamicTileLabels(source) {
+  const out = [];
+  const at = source.indexOf("const churchLifeHomeActions");
+  if (at === -1) return out;
+  const block = source.slice(at, source.indexOf("];", at));
+  for (const m of block.matchAll(/\blabel:\s*"((?:[^"\\]|\\.){2,80})"/g)) out.push(unescapeJs(m[1]));
+  return out;
+}
+
 export function keysAskedForByTheApp() {
   const keys = new Set();
   for (const file of files) {
@@ -31,6 +43,7 @@ export function keysAskedForByTheApp() {
     for (const m of source.matchAll(/\bt\(\s*"((?:[^"\\]|\\.){3,160})"\s*[,)]/g)) {
       keys.add(unescapeJs(m[1]));
     }
+    for (const label of dynamicTileLabels(source)) keys.add(label);
   }
   return keys;
 }

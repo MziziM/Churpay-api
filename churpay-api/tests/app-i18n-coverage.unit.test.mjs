@@ -58,3 +58,27 @@ test("the welcome greeting is not stored twice under two names", () => {
   const zu = scan.table("zu");
   assert.notEqual(zu["Welcome back to your church."], "Welcome back to your church.", "isiZulu greeting is English");
 });
+
+test("Church Life's tile labels are translated too, though they are data rather than t(\"...\") calls", () => {
+  // the labels live in an array and render via t(item.label), so a scan for literal t() calls never saw
+  // them — renaming a tile used to leave it silently English with nothing to catch it
+  const en = scan.table("en");
+  for (const label of ["My family", "Kids check-in", "Add a child", "Prayer", "Events"]) {
+    assert.ok(en[label], `the Church Life tile "${label}" is not in the tables`);
+  }
+  const keys = scan.keysAskedForByTheApp();
+  assert.ok(keys.has("My family"), "the scanner cannot see the tile labels");
+});
+
+test("the three family tiles no longer compete over the same word", () => {
+  const app = fs.readFileSync(path.join(root, "App.js"), "utf8");
+  const at = app.indexOf("const churchLifeHomeActions");
+  const block = app.slice(at, app.indexOf("];", at));
+  assert.match(block, /key: "family", label: "My family"/);
+  assert.match(block, /label: "Kids check-in"/);
+  assert.match(block, /key: "household", label: "Add a child"/);
+  // the old overlapping labels are gone
+  assert.doesNotMatch(block, /label: "Household"/);
+  assert.doesNotMatch(block, /label: "My children"/);
+  assert.doesNotMatch(block, /label: "Children"/);
+});

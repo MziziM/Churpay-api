@@ -8895,18 +8895,21 @@ function ChurchLifeScreen({ navigation, route }) {
       { key: "apologies", label: "Can't attend", meta: "Send an apology" },
       { key: "prayer", label: "Prayer", meta: "Share a request" },
       {
+        // Three tiles used to compete over the same word: "Children" (this one, the Sunday check-in),
+        // "Household" (the roster) and "My children" (profiles). Each says its own job now, and the one
+        // that shows everybody is called My family.
         key: "children",
-        label: "Children",
+        label: "Kids check-in",
         meta: activeChildrenPickupItems.length
           ? `${activeChildrenPickupItems.length} child${activeChildrenPickupItems.length === 1 ? "" : "ren"} checked in now`
-          : "Family check-in",
+          : "Sunday check-in",
       },
       { key: "calendar", label: "What's on", meta: "The year at your church" },
       { key: "help", label: "Someone needs help", meta: "Tell your church about a need" },
       { key: "events", label: "Events", meta: "Register or view tickets" },
       { key: "volunteer", label: "Volunteer", meta: "Serving availability" },
-      { key: "family", label: "Household", meta: "Who lives with you" },
-      { key: "household", label: "My children", meta: "Profiles and pickup" },
+      { key: "family", label: "My family", meta: "Everyone in your home" },
+      { key: "household", label: "Add a child", meta: "Profiles and pickup" },
     ];
     return desired.filter((item) => visibleChurchLifeActionKeys.has(item.key));
   }, [activeChildrenPickupItems.length, visibleChurchLifeActionKeys]);
