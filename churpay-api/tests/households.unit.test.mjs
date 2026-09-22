@@ -103,3 +103,44 @@ test("the engine reads the relationship column, and the app's list no longer hid
   // this join dropped every child of a member who had been given the wrong role
   assert.doesNotMatch(routes, /hm\.status = 'CONFIRMED' and hm\.role <> 'CHILD'/);
 });
+
+// A child with their own Churpay account is a row in church_household_members AND in
+// church_household_children, so the screen listed the same person twice — once under "Who lives here"
+// as Child and again under "Children". The home is one list now, and the kids-desk record is opened
+// from that person's row instead of being a second list of people.
+test("the household screen shows one list of the home, with nobody listed twice", () => {
+  const screen = fs.readFileSync(path.join(root, "..", "src", "screens", "HouseholdScreen.js"), "utf8");
+
+  // the roster is built from members plus only those relations who are not already members
+  assert.match(screen, /const relationsOnly = householdRelations\.filter\(\(k\) => !confirmed\.some\(\(m\) => sameMember\(m\.memberPk, k\.memberPk\)\)\)/);
+  assert.match(screen, /const people = \[/);
+  // and ordered by role rather than by which table the person came from
+  assert.match(screen, /ROLE_ORDER = \{ HEAD: 0, SPOUSE: 1, PARENT: 2, CHILD: 3, RELATIVE: 4, LODGER: 5, MEMBER: 6 \}/);
+
+  // the two extra people lists are gone
+  assert.doesNotMatch(screen, /SectionLabel>\{t\("Also in this home"\)/);
+  assert.doesNotMatch(screen, /SectionLabel>\{t\("Children"\)/);
+  // a child's row still opens the kids-desk record
+  assert.match(screen, /navigation\.navigate\("ChildSafety", \{ childId: p\.kid\.id \}\)/);
+});
+
+test("the app can tell when a child in the relations table is the same person as a household member", () => {
+  // without child_member_pk coming back, the screen cannot de-duplicate and shows the person twice
+  const routes = fs.readFileSync(path.join(root, "src", "routes.payments.js"), "utf8");
+  assert.match(routes, /c\.child_member_pk as "memberPk"/);
+});
+
+test("every string on the household screen exists in isiZulu and Sesotho", () => {
+  const dir = path.join(root, "..", "src", "i18n");
+  const en = JSON.parse(fs.readFileSync(path.join(dir, "en.json"), "utf8"));
+  for (const lang of ["zu", "st"]) {
+    const table = JSON.parse(fs.readFileSync(path.join(dir, `${lang}.json`), "utf8"));
+    const missing = Object.keys(en).filter((k) => !(k in table));
+    assert.equal(missing.length, 0, `${lang} is missing ${missing.length}: ${missing.slice(0, 5).join(", ")}`);
+  }
+  // the words this screen leans on, which had never been translated before
+  const zu = JSON.parse(fs.readFileSync(path.join(dir, "zu.json"), "utf8"));
+  for (const word of ["Who lives here", "Spouse", "Child", "Head of household", "kids desk"]) {
+    assert.ok(zu[word] && zu[word] !== en[word], `${word} still reads as English in isiZulu`);
+  }
+});

@@ -83,16 +83,28 @@ export function HouseholdScreen({ navigation }) {
 
   const household = data?.household || null;
   const suggestions = data?.suggestions || [];
-  // church_household_children holds everyone attached to an adult in this home and records which they
-  // are. Rendering that whole table under "Children" is what showed a wife as a kid.
+  // One home, one list. church_household_members holds the people with a Churpay account;
+  // church_household_children holds everyone else attached to an adult here, and carries the kids-desk
+  // record (grade, allergies, who may collect). A child with their own account is in BOTH, so they were
+  // being shown twice — once as a household Child and again under "Children". They are one person here,
+  // and the kids-desk record is something you open from their row rather than a second list of people.
   const householdRelations = data?.kids || [];
-  const kids = householdRelations.filter((k) => (k.role || "CHILD") === "CHILD");
-  const otherRelations = householdRelations.filter((k) => (k.role || "CHILD") !== "CHILD");
   const invites = data?.invites || [];
   const members = household?.members || [];
   const prettyPhone = (digits) => { const d = String(digits || ""); return d.length >= 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : d; };
   const confirmed = members.filter((m) => m.status === "CONFIRMED");
   const pending = members.filter((m) => m.status !== "CONFIRMED");
+
+  const sameMember = (a, b) => a != null && b != null && String(a) === String(b);
+  const kidRecordFor = (memberPk) => householdRelations.find((k) => sameMember(k.memberPk, memberPk)) || null;
+  // anyone in the relations table who is not already a household member in their own right
+  const relationsOnly = householdRelations.filter((k) => !confirmed.some((m) => sameMember(m.memberPk, k.memberPk)));
+  const ROLE_ORDER = { HEAD: 0, SPOUSE: 1, PARENT: 2, CHILD: 3, RELATIVE: 4, LODGER: 5, MEMBER: 6 };
+  const rank = (r) => (ROLE_ORDER[r] === undefined ? 7 : ROLE_ORDER[r]);
+  const people = [
+    ...confirmed.map((m) => ({ key: `m${m.memberPk}`, name: m.name, role: m.role || "MEMBER", member: m, kid: kidRecordFor(m.memberPk) })),
+    ...relationsOnly.map((k) => ({ key: `k${k.id}`, name: k.childName, role: k.role || "CHILD", member: null, kid: k })),
+  ].sort((a, b) => rank(a.role) - rank(b.role) || String(a.name).localeCompare(String(b.name)));
   const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(8) };
   const label = { color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny };
   const body = { color: palette.text, fontFamily: fonts.body, fontSize: typography.small, lineHeight: ui(19) };
@@ -168,18 +180,20 @@ export function HouseholdScreen({ navigation }) {
           </View>
 
           <SectionLabel>{t("Who lives here")}</SectionLabel>
-          {confirmed.map((m) => (
+          {people.map((p) => (
             <Row
-              key={m.memberPk}
-              icon={m.role === "CHILD" ? "ob-tent" : "ob-people"}
-              title={m.name}
-              meta={t(ROLE_WORD[m.role] || "Lives here")}
+              key={p.key}
+              icon={p.role === "CHILD" ? "ob-tent" : "ob-people"}
+              title={p.name}
+              // the kids desk is a record you open, not a separate list of people
+              meta={p.kid ? `${t(ROLE_WORD[p.role] || "Lives here")} \u00b7 ${t("kids desk")}` : t(ROLE_WORD[p.role] || "Lives here")}
+              onPress={p.kid ? () => navigation.navigate("ChildSafety", { childId: p.kid.id }) : undefined}
               trailing={
-                household.isHead && m.memberPk !== household.headMemberPk ? (
-                  <Circ icon="close" label={t("Remove")} size={30} onPress={() => Alert.alert(t("Remove from household?"), m.name, [{ text: t("Keep"), style: "cancel" }, { text: t("Remove"), style: "destructive", onPress: () => run(() => removeFromMyHousehold(m.memberPk)) }])} />
-                ) : (
-                  <StatusWord kind="ok">{m.memberPk === household.headMemberPk ? t("Head") : t("Confirmed")}</StatusWord>
-                )
+                p.member && household.isHead && p.member.memberPk !== household.headMemberPk ? (
+                  <Circ icon="close" label={t("Remove")} size={30} onPress={() => Alert.alert(t("Remove from household?"), p.name, [{ text: t("Keep"), style: "cancel" }, { text: t("Remove"), style: "destructive", onPress: () => run(() => removeFromMyHousehold(p.member.memberPk)) }])} />
+                ) : p.member ? (
+                  <StatusWord kind="ok">{p.member.memberPk === household.headMemberPk ? t("Head") : t("Confirmed")}</StatusWord>
+                ) : null
               }
             />
           ))}
@@ -238,21 +252,7 @@ export function HouseholdScreen({ navigation }) {
             <WideButton label={t("Add someone")} tone="ghost" icon="person-add-outline" onPress={() => setMode("find")} />
           )}
 
-          {otherRelations.length ? (
-            <>
-              <SectionLabel>{t("Also in this home")}</SectionLabel>
-              {otherRelations.map((k) => (
-                <Row key={k.id} icon="ob-people" title={k.childName} meta={t(ROLE_WORD[k.role] || "Lives here")} />
-              ))}
-            </>
-          ) : null}
-
-          <SectionLabel>{t("Children")}</SectionLabel>
-          {kids.length ? kids.map((k) => (
-            <Row key={k.id} icon="ob-tent" title={k.childName} meta={k.parentName ? `${t("Parent")}: ${k.parentName.split(" ")[0]}` : ""} onPress={() => navigation.navigate("ChildSafety", { childId: k.id })} />
-          )) : (
-            <Text style={label}>{t("Children added under My children appear here for every adult in the household.")}</Text>
-          )}
+          <Text style={label}>{t("Everyone in this home, in one list. Tap a child for their kids desk record \u2014 grade, allergies and who may collect them.")}</Text>
           <AltRow actions={[{ label: t("My children"), onPress: () => navigation.navigate("MemberTabs", { screen: "ChurchLife", params: { action: "household" } }) }]} />
         </>
       ) : null}

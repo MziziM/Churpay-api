@@ -36390,7 +36390,7 @@ async function householdKidsForHousehold(churchId, householdId) {
     // No `hm.role <> 'CHILD'` here: that dropped every child of a member who had been given the wrong
     // role, so a mis-roled spouse took her children off the app with her. `relationship` comes back so
     // the caller can say what each person is instead of calling everyone in this table a kid.
-    `select c.id, c.child_name as "childName", c.date_of_birth as "dateOfBirth", c.parent_member_pk as "parentMemberPk", m.full_name as "parentName", c.room_id as "roomId", c.relationship
+    `select c.id, c.child_name as "childName", c.date_of_birth as "dateOfBirth", c.parent_member_pk as "parentMemberPk", m.full_name as "parentName", c.room_id as "roomId", c.relationship, c.child_member_pk as "memberPk"
      from church_household_children c
      join church_household_members hm on hm.member_pk = c.parent_member_pk and hm.church_id = c.church_id and hm.status = 'CONFIRMED'
      left join members m on m.id = c.parent_member_pk
