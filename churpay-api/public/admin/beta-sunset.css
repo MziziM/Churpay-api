@@ -577,6 +577,19 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .drawer-close{border:1px solid var(--line)!important;background:var(--card)!important;color:var(--faint)!important;width:32px!important;height:32px!important}
 .drawer-mode{border-radius:999px!important;font-size:11.5px!important;font-weight:500!important;text-transform:none!important;letter-spacing:0!important;background:var(--art-pale2)!important;color:var(--art-dark)!important;border:0!important}
 .drawer-form{gap:8px!important}
+/* Forms open as the CRM's centred sheet in every portal, instead of a 390px panel at the right edge.
+   Admin's ~98 form actions all reuse the single #actionDrawer, so this is geometry only — the fields,
+   labels, inputs and buttons below already carry the treatment the CRM's modal uses. Everything else
+   (.beta-modal, .beta-form-modal, .confirm-card) is centred by .beta-modal-backdrop already. */
+.panel.has-sunset .drawer,body .drawer#actionDrawer{inset:16px!important;margin:auto!important;width:min(760px,calc(100vw - 32px))!important;height:max-content!important;max-height:calc(100dvh - 32px)!important;overflow:auto!important;opacity:0;transform:translateY(10px)!important;transition:transform .18s ease,opacity .18s ease!important}
+/* the CRM's own sheet is 1180px because it carries church records and tables; a form does not, and a
+   two-field action stretched to 1180px reads worse than the panel it replaced. Wide content opts in. */
+.panel.has-sunset .drawer.is-wide,body .drawer#actionDrawer.is-wide{width:min(1180px,calc(100vw - 32px))!important}
+.panel.has-sunset .drawer.open,body .drawer#actionDrawer.open{opacity:1;transform:none!important}
+/* the CRM's column layout, for every form rather than only the CRM's. auto-fit collapses to one
+   column on its own, so a narrow sheet or a phone keeps the single-column form it had. */
+.drawer-form{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))!important}
+.drawer-form label:has(textarea),.drawer-form label:has(input[type="checkbox"]),.drawer-form .field-wide,.drawer-form .beta-form-section-title,.drawer-form .beta-form-help,.drawer-form .checkbox-field{grid-column:1/-1!important}
 .drawer-form label,.inline-action-form label,.drawer-form .field,.beta-modal label,.beta-modal .field,.inline-action-card .field,.inline-action-card label:not(.checkbox-field){display:grid!important;gap:3px!important;background:var(--page)!important;border-radius:14px!important;padding:9px 12px!important;margin:0!important;color:var(--muted)!important;font-size:11.5px!important;font-weight:400!important;text-transform:none!important;letter-spacing:0!important;border:0!important}
 .drawer-form label > span,.inline-action-form label > span,.beta-modal label > span,.inline-action-card label > span,.form-label,.beta-modal .field > span{font-size:11.5px!important;color:var(--muted)!important;font-weight:400!important;text-transform:none!important;letter-spacing:0!important;margin:0!important}
 .drawer-form input,.drawer-form select,.drawer-form textarea,.inline-action-form input,.inline-action-form select,.inline-action-form textarea,.beta-modal input,.beta-modal select,.beta-modal textarea,.inline-action-card input,.inline-action-card select,.inline-action-card textarea{border:0!important;background:transparent!important;font:inherit!important;font-weight:500!important;font-size:14px!important;color:var(--ink)!important;padding:0!important;min-height:22px!important;height:auto!important;box-shadow:none!important;outline:0!important;border-radius:0!important;width:100%}
