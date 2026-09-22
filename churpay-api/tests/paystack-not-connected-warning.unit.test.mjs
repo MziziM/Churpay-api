@@ -7,11 +7,19 @@ const SUPER_UI = new URL("../public/super/super-sunset.js", import.meta.url);
 const ADMIN_UI = new URL("../public/admin/beta-sunset.js", import.meta.url);
 const GATEWAY = new URL("../src/payments/paystack-gateway.js", import.meta.url);
 
-test("a church is not connected to Paystack by onboarding — approval never touches it", async () => {
+test("approval connects the church to Paystack, outside the transaction and without ever throwing", async () => {
   const routes = await readFile(SUPER_ROUTES, "utf8");
+  const helper = await readFile(new URL("../src/paystack-church.js", import.meta.url), "utf8");
   const approve = routes.slice(routes.indexOf('router.post("/church-onboarding/:requestId/approve"'), routes.indexOf('router.post("/church-onboarding/:requestId/reject"'));
   assert.ok(approve.length > 500, "could not isolate the approve handler");
-  assert.doesNotMatch(approve, /paystack/i, "approval now touches Paystack: this warning may be obsolete");
+  assert.match(approve, /autoConnectChurchPaystackAfterApproval\(\{/);
+  // after db.tx has returned: a network call inside a transaction holds it open
+  assert.ok(approve.indexOf("autoConnectChurchPaystackAfterApproval({") > approve.indexOf("await db.tx("), "auto-connect must run after the transaction");
+  // approval must survive Paystack being down, because the portals' warning is the safety net
+  assert.match(helper, /Never throws: approval must not fail/);
+  assert.match(helper, /catch \(err\) \{[\s\S]{0,400}return \{ connected: false, reason \}/);
+  // and it only connects a bank account onboarding actually verified
+  assert.match(helper, /verificationStatus \|\| ""\)\.toLowerCase\(\) !== "verified"/);
 });
 
 test("the gateway refuses every gift while a church is unconnected", async () => {

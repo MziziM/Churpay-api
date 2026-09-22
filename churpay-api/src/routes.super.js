@@ -47,6 +47,7 @@ import {
   disconnectChurchPaystackSubaccount,
   getChurchPaystackStatus,
   getPrimaryChurchPaystackBankAccount,
+  autoConnectChurchPaystackAfterApproval,
   listPaystackBanks,
   resolvePaystackBankAccount,
 } from "./paystack-church.js";
@@ -6262,6 +6263,15 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       }
     }
 
+    // Connect the church to Paystack now, with the verified bank account approval has just copied onto it.
+    // Outside the transaction, because this calls Paystack over the network. It never throws: if it cannot
+    // connect, approval still succeeds and both portals keep saying the church cannot receive gifts yet.
+    const paystackAutoConnect = await autoConnectChurchPaystackAfterApproval({
+      churchId: result?.church?.id || null,
+      churchName: result?.church?.name || null,
+      contactEmail: result?.meta?.adminEmail || null,
+    });
+
     await recordSuperAudit(req, {
       action: "church_onboarding.approve",
       targetType: "church_onboarding_request",
@@ -6273,10 +6283,12 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
         grantAnchorChurchTrial,
         trialMonths: freeTrialMonths,
         trialEndsAt: subscriptionTrial?.trialEndsAt || subscriptionTrial?.currentPeriodEnd || null,
+        paystackConnected: paystackAutoConnect?.connected === true,
+        paystackConnectReason: paystackAutoConnect?.reason || null,
       },
     });
 
-    return res.json({ ...result, email, subscriptionTrial });
+    return res.json({ ...result, email, subscriptionTrial, paystack: paystackAutoConnect });
   } catch (err) {
     if (isMemberCapacityLimitError(err)) return memberCapacityResponse(res, err);
     if (String(err?.code || "") === "PAYFAST_CREDENTIAL_ENCRYPTION_KEY_MISSING") {

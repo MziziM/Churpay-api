@@ -649,6 +649,43 @@ export async function connectChurchPaystackSubaccount({
   }
 }
 
+/** Connect a freshly approved church, using the verified bank account approval has just copied onto it.
+ *  Never throws: approval must not fail because Paystack is down or rejects the account. When it cannot
+ *  connect, the church stays unconnected and both portals keep saying so, which is the safety net. */
+export async function autoConnectChurchPaystackAfterApproval({ churchId, churchName, contactEmail, contactName, contactPhone }) {
+  if (!churchId) return { connected: false, reason: "no church" };
+  try {
+    if (!paystackEnabled()) return { connected: false, reason: "Paystack is disabled on this server" };
+    if (!(await hasChurchPaystackColumns())) return { connected: false, reason: "Paystack church storage is not ready" };
+    const existing = await resolveChurchPaystackSubaccount(churchId);
+    if (existing?.subaccountCode) return { connected: true, reason: "already connected" };
+
+    const bank = await getPrimaryChurchPaystackBankAccount(churchId);
+    const settlementBank = normalize(bank?.branchCode || bank?.bankName);
+    const accountNumber = normalize(bank?.accountNumber);
+    if (!settlementBank || !accountNumber) return { connected: false, reason: "no primary bank account on the church" };
+    if (String(bank?.verificationStatus || "").toLowerCase() !== "verified") {
+      return { connected: false, reason: "primary bank account is not verified" };
+    }
+
+    await connectChurchPaystackSubaccount({
+      churchId,
+      businessName: normalize(churchName || bank?.accountName),
+      settlementBank,
+      accountNumber,
+      primaryContactEmail: normalize(contactEmail),
+      primaryContactName: normalize(contactName),
+      primaryContactPhone: normalize(contactPhone),
+    });
+    return { connected: true, reason: "connected on approval" };
+  } catch (err) {
+    const reason = err?.message || String(err);
+    console.warn("[paystack/auto-connect] church", churchId, "not connected:", reason);
+    await recordPaystackConnectAttempt({ churchId, status: "failed", error: reason }).catch(() => {});
+    return { connected: false, reason };
+  }
+}
+
 export async function disconnectChurchPaystackSubaccount(churchId) {
   if (!churchId || !(await hasChurchPaystackColumns())) return { ok: true };
   await db.none(
