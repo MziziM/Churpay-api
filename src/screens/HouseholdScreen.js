@@ -83,7 +83,11 @@ export function HouseholdScreen({ navigation }) {
 
   const household = data?.household || null;
   const suggestions = data?.suggestions || [];
-  const kids = data?.kids || [];
+  // church_household_children holds everyone attached to an adult in this home and records which they
+  // are. Rendering that whole table under "Children" is what showed a wife as a kid.
+  const householdRelations = data?.kids || [];
+  const kids = householdRelations.filter((k) => (k.role || "CHILD") === "CHILD");
+  const otherRelations = householdRelations.filter((k) => (k.role || "CHILD") !== "CHILD");
   const invites = data?.invites || [];
   const members = household?.members || [];
   const prettyPhone = (digits) => { const d = String(digits || ""); return d.length >= 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : d; };
@@ -233,6 +237,15 @@ export function HouseholdScreen({ navigation }) {
           ) : (
             <WideButton label={t("Add someone")} tone="ghost" icon="person-add-outline" onPress={() => setMode("find")} />
           )}
+
+          {otherRelations.length ? (
+            <>
+              <SectionLabel>{t("Also in this home")}</SectionLabel>
+              {otherRelations.map((k) => (
+                <Row key={k.id} icon="ob-people" title={k.childName} meta={t(ROLE_WORD[k.role] || "Lives here")} />
+              ))}
+            </>
+          ) : null}
 
           <SectionLabel>{t("Children")}</SectionLabel>
           {kids.length ? kids.map((k) => (
