@@ -309,8 +309,6 @@
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-Core/React-Core_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxreact/React-cxxreact_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/SDWebImage/SDWebImage.bundle",
-				"${PODS_ROOT}/../../node_modules/react-native-brother-printers/ios/ReactNativeBrotherPrinters.xcodeproj/xcuserdata/averydurrant.xcuserdatad/xcschemes/xcschememanagement.plist",
-				"${PODS_ROOT}/../../node_modules/react-native-brother-printers/ios/ReactNativeBrotherPrinters.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist",
 				"${PODS_ROOT}/../../node_modules/react-native-brother-printers/ios/Resources/PrinterList.plist",
 				"${PODS_ROOT}/../../node_modules/react-native-brother-printers/ios/Resources/PrintSettings.plist",
 			);
@@ -328,8 +326,6 @@
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-Core_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-cxxreact_privacy.bundle",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/SDWebImage.bundle",
-				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/xcschememanagement.plist",
-				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/IDEWorkspaceChecks.plist",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/PrinterList.plist",
 				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/PrintSettings.plist",
 			);
