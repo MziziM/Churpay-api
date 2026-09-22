@@ -150,7 +150,7 @@ function Chip({ children, neutral = false, dot = false }) {
   );
 }
 
-function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh }) {
+function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh, onMenu }) {
   const k = useK();
   const logo = profile?.churchLogoUrl || profile?.organizationLogoUrl || "";
   return (
@@ -164,6 +164,19 @@ function TopBar({ profile, serviceText, countText, deviceLabel, onRefresh }) {
       <View style={{ flex: 1 }} />
       {countText ? <Chip dot>{countText}</Chip> : null}
       <Chip neutral>{deviceLabel}</Chip>
+      {onMenu ? (
+        // The tablet menu used to open only by holding the top bar, which nobody discovers. A visible button now
+        // opens the same sheet; the long press still works for anyone who learned it.
+        <Pressable
+          onPress={onMenu}
+          accessibilityRole="button"
+          accessibilityLabel="Tablet menu"
+          hitSlop={10}
+          style={({ pressed }) => ({ width: k(44), height: k(44), borderRadius: k(22), alignItems: "center", justifyContent: "center", backgroundColor: pressed ? C.line : C.page })}
+        >
+          <Ionicons name="ellipsis-horizontal" size={k(22)} color={C.ink} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -1207,7 +1220,7 @@ export function ChurchLifeKioskRedesign(props) {
       <StatusBar hidden />
       <View style={{ flex: 1, backgroundColor: C.page }}>
         <Pressable onLongPress={() => setMenuOpen(true)} delayLongPress={600}>
-          <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" && !idle ? "" : countText} deviceLabel={deviceLabel} onRefresh={idle ? props.onRefresh : backToIdle} />
+          <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" && !idle ? "" : countText} deviceLabel={deviceLabel} onRefresh={idle ? props.onRefresh : backToIdle} onMenu={() => setMenuOpen(true)} />
         </Pressable>
         {props.error && !idle && !kioskDoorConfirmation && !visitorSaved ? (
           <View style={{ paddingVertical: 10, paddingHorizontal: 40, backgroundColor: C.artPale2 }}>

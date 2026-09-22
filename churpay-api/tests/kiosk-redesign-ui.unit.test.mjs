@@ -161,9 +161,12 @@ test("kiosk device login is not followed by a second tablet-lock PIN", () => {
   assert.doesNotMatch(appSource, /KIOSK_PIN_STORAGE_PREFIX|KIOSK_IDLE_LOCK_MS|kioskPinModalVisible|Set kiosk PIN|Enter kiosk PIN/);
 });
 
-test("deep links skip the idle stage; tablet actions sit behind a long press on the top bar", () => {
+test("deep links skip the idle stage; the tablet menu has a visible button and still opens on a long press", () => {
   assert.match(kioskSource, /useState\(!String\(props\.directMode/);
   assert.match(appSource, /directMode=\{requestedDeskMode\}/);
+  // 2026-09-22: nobody discovered the long press, so the top bar got a button that opens the same sheet
+  assert.match(kioskSource, /accessibilityLabel="Tablet menu"/);
+  assert.match(kioskSource, /onMenu=\{\(\) => setMenuOpen\(true\)\}/);
   assert.match(kioskSource, /onLongPress=\{\(\) => setMenuOpen\(true\)\}/);
   assert.match(kioskSource, /label="Sign out"/);
   assert.match(kioskSource, /label="Printer"/);
