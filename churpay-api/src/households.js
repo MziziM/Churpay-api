@@ -44,6 +44,27 @@ export function normalizeHouseholdRole(value, fallback = "MEMBER") {
   return ROLES.has(role) ? role : fallback;
 }
 
+// church_household_children holds everyone attached to a member of the home, and says which they are in
+// its free-text `relationship` column. The table's name is the only thing that says "child"; a spouse
+// recorded there is still a spouse. Reading the row without this map is what put a wife in the kids list.
+const RELATIONSHIP_WORDS = [
+  [/^(spouse|wife|husband|partner|married|umkhwenyana|umfazi)/i, "SPOUSE"],
+  [/^(parent|mother|father|mom|mum|dad|ma|pa|gogo|mkhulu|grand)/i, "PARENT"],
+  [/^(child|son|daughter|kid|step[\s_-]?child|foster|ward|dependant|dependent)/i, "CHILD"],
+  [/^(sibling|brother|sister|cousin|aunt|uncle|niece|nephew|relative|in[\s_-]?law)/i, "RELATIVE"],
+  [/^(lodger|tenant|boarder)/i, "LODGER"],
+];
+/** The household role a `church_household_children.relationship` describes. Blank still means CHILD,
+ *  because that is the column's own default and how every row written before this existed. */
+export function householdRoleFromRelationship(value, fallback = "CHILD") {
+  const raw = String(value || "").trim();
+  if (!raw) return fallback;
+  const direct = normalizeHouseholdRole(raw, "");
+  if (direct && direct !== "HEAD") return direct;
+  for (const [pattern, role] of RELATIONSHIP_WORDS) if (pattern.test(raw)) return role;
+  return fallback;
+}
+
 function addressFromProfile(p) {
   return { addressLine1: p.addressLine1, addressLine2: p.addressLine2, suburb: p.suburb, city: p.city, province: p.province, postalCode: p.postalCode };
 }
@@ -141,7 +162,7 @@ export async function reconcileHouseholds(db, churchId, { actorId = null } = {})
 
   // 1. kids records: a child who is also a member belongs with the parent
   const kidLinks = await db.manyOrNone(
-    `select parent_member_pk as "parentPk", child_member_pk as "childPk" from church_household_children
+    `select parent_member_pk as "parentPk", child_member_pk as "childPk", relationship from church_household_children
      where church_id = $1 and active = true and child_member_pk is not null and parent_member_pk is not null`,
     [churchId]
   );
@@ -160,10 +181,11 @@ export async function reconcileHouseholds(db, churchId, { actorId = null } = {})
     }
     const child = membershipOf.get(link.childPk);
     if (child && child.status === "CONFIRMED") continue;
-    await addMembership(db, { householdId: parent.householdId, churchId, memberPk: link.childPk, role: "CHILD", status: "CONFIRMED", reason: "kids", addedBy: actorId });
+    const linkRole = householdRoleFromRelationship(link.relationship);
+    await addMembership(db, { householdId: parent.householdId, churchId, memberPk: link.childPk, role: linkRole, status: "CONFIRMED", reason: "kids", addedBy: actorId });
     membershipOf.set(link.childPk, { householdId: parent.householdId, status: "CONFIRMED" });
     const h = households.find((x) => x.id === parent.householdId);
-    if (h) h.members.push({ member_pk: link.childPk, status: "CONFIRMED", role: "CHILD", fullName: profileByPk.get(link.childPk)?.fullName || "" });
+    if (h) h.members.push({ member_pk: link.childPk, status: "CONFIRMED", role: linkRole, fullName: profileByPk.get(link.childPk)?.fullName || "" });
     counts.kidsLinked += 1;
   }
 

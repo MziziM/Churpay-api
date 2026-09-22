@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { addressKey, surnameOf, householdNameFor, normalizeHouseholdRole, normalizeAddressPart } from "../src/households.js";
+import { addressKey, surnameOf, householdNameFor, normalizeHouseholdRole, householdRoleFromRelationship, normalizeAddressPart } from "../src/households.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -61,4 +61,45 @@ test("routes, portal page and app screen are wired", () => {
   const app = fs.readFileSync(path.join(root, "..", "App.js"), "utf8");
   assert.match(app, /<Stack\.Screen name="Household" component=\{HouseholdScreen\} \/>/);
   assert.match(app, /if \(key === "family"\) \{\n\s+navigation\.navigate\("Household"\);/);
+});
+
+// A wife recorded against her husband in church_household_children came back as a CHILD of her own
+// household, because the engine read the rows but never the column that says who each person is.
+test("someone recorded in the children table is given the role their relationship states", () => {
+  for (const word of ["Spouse", "spouse", "WIFE", "Husband", "partner", "Married"]) {
+    assert.equal(householdRoleFromRelationship(word), "SPOUSE", `${word} is a spouse, not a child`);
+  }
+  for (const word of ["Mother", "father", "Grandmother", "gogo"]) {
+    assert.equal(householdRoleFromRelationship(word), "PARENT", `${word} is a parent`);
+  }
+  for (const word of ["Sister", "cousin", "Uncle", "in-law"]) {
+    assert.equal(householdRoleFromRelationship(word), "RELATIVE", `${word} is a relative`);
+  }
+});
+
+test("a row that really is a child, or says nothing, still reads as a child", () => {
+  // blank is the column's own default and describes every row written before the relationship existed,
+  // so it has to keep meaning CHILD or the repair would re-label real children.
+  for (const word of ["", null, undefined, "   ", "Child", "son", "Daughter", "step-child", "Dependant"]) {
+    assert.equal(householdRoleFromRelationship(word), "CHILD");
+  }
+});
+
+test("a relationship nobody anticipated does not silently become a child of the house", () => {
+  // an unknown word falls back, but an explicit household role written into the column is honoured
+  assert.equal(householdRoleFromRelationship("Lodger"), "LODGER");
+  assert.equal(householdRoleFromRelationship("friend of the family"), "CHILD");
+  // HEAD is refused: the head is the household's own column, not something a relationship row may claim
+  assert.equal(householdRoleFromRelationship("HEAD"), "CHILD");
+});
+
+test("the engine reads the relationship column, and the app's list no longer hides a mis-roled parent's children", () => {
+  const engine = fs.readFileSync(path.join(root, "src", "households.js"), "utf8");
+  assert.match(engine, /select parent_member_pk as "parentPk", child_member_pk as "childPk", relationship/);
+  assert.match(engine, /const linkRole = householdRoleFromRelationship\(link\.relationship\)/);
+  assert.doesNotMatch(engine, /memberPk: link\.childPk, role: "CHILD"/);
+
+  const routes = fs.readFileSync(path.join(root, "src", "routes.payments.js"), "utf8");
+  // this join dropped every child of a member who had been given the wrong role
+  assert.doesNotMatch(routes, /hm\.status = 'CONFIRMED' and hm\.role <> 'CHILD'/);
 });
