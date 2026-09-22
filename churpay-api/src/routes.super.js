@@ -2488,6 +2488,9 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
     const limit = Math.min(Math.max(Number(req.query.limit || 50), 1), 200);
     const offset = Math.max(Number(req.query.offset || 0), 0);
     const hasActive = await hasColumn("churches", "active");
+    // A church that is approved but not connected to Paystack cannot take a cent: the gateway throws
+    // "Paystack is not connected for this church". Surface it here so a giver is not the one who finds out.
+    const hasPaystackConnected = await hasColumn("churches", "paystack_connected").catch(() => false);
     const hasOpsSubStatus = await hasColumn("churches", "operations_subscription_status").catch(() => false);
     const hasOpsSubPlan = await hasColumn("churches", "operations_subscription_plan").catch(() => false);
     const hasOpsSubPrice = await hasColumn("churches", "operations_subscription_price_cents").catch(() => false);
@@ -2528,6 +2531,7 @@ router.get("/churches", requireSuperAdmin, async (req, res) => {
         c.name,
         c.join_code as "joinCode",
         ${hasActive ? "coalesce(c.active, true)" : "true"} as active,
+        ${hasPaystackConnected ? "coalesce(c.paystack_connected, false)" : "false"} as "paystackConnected",
         ${hasOpsSubStatus ? "coalesce(c.operations_subscription_status, 'INACTIVE')" : "'INACTIVE'"} as "operationsSubscriptionStatus",
         ${hasOpsSubPlan ? "c.operations_subscription_plan" : "null::text"} as "operationsSubscriptionPlan",
         ${hasOpsSubPrice ? "coalesce(c.operations_subscription_price_cents, 49900)" : "49900"}::int as "operationsSubscriptionPriceCents",

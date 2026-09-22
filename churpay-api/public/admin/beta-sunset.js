@@ -266,6 +266,10 @@
     if (care.apologies) peopleItems.push({ illo: 'ob-cal', title: care.apologies + ' apolog' + (care.apologies === 1 ? 'y' : 'ies') + ' for Sunday', meta: 'Acknowledge so the family knows', kind: 'wait', word: 'Acknowledge', go: ['life', 'Apologies'] });
     var st = subscriptionState(); var isAdmin = String((live().profile && live().profile.role) || '').toLowerCase() === 'admin';
     if (isAdmin) {
+      // Nothing else on this screen matters if the church cannot take a cent. Paystack is connected by hand
+      // after onboarding, and until it is the gateway refuses every gift, so say so before a member finds out.
+      var pay = live().paystackStatus || {};
+      if (pay.connected === false) items.unshift({ illo: 'ob-coins', title: 'Your church cannot receive gifts yet', meta: 'Connect Paystack so giving reaches your bank', kind: 'late', word: 'Connect', go: ['admin', 'Payments'] });
       if (st.status === 'PAST_DUE' || st.status === 'GRACE') items.push({ illo: 'ob-coins', title: 'Churpay plan payment is overdue', meta: st.invoice ? 'Invoice ' + st.invoice.invoiceNumber + ' · ' + money2(st.invoice.amount) : 'Pay by card or get an invoice', kind: 'late', word: 'Pay', go: ['admin', 'Subscription'] });
       else if (st.invoice) items.push({ illo: 'ob-cert', title: 'Invoice ' + st.invoice.invoiceNumber + ' to pay', meta: money2(st.invoice.amount) + ' · due ' + dayShort(st.invoice.dueAt), kind: st.invoice.overdue ? 'late' : 'wait', word: st.invoice.overdue ? 'Overdue' : 'To pay', go: ['admin', 'Subscription'] });
       else if (st.trialDays != null && st.trialDays <= 30) items.push({ illo: 'ob-cal', title: 'Free period ends ' + (st.trialDays <= 0 ? 'today' : st.trialDays === 1 ? 'tomorrow' : 'in ' + st.trialDays + ' days'), meta: 'Choose card, or an invoice to pay by EFT', kind: st.trialDays <= 7 ? 'late' : 'wait', word: 'Choose', go: ['admin', 'Subscription'] });

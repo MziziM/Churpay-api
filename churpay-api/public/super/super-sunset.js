@@ -31,7 +31,9 @@
   function churches() { return arr(L().churches && L().churches.churches); }
   function churchTotal() { var m = (L().churches && L().churches.meta) || {}; return num(m.count) || churches().length; }
   function subStatus(c) { return String(c.operationsSubscriptionStatus || (c.churchOperationsSubscription && c.churchOperationsSubscription.status) || '').toUpperCase(); }
-  function churchWord(c) { if (c.active === false) return ['late', 'Paused']; if (subStatus(c) === 'TRIALING') return ['wait', 'Trial']; return ['ok', 'Live']; }
+  // A church approved but never connected to Paystack cannot take a cent: the gateway throws on every gift.
+  // Strict === false so churches from endpoints that do not return the field are left alone.
+  function churchWord(c) { if (c.active === false) return ['late', 'Paused']; if (c.paystackConnected === false) return ['late', "Can't take gifts"]; if (subStatus(c) === 'TRIALING') return ['wait', 'Trial']; return ['ok', 'Live']; }
   function churchPlan(c) { return (c.platformTier && (c.platformTier.label || c.platformTier.name)) || c.platformFeeTierLabel || label(c.platformFeeTier) || 'Starter'; }
   function onboarding() { return arr(L().onboarding && L().onboarding.requests); }
   function onbState(r) { return String(r.verificationStatus || r.verification_status || r.status || 'SUBMITTED').toUpperCase(); }
