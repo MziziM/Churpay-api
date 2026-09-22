@@ -1,21 +1,27 @@
 # Languages
 
-`en.json`, `zu.json` (isiZulu) and `st.json` (Sesotho) hold the app's strings.
+`en.json`, `zu.json` (isiZulu) and `st.json` (Sesotho) hold the app's strings. As of 2026-09-22 all three
+carry **531 keys and nothing reads English** — every string the app asks for is answered in every language.
 
 `t(key)` resolves to `TABLES[lang][key] || en[key] || key`. **A key that is missing everywhere silently
-renders as the key itself** — which is English. That is the trap: the three tables can be perfectly in
-step with each other and still leave the app English, because the code asks for keys none of them has.
+renders as the key itself** — which is English. That is the trap: the three tables can be perfectly in step
+with each other and still leave the app English, because the code asks for keys none of them has. That is
+how roughly 40% of the app was English while the tables looked complete.
 
-`UNTRANSLATED.txt` is the list of strings the app asks for that no table answers, captured on 2026-09-22
-when it stood at 152. It is a **ratchet, not a target**: `npm test` fails if the list grows, so new English
-can't creep in, and shrinks as strings are translated — remove a line once all three tables carry it.
+    node scripts/i18n-scan.mjs        # what the app asks for, and what is missing (expect: 0 missing)
 
-    node scripts/i18n-scan.mjs        # what the app asks for, and what is missing
+`UNTRANSLATED.txt` is the ratchet and is **empty**. `npm test` fails the moment the app asks for a string
+no table answers, so new English cannot creep in. If a string genuinely cannot be translated yet, add it
+there deliberately rather than letting the test go red.
 
-Two things worth knowing before translating:
+Three things worth knowing before adding strings:
 
-- These are family, money and church words. `Umlingani` / `Molekane` for "Spouse" was chosen as the
-  neutral, non-gendered option. **A native speaker should check the wording**, not just its presence.
-- Don't add a key under a new name when one already exists. `login.welcome` carried a good isiZulu
-  greeting for months while the screen asked for `"Welcome back to your church."` and got English — two
-  copies of one greeting, one translated and orphaned, one live and bare.
+- The scanner reads source text, so it **decodes escapes** before comparing: `t("Notes · optional")`
+  in the source is `Notes · optional` at runtime. Compare the decoded form or every escaped string looks
+  permanently missing.
+- Don't add a key under a new name when one already exists. `login.welcome` carried a good isiZulu greeting
+  for months while the screen asked for `"Welcome back to your church."` and got English — two copies of
+  one greeting, one translated and orphaned, one live and bare.
+- These are family, money and church words. The wording came from a native speaker; where a choice existed
+  the chosen term is the one in the table (Household is **Umndeni**, not Ikhaya; Spouse is **Umlingani** /
+  **Molekane**, the neutral non-gendered form).
