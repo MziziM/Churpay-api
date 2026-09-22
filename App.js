@@ -21902,7 +21902,10 @@ function RootNavigator() {
     !kioskSession &&
     !isStaffRole(profile?.role, profile) &&
     profileCompletionMissing.length > 0;
-  const IDLE_TIMEOUT_MINUTES = isPrivilegedSession ? 15 : 10;
+  // A staff session can see the whole church's money, so it stays tight. A member is looking at their own
+  // giving history and their family — signing them out after ten minutes punished them for being
+  // interrupted, which on a phone is most of the time. Kiosk sessions are exempt from idle logout entirely.
+  const IDLE_TIMEOUT_MINUTES = isPrivilegedSession ? 15 : 45;
   const IDLE_TIMEOUT_MS = IDLE_TIMEOUT_MINUTES * 60 * 1000;
   const IDLE_WARNING_BEFORE_MS = 60 * 1000;
   const IDLE_WARNING_MS = Math.max(0, IDLE_TIMEOUT_MS - IDLE_WARNING_BEFORE_MS);

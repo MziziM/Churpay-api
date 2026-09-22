@@ -22,6 +22,9 @@ Three things worth knowing before adding strings:
 - Don't add a key under a new name when one already exists. `login.welcome` carried a good isiZulu greeting
   for months while the screen asked for `"Welcome back to your church."` and got English — two copies of
   one greeting, one translated and orphaned, one live and bare.
-- These are family, money and church words. The wording came from a native speaker; where a choice existed
-  the chosen term is the one in the table (Household is **Umndeni**, not Ikhaya; Spouse is **Umlingani** /
-  **Molekane**, the neutral non-gendered form).
+- These are family, money and church words. Almost all of the wording came from a native speaker; where a
+  choice existed the chosen term is the one in the table (Household is **Umndeni**, not Ikhaya).
+- **`REVIEW-NEEDED.csv` is the exception**: 13 strings written by Claude from the surrounding vocabulary
+  rather than by a speaker — the household role words, "You", and the add-people sentence. They read
+  plausibly and are in the app, but they have not been checked. Edit that file's isiZulu/Sesotho columns
+  and the change can be applied straight to the tables; delete a row once it has been reviewed.

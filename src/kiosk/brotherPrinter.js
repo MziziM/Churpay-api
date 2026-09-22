@@ -5,6 +5,7 @@ const LABEL_SIZE = "LabelSizeDieCutW62H29";
 
 let brotherModule = null;
 let qrCodeModule = null;
+let printModule = null;
 
 function loadBrotherModule() {
   if (brotherModule !== null) return brotherModule;
@@ -20,6 +21,19 @@ function loadBrotherModule() {
     brotherModule = false;
   }
   return brotherModule || null;
+}
+
+// The Brother SDK only ships an iOS implementation in this app, so Android has no direct path to the
+// printer. Android's own print framework does: Brother publish a print service plugin for it, and any
+// other printer the tablet already knows works too. The label is the same picture either way.
+function loadPrintModule() {
+  if (printModule !== null) return printModule;
+  try {
+    printModule = require("expo-print");
+  } catch (_err) {
+    printModule = false;
+  }
+  return printModule || null;
 }
 
 function loadQrCodeModule() {
@@ -115,7 +129,9 @@ export async function saveSelectedPrinter(printer) {
 export async function discoverPrinters() {
   const Brother = loadBrotherModule();
   if (!Brother?.discoverPrinters) {
-    throw new Error("Brother printer support needs a custom dev client/native build.");
+    // Nothing to search for: this tablet prints through its own print service, which asks for the
+    // printer at the moment the label is sent. Said in words a volunteer at the desk can act on.
+    throw new Error("This tablet picks the printer when you print a label, so there is nothing to set up here.");
   }
 
   const discovered = [];
@@ -150,18 +166,33 @@ export async function connectPrinter({ ip, model }) {
   return Brother.pingPrinter(ip, model ? { model } : undefined);
 }
 
+/** Hands the label to the tablet's own print service. Used where the Brother SDK is not available. */
+async function printThroughTheSystem(uri) {
+  const Print = loadPrintModule();
+  if (!Print?.printAsync) {
+    return { ok: false, error: "This tablet has no printing support installed." };
+  }
+  // 62x29mm die-cut, the same stock the Brother path prints. @page margin:0 keeps the driver from
+  // adding its own border and shrinking the QR code out of scanning range.
+  const html =
+    `<html><head><meta charset="utf-8"><style>` +
+    `@page{size:62mm 29mm;margin:0}html,body{margin:0;padding:0}` +
+    `img{display:block;width:62mm;height:29mm;object-fit:contain}` +
+    `</style></head><body><img src="${uri}"></body></html>`;
+  await Print.printAsync({ html });
+  return { ok: true, error: null };
+}
+
 export async function printLabel({ template, data } = {}) {
   try {
     const Brother = loadBrotherModule();
-    if (!Brother?.printImage) {
-      return { ok: false, error: "Brother printer module unavailable. Use a custom dev client/native build." };
-    }
     const printer = await getSavedPrinter();
-    if (!printer?.ip) return { ok: false, error: "No Brother printer configured." };
     const uri =
       template === "VISITOR_BADGE"
         ? await renderVisitorBadge(data)
         : await renderKidsPickupLabel(data);
+    if (!Brother?.printImage) return printThroughTheSystem(uri);
+    if (!printer?.ip) return { ok: false, error: "No Brother printer configured." };
     const labelSize = Brother.LabelSize?.[LABEL_SIZE] || Brother.LabelSize?.LabelSizeDieCutW62H29 || LABEL_SIZE;
     await Brother.printImage(
       { ip: printer.ip, model: printer.model || "QL" },
