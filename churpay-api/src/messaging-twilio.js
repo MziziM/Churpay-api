@@ -7,6 +7,7 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   event_invite: "MARKETING",
   event_ticket: "UTILITY",
   visitor_welcome: "MARKETING",
+  visitor_welcome_app: "MARKETING",
   giving_receipt: "UTILITY",
   prayer_reply: "UTILITY",
   checkin_confirm: "UTILITY",
@@ -32,6 +33,8 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   event_ticket:
     "Hi {{firstName}}, your registration for {{eventName}} at {{churchName}} is confirmed. Your ticket code is {{ticketCode}}. Please show this code at the door.",
   visitor_welcome: "Hi {{firstName}}, thank you for visiting {{churchName}}. We are glad you joined us.",
+  visitor_welcome_app:
+    "Hi {{firstName}}, thank you for visiting {{churchName}}. Get the Churpay app to give and check in: {{link}}",
   giving_receipt: "Hi {{firstName}}, {{churchName}} received your gift of {{amount}}. Thank you.",
   prayer_reply:
     "Hi {{firstName}}, {{churchName}} has replied to your prayer request in ChurPay. Please open the app to read the reply and continue the conversation.",
@@ -61,6 +64,8 @@ export const WHATSAPP_CONTENT_TEMPLATE_BODIES = Object.freeze({
     "Hi {{firstName}}, your registration for {{eventName}} at {{churchName}} is confirmed. Please open ChurPay to view your ticket and check-in details for this event.",
   prayer_reply:
     "Hi {{firstName}}, your church team at {{churchName}} has replied to your prayer request in ChurPay. Please open the app to read the response, continue the conversation, and let the team know how they can keep praying with you.",
+  visitor_welcome_app:
+    "Hi {{firstName}}, thank you for visiting {{churchName}}. You asked us at the welcome desk to send you the Churpay app. Download it here: {{link}}. In the app you can give to {{churchName}}, check in on a Sunday, keep every receipt, and see what is on at church.",
   pickup_collected:
     "Hi {{firstName}}, ChurPay confirms that {{childName}} was picked up from {{churchName}} by {{collectorName}}. The recorded pickup time is {{pickupTime}}. If this was unexpected, please contact your church team immediately.",
   pickup_collected_notice:

@@ -1658,6 +1658,7 @@ export function createAdminChurchLifeUsherCheckIn({
   visitorAddress,
   visitorCameWith,
   visitorHeardAbout,
+  visitorAppInvite,
   notes,
   givingCapture,
   checkInMethod,
@@ -1672,6 +1673,10 @@ export function createAdminChurchLifeUsherCheckIn({
   if (visitorAddress) body.visitorAddress = visitorAddress;
   if (visitorCameWith) body.visitorCameWith = visitorCameWith;
   if (visitorHeardAbout) body.visitorHeardAbout = visitorHeardAbout;
+  if (visitorAppInvite) {
+    body.visitorAppInvite = true;
+    body.visitorWhatsappConsent = true;
+  }
   if (notes) body.notes = notes;
   if (givingCapture && typeof givingCapture === "object") body.givingCapture = givingCapture;
   if (checkInMethod) body.checkInMethod = String(checkInMethod).trim().toUpperCase();

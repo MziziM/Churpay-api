@@ -15888,6 +15888,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [visitorAddress, setVisitorAddress] = useState("");
   const [visitorCameWith, setVisitorCameWith] = useState("");
   const [visitorHeardAbout, setVisitorHeardAbout] = useState("");
+  const [visitorAppInvite, setVisitorAppInvite] = useState(false);
   const [notes, setNotes] = useState("");
   const [memberSearchQuery, setMemberSearchQuery] = useState("");
   const [memberSearchResults, setMemberSearchResults] = useState([]);
@@ -16712,6 +16713,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         visitorAddress: visitorMode ? visitorAddressValue || undefined : undefined,
         visitorCameWith: visitorMode ? visitorCameWithValue || undefined : undefined,
         visitorHeardAbout: visitorMode ? visitorHeardAboutValue || undefined : undefined,
+        visitorAppInvite: visitorMode && visitorAppInvite && visitorPhoneValue ? true : undefined,
         notes: String(notes || "").trim() || undefined,
         givingCapture,
         checkInMethod: kioskMode && ["TAP", "QR", "USHER"].includes(kioskDoorEntryMethod) ? kioskDoorEntryMethod : "USHER",
@@ -16766,9 +16768,14 @@ function AdminCheckInsScreen({ navigation, route }) {
           visitorPrinterWarning = " Printer not reachable — badge was not printed.";
         }
       }
+      const appInviteNote = res?.appInvite
+        ? res.appInvite.sent
+          ? ` App link sent on ${res.appInvite.channel === "WHATSAPP" ? "WhatsApp" : "SMS"}.`
+          : " App link could not be sent."
+        : "";
       if (kioskMode) {
         if (visitorMode) {
-          setFeedback(`${res?.idempotent ? "Visitor was already checked in." : "Visitor checked in successfully."}${visitorPrinterWarning}`);
+          setFeedback(`${res?.idempotent ? "Visitor was already checked in." : "Visitor checked in successfully."}${visitorPrinterWarning}${appInviteNote}`);
         } else {
           const cashGiving = res?.givingCapture?.cashGiving;
           const digitalNote = res?.givingCapture?.alreadyGaveDigitally;
@@ -16786,7 +16793,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         if (visitorMode) {
           const visitorLabel = res?.visitor?.name || visitorNameValue || "Visitor";
           const actionLabel = res?.idempotent ? "was already checked in (existing record reused)" : "checked in successfully";
-          setFeedback(`${visitorLabel} ${actionLabel}.${visitorPrinterWarning}`);
+          setFeedback(`${visitorLabel} ${actionLabel}.${visitorPrinterWarning}${appInviteNote}`);
         } else {
           const memberLabel = formatChurchLifeMemberLabel(res?.checkIn, member);
           const actionLabel = res?.idempotent ? "was already checked in (existing record reused)" : "checked in successfully";
@@ -16809,6 +16816,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       setVisitorAddress("");
       setVisitorCameWith("");
       setVisitorHeardAbout("");
+      setVisitorAppInvite(false);
       setNotes("");
       setMemberSearchQuery("");
       setMemberSearchResults([]);
@@ -19133,6 +19141,42 @@ function AdminCheckInsScreen({ navigation, route }) {
                     placeholder="name@email.com"
                     autoCapitalize="none"
                   />
+                  {String(visitorPhone || "").trim() ? (
+                    <View
+                      style={{
+                        borderWidth: 1,
+                        borderColor: visitorAppInvite ? (kioskMode ? kioskTeal : palette.primary) : palette.border,
+                        borderRadius: kioskMode ? 22 : radius.lg,
+                        backgroundColor: kioskMode ? palette.elevated : palette.card,
+                        paddingHorizontal: spacing.md,
+                        paddingVertical: spacing.sm,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: spacing.md,
+                      }}
+                    >
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text
+                          style={{
+                            color: palette.text,
+                            fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                            fontSize: typography.body,
+                          }}
+                        >
+                          Send them the Churpay app link
+                        </Text>
+                        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: typography.small }}>
+                          Ask first. Goes to their phone on WhatsApp, or SMS if they are not on WhatsApp.
+                        </Text>
+                      </View>
+                      <Switch
+                        value={!!visitorAppInvite}
+                        onValueChange={(value) => setVisitorAppInvite(!!value)}
+                        trackColor={{ false: palette.border, true: kioskMode ? kioskTeal : palette.primary }}
+                      />
+                    </View>
+                  ) : null}
                   <PrimaryButton
                     label={visitorDetailsExpanded ? "Hide extra visitor fields" : "Add more visitor details"}
                     variant="ghost"

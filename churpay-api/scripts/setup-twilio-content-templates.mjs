@@ -36,6 +36,7 @@ const VARIABLE_EXAMPLES = Object.freeze({
   pickupCode: "1234",
   ticketCode: "CP-1234",
   code: "123456",
+  link: "https://churpay.com/app",
 });
 
 function getTwilioClient() {

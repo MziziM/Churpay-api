@@ -4960,6 +4960,55 @@ async function upsertVisitorIntakeFollowupFromDoorCheckIn({
   return created?.id || null;
 }
 
+// The Churpay app page carries both store buttons and the join-code help, so one link works on iPhone and Android.
+function memberAppInviteLink() {
+  const base = String(process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com")
+    .trim()
+    .replace(/\/+$/, "");
+  return `${base || "https://churpay.com"}/app`;
+}
+
+// A visitor who ticked "send me the app" at the welcome desk gets the link on WhatsApp, or SMS when they are not
+// reachable there. Never throws: a failed invite must not fail the check-in.
+async function sendVisitorAppInvite({ churchId, member, whatsappConsent = false } = {}) {
+  const memberPk = String(member?.id || "").trim();
+  if (!UUID_REGEX.test(String(churchId || "")) || !UUID_REGEX.test(memberPk)) {
+    return { sent: false, reason: "INVALID_MEMBER", channel: null };
+  }
+  if (!String(member?.phone || "").trim()) return { sent: false, reason: "NO_PHONE", channel: null };
+
+  try {
+    if (whatsappConsent) {
+      await upsertMemberMessageWhatsAppConsent({
+        churchId,
+        memberPk,
+        whatsappOptIn: true,
+        consentSource: "kiosk_visitor_checkin",
+      });
+    }
+    const church = await db.oneOrNone(`select name from churches where id=$1 limit 1`, [churchId]);
+    const result = await dispatchMessage({
+      churchId,
+      memberPk,
+      templateKey: "visitor_welcome_app",
+      // No IN_APP fallback: the point of the message is that they do not have the app yet.
+      preferredChannels: ["WHATSAPP", "SMS"],
+      vars: {
+        churchName: String(church?.name || "your church").trim().slice(0, 50),
+        link: memberAppInviteLink(),
+      },
+    });
+    return {
+      sent: result?.ok === true,
+      channel: result?.channel || null,
+      reason: result?.ok === true ? null : result?.reason || "DELIVERY_FAILED",
+    };
+  } catch (err) {
+    console.error("[church-life/check-ins] visitor app invite failed", err?.message || err);
+    return { sent: false, reason: "ERROR", channel: null };
+  }
+}
+
 async function upsertNewConvertFollowup({
   tx = db,
   churchId,
@@ -29426,6 +29475,10 @@ router.post(
         req.body?.visitorHeardAbout || req.body?.heardAbout || req.body?.howTheyHeard || req.body?.howHeardAboutUs,
         220
       );
+      // The welcome desk asks the visitor before ticking this, so it is the consent record for WhatsApp too.
+      const visitorAppInvite =
+        toBoolean(req.body?.visitorAppInvite) === true || toBoolean(req.body?.visitorWhatsappConsent) === true;
+      const visitorWhatsappConsent = toBoolean(req.body?.visitorWhatsappConsent) === true;
       const givingCapture = req.body?.givingCapture && typeof req.body.givingCapture === "object" ? req.body.givingCapture : null;
       const givingCaptureMode = String(givingCapture?.mode || "").trim().toUpperCase();
       const requestedCheckInMethod = String(req.body?.checkInMethod || req.body?.method || "USHER").trim().toUpperCase();
@@ -29812,6 +29865,15 @@ router.post(
         }
       }
 
+      let appInvite = null;
+      if (visitorMode && visitorAppInvite && visitorCreatedNow && !row.idempotent) {
+        appInvite = await sendVisitorAppInvite({
+          churchId,
+          member,
+          whatsappConsent: visitorWhatsappConsent,
+        });
+      }
+
       return res.status(row.idempotent ? 200 : 201).json({
         ok: true,
         idempotent: row.idempotent === true,
@@ -29858,6 +29920,7 @@ router.post(
           alreadyGaveDigitally: givingAlreadyDigital,
           cashGiving,
         },
+        appInvite,
         resolvedFollowups,
       });
     } catch (err) {
