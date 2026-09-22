@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+
+// The portals share one table module, but each portal's layer may override it. When a restyle pass
+// adds a fresh block instead of editing the old one, the same cell ends up declared at three sizes
+// and whichever rule happens to win decides how that table reads. That is invisible in the source
+// and obvious on screen, so it is worth a test rather than a comment.
+const FILES = ["admin/beta-sunset.css", "admin/beta-tables.css", "admin/dashboard.css", "admin/portal-tools.css", "super/sales-crm.css"];
+
+const read = (name) => fs.readFileSync(new URL(`../public/${name}`, import.meta.url), "utf8");
+
+// Strip @media blocks: a size that only applies on phones is a deliberate different answer, not drift.
+function topLevel(css) {
+  let out = "";
+  for (let i = 0; i < css.length; i += 1) {
+    if (css.startsWith("@media", i)) {
+      const open = css.indexOf("{", i);
+      if (open === -1) break;
+      let depth = 0;
+      let j = open;
+      for (; j < css.length; j += 1) {
+        if (css[j] === "{") depth += 1;
+        else if (css[j] === "}" && (depth -= 1) === 0) break;
+      }
+      i = j;
+      continue;
+    }
+    out += css[i];
+  }
+  return out;
+}
+
+// Every top-level `selector{...font-size:Npx...}` whose selector ends in the role we care about.
+function sizesFor(css, roleRe) {
+  const found = [];
+  const rules = topLevel(css).matchAll(/([^{}]+)\{([^{}]*)\}/g);
+  for (const [, selector, body] of rules) {
+    const size = body.match(/font-size:\s*([0-9.]+)px/);
+    if (!size) continue;
+    for (const one of selector.split(",")) {
+      if (roleRe.test(one.trim())) found.push({ selector: one.trim(), size: size[1] });
+    }
+  }
+  return found;
+}
+
+const ROLES = [
+  ["table column head", /\.beta-app-list\s+thead\s+th$/],
+  ["table cell", /\.beta-app-list\s+tbody\s+td$/],
+];
+
+for (const [role, roleRe] of ROLES) {
+  test(`every portal sizes the ${role} the same, so one table does not change size between panels`, () => {
+    const all = FILES.flatMap((name) => sizesFor(read(name), roleRe).map((hit) => ({ ...hit, name })));
+    assert.ok(all.length > 1, `expected the ${role} to be sized in more than one place, found ${all.length}`);
+    const distinct = [...new Set(all.map((hit) => hit.size))];
+    assert.equal(
+      distinct.length,
+      1,
+      `the ${role} is declared at ${distinct.join("px, ")}px:\n` +
+        all.map((hit) => `  ${hit.size}px  ${hit.name}  ${hit.selector}`).join("\n"),
+    );
+  });
+
+  test(`no portal layer declares the ${role} twice, which leaves dead rules that read as the live ones`, () => {
+    for (const name of FILES) {
+      const hits = sizesFor(read(name), roleRe);
+      const bySelector = new Map();
+      for (const hit of hits) bySelector.set(hit.selector, (bySelector.get(hit.selector) || 0) + 1);
+      for (const [selector, count] of bySelector) {
+        assert.equal(count, 1, `${name} sizes \`${selector}\` ${count} times; only the last one renders`);
+      }
+    }
+  });
+}
+
+test("the portal keeps its own body size, so text that inherits is not resized by a sweep", () => {
+  const body = topLevel(read("admin/beta-sunset.css")).match(/(^|\})\s*body\{([^}]*)\}/);
+  assert.ok(body, "beta-sunset.css no longer sets a base body size");
+  assert.match(body[2], /font-size:13px/);
+});

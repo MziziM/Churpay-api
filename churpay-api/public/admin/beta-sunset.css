@@ -511,16 +511,16 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .section-page-generated .page-subhead + .page-table-wrap{border-radius:0 0 20px 20px;box-shadow:var(--shadow);margin-top:0}
 .panel.has-sunset .section-page-generated .page-table-wrap + .page-subhead{margin-top:12px}
 .panel.has-sunset .beta-app-list table{border-collapse:collapse!important;border-spacing:0!important;min-width:0;width:100%}
-.panel.has-sunset .beta-app-list thead th{position:static;padding:8px 10px!important;font-size:11.5px;font-weight:400;color:var(--muted)!important;text-transform:none!important;letter-spacing:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important;text-align:left}
+.panel.has-sunset .beta-app-list thead th{position:static;text-transform:none!important;letter-spacing:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important;text-align:left}
 /* the rule above sets every header left, and it outranks dashboard.css's `thead th.r`, which left numeric
    headings (Qty, Book value, Amount, Gross, Net to church, Fees) sitting left over right-aligned figures */
 .panel.has-sunset .beta-app-list thead th.r,.panel.has-sunset .beta-app-list tbody td.r{text-align:right}
 .panel.has-sunset .beta-app-list thead th:first-child,.panel.has-sunset .beta-app-list tbody td:first-child{padding-left:0!important}
 .panel.has-sunset .beta-app-list thead th:last-child,.panel.has-sunset .beta-app-list tbody td:last-child{padding-right:0!important}
 .panel.has-sunset .beta-app-list tbody tr{filter:none;animation:none}
-.panel.has-sunset .beta-app-list tbody td{height:auto;padding:11px 10px!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;font-size:13px;color:var(--ink);font-weight:400;vertical-align:middle}
+.panel.has-sunset .beta-app-list tbody td{height:auto;padding:11px 10px!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;color:var(--ink);font-weight:400;vertical-align:middle}
 .panel.has-sunset .beta-app-list tbody tr:first-child td{border-top:0!important}
-.panel.has-sunset .beta-app-list tbody td:first-child{font-weight:500!important;font-size:13px;color:var(--ink);box-shadow:none!important}
+.panel.has-sunset .beta-app-list tbody td:first-child{font-weight:500!important;color:var(--ink);box-shadow:none!important}
 .panel.has-sunset .beta-app-list tbody tr:not(.is-empty):hover td{background:var(--page)!important;border-color:var(--line)!important;box-shadow:none!important}
 .panel.has-sunset .beta-app-list td.beta-list-number{font-weight:500;font-variant-numeric:tabular-nums}
 .panel.has-sunset .beta-app-list tr.is-empty td{color:var(--muted);font-size:12.5px;padding:18px 0!important}
@@ -773,7 +773,6 @@ html:not(.icons-ready) .ti{visibility:hidden}
 /* tables: the page scrolls, not the table; compact rows; paging footer */
 .panel.has-sunset .beta-app-list,.beta-app-list{max-height:none!important;overflow:visible!important}
 .panel.has-sunset .beta-app-list.is-wide{overflow-x:auto!important}
-.panel.has-sunset .beta-app-list tbody td{padding:7px 10px!important;font-size:12.5px}
 .panel.has-sunset .beta-app-list thead th{padding:6px 10px!important}
 .beta-table-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0 2px;font-size:12px;color:var(--muted)}
 .beta-table-foot .btn{padding:6px 12px;font-size:12px}
@@ -824,7 +823,6 @@ html:not(.icons-ready) .ti{visibility:hidden}
 /* figures strip: one standard on every tab, the Overview's kpis tiles */
 .panel.has-sunset .section-page-generated .beta-stat-grid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 .panel.has-sunset .section-page-generated .beta-stat-card{background:var(--page);box-shadow:none;border:0;border-radius:14px;padding:10px 12px;min-height:0;gap:2px}
-.panel.has-sunset .section-page-generated .beta-stat-card h3{font-size:11.5px;font-weight:400;color:var(--muted)}
 .panel.has-sunset .section-page-generated .beta-stat-card .sub{font-size:11px;color:var(--faint)}
 .panel.has-sunset .section-page-generated .beta-stat-value{font-family:var(--font);font-size:20px;font-weight:500;line-height:1.2;color:var(--ink);letter-spacing:0;font-feature-settings:normal;font-variant-numeric:tabular-nums}
 .panel.has-sunset .section-page-generated .beta-stat-card.is-compact .beta-stat-value{font-size:18px}
@@ -851,7 +849,6 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .beta-app-list table{font-size:12px}
 .panel.has-sunset .beta-app-list thead th{font-size:10.5px!important;font-weight:500!important;color:var(--faint)!important;padding:8px 8px!important;white-space:nowrap}
 .panel.has-sunset .beta-app-list tbody td{font-size:12px!important;padding:9px 8px!important;border-top:1px solid var(--line-2,var(--line))!important}
-.panel.has-sunset .beta-app-list tbody td:first-child{font-size:12.5px}
 .panel.has-sunset .beta-app-list .st{font-size:12px!important;font-weight:500!important;gap:4px!important;white-space:nowrap}
 .panel.has-sunset .beta-app-list .st i{width:auto!important;height:auto!important;border-radius:0!important;background:transparent!important;font-family:"tabler-icons"!important;font-style:normal;font-size:14px;line-height:1;display:inline-block}
 .panel.has-sunset .beta-app-list .st.ok i::before{content:"\ea67"}.panel.has-sunset .beta-app-list .st.warn i::before{content:"\ea6e"}.panel.has-sunset .beta-app-list .st.bad i::before{content:"\ea06"}.panel.has-sunset .beta-app-list .st.muted i::before,.panel.has-sunset .beta-app-list .st.neutral i::before{content:"\ea6b"}
@@ -1049,7 +1046,7 @@ body.beta-form-modal-open{overflow:hidden}
   .panel.has-sunset .section-page-generated .beta-stat-card h3{font-size:12px}
   .panel.has-sunset .section-page-generated .beta-stat-card small{font-size:12px}
   .panel.has-sunset .section-page-generated .beta-stat-card p{font-size:12px}
-  .panel.has-sunset .beta-app-list thead th{font-size:12px}
+  .panel.has-sunset .beta-app-list thead th{font-size:12px!important}
   .panel.has-sunset .section-page-generated .page-table-actions .btn{font-size:12px}
   .panel.has-sunset .section-page-generated .field > span{font-size:12px}
   .panel.has-sunset .section-page-generated .field label{font-size:12px}
