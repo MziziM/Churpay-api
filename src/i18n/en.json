@@ -4,7 +4,6 @@
   "tabs.projects": "Projects",
   "tabs.notifications": "Notifications",
   "tabs.profile": "Profile",
-  "login.welcome": "Welcome back to your church.",
   "login.login": "Login",
   "login.give": "Give",
   "login.scan": "Scan",
@@ -389,5 +388,6 @@
   "Lives here": "Lives here",
   "Head": "Head",
   "kids desk": "kids desk",
-  "Everyone in this home, in one list. Tap a child for their kids desk record — grade, allergies and who may collect them.": "Everyone in this home, in one list. Tap a child for their kids desk record — grade, allergies and who may collect them."
+  "Everyone in this home, in one list. Tap a child for their kids desk record — grade, allergies and who may collect them.": "Everyone in this home, in one list. Tap a child for their kids desk record — grade, allergies and who may collect them.",
+  "Welcome back to your church.": "Welcome back to your church."
 }
