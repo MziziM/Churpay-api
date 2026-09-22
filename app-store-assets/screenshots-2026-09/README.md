@@ -42,14 +42,30 @@ Same five (iPhone) or four (iPad) slides in each, same order. All RGB with no al
 13" is the iPad size Apple asks for on a current listing. These show the two-column tablet layout the app got on
 2026-09-21; before that the iPad ran a phone column centred on a half-empty screen.
 
-**Google Play Console** → Store listing → Phone screenshots: the five files in
-`google-play-phone/` (same order). Feature graphic: `google-play-feature-graphic-1024x500.png`.
+**Google Play Console** → Grow users → Store presence → **Store listings** → click into the listing (that page is
+an index; the form is inside the row) → **Listing assets**:
+
+| The field | Files |
+|---|---|
+| Feature graphic | `google-play-feature-graphic-1024x500.png` |
+| Phone screenshots | the five in `google-play-phone/` |
+| 7-inch tablet screenshots | the four in `google-play-tablet/` |
+| 10-inch tablet screenshots | the four in `google-play-tablet/` |
+
 The app icon is unchanged (`app-store-assets/churpay-app-icon-1024.png`).
+
+**Play caps each slot at 8 and the phone slot was already full**, which is why adding appeared to do nothing —
+the old images have to come out first. Play also wants **16:9 or 9:16 for tablet screenshots**, not the tablet's
+own shape, so `google-play-tablet/` is 1440x2560 with the tablet screen framed inside, not a raw capture.
 
 ## How they were made
 
-Raw captures come from simulators running the local test API: `raw/` from an iPhone 17 Pro and
-`raw-ipad/` from an iPad Pro 13-inch (M5), both with a clean status bar:
+Raw captures come from simulators/emulators running the local test API: `raw/` from an iPhone 17 Pro,
+`raw-ipad/` from an iPad Pro 13-inch (M5), and `raw-android-tablet/` from a Pixel_9_Pro_XL emulator resized to a
+10-inch tablet (`wm size 1600x2560`, `wm density 280` = 914 x 1463 dp, past the 820x980 dp tablet threshold).
+Do not use the Kiosk_Tablet AVD: it holds the kiosk device sign-in under a different signature.
+
+iOS captures use a clean status bar:
 
 ```
 xcrun simctl status_bar <udid> override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3

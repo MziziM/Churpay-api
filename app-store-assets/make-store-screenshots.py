@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "app-store-assets", "screenshots-2026-09", "raw")
 RAW_IPAD = os.path.join(ROOT, "app-store-assets", "screenshots-2026-09", "raw-ipad")
+RAW_ANDROID_TABLET = os.path.join(ROOT, "app-store-assets", "screenshots-2026-09", "raw-android-tablet")
 OUT = os.path.join(ROOT, "app-store-assets", "screenshots-2026-09")
 FONTS = os.path.join(ROOT, "node_modules", "@expo-google-fonts", "figtree")
 
@@ -35,6 +36,9 @@ APPLE_65 = (1242, 2688)      # iPhone 6.5" Display
 APPLE_IPAD_129 = (2048, 2732)  # iPad 12.9" Display
 # Google Play phone: 9:16, longest side no more than twice the shortest.
 PLAY = (1080, 1920)
+# Google Play tablets: Play asks for 16:9 or 9:16 here too, NOT the tablet's own 5:8 shape, so the capture is
+# framed the same way the phone slides are rather than uploaded raw.
+PLAY_TABLET = (1440, 2560)
 
 
 def font(weight, size):
@@ -157,6 +161,39 @@ def ipad_slide(raw_name, headline, subline, background, on_dark):
     return card
 
 
+def play_tablet_slide(raw_name, headline, subline, background, on_dark):
+    """A Play tablet slide: the tablet screen framed into the 9:16 canvas Play insists on."""
+    w, h = PLAY_TABLET
+    card = Image.new("RGB", (w, h), background)
+    draw = ImageDraw.Draw(card)
+    text_colour = WHITE if on_dark else INK
+    sub_colour = "#D8E7E4" if on_dark else MUTED
+    margin = 112
+
+    head_font = font("600SemiBold", 100)
+    sub_font = font("400Regular", 48)
+    y = 150
+    for line in wrap(draw, headline, head_font, w - margin * 2):
+        draw.text((margin, y), line, font=head_font, fill=text_colour)
+        y += 118
+    y += 14
+    for line in wrap(draw, subline, sub_font, w - margin * 2):
+        draw.text((margin, y), line, font=sub_font, fill=sub_colour)
+        y += 62
+
+    shot_w = w - margin * 2
+    shot = rounded_shot(os.path.join(RAW_ANDROID_TABLET, raw_name), shot_w, 34)
+    shot_x = margin
+    shot_y = 640
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle(
+        (shot_x, shot_y + 20, shot_x + shot_w, shot_y + shot.height + 20),
+        radius=34, fill=(12, 18, 24, 92 if on_dark else 66))
+    card.paste(Image.alpha_composite(card.convert("RGBA"), shadow.filter(ImageFilter.GaussianBlur(36))).convert("RGB"), (0, 0))
+    card.paste(shot, (shot_x, shot_y), shot)
+    return card
+
+
 def feature_graphic():
     """Google Play's 1024x500 feature graphic: wordmark and promise left, the app itself right."""
     w, h = 1024, 500
@@ -204,6 +241,15 @@ def main():
                 card = card.resize(ipad_size, Image.LANCZOS)
             card.save(path)
             print(f"[apple-ipad-{label}] {path}")
+    tablet_dir = os.path.join(OUT, "google-play-tablet")
+    os.makedirs(tablet_dir, exist_ok=True)
+    for i, (raw_name, headline, subline, background, on_dark) in enumerate(IPAD_SLIDES, start=1):
+        if not os.path.exists(os.path.join(RAW_ANDROID_TABLET, raw_name)):
+            print(f"[skip] Android tablet {raw_name} not captured yet")
+            continue
+        path = os.path.join(tablet_dir, f"{i}-{raw_name.split('-', 1)[1]}")
+        play_tablet_slide(raw_name, headline, subline, background, on_dark).save(path)
+        print(f"[play-tablet] {path}")
     feature_graphic().save(os.path.join(OUT, "google-play-feature-graphic-1024x500.png"))
     print("[play] feature graphic")
 
