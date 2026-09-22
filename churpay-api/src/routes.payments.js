@@ -4997,7 +4997,10 @@ async function sendVisitorAppInvite({ churchId, member, whatsappConsent = false 
       // No IN_APP fallback: the point of the message is that they do not have the app yet.
       preferredChannels: whatsAppReady ? ["WHATSAPP", "SMS"] : ["SMS"],
       vars: {
-        churchName: String(church?.name || "your church").trim().slice(0, 50),
+        // SMS drivers cut the body at 160 characters and the link sits at the end, so the two free-text parts are
+        // capped to lengths the template is known to survive.
+        firstName: String(member?.full_name || member?.fullName || "Friend").trim().split(/\s+/)[0].slice(0, 20) || "Friend",
+        churchName: String(church?.name || "your church").trim().slice(0, 40),
         link: memberAppInviteLink(),
       },
     });

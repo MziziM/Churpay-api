@@ -33,8 +33,9 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   event_ticket:
     "Hi {{firstName}}, your registration for {{eventName}} at {{churchName}} is confirmed. Your ticket code is {{ticketCode}}. Please show this code at the door.",
   visitor_welcome: "Hi {{firstName}}, thank you for visiting {{churchName}}. We are glad you joined us.",
+  // The link is last, and SMS drivers cut at 160 characters, so the sender caps firstName and churchName to keep it.
   visitor_welcome_app:
-    "Hi {{firstName}}, thank you for visiting {{churchName}}. Get the Churpay app to give and check in: {{link}}",
+    "Hi {{firstName}}, thanks for visiting {{churchName}}. Get the Churpay app to give and check in: {{link}}",
   giving_receipt: "Hi {{firstName}}, {{churchName}} received your gift of {{amount}}. Thank you.",
   prayer_reply:
     "Hi {{firstName}}, {{churchName}} has replied to your prayer request in ChurPay. Please open the app to read the reply and continue the conversation.",

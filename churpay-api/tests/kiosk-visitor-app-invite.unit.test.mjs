@@ -6,6 +6,7 @@ import {
   TEMPLATE_CONVERSATION_TYPES,
   WHATSAPP_CONTENT_TEMPLATE_BODIES,
 } from "../src/messaging-twilio.js";
+import { fitSmsBody } from "../src/messaging-bulksms.js";
 
 const routes = await readFile(new URL("../src/routes.payments.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../../App.js", import.meta.url), "utf8");
@@ -21,13 +22,21 @@ test("the visitor app invite is a marketing template that carries the link", () 
   assert.match(WHATSAPP_CONTENT_TEMPLATE_BODIES.visitor_welcome_app, /\{\{link\}\}/);
 });
 
-test("the invite fits one SMS even for a long church name", () => {
+test("the link survives the 160-character SMS cut at the caps the sender applies", () => {
+  // SMS drivers truncate at 160 and the link is last, so the worst case the sender can produce must still fit.
   const body = renderTemplate(MESSAGE_TEMPLATE_BODIES.visitor_welcome_app, {
-    firstName: "Nomvula",
-    churchName: "Grace Family Christian Fellowship Church",
+    firstName: "N".repeat(20),
+    churchName: "C".repeat(40),
     link: "https://churpay.com/app",
   });
   assert.ok(body.length <= 160, `SMS body is ${body.length} characters`);
+  assert.equal(fitSmsBody(body).endsWith("https://churpay.com/app"), true);
+});
+
+test("the sender caps the two free-text parts the template depends on", () => {
+  const helper = routes.slice(routes.indexOf("async function sendVisitorAppInvite"), routes.indexOf("async function upsertNewConvertFollowup"));
+  assert.match(helper, /\.slice\(0, 20\) \|\| "Friend"/);
+  assert.match(helper, /churchName: String\(church\?\.name \|\| "your church"\)\.trim\(\)\.slice\(0, 40\)/);
 });
 
 test("only a visitor who was asked at the desk, and left a phone, gets the invite", () => {
