@@ -144,3 +144,13 @@ test("every string on the household screen exists in isiZulu and Sesotho", () =>
     assert.ok(zu[word] && zu[word] !== en[word], `${word} still reads as English in isiZulu`);
   }
 });
+
+test("only a child carries the kids-desk record, so an adult is never sent to a child-safety screen", () => {
+  // a spouse or parent recorded in church_household_children has a row there too, but "kids desk" is not
+  // what it is and that screen is not theirs to open
+  const screen = fs.readFileSync(path.join(root, "..", "src", "screens", "HouseholdScreen.js"), "utf8");
+  assert.match(screen, /const deskFor = \(role, record\) => \(role === "CHILD" \? record \|\| null : null\)/);
+  assert.match(screen, /kid: deskFor\(role, kidRecordFor\(m\.memberPk\)\)/);
+  assert.match(screen, /kid: deskFor\(role, k\)/);
+  assert.doesNotMatch(screen, /kid: kidRecordFor\(m\.memberPk\) \}\)/);
+});

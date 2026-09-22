@@ -101,9 +101,12 @@ export function HouseholdScreen({ navigation }) {
   const relationsOnly = householdRelations.filter((k) => !confirmed.some((m) => sameMember(m.memberPk, k.memberPk)));
   const ROLE_ORDER = { HEAD: 0, SPOUSE: 1, PARENT: 2, CHILD: 3, RELATIVE: 4, LODGER: 5, MEMBER: 6 };
   const rank = (r) => (ROLE_ORDER[r] === undefined ? 7 : ROLE_ORDER[r]);
+  // the kids-desk record belongs to a child. An adult recorded in the same table (a spouse, a parent) has
+  // a row there too, but "kids desk" is not what it is and the child-safety screen is not theirs to open.
+  const deskFor = (role, record) => (role === "CHILD" ? record || null : null);
   const people = [
-    ...confirmed.map((m) => ({ key: `m${m.memberPk}`, name: m.name, role: m.role || "MEMBER", member: m, kid: kidRecordFor(m.memberPk) })),
-    ...relationsOnly.map((k) => ({ key: `k${k.id}`, name: k.childName, role: k.role || "CHILD", member: null, kid: k })),
+    ...confirmed.map((m) => { const role = m.role || "MEMBER"; return { key: `m${m.memberPk}`, name: m.name, role, member: m, kid: deskFor(role, kidRecordFor(m.memberPk)) }; }),
+    ...relationsOnly.map((k) => { const role = k.role || "CHILD"; return { key: `k${k.id}`, name: k.childName, role, member: null, kid: deskFor(role, k) }; }),
   ].sort((a, b) => rank(a.role) - rank(b.role) || String(a.name).localeCompare(String(b.name)));
   const cardStyle = { backgroundColor: palette.card, borderRadius: radius.lg, padding: ui(14), gap: ui(8) };
   const label = { color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny };
