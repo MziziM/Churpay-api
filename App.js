@@ -6393,7 +6393,7 @@ function RegisterScreen({ navigation, route }) {
       contentContainerStyle={{ flexGrow: 1, gap: ui(10), paddingBottom: ui(16) }}
     >
       <Ttl
-        title={registerStep === 1 ? "Create account" : registerStep === 2 ? "Your church" : "Almost there"}
+        title={registerStep === 1 ? "Create account" : registerStep === 2 ? "Your church" : "One last thing"}
         left={<Circ icon="chevron-back" label={t("Back")} onPress={onBack} />}
       />
       <View style={{ flexDirection: "row", gap: ui(6) }}>
@@ -6515,38 +6515,16 @@ function RegisterScreen({ navigation, route }) {
 
       {registerStep === 3 ? (
         <>
+          {/* Sign-up asks only for what it needs (2026-09-22). Address, emergency contact, WhatsApp, occupation and
+              baptism all live in Profile › Personal details already, and the app prompts for them there; asking for
+              fifteen optional fields on a screen called "Almost there" is what made this feel old. */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
             <SunsetIllo id="il-usher" width={ui(110)} />
-            <Text style={{ flex: 1, color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20), lineHeight: ui(24), letterSpacing: -0.4 }}>{t("We\u2019ll keep your details safe.")}</Text>
+            <View style={{ flex: 1, gap: ui(4) }}>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20), lineHeight: ui(24), letterSpacing: -0.4 }}>{t("That\u2019s all we need.")}</Text>
+              <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>{t("Your address, emergency contact and the rest can wait for your profile.")}</Text>
+            </View>
           </View>
-          <SunsetField
-            label={t("Date of birth")}
-            value={birthDate}
-            onChangeText={(value) => setBirthDate(String(value || "").slice(0, 10))}
-            placeholder="14-03-1991"
-            keyboardType="numbers-and-punctuation"
-          />
-          <SunsetField label={t("Address line 1")} value={addressLine1} onChangeText={setAddressLine1} placeholder="12 Vilakazi Street" autoCapitalize="words" />
-          <View style={{ flexDirection: "row", gap: ui(8) }}>
-            <SunsetField style={{ flex: 1 }} label={t("Suburb")} value={suburb} onChangeText={setSuburb} placeholder="Orlando West" autoCapitalize="words" />
-            <SunsetField style={{ flex: 1 }} label={t("City")} value={city} onChangeText={setCity} placeholder="Soweto" autoCapitalize="words" />
-          </View>
-          <Mon>{t("More about you")}</Mon>
-          <SunsetField label={t("Province")} value={province} onChangeText={setProvince} placeholder="Gauteng" autoCapitalize="words" />
-          <SunsetField label={t("Postal code")} value={postalCode} onChangeText={setPostalCode} placeholder="1804" keyboardType="numbers-and-punctuation" />
-          <SunsetField label={t("Country")} value={country} onChangeText={setCountry} placeholder="South Africa" autoCapitalize="words" />
-          <SunsetField label={t("Emergency contact \u00b7 name")} value={emergencyContactName} onChangeText={setEmergencyContactName} placeholder="Nomusa Dlamini" autoCapitalize="words" />
-          <SunsetField label={t("Emergency contact \u00b7 phone")} value={emergencyContactPhone} onChangeText={setEmergencyContactPhone} placeholder="071 234 5678" keyboardType="phone-pad" />
-          <SunsetField label={t("Emergency contact \u00b7 relationship")} value={emergencyContactRelation} onChangeText={setEmergencyContactRelation} placeholder="Sister" autoCapitalize="words" />
-          <SunsetField label={t("WhatsApp number \u00b7 same as phone if empty")} value={whatsappNumber} onChangeText={setWhatsappNumber} placeholder="063 000 0000" keyboardType="phone-pad" />
-          <SunsetField label={t("Alternate phone \u00b7 optional")} value={alternatePhone} onChangeText={setAlternatePhone} placeholder="011 000 0000" keyboardType="phone-pad" />
-          <SunsetField label={t("Occupation")} value={occupation} onChangeText={setOccupation} placeholder="Teacher" autoCapitalize="words" />
-          <Mon>{t("Baptism")}</Mon>
-          <ChipRow
-            options={BAPTISM_STATUS_OPTIONS.map((option) => ({ key: option.value, label: option.label }))}
-            value={baptismStatus}
-            onChange={(next) => setBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
-          />
           <Mon>{t("Terms")}</Mon>
           <OptToggle
             title={t("I accept the Terms and Privacy")}

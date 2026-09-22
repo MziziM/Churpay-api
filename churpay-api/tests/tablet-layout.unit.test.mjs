@@ -89,3 +89,18 @@ test("sign-in keeps a phone-width column for its fields and says the greeting on
   assert.doesNotMatch(app, /Sign in to your church\./);
   assert.match(app, /loginChurchName \? `Sign in to \$\{loginChurchName\}\.` : t\("Sign in\."\)/);
 });
+
+test("sign-up asks only for what it needs; the rest waits for the profile, which already collects it", async () => {
+  const app = await readFile(APP, "utf8");
+  const step3 = app.slice(app.indexOf("{registerStep === 3 ? ("), app.indexOf('label={loading ? "Creating…" : t("Create account")}'));
+  assert.match(step3, /That\\u2019s all we need\./); // the source keeps the apostrophe as an escape
+  assert.match(step3, /I accept the Terms and Privacy/);
+  for (const gone of ['label={t("Address line 1")}', 'label={t("Occupation")}', 'label={t("Emergency contact', "Baptism", 'label={t("Date of birth")}']) {
+    assert.ok(!step3.includes(gone), `sign-up step 3 still asks for ${gone}`);
+  }
+  // those fields did not vanish from the app: Profile › Personal details still has them
+  const profile = app.slice(app.indexOf("function ProfileScreen("));
+  for (const kept of ['label={t("Address line 1")}', 'label={t("Occupation")}', 'label={t("Emergency contact name")}', 'label={t("Date of birth")}']) {
+    assert.ok(profile.includes(kept), `profile lost ${kept}`);
+  }
+});
