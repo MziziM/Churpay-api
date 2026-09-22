@@ -33692,6 +33692,10 @@ router.get(
               : profileCounts?.allCount) ??
           0
       );
+      const householdCount = await db
+        .oneOrNone("select count(*)::int as count from church_households where church_id = $1", [churchId])
+        .then((row) => Number(row?.count || 0))
+        .catch(() => 0);
       const access = getChurchLifeAccess(req);
       const memberPks = rows
         .map((row) => String(row?.memberPk || "").trim())
@@ -33748,6 +33752,9 @@ router.get(
             members: Number(profileCounts?.memberCount || 0),
             visitors: Number(profileCounts?.visitorCount || 0),
             newConverts: Number(profileCounts?.newConvertCount || 0),
+            // People > Congregation reads counts.households. It had no source at all, so the card showed 0
+            // however many households the church had.
+            households: Number(householdCount || 0),
           },
         },
       });

@@ -2355,7 +2355,10 @@
         '/api/admin/operations/reliability/summary'
       ].indexOf(path.split('?')[0]) !== -1;
       if(area==='giving') return !/church-life\/(groups|events|followups|prayer|ministr|volunteer|schedules|broadcast|children|whatsapp|audit-logs|apologies|help-requests)|\/forms\/|\/jobs|\/projects|device-accounts|push-tokens|reliability\/(webhook-inbox|reconciliation-incidents|alerts|notifications)|messaging\/usage|operations\/(overview|insights|attendance)/.test(path);
-      if(area==='people') return /member|followup|group|ministr|campuses/.test(path);
+      // People > Congregation reads children and volunteers, so the People tab has to fetch them. It did not:
+      // neither 'children-household' nor 'volunteer-terms' matches member|followup|group|ministr|campuses,
+      // so the card read empty feeds and showed 0 for a church with 17 households and 15 children.
+      if(area==='people') return /member|followup|group|ministr|campuses|children-household|volunteer-terms/.test(path);
       if(area==='life') return /church-life|operations\/(attendance|insights)|member|campuses|\/funds/.test(path);
       if(area==='forms') return /\/forms\//.test(path);
       if(area==='admin') return /device|projects|jobs|whatsapp|campuses|section18a\/settings|cash-counters|counter-members|portal-settings|audit|subscription|reliability|paystack/.test(path);
