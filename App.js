@@ -13565,6 +13565,9 @@ function ProjectsScreen({ navigation, route }) {
   const [error, setError] = useState("");
   const [projects, setProjects] = useState([]);
   const [galleryViewer, setGalleryViewer] = useState(null);
+  // The project you tapped, shown in full before you decide to give (founder: "projects have no modal in app").
+  const [openProject, setOpenProject] = useState(null);
+  const [openProjectPage, setOpenProjectPage] = useState(0);
   const galleryScrollRef = useRef(null);
   const galleryImages = Array.isArray(galleryViewer?.images) ? galleryViewer.images : [];
   const galleryIndex = Math.max(0, Math.min(Number(galleryViewer?.index || 0), Math.max(0, galleryImages.length - 1)));
@@ -13745,10 +13748,9 @@ function ProjectsScreen({ navigation, route }) {
       <TwoColumns
         left={<>
       {!loading && heroProject ? (
-        <View style={{ backgroundColor: palette.card, borderRadius: ui(20), padding: ui(10) }}>
+        <Pressable accessibilityRole="button" onPress={() => { setOpenProjectPage(0); setOpenProject(heroProject); }} style={({ pressed }) => ({ backgroundColor: palette.card, borderRadius: ui(20), padding: ui(10), opacity: pressed ? 0.92 : 1 })}>
           <Pressable
-            onPress={() => openGallery(heroImages, 0)}
-            disabled={!heroImages.length}
+            onPress={() => { setOpenProjectPage(0); setOpenProject(heroProject); }}
             style={{ height: ui(120), borderRadius: ui(14), overflow: "hidden", backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}
           >
             {heroImages.length ? (
@@ -13766,21 +13768,21 @@ function ProjectsScreen({ navigation, route }) {
           <SunsetBricks pct={heroFigures.pct} height={ui(9)} style={{ marginTop: ui(8) }} />
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: ui(8), marginTop: ui(6) }}>
             <Text numberOfLines={1} style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>
-              {`${rands(heroFigures.raised)} raised · `}
-              <Text style={{ color: palette.text }}>{`${rands(heroFigures.toGo)} to go`}</Text>
+              {`${rands(heroFigures.raised)} ${t("raised")} · `}
+              <Text style={{ color: palette.text }}>{`${rands(heroFigures.toGo)} ${t("to go")}`}</Text>
             </Text>
-            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{`${heroFigures.pct}% there`}</Text>
+            <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{`${heroFigures.pct}% ${t("there")}`}</Text>
           </View>
           <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(10) }}>
             <SmallButton label={supportLabel} onPress={() => supportProject(heroProject)} />
             <SmallButton label={t("Share")} icon="share-outline" tone="ghost" onPress={() => shareProject(heroProject)} />
           </View>
-        </View>
+        </Pressable>
       ) : null}
 
         </>}
         right={<>
-      {isTabletLayout && !loading && liveProjects.length > 1 ? (
+      {!loading && liveProjects.length > 1 ? (
         <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Also being raised for")}</Text>
       ) : null}
       {!loading
@@ -13790,7 +13792,7 @@ function ProjectsScreen({ navigation, route }) {
               <Pressable
                 key={String(project.id || project.title)}
                 accessibilityRole="button"
-                onPress={() => supportProject(project)}
+                onPress={() => { setOpenProjectPage(0); setOpenProject(project); }}
                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(20), padding: ui(10), opacity: pressed ? 0.85 : 1 })}
               >
                 <View style={{ width: ui(72), height: ui(64), borderRadius: ui(14), backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}>
@@ -13800,7 +13802,7 @@ function ProjectsScreen({ navigation, route }) {
                   <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{project.title}</Text>
                   <SunsetBricks pct={figures.pct} height={ui(7)} style={{ marginTop: ui(5) }} />
                   <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), marginTop: ui(4) }}>
-                    {`${rands(figures.raised)} raised · ${rands(figures.toGo)} to go`}
+                    {`${rands(figures.raised)} ${t("raised")} · ${rands(figures.toGo)} ${t("to go")}`}
                   </Text>
                 </View>
               </Pressable>
@@ -13820,6 +13822,98 @@ function ProjectsScreen({ navigation, route }) {
         </>}
       />
       {!loading && error ? <SunsetEmpty failed title={t("Couldn't load projects")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
+      <Modal visible={!!openProject} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpenProject(null)}>
+        {openProject ? (() => {
+          const figures = projectFigures(openProject);
+          const images = projectImagesFor(openProject);
+          const pageWidth = Math.max(1, windowWidth - ui(32));
+          const endsAt = openProject?.endsAt ? new Date(openProject.endsAt) : null;
+          const daysLeft = endsAt && !Number.isNaN(endsAt.getTime()) ? Math.max(0, Math.ceil((endsAt.getTime() - Date.now()) / 86400000)) : null;
+          const givers = Number(openProject?.giverCount || 0);
+          const facts = [
+            { value: String(givers), label: givers === 1 ? t("person has given") : t("people have given") },
+            daysLeft !== null ? { value: String(daysLeft), label: daysLeft === 1 ? t("day left") : t("days left") } : null,
+            figures.target > 0 ? { value: rands(figures.target), label: t("the goal") } : null,
+          ].filter(Boolean);
+          const story = String(openProject?.story || "").trim();
+          const summary = String(openProject?.summary || "").trim();
+          return (
+            <View style={{ flex: 1, backgroundColor: palette.background }}>
+              <ScrollView contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(24), gap: ui(12) }}>
+                <Ttl
+                  title={t("Project")}
+                  left={<Circ icon="close" label={t("Close")} onPress={() => setOpenProject(null)} />}
+                  right={<Circ icon="share-outline" label={t("Share project")} onPress={() => shareProject(openProject)} />}
+                />
+                <View style={{ borderRadius: ui(20), overflow: "hidden", backgroundColor: art.pale2 }}>
+                  {images.length ? (
+                    <>
+                      <ScrollView
+                        horizontal
+                        pagingEnabled
+                        showsHorizontalScrollIndicator={false}
+                        onMomentumScrollEnd={(e) => setOpenProjectPage(Math.round(e.nativeEvent.contentOffset.x / pageWidth))}
+                      >
+                        {images.map((uri, index) => (
+                          <Image key={`${uri}-${index}`} source={{ uri }} style={{ width: pageWidth, height: ui(220) }} resizeMode="cover" />
+                        ))}
+                      </ScrollView>
+                      {images.length > 1 ? (
+                        <View style={{ position: "absolute", right: ui(10), bottom: ui(10), paddingHorizontal: ui(9), paddingVertical: ui(3), borderRadius: 999, backgroundColor: "rgba(27,36,48,0.85)" }}>
+                          <Text style={{ color: "#fff", fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{`${openProjectPage + 1} of ${images.length}`}</Text>
+                        </View>
+                      ) : null}
+                    </>
+                  ) : (
+                    <View style={{ height: ui(180), alignItems: "center", justifyContent: "flex-end" }}>
+                      <SunsetIllo id="il-builder" width={Math.round((150 * 392) / 150)} />
+                    </View>
+                  )}
+                </View>
+                <View style={{ gap: ui(3) }}>
+                  <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(20), lineHeight: ui(25) }}>{openProject.title}</Text>
+                  {[openProject?.churchName, openProject?.fundName].filter(Boolean).length ? (
+                    <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12.5) }}>{[openProject?.churchName, openProject?.fundName].filter(Boolean).join(" \u00b7 ")}</Text>
+                  ) : null}
+                </View>
+                <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(12), gap: ui(6) }}>
+                  <SunsetBricks pct={figures.pct} height={ui(10)} />
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: ui(8) }}>
+                    <Text numberOfLines={1} style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>
+                      {`${rands(figures.raised)} ${t("raised")} \u00b7 `}
+                      <Text style={{ color: palette.text }}>{`${rands(figures.toGo)} ${t("to go")}`}</Text>
+                    </Text>
+                    <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12.5) }}>{`${figures.pct}% ${t("there")}`}</Text>
+                  </View>
+                </View>
+                {facts.length ? (
+                  <View style={{ flexDirection: "row", gap: ui(8) }}>
+                    {facts.map((fact) => (
+                      <View key={fact.label} style={{ flex: 1, backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+                        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(18) }}>{fact.value}</Text>
+                        <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(11.5) }}>{fact.label}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+                {summary || story ? (
+                  <>
+                    <Mon>{t("About this project")}</Mon>
+                    <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14), gap: ui(8) }}>
+                      {summary ? <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14), lineHeight: ui(20) }}>{summary}</Text> : null}
+                      {story ? <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13.5), lineHeight: ui(20) }}>{story}</Text> : null}
+                    </View>
+                  </>
+                ) : null}
+              </ScrollView>
+              <View style={{ paddingHorizontal: ui(16), paddingTop: ui(8), paddingBottom: ui(28), gap: ui(4), backgroundColor: palette.background }}>
+                <WideButton label={t(supportLabel)} onPress={() => { const p = openProject; setOpenProject(null); supportProject(p); }} />
+                <AltRow actions={[{ label: t("Share"), onPress: () => shareProject(openProject) }]} />
+              </View>
+            </View>
+          );
+        })() : null}
+      </Modal>
       <Modal visible={!!galleryViewer} transparent animationType="fade" onRequestClose={closeGallery}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.94)", paddingTop: ui(52), paddingHorizontal: ui(16), paddingBottom: ui(28) }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: ui(18) }}>
