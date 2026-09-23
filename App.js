@@ -192,6 +192,7 @@ import {
   deleteMyAccount,
   respondChurchLifeVolunteerSchedule,
   unlockSessionWithBiometrics,
+  getMyHousehold,
 } from "./src/api";
 import {
   discoverPrinters as discoverBrotherPrinters,
@@ -8586,6 +8587,15 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
 function ChurchLifeScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, art } = useTheme();
   const { t } = useI18n();
+  // Your home, shown on Church Life itself so family is never something you have to go looking for — and so
+  // the tablet's right-hand column always has something in it. Reloads on focus, after an add or a remove.
+  const [lifeHousehold, setLifeHousehold] = useState(null);
+  useEffect(() => {
+    const load = () => { getMyHousehold().then((out) => setLifeHousehold(out || null)).catch(() => {}); };
+    load();
+    const off = navigation.addListener("focus", load);
+    return off;
+  }, [navigation]);
   const memberPalette = palette;
   const viewportHeight = useWindowHeight(); // live on a fold or a turn: see scale.js
   const viewportWidth = useWindowWidth(); // live on a fold or a turn: see scale.js
@@ -9498,7 +9508,7 @@ function ChurchLifeScreen({ navigation, route }) {
     }
   };
 
-  const submitCheckIn = async () => {
+  const submitCheckIn = async ({ householdMemberPks } = {}) => {
     const serviceId = String(selectedService?.id || "").trim();
     if (!serviceId) throw new Error("Select a service first.");
     const checkInMethod = normalizeUpperToken(checkInEntryMethod) === "QR" ? "QR" : "TAP";
@@ -9514,6 +9524,7 @@ function ChurchLifeScreen({ navigation, route }) {
         serviceId,
         method: checkInMethod,
         notes: String(checkInNotes || "").trim() || undefined,
+        householdMemberPks,
       });
       setCheckInNotes("");
       setCheckInEntryMethod("TAP");
@@ -10235,6 +10246,7 @@ function ChurchLifeScreen({ navigation, route }) {
   });
   // ---- Locked "life" layout (2026-09-11): helpers and local UI state ----
   const [lifeCheckInChildIds, setLifeCheckInChildIds] = useState(null);
+  const [lifeCheckInAdultPks, setLifeCheckInAdultPks] = useState(null);
   const [lifeCheckInDone, setLifeCheckInDone] = useState(false);
   const [lifeApologySent, setLifeApologySent] = useState(null);
   const [lifePrayerSent, setLifePrayerSent] = useState(null);
@@ -10343,10 +10355,24 @@ function ChurchLifeScreen({ navigation, route }) {
     setLifeCheckInChildIds(Array.from(next));
   };
   const lifeChildrenToCheckIn = lifeChildRows.filter((row) => row.childId && !row.checkedIn && lifeSelectedChildIds.includes(row.childId));
-  const lifeCheckInCount = (lifeMemberCheckedIn ? 0 : 1) + lifeChildrenToCheckIn.length;
+  // The adults you live with — a spouse, a parent — so a family can arrive together and be marked present
+  // together. Children go through the kids desk above; this is everyone else in your confirmed home.
+  const lifeAdultRows = (lifeHousehold?.household?.members || []).filter(
+    (m) => m.status === "CONFIRMED" && m.role !== "CHILD" && String(m.memberPk || "") !== String(profile?.id || "")
+  );
+  const lifeSelectedAdultPks = lifeCheckInAdultPks || lifeAdultRows.map((m) => String(m.memberPk));
+  const toggleLifeAdult = (pk) => {
+    const next = new Set(lifeSelectedAdultPks);
+    if (next.has(pk)) next.delete(pk);
+    else next.add(pk);
+    setLifeCheckInAdultPks(Array.from(next));
+  };
+  const lifeAdultsToCheckIn = lifeAdultRows.filter((m) => lifeSelectedAdultPks.includes(String(m.memberPk)));
+  const lifeCheckInCount = (lifeMemberCheckedIn ? 0 : 1) + lifeChildrenToCheckIn.length + lifeAdultsToCheckIn.length;
   const lifeCheckedInCount = 1 + lifeChildRows.filter((row) => row.checkedIn).length;
   const submitLifeFamilyCheckIn = async () => {
-    if (!lifeMemberCheckedIn) await submitCheckIn();
+    const householdMemberPks = lifeAdultsToCheckIn.map((m) => String(m.memberPk));
+    if (!lifeMemberCheckedIn || householdMemberPks.length) await submitCheckIn({ householdMemberPks });
     let familyPickupToken = "";
     for (const row of lifeChildrenToCheckIn) {
       const result = await submitHouseholdChildCheckIn(row.child, { pickupToken: familyPickupToken || undefined });
@@ -10354,6 +10380,7 @@ function ChurchLifeScreen({ navigation, route }) {
       if (!familyPickupToken && token) familyPickupToken = token;
     }
     setLifeCheckInChildIds(null);
+    setLifeCheckInAdultPks(null);
     setLifeCheckInDone(true);
   };
   const lifeApologyPeople = [
@@ -10533,6 +10560,15 @@ function ChurchLifeScreen({ navigation, route }) {
                 sub: lifeMemberCheckedIn ? "You · checked in" : "You",
                 on: true,
               })}
+              {lifeAdultRows.map((m) =>
+                renderLifePerson({
+                  key: `adult-${m.memberPk}`,
+                  name: m.name,
+                  sub: t({ SPOUSE: "Spouse", PARENT: "Parent", RELATIVE: "Relative", HEAD: "Head of household" }[m.role] || "Lives here"),
+                  on: lifeSelectedAdultPks.includes(String(m.memberPk)),
+                  onPress: () => toggleLifeAdult(String(m.memberPk)),
+                })
+              )}
               {lifeChildRows.map((row) =>
                 renderLifePerson({
                   key: row.childId || row.label,
@@ -11436,7 +11472,7 @@ function ChurchLifeScreen({ navigation, route }) {
           )}
 
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(9) }}>
-            {churchLifeHomeActions.slice(0, 8).map((item) => (
+            {churchLifeHomeActions.map((item) => (
               <SunsetTile
                 key={item.key}
                 label={t(item.label)}
@@ -11449,6 +11485,18 @@ function ChurchLifeScreen({ navigation, route }) {
           </View>
           </>}
           right={<>
+          {(() => {
+            const people = (lifeHousehold?.household?.members || []).filter((m) => m.status === "CONFIRMED");
+            const kids = (lifeHousehold?.kids || []).filter((k) => !k.memberPk || !people.some((m) => String(m.memberPk) === String(k.memberPk)));
+            const names = [...people.map((m) => m.name), ...kids.map((k) => k.childName)].map((n) => String(n || "").trim().split(/\s+/)[0]).filter(Boolean);
+            return renderLifeCard({
+              key: "family",
+              eyebrow: "My family",
+              title: names.length ? names.slice(0, 5).join(" \u00b7 ") + (names.length > 5 ? ` +${names.length - 5}` : "") : t("Add the people you live with"),
+              icon: "ob-people",
+              onPress: () => openLifeTool("family"),
+            });
+          })()}
           {isTabletLayout && services.length > 1 ? (
             <View style={{ gap: ui(8) }}>
               <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("The week ahead")}</Text>

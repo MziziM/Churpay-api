@@ -1005,8 +1005,10 @@ export function createChurchLifeCheckIn({
   visitorCameWith,
   visitorHeardAbout,
   visitorNotes,
+  householdMemberPks,
 } = {}) {
   const body = { serviceId, method };
+  if (Array.isArray(householdMemberPks) && householdMemberPks.length) body.householdMemberPks = householdMemberPks;
   if (location) body.location = location;
   if (notes) body.notes = notes;
   if (visitorName) body.visitorName = visitorName;

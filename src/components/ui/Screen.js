@@ -21,7 +21,9 @@ export const TwoColumns = ({ left, right, rightOnlyOnTablet = false }) => {
   }
   const { gap, left: leftWidth, right: rightWidth } = tabletColumns(width);
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap, flex: 1 }}>
+    // Top-aligned. This used to be `alignItems: center` with `flex: 1`, which on a tall tablet pushed both
+    // columns into the middle of the screen and left a band of nothing above them on every tablet page.
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap }}>
       <View style={{ width: leftWidth, flexGrow: 0, flexShrink: 0, gap: ui(14) }}>{left}</View>
       <View style={{ width: rightWidth, flexGrow: 0, flexShrink: 0, gap: ui(11) }}>{right}</View>
     </View>

@@ -22,7 +22,7 @@ import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js"
 import express from "express";
 import bcrypt from "bcryptjs";
 import { db } from "./db.js";
-import { reconcileHouseholds, listHouseholdsForChurch, householdsForMember, serializeHousehold, householdInternals, normalizeHouseholdRole, householdRoleFromRelationship, addressKey as householdAddressKey, matchHouseholdInvites, listHouseholdInvites, phoneDigits as householdPhoneDigits } from "./households.js";
+import { reconcileHouseholds, listHouseholdsForChurch, householdsForMember, serializeHousehold, householdInternals, normalizeHouseholdRole, householdRoleFromRelationship, dedupeHouseholdChildren, addressKey as householdAddressKey, matchHouseholdInvites, listHouseholdInvites, phoneDigits as householdPhoneDigits } from "./households.js";
 import { parseChurchLifeDateTime } from "./church-life-datetime.js";
 import { requireAuth, requireAdmin, requireStaff, normalizeAccountType, normalizeDeviceMode, signGivingHandoffToken } from "./auth.js";
 import { handlePayfastItn, payfastItnRawParser } from "./routes.webhooks.js";
@@ -25056,6 +25056,35 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
       return res.status(500).json({ error: "Could not resolve check-in state." });
     }
 
+    // Check in the people you live with, not only yourself. Each one must be a CONFIRMED member of a
+    // household the requester is CONFIRMED in — checked here, on the server — so this can never be used to
+    // mark a stranger present. The row records who did it (created_by) as well as who was checked in.
+    const requestedHousehold = Array.isArray(req.body?.householdMemberPks)
+      ? Array.from(new Set(req.body.householdMemberPks.map((v) => String(v || "").trim()).filter((v) => UUID_REGEX.test(v) && v !== String(req.user.id)))).slice(0, 20)
+      : [];
+    const householdCheckIns = [];
+    if (requestedHousehold.length) {
+      const allowed = await db.manyOrNone(
+        `select distinct hm2.member_pk as "memberPk", m.member_id as "memberId"
+           from church_household_members hm1
+           join church_household_members hm2 on hm2.household_id = hm1.household_id and hm2.status = 'CONFIRMED'
+           join members m on m.id = hm2.member_pk
+          where hm1.church_id = $1 and hm1.member_pk = $2 and hm1.status = 'CONFIRMED'
+            and hm2.member_pk = any($3::uuid[])`,
+        [churchId, req.user.id, requestedHousehold]
+      );
+      for (const person of allowed) {
+        const inserted = await db.oneOrNone(
+          `insert into church_checkins (church_id, campus_id, service_id, member_pk, member_id, method, checked_in_at, created_by, notes)
+           values ($1,$2,$3,$4,$5,$6,now(),$7,$8)
+           on conflict (church_id, service_id, member_pk) do nothing
+           returning id`,
+          [churchId, finalCampusId, serviceId, person.memberPk, person.memberId || null, method, req.user.id, "Checked in with their household"]
+        );
+        householdCheckIns.push({ memberPk: person.memberPk, idempotent: !inserted });
+      }
+    }
+
     await trySyncChurchAttendanceFromCheckins({
       churchId,
       serviceId,
@@ -25071,6 +25100,7 @@ router.post("/church-life/check-ins", requireAuth, requireChurchGrowthActive, as
     return res.status(row.idempotent === true ? 200 : 201).json({
       ok: true,
       idempotent: row.idempotent === true,
+      householdCheckIns,
       resolvedFollowups,
       checkIn: {
         ...normalizeChurchCheckinRow({
@@ -36885,10 +36915,12 @@ router.get("/church-life/household/children", requireAuth, requireChurchGrowthAc
       limit,
     });
     const children = rows.filter((row) => isChildrenChurchEligibleHouseholdRow(row));
+    // one child, one row — however many parents entered them
+    const unique = dedupeHouseholdChildren(children.map(normalizeChurchHouseholdChildRow), req.user.id);
     return res.json({
       ok: true,
-      children: children.map(normalizeChurchHouseholdChildRow),
-      meta: { includeInactive, limit, returned: children.length },
+      children: unique,
+      meta: { includeInactive, limit, returned: unique.length },
     });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") {

@@ -24,7 +24,5 @@ Three things worth knowing before adding strings:
   one greeting, one translated and orphaned, one live and bare.
 - These are family, money and church words. Almost all of the wording came from a native speaker; where a
   choice existed the chosen term is the one in the table (Household is **Umndeni**, not Ikhaya).
-- **`REVIEW-NEEDED.csv` is the exception**: 13 strings written by Claude from the surrounding vocabulary
-  rather than by a speaker — the household role words, "You", and the add-people sentence. They read
-  plausibly and are in the app, but they have not been checked. Edit that file's isiZulu/Sesotho columns
-  and the change can be applied straight to the tables; delete a row once it has been reviewed.
+- The 15 strings Claude composed from this vocabulary (household roles, "You", My family, Kids check-in)
+  were reviewed and approved by the founder on 2026-09-23.

@@ -342,4 +342,30 @@ export async function householdsForMember(db, churchId, memberPk) {
   };
 }
 
+/**
+ * The same child, recorded once under each parent, is one child. The children lookup gathers records from
+ * every confirmed adult in the home, so a child entered by both parents came back twice ("check-in shows
+ * Boteng twice"). Keyed on the child's own member link when there is one, else name and date of birth.
+ * The requester's own record wins, because that is the one their edits and check-ins attach to.
+ */
+export function dedupeHouseholdChildren(rows = [], requesterPk = null) {
+  const keyOf = (row) => {
+    const linked = String(row?.childMemberPk || "").trim();
+    if (linked) return `m:${linked}`;
+    const name = String(row?.childName || row?.childMemberName || "").trim().toLowerCase().replace(/\s+/g, " ");
+    return name ? `n:${name}|${String(row?.dateOfBirth || "").slice(0, 10)}` : `id:${row?.id}`;
+  };
+  const chosen = new Map();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const prev = chosen.get(key);
+    if (!prev) { chosen.set(key, row); continue; }
+    const mine = requesterPk && String(row?.parentMemberPk || "") === String(requesterPk);
+    const prevMine = requesterPk && String(prev?.parentMemberPk || "") === String(requesterPk);
+    if (mine && !prevMine) chosen.set(key, row);
+  }
+  const keep = new Set(chosen.values());
+  return rows.filter((row) => keep.has(row));
+}
+
 export const householdInternals = { addMembership, createHousehold, syncHouseholdAddressToProfiles, loadHouseholds, loadProfiles };
