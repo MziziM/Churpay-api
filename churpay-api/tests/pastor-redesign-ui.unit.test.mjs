@@ -24,13 +24,14 @@ test("six-tab pill bar: Home, Services, Finance, Care, Comms, More", () => {
   const tabs = between("const PASTOR_TABS", "const usePastorScreenAccess");
   for (const key of ["home", "services", "finance", "care", "comms", "more"]) assert.match(tabs, new RegExp(`key: "${key}"`));
   // founder 2026-09-23: the pastor bar must be the member app's bar, not the lock's taller floating one
-  const bar = between("const PastorTabBar", "const PastorHeaderRow");
+  const bar = between("const StaffPillBar", "const PastorHeaderRow"); // the pastor bar is StaffPillBar
   const member = appSource.slice(appSource.indexOf("const MemberTabBar"), appSource.indexOf("const GivingFlowProgress"));
   for (const measure of ["height: ui(62)", "padding: ui(4)", "height: ui(54)", "gap: ui(3)", "fontSize: ui(10), letterSpacing: -0.1", "elevation: 8"]) {
     assert.ok(member.includes(measure), `member bar lost ${measure}`);
     assert.ok(bar.includes(measure), `pastor bar differs from the member bar at ${measure}`);
   }
-  assert.match(bar, /<MemberTabIcon tabKey=\{PASTOR_TAB_ICON\[tab\.key\]\}/);
+  assert.match(bar, /<MemberTabIcon tabKey=\{tab\.icon\} color=\{color\} \/>/);
+  assert.match(bar, /icon: PASTOR_TAB_ICON\[tab\.key\]/);
   assert.doesNotMatch(bar, /marginHorizontal|marginBottom|Ionicons/);
   assert.doesNotMatch(source, /bottomBarHeight=\{ui\(80\)\}/);
   assert.match(appSource, /<Stack\.Screen name="PastorServices" component=\{PastorServicesScreen\}/);
@@ -89,7 +90,8 @@ test("finance: given card with delta, 12-bar chart, cash count Approve, biggest 
   const finance = between("function PastorFinanceScreen", "export {");
   assert.match(finance, /`Given in \$\{monthName\}`/);
   assert.match(finance, /formatPastorMoney\(currentMonth\)/);
-  assert.match(finance, /backgroundColor: on \? PASTOR_TEAL : art\.pale/);
+  assert.match(finance, /<PMonthBars data=\{monthlyData\} currentIndex=\{currentIndex\} \/>/);
+  assert.match(source, /backgroundColor: isOn\(index\) \? PASTOR_TEAL : art\.pale/);
   assert.match(finance, /title="Sunday's cash count"/);
   assert.match(finance, /<SmallButton label=\{approvingId \? "Approving…" : "Approve"\} tone="teal" onPress=\{approvePending\}/);
   assert.match(finance, /title="Biggest gift this week"/);

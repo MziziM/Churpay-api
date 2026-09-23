@@ -497,6 +497,21 @@ const PTrio = ({ attendance = 0, delta = 0, visitors = 0, converts = 0, onPressC
     </View>
   );
 };
+const PMonthBars = ({ data = [], currentIndex = -1 }) => {
+  const { palette, fonts, art } = useTheme();
+  const chartMax = Math.max(1, ...data.map((row) => Number(row?.amount || 0)));
+  const isOn = (index) => index === currentIndex || (currentIndex < 0 && index === data.length - 1);
+  return (
+    <View>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: ui(4), height: ui(64), paddingHorizontal: ui(4) }}>
+        {data.map((row, index) => { const h = Math.max(ui(6), Math.round((Number(row?.amount || 0) / chartMax) * ui(64))); return <View key={String(row?.month || index)} style={{ flex: 1, height: h, borderTopLeftRadius: ui(4), borderTopRightRadius: ui(4), borderBottomLeftRadius: ui(2), borderBottomRightRadius: ui(2), backgroundColor: isOn(index) ? PASTOR_TEAL : art.pale }} />; })}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", paddingTop: ui(2), paddingHorizontal: ui(6) }}>
+        {data.map((row, index) => { const on = isOn(index); const show = on || index % 3 === 0; return <RNText key={String(row?.month || index)} style={{ flex: 1, textAlign: index === 0 ? "left" : index === data.length - 1 ? "right" : "center", color: on ? palette.text : palette.faint || palette.muted, fontFamily: on ? fonts.bodyMedium : fonts.body, fontSize: ui(10.5) }}>{show ? String(row?.label || "").slice(0, 3) : ""}</RNText>; })}
+      </View>
+    </View>
+  );
+};
 const PAlt = ({ actions = [], style }) => {
   const { palette, fonts, art } = useTheme();
   return (
@@ -1069,11 +1084,8 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, actions = [] }) => 
 // ---------------------------------------------------------------------------
 // Pastor tab-bar components
 // ---------------------------------------------------------------------------
-// The same pill bar as the member app's MemberTabBar, measure for measure, so moving between the member
-// tabs and the pastor tabs on a phone never changes the bar under the thumb.
-const PASTOR_TAB_ICON = { home: "PastorHome", services: "PastorServices", finance: "Give", care: "PastorCare", comms: "PastorComms", more: "PastorMore" };
-
-const PastorTabBar = ({ navigation, activeTab }) => {
+// Any staff tab set (pastor, admin workspace) draws this bar: the member app's MemberTabBar, measure for measure.
+const StaffPillBar = ({ tabs, active, onChange }) => {
   const { palette, fonts, scheme } = useTheme();
   return (
     <View
@@ -1092,31 +1104,27 @@ const PastorTabBar = ({ navigation, activeTab }) => {
         elevation: 8,
       }}
     >
-      {PASTOR_TABS.map((tab) => {
-        const active = tab.key === activeTab;
-        const color = active ? palette.onAction : palette.muted;
+      {tabs.map((tab) => {
+        const selected = tab.key === active;
+        const color = selected ? palette.onAction : palette.muted;
         return (
           <Pressable
             key={tab.key}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            onPress={() => {
-              if (active) return;
-              const stackNavigation = findStackNavigationWithRoute(navigation, tab.screen) || navigation;
-              stackNavigation.replace(tab.screen);
-            }}
+            accessibilityState={{ selected }}
+            onPress={() => { if (!selected) onChange(tab.key); }}
             style={({ pressed }) => ({
-              flex: active ? 1.3 : 1,
+              flex: selected ? 1.3 : 1,
               height: ui(54),
               borderRadius: 999,
               alignItems: "center",
               justifyContent: "center",
               gap: ui(3),
-              backgroundColor: active ? palette.action : "transparent",
+              backgroundColor: selected ? palette.action : "transparent",
               opacity: pressed ? 0.86 : 1,
             })}
           >
-            <MemberTabIcon tabKey={PASTOR_TAB_ICON[tab.key]} color={color} />
+            <MemberTabIcon tabKey={tab.icon} color={color} />
             <RNText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color, fontFamily: fonts.bodyMedium || fonts.body, fontSize: ui(10), letterSpacing: -0.1 }}>
               {tab.label}
             </RNText>
@@ -1126,6 +1134,21 @@ const PastorTabBar = ({ navigation, activeTab }) => {
     </View>
   );
 };
+
+const PASTOR_TAB_ICON = { home: "PastorHome", services: "PastorServices", finance: "Give", care: "PastorCare", comms: "PastorComms", more: "PastorMore" };
+
+const PastorTabBar = ({ navigation, activeTab }) => (
+  <StaffPillBar
+    tabs={PASTOR_TABS.map((tab) => ({ ...tab, icon: PASTOR_TAB_ICON[tab.key] }))}
+    active={activeTab}
+    onChange={(key) => {
+      const tab = PASTOR_TABS.find((row) => row.key === key);
+      if (!tab) return;
+      const stackNavigation = findStackNavigationWithRoute(navigation, tab.screen) || navigation;
+      stackNavigation.replace(tab.screen);
+    }}
+  />
+);
 
 const PastorHeaderRow = ({ title, subtitle, profile }) => {
   const { palette, spacing, typography, radius, fonts } = useTheme();
@@ -2854,7 +2877,6 @@ function PastorFinanceScreen({ navigation }) {
   const monthName = new Date().toLocaleDateString("en-ZA", { month: "long" });
   const previousMonthName = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toLocaleDateString("en-ZA", { month: "long" });
   const givingDelta = percentChange(currentMonth, previousMonth);
-  const chartMax = Math.max(...monthlyData.map((row) => Number(row?.amount || 0)), 1);
   const pendingCount = pendingCounts[0] || null;
   const pendingTotal = Number(pendingCount?.totalAmountCents ?? pendingCount?.totalCents ?? (pendingCount?.totalAmount != null ? Number(pendingCount.totalAmount) * 100 : 0)) / 100;
   const biggest = overview?.biggestGiftThisWeek || null;
@@ -2899,14 +2921,7 @@ function PastorFinanceScreen({ navigation }) {
               <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), marginTop: ui(2) }}>{`vs ${previousMonthName}`}</RNText>
             </View>
           </View>
-          <View>
-            <View style={{ flexDirection: "row", alignItems: "flex-end", gap: ui(4), height: ui(64), paddingHorizontal: ui(4) }}>
-              {monthlyData.map((row, index) => { const on = index === currentIndex || (currentIndex < 0 && index === monthlyData.length - 1); const h = Math.max(ui(6), Math.round((Number(row?.amount || 0) / chartMax) * ui(64))); return <View key={String(row?.month || index)} style={{ flex: 1, height: h, borderTopLeftRadius: ui(4), borderTopRightRadius: ui(4), borderBottomLeftRadius: ui(2), borderBottomRightRadius: ui(2), backgroundColor: on ? PASTOR_TEAL : art.pale }} />; })}
-            </View>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", paddingTop: ui(2), paddingHorizontal: ui(6) }}>
-              {monthlyData.map((row, index) => { const on = index === currentIndex || (currentIndex < 0 && index === monthlyData.length - 1); const show = on || index % 3 === 0; return <RNText key={String(row?.month || index)} style={{ flex: 1, textAlign: index === 0 ? "left" : index === monthlyData.length - 1 ? "right" : "center", color: on ? palette.text : palette.faint || palette.muted, fontFamily: on ? fonts.bodyMedium : fonts.body, fontSize: ui(10.5) }}>{show ? String(row?.label || "").slice(0, 3) : ""}</RNText>; })}
-            </View>
-          </View>
+          <PMonthBars data={monthlyData} currentIndex={currentIndex} />
           </>}
           right={<>
           <PMon>This week</PMon>
@@ -2938,4 +2953,20 @@ export {
   CareDetailScreen,
   PastorTabBar,
   MemberTabIcon,
+  // the lock's staff pieces, shared with the admin workspace so both staff apps read as one
+  StaffPillBar,
+  PMon,
+  PTtl,
+  PChurchHd,
+  PRow,
+  PPersonRow,
+  PTwo,
+  PTrio,
+  PAlt,
+  PMonthBars,
+  LoadingCards,
+  ErrorBanner,
+  formatPastorMoney,
+  formatPastorCurrency,
+  formatPastorLongDate,
 };

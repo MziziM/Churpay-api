@@ -3928,77 +3928,6 @@ const ProfileEditPanel = ({ children, style, isChurchAdmin = false }) => {
   );
 };
 
-const AdminTabBar = ({ navigation, activeTab }) => {
-  const { palette, spacing, typography, radius, fonts } = useTheme();
-  const { profile } = useContext(AuthContext);
-  const role = normalizeStaffRole(profile?.role);
-  const allTabs = [
-    { key: "workspace", label: "Workspace", screen: "AdminWorkspace" },
-    { key: "funds", label: "Funds", screen: "AdminFunds" },
-    { key: "checkins", label: "Check-ins", screen: "AdminCheckIns" },
-    { key: "qr", label: "QR", screen: "AdminQr" },
-    { key: "transactions", label: "Transactions", screen: "AdminTransactions" },
-    { key: "profile", label: "Profile", screen: "Profile" },
-  ];
-  const tabs = role === "admin" || role === "super"
-    ? allTabs
-    : allTabs.filter((tab) => tab.key === "checkins" || tab.key === "profile");
-
-  return (
-    <View
-      style={{
-        paddingVertical: spacing.xs,
-      }}
-    >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-        {tabs.map((tab) => {
-          const active = activeTab === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              onPress={() => {
-                if (!active) navigation.replace(tab.screen);
-              }}
-              style={({ pressed }) => ({
-                minHeight: 40,
-                paddingVertical: spacing.xs,
-                paddingHorizontal: spacing.md,
-                borderRadius: radius.pill,
-                borderWidth: 1,
-                borderColor: active ? palette.primary : palette.border,
-                backgroundColor: active ? palette.primary : palette.elevated || palette.card,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.xs,
-                opacity: pressed ? 0.88 : 1,
-              })}
-            >
-              <View
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: 999,
-                  backgroundColor: active ? palette.onPrimary : palette.border,
-                }}
-              />
-              <Text
-                style={{
-                  color: active ? palette.onPrimary : palette.text,
-                  fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
-                  fontSize: typography.small,
-                }}
-              >
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-};
-
-
 const clampAlpha = (value) => Math.max(0, Math.min(1, Number(value || 0)));
 const parseColorChannels = (value) => {
   const raw = String(value || "").trim();
@@ -15250,7 +15179,11 @@ function ProfileScreen({ navigation, route }) {
       backgroundColor={palette.background}
     >
       {profileWorkspace === "overview" && !requireCompletion ? (
-        <Ttl title={t("Profile")} right={<Circ icon="create-outline" label={t("Edit personal details")} onPress={() => setProfileWorkspace("details")} />} />
+        <Ttl
+          title={t("Profile")}
+          left={isChurchAdmin ? <Circ icon="chevron-back" label={t("Back")} onPress={() => adminBack(navigation)} /> : null}
+          right={<Circ icon="create-outline" label={t("Edit personal details")} onPress={() => setProfileWorkspace("details")} />}
+        />
       ) : profileWorkspace === "details" ? (
         workspaceTitle({ title: requireCompletion ? "Complete profile" : "Personal details" })
       ) : profileWorkspace === "communications" ? (
@@ -15262,7 +15195,6 @@ function ProfileScreen({ navigation, route }) {
       ) : profileWorkspace === "shortcuts" ? (
         workspaceTitle({ title: "Login shortcuts" })
       ) : null}
-      {isChurchAdmin ? <AdminTabBar navigation={navigation} activeTab="profile" /> : null}
       <ErrorBanner message={error} />
       {profileNotice ? <SunsetBanner icon="checkmark-circle-outline" title={profileNotice} /> : null}
 
@@ -15496,8 +15428,15 @@ function ProfileScreen({ navigation, route }) {
   );
 }
 
+// Admin pages sit one level under the admin workspace (Home · Money · People · Sunday · Setup): back returns
+// there, even when a page was opened straight from a notification or a deep link.
+const adminBack = (navigation) => {
+  if (navigation.canGoBack()) navigation.goBack();
+  else navigation.replace("AdminWorkspace");
+};
+
 function AdminChurchScreen({ navigation }) {
-  const { spacing, palette, typography } = useTheme();
+  const { palette, fonts } = useTheme();
   const { profile, setProfile, refreshProfile } = useContext(AuthContext);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -15675,118 +15614,83 @@ function AdminChurchScreen({ navigation }) {
     }
   };
 
+  const caps = paystackStatus?.capabilities || {};
+
   return (
     <Screen
-      footer={
-        <PrimaryButton label={saving ? "Saving..." : churchExists ? "Save church profile" : "Create church"} onPress={onSave} disabled={saving} />
-      }
+      tabletWide
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={12}
+      backgroundColor={palette.background}
+      footer={<WideButton label={saving ? "Saving\u2026" : churchExists ? "Save church profile" : "Create church"} onPress={onSave} disabled={saving} />}
     >
-      <BrandHeader />
-      <TopHeroHeader
-        tone="admin"
-        badge="Admin Workspace"
-        title="Church profile"
-        churchName={profile?.churchName}
-        actions={[
-          {
-            label: unreadCount ? `Alerts (${unreadCount})` : "Alerts",
-            highlight: !!unreadCount,
-            onPress: () => navigation.navigate("Notifications"),
-          },
-          { label: "Funds", onPress: () => navigation.replace("AdminFunds") },
-          { label: "Check-ins", onPress: () => navigation.replace("AdminCheckIns") },
-          { label: "Transactions", onPress: () => navigation.replace("AdminTransactions") },
-        ]}
-      />
+      <Ttl title="Church profile" left={<Circ icon="chevron-back" label="Back" onPress={() => adminBack(navigation)} />} />
       {loading ? (
         <LoadingCards count={2} />
       ) : (
-        <View style={{ gap: spacing.md }}>
-          <Card style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-              <ChurchLogoAvatar profile={{ logoUrl }} size={56} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: palette.text, fontWeight: "800" }}>Church logo</Text>
-              </View>
-            </View>
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton label={logoPicking ? "Opening..." : "Upload logo"} variant="secondary" onPress={onPickChurchLogo} disabled={logoPicking || saving} />
-              </View>
-              {logoUrl ? (
-                <View style={{ flex: 1 }}>
-                  <PrimaryButton label="Remove logo" variant="ghost" onPress={() => setLogoUrl("")} disabled={logoPicking || saving} />
+        <TwoColumns
+          left={<>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14) }}>
+              <ChurchLogoAvatar profile={{ logoUrl }} size={ui(56)} />
+              <View style={{ flex: 1, minWidth: 0, gap: ui(6) }}>
+                <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{name || "Your church"}</Text>
+                <View style={{ flexDirection: "row", gap: ui(8), flexWrap: "wrap" }}>
+                  <SmallButton label={logoPicking ? "Opening\u2026" : logoUrl ? "Change logo" : "Upload logo"} tone="action" onPress={onPickChurchLogo} disabled={logoPicking || saving} />
+                  {logoUrl ? <SmallButton label="Remove" tone="ghost" onPress={() => setLogoUrl("")} disabled={logoPicking || saving} /> : null}
                 </View>
-              ) : null}
-            </View>
-            <TextField label="Church name" value={name} onChangeText={setName} placeholder="Great Commission Church of Christ" />
-            <TextField label="Join code (optional)" value={joinCode} onChangeText={setJoinCode} placeholder="Auto from name (e.g. GCCOC-1234)" autoCapitalize="characters" />
-            <TextField label="Church logo URL" value={logoUrl} onChangeText={setLogoUrl} placeholder="https://example.com/church-logo.png" autoCapitalize="none" />
-          </Card>
-
-          <Card style={{ gap: spacing.md }}>
-            <View style={{ gap: 4 }}>
-              <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "800" }}>Paystack payments</Text>
-              <Text style={{ color: palette.muted, fontSize: typography.small, lineHeight: 18 }}>
-                {paystackStatus?.connected
-                  ? `Connected${paystackStatus?.accountLast4 ? ` · account ending ${paystackStatus.accountLast4}` : ""}`
-                  : "Verify the settlement account, then connect Paystack for split settlements."}
-              </Text>
-            </View>
-            <View style={{ gap: spacing.sm }}>
-              {[
-                ["Split settlement", paystackStatus?.capabilities?.splitSettlement],
-                ["Saved cards", paystackStatus?.capabilities?.savedCards],
-                ["Recurring giving", paystackStatus?.capabilities?.recurringGiving],
-                ["Bank verification", paystackStatus?.capabilities?.bankAccountVerification],
-              ].map(([label, enabled]) => (
-                <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.md }}>
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>{label}</Text>
-                  <Text style={{ color: enabled ? palette.success : palette.muted, fontSize: typography.small, fontWeight: "800" }}>
-                    {enabled ? "Ready" : "Pending"}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            <TextField
-              label="Paystack bank code"
-              value={paystackBankCode}
-              onChangeText={(value) => {
-                setPaystackBankCode(value);
-                setPaystackAccountName("");
-              }}
-              placeholder={paystackBanks[0]?.code ? `e.g. ${paystackBanks[0].code}` : "e.g. bank code from Paystack"}
-              autoCapitalize="none"
-            />
-            <TextField
-              label="Settlement account number"
-              value={paystackAccountNumber}
-              onChangeText={(value) => {
-                setPaystackAccountNumber(value);
-                setPaystackAccountName("");
-              }}
-              placeholder="Account number"
-              keyboardType="number-pad"
-            />
-            {paystackAccountName ? (
-              <View style={{ paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.border }}>
-                <Text style={{ color: palette.success, fontWeight: "800" }}>{paystackAccountName}</Text>
               </View>
-            ) : null}
-            <PrimaryButton
-              label={paystackBusy ? "Checking..." : "Verify bank account"}
-              variant="secondary"
-              onPress={onVerifyPaystackAccount}
-              disabled={paystackBusy || !paystackBankCode || !paystackAccountNumber}
-            />
-            <PrimaryButton
-              label={paystackBusy ? "Saving..." : paystackStatus?.connected ? "Disconnect Paystack" : "Connect Paystack"}
-              variant={paystackStatus?.connected ? "ghost" : "secondary"}
-              onPress={paystackStatus?.connected ? onDisconnectPaystack : onConnectPaystack}
-              disabled={paystackBusy}
-            />
-          </Card>
-        </View>
+            </View>
+            <Mon>Church</Mon>
+            <View style={{ gap: ui(8) }}>
+              <SunsetField label="Church name" value={name} onChangeText={setName} placeholder="Great Commission Church of Christ" />
+              <SunsetField label="Join code (optional)" value={joinCode} onChangeText={setJoinCode} placeholder="Made from the name, e.g. GCCOC-1234" autoCapitalize="characters" />
+              <SunsetField label="Logo link" value={logoUrl} onChangeText={setLogoUrl} placeholder="https://example.com/church-logo.png" autoCapitalize="none" />
+            </View>
+            <Mon>Get paid \u00b7 Paystack</Mon>
+            <SumRows rows={[
+              { label: "Status", value: <SunsetStatus kind={paystackStatus?.connected ? "ok" : "wait"}>{paystackStatus?.connected ? "Connected" : "Not connected"}</SunsetStatus> },
+              paystackStatus?.accountLast4 ? { label: "Account", value: `\u00b7\u00b7\u00b7\u00b7 ${paystackStatus.accountLast4}` } : null,
+              { label: "Split settlement", value: caps.splitSettlement ? "Ready" : "Pending" },
+              { label: "Saved cards", value: caps.savedCards ? "Ready" : "Pending" },
+              { label: "Recurring giving", value: caps.recurringGiving ? "Ready" : "Pending" },
+              { label: "Bank verification", value: caps.bankAccountVerification ? "Ready" : "Pending" },
+            ]} />
+            {!paystackStatus?.connected ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>Check the settlement account, then connect Paystack so gifts settle to the church.</Text> : null}
+            <View style={{ gap: ui(8) }}>
+              <SunsetField
+                label="Paystack bank code"
+                value={paystackBankCode}
+                onChangeText={(value) => {
+                  setPaystackBankCode(value);
+                  setPaystackAccountName("");
+                }}
+                placeholder={paystackBanks[0]?.code ? `e.g. ${paystackBanks[0].code}` : "Bank code from Paystack"}
+                autoCapitalize="none"
+              />
+              <SunsetField
+                label="Settlement account number"
+                value={paystackAccountNumber}
+                onChangeText={(value) => {
+                  setPaystackAccountNumber(value);
+                  setPaystackAccountName("");
+                }}
+                placeholder="Account number"
+                keyboardType="number-pad"
+              />
+              {paystackAccountName ? <Opt items={[{ label: "Account holder", value: paystackAccountName }]} trailing={<SunsetStatus kind="ok">Checked</SunsetStatus>} /> : null}
+            </View>
+            <View style={{ flexDirection: "row", gap: ui(8), flexWrap: "wrap" }}>
+              <SmallButton label={paystackBusy ? "Checking\u2026" : "Check account"} tone="action" onPress={onVerifyPaystackAccount} disabled={paystackBusy || !paystackBankCode || !paystackAccountNumber} />
+              <SmallButton
+                label={paystackBusy ? "Saving\u2026" : paystackStatus?.connected ? "Disconnect Paystack" : "Connect Paystack"}
+                tone={paystackStatus?.connected ? "ghost" : "primary"}
+                onPress={paystackStatus?.connected ? onDisconnectPaystack : onConnectPaystack}
+                disabled={paystackBusy}
+              />
+            </View>
+          </>}
+        />
       )}
       <ErrorBanner message={error} />
     </Screen>
@@ -15794,7 +15698,7 @@ function AdminChurchScreen({ navigation }) {
 }
 
 function AdminFundsScreen({ navigation }) {
-  const { spacing, palette, typography } = useTheme();
+  const { palette, fonts } = useTheme();
   const { profile } = useContext(AuthContext);
   const [funds, setFunds] = useState([]);
   const [churchJoinCode, setChurchJoinCode] = useState("");
@@ -15935,100 +15839,69 @@ function AdminFundsScreen({ navigation }) {
     Alert.alert("Copied", "Give link copied.");
   };
 
+  const fundTile = (label, value) => (
+    <View key={label} style={{ flex: 1, backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20) }}>{value}</Text>
+      <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>{label}</Text>
+    </View>
+  );
+
   return (
     <Screen
+      tabletWide
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={12}
+      backgroundColor={palette.background}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
     >
-      <BrandHeader />
-      <TopHeroHeader
-        tone="admin"
-        badge="Admin Workspace"
-        title="Funds"
-        churchName={profile?.churchName}
-        actions={[
-          {
-            label: unreadCount ? `Alerts (${unreadCount})` : "Alerts",
-            highlight: !!unreadCount,
-            onPress: () => navigation.navigate("Notifications"),
-          },
-          { label: "Check-ins", onPress: () => navigation.navigate("AdminCheckIns") },
-          { label: "Church settings", onPress: () => navigation.navigate("AdminChurch") },
-          { label: "Profile", onPress: () => navigation.navigate("Profile") },
-        ]}
+      <Ttl title="Funds" left={<Circ icon="chevron-back" label="Back" onPress={() => adminBack(navigation)} />} />
+      <TwoColumns
+        left={<>
+          <View style={{ flexDirection: "row", gap: ui(8) }}>
+            {fundTile("Funds active", String(summary.activeCount))}
+            {fundTile("Last gift", summary.lastDonationAt ? formatDateLabel(summary.lastDonationAt) : "None yet")}
+          </View>
+          <Mon>Your funds</Mon>
+          {loading ? <LoadingCards count={3} /> : null}
+          {!loading ? funds.map((f) => {
+            const fundGiveLink = buildFundGiveLink(f);
+            return (
+              <View key={f.id} style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12), gap: ui(10) }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
+                  <SunsetIllo id={fundIconId(f)} width={ui(44)} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{f.name}</Text>
+                    <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>{f.code ? `Code ${String(f.code).toUpperCase()}` : "No code"}</Text>
+                  </View>
+                  <SunsetStatus kind={f.active ? "ok" : "off"}>{f.active ? "Active" : "Off"}</SunsetStatus>
+                </View>
+                <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(4) }}>
+                  {fundGiveLink ? (
+                    <View style={{ backgroundColor: "#FFFFFF", borderRadius: ui(14), padding: ui(10) }}>
+                      <QRCode value={fundGiveLink} size={ui(112)} />
+                    </View>
+                  ) : (
+                    <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{"Set your church join code in Church settings to get this fund\u2019s QR."}</Text>
+                  )}
+                </View>
+                <AltRow actions={[
+                  fundGiveLink ? { label: "Share QR", onPress: () => shareFundQr(f) } : null,
+                  fundGiveLink ? { label: "Copy give link", onPress: () => copyFundPayload(f) } : null,
+                  { label: f.active ? "Turn off" : "Turn on", muted: true, onPress: () => toggleActive(f) },
+                ]} />
+              </View>
+            );
+          }) : null}
+          {!loading && funds.length === 0 ? <SunsetEmpty icon="ob-coins" title="No funds yet" text="Add your first fund below so people can choose where their gift goes." /> : null}
+          <Mon>New fund</Mon>
+          <View style={{ gap: ui(8) }}>
+            <SunsetField label="Fund name" value={name} onChangeText={setName} placeholder="Building Project" />
+            <SunsetField label="Code (optional)" value={code} onChangeText={setCode} placeholder="BLDG" autoCapitalize="characters" />
+            <WideButton label={creating ? "Creating\u2026" : "Create fund"} onPress={onCreate} disabled={!name || creating} />
+          </View>
+        </>}
       />
-      <AdminTabBar navigation={navigation} activeTab="funds" />
-
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Funds overview</Text>
-        <View style={{ flexDirection: "row", gap: spacing.md }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: palette.muted, fontSize: typography.small }}>Funds active</Text>
-            <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>{summary.activeCount}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: palette.muted, fontSize: typography.small }}>Last donation</Text>
-            <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.body }}>
-              {summary.lastDonationAt ? formatDateLabel(summary.lastDonationAt) : "--"}
-            </Text>
-          </View>
-        </View>
-      </Card>
-
-      <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Create fund</Text>
-        <TextField label="Fund name" value={name} onChangeText={setName} placeholder="Building Project" />
-        <TextField label="Code (optional)" value={code} onChangeText={setCode} placeholder="BLDG" autoCapitalize="characters" />
-        <PrimaryButton label={creating ? "Creating..." : "Create fund"} onPress={onCreate} disabled={!name || creating} />
-      </Card>
-
-      {loading ? (
-        <LoadingCards count={3} />
-      ) : (
-        <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />} contentContainerStyle={{ gap: spacing.sm, marginTop: spacing.md }}>
-          {funds.map((f) => (
-            <Card key={f.id} padding={spacing.md} style={{ gap: spacing.md }}>
-              {(() => {
-                const fundGiveLink = buildFundGiveLink(f);
-                return (
-                  <>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: spacing.sm }}>
-                <View>
-                  <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700" }}>{f.name}</Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.xs }}>
-                    <StatusChip label={String(f.code || "N/A").toUpperCase()} active={!!f.code} />
-                    <StatusChip label={f.active ? "Active" : "Inactive"} active={!!f.active} />
-                  </View>
-                </View>
-                <PrimaryButton label={f.active ? "Disable" : "Enable"} variant="ghost" onPress={() => toggleActive(f)} />
-              </View>
-
-              <View style={{ alignItems: "center", gap: spacing.sm }}>
-                <Text style={{ color: palette.muted }}>Fund QR</Text>
-                {fundGiveLink ? (
-                  <QRCode value={fundGiveLink} size={112} />
-                ) : (
-                  <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center" }}>
-                    Set church join code in Church settings.
-                  </Text>
-                )}
-                <View style={{ width: "100%", flexDirection: "row", gap: spacing.xs }}>
-                  <View style={{ flex: 1 }}>
-                    <PrimaryButton label="Share QR" variant="ghost" onPress={() => shareFundQr(f)} disabled={!fundGiveLink} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <PrimaryButton label="Copy give link" variant="ghost" onPress={() => copyFundPayload(f)} disabled={!fundGiveLink} />
-                  </View>
-                </View>
-              </View>
-                  </>
-                );
-              })()}
-            </Card>
-          ))}
-          {funds.length === 0 ? (
-            <EmptyStateCard icon="funds" title="No funds yet" />
-          ) : null}
-        </ScrollView>
-      )}
       <ErrorBanner message={error} />
     </Screen>
   );
@@ -18244,122 +18117,59 @@ function AdminCheckInsScreen({ navigation, route }) {
       key={kioskLayoutKey}
       scrollViewRef={checkInsScrollRef}
       disableScroll={kioskRedesignEnabled && activeMode !== "events"}
-      horizontalPadding={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.md : undefined}
-      verticalPadding={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.sm : undefined}
-      sectionGap={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.sm : undefined}
+      horizontalPadding={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.md : 16}
+      verticalPadding={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.sm : 12}
+      sectionGap={kioskRedesignEnabled ? 0 : kioskLandscape ? spacing.sm : 12}
       maxWidth={kioskRedesignEnabled ? viewportWidth : kioskLandscape ? Math.max(720, viewportWidth - spacing.md * 2) : undefined}
-      backgroundColor={kioskRedesignEnabled ? (kioskDoorConfirmation && activeMode !== "cashCount" ? "#1B2430" : "#F7F8F8") : undefined}
+      backgroundColor={kioskRedesignEnabled ? (kioskDoorConfirmation && activeMode !== "cashCount" ? "#1B2430" : "#F7F8F8") : palette.background}
       safeAreaEdges={kioskRedesignEnabled ? ["left", "right"] : undefined}
       footerAvoidsKeyboard={!kioskMode}
       disableKeyboardAvoiding={kioskMode}
       footerContainerStyle={kioskLandscape ? { paddingVertical: spacing.sm } : undefined}
       overlay={kioskRedesignEnabled && activeMode !== "events" ? null : checkInsNoticeOverlay}
-      footer={
-        kioskMode ? null : (
-          <View style={{ gap: spacing.sm }}>
-            <PrimaryButton
-              label={refreshing ? "Refreshing..." : "Refresh"}
-              onPress={onRefresh}
-              disabled={refreshing || submitting || childrenSubmitting || eventSubmitting || registerSubmitting}
-              variant="secondary"
-            />
-          </View>
-        )
-      }
+      footer={null}
     >
       {!kioskMode ? (
-        <TopHeroHeader
-          tone="admin"
-          badge={
-            roleSurface === "admin"
-              ? "Admin Workspace"
-              : roleSurface === "children"
-              ? "Kids Desk"
-              : roleBadge
-          }
+        <Ttl
           title={
             roleSurface === "admin" && operationsView === "overview"
               ? "Today in church life"
               : roleSurface === "children"
-              ? "Today’s children flow"
+              ? "Kids desk"
               : activeDeskCard?.heroTitle || "Check-ins"
           }
-          subtitle={
-            roleSurface === "admin" && operationsView === "overview"
-              ? "Service, check-ins, children, and registration."
-              : roleSurface === "children"
-              ? "Check-in, pickup, and roster at a glance."
-              : activeDeskCard?.heroSubtitle || "Members, event tickets, kids desk, and pickup."
+          left={
+            roleSurface === "admin" || navigation.canGoBack() ? (
+              <Circ icon="chevron-back" label="Back" onPress={() => (roleSurface === "admin" ? adminBack(navigation) : navigation.goBack())} />
+            ) : null
           }
-          churchName={profile?.churchName}
-          actions={[]}
+          right={<Circ icon="refresh" label="Refresh" onPress={refreshing || submitting || childrenSubmitting || eventSubmitting || registerSubmitting ? undefined : onRefresh} />}
         />
       ) : null}
-      {!kioskMode && roleSurface === "admin" ? <AdminTabBar navigation={navigation} activeTab="checkins" /> : null}
 
       {roleSurface === "admin" && operationsView === "overview" ? (
-        <View style={{ gap: spacing.md }}>
-          <RoleStatRow items={adminOverviewStats} />
-
-          <View style={{ gap: spacing.sm }}>
-            <SectionTitle title="Current task" />
-            <View style={{ gap: spacing.md }}>
-              <RoleListRow
-                icon={
-                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                    <Rect x="4" y="4" width="16" height="16" rx="2.5" stroke={palette.primary} strokeWidth={1.8} />
-                    <Path d="M8 9h8M8 13h8M8 17h5" stroke={palette.primary} strokeWidth={1.8} strokeLinecap="round" />
-                  </Svg>
-                }
-                title={adminCurrentTaskRows[0].title}
-                meta={adminCurrentTaskRows[0].meta}
-                value={adminCurrentTaskRows[0].value}
-                onPress={() => setOperationsView("desk")}
-              />
-              <RoleListRow
-                icon={
-                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                    <Path d="M12 3v18" stroke={palette.primary} strokeWidth={1.8} strokeLinecap="round" />
-                    <Path d="M3 12h18" stroke={palette.primary} strokeWidth={1.8} strokeLinecap="round" />
-                  </Svg>
-                }
-                title={adminCurrentTaskRows[1].title}
-                meta={adminCurrentTaskRows[1].meta}
-                value={adminCurrentTaskRows[1].value}
-                onPress={() => {
-                  setOperationsView("desk");
-                  setActiveMode("children");
-                }}
-              />
-              <RoleListRow
-                icon={
-                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                    <Path d="M3 5h18M3 12h18M3 19h10" stroke={palette.primary} strokeWidth={1.8} strokeLinecap="round" />
-                  </Svg>
-                }
-                title={adminCurrentTaskRows[2].title}
-                meta={adminCurrentTaskRows[2].meta}
-                value={adminCurrentTaskRows[2].value}
-                onPress={() => {
-                  setOperationsView("desk");
-                  setActiveMode(canProvisionMembers ? "register" : "events");
-                }}
-              />
-            </View>
+        <View style={{ gap: ui(12) }}>
+          <View style={{ flexDirection: "row", gap: ui(8) }}>
+            {adminOverviewStats.map((item) => (
+              <View key={item.label} style={{ flex: 1, backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20) }}>{item.value}</Text>
+                <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>{item.label}</Text>
+              </View>
+            ))}
           </View>
-
-          <View style={{ gap: spacing.sm }}>
-            <SectionTitle title="Quick tools" />
-            <RoleActionRow
-              actions={[
-                { label: "Church setup", onPress: () => navigation.navigate("AdminChurch") },
-                { label: "Funds", onPress: () => navigation.navigate("AdminFunds") },
-                { label: "QR", onPress: () => navigation.navigate("AdminQr") },
-                { label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") },
-                { label: "Open desk", onPress: () => setOperationsView("desk") },
-              ]}
-            />
+          <Mon>Current task</Mon>
+          <View style={{ gap: ui(8) }}>
+            <TxRow icon="ob-people" title={adminCurrentTaskRows[0].title} meta={adminCurrentTaskRows[0].meta} trailing={<SunsetStatus kind={adminCurrentTaskRows[0].value === "Open" ? "ok" : "wait"}>{adminCurrentTaskRows[0].value}</SunsetStatus>} onPress={() => setOperationsView("desk")} />
+            <TxRow icon="ob-cert" title={adminCurrentTaskRows[1].title} meta={adminCurrentTaskRows[1].meta} trailing={<SunsetStatus kind="soft">{adminCurrentTaskRows[1].value}</SunsetStatus>} onPress={() => { setOperationsView("desk"); setActiveMode("children"); }} />
+            <TxRow icon="ob-cal" title={adminCurrentTaskRows[2].title} meta={adminCurrentTaskRows[2].meta} trailing={<SunsetStatus kind="soft">{adminCurrentTaskRows[2].value}</SunsetStatus>} onPress={() => { setOperationsView("desk"); setActiveMode(canProvisionMembers ? "register" : "events"); }} />
           </View>
+          <WideButton label="Open the desk" tone="action" onPress={() => setOperationsView("desk")} />
+          <AltRow actions={[
+            { label: "Church setup", onPress: () => navigation.navigate("AdminChurch") },
+            { label: "Funds", onPress: () => navigation.navigate("AdminFunds") },
+            { label: "QR", onPress: () => navigation.navigate("AdminQr") },
+            { label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") },
+          ]} />
         </View>
       ) : null}
 
@@ -21174,7 +20984,7 @@ function AdminCheckInsScreen({ navigation, route }) {
 }
 
 function AdminQrScreen({ navigation, route }) {
-  const { spacing, palette, typography, radius } = useTheme();
+  const { palette, fonts } = useTheme();
   const { profile } = useContext(AuthContext);
   const [funds, setFunds] = useState([]);
   const [selectedFundId, setSelectedFundId] = useState("");
@@ -21351,180 +21161,113 @@ function AdminQrScreen({ navigation, route }) {
     await Linking.openURL(url);
   };
 
+  const qrModes = [
+    { key: "checkin", label: "Service check-in" },
+    { key: "fund", label: "Fund QR" },
+    { key: "terminal", label: "Virtual terminal" },
+  ];
+  const qrModeHint = { checkin: "Attendance posters and the welcome desk.", fund: "Reusable, for posters and giving stations.", terminal: "One payment, and it expires fast." }[qrMode];
+  const qrCard = (children) => (
+    <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(14), paddingHorizontal: ui(14), alignItems: "center", gap: ui(8) }}>{children}</View>
+  );
+  const qrTitle = (title, sub) => (
+    <View style={{ alignItems: "center", gap: ui(2) }}>
+      <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16), textAlign: "center" }}>{title}</Text>
+      {sub ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{sub}</Text> : null}
+    </View>
+  );
+  const qrImage = (value, size) => (
+    <View style={{ padding: ui(12), backgroundColor: "#FFFFFF", borderRadius: ui(16) }}><QRCode value={value} size={ui(size)} /></View>
+  );
+
   return (
     <Screen
+      tabletWide
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={12}
+      backgroundColor={palette.background}
     >
-      <BrandHeader />
-      <TopHeroHeader
-        tone="admin"
-        badge="Admin Workspace"
-        title="QR Codes"
-        churchName={profile?.churchName}
-        actions={[
-          {
-            label: unreadCount ? `Alerts (${unreadCount})` : "Alerts",
-            highlight: !!unreadCount,
-            onPress: () => navigation.navigate("Notifications"),
-          },
-          { label: "Funds", onPress: () => navigation.replace("AdminFunds") },
-          { label: "Church settings", onPress: () => navigation.navigate("AdminChurch") },
-        ]}
+      <Ttl title="QR codes" left={<Circ icon="chevron-back" label="Back" onPress={() => adminBack(navigation)} />} />
+      <TwoColumns
+        left={<>
+          <ChipRow options={qrModes} value={qrMode} onChange={(key) => { setQrMode(key); setCheckInResult(null); setError(""); }} />
+          <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{qrModeHint}</Text>
+
+          {qrMode === "checkin" ? (
+            <>
+              <Mon>Choose a service</Mon>
+              {services.length ? (
+                <ChipRow
+                  options={services.map((service) => ({ key: String(service.id), label: `${service.serviceName || "Service"} \u00b7 ${formatDateLabel(service.serviceDate)}` }))}
+                  value={String(selectedServiceId || "")}
+                  onChange={(key) => { setSelectedServiceId(key); setCheckInResult(null); }}
+                />
+              ) : <SunsetEmpty icon="ob-cal" title="No open service" text="Publish an upcoming service first, then make its check-in QR here." />}
+              <WideButton label={generating ? "Making the QR\u2026" : "Make check-in QR"} onPress={onGenerateCheckIn} disabled={generating || !selectedServiceId} />
+            </>
+          ) : loading ? (
+            <LoadingCards count={2} />
+          ) : (
+            <>
+              <Mon>Choose a fund</Mon>
+              {funds.length ? (
+                <ChipRow options={funds.map((f) => ({ key: f.id, label: f.name }))} value={selectedFundId} onChange={setSelectedFundId} />
+              ) : <SunsetEmpty icon="ob-coins" title="No active funds" text="Turn on a fund under Money \u203a Funds first." />}
+              <SunsetField
+                label={qrMode === "terminal" ? "Amount" : "Amount (optional)"}
+                value={amount}
+                onChangeText={setAmount}
+                keyboardType="decimal-pad"
+                placeholder="10.00"
+              />
+              <WideButton
+                label={generating ? "Making the QR\u2026" : qrMode === "terminal" ? "Create terminal checkout" : "Make fund QR"}
+                onPress={qrMode === "terminal" ? onGenerateTerminal : onGenerate}
+                disabled={generating || !selectedFundId}
+              />
+            </>
+          )}
+
+          {checkInResult?.value ? qrCard(<>
+            {qrTitle(profile?.churchName || "Church", `${checkInResult?.service?.serviceName || "Service check-in"} \u00b7 ${formatDateLabel(checkInResult?.service?.serviceDate)}`)}
+            {qrImage(checkInResult.value, 220)}
+            <AltRow actions={[
+              { label: "Share poster", onPress: shareLink },
+              { label: "Copy link", onPress: () => copyValue("Check-in link", checkInResult.value) },
+            ]} />
+          </>) : null}
+
+          {terminalResult?.shareUrl ? qrCard(<>
+            {qrTitle("Virtual terminal", `One-use Paystack checkout \u00b7 ${selectedFund?.name || "selected fund"} \u00b7 ${money(terminalResult.amount || amount || 0)}`)}
+            {qrImage(terminalResult.shareUrl, 200)}
+            <SmallButton label="Open checkout" tone="primary" onPress={openTerminalLink} />
+            <AltRow actions={[
+              { label: "Share link", onPress: shareLink },
+              { label: "Copy link", onPress: () => copyValue("Terminal link", terminalResult.shareUrl) },
+            ]} />
+            <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11) }}>{terminalResult.shareUrl}</Text>
+          </>) : null}
+
+          {qrValue ? qrCard(<>
+            {qrTitle(profile?.churchName || "Church", [selectedFund?.name || "Selected fund", amount ? money(amount) : null].filter(Boolean).join(" \u00b7 "))}
+            {qrImage(qrValue, 180)}
+            <AltRow actions={[
+              { label: "Share link", onPress: shareLink },
+              { label: "Copy web link", onPress: () => copyValue("Web link", webLink) },
+              { label: "Copy QR data", muted: true, onPress: () => copyValue("QR data", JSON.stringify(qrPayload || {})) },
+            ]} />
+            {deepLink ? <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11) }}>{deepLink}</Text> : null}
+          </>) : null}
+        </>}
       />
-      <AdminTabBar navigation={navigation} activeTab="qr" />
-
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
-        {[
-          { key: "checkin", label: "Service check-in", meta: "Attendance posters and welcome desk" },
-          { key: "fund", label: "Reusable fund QR", meta: "For posters and giving stations" },
-          { key: "terminal", label: "Virtual terminal", meta: "One payment, expires fast" },
-        ].map((option) => {
-          const active = qrMode === option.key;
-          return (
-            <Pressable
-              key={option.key}
-              onPress={() => {
-                setQrMode(option.key);
-                setCheckInResult(null);
-                setError("");
-              }}
-              style={({ pressed }) => ({
-                flex: 1,
-                borderRadius: radius.lg,
-                borderWidth: 1,
-                borderColor: active ? palette.primary : palette.border,
-                backgroundColor: active ? palette.focus : palette.card,
-                padding: spacing.md,
-                gap: 4,
-                opacity: pressed ? 0.78 : 1,
-              })}
-            >
-              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.small }}>{option.label}</Text>
-              <Text style={{ color: palette.muted, fontSize: 11, lineHeight: 15 }}>{option.meta}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {qrMode === "checkin" ? (
-        <Card style={{ gap: spacing.md }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>1. Choose an open service</Text>
-          {services.length ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-              {services.map((service) => (
-                <Pressable key={service.id} onPress={() => { setSelectedServiceId(String(service.id)); setCheckInResult(null); }} style={{ paddingVertical: spacing.xs, paddingHorizontal: spacing.md, borderRadius: 999, backgroundColor: String(selectedServiceId) === String(service.id) ? palette.primary : palette.focus }}>
-                  <Text style={{ color: String(selectedServiceId) === String(service.id) ? palette.onPrimary : palette.text, fontWeight: "600" }}>{service.serviceName || "Service"} · {formatDateLabel(service.serviceDate)}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          ) : <Text style={{ color: palette.muted }}>No published upcoming service is available. Create or publish a service first.</Text>}
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>2. Generate attendance QR</Text>
-          <PrimaryButton label={generating ? "Generating..." : "Generate check-in QR"} onPress={onGenerateCheckIn} disabled={generating || !selectedServiceId} />
-        </Card>
-      ) : loading ? (
-        <LoadingCards count={2} />
-      ) : (
-        <Card style={{ gap: spacing.md }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>1. Choose fund</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-            {funds.map((f) => (
-              <Pressable
-                key={f.id}
-                onPress={() => setSelectedFundId(f.id)}
-                style={{
-                  paddingVertical: spacing.xs,
-                  paddingHorizontal: spacing.md,
-                  borderRadius: 999,
-                  backgroundColor: selectedFundId === f.id ? palette.primary : palette.focus,
-                }}
-              >
-                <Text style={{ color: selectedFundId === f.id ? palette.onPrimary : palette.text, fontWeight: "600" }}>
-                  {f.name}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
-            2. {qrMode === "terminal" ? "Payment amount" : "Optional amount"}
-          </Text>
-          <TextField
-            label={qrMode === "terminal" ? "Amount" : "Preset amount (optional)"}
-            value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            placeholder="10.00"
-          />
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>3. Generate</Text>
-          <PrimaryButton
-            label={generating ? "Generating..." : qrMode === "terminal" ? "Create terminal checkout" : "Generate QR"}
-            onPress={qrMode === "terminal" ? onGenerateTerminal : onGenerate}
-            disabled={generating || !selectedFundId}
-          />
-        </Card>
-      )}
-
-      {checkInResult?.value ? (
-        <Card style={{ alignItems: "center", gap: spacing.md }}>
-          <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700", textAlign: "center" }}>{profile?.churchName || "Church"}</Text>
-          <Text style={{ color: palette.muted, textAlign: "center" }}>{checkInResult?.service?.serviceName || "Service check-in"} · {formatDateLabel(checkInResult?.service?.serviceDate)}</Text>
-          <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}><QRCode value={checkInResult.value} size={220} /></View>
-          <View style={{ width: "100%", gap: spacing.xs }}>
-            <PrimaryButton label="Share check-in poster" variant="secondary" onPress={shareLink} />
-            <PrimaryButton label="Copy check-in link" variant="ghost" onPress={() => copyValue("Check-in link", checkInResult.value)} />
-          </View>
-        </Card>
-      ) : null}
-
-      {terminalResult?.shareUrl ? (
-        <Card style={{ alignItems: "center", gap: spacing.md }}>
-          <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700" }}>Virtual terminal</Text>
-          <Text style={{ color: palette.muted, textAlign: "center" }}>
-            One-use Paystack checkout for {selectedFund?.name || "selected fund"} · {money(terminalResult.amount || amount || 0)}
-          </Text>
-          <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}>
-            <QRCode value={terminalResult.shareUrl} size={200} />
-          </View>
-          <View style={{ width: "100%", gap: spacing.xs }}>
-            <PrimaryButton label="Open checkout" variant="secondary" onPress={openTerminalLink} />
-            <PrimaryButton label="Share terminal link" variant="ghost" onPress={shareLink} />
-            <PrimaryButton label="Copy terminal link" variant="ghost" onPress={() => copyValue("Terminal link", terminalResult.shareUrl)} />
-          </View>
-          <Text style={{ color: palette.muted, fontSize: typography.small }} numberOfLines={2}>
-            {terminalResult.shareUrl}
-          </Text>
-        </Card>
-      ) : null}
-
-      {qrValue ? (
-        <Card style={{ alignItems: "center", gap: spacing.md }}>
-          <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700" }}>{profile?.churchName || "Church"}</Text>
-          <Text style={{ color: palette.muted }}>{selectedFund?.name || "Selected fund"}</Text>
-          {amount ? <StatusChip label={`Amount ${money(amount)}`} active /> : null}
-          <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}>
-            <QRCode value={qrValue} size={180} />
-          </View>
-          <View style={{ width: "100%", gap: spacing.xs }}>
-            <PrimaryButton label="Share QR link" variant="secondary" onPress={shareLink} />
-            <PrimaryButton label="Copy QR data" variant="ghost" onPress={() => copyValue("QR data", JSON.stringify(qrPayload || {}))} />
-            <PrimaryButton label="Copy web link" variant="ghost" onPress={() => copyValue("Web link", webLink)} />
-          </View>
-          {deepLink ? (
-            <Text style={{ color: palette.muted, fontSize: typography.small }} numberOfLines={2}>
-              {deepLink}
-            </Text>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {funds.length === 0 && !loading ? (
-        <EmptyStateCard icon="phone" title="No active funds" />
-      ) : null}
       <ErrorBanner message={error} />
     </Screen>
   );
 }
 
 function AdminTransactionsScreen({ navigation }) {
-  const { spacing, palette, typography, radius } = useTheme();
+  const { palette, fonts } = useTheme();
   const { profile } = useContext(AuthContext);
   const [txns, setTxns] = useState([]);
   const [funds, setFunds] = useState([]);
@@ -21748,302 +21491,132 @@ function AdminTransactionsScreen({ navigation }) {
     }
   };
 
+  const channelOptions = [
+    { key: "", label: "All methods" },
+    { key: "paystack", label: "Paystack" },
+    { key: "cash", label: "Cash" },
+  ];
+  const fundOptions = [{ key: "", label: "All funds" }, ...funds.map((f) => ({ key: f.id, label: f.name }))];
+  const quickOptions = [
+    { key: 1, label: "Today" },
+    { key: 7, label: "7 days" },
+    { key: 30, label: "30 days" },
+  ];
+  const activeQuick = quickOptions.find((option) => hasQuickRange(option.key))?.key ?? null;
+  const detail = selectedTxn ? resolveTransactionPersona(selectedTxn) : null;
+
   return (
     <Screen
-      footer={
-        <PrimaryButton label={exporting ? "Exporting..." : "Export CSV (share)"} variant="secondary" onPress={onExportCsv} disabled={exporting} />
-      }
+      tabletWide
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={12}
+      backgroundColor={palette.background}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
     >
-      <BrandHeader />
-      <TopHeroHeader
-        tone="admin"
-        badge="Admin Workspace"
+      <Ttl
         title="Transactions"
-        churchName={profile?.churchName}
-        actions={[
-          {
-            label: unreadCount ? `Alerts (${unreadCount})` : "Alerts",
-            highlight: !!unreadCount,
-            onPress: () => navigation.navigate("Notifications"),
-          },
-          { label: "Check-ins", onPress: () => navigation.navigate("AdminCheckIns") },
-          { label: "Church settings", onPress: () => navigation.navigate("AdminChurch") },
-          { label: "Profile", onPress: () => navigation.navigate("Profile") },
-        ]}
+        left={<Circ icon="chevron-back" label="Back" onPress={() => adminBack(navigation)} />}
+        right={<Circ icon="share-outline" label="Export CSV" onPress={exporting ? undefined : onExportCsv} />}
       />
-      <AdminTabBar navigation={navigation} activeTab="transactions" />
-
-      <Card style={{ gap: spacing.sm }}>
-        <Text style={{ color: palette.muted, fontSize: typography.small }}>Total received</Text>
-        <Text style={{ color: palette.text, fontSize: typography.h1, fontWeight: "700" }}>{money(grandTotal)}</Text>
-        <Text style={{ color: palette.muted, fontSize: typography.small }}>
-          {fromDate || toDate ? `Range: ${fromDate || "start"} to ${toDate || "today"}` : "Range: all time"}
-        </Text>
-      </Card>
-
-      <Card style={{ gap: spacing.md }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Paystack reconciliation</Text>
-            <Text style={{ color: palette.muted, fontSize: typography.small, lineHeight: 18 }}>
-              Current filtered view, including pending setup and confirmed gifts.
-            </Text>
+      <TwoColumns
+        left={<>
+          <Youre label="Total received" amount={money(grandTotal)} sub={fromDate || toDate ? `${fromDate || "Start"} to ${toDate || "today"}` : "All time"} />
+          <Mon>Paystack reconciliation</Mon>
+          <SumRows rows={[
+            { label: "Paystack gifts", value: String(reconciliation.paystackCount) },
+            { label: "Paystack paid", value: money(reconciliation.paystackPaidAmount) },
+            { label: "Pending", value: `${reconciliation.pendingCount} \u00b7 ${money(reconciliation.pendingAmount)}` },
+            { label: "Churpay fees", value: money(reconciliation.churpayFees) },
+            { label: "Provider fees", value: money(reconciliation.providerFees) },
+            { label: "Church net", value: money(reconciliation.churchNet), total: true },
+          ]} />
+          <Mon>Filter</Mon>
+          <ChipRow options={quickOptions} value={activeQuick} onChange={(days) => applyQuickRange(days)} />
+          <ChipRow options={channelOptions} value={channel} onChange={setChannel} />
+          {funds.length ? <ChipRow options={fundOptions} value={fundId} onChange={setFundId} /> : null}
+          <View style={{ flexDirection: "row", gap: ui(8) }}>
+            <SunsetField style={{ flex: 1 }} label="From" value={fromDate} onChangeText={setFromDate} placeholder="2026-02-01" />
+            <SunsetField style={{ flex: 1 }} label="To" value={toDate} onChangeText={setToDate} placeholder="2026-02-28" />
           </View>
-          <StatusChip label={`${reconciliation.paystackCount} Paystack`} active={reconciliation.paystackCount > 0} />
-        </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-          {[
-            ["Paystack paid", money(reconciliation.paystackPaidAmount)],
-            ["Pending", `${reconciliation.pendingCount} · ${money(reconciliation.pendingAmount)}`],
-            ["ChurPay fees", money(reconciliation.churpayFees)],
-            ["Provider fees", money(reconciliation.providerFees)],
-            ["Church net", money(reconciliation.churchNet)],
-          ].map(([label, value]) => (
-            <View
-              key={label}
-              style={{
-                flexBasis: "48%",
-                flexGrow: 1,
-                borderRadius: radius.md,
-                backgroundColor: palette.focus,
-                padding: spacing.md,
-                gap: 4,
-              }}
-            >
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>{label}</Text>
-              <Text style={{ color: palette.text, fontWeight: "800" }}>{value}</Text>
-            </View>
-          ))}
-        </View>
-      </Card>
-
-      <Card style={{ gap: spacing.sm }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Quick filters</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-          <QuickAmountChip label="Today" active={hasQuickRange(1)} onPress={() => applyQuickRange(1)} />
-          <QuickAmountChip label="7 days" active={hasQuickRange(7)} onPress={() => applyQuickRange(7)} />
-          <QuickAmountChip label="30 days" active={hasQuickRange(30)} onPress={() => applyQuickRange(30)} />
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-          {[
-            { key: "", label: "All methods" },
-            { key: "paystack", label: "Paystack" },
-            { key: "cash", label: "Cash" },
-          ].map((option) => (
-            <Pressable
-              key={option.label}
-              onPress={() => setChannel(option.key)}
-              style={{
-                paddingVertical: spacing.xs,
-                paddingHorizontal: spacing.md,
-                borderRadius: 999,
-                backgroundColor: channel === option.key ? palette.primary : palette.focus,
-              }}
-            >
-              <Text style={{ color: channel === option.key ? palette.onPrimary : palette.text, fontWeight: "600" }}>{option.label}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <TextField label="From date" value={fromDate} onChangeText={setFromDate} placeholder="2026-02-01" />
-        <TextField label="To date" value={toDate} onChangeText={setToDate} placeholder="2026-02-29" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
-          <Pressable
-            onPress={() => setFundId("")}
-            style={{
-              paddingVertical: spacing.xs,
-              paddingHorizontal: spacing.md,
-              borderRadius: 999,
-              backgroundColor: fundId ? palette.focus : palette.primary,
-            }}
-          >
-            <Text style={{ color: fundId ? palette.text : palette.onPrimary, fontWeight: "600" }}>All funds</Text>
-          </Pressable>
-          {funds.map((f) => (
-            <Pressable
-              key={f.id}
-              onPress={() => setFundId(f.id)}
-              style={{
-                paddingVertical: spacing.xs,
-                paddingHorizontal: spacing.md,
-                borderRadius: 999,
-                backgroundColor: fundId === f.id ? palette.primary : palette.focus,
-              }}
-            >
-              <Text style={{ color: fundId === f.id ? palette.onPrimary : palette.text, fontWeight: "600" }}>{f.name}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <PrimaryButton label="Apply filters" variant="secondary" onPress={applyFilters} />
-      </Card>
-
-      {loading ? (
-        <LoadingCards count={4} />
-      ) : (
-        <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />} contentContainerStyle={{ gap: spacing.sm, marginTop: spacing.md }}>
-          {txns.map((t) => (
-            <Pressable key={t.id} onPress={() => setSelectedTxn(t)}>
-              <Card padding={spacing.md} style={{ gap: spacing.xs }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700" }}>{money(t.amount)}</Text>
-                  <StatusChip label={String(t.status || "PAID").toUpperCase()} active={String(t.status || "PAID").toUpperCase() === "PAID"} />
-                </View>
-                <Text style={{ color: palette.text, fontWeight: "600" }}>{t.fundName || t.fundCode || "Fund"}</Text>
-                {(() => {
-                  const persona = resolveTransactionPersona(t);
-                  if (persona.onBehalf) {
-                    return (
-                      <Text style={{ color: palette.muted }}>
-                        Paid for {persona.beneficiaryLabel} • Payer: {persona.payerLabel}
-                      </Text>
-                    );
-                  }
-                  if (persona.visitor) {
-                    return <Text style={{ color: palette.muted }}>Visitor: {persona.payerLabel}</Text>;
-                  }
-                  return <Text style={{ color: palette.muted }}>{persona.payerLabel}</Text>;
-                })()}
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                  {String(t.provider || t.channel || "app").toUpperCase()} • {formatDateTimeLabel(t.createdAt)}
-                </Text>
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                  Gross {money(t.amountGross || t.amount)} • Net {money(t.churchNetAmount || t.amount)}
-                </Text>
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>{t.reference}</Text>
-              </Card>
-            </Pressable>
-          ))}
-          {txns.length === 0 ? (
-            <EmptyStateCard icon="inbox" title="No transactions found" actionLabel="Clear fund filter" onAction={() => setFundId("")} />
+          <SmallButton label="Apply filters" tone="action" onPress={applyFilters} />
+          <Mon>Gifts</Mon>
+          {loading ? <LoadingCards count={4} /> : null}
+          {!loading ? txns.map((row) => {
+            const persona = resolveTransactionPersona(row);
+            const word = statusWordFor(row?.status || "PAID");
+            const who = persona.onBehalf ? `for ${persona.beneficiaryLabel}` : persona.visitor ? `Visitor ${persona.payerLabel}` : persona.payerLabel;
+            return (
+              <TxRow
+                key={row.id}
+                icon={fundIconId({ name: row?.fundName, code: row?.fundCode })}
+                title={`${row.fundName || row.fundCode || "Fund"} \u00b7 ${money(row.amount)}`}
+                meta={[who, String(row.provider || row.channel || "app").toLowerCase(), formatDateTimeLabel(row.createdAt)].filter(Boolean).join(" \u00b7 ")}
+                trailing={word.word ? <SunsetStatus kind={word.kind}>{word.word}</SunsetStatus> : null}
+                onPress={() => setSelectedTxn(row)}
+              />
+            );
+          }) : null}
+          {!loading && txns.length === 0 ? (
+            <SunsetEmpty icon="ob-coins" title="No transactions found" text="Nothing matches these filters." actionLabel={fundId ? "Clear fund filter" : undefined} onAction={fundId ? () => setFundId("") : undefined} />
           ) : null}
-        </ScrollView>
-      )}
+        </>}
+      />
       <ErrorBanner message={error} />
 
-      {selectedTxn ? (
-      <Modal transparent animationType="fade" visible onRequestClose={closeSelectedTxn}>
-        <View style={styles.modalBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={closeSelectedTxn} />
-          <Card style={{ gap: spacing.md, width: "92%" }}>
-            <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700" }}>
-              {selectedTxn ? resolveTransactionPersona(selectedTxn).tag : "Transaction details"}
-            </Text>
-            <Body>Amount: {money(selectedTxn?.amount)}</Body>
-            <Body>Fund: {selectedTxn?.fundName || selectedTxn?.fundCode}</Body>
-            {selectedTxn && resolveTransactionPersona(selectedTxn).onBehalf ? (
-              <>
-                <Body>Paid for: {resolveTransactionPersona(selectedTxn).beneficiaryLabel}</Body>
-                <Body>Payer: {resolveTransactionPersona(selectedTxn).payerLabel}</Body>
-              </>
-            ) : selectedTxn && resolveTransactionPersona(selectedTxn).visitor ? (
-              <Body>Visitor: {resolveTransactionPersona(selectedTxn).payerLabel}</Body>
-            ) : (
-              <Body>Member: {resolveTransactionPersona(selectedTxn).payerLabel}</Body>
-            )}
-            <Body>Provider: {String(selectedTxn?.provider || selectedTxn?.channel || "app").toUpperCase()}</Body>
-            <Body>Status: {String(selectedTxn?.status || "PAID").toUpperCase()}</Body>
-            <Body>Created: {formatDateTimeLabel(selectedTxn?.createdAt)}</Body>
-            <Body>Reference: {selectedTxn?.reference || "-"}</Body>
-            <Card style={{ gap: spacing.xs, backgroundColor: palette.focus, borderColor: palette.border }}>
-              <Body muted>Reconciliation</Body>
-              <Body>Gross charged: {money(selectedTxn?.amountGross || selectedTxn?.amount || 0)}</Body>
-              <Body>Donation amount: {money(selectedTxn?.amount || 0)}</Body>
-              <Body>ChurPay fee: {money(selectedTxn?.platformFeeAmount || 0)}</Body>
-              <Body>Provider fee: {money(selectedTxn?.payfastFeeAmount || 0)}</Body>
-              <Body>Church net: {money(selectedTxn?.churchNetAmount || selectedTxn?.amount || 0)}</Body>
-              {selectedTxn?.providerPaymentId ? <Body>Provider payment ID: {selectedTxn.providerPaymentId}</Body> : null}
-              {selectedTxn?.paymentIntentId ? <Body>Payment intent: {selectedTxn.paymentIntentId}</Body> : null}
-            </Card>
-            {selectedTxn && isCashPending(selectedTxn) ? (
-              <Card style={{ gap: spacing.sm, borderColor: palette.border }}>
-                <Body muted>Cash approval required</Body>
-                <Body muted>Confirm after counting the cash, or reject with a note.</Body>
-                <View style={{ flexDirection: "row", gap: spacing.xs }}>
-                  <View style={{ flex: 1 }}>
-                    <PrimaryButton
-                      label={cashActionLoading ? "Confirming..." : "Confirm cash"}
-                      variant="secondary"
-                      onPress={onConfirmCash}
-                      disabled={cashActionLoading}
-                    />
+      <Modal visible={!!selectedTxn} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeSelectedTxn}>
+        {selectedTxn ? (
+          <View style={{ flex: 1, backgroundColor: palette.background }}>
+            <ScrollView contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(28), gap: ui(12) }}>
+              <Ttl title={detail?.tag || "Gift"} left={<Circ icon="close" label="Close" onPress={closeSelectedTxn} />} />
+              <Youre label={selectedTxn?.fundName || selectedTxn?.fundCode || "Fund"} amount={money(selectedTxn?.amount)} sub={formatDateTimeLabel(selectedTxn?.createdAt)} />
+              <SumRows rows={[
+                detail?.onBehalf ? { label: "Paid for", value: detail.beneficiaryLabel } : null,
+                { label: detail?.onBehalf ? "Payer" : detail?.visitor ? "Visitor" : "Member", value: detail?.payerLabel || "-" },
+                { label: "Method", value: String(selectedTxn?.provider || selectedTxn?.channel || "app").toUpperCase() },
+                { label: "Status", value: String(selectedTxn?.status || "PAID").toUpperCase() },
+                { label: "Reference", value: selectedTxn?.reference || "-" },
+              ]} />
+              <Mon>Reconciliation</Mon>
+              <SumRows rows={[
+                { label: "Gross charged", value: money(selectedTxn?.amountGross || selectedTxn?.amount || 0) },
+                { label: "Gift", value: money(selectedTxn?.amount || 0) },
+                { label: "Churpay fee", value: money(selectedTxn?.platformFeeAmount || 0) },
+                { label: "Provider fee", value: money(selectedTxn?.payfastFeeAmount || 0) },
+                selectedTxn?.providerPaymentId ? { label: "Provider payment", value: selectedTxn.providerPaymentId } : null,
+                selectedTxn?.paymentIntentId ? { label: "Payment intent", value: selectedTxn.paymentIntentId } : null,
+                { label: "Church net", value: money(selectedTxn?.churchNetAmount || selectedTxn?.amount || 0), total: true },
+              ]} />
+              {isCashPending(selectedTxn) ? (
+                <>
+                  <Mon>Cash approval</Mon>
+                  <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14), gap: ui(10) }}>
+                    <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>Confirm after counting the cash, or reject it with a note.</Text>
+                    <View style={{ flexDirection: "row", gap: ui(8) }}>
+                      <SmallButton label={cashActionLoading ? "Confirming\u2026" : "Confirm cash"} tone="primary" onPress={onConfirmCash} disabled={cashActionLoading} />
+                      <SmallButton label="Reject" tone="ghost" onPress={onOpenRejectCash} disabled={cashActionLoading} />
+                    </View>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <PrimaryButton
-                      label="Reject"
-                      variant="ghost"
-                      onPress={onOpenRejectCash}
-                      disabled={cashActionLoading}
-                    />
-                  </View>
-                </View>
-              </Card>
-            ) : null}
-            <View style={{ flexDirection: "row", gap: spacing.xs }}>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton label="Copy reference" variant="secondary" onPress={() => copyReference(selectedTxn?.reference)} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Pressable
-                  onPress={closeSelectedTxn}
-                  style={({ pressed }) => ({
-                    alignSelf: "center",
-                    width: 32,
-                    height: 32,
-                    borderRadius: 8,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: pressed ? palette.border : "transparent",
-                  })}
-                >
-                  <Text style={{ color: palette.muted, fontSize: 18, lineHeight: 20 }}>✕</Text>
-                </Pressable>
-              </View>
-            </View>
-          </Card>
-        </View>
+                </>
+              ) : null}
+              <AltRow actions={[{ label: "Copy reference", onPress: () => copyReference(selectedTxn?.reference) }]} />
+            </ScrollView>
+          </View>
+        ) : null}
       </Modal>
-      ) : null}
 
-      {rejectCashOpen ? (
-      <Modal transparent animationType="fade" visible onRequestClose={closeRejectCash}>
-        <View style={styles.modalBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={cashActionLoading ? undefined : closeRejectCash} />
-          <Card style={{ gap: spacing.md, width: "92%" }}>
-            <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "700" }}>Reject cash record</Text>
-            {rejectCashTxn ? (
-              <Body muted>
-                {money(rejectCashTxn?.amount)} • {rejectCashTxn?.fundName || rejectCashTxn?.fundCode || "Fund"}
-              </Body>
-            ) : null}
-            <Body muted>Provide a short note so the member understands what to fix.</Body>
-            <TextField
-              label="Rejection note"
-              value={rejectCashNote}
-              onChangeText={setRejectCashNote}
-              placeholder="e.g. Amount does not match counting sheet"
-              multiline
-            />
-            <View style={{ flexDirection: "row", gap: spacing.xs }}>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton
-                  label={cashActionLoading ? "Rejecting..." : "Reject"}
-                  variant="secondary"
-                  onPress={onRejectCash}
-                  disabled={cashActionLoading}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <PrimaryButton
-                  label="Cancel"
-                  variant="ghost"
-                  onPress={closeRejectCash}
-                  disabled={cashActionLoading}
-                />
-              </View>
-            </View>
-          </Card>
+      <Modal visible={rejectCashOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={cashActionLoading ? undefined : closeRejectCash}>
+        <View style={{ flex: 1, backgroundColor: palette.background }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(28), gap: ui(12) }}>
+            <Ttl title="Reject cash" left={<Circ icon="close" label="Close" onPress={cashActionLoading ? undefined : closeRejectCash} />} />
+            {rejectCashTxn ? <Youre label={rejectCashTxn?.fundName || rejectCashTxn?.fundCode || "Fund"} amount={money(rejectCashTxn?.amount)} /> : null}
+            <SunsetField label="Why is it rejected?" value={rejectCashNote} onChangeText={setRejectCashNote} placeholder="e.g. Amount does not match the counting sheet" multiline minHeight={ui(96)} />
+            <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>The member sees this note, so say what to fix.</Text>
+            <WideButton label={cashActionLoading ? "Rejecting\u2026" : "Reject cash"} tone="action" onPress={onRejectCash} disabled={cashActionLoading} />
+            <AltRow actions={[{ label: "Cancel", muted: true, onPress: cashActionLoading ? undefined : closeRejectCash }]} />
+          </ScrollView>
         </View>
       </Modal>
-      ) : null}
     </Screen>
   );
 }

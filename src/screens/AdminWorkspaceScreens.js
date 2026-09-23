@@ -1,12 +1,28 @@
 import React, { useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthContext } from "../context/AuthContext";
-import { Screen } from "../components/ui/Screen";
-import { TextField } from "../components/ui/TextField";
+import { Screen, TwoColumns } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
-import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
-import { LastSundayTrio, WorkspaceMonthlyGivingChart } from "../components/workspace/WorkspaceMetrics";
+import { ui } from "../components/ui/scale";
+import { Illo, StatusWord, Field } from "../components/ui/sunset";
+import {
+  StaffPillBar,
+  PMon,
+  PTtl,
+  PChurchHd,
+  PRow,
+  PPersonRow,
+  PTwo,
+  PTrio,
+  PAlt,
+  PMonthBars,
+  LoadingCards,
+  ErrorBanner,
+  formatPastorMoney,
+  formatPastorCurrency,
+  formatPastorLongDate,
+} from "./PastorScreens";
 import {
   getAdminNextPayoutEstimate,
   getAdminOperationsOverview,
@@ -26,8 +42,6 @@ import {
   searchAdminChurchLifeCheckInMembers,
 } from "../api";
 
-const TEAL = "#09A895";
-const AMBER = "#B77717";
 const CLOSED = new Set(["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"]);
 const ATTENDANCE_KEYS = ["attendanceTotal", "totalAttendance", "totalCheckInsCount", "checkInsCount", "attendanceCount"];
 const VISITOR_KEYS = ["firstTimeGuests", "firstTimeVisitors", "firstTimeVisitorsCount", "visitorsCount", "visitorCount"];
@@ -75,68 +89,106 @@ const serviceTime = (row) => {
   return Number.isFinite(date.getTime()) ? date.getTime() : 0;
 };
 
-function SectionLabel({ children }) {
-  const { palette, fonts } = useTheme();
-  return <Text style={{ color: palette.muted, fontFamily: fonts.bodyStrong || fonts.body, fontSize: 11.5, letterSpacing: 1.5 }}>{children}</Text>;
-}
-
-function Pill({ children, tone = "teal" }) {
-  const { fonts } = useTheme();
-  const warning = tone === "warning";
-  return <View style={{ borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5, backgroundColor: warning ? "rgba(183,119,23,0.12)" : "rgba(9,168,149,0.12)" }}><Text style={{ color: warning ? AMBER : TEAL, fontFamily: fonts.bodyStrong || fonts.body, fontSize: 10.5 }}>{children}</Text></View>;
-}
-
-function ListRow({ title, meta, right = "›", tone, onPress, last = false }) {
-  const { palette, fonts } = useTheme();
-  const content = <><View style={{ flex: 1, gap: 3 }}><Text style={{ color: palette.text, fontFamily: fonts.bodyStrong || fonts.body, fontSize: 15 }}>{title}</Text>{meta ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17 }}>{meta}</Text> : null}</View>{right ? (tone ? <Pill tone={tone}>{right}</Pill> : <Text style={{ color: right === "›" ? palette.muted : TEAL, fontFamily: fonts.bodyStrong || fonts.body, fontSize: right === "›" ? 22 : 12.5 }}>{right}</Text>) : null}</>;
-  const style = ({ pressed = false } = {}) => ({ minHeight: 64, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth, borderBottomColor: palette.border, opacity: pressed ? 0.65 : 1 });
-  return onPress ? <Pressable onPress={onPress} style={style}>{content}</Pressable> : <View style={style()}>{content}</View>;
-}
-
-function EmptyLine({ children }) {
-  const { palette, fonts } = useTheme();
-  return <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 13, lineHeight: 19, paddingVertical: 15 }}>{children}</Text>;
-}
-
-function WorkspaceTitle({ children, profile }) {
-  const { palette, fonts, scheme } = useTheme();
-  return <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}><Text style={{ flex: 1, color: palette.text, fontFamily: fonts.display, fontSize: 30, lineHeight: 33, letterSpacing: -0.7 }}>{children}</Text><LiquidGlassSurface fallbackColor="rgba(9,168,149,0.12)" tintColor={scheme === "dark" ? "rgba(9,168,149,0.24)" : "rgba(255,255,255,0.52)"} style={{ width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.7)" }}><Text style={{ color: TEAL, fontFamily: fonts.bodyStrong || fonts.body, fontSize: 13 }}>{initials(profile?.fullName || profile?.name)}</Text></LiquidGlassSurface></View>;
-}
-
-function DarkCard({ eyebrow, amount, meta, action, onPress }) {
-  const { fonts } = useTheme();
-  const body = <LiquidGlassSurface fallbackColor="rgba(8,12,13,0.88)" tintColor="rgba(5,18,17,0.78)" style={{ minHeight: 178, borderRadius: 22, padding: 20, justifyContent: "space-between", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.16)" }}><View style={{ gap: 9 }}><Text style={{ color: "rgba(255,255,255,0.56)", fontFamily: fonts.bodyStrong || fonts.body, fontSize: 11.5, letterSpacing: 1.35 }}>{eyebrow}</Text><Text style={{ color: "#FFFFFF", fontFamily: fonts.display, fontSize: 36, letterSpacing: -1 }}>{amount}</Text><Text style={{ color: "rgba(255,255,255,0.58)", fontFamily: fonts.body, fontSize: 12.5 }}>{meta}</Text></View>{action ? <Text style={{ color: "#FFFFFF", fontFamily: fonts.bodyStrong || fonts.body, fontSize: 13 }}>{action}</Text> : null}</LiquidGlassSurface>;
-  return onPress ? <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}>{body}</Pressable> : body;
-}
-
+// The admin workspace in the lock's staff language (pastor-sunset.html): the pastor app's cards, rows,
+// time labels and pill bar, so an admin and a pastor see one app. Data and routes are unchanged.
 const TABS = [
-  { key: "home", label: "Home", icon: "home-outline", active: "home" },
-  { key: "money", label: "Money", icon: "wallet-outline", active: "wallet" },
-  { key: "people", label: "People", icon: "people-outline", active: "people" },
-  { key: "sunday", label: "Sunday", icon: "calendar-outline", active: "calendar" },
-  { key: "setup", label: "Setup", icon: "options-outline", active: "options" },
+  { key: "home", label: "Home", icon: "ChurchLife" },
+  { key: "money", label: "Money", icon: "Give" },
+  { key: "people", label: "People", icon: "Profile" },
+  { key: "sunday", label: "Sunday", icon: "PastorServices" },
+  { key: "setup", label: "Setup", icon: "PastorMore" },
 ];
 
-function WorkspaceTabBar({ active, onChange }) {
-  const { palette, fonts, scheme } = useTheme();
-  return <LiquidGlassSurface fallbackColor={scheme === "dark" ? "rgba(24,25,29,0.9)" : "rgba(255,255,255,0.82)"} tintColor={scheme === "dark" ? "rgba(24,25,29,0.72)" : "rgba(255,255,255,0.58)"} style={{ height: 62, flexDirection: "row", borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: scheme === "dark" ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.82)", shadowColor: "#000", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 18, overflow: "hidden" }}>{TABS.map((tab) => { const selected = active === tab.key; return <Pressable key={tab.key} onPress={() => onChange(tab.key)} style={({ pressed }) => ({ flex: 1, alignItems: "center", justifyContent: "center", gap: 3, backgroundColor: selected ? "rgba(9,168,149,0.10)" : "transparent", opacity: pressed ? 0.6 : 1 })}><Ionicons name={selected ? tab.active : tab.icon} size={19} color={selected ? TEAL : palette.muted} /><Text style={{ color: selected ? TEAL : palette.muted, fontFamily: selected ? fonts.bodyStrong || fonts.body : fonts.body, fontSize: 10.5 }}>{tab.label}</Text></Pressable>; })}</LiquidGlassSurface>;
+const greetingWord = () => {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+};
+const delta = (value) => `${value >= 0 ? "\u25b2" : "\u25bc"}${Math.abs(value)}%`;
+
+function Quiet({ children }) {
+  const { palette, fonts } = useTheme();
+  return (
+    <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14) }}>
+      <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{children}</Text>
+    </View>
+  );
 }
+
+function MoneyFigure({ eyebrow, amount, change, changeLabel }) {
+  const { palette, fonts } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>
+      <Illo id="ob-coins" width={ui(40)} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ color: palette.faint || palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{eyebrow}</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(24) }}>{formatPastorMoney(amount)}</Text>
+      </View>
+      {change !== undefined ? (
+        <View style={{ alignItems: "flex-end" }}>
+          <View style={{ paddingVertical: ui(4), paddingHorizontal: ui(9), borderRadius: 999, backgroundColor: "#E3F5F2" }}>
+            <Text style={{ color: "#087F73", fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{delta(change)}</Text>
+          </View>
+          {changeLabel ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), marginTop: ui(2) }}>{changeLabel}</Text> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const cashRow = (navigation, count, status = "Review") => ({
+  key: `cash-${count.id}`,
+  icon: "ob-coins",
+  title: "Sunday\u2019s cash count",
+  meta: `${formatPastorMoney(count.amount)} \u00b7 ${count.recorder} + ${count.witness}${count.device ? ` \u00b7 ${count.device}` : ""}`,
+  status,
+  kind: "wait",
+  onPress: () => navigation.navigate("AdminTransactions", { focus: "cash", cashCountId: count.id }),
+});
+const payoutRow = (navigation, payout) => ({ key: "payout", icon: "ob-church", title: payout.title, meta: payout.meta, status: "On track", kind: "ok", onPress: () => navigation.navigate("AdminTransactions") });
 
 function HomeTab({ navigation, data, profile }) {
-  const { palette, fonts } = useTheme();
-  const { weekGiving, weekGiftCount, cashCounts, payout, lastSunday, monthGiving, monthChange, membersJoinedAvailable, membersJoined } = data;
-  const waiting = [cashCounts[0] ? { key: "cash", title: "Approve Sunday’s cash count", meta: `${money(cashCounts[0].amount)} · ${cashCounts[0].recorder} + ${cashCounts[0].witness}`, right: "Review", tone: "warning", onPress: () => navigation.navigate("AdminTransactions", { focus: "cash", cashCountId: cashCounts[0].id }) } : null, payout ? { key: "payout", title: payout.title, meta: payout.meta, right: "On track", tone: "teal", onPress: () => navigation.navigate("AdminTransactions") } : null].filter(Boolean).slice(0, 2);
-  return <View style={{ gap: 28 }}><WorkspaceTitle profile={profile}>{`Morning,\n${firstName(profile)}.`}</WorkspaceTitle><View style={{ gap: 10 }}><SectionLabel>THIS WEEK</SectionLabel><DarkCard eyebrow="GIVEN SO FAR" amount={money(weekGiving)} meta={`${weekGiftCount} gift${weekGiftCount === 1 ? "" : "s"} since Sunday`} action={cashCounts.length ? "Sunday’s cash count is waiting — approve →" : undefined} onPress={cashCounts.length ? () => navigation.navigate("AdminTransactions", { focus: "cash", cashCountId: cashCounts[0].id }) : undefined} />{waiting.length ? <View>{waiting.map((row, index) => <ListRow key={row.key} {...row} last={index === waiting.length - 1} />)}</View> : null}</View><View style={{ gap: 12 }}><SectionLabel>LAST SUNDAY</SectionLabel><LastSundayTrio {...lastSunday} onPressNewConverts={() => navigation.navigate("AdminCheckIns", { mode: "members" })} /></View><View style={{ gap: 12 }}><SectionLabel>THIS MONTH</SectionLabel><View style={{ flexDirection: "row", gap: 28 }}><View style={{ flex: 1, gap: 3 }}><Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: 27 }}>{money(monthGiving)} <Text style={{ color: monthChange >= 0 ? TEAL : palette.danger, fontSize: 13 }}>{monthChange >= 0 ? "▲" : "▼"}{Math.abs(monthChange)}%</Text></Text><Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12.5 }}>Given this month</Text></View>{membersJoinedAvailable ? <View style={{ flex: 0.8, gap: 3 }}><Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: 27 }}>{membersJoined}</Text><Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12.5 }}>New members</Text></View> : null}</View></View></View>;
+  const first = String(profile?.fullName || profile?.name || "").trim().split(/\s+/)[0] || "there";
+  const waiting = [data.cashCounts[0] ? cashRow(navigation, data.cashCounts[0]) : null, data.payout ? payoutRow(navigation, data.payout) : null].filter(Boolean).slice(0, 2);
+  const monthName = new Date().toLocaleDateString("en-ZA", { month: "long" });
+  return (
+    <>
+      <PChurchHd eyebrow={formatPastorLongDate()} title={`${greetingWord()}, ${first}.`} />
+      <PMon>This week</PMon>
+      <MoneyFigure eyebrow={`Given since Sunday \u00b7 ${data.weekGiftCount} gift${data.weekGiftCount === 1 ? "" : "s"}`} amount={data.weekGiving} />
+      {waiting.length ? <View style={{ gap: ui(8) }}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} />)}</View> : <Quiet>Nothing is waiting on you.</Quiet>}
+      <PMon>Last Sunday</PMon>
+      <PTrio attendance={data.lastSunday.attendance} delta={data.lastSunday.attendanceDelta} visitors={data.lastSunday.visitors} converts={data.lastSunday.newConverts} onPressConverts={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
+      <PMon>This month</PMon>
+      <PTwo items={[
+        { value: formatPastorCurrency(data.monthGiving), label: "Given \u00b7 ", em: delta(data.monthChange), tail: ` in ${monthName}` },
+        data.membersJoinedAvailable ? { value: String(data.membersJoined), label: "New members" } : { value: String(data.totalMembers), label: "Members" },
+      ]} />
+    </>
+  );
 }
 
-function MoneyTab({ navigation, data, profile }) {
-  const { palette, fonts } = useTheme();
-  const waiting = [...data.cashCounts.map((count) => ({ key: count.id, title: "Sunday’s cash count", meta: `${money(count.amount)} · ${count.recorder} + ${count.witness}${count.device ? ` · ${count.device}` : ""}`, right: "Approve", tone: "warning", onPress: () => navigation.navigate("AdminTransactions", { focus: "cash", cashCountId: count.id }) })), ...(data.payout ? [{ key: "payout", title: data.payout.title, meta: data.payout.meta, right: "On track", tone: "teal", onPress: () => navigation.navigate("AdminTransactions") }] : [])].slice(0, 4);
-  return <View style={{ gap: 28 }}><WorkspaceTitle profile={profile}>Money.</WorkspaceTitle><View style={{ gap: 10 }}><SectionLabel>THIS MONTH</SectionLabel><View style={{ gap: 3 }}><Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: 40, lineHeight: 45, letterSpacing: -1 }}>{money(data.monthGiving)}</Text><Text style={{ color: data.monthChange >= 0 ? TEAL : palette.danger, fontFamily: fonts.bodyStrong || fonts.body, fontSize: 12.5 }}>{data.monthChange >= 0 ? "▲" : "▼"} {Math.abs(data.monthChange)}% vs last month · given so far</Text></View><WorkspaceMonthlyGivingChart data={data.monthlyGiving} /></View><View style={{ gap: 6 }}><SectionLabel>WAITING ON YOU</SectionLabel>{waiting.length ? <View>{waiting.map((row, index) => <ListRow key={row.key} {...row} last={index === waiting.length - 1} />)}</View> : <EmptyLine>You’re all caught up.</EmptyLine>}</View><View style={{ gap: 6 }}><SectionLabel>MORE</SectionLabel><View><ListRow title="All transactions" meta="Giving, cash and reconciliation" onPress={() => navigation.navigate("AdminTransactions")} /><ListRow title="Funds" meta={`${data.activeFunds} active`} onPress={() => navigation.navigate("AdminFunds")} last /></View></View></View>;
+function MoneyTab({ navigation, data }) {
+  const waiting = [...data.cashCounts.map((count) => cashRow(navigation, count, "Approve")), ...(data.payout ? [payoutRow(navigation, data.payout)] : [])].slice(0, 4);
+  const monthKey = new Date().toISOString().slice(0, 7);
+  const currentIndex = data.monthlyGiving.findIndex((row) => row?.month === monthKey);
+  return (
+    <>
+      <PTtl title="Money" />
+      <PMon>This month</PMon>
+      <MoneyFigure eyebrow="Given so far" amount={data.monthGiving} change={data.monthChange} changeLabel="vs last month" />
+      {data.monthlyGiving.length ? <PMonthBars data={data.monthlyGiving} currentIndex={currentIndex} /> : null}
+      <PMon>Waiting on you</PMon>
+      {waiting.length ? <View style={{ gap: ui(8) }}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} />)}</View> : <Quiet>You\u2019re all caught up.</Quiet>}
+      <PMon>More</PMon>
+      <View style={{ gap: ui(8) }}>
+        <PRow icon="ob-coins" title="All transactions" meta="Giving, cash and reconciliation" onPress={() => navigation.navigate("AdminTransactions")} />
+        <PRow icon="il-give" title="Funds" meta={`${data.activeFunds} active`} onPress={() => navigation.navigate("AdminFunds")} />
+      </View>
+    </>
+  );
 }
 
-function PeopleTab({ navigation, data, profile }) {
-  const { palette, fonts } = useTheme();
+function PeopleTab({ navigation, data }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -152,23 +204,110 @@ function PeopleTab({ navigation, data, profile }) {
     }, 250);
     return () => { alive = false; clearTimeout(timer); };
   }, [query]);
-  return <View style={{ gap: 28 }}><WorkspaceTitle profile={profile}>People.</WorkspaceTitle><View style={{ gap: 12 }}><SectionLabel>THIS MONTH</SectionLabel><View style={{ flexDirection: "row", gap: 32 }}><View><Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: 30 }}>{data.totalMembers}</Text><Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12.5 }}>Total members</Text></View>{data.membersJoinedAvailable ? <View><Text style={{ color: palette.text, fontFamily: fonts.display, fontSize: 30 }}>{data.membersJoined}</Text><Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: 12.5 }}>Joined this month</Text></View> : null}</View></View><View style={{ gap: 5 }}><TextField value={query} onChangeText={setQuery} placeholder="Search a member" autoCapitalize="words" returnKeyType="search" />{searching ? <ActivityIndicator color={TEAL} style={{ marginTop: 8 }} /> : null}{results.length ? <View>{results.map((row, index) => <ListRow key={row?.id || row?.memberPk || index} title={row?.fullName || row?.name || "Member"} meta={row?.phone || row?.email || "Church member"} onPress={() => navigation.navigate("AdminCheckIns", { mode: "members", memberId: row?.id || row?.memberPk, search: query })} last={index === results.length - 1} />)}</View> : null}</View><View style={{ gap: 6 }}><SectionLabel>THIS WEEK</SectionLabel>{data.arrivals.length ? <View>{data.arrivals.map((row, index) => <ListRow key={row.id || index} title={row.name} meta={row.meta} right={row.right} tone={row.tone} onPress={() => navigation.navigate("AdminCheckIns", { mode: "members" })} last={index === data.arrivals.length - 1} />)}</View> : <EmptyLine>No new arrivals need attention this week.</EmptyLine>}</View></View>;
+  return (
+    <>
+      <PTtl title="People" />
+      <PMon>This month</PMon>
+      <PTwo items={[
+        { value: String(data.totalMembers), label: "Members" },
+        data.membersJoinedAvailable ? { value: String(data.membersJoined), label: "Joined this month" } : null,
+      ].filter(Boolean)} />
+      <Field value={query} onChangeText={setQuery} placeholder="Search a member" autoCapitalize="words" returnKeyType="search" />
+      {searching ? <ActivityIndicator color="#087F73" /> : null}
+      {results.length ? (
+        <View style={{ gap: ui(8) }}>
+          {results.map((row, index) => (
+            <PPersonRow
+              key={row?.id || row?.memberPk || index}
+              name={row?.fullName || row?.name || "Member"}
+              meta={row?.phone || row?.email || "Church member"}
+              onPress={() => navigation.navigate("AdminCheckIns", { mode: "members", memberId: row?.id || row?.memberPk, search: query })}
+            />
+          ))}
+        </View>
+      ) : null}
+      <PMon>This week</PMon>
+      {data.arrivals.length ? (
+        <View style={{ gap: ui(8) }}>
+          {data.arrivals.map((row, index) => (
+            <PPersonRow key={row.id || index} name={row.name} meta={row.meta} status={row.right} kind={row.right === "Done" ? "ok" : "wait"} onPress={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
+          ))}
+        </View>
+      ) : <Quiet>No new arrivals need attention this week.</Quiet>}
+    </>
+  );
 }
 
-function SundayTab({ navigation, data, profile }) {
-  const { palette, fonts } = useTheme();
+function SundayTab({ navigation, data }) {
   const live = data.liveService;
   const checked = live ? data.liveCheckIns : data.lastSunday.attendance;
   const kids = live ? data.liveKids : data.lastSundayKids;
-  return <View style={{ gap: 28 }}><WorkspaceTitle profile={profile}>Sunday.</WorkspaceTitle><View style={{ gap: 12 }}><SectionLabel>{live ? `LIVE NOW · ${String(live?.serviceName || "SERVICE").toUpperCase()}` : "LAST SUNDAY"}</SectionLabel><View style={{ flexDirection: "row", gap: 10 }}><View style={{ flex: 1, minHeight: 124, borderRadius: 19, padding: 16, justifyContent: "space-between", backgroundColor: "rgba(9,168,149,0.11)" }}><Text style={{ color: TEAL, fontFamily: fonts.display, fontSize: 32 }}>{checked}</Text><Text style={{ color: TEAL, fontFamily: fonts.bodyStrong || fonts.body, fontSize: 12.5 }}>Checked in</Text></View>{data.kidsAvailable ? <View style={{ flex: 1, minHeight: 124, borderRadius: 19, padding: 16, justifyContent: "space-between", backgroundColor: "#090909" }}><Text style={{ color: "#FFFFFF", fontFamily: fonts.display, fontSize: 32 }}>{kids}</Text><Text style={{ color: "rgba(255,255,255,0.68)", fontFamily: fonts.bodyStrong || fonts.body, fontSize: 12.5 }}>{live ? "Kids still in" : "Kids checked in"}</Text></View> : null}</View></View><View style={{ gap: 6 }}><SectionLabel>DESKS</SectionLabel><View><ListRow title="Door desk" meta="Members and visitors" onPress={() => navigation.navigate("AdminCheckIns", { mode: "members" })} /><ListRow title="Kids desk" meta="Check-in, labels and pickup" onPress={() => navigation.navigate("AdminCheckIns", { mode: "children" })} /><ListRow title="QR posters" meta="Service check-in links" onPress={() => navigation.navigate("AdminQr", { mode: "checkin", serviceId: live?.id || data.nextService?.id })} last /></View></View>{data.devicesAvailable && data.devices.length ? <View style={{ gap: 6 }}><SectionLabel>TABLETS</SectionLabel><View>{data.devices.map((device, index) => <ListRow key={device.id || index} title={device.fullName || device.username || "Church tablet"} meta={[device.deviceMode ? `${device.deviceMode.toLowerCase()} desk` : null, device.username].filter(Boolean).join(" · ")} right={device.online ? "Online" : null} tone={device.online ? "teal" : undefined} last={index === data.devices.length - 1} />)}</View></View> : null}</View>;
+  return (
+    <>
+      <PTtl title="Sunday" />
+      <PMon>{live ? `Live now \u00b7 ${live?.serviceName || "Service"}` : "Last Sunday"}</PMon>
+      <PTwo items={[
+        { value: String(checked), label: "Checked in" },
+        data.kidsAvailable ? { value: String(kids), label: live ? "Kids still in" : "Kids checked in" } : null,
+      ].filter(Boolean)} />
+      <PMon>Desks</PMon>
+      <View style={{ gap: ui(8) }}>
+        <PRow icon="ob-people" title="Door desk" meta="Members and visitors" onPress={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
+        <PRow icon="ob-cert" title="Kids desk" meta="Check-in, labels and pickup" onPress={() => navigation.navigate("AdminCheckIns", { mode: "children" })} />
+        <PRow icon="ob-qr" title="QR posters" meta="Service check-in links" onPress={() => navigation.navigate("AdminQr", { mode: "checkin", serviceId: live?.id || data.nextService?.id })} />
+      </View>
+      {data.devicesAvailable && data.devices.length ? (
+        <>
+          <PMon>Tablets</PMon>
+          <View style={{ gap: ui(8) }}>
+            {data.devices.map((device, index) => (
+              <PRow
+                key={device.id || index}
+                icon="ob-church"
+                title={device.fullName || device.username || "Church tablet"}
+                meta={[device.deviceMode ? `${device.deviceMode.toLowerCase()} desk` : null, device.username].filter(Boolean).join(" \u00b7 ")}
+                status={device.online ? "Online" : undefined}
+                kind="ok"
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
+    </>
+  );
 }
 
-function SetupTab({ navigation, data, profile }) {
+function SetupTab({ navigation, data }) {
   const { palette, fonts } = useTheme();
   const church = data.church || {};
-  const location = [church.city, data.totalMembers ? `${data.totalMembers} members` : null].filter(Boolean).join(" · ");
+  const location = [church.city, data.totalMembers ? `${data.totalMembers} members` : null].filter(Boolean).join(" \u00b7 ");
   const bankLast4 = data.paystack?.accountLast4;
-  return <View style={{ gap: 28 }}><WorkspaceTitle profile={profile}>Setup.</WorkspaceTitle><Pressable onPress={() => navigation.navigate("AdminChurch")} style={({ pressed }) => ({ minHeight: 148, borderRadius: 22, padding: 20, flexDirection: "row", alignItems: "center", gap: 16, backgroundColor: "#090909", opacity: pressed ? 0.86 : 1 })}><View style={{ width: 58, height: 58, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: TEAL }}><Text style={{ color: "#FFFFFF", fontFamily: fonts.display, fontSize: 18 }}>{initials(church.name)}</Text></View><View style={{ flex: 1, gap: 4 }}><Text style={{ color: "#FFFFFF", fontFamily: fonts.display, fontSize: 22 }}>{church.name || "Your church"}</Text>{location ? <Text style={{ color: "rgba(255,255,255,0.58)", fontFamily: fonts.body, fontSize: 12.5 }}>{location}</Text> : null}</View><Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 22 }}>›</Text></Pressable><View style={{ gap: 6 }}><SectionLabel>MONEY</SectionLabel><View><ListRow title="Get paid" meta={`Paystack${bankLast4 ? ` · ···· ${bankLast4}` : ""}`} right={data.paystack?.connected ? "Connected" : "Not connected"} tone={data.paystack?.connected ? "teal" : "warning"} onPress={() => navigation.navigate("AdminChurch", { focus: "paystack" })} /><ListRow title="Funds" meta={`${data.activeFunds} active`} onPress={() => navigation.navigate("AdminFunds")} last /></View></View><View style={{ gap: 6 }}><SectionLabel>CHURCH</SectionLabel><View><ListRow title="Profile & logo" meta="Name, join code and identity" onPress={() => navigation.navigate("AdminChurch", { focus: "profile" })} /><ListRow title="Team & roles" meta="Staff access and permissions" onPress={() => navigation.navigate("AdminChurch", { focus: "team" })} /><ListRow title="Devices & access" meta="Kiosk logins and counter PINs" onPress={() => navigation.navigate("AdminChurch", { focus: "devices" })} last /></View></View></View>;
+  return (
+    <>
+      <PTtl title="Setup" />
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("AdminChurch")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12), opacity: pressed ? 0.85 : 1 })}>
+        <Illo id="ob-church" width={ui(52)} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{church.name || "Your church"}</Text>
+          {location ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{location}</Text> : null}
+        </View>
+        <Ionicons name="chevron-forward" size={ui(16)} color={palette.faint || palette.muted} />
+      </Pressable>
+      <PMon>Money</PMon>
+      <View style={{ gap: ui(8) }}>
+        <PRow icon="ob-coins" title="Get paid" meta={`Paystack${bankLast4 ? ` \u00b7 \u00b7\u00b7\u00b7\u00b7 ${bankLast4}` : ""}`} status={data.paystack?.connected ? "Connected" : "Not connected"} kind={data.paystack?.connected ? "ok" : "wait"} onPress={() => navigation.navigate("AdminChurch", { focus: "paystack" })} />
+        <PRow icon="il-give" title="Funds" meta={`${data.activeFunds} active`} onPress={() => navigation.navigate("AdminFunds")} />
+      </View>
+      <PMon>Church</PMon>
+      <View style={{ gap: ui(8) }}>
+        <PRow icon="ob-cert" title="Profile & logo" meta="Name, join code and identity" onPress={() => navigation.navigate("AdminChurch", { focus: "profile" })} />
+        <PRow icon="ob-people" title="Team & roles" meta="Staff access and permissions" onPress={() => navigation.navigate("AdminChurch", { focus: "team" })} />
+        <PRow icon="ob-qr" title="Devices & access" meta="Kiosk logins and counter PINs" onPress={() => navigation.navigate("AdminChurch", { focus: "devices" })} />
+      </View>
+      <PMon>You</PMon>
+      <PRow icon="ob-more" title="My profile" meta="Your details, sign-in and app settings" onPress={() => navigation.navigate("Profile")} />
+    </>
+  );
 }
 
 export function AdminWorkspaceScreen({ navigation }) {
@@ -312,7 +451,24 @@ export function AdminWorkspaceScreen({ navigation }) {
   }, [raw]);
 
   const onRefresh = useCallback(async () => { setRefreshing(true); await load({ silent: true }); setRefreshing(false); }, [load]);
-  const content = tab === "money" ? <MoneyTab navigation={navigation} data={data} profile={profile} /> : tab === "people" ? <PeopleTab navigation={navigation} data={data} profile={profile} /> : tab === "sunday" ? <SundayTab navigation={navigation} data={data} profile={profile} /> : tab === "setup" ? <SetupTab navigation={navigation} data={data} profile={profile} /> : <HomeTab navigation={navigation} data={data} profile={profile} />;
+  const Tab = { money: MoneyTab, people: PeopleTab, sunday: SundayTab, setup: SetupTab }[tab] || HomeTab;
 
-  return <Screen horizontalPadding={24} verticalPadding={22} bottomBar={<WorkspaceTabBar active={tab} onChange={setTab} />} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={TEAL} />}>{booting || loading ? <View style={{ minHeight: 420, alignItems: "center", justifyContent: "center" }}><ActivityIndicator color={TEAL} /></View> : content}{error ? <Text style={{ color: palette.danger, fontSize: 12.5, marginTop: 18 }}>{error}</Text> : null}</Screen>;
+  return (
+    <Screen
+      tabletWide
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
+      contentContainerStyle={{ flexGrow: 1 }}
+      bottomBar={<StaffPillBar tabs={TABS} active={tab} onChange={setTab} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
+    >
+      {booting || loading ? (
+        <LoadingCards count={3} />
+      ) : (
+        <View style={{ flex: 1, gap: ui(12) }}>
+          <TwoColumns left={<Tab navigation={navigation} data={data} profile={profile} />} />
+        </View>
+      )}
+      <ErrorBanner message={error} />
+    </Screen>
+  );
 }

@@ -59,9 +59,11 @@ test("every member page with the tab bar is laid out in two columns", async () =
   // 2026-09-23, every Church Life tool page (check in, can't attend, prayer, events, volunteer, kids check-in,
   // add a child), which were a phone column in the middle of an iPad.
   // Guest giving is deliberately left out: it builds its body as one variable across several picker states.
-  assert.equal((app.match(/<TwoColumns/g) || []).length, 9); // still used; on a tablet it is one column now
+  // + the admin pages (Funds, Transactions, QR, Church profile) since 2026-09-23
+  assert.equal((app.match(/<TwoColumns/g) || []).length, 13); // still used; on a tablet it is one column now
   // seven opt in outright (the tool pages are the seventh); Profile only in its overview, not in its forms
-  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 7);
+  // + the four admin pages since 2026-09-23
+  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 11);
   assert.match(app, /tabletWide=\{profileWorkspace === "overview" && !requireCompletion\}/);
 });
 
