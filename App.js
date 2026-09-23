@@ -5568,40 +5568,24 @@ function LoginScreen({ navigation, route }) {
         </>}
       />
 
-      <Modal transparent animationType="fade" visible={!!adminTwoFactor?.challengeId} onRequestClose={closeAdminOtp}>
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: "rgba(0,0,0,0.55)",
-            justifyContent: "center",
-            padding: spacing.lg,
-          }}
-        >
-          <Card style={{ gap: spacing.md }}>
-            <View style={{ gap: ui(6) }}>
-              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{t("Enter verification code")}</Text>
-              <Text style={{ color: palette.muted }}>
-                We sent a 6-digit sign-in code to your email{adminTwoFactor?.emailMasked ? ` (${adminTwoFactor.emailMasked})` : ""}.
-              </Text>
+      <Modal visible={!!adminTwoFactor?.challengeId} animationType="slide" presentationStyle="pageSheet" onRequestClose={adminOtpLoading ? undefined : closeAdminOtp}>
+        <View style={{ flex: 1, backgroundColor: palette.background }}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(28), gap: ui(10) }}>
+            <Ttl title={t("Enter verification code")} left={<Circ icon="close" label={t("Cancel")} onPress={adminOtpLoading ? undefined : closeAdminOtp} />} />
+            <BigObj id="ob-cert" />
+            <View style={{ alignItems: "center", gap: ui(2) }}>
+              <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("We sent a code to")}</Text>
+              <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{adminTwoFactor?.emailMasked || "your email"}</Text>
             </View>
-            <TextField
-              label="Code"
-              value={adminOtp}
-              onChangeText={setAdminOtp}
-              placeholder="123456"
-              keyboardType="number-pad"
-            />
+            <CodeBoxes value={adminOtp} onChange={setAdminOtp} />
             <ErrorBanner message={adminOtpError} />
-            <View style={{ gap: spacing.sm }}>
-              <PrimaryButton
-                label={adminOtpLoading ? "Verifying..." : "Verify and sign in"}
-                onPress={verifyAdminOtp}
-                disabled={adminOtpLoading || !adminOtp.trim()}
-              />
-              <PrimaryButton label={t("Resend code")} variant="secondary" onPress={resendAdminOtp} disabled={adminOtpLoading} />
-              <PrimaryButton label={t("Cancel")} variant="ghost" onPress={closeAdminOtp} disabled={adminOtpLoading} />
-            </View>
-          </Card>
+            <View style={{ flex: 1 }} />
+            <WideButton label={adminOtpLoading ? "Verifying\u2026" : "Verify and sign in"} onPress={verifyAdminOtp} disabled={adminOtpLoading || String(adminOtp || "").length < 6} />
+            <AltRow actions={[
+              { label: t("Resend code"), onPress: adminOtpLoading ? undefined : resendAdminOtp },
+              { label: t("Cancel"), muted: true, onPress: adminOtpLoading ? undefined : closeAdminOtp },
+            ]} />
+          </ScrollView>
         </View>
       </Modal>
     </Screen>
@@ -6509,6 +6493,46 @@ function RegisterScreen({ navigation, route }) {
   );
 }
 
+// The lock's six code boxes (Verify email), shared by every screen that asks for an emailed or texted code.
+const CodeBoxes = ({ value = "", onChange, inputRef, autoFocus = true }) => {
+  const { palette, fonts } = useTheme();
+  const ownRef = useRef(null);
+  const ref = inputRef || ownRef;
+  const codeDigits = String(value || "");
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Enter the 6-digit code"
+      onPress={() => ref.current?.focus?.()}
+      style={{ flexDirection: "row", justifyContent: "center", gap: ui(8) }}
+    >
+      {Array.from({ length: 6 }).map((_, index) => {
+        const current = index === codeDigits.length;
+        return (
+          <View
+            key={index}
+            style={{ width: ui(44), height: ui(52), borderRadius: ui(12), backgroundColor: palette.card, alignItems: "center", justifyContent: "center", borderWidth: current ? 2 : 0, borderColor: palette.primary }}
+          >
+            <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(22) }}>{codeDigits[index] || ""}</Text>
+          </View>
+        );
+      })}
+      <TextInput
+        ref={ref}
+        value={codeDigits}
+        onChangeText={(next) => onChange(String(next || "").replace(/\D/g, "").slice(0, 6))}
+        keyboardType="number-pad"
+        textContentType="oneTimeCode"
+        autoComplete="sms-otp"
+        maxLength={6}
+        autoFocus={autoFocus}
+        caretHidden
+        style={{ position: "absolute", opacity: 0, width: ui(1), height: ui(1) }}
+      />
+    </Pressable>
+  );
+};
+
 function VerifyEmailScreen({ navigation, route }) {
   const { spacing, palette, typography, fonts } = useTheme();
   const { t } = useI18n();
@@ -6603,36 +6627,7 @@ function VerifyEmailScreen({ navigation, route }) {
         <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("We sent a code to")}</Text>
         <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{email || identifier || "your email"}</Text>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Enter the 6-digit code"
-        onPress={() => codeInputRef.current?.focus?.()}
-        style={{ flexDirection: "row", justifyContent: "center", gap: ui(8) }}
-      >
-        {Array.from({ length: 6 }).map((_, index) => {
-          const current = index === codeDigits.length;
-          return (
-            <View
-              key={index}
-              style={{ width: ui(44), height: ui(52), borderRadius: ui(12), backgroundColor: palette.card, alignItems: "center", justifyContent: "center", borderWidth: current ? 2 : 0, borderColor: palette.primary }}
-            >
-              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(22) }}>{codeDigits[index] || ""}</Text>
-            </View>
-          );
-        })}
-        <TextInput
-          ref={codeInputRef}
-          value={codeDigits}
-          onChangeText={(value) => setCode(String(value || "").replace(/\D/g, "").slice(0, 6))}
-          keyboardType="number-pad"
-          textContentType="oneTimeCode"
-          autoComplete="sms-otp"
-          maxLength={6}
-          autoFocus
-          caretHidden
-          style={{ position: "absolute", opacity: 0, width: ui(1), height: ui(1) }}
-        />
-      </Pressable>
+      <CodeBoxes value={codeDigits} onChange={setCode} inputRef={codeInputRef} />
       {info ? (
         <View style={{ alignItems: "center" }}>
           <SunsetStatus kind="ok">{t("Code sent")}</SunsetStatus>
@@ -15908,6 +15903,65 @@ function AdminFundsScreen({ navigation }) {
   );
 }
 
+// The desk's panels in the lock's staff language (founder 2026-09-23: "do the desk panels too"). Stand-ins for
+// the old primitives the panels were built from, so the check-in, kids and pickup logic underneath is untouched.
+const DeskCard = ({ children, style }) => {
+  const { palette } = useTheme();
+  return (
+    <View style={[{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14), gap: ui(10) }, style]}>
+      {children}
+    </View>
+  );
+};
+const DeskTitle = ({ title, subtitle }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <View style={{ gap: ui(2) }}>
+      <Mon>{title}</Mon>
+      {subtitle ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{subtitle}</Text> : null}
+    </View>
+  );
+};
+const DeskButton = ({ label, onPress, disabled, variant }) => {
+  const { palette } = useTheme();
+  if (variant === "ghost") {
+    return <WideButton label={label} onPress={onPress} disabled={disabled} tone="ghost" style={{ height: ui(46), backgroundColor: "transparent", borderColor: palette.border }} />;
+  }
+  return <WideButton label={label} onPress={onPress} disabled={disabled} tone={variant === "secondary" ? "action" : "primary"} style={{ height: ui(46) }} />;
+};
+const DeskField = (props) => <SunsetField {...props} />;
+const DeskPills = ({ options = [], value, onChange, mapLabel = (option) => option.label || option.value || String(option) }) => {
+  const { palette, fonts } = useTheme();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: ui(6) }}>
+      {options.map((option, index) => {
+        const rawValue = typeof option === "string" ? option : option?.value ?? option?.key ?? option?.label ?? `option-${index}`;
+        const on = String(value || "") === String(rawValue || "");
+        return (
+          <Pressable
+            key={String(rawValue)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(rawValue)}
+            style={({ pressed }) => ({ paddingVertical: ui(7), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: on ? palette.primary : palette.card, borderWidth: 1, borderColor: on ? palette.primary : palette.border, opacity: pressed ? 0.85 : 1 })}
+          >
+            <Text style={{ color: on ? palette.onPrimary : palette.text, fontFamily: on ? fonts.bodyMedium : fonts.body, fontSize: ui(12) }}>{mapLabel(option)}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+};
+const DeskStatus = ({ label, active = true }) => <SunsetStatus kind={active ? "ok" : "soft"}>{label}</SunsetStatus>;
+const DESK_EMPTY_ILLO = { child: "ob-people", check: "ob-cert", church: "ob-church" };
+const DeskEmpty = ({ icon, title, subtitle, actionLabel, onAction }) => (
+  <SunsetEmpty icon={DESK_EMPTY_ILLO[icon] || "ob-cert"} title={title} text={subtitle} actionLabel={actionLabel} onAction={onAction} />
+);
+const DeskBody = ({ children, muted }) => {
+  const { palette, fonts } = useTheme();
+  return <Text style={{ color: muted ? palette.muted : palette.text, fontFamily: fonts.body, fontSize: ui(12.5), lineHeight: ui(18) }}>{children}</Text>;
+};
+
 function AdminCheckInsScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, fonts } = useTheme();
   const viewportHeight = useWindowHeight(); // live on a fold or a turn: see scale.js
@@ -18374,8 +18428,8 @@ function AdminCheckInsScreen({ navigation, route }) {
       ) : null}
 
       {roleSurface === "children" && !(operationsView !== "overview" && activeMode === "children") ? (
-        <View style={{ gap: spacing.md }}>
-          <ChoicePillRow
+        <View style={{ gap: ui(12) }}>
+          <DeskPills
             options={[
               { value: "checkin", label: "Child check-in" },
               { value: "pickup", label: "Pickup" },
@@ -18387,61 +18441,37 @@ function AdminCheckInsScreen({ navigation, route }) {
               setActiveMode("children");
             }}
           />
-          <RoleStatRow
-            items={[
+          <View style={{ flexDirection: "row", gap: ui(8) }}>
+            {[
               { label: "Checked in", value: String(Number(childrenSummary.checkedInCount || 0)) },
               { label: "Pickup pending", value: String(pickupPendingCount) },
               { label: "Walk-ins", value: String(Number(visibleWalkInChildrenCount || 0)) },
-            ]}
-          />
-          <View style={{ gap: spacing.sm }}>
-            <SectionTitle title="Current service roster" />
-            <View style={{ gap: spacing.md }}>
-              <RoleListRow
-                icon={
-                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                    <Circle cx="12" cy="8" r="4" stroke={palette.primary} strokeWidth={1.8} />
-                    <Path d="M5 21a7 7 0 0 1 14 0" stroke={palette.primary} strokeWidth={1.8} strokeLinecap="round" />
-                  </Svg>
-                }
-                title={selectedService ? formatServiceLabel(selectedService) : "No active kids service"}
-                meta={`Checked in now ${effectiveChildrenTotal} · Picked up ${Number(childrenSummary.checkedOutCount || 0)}`}
-                value={selectedService ? "Live" : "Setup"}
-              />
-            </View>
+            ].map((item) => (
+              <View key={item.label} style={{ flex: 1, backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20) }}>{item.value}</Text>
+                <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>{item.label}</Text>
+              </View>
+            ))}
           </View>
-          <View style={{ gap: spacing.sm }}>
-            <SectionTitle title="Desk actions" />
-            <RoleActionRow
-              actions={[
-                {
-                  label: "Add child",
-                  onPress: () => {
-                    setOperationsView("desk");
-                    setChildrenDeskFlow("PROFILED");
-                    setActiveMode("children");
-                  },
-                },
-                {
-                  label: "Record pickup",
-                  onPress: () => {
-                    setOperationsView("desk");
-                    setChildrenDeskFlow("PICKUP");
-                    setActiveMode("children");
-                  },
-                },
-              ]}
-            />
+          <Mon>Current service</Mon>
+          <TxRow
+            icon="ob-people"
+            title={selectedService ? formatServiceLabel(selectedService) : "No active kids service"}
+            meta={`Checked in now ${effectiveChildrenTotal} \u00b7 Picked up ${Number(childrenSummary.checkedOutCount || 0)}`}
+            trailing={<SunsetStatus kind={selectedService ? "ok" : "wait"}>{selectedService ? "Live" : "Setup"}</SunsetStatus>}
+          />
+          <View style={{ flexDirection: "row", gap: ui(8) }}>
+            <WideButton style={{ flex: 1 }} label="Add a child" onPress={() => { setOperationsView("desk"); setChildrenDeskFlow("PROFILED"); setActiveMode("children"); }} />
+            <WideButton style={{ flex: 1 }} tone="action" label="Record pickup" onPress={() => { setOperationsView("desk"); setChildrenDeskFlow("PICKUP"); setActiveMode("children"); }} />
           </View>
         </View>
       ) : null}
 
       {operationsView !== "overview" && deskModeOptions.length && roleSurface !== "kiosk" && roleSurface !== "children" ? (
-        <Card style={{ gap: spacing.md }}>
-          <SectionTitle title="Desk mode" />
-          {roleSurface === "admin" ? <ActionPill label="Back to overview" onPress={() => setOperationsView("overview")} /> : null}
-          <ChoicePillRow options={deskModeOptions} value={activeMode} onChange={(next) => setActiveMode(String(next || defaultCheckInMode))} />
-        </Card>
+        <View style={{ gap: ui(8) }}>
+          <DeskPills options={deskModeOptions} value={activeMode} onChange={(next) => setActiveMode(String(next || defaultCheckInMode))} />
+          {roleSurface === "admin" ? <AltRow style={{ justifyContent: "flex-start" }} actions={[{ label: "Back to today\u2019s overview", muted: true, onPress: () => setOperationsView("overview") }]} /> : null}
+        </View>
       ) : null}
 
       {operationsView !== "overview" && activeMode === "members" && kioskMode && !kioskRedesignEnabled ? (
@@ -19066,7 +19096,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         >
           <View style={kioskLandscape ? { flex: 1.25, minWidth: 0 } : { gap: spacing.md }}>
             {canMemberCheckIn ? (
-            <Card
+            <DeskCard
               style={[
                 { gap: spacing.md },
                 kioskMode
@@ -19086,19 +19116,19 @@ function AdminCheckInsScreen({ navigation, route }) {
                 <>
                   <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2 }}>
+                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(15) }}>
                         {selectedService ? formatServiceLabel(selectedService) : "Select service"}
                       </Text>
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                      <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                         Attendance and giving
                       </Text>
                     </View>
                     <View
                       style={{
-                        borderRadius: radius.pill,
+                        borderRadius: 999,
                         paddingVertical: spacing.xs,
                         paddingHorizontal: spacing.md,
-                        backgroundColor: palette.focus,
+                        backgroundColor: palette.background,
                       }}
                     >
                       <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
@@ -19109,7 +19139,7 @@ function AdminCheckInsScreen({ navigation, route }) {
 
                 </>
               ) : (
-                <SectionTitle
+                <DeskTitle
                   title={kioskVisitorOnly ? "Visitor desk" : "Live attendance"}
                   subtitle={
                     checkInSubject === "visitor"
@@ -19118,7 +19148,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   }
                 />
               )}
-              <ChoicePillRow
+              <DeskPills
                 options={
                   kioskVisitorOnly
                     ? [{ value: "visitor", label: "Visitor" }]
@@ -19137,27 +19167,27 @@ function AdminCheckInsScreen({ navigation, route }) {
               />
               {checkInSubject === "visitor" ? (
                 <>
-                  <TextField
+                  <DeskField
                     label="Visitor name"
                     value={visitorName}
                     onChangeText={setVisitorName}
                     placeholder="Full name"
                   />
-                  <TextField
+                  <DeskField
                     label="Date of birth (required)"
                     value={visitorDateOfBirth}
                     onChangeText={setVisitorDateOfBirth}
                     placeholder="DD-MM-YYYY"
                     keyboardType="numbers-and-punctuation"
                   />
-                  <TextField
+                  <DeskField
                     label="Visitor phone (optional)"
                     value={visitorPhone}
                     onChangeText={setVisitorPhone}
                     placeholder="0820000000"
                     keyboardType="phone-pad"
                   />
-                  <TextField
+                  <DeskField
                     label="Visitor email (optional)"
                     value={visitorEmail}
                     onChangeText={setVisitorEmail}
@@ -19169,7 +19199,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       style={{
                         borderWidth: 1,
                         borderColor: visitorAppInvite ? (kioskMode ? kioskTeal : palette.primary) : palette.border,
-                        borderRadius: kioskMode ? 22 : radius.lg,
+                        borderRadius: kioskMode ? 22 : ui(18),
                         backgroundColor: kioskMode ? palette.elevated : palette.card,
                         paddingHorizontal: spacing.md,
                         paddingVertical: spacing.sm,
@@ -19184,12 +19214,12 @@ function AdminCheckInsScreen({ navigation, route }) {
                           style={{
                             color: palette.text,
                             fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
-                            fontSize: typography.body,
+                            fontSize: ui(13),
                           }}
                         >
                           Send them the Churpay app link
                         </Text>
-                        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: typography.small }}>
+                        <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>
                           Ask first. Goes to their phone on WhatsApp, or SMS if they are not on WhatsApp.
                         </Text>
                       </View>
@@ -19200,7 +19230,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       />
                     </View>
                   ) : null}
-                  <PrimaryButton
+                  <DeskButton
                     label={visitorDetailsExpanded ? "Hide extra visitor fields" : "Add more visitor details"}
                     variant="ghost"
                     onPress={() => setVisitorDetailsExpanded((prev) => !prev)}
@@ -19208,19 +19238,19 @@ function AdminCheckInsScreen({ navigation, route }) {
                   />
                   {visitorDetailsExpanded ? (
                     <>
-                      <TextField
+                      <DeskField
                         label="Home address (optional)"
                         value={visitorAddress}
                         onChangeText={setVisitorAddress}
                         placeholder="Street, area"
                       />
-                      <TextField
+                      <DeskField
                         label="Person they came with (optional)"
                         value={visitorCameWith}
                         onChangeText={setVisitorCameWith}
                         placeholder="Name of friend/family"
                       />
-                      <TextField
+                      <DeskField
                         label="How they heard about us (optional)"
                         value={visitorHeardAbout}
                         onChangeText={setVisitorHeardAbout}
@@ -19235,7 +19265,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     style={{
                       borderWidth: 1,
                       borderColor: selectedDoorMember ? withAlpha(palette.primary, 0.45) : palette.border,
-                      borderRadius: kioskMode ? 22 : radius.lg,
+                      borderRadius: kioskMode ? 22 : ui(18),
                       backgroundColor: kioskMode ? palette.elevated : palette.card,
                       paddingHorizontal: spacing.md,
                       paddingVertical: spacing.sm,
@@ -19256,7 +19286,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                         minHeight: 42,
                         color: palette.text,
                         fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body,
-                        fontSize: typography.body,
+                        fontSize: ui(13),
                       }}
                     />
                     {memberSearchLoading ? <ActivityIndicator size="small" color={palette.primary} /> : null}
@@ -19270,8 +19300,8 @@ function AdminCheckInsScreen({ navigation, route }) {
                         gap: spacing.sm,
                         borderWidth: 1,
                         borderColor: withAlpha(palette.primary, 0.28),
-                        borderRadius: radius.lg,
-                        backgroundColor: palette.focus,
+                        borderRadius: ui(18),
+                        backgroundColor: palette.background,
                         padding: spacing.md,
                       }}
                     >
@@ -19279,21 +19309,21 @@ function AdminCheckInsScreen({ navigation, route }) {
                         style={{
                           width: 44,
                           height: 44,
-                          borderRadius: radius.md,
+                          borderRadius: ui(14),
                           alignItems: "center",
                           justifyContent: "center",
                           backgroundColor: palette.primary,
                         }}
                       >
-                        <Text style={{ color: palette.onPrimary, fontWeight: "800" }}>
+                        <Text style={{ color: palette.onPrimary, fontFamily: fonts.bodyMedium }}>
                           {getProfilePhotoInitials(selectedDoorMember?.fullName || selectedDoorMember?.memberId)}
                         </Text>
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.body }}>
+                        <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(13) }}>
                           {selectedDoorMember?.fullName || "Selected member"}
                         </Text>
-                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                           {selectedDoorMember?.phone || selectedDoorMember?.email || selectedDoorMember?.memberId || "Profile linked"}
                         </Text>
                       </View>
@@ -19315,7 +19345,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                             gap: spacing.sm,
                             borderWidth: 1,
                             borderColor: palette.border,
-                            borderRadius: radius.lg,
+                            borderRadius: ui(18),
                             backgroundColor: pressed ? palette.focus : kioskMode ? palette.elevated : palette.card,
                             padding: spacing.md,
                           })}
@@ -19324,19 +19354,19 @@ function AdminCheckInsScreen({ navigation, route }) {
                             style={{
                               width: 38,
                               height: 38,
-                              borderRadius: radius.md,
+                              borderRadius: ui(14),
                               alignItems: "center",
                               justifyContent: "center",
-                              backgroundColor: palette.focus,
+                              backgroundColor: palette.background,
                             }}
                           >
-                            <Text style={{ color: palette.primary, fontWeight: "800" }}>
+                            <Text style={{ color: palette.primary, fontFamily: fonts.bodyMedium }}>
                               {getProfilePhotoInitials(member?.fullName || member?.memberId)}
                             </Text>
                           </View>
                           <View style={{ flex: 1 }}>
-                            <Text style={{ color: palette.text, fontWeight: "700" }}>{member?.fullName || "Member"}</Text>
-                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium }}>{member?.fullName || "Member"}</Text>
+                            <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                               {member?.phone || member?.email || member?.memberId || "Tap to select"}
                             </Text>
                           </View>
@@ -19345,7 +19375,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       ))}
                     </View>
                   ) : memberSearchQuery.length >= 2 && !memberSearchLoading && !selectedDoorMember ? (
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>No matching member yet.</Text>
+                    <Text style={{ color: palette.muted, fontSize: ui(12) }}>No matching member yet.</Text>
                   ) : null}
                 </View>
               )}
@@ -19353,16 +19383,16 @@ function AdminCheckInsScreen({ navigation, route }) {
                 {kioskMode ? (
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: typography.h2 }}>
+                      <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(15) }}>
                         Giving
                       </Text>
                     </View>
                     <Ionicons name="cash-outline" size={24} color={palette.primary} />
                   </View>
                 ) : (
-                  <SectionTitle title="Giving" />
+                  <DeskTitle title="Giving" />
                 )}
-                <ChoicePillRow
+                <DeskPills
                   options={[
                     { value: "none", label: "Attendance only" },
                     { value: "cash", label: "Cash giving" },
@@ -19383,12 +19413,12 @@ function AdminCheckInsScreen({ navigation, route }) {
                       gap: spacing.sm,
                       borderWidth: 1,
                       borderColor: palette.border,
-                      borderRadius: kioskMode ? 24 : radius.lg,
+                      borderRadius: kioskMode ? 24 : ui(18),
                       backgroundColor: kioskMode ? palette.elevated : palette.focus,
                       padding: kioskMode ? spacing.lg : spacing.md,
                     }}
                   >
-                    <ChoicePillRow
+                    <DeskPills
                       options={[
                         { value: "received", label: "Cash received" },
                         { value: "expected", label: "Will give cash" },
@@ -19411,7 +19441,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                             style={{
                               flex: 1,
                               minHeight: 44,
-                              borderRadius: radius.md,
+                              borderRadius: ui(14),
                               alignItems: "center",
                               justifyContent: "center",
                               backgroundColor: active ? kioskTeal : palette.card,
@@ -19423,7 +19453,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                               style={{
                                 color: active ? kioskTealText : palette.text,
                                 fontFamily: Brand.fonts.display,
-                                fontSize: typography.body,
+                                fontSize: ui(13),
                               }}
                             >
                               R {amountOption}
@@ -19432,7 +19462,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                         );
                       })}
                     </View>
-                    <TextField
+                    <DeskField
                       label="Custom amount"
                       value={doorCashAmount}
                       onChangeText={setDoorCashAmount}
@@ -19441,10 +19471,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                     />
                     {activeDoorCashFunds.length ? (
                       <View style={{ gap: spacing.xs }}>
-                        <Text style={{ color: palette.muted, fontSize: typography.small, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
+                        <Text style={{ color: palette.muted, fontSize: ui(12), fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
                           Fund
                         </Text>
-                        <ChoicePillRow
+                        <DeskPills
                           options={activeDoorCashFunds.map((fund) => ({ value: fund.id, label: fund.name || fund.code || "Fund" }))}
                           value={selectedDoorCashFund?.id || ""}
                           onChange={(next) => setDoorCashFundId(String(next || ""))}
@@ -19454,13 +19484,13 @@ function AdminCheckInsScreen({ navigation, route }) {
                         />
                       </View>
                     ) : (
-                      <Text style={{ color: palette.danger, fontSize: typography.small, fontFamily: Brand.fonts.body }}>
+                      <Text style={{ color: palette.danger, fontSize: ui(12), fontFamily: Brand.fonts.body }}>
                         No active funds available.
                       </Text>
                     )}
                     <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "flex-start" }}>
                       <Ionicons name="shield-checkmark-outline" size={18} color={palette.primary} />
-                      <Text style={{ flex: 1, color: palette.muted, fontSize: typography.small, lineHeight: 18, fontFamily: Brand.fonts.body }}>
+                      <Text style={{ flex: 1, color: palette.muted, fontSize: ui(12), lineHeight: 18, fontFamily: Brand.fonts.body }}>
                         Pending finance check.
                       </Text>
                     </View>
@@ -19472,7 +19502,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       gap: spacing.sm,
                       borderWidth: 1,
                       borderColor: palette.border,
-                      borderRadius: kioskMode ? 24 : radius.lg,
+                      borderRadius: kioskMode ? 24 : ui(18),
                       backgroundColor: kioskMode ? palette.elevated : palette.focus,
                       padding: kioskMode ? spacing.lg : spacing.md,
                     }}
@@ -19490,7 +19520,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                             style={{
                               flex: 1,
                               minHeight: 44,
-                              borderRadius: radius.md,
+                              borderRadius: ui(14),
                               alignItems: "center",
                               justifyContent: "center",
                               backgroundColor: active ? kioskTeal : palette.card,
@@ -19502,7 +19532,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                               style={{
                                 color: active ? kioskTealText : palette.text,
                                 fontFamily: Brand.fonts.display,
-                                fontSize: typography.body,
+                                fontSize: ui(13),
                               }}
                             >
                               R {amountOption}
@@ -19511,7 +19541,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                         );
                       })}
                     </View>
-                    <TextField
+                    <DeskField
                       label="Terminal amount"
                       value={doorCashAmount}
                       onChangeText={(value) => {
@@ -19523,10 +19553,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                     />
                     {activeDoorCashFunds.length ? (
                       <View style={{ gap: spacing.xs }}>
-                        <Text style={{ color: palette.muted, fontSize: typography.small, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
+                        <Text style={{ color: palette.muted, fontSize: ui(12), fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
                           Fund
                         </Text>
-                        <ChoicePillRow
+                        <DeskPills
                           options={activeDoorCashFunds.map((fund) => ({ value: fund.id, label: fund.name || fund.code || "Fund" }))}
                           value={selectedDoorCashFund?.id || ""}
                           onChange={(next) => {
@@ -19539,11 +19569,11 @@ function AdminCheckInsScreen({ navigation, route }) {
                         />
                       </View>
                     ) : (
-                      <Text style={{ color: palette.danger, fontSize: typography.small, fontFamily: Brand.fonts.body }}>
+                      <Text style={{ color: palette.danger, fontSize: ui(12), fontFamily: Brand.fonts.body }}>
                         No active funds available.
                       </Text>
                     )}
-                    <PrimaryButton
+                    <DeskButton
                       label={doorTerminalSubmitting ? "Creating..." : "Create Paystack QR"}
                       variant="secondary"
                       onPress={onCreateDoorTerminal}
@@ -19554,18 +19584,18 @@ function AdminCheckInsScreen({ navigation, route }) {
                         <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}>
                           <QRCode value={doorTerminalResult.shareUrl} size={kioskMode ? 220 : 180} />
                         </View>
-                        <Text style={{ color: palette.muted, fontSize: typography.small, textAlign: "center", fontFamily: Brand.fonts.body }}>
+                        <Text style={{ color: palette.muted, fontSize: ui(12), textAlign: "center", fontFamily: Brand.fonts.body }}>
                           {doorTerminalResult.fundName} · {money(doorTerminalResult.amount)}
                         </Text>
                         <View style={{ width: "100%", flexDirection: "row", gap: spacing.xs }}>
                           <View style={{ flex: 1 }}>
-                            <PrimaryButton label="Open" variant="ghost" onPress={openDoorTerminal} />
+                            <DeskButton label="Open" variant="ghost" onPress={openDoorTerminal} />
                           </View>
                           <View style={{ flex: 1 }}>
-                            <PrimaryButton label="Share" variant="ghost" onPress={shareDoorTerminal} />
+                            <DeskButton label="Share" variant="ghost" onPress={shareDoorTerminal} />
                           </View>
                           <View style={{ flex: 1 }}>
-                            <PrimaryButton label="Copy" variant="ghost" onPress={copyDoorTerminal} />
+                            <DeskButton label="Copy" variant="ghost" onPress={copyDoorTerminal} />
                           </View>
                         </View>
                       </View>
@@ -19580,19 +19610,19 @@ function AdminCheckInsScreen({ navigation, route }) {
                       alignItems: "flex-start",
                       borderWidth: 1,
                       borderColor: palette.border,
-                      borderRadius: radius.lg,
-                      backgroundColor: palette.focus,
+                      borderRadius: ui(18),
+                      backgroundColor: palette.background,
                       padding: spacing.md,
                     }}
                   >
                     <Ionicons name="checkmark-circle-outline" size={20} color={palette.primary} />
-                    <Text style={{ flex: 1, color: palette.text, fontSize: typography.small, lineHeight: 18, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
+                    <Text style={{ flex: 1, color: palette.text, fontSize: ui(12), lineHeight: 18, fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>
                       Noted. No cash record.
                     </Text>
                   </View>
                 ) : null}
               </View>
-              <PrimaryButton
+              <DeskButton
                 label={
                   submitting
                     ? "Saving..."
@@ -19616,16 +19646,16 @@ function AdminCheckInsScreen({ navigation, route }) {
                     : !String(memberRef || memberSearchQuery || "").trim())
                 }
               />
-            </Card>
+            </DeskCard>
             ) : null}
           </View>
 
           <View style={kioskLandscape ? { flex: 1, minWidth: 0, gap: spacing.md } : { gap: spacing.md }}>
-          <Card style={{ gap: kioskLandscape ? spacing.sm : spacing.md }}>
-            <SectionTitle title="Select service" />
+          <DeskCard style={{ gap: kioskLandscape ? spacing.sm : spacing.md }}>
+            <DeskTitle title="Select service" />
             {services.length ? (
               <>
-                <ChoicePillRow
+                <DeskPills
                   options={services.map((service) => ({
                     value: service.id,
                     label: `${service.serviceName || "Service"} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
@@ -19638,61 +19668,61 @@ function AdminCheckInsScreen({ navigation, route }) {
                   activeBorderColor={kioskMode ? kioskTeal : undefined}
                 />
                 {selectedService ? (
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                     Active service: {formatServiceLabel(selectedService)}
                   </Text>
                 ) : null}
               </>
             ) : (
-              <EmptyStateCard icon="church" title="No active services" />
+              <DeskEmpty icon="church" title="No active services" />
             )}
-          </Card>
+          </DeskCard>
 
           {canMemberLive ? (
-            <Card style={{ gap: kioskLandscape ? spacing.sm : spacing.md }}>
-              <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Live attendance</Text>
+            <DeskCard style={{ gap: kioskLandscape ? spacing.sm : spacing.md }}>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>Live attendance</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
                 <View
                   style={{
                     width: "48%",
                     borderWidth: 1,
                     borderColor: palette.border,
-                    borderRadius: radius.md,
-                    backgroundColor: palette.focus,
+                    borderRadius: ui(14),
+                    backgroundColor: palette.background,
                     padding: spacing.sm,
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Total</Text>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{effectiveAttendanceTotal}</Text>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Total</Text>
+                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{effectiveAttendanceTotal}</Text>
                 </View>
                 <View
                   style={{
                     width: "48%",
                     borderWidth: 1,
                     borderColor: palette.border,
-                    borderRadius: radius.md,
-                    backgroundColor: palette.focus,
+                    borderRadius: ui(14),
+                    backgroundColor: palette.background,
                     padding: spacing.sm,
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Usher</Text>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{summary.usherCount}</Text>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Usher</Text>
+                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{summary.usherCount}</Text>
                 </View>
                 <View
                   style={{
                     width: "48%",
                     borderWidth: 1,
                     borderColor: palette.border,
-                    borderRadius: radius.md,
-                    backgroundColor: palette.focus,
+                    borderRadius: ui(14),
+                    backgroundColor: palette.background,
                     padding: spacing.sm,
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Tap/QR</Text>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Tap/QR</Text>
+                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
                     {summary.tapCount + summary.qrCount}
                   </Text>
                 </View>
@@ -19701,14 +19731,14 @@ function AdminCheckInsScreen({ navigation, route }) {
                     width: "48%",
                     borderWidth: 1,
                     borderColor: palette.border,
-                    borderRadius: radius.md,
-                    backgroundColor: palette.focus,
+                    borderRadius: ui(14),
+                    backgroundColor: palette.background,
                     padding: spacing.sm,
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Giving</Text>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Giving</Text>
+                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
                     {Number(summary.givingCashAmount || 0) > 0
                       ? money(summary.givingCashAmount)
                       : Number(summary.givingDigitalNotedCount || 0) > 0
@@ -19721,10 +19751,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                   </Text>
                 </View>
               </View>
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+              <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                 Last check-in: {summary.lastCheckInAt ? formatDateTimeLabel(summary.lastCheckInAt) : "-"}
               </Text>
-            </Card>
+            </DeskCard>
           ) : null}
           </View>
         </View>
@@ -19928,10 +19958,10 @@ function AdminCheckInsScreen({ navigation, route }) {
 
       {operationsView !== "overview" && activeMode === "events" && !kioskMode ? (
         <>
-          <Card style={{ gap: spacing.md }}>
-            <SectionTitle title="Event desk" />
+          <DeskCard style={{ gap: spacing.md }}>
+            <DeskTitle title="Event desk" />
             {eventDeskEvents.length ? (
-              <ChoicePillRow
+              <DeskPills
                 options={eventDeskEvents.map((event) => ({
                   value: event.id,
                   label: `${event.title || "Event"} • ${formatDateLabel(event?.startsAt)}`,
@@ -19943,38 +19973,38 @@ function AdminCheckInsScreen({ navigation, route }) {
                 }}
               />
             ) : (
-              <Body muted>No published events available for event desk check-in yet.</Body>
+              <DeskBody muted>No published events available for event desk check-in yet.</DeskBody>
             )}
             {selectedEvent ? (
-              <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }} padding={spacing.sm}>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
+              <DeskCard style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }} padding={spacing.sm}>
+                <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>
                   {selectedEvent.title || "Event"}
                 </Text>
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                   {formatDateTimeLabel(selectedEvent?.startsAt)}
                   {selectedEvent?.venue ? ` • ${selectedEvent.venue}` : ""}
                 </Text>
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                   Registrations: {Number(selectedEvent?.totalRegistrationCount || selectedEvent?.registrationsCount || 0)}
                   {Number(selectedEvent?.ticketTarget || 0) > 0
                     ? ` / Target ${Math.trunc(Number(selectedEvent.ticketTarget || 0))}`
                     : ""}
                 </Text>
                 {selectedEvent?.isTicketed && Number(selectedEvent?.price || 0) > 0 ? (
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                     Ticket price: {money(selectedEvent?.price)}
                   </Text>
                 ) : null}
-              </Card>
+              </DeskCard>
             ) : null}
-            <TextField
+            <DeskField
               label="Ticket link / QR value"
               value={eventTicketValue}
               onChangeText={setEventTicketValue}
               placeholder="Paste full URL or ticket token"
               autoCapitalize="none"
             />
-            <PrimaryButton
+            <DeskButton
               label={eventScannerBusy ? "Opening camera..." : "Scan QR with camera"}
               variant="secondary"
               onPress={() => {
@@ -19982,14 +20012,14 @@ function AdminCheckInsScreen({ navigation, route }) {
               }}
               disabled={eventScannerBusy || eventSubmitting}
             />
-            <TextField
+            <DeskField
               label="Registration id (optional fallback)"
               value={eventRegistrationIdInput}
               onChangeText={setEventRegistrationIdInput}
               placeholder="Registration ID"
               autoCapitalize="none"
             />
-            <ChoicePillRow
+            <DeskPills
               options={[
                 { value: "MEMBER", label: "Member" },
                 { value: "EXTERNAL", label: "External" },
@@ -19997,35 +20027,35 @@ function AdminCheckInsScreen({ navigation, route }) {
               value={eventRegistrationKind}
               onChange={(next) => setEventRegistrationKind(String(next || "MEMBER"))}
             />
-            <PrimaryButton
+            <DeskButton
               label={eventSubmitting ? "Checking in..." : "Check in ticket"}
               onPress={onEventDeskCheckIn}
               disabled={eventSubmitting || !selectedEventId || (!String(eventTicketValue || "").trim() && !String(eventRegistrationIdInput || "").trim())}
             />
-          </Card>
+          </DeskCard>
 
           {eventCheckInResult?.ticket ? (
-            <Card style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }}>
+            <DeskCard style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>Check-in proof</Text>
-                <StatusChip
+                <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>Check-in proof</Text>
+                <DeskStatus
                   label={String(eventCheckInResult?.ticket?.status || "CHECKED_IN").replace(/_/g, " ")}
                   active
                 />
               </View>
-              <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h3 }}>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>
                 {kioskMode ? "Attendee confirmed" : eventCheckInResult?.ticket?.holderName || "Attendee"}
               </Text>
               {!kioskMode && eventCheckInResult?.ticket?.holderEmail ? (
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventCheckInResult.ticket.holderEmail}</Text>
+                <Text style={{ color: palette.muted, fontSize: ui(12) }}>{eventCheckInResult.ticket.holderEmail}</Text>
               ) : null}
               {!kioskMode && !eventCheckInResult?.ticket?.holderEmail && eventCheckInResult?.ticket?.holderPhone ? (
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>{eventCheckInResult.ticket.holderPhone}</Text>
+                <Text style={{ color: palette.muted, fontSize: ui(12) }}>{eventCheckInResult.ticket.holderPhone}</Text>
               ) : null}
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+              <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                 Code: {eventCheckInResult?.ticket?.ticketCode || "-"}
               </Text>
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+              <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                 Checked in: {formatDateTimeLabel(eventCheckInResult?.ticket?.checkedInAt || eventCheckInResult?.registration?.checkedInAt)}
               </Text>
               {eventCheckInResult?.ticket?.qrValue ? (
@@ -20033,7 +20063,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   <View
                     style={{
                       padding: spacing.sm,
-                      borderRadius: radius.md,
+                      borderRadius: ui(14),
                       borderWidth: 1,
                       borderColor: palette.border,
                       backgroundColor: "#ffffff",
@@ -20043,18 +20073,18 @@ function AdminCheckInsScreen({ navigation, route }) {
                   </View>
                 </View>
               ) : null}
-            </Card>
+            </DeskCard>
           ) : null}
 
           <Modal transparent animationType="slide" visible={eventScannerVisible} onRequestClose={onCloseEventScanner}>
             <View style={styles.modalBackdrop}>
-              <Card style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
-                <SectionTitle title="Scan event ticket QR" />
+              <DeskCard style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
+                <DeskTitle title="Scan event ticket QR" />
                 {ExpoCameraView ? (
                   <View
                     style={{
                       height: 340,
-                      borderRadius: radius.md,
+                      borderRadius: ui(14),
                       overflow: "hidden",
                       borderWidth: 1,
                       borderColor: palette.border,
@@ -20072,10 +20102,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                     />
                   </View>
                 ) : (
-                  <Body muted>Camera scanner unavailable in this build. Update the app to the latest version.</Body>
+                  <DeskBody muted>Camera scanner unavailable in this build. Update the app to the latest version.</DeskBody>
                 )}
-                <PrimaryButton label="Close scanner" variant="ghost" onPress={onCloseEventScanner} />
-              </Card>
+                <DeskButton label="Close scanner" variant="ghost" onPress={onCloseEventScanner} />
+              </DeskCard>
             </View>
           </Modal>
         </>
@@ -20084,14 +20114,14 @@ function AdminCheckInsScreen({ navigation, route }) {
       {operationsView !== "overview" && activeMode === "children" && (!kioskMode || !kioskRedesignEnabled) ? (
         <>
           {(childrenProfiledFlowActive || childrenWalkInFlowActive) ? (
-            <Card style={{ gap: spacing.md }}>
-              <SectionTitle
+            <DeskCard style={{ gap: spacing.md }}>
+              <DeskTitle
                 title={childrenProfiledFlowActive ? "Profiled child" : "Walk-in child"}
                 subtitle={childrenProfiledFlowActive ? "Search parent first." : "Add by name."}
               />
               {childrenProfiledFlowActive ? (
                 <>
-                  <TextField
+                  <DeskField
                     label="Search parent"
                     value={childrenParentRef}
                     onChangeText={setChildrenParentRef}
@@ -20100,7 +20130,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   />
                   <View style={{ flexDirection: "row", gap: spacing.sm }}>
                     <View style={{ flex: 1 }}>
-                      <PrimaryButton
+                      <DeskButton
                         label={childrenRosterLoading && childrenRosterMode === "HOUSEHOLD" ? "Searching..." : "Search"}
                         variant="secondary"
                         onPress={() => {
@@ -20111,7 +20141,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     </View>
                     {String(childrenParentRef || "").trim() ? (
                       <View style={{ flex: 1 }}>
-                        <PrimaryButton
+                        <DeskButton
                           label="Clear"
                           variant="ghost"
                           onPress={() => {
@@ -20129,7 +20159,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 </>
               ) : (
                 <>
-                  <TextField
+                  <DeskField
                     label="Child name"
                     value={walkInChildName}
                     onChangeText={(value) => {
@@ -20138,7 +20168,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     }}
                     placeholder="e.g. Sipho Dlamini"
                   />
-                  <PrimaryButton
+                  <DeskButton
                     label={walkInGuardianExpanded ? "Hide guardian" : "Add guardian"}
                     variant="ghost"
                     onPress={() => setWalkInGuardianExpanded((prev) => !prev)}
@@ -20147,7 +20177,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   {walkInGuardianExpanded ? (
                     <View style={{ flexDirection: "row", gap: spacing.sm }}>
                       <View style={{ flex: 1 }}>
-                        <TextField
+                        <DeskField
                           label="Guardian name (optional)"
                           value={walkInGuardianName}
                           onChangeText={setWalkInGuardianName}
@@ -20155,7 +20185,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                         />
                       </View>
                       <View style={{ flex: 1 }}>
-                        <TextField
+                        <DeskField
                           label="Guardian phone (optional)"
                           value={walkInGuardianPhone}
                           onChangeText={setWalkInGuardianPhone}
@@ -20170,18 +20200,18 @@ function AdminCheckInsScreen({ navigation, route }) {
 
               {childrenProfiledRosterVisible ? (
                 <>
-                  <TextField
+                  <DeskField
                     label="Filter results"
                     value={childrenRosterSearch}
                     onChangeText={setChildrenRosterSearch}
                     placeholder="Child, parent, or age group"
                   />
                   {selectedRosterChild ? (
-                    <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                    <Text style={{ color: palette.primary, fontSize: ui(12), fontFamily: fonts.bodyMedium }}>
                       {`Selected child: ${formatPersonName(selectedRosterChild?.childName || selectedRosterChild?.childMemberName || "Child")}`}
                     </Text>
                   ) : (
-                    <Body muted>Select a child.</Body>
+                    <DeskBody muted>Select a child.</DeskBody>
                   )}
                   {filteredChildrenHousehold.length ? (
                     <View style={{ gap: spacing.sm }}>
@@ -20204,7 +20234,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                             style={({ pressed }) => ({
                               borderWidth: 1,
                               borderColor: selected ? palette.primary : palette.border,
-                              borderRadius: radius.md,
+                              borderRadius: ui(14),
                               backgroundColor: selected ? palette.focus : palette.card,
                               paddingVertical: spacing.sm,
                               paddingHorizontal: spacing.md,
@@ -20213,10 +20243,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                             })}
                           >
                             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                              <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{childLabel}</Text>
-                              <StatusChip label={selected ? "SELECTED" : walkInSource ? "WALK-IN" : "PROFILE"} active={selected} />
+                              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14), flex: 1 }}>{childLabel}</Text>
+                              <DeskStatus label={selected ? "SELECTED" : walkInSource ? "WALK-IN" : "PROFILE"} active={selected} />
                             </View>
-                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                            <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                               {[
                                 ageGroupLabel ? ageGroupLabel.toUpperCase() : "",
                                 !kioskMode ? `Parent: ${parentLabel}` : "",
@@ -20229,20 +20259,20 @@ function AdminCheckInsScreen({ navigation, route }) {
                       })}
                     </View>
                   ) : childrenRosterLoading ? null : (
-                    <Body muted>{`No ${childrenRosterModeLabel || "children"} match this filter.`}</Body>
+                    <DeskBody muted>{`No ${childrenRosterModeLabel || "children"} match this filter.`}</DeskBody>
                   )}
                 </>
               ) : childrenRosterLoading ? (
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                   {`Loading ${childrenRosterModeLabel || "child list"}...`}
                 </Text>
               ) : (
-                <Body muted>
+                <DeskBody muted>
                   {childrenProfiledFlowActive ? "Search parent to link a saved child." : "Enter the child name to check in."}
-                </Body>
+                </DeskBody>
               )}
 
-              <ChoicePillRow
+              <DeskPills
                 options={[
                   { value: "TEACHER", label: "Teacher" },
                   { value: "USHER", label: "Usher" },
@@ -20253,13 +20283,13 @@ function AdminCheckInsScreen({ navigation, route }) {
                 value={childrenMethod}
                 onChange={(next) => setChildrenMethod(String(next || "TEACHER"))}
               />
-              <TextField
+              <DeskField
                 label="Notes (optional)"
                 value={childrenNotes}
                 onChangeText={setChildrenNotes}
                 placeholder="Optional note"
               />
-              <PrimaryButton
+              <DeskButton
                 label={
                   childrenSubmitting
                     ? "Checking in..."
@@ -20276,14 +20306,14 @@ function AdminCheckInsScreen({ navigation, route }) {
                     : !selectedHouseholdChildId && !String(walkInChildName || "").trim())
                 }
               />
-            </Card>
+            </DeskCard>
           ) : null}
 
           {childrenPickupFlowActive ? (
-            <Card style={{ gap: spacing.md }}>
+            <DeskCard style={{ gap: spacing.md }}>
               <View style={{ gap: spacing.xs }}>
-                <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Pickup board</Text>
-                <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>Pickup board</Text>
+                <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                   Open children stay at the top so teachers can see who is still waiting.
                 </Text>
                 {pickupResult ? (
@@ -20291,20 +20321,20 @@ function AdminCheckInsScreen({ navigation, route }) {
                     style={{
                       borderWidth: 1,
                       borderColor: withAlpha(palette.primary, 0.52),
-                      borderRadius: radius.lg,
-                      backgroundColor: palette.focus,
+                      borderRadius: ui(18),
+                      backgroundColor: palette.background,
                       padding: spacing.md,
                       gap: spacing.xs,
                     }}
                   >
-                    <Text style={{ color: palette.primary, fontSize: 28, fontWeight: "900" }}>
+                    <Text style={{ color: palette.primary, fontSize: ui(24), fontFamily: fonts.bodyMedium }}>
                       ✓ Picked up: {pickupResult?.childName || "Child"}
                     </Text>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                    <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                       {formatDateTimeLabel(pickupResult?.pickedUpAt)}
                     </Text>
                     {formatPickupCollectorDisplayName(pickupResult) ? (
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                      <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                         Collected by: {formatPickupCollectorDisplayName(pickupResult)}
                       </Text>
                     ) : null}
@@ -20312,7 +20342,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 ) : null}
                 <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                   <View style={{ flex: 1 }}>
-                    <PrimaryButton
+                    <DeskButton
                       label={pickupScannerBusy ? "Opening camera..." : "Scan pickup QR"}
                       variant="secondary"
                       onPress={() => {
@@ -20322,7 +20352,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <TextField
+                    <DeskField
                       label="Manual code"
                       value={pickupManualCode}
                       onChangeText={(value) => setPickupManualCode(String(value || "").toUpperCase())}
@@ -20331,7 +20361,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     />
                   </View>
                   <View style={{ flex: 1, justifyContent: "flex-end" }}>
-                    <PrimaryButton
+                    <DeskButton
                       label={childrenSubmitting ? "Verifying..." : "Verify code"}
                       onPress={() => {
                         void submitPickupToken(pickupManualCode);
@@ -20340,7 +20370,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     />
                   </View>
                 </View>
-                <ChoicePillRow
+                <DeskPills
                   options={[
                     { value: "open", label: "Checked in" },
                     { value: "checked_out", label: "Checked out" },
@@ -20350,7 +20380,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   onChange={(next) => setChildrenStatusFilter(String(next || "open"))}
                 />
               </View>
-              <TextField
+              <DeskField
                 label="Find child or parent"
                 value={childrenAttendanceSearch}
                 onChangeText={setChildrenAttendanceSearch}
@@ -20363,14 +20393,14 @@ function AdminCheckInsScreen({ navigation, route }) {
                     flexGrow: 1,
                     borderWidth: 1,
                     borderColor: palette.border,
-                    borderRadius: radius.md,
-                    backgroundColor: palette.focus,
+                    borderRadius: ui(14),
+                    backgroundColor: palette.background,
                     padding: spacing.sm,
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Checked in</Text>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Checked in</Text>
+                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
                     {childrenSummary.checkedInCount}
                   </Text>
                 </View>
@@ -20380,14 +20410,14 @@ function AdminCheckInsScreen({ navigation, route }) {
                     flexGrow: 1,
                     borderWidth: 1,
                     borderColor: palette.border,
-                    borderRadius: radius.md,
-                    backgroundColor: palette.focus,
+                    borderRadius: ui(14),
+                    backgroundColor: palette.background,
                     padding: spacing.sm,
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Picked up</Text>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Picked up</Text>
+                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
                     {childrenSummary.checkedOutCount}
                   </Text>
                 </View>
@@ -20397,21 +20427,21 @@ function AdminCheckInsScreen({ navigation, route }) {
                     flexGrow: 1,
                     borderWidth: 1,
                     borderColor: palette.border,
-                    borderRadius: radius.md,
-                    backgroundColor: palette.focus,
+                    borderRadius: ui(14),
+                    backgroundColor: palette.background,
                     padding: spacing.sm,
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>Walk-ins shown</Text>
-                  <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h2 }}>{visibleWalkInChildrenCount}</Text>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Walk-ins shown</Text>
+                  <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{visibleWalkInChildrenCount}</Text>
                 </View>
               </View>
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+              <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                 Last check-in: {childrenSummary.lastCheckInAt ? formatDateTimeLabel(childrenSummary.lastCheckInAt) : "-"}
               </Text>
               {!visibleChildrenRows.length && childrenAttendanceSearch ? (
-                <Body muted>No children match this search yet.</Body>
+                <DeskBody muted>No children match this search yet.</DeskBody>
               ) : null}
               {visibleChildrenRows.length ? (
                 <View style={{ gap: spacing.sm }}>
@@ -20433,52 +20463,52 @@ function AdminCheckInsScreen({ navigation, route }) {
                       ? `${row.serviceName} • ${formatDateLabel(row?.serviceDate || row?.serviceStartsAt)}`
                       : formatDateLabel(row?.serviceDate || row?.serviceStartsAt);
                     return (
-                      <Card key={String(row?.id)} style={{ gap: spacing.xs }} padding={spacing.sm}>
+                      <DeskCard key={String(row?.id)} style={{ gap: spacing.xs }} padding={spacing.sm}>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                          <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>{childLabel}</Text>
-                          <StatusChip label={checkedOut ? "PICKED UP" : "CHECKED IN"} active={!checkedOut} />
+                          <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{childLabel}</Text>
+                          <DeskStatus label={checkedOut ? "PICKED UP" : "CHECKED IN"} active={!checkedOut} />
                         </View>
-                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                           {[serviceLabel, ageGroupLabel ? ageGroupLabel.toUpperCase() : "", walkInSource ? "WALK-IN" : ""]
                             .filter(Boolean)
                             .join(" • ")}
                         </Text>
-                        <Text style={{ color: palette.muted, fontSize: typography.small }}>Parent: {parentLabel}</Text>
-                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                        <Text style={{ color: palette.muted, fontSize: ui(12) }}>Parent: {parentLabel}</Text>
+                        <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                           Checked in: {formatDateTimeLabel(row?.checkedInAt)}
                         </Text>
                         {checkedOut ? (
                           <View style={{ gap: 2 }}>
-                            <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
+                            <Text style={{ color: palette.primary, fontSize: ui(12), fontFamily: fonts.bodyMedium }}>
                               Picked up: {formatDateTimeLabel(row?.checkedOutAt)}
                             </Text>
                             {collectorLabel ? (
-                              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                              <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                                 Collected by: {collectorLabel}
                               </Text>
                             ) : null}
                           </View>
                         ) : (
-                          <PrimaryButton
+                          <DeskButton
                             label={childrenSubmitting ? "Saving..." : "Check out child"}
                             variant="secondary"
                             onPress={() => onChildPickup(row?.id, childLabel)}
                             disabled={childrenSubmitting || !row?.id}
                           />
                         )}
-                      </Card>
+                      </DeskCard>
                     );
                   })}
                 </View>
               ) : (
-                <EmptyStateCard icon="child" title="No children check-ins yet" />
+                <DeskEmpty icon="child" title="No children check-ins yet" />
               )}
-            </Card>
+            </DeskCard>
           ) : null}
 
-          <Card style={{ gap: spacing.md }}>
-            <SectionTitle title="Kids desk" />
-            <ChoicePillRow
+          <DeskCard style={{ gap: spacing.md }}>
+            <DeskTitle title="Kids desk" />
+            <DeskPills
               options={[
                 { value: "checkin", label: "Check in" },
                 { value: "pickup", label: "Pickup" },
@@ -20543,7 +20573,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       flexBasis: "31%",
                       flexGrow: 1,
                       minHeight: 124,
-                      borderRadius: radius.md,
+                      borderRadius: ui(14),
                       borderWidth: 1,
                       borderColor: active ? palette.primary : palette.border,
                       backgroundColor: active ? palette.focus : palette.card,
@@ -20554,21 +20584,21 @@ function AdminCheckInsScreen({ navigation, route }) {
                     })}
                   >
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                      <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3, flex: 1 }}>{tile.label}</Text>
-                      <StatusChip label={active ? "OPEN" : "VIEW"} active={active} />
+                      <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14), flex: 1 }}>{tile.label}</Text>
+                      <DeskStatus label={active ? "OPEN" : "VIEW"} active={active} />
                     </View>
-                    <Text style={{ color: palette.muted, fontSize: typography.small }}>{tile.meta}</Text>
+                    <Text style={{ color: palette.muted, fontSize: ui(12) }}>{tile.meta}</Text>
                   </Pressable>
                 );
               })}
             </View>
-          </Card>
+          </DeskCard>
 
-          <Card style={{ gap: spacing.md }}>
-            <SectionTitle title="Select kids service" />
+          <DeskCard style={{ gap: spacing.md }}>
+            <DeskTitle title="Select kids service" />
             {services.length ? (
               <>
-                <ChoicePillRow
+                <DeskPills
                   options={services.map((service) => ({
                     value: service.id,
                     label: `${service.serviceName || "Service"} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
@@ -20578,15 +20608,15 @@ function AdminCheckInsScreen({ navigation, route }) {
                   mapLabel={(item) => item.label}
                 />
                 {selectedService ? (
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                     Active service: {formatServiceLabel(selectedService)}
                   </Text>
                 ) : null}
               </>
             ) : (
-              <EmptyStateCard icon="church" title="No active services" />
+              <DeskEmpty icon="church" title="No active services" />
             )}
-          </Card>
+          </DeskCard>
         </>
       ) : null}
 
@@ -20744,23 +20774,23 @@ function AdminCheckInsScreen({ navigation, route }) {
       ) : null}
 
       {operationsView !== "overview" && activeMode === "register" && !kioskMode ? (
-        <Card style={{ gap: spacing.md }}>
-          <SectionTitle title="Registration desk" />
-          <TextField
+        <DeskCard style={{ gap: spacing.md }}>
+          <DeskTitle title="Registration desk" />
+          <DeskField
             label="Full name"
             value={registerFullName}
             onChangeText={setRegisterFullName}
             placeholder="Thabo Mkhize"
             autoCapitalize="words"
           />
-          <TextField
+          <DeskField
             label="Phone"
             value={registerPhone}
             onChangeText={setRegisterPhone}
             placeholder="063 000 0000"
             keyboardType="phone-pad"
           />
-          <TextField
+          <DeskField
             label="Email"
             value={registerEmail}
             onChangeText={setRegisterEmail}
@@ -20768,91 +20798,91 @@ function AdminCheckInsScreen({ navigation, route }) {
             autoCapitalize="none"
             keyboardType="email-address"
           />
-          <TextField
+          <DeskField
             label="Date of birth (required)"
             value={registerDateOfBirth}
             onChangeText={setRegisterDateOfBirth}
             placeholder="DD-MM-YYYY"
             keyboardType="numbers-and-punctuation"
           />
-          <TextField
+          <DeskField
             label="Address line 1"
             value={registerAddressLine1}
             onChangeText={setRegisterAddressLine1}
             placeholder="Street address"
             autoCapitalize="words"
           />
-          <TextField
+          <DeskField
             label="Suburb"
             value={registerSuburb}
             onChangeText={setRegisterSuburb}
             placeholder="Suburb"
             autoCapitalize="words"
           />
-          <TextField
+          <DeskField
             label="City"
             value={registerCity}
             onChangeText={setRegisterCity}
             placeholder="City"
             autoCapitalize="words"
           />
-          <TextField
+          <DeskField
             label="Province"
             value={registerProvince}
             onChangeText={setRegisterProvince}
             placeholder="Province"
             autoCapitalize="words"
           />
-          <TextField
+          <DeskField
             label="Postal code"
             value={registerPostalCode}
             onChangeText={setRegisterPostalCode}
             placeholder="Postal code"
             keyboardType="numbers-and-punctuation"
           />
-          <TextField
+          <DeskField
             label="Country (required)"
             value={registerCountry}
             onChangeText={setRegisterCountry}
             placeholder="e.g. South Africa"
             autoCapitalize="words"
           />
-          <TextField
+          <DeskField
             label="Emergency contact name (required)"
             value={registerEmergencyContactName}
             onChangeText={setRegisterEmergencyContactName}
             placeholder="e.g. Nomusa Dlamini"
             autoCapitalize="words"
           />
-          <TextField
+          <DeskField
             label="Emergency contact phone (required)"
             value={registerEmergencyContactPhone}
             onChangeText={setRegisterEmergencyContactPhone}
             placeholder="e.g. 0712345678"
             keyboardType="phone-pad"
           />
-          <TextField
+          <DeskField
             label="Emergency contact relationship (required)"
             value={registerEmergencyContactRelation}
             onChangeText={setRegisterEmergencyContactRelation}
             placeholder="e.g. Sister"
             autoCapitalize="words"
           />
-          <TextField
+          <DeskField
             label="WhatsApp number"
             value={registerWhatsappNumber}
             onChangeText={setRegisterWhatsappNumber}
             placeholder="Defaults to mobile number if empty"
             keyboardType="phone-pad"
           />
-          <TextField
+          <DeskField
             label="Alternate phone"
             value={registerAlternatePhone}
             onChangeText={setRegisterAlternatePhone}
             placeholder="Optional"
             keyboardType="phone-pad"
           />
-          <TextField
+          <DeskField
             label="Occupation (required)"
             value={registerOccupation}
             onChangeText={setRegisterOccupation}
@@ -20860,16 +20890,16 @@ function AdminCheckInsScreen({ navigation, route }) {
             autoCapitalize="words"
           />
           <View style={{ gap: spacing.xs }}>
-            <Text style={{ color: palette.muted, fontSize: typography.small, fontWeight: "700" }}>
+            <Text style={{ color: palette.muted, fontSize: ui(12), fontFamily: fonts.bodyMedium }}>
               Have you been baptized?
             </Text>
-            <ChoicePillRow
+            <DeskPills
               options={BAPTISM_STATUS_OPTIONS}
               value={registerBaptismStatus}
               onChange={(next) => setRegisterBaptismStatus(normalizeBaptismStatus(next, "UNKNOWN"))}
             />
           </View>
-          <PrimaryButton
+          <DeskButton
             label={registerSubmitting ? "Saving..." : "Save member profile"}
             onPress={onRegisterDeskMember}
             disabled={
@@ -20884,7 +20914,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               (!String(registerPhone || "").trim() && !String(registerEmail || "").trim())
             }
           />
-        </Card>
+        </DeskCard>
       ) : null}
 
       {operationsView !== "overview" && loading ? (
@@ -20892,33 +20922,33 @@ function AdminCheckInsScreen({ navigation, route }) {
       ) : operationsView !== "overview" && activeMode === "members" && canMemberLive && !kioskMode && liveRows.length ? (
         <View style={{ gap: spacing.sm }}>
           {liveRows.map((row, index) => (
-            <Card key={row.id} style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>
+            <DeskCard key={row.id} style={{ gap: spacing.xs }}>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
                 {formatChurchLifeMemberLabel(row, "Member")}
               </Text>
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+              <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                 {row?.memberId || "No member ID"} • {String(row?.method || "USHER").toUpperCase()}
               </Text>
-              <Text style={{ color: palette.muted, fontSize: typography.small }}>
+              <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                 Checked in: {formatDateTimeLabel(row?.checkedInAt)}
               </Text>
-              {row?.notes ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{row.notes}</Text> : null}
-            </Card>
+              {row?.notes ? <Text style={{ color: palette.muted, fontSize: ui(12) }}>{row.notes}</Text> : null}
+            </DeskCard>
           ))}
         </View>
       ) : operationsView !== "overview" && activeMode === "members" && canMemberLive && !kioskMode ? (
-        <EmptyStateCard icon="check" title="No check-ins yet" />
+        <DeskEmpty icon="check" title="No check-ins yet" />
       ) : null}
 
       <Modal transparent animationType="slide" visible={pickupScannerVisible} onRequestClose={onClosePickupScanner}>
         <View style={styles.modalBackdrop}>
-          <Card style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
-            <SectionTitle title="Scan pickup QR" subtitle="Scan the QR code shown in the parent app or on the printed label." />
+          <DeskCard style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
+            <DeskTitle title="Scan pickup QR" subtitle="Scan the QR code shown in the parent app or on the printed label." />
             {ExpoCameraView ? (
               <View
                 style={{
                   height: 340,
-                  borderRadius: radius.md,
+                  borderRadius: ui(14),
                   overflow: "hidden",
                   borderWidth: 1,
                   borderColor: palette.border,
@@ -20936,10 +20966,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                 />
               </View>
             ) : (
-              <Body muted>Camera scanner unavailable in this build. Update the app to the latest version.</Body>
+              <DeskBody muted>Camera scanner unavailable in this build. Update the app to the latest version.</DeskBody>
             )}
-            <PrimaryButton label="Close scanner" variant="ghost" onPress={onClosePickupScanner} />
-          </Card>
+            <DeskButton label="Close scanner" variant="ghost" onPress={onClosePickupScanner} />
+          </DeskCard>
         </View>
       </Modal>
 
@@ -20950,8 +20980,8 @@ function AdminCheckInsScreen({ navigation, route }) {
         onRequestClose={() => setPickupCodeModal(null)}
       >
         <View style={styles.modalBackdrop}>
-          <Card style={{ width: "100%", maxWidth: 460, gap: spacing.md, alignItems: "center" }}>
-            <SectionTitle
+          <DeskCard style={{ width: "100%", maxWidth: 460, gap: spacing.md, alignItems: "center" }}>
+            <DeskTitle
               title="Give parent this pickup code"
               subtitle={pickupCodeModal?.childName || "Child checked in"}
             />
@@ -20959,7 +20989,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               <View
                 style={{
                   padding: spacing.md,
-                  borderRadius: radius.lg,
+                  borderRadius: ui(18),
                   borderWidth: 1,
                   borderColor: palette.border,
                   backgroundColor: "#ffffff",
@@ -20968,14 +20998,14 @@ function AdminCheckInsScreen({ navigation, route }) {
                 <QRCode value={pickupCodeModal.qrPayload} size={190} />
               </View>
             ) : null}
-            <Text style={{ color: palette.text, fontSize: 30, fontWeight: "900", letterSpacing: 2 }}>
+            <Text style={{ color: palette.text, fontSize: ui(26), fontFamily: fonts.bodyMedium, letterSpacing: 2 }}>
               {pickupCodeModal?.token || ""}
             </Text>
-            <Text style={{ color: palette.muted, fontSize: typography.body, textAlign: "center" }}>
+            <Text style={{ color: palette.muted, fontSize: ui(13), textAlign: "center" }}>
               Parent can show this QR or code to the kids desk volunteer at pickup.
             </Text>
-            <PrimaryButton label="Done" onPress={() => setPickupCodeModal(null)} />
-          </Card>
+            <DeskButton label="Done" onPress={() => setPickupCodeModal(null)} />
+          </DeskCard>
         </View>
       </Modal>
 

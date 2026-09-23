@@ -60,3 +60,33 @@ test("payout and tablet status depend on real optional sources", () => {
   assert.match(workspaceSource, /device\?\.lastSeenAt \?/);
   assert.doesNotMatch(workspaceSource, /lastSeenAt:\s*new Date/);
 });
+
+test("the desk's staff panels are in the lock too, and the kiosk's own frames are untouched", () => {
+  // founder 2026-09-23: "do the desk panels too"
+  const start = appSource.indexOf("function AdminCheckInsScreen(");
+  const desk = appSource.slice(start, appSource.indexOf("\nfunction ", start + 10));
+  const panel = (from, to) => desk.slice(desk.indexOf(from), desk.indexOf(to, desk.indexOf(from)));
+  const panels = [
+    panel('activeMode === "members" && !kioskMode ? (', 'activeMode === "events" && kioskMode ? ('),
+    panel('activeMode === "events" && !kioskMode ? (', 'activeMode === "children" && (!kioskMode'),
+    panel('activeMode === "children" && (!kioskMode', 'activeMode === "register" && kioskMode'),
+    panel('activeMode === "register" && !kioskMode ? (', 'operationsView === "overview" ? <ErrorBanner'),
+  ];
+  for (const body of panels) {
+    assert.ok(body.length > 200);
+    assert.doesNotMatch(body, /<(Card|PrimaryButton|TextField|SectionTitle|ChoicePillRow|StatusChip|EmptyStateCard|Body)\b|typography\.|fontWeight/);
+  }
+  assert.match(desk, /<DeskPills options=\{deskModeOptions\}/);
+  assert.doesNotMatch(desk, /<RoleStatRow|<RoleListRow|<RoleActionRow|<TopHeroHeader/);
+  assert.match(desk, /\{kioskRedesignEnabled && activeMode !== "events" \? \(/); // the locked kiosk frames still render as before
+});
+
+test("the admin sign-in code is the member app's Verify email page, six boxes and all", () => {
+  const i = appSource.indexOf("visible={!!adminTwoFactor?.challengeId}");
+  const sheet = appSource.slice(i, appSource.indexOf("</Modal>", i));
+  assert.match(sheet, /presentationStyle="pageSheet"/);
+  assert.match(sheet, /<BigObj id="ob-cert" \/>/);
+  assert.match(sheet, /<CodeBoxes value=\{adminOtp\} onChange=\{setAdminOtp\} \/>/);
+  assert.doesNotMatch(sheet, /<Card|PrimaryButton|TextField|fontWeight/);
+  assert.match(appSource, /<CodeBoxes value=\{codeDigits\} onChange=\{setCode\} inputRef=\{codeInputRef\} \/>/);
+});
