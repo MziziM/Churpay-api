@@ -2114,7 +2114,10 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
     const hasChurchActive = await hasColumn("churches", "active").catch(() => false);
     const hasOnboardingRequests = await hasTable("church_onboarding_requests").catch(() => false);
 
-    const churchFilterSql = churchId ? " and t.church_id = $1" : "";
+    // Without a church filter, the platform figures leave out the sales demo church (is_demo): it is seeded showroom
+    // data, not giving, churches or revenue.
+    const NOT_DEMO_CHURCH = "(select id from churches where coalesce(is_demo, false) = true)";
+    const churchFilterSql = churchId ? " and t.church_id = $1" : ` and t.church_id not in ${NOT_DEMO_CHURCH}`;
     const churchFilterParams = churchId ? [churchId] : [];
     const sastMonthStartSql =
       "(date_trunc('month', now() at time zone 'Africa/Johannesburg') at time zone 'Africa/Johannesburg')";
@@ -2156,7 +2159,7 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
         count(*) filter (where ${hasChurchActive ? "coalesce(c.active, true) = true" : "true"})::int as active_churches,
         count(*) filter (where ${hasChurchActive ? "coalesce(c.active, true) = false" : "false"})::int as inactive_churches
       from churches c
-      ${churchId ? "where c.id = $1" : ""}
+      ${churchId ? "where c.id = $1" : "where coalesce(c.is_demo, false) = false"}
       `,
       churchId ? [churchId] : []
     );
@@ -2187,7 +2190,7 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
       select count(*)::int as active_funds
       from funds f
       where coalesce(f.active, true) = true
-      ${churchId ? "and f.church_id = $1" : ""}
+      ${churchId ? "and f.church_id = $1" : `and f.church_id not in ${NOT_DEMO_CHURCH}`}
       `,
       churchId ? [churchId] : []
     );
@@ -2262,7 +2265,7 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
           order by latest_subscription.updated_at desc nulls last, latest_subscription.created_at desc nulls last
           limit 1
         ) s on true
-        ${churchId ? "where c.id = $1" : `where ${hasChurchActive ? "coalesce(c.active, true) = true" : "true"}`}
+        ${churchId ? "where c.id = $1" : `where ${hasChurchActive ? "coalesce(c.active, true) = true" : "true"} and coalesce(c.is_demo, false) = false`}
         `,
         churchId ? [churchId] : []
       );
@@ -2312,6 +2315,8 @@ router.get(["/dashboard/summary", "/dashboard/overview"], requireSuperOwner, asy
       whereData.push(`t.church_id = $${idx}`);
       whereParams.push(churchId);
       idx++;
+    } else {
+      whereData.push(`t.church_id not in ${NOT_DEMO_CHURCH}`);
     }
     if (from) {
       whereData.push(`t.created_at >= $${idx}`);

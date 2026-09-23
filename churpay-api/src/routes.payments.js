@@ -26937,6 +26937,7 @@ router.get("/public/church-life/events", async (req, res) => {
           and lower((regexp_match(coalesce(pi.notes, ''), '"eventId"\\s*:\\s*"([0-9a-fA-F-]{36})"'))[1]) = lower(e.id::text)
       ) ticket_counts on true
       where e.status = 'PUBLISHED'
+        and coalesce(c.is_demo, false) = false -- the sales demo church's events are for reps, not churpay.com/events
         and coalesce(e.ends_at, e.starts_at) >= now() - interval '1 day'
       order by e.starts_at asc nulls last, e.created_at desc
       limit $1

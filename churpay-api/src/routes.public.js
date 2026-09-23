@@ -92,13 +92,16 @@ const BOOK_DEMO_TIME_SLOTS = Object.freeze([
 
 router.get("/platform-stats", async (_req, res) => {
   try {
+    // the sales demo church (is_demo) is seeded showroom data: it never counts toward the public figures
     const row = await db.one(
-      `select
+      `with demo as (select id from churches where coalesce(is_demo, false) = true)
+       select
          coalesce((
            select sum(coalesce(t.amount, 0))::numeric
            from transactions t
            left join payment_intents pi on pi.id = t.payment_intent_id
-           where upper(coalesce(
+           where t.church_id not in (select id from demo)
+             and upper(coalesce(
              pi.status,
              case
                when t.provider in ('payfast', 'simulated', 'manual', 'cash') then 'PAID'
@@ -111,12 +114,14 @@ router.get("/platform-stats", async (_req, res) => {
            select count(*)::int
            from members m
            where coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+             and (m.church_id is null or m.church_id not in (select id from demo))
          ), 0) as members_managed,
          coalesce(
            (
              select avg(ar.total_attendance)::numeric
              from church_attendance_records ar
              where ar.total_attendance > 0
+               and ar.church_id not in (select id from demo)
                and ar.service_date >= current_date - interval '12 weeks'
            ),
            (
@@ -125,6 +130,7 @@ router.get("/platform-stats", async (_req, res) => {
                select count(*)::numeric as checkin_count
                from church_checkins ci
                where ci.checked_in_at >= now() - interval '12 weeks'
+                 and ci.church_id not in (select id from demo)
                group by ci.church_id, ci.service_id
              ) checkins
            ),
@@ -2213,6 +2219,8 @@ router.get("/projects", async (req, res) => {
       join churches c
         on c.id = cp.church_id
        and coalesce(c.active, true) = true
+       -- the sales demo church is for reps, not the public list next to real churches' projects
+       and coalesce(c.is_demo, false) = false
       left join funds f
         on f.id = cp.fund_id
       left join project_giving pg
