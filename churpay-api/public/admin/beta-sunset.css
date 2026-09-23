@@ -143,6 +143,7 @@ body.sunset .panel > [data-sunset-head]{display:none!important}
 .close-num b{font-size:44px;font-weight:600;letter-spacing:-.03em;line-height:1}
 .close-num span{font-size:14px;color:var(--muted)}
 .close-num em.up{font-style:normal;color:var(--teal-deep);font-weight:500}
+.close-num em.dn{font-style:normal;color:var(--art-dark);font-weight:500}
 .bricks{display:flex;gap:3px;height:10px;margin-top:12px}
 .bricks i{flex:1;border-radius:3px;background:var(--art-pale);transform:skewX(-8deg)}
 .bricks i.on{background:var(--art)}.bricks i.on:last-of-type{background:var(--art-dark)}
