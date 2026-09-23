@@ -1624,7 +1624,7 @@
   /* ---------- Church Life sub-nav: the lock's pills; every other beta page becomes a page pill inside its group ---------- */
   var LIFE_GROUPS = [
     ['attendance', 'Attendance', []],
-    ['services', 'Services', [['services', 'Services'], ['calendar', 'Calendar'], ['events', 'Events'], ['broadcasts', 'Broadcasts'], ['planning', 'Service plans'], ['facilities', 'Rooms and equipment']]],
+    ['services', 'Services', [['services', 'Services'], ['calendar', 'Calendar'], ['events', 'Events'], ['broadcasts', 'Broadcasts'], ['planning', 'Service plans'], ['pastor-diary', 'Pastor diaries'], ['facilities', 'Rooms and equipment']]],
     ['check-in', 'Check-in', []],
     ['children', 'Children', [['children', 'Children'], ['safety', 'Child safety']]],
     ['care', 'Care', [['care', 'Care'], ['new-converts', 'New converts'], ['prayer', 'Prayer'], ['insights', 'Follow-ups']]],
@@ -1652,8 +1652,12 @@
     if (panel.getAttribute('data-sunset-life-key') !== key) { panel.setAttribute('data-sunset-life-key', key); if (key !== 'attendance') panel.classList.remove('sunset-records'); }
     var page = $(':scope > .section-page-generated', panel);
     var old = $('.page-pills', panel);
-    if (group[2].length > 1 && page) {
-      var html = '<div class="page-pills" data-life-group="' + group[0] + '">' + group[2].map(function (p) { return '<button type="button" class="page-pill' + (p[0] === key ? ' on' : '') + '" data-life-page="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>';
+    // Only pages this viewer may open: a hidden section button means the role or plan cannot have it (a secretary
+    // sees Calendar and Pastor diaries, not the rest of Services).
+    var allowedKeys = {}; buttons.forEach(function (b) { if (!b.hidden) allowedKeys[sectionKey(b)] = 1; });
+    var pagesShown = group[2].filter(function (p) { return allowedKeys[p[0]] || p[0] === key; });
+    if (pagesShown.length > 1 && page) {
+      var html = '<div class="page-pills" data-life-group="' + group[0] + '">' + pagesShown.map(function (p) { return '<button type="button" class="page-pill' + (p[0] === key ? ' on' : '') + '" data-life-page="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('') + '</div>';
       if (!old || old.getAttribute('data-html') !== html || old.parentNode !== page) { var node = el(html); node.setAttribute('data-html', html); if (old) old.remove(); page.insertBefore(node, page.firstChild); }
     } else if (old) old.remove();
   }

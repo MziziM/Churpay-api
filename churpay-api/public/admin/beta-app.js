@@ -3538,6 +3538,7 @@
       },
       life:{
         safety:{title:'Child safety',detail:'Medical alerts, rooms, collectors and pickup exceptions.',render:function(card){window.ChurpayChildSafety.render(card,{request:apiRequest,profile:live.profile});}},
+        'pastor-diary':{title:'Pastor diaries',detail:'Each pastor\u2019s engagements, public or private.',render:function(card){window.ChurpayPastorDiary.render(card,{request:apiRequest,profile:live.profile});}},
         planning:{title:'Service plans',detail:'The running order for each service, songs and templates.',render:function(card){window.ChurpaySunsetPlans.render(card,{request:apiRequest,profile:live.profile,live:live});}},
         availability:{title:'Volunteer coordination',detail:'Availability, conflicts and replacement requests.',render:function(card){window.ChurpayPlanning.render(card,'volunteers',{request:apiRequest,profile:live.profile});}},
         facilities:{title:'Rooms and equipment',detail:'Request bookings and resolve conflicts before Sunday.',render:function(card){window.ChurpayPlanning.render(card,'resources',{request:apiRequest,profile:live.profile});}},
@@ -3603,7 +3604,7 @@
         groups:['operations']
       },
       life:{
-        planning:['operations'],availability:['operations'],facilities:['operations'],safety:['operations'],
+        planning:['operations'],'pastor-diary':['operations'],availability:['operations'],facilities:['operations'],safety:['operations'],
         broadcasts:['communications'],
         attendance:['operations'],
         calendar:['operations'],
@@ -3670,11 +3671,15 @@
       var required = panelMap[sectionKey] || [];
       return betaHasPortalAccess(required) && betaSectionTierAllowed(panelName, sectionKey);
     }
+    // The Secretary is the church office: Church Life's calendar and the pastors' diaries, nothing else.
+    function betaIsSecretary(){ return String((live.profile && live.profile.role) || '').toLowerCase() === 'secretary'; }
     function betaSectionVisible(panelName, sectionKey){
+      if(betaIsSecretary()) return panelName === 'life' && (sectionKey === 'calendar' || sectionKey === 'pastor-diary');
       if(betaSectionAllowed(panelName, sectionKey)) return true;
       return panelName === 'giving' && sectionKey === 'pledges' && betaHasPortalAccess(['finance','transactions','statements']);
     }
     function betaMainPanelAllowed(panelName){
+      if(betaIsSecretary()) return panelName === 'life';
       if(panelName === 'home') return betaHasPortalAccess(['dashboard']);
       if(panelName === 'giving') return betaHasPortalAccess(betaFinanceAccessTabs);
       if(panelName === 'people') return betaHasPortalAccess(['members','operations']);
@@ -6027,7 +6032,7 @@
       ], rows, emptyMessage, options);
     }
     // Admin › Access › Staff access: one table, the role picked and saved on the person's own row.
-    var STAFF_ROLE_CHOICES = [['member','Member · no portal'],['admin','Admin · full access'],['finance','Finance · accountant'],['pastor','Pastor'],['associate_pastor','Associate pastor'],['kids_team','Kids team'],['connect_group_leader','Connect group leader'],['comms','Communications'],['volunteer','Volunteer'],['usher','Usher'],['teacher','Teacher'],['prayer_team_lead','Prayer team lead']];
+    var STAFF_ROLE_CHOICES = [['member','Member · no portal'],['admin','Admin · full access'],['finance','Finance · accountant'],['pastor','Pastor'],['associate_pastor','Associate pastor'],['kids_team','Kids team'],['connect_group_leader','Connect group leader'],['comms','Communications'],['volunteer','Volunteer'],['usher','Usher'],['teacher','Teacher'],['prayer_team_lead','Prayer team lead'],['secretary','Secretary · pastors\u2019 diaries']];
     function staffRoleValue(row){ var r = String(row.role || 'member').toLowerCase(); if(r === 'accountant') return 'finance'; if(r === 'pastor' && /associate pastor/i.test(String(row.staffTitle || ''))) return 'associate_pastor'; return r; }
     function renderStaffRoleTable(host, rows){
       var me = String(live.profile && live.profile.id || '');
@@ -8148,6 +8153,7 @@
       if(lifeTabs && !lifeTabs.querySelector('[data-section="planning"]')){
         [
           ['planning','Service plans','ti-list-check'],
+          ['pastor-diary','Pastor diaries','ti-notebook'],
           ['availability','Volunteer coordination','ti-users'],
           ['facilities','Rooms and equipment','ti-building-warehouse'],
           ['safety','Child safety','ti-shield-check']

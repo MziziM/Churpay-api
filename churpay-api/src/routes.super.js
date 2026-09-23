@@ -1427,6 +1427,7 @@ const CHURCH_STAFF_ROLES = new Set([
   "usher",
   "teacher",
   "prayer_team_lead",
+  "secretary",
 ]);
 
 function normalizeAccountantTabs(value) {
@@ -3314,7 +3315,7 @@ router.get("/churches/:churchId", requireSuperAdmin, async (req, res) => {
         m.role,
         m.created_at as "createdAt"
       from members m
-      where m.church_id = $1 and lower(m.role) in ('admin', 'accountant', 'finance', 'pastor', 'kids_team', 'connect_group_leader', 'comms', 'volunteer', 'usher', 'teacher', 'prayer_team_lead')
+      where m.church_id = $1 and lower(m.role) in ('admin', 'accountant', 'finance', 'pastor', 'kids_team', 'connect_group_leader', 'comms', 'volunteer', 'usher', 'teacher', 'prayer_team_lead', 'secretary')
       order by m.created_at desc
       `,
       [churchId]
@@ -9632,7 +9633,7 @@ router.patch("/members/:memberId", requireSuperOwner, async (req, res) => {
 
       if (
         !nextChurchId &&
-        ["admin", "accountant", "finance", "pastor", "kids_team", "connect_group_leader", "comms", "volunteer", "usher", "teacher", "prayer_team_lead"].includes(String(current.role || "").toLowerCase())
+        ["admin", "accountant", "finance", "pastor", "kids_team", "connect_group_leader", "comms", "volunteer", "usher", "teacher", "prayer_team_lead", "secretary"].includes(String(current.role || "").toLowerCase())
       ) {
         return res.status(400).json({ error: "Staff roles must belong to a church" });
       }
@@ -9831,11 +9832,12 @@ router.patch("/members/:memberId/role", requireSuperOwner, async (req, res) => {
       "usher",
       "teacher",
       "prayer_team_lead",
+      "secretary",
     ]);
     if (!allowedRoles.has(role)) {
       return res
         .status(400)
-        .json({ error: "Role must be one of: member, admin, accountant, finance, pastor, kids_team, connect_group_leader, comms, volunteer, usher, teacher, prayer_team_lead" });
+        .json({ error: "Role must be one of: member, admin, accountant, finance, pastor, kids_team, connect_group_leader, comms, volunteer, usher, teacher, prayer_team_lead, secretary" });
     }
 
     const current = await db.oneOrNone(
@@ -9852,7 +9854,7 @@ router.patch("/members/:memberId/role", requireSuperOwner, async (req, res) => {
       return res.status(403).json({ error: "Super accounts cannot be changed here." });
     }
     if (
-      ["admin", "accountant", "finance", "pastor", "kids_team", "connect_group_leader", "comms", "volunteer", "usher", "teacher", "prayer_team_lead"].includes(role) &&
+      ["admin", "accountant", "finance", "pastor", "kids_team", "connect_group_leader", "comms", "volunteer", "usher", "teacher", "prayer_team_lead", "secretary"].includes(role) &&
       !current.churchId
     ) {
       return res.status(400).json({ error: "Assign member to a church before staff role changes." });

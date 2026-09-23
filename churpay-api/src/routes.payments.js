@@ -6,6 +6,7 @@ import { createSupportContinuityRouter } from "./routes.support-continuity.js";
 import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
+import { createPastorDiaryRouter } from "./pastor-diary.js";
 import { summaryCache } from "./summary-cache.js";
 import { assetDepreciation, summariseDepreciation } from "./asset-depreciation.js";
 import {
@@ -476,6 +477,7 @@ const CHURCH_STAFF_ROLES = new Set([
   "usher",
   "teacher",
   "prayer_team_lead",
+  "secretary",
 ]);
 const CHURCH_ROLE_ALIASES = Object.freeze({
   accountant: "finance",
@@ -497,11 +499,26 @@ const CHURCH_LIFE_ROLE_TAB_DEFAULTS = Object.freeze({
   volunteer: ["dashboard", "operations"],
   usher: ["dashboard", "operations"],
   teacher: ["dashboard", "operations"],
+  // The church office: pastors' diaries and the church calendar (Church Life), nothing about money or people.
+  // no "dashboard": Home carries giving totals, and the secretary sees no money. They open on Church Life.
+  secretary: ["operations"],
 });
 const CHURCH_LIFE_PERMISSIONS = Object.freeze({
   super: ["*"],
   admin: ["*"],
+  // The church office. Pastors' diaries (every pastor's, private engagements included) and the church calendar,
+  // which rides on services.read/write. No people, prayer, children or money.
+  secretary: [
+    "ops.overview.read",
+    "services.read",
+    "services.write",
+    "diary.read",
+    "diary.write",
+    "diary.all",
+  ],
   pastor: [
+    "diary.read",
+    "diary.write",
     "ops.overview.read",
     // Locked pastors app: Finance → "Sunday's cash count · Approve" confirms the counted envelopes.
     "giving.cash.write",
@@ -1094,7 +1111,8 @@ async function computeAdminPortalAccess({ role, churchId }) {
     normalizedRole === "volunteer" ||
     normalizedRole === "usher" ||
     normalizedRole === "teacher" ||
-    normalizedRole === "prayer_team_lead"
+    normalizedRole === "prayer_team_lead" ||
+    normalizedRole === "secretary"
   ) {
     allowedTabs = normalizeAdminPortalTabs(CHURCH_LIFE_ROLE_TAB_DEFAULTS[normalizedRole] || [], {
       includeSettings: true,
@@ -9212,7 +9230,7 @@ async function notifyEventPublished({ churchId, eventRow }) {
     `
     select id
     from members
-    where church_id=$1 and lower(coalesce(role, 'member')) in ('member', 'admin', 'accountant', 'finance', 'pastor', 'kids_team', 'connect_group_leader', 'comms', 'volunteer', 'usher', 'teacher', 'prayer_team_lead')
+    where church_id=$1 and lower(coalesce(role, 'member')) in ('member', 'admin', 'accountant', 'finance', 'pastor', 'kids_team', 'connect_group_leader', 'comms', 'volunteer', 'usher', 'teacher', 'prayer_team_lead', 'secretary')
     order by created_at asc
     `,
     [churchId]
@@ -18217,7 +18235,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
         `
         select id
         from members
-        where church_id=$1 and lower(role) in ('admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead')
+        where church_id=$1 and lower(role) in ('admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead','secretary')
         `,
         [recipientChurch.id]
       );
@@ -46314,6 +46332,7 @@ const PAYROLL_MEMBER_ROLE_LABELS = Object.freeze({
   usher: "Usher",
   teacher: "Teacher",
   prayer_team_lead: "Prayer Team Lead",
+  secretary: "Secretary",
   member: "Member",
 });
 
@@ -46586,7 +46605,7 @@ router.get(
         order by
           case
             when ${hasVolunteerTerms ? "coalesce(volunteer.active_count, 0) > 0" : "false"} then 0
-            when lower(coalesce(m.role, 'member')) in ('admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead') then 1
+            when lower(coalesce(m.role, 'member')) in ('admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead','secretary') then 1
             else 2
           end,
           m.full_name asc nulls last,
@@ -53377,6 +53396,7 @@ router.patch("/admin/members/:memberId/role", requireAdmin, async (req, res) => 
         "usher",
         "teacher",
         "prayer_team_lead",
+        "secretary",
       ].includes(role)
     ) {
       return res.status(400).json({ error: "Invalid role" });
@@ -54068,7 +54088,7 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
       from members m
       ${profileJoinSql}
       where ${where.join(" and ")}
-      order by case when lower(m.role) in ('admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead') then 0 else 1 end, m.created_at desc
+      order by case when lower(m.role) in ('admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead','secretary') then 0 else 1 end, m.created_at desc
       limit $${idx} offset $${idx + 1}
       `,
       [...params, limit, offset]
@@ -54222,7 +54242,7 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
         `
         select id
         from members
-        where church_id=$1 and lower(role) in ('admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead')
+        where church_id=$1 and lower(role) in ('admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead','secretary')
         `,
         [churchId]
       );
@@ -57300,6 +57320,8 @@ router.use(createMigrationRouter({ db, requireAdmin, validatePlanItems, normaliz
 router.use(createChildSafetyRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
 
 router.use(createChurchCalendarRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
+
+router.use(createPastorDiaryRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive, hasPermission: hasChurchLifePermission, accessOf: getChurchLifeAccess }));
 
 router.use(createChurchHelpRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
 

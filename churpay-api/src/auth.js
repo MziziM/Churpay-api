@@ -450,6 +450,7 @@ export function requireStaff(req, res, next) {
       role !== "volunteer" &&
       role !== "usher" &&
       role !== "teacher" &&
+      role !== "secretary" &&
       role !== "super"
     ) {
       return res.status(403).json({ error: "Staff only" });

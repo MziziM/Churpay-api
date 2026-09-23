@@ -200,7 +200,7 @@ function buildTagAliases(tag) {
 }
 
 function roleClause(alias = "m") {
-  return `lower(coalesce(${alias}.role, 'member')) in ('member','admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead')`;
+  return `lower(coalesce(${alias}.role, 'member')) in ('member','admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead','secretary')`;
 }
 
 function toDateIso(value) {

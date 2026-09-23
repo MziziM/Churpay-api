@@ -794,7 +794,8 @@ function isAdminRole(role) {
     normalizedRole === "comms" ||
     normalizedRole === "volunteer" ||
     normalizedRole === "usher" ||
-    normalizedRole === "teacher"
+    normalizedRole === "teacher" ||
+    normalizedRole === "secretary"
   );
 }
 
@@ -1046,7 +1047,7 @@ async function findAuthMember({ normalizedPhone, normalizedEmail, normalizedUser
        order by
          case
            when lower(coalesce(role, 'member')) in (
-             'admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead'
+             'admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead','secretary'
            ) then 0
            else 1
          end,
@@ -1065,7 +1066,7 @@ async function findAuthMember({ normalizedPhone, normalizedEmail, normalizedUser
          order by
            case
              when lower(coalesce(role, 'member')) in (
-               'admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead'
+               'admin','super','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead','secretary'
              ) then 0
              else 1
            end,
