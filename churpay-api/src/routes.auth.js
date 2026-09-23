@@ -2272,6 +2272,19 @@ async function fetchChurch(churchId) {
   );
 }
 
+// Demo Church is shared by every sales rep and holds no real money or people, so its admins sign in without the
+// emailed code; a rep demoing alone cannot wait for a code sent to someone else's inbox. Real churches keep it.
+async function isDemoChurch(churchId) {
+  if (!churchId) return false;
+  try {
+    const row = await db.oneOrNone("select coalesce(is_demo, false) as is_demo from churches where id=$1", [churchId]);
+    return row?.is_demo === true;
+  } catch (err) {
+    if (err?.code === "42703") return false;
+    throw err;
+  }
+}
+
 async function handleLogin(req, res, expectedRole = null) {
   const { phone, email, password, pin, identifier } = req.body || {};
   const rawIdentifier = String(identifier || "").trim();
@@ -2335,7 +2348,8 @@ async function handleLogin(req, res, expectedRole = null) {
   const shouldRequireAdminTwoFactor =
     adminTwoFactorEnabled() &&
     requiresAdminTwoFactor(row.role) &&
-    expectedRole !== "member";
+    expectedRole !== "member" &&
+    !(await isDemoChurch(row.church_id));
 
   if (shouldRequireAdminTwoFactor) {
     const destinationEmail = normalizeEmail(row.email);
