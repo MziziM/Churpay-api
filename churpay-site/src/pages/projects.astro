@@ -12,7 +12,7 @@ const featured = projects.filter(p => p.status === 'RAISING' && p.target).sort((
   meta: [`${p.givers} givers`, days(p.endsAt) !== null ? `${days(p.endsAt)} days left` : ''].filter(Boolean), cta: 'Support this project', href: p.href, cta2: 'Open', href2: p.href }));
 import SignOff from '../components/SignOff.astro';
 ---
-<Base title="Churpay Projects · Give to what your church is building" description="Browse approved Churpay Projects and support verified church projects with your details or anonymously. ">
+<Base title="Church projects · Give to what South African churches are building | Churpay" description="Give to verified church projects on Churpay, building funds, outreach and more, with your name or anonymously.">
   {featured.length > 0 && <FeatureCarousel items={featured} label="Closest to target" />}
   <ProjectsBrowse compact />
   <SignOff />

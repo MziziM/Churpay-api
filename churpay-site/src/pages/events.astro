@@ -10,7 +10,7 @@ const featured = [...events].sort((a, b) => new Date(a.startsAt) - new Date(b.st
   pct: null, line: e.price ? `R${e.price}` : 'Free', meta: [when(e.startsAt), e.venue], cta: e.ticketed ? 'Buy tickets' : 'Register', href: e.href, cta2: 'Open', href2: e.href }));
 import SignOff from '../components/SignOff.astro';
 ---
-<Base title="Churpay Events · What’s on at your church" description="Browse upcoming church events, view posters, and register or buy tickets securely through Churpay.">
+<Base title="Church events in South Africa · Register or buy tickets | Churpay" description="Browse upcoming church events, view posters, and register or buy tickets securely through Churpay.">
   {featured.length > 0 && <FeatureCarousel items={featured} label="Coming up" />}
   <EventsBrowse compact />
   <SignOff />

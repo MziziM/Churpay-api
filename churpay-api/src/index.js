@@ -665,6 +665,7 @@ function buildGiveMetaTags(meta) {
     `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
     `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
+    ...(meta?.canonical ? [`<link rel="canonical" href="${escapeHtml(meta.canonical)}" />`] : []),
   ].join("\n  ");
 }
 
@@ -696,6 +697,7 @@ function injectGivePageMeta(html, meta) {
     );
   }
 
+  if (meta?.canonical) nextHtml = nextHtml.replace(/\s*<link\s+[^>]*rel=["']canonical["'][^>]*>/gi, "");
   return nextHtml.replace(/<\/head>/i, `\n  ${buildGiveMetaTags(meta)}\n</head>`);
 }
 
@@ -930,6 +932,12 @@ async function loadJobShareMeta(req) {
 async function sendGivePage(req, res) {
   try {
     const [html, meta] = await Promise.all([loadGivePageHtml(), loadGivePageMeta(req)]);
+    // A church's page is indexed once, at its api host: ?fund= variants fold into it, a project stays its own page.
+    const joinCode = normalizeMetaText(req.params?.joinCode).toUpperCase();
+    if (joinCode && meta.title !== "Give with Churpay") {
+      const projectKey = normalizeMetaText(req.query?.project).toLowerCase();
+      meta.canonical = `${normalizePublicApiBaseUrl()}/g/${encodeURIComponent(joinCode)}${projectKey ? `?project=${encodeURIComponent(projectKey)}` : ""}`;
+    }
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=60");
     return res.status(200).send(injectGivePageMeta(html, meta));
@@ -1266,6 +1274,30 @@ if (superRoutesEnabled) {
     return sendPortalShell(res, "super");
   });
 }
+
+// Search engines: only the public giving pages on this host are for indexing; portals and the API are not.
+app.get("/robots.txt", (_req, res) => {
+  res.type("text/plain").set("Cache-Control", "public, max-age=3600").send(
+    ["User-agent: *", "Allow: /g/", "Allow: /assets/", "Allow: /brand/", "Allow: /api/public/", "Disallow: /", `Sitemap: ${normalizePublicApiBaseUrl()}/sitemap.xml`, ""].join("\n")
+  );
+});
+app.get("/sitemap.xml", async (_req, res) => {
+  try {
+    const rows = await db.manyOrNone(
+      `select join_code as "joinCode" from churches
+       where coalesce(active, true) = true and coalesce(is_demo, false) = false and nullif(trim(coalesce(join_code, '')), '') is not null
+       order by created_at asc`
+    );
+    const base = normalizePublicApiBaseUrl();
+    const urls = rows.map((r) => `<url><loc>${escapeHtml(`${base}/g/${encodeURIComponent(String(r.joinCode).toUpperCase())}`)}</loc></url>`);
+    res.type("application/xml").set("Cache-Control", "public, max-age=3600").send(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>\n`
+    );
+  } catch (err) {
+    console.error("[sitemap] error", err?.message || err);
+    return res.status(500).end();
+  }
+});
 
 // Serve the give landing page
 app.get("/give", (req, res) => {

@@ -5,7 +5,7 @@ import AppLinks from '../components/AppLinks.astro';
 import Button from '../components/Button.astro';
 import Illo from '../components/Illo.astro';
 ---
-<Base title="The Churpay app · Your church, with you" description="Give, check in, see your giving and your church's week from the Churpay app on iPhone and Android.">
+<Base title="Churpay app · Give and tithe to your church from your phone" description="Give and tithe to your church, check in, and see your giving and your church's week from the free Churpay app on iPhone and Android." jsonld={[{ '@context': 'https://schema.org', '@type': 'MobileApplication', name: 'Churpay', operatingSystem: 'iOS, Android', applicationCategory: 'FinanceApplication', url: 'https://churpay.com/app/', installUrl: 'https://apps.apple.com/app/id6759453825', offers: { '@type': 'Offer', price: '0', priceCurrency: 'ZAR' } }]}>
   <PageHead eyebrow="For members" lead="Give in seconds, check in from the car park, keep every receipt, and see what is on at church.">Your church, <b>with you.</b>
     <div slot="aside" class="app-aside"><AppLinks /></div>
   </PageHead>
