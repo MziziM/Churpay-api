@@ -730,6 +730,11 @@
     function personProfileTags(row){
       return arrayOf(row && (row.ministryTags || row.ministry_tags)).map(function(tag){ return String(tag || '').trim(); }).filter(Boolean);
     }
+    // ministry_tags also carries the system's own labels (member, visitors, new_convert) that decide a person's type.
+    // They are never ministries: hide them wherever ministries are shown or picked, and always save them back as-is.
+    var SYSTEM_PROFILE_TAGS = { member:1, members:1, visitor:1, visitors:1, new_convert:1, 'new convert':1, 'new-convert':1 };
+    function isSystemProfileTag(tag){ return !!SYSTEM_PROFILE_TAGS[String(tag || '').trim().toLowerCase()]; }
+    function personMinistryTags(row){ return personProfileTags(row).filter(function(t){ return !isSystemProfileTag(t); }); }
     function personProfileTagsForType(row, profileType){
       var targetType = String(profileType || 'MEMBER').trim().toUpperCase();
       var seen = {};
@@ -5960,7 +5965,7 @@
       var wrap = make('div','min-pick');
       var button = make('button','min-btn'); button.type = 'button'; button.setAttribute('aria-haspopup','true'); button.setAttribute('aria-expanded','false');
       function paint(){
-        var tags = personProfileTags(row); button.replaceChildren();
+        var tags = personMinistryTags(row); button.replaceChildren();
         var list = make('span','tags');
         if(tags.length){ tags.slice(0,2).forEach(function(t){ list.appendChild(make('span','', t)); }); if(tags.length > 2) list.appendChild(make('span','', '+' + (tags.length - 2))); }
         else list.appendChild(make('span','none','Choose'));
@@ -5969,10 +5974,10 @@
       }
       function choices(){
         var names = arrayOf(live.ministries).filter(function(m){ return m && m.active !== false && (m.name || m.code); }).map(function(m){ return String(m.name || m.code).trim(); });
-        personProfileTags(row).forEach(function(t){ if(!names.some(function(n){ return n.toLowerCase() === t.toLowerCase(); })) names.push(t); });
+        personMinistryTags(row).forEach(function(t){ if(!names.some(function(n){ return n.toLowerCase() === t.toLowerCase(); })) names.push(t); });
         return names;
       }
-      function has(name){ return personProfileTags(row).some(function(t){ return t.toLowerCase() === name.toLowerCase(); }); }
+      function has(name){ return personMinistryTags(row).some(function(t){ return t.toLowerCase() === name.toLowerCase(); }); }
       function fillMenu(menu, saving){
         menu.replaceChildren();
         var names = choices();
@@ -6021,6 +6026,37 @@
         {label:'Actions', render:renderPersonActionButtons}
       ], rows, emptyMessage, options);
     }
+    // Admin › Access › Staff access: one table, the role picked and saved on the person's own row.
+    var STAFF_ROLE_CHOICES = [['member','Member · no portal'],['admin','Admin · full access'],['finance','Finance · accountant'],['pastor','Pastor'],['associate_pastor','Associate pastor'],['kids_team','Kids team'],['connect_group_leader','Connect group leader'],['comms','Communications'],['volunteer','Volunteer'],['usher','Usher'],['teacher','Teacher'],['prayer_team_lead','Prayer team lead']];
+    function staffRoleValue(row){ var r = String(row.role || 'member').toLowerCase(); if(r === 'accountant') return 'finance'; if(r === 'pastor' && /associate pastor/i.test(String(row.staffTitle || ''))) return 'associate_pastor'; return r; }
+    function renderStaffRoleTable(host, rows){
+      var me = String(live.profile && live.profile.id || '');
+      appendGeneratedTable(host, [
+        {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); cell.appendChild(make('span','av', String(nm || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w[0]; }).join('').toUpperCase() || '·')); cell.appendChild(make('span','name', nm)); return cell; }},
+        {label:'Type', render:function(row){ return profileIsNewConvert(row) ? 'New convert' : profileIsVisitor(row) ? 'Visitor' : 'Member'; }},
+        {label:'Role', render:function(row){
+          var wrap = make('div','role-cell');
+          var select = make('select',''); select.setAttribute('aria-label','Role for ' + personName(row));
+          STAFF_ROLE_CHOICES.forEach(function(c){ var o = make('option','', c[1]); o.value = c[0]; select.appendChild(o); });
+          var saved = staffRoleValue(row); select.value = saved;
+          var save = make('button','btn','Save'); save.type = 'button'; save.hidden = true;
+          var self = String(row.memberPk) === me;
+          if(self){ select.disabled = true; select.title = 'You cannot change your own role'; }
+          select.addEventListener('change', function(){ save.hidden = select.value === saved; });
+          save.addEventListener('click', function(){
+            save.disabled = true; save.textContent = 'Saving';
+            apiRequest('/api/admin/members/' + encodeURIComponent(row.memberPk) + '/role', { method:'PATCH', body:{ role:select.value } })
+              .then(function(res){ var m = (res && res.member) || {}; row.role = m.role || row.role; row.staffTitle = m.staffTitle || null; saved = staffRoleValue(row); select.value = saved; save.hidden = true; showToast(personName(row) + ' is now ' + (STAFF_ROLE_CHOICES.filter(function(c){ return c[0] === saved; })[0] || [0,'updated'])[1].split(' · ')[0] + '. Their old sessions have ended.'); })
+              .catch(function(err){ showToast(err && err.message ? err.message : 'Could not save the role.'); })
+              .finally(function(){ save.disabled = false; save.textContent = 'Save'; });
+          });
+          wrap.appendChild(select); wrap.appendChild(save);
+          return wrap;
+        }},
+        {label:'Phone', render:function(row){ return row.phone || row.mobile || '-'; }},
+        {label:'Email', render:function(row){ return row.email || '-'; }}
+      ], rows, 'No matching people. Try another name or identifier.', {noPaging:true});
+    }
     // Each directory query runs against the whole church; results are not a dashboard snapshot.
     function renderDirectoryPage(card, profileType, manageRoles){
       var owner = String(live.profile && live.profile.id || '') + ':' + String(live.church && live.church.id || '');
@@ -6055,18 +6091,7 @@
           var byId=new Map(arrayOf(live.profiles).map(function(row){return [row.memberPk,row];}));rows.forEach(function(row){byId.set(row.memberPk,row);});live.profiles=Array.from(byId.values());
           table.replaceChildren();
           status.textContent=count ? 'Showing '+(state.offset+1)+' to '+(state.offset+rows.length)+' of '+count.toLocaleString('en-ZA').replace(/,/g,' ')+(state.search?' matching your search':'') : 'Nobody matches these filters.';
-          renderPeopleTable(table,rows,'No matching people. Try another name or identifier.',{noPaging:true});
-          if(manageRoles){
-            rows.forEach(function(row){
-              var line=make('form','inline-form'), name=make('label','',row.fullName || row.memberId || 'Member');
-              var select=make('select','');select.setAttribute('aria-label','Role for '+(row.fullName||'member'));
-              ['member','admin','finance','pastor','associate_pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead'].forEach(function(role){var option=make('option','',labelize(role));option.value=role;select.appendChild(option);});
-              select.value=row.role==='accountant'?'finance':(row.role==='pastor'&&/associate pastor/i.test(String(row.staffTitle||''))?'associate_pastor':row.role);name.appendChild(select);line.appendChild(name);
-              var save=make('button','btn','Save role');save.type='submit';save.disabled=String(row.memberPk)===String(live.profile && live.profile.id);line.appendChild(save);
-              line.onsubmit=function(event){event.preventDefault();save.disabled=true;apiRequest('/api/admin/members/'+encodeURIComponent(row.memberPk)+'/role',{method:'PATCH',body:{role:select.value}}).then(function(){status.textContent='Role saved. Previous sessions have ended.';row.role=select.value;}).catch(function(err){status.textContent=err.message;}).finally(function(){save.disabled=false;});};
-              table.appendChild(line);
-            });
-          }
+          if(manageRoles) renderStaffRoleTable(table, rows); else renderPeopleTable(table,rows,'No matching people. Try another name or identifier.',{noPaging:true});
           previous.disabled=state.offset===0;next.disabled=state.offset+rows.length>=count;
         }).catch(function(err){if(requestGeneration!==generation)return;table.replaceChildren();status.textContent='People could not be loaded: '+err.message+'. Select Search to retry.';}).finally(function(){if(requestGeneration===generation)searchButton.disabled=false;});
       }
@@ -8549,6 +8574,7 @@
     // comma list the old text box did.
     function renderMinistryPickerField(form, field){
       var current = String(typeof field.value === 'function' ? field.value() : field.value || '').split(',').map(function(t){ return t.trim(); }).filter(Boolean);
+      var systemTags = current.filter(isSystemProfileTag); current = current.filter(function(t){ return !isSystemProfileTag(t); });
       var names = arrayOf(live.ministries).filter(function(row){ return row && row.active !== false && (row.name || row.code); }).map(function(row){ return String(row.name || row.code).trim(); });
       var key = function(t){ return t.toLowerCase(); };
       current.forEach(function(t){ if(!names.some(function(n){ return key(n) === key(t); })) names.push(t); });
@@ -8557,7 +8583,7 @@
       label.appendChild(document.createTextNode((field.label || 'Ministries') + ' '));
       var hidden = make('input'); hidden.type = 'hidden'; hidden.name = field.name || 'ministryTags';
       var list = make('div'); list.className = 'fopts'; list.setAttribute('data-ministry-picker','true');
-      function sync(){ hidden.value = names.filter(function(n){ return picked[key(n)]; }).join(', '); }
+      function sync(){ hidden.value = systemTags.concat(names.filter(function(n){ return picked[key(n)]; })).join(', '); }
       names.forEach(function(n){
         var chip = make('button','chip' + (picked[key(n)] ? ' on' : ''), n); chip.type = 'button';
         chip.setAttribute('aria-pressed', picked[key(n)] ? 'true' : 'false');

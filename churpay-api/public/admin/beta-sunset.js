@@ -613,7 +613,10 @@
   /* Ministries straight from the directory: the cell lists what the person serves in, and opens a dropdown of
      the church's volunteer teams. Each tick saves on its own (a PUT with only ministryTags leaves the rest of the
      profile as it is). Tags typed before a team existed stay in the list, ticked. */
-  function ministryTagsOf(m) { return arr(m && (m.ministryTags || m.ministry_tags)).map(function (t) { return String((t && (t.name || t.label)) || t || '').trim(); }).filter(Boolean); }
+  // All tags as stored (member, visitors and new_convert decide a person's type), and the ministries alone for show.
+  function allTagsOf(m) { return arr(m && (m.ministryTags || m.ministry_tags)).map(function (t) { return String((t && (t.name || t.label)) || t || '').trim(); }).filter(Boolean); }
+  var SYSTEM_TAGS = { member: 1, members: 1, visitor: 1, visitors: 1, new_convert: 1, 'new convert': 1, 'new-convert': 1 };
+  function ministryTagsOf(m) { return allTagsOf(m).filter(function (t) { return !SYSTEM_TAGS[t.toLowerCase()]; }); }
   function ministryChoices(m) {
     var names = arr(live().ministries).filter(function (r) { return r && r.active !== false && (r.name || r.code); }).map(function (r) { return String(r.name || r.code).trim(); });
     ministryTagsOf(m).forEach(function (t) { if (!names.some(function (n) { return n.toLowerCase() === t.toLowerCase(); })) names.push(t); });
@@ -629,7 +632,7 @@
   }
   function saveMinistryPick(key, name) {
     var m = arr(live().profiles).filter(function (p) { return personKeyOf(p) === key; })[0]; if (!m || dirState.minSaving) return;
-    var before = ministryTagsOf(m); var on = before.some(function (t) { return t.toLowerCase() === name.toLowerCase(); });
+    var before = allTagsOf(m); var on = before.some(function (t) { return t.toLowerCase() === name.toLowerCase(); });
     var next = on ? before.filter(function (t) { return t.toLowerCase() !== name.toLowerCase(); }) : before.concat([name]);
     var headers = { 'Content-Type': 'application/json' }; try { var token = localStorage.getItem('churpay.admin.token'); if (token) headers.Authorization = 'Bearer ' + token; } catch (e) {}
     m.ministryTags = next; dirState.minSaving = key; placeOverviews(); placeSubviews();
