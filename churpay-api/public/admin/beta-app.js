@@ -869,6 +869,8 @@
       return firstNumber([tx && tx.amount, tx && tx.donationAmount, tx && tx.donation_amount, tx && tx.amountGross, tx && tx.amount_gross], 0);
     }
     function parseJsonSafe(text){ try{return text ? JSON.parse(text) : null;}catch(_err){return null;} }
+    // Opening beta undoes a Classic choice, so the next sign-in lands here again (app.js defaultBetaUrl).
+    try{ window.localStorage.removeItem('churpay.admin.portal'); }catch(_err){}
     function getStoredToken(){
       try{return window.localStorage.getItem(TOKEN_KEY) || '';}catch(_err){return '';}
     }

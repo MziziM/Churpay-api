@@ -2787,9 +2787,24 @@
     if (nextView === "shop") await Promise.all([loadShopItems(), loadShopOrders()]);
   }
 
+  // The portal is /admin/beta.html. Classic signs people in and then hands over, unless they chose Classic
+  // (?classic=1 from beta's Classic button, remembered until they open beta again) or followed a link to a Classic page.
+  const ADMIN_PORTAL_PREF_KEY = "churpay.admin.portal";
+  function defaultBetaUrl(params) {
+    if (params.get("classic") === "1") {
+      try { window.localStorage.setItem(ADMIN_PORTAL_PREF_KEY, "classic"); } catch (_err) {}
+      return "";
+    }
+    let pref = "";
+    try { pref = window.localStorage.getItem(ADMIN_PORTAL_PREF_KEY) || ""; } catch (_err) {}
+    if (pref === "classic") return "";
+    const path = window.location.pathname.replace(/\/+$/, "");
+    return path === "/admin" || path === "/admin/home" || path === "/admin/index.html" ? "/admin/beta.html" : "";
+  }
+
   function requestedBetaReturnUrl() {
     const params = new URLSearchParams(window.location.search || "");
-    if (String(params.get("returnTo") || "").toLowerCase() !== "beta") return "";
+    if (String(params.get("returnTo") || "").toLowerCase() !== "beta") return defaultBetaUrl(params);
     const rawTarget = String(params.get("betaTarget") || "/admin/beta.html").trim() || "/admin/beta.html";
     try {
       const target = new URL(rawTarget, window.location.origin);
