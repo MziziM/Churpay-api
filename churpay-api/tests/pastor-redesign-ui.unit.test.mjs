@@ -14,7 +14,8 @@ test("pastor main tabs use the locked time labels and the 392pt scale", () => {
     assert.ok(source.includes(`<PMon>${label}</PMon>`) || source.includes(`<PMon>{\`${label}`), `missing time label ${label}`);
   }
   assert.match(source, /import \{ ui, useWindowWidth \} from "\.\.\/components\/ui\/scale"/);
-  assert.match(source, /horizontalPadding=\{ui\(16\)\} verticalPadding=\{ui\(12\)\} sectionGap=\{ui\(12\)\} bottomBarHeight=\{ui\(80\)\}/);
+  // same gutter as the member tabs (16) so the tab bar is the same width in both
+  assert.match(source, /horizontalPadding=\{16\} verticalPadding=\{ui\(12\)\} sectionGap=\{ui\(12\)\}/);
   assert.match(source, /const PMon = /);
   assert.match(source, /textTransform: "uppercase"/);
 });
@@ -22,8 +23,16 @@ test("pastor main tabs use the locked time labels and the 392pt scale", () => {
 test("six-tab pill bar: Home, Services, Finance, Care, Comms, More", () => {
   const tabs = between("const PASTOR_TABS", "const usePastorScreenAccess");
   for (const key of ["home", "services", "finance", "care", "comms", "more"]) assert.match(tabs, new RegExp(`key: "${key}"`));
-  assert.match(source, /height: ui\(66\), borderRadius: 999/);
-  assert.match(source, /fontSize: ui\(10\) \}\}>\{tab\.label\}/);
+  // founder 2026-09-23: the pastor bar must be the member app's bar, not the lock's taller floating one
+  const bar = between("const PastorTabBar", "const PastorHeaderRow");
+  const member = appSource.slice(appSource.indexOf("const MemberTabBar"), appSource.indexOf("const GivingFlowProgress"));
+  for (const measure of ["height: ui(62)", "padding: ui(4)", "height: ui(54)", "gap: ui(3)", "fontSize: ui(10), letterSpacing: -0.1", "elevation: 8"]) {
+    assert.ok(member.includes(measure), `member bar lost ${measure}`);
+    assert.ok(bar.includes(measure), `pastor bar differs from the member bar at ${measure}`);
+  }
+  assert.match(bar, /<MemberTabIcon tabKey=\{PASTOR_TAB_ICON\[tab\.key\]\}/);
+  assert.doesNotMatch(bar, /marginHorizontal|marginBottom|Ionicons/);
+  assert.doesNotMatch(source, /bottomBarHeight=\{ui\(80\)\}/);
   assert.match(appSource, /<Stack\.Screen name="PastorServices" component=\{PastorServicesScreen\}/);
   assert.match(appSource, /<Stack\.Screen name="ServiceComposerScreen" component=\{ServiceComposerScreen\}/);
 });

@@ -1069,24 +1069,57 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, actions = [] }) => 
 // ---------------------------------------------------------------------------
 // Pastor tab-bar components
 // ---------------------------------------------------------------------------
+// The same pill bar as the member app's MemberTabBar, measure for measure, so moving between the member
+// tabs and the pastor tabs on a phone never changes the bar under the thumb.
+const PASTOR_TAB_ICON = { home: "PastorHome", services: "PastorServices", finance: "Give", care: "PastorCare", comms: "PastorComms", more: "PastorMore" };
+
 const PastorTabBar = ({ navigation, activeTab }) => {
-  const { palette, fonts } = useTheme();
+  const { palette, fonts, scheme } = useTheme();
   return (
-    <View style={{ marginHorizontal: ui(12), marginBottom: ui(14), height: ui(66), borderRadius: 999, backgroundColor: palette.card, flexDirection: "row", alignItems: "center", paddingHorizontal: ui(6), gap: ui(2), shadowColor: "#101828", shadowOpacity: 0.14, shadowRadius: 34, shadowOffset: { width: 0, height: 12 }, elevation: 6 }}>
+    <View
+      style={{
+        height: ui(62),
+        borderRadius: 999,
+        backgroundColor: palette.card,
+        padding: ui(4),
+        flexDirection: "row",
+        alignItems: "center",
+        gap: ui(2),
+        shadowColor: "#101828",
+        shadowOffset: { width: ui(0), height: ui(12) },
+        shadowOpacity: scheme === "dark" ? 0.4 : 0.14,
+        shadowRadius: 34,
+        elevation: 8,
+      }}
+    >
       {PASTOR_TABS.map((tab) => {
         const active = tab.key === activeTab;
+        const color = active ? palette.onAction : palette.muted;
         return (
           <Pressable
             key={tab.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
             onPress={() => {
               if (active) return;
               const stackNavigation = findStackNavigationWithRoute(navigation, tab.screen) || navigation;
               stackNavigation.replace(tab.screen);
             }}
-            style={({ pressed }) => ({ flex: active ? 1.3 : 1, height: ui(54), borderRadius: 999, alignItems: "center", justifyContent: "center", gap: ui(2), backgroundColor: active ? palette.action : "transparent", opacity: pressed ? 0.86 : 1 })}
+            style={({ pressed }) => ({
+              flex: active ? 1.3 : 1,
+              height: ui(54),
+              borderRadius: 999,
+              alignItems: "center",
+              justifyContent: "center",
+              gap: ui(3),
+              backgroundColor: active ? palette.action : "transparent",
+              opacity: pressed ? 0.86 : 1,
+            })}
           >
-            <Ionicons name={active ? tab.iconActive : tab.icon} size={ui(17)} color={active ? palette.onAction : palette.muted} />
-            <RNText numberOfLines={1} style={{ color: active ? palette.onAction : palette.muted, fontFamily: fonts.body, fontSize: ui(10) }}>{tab.label}</RNText>
+            <MemberTabIcon tabKey={PASTOR_TAB_ICON[tab.key]} color={color} />
+            <RNText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color, fontFamily: fonts.bodyMedium || fonts.body, fontSize: ui(10), letterSpacing: -0.1 }}>
+              {tab.label}
+            </RNText>
           </Pressable>
         );
       })}
@@ -1301,7 +1334,7 @@ function PastorHomeScreen({ navigation }) {
   return (
     <Screen
       tabletWide
-      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="home" />}
     >
@@ -1446,7 +1479,7 @@ function PastorServicesScreen({ navigation }) {
   return (
     <Screen
       tabletWide
-      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="services" />}
     >
@@ -1709,7 +1742,7 @@ function PastorCareScreen({ navigation }) {
   return (
     <Screen
       tabletWide
-      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       contentContainerStyle={{ flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="care" />}
@@ -1820,7 +1853,7 @@ function PastorCommsScreen({ navigation }) {
   return (
     <Screen
       tabletWide
-      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       contentContainerStyle={{ flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="comms" />}
@@ -1893,7 +1926,7 @@ function PastorMoreScreen({ navigation }) {
   return (
     <Screen
       tabletWide
-      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       contentContainerStyle={{ flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}
@@ -1993,7 +2026,7 @@ function PastorVolunteersScreen({ navigation }) {
   return (
     <Screen
       tabletWide
-      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}
     >
@@ -2081,7 +2114,7 @@ function ServiceComposerScreen({ navigation }) {
   return (
     <Screen
       tabletWide
-      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)}
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       footer={<PWideButton label={submitting ? "Creating…" : "Create service"} icon="add" onPress={handleSubmit} disabled={submitting} />}
     >
       <PTtl title="New service" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.navigate("PastorServices")} />} />
@@ -2185,7 +2218,7 @@ function BroadcastComposerScreen({ navigation, route }) {
   return (
     <Screen
       tabletWide
-      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)}
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       footer={<PWideButton label={submitting ? "Sending…" : "Send broadcast"} icon="send-outline" onPress={handleSubmit} disabled={submitting} />}
     >
       <PTtl title="New broadcast" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.navigate("PastorComms")} />} />
@@ -2294,7 +2327,7 @@ function CareDetailScreen({ navigation, route }) {
   return (
     <Screen
       tabletWide
-      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)}
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       contentContainerStyle={{ flexGrow: 1 }}
       footer={
         <View style={{ gap: ui(6) }}>
@@ -2704,7 +2737,7 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
     <View style={{ flex: 1 }}>
       <Screen
         tabletWide
-        horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
+        horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
         bottomBar={<PastorTabBar navigation={navigation} activeTab="finance" />}
       >
@@ -2842,7 +2875,7 @@ function PastorFinanceScreen({ navigation }) {
   return (
     <Screen
       tabletWide
-      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       contentContainerStyle={{ flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="finance" />}
