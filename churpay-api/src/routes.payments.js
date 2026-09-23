@@ -1409,8 +1409,26 @@ function hasChurchOperationsAccess(subscription) {
   return computeSubscriptionAccess(subscription).hasAccess;
 }
 
+// The shared demo church (churches.is_demo) is what sales reps show prospects, so Church Life is open there whatever
+// its subscription says. Every Church Life lock (portal tabs, staff routes, requireChurchOperationsAccess) reads the
+// subscription through here; nothing is written, and billing, renewal notices and invoices read church_subscriptions
+// directly, so they never see the demo church as a paying one.
+async function churchIsDemoForAccess(churchId) {
+  if (!churchId) return false;
+  try {
+    const row = await db.oneOrNone("select coalesce(is_demo, false) as is_demo from churches where id=$1", [churchId]);
+    return row?.is_demo === true;
+  } catch (err) {
+    if (err?.code === "42703") return false;
+    throw err;
+  }
+}
+
 async function loadChurchOperationsSubscription(churchId) {
-  return loadChurchSubscription(churchId);
+  const subscription = await loadChurchSubscription(churchId);
+  if (computeSubscriptionAccess(subscription).hasAccess) return subscription;
+  if (!(await churchIsDemoForAccess(churchId))) return subscription;
+  return { ...subscription, status: "ACTIVE", hasAccess: true, demoAccess: true };
 }
 
 function parseDateOnlyOrNull(value) {
