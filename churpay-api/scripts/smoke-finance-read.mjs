@@ -255,7 +255,7 @@ const textChecks = [
     path: "/api/admin/dashboard/transactions/export?limit=5",
     accept: "text/csv",
     contentType: "text/csv",
-    includes: ["id,reference,donationAmount,feeAmount,totalCharged,superadminCutAmount,channel,provider,status"],
+    includes: ["id,reference,donationAmount,platformFeeAmount,payfastFeeAmount,netToChurchAmount,totalCharged,superadminCutAmount,channel,provider,status"],
   },
   {
     name: "statements export",
@@ -274,7 +274,7 @@ const textChecks = [
     path: "/api/admin/statements/print?limit=25&allStatuses=1",
     accept: "text/html",
     contentType: "text/html",
-    includes: ["Churpay Statement", "churpay-logo.svg", "Net to church"],
+    includes: ["<title>Statement · ", "Net to church"],
   },
 ];
 

@@ -4,14 +4,21 @@
 //
 //   node scripts/create-demo-accounts.mjs            # uses the church marked is_demo, else the one named "Demo Church"
 //   node scripts/create-demo-accounts.mjs --church-id <uuid>
+//   node scripts/create-demo-accounts.mjs --smoke-member-token <file>
+//        only the smoke-test member (demo.smoke@churpay.com, role member): a fresh random password nobody sees, a
+//        sign-in, and its token written to <file> (mode 600). The admin and kiosk logins are left alone. Used by
+//        scripts/smoke-demo-all.sh so member smoke tests run in the demo church without anyone typing a password.
 import "dotenv/config";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import bcrypt from "bcryptjs";
 import { db } from "../src/db.js";
 import { normalizeDeviceUsername, normalizeDevicePin } from "../src/device-credentials.js";
 
 const ADMIN_EMAIL = "demo.admin@churpay.com";
 const ADMIN_NAME = "Demo Admin";
+const SMOKE_MEMBER_EMAIL = "demo.smoke@churpay.com";
+const SMOKE_MEMBER_NAME = "Demo Smoke Member";
 // Same roles the portal gives each kiosk mode (KIOSK_DEVICE_MODE_ROLE_MAP in routes.payments.js).
 const DEVICES = [
   { username: "demo-door", fullName: "Demo kiosk - Door", deviceMode: "DOOR", role: "usher" },
@@ -93,7 +100,41 @@ async function upsertDevice(t, churchId, device, passwordHash) {
   );
 }
 
+async function smokeMemberToken(file) {
+  const password = `${makePassword()}${makePassword()}`;
+  const church = await db.tx(async (t) => {
+    const found = await findDemoChurch(t);
+    if (!found.is_demo) throw new Error(`${found.name} is not marked is_demo; run this script once without flags first.`);
+    const hash = await bcrypt.hash(password, 10);
+    const existing = await t.oneOrNone("select id, church_id, role from members where lower(email)=lower($1) limit 1", [SMOKE_MEMBER_EMAIL]);
+    if (existing && String(existing.church_id) !== String(found.id)) {
+      throw new Error(`${SMOKE_MEMBER_EMAIL} already belongs to another church (${existing.church_id}); refusing to move it.`);
+    }
+    if (existing) {
+      await t.none("update members set full_name=$2, password_hash=$3, role='member', updated_at=now() where id=$1", [existing.id, SMOKE_MEMBER_NAME, hash]);
+    } else {
+      await t.none(
+        "insert into members (full_name, email, password_hash, role, church_id, updated_at) values ($1,$2,$3,'member',$4,now())",
+        [SMOKE_MEMBER_NAME, SMOKE_MEMBER_EMAIL, hash, found.id]
+      );
+    }
+    return found;
+  });
+  const base = String(process.env.BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+  const res = await fetch(`${base}/api/auth/login/member`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ identifier: SMOKE_MEMBER_EMAIL, password }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body?.token) throw new Error(`smoke member sign-in failed (HTTP ${res.status}): ${body?.error || "no token"}`);
+  fs.writeFileSync(file, body.token, { mode: 0o600 });
+  console.log(`[demo] smoke member ${SMOKE_MEMBER_EMAIL} signed in on ${church.name}; token in ${file}`);
+}
+
 async function main() {
+  const tokenFile = argValue("smoke-member-token");
+  if (tokenFile) return smokeMemberToken(tokenFile);
   const adminPassword = makePassword();
   const pins = DEVICES.map(() => makePin());
   if (pins.some((p) => !normalizeDevicePin(p))) throw new Error("PIN generation failed");

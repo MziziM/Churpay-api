@@ -129,6 +129,8 @@ function buildValidLookingPayload(overrides = {}) {
     adminPassword: "SmokePass!123",
     adminPasswordConfirm: "SmokePass!123",
     churchSizeCategory: "100_499",
+    // sign-up needs at least one weekly service time (church-service-schedule.js)
+    serviceSchedule: [{ dayOfWeek: 0, startTime: "09:00", serviceName: "Sunday service" }],
     subscriptionPlanCode: "GROWTH_MONTHLY",
     acceptTerms: true,
     acceptCookies: true,

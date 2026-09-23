@@ -75,3 +75,28 @@ test("every smoke entry point goes through the guard, and none defaults to Great
   const auth = await readFile(new URL("../src/routes.auth.js", import.meta.url), "utf8");
   assert.match(auth, /const organization = \{ \.\.\.payload\.church, isDemo: await isDemoChurch\(member\.church_id\) \};/);
 });
+
+test("the demo runner signs in its own smoke member, files no real church application, and never prints a password", async () => {
+  const runner = await readFile(new URL("../scripts/smoke-demo-all.sh", import.meta.url), "utf8");
+  assert.match(runner, /node scripts\/create-demo-accounts\.mjs --smoke-member-token "\$MEMBER_FILE"/);
+  assert.match(runner, /ONBOARDING_ENABLED=0/); // smoke:prod's onboarding would file a church application in the owner portal
+  assert.match(runner, /skipped\+=\("\$name \(needs an owner token: SUPER_TOKEN\)"\)/);
+  assert.match(runner, /trap 'rm -f "\$TOKEN_FILE" "\$MEMBER_FILE"' EXIT/);
+  const accounts = await readFile(new URL("../scripts/create-demo-accounts.mjs", import.meta.url), "utf8");
+  const smoke = accounts.slice(accounts.indexOf("async function smokeMemberToken"), accounts.indexOf("async function main"));
+  assert.match(smoke, /if \(!found\.is_demo\) throw/);
+  assert.match(smoke, /fs\.writeFileSync\(file, body\.token, \{ mode: 0o600 \}\)/);
+  assert.doesNotMatch(smoke, /console\.log\([^)]*password/);
+});
+
+test("the smoke tests expect today's product: statement title, export columns, service times", async () => {
+  const read = (f) => readFile(new URL(`../scripts/${f}`, import.meta.url), "utf8");
+  for (const f of ["smoke-finance-read.mjs", "smoke-receipts-statements-read.mjs"]) {
+    const src = await read(f);
+    assert.doesNotMatch(src, /Churpay Statement|donationAmount,feeAmount/, f);
+    assert.match(src, /<title>Statement · /, f);
+  }
+  assert.match(await read("smoke-receipts-statements-read.mjs"), /ADVANCED_FINANCE_TIER_REQUIRED/);
+  assert.match(await read("smoke-prod.sh"), /serviceSchedule:\[\{dayOfWeek:0,startTime:"09:00"/);
+  assert.match(await read("smoke-public-onboarding-guards-read.mjs"), /serviceSchedule: \[\{ dayOfWeek: 0, startTime: "09:00"/);
+});

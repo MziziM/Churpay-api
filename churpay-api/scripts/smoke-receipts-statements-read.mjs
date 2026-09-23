@@ -162,9 +162,13 @@ function createReceiptToken(transactionId, memberId = "smoke") {
   return Buffer.from(`${payload}:${hmac}`).toString("base64url");
 }
 
-async function runJsonCheck({ name, path, token = ADMIN_TOKEN, expectedStatus = 200, assert }) {
+async function runJsonCheck({ name, path, token = ADMIN_TOKEN, expectedStatus = 200, optionalAdvanced = false, assert }) {
   const resolvedPath = typeof path === "function" ? path() : path;
   const { response, text } = await requestText(resolvedPath, { token });
+  if (optionalAdvanced && response.status === 403 && /ADVANCED_FINANCE_TIER_REQUIRED/.test(text)) {
+    console.log(`[skip] ${name} HTTP 403: advanced finance is on Growth and Church+ plans`);
+    return;
+  }
   if (response.status !== expectedStatus) {
     throw new Error(`${name} returned HTTP ${response.status}, expected ${expectedStatus}: ${compact(text)}`);
   }
@@ -248,6 +252,7 @@ const adminChecks = [
   {
     name: "annual finance summary",
     path: `/api/admin/reports/annual-summary?year=${CURRENT_YEAR}`,
+    optionalAdvanced: true,
     assert(json) {
       if (Number(json.year) !== CURRENT_YEAR) throw new Error(`annual summary year was ${json.year}, expected ${CURRENT_YEAR}`);
       assertArray(json.months, "annual summary missing months array");
@@ -263,7 +268,7 @@ const textChecks = [
     path: "/api/admin/dashboard/transactions/export?limit=10",
     accept: "text/csv",
     contentType: "text/csv",
-    includes: ["id,reference,donationAmount,feeAmount,totalCharged,superadminCutAmount,channel,provider,status"],
+    includes: ["id,reference,donationAmount,platformFeeAmount,payfastFeeAmount,netToChurchAmount,totalCharged,superadminCutAmount,channel,provider,status"],
   },
   {
     name: "statements export csv",
@@ -282,7 +287,7 @@ const textChecks = [
     path: "/api/admin/statements/print?limit=25&allStatuses=1",
     accept: "text/html",
     contentType: "text/html",
-    includes: ["Churpay Statement", "Giving statement", "Net to church"],
+    includes: ["<title>Statement · ", "Net to church"],
   },
 ];
 

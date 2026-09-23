@@ -324,6 +324,7 @@ if [[ "${ONBOARDING_ENABLED}" == "1" ]]; then
       adminPassword:$adminPassword,
       adminPasswordConfirm:$adminPassword,
       churchSizeCategory:"0_99",
+      serviceSchedule:[{dayOfWeek:0,startTime:"09:00",serviceName:"Sunday service"}],
       cipcDocument:$cipcDocument,
       churchLogoDocument:$churchLogoDocument,
       representativeIdDocument:$representativeIdDocument,
