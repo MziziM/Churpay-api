@@ -45,3 +45,10 @@ test("pastor screens read the church's schedules, not the pastor's own serving r
   assert.match(pastor, /listAdminChurchLifeSchedules\(\{ limit: 120, fromDate: todayIso \}\)/);
   assert.doesNotMatch(pastor, /readPastorScreenData\(\(\) => listChurchLifeVolunteerSchedules\(/);
 });
+
+test("pastors have no check-ins desk in Profile either", () => {
+  // founder 2026-09-23: removed from pastor More first, then from Profile › Church
+  const app = fs.readFileSync(path.join(root, "App.js"), "utf8");
+  const profile = app.slice(app.indexOf("function ProfileScreen("));
+  assert.match(profile, /const canOpenStaffDesk =\s*normalizeStaffRole\(profile\?\.role\) !== "pastor" &&/);
+});

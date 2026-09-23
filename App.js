@@ -14555,7 +14555,11 @@ function ProfileScreen({ navigation, route }) {
   const [profileWorkspace, setProfileWorkspace] = useState(() => (route?.params?.requireCompletion === true ? "details" : "overview"));
   const isStaff = isStaffRole(profile?.role, profile);
   const isChurchAdmin = isAdminRole(profile?.role);
-  const canOpenStaffDesk = isStaffMemberCheckInRole(profile?.role, profile) || isStaffChildrenCheckInRole(profile?.role, profile);
+  // Founder 2026-09-23: pastors don't run the door. The kiosk and members' own family check-in do that, and the
+  // pastor tabs already show attendance, visitors and converts, so the desk is for admins and the kids team.
+  const canOpenStaffDesk =
+    normalizeStaffRole(profile?.role) !== "pastor" &&
+    (isStaffMemberCheckInRole(profile?.role, profile) || isStaffChildrenCheckInRole(profile?.role, profile));
   const canOpenMemberHome = !!(profile?.organizationId || profile?.churchId);
   const memberHomeRoute = resolveMemberHomeRoute(profile);
   const showMemberTabs = !requireCompletion && !isKioskMode(profile);
