@@ -23,6 +23,10 @@ import { AuthContext } from "../context/AuthContext";
 import { Illo, Bricks, StatusWord, Avatar, Circ, SmallButton, Field, OptToggle } from "../components/ui/sunset";
 import { ui, useWindowWidth } from "../components/ui/scale";
 import {
+  getPastorDiary,
+  createPastorEngagement,
+  updatePastorEngagement,
+  deletePastorEngagement,
   getPastorOverview,
   getPastorFinanceOverview,
   listAdminChurchLifeCashCounts,
@@ -1974,6 +1978,7 @@ function PastorMoreScreen({ navigation }) {
           </>}
           right={<>
           <View style={{ gap: ui(8) }}>
+            <PRow icon="ob-cal" title="My diary" meta="Your engagements, public or private" onPress={() => navigation.navigate("PastorDiary")} />
             <PRow icon="ob-shirt" title="Volunteers" meta="Who is serving, and who has confirmed" onPress={() => navigation.navigate("PastorVolunteers")} />
             <PRow icon="ob-church" title="Church details" meta="Name, logo, join code, payouts" onPress={() => navigation.navigate("AdminChurch")} />
             <PRow icon="ob-profile" title="My profile" meta="Your own details and settings" onPress={() => switchToMember("Profile")} />
@@ -2086,6 +2091,190 @@ function PastorVolunteersScreen({ navigation }) {
       )}
       <ErrorBanner message={error} />
     </Screen>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// PastorDiaryScreen — the pastor's own engagements. Private unless made public; public ones show to members in
+// Church Life. The church secretary can add to it from the portal ("added by …").
+// ---------------------------------------------------------------------------
+const diaryIllo = (e) => {
+  const t = String(e?.title || "").toLowerCase();
+  if (/hospital|sick|clinic|visit/.test(t)) return "ob-medical";
+  if (/wedding|marriage|anniversary/.test(t)) return "ob-gift";
+  if (/funeral|memorial|burial/.test(t)) return "ob-pray";
+  if (/radio|tv|interview|podcast|online|zoom/.test(t) || e?.isOnline) return "ob-globe";
+  if (/counsel|meeting|couple|family/.test(t)) return "ob-people";
+  if (/preach|conference|service|crusade|revival/.test(t)) return "ob-church";
+  return "ob-cal";
+};
+const isoPlusDays = (days) => { const d = new Date(Date.now() + 2 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+
+function PastorDiaryScreen({ navigation }) {
+  const { palette, fonts } = useTheme();
+  const { booting, ready } = usePastorScreenAccess(navigation);
+  const { profile } = useContext(AuthContext);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [engagements, setEngagements] = useState([]);
+  const [sheet, setSheet] = useState(null); // null | { engagement?: object }
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!ready) return;
+    try {
+      if (!silent) setLoading(true);
+      setError("");
+      // Always this pastor's own diary: an Admin who is also the pastor may see every diary, but "My diary" is theirs.
+      const res = await readPastorScreenData(() => getPastorDiary({ from: isoPlusDays(0), to: isoPlusDays(60), pastor: profile?.id }), { engagements: [] });
+      setEngagements(Array.isArray(res?.engagements) ? res.engagements : []);
+    } catch (err) {
+      setError(err?.message || "Could not load your diary");
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [ready, profile?.id]);
+  useEffect(() => { if (ready) load(); }, [load, ready]);
+  const onRefresh = useCallback(async () => { setRefreshing(true); await load({ silent: true }); setRefreshing(false); }, [load]);
+
+  const mine = engagements;
+  const days = useMemo(() => {
+    const byDay = new Map();
+    for (const row of mine) {
+      const key = String(row?.date || "").slice(0, 10) || "tbc";
+      if (!byDay.has(key)) byDay.set(key, []);
+      byDay.get(key).push(row);
+    }
+    return Array.from(byDay.entries()).sort(([a], [b]) => a.localeCompare(b));
+  }, [mine]);
+  const publicCount = mine.filter((e) => e.visibility === "PUBLIC" && e.status === "ACTIVE").length;
+
+  return (
+    <Screen
+      tabletWide
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
+      bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}
+    >
+      <PTtl title="My diary" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      {!booting && ready && !loading ? (
+        <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>
+          {mine.length ? `${mine.length} coming up · ${publicCount} public` : "Your engagements for the next two months"}
+        </RNText>
+      ) : null}
+      {booting || !ready || loading ? (
+        <LoadingCards count={3} />
+      ) : days.length ? (
+        days.map(([day, rows]) => (
+          <View key={day} style={{ gap: ui(8) }}>
+            <PMon>{dayLabel(day)}</PMon>
+            {rows.map((row) => {
+              const cancelled = row.status === "CANCELLED";
+              const by = row.createdBy && profile?.id && row.createdBy !== profile.id && row.createdByName ? `added by ${String(row.createdByName).split(" ")[0]}` : null;
+              return (
+                <PRow
+                  key={String(row.id)}
+                  icon={diaryIllo(row)}
+                  title={row.title}
+                  meta={[row.startTime ? row.startTime + (row.endTime ? `–${row.endTime}` : "") : null, row.isOnline ? "Online" : row.venue, by].filter(Boolean).join(" \u00b7 ")}
+                  status={cancelled ? "Cancelled" : row.visibility === "PUBLIC" ? "Public" : "Private"}
+                  kind={cancelled ? "off" : row.visibility === "PUBLIC" ? "ok" : "soft"}
+                  onPress={() => setSheet({ engagement: row })}
+                />
+              );
+            })}
+          </View>
+        ))
+      ) : (
+        <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>
+          <Illo id="ob-cal" width={ui(90)} />
+          <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>Nothing in your diary yet</RNText>
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>Add an engagement. It stays private unless you make it public for members.</RNText>
+        </View>
+      )}
+      <ErrorBanner message={error} />
+      {ready ? <PWideButton label="Add engagement" icon="add" onPress={() => setSheet({})} /> : null}
+      <EngagementSheet
+        visible={!!sheet}
+        engagement={sheet?.engagement || null}
+        onClose={() => setSheet(null)}
+        onSaved={() => { setSheet(null); load({ silent: true }); }}
+      />
+    </Screen>
+  );
+}
+
+function EngagementSheet({ visible, engagement, onClose, onSaved }) {
+  const { palette, fonts } = useTheme();
+  const [title, setTitle] = useState("");
+  const [date, setDate] = useState(isoPlusDays(0));
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [venue, setVenue] = useState("");
+  const [isPublic, setIsPublic] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!visible) return;
+    setTitle(engagement?.title || "");
+    setDate(engagement?.date || isoPlusDays(0));
+    setStartTime(engagement?.startTime || "");
+    setEndTime(engagement?.endTime || "");
+    setVenue(engagement?.venue || "");
+    setIsPublic(engagement ? engagement.visibility === "PUBLIC" : false); // private by default
+    setNotes(engagement?.officeNotes || "");
+    setError("");
+  }, [visible, engagement]);
+
+  if (!visible) return null;
+
+  const save = async (extra = {}) => {
+    if (!title.trim()) { setError("Say what the engagement is"); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) { setError("Date as YYYY-MM-DD"); return; }
+    setSaving(true); setError("");
+    const body = { title: title.trim(), date: date.trim(), startTime: startTime.trim(), endTime: endTime.trim(), venue: venue.trim(), officeNotes: notes.trim(), visibility: isPublic ? "PUBLIC" : "PRIVATE", ...extra };
+    try {
+      if (engagement) await updatePastorEngagement(engagement.id, body);
+      else await createPastorEngagement(body);
+      onSaved();
+    } catch (err) {
+      setError(err?.message || "Could not save");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const remove = () => {
+    Alert.alert("Delete this engagement?", engagement?.title || "", [
+      { text: "Keep", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: async () => { try { await deletePastorEngagement(engagement.id); onSaved(); } catch (err) { setError(err?.message || "Could not delete"); } } },
+    ]);
+  };
+
+  return (
+    <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end", zIndex: 100 }}>
+      <View style={{ backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26), paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(22), gap: ui(10) }}>
+        <PTtl title={engagement ? "Edit engagement" : "Add to my diary"} />
+        <Field label="What" value={title} onChangeText={setTitle} placeholder="Wedding, hospital visit, guest preaching" />
+        <OptToggle title="Public" text={isPublic ? "Members see it in Church Life" : "Private: only you and the church office"} value={isPublic} onValueChange={setIsPublic} />
+        <View style={{ flexDirection: "row", gap: ui(8) }}>
+          <Field style={{ flex: 1.4 }} label="Date" value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" />
+          <Field style={{ flex: 1 }} label="Starts" value={startTime} onChangeText={setStartTime} placeholder="14:00" />
+          <Field style={{ flex: 1 }} label="Ends" value={endTime} onChangeText={setEndTime} placeholder="16:00" />
+        </View>
+        <Field label="Where" value={venue} onChangeText={setVenue} placeholder="Main hall, Soweto, hospital" />
+        <Field label="Notes for the office · never shown to members" value={notes} onChangeText={setNotes} placeholder="Optional" multiline minHeight={ui(56)} />
+        {error ? <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(12) }}>{error}</RNText> : null}
+        <PWideButton label={saving ? "Saving\u2026" : "Save"} icon="checkmark" onPress={() => save()} disabled={saving} />
+        <PAlt
+          actions={[
+            ...(engagement ? [{ label: engagement.status === "CANCELLED" ? "Restore" : "Cancel engagement", onPress: () => save({ status: engagement.status === "CANCELLED" ? "ACTIVE" : "CANCELLED" }) }, { label: "Delete", tone: "danger", onPress: remove }] : []),
+            { label: "Close", onPress: onClose },
+          ]}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -2949,6 +3138,7 @@ export {
   PastorCommsScreen,
   PastorMoreScreen,
   PastorVolunteersScreen,
+  PastorDiaryScreen,
   BroadcastComposerScreen,
   CareDetailScreen,
   PastorTabBar,

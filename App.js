@@ -211,6 +211,7 @@ import {
   PastorCommsScreen,
   PastorMoreScreen,
   PastorVolunteersScreen,
+  PastorDiaryScreen,
   BroadcastComposerScreen,
   CareDetailScreen,
 } from "./src/screens/PastorScreens";
@@ -22600,6 +22601,7 @@ function RootNavigator() {
           <Stack.Screen name="PastorComms" component={PastorCommsScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorMore" component={PastorMoreScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorVolunteers" component={PastorVolunteersScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="PastorDiary" component={PastorDiaryScreen} options={{ headerShown: false }} />
           <Stack.Screen name="BroadcastComposerScreen" component={BroadcastComposerScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="CareDetailScreen" component={CareDetailScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="AdminWorkspace" component={AdminWorkspaceScreen} options={{ headerShown: false, animation: "fade" }} />
