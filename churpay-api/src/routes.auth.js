@@ -4086,7 +4086,10 @@ router.get("/church/me", requireAuth, async (req, res) => {
       return res.status(404).json({ error: "Church not found" });
     }
 
-    return res.json(toOrganizationPayload(church));
+    // isDemo lets tooling (the smoke scripts' guard) tell the shared demo church from a real one
+    const payload = toOrganizationPayload(church);
+    const organization = { ...payload.church, isDemo: await isDemoChurch(member.church_id) };
+    return res.json({ ...payload, church: organization, organization });
   } catch (err) {
     console.error("[church/me]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });

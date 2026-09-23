@@ -1,8 +1,14 @@
 #!/usr/bin/env node
+import { demoJoinCodeFromToken } from "./lib/smoke-demo-guard.mjs";
 
 const BASE_URL = normalizeBaseUrl(process.env.BASE_URL || process.env.PUBLIC_GIVING_GUARDS_SMOKE_BASE_URL || "https://api.churpay.com");
 const TIMEOUT_MS = parseInteger(process.env.PUBLIC_GIVING_GUARDS_SMOKE_TIMEOUT_MS, 15000, { min: 1000, max: 60000 });
-const JOIN_CODE = normalize(process.env.PUBLIC_GIVING_GUARDS_JOIN_CODE || process.env.TEST_JOIN_CODE || "TGCCOC-00001").toUpperCase();
+// the demo church, never a real one: its join code comes from the env, or from the demo admin token
+const JOIN_CODE = normalize(process.env.PUBLIC_GIVING_GUARDS_JOIN_CODE || process.env.TEST_JOIN_CODE || (await demoJoinCodeFromToken())).toUpperCase();
+if (!JOIN_CODE) {
+  console.error("[smoke-public-giving-guards-read] set TEST_JOIN_CODE to the demo church\u2019s join code, or ADMIN_TOKEN to a demo church admin token");
+  process.exit(2);
+}
 const UNKNOWN_UUID = "00000000-0000-4000-8000-000000000000";
 
 function normalize(value) {

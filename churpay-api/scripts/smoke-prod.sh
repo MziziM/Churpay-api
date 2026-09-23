@@ -385,6 +385,9 @@ fi
 
 STATUS_TOKEN="${MEMBER_TOKEN:-${ADMIN_TOKEN}}"
 
+# smoke runs create test records: only in the demo church (scripts/lib/smoke-demo-guard.mjs; SMOKE_ALLOW_REAL_CHURCH=1 overrides)
+BASE_URL="${BASE_URL}" ADMIN_TOKEN="${ADMIN_TOKEN}" MEMBER_TOKEN="${MEMBER_TOKEN:-}" node "$(dirname "${BASH_SOURCE[0]}")/lib/smoke-demo-guard.mjs" || fail "smoke:prod: refusing to run outside the demo church"
+
 section "Giving"
 http_json "GET" "/api/auth/church/me" "" "${ADMIN_TOKEN}"
 assert_code "200"

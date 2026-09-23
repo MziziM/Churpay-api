@@ -22,6 +22,8 @@ if [[ -z "${TOKEN}" && -f /root/.admin_token ]]; then
 fi
 
 [[ -n "${TOKEN}" ]] || fail "missing token; set TOKEN or create /root/.admin_token"
+# smoke runs create test records: only in the demo church (scripts/lib/smoke-demo-guard.mjs; SMOKE_ALLOW_REAL_CHURCH=1 overrides)
+BASE_URL="${BASE}" ADMIN_TOKEN="${TOKEN}" MEMBER_TOKEN="" node "$(dirname "${BASH_SOURCE[0]}")/lib/smoke-demo-guard.mjs" || fail "smoke:whatsapp:admin: refusing to run outside the demo church"
 
 AUTH_CODE="$(curl -sS -o /tmp/whatsapp-smoke-auth.json -w "%{http_code}" \
   "${BASE}/api/auth/me" \

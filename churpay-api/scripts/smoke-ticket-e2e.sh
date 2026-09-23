@@ -54,6 +54,8 @@ if [[ -z "${TOKEN}" && -f "${TOKEN_FILE}" ]]; then
   TOKEN="$(tr -d '\r\n' <"${TOKEN_FILE}")"
 fi
 [[ -n "${TOKEN}" ]] || fail "missing admin token (set TOKEN/ADMIN_TOKEN or ${TOKEN_FILE})"
+# smoke runs create test records: only in the demo church (scripts/lib/smoke-demo-guard.mjs; SMOKE_ALLOW_REAL_CHURCH=1 overrides)
+BASE_URL="${BASE}" ADMIN_TOKEN="${TOKEN}" MEMBER_TOKEN="" node "$(dirname "${BASH_SOURCE[0]}")/lib/smoke-demo-guard.mjs" || fail "smoke:ticket:e2e: refusing to run outside the demo church"
 
 if [[ -z "${DATABASE_URL}" && -f /etc/churpay/churpay-api.env ]]; then
   DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' /etc/churpay/churpay-api.env | head -n1)"
