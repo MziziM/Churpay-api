@@ -248,6 +248,7 @@ body.sunset .panel > [data-sunset-head]{display:none!important}
 .toolbar .search{flex:1 1 auto;height:32px;max-width:280px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--card);border:1px solid var(--line);border-radius:9px;color:var(--faint);font-size:12px}
 .toolbar .search input{flex:1;border:0;outline:0;background:transparent;font:inherit;color:var(--ink);min-width:0}
 .toolbar .sp{flex:1}
+.toolbar .dir-min{height:32px;padding:0 28px 0 11px;font:inherit;font-size:11.5px;border-radius:9px;border:1px solid var(--line);background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2398a2b3' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;color:var(--muted);cursor:pointer;appearance:none;-webkit-appearance:none;max-width:180px}
 .btn.ghost.sm,.toolbar .btn{height:32px;padding:0 11px;font-size:11.5px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--muted);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .tbl{width:100%;border-collapse:collapse;font-size:12px}
 .tbl th{text-align:left;font-weight:600;font-size:12px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:transparent}
@@ -833,7 +834,8 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .min-menu button[aria-pressed="true"] i{color:var(--action)}
 .min-menu button[disabled]{opacity:.55;cursor:progress}
 .min-menu .fine{margin:6px 8px;font-size:12px;color:var(--muted)}
-@media (max-width:860px),(pointer:coarse){.min-btn{min-height:40px}.min-menu button{min-height:44px}}
+@media (max-width:860px){.toolbar{flex-wrap:wrap}}
+@media (max-width:860px),(pointer:coarse){.toolbar .dir-min{height:40px;font-size:12px}.min-btn{min-height:40px}.min-menu button{min-height:44px}}
 .dir-kind{display:inline-flex;gap:4px;margin-left:8px}
 .dir-kind button{height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:11.5px;font-weight:500;cursor:pointer}
 .dir-kind button.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
