@@ -19,7 +19,7 @@ const shown = stats.filter(s => /giving|processed/i.test(`${s.key} ${s.label}`))
   </div>
   <div class="ch-row">
   <ul class="ch-list" data-church-list>
-    {churches.map(c => <li>{c.logo ? <img src={c.logo} alt={c.name} loading="lazy" /> : <span class="ch-initial" aria-hidden="true">{c.initials}</span>}<span>{c.name}</span></li>)}
+    {churches.map(c => <li><a class="ch-go" href={c.href} title={`Give to ${c.name}`}>{c.logo ? <img src={c.logo} alt={c.name} loading="lazy" /> : <span class="ch-initial" aria-hidden="true">{c.initials}</span>}<span>{c.name}</span></a></li>)}
     <li class="ch-you"><a href="/onboarding"><b>Your church</b><span>Set up in an afternoon</span></a></li>
   </ul>
   <dl class="ch-stats" data-stats>{shown.map(s => <div><dt>{s.label}</dt><dd class="num" data-stat={s.key}>{s.value}</dd></div>)}</dl>
@@ -47,16 +47,18 @@ const shown = stats.filter(s => /giving|processed/i.test(`${s.key} ${s.label}`))
       list.querySelectorAll('li:not(.ch-you)').forEach((li) => li.remove());
       rows.forEach((c) => {
         const li = document.createElement('li');
+        const a = document.createElement('a'); a.className = 'ch-go'; a.title = `Give to ${c.name}`;
+        a.href = c.joinCode ? `${API}/g/${encodeURIComponent(c.joinCode)}` : '/give';
         if (c.hasLogo) {
           const img = document.createElement('img');
           img.src = `${API}/api/public/churches/${encodeURIComponent(c.id)}/logo`;
           img.alt = c.name; img.loading = 'lazy';
           img.addEventListener('error', () => { const s = document.createElement('span'); s.className = 'ch-initial'; s.textContent = initials(c.name); img.replaceWith(s); });
-          li.append(img);
+          a.append(img);
         } else {
-          const s = document.createElement('span'); s.className = 'ch-initial'; s.setAttribute('aria-hidden', 'true'); s.textContent = initials(c.name); li.append(s);
+          const s = document.createElement('span'); s.className = 'ch-initial'; s.setAttribute('aria-hidden', 'true'); s.textContent = initials(c.name); a.append(s);
         }
-        const name = document.createElement('span'); name.textContent = c.name; li.append(name);
+        const name = document.createElement('span'); name.textContent = c.name; a.append(name); li.append(a);
         list.insertBefore(li, you);
       });
     }).catch(() => {});
