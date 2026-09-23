@@ -22084,6 +22084,26 @@ function RootNavigator() {
   const { palette, spacing, typography, scheme } = useTheme();
   const { token, profile, booting, logout } = useContext(AuthContext);
   const sessionToken = token || getToken();
+  // The church's illustration palette from Admin › Branding. The member record carries no church details, so it is
+  // read from /auth/church/me once a church member is signed in; Soweto sunset until then and for everyone else.
+  const [churchPalette, setChurchPalette] = useState("soweto-sunset");
+  const paletteChurchId = profile?.organizationId || profile?.churchId || null;
+  useEffect(() => {
+    let cancelled = false;
+    if (!token || !paletteChurchId) {
+      setChurchPalette("soweto-sunset");
+      return undefined;
+    }
+    getMyChurchProfile()
+      .then((res) => {
+        const next = res?.church?.illustrationPalette || res?.organization?.illustrationPalette || "soweto-sunset";
+        if (!cancelled) setChurchPalette(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token, paletteChurchId]);
   const navigationRef = useRef(null);
   const pendingGiveLinkRef = useRef(null);
   const pendingProjectLinkRef = useRef(null);
@@ -22933,7 +22953,9 @@ function RootNavigator() {
         backgroundColor={palette.background}
       />
       <I18nProvider>
-      <IllustrationProvider>
+      {/* The church's Branding choice (Admin › Branding in the portal) colours every illustration once a member is
+          signed in; Soweto sunset stays the default. Only the sign-in screen used it before. */}
+      <IllustrationProvider palette={churchPalette}>
       <NavigationContainer ref={navigationRef} key={navKey} theme={navTheme}>
         <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false, gestureEnabled: true, fullScreenGestureEnabled: true }}>
           <Stack.Screen name="Welcome" component={WelcomeScreen} />
