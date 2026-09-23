@@ -1050,14 +1050,14 @@ function PassScanner({ visible, onClose, onScanned }) {
     onScanned(data);
   };
   const note = granted === false ? "Camera access is off. Turn it on in the tablet's settings." : CameraView ? "Opening the camera…" : "Update this tablet's Churpay app to scan passes.";
+  // Full screen on purpose: an Android camera surface is not clipped by the view around it, so in a boxed sheet it
+  // spills over the page. Filling the screen, the overflow is off the glass; the words and buttons sit on top.
   return (
-    <Sheet visible={visible} onClose={onClose} width={560}>
-      <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(24), textAlign: "center" }}>Scan their Churpay pass</Text>
-      <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14), textAlign: "center" }}>They open Profile › My Churpay pass and hold it up to the camera.</Text>
-      <View style={{ height: k(340), borderRadius: k(18), overflow: "hidden", backgroundColor: "#000000", alignItems: "center", justifyContent: "center" }}>
+    <Modal transparent={false} animationType="fade" visible={visible} onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: "#000000" }}>
         {visible && CameraView && granted ? (
           <CameraView
-            style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+            style={{ flex: 1 }}
             facing={facing}
             type={facing}
             barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
@@ -1066,14 +1066,22 @@ function PassScanner({ visible, onClose, onScanned }) {
             onBarCodeScanned={onCode}
           />
         ) : (
-          <Text style={{ color: "#FFFFFF", opacity: 0.8, fontFamily: F.regular, fontSize: k(15), textAlign: "center", paddingHorizontal: k(24) }}>{note}</Text>
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: k(40) }}>
+            <Text style={{ color: "#FFFFFF", opacity: 0.8, fontFamily: F.regular, fontSize: k(18), textAlign: "center" }}>{note}</Text>
+          </View>
         )}
+        <View pointerEvents="none" style={{ position: "absolute", top: k(40), left: 0, right: 0, alignItems: "center" }}>
+          <View style={{ backgroundColor: "rgba(27,36,48,0.82)", borderRadius: k(22), paddingVertical: k(16), paddingHorizontal: k(28), alignItems: "center", gap: k(4) }}>
+            <Text style={{ color: "#FFFFFF", fontFamily: F.semi, fontSize: k(28) }}>Scan their Churpay pass</Text>
+            <Text style={{ color: "#FFFFFF", opacity: 0.8, fontFamily: F.regular, fontSize: k(16) }}>They open Profile › My Churpay pass and hold it up to the camera.</Text>
+          </View>
+        </View>
+        <View style={{ position: "absolute", left: k(40), right: k(40), bottom: k(40), flexDirection: "row", gap: k(12), justifyContent: "center" }}>
+          <Big tone="ghost" icon="camera-reverse-outline" label="Flip camera" onPress={() => setFacing((f) => (f === "front" ? "back" : "front"))} style={{ flex: 1, maxWidth: k(320) }} />
+          <Big tone="ghost" label="Close" onPress={onClose} style={{ flex: 1, maxWidth: k(320) }} />
+        </View>
       </View>
-      <View style={{ flexDirection: "row", gap: k(10) }}>
-        <Big tone="ghost" icon="camera-reverse-outline" label="Flip camera" onPress={() => setFacing((f) => (f === "front" ? "back" : "front"))} style={{ flex: 1 }} />
-        <Big tone="ghost" label="Close" onPress={onClose} style={{ flex: 1 }} />
-      </View>
-    </Sheet>
+    </Modal>
   );
 }
 
@@ -1193,7 +1201,7 @@ function VisitingAskScreen({ landscape, ask, churchName, busy, error, onConfirme
           <Row
             icon="ob-qr"
             title="We've asked on their phone"
-            meta="If this number is on Churpay, their name appears once they say yes"
+            meta="Their name shows only if they say yes"
             pill="Private"
             selected
             trailing={<Ionicons name="lock-closed-outline" size={k(22)} color={C.tealDeep} />}
