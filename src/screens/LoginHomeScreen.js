@@ -7,7 +7,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { Screen, TwoColumns } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
-import { contentWidthFor, tabletColumns, ui, useIsTablet, useWindowWidth } from "../components/ui/scale";
+import { contentWidthFor, tabletColumns, tabletInnerWidth, tilesAcross, ui, useIsTablet, useWindowWidth } from "../components/ui/scale";
 import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/ui/sunset";
 import { IllustrationProvider } from "../illustrations";
 import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS, DEFAULT_SHORTCUTS } from "../lib/loginPrefs";
@@ -32,7 +32,7 @@ export default function LoginHomeScreen({ navigation }) {
   // The first screen anyone opens on a tablet: the hero spans the whole width and the body splits in two,
   // instead of a phone column with two thirds of the screen empty under it.
   const width = isTabletLayout ? windowWidth : contentWidthFor(windowWidth); // the centred column on an unfolded phone
-  const bodyWidth = isTabletLayout ? tabletColumns(windowWidth).left : width;
+  const bodyWidth = isTabletLayout ? tabletInnerWidth(windowWidth) : width; // one wide column on a tablet
   // il-hero is 392 x 190, so at a tablet's full width the art is about 500 points tall. The phone's fixed
   // 232-point band would cut the church's roof off, so on a tablet the band follows the art instead.
   const heroHeight = isTabletLayout ? Math.round(width * (190 / 392)) + ui(34) : ui(232);
@@ -94,7 +94,10 @@ export default function LoginHomeScreen({ navigation }) {
   }), [navigation, church?.joinCode]);
 
   const tiles = shortcuts.map((k) => SHORTCUT_OPTIONS.find((o) => o.key === k)).filter(Boolean);
-  const tileWidth = Math.floor((bodyWidth - (isTabletLayout ? 0 : ui(16) * 2) - ui(10) * 2) / 3);
+  // one row when they all fit at a comfortable size; otherwise as many across as keep phone-sized tiles
+  const tileCount = shortcuts.length + 1;
+  const tilesPerRow = isTabletLayout && tileCount * 140 <= bodyWidth ? tileCount : tilesAcross(3, windowWidth);
+  const tileWidth = Math.floor((bodyWidth - (isTabletLayout ? 0 : ui(16) * 2) - ui(10) * (tilesPerRow - 1)) / tilesPerRow);
   const times = timesFrom(church?.serviceSchedule);
 
   if (ended) {
@@ -148,7 +151,8 @@ export default function LoginHomeScreen({ navigation }) {
           </View>
         </View>
 
-        <View style={{ paddingHorizontal: isTabletLayout ? tabletColumns(windowWidth).pad : ui(16), paddingTop: ui(12), gap: ui(12) }}>
+        {/* on a tablet the page already has its margin; adding another here made the tiles too wide to fit */}
+        <View style={{ paddingHorizontal: isTabletLayout ? 0 : ui(16), paddingTop: ui(12), gap: ui(12) }}>
         <TwoColumns
           left={<>
         <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(26), lineHeight: ui(31), letterSpacing: -0.5 }}>

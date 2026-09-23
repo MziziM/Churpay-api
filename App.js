@@ -1,5 +1,5 @@
 import LoginHomeScreen from "./src/screens/LoginHomeScreen";
-import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowHeight, useWindowWidth, tileRowWidth, useIsTablet } from "./src/components/ui/scale";
+import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowHeight, useWindowWidth, tileRowWidth, tilesAcross, useIsTablet } from "./src/components/ui/scale";
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
 import { I18nProvider, useI18n } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
@@ -7859,7 +7859,8 @@ function GiveScreen({ navigation, route }) {
     );
   }
 
-  const fundTileWidth = Math.floor((tileRowWidth(windowWidth, ui(32)) - ui(24)) / 4);
+  const fundTilesAcross = tilesAcross(4, windowWidth);
+  const fundTileWidth = Math.floor((tileRowWidth(windowWidth, ui(32)) - ui(8) * (fundTilesAcross - 1)) / fundTilesAcross);
   const totalGiven = Number(givingProfile.totalAmount || 0);
   const lastGift = recentGifts[0];
   const lastGiftStatus = lastGift ? statusWordFor(lastGift.status) : null;
@@ -7951,7 +7952,7 @@ function GiveScreen({ navigation, route }) {
         </Pressable>
       </View>
 
-      {isTabletLayout ? null : givenThisYearCard}
+      {givenThisYearCard}
 
       {loading && !funds.length ? <LoadingCards count={2} /> : null}
 
@@ -8092,7 +8093,7 @@ function GiveScreen({ navigation, route }) {
           {givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? "Set Up Weekly" : "Set Up Monthly")}
         </Text>
       </Pressable>
-            {isTabletLayout ? null : lastGiftCard}
+            {lastGiftCard}
             <ErrorBanner message={error} />
           </>
         }
@@ -8396,7 +8397,8 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   };
 
   const externalQuick = [50, 100, 200, 500];
-  const externalTileWidth = Math.floor((tileRowWidth(windowWidth, ui(32)) - ui(24)) / 4);
+  const externalTilesAcross = tilesAcross(4, windowWidth);
+  const externalTileWidth = Math.floor((tileRowWidth(windowWidth, ui(32)) - ui(8) * (externalTilesAcross - 1)) / externalTilesAcross);
   const churchLoaded = Boolean(externalContext?.church?.id);
   const hostedOnly = USE_HOSTED_GIVING_IN_APP; // iPhone uses the same flow now: only the Paystack page opens, as a sheet
   const goHome = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Give"));
@@ -10336,7 +10338,8 @@ function ChurchLifeScreen({ navigation, route }) {
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? "Away" : reason === "Sick" ? "Not well" : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
   const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-shirt", family: "ob-house", household: "ob-profile", calendar: "ob-cal", help: "ob-plate" };
-  const lifeToolWidth = Math.floor((tileRowWidth(viewportWidth, ui(32)) - ui(27)) / 4);
+  const lifeToolsAcross = tilesAcross(4, viewportWidth);
+  const lifeToolWidth = Math.floor((tileRowWidth(viewportWidth, ui(32)) - ui(9) * (lifeToolsAcross - 1)) / lifeToolsAcross);
   const openLifeTool = (key) => {
     if (key === "family") {
       navigation.navigate("Household");
@@ -10520,69 +10523,6 @@ function ChurchLifeScreen({ navigation, route }) {
       onPress: () => openLifeTool("family"),
     });
   };
-  // A tool page on a tablet: the tool on the left, and on the right what it relates to — this Sunday, your
-  // history with this tool, and your family. Before this every tool page was a phone-width column in the
-  // middle of the iPad, which is why tools already in the lock's language still looked like the old app.
-  const renderLifeToolContext = () => {
-    const prayerDone = (row) => ["ANSWERED", "CLOSED", "RESOLVED"].includes(String(row?.status || "").toUpperCase());
-    const myEvents = (events || []).filter((e) => {
-      const st = String(e?.myRegistrationStatus || "").toUpperCase();
-      return (st && st !== "CANCELLED") || e?.myHasPaidTicket === true;
-    });
-    return (
-      <>
-        {selectedService
-          ? renderLifeCard({ key: "ctx-service", eyebrow: lifeServiceEyebrow(selectedService), title: lifeServiceTitle(selectedService), icon: "ob-church" })
-          : null}
-        {activeAction === "prayer" && prayerRequests.length ? (
-          <>
-            <Mon>{t("Your requests")}</Mon>
-            {prayerRequests.slice(0, 6).map((row) => (
-              <SunsetRow
-                key={String(row?.id)}
-                icon="ob-pray"
-                title={String(row?.subject || "").trim() || lifePrayerCategoryLabel(row?.category)}
-                meta={row?.createdAt ? `${t("Sent")} ${formatDateLabel(String(row.createdAt).slice(0, 10))}` : undefined}
-                trailing={<SunsetStatus kind={prayerDone(row) ? "ok" : "wait"}>{prayerDone(row) ? "Answered" : "Praying"}</SunsetStatus>}
-              />
-            ))}
-          </>
-        ) : null}
-        {activeAction === "events" && myEvents.length ? (
-          <>
-            <Mon>{t("Your tickets")}</Mon>
-            {myEvents.map((e) => (
-              <SunsetRow
-                key={String(e?.id)}
-                icon="ob-qr"
-                title={e?.title || "Event"}
-                meta={formatDateTimeLabel(e?.startsAt)}
-                onPress={() => performAction(() => openMemberEventTicketModal({ eventId: e?.id }))}
-              />
-            ))}
-          </>
-        ) : null}
-        {activeAction === "volunteer" && upcomingVolunteerSchedules.length ? (
-          <>
-            <Mon>{t("Coming up for you")}</Mon>
-            {upcomingVolunteerSchedules.slice(0, 6).map((row) => {
-              const confirmed = String(row?.assignmentStatus || row?.status || "").toUpperCase() === "CONFIRMED";
-              return (
-                <SunsetRow
-                  key={String(row?.id || row?.scheduleId)}
-                  icon="ob-cal"
-                  title={[lifeShortWhen(row?.scheduleDate), row?.ministryName].filter(Boolean).join(" \u00b7 ")}
-                  meta={row?.serviceName || undefined}
-                  trailing={confirmed ? <SunsetStatus kind="ok">{"Confirmed"}</SunsetStatus> : <SmallButton label={t("Confirm")} onPress={() => confirmLifeAssignment(row)} disabled={lifeConfirmingAssignment} />}
-                />
-              );
-            })}
-          </>
-        ) : null}
-        {renderLifeFamilyCard()}
-      </>
-    );
-  };
   const renderLifePerson = ({ key, name, sub, on, trailing, onPress }) => {
     const initials = String(name || "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join("") || "?";
     const inner = (
@@ -10634,8 +10574,6 @@ function ChurchLifeScreen({ navigation, route }) {
         {lifeDoneState ? null : renderLifeNote("ok", feedback)}
 
         <TwoColumns
-          rightOnlyOnTablet
-          right={renderLifeToolContext()}
           left={<>
         {activeAction === "checkin" && !lifeCheckInDone ? (
           <>
@@ -11103,7 +11041,7 @@ function ChurchLifeScreen({ navigation, route }) {
             ) : (
               <SunsetEmpty icon="ob-shirt" title={t("No volunteer roles yet")} text={t("When your church adds you to a team, it appears here with your serving dates.")} />
             )}
-            {!isTabletLayout && upcomingVolunteerSchedules.length ? (
+            {upcomingVolunteerSchedules.length ? (
               <>
                 <Mon>{t("Coming up for you")}</Mon>
                 {upcomingVolunteerSchedules.slice(0, 6).map((row) => {
@@ -13388,7 +13326,7 @@ function MemberTransactionsScreen({ navigation }) {
         rightOnlyOnTablet
         left={
           <>
-      {isTabletLayout ? null : givenThisYearPanel}
+      {givenThisYearPanel}
       {fundChips.length > 1 ? <ChipRow options={fundChips} value={fundFilter} onChange={setFundFilter} /> : null}
       {loading ? <LoadingCards count={3} /> : null}
       {!loading
@@ -14363,7 +14301,7 @@ function NotificationsScreen({ navigation }) {
       <TwoColumns
         rightOnlyOnTablet
         left={<>
-      {isTabletLayout ? null : notificationStatusPanel}
+      {notificationStatusPanel}
 
       {loading ? <LoadingCards count={3} /> : null}
 

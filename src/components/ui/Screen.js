@@ -6,29 +6,16 @@ import { contentColumnMaxWidth, tabletColumns, ui, UI_WIDE_MIN_WIDTH, useIsTable
 
 /** A tablet page: the screen the phone already has on the left, what it can only reach by scrolling on the right.
  *  Below tablet size the two simply stack, so the phone keeps exactly the screen it has today. */
-export const TwoColumns = ({ left, right, rightOnlyOnTablet = false }) => {
-  const isTablet = useIsTablet();
-  const width = useWindowWidth();
-  if (!isTablet) {
-    // rightOnlyOnTablet: the screen places those pieces itself on a phone, because stacking the right column under
-    // the left one would reorder the phone screen. Without it the two simply stack, which keeps the phone order.
-    return (
-      <>
-        {left}
-        {rightOnlyOnTablet ? null : right}
-      </>
-    );
-  }
-  const { gap, left: leftWidth, right: rightWidth } = tabletColumns(width);
-  return (
-    // Top-aligned. This used to be `alignItems: center` with `flex: 1`, which on a tall tablet pushed both
-    // columns into the middle of the screen and left a band of nothing above them on every tablet page.
-    <View style={{ flexDirection: "row", alignItems: "flex-start", gap }}>
-      <View style={{ width: leftWidth, flexGrow: 0, flexShrink: 0, gap: ui(14) }}>{left}</View>
-      <View style={{ width: rightWidth, flexGrow: 0, flexShrink: 0, gap: ui(11) }}>{right}</View>
-    </View>
-  );
-};
+// TwoColumns used to put `left` and `right` side by side on a tablet. The founder asked (2026-09-23) for every
+// tablet page to be one wide column instead — a short right column beside a long left one left too much empty
+// space. So on a tablet it now lays out exactly as on a phone, just wider: left, then right (and pieces marked
+// rightOnlyOnTablet, which only existed to fill the old side column, are left out as on a phone).
+export const TwoColumns = ({ left, right, rightOnlyOnTablet = false }) => (
+  <>
+    {left}
+    {rightOnlyOnTablet ? null : right}
+  </>
+);
 
 export const Screen = ({
   children,
@@ -58,7 +45,8 @@ export const Screen = ({
   // Only a screen that lays itself out in two columns takes the whole width of a tablet. Everything else keeps the
   // centred column, so converting screens one at a time never stretches the ones still to come.
   const onTablet = useIsTablet();
-  const isTablet = onTablet && tabletWide;
+  // every page on a tablet uses its full width now, whether or not it asked for the tablet layout
+  const isTablet = onTablet;
   const tablet = isTablet ? tabletColumns(viewportWidth) : null;
 
   const resolvedHorizontalPadding =

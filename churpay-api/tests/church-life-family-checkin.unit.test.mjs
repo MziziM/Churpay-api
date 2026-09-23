@@ -62,7 +62,8 @@ test("Church Life shows every tile and a My family card, so family is never nine
   assert.match(app, /eyebrow: "My family",/);
 });
 
-test("tablet columns start at the top instead of floating in the middle of a tall screen", () => {
-  assert.match(screen, /flexDirection: "row", alignItems: "flex-start", gap/);
-  assert.doesNotMatch(screen, /flexDirection: "row", alignItems: "center", gap, flex: 1/);
+test("a tablet page is not split into columns at all, so nothing floats in the middle of a tall screen", () => {
+  const two = screen.slice(screen.indexOf("export const TwoColumns"), screen.indexOf("export const Screen"));
+  assert.doesNotMatch(two, /alignItems: "center", gap, flex: 1/);
+  assert.doesNotMatch(two, /flexDirection: "row"/);
 });

@@ -36,17 +36,20 @@ test("type and touch targets grow on a tablet instead of staying at phone size",
   assert.match(scale, /const most = isTabletWindow\(\) \? UI_TABLET_MAX_SCALE :/);
 });
 
-test("only a screen that opted in takes the whole width, so unconverted screens are not stretched", async () => {
+test("every page on a tablet is one wide column, in the same order as on a phone", async () => {
+  // 2026-09-23, founder: "on iPad all apps let them be wide instead of moving things to left or right, as it
+  // leaves too much space". A short right column beside a long left one left a block of nothing. So a tablet
+  // page is now the phone page at full width: every page takes the whole width, and TwoColumns lays out as on a
+  // phone (left, then right; pieces marked rightOnlyOnTablet only existed to fill the old side column).
   const screen = await readFile(SCREEN, "utf8");
-  assert.match(screen, /tabletWide = false/);
   assert.match(screen, /const onTablet = useIsTablet\(\);/);
-  assert.match(screen, /const isTablet = onTablet && tabletWide;/);
-  // centring does not need the wide page: a form keeps its readable column and just sits in the middle
+  assert.match(screen, /const isTablet = onTablet;/);
   assert.match(screen, /\.\.\.\(onTablet && tabletCenter \?/);
-  assert.match(screen, /export const TwoColumns = \(\{ left, right, rightOnlyOnTablet = false \}\) =>/);
-  // below tablet size the phone keeps the screen it has today: either the halves stack, or the screen placed
-  // the right-hand pieces itself (rightOnlyOnTablet) so nothing is reordered
-  assert.match(screen, /if \(!isTablet\) \{[\s\S]{0,420}\{rightOnlyOnTablet \? null : right\}/);
+  assert.match(screen, /export const TwoColumns = \(\{ left, right, rightOnlyOnTablet = false \}\) => \(/);
+  assert.match(screen, /\{rightOnlyOnTablet \? null : right\}/);
+  // no side-by-side row anywhere in it any more
+  const two = screen.slice(screen.indexOf("export const TwoColumns"), screen.indexOf("export const Screen"));
+  assert.doesNotMatch(two, /flexDirection: "row"/);
 });
 
 test("every member page with the tab bar is laid out in two columns", async () => {
@@ -56,22 +59,20 @@ test("every member page with the tab bar is laid out in two columns", async () =
   // 2026-09-23, every Church Life tool page (check in, can't attend, prayer, events, volunteer, kids check-in,
   // add a child), which were a phone column in the middle of an iPad.
   // Guest giving is deliberately left out: it builds its body as one variable across several picker states.
-  assert.equal((app.match(/<TwoColumns/g) || []).length, 9);
+  assert.equal((app.match(/<TwoColumns/g) || []).length, 9); // still used; on a tablet it is one column now
   // seven opt in outright (the tool pages are the seventh); Profile only in its overview, not in its forms
   assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 7);
   assert.match(app, /tabletWide=\{profileWorkspace === "overview" && !requireCompletion\}/);
 });
 
-test("the phone screens keep their order: the year card stays near the top, not under the giving", async () => {
+test("the cards the old side column carried are placed inline, so nothing goes missing on a tablet", async () => {
   const app = await readFile(APP, "utf8");
-  // Give and Your giving move two cards to the tablet's right column, so on a phone they place them themselves.
-  // The tool pages' right column (this Sunday, your history, your family) is tablet-only for the same reason:
-  // on a phone it would push the tool itself down the screen.
-  assert.equal((app.match(/^\s*rightOnlyOnTablet$/gm) || []).length, 4);
-  assert.match(app, /\{isTabletLayout \? null : givenThisYearCard\}/);
-  assert.match(app, /\{isTabletLayout \? null : lastGiftCard\}/);
-  assert.match(app, /\{isTabletLayout \? null : givenThisYearPanel\}/);
-  assert.match(app, /\{isTabletLayout \? null : notificationStatusPanel\}/);
+  // Give, Your giving and Notifications keep a tablet-only right column that TwoColumns now leaves out, so the
+  // cards in it must render inline on every device — or a tablet would lose them.
+  assert.equal((app.match(/^\s*rightOnlyOnTablet$/gm) || []).length, 3);
+  for (const card of ["givenThisYearCard", "lastGiftCard", "givenThisYearPanel", "notificationStatusPanel"]) {
+    assert.doesNotMatch(app, new RegExp(`\\{isTabletLayout \\? null : ${card}\\}`), `${card} is hidden on a tablet`);
+  }
 });
 
 test("the logged-out welcome screen — the first thing a tablet shows — is not a phone column either", async () => {

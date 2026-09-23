@@ -66,9 +66,16 @@ export const tabletColumns = (width) => {
   return { pad, gap, left, right: inner - left };
 };
 
+/** The full content width of a tablet page: the window less the page margins. Since 2026-09-23 a tablet page is
+ *  one wide column (founder: "let them be wide instead of moving things to left or right"), not two. */
+export const tabletInnerWidth = (width) => {
+  const w = Number(width) || windowWidth();
+  return Math.max(0, w - tabletColumns(w).pad * 2);
+};
+
 /** The widest the content column gets in the current window. */
 export const contentColumnMaxWidth = () =>
-  isTabletWindow() ? tabletColumns().left : isShortWindow() ? UI_SHORT_CONTENT_MAX_WIDTH : UI_CONTENT_MAX_WIDTH;
+  isTabletWindow() ? tabletInnerWidth() : isShortWindow() ? UI_SHORT_CONTENT_MAX_WIDTH : UI_CONTENT_MAX_WIDTH;
 const subscribe = (listener) => { listeners.add(listener); return () => listeners.delete(listener); };
 export const windowWidth = () => measuredWidth || Number(Dimensions.get("window").width) || UI_BASE_WIDTH;
 
@@ -108,7 +115,12 @@ export const contentWidthFor = (width) => {
 /** The width a row of tiles really has. On a phone the page gutter still has to come off the content width; on a
  *  tablet the column is already inside the gutter, so taking it off again would leave a gap at the end of the row. */
 export const tileRowWidth = (width, gutter) =>
-  isTabletWindow() ? tabletColumns(width).left : contentWidthFor(width) - gutter;
+  isTabletWindow() ? tabletInnerWidth(width) : contentWidthFor(width) - gutter;
+
+/** How many tiles fit across a row: the phone's count on a phone; on a tablet as many as keep each tile near
+ *  the width it has on a phone (~180pt), so a full-width row gains tiles instead of growing them. */
+export const tilesAcross = (phoneCount, width) =>
+  isTabletWindow() ? Math.max(phoneCount, Math.floor(tabletInnerWidth(width) / 180)) : phoneCount;
 
 /** Call once in the root component: re-renders the tree when the window changes (fold, unfold, split screen). */
 export const useLayoutWidth = () => useWindowWidth();

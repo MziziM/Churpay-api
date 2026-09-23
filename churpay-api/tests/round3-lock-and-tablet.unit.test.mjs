@@ -16,16 +16,13 @@ const block = (source, from, to) => {
   return source.slice(a, b === -1 ? undefined : b);
 };
 
-test("Church Life tool pages fill a tablet: the tool on the left, its context on the right", () => {
+test("Church Life tool pages take a tablet's full width, with no side panel beside the tool", () => {
   const tools = block(app, "if (!loading && status?.active && churchLifeActionOpen) {", "\n  }\n");
   assert.match(tools, /<Screen\s+tabletWide/);
-  assert.match(tools, /<TwoColumns\s+rightOnlyOnTablet\s+right=\{renderLifeToolContext\(\)\}/);
-  assert.match(app, /const renderLifeToolContext = \(\) => \{/);
-  // context per tool: your prayer requests, your tickets, your serving dates, and always your family
-  const ctx = block(app, "const renderLifeToolContext = () => {", "\n  };\n");
-  for (const bit of ['activeAction === "prayer"', 'activeAction === "events"', 'activeAction === "volunteer"', "renderLifeFamilyCard()"]) {
-    assert.ok(ctx.includes(bit), `the tablet context is missing ${bit}`);
-  }
+  // the side panel was dropped 2026-09-23 when tablet pages became one wide column
+  assert.doesNotMatch(app, /renderLifeToolContext/);
+  // Volunteer shows your serving dates inline on every device now there is no side column to carry them
+  assert.match(app, /\{upcomingVolunteerSchedules\.length \? \(/);
 });
 
 test("Events, Volunteer, Add a child and My groups use only the lock's components", () => {
@@ -40,7 +37,7 @@ test("Events, Volunteer, Add a child and My groups use only the lock's component
   }
 });
 
-test("every pastors tab uses the tablet's width, and splits into two columns", () => {
+test("every pastors tab uses the tablet's width", () => {
   for (const name of ["PastorHomeScreen", "PastorServicesScreen", "PastorCareScreen", "PastorCommsScreen", "PastorMoreScreen", "PastorFinanceScreen", "PastorVolunteersScreen"]) {
     const b = block(pastor, `function ${name}(`, "\nfunction ");
     // a page without tabletWide is capped at phone width on an iPad — and so is its tab bar
