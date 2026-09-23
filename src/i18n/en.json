@@ -569,5 +569,9 @@
   "Buy ticket again": "Buy ticket again",
   "Buy ticket": "Buy ticket",
   "Register again": "Register again",
-  "Register": "Register"
+  "Register": "Register",
+  "Meetings": "Meetings",
+  "Apology sent": "Apology sent",
+  "When your group plans a meeting, it appears here so you can check in or send an apology.": "When your group plans a meeting, it appears here so you can check in or send an apology.",
+  "When your church adds you to a group, its meetings appear here.": "When your church adds you to a group, its meetings appear here."
 }

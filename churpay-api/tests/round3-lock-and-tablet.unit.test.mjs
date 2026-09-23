@@ -28,11 +28,12 @@ test("Church Life tool pages fill a tablet: the tool on the left, its context on
   }
 });
 
-test("Events, Volunteer and Add a child use only the lock's components", () => {
+test("Events, Volunteer, Add a child and My groups use only the lock's components", () => {
   for (const [name, from, to] of [
     ["Events", '        {activeAction === "events" ? (', '        {activeAction === "events" && !kioskMode ? ('],
     ["Volunteer", '        {activeAction === "volunteer" ? (', '        {activeAction === "volunteer" && !kioskMode ? ('],
     ["Add a child", '        {activeAction === "household" ? (', '        {activeAction === "groups" ? ('],
+    ["My groups", '        {activeAction === "groups" ? (', '        {activeAction === "groups" && !kioskMode ? ('],
   ]) {
     const b = block(app, from, to);
     assert.doesNotMatch(b, OLD, `${name} still uses an old component`);

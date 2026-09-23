@@ -569,5 +569,9 @@
   "Buy ticket again": "Reka tekete hape",
   "Buy ticket": "Reka tekete",
   "Register again": "Ngodisa hape",
-  "Register": "Ngodisa"
+  "Register": "Ngodisa",
+  "Meetings": "Dikopano",
+  "Apology sent": "Kopo ya tshwarelo e romilwe",
+  "When your group plans a meeting, it appears here so you can check in or send an apology.": "Ha sehlopha sa hao se hlophisa kopano, e hlaha mona hore o ngodise kapa o romele tshwarelo.",
+  "When your church adds you to a group, its meetings appear here.": "Ha kereke ya hao e o kenya sehlopheng, dikopano tsa sona di hlaha mona."
 }

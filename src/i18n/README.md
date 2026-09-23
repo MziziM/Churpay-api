@@ -24,5 +24,6 @@ Three things worth knowing before adding strings:
   one greeting, one translated and orphaned, one live and bare.
 - These are family, money and church words. Almost all of the wording came from a native speaker; where a
   choice existed the chosen term is the one in the table (Household is **Umndeni**, not Ikhaya).
-- The 15 strings Claude composed from this vocabulary (household roles, "You", My family, Kids check-in)
-  were reviewed and approved by the founder on 2026-09-23.
+- Strings Claude composes from this vocabulary go to `REVIEW-NEEDED.csv` until the founder has read them.
+  The first 15 and the next 34 (round 3 of 2026-09-23) were approved on 2026-09-23; delete a row once
+  it has been checked.

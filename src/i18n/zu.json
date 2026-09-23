@@ -569,5 +569,9 @@
   "Buy ticket again": "Thenga ithikithi futhi",
   "Buy ticket": "Thenga ithikithi",
   "Register again": "Bhalisa futhi",
-  "Register": "Bhalisa"
+  "Register": "Bhalisa",
+  "Meetings": "Imihlangano",
+  "Apology sent": "Uxolo luthunyelwe",
+  "When your group plans a meeting, it appears here so you can check in or send an apology.": "Uma iqembu lakho lihlela umhlangano, uvela lapha ukuze ubhalise noma uthumele uxolo.",
+  "When your church adds you to a group, its meetings appear here.": "Uma isonto lakho likufaka eqenjini, imihlangano yalo ivela lapha."
 }

@@ -11441,58 +11441,63 @@ function ChurchLifeScreen({ navigation, route }) {
         ) : null}
 
         {activeAction === "groups" ? (
-          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title={t("My groups")} />
-            {groups.length ? (
-              <View style={{ gap: spacing.md }}>
-                <ChoicePillRow
-                  options={groups.map((group) => ({ value: group.id, label: group.name || "Group" }))}
-                  value={selectedGroup?.id || ""}
-                  onChange={setSelectedGroupId}
-                  mapLabel={(option) => option.label}
-                />
-                {groupMeetings.length ? (
-                  <View style={{ gap: spacing.sm }}>
-                    {groupMeetings.slice(0, 8).map((meeting) => (
-                      <Card key={String(meeting?.id || `${meeting?.meetingDate || ""}-${meeting?.status || ""}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
-                        <Text style={{ color: palette.text, fontWeight: "700" }}>{formatDateLabel(meeting?.meetingDate || meeting?.startsAt)}</Text>
-                        {meeting?.location ? <Text style={{ color: palette.muted, fontSize: typography.small }}>{meeting.location}</Text> : null}
-                        {(meeting?.myCheckInAt || meeting?.myAttendanceStatus) ? (
-                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                            {meeting?.myCheckInAt
-                              ? `Checked in: ${formatDateTimeLabel(meeting.myCheckInAt)}`
-                              : `Your status: ${formatTokenLabel(meeting.myAttendanceStatus)}`}
+          // Lock language, like Events: pick the group with the lock's chips, then one card per meeting with a
+          // status word and small pill buttons — instead of a card of cards, "Your status: …" text and grey
+          // buttons. Same calls, same rules.
+          groups.length ? (
+            <View style={{ gap: ui(10) }}>
+              {groups.length > 1 ? (
+                <>
+                  <Mon>{t("My groups")}</Mon>
+                  <SunsetChips
+                    options={groups.map((group) => ({ key: group.id, label: group.name || "Group" }))}
+                    value={selectedGroup?.id || ""}
+                    onChange={setSelectedGroupId}
+                  />
+                </>
+              ) : null}
+              <Mon>{selectedGroup?.name ? `${selectedGroup.name} \u00b7 ${t("Meetings")}` : t("Meetings")}</Mon>
+              {groupMeetings.length ? (
+                groupMeetings.slice(0, 8).map((meeting) => {
+                  const cancelled = String(meeting?.status || "").toUpperCase() === "CANCELLED";
+                  const checkedIn = !!(meeting?.myCheckInAt || meeting?.myAttendanceStatus);
+                  const apologised = !!meeting?.myApologyStatus;
+                  const word = cancelled ? ["late", "Cancelled"] : checkedIn ? ["ok", "Checked in"] : apologised ? ["off", "Apology sent"] : null;
+                  return (
+                    <View
+                      key={String(meeting?.id || `${meeting?.meetingDate || ""}-${meeting?.status || ""}`)}
+                      style={{ backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(11), paddingHorizontal: ui(12), gap: ui(8) }}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
+                        <SunsetIllo id="ob-cal" width={ui(44)} />
+                        <View style={{ flex: 1, minWidth: ui(0) }}>
+                          <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>
+                            {lifeShortWhen(meeting?.meetingDate, meeting?.startsAt) || formatDateLabel(meeting?.meetingDate || meeting?.startsAt)}
                           </Text>
-                        ) : (
-                          <PrimaryButton
-                            label={t("Check in to group")}
-                            onPress={() => performAction(() => submitGroupMeetingCheckIn(meeting))}
-                            disabled={busy || !meeting?.serviceId || String(meeting?.status || "").toUpperCase() === "CANCELLED"}
-                          />
-                        )}
-                        {meeting?.myApologyStatus ? (
-                          <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                            Apology: {formatTokenLabel(meeting.myApologyStatus)}
-                          </Text>
-                        ) : (
-                          <PrimaryButton
-                            label={t("I can't make it")}
-                            variant="secondary"
-                            onPress={() => performAction(() => submitGroupMeetingApology(meeting))}
-                            disabled={busy || !meeting?.serviceId}
-                          />
-                        )}
-                      </Card>
-                    ))}
-                  </View>
-                ) : (
-                  <EmptyStateCard icon="people" title={t("No group meetings yet")} />
-                )}
-              </View>
-            ) : (
-              <EmptyStateCard icon="people" title={t("No group assignment yet")} />
-            )}
-          </Card>
+                          {meeting?.location ? <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{meeting.location}</Text> : null}
+                        </View>
+                        {word ? <SunsetStatus kind={word[0]}>{word[1]}</SunsetStatus> : null}
+                      </View>
+                      {!cancelled && (!checkedIn || !apologised) ? (
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(8) }}>
+                          {!checkedIn ? (
+                            <SmallButton label={t("Check in")} onPress={() => performAction(() => submitGroupMeetingCheckIn(meeting))} disabled={busy || !meeting?.serviceId} />
+                          ) : null}
+                          {!apologised && !checkedIn ? (
+                            <SmallButton label={t("I can't make it")} tone="ghost" onPress={() => performAction(() => submitGroupMeetingApology(meeting))} disabled={busy || !meeting?.serviceId} />
+                          ) : null}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })
+              ) : (
+                <SunsetEmpty icon="ob-cal" title={t("No group meetings yet")} text={t("When your group plans a meeting, it appears here so you can check in or send an apology.")} />
+              )}
+            </View>
+          ) : (
+            <SunsetEmpty icon="ob-people" title={t("No group assignment yet")} text={t("When your church adds you to a group, its meetings appear here.")} />
+          )
         ) : null}
         {activeAction === "groups" && !kioskMode ? (
           <AltRow actions={[{ label: "Groups and shared resources", onPress: () => navigation.navigate("GroupWorkspace") }]} />
