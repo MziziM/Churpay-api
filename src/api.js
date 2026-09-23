@@ -1260,6 +1260,37 @@ export function listMyHelpRequests() {
 }
 
 /** What is on at church this year: activities, services and events the church made visible to members. */
+// Pastors' diaries. Staff (pastors, secretary) read and edit /admin/church-life/pastor-diary; members read the
+// public engagements only from /church-life/pastor-diary.
+export function getPastorDiary({ from, to, pastor } = {}) {
+  const params = new URLSearchParams();
+  if (from) params.append("from", String(from));
+  if (to) params.append("to", String(to));
+  if (pastor) params.append("pastor", String(pastor));
+  const qs = params.toString();
+  return request(`/admin/church-life/pastor-diary${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+
+export function createPastorEngagement(body) {
+  return request("/admin/church-life/pastor-diary", { method: "POST", body });
+}
+
+export function updatePastorEngagement(id, body) {
+  return request(`/admin/church-life/pastor-diary/${encodeURIComponent(id)}`, { method: "PATCH", body });
+}
+
+export function deletePastorEngagement(id) {
+  return request(`/admin/church-life/pastor-diary/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function getPublicPastorDiary({ from, to } = {}) {
+  const params = new URLSearchParams();
+  if (from) params.append("from", String(from));
+  if (to) params.append("to", String(to));
+  const qs = params.toString();
+  return request(`/church-life/pastor-diary${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+
 export function getChurchCalendar(year) {
   const y = Number(year) || new Date().getFullYear();
   return request(`/church-life/calendar?year=${encodeURIComponent(y)}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });

@@ -7,7 +7,7 @@ import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
 import { ui } from "../components/ui/scale";
 import { Ttl, Circ, Row, StatusWord, SectionLabel, EmptyState, WideButton, Chips, Illo } from "../components/ui/sunset";
-import { getChurchCalendar, rsvpToService } from "../api";
+import { getChurchCalendar, getPublicPastorDiary, rsvpToService } from "../api";
 
 const KIND_ICON = { SERVICE: "ob-church", EVENT: "ob-tent", MEETING: "ob-house", OUTREACH: "ob-more", CAMP: "ob-tent", CONFERENCE: "ob-people", HOLIDAY: "ob-cal", OTHER: "ob-cal" };
 const KIND_WORD = { SERVICE: "Service", EVENT: "Event", MEETING: "Meeting", OUTREACH: "Outreach", CAMP: "Camp", CONFERENCE: "Conference", HOLIDAY: "Holiday", OTHER: "On at church" };
@@ -55,6 +55,20 @@ export function CalendarScreen({ navigation, route }) {
     }
   }, [year, t]);
   useEffect(() => { load(); }, [load]);
+
+  // The pastors' public engagements for the next three weeks (a wedding, guest preaching, a radio interview).
+  // Private ones never reach members; the section is simply absent when there is nothing public.
+  const [pastorItems, setPastorItems] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const from = todayIso();
+    const d = new Date(); d.setDate(d.getDate() + 21);
+    const to = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    getPublicPastorDiary({ from, to })
+      .then((out) => { if (alive) setPastorItems(Array.isArray(out?.engagements) ? out.engagements : []); })
+      .catch(() => { if (alive) setPastorItems([]); });
+    return () => { alive = false; };
+  }, []);
 
   // a reminder can deep-link straight here to answer one service
   const focusServiceId = route?.params?.serviceId ? String(route.params.serviceId) : "";
@@ -163,6 +177,20 @@ export function CalendarScreen({ navigation, route }) {
         <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{year}</Text>
         <Circ icon="chevron-forward" label={t("Next year")} size={32} onPress={() => setYear((y) => y + 1)} />
       </View>
+
+      {pastorItems.length ? (
+        <View style={{ gap: ui(8) }}>
+          <SectionLabel>{t("Your pastors")}</SectionLabel>
+          {pastorItems.map((e) => (
+            <Row
+              key={String(e.id)}
+              icon={/wedding|marriage/i.test(e.title) ? "ob-gift" : /radio|tv|interview|online/i.test(e.title) || e.isOnline ? "ob-globe" : /funeral|memorial/i.test(e.title) ? "ob-pray" : "ob-church"}
+              title={e.title}
+              meta={[/pastor/i.test(e.pastorName || "") ? e.pastorName : [e.pastorTitle || "Pastor", e.pastorName].filter(Boolean).join(" "), `${dayOf(e.date)} ${t(MONTHS[monthOf(e.date)]).slice(0, 3)}`, e.startTime, e.isOnline ? t("Online") : e.venue].filter(Boolean).join(" · ")}
+            />
+          ))}
+        </View>
+      ) : null}
 
       {loading ? (
         <View style={{ paddingVertical: ui(26), alignItems: "center", gap: ui(8) }}>
