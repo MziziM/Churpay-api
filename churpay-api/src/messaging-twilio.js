@@ -8,6 +8,7 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   event_ticket: "UTILITY",
   visitor_welcome: "MARKETING",
   visitor_welcome_app: "MARKETING",
+  visiting_checkin_ask: "UTILITY",
   giving_receipt: "UTILITY",
   prayer_reply: "UTILITY",
   checkin_confirm: "UTILITY",
@@ -36,6 +37,10 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   // The link is last, and SMS drivers cut at 160 characters, so the sender caps firstName and churchName to keep it.
   visitor_welcome_app:
     "Hi {{firstName}}, thanks for visiting {{churchName}}. Get the Churpay app to give and check in: {{link}}",
+  // A kiosk at another church asked whether this person is the one checking in. Deliberately no link and no detail:
+  // the answer happens in the app, and anyone who was not there can ignore it without anything being shared.
+  visiting_checkin_ask:
+    "Hi {{firstName}}, {{churchName}} is checking you in as a visitor. Open Churpay and tap Yes if this is you.",
   giving_receipt: "Hi {{firstName}}, {{churchName}} received your gift of {{amount}}. Thank you.",
   prayer_reply:
     "Hi {{firstName}}, {{churchName}} has replied to your prayer request in ChurPay. Please open the app to read the reply and continue the conversation.",
@@ -65,6 +70,8 @@ export const WHATSAPP_CONTENT_TEMPLATE_BODIES = Object.freeze({
     "Hi {{firstName}}, your registration for {{eventName}} at {{churchName}} is confirmed. Please open ChurPay to view your ticket and check-in details for this event.",
   prayer_reply:
     "Hi {{firstName}}, your church team at {{churchName}} has replied to your prayer request in ChurPay. Please open the app to read the response, continue the conversation, and let the team know how they can keep praying with you.",
+  visiting_checkin_ask:
+    "Hi {{firstName}}, {{churchName}} is checking you in as a visitor at their service today. Open Churpay and tap Yes if this is you. If it was not you, ignore this message and nothing about you is shared.",
   visitor_welcome_app:
     "Hi {{firstName}}, thank you for visiting {{churchName}}. You asked us at the welcome desk to send you the Churpay app. Download it here: {{link}}. In the app you can give to {{churchName}}, check in on a Sunday, keep every receipt, and see what is on at church.",
   pickup_collected:

@@ -291,6 +291,22 @@ export function verifyGivingHandoffToken(token) {
   }
 }
 
+// The Churpay pass QR. Carries only the member id and lives 15 minutes, so a photo of someone's pass stops working
+// before it is useful; the app fetches a fresh one each time the pass is opened. A kiosk exchanges it server-side.
+export function signChurpayPassToken({ memberId }) {
+  return jwt.sign({ purpose: "churpay-pass", memberId }, JWT_SECRET, { expiresIn: "15m" });
+}
+
+export function verifyChurpayPassToken(token) {
+  try {
+    const payload = jwt.verify(String(token || "").trim(), JWT_SECRET);
+    if (!payload || payload.purpose !== "churpay-pass" || !payload.memberId) return null;
+    return payload;
+  } catch (_err) {
+    return null;
+  }
+}
+
 export async function signUserToken(member, { expectedSessionVersion } = {}) {
   // Always issue current authority, even when a caller used a partial profile query.
   const current = await loadActiveTokenMember(member?.id);

@@ -18,6 +18,7 @@ import {
   subscriptionInvoicePdfUrl,
 } from "./subscription-invoices.js";
 import { createChurchHelpRouter } from "./church-help.js";
+import { createVisitingMembersRouter } from "./visiting-members.js";
 import { createMigrationRouter } from "./routes.migrations.js";
 import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js";
 import express from "express";
@@ -4815,6 +4816,13 @@ async function findOrCreateChurchVisitorMember({
       const patched = await backfillExistingMemberDateOfBirth(existingByEmail);
       return { member: patched, created: false, matchedBy: "email", matchedExistingMember: true };
     }
+  }
+  if (safePhone) {
+    // A Churpay member from another church who was linked here on an earlier visit: reuse that row. Their number is
+    // not on it (it lives with their home church), so the phone lookup above cannot find it.
+    const linked = await visitingMembersRouter.visiting.linkedRowForPhone(safeChurchId, safePhone);
+    const linkedMember = linked ? await findMemberInChurchByUuid(safeChurchId, linked.id) : null;
+    if (linkedMember) return { member: linkedMember, created: false, matchedBy: "churpay", matchedExistingMember: true };
   }
 
   const createImportedVisitorMember = async ({ phoneValue, emailValue } = {}) => {
@@ -30088,6 +30096,18 @@ router.post(
         }
       }
 
+      // Typed in by hand, but the number belongs to a Churpay member of another church: ask them quietly whether it
+      // was them. The kiosk's answer is the same either way; a yes links this row so the next visit reuses it.
+      if (visitorMode && visitorCreatedNow && !row.idempotent && visitorPhone) {
+        await visitingMembersRouter.visiting.askToLink({
+          churchId,
+          service,
+          visitorPk: member.id,
+          phone: visitorPhone,
+          actorId: req.user?.id || null,
+        });
+      }
+
       let appInvite = null;
       if (visitorMode && visitorAppInvite && visitorCreatedNow && !row.idempotent) {
         appInvite = await sendVisitorAppInvite({
@@ -30703,6 +30723,8 @@ router.post(
       const cameWith = normalizeImportText(req.body?.cameWith, 160) || null;
       const heardAbout = normalizeImportText(req.body?.heardAbout, 160) || null;
       const serviceId = String(req.body?.serviceId || "").trim();
+      // "Send them the Churpay app link", asked at the welcome desk: the consent record for WhatsApp as well.
+      const visitorAppInvite = registerAsVisitor && toBoolean(req.body?.visitorAppInvite) === true;
       const hasWhatsappOptInInput = Object.prototype.hasOwnProperty.call(req.body || {}, "whatsappOptIn");
       const hasConsentContactInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentContact");
       const hasConsentDataInput = Object.prototype.hasOwnProperty.call(req.body || {}, "consentData");
@@ -30846,6 +30868,31 @@ router.post(
         });
       }
 
+      // A Churpay member of another church. Their number belongs to their home church's record, so it cannot go on a
+      // row here (it would only fail as "another account already uses this phone number"). Reuse the row linked on
+      // an earlier visit; otherwise register them without it and ask them quietly whether it was them. The kiosk's
+      // answer looks the same either way.
+      const visitingPerson = registerAsVisitor && phone ? await visitingMembersRouter.visiting.findPersonInAnotherChurch(churchId, phone) : null;
+      if (visitingPerson) {
+        const linked = await db.oneOrNone(
+          `select id from members where church_id = $1 and linked_member_pk = $2 and deleted_at is null limit 1`,
+          [churchId, visitingPerson.id]
+        );
+        const linkedMember = linked ? await findMemberInChurchByUuid(churchId, linked.id) : null;
+        if (linkedMember) {
+          return res.status(200).json({
+            ok: true,
+            existing: true,
+            member: linkedMember,
+            activation: { requiresPasswordSetup: false, requiresEmailVerification: false },
+            personType: registerProfileType,
+            newConvert: null,
+            appInvite: null,
+          });
+        }
+      }
+      const rowPhone = visitingPerson ? null : phone;
+
       const placeholderPasswordHash = await bcrypt.hash(crypto.randomUUID(), 10);
       const created = await createChurchMemberFromImportRow({
         churchId,
@@ -30854,7 +30901,7 @@ router.post(
         row: {
           memberPatch: {
             fullName,
-            phone: phone || null,
+            phone: rowPhone || null,
             email: email || null,
             dateOfBirth,
           },
@@ -30870,7 +30917,7 @@ router.post(
             country,
             taxReference,
             identificationNumber,
-            whatsappNumber,
+            whatsappNumber: visitingPerson ? null : whatsappNumber,
             alternatePhone,
             occupation,
             emergencyContactName,
@@ -30927,7 +30974,15 @@ router.post(
           console.warn("[church-life/register-member] visitor follow-up skipped", followupErr?.message || followupErr);
         });
       }
+      if (visitingPerson && UUID_REGEX.test(serviceId)) {
+        await visitingMembersRouter.visiting.askToLink({ churchId, service: { id: serviceId }, visitorPk: created.id, phone, actorId });
+      }
+      let appInvite = null;
+      if (visitorAppInvite && rowPhone) {
+        appInvite = await sendVisitorAppInvite({ churchId, member: member || created, whatsappConsent: true });
+      }
       return res.status(201).json({
+        appInvite,
         ok: true,
         existing: false,
         personType: registerProfileType,
@@ -57345,6 +57400,29 @@ router.use(createChurchCalendarRouter({ db, requireAuth, staff: requireChurchLif
 router.use(createPastorDiaryRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive, hasPermission: hasChurchLifePermission, accessOf: getChurchLifeAccess }));
 
 router.use(createChurchHelpRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
+// A Churpay member visiting another church: their pass, or "is this you?" on their own phone. Same guards as the
+// usher check-in, because it is one.
+const visitingMembersRouter = createVisitingMembersRouter({
+  db,
+  requireAuth,
+  usher: [
+    requireChurchLifeStaff,
+    requireAdminPortalTabsAny("operations"),
+    requireChurchGrowthActive,
+    requireChurchLifePermission("checkins.usher.write"),
+  ],
+  helpers: {
+    findChurchServiceById,
+    isChurchServiceClosed,
+    trySyncChurchAttendanceFromCheckins,
+    createChurchMemberFromImportRow,
+    ensureChurchMemberIdentifiers,
+    upsertVisitorIntakeFollowupFromDoorCheckIn,
+    createNotification,
+    isMemberCapacityLimitError,
+  },
+});
+router.use(visitingMembersRouter);
 
 router.use(createReadinessRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
 
