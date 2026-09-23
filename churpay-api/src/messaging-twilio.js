@@ -75,6 +75,10 @@ export const WHATSAPP_CONTENT_TEMPLATE_BODIES = Object.freeze({
     "Hi {{firstName}}, your child pickup pass is ready. Show the QR pass already created in ChurPay at the kids desk so the team can confirm pickup safely.",
   pickup_code:
     "Hi {{firstName}}, your child pickup pass is ready. Show the QR pass already created in ChurPay at the kids desk so the team can confirm pickup safely.",
+  // Meta rejected the SMS wording here on 2026-09-22: three variables in a line that short reads as a shell around
+  // pasted content. The WhatsApp version says enough on its own; the SMS one stays short because SMS is billed by length.
+  sales_pipeline_reminder:
+    "Hi {{firstName}}, here is your Churpay sales pipeline for today. {{summary}}. Open your pipeline to see which leads are waiting on you, log the visits and calls you make, and keep your commission statement current: {{link}}",
 });
 
 const SMS_TEMPLATES = MESSAGE_TEMPLATE_BODIES;
