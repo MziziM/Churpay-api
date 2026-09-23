@@ -1167,20 +1167,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     }
     return fields;
   }
-  async function editBankAccounts(){
-    var raw=detailRaw(), church=detailChurch(), id=live.detailChurchId||church.id;
-    if(!id){ toast('Open a church first'); return; }
-    var existing=arrayOf(raw.bankAccounts);
-    var payload=await formModal({
-      title:'Edit church bank accounts',
-      detail:'Bank accounts are used for payouts and Paystack settlement.',
-      submitText:'Save bank accounts',
-      fields:bankAccountFields(existing)
-    });
-    if(!payload) return;
+  // Reads bankAccountFields() back into accounts; rows left blank are dropped and one account is primary.
+  function bankAccountsFromPayload(payload, existingCount){
     var accounts=[];
     var primaryIndex=Number(payload.primaryIndex||0);
-    var max=Math.max(3,existing.length||1);
+    var max=Math.max(3,existingCount||1);
     for(var i=0;i<max;i++){
       var row={
         bankName:payload['bankName'+i]||'',
@@ -1192,8 +1183,31 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       };
       if(row.bankName||row.accountName||row.accountNumber||row.branchCode||row.accountType) accounts.push(row);
     }
+    if(accounts.length && !accounts.some(function(a){ return a.isPrimary; })) accounts[0].isPrimary=true;
+    return accounts;
+  }
+  function bankFieldKeys(payload){
+    return Object.keys(payload||{}).filter(function(k){ return k==='primaryIndex' || /^(bankName|accountName|accountNumber|branchCode|accountType)\d+$/.test(k); });
+  }
+  // true when the owner changed what was on file; saving unchanged accounts would reset them to "pending"
+  function bankAccountsChanged(before, after){
+    var key=function(a){ return [a.bankName,a.accountName,String(a.accountNumber||'').replace(/\s+/g,''),a.branchCode,a.accountType,!!a.isPrimary].map(function(v){ return String(v==null?'':v).trim().toLowerCase(); }).join('|'); };
+    before=arrayOf(before).map(key); after=arrayOf(after).map(key);
+    return before.length!==after.length || before.some(function(v,i){ return v!==after[i]; });
+  }
+  async function editBankAccounts(){
+    var raw=detailRaw(), church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var existing=arrayOf(raw.bankAccounts);
+    var payload=await formModal({
+      title:'Edit church bank accounts',
+      detail:'Bank accounts are used for payouts and Paystack settlement.',
+      submitText:'Save bank accounts',
+      fields:bankAccountFields(existing)
+    });
+    if(!payload) return;
+    var accounts=bankAccountsFromPayload(payload, existing.length);
     if(!accounts.length){ toast('At least one bank account is required'); return; }
-    if(!accounts.some(function(a){ return a.isPrimary; })) accounts[0].isPrimary=true;
     await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/bank-accounts',{method:'PUT',body:{bankAccounts:accounts}});
     toast('Bank accounts updated');
     await openChurchDetail(id);
@@ -1874,13 +1888,36 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         {key:'representativeAuthorityType',label:'Representative authority',type:'select',value:pick(request,'representativeAuthorityType')||'listed_on_registration',options:[{value:'listed_on_registration',label:'Listed on registration documents'},{value:'authorized_by_resolution',label:'Authorized by church resolution'}]},
         {key:'representativeAuthorityConfirmed',label:'Authority confirmed',type:'checkbox',value:!!pick(request,'representativeAuthorityConfirmedAt')},
         {key:'bankProofFreshnessConfirmed',label:'Bank proof reviewed and fresh',type:'checkbox',value:!!pick(request,'bankProofFreshnessConfirmedAt')}
-      ]
+      ].concat(bankAccountFields(arrayOf(request.bankAccounts)))
     });
     if(!payload) return;
+    var existingBanks=arrayOf(request.bankAccounts);
+    var editedBanks=bankAccountsFromPayload(payload, existingBanks.length);
+    bankFieldKeys(payload).forEach(function(k){ delete payload[k]; });
+    // only send the accounts when they changed: a re-save sets them back to "pending" and undoes a verification
+    if(editedBanks.length && bankAccountsChanged(existingBanks, editedBanks)) payload.bankAccounts=editedBanks;
     await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id),{method:'PATCH',body:payload});
     toast('Onboarding details saved');
     await reloadSuperData();
     await loadSuperOnboardingDetail(id);
+  }
+  async function editOnboardingBankAccounts(id){
+    var request=await loadSuperOnboardingDetail(id);
+    var existing=arrayOf(request.bankAccounts);
+    var payload=await formModal({
+      title:existing.length?'Edit bank details':'Add bank details',
+      detail:'The settlement account for '+onbName(request)+'. The account holder must match the church. After saving, press Verify to check it with Paystack; approval connects Paystack to the verified account.',
+      submitText:'Save bank details',
+      fields:bankAccountFields(existing)
+    });
+    if(!payload) return;
+    var accounts=bankAccountsFromPayload(payload, existing.length);
+    if(!accounts.length){ toast('Add at least one bank account'); return; }
+    if(!bankAccountsChanged(existing, accounts)){ toast('No changes to the bank details'); return; }
+    await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id),{method:'PATCH',body:{bankAccounts:accounts}});
+    toast('Bank details saved · press Verify to check them');
+    await loadSuperOnboardingDetail(id);
+    await reloadSuperData();
   }
   async function verifyOnboardingBankAccount(id, bankAccountId){
     if(!bankAccountId){ toast('Missing bank account ID'); return; }
@@ -2022,19 +2059,23 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     renderDocumentCards(docsWrap, request, { allowReplace:true, summary:false });
     node.appendChild(docsWrap);
 
-    if(bankAccounts.length){
-      var bankActions=make('div','doc-actions');
-      bankAccounts.forEach(function(acct,idx){
-        var b=make('button','btn ghost',(acct.verificationStatus==='verified'?'Re-verify ':'Verify ')+'account '+(idx+1));
-        b.type='button';
-        b.setAttribute('data-super-onb-action','verify-onb-bank');
-        b.setAttribute('data-onb-id',id);
-        b.setAttribute('data-bank-id',String(acct.id||''));
-        b.disabled=!acct.id;
-        bankActions.appendChild(b);
-      });
-      node.appendChild(bankActions);
-    }
+    // the bank details the church typed: correct them here, then Verify (always offered, even when none arrived)
+    var bankActions=make('div','doc-actions');
+    var editBank=make('button','btn ghost',bankAccounts.length?'Edit bank details':'Add bank details');
+    editBank.type='button';
+    editBank.setAttribute('data-super-onb-action','edit-onb-bank');
+    editBank.setAttribute('data-onb-id',id);
+    bankActions.appendChild(editBank);
+    bankAccounts.forEach(function(acct,idx){
+      var b=make('button','btn ghost',(acct.verificationStatus==='verified'?'Re-verify ':'Verify ')+'account '+(idx+1));
+      b.type='button';
+      b.setAttribute('data-super-onb-action','verify-onb-bank');
+      b.setAttribute('data-onb-id',id);
+      b.setAttribute('data-bank-id',String(acct.id||''));
+      b.disabled=!acct.id;
+      bankActions.appendChild(b);
+    });
+    node.appendChild(bankActions);
 
     var statusLower=String(onbStatus(request)).toLowerCase();
     var isPending=statusLower.indexOf('approv')<0 && statusLower.indexOf('reject')<0 && statusLower.indexOf('declin')<0;
@@ -2085,6 +2126,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         await editOnboardingDetail(id);
       } else if(action==='verify-onb-bank'){
         await verifyOnboardingBankAccount(id,bankId);
+      } else if(action==='edit-onb-bank'){
+        await editOnboardingBankAccounts(id);
       } else if(action==='pause-approved'){
         await pauseApprovedOnboardingChurch(id);
       } else if(action==='resend'){
