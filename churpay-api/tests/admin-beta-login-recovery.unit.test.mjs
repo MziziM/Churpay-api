@@ -30,6 +30,8 @@ test("beta inactivity logout clears the expired shared timestamp", () => {
   assert.match(redirectHandler, /removeItem\(LAST_ACTIVITY_KEY\)/);
 });
 
-test("admin shell cache-busts the current admin script", () => {
-  assert.match(adminHtml, /\/admin\/app\.js\?v=20260915subscription1/);
+test("admin shell loads the admin script, and the server stamps its version from the file itself", () => {
+  // the hand-bumped ?v= pinned here went stale the day the script changed; the server now stamps every portal
+  // asset with its content hash (tests/portal-asset-stamp.unit.test.mjs), so any ?v= in the page is fine
+  assert.match(adminHtml, /<script src="\/admin\/app\.js\?v=[^"]+"><\/script>/);
 });

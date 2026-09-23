@@ -30,6 +30,7 @@ import { assertPaymentSchemaReady } from "./payments/payment-drift-guard.js";
 import { db } from "./db.js";
 import { authRateLimitSubject, shouldSkipAuthRateLimit } from "./auth-rate-limit-policy.js";
 import { errorTrackingMiddleware, installErrorTracking } from "./error-tracking.js";
+import { renderPortalHtml, stampPortalAssets } from "./portal-asset-stamp.js";
 
 process.on("unhandledRejection", (e) => console.error("UNHANDLED REJECTION", e));
 process.on("uncaughtException", (e) => console.error("UNCAUGHT EXCEPTION", e));
@@ -1077,7 +1078,7 @@ async function betaShellHtml() {
   if (betaShellCache && betaShellCache.key === key) return betaShellCache.html;
   const [shell, app] = await Promise.all([readFile(BETA_SHELL_PATH, "utf8"), readFile(BETA_APP_PATH)]);
   const version = createHash("sha1").update(app).digest("hex").slice(0, 12);
-  const html = shell.replace(/__BETA_APP_V__/g, version);
+  const html = await stampPortalAssets(shell.replace(/__BETA_APP_V__/g, version), PUBLIC_DIR);
   betaShellCache = { key, html };
   return html;
 }
@@ -1088,6 +1089,31 @@ app.get("/admin/beta.html", async (req, res, next) => {
     res.type("html").send(html);
   } catch (err) {
     next(err);
+  }
+});
+
+// Portal pages (/admin/*.html, /super/**/*.html and their directory index pages) are sent with every local
+// script and stylesheet stamped by content hash, because those assets are cached immutable for a year below.
+app.use(async (req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  let pathname;
+  try {
+    pathname = decodeURIComponent(req.path || "");
+  } catch {
+    return next();
+  }
+  if (!/^\/(?:admin|super)\//.test(pathname)) return next();
+  const rel = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
+  if (!rel.endsWith(".html")) return next();
+  const absPath = path.join(PUBLIC_DIR, rel);
+  if (!path.resolve(absPath).startsWith(path.resolve(PUBLIC_DIR) + path.sep)) return next();
+  try {
+    const html = await renderPortalHtml(absPath, PUBLIC_DIR);
+    res.setHeader("Cache-Control", "no-store");
+    return res.type("html").send(html);
+  } catch (err) {
+    if (err?.code === "ENOENT" || err?.code === "EISDIR") return next();
+    return next(err);
   }
 });
 
@@ -1134,9 +1160,9 @@ app.get("/admin/", (_req, res) => {
 
 function sendPortalShell(res, portal) {
   res.setHeader("Cache-Control", "no-store");
-  return res.sendFile(path.join(PUBLIC_DIR, portal, "index.html"), (err) => {
-    if (err) res.status(err?.statusCode || 404).end();
-  });
+  return renderPortalHtml(path.join(PUBLIC_DIR, portal, "index.html"), PUBLIC_DIR)
+    .then((html) => res.type("html").send(html))
+    .catch((err) => res.status(err?.code === "ENOENT" ? 404 : 500).end());
 }
 
 app.get(
@@ -1181,7 +1207,10 @@ if (superRoutesEnabled) {
   });
 
   app.get("/super/login/", (_req, res) => {
-    res.sendFile(path.join(process.cwd(), "public", "super", "login", "index.html"));
+    res.setHeader("Cache-Control", "no-store");
+    renderPortalHtml(path.join(PUBLIC_DIR, "super", "login", "index.html"), PUBLIC_DIR)
+      .then((html) => res.type("html").send(html))
+      .catch(() => res.status(404).end());
   });
 
   app.get(
