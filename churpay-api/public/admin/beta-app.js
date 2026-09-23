@@ -5927,6 +5927,7 @@
       appendGeneratedTable(card, [
         {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); var av = make('span','av', String(nm || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w[0]; }).join('').toUpperCase() || '·'); cell.appendChild(av); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Type', render:function(row){ return profileIsNewConvert(row) ? 'New convert' : profileIsVisitor(row) ? 'Visitor' : labelize(row.role || row.profileType || 'Member'); }},
+        {label:'Ministries', render:function(row){ return personProfileTags(row).join(' · ') || '-'; }},
         {label:'Phone', render:function(row){ return row.phone || row.mobile || '-'; }},
         {label:'Email', render:function(row){ return row.email || '-'; }},
         {label:'ID', render:function(row){ return row.memberId || row.member_id || row.id || '-'; }},
