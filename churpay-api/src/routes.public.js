@@ -3378,13 +3378,22 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
       return inserted;
     });
 
-    const emailDelivery = await sendChurchOnboardingVerificationEmail({
-      requestId: row.id,
-      churchName,
-      adminFullName,
-      adminEmail,
-      challenge,
-    });
+    // The application is saved by now. If the code cannot be emailed (a mistyped or refused address), say so with the
+    // 201 rather than a 500: a 500 here made people submit again and file the same church twice.
+    let emailDelivery = null;
+    let emailDeliveryFailed = false;
+    try {
+      emailDelivery = await sendChurchOnboardingVerificationEmail({
+        requestId: row.id,
+        churchName,
+        adminFullName,
+        adminEmail,
+        challenge,
+      });
+    } catch (err) {
+      emailDeliveryFailed = true;
+      console.error("[public/church-onboarding] verification email failed; application saved", row.id, err?.message || err);
+    }
 
     try {
       await sendChurchOnboardingInternalNotification({
@@ -3453,6 +3462,10 @@ router.post("/church-onboarding", onboardingJsonParser, async (req, res) => {
           email: adminEmail,
           expiresAt: challenge.expiresAt.toISOString(),
           provider: emailDelivery?.delivery?.provider || "log",
+          delivered: !emailDeliveryFailed,
+          ...(emailDeliveryFailed
+            ? { notice: "Your application is saved, but we could not email the code. Check the address, then use Resend code." }
+            : {}),
         },
       },
     });

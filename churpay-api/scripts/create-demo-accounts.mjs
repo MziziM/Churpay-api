@@ -105,16 +105,20 @@ async function smokeMemberToken(file) {
   const church = await db.tx(async (t) => {
     const found = await findDemoChurch(t);
     if (!found.is_demo) throw new Error(`${found.name} is not marked is_demo; run this script once without flags first.`);
+    // the address is ours and never receives mail, so it is marked verified (member sign-in requires it)
     const hash = await bcrypt.hash(password, 10);
     const existing = await t.oneOrNone("select id, church_id, role from members where lower(email)=lower($1) limit 1", [SMOKE_MEMBER_EMAIL]);
     if (existing && String(existing.church_id) !== String(found.id)) {
       throw new Error(`${SMOKE_MEMBER_EMAIL} already belongs to another church (${existing.church_id}); refusing to move it.`);
     }
     if (existing) {
-      await t.none("update members set full_name=$2, password_hash=$3, role='member', updated_at=now() where id=$1", [existing.id, SMOKE_MEMBER_NAME, hash]);
+      await t.none(
+        "update members set full_name=$2, password_hash=$3, role='member', email_verified=true, email_verified_at=coalesce(email_verified_at, now()), updated_at=now() where id=$1",
+        [existing.id, SMOKE_MEMBER_NAME, hash]
+      );
     } else {
       await t.none(
-        "insert into members (full_name, email, password_hash, role, church_id, updated_at) values ($1,$2,$3,'member',$4,now())",
+        "insert into members (full_name, email, password_hash, role, church_id, email_verified, email_verified_at, updated_at) values ($1,$2,$3,'member',$4,true,now(),now())",
         [SMOKE_MEMBER_NAME, SMOKE_MEMBER_EMAIL, hash, found.id]
       );
     }

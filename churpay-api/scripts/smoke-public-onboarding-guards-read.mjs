@@ -239,14 +239,8 @@ const checks = [
     expectedStatus: 400,
     assert: (json) => assertError(json, "onboarding cipc required"),
   },
-  {
-    name: "onboarding church logo required",
-    path: "/api/public/church-onboarding",
-    method: "POST",
-    body: buildValidLookingPayload({ churchLogoDocument: null }),
-    expectedStatus: 400,
-    assert: (json) => assertError(json, "onboarding church logo required"),
-  },
+  // no "church logo required" check: the logo is optional on the sign-up form ("You can add it after activation"),
+  // so a payload without one is a real application — the old check filed one in production on 2026-09-23.
   {
     name: "onboarding representative id required",
     path: "/api/public/church-onboarding",

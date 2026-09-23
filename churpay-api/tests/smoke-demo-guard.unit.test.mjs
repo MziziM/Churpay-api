@@ -100,3 +100,17 @@ test("the smoke tests expect today's product: statement title, export columns, s
   assert.match(await read("smoke-prod.sh"), /serviceSchedule:\[\{dayOfWeek:0,startTime:"09:00"/);
   assert.match(await read("smoke-public-onboarding-guards-read.mjs"), /serviceSchedule: \[\{ dayOfWeek: 0, startTime: "09:00"/);
 });
+
+test("second demo run: logo is optional, the demo church takes no gifts, and a failed code email is not a 500", async () => {
+  const read = (f) => readFile(new URL(`../${f}`, import.meta.url), "utf8");
+  // the sign-up form calls the logo optional, so the guard test no longer posts a logo-less (= real) application
+  assert.doesNotMatch(await read("scripts/smoke-public-onboarding-guards-read.mjs"), /name: "onboarding church logo required"/);
+  const prod = await read("scripts/smoke-prod.sh");
+  assert.match(prod, /GIVE_CHURCH_IS_DEMO="\$\(json_get '\.church\.isDemo \/\/ false'\)"/);
+  assert.match(prod, /if \[\[ "\$\{GIVE_CHURCH_IS_DEMO\}" == "true" && "\$\(json_get '\.code \/\/ empty'\)" == "PAYSTACK_NOT_CONNECTED" \]\]; then\n    # the demo church[^\n]*\n    assert_code "503"/);
+  const routes = await read("src/routes.public.js");
+  assert.match(routes, /let emailDeliveryFailed = false;\n    try \{\n      emailDelivery = await sendChurchOnboardingVerificationEmail\(/);
+  assert.match(routes, /delivered: !emailDeliveryFailed,/);
+  const site = await readFile(new URL("../../churpay-site/src/components/Onboarding.astro", import.meta.url), "utf8");
+  assert.match(site, /const undelivered = json\?\.meta\?\.verification\?\.delivered === false;/);
+});

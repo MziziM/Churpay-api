@@ -414,7 +414,9 @@ const accept = '.pdf,image/jpeg,image/png,image/webp';
         form.hidden = true; draftNote.hidden = true; stops.forEach((s) => s.classList.add('done'));
         after.hidden = false; root.querySelector('[data-request-id]').textContent = request.id; root.querySelector('[data-verify-email]').textContent = request.email;
         const provider = String(json?.meta?.verification?.provider || '').toLowerCase();
-        afterSay(provider === 'log' ? 'We could not send the verification email yet. Contact support and we will verify you by hand.' : `We sent a 6-digit code to ${request.email}.${request.expiresAt ? ' It expires at ' + new Date(request.expiresAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' }) + '.' : ''}`, provider === 'log' ? 'err' : 'ok');
+        const undelivered = json?.meta?.verification?.delivered === false; // saved, but the code did not go out
+        if (undelivered) afterSay(String(json.meta.verification.notice || 'Your application is saved, but we could not email the code. Check the address, then use Resend code.'), 'err');
+        else afterSay(provider === 'log' ? 'We could not send the verification email yet. Contact support and we will verify you by hand.' : `We sent a 6-digit code to ${request.email}.${request.expiresAt ? ' It expires at ' + new Date(request.expiresAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' }) + '.' : ''}`, provider === 'log' ? 'err' : 'ok');
         window.scrollTo({ top: after.getBoundingClientRect().top + window.scrollY - 20, behavior: 'smooth' });
       } catch (err) {
         say(5, (err && err.message) || 'Could not send the application.', 'err');

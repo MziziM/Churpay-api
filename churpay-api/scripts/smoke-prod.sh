@@ -394,6 +394,7 @@ http_json "GET" "/api/auth/church/me" "" "${ADMIN_TOKEN}"
 assert_code "200"
 assert_json_expr '.church.joinCode | length > 2'
 GIVE_JOIN_CODE="$(json_get '.church.joinCode')"
+GIVE_CHURCH_IS_DEMO="$(json_get '.church.isDemo // false')"
 
 http_json "GET" "/api/public/give/context?joinCode=$(urlencode "${GIVE_JOIN_CODE}")"
 assert_code "200"
@@ -422,9 +423,15 @@ else
     }')"
 
   http_json "POST" "/api/public/give/payment-intents" "${GIVE_PAYLOAD}"
-  assert_code "201"
-  assert_json_expr '.data.paymentIntentId | length > 10'
-  assert_json_expr '.data.checkoutUrl | startswith("http")'
+  if [[ "${GIVE_CHURCH_IS_DEMO}" == "true" && "$(json_get '.code // empty')" == "PAYSTACK_NOT_CONNECTED" ]]; then
+    # the demo church is kept off Paystack on purpose (paystack-church.js): giving must be refused cleanly, not taken
+    assert_code "503"
+    note "demo church has no Paystack on purpose; public giving is refused cleanly"
+  else
+    assert_code "201"
+    assert_json_expr '.data.paymentIntentId | length > 10'
+    assert_json_expr '.data.checkoutUrl | startswith("http")'
+  fi
 fi
 
 http_json "GET" "/api/churches/me/transactions?limit=3" "" "${ADMIN_TOKEN}"
