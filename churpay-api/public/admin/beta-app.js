@@ -5923,11 +5923,75 @@
         ]); }}
       ], rows, 'No recurring giving rows yet.');
     }
+    // Ministries in the Members/Visitors table: the cell shows what the person serves in and opens a dropdown of the
+    // church's volunteer teams (plus tags typed before a team existed). Each tick saves on its own — a PUT of
+    // ministryTags alone, which the API applies without touching the rest of the profile. The menu is fixed to the
+    // viewport because the table scrolls inside .beta-app-list and would clip it.
+    var openMinistryMenu = null;
+    function closeMinistryMenu(){ if(openMinistryMenu){ openMinistryMenu.menu.remove(); openMinistryMenu.button.classList.remove('on'); openMinistryMenu.button.setAttribute('aria-expanded','false'); openMinistryMenu = null; } }
+    document.addEventListener('click', function(ev){ if(openMinistryMenu && !openMinistryMenu.menu.contains(ev.target) && !openMinistryMenu.button.contains(ev.target)) closeMinistryMenu(); });
+    window.addEventListener('resize', closeMinistryMenu);
+    document.addEventListener('scroll', function(ev){ if(openMinistryMenu && !openMinistryMenu.menu.contains(ev.target)) closeMinistryMenu(); }, true);
+    document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape') closeMinistryMenu(); });
+    function renderMinistryCell(row){
+      var key = personKey(row);
+      var wrap = make('div','min-pick');
+      var button = make('button','min-btn'); button.type = 'button'; button.setAttribute('aria-haspopup','true'); button.setAttribute('aria-expanded','false');
+      function paint(){
+        var tags = personProfileTags(row); button.replaceChildren();
+        var list = make('span','tags');
+        if(tags.length){ tags.slice(0,2).forEach(function(t){ list.appendChild(make('span','', t)); }); if(tags.length > 2) list.appendChild(make('span','', '+' + (tags.length - 2))); }
+        else list.appendChild(make('span','none','Choose'));
+        button.appendChild(list); button.appendChild(make('i','ti ti-chevron-down'));
+        button.title = tags.length ? tags.join(', ') : 'Choose ministries';
+      }
+      function choices(){
+        var names = arrayOf(live.ministries).filter(function(m){ return m && m.active !== false && (m.name || m.code); }).map(function(m){ return String(m.name || m.code).trim(); });
+        personProfileTags(row).forEach(function(t){ if(!names.some(function(n){ return n.toLowerCase() === t.toLowerCase(); })) names.push(t); });
+        return names;
+      }
+      function has(name){ return personProfileTags(row).some(function(t){ return t.toLowerCase() === name.toLowerCase(); }); }
+      function fillMenu(menu, saving){
+        menu.replaceChildren();
+        var names = choices();
+        if(!names.length){ menu.appendChild(make('p','fine','No volunteer teams yet. Add them in Church Life \u203a Volunteers.')); return; }
+        names.forEach(function(name){
+          var on = has(name); var item = make('button',''); item.type = 'button'; item.disabled = !!saving;
+          item.setAttribute('aria-pressed', on ? 'true' : 'false');
+          item.appendChild(make('i','ti ' + (on ? 'ti-square-check-filled' : 'ti-square'))); item.appendChild(document.createTextNode(name));
+          item.addEventListener('click', function(ev){
+            ev.stopPropagation();
+            var before = personProfileTags(row);
+            var next = has(name) ? before.filter(function(t){ return t.toLowerCase() !== name.toLowerCase(); }) : before.concat([name]);
+            row.ministryTags = next; paint(); fillMenu(menu, true);
+            apiRequest('/api/admin/church-life/member-profiles/' + encodeURIComponent(key), { method:'PUT', body:{ ministryTags:next } })
+              .then(function(){ arrayOf(live.profiles).forEach(function(p){ if(personKey(p) === key) p.ministryTags = next.slice(); }); })
+              .catch(function(err){ row.ministryTags = before; paint(); showToast(err && err.message ? err.message : 'Could not save the ministry.'); })
+              .then(function(){ if(openMinistryMenu && openMinistryMenu.menu === menu) fillMenu(menu, false); });
+          });
+          menu.appendChild(item);
+        });
+      }
+      button.addEventListener('click', function(ev){
+        ev.preventDefault(); ev.stopPropagation();
+        if(openMinistryMenu && openMinistryMenu.button === button){ closeMinistryMenu(); return; }
+        closeMinistryMenu();
+        var menu = make('div','min-menu is-floating'); menu.setAttribute('role','menu');
+        fillMenu(menu, false); document.body.appendChild(menu);
+        var r = button.getBoundingClientRect(); var h = menu.offsetHeight; var w = menu.offsetWidth;
+        var top = r.bottom + 4; if(top + h > window.innerHeight - 8 && r.top - h - 4 > 8) top = r.top - h - 4;
+        menu.style.top = Math.max(8, top) + 'px'; menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+        button.classList.add('on'); button.setAttribute('aria-expanded','true');
+        openMinistryMenu = { menu:menu, button:button };
+      });
+      paint(); wrap.appendChild(button);
+      return wrap;
+    }
     function renderPeopleTable(card, rows, emptyMessage, options){
       appendGeneratedTable(card, [
         {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); var av = make('span','av', String(nm || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w[0]; }).join('').toUpperCase() || '·'); cell.appendChild(av); cell.appendChild(make('span','name', nm)); return cell; }},
         {label:'Type', render:function(row){ return profileIsNewConvert(row) ? 'New convert' : profileIsVisitor(row) ? 'Visitor' : labelize(row.role || row.profileType || 'Member'); }},
-        {label:'Ministries', render:function(row){ return personProfileTags(row).join(' · ') || '-'; }},
+        {label:'Ministries', render:renderMinistryCell},
         {label:'Phone', render:function(row){ return row.phone || row.mobile || '-'; }},
         {label:'Email', render:function(row){ return row.email || '-'; }},
         {label:'ID', render:function(row){ return row.memberId || row.member_id || row.id || '-'; }},
