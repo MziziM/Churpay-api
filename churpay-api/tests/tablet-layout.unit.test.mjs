@@ -7,12 +7,43 @@ const SCREEN = new URL("../../src/components/ui/Screen.js", import.meta.url);
 const APP = new URL("../../App.js", import.meta.url);
 const LOGIN_HOME = new URL("../../src/screens/LoginHomeScreen.js", import.meta.url);
 
-test("a tablet is wide AND tall, so a folding phone never gets the iPad layout", async () => {
+test("every tablet is wide either way up — iPad and Android alike — and a folding phone never is", async () => {
   const scale = await readFile(SCALE, "utf8");
-  // an open Pixel Fold is about 841 x 740 points: wide enough, nowhere near tall enough
-  assert.match(scale, /UI_TABLET_MIN_WIDTH = 820/);
-  assert.match(scale, /UI_TABLET_MIN_HEIGHT = 980/);
-  assert.match(scale, /isTabletWindow = \(\) =>\s*windowWidth\(\) >= UI_TABLET_MIN_WIDTH && windowHeight\(\) >= UI_TABLET_MIN_HEIGHT/);
+  // 2026-09-23: the old "820 wide AND 980 tall" rule left a 10" Android tablet (800 x 1280) and an iPad on its side
+  // in the phone column. Judged by shape now: short side >= 600 and clearly oblong.
+  const shortMin = Number(scale.match(/UI_TABLET_MIN_SHORT_SIDE = (\d+)/)?.[1]);
+  const aspect = Number(scale.match(/UI_TABLET_MIN_ASPECT = ([\d.]+)/)?.[1]);
+  assert.equal(shortMin, 600);
+  assert.equal(aspect, 1.3);
+  assert.match(scale, /shortSide >= UI_TABLET_MIN_SHORT_SIDE && longSide >= shortSide \* UI_TABLET_MIN_ASPECT/);
+  assert.match(scale, /isTabletWindow = \(\) => isTabletSize\(windowWidth\(\), windowHeight\(\)\)/);
+  assert.match(scale, /return isTabletSize\(width, height\);/); // the live hook agrees with the helper
+
+  const isTablet = (w, h) => Math.min(w, h) >= shortMin && Math.max(w, h) >= Math.min(w, h) * aspect;
+  const tablets = {
+    "10-inch Android tablet": [800, 1280],
+    "Galaxy Tab S9": [712, 1138],
+    "8.7-inch Galaxy Tab A7 Lite": [600, 1005],
+    "iPad mini": [744, 1133],
+    "iPad 10th gen / Air 11": [820, 1180],
+    "iPad Pro 11": [834, 1194],
+    "iPad Pro 13": [1032, 1376],
+  };
+  for (const [name, [w, h]] of Object.entries(tablets)) {
+    assert.equal(isTablet(w, h), true, `${name} upright`);
+    assert.equal(isTablet(h, w), true, `${name} on its side`);
+  }
+  const notTablets = {
+    "open Pixel Fold": [841, 701],
+    "open Pixel 9 Pro Fold": [820, 790],
+    "open Galaxy Z Fold": [690, 829],
+    "iPhone 16 Pro Max": [440, 956],
+    "large Android phone": [412, 915],
+  };
+  for (const [name, [w, h]] of Object.entries(notTablets)) {
+    assert.equal(isTablet(w, h), false, `${name} upright`);
+    assert.equal(isTablet(h, w), false, `${name} on its side`);
+  }
 });
 
 test("the two columns split where the mockup put them, and the page keeps a gutter", async () => {

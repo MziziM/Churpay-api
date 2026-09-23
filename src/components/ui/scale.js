@@ -24,11 +24,22 @@ export const UI_SHORT_HEIGHT = 520;
 export const UI_SHORT_CONTENT_MAX_WIDTH = 440;
 
 // Tablets (2026-09-21): a 13" iPad is 1032 x 1376 points, so the centred 560-point column left about half the screen
-// empty. A tablet page is laid out as two columns instead — see TwoColumns in Screen.js. A tablet is wide AND tall:
-// an open Pixel Fold is 841 points wide but only about 740 tall, and a phone on its side is wider still, so width
-// alone would hand a folding phone a layout meant for an iPad.
-export const UI_TABLET_MIN_WIDTH = 820;
-export const UI_TABLET_MIN_HEIGHT = 980;
+// empty; a tablet page is one wide column instead (see Screen.js).
+//
+// What counts as a tablet (2026-09-23, founder: Android tablets "make it wide also"): the old rule — at least 820
+// wide AND 980 tall — was never met by a typical 10" Android tablet (800 x 1280 dp, 1280 x 800 on its side), nor by
+// an iPad on its side, so they kept the phone column. A tablet is now judged by its shape, the way Android itself
+// does: the SHORT side is at least 600 (Android's own tablet line, smallest width 600dp) and the screen is clearly
+// oblong (long side at least 1.3 x the short one). The second part keeps folding phones in the phone layout:
+// open, they are nearly square — Pixel Fold about 841 x 701, Pixel 9 Pro Fold about 820 x 790 — while tablets are
+// 4:3 or longer (iPad 1.33-1.52, Android 16:10 = 1.6). A phone, on its side or not, is never 600 on its short side.
+export const UI_TABLET_MIN_SHORT_SIDE = 600;
+export const UI_TABLET_MIN_ASPECT = 1.3;
+export const isTabletSize = (width, height) => {
+  const shortSide = Math.min(Number(width) || 0, Number(height) || 0);
+  const longSide = Math.max(Number(width) || 0, Number(height) || 0);
+  return shortSide >= UI_TABLET_MIN_SHORT_SIDE && longSide >= shortSide * UI_TABLET_MIN_ASPECT;
+};
 export const UI_TABLET_MAX_SCALE = 1.35;
 // The left column carries the screen the phone already has; the right column carries what the phone can only reach
 // by scrolling. 0.615 puts the split where the mockup put it (586 / 366 on a 13" iPad).
@@ -53,8 +64,8 @@ export const setMeasuredWindowWidth = (value, heightValue) => {
 const windowHeight = () => measuredHeight || Number(Dimensions.get("window").height) || 800;
 const isShortWindow = () => windowHeight() < UI_SHORT_HEIGHT;
 
-/** True on a real tablet: wide enough for two columns and tall enough not to be a folding phone or a phone on its side. */
-export const isTabletWindow = () => windowWidth() >= UI_TABLET_MIN_WIDTH && windowHeight() >= UI_TABLET_MIN_HEIGHT;
+/** True on a tablet, either way up; never on a phone or an open folding phone (see isTabletSize). */
+export const isTabletWindow = () => isTabletSize(windowWidth(), windowHeight());
 
 /** Page padding, gap and the two column widths for a tablet page. */
 export const tabletColumns = (width) => {
@@ -129,5 +140,5 @@ export const useLayoutWidth = () => useWindowWidth();
 export const useIsTablet = () => {
   const width = useWindowWidth();
   const height = useWindowHeight();
-  return width >= UI_TABLET_MIN_WIDTH && height >= UI_TABLET_MIN_HEIGHT;
+  return isTabletSize(width, height);
 };
