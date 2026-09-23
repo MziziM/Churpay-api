@@ -7930,7 +7930,6 @@ function GiveScreen({ navigation, route }) {
     <Screen
       overlay={null}
       tabletWide
-      tabletCenter
       bottomBar={showMemberTabs ? <MemberTabBar navigation={navigation} activeTab="Give" profile={profile} /> : null}
       backgroundColor={memberPalette.background}
       horizontalPadding={16}
