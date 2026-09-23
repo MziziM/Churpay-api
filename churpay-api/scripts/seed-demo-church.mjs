@@ -196,6 +196,17 @@ async function seedChurch(t, church) {
     const existing = await t.oneOrNone("select id from funds where church_id = $1 and lower(name) = lower($2) limit 1", [churchId, name]);
     funds[code] = existing?.id || (await t.one("insert into funds (name, code, active, church_id, organization_id) values ($1,$2,true,$3,$3) returning id", [name, code, churchId])).id;
   }
+  // ---------------------------------------------------------------- a building project
+  let projectId = (await t.oneOrNone("select id from church_projects where church_id = $1 and slug = 'demo-new-sanctuary'", [churchId]))?.id;
+  if (!projectId) {
+    projectId = (await t.one(
+      `insert into church_projects (church_id, fund_id, title, slug, summary, story, target_amount, currency, status, visibility, starts_at, ends_at, approved_at)
+       values ($1,$2,'A new sanctuary for 800','demo-new-sanctuary','We have outgrown the hall. Help us build a sanctuary that seats 800.',
+       'Two services are full every Sunday. The new sanctuary will seat 800, with a kids wing and a community hall for the soup kitchen during the week.',
+       2500000,'ZAR','APPROVED','PUBLIC',$3,$4,now()) returning id`,
+      [churchId, funds.BUILDING, day(-200), day(420)])).id;
+  }
+
   const gifts = [];
   for (let w = 51; w >= 0; w -= 1) {
     const growth = 0.34 + (51 - w) * 0.003; // a church that is growing
@@ -214,14 +225,15 @@ async function seedChurch(t, church) {
     const tx = uuid();
     const fee = Math.round((2.5 + g.amount * 0.01) * 100) / 100;
     const ref = crypto.randomBytes(6).toString("hex").toUpperCase();
-    piRows.push([pi, churchId, churchId, g.fund, g.p.id, g.amount, "ZAR", "PAID", "paystack", g.p.name, g.p.name, "member", g.channel, `DEMO-${ref}`, fee, 0.01, 2.5, g.amount + fee, g.at, g.at, g.at, g.channel === "app" ? "DIRECT_APP" : "PUBLIC_GIVE"]);
-    txRows.push([tx, churchId, churchId, g.fund, g.p.id, pi, g.amount, "ZAR", "PAID", fee, 0.01, 2.5, g.amount + fee, g.p.name, "member", `DEMO${ref}`, g.channel, "paystack", g.at, g.at]);
+    const project = g.fund === funds.BUILDING ? projectId : null;
+    piRows.push([pi, churchId, churchId, g.fund, g.amount, "ZAR", "PAID", "paystack", g.p.name, g.p.name, "member", g.channel, `DEMO-${ref}`, fee, 0.01, 2.5, g.amount + fee, 0, g.amount, iso(g.at), g.at, g.at, g.channel === "app" ? "DIRECT_APP" : "PUBLIC_GIVE"]);
+    txRows.push([tx, churchId, churchId, g.fund, pi, g.amount, fee, 0.01, 2.5, g.amount + fee, 0, g.amount, g.p.name, "member", `DEMO${ref}`, g.channel, "paystack", project, g.at]);
   }
   await insertMany(t, "payment_intents",
-    ["id", "church_id", "organization_id", "fund_id", "member_id", "amount", "currency", "status", "provider", "member_name", "payer_name", "payer_type", "channel", "m_payment_id", "platform_fee_amount", "platform_fee_pct", "platform_fee_fixed", "amount_gross", "paid_at", "created_at", "updated_at", "source"],
+    ["id", "church_id", "organization_id", "fund_id", "amount", "currency", "status", "provider", "member_name", "payer_name", "payer_type", "channel", "m_payment_id", "platform_fee_amount", "platform_fee_pct", "platform_fee_fixed", "amount_gross", "payfast_fee_amount", "church_net_amount", "service_date", "created_at", "updated_at", "source"],
     piRows);
   await insertMany(t, "transactions",
-    ["id", "church_id", "organization_id", "fund_id", "member_id", "payment_intent_id", "amount", "currency", "status", "platform_fee_amount", "platform_fee_pct", "platform_fee_fixed", "amount_gross", "payer_name", "payer_type", "reference", "channel", "provider", "created_at", "updated_at"],
+    ["id", "church_id", "organization_id", "fund_id", "payment_intent_id", "amount", "platform_fee_amount", "platform_fee_pct", "platform_fee_fixed", "amount_gross", "payfast_fee_amount", "church_net_amount", "payer_name", "payer_type", "reference", "channel", "provider", "project_id", "created_at"],
     txRows);
   counts.gifts = gifts.length;
 
@@ -358,17 +370,6 @@ async function seedChurch(t, church) {
   await insertMany(t, "church_event_registrations", ["church_id", "organization_id", "event_id", "member_pk", "member_id", "status"], regRows);
   counts.events = eventDefs.length;
   counts.eventSignups = regRows.length;
-
-  // ---------------------------------------------------------------- a building project
-  const existingProject = await t.oneOrNone("select id from church_projects where church_id = $1 and slug = 'demo-new-sanctuary'", [churchId]);
-  if (!existingProject) {
-    await t.none(
-      `insert into church_projects (church_id, fund_id, title, slug, summary, story, target_amount, currency, status, visibility, starts_at, ends_at, approved_at)
-       values ($1,$2,'A new sanctuary for 800','demo-new-sanctuary','We have outgrown the hall. Help us build a sanctuary that seats 800.',
-       'Two services are full every Sunday. The new sanctuary will seat 800, with a kids wing and a community hall for the soup kitchen during the week.',
-       2500000,'ZAR','APPROVED','PUBLIC',$3,$4,now())`,
-      [churchId, funds.BUILDING, day(-200), day(420)]);
-  }
 
   // ---------------------------------------------------------------- prayer, expenses, calendar
   const prayers = [
