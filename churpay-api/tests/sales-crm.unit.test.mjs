@@ -144,3 +144,17 @@ test("the calendar file is valid enough for a phone: escaped text, UTC times, fo
   assert.match(ics, /TRIGGER:-PT30M/);
   for (const line of ics.split("\r\n")) assert.ok(Buffer.byteLength(line) <= 75, `line too long: ${line}`);
 });
+
+// Production had four leads with activity history and an empty "Last activity" column: only the rep's own log-activity
+// endpoint stamped the lead, so system, import, assign and stage activities left it null.
+test("every logged activity stamps the lead it belongs to", async () => {
+  const source = await readFile(new URL("../src/routes.super-sales.js", import.meta.url), "utf8");
+  const helper = source.slice(source.indexOf("async function logActivity"), source.indexOf("async function syncLeads"));
+  assert.match(helper, /insert into sales_activities/);
+  assert.match(helper, /update sales_leads set\s*\n?\s*last_activity_at = now\(\)|update sales_leads set last_activity_at = now\(\)/);
+  // and nobody stamps it again on the side
+  assert.equal(
+    source.split("update sales_leads set last_activity_at = now(), updated_at = now() where id = $1").length - 1,
+    1
+  );
+});

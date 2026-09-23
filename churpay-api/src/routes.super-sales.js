@@ -247,11 +247,15 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     return `${first.slice(0, 16)}-${crypto.randomBytes(2).toString("hex")}`;
   }
 
+  // Every activity is a touch on the lead, including the ones the system writes for itself — a lead that applied
+  // through a rep's link has been worked. Without this the pipeline shows "Last activity: -" on a lead whose own
+  // history says otherwise, which is the column you read to decide who to chase.
   async function logActivity(t, leadId, { kind, outcome = null, note = null, actorEmail }) {
     await t.none(
       `insert into sales_activities (lead_id, kind, outcome, note, actor_email) values ($1,$2,$3,nullif($4,''),$5)`,
       [leadId, kind, outcome, text(note, 2000), actorEmail]
     );
+    await t.none(`update sales_leads set last_activity_at = now(), updated_at = now() where id = $1`, [leadId]);
   }
 
   // Keeps the pipeline honest without anyone typing: demo bookings and church enquiries become leads, a lead whose
@@ -708,7 +712,6 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         );
         if (text(body.note, 2000)) {
           await logActivity(t, row.id, { kind: "NOTE", note: body.note, actorEmail: actor(req) });
-          await t.none(`update sales_leads set last_activity_at = now() where id = $1`, [row.id]);
         }
         return row;
       });
