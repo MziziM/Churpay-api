@@ -2673,7 +2673,6 @@
         if(typeof live.forms.loaded === 'undefined') live.forms.loaded = true;
         live.loaded = true;
         applyBetaAccessVisibility();
-        applyAdminLite();
         renderAllLive();
         if(live.errors.length){
           applyLoadFailureUi();
@@ -3711,6 +3710,7 @@
       panel.classList.toggle('admin-lite', betaIsPastorAdmin());
     }
     function applyBetaAccessVisibility(){
+      applyAdminLite();
       var nav = document.getElementById('nav');
       if(nav){
         nav.querySelectorAll('button[data-tab]').forEach(function(button){
