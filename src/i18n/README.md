@@ -25,5 +25,5 @@ Three things worth knowing before adding strings:
 - These are family, money and church words. Almost all of the wording came from a native speaker; where a
   choice existed the chosen term is the one in the table (Household is **Umndeni**, not Ikhaya).
 - Strings Claude composes from this vocabulary go to `REVIEW-NEEDED.csv` until the founder has read them.
-  Every composed string so far (15, then 34, then 4 for My groups) was approved on 2026-09-23, so the list is
+  Every composed string so far (15, then 34, then 4 for My groups, then 11 for the project sheet) was approved on 2026-09-23, so the list is
   empty; delete a row once it has been checked.
