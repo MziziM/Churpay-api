@@ -23,9 +23,16 @@ if [[ -z "${ADMIN_TOKEN:-}" ]]; then
   read -rsp "Password for ${DEMO_ADMIN}: " DEMO_PASSWORD; echo
   payload="$(jq -nc --arg identifier "$DEMO_ADMIN" --arg password "$DEMO_PASSWORD" '{identifier:$identifier,password:$password}')"
   unset DEMO_PASSWORD
-  ADMIN_TOKEN="$(curl -sS -H 'content-type: application/json' -d "$payload" "$BASE_URL/api/auth/login/admin" | jq -r '.token // empty')"
+  login="$(curl -sS -H 'content-type: application/json' -d "$payload" -w '\n%{http_code}' "$BASE_URL/api/auth/login/admin")"
   unset payload
-  [[ -n "$ADMIN_TOKEN" ]] || { echo "[smoke-demo] sign-in failed for ${DEMO_ADMIN}"; exit 1; }
+  login_code="${login##*$'\n'}"; login_body="${login%$'\n'*}"
+  ADMIN_TOKEN="$(printf '%s' "$login_body" | jq -r '.token // empty' 2>/dev/null)"
+  if [[ -z "$ADMIN_TOKEN" ]]; then
+    # the server's reason, never the password
+    reason="$(printf '%s' "$login_body" | jq -r '[.error, .code, (if .twoFactor then "asks for an emailed code (2FA)" else empty end)] | map(select(. != null and . != "")) | join(" / ")' 2>/dev/null)"
+    echo "[smoke-demo] sign-in failed for ${DEMO_ADMIN}: HTTP ${login_code}${reason:+ — $reason}"
+    exit 1
+  fi
 fi
 printf '%s' "$ADMIN_TOKEN" > "$TOKEN_FILE"
 export BASE_URL ADMIN_TOKEN ADMIN_TOKEN_FILE="$TOKEN_FILE"
