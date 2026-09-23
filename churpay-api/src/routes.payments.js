@@ -28830,6 +28830,8 @@ router.get(
           s.created_at as "createdAt",
           s.updated_at as "updatedAt",
           coalesce(ci.count, 0)::int as "checkInsCount",
+          coalesce(ar."attendanceAdultsCount", 0)::int as "attendanceAdultsCount",
+          coalesce(ar."attendanceYouthCount", 0)::int as "attendanceYouthCount",
           coalesce(ar."attendanceChildrenCount", 0)::int as "attendanceChildrenCount",
           coalesce(ar."attendanceTotal", 0)::int as "attendanceTotal",
           coalesce(ar."firstTimeGuests", 0)::int as "firstTimeGuests",
@@ -28850,6 +28852,8 @@ router.get(
         ) ci on true
         left join lateral (
           select
+            ar.adults_count as "attendanceAdultsCount",
+            ar.youth_count as "attendanceYouthCount",
             ar.children_count as "attendanceChildrenCount",
             ar.total_attendance as "attendanceTotal",
             ar.first_time_guests as "firstTimeGuests"
