@@ -2673,6 +2673,7 @@
         if(typeof live.forms.loaded === 'undefined') live.forms.loaded = true;
         live.loaded = true;
         applyBetaAccessVisibility();
+        applyAdminLite();
         renderAllLive();
         if(live.errors.length){
           applyLoadFailureUi();
@@ -3626,6 +3627,7 @@
         projects:['projects'],
         'church-jobs':['jobs'],
         forms:['forms'],
+        more:['settings','projects','jobs','forms'],
         'church-profile':['settings'],
         users:['settings'],
         branding:['settings'],
@@ -3688,6 +3690,25 @@
         });
       });
       return allowed;
+    }
+    // A pastor who also holds the Admin role keeps full access but sees a lighter Admin: Church profile, Access,
+    // Subscription, Projects and Forms up front; Branding, Payments, Messaging, Church Jobs and Support sit behind
+    // "More settings". Pastor-admin = Admin role whose name, email or phone is the pastor's in the church profile,
+    // or whose staff title says pastor.
+    function betaIsPastorAdmin(){
+      var me = live.profile || {}, church = live.church || {};
+      if(String(me.role || '').toLowerCase() !== 'admin') return false;
+      if(/pastor/i.test(String(me.staffTitle || ''))) return true;
+      var norm = function(v){ return String(v || '').trim().toLowerCase(); };
+      var digits = function(v){ var d = String(v || '').replace(/\D/g,''); return d.length >= 9 ? d.slice(-9) : ''; };
+      if(norm(me.email) && norm(me.email) === norm(church.pastorEmail)) return true;
+      if(digits(me.phone) && digits(me.phone) === digits(church.pastorPhone)) return true;
+      if(norm(me.fullName) && norm(me.fullName) === norm(church.pastorFullName)) return true;
+      return false;
+    }
+    function applyAdminLite(){
+      var panel = document.querySelector('.panel[data-panel="admin"]'); if(!panel) return;
+      panel.classList.toggle('admin-lite', betaIsPastorAdmin());
     }
     function applyBetaAccessVisibility(){
       var nav = document.getElementById('nav');
@@ -13820,6 +13841,7 @@
         ev.preventDefault();
         ev.stopPropagation();
         // A pill that opens another workspace (Admin › Forms): go there instead of opening a section page.
+        if(button.hasAttribute('data-admin-more')){ var adminPanel = button.closest('.panel'); var open = adminPanel.classList.toggle('admin-more-open'); button.setAttribute('aria-expanded', open ? 'true' : 'false'); var lab = button.querySelector('.qa-label'); if(lab) lab.textContent = open ? 'Fewer settings' : 'More settings'; return; }
         var openPanel = button.getAttribute('data-open-panel');
         if(openPanel){ var target = document.querySelector('#nav button[data-tab="' + openPanel + '"]'); if(target) activateMainNavButton(target); return; }
         activateSectionTabButton(button);
