@@ -18903,6 +18903,19 @@ router.get("/paystack/return", async (req, res) => {
 
 router.get("/paystack/cancel", async (req, res) => {
   const pi = typeof req.query?.pi === "string" ? req.query.pi.trim() : "";
+  // The giver pressed cancel on Paystack's page: say so, instead of leaving the payment pending ("On its way") forever.
+  // Only a still-pending intent with no gift recorded is touched, and a later success webhook sets PAID regardless.
+  if (/^[0-9a-f-]{36}$/i.test(pi)) {
+    await db
+      .none(
+        `update payment_intents set status='CANCELLED', updated_at=now()
+         where id=$1::uuid and upper(coalesce(status, 'PENDING'))='PENDING'
+           and lower(coalesce(provider, 'paystack'))='paystack'
+           and not exists (select 1 from transactions t where t.payment_intent_id = payment_intents.id)`,
+        [pi]
+      )
+      .catch((err) => console.warn("[paystack/cancel] could not mark intent cancelled", err?.message || err));
+  }
   const mp = typeof req.query?.mp === "string" ? req.query.mp.trim() : "";
   const sharedDeepBase = String(process.env.APP_DEEP_LINK_BASE || "").trim();
   const providerDeepBase = sharedDeepBase ? sharedDeepBase.replace(/payfast/gi, "paystack") : "";
@@ -52598,7 +52611,15 @@ router.get(
         pi.channel,
         pi.provider,
         pi.provider_payment_id as "providerPaymentId",
-        upper(coalesce(pi.status, 'PENDING')) as status,
+        -- Paystack sends nothing when a giver closes the checkout, so an online payment still pending after a day was
+        -- abandoned, not "on its way". A late success still lands: the webhook sets PAID whatever the status is.
+        case
+          when upper(coalesce(pi.status, 'PENDING')) = 'PENDING'
+            and lower(coalesce(pi.provider, '')) in ('paystack', 'payfast')
+            and pi.created_at < now() - interval '24 hours'
+          then 'ABANDONED'
+          else upper(coalesce(pi.status, 'PENDING'))
+        end as status,
         null::jsonb as refund,
         null::text as "refundStatus",
         null::numeric(12,2) as "refundAmount",
