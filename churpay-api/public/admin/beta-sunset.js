@@ -635,7 +635,7 @@
     m.ministryTags = next; dirState.minSaving = key; placeOverviews(); placeSubviews();
     fetch('/api/admin/church-life/member-profiles/' + encodeURIComponent(key), { method: 'PUT', headers: headers, credentials: 'same-origin', body: JSON.stringify({ ministryTags: next }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || j.message || 'Could not save'); return j; }); })
-      .then(function (j) { var saved = j && (j.profile || j.memberProfile || j.member); if (saved && saved.ministryTags) m.ministryTags = saved.ministryTags; })
+      .then(function (j) { var saved = j && (j.profile || j.memberProfile || j.member); if (saved && saved.ministryTags) m.ministryTags = saved.ministryTags; var vs = j && j.volunteerSync; if (vs && arr(vs.joined).length) ministryToast('Added to the ' + vs.joined.join(', ') + ' team'); else if (vs && arr(vs.ended).length) ministryToast('Removed from the ' + vs.ended.join(', ') + ' team'); })
       .catch(function (err) { m.ministryTags = before; ministryToast((err && err.message) || 'Could not save the ministry'); })
       .then(function () { dirState.minSaving = ''; placeOverviews(); placeSubviews(); });
   }

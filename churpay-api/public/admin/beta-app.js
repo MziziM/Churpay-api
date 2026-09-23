@@ -5965,7 +5965,7 @@
             var next = has(name) ? before.filter(function(t){ return t.toLowerCase() !== name.toLowerCase(); }) : before.concat([name]);
             row.ministryTags = next; paint(); fillMenu(menu, true);
             apiRequest('/api/admin/church-life/member-profiles/' + encodeURIComponent(key), { method:'PUT', body:{ ministryTags:next } })
-              .then(function(){ arrayOf(live.profiles).forEach(function(p){ if(personKey(p) === key) p.ministryTags = next.slice(); }); })
+              .then(function(res){ arrayOf(live.profiles).forEach(function(p){ if(personKey(p) === key) p.ministryTags = next.slice(); }); var vs = res && res.volunteerSync; if(vs && arrayOf(vs.joined).length) showToast('Added to the ' + vs.joined.join(', ') + ' team.'); else if(vs && arrayOf(vs.ended).length) showToast('Removed from the ' + vs.ended.join(', ') + ' team.'); })
               .catch(function(err){ row.ministryTags = before; paint(); showToast(err && err.message ? err.message : 'Could not save the ministry.'); })
               .then(function(){ if(openMinistryMenu && openMinistryMenu.menu === menu) fillMenu(menu, false); });
           });
@@ -11030,7 +11030,7 @@
             ministryTags:ministryTags,
             notes:String(payload.notes || '').trim() || null
           }
-        }).then(function(){ return 'Member profile saved.'; });
+        }).then(function(res){ var vs = (res && res.volunteerSync) || {}; var msg = 'Member profile saved.'; if(arrayOf(vs.joined).length) msg += ' Added to the ' + vs.joined.join(', ') + ' team.'; if(arrayOf(vs.ended).length) msg += ' Removed from the ' + vs.ended.join(', ') + ' team.'; return msg; });
       },
       certs:function(payload){
         return apiRequest('/api/admin/section18a/certificates', {

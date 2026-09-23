@@ -9585,6 +9585,134 @@ function normalizeVolunteerTermStatus(value, fallback = "ACTIVE") {
   return VOLUNTEER_TERM_STATUSES.has(status) ? status : fallback;
 }
 
+// Ministry tags on a profile and volunteer team membership are one thing to the office: ticking a ministry in
+// People joins the person to that team, unticking ends their place on it. Tags that name no team stay labels.
+// Joining uses the team's first active role (a "Member" role is made when the team has none), the role's default
+// term and its terms-acceptance rule, exactly as Assign volunteer does. Runs only for churches with volunteers.
+async function churchVolunteersEnabled(churchId) {
+  try {
+    const settings = await loadAdminPortalSettingsForChurch(churchId);
+    if (settings?.volunteersEnabled === true) return true;
+    const row = await db.oneOrNone("select platform_fee_tier from churches where id=$1", [churchId]);
+    const tier = normalizePlatformFeeTierCode(row?.platform_fee_tier);
+    return tier === "GROWTH" || tier === "CHURCH_PLUS" || tier === "ENTERPRISE";
+  } catch (err) {
+    if (err?.code === "42703" || err?.code === "42P01") return false;
+    throw err;
+  }
+}
+
+async function syncVolunteerTeamsFromMinistryTags({ churchId, member, beforeTags = [], afterTags = [], actorMemberId = null, actorRole = null } = {}) {
+  const lower = (list) => new Set((Array.isArray(list) ? list : []).map((t) => String(t || "").trim().toLowerCase()).filter(Boolean));
+  const before = lower(beforeTags);
+  const after = lower(afterTags);
+  const added = [...after].filter((t) => !before.has(t));
+  const removed = [...before].filter((t) => !after.has(t));
+  if (!added.length && !removed.length) return { joined: [], ended: [] };
+  if (!member?.id || !(await churchVolunteersEnabled(churchId))) return { joined: [], ended: [] };
+
+  const ministries = await db.any(
+    `select id, name from church_ministries where church_id = $1 and active = true and lower(trim(name)) = any($2::text[])`,
+    [churchId, [...added, ...removed]]
+  );
+  const byName = new Map(ministries.map((m) => [String(m.name).trim().toLowerCase(), m]));
+  const joined = [];
+  const ended = [];
+
+  for (const tag of added) {
+    const ministry = byName.get(tag);
+    if (!ministry) continue;
+    const already = await db.oneOrNone(
+      `select id from volunteer_role_terms where church_id = $1 and member_pk = $2 and ministry_id = $3 and upper(status) = 'ACTIVE' limit 1`,
+      [churchId, member.id, ministry.id]
+    );
+    if (already) continue;
+    let roleRow = await db.oneOrNone(
+      `select id from church_ministry_roles where church_id = $1 and ministry_id = $2 and active = true order by created_at asc, id asc limit 1`,
+      [churchId, ministry.id]
+    );
+    if (!roleRow) {
+      roleRow = await db.one(
+        `insert into church_ministry_roles (church_id, ministry_id, role_name, default_term_months, active, created_by, updated_by)
+         values ($1, $2, 'Member', 12, true, $3::uuid, $3::uuid) returning id`,
+        [churchId, ministry.id, actorMemberId]
+      );
+    }
+    const role = await findChurchMinistryRoleById(churchId, roleRow.id);
+    if (!role) continue;
+    const requiresTerms = role.memberTermsRequired === true || role.roleTermsRequired === true;
+    const termsVersion = requiresTerms ? normalizeVolunteerRoleTermsVersion(role.roleTermsVersion ?? role.memberTermsVersion ?? 1, 1) : null;
+    const startDate = new Date().toISOString().slice(0, 10);
+    const termLengthMonths = parsePositiveInt(role.defaultTermMonths, 12) || 12;
+    const endDate = buildVolunteerTermDefaultEndDate(startDate, termLengthMonths);
+    const inserted = await db.one(
+      `insert into volunteer_role_terms (
+         church_id, member_pk, member_id, ministry_id, ministry_role_id, role_type, start_date, end_date, term_length_months,
+         status, training_completed, member_terms_status, member_terms_version, member_terms_updated_at, created_by, updated_by
+       ) values ($1,$2,$3,$4,$5,'MEMBER',$6,$7,$8,'ACTIVE',false,$9,$10,now(),$11::uuid,$11::uuid)
+       returning id`,
+      [churchId, member.id, member.memberId || null, ministry.id, role.id, startDate, endDate, termLengthMonths,
+        requiresTerms ? "PENDING" : "NOT_REQUIRED", termsVersion, actorMemberId]
+    );
+    joined.push(ministry.name);
+    await writeChurchLifeAuditLog({
+      churchId,
+      actorMemberId,
+      actorRole,
+      action: "VOLUNTEER_TERM_CREATED",
+      entityType: "VOLUNTEER_TERM",
+      entityId: inserted.id,
+      entityRef: member.memberId || null,
+      after: { memberPk: member.id, ministryId: ministry.id, ministryRoleId: role.id, roleType: "MEMBER", startDate, endDate },
+      meta: { source: "people-ministry-tags", ministryName: ministry.name },
+    });
+  }
+
+  for (const tag of removed) {
+    const ministry = byName.get(tag);
+    if (!ministry) continue;
+    const rows = await db.any(
+      `update volunteer_role_terms
+         set status = 'ENDED', end_reason = 'ENDED', end_date = least(coalesce(end_date, current_date), current_date),
+             updated_by = $4::uuid, updated_at = now()
+       where church_id = $1 and member_pk = $2 and ministry_id = $3 and upper(status) = 'ACTIVE'
+       returning id`,
+      [churchId, member.id, ministry.id, actorMemberId]
+    );
+    if (!rows.length) continue;
+    ended.push(ministry.name);
+    for (const r of rows) {
+      await writeChurchLifeAuditLog({
+        churchId,
+        actorMemberId,
+        actorRole,
+        action: "VOLUNTEER_TERM_ENDED",
+        entityType: "VOLUNTEER_TERM",
+        entityId: r.id,
+        entityRef: member.memberId || null,
+        after: { status: "ENDED", endReason: "ENDED" },
+        meta: { source: "people-ministry-tags", ministryName: ministry.name },
+      });
+    }
+  }
+  return { joined, ended };
+}
+
+// The other direction: someone put on a team from the Volunteers page shows that ministry on their People row.
+async function addMinistryTagToProfile({ churchId, memberPk, ministryName } = {}) {
+  const name = String(ministryName || "").trim();
+  if (!name || !UUID_REGEX.test(String(memberPk || ""))) return;
+  await db.none(
+    `update church_member_profiles
+        set ministry_tags = coalesce(ministry_tags, '[]'::jsonb) || to_jsonb($3::text), updated_at = now()
+      where church_id = $1 and member_pk = $2
+        and not exists (
+          select 1 from jsonb_array_elements_text(coalesce(ministry_tags, '[]'::jsonb)) t(v) where lower(trim(t.v)) = lower($3)
+        )`,
+    [churchId, memberPk, name]
+  );
+}
+
 function normalizeVolunteerTermEndReason(value) {
   const reason = normalizeUpperToken(value);
   return VOLUNTEER_TERM_END_REASONS.has(reason) ? reason : null;
@@ -34230,6 +34358,22 @@ router.put(
         });
       }
 
+      let volunteerSync = { joined: [], ended: [] };
+      if (typeof ministryTagsInput !== "undefined") {
+        try {
+          volunteerSync = await syncVolunteerTeamsFromMinistryTags({
+            churchId,
+            member,
+            beforeTags: existing?.ministryTags || [],
+            afterTags: ministryTags,
+            actorMemberId,
+            actorRole: req.user?.role || null,
+          });
+        } catch (err) {
+          console.error("[member-profiles] volunteer team sync failed", err?.message || err);
+        }
+      }
+
       const reloaded = await db.oneOrNone(
         `
         select
@@ -34325,6 +34469,7 @@ router.put(
       return res.json({
         ok: true,
         profile: redactChurchMemberProfile(profileRow, access),
+        volunteerSync,
       });
     } catch (err) {
       if (err?.code === "23505") {
@@ -55686,6 +55831,11 @@ router.post(
         });
       }
 
+      try {
+        await addMinistryTagToProfile({ churchId, memberPk: member.id, ministryName: ministryRole.ministryName });
+      } catch (err) {
+        console.error("[volunteer-terms] ministry tag sync failed", err?.message || err);
+      }
       return res.status(201).json({ ok: true, volunteerTerm: normalizeVolunteerTermRow(result?.term) });
     } catch (err) {
       if (err?.statusCode) {
