@@ -14333,7 +14333,7 @@ function renderPayfastBridgePage({ title, message, deepLink, fallbackUrl }) {
 
 /** The page a giver lands on after Paystack (the app prototype's "Thank you" frame): warm illustration, amount, the
  * fee/reference/receipt rows, then "Back to the Churpay app" when the checkout started in the app, or the church's page. */
-function renderGivingReturnPage({ kind = "done", summary = null, deepLink = "", fallbackUrl = "", churchUrl = "" }) {
+function renderGivingReturnPage({ kind = "done", summary = null, deepLink = "", fallbackUrl = "", churchUrl = "", iosAppLink = "" }) {
   const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const money = (v) => {
     const n = Number(v);
@@ -14354,6 +14354,7 @@ function renderGivingReturnPage({ kind = "done", summary = null, deepLink = "", 
       ].filter(Boolean)
     : [];
   const app = String(deepLink || "").trim();
+  const iosApp = app ? String(iosAppLink || "").trim() : "";
   const back = String(churchUrl || fallbackUrl || "https://churpay.com").trim();
   const illo = failed ? "/assets/brand/email/ob-coins.png" : "/assets/brand/email/ob-gift.png";
   return `<!doctype html>
@@ -14392,10 +14393,18 @@ function renderGivingReturnPage({ kind = "done", summary = null, deepLink = "", 
     </div>
     ${rows.length ? `<div class="rows">${rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}
     <div class="sp"></div>
-    ${app ? `<a class="btn" href="${esc(app)}">Back to the Churpay app</a><a class="alt" href="${esc(back)}">${failed ? "Try again on the web" : "Give again on the web"}</a>` : `<a class="btn" href="${esc(back)}">${failed ? "Try again" : "Back to giving"}</a>`}
+    ${app ? `<a class="btn" id="back-to-app" href="${esc(app)}">Back to the Churpay app</a><a class="alt" href="${esc(back)}">${failed ? "Try again on the web" : "Give again on the web"}</a>` : `<a class="btn" href="${esc(back)}">${failed ? "Try again" : "Back to giving"}</a>`}
     ${!failed && summary?.payerEmail ? `<p class="note">Receipt emailed to ${esc(summary.payerEmail)}</p>` : ""}
   </main>
-  ${app ? `<script>(function(){var appUrl=${JSON.stringify(app)};if(appUrl){setTimeout(function(){window.location.replace(appUrl);},1200);}})();</script>` : ""}
+  ${app ? `<script>(function(){
+    var appUrl=${JSON.stringify(app)}, iosApp=${JSON.stringify(iosApp)};
+    var ua=navigator.userAgent||"", ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+    // iPhone giving in the Safari app (IOS_CHECKOUT_PRESENTATION=safari): opening churpaydemo:// here makes iOS ask
+    // "Open this page in Churpay?". A tap on a churpay.com universal link opens the app with no question, and a
+    // page can only use one on a tap, so the button carries it and nothing opens by itself.
+    if(ios&&iosApp){var b=document.getElementById("back-to-app");if(b)b.href=iosApp;return;}
+    if(appUrl){setTimeout(function(){window.location.replace(appUrl);},1200);}
+  })();</script>` : ""}
 </body>
 </html>`;
 }
@@ -18896,6 +18905,18 @@ router.get("/payfast/cancel", (req, res) => {
   return res.status(200).send(html);
 });
 
+// churpay.com/app/paystack/* is claimed by the app (churpay-site/public/.well-known/apple-app-site-association), and it
+// is a different host from this page, so iOS opens the app on a tap without asking. Only used when the iPhone
+// checkout runs in the Safari app; the in-app sheet closes itself on churpaydemo:// and needs nothing.
+function iosPaystackAppLink(kind, pi, mp) {
+  if (String(process.env.IOS_CHECKOUT_PRESENTATION || "").trim().toLowerCase() !== "safari") return "";
+  const base = String(process.env.APP_UNIVERSAL_RETURN_BASE || "https://churpay.com/app/paystack").trim().replace(/\/+$/, "");
+  let link = `${base}/${kind === "cancel" ? "cancel" : "return"}`;
+  link = appendQueryParam(link, "pi", pi);
+  link = appendQueryParam(link, "mp", mp);
+  return link;
+}
+
 router.get("/paystack/return", async (req, res) => {
   const pi = typeof req.query?.pi === "string" ? req.query.pi.trim() : "";
   const mp = typeof req.query?.mp === "string" ? req.query.mp.trim() : "";
@@ -18913,7 +18934,7 @@ router.get("/paystack/return", async (req, res) => {
   const summary = await loadGivingReturnSummary(pi);
   const fromApp = !!summary?.fromApp || String(req.query?.app || "").trim() === "1" || /^(app|ios|android)$/i.test(String(req.query?.source || ""));
   const churchUrl = summary?.joinCode ? `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/g/${encodeURIComponent(summary.joinCode)}` : "";
-  const html = renderGivingReturnPage({ kind: "done", summary, deepLink: fromApp || !summary ? deepLink : "", fallbackUrl, churchUrl });
+  const html = renderGivingReturnPage({ kind: "done", summary, deepLink: fromApp || !summary ? deepLink : "", fallbackUrl, churchUrl, iosAppLink: iosPaystackAppLink("return", pi, mp) });
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   return res.status(200).send(html);
@@ -18949,7 +18970,7 @@ router.get("/paystack/cancel", async (req, res) => {
   const summary = await loadGivingReturnSummary(pi);
   const fromApp = !!summary?.fromApp || String(req.query?.app || "").trim() === "1" || /^(app|ios|android)$/i.test(String(req.query?.source || ""));
   const churchUrl = summary?.joinCode ? `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/g/${encodeURIComponent(summary.joinCode)}` : "";
-  const html = renderGivingReturnPage({ kind: "cancel", summary, deepLink: fromApp || !summary ? deepLink : "", fallbackUrl, churchUrl });
+  const html = renderGivingReturnPage({ kind: "cancel", summary, deepLink: fromApp || !summary ? deepLink : "", fallbackUrl, churchUrl, iosAppLink: iosPaystackAppLink("cancel", pi, mp) });
 
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   return res.status(200).send(html);

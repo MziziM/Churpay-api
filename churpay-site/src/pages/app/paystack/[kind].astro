@@ -1,0 +1,38 @@
+---
+// churpay.com/app/paystack/return|cancel — the address the Paystack thank-you page gives an iPhone when checkout ran in
+// the Safari app. With the Churpay app installed, iOS opens the app straight from the tap (the app claims this path in
+// /.well-known/apple-app-site-association), so this page only shows when the app is missing or the link was forced
+// into Safari. Then it offers the app's own link and the stores.
+import Base from '../../../layouts/Base.astro';
+import PageHead from '../../../components/PageHead.astro';
+import AppLinks from '../../../components/AppLinks.astro';
+import Button from '../../../components/Button.astro';
+
+export function getStaticPaths() {
+  return [{ params: { kind: 'return' } }, { params: { kind: 'cancel' } }];
+}
+const { kind } = Astro.params;
+const cancelled = kind === 'cancel';
+---
+<Base noindex title={cancelled ? 'Payment cancelled · Churpay' : 'Gift complete · Churpay'} description="Back to the Churpay app.">
+  <PageHead
+    eyebrow={cancelled ? 'Nothing was charged' : 'Gift complete'}
+    lead={cancelled ? 'Your gift was not taken. Open the Churpay app to try again when you are ready.' : 'Your gift went through and a receipt is on its way. Open the Churpay app to see it.'}
+  >
+    {cancelled ? <>Payment <b>cancelled.</b></> : <>Thank you. <b>Back to Churpay.</b></>}
+    <div slot="aside" class="ret-acts">
+      <Button href={`churpaydemo://paystack/${kind}`} kind="teal" size="lg" class="ret-open">Open the Churpay app</Button>
+      <AppLinks size="sm" />
+    </div>
+  </PageHead>
+</Base>
+<script is:inline>
+  // carry the payment reference into the app link, so the app opens on this gift
+  (function () {
+    var open = document.querySelector('.ret-open');
+    if (open && location.search) open.setAttribute('href', open.getAttribute('href') + location.search);
+  })();
+</script>
+<style>
+.ret-acts{display:grid;gap:14px;justify-items:start}
+</style>

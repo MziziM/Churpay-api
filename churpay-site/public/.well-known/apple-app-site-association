@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "BH4AT32T9W.com.churgroup.churpaydemo",
+        "appIDs": ["BH4AT32T9W.com.churgroup.churpaydemo"],
+        "paths": ["/app/paystack/*"],
+        "components": [
+          { "/": "/app/paystack/*", "comment": "Paystack return, when iPhone checkout runs in the Safari app" }
+        ]
+      }
+    ]
+  }
+}
