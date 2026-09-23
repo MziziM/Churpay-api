@@ -572,7 +572,7 @@
   function feesAvoided(rails) { var ps = rails.filter(function (r) { return /payshap/i.test(r.name); }).reduce(function (s, r) { return s + r.total; }, 0); return Math.round(ps * 0.0125); }
 
   /* ---------- overview: People ---------- */
-  var dirState = { open: '', kind: 'members', q: '', page: 0 };
+  var dirState = { open: '', kind: 'members', q: '', page: 0, minOpen: '', minSaving: '' };
   function personKeyOf(m) { return String((m && (m.memberPk || m.member_pk || m.id)) || '').trim(); }
   function dirOpenMember(key) {
     dirState.open = String(key || '').trim(); placeOverviews(); placeSubviews();
@@ -610,8 +610,38 @@
     return card('', 'Visitors to members', p.visitorsMonth + ' visited this month', '<div class="close-num"><b class="num">' + p.joined60 + '</b><span>joined within 60 days</span></div>' + bricks(joinPct, 10) + '<p class="fine">' + joinPct + '% of visitors join. ' + p.returned + ' came a second time. The kiosk\'s new-convert tag adds ' + care.newConverts + ' to Care automatically.</p>') +
       card('', 'Follow-ups', care.openFollowups + ' open · ' + care.dueWeek + ' due this week', '<div class="rows">' + followRows.join('') + '</div>');
   }
+  /* Ministries straight from the directory: the cell lists what the person serves in, and opens a dropdown of
+     the church's volunteer teams. Each tick saves on its own (a PUT with only ministryTags leaves the rest of the
+     profile as it is). Tags typed before a team existed stay in the list, ticked. */
+  function ministryTagsOf(m) { return arr(m && (m.ministryTags || m.ministry_tags)).map(function (t) { return String((t && (t.name || t.label)) || t || '').trim(); }).filter(Boolean); }
+  function ministryChoices(m) {
+    var names = arr(live().ministries).filter(function (r) { return r && r.active !== false && (r.name || r.code); }).map(function (r) { return String(r.name || r.code).trim(); });
+    ministryTagsOf(m).forEach(function (t) { if (!names.some(function (n) { return n.toLowerCase() === t.toLowerCase(); })) names.push(t); });
+    return names;
+  }
+  function ministryCell(m) {
+    var key = personKeyOf(m); var tags = ministryTagsOf(m); var open = dirState.minOpen === key;
+    var has = function (n) { return tags.some(function (t) { return t.toLowerCase() === n.toLowerCase(); }); };
+    var choices = open ? ministryChoices(m) : [];
+    return '<div class="min-pick"><button type="button" class="min-btn' + (open ? ' on' : '') + '" data-min-toggle="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+      '<span class="tags">' + (tags.length ? tags.slice(0, 2).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + (tags.length > 2 ? '<span>+' + (tags.length - 2) + '</span>' : '') : '<span class="none">Choose</span>') + '</span><i class="ti ti-chevron-down"></i></button>' +
+      (open ? '<div class="min-menu" data-min-menu>' + (choices.length ? choices.map(function (n) { var on = has(n); return '<button type="button" data-min-pick="' + esc(n) + '" data-min-key="' + esc(key) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (dirState.minSaving ? ' disabled' : '') + '><i class="ti ' + (on ? 'ti-square-check-filled' : 'ti-square') + '"></i>' + esc(n) + '</button>'; }).join('') : '<p class="fine">No volunteer teams yet. Add them in Church Life › Volunteers.</p>') + '</div>' : '') + '</div>';
+  }
+  function saveMinistryPick(key, name) {
+    var m = arr(live().profiles).filter(function (p) { return personKeyOf(p) === key; })[0]; if (!m || dirState.minSaving) return;
+    var before = ministryTagsOf(m); var on = before.some(function (t) { return t.toLowerCase() === name.toLowerCase(); });
+    var next = on ? before.filter(function (t) { return t.toLowerCase() !== name.toLowerCase(); }) : before.concat([name]);
+    var headers = { 'Content-Type': 'application/json' }; try { var token = localStorage.getItem('churpay.admin.token'); if (token) headers.Authorization = 'Bearer ' + token; } catch (e) {}
+    m.ministryTags = next; dirState.minSaving = key; placeOverviews(); placeSubviews();
+    fetch('/api/admin/church-life/member-profiles/' + encodeURIComponent(key), { method: 'PUT', headers: headers, credentials: 'same-origin', body: JSON.stringify({ ministryTags: next }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || j.message || 'Could not save'); return j; }); })
+      .then(function (j) { var saved = j && (j.profile || j.memberProfile || j.member); if (saved && saved.ministryTags) m.ministryTags = saved.ministryTags; })
+      .catch(function (err) { m.ministryTags = before; ministryToast((err && err.message) || 'Could not save the ministry'); })
+      .then(function () { dirState.minSaving = ''; placeOverviews(); placeSubviews(); });
+  }
+  function ministryToast(text) { var t = document.createElement('div'); t.className = 'band cal-toast'; t.textContent = text; document.body.appendChild(t); window.setTimeout(function () { t.remove(); }, 3200); }
   function membersTable(members, q) {
-    return '<table class="tbl full"><thead><tr><th>Member</th><th>Groups</th><th>Joined</th><th>Last attended</th><th>Giving</th><th class="r"></th></tr></thead><tbody>' + (members.length ? members.map(function (m) { var nm = m.fullName || m.name || 'Member'; var groups = arr(m.groups || m.groupNames).slice(0, 2); var giving = String(m.givingFrequency || m.giving || '').toLowerCase(); var gk = /month|week|regular/.test(giving) ? ['ok', giving.charAt(0).toUpperCase() + giving.slice(1)] : /first/.test(giving) ? ['new', 'First gift'] : /occasion/.test(giving) ? ['off', 'Occasional'] : m.lastGiftAt ? ['ok', 'Giving'] : ['off', 'No record']; return '<tr><td><span class="av">' + esc(initials(nm)) + '</span><span class="name">' + esc(nm) + '</span></td><td><div class="tags">' + (groups.length ? groups.map(function (g) { return '<span>' + esc(g.name || g) + '</span>'; }).join('') : '<span>' + (/(visitor|guest)/i.test(String(m.membershipStatus || m.status || '')) ? 'New' : 'Member') + '</span>') + '</div></td><td class="num">' + esc(dt(m.joinDate || m.joinedAt || m.memberCreatedAt || m.createdAt) ? dt(m.joinDate || m.joinedAt || m.memberCreatedAt || m.createdAt).toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' }) : '—') + '</td><td class="num">' + esc(dayShort(m.lastCheckInAt || m.lastAttendedAt) || 'Not yet') + '</td><td>' + stw(gk[0], gk[1]) + '</td><td class="r"><a class="lnk" data-dir-open="' + esc(personKeyOf(m)) + '">Open</a></td></tr>'; }).join('') : '<tr><td colspan="6" style="color:var(--muted)">' + (q ? 'Nobody matches “' + esc(q) + '”.' : 'No members yet.') + '</td></tr>') + '</tbody></table>';
+    return '<table class="tbl full"><thead><tr><th>Member</th><th>Ministries</th><th>Joined</th><th>Last attended</th><th>Giving</th><th class="r"></th></tr></thead><tbody>' + (members.length ? members.map(function (m) { var nm = m.fullName || m.name || 'Member'; var giving = String(m.givingFrequency || m.giving || '').toLowerCase(); var gk = /month|week|regular/.test(giving) ? ['ok', giving.charAt(0).toUpperCase() + giving.slice(1)] : /first/.test(giving) ? ['new', 'First gift'] : /occasion/.test(giving) ? ['off', 'Occasional'] : m.lastGiftAt ? ['ok', 'Giving'] : ['off', 'No record']; return '<tr><td><span class="av">' + esc(initials(nm)) + '</span><span class="name">' + esc(nm) + '</span></td><td>' + ministryCell(m) + '</td><td class="num">' + esc(dt(m.joinDate || m.joinedAt || m.memberCreatedAt || m.createdAt) ? dt(m.joinDate || m.joinedAt || m.memberCreatedAt || m.createdAt).toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' }) : '—') + '</td><td class="num">' + esc(dayShort(m.lastCheckInAt || m.lastAttendedAt) || 'Not yet') + '</td><td>' + stw(gk[0], gk[1]) + '</td><td class="r"><a class="lnk" data-dir-open="' + esc(personKeyOf(m)) + '">Open</a></td></tr>'; }).join('') : '<tr><td colspan="6" style="color:var(--muted)">' + (q ? 'Nobody matches “' + esc(q) + '”.' : 'No members yet.') + '</td></tr>') + '</tbody></table>';
   }
   function visitorsTable(l, visitors, q) {
     var care = careCounts();
@@ -1737,6 +1767,9 @@
 
     function sunsetClick(e) {
       if (homeEditAction(e)) return;
+      var mt = e.target.closest('[data-min-toggle]'); if (mt) { e.preventDefault(); var mk = mt.getAttribute('data-min-toggle'); dirState.minOpen = dirState.minOpen === mk ? '' : mk; placeOverviews(); placeSubviews(); return; }
+      var mp = e.target.closest('[data-min-pick]'); if (mp) { e.preventDefault(); saveMinistryPick(mp.getAttribute('data-min-key'), mp.getAttribute('data-min-pick')); return; }
+      if (dirState.minOpen && !e.target.closest('[data-min-menu]')) { dirState.minOpen = ''; placeOverviews(); placeSubviews(); }
       var dc = e.target.closest('[data-dir-close]'); if (dc) { dirState.open = ''; placeOverviews(); placeSubviews(); return; }
       var dk = e.target.closest('[data-dir-kind]'); if (dk) { dirState.kind = dk.getAttribute('data-dir-kind'); dirState.page = 0; placeOverviews(); placeSubviews(); return; }
       var dp = e.target.closest('[data-dir-page]'); if (dp) { dirState.page += dp.getAttribute('data-dir-page') === 'next' ? 1 : -1; placeOverviews(); placeSubviews(); return; }
