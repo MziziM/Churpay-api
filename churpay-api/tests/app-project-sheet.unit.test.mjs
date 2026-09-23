@@ -30,3 +30,15 @@ test("the project figures are translated, including on the cards that wrote them
   assert.match(projects, /\$\{t\("raised"\)\}/);
   assert.match(projects, /\$\{t\("to go"\)\}/);
 });
+
+test("project pictures can be opened full screen from the card and from the project sheet", () => {
+  // the sheet took over the hero photo's tap and its own pager had no way to enlarge a picture,
+  // so members could no longer see a project's pictures at all
+  const app = fs.readFileSync(path.join(root, "App.js"), "utf8");
+  const screen = app.slice(app.indexOf("function ProjectsScreen"));
+  assert.match(screen, /heroImages\.length \? openGallery\(heroImages, 0\)/, "the card's photo opens the gallery again");
+  assert.match(screen, /onPress=\{\(\) => setProjectPhotoAt\(index\)\}/, "each sheet photo opens full screen");
+  assert.match(screen, /projectPhotoAt !== null && images\.length \? \(\s*<View style=\{\[StyleSheet\.absoluteFillObject/, "the viewer is drawn inside the sheet, not a second modal");
+  assert.match(screen, /resizeMode="contain"/, "full-screen pictures are shown whole, not cropped");
+  assert.match(screen, /setProjectSheetWidth\(/, "the pager measures the sheet, which is narrower than an iPad window");
+});

@@ -13568,6 +13568,11 @@ function ProjectsScreen({ navigation, route }) {
   // The project you tapped, shown in full before you decide to give (founder: "projects have no modal in app").
   const [openProject, setOpenProject] = useState(null);
   const [openProjectPage, setOpenProjectPage] = useState(0);
+  // a picture opened full screen from inside the project sheet, drawn in the sheet so iOS never stacks two modals
+  const [projectPhotoAt, setProjectPhotoAt] = useState(null);
+  // an iPad page sheet is narrower than the window, so the photo pager measures the sheet itself
+  const [projectSheetWidth, setProjectSheetWidth] = useState(0);
+  const closeProjectSheet = () => { setProjectPhotoAt(null); setOpenProject(null); };
   const galleryScrollRef = useRef(null);
   const galleryImages = Array.isArray(galleryViewer?.images) ? galleryViewer.images : [];
   const galleryIndex = Math.max(0, Math.min(Number(galleryViewer?.index || 0), Math.max(0, galleryImages.length - 1)));
@@ -13750,7 +13755,9 @@ function ProjectsScreen({ navigation, route }) {
       {!loading && heroProject ? (
         <Pressable accessibilityRole="button" onPress={() => { setOpenProjectPage(0); setOpenProject(heroProject); }} style={({ pressed }) => ({ backgroundColor: palette.card, borderRadius: ui(20), padding: ui(10), opacity: pressed ? 0.92 : 1 })}>
           <Pressable
-            onPress={() => { setOpenProjectPage(0); setOpenProject(heroProject); }}
+            accessibilityRole={heroImages.length ? "imagebutton" : "button"}
+            accessibilityLabel={heroImages.length ? t("View pictures") : undefined}
+            onPress={() => (heroImages.length ? openGallery(heroImages, 0) : (setOpenProjectPage(0), setOpenProject(heroProject)))}
             style={{ height: ui(120), borderRadius: ui(14), overflow: "hidden", backgroundColor: art.pale2, alignItems: "center", justifyContent: "center" }}
           >
             {heroImages.length ? (
@@ -13822,11 +13829,12 @@ function ProjectsScreen({ navigation, route }) {
         </>}
       />
       {!loading && error ? <SunsetEmpty failed title={t("Couldn't load projects")} text={error} actionLabel={t("Try again")} onAction={load} /> : null}
-      <Modal visible={!!openProject} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpenProject(null)}>
+      <Modal visible={!!openProject} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => (projectPhotoAt !== null ? setProjectPhotoAt(null) : closeProjectSheet())}>
         {openProject ? (() => {
           const figures = projectFigures(openProject);
           const images = projectImagesFor(openProject);
-          const pageWidth = Math.max(1, windowWidth - ui(32));
+          const sheetWidth = projectSheetWidth || windowWidth;
+          const pageWidth = Math.max(1, sheetWidth - ui(32));
           const endsAt = openProject?.endsAt ? new Date(openProject.endsAt) : null;
           const daysLeft = endsAt && !Number.isNaN(endsAt.getTime()) ? Math.max(0, Math.ceil((endsAt.getTime() - Date.now()) / 86400000)) : null;
           const givers = Number(openProject?.giverCount || 0);
@@ -13838,11 +13846,11 @@ function ProjectsScreen({ navigation, route }) {
           const story = String(openProject?.story || "").trim();
           const summary = String(openProject?.summary || "").trim();
           return (
-            <View style={{ flex: 1, backgroundColor: palette.background }}>
+            <View onLayout={(e) => setProjectSheetWidth(Math.round(e.nativeEvent.layout.width))} style={{ flex: 1, backgroundColor: palette.background }}>
               <ScrollView contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(24), gap: ui(12) }}>
                 <Ttl
                   title={t("Project")}
-                  left={<Circ icon="close" label={t("Close")} onPress={() => setOpenProject(null)} />}
+                  left={<Circ icon="close" label={t("Close")} onPress={closeProjectSheet} />}
                   right={<Circ icon="share-outline" label={t("Share project")} onPress={() => shareProject(openProject)} />}
                 />
                 <View style={{ borderRadius: ui(20), overflow: "hidden", backgroundColor: art.pale2 }}>
@@ -13855,14 +13863,15 @@ function ProjectsScreen({ navigation, route }) {
                         onMomentumScrollEnd={(e) => setOpenProjectPage(Math.round(e.nativeEvent.contentOffset.x / pageWidth))}
                       >
                         {images.map((uri, index) => (
-                          <Image key={`${uri}-${index}`} source={{ uri }} style={{ width: pageWidth, height: ui(220) }} resizeMode="cover" />
+                          <Pressable key={`${uri}-${index}`} accessibilityRole="imagebutton" accessibilityLabel={t("View pictures")} onPress={() => setProjectPhotoAt(index)}>
+                            <Image source={{ uri }} style={{ width: pageWidth, height: ui(220) }} resizeMode="cover" />
+                          </Pressable>
                         ))}
                       </ScrollView>
-                      {images.length > 1 ? (
-                        <View style={{ position: "absolute", right: ui(10), bottom: ui(10), paddingHorizontal: ui(9), paddingVertical: ui(3), borderRadius: 999, backgroundColor: "rgba(27,36,48,0.85)" }}>
-                          <Text style={{ color: "#fff", fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{`${openProjectPage + 1} of ${images.length}`}</Text>
-                        </View>
-                      ) : null}
+                      <View pointerEvents="none" style={{ position: "absolute", right: ui(10), bottom: ui(10), flexDirection: "row", alignItems: "center", gap: ui(5), paddingHorizontal: ui(9), paddingVertical: ui(4), borderRadius: 999, backgroundColor: "rgba(27,36,48,0.85)" }}>
+                        <Ionicons name="expand-outline" size={ui(12)} color="#fff" />
+                        <Text style={{ color: "#fff", fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{images.length > 1 ? `${openProjectPage + 1} of ${images.length}` : t("View")}</Text>
+                      </View>
                     </>
                   ) : (
                     <View style={{ height: ui(180), alignItems: "center", justifyContent: "flex-end" }}>
@@ -13907,9 +13916,33 @@ function ProjectsScreen({ navigation, route }) {
                 ) : null}
               </ScrollView>
               <View style={{ paddingHorizontal: ui(16), paddingTop: ui(8), paddingBottom: ui(28), gap: ui(4), backgroundColor: palette.background }}>
-                <WideButton label={t(supportLabel)} onPress={() => { const p = openProject; setOpenProject(null); supportProject(p); }} />
+                <WideButton label={t(supportLabel)} onPress={() => { const p = openProject; closeProjectSheet(); supportProject(p); }} />
                 <AltRow actions={[{ label: t("Share"), onPress: () => shareProject(openProject) }]} />
               </View>
+              {projectPhotoAt !== null && images.length ? (
+                <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "rgba(0,0,0,0.96)", paddingTop: ui(24), paddingBottom: ui(28) }]}>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: ui(16), marginBottom: ui(14) }}>
+                    <Text style={{ color: "#fff", fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{`${projectPhotoAt + 1} of ${images.length}`}</Text>
+                    <Pressable onPress={() => setProjectPhotoAt(null)} style={{ borderRadius: radius.pill, borderWidth: 1, borderColor: "rgba(255,255,255,0.28)", paddingHorizontal: ui(16), paddingVertical: ui(9) }}>
+                      <Text style={{ color: "#fff", fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{t("Close")}</Text>
+                    </Pressable>
+                  </View>
+                  <ScrollView
+                    horizontal
+                    pagingEnabled
+                    showsHorizontalScrollIndicator={false}
+                    contentOffset={{ x: projectPhotoAt * sheetWidth, y: 0 }}
+                    onMomentumScrollEnd={(e) => setProjectPhotoAt(Math.round(e.nativeEvent.contentOffset.x / sheetWidth))}
+                    style={{ flex: 1 }}
+                  >
+                    {images.map((uri, index) => (
+                      <View key={`full-${uri}-${index}`} style={{ width: sheetWidth, height: "100%", alignItems: "center", justifyContent: "center", paddingHorizontal: ui(12) }}>
+                        <Image source={{ uri }} style={{ width: "100%", height: "88%" }} resizeMode="contain" />
+                      </View>
+                    ))}
+                  </ScrollView>
+                </View>
+              ) : null}
             </View>
           );
         })() : null}
