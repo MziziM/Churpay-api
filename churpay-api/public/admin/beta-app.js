@@ -5990,7 +5990,7 @@
     function renderPeopleTable(card, rows, emptyMessage, options){
       appendGeneratedTable(card, [
         {label:'Name', render:function(row){ var nm = personName(row); var cell = make('span','beta-person'); var av = make('span','av', String(nm || '').trim().split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w[0]; }).join('').toUpperCase() || '·'); cell.appendChild(av); cell.appendChild(make('span','name', nm)); return cell; }},
-        {label:'Type', render:function(row){ return profileIsNewConvert(row) ? 'New convert' : profileIsVisitor(row) ? 'Visitor' : labelize(row.role || row.profileType || 'Member'); }},
+        {label:'Type', render:function(row){ return profileIsNewConvert(row) ? 'New convert' : profileIsVisitor(row) ? 'Visitor' : (row.staffTitle || labelize(row.role || row.profileType || 'Member')); }},
         {label:'Ministries', render:renderMinistryCell},
         {label:'Phone', render:function(row){ return row.phone || row.mobile || '-'; }},
         {label:'Email', render:function(row){ return row.email || '-'; }},
@@ -6038,8 +6038,8 @@
             rows.forEach(function(row){
               var line=make('form','inline-form'), name=make('label','',row.fullName || row.memberId || 'Member');
               var select=make('select','');select.setAttribute('aria-label','Role for '+(row.fullName||'member'));
-              ['member','admin','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead'].forEach(function(role){var option=make('option','',labelize(role));option.value=role;select.appendChild(option);});
-              select.value=row.role==='accountant'?'finance':row.role;name.appendChild(select);line.appendChild(name);
+              ['member','admin','finance','pastor','associate_pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead'].forEach(function(role){var option=make('option','',labelize(role));option.value=role;select.appendChild(option);});
+              select.value=row.role==='accountant'?'finance':(row.role==='pastor'&&/associate pastor/i.test(String(row.staffTitle||''))?'associate_pastor':row.role);name.appendChild(select);line.appendChild(name);
               var save=make('button','btn','Save role');save.type='submit';save.disabled=String(row.memberPk)===String(live.profile && live.profile.id);line.appendChild(save);
               line.onsubmit=function(event){event.preventDefault();save.disabled=true;apiRequest('/api/admin/members/'+encodeURIComponent(row.memberPk)+'/role',{method:'PATCH',body:{role:select.value}}).then(function(){status.textContent='Role saved. Previous sessions have ended.';row.role=select.value;}).catch(function(err){status.textContent=err.message;}).finally(function(){save.disabled=false;});};
               table.appendChild(line);

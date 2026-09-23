@@ -7404,6 +7404,7 @@ function normalizeChurchMemberProfileRow(row) {
     phone: row?.phone || null,
     email: row?.email || null,
     role: String(row?.role || "member").toLowerCase(),
+    staffTitle: row?.staffTitle ? String(row.staffTitle) : null,
     dateOfBirth,
     age,
     ageGroup: CHURCH_MEMBER_AGE_GROUPS.has(ageGroup) ? ageGroup : "UNKNOWN",
@@ -33740,6 +33741,7 @@ router.get(
           m.phone,
           m.email,
           m.role,
+          m.staff_title as "staffTitle",
           m.date_of_birth as "dateOfBirth",
           m.created_at as "memberCreatedAt",
           (
@@ -53336,7 +53338,10 @@ router.patch("/admin/members/:memberId/role", requireAdmin, async (req, res) => 
       return res.status(400).json({ error: "You cannot change your own role." });
     }
 
-    const role = String(req.body?.role || "").trim().toLowerCase();
+    const requestedRole = String(req.body?.role || "").trim().toLowerCase();
+    // Associate pastor is the Pastor role with a title: identical access, told apart by name.
+    const role = requestedRole === "associate_pastor" ? "pastor" : requestedRole;
+    const staffTitle = requestedRole === "associate_pastor" ? "Associate pastor" : null;
     if (
       ![
         "member",
@@ -53380,7 +53385,7 @@ router.patch("/admin/members/:memberId/role", requireAdmin, async (req, res) => 
     const updated = await db.one(
       `
       update members
-      set role=$3, updated_at=now()
+      set role=$3, staff_title=$4, updated_at=now()
       where id=$1 and church_id=$2
       returning
         id,
@@ -53389,10 +53394,11 @@ router.patch("/admin/members/:memberId/role", requireAdmin, async (req, res) => 
         email,
         date_of_birth as "dateOfBirth",
         role,
+        staff_title as "staffTitle",
         created_at as "createdAt",
         updated_at as "updatedAt"
       `,
-      [memberId, churchId, role]
+      [memberId, churchId, role, staffTitle]
     );
 
     return res.json({ ok: true, member: updated });
