@@ -1463,7 +1463,9 @@
     Object.keys(OVERVIEWS).forEach(function (panelName) {
       var panel = $('.panel[data-panel="' + panelName + '"]'); if (!panel) return;
       var html; try { html = OVERVIEWS[panelName](); } catch (err) { if (window.console) console.warn('sunset overview', panelName, err); return; }
-      var hosts = $$(':scope > .sunset-overview:not(.sunset-subview)', panel).concat($$(':scope > .section-page-generated > .card > .sunset-overview:not(.sunset-subview)', panel)); var host = hosts[0] || null;
+      // Only the tab overviews carry data-sunset. Service plans, the calendar and record pages also use the
+      // .sunset-overview class for their look; matching the bare class took them for a stray overview and wiped them.
+      var hosts = $$(':scope > .sunset-overview[data-sunset]:not(.sunset-subview)', panel).concat($$(':scope > .section-page-generated > .card > .sunset-overview[data-sunset]:not(.sunset-subview)', panel)); var host = hosts[0] || null;
       hosts.slice(1).forEach(function (extra) { extra.remove(); });
       if (!host) {
         host = el(html); var tabs = $('.section-tabs', panel);
