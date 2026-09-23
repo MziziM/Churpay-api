@@ -3067,7 +3067,7 @@
         {label:'Emergency phone', name:'emergencyContactPhone', placeholder:'0710000000', inputmode:'tel'},
         {label:'Emergency relation', name:'emergencyContactRelation', placeholder:'Parent, spouse, friend...'},
         {label:'Baptism', name:'baptismStatus', type:'select', options:[{label:'Unknown', value:'UNKNOWN'}, {label:'Yes', value:'YES'}, {label:'No', value:'NO'}]},
-        {label:'Ministry tags', name:'ministryTags', placeholder:'ushers, choir, youth'},
+        {label:'Ministries', name:'ministryTags', type:'ministryPicker'},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Member notes or pastoral context'}
       ] },
       createGivingLink:{ title:'New giving link', detail:'Create a shareable giving link for a fund.', cta:'Create link', mode:'Live posting', modeClass:'live', fields:[
@@ -8455,6 +8455,36 @@
       form.appendChild(wrapper);
     }
 
+    // Ministries a person serves in: the church's volunteer teams as tick-on chips, several at once. Tags typed
+    // before the teams existed stay on as chips of their own, so saving never drops them. Saves the same
+    // comma list the old text box did.
+    function renderMinistryPickerField(form, field){
+      var current = String(typeof field.value === 'function' ? field.value() : field.value || '').split(',').map(function(t){ return t.trim(); }).filter(Boolean);
+      var names = arrayOf(live.ministries).filter(function(row){ return row && row.active !== false && (row.name || row.code); }).map(function(row){ return String(row.name || row.code).trim(); });
+      var key = function(t){ return t.toLowerCase(); };
+      current.forEach(function(t){ if(!names.some(function(n){ return key(n) === key(t); })) names.push(t); });
+      var picked = {}; current.forEach(function(t){ picked[key(t)] = true; });
+      var label = make('div'); label.className = 'field field-wide';
+      label.appendChild(document.createTextNode((field.label || 'Ministries') + ' '));
+      var hidden = make('input'); hidden.type = 'hidden'; hidden.name = field.name || 'ministryTags';
+      var list = make('div'); list.className = 'fopts'; list.setAttribute('data-ministry-picker','true');
+      function sync(){ hidden.value = names.filter(function(n){ return picked[key(n)]; }).join(', '); }
+      names.forEach(function(n){
+        var chip = make('button','chip' + (picked[key(n)] ? ' on' : ''), n); chip.type = 'button';
+        chip.setAttribute('aria-pressed', picked[key(n)] ? 'true' : 'false');
+        chip.addEventListener('click', function(){
+          picked[key(n)] = !picked[key(n)];
+          chip.classList.toggle('on', picked[key(n)]); chip.setAttribute('aria-pressed', picked[key(n)] ? 'true' : 'false');
+          sync(); form.setAttribute('data-dirty','1');
+        });
+        list.appendChild(chip);
+      });
+      if(!names.length) list.appendChild(make('span','', 'No volunteer teams yet. Add them in Church Life › Volunteers.'));
+      sync();
+      label.appendChild(list); label.appendChild(hidden);
+      form.appendChild(label);
+    }
+
     function renderDrawerForm(form, fields){
       if(!form) return;
       clear(form);
@@ -8474,6 +8504,10 @@
         }
         if(field.type === 'formFields'){
           renderBetaFormFieldsEditor(form, field);
+          return;
+        }
+        if(field.type === 'ministryPicker'){
+          renderMinistryPickerField(form, field);
           return;
         }
         if(field.inputType === 'hidden' || field.type === 'hidden'){
