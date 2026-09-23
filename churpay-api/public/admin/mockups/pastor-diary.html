@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-theme="light" class="sunset-ready icons-ready">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pastor diary mockup</title>
+<link rel="stylesheet" href="/brand/tokens.css" />
+<link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260923roles8" />
+<style>
+  /* Mockup frame only: everything inside the frames uses the portal's own classes from beta-sunset.css. */
+  body{margin:0;background:var(--page);font-family:var(--font, "Figtree", system-ui, sans-serif);color:var(--ink)}
+  .mk{max-width:1320px;margin:0 auto;padding:28px 20px 60px;display:grid;gap:26px}
+  .mk-head h1{font-size:20px;margin:0 0 4px}.mk-head p{margin:0;color:var(--muted);font-size:13.5px;max-width:760px;line-height:1.5}
+  .mk-row{display:grid;grid-template-columns:1.55fr 1fr;gap:22px;align-items:start}
+  .mk-label{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px 4px;font-weight:600}
+  .mk-portal{background:var(--page);border:1px solid var(--line);border-radius:22px;padding:16px;display:grid;gap:14px}
+  .mk-pills{display:flex;gap:6px;flex-wrap:wrap}
+  .mk-phones{display:grid;grid-template-columns:repeat(2,minmax(0,360px));gap:22px}
+  .mk-phone{background:var(--page);border:1px solid var(--line);border-radius:34px;padding:18px 14px 22px;display:grid;gap:12px;box-shadow:0 16px 40px rgba(16,24,40,.08)}
+  .mk-phone .ph-top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:0 6px}
+  .mk-phone h2{font-size:22px;margin:4px 6px 0}
+  .mk-phone .sub2{color:var(--muted);font-size:12.5px;margin:0 6px}
+  .mk .modal{position:static;max-width:none;width:auto;box-shadow:0 12px 34px rgba(16,24,40,.12)}
+  .mk .seg{display:flex;gap:6px;margin:0 0 8px}
+  .mk .who{display:grid;gap:8px}
+  .lock{display:inline-flex;align-items:center;gap:4px;font-style:normal;font-size:11px;color:var(--muted)}
+  @media (max-width:980px){.mk-row{grid-template-columns:1fr}.mk-phones{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="sprite" hidden></div>
+<div class="mk">
+  <div class="mk-head">
+    <h1>Pastor's diary</h1>
+    <p>Each pastor has their own diary of engagements. Every engagement is <b>Public</b> (members see it in the app) or <b>Private</b> (only the pastor and the secretary). The <b>Secretary</b> role sees and edits every pastor's diary; members never see private ones. The church calendar stays as it is.</p>
+  </div>
+
+  <div class="mk-row">
+    <div>
+      <div class="mk-label">Portal · Church Life › Services › Pastor diaries</div>
+      <div class="mk-portal">
+        <div class="page-pills mk-pills"><button type="button" class="page-pill">Services</button><button type="button" class="page-pill">Calendar</button><button type="button" class="page-pill on">Pastor diaries</button><button type="button" class="page-pill">Events</button><button type="button" class="page-pill">Service plans</button></div>
+        <div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">
+          <section class="card sunset cal-month">
+            <h3>Pastor Thabo Mokoena</h3>
+            <div class="sub">Week of 28 Sept · 5 engagements · 3 public</div>
+            <div class="ic"><span title="Add engagement"><i class="ti ti-plus"></i></span></div>
+            <div class="rows">
+              <div class="cal-activity"><svg viewBox="0 0 64 60"><use href="#ob-medical"/></svg><span><b>Hospital visit · Gogo Dlamini</b><small>Tue 29 Sept · 10:00 · Chris Hani Baragwanath</small></span><em class="stw off"><i class="ti ti-lock"></i> Private</em></div>
+              <div class="cal-activity"><svg viewBox="0 0 64 60"><use href="#ob-people"/></svg><span><b>Counselling · Nkosi couple</b><small>Wed 30 Sept · 18:00 · Church office</small></span><em class="stw off"><i class="ti ti-lock"></i> Private</em></div>
+              <div class="cal-activity"><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg><span><b>Guest preacher · Grace Tabernacle</b><small>Fri 2 Oct · 19:00 · Soweto</small></span><em class="stw ok"><i class="ti ti-world"></i> Public</em></div>
+              <div class="cal-activity"><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg><span><b>Wedding · Ndlovu &amp; Khumalo</b><small>Sat 3 Oct · 14:00 · Main hall</small></span><em class="stw ok"><i class="ti ti-world"></i> Public</em></div>
+              <div class="cal-activity"><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg><span><b>Radio interview · Jozi FM</b><small>Mon 5 Oct · 07:30 · Online</small></span><em class="stw ok"><i class="ti ti-world"></i> Public</em></div>
+            </div>
+          </section>
+          <div style="display:grid;gap:14px;align-content:start">
+            <section class="card sunset">
+              <h3>Diaries</h3><div class="sub">Pastors and associate pastors</div>
+              <div class="rows">
+                <div><svg viewBox="0 0 64 60"><use href="#ob-people"/></svg><span><b>Pastor Thabo Mokoena</b><small>Senior pastor · 5 this week</small></span><em class="stw ok">Open</em></div>
+                <div><svg viewBox="0 0 64 60"><use href="#ob-people"/></svg><span><b>Pastor Lindiwe Ndlovu</b><small>Associate pastor · 2 this week</small></span><em class="stw off">View</em></div>
+              </div>
+            </section>
+            <section class="card sunset">
+              <h3>Who can see it</h3><div class="sub">Set by the role, not per person</div>
+              <div class="rows">
+                <div><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg><span><b>The pastor</b><small>Their own diary, every engagement</small></span><em class="stw ok">Edit</em></div>
+                <div><svg viewBox="0 0 64 60"><use href="#ob-cert"/></svg><span><b>Secretary · Nomsa Zulu</b><small>Every pastor's diary, private included</small></span><em class="stw ok">Edit</em></div>
+                <div><svg viewBox="0 0 64 60"><use href="#ob-people"/></svg><span><b>Members</b><small>Public engagements only, in the app</small></span><em class="stw new">Public</em></div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="mk-label">Adding an engagement (pastor or secretary)</div>
+      <form class="modal cal-modal" onsubmit="return false">
+        <div class="mh"><div><b>Add to Pastor Thabo's diary</b><span>Private unless you make it public.</span></div><i class="ti ti-x"></i></div>
+        <label class="fld"><span>What</span><input value="Wedding · Ndlovu &amp; Khumalo"></label>
+        <div class="fopts seg"><button type="button" class="chip on"><i class="ti ti-world"></i> Public · members see it</button><button type="button" class="chip"><i class="ti ti-lock"></i> Private</button></div>
+        <label class="fld half"><span>Date</span><input type="date" value="2026-10-03"></label><label class="fld half"><span>Starts at</span><input type="time" value="14:00"></label>
+        <label class="fld"><span>Where</span><input value="Main hall"></label>
+        <label class="fld"><span>Notes for the office (never shown to members)</span><textarea rows="2">Couple meets the pastor Thursday for the rehearsal.</textarea></label>
+        <div class="mf"><button type="button" class="btn ghost sm">Close</button><button type="button" class="btn sm">Save</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div>
+    <div class="mk-label">Apps</div>
+    <div class="mk-phones">
+      <div class="mk-phone">
+        <div class="ph-top"><span>Member app · Church Life</span><span>9:41</span></div>
+        <h2>Where's the pastor?</h2>
+        <p class="sub2">Public engagements from your pastors</p>
+        <section class="card sunset">
+          <h3>This week</h3>
+          <div class="rows">
+            <div><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg><span><b>Guest preacher · Grace Tabernacle</b><small>Pastor Thabo · Fri 2 Oct · 19:00 · Soweto</small></span><em class="stw ok">Public</em></div>
+            <div><svg viewBox="0 0 64 60"><use href="#ob-gift"/></svg><span><b>Wedding · Ndlovu &amp; Khumalo</b><small>Pastor Thabo · Sat 3 Oct · 14:00</small></span><em class="stw ok">Public</em></div>
+            <div><svg viewBox="0 0 64 60"><use href="#ob-globe"/></svg><span><b>Radio interview · Jozi FM</b><small>Pastor Thabo · Mon 5 Oct · 07:30</small></span><em class="stw ok">Public</em></div>
+          </div>
+        </section>
+        <p class="sub2">The hospital visit and the counselling session never appear here.</p>
+      </div>
+      <div class="mk-phone">
+        <div class="ph-top"><span>Pastors app · My diary</span><span>9:41</span></div>
+        <h2>My diary</h2>
+        <p class="sub2">5 this week · Nomsa (secretary) can edit</p>
+        <section class="card sunset">
+          <h3>Tomorrow</h3>
+          <div class="rows">
+            <div><svg viewBox="0 0 64 60"><use href="#ob-medical"/></svg><span><b>Hospital visit · Gogo Dlamini</b><small>10:00 · Chris Hani Baragwanath</small></span><em class="stw off"><i class="ti ti-lock"></i> Private</em></div>
+          </div>
+        </section>
+        <section class="card sunset">
+          <h3>Later this week</h3>
+          <div class="rows">
+            <div><svg viewBox="0 0 64 60"><use href="#ob-people"/></svg><span><b>Counselling · Nkosi couple</b><small>Wed · 18:00 · Church office</small></span><em class="stw off"><i class="ti ti-lock"></i> Private</em></div>
+            <div><svg viewBox="0 0 64 60"><use href="#ob-church"/></svg><span><b>Guest preacher · Grace Tabernacle</b><small>Fri · 19:00 · added by Nomsa</small></span><em class="stw ok">Public</em></div>
+          </div>
+        </section>
+        <button type="button" class="btn block"><i class="ti ti-plus"></i> Add engagement</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  fetch('/admin/illustrations-sunset.svg.html?v=20260917a').then(function (r) { return r.text(); }).then(function (t) { document.getElementById('sprite').innerHTML = t; }).catch(function () {});
+</script>
+</body>
+</html>
