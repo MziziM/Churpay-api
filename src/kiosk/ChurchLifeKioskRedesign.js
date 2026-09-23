@@ -11,12 +11,32 @@ import { Brand } from "../../brand/brand";
 import { Illo } from "../components/ui/sunset";
 import { useWindowHeight, useWindowWidth } from "../components/ui/scale";
 import {
+  askVisitingMember,
+  checkInWithChurpayPass,
   createChurchLifeCashCount,
   getAdminChurchLifeServiceCheckInLink,
   getChurchLifeDoorEnvelopes,
+  getVisitingAsk,
   listChurchLifeCashCounters,
   listChurchLifeEvents,
+  resendVisitingAsk,
+  resolveChurpayPass,
 } from "../api";
+
+// The pass scanner uses the camera the app already ships (expo-camera, as the pickup scanner does); loaded the same
+// guarded way so a build without it still opens the kiosk.
+let cameraModule = null;
+try {
+  cameraModule = require("expo-camera");
+} catch (_err) {
+  cameraModule = null;
+}
+const CameraView = cameraModule?.CameraView || cameraModule?.Camera || null;
+const getCameraPermission = cameraModule?.getCameraPermissionsAsync || cameraModule?.Camera?.getCameraPermissionsAsync || null;
+const requestCameraPermission = cameraModule?.requestCameraPermissionsAsync || cameraModule?.Camera?.requestCameraPermissionsAsync || null;
+const cameraGranted = (p) => p?.granted === true || String(p?.status || "").toLowerCase() === "granted";
+// A typed search that is a phone number rather than a name.
+const looksLikePhone = (value) => String(value || "").replace(/\D/g, "").length >= 9 && /^[\d\s()+-]+$/.test(String(value || "").trim());
 
 const wordmark = require("../../assets/brand/churpay-wordmark.png");
 
@@ -498,6 +518,7 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
 function DoorScreen(props) {
   const k = useK();
   const { landscape, memberSearchQuery, runDoorMemberSearch, memberSearchLoading, memberSearchResults, selectedDoorMember, selectDoorMember, entryMethod, setEntryMethod, doorGivingMode, setDoorGivingMode, doorCashAmount, setDoorCashAmount, activeDoorCashFunds, selectedDoorCashFund, setDoorCashFundId, submitting, onCheckIn, selectedService, onRegister, doorSelectedKidIds, setDoorSelectedKidIds } = props;
+  const { onScanPass, onAskVisiting, visitingBusy, visitingError } = props;
   const selectedKids = Array.isArray(doorSelectedKidIds) ? doorSelectedKidIds : [];
   const toggleKid = (id) => setDoorSelectedKidIds && setDoorSelectedKidIds(selectedKids.includes(id) ? selectedKids.filter((x) => x !== id) : [...selectedKids, id]);
   const peopleCount = 1 + selectedKids.length;
@@ -553,11 +574,27 @@ function DoorScreen(props) {
                 );
               })}
               {String(memberSearchQuery || "").length >= 2 && !memberSearchLoading && !selectedDoorMember && !(memberSearchResults || []).length ? (
-                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16), paddingVertical: k(8) }}>No one by that name yet.</Text>
+                looksLikePhone(memberSearchQuery) && onAskVisiting ? (
+                  // Not one of ours. If the number is on Churpay they are asked on their own phone; the kiosk is told
+                  // nothing either way, so no one can be looked up from here.
+                  <Row
+                    icon="ob-qr"
+                    title={visitingBusy ? "Asking…" : "Ask them on their phone"}
+                    meta="If this number is on Churpay, they'll get a message to say yes"
+                    onPress={visitingBusy ? undefined : () => onAskVisiting(String(memberSearchQuery).trim())}
+                  />
+                ) : (
+                  <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16), paddingVertical: k(8) }}>No one by that name yet.</Text>
+                )
               ) : null}
             </ScrollView>
-            {qrError ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{qrError}</Text> : null}
-            <Pressable onPress={onRegister} style={{ marginTop: "auto" }}>
+            {qrError || visitingError ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{qrError || visitingError}</Text> : null}
+            {onScanPass ? (
+              <Pressable onPress={onScanPass} style={{ marginTop: "auto" }}>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>From another Churpay church? <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>Scan their pass</Text></Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={onRegister} style={{ marginTop: onScanPass ? 0 : "auto" }}>
               <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>Can't find them? <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>Register a new person</Text></Text>
             </Pressable>
           </>
@@ -871,6 +908,8 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
 function VisitorScreen(props) {
   const k = useK();
   const { landscape, selectedService, registerFullName, setRegisterFullName, registerPhone, setRegisterPhone, registerEmail, setRegisterEmail, registerDateOfBirth, setRegisterDateOfBirth, registerAddressLine1, setRegisterAddressLine1, registerCameWith, setRegisterCameWith, registerNewConvert, setRegisterNewConvert, registerSubmitting, onRegister, onSaved } = props;
+  const { registerAppInvite, setRegisterAppInvite } = props;
+  const hasPhone = String(registerPhone || "").replace(/\D/g, "").length >= 9;
   const [more, setMore] = useState(false);
   const [message, setMessage] = useState("");
   const submit = async () => {
@@ -911,6 +950,17 @@ function VisitorScreen(props) {
             </View>
             <Ionicons name={registerNewConvert ? "checkmark-circle" : "ellipse-outline"} size={k(26)} color={registerNewConvert ? C.tealDeep : C.faint} />
           </Pressable>
+          {hasPhone && setRegisterAppInvite ? (
+            // Off until the usher asks. Ticking it is the visitor's consent to the WhatsApp message as well.
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!registerAppInvite }} onPress={() => setRegisterAppInvite(!registerAppInvite)} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), paddingVertical: k(12), paddingHorizontal: k(16), borderWidth: registerAppInvite ? 2 : 0, borderColor: C.teal }}>
+              <Illo id="ob-qr" width={k(56)} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>Send them the Churpay app link</Text>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{"Ask first. WhatsApp, or SMS if they're not on WhatsApp."}</Text>
+              </View>
+              <Ionicons name={registerAppInvite ? "checkmark-circle" : "ellipse-outline"} size={k(26)} color={registerAppInvite ? C.tealDeep : C.faint} />
+            </Pressable>
+          ) : null}
           {shown ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(15) }}>{shown}</Text> : null}
           <View style={{ flex: 1 }} />
           <Pressable onPress={() => setMore((v) => !v)}>
@@ -925,8 +975,8 @@ function VisitorScreen(props) {
             {[
               { icon: "ob-people", title: "You're checked in", sub: serviceLabel(selectedService) || serviceName(selectedService) },
               { icon: "ob-cal", title: "A call this week", sub: "From the pastor's team" },
-              { icon: "ob-qr", title: "The Churpay app", sub: "We'll text you a link to join" },
-            ].map((row) => (
+              registerAppInvite && hasPhone ? { icon: "ob-qr", title: "The Churpay app", sub: "We'll send a link to your phone" } : null,
+            ].filter(Boolean).map((row) => (
               <View key={row.title} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(16), paddingVertical: k(12), paddingHorizontal: k(14) }}>
                 <Illo id={row.icon} width={k(48)} />
                 <View style={{ flex: 1 }}>
@@ -948,7 +998,7 @@ function VisitorOk({ saved, onDone }) {
   const name = firstName(saved?.name) || "friend";
   const line = saved?.warning
     ? String(saved.warning)
-    : ["Checked in", saved?.newConvert ? "new convert noted" : null, saved?.phone ? `link sent to ${formatPhone(saved.phone)}` : null].filter(Boolean).join(" · ");
+    : ["Checked in", saved?.newConvert ? "new convert noted" : null, saved?.appInviteSent && saved?.phone ? `app link sent to ${formatPhone(saved.phone)}` : null].filter(Boolean).join(" · ");
   return (
     <Pressable onPress={onDone} style={{ flex: 1 }}>
       <OkScreen
@@ -960,6 +1010,247 @@ function VisitorOk({ saved, onDone }) {
           { icon: "ob-gift", title: "No pressure to give", sub: "Today you're our guest" },
         ]}
         autoLine={`Next person in ${saved?.countdown ?? 4}…`}
+      />
+    </Pressable>
+  );
+}
+
+/* ---------- 9. Visiting from another Churpay church (2026-09-24, mockup kiosk-visiting-member.html) ---------- */
+// Two ways in, and neither lets the tablet look anyone up: the member shows the pass from their app (showing it is the
+// consent), or the usher types their number and Churpay asks them on their own phone. The church sees a name and a
+// home church. Phone, birthday, address and giving stay with the home church unless the member lets this one call.
+
+function PassScanner({ visible, onClose, onScanned }) {
+  const k = useK();
+  const [granted, setGranted] = useState(null);
+  const [facing, setFacing] = useState("front"); // a tablet on a stand faces the person holding up their phone
+  const locked = useRef(false);
+  useEffect(() => {
+    if (!visible) return undefined;
+    locked.current = false;
+    let alive = true;
+    (async () => {
+      try {
+        let permission = getCameraPermission ? await getCameraPermission() : null;
+        if (!cameraGranted(permission) && requestCameraPermission) permission = await requestCameraPermission();
+        if (alive) setGranted(cameraGranted(permission));
+      } catch (_err) {
+        if (alive) setGranted(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [visible]);
+  const onCode = (event) => {
+    if (locked.current) return;
+    const data = String(event?.data || event?.nativeEvent?.data || "").trim();
+    if (!data) return;
+    locked.current = true;
+    onScanned(data);
+  };
+  const note = granted === false ? "Camera access is off. Turn it on in the tablet's settings." : CameraView ? "Opening the camera…" : "Update this tablet's Churpay app to scan passes.";
+  return (
+    <Sheet visible={visible} onClose={onClose} width={560}>
+      <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: k(24), textAlign: "center" }}>Scan their Churpay pass</Text>
+      <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14), textAlign: "center" }}>They open Profile › My Churpay pass and hold it up to the camera.</Text>
+      <View style={{ height: k(340), borderRadius: k(18), overflow: "hidden", backgroundColor: "#000000", alignItems: "center", justifyContent: "center" }}>
+        {visible && CameraView && granted ? (
+          <CameraView
+            style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+            facing={facing}
+            type={facing}
+            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+            barCodeScannerSettings={{ barCodeTypes: ["qr"] }}
+            onBarcodeScanned={onCode}
+            onBarCodeScanned={onCode}
+          />
+        ) : (
+          <Text style={{ color: "#FFFFFF", opacity: 0.8, fontFamily: F.regular, fontSize: k(15), textAlign: "center", paddingHorizontal: k(24) }}>{note}</Text>
+        )}
+      </View>
+      <View style={{ flexDirection: "row", gap: k(10) }}>
+        <Big tone="ghost" icon="camera-reverse-outline" label="Flip camera" onPress={() => setFacing((f) => (f === "front" ? "back" : "front"))} style={{ flex: 1 }} />
+        <Big tone="ghost" label="Close" onPress={onClose} style={{ flex: 1 }} />
+      </View>
+    </Sheet>
+  );
+}
+
+/** Frame 9: the pass is scanned. Nothing is saved until the usher checks them in. */
+function VisitingPassScreen({ landscape, pass, service, churchName, busy, error, onCheckIn, onCancel }) {
+  const k = useK();
+  const [allowContact, setAllowContact] = useState(false);
+  const first = firstName(pass?.name) || "They";
+  const church = churchName || "This church";
+  const home = pass?.homeChurchName || "their church";
+  const scannedAt = pass?.scannedAt ? `${String(pass.scannedAt.getHours()).padStart(2, "0")}:${String(pass.scannedAt.getMinutes()).padStart(2, "0")}` : nowTime();
+  const trail = [
+    ["Name", pass?.name || ""],
+    ["Home church", home],
+    ["Today", `${serviceLabel(service) || serviceName(service)} · visitor`],
+  ];
+  return (
+    <Split
+      landscape={landscape}
+      main={
+        <>
+          <H2>{`${first} is visiting today.`}</H2>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.artPale2, borderRadius: k(22), paddingVertical: k(14), paddingHorizontal: k(16) }}>
+            <Illo id="il-usher" width={k(120)} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{`Churpay pass · scanned ${scannedAt}`}</Text>
+              <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.semi, fontSize: k(24), letterSpacing: -0.3 }}>{pass?.name || ""}</Text>
+              <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{`Member at ${home}`}</Text>
+            </View>
+          </View>
+          <Lab>{`What ${church} sees`}</Lab>
+          <View style={{ backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(6), paddingHorizontal: k(14) }}>
+            {trail.map(([label, value], i) => (
+              <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", gap: k(12), paddingVertical: k(10), borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{label}</Text>
+                <Text numberOfLines={1} style={{ flexShrink: 1, color: C.ink, fontFamily: F.medium, fontSize: k(14) }}>{value}</Text>
+              </View>
+            ))}
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.artPale2, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(14) }}>
+            <Illo id="ob-church" width={k(48)} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{`Phone, birthday, address and giving stay with ${home}`}</Text>
+              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>The pass shares a name and a home church. Nothing else.</Text>
+            </View>
+          </View>
+          {error ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{error}</Text> : null}
+          <Text style={{ marginTop: "auto", color: C.muted, fontFamily: F.regular, fontSize: k(13), lineHeight: k(19) }}>{`Nothing was typed and no copy of their record is made. The visit is saved against ${first}'s own Churpay record.`}</Text>
+        </>
+      }
+      side={
+        <>
+          <Lab>Contact</Lab>
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: allowContact }} onPress={() => setAllowContact((v) => !v)} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(14), borderWidth: allowContact ? 2 : 0, borderColor: C.teal }}>
+            <Illo id="ob-cal" width={k(44)} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(15) }}>{`${church} may contact me`}</Text>
+              <Text numberOfLines={2} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{`Only if ${first} asks for it. Off until then.`}</Text>
+            </View>
+            {allowContact ? <Ionicons name="checkmark-circle" size={k(22)} color={C.tealDeep} /> : null}
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          <Big tone="teal" label={busy ? "Checking in…" : `Check in ${first} as a visitor`} onPress={() => onCheckIn(allowContact)} disabled={busy || !service?.id} />
+          <Big tone="ghost" label="Cancel" onPress={onCancel} disabled={busy} />
+        </>
+      }
+    />
+  );
+}
+
+/** Frame 9A: the number was typed. The tablet waits for a yes and is told nothing else. */
+function VisitingAskScreen({ landscape, ask, churchName, busy, error, onConfirmed, onAskAgain, onRegisterInstead, onCancel }) {
+  const k = useK();
+  const [status, setStatus] = useState("PENDING");
+  const confirmedRef = useRef(onConfirmed);
+  useEffect(() => {
+    confirmedRef.current = onConfirmed;
+  }, [onConfirmed]);
+  useEffect(() => {
+    if (!ask?.requestId) return undefined;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const view = await getVisitingAsk(ask.requestId);
+        if (!alive) return;
+        if (view?.status === "CONFIRMED") confirmedRef.current(view);
+        else setStatus(view?.status || "PENDING");
+      } catch (_err) {
+        // A missed poll is not an answer; try again on the next tick.
+      }
+    };
+    const timer = setInterval(tick, 3000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [ask?.requestId, ask?.askedAt]);
+  const askedAt = ask?.askedAt ? `${String(ask.askedAt.getHours()).padStart(2, "0")}:${String(ask.askedAt.getMinutes()).padStart(2, "0")}` : nowTime();
+  const church = churchName || "this church";
+  const waiting = status === "PENDING";
+  const steps = [
+    { icon: "ob-qr", title: `Asked at ${askedAt}`, sub: `"Check in at ${church}?"` },
+    waiting
+      ? { icon: "ob-people", title: "Waiting for yes", sub: "In the app, or on WhatsApp if it's closed" }
+      : { icon: "ob-people", title: "No yes yet", sub: "Ask again, or register them as a new visitor" },
+  ];
+  return (
+    <Split
+      landscape={landscape}
+      main={
+        <>
+          <H2>{"Who's checking in?"}</H2>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), paddingVertical: k(20), paddingHorizontal: k(22) }}>
+            <Ionicons name="search-outline" size={k(24)} color={C.muted} />
+            <Text style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(24) }}>{formatPhone(ask?.phone || "")}</Text>
+          </View>
+          <Row
+            icon="ob-qr"
+            title="We've asked on their phone"
+            meta="If this number is on Churpay, their name appears once they say yes"
+            pill="Private"
+            selected
+            trailing={<Ionicons name="lock-closed-outline" size={k(22)} color={C.tealDeep} />}
+          />
+          {error ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{error}</Text> : null}
+          <Pressable onPress={onCancel} style={{ marginTop: "auto" }}>
+            <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>Wrong number? <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>Search again</Text></Text>
+          </Pressable>
+        </>
+      }
+      side={
+        <>
+          <Lab>On their phone</Lab>
+          <View style={{ gap: k(10) }}>
+            {steps.map((row) => (
+              <View key={row.title} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(16), paddingVertical: k(12), paddingHorizontal: k(14) }}>
+                <Illo id={row.icon} width={k(48)} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{row.title}</Text>
+                  <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{row.sub}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+          <View style={{ flex: 1 }} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.artPale2, borderRadius: k(18), paddingVertical: k(14), paddingHorizontal: k(16) }}>
+            <Illo id="ob-cert" width={k(48)} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>Phone not with them?</Text>
+              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>Register them as a new visitor instead. Nothing is shared.</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: "row", gap: k(10) }}>
+            <Big tone="ghost" label={busy ? "Asking…" : "Ask again"} onPress={onAskAgain} disabled={busy} style={{ flex: 1 }} />
+            <Big tone="ghost" label="Register instead" onPress={onRegisterInstead} style={{ flex: 1 }} />
+          </View>
+        </>
+      }
+    />
+  );
+}
+
+/** Frame 9B: the door confirmation, saying where they are visiting from. */
+function VisitingOk({ done, service, churchName, onDone }) {
+  const name = firstName(done?.name) || "friend";
+  const line = [done?.homeChurchName ? `Visiting from ${done.homeChurchName}` : null, `checked in to ${serviceLabel(service) || serviceName(service)}`, nowTime()].filter(Boolean).join(" · ");
+  return (
+    <Pressable onPress={onDone} style={{ flex: 1 }}>
+      <OkScreen
+        art="il-camper"
+        title={`Welcome, ${name}.`}
+        line={line}
+        minis={[
+          { icon: "ob-church", title: "Your details stayed home", sub: `${churchName || "This church"} sees your name and church only` },
+          { icon: "ob-gift", title: "No pressure to give", sub: "Today you're our guest" },
+        ]}
+        autoLine="Next person in 4…"
       />
     </Pressable>
   );
@@ -1169,6 +1460,12 @@ export function ChurchLifeKioskRedesign(props) {
   const scale = Math.min(1.2, Math.max(0.72, width / (props.kioskLandscape ? 1200 : 820)));
   const [idle, setIdle] = useState(!String(props.directMode || "").trim());
   const [visitorSaved, setVisitorSaved] = useState(null);
+  // A Churpay member visiting from another church: their pass, or "is this you?" answered on their phone.
+  const [visiting, setVisiting] = useState(null); // { kind: "pass", token, name, homeChurchName } | { kind: "ask", requestId, phone }
+  const [visitingDone, setVisitingDone] = useState(null);
+  const [passScannerOpen, setPassScannerOpen] = useState(false);
+  const [visitingBusy, setVisitingBusy] = useState(false);
+  const [visitingError, setVisitingError] = useState("");
   const { kioskLandscape: landscape, kioskDeviceMode: deviceMode, activeMode, setActiveMode, selectedService, profile, effectiveAttendanceTotal, effectiveChildrenTotal, kioskDoorConfirmation, clearDoorConfirmation, childrenDeskFlow, setChildrenDeskFlow, pickupCodeModal, setPickupCodeModal } = props;
   const liveCount = deviceMode === "KIDS" ? effectiveChildrenTotal : effectiveAttendanceTotal;
   const countText = deviceMode === "KIDS" ? `${Number(liveCount || 0)} kids in` : `${Number(liveCount || 0)} checked in`;
@@ -1185,7 +1482,66 @@ export function ChurchLifeKioskRedesign(props) {
     return goToMode(key);
   };
   const nextFamily = () => { setPickupCodeModal(null); props.resetKioskChildren?.(); setChildrenDeskFlow("PROFILED"); setActiveMode("children"); };
-  const backToIdle = () => { setVisitorSaved(null); setPickupCodeModal(null); clearDoorConfirmation && clearDoorConfirmation(); setIdle(true); };
+  const backToIdle = () => { setVisitorSaved(null); setVisiting(null); setVisitingDone(null); setVisitingError(""); setPickupCodeModal(null); clearDoorConfirmation && clearDoorConfirmation(); setIdle(true); };
+  const onPassScanned = async (token) => {
+    setPassScannerOpen(false);
+    setVisitingError("");
+    try {
+      const found = await resolveChurpayPass(token);
+      // One of this church's own members showed their pass: find them the normal way.
+      if (found?.kind === "MEMBER") return props.runDoorMemberSearch?.(found.name || "");
+      setVisiting({ kind: "pass", token, name: found?.name || "", homeChurchName: found?.homeChurchName || "", scannedAt: new Date() });
+    } catch (error) {
+      setVisitingError(error?.message || "That pass could not be read. Ask them to open it again.");
+    }
+  };
+  const onPassCheckIn = async (allowContact) => {
+    if (!visiting?.token || !selectedService?.id) return;
+    setVisitingBusy(true);
+    setVisitingError("");
+    try {
+      const result = await checkInWithChurpayPass({ serviceId: selectedService.id, passToken: visiting.token, allowContact });
+      setVisitingDone({ name: result?.name || visiting.name, homeChurchName: result?.homeChurchName || visiting.homeChurchName });
+      setVisiting(null);
+    } catch (error) {
+      setVisitingError(error?.message || "Check-in failed. Try again.");
+    } finally {
+      setVisitingBusy(false);
+    }
+  };
+  const onAskVisiting = async (phone) => {
+    if (!selectedService?.id) { setVisitingError("No open service is selected. Refresh the tablet and try again."); return; }
+    setVisitingBusy(true);
+    setVisitingError("");
+    try {
+      const result = await askVisitingMember({ serviceId: selectedService.id, phone });
+      setVisiting({ kind: "ask", requestId: result?.requestId, phone, askedAt: new Date() });
+    } catch (error) {
+      setVisitingError(error?.message || "Could not ask them. Try again.");
+    } finally {
+      setVisitingBusy(false);
+    }
+  };
+  const onAskAgain = async () => {
+    if (!visiting?.requestId) return;
+    setVisitingBusy(true);
+    setVisitingError("");
+    try {
+      await resendVisitingAsk(visiting.requestId);
+      setVisiting((v) => (v ? { ...v, askedAt: new Date() } : v));
+    } catch (error) {
+      setVisitingError(error?.message || "Could not ask again. Try in a moment.");
+    } finally {
+      setVisitingBusy(false);
+    }
+  };
+  const onAskConfirmed = (view) => { setVisiting(null); setVisitingDone({ name: view?.name || "", homeChurchName: view?.homeChurchName || "" }); };
+  const onRegisterInstead = () => { const phone = visiting?.phone; setVisiting(null); setVisitingError(""); if (phone) props.setRegisterPhone?.(phone); goToMode("register"); };
+  useEffect(() => {
+    if (!visitingDone) return undefined;
+    const t = setTimeout(() => setVisitingDone(null), 6000);
+    return () => clearTimeout(t);
+  }, [visitingDone]);
   useEffect(() => {
     if (!visitorSaved) return undefined;
     const t = setTimeout(() => setVisitorSaved(null), 6000);
@@ -1197,8 +1553,11 @@ export function ChurchLifeKioskRedesign(props) {
   else if (kioskDoorConfirmation && kioskDoorConfirmation.kind === "visitor") body = <VisitorOk saved={kioskDoorConfirmation} onDone={clearDoorConfirmation} />;
   else if (kioskDoorConfirmation) body = <DoorOk confirmation={kioskDoorConfirmation} service={selectedService} onDone={clearDoorConfirmation} />;
   else if (visitorSaved) body = <VisitorOk saved={visitorSaved} onDone={() => setVisitorSaved(null)} />;
+  else if (visitingDone) body = <VisitingOk done={visitingDone} service={selectedService} churchName={profile?.churchName} onDone={() => setVisitingDone(null)} />;
+  else if (visiting?.kind === "pass") body = <VisitingPassScreen landscape={landscape} pass={visiting} service={selectedService} churchName={profile?.churchName} busy={visitingBusy} error={visitingError} onCheckIn={onPassCheckIn} onCancel={() => { setVisiting(null); setVisitingError(""); }} />;
+  else if (visiting?.kind === "ask") body = <VisitingAskScreen key={`${visiting.requestId}-${visiting.askedAt?.getTime?.() || 0}`} landscape={landscape} ask={visiting} churchName={profile?.churchName} busy={visitingBusy} error={visitingError} onConfirmed={onAskConfirmed} onAskAgain={onAskAgain} onRegisterInstead={onRegisterInstead} onCancel={() => { setVisiting(null); setVisitingError(""); }} />;
   else if (pickupCodeModal && activeMode === "children" && childrenDeskFlow !== "PICKUP") body = <KidsDone landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} service={selectedService} onNext={nextFamily} onReprint={props.onReprintPickupLabel} />;
-  else if (activeMode === "members") body = <DoorScreen {...props} landscape={landscape} onRegister={() => goToMode("register")} />;
+  else if (activeMode === "members") body = <DoorScreen {...props} landscape={landscape} onRegister={() => goToMode("register")} onScanPass={() => { setVisitingError(""); setPassScannerOpen(true); }} onAskVisiting={onAskVisiting} visitingBusy={visitingBusy} visitingError={visitingError} />;
   else if (activeMode === "register") body = <VisitorScreen {...props} landscape={landscape} onSaved={() => {}} />;
   else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onRelease={props.onReleaseVerifiedPickup} />;
   else if (activeMode === "children") body = <KidsScreen {...props} landscape={landscape} onPickup={() => setChildrenDeskFlow("PICKUP")} />;
@@ -1222,12 +1581,13 @@ export function ChurchLifeKioskRedesign(props) {
         <Pressable onLongPress={() => setMenuOpen(true)} delayLongPress={600}>
           <TopBar profile={profile} serviceText={serviceText} countText={activeMode === "cashCount" && !idle ? "" : countText} deviceLabel={deviceLabel} onRefresh={idle ? props.onRefresh : backToIdle} onMenu={() => setMenuOpen(true)} />
         </Pressable>
-        {props.error && !idle && !kioskDoorConfirmation && !visitorSaved ? (
+        {props.error && !idle && !kioskDoorConfirmation && !visitorSaved && !visiting && !visitingDone ? (
           <View style={{ paddingVertical: 10, paddingHorizontal: 40, backgroundColor: C.artPale2 }}>
             <Text style={{ color: C.artDark, fontFamily: F.medium, fontSize: 15 }}>{String(props.error)}</Text>
           </View>
         ) : null}
         <View style={{ flex: 1, minHeight: 0 }}>{body}</View>
+        <PassScanner visible={passScannerOpen} onClose={() => setPassScannerOpen(false)} onScanned={(token) => void onPassScanned(token)} />
         <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} width={440}>
           <Text style={{ color: C.ink, fontFamily: F.semi, fontSize: 24 }}>Tablet</Text>
           <Big tone="ghost" label="Home screen" onPress={() => { setMenuOpen(false); backToIdle(); }} />

@@ -1739,6 +1739,7 @@ export function registerAdminChurchLifeMember({
   serviceId,
   personType,
   cameWith,
+  visitorAppInvite,
 } = {}) {
   const body = {
     fullName,
@@ -1763,6 +1764,7 @@ export function registerAdminChurchLifeMember({
     serviceId,
     personType: personType || undefined,
     cameWith: cameWith || undefined,
+    visitorAppInvite: visitorAppInvite === true ? true : undefined,
   };
   return request("/admin/church-life/check-ins/register-member", { method: "POST", body });
 }
@@ -2220,4 +2222,47 @@ export function listEventHouseholdBookings(offset=0) {
 }
 export function listMemberEventRefunds(offset=0) {
   return request(`/church-life/event-refund-requests?offset=${offset}`);
+}
+
+// A Churpay member visiting another church (2026-09-24). The pass QR carries a 15-minute token, never an id a kiosk
+// could look anyone up with; the "is this you?" ask is answered here, on the member's own phone.
+export function getChurpayPass() {
+  return request("/members/me/churpay-pass");
+}
+
+export function answerVisitingRequest(requestId, answer) {
+  return request(`/members/me/visiting-requests/${encodeURIComponent(String(requestId || ""))}/answer`, {
+    method: "POST",
+    body: { answer: answer === "YES" ? "YES" : "NO" },
+  });
+}
+
+export function setVisitingRequestContact(requestId, allowContact) {
+  return request(`/members/me/visiting-requests/${encodeURIComponent(String(requestId || ""))}/contact`, {
+    method: "POST",
+    body: { allowContact: allowContact === true },
+  });
+}
+
+export function resolveChurpayPass(passToken) {
+  return request("/admin/church-life/check-ins/pass/resolve", { method: "POST", body: { passToken } });
+}
+
+export function checkInWithChurpayPass({ serviceId, passToken, allowContact = false }) {
+  return request("/admin/church-life/check-ins/pass", {
+    method: "POST",
+    body: { serviceId, passToken, allowContact: allowContact === true },
+  });
+}
+
+export function askVisitingMember({ serviceId, phone }) {
+  return request("/admin/church-life/check-ins/visiting-ask", { method: "POST", body: { serviceId, phone } });
+}
+
+export function resendVisitingAsk(requestId) {
+  return request(`/admin/church-life/check-ins/visiting-ask/${encodeURIComponent(String(requestId || ""))}/resend`, { method: "POST" });
+}
+
+export function getVisitingAsk(requestId) {
+  return request(`/admin/church-life/check-ins/visiting-ask/${encodeURIComponent(String(requestId || ""))}`);
 }

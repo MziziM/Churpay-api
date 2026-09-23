@@ -12,6 +12,7 @@ import { ChildSafetyScreen } from "./src/screens/ChildSafetyScreen";
 import { HouseholdScreen } from "./src/screens/HouseholdScreen";
 import { CalendarScreen } from "./src/screens/CalendarScreen";
 import { HelpNeededScreen } from "./src/screens/HelpNeededScreen";
+import { ChurpayPassScreen, VisitingCheckedInScreen } from "./src/screens/ChurpayPassScreen";
 import { ServingScheduleScreen } from "./src/screens/ServingScheduleScreen";
 import { revokeSessions } from "./src/api";
 import { createOfflineActionQueue } from "./src/offline-actions.mjs";
@@ -182,6 +183,7 @@ import {
   listNotifications,
   getUnreadNotificationCount,
   markNotificationRead,
+  answerVisitingRequest,
   markAllNotificationsRead,
   getWhatsAppConsent,
   updateWhatsAppConsent,
@@ -13958,6 +13960,7 @@ function NotificationsScreen({ navigation }) {
   const [items, setItems] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [openedNotification, setOpenedNotification] = useState(null);
+  const [answeredVisitingAsks, setAnsweredVisitingAsks] = useState({});
   const liveDotPulse = useRef(new Animated.Value(1)).current;
 
   const load = useCallback(async ({ silent = false } = {}) => {
@@ -14258,6 +14261,40 @@ function NotificationsScreen({ navigation }) {
     [markNotificationReadLocally, navigation, serviceActionForNotification]
   );
 
+  // Another church's kiosk asked "is this you checking in?". Only the member can answer, and only while it is open.
+  const visitingAskForNotification = useCallback(
+    (notification) => {
+      const data = notificationDataFor(notification);
+      const type = String(notification?.type || data?.type || "").trim().toUpperCase();
+      const kind = String(data?.kind || "").trim().toLowerCase();
+      if (type !== "VISITING_CHECKIN_ASK" && kind !== "visiting_checkin_ask") return null;
+      const requestId = String(data?.requestId || "").trim();
+      if (!requestId || answeredVisitingAsks[requestId]) return null;
+      const expiresMs = Date.parse(data?.expiresAt || "");
+      if (Number.isFinite(expiresMs) && Date.now() > expiresMs) return null;
+      return { requestId };
+    },
+    [answeredVisitingAsks, notificationDataFor]
+  );
+
+  const answerVisitingAsk = useCallback(
+    async (notification, answer) => {
+      const ask = visitingAskForNotification(notification);
+      if (!ask) return;
+      try {
+        setError("");
+        await markNotificationReadLocally(notification);
+        const result = await answerVisitingRequest(ask.requestId, answer);
+        setAnsweredVisitingAsks((prev) => ({ ...prev, [ask.requestId]: answer }));
+        setOpenedNotification(null);
+        if (answer === "YES" && result?.status === "CONFIRMED") navigation.navigate("VisitingCheckedIn", result);
+      } catch (e) {
+        setError(e?.message || t("Could not send your answer"));
+      }
+    },
+    [markNotificationReadLocally, navigation, t, visitingAskForNotification]
+  );
+
   const notificationIlloFor = (notification) => {
     if (serviceActionForNotification(notification)) return "ob-church";
     const data = notificationDataFor(notification);
@@ -14308,6 +14345,12 @@ function NotificationsScreen({ navigation }) {
           <View style={{ gap: ui(8) }}>
             <WideButton label={openedActionLabels.primaryLabel} onPress={() => openServiceNotificationAction(openedNotification, openedActionLabels.primaryAction)} />
             <WideButton label={openedActionLabels.secondaryLabel} tone="ghost" onPress={() => openServiceNotificationAction(openedNotification, openedActionLabels.secondaryAction)} />
+          </View>
+        ) : null}
+        {!openedServiceAction && visitingAskForNotification(openedNotification) ? (
+          <View style={{ gap: ui(8) }}>
+            <WideButton label={t("Yes, it's me")} onPress={() => answerVisitingAsk(openedNotification, "YES")} />
+            <WideButton label={t("Not me")} tone="ghost" onPress={() => answerVisitingAsk(openedNotification, "NO")} />
           </View>
         ) : null}
         {!openedServiceAction && String(openedNotification?.data?.kind || "").toLowerCase() === "calendar_activity_reminder" ? (
@@ -14384,6 +14427,12 @@ function NotificationsScreen({ navigation }) {
                       <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(8) }}>
                         <SmallButton label={serviceActionLabels.primaryLabel} onPress={() => openServiceNotificationAction(n, serviceActionLabels.primaryAction)} />
                         <SmallButton label={serviceActionLabels.secondaryLabel} tone="ghost" onPress={() => openServiceNotificationAction(n, serviceActionLabels.secondaryAction)} />
+                      </View>
+                    ) : null}
+                    {!serviceAction && visitingAskForNotification(n) ? (
+                      <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(8) }}>
+                        <SmallButton label={t("Yes, it's me")} onPress={() => answerVisitingAsk(n, "YES")} />
+                        <SmallButton label={t("Not me")} tone="ghost" onPress={() => answerVisitingAsk(n, "NO")} />
                       </View>
                     ) : null}
                   </TxRow>
@@ -15219,6 +15268,7 @@ function ProfileScreen({ navigation, route }) {
           right={<>
           <Mon>{t("Church")}</Mon>
           <View style={{ gap: ui(8) }}>
+            <TxRow icon="ob-qr" title={t("My Churpay pass")} meta={t("Check in at any Churpay church")} onPress={() => navigation.navigate("ChurpayPass")} />
             <TxRow icon="ob-coins" title={t("Recurring plans")} onPress={() => navigation.navigate("RecurringGivings")} />
             {isChurchAdmin ? <TxRow icon="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} /> : null}
             {canOpenStaffDesk ? <TxRow icon="ob-qr" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} /> : null}
@@ -16131,6 +16181,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [registerOccupation, setRegisterOccupation] = useState("");
   const [registerBaptismStatus, setRegisterBaptismStatus] = useState("UNKNOWN");
   const [registerCameWith, setRegisterCameWith] = useState("");
+  const [registerAppInvite, setRegisterAppInvite] = useState(false);
   const [registerNewConvert, setRegisterNewConvert] = useState(false);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -17039,6 +17090,8 @@ function AdminCheckInsScreen({ navigation, route }) {
         // Locked kiosk: "I'm new here" registers a visitor (typed VISITOR, welcome follow-up), never a member.
         personType: kioskMode ? "VISITOR" : "MEMBER",
         cameWith: kioskMode ? String(registerCameWith || "").trim() || undefined : undefined,
+        // Asked at the desk; only then does the tablet send the app link (and say that it did).
+        visitorAppInvite: kioskMode && registerAppInvite && phone ? true : undefined,
       });
       const memberLabel =
         String(response?.member?.fullName || response?.member?.memberId || fullName).trim() || "Member";
@@ -17058,6 +17111,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             kind: "visitor",
             name: memberLabel,
             phone: String(registerPhone || "").trim(),
+            appInviteSent: response?.appInvite?.sent === true,
             newConvert: !!registerNewConvert,
             cameWith: String(registerCameWith || "").trim(),
             serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
@@ -17070,6 +17124,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               kind: "visitor",
               name: memberLabel,
               phone: String(registerPhone || "").trim(),
+              appInviteSent: response?.appInvite?.sent === true,
               newConvert: !!registerNewConvert,
               cameWith: String(registerCameWith || "").trim(),
               serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
@@ -17105,6 +17160,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       setRegisterOccupation("");
       setRegisterBaptismStatus("UNKNOWN");
       setRegisterCameWith("");
+      setRegisterAppInvite(false);
       setRegisterNewConvert(false);
       return { ok: true, memberLabel, warning: kioskCheckInWarning };
     } catch (e) {
@@ -18315,6 +18371,8 @@ function AdminCheckInsScreen({ navigation, route }) {
           setRegisterAddressLine1={setRegisterAddressLine1}
           registerCameWith={registerCameWith}
           setRegisterCameWith={setRegisterCameWith}
+          registerAppInvite={registerAppInvite}
+          setRegisterAppInvite={setRegisterAppInvite}
           registerNewConvert={registerNewConvert}
           setRegisterNewConvert={setRegisterNewConvert}
           visitorDetailsExpanded={visitorDetailsExpanded}
@@ -22597,6 +22655,8 @@ function RootNavigator() {
           <Stack.Screen name="Household" component={HouseholdScreen} />
           <Stack.Screen name="Calendar" component={CalendarScreen} />
           <Stack.Screen name="HelpNeeded" component={HelpNeededScreen} />
+          <Stack.Screen name="ChurpayPass" component={ChurpayPassScreen} />
+          <Stack.Screen name="VisitingCheckedIn" component={VisitingCheckedInScreen} />
           <Stack.Screen name="ServingSchedule" component={ServingScheduleScreen} />
           <Stack.Screen name="ChurchLife" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen name="Projects" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
