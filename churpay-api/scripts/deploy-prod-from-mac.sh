@@ -167,10 +167,34 @@ echo "[remote] cwd=${REMOTE_DIR}"
 cd "${REMOTE_DIR}"
 
 echo "[remote] install production dependencies"
-if ! npm ci --omit=dev; then
-  echo "[remote] npm ci failed; falling back to npm install"
-  npm install --omit=dev
+# npm ci deletes node_modules before installing. When it dies half way (2026-09-23: ENOTEMPTY on dayjs/locale) the
+# running API keeps working on modules already in memory, but the tree on disk is broken and the next restart
+# crashes. "npm install" cannot repair that (its hidden lockfile says everything is there), so start clean and retry.
+if ! npm ci --omit=dev --no-audit --no-fund; then
+  echo "[remote] npm ci failed; removing node_modules and retrying once"
+  rm -rf node_modules
+  npm ci --omit=dev --no-audit --no-fund
 fi
+
+echo "[remote] verify every dependency resolves before migrating or reloading"
+node -e '
+(async () => {
+  const deps = Object.keys(require("./package.json").dependencies || {});
+  const broken = [];
+  for (const name of deps) {
+    try { require(name); }
+    catch (err) {
+      if (err && (err.code === "ERR_REQUIRE_ESM" || err.code === "ERR_PACKAGE_PATH_NOT_EXPORTED")) {
+        try { await import(name); continue; } catch (e2) { broken.push(name + " (" + (e2.code || e2.message) + ")"); continue; }
+      }
+      broken.push(name + " (" + ((err && err.code) || (err && err.message)) + ")");
+    }
+  }
+  if (broken.length) { console.error("[remote] broken install, not reloading: " + broken.join(", ")); process.exit(1); }
+  console.log("[remote] " + deps.length + " dependencies load");
+  process.exit(0);
+})();
+'
 
 echo "[remote] migrate"
 npm run migrate

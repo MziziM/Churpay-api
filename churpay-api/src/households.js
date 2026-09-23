@@ -257,10 +257,15 @@ export function phoneDigits(value) {
 /** Pending invites whose phone now belongs to a member of the church become SUGGESTED memberships.
     Returns the matches so the caller can notify them. */
 export async function matchHouseholdInvites(db, churchId, { memberPk = null, phone = null } = {}) {
+  // One member without a phone matches no invite: with no phone to narrow by, every pending invite in the church
+  // would be pinned to them.
+  if (memberPk && !phoneDigits(phone)) return [];
   const invites = await db.manyOrNone(
     `select i.*, h.name as "householdName" from church_household_invites i join church_households h on h.id = i.household_id
      where i.church_id = $1 and i.status = 'PENDING' ${phone ? "and right(i.phone_digits, 9) = right($2, 9)" : ""}`,
-    [churchId, phoneDigits(phone)]
+    // $2 only exists when a phone narrows the search; sending it anyway made Postgres refuse the whole query, so the
+    // church-wide match (every household page load) never ran.
+    phone ? [churchId, phoneDigits(phone)] : [churchId]
   );
   const matched = [];
   for (const invite of invites) {
