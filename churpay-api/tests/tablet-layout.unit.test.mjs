@@ -113,7 +113,7 @@ test("the logged-out welcome screen — the first thing a tablet shows — is no
   assert.match(home, /<Screen tabletWide/);
   assert.match(home, /<TwoColumns/);
   // il-hero is 392 x 190: at a tablet's full width the fixed 232-point band would cut the church's roof off
-  assert.match(home, /const heroHeight = isTabletLayout \? Math\.round\(width \* \(190 \/ 392\)\) \+ ui\(34\) : ui\(232\);/);
+  assert.match(home, /const naturalHeroHeight = isTabletLayout \? Math\.round\(width \* \(190 \/ 392\)\) \+ ui\(34\) : ui\(232\);/);
   assert.match(home, /height: heroHeight/);
 });
 
@@ -143,4 +143,22 @@ test("sign-up asks only for what it needs; the rest waits for the profile, which
   for (const kept of ['label={t("Address line 1")}', 'label={t("Occupation")}', 'label={t("Emergency contact name")}', 'label={t("Date of birth")}']) {
     assert.ok(profile.includes(kept), `profile lost ${kept}`);
   }
+});
+
+test("a camera on a tablet's long edge is kept clear on both sides, so the wide page stays centred", async () => {
+  // Found on the Android tablet emulator held upright: an 80-point cutout on the left pushed every page across.
+  const screen = await readFile(SCREEN, "utf8");
+  const scale = await readFile(SCALE, "utf8");
+  assert.match(screen, /const sideInset = mirrorSides \? Math\.max\(insets\.left \|\| 0, insets\.right \|\| 0\) : 0;/);
+  assert.match(screen, /requestedEdges\.filter\(\(edge\) => edge !== "left" && edge !== "right"\)/);
+  assert.match(screen, /paddingHorizontal: sideInset/);
+  // widths worked out from the window leave the inset out too, or tiles and pictures run under it
+  assert.match(scale, /w - tabletColumns\(w\)\.pad \* 2 - safeSideInset \* 2/);
+});
+
+test("on a tablet held sideways the welcome picture fits the screen instead of filling it", async () => {
+  const login = await readFile(LOGIN_HOME, "utf8");
+  assert.match(login, /const heroCap = isTabletLayout \? Math\.round\(windowHeight \* 0\.42\) : 0;/);
+  assert.match(login, /heroBoxed \? Math\.round\(\(heroCap - ui\(34\)\) \* \(392 \/ 190\)\) : width/); // the roof is never cut
+  assert.match(login, /windowWidth - sideInset \* 2/);
 });

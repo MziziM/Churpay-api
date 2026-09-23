@@ -1,8 +1,8 @@
 import React from "react";
 import { View, ScrollView, StyleSheet, useWindowDimensions, KeyboardAvoidingView, Platform } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "./theme";
-import { contentColumnMaxWidth, tabletColumns, ui, UI_WIDE_MIN_WIDTH, useIsTablet, useWindowWidth } from "./scale";
+import { contentColumnMaxWidth, setSafeSideInset, tabletColumns, ui, UI_WIDE_MIN_WIDTH, useIsTablet, useWindowWidth } from "./scale";
 
 /** A tablet page: the screen the phone already has on the left, what it can only reach by scrolling on the right.
  *  Below tablet size the two simply stack, so the phone keeps exactly the screen it has today. */
@@ -45,6 +45,15 @@ export const Screen = ({
   // Only a screen that lays itself out in two columns takes the whole width of a tablet. Everything else keeps the
   // centred column, so converting screens one at a time never stretches the ones still to come.
   const onTablet = useIsTablet();
+  // On a tablet the side safe areas are mirrored: a camera on one long edge would otherwise push the wide page across.
+  const insets = useSafeAreaInsets();
+  const requestedEdges = safeAreaEdges || ["top", "right", "bottom", "left"];
+  const mirrorSides = onTablet && (requestedEdges.includes("left") || requestedEdges.includes("right"));
+  const sideInset = mirrorSides ? Math.max(insets.left || 0, insets.right || 0) : 0;
+  const resolvedSafeAreaEdges = mirrorSides ? requestedEdges.filter((edge) => edge !== "left" && edge !== "right") : safeAreaEdges;
+  React.useEffect(() => {
+    setSafeSideInset(sideInset);
+  }, [sideInset]);
   // every page on a tablet uses its full width now, whether or not it asked for the tablet layout
   const isTablet = onTablet;
   const tablet = isTablet ? tabletColumns(viewportWidth) : null;
@@ -111,7 +120,7 @@ export const Screen = ({
   );
 
   return (
-    <SafeAreaView edges={safeAreaEdges} style={[styles.safe, { backgroundColor: backgroundColor || palette.background }]}>
+    <SafeAreaView edges={resolvedSafeAreaEdges} style={[styles.safe, { backgroundColor: backgroundColor || palette.background, paddingHorizontal: sideInset }]}>
       <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
       </View>
       {disableKeyboardAvoiding ? (

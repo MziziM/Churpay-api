@@ -7,7 +7,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { Screen, TwoColumns } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
-import { contentWidthFor, tabletColumns, tabletInnerWidth, tilesAcross, ui, useIsTablet, useWindowWidth } from "../components/ui/scale";
+import { contentWidthFor, tabletColumns, tabletInnerWidth, tilesAcross, ui, useIsTablet, useSafeSideInset, useWindowHeight, useWindowWidth } from "../components/ui/scale";
 import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/ui/sunset";
 import { IllustrationProvider } from "../illustrations";
 import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS, DEFAULT_SHORTCUTS } from "../lib/loginPrefs";
@@ -28,14 +28,23 @@ export default function LoginHomeScreen({ navigation }) {
   const { palette, art, fonts, typography, radius, scheme, spacing } = useTheme();
   const { t } = useI18n();
   const windowWidth = useWindowWidth(); // live on a fold: see scale.js
+  const windowHeight = useWindowHeight();
   const isTabletLayout = useIsTablet();
   // The first screen anyone opens on a tablet: the hero spans the whole width and the body splits in two,
   // instead of a phone column with two thirds of the screen empty under it.
-  const width = isTabletLayout ? windowWidth : contentWidthFor(windowWidth); // the centred column on an unfolded phone
+  const sideInset = useSafeSideInset(); // a camera on a tablet's long edge: Screen keeps it clear on both sides
+  const width = isTabletLayout ? windowWidth - sideInset * 2 : contentWidthFor(windowWidth); // the centred column on an unfolded phone
   const bodyWidth = isTabletLayout ? tabletInnerWidth(windowWidth) : width; // one wide column on a tablet
   // il-hero is 392 x 190, so at a tablet's full width the art is about 500 points tall. The phone's fixed
   // 232-point band would cut the church's roof off, so on a tablet the band follows the art instead.
-  const heroHeight = isTabletLayout ? Math.round(width * (190 / 392)) + ui(34) : ui(232);
+  const naturalHeroHeight = isTabletLayout ? Math.round(width * (190 / 392)) + ui(34) : ui(232);
+  // A tablet on its side is short (1280 x 800 on a 10" Android, 1180 x 820 on an iPad): at full width the art alone
+  // is taller than the screen and the welcome and tiles start below the fold. There the band is capped at 42% of the
+  // height and the art drawn at the width that height allows, centred as a card — the roof is never cut.
+  const heroCap = isTabletLayout ? Math.round(windowHeight * 0.42) : 0;
+  const heroBoxed = isTabletLayout && naturalHeroHeight > heroCap;
+  const heroHeight = heroBoxed ? heroCap : naturalHeroHeight;
+  const heroArtWidth = heroBoxed ? Math.round((heroCap - ui(34)) * (392 / 190)) : width;
   const [shortcuts, setShortcuts] = useState(DEFAULT_SHORTCUTS);
   const [last, setLast] = useState(null);
   const [church, setChurch] = useState(null);
@@ -137,9 +146,10 @@ export default function LoginHomeScreen({ navigation }) {
     <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
       <Screen tabletWide horizontalPadding={0} verticalPadding={0} sectionGap={0} backgroundColor={palette.background}>
         {/* hero: full bleed, outside the page padding */}
-        <View style={{ backgroundColor: art.sky, overflow: "hidden", height: heroHeight }}>
+        <View style={heroBoxed ? { alignItems: "center", paddingTop: ui(12) } : null}>
+        <View style={{ backgroundColor: art.sky, overflow: "hidden", height: heroHeight, width: heroBoxed ? heroArtWidth : undefined, borderRadius: heroBoxed ? ui(22) : 0 }}>
           <View style={{ position: "absolute", left: ui(0), right: ui(0), bottom: ui(0) }}>
-            <Illo id="il-hero" width={width} />
+            <Illo id="il-hero" width={heroArtWidth} />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: ui(16), paddingTop: ui(14) }}>
             <View style={{ height: ui(40), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: "rgba(255,255,255,0.88)", justifyContent: "center" }}>
@@ -149,6 +159,7 @@ export default function LoginHomeScreen({ navigation }) {
               {church?.logoUrl ? <Image source={{ uri: church.logoUrl }} style={{ width: ui(48), height: ui(48) }} resizeMode="cover" /> : <Illo id="ob-church" width={ui(34)} />}
             </View>
           </View>
+        </View>
         </View>
 
         {/* on a tablet the page already has its margin; adding another here made the tiles too wide to fit */}

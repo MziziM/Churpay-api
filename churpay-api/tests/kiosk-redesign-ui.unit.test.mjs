@@ -59,7 +59,9 @@ test("the kiosk is rendered edge to edge inside AdminCheckIns", () => {
   assert.match(checkInsSource, /horizontalPadding=\{kioskRedesignEnabled \? 0/);
   assert.match(checkInsSource, /safeAreaEdges=\{kioskRedesignEnabled \? \["left", "right"\] : undefined\}/);
   assert.match(checkInsSource, /overlay=\{kioskRedesignEnabled && activeMode !== "events" \? null : checkInsNoticeOverlay\}/);
-  assert.match(screenSource, /<SafeAreaView edges=\{safeAreaEdges\}/);
+  // on a tablet the side edges become equal padding (a camera cutout on one side would otherwise push it across)
+  assert.match(screenSource, /<SafeAreaView edges=\{resolvedSafeAreaEdges\}/);
+  assert.match(screenSource, /: safeAreaEdges;/);
   assert.match(kioskSource, /<StatusBar hidden \/>/);
 });
 

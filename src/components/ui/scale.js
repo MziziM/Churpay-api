@@ -81,8 +81,21 @@ export const tabletColumns = (width) => {
  *  one wide column (founder: "let them be wide instead of moving things to left or right"), not two. */
 export const tabletInnerWidth = (width) => {
   const w = Number(width) || windowWidth();
-  return Math.max(0, w - tabletColumns(w).pad * 2);
+  return Math.max(0, w - tabletColumns(w).pad * 2 - safeSideInset * 2);
 };
+
+// A camera cutout on a tablet's long edge (Galaxy Tab Ultra; the Android emulator's tablet held upright: 80 points on
+// the left) is a safe-area inset on one side only. Screen mirrors it onto both sides so the page stays centred, and
+// reports it here so every width worked out from the window (tile rows, the welcome picture) leaves it out too.
+let safeSideInset = 0;
+export const setSafeSideInset = (value) => {
+  const next = Math.max(0, Math.round((Number(value) || 0) * 2) / 2);
+  if (next === safeSideInset) return;
+  safeSideInset = next;
+  listeners.forEach((listener) => listener());
+};
+/** The side inset a tablet page keeps clear on each side, live. */
+export const useSafeSideInset = () => useSyncExternalStore(subscribe, () => safeSideInset);
 
 /** The widest the content column gets in the current window. */
 export const contentColumnMaxWidth = () =>
