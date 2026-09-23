@@ -3625,6 +3625,7 @@
         support:['settings'],
         projects:['projects'],
         'church-jobs':['jobs'],
+        forms:['forms'],
         'church-profile':['settings'],
         users:['settings'],
         branding:['settings'],
@@ -3673,7 +3674,7 @@
       if(panelName === 'people') return betaHasPortalAccess(['members','operations']);
       if(panelName === 'life') return betaHasPortalAccess(['operations','communications']);
       if(panelName === 'forms') return betaHasPortalAccess(['forms']);
-      if(panelName === 'admin') return betaHasPortalAccess(['settings','projects','jobs']);
+      if(panelName === 'admin') return betaHasPortalAccess(['settings','projects','jobs','forms']);
       return false;
     }
     function betaActionAllowed(action){
@@ -8213,6 +8214,8 @@
 	      closeTransientUi();
 	      betaRememberRoute(tab, '');
 	      document.querySelectorAll('#nav button').forEach(function(x){x.classList.toggle('active',x===button);});
+	      // Forms lives under Admin (its pill sits after Church Jobs): the Forms tab stays the active one, Admin lights up.
+	      document.querySelectorAll('#nav button[data-tab="admin"]').forEach(function(x){x.classList.toggle('is-parent',tab==='forms');});
 	      document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('active',p.getAttribute('data-panel')===tab);});
       var search = document.getElementById('portalSearch');
       if(search){
@@ -13816,6 +13819,9 @@
         if(!button) return;
         ev.preventDefault();
         ev.stopPropagation();
+        // A pill that opens another workspace (Admin › Forms): go there instead of opening a section page.
+        var openPanel = button.getAttribute('data-open-panel');
+        if(openPanel){ var target = document.querySelector('#nav button[data-tab="' + openPanel + '"]'); if(target) activateMainNavButton(target); return; }
         activateSectionTabButton(button);
 	      });
 	    });

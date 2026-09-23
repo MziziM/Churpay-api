@@ -271,7 +271,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <link rel="stylesheet" href="/brand/tokens.css" />
 <link rel="stylesheet" href="/admin/vendor/tabler-icons/tabler-icons.min.css?v=3.20.0" />
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
-<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260923plans5" />
+<link rel="stylesheet" href="/admin/beta-sunset.css?v=20260923forms6" />
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 <style id="beta-header-layout">
   .wrap{width:100%;max-width:none;padding:18px clamp(14px,2vw,34px) 28px}
@@ -528,7 +528,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <script src="/admin/group-workspace.js" defer></script>
 <script>window.setTimeout(function(){document.documentElement.classList.add("sunset-ready","icons-ready");},4000);</script>
 <script>window.BETA_SUNSET={portal:"admin"};</script>
-<script src="/admin/beta-sunset.js?v=20260923plans5" defer></script>
+<script src="/admin/beta-sunset.js?v=20260923forms6" defer></script>
 <script src="/admin/beta-calendar.js?v=20260921cal8" defer></script>
 </head>
 <body>
@@ -554,7 +554,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button" data-tab="giving"><i class="ti ti-wallet" aria-hidden="true"></i> Finance</button>
       <button type="button" data-tab="people"><i class="ti ti-users" aria-hidden="true"></i> People</button>
       <button type="button" data-tab="life"><i class="ti ti-building-church" aria-hidden="true"></i> Church Life</button>
-      <button type="button" data-tab="forms"><i class="ti ti-forms" aria-hidden="true"></i> Forms</button>
+      <button type="button" data-tab="forms" data-in-admin><i class="ti ti-forms" aria-hidden="true"></i> Forms</button>
       <button type="button" data-tab="admin"><i class="ti ti-adjustments" aria-hidden="true"></i> Admin</button>
     </nav>
     <a class="theme-switch" href="/admin/" aria-label="Return to current admin">Classic</a>
@@ -881,6 +881,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button type="button" data-section="subscription"><span class="ci"><i class="ti ti-rosette" aria-hidden="true"></i></span><span class="qa-label">Subscription</span></button>
       <button type="button" data-section="projects"><span class="ci"><i class="ti ti-folder" aria-hidden="true"></i></span><span class="qa-label">Projects</span></button>
       <button type="button" data-section="church-jobs"><span class="ci"><i class="ti ti-briefcase" aria-hidden="true"></i></span><span class="qa-label">Church Jobs</span></button>
+      <button type="button" data-section="forms" data-open-panel="forms"><span class="ci"><i class="ti ti-forms" aria-hidden="true"></i></span><span class="qa-label">Forms</span></button>
       <button type="button" data-section="support"><span class="ci"><i class="ti ti-lifebuoy" aria-hidden="true"></i></span><span class="qa-label">Support</span></button>
     </div>
     <div class="grp" data-section-page="church-profile"><div class="grp-row c-3">
