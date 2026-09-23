@@ -28913,6 +28913,8 @@ router.get(
         services: rows.map((row) => ({
           ...normalizeChurchServiceRow(row),
           checkInsCount: Number(row?.checkInsCount || 0),
+          attendanceAdultsCount: Number(row?.attendanceAdultsCount || 0),
+          attendanceYouthCount: Number(row?.attendanceYouthCount || 0),
           attendanceChildrenCount: Number(row?.attendanceChildrenCount || 0),
           attendanceTotal: Number(row?.attendanceTotal || 0),
           firstTimeGuests: Number(row?.firstTimeGuests || 0),
