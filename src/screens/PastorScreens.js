@@ -14,13 +14,13 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Path, Circle, Rect, Text as SvgText, G, Line } from "react-native-svg";
 import { useTheme } from "../components/ui/theme";
-import { Screen } from "../components/ui/Screen";
+import { Screen, TwoColumns } from "../components/ui/Screen";
 import { Card } from "../components/ui/Card";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
 import { TextField } from "../components/ui/TextField";
 import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
 import { AuthContext } from "../context/AuthContext";
-import { Illo, Bricks, StatusWord, Avatar, Circ, SmallButton } from "../components/ui/sunset";
+import { Illo, Bricks, StatusWord, Avatar, Circ, SmallButton, Field, OptToggle } from "../components/ui/sunset";
 import { ui, useWindowWidth } from "../components/ui/scale";
 import {
   getPastorOverview,
@@ -1300,6 +1300,7 @@ function PastorHomeScreen({ navigation }) {
 
   return (
     <Screen
+      tabletWide
       horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="home" />}
@@ -1309,6 +1310,8 @@ function PastorHomeScreen({ navigation }) {
       ) : (
         <View style={{ gap: ui(12) }}>
           <PChurchHd eyebrow={formatPastorLongDate()} title={`${pastorGreeting.replace(/^Good /i, "").replace(/^./, (c) => c.toUpperCase())}, Pastor ${pastorFirstName}.`} />
+          <TwoColumns
+          left={<>
           <PMon>This week</PMon>
           <PSundayCard
             eyebrow={nextService ? `This Sunday · ${formatPastorShortDate(nextService.serviceDate)}` : "This Sunday"}
@@ -1325,10 +1328,14 @@ function PastorHomeScreen({ navigation }) {
               ))}
             </View>
           ) : null}
+          </>}
+          right={<>
           <PMon>Last Sunday</PMon>
           <PTrio attendance={lastAttendance} delta={attendanceDelta} visitors={lastVisitors} converts={lastConverts} onPressConverts={() => navigation.navigate("PastorCare")} />
           <PMon>This month</PMon>
           <PTwo items={[{ value: formatPastorCurrency(currentMonthGiving), label: "Given · ", em: `${givingDelta >= 0 ? "▲" : "▼"}${Math.abs(givingDelta)}%`, tail: ` vs ${previousMonthName}` }, { value: String(monthVisitors), label: "First-time visitors" }]} />
+          </>}
+          />
         </View>
       )}
       <ErrorBanner message={error} />
@@ -1438,6 +1445,7 @@ function PastorServicesScreen({ navigation }) {
 
   return (
     <Screen
+      tabletWide
       horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="services" />}
@@ -1455,6 +1463,8 @@ function PastorServicesScreen({ navigation }) {
       ) : (
         <View style={{ gap: ui(12) }}>
           <PTtl title="Services" right={<Circ icon="add" size={ui(38)} onPress={() => navigation.navigate("ServiceComposerScreen")} />} />
+          <TwoColumns
+          left={<>
           <PMon>This Sunday</PMon>
           <PSundayCard
             eyebrow={thisSunday ? `This Sunday · ${formatPastorShortDate(thisSunday.serviceDate)}` : "This Sunday"}
@@ -1473,6 +1483,8 @@ function PastorServicesScreen({ navigation }) {
           ) : (
             <PRow icon="ob-cal" title="No running order yet" meta="The office builds it under Church Life › Service plans" status="Not yet" kind="off" />
           )}
+          </>}
+          right={<>
           <PMon>Later this month</PMon>
           {laterThisMonth.length ? (
             <View style={{ gap: ui(8) }}>
@@ -1482,6 +1494,8 @@ function PastorServicesScreen({ navigation }) {
             <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>Nothing else scheduled this month.</RNText>
           )}
           <PAlt actions={[{ label: "Past services and insights", onPress: () => setShowPast(true) }]} style={{ marginTop: ui(12) }} />
+          </>}
+          />
         </View>
       )}
       <ErrorBanner message={error} />
@@ -1694,6 +1708,7 @@ function PastorCareScreen({ navigation }) {
 
   return (
     <Screen
+      tabletWide
       horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
       contentContainerStyle={{ flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
@@ -1704,6 +1719,8 @@ function PastorCareScreen({ navigation }) {
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
           <PTtl title={showAllCare ? "Care queue" : "Care"} right={<Circ icon={showAllCare ? "close" : "search"} size={ui(38)} onPress={() => setShowAllCare((value) => !value)} />} />
+          <TwoColumns
+          left={<>
           <PMon>{`This week · ${careRows.length} need someone`}</PMon>
           {careRows.length ? (
             <View style={{ gap: ui(8) }}>
@@ -1712,7 +1729,8 @@ function PastorCareScreen({ navigation }) {
           ) : (
             <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>Nobody is waiting on care this week.</RNText>
           )}
-          {!showAllCare ? (
+          </>}
+          right={!showAllCare ? (
             <>
               <PMon>This month</PMon>
               <PTwo items={[{ value: String(completedThisMonth), label: "Visits and calls made" }, { value: String(prayersAnsweredThisMonth), label: "Prayers answered" }]} />
@@ -1720,6 +1738,7 @@ function PastorCareScreen({ navigation }) {
               <PWideButton label="Log a visit or call" icon="call-outline" disabled={!careRows.length} onPress={() => careRows[0] && navigation.navigate("CareDetailScreen", { item: careRows[0], logMode: true })} />
             </>
           ) : null}
+          />
         </View>
       )}
       <ErrorBanner message={error} />
@@ -1800,6 +1819,7 @@ function PastorCommsScreen({ navigation }) {
 
   return (
     <Screen
+      tabletWide
       horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
       contentContainerStyle={{ flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
@@ -1810,6 +1830,8 @@ function PastorCommsScreen({ navigation }) {
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
           <PTtl title="Comms" right={<Circ icon="time-outline" size={ui(38)} onPress={() => navigation.navigate("BroadcastComposerScreen", { history: true })} />} />
+          <TwoColumns
+          left={<>
           <PMon>Say it once</PMon>
           <Pressable onPress={openComposer} style={({ pressed }) => ({ flexDirection: "row", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14), opacity: pressed ? 0.88 : 1 })}>
             <Illo id="ob-more" width={ui(44)} />
@@ -1820,6 +1842,8 @@ function PastorCommsScreen({ navigation }) {
               </View>
             </View>
           </Pressable>
+          </>}
+          right={<>
           <PMon>This week</PMon>
           {filteredBroadcasts.length ? (
             <View style={{ gap: ui(8) }}>
@@ -1832,6 +1856,8 @@ function PastorCommsScreen({ navigation }) {
           <PTwo items={[{ value: String(monthBroadcasts.length), label: "Messages sent" }, { value: averageReadRate !== null ? `${averageReadRate}%` : "—", label: "Average read rate" }]} />
           <View style={{ flex: 1 }} />
           <PAlt actions={[{ label: "All broadcasts", onPress: () => navigation.navigate("BroadcastComposerScreen", { history: true }) }, { label: "Automated messages", onPress: () => navigation.navigate("BroadcastComposerScreen", { automated: true }) }]} />
+          </>}
+          />
         </View>
       )}
       <ErrorBanner message={error} />
@@ -1866,6 +1892,7 @@ function PastorMoreScreen({ navigation }) {
 
   return (
     <Screen
+      tabletWide
       horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
       contentContainerStyle={{ flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
@@ -1876,6 +1903,8 @@ function PastorMoreScreen({ navigation }) {
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
           <PTtl title="More" />
+          <TwoColumns
+          left={<>
           <View style={{ backgroundColor: palette.action, borderRadius: ui(22), padding: ui(16), overflow: "hidden" }}>
             <View style={{ position: "absolute", right: ui(-40), top: ui(-60), width: ui(180), height: ui(180), borderRadius: ui(90), backgroundColor: "rgba(9,168,149,0.28)" }} />
             <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
@@ -1886,6 +1915,8 @@ function PastorMoreScreen({ navigation }) {
               </View>
             </View>
           </View>
+          </>}
+          right={<>
           <View style={{ gap: ui(8) }}>
             <PRow icon="ob-shirt" title="Volunteers" meta="Who is serving, and who has confirmed" onPress={() => navigation.navigate("PastorVolunteers")} />
             <PRow icon="ob-church" title="Church details" meta="Name, logo, join code, payouts" onPress={() => navigation.navigate("AdminChurch")} />
@@ -1894,6 +1925,8 @@ function PastorMoreScreen({ navigation }) {
           </View>
           <View style={{ flex: 1 }} />
           <PAlt actions={[{ label: "Sign out", tone: "danger", onPress: signOut }]} />
+          </>}
+          />
         </View>
       )}
       <ErrorBanner message={error} />
@@ -2042,92 +2075,34 @@ function ServiceComposerScreen({ navigation }) {
     }
   }, [serviceName, serviceDate, startsAt, endsAt, location, notes, published, navigation]);
 
+  // Lock language: the title bar with a back circle, tinted fields, the lock's toggle row and the teal wide
+  // button — instead of the old text boxes, plain "Back to Services" link and grey button. Same fields and
+  // the same submit.
   return (
-    <Screen footer={<PrimaryButton label={submitting ? "Creating…" : "Create service"} onPress={handleSubmit} disabled={submitting} />}>
-      <View style={{ gap: spacing.xs }}>
-        <Pressable onPress={() => navigation.navigate("PastorServices")} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
-          <RNText style={{ color: palette.primary, fontSize: typography.small, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-            Back to Services
-          </RNText>
-        </Pressable>
-        <RNText style={{ color: palette.text, fontSize: typography.h1, fontFamily: fonts.display }}>
-          New service
-        </RNText>
-        <RNText style={{ color: palette.muted, fontSize: typography.body, fontFamily: fonts.body }}>
-          Schedule a service for your congregation.
-        </RNText>
-      </View>
-      <View style={{ gap: spacing.md }}>
-        <TextField
-          label="Service name *"
-          value={serviceName}
-          onChangeText={(v) => { setServiceName(v); setError(""); }}
-          placeholder="Sunday Morning Service"
-          autoFocus
-        />
-        <TextField
-          label="Date *"
-          value={serviceDate}
-          onChangeText={(v) => { setServiceDate(v); setError(""); }}
-          placeholder="YYYY-MM-DD"
-          keyboardType="numbers-and-punctuation"
-        />
-        <TextField
-          label="Start time"
-          value={startsAt}
-          onChangeText={setStartsAt}
-          placeholder="09:00"
-          keyboardType="numbers-and-punctuation"
-        />
-        <TextField
-          label="End time"
-          value={endsAt}
-          onChangeText={setEndsAt}
-          placeholder="10:30"
-          keyboardType="numbers-and-punctuation"
-        />
-        <TextField
-          label="Location"
-          value={location}
-          onChangeText={setLocation}
-          placeholder="Main hall, online, etc."
-        />
-        <TextField
-          label="Pastor notes"
-          value={notes}
-          onChangeText={setNotes}
-          placeholder="Sermon theme, leaders, service details"
-          multiline
-          numberOfLines={4}
-          inputStyle={{ height: 96, textAlignVertical: "top", paddingTop: 12 }}
-        />
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: spacing.md,
-            padding: spacing.md,
-            borderRadius: radius.md,
-            backgroundColor: palette.focus,
-          }}
-        >
-          <View style={{ flex: 1, gap: 3 }}>
-            <RNText style={{ color: palette.text, fontSize: typography.body, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-              Publish for check-in
-            </RNText>
-            <RNText style={{ color: palette.muted, fontSize: typography.small, fontFamily: fonts.body }}>
-              Visible to kiosk, members, and service desk.
-            </RNText>
+    <Screen
+      tabletWide
+      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)}
+      footer={<PWideButton label={submitting ? "Creating…" : "Create service"} icon="add" onPress={handleSubmit} disabled={submitting} />}
+    >
+      <PTtl title="New service" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.navigate("PastorServices")} />} />
+      <TwoColumns
+        left={<>
+          <PMon>The service</PMon>
+          <Field label="Service name" value={serviceName} onChangeText={(v) => { setServiceName(v); setError(""); }} placeholder="Sunday Morning Service" />
+          <Field label="Date" value={serviceDate} onChangeText={(v) => { setServiceDate(v); setError(""); }} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" />
+          <View style={{ flexDirection: "row", gap: ui(8) }}>
+            <Field style={{ flex: 1 }} label="Starts" value={startsAt} onChangeText={setStartsAt} placeholder="09:00" keyboardType="numbers-and-punctuation" />
+            <Field style={{ flex: 1 }} label="Ends" value={endsAt} onChangeText={setEndsAt} placeholder="10:30" keyboardType="numbers-and-punctuation" />
           </View>
-          <Switch value={published} onValueChange={setPublished} trackColor={{ true: palette.primary, false: palette.border }} />
-        </View>
-        {error ? (
-          <RNText style={{ color: palette.danger, fontSize: typography.small, fontFamily: fonts.body }}>
-            {error}
-          </RNText>
-        ) : null}
-      </View>
+          <Field label="Where" value={location} onChangeText={setLocation} placeholder="Main hall, online, etc." />
+        </>}
+        right={<>
+          <PMon>For the team</PMon>
+          <Field label="Pastor notes · optional" value={notes} onChangeText={setNotes} placeholder="Sermon theme, leaders, service details" multiline minHeight={96} />
+          <OptToggle title="Publish for check-in" text="Members, the kiosk and the door desk can check people in." value={published} onValueChange={setPublished} />
+          {error ? <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(12) }}>{error}</RNText> : null}
+        </>}
+      />
     </Screen>
   );
 }
@@ -2199,126 +2174,62 @@ function BroadcastComposerScreen({ navigation, route }) {
     }
   }, [title, body, selectedAudienceId, selectedTemplateId, navigation]);
 
+  // Lock language, like the Comms tab it opens from: the message in tinted fields on the left; who gets it as
+  // pill chips and the templates as rows on the right; the teal wide button. Same fields, audiences,
+  // templates and send as before.
+  const chip = (key, label, active, onPress) => (
+    <Pressable key={key} onPress={onPress} style={({ pressed }) => ({ paddingVertical: ui(7), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: active ? palette.action : palette.card, opacity: pressed ? 0.88 : 1 })}>
+      <RNText style={{ color: active ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{label}</RNText>
+    </Pressable>
+  );
   return (
-    <Screen footer={<PrimaryButton label={submitting ? "Sending…" : "Send broadcast"} onPress={handleSubmit} disabled={submitting} />}>
-      <TopHeroHeader
-        title="New broadcast"
-        subtitle="Send a message to your congregation."
-        badge="Pastor"
-        actions={[{ label: "Back to Comms", onPress: () => navigation.navigate("PastorComms") }]}
-      />
-      <Card style={{ gap: spacing.md }}>
-        <View style={{ gap: spacing.sm }}>
-          <RNText style={{ color: palette.text, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-            Templates
-          </RNText>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-            {libraryLoading ? (
-              <RNText style={{ color: palette.muted, fontSize: typography.small, fontFamily: fonts.body }}>
-                Loading templates...
-              </RNText>
-            ) : templates.length ? (
-              templates.map((template) => {
-                const active = selectedTemplateId && String(template?.id || "") === selectedTemplateId;
-                return (
-                  <Pressable
-                    key={String(template?.id || template?.name || template?.title)}
-                    onPress={() => applyTemplate(template)}
-                    style={({ pressed }) => ({
-                      minWidth: 180,
-                      borderRadius: radius.lg,
-                      borderWidth: 1,
-                      borderColor: active ? palette.primary : palette.border,
-                      backgroundColor: active ? withAlpha(palette.primary, 0.12) : palette.focus,
-                      padding: spacing.md,
-                      gap: 4,
-                      opacity: pressed ? 0.88 : 1,
-                    })}
-                  >
-                    <RNText style={{ color: palette.text, fontSize: typography.small, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-                      {String(template?.name || template?.title || "Template").trim() || "Template"}
-                    </RNText>
-                    <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body }} numberOfLines={2}>
-                      {excerptText(resolveBroadcastTemplateBody(template), 72) || "Reusable broadcast message"}
-                    </RNText>
-                  </Pressable>
-                );
-              })
-            ) : (
-              <RNText style={{ color: palette.muted, fontSize: typography.small, fontFamily: fonts.body }}>
-                No saved templates yet.
-              </RNText>
-            )}
-          </ScrollView>
-        </View>
-        <View style={{ gap: spacing.sm }}>
-          <RNText style={{ color: palette.text, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-            Audience
-          </RNText>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
-            <Pressable
-              onPress={() => setSelectedAudienceId("")}
-              style={({ pressed }) => ({
-                borderRadius: radius.pill,
-                borderWidth: 1,
-                borderColor: selectedAudienceId ? palette.border : palette.primary,
-                backgroundColor: selectedAudienceId ? palette.focus : withAlpha(palette.primary, 0.12),
-                paddingVertical: spacing.sm,
-                paddingHorizontal: spacing.md,
-                opacity: pressed ? 0.88 : 1,
-              })}
-            >
-              <RNText style={{ color: selectedAudienceId ? palette.text : palette.primary, fontSize: typography.small, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-                All members
-              </RNText>
-            </Pressable>
+    <Screen
+      tabletWide
+      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)}
+      footer={<PWideButton label={submitting ? "Sending…" : "Send broadcast"} icon="send-outline" onPress={handleSubmit} disabled={submitting} />}
+    >
+      <PTtl title="New broadcast" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.navigate("PastorComms")} />} />
+      <TwoColumns
+        left={<>
+          <PMon>Your message</PMon>
+          <Field label="Title" value={title} onChangeText={(v) => { setTitle(v); setError(""); }} placeholder="Sunday service reminder" />
+          <Field label="Message" value={body} onChangeText={(v) => { setBody(v); setError(""); }} placeholder="Write your message to the congregation…" multiline minHeight={120} />
+          {error ? <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(12) }}>{error}</RNText> : null}
+        </>}
+        right={<>
+          <PMon>Who gets it</PMon>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(6) }}>
+            {chip("all", "All members", !selectedAudienceId, () => setSelectedAudienceId(""))}
             {audiences.map((audience) => {
               const id = String(audience?.id || "");
-              const active = id && id === selectedAudienceId;
-              return (
-                <Pressable
-                  key={id || String(audience?.name)}
-                  onPress={() => setSelectedAudienceId(id)}
-                  style={({ pressed }) => ({
-                    borderRadius: radius.pill,
-                    borderWidth: 1,
-                    borderColor: active ? palette.primary : palette.border,
-                    backgroundColor: active ? withAlpha(palette.primary, 0.12) : palette.focus,
-                    paddingVertical: spacing.sm,
-                    paddingHorizontal: spacing.md,
-                    opacity: pressed ? 0.88 : 1,
-                  })}
-                >
-                  <RNText style={{ color: active ? palette.primary : palette.text, fontSize: typography.small, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-                    {String(audience?.name || "Audience").trim() || "Audience"}
-                  </RNText>
-                </Pressable>
-              );
+              return chip(id || String(audience?.name), String(audience?.name || "Audience").trim() || "Audience", !!id && id === selectedAudienceId, () => setSelectedAudienceId(id));
             })}
-          </ScrollView>
-        </View>
-        <TextField
-          label="Title *"
-          value={title}
-          onChangeText={(v) => { setTitle(v); setError(""); }}
-          placeholder="Sunday service reminder"
-          autoFocus
-        />
-        <TextField
-          label="Message *"
-          value={body}
-          onChangeText={(v) => { setBody(v); setError(""); }}
-          placeholder="Write your message to the congregation…"
-          multiline
-          numberOfLines={5}
-          inputStyle={{ height: 120, textAlignVertical: "top", paddingTop: 12 }}
-        />
-        {error ? (
-          <RNText style={{ color: palette.danger, fontSize: typography.small, fontFamily: fonts.body }}>
-            {error}
-          </RNText>
-        ) : null}
-      </Card>
+          </View>
+          <PMon>Start from a template</PMon>
+          {libraryLoading ? (
+            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>Loading templates…</RNText>
+          ) : templates.length ? (
+            <View style={{ gap: ui(8) }}>
+              {templates.map((template) => {
+                const active = selectedTemplateId && String(template?.id || "") === selectedTemplateId;
+                return (
+                  <PRow
+                    key={String(template?.id || template?.name || template?.title)}
+                    icon="ob-statement"
+                    title={String(template?.name || template?.title || "Template").trim() || "Template"}
+                    meta={excerptText(resolveBroadcastTemplateBody(template), 72) || "Reusable broadcast message"}
+                    status={active ? "In use" : undefined}
+                    kind="ok"
+                    onPress={() => applyTemplate(template)}
+                  />
+                );
+              })}
+            </View>
+          ) : (
+            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>No saved templates yet.</RNText>
+          )}
+        </>}
+      />
     </Screen>
   );
 }
@@ -2375,96 +2286,75 @@ function CareDetailScreen({ navigation, route }) {
     }
   }, [isApology, isPrayer, item?.rawId, navigation, replyMessage]);
 
+  // Lock language: who and why at the top with a status word, what is needed, your reply, then the teal wide
+  // button — the same pieces the Care list uses — instead of the old hero header, card, text box and grey
+  // buttons. Actions are unchanged. Follow-ups get no note field on purpose: the API replaces a follow-up's
+  // notes wholesale and this screen does not hold the existing ones, so a note here would erase them.
+  const statusKind = item?.urgent ? "late" : String(item?.statusLabel || "") === "New" ? "new" : "wait";
   return (
     <Screen
+      tabletWide
+      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)}
+      contentContainerStyle={{ flexGrow: 1 }}
       footer={
-        <View style={{ gap: spacing.sm }}>
+        <View style={{ gap: ui(6) }}>
           {item?.rawId && (isPrayer || isApology) ? (
-            <PrimaryButton
-              label={replying ? "Sending…" : isPrayer ? "Reply to prayer" : "Reply to apology"}
-              onPress={handleReply}
-              disabled={replying || submitting}
-            />
+            <PWideButton label={replying ? "Sending…" : isPrayer ? "Reply to prayer" : "Reply to apology"} icon="send-outline" onPress={handleReply} disabled={replying || submitting} />
+          ) : item?.rawId ? (
+            <PWideButton label={submitting ? "Saving…" : "Close follow-up"} icon="checkmark" onPress={handleComplete} disabled={submitting} />
           ) : null}
-          {item?.rawId && !isApology ? (
-            <PrimaryButton
-              label={submitting ? "Saving..." : isPrayer ? "Pray & close" : "Close follow-up"}
-              onPress={handleComplete}
-              disabled={submitting}
-            />
-          ) : null}
-          <PrimaryButton label="Back to Care" variant="secondary" onPress={() => navigation.goBack()} />
+          <PAlt
+            actions={[
+              ...(item?.rawId && isPrayer ? [{ label: submitting ? "Saving…" : "Pray and close", onPress: handleComplete }] : []),
+              { label: "Back to Care", onPress: () => navigation.goBack() },
+            ]}
+          />
         </View>
       }
     >
-      <TopHeroHeader
-        title={item?.title || "Care item"}
-        subtitle={item?.subtitle || ""}
-        badge={isPrayer ? "Prayer" : isApology ? "Apology" : "Follow-up"}
-        actions={[{ label: "Back to Care", onPress: () => navigation.goBack() }]}
-      />
+      <PTtl title={isPrayer ? "Prayer" : isApology ? "Apology" : "Care"} left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
       {item ? (
-        <Card style={{ gap: spacing.md }}>
-          {item.meta ? (
-            <View style={{ gap: 4 }}>
-              <RNText style={{ color: palette.muted, fontSize: typography.small, fontFamily: fonts.bodyMedium || fonts.body }}>
-                Details
-              </RNText>
-              <RNText style={{ color: palette.text, fontSize: typography.body, fontFamily: fonts.body, lineHeight: 20 }}>
-                {item.meta}
-              </RNText>
+        <TwoColumns
+          left={<>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+              <Avatar size={ui(44)} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{item.title || "Care item"}</RNText>
+                {item.subtitle ? <RNText numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{item.subtitle}</RNText> : null}
+              </View>
+              <StatusWord kind={statusKind} size={ui(12)}>{item.statusLabel || "New"}</StatusWord>
             </View>
+            {item.meta || item.body ? (
+              <>
+                <PMon>What is needed</PMon>
+                <View style={{ backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(11), paddingHorizontal: ui(12), gap: ui(6) }}>
+                  {item.meta ? <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{item.meta}</RNText> : null}
+                  {item.body ? <RNText style={{ color: palette.text, fontFamily: fonts.body, fontSize: ui(13.5), lineHeight: ui(19) }}>{item.body}</RNText> : null}
+                </View>
+              </>
+            ) : null}
+          </>}
+          right={isPrayer || isApology ? (
+            <>
+              <PMon>Your reply</PMon>
+              <Field
+                label={isPrayer ? "Pastoral reply" : "Apology reply"}
+                value={replyMessage}
+                onChangeText={(value) => { setReplyMessage(value); setError(""); }}
+                placeholder={isPrayer ? "Write a short prayer or follow-up note" : "Write a short acknowledgement"}
+                multiline
+                minHeight={104}
+              />
+            </>
           ) : null}
-          {item.body ? (
-            <View style={{ gap: 4 }}>
-              <RNText style={{ color: palette.muted, fontSize: typography.small, fontFamily: fonts.bodyMedium || fonts.body }}>
-                Message
-              </RNText>
-              <RNText style={{ color: palette.text, fontSize: typography.body, fontFamily: fonts.body, lineHeight: 20 }}>
-                {item.body}
-              </RNText>
-            </View>
-          ) : null}
-          {isPrayer || isApology ? (
-            <TextField
-              label={isPrayer ? "Pastoral reply" : "Apology reply"}
-              value={replyMessage}
-              onChangeText={(value) => {
-                setReplyMessage(value);
-                setError("");
-              }}
-              placeholder={isPrayer ? "Write a short prayer or follow-up note" : "Write a short acknowledgement"}
-              multiline
-              numberOfLines={4}
-              inputStyle={{ height: 104, textAlignVertical: "top", paddingTop: 12 }}
-            />
-          ) : null}
-          <View
-            style={{
-              alignSelf: "flex-start",
-              paddingVertical: 4,
-              paddingHorizontal: spacing.md,
-              borderRadius: radius.pill,
-              backgroundColor: palette.focus,
-              borderWidth: 1,
-              borderColor: statusColor,
-            }}
-          >
-            <RNText style={{ color: statusColor, fontSize: typography.small, fontFamily: fonts.bodyMedium || fonts.body }}>
-              {item.statusLabel || String(item.status || "NEW").toUpperCase()}
-            </RNText>
-          </View>
-          {error ? (
-            <RNText style={{ color: palette.danger, fontSize: typography.small, fontFamily: fonts.body }}>
-              {error}
-            </RNText>
-          ) : null}
-        </Card>
+        />
       ) : (
-        <Card>
-          <Body muted>No details available.</Body>
-        </Card>
+        <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>
+          <Illo id="ob-people" width={ui(90)} />
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13) }}>No details available.</RNText>
+        </View>
       )}
+      <ErrorBanner message={error} />
     </Screen>
   );
 }
@@ -2583,61 +2473,30 @@ function AddExpenseModal({ visible, onClose, onSaved }) {
         backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end", zIndex: 100,
       }}
     >
-      <View style={{ backgroundColor: palette.background, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg, gap: spacing.md }}>
-        <RNText style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h2 }}>Log Expense</RNText>
-        <TextField
-          label="Amount (R)"
-          value={amount}
-          onChangeText={setAmount}
-          keyboardType="decimal-pad"
-          placeholder="0.00"
-        />
-        <TextField
-          label="Payee / Supplier"
-          value={payee}
-          onChangeText={setPayee}
-          placeholder="Who was paid?"
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
+      <View style={{ backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26), paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(22), gap: ui(10) }}>
+        {/* Lock language: tinted fields, pill chips for the category, the teal wide button and a Cancel alt row. */}
+        <PTtl title="Log an expense" />
+        <View style={{ flexDirection: "row", gap: ui(8) }}>
+          <Field style={{ flex: 1 }} label="Amount (R)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
+          <Field style={{ flex: 1 }} label="Date" value={expenseDate} onChangeText={setExpenseDate} placeholder="YYYY-MM-DD" />
+        </View>
+        <Field label="Paid to" value={payee} onChangeText={setPayee} placeholder="Who was paid?" />
+        <PMon>Category</PMon>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: ui(6) }}>
           {EXPENSE_CATEGORIES.map((cat) => (
             <Pressable
               key={cat}
               onPress={() => setCategory(cat)}
-              style={{
-                paddingVertical: 6, paddingHorizontal: spacing.md,
-                borderRadius: radius.pill,
-                backgroundColor: category === cat ? palette.primary : palette.card,
-                borderWidth: 1, borderColor: category === cat ? palette.primary : palette.border,
-              }}
+              style={({ pressed }) => ({ paddingVertical: ui(7), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: category === cat ? palette.action : palette.card, opacity: pressed ? 0.88 : 1 })}
             >
-              <RNText style={{ color: category === cat ? "#fff" : palette.text, fontSize: 12, fontFamily: fonts.body }}>
-                {cat}
-              </RNText>
+              <RNText style={{ color: category === cat ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{cat}</RNText>
             </Pressable>
           ))}
         </ScrollView>
-        <TextField
-          label="Description (optional)"
-          value={description}
-          onChangeText={setDescription}
-          placeholder="What was this for?"
-        />
-        <TextField
-          label="Date"
-          value={expenseDate}
-          onChangeText={setExpenseDate}
-          placeholder="YYYY-MM-DD"
-        />
-        {error ? <RNText style={{ color: palette.danger, fontSize: 12, fontFamily: fonts.body }}>{error}</RNText> : null}
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
-          <Pressable
-            onPress={() => { reset(); onClose(); }}
-            style={{ flex: 1, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border, alignItems: "center" }}
-          >
-            <RNText style={{ color: palette.muted, fontFamily: fonts.bodyMedium || fonts.body, fontSize: typography.body }}>Cancel</RNText>
-          </Pressable>
-          <PrimaryButton label={saving ? "Saving…" : "Save Expense"} onPress={handleSave} style={{ flex: 2 }} />
-        </View>
+        <Field label="What was it for · optional" value={description} onChangeText={setDescription} placeholder="What was this for?" />
+        {error ? <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(12) }}>{error}</RNText> : null}
+        <PWideButton label={saving ? "Saving…" : "Save expense"} icon="checkmark" onPress={handleSave} disabled={saving} />
+        <PAlt actions={[{ label: "Cancel", onPress: () => { reset(); onClose(); } }]} />
       </View>
     </View>
   );
@@ -2824,222 +2683,76 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
     [overview]
   );
 
+  // Lock language: the Finance tab's own figure tiles and rows, pill chips for Giving / Expenses, and the
+  // statement upload as a row — instead of old cards, a bordered toggle, hairline tables and an outlined
+  // button. The chart and the data are unchanged.
+  const pill = (key, label) => (
+    <Pressable key={key} onPress={() => setActiveTab(key)} style={({ pressed }) => ({ paddingVertical: ui(7), paddingHorizontal: ui(14), borderRadius: 999, backgroundColor: activeTab === key ? palette.action : palette.card, opacity: pressed ? 0.88 : 1 })}>
+      <RNText style={{ color: activeTab === key ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{label}</RNText>
+    </Pressable>
+  );
+  const listRow = (key, title, meta, amount, amountColor) => (
+    <View key={key} style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{title}</RNText>
+        {meta ? (typeof meta === "string" ? <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>{meta}</RNText> : meta) : null}
+      </View>
+      <RNText style={{ color: amountColor || palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13.5) }}>{amount}</RNText>
+    </View>
+  );
   return (
     <View style={{ flex: 1 }}>
       <Screen
+        tabletWide
+        horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
         bottomBar={<PastorTabBar navigation={navigation} activeTab="finance" />}
       >
         {booting || loading || !ready ? (
           <LoadingCards count={3} />
         ) : (
-          <View style={{ gap: spacing.md }}>
-            {onBack ? <Pressable onPress={onBack}><RNText style={{ color: PASTOR_TEAL, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 13 }}>‹ Back to this week</RNText></Pressable> : null}
-            <PastorHeaderRow title="All giving & expenses" subtitle="Full books and statement tools" profile={profile} />
-
-            {/* Summary tiles */}
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <Card style={{ flex: 1, gap: 4, paddingVertical: spacing.md }}>
-                <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>Today{"'"}s Giving</RNText>
-                <RNText style={{ color: "#09A895", fontSize: 20, fontFamily: fonts.display }}>
-                  {fmtZar(overview?.todayGiving)}
-                </RNText>
-              </Card>
-              <Card style={{ flex: 1, gap: 4, paddingVertical: spacing.md }}>
-                <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>This Month</RNText>
-                <RNText style={{ color: palette.text, fontSize: 20, fontFamily: fonts.display }}>
-                  {fmtZar(overview?.thisMonthGiving)}
-                </RNText>
-              </Card>
-            </View>
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              <Card style={{ flex: 1, gap: 4, paddingVertical: spacing.md }}>
-                <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>Expenses MTD</RNText>
-                <RNText style={{ color: palette.danger, fontSize: 20, fontFamily: fonts.display }}>
-                  {fmtZar(overview?.thisMonthExpenses)}
-                </RNText>
-              </Card>
-              <Card style={{ flex: 1, gap: 4, paddingVertical: spacing.md }}>
-                <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>Net MTD</RNText>
-                <RNText style={{ color: netThisMonth >= 0 ? "#09A895" : palette.danger, fontSize: 20, fontFamily: fonts.display }}>
-                  {fmtZar(netThisMonth)}
-                </RNText>
-              </Card>
-            </View>
-
-            {/* 12-month chart */}
-            <Card style={{ gap: spacing.md }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }}>
-                <View style={{ gap: 2 }}>
-                  <RNText style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h2 }}>
-                    12-Month Giving
-                  </RNText>
-                  <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>
-                    Peak {fmtZar(chartPeak)}
-                  </RNText>
+          <View style={{ gap: ui(12) }}>
+            <PTtl title="All giving and expenses" left={onBack ? <Circ icon="chevron-back" label="Back" onPress={onBack} /> : null} />
+            <TwoColumns
+              left={<>
+                <PMon>This month</PMon>
+                <PTwo items={[{ value: fmtZar(overview?.todayGiving), label: "Given today" }, { value: fmtZar(overview?.thisMonthGiving), label: "Given this month" }]} />
+                <PTwo items={[{ value: fmtZar(overview?.thisMonthExpenses), label: "Spent this month" }, { value: fmtZar(netThisMonth), label: netThisMonth >= 0 ? "Left over" : "Short" }]} />
+                <PMon>{`12 months \u00b7 peak ${fmtZar(chartPeak)}`}</PMon>
+                <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(12) }}>
+                  <MonthlyBarChart data={monthlyData} color={palette.primary} height={160} />
                 </View>
-                <View
-                  style={{
-                    paddingHorizontal: spacing.sm, paddingVertical: 3,
-                    borderRadius: radius.pill,
-                    backgroundColor: withAlpha(palette.primary, 0.1),
-                  }}
-                >
-                  <RNText style={{ color: palette.primary, fontSize: 11, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-                    Rolling year
-                  </RNText>
+              </>}
+              right={<>
+                <View style={{ flexDirection: "row", gap: ui(6), alignItems: "center" }}>
+                  {pill("income", "Giving")}
+                  {pill("expenses", "Expenses")}
+                  <View style={{ flex: 1 }} />
+                  {activeTab === "expenses" ? <SmallButton label="Log an expense" icon="add" onPress={() => setShowAddExpense(true)} /> : null}
                 </View>
-              </View>
-              <MonthlyBarChart data={monthlyData} color={palette.primary} height={160} />
-            </Card>
-
-            {/* Income / Expenses toggle */}
-            <View style={{ flexDirection: "row", gap: spacing.xs }}>
-              {["income", "expenses"].map((t) => (
-                <Pressable
-                  key={t}
-                  onPress={() => setActiveTab(t)}
-                  style={{
-                    flex: 1, paddingVertical: 9, borderRadius: radius.md, alignItems: "center",
-                    backgroundColor: activeTab === t ? palette.primary : palette.card,
-                    borderWidth: 1,
-                    borderColor: activeTab === t ? palette.primary : palette.border,
-                  }}
-                >
-                  <RNText
-                    style={{
-                      color: activeTab === t ? "#fff" : palette.muted,
-                      fontSize: 13,
-                      fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body,
-                    }}
-                  >
-                    {t === "income" ? "Giving" : "Expenses"}
-                  </RNText>
-                </Pressable>
-              ))}
-            </View>
-
-            {activeTab === "income" ? (
-              <Card style={{ gap: 0, padding: 0 }}>
-                <View style={{ padding: spacing.md, gap: 2 }}>
-                  <RNText style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h2 }}>
-                    Monthly breakdown
-                  </RNText>
-                  <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>
-                    Last 12 months · confirmed giving only
-                  </RNText>
-                </View>
-                {[...monthlyData].reverse().map((item, index, arr) => (
-                  <View
-                    key={item.month}
-                    style={{
-                      flexDirection: "row", justifyContent: "space-between", alignItems: "center",
-                      paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-                      borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.border,
-                    }}
-                  >
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <RNText style={{ color: palette.text, fontSize: typography.body, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-                        {item.label} {item.month?.slice(0, 4)}
-                      </RNText>
-                      <View style={{ height: 4, borderRadius: 2, backgroundColor: palette.border, overflow: "hidden", width: "80%" }}>
-                        <View
-                          style={{
-                            height: 4,
-                            borderRadius: 2,
-                            backgroundColor: palette.primary,
-                            width: `${chartPeak > 0 ? Math.round((item.amount / chartPeak) * 100) : 0}%`,
-                          }}
-                        />
-                      </View>
-                    </View>
-                    <RNText style={{ color: item.amount > 0 ? palette.text : palette.muted, fontSize: typography.body, fontFamily: fonts.display }}>
-                      {item.amount > 0 ? fmtZarFull(item.amount) : "—"}
-                    </RNText>
+                {activeTab === "income" ? (
+                  <View style={{ gap: ui(8) }}>
+                    {[...monthlyData].reverse().map((item) =>
+                      listRow(
+                        item.month,
+                        `${item.label} ${item.month?.slice(0, 4) || ""}`,
+                        <Bricks pct={chartPeak > 0 ? Math.round((item.amount / chartPeak) * 100) : 0} height={ui(6)} style={{ marginTop: ui(5), width: "85%" }} />,
+                        item.amount > 0 ? fmtZarFull(item.amount) : "\u2014",
+                        item.amount > 0 ? palette.text : palette.muted
+                      )
+                    )}
                   </View>
-                ))}
-              </Card>
-            ) : (
-              <Card style={{ gap: 0, padding: 0 }}>
-                <View style={{ padding: spacing.md, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <View style={{ gap: 2 }}>
-                    <RNText style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h2 }}>Expenses</RNText>
-                    <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>
-                      {overview?.thisMonthExpenseCount || 0} logged this month
-                    </RNText>
-                  </View>
-                  <Pressable
-                    onPress={() => setShowAddExpense(true)}
-                    style={{
-                      flexDirection: "row", alignItems: "center", gap: 4,
-                      paddingVertical: 6, paddingHorizontal: spacing.sm,
-                      borderRadius: radius.pill,
-                      backgroundColor: withAlpha(palette.primary, 0.1),
-                    }}
-                  >
-                    <Ionicons name="add" size={16} color={palette.primary} />
-                    <RNText style={{ color: palette.primary, fontSize: 12, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-                      Log
-                    </RNText>
-                  </Pressable>
-                </View>
-                {expenses.length === 0 ? (
-                  <View style={{ padding: spacing.lg, alignItems: "center" }}>
-                    <RNText style={{ color: palette.muted, fontSize: typography.body, fontFamily: fonts.body }}>
-                      No expenses logged yet
-                    </RNText>
+                ) : expenses.length ? (
+                  <View style={{ gap: ui(8) }}>
+                    {expenses.map((exp, index) => listRow(exp.id || index, exp.payee || "Unknown", `${exp.category || "Other"} \u00b7 ${exp.expenseDate || ""}`, fmtZarFull(exp.amount), palette.danger))}
                   </View>
                 ) : (
-                  expenses.map((exp, i) => (
-                    <View
-                      key={exp.id || i}
-                      style={{
-                        flexDirection: "row", justifyContent: "space-between", alignItems: "center",
-                        paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-                        borderTopWidth: StyleSheet.hairlineWidth, borderColor: palette.border,
-                      }}
-                    >
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <RNText style={{ color: palette.text, fontSize: typography.body, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-                          {exp.payee || "Unknown"}
-                        </RNText>
-                        <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>
-                          {exp.category || "Other"} · {exp.expenseDate || ""}
-                        </RNText>
-                      </View>
-                      <RNText style={{ color: palette.danger, fontSize: typography.body, fontFamily: fonts.display }}>
-                        {fmtZarFull(exp.amount)}
-                      </RNText>
-                    </View>
-                  ))
+                  <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>No expenses logged this month.</RNText>
                 )}
-              </Card>
-            )}
-
-            {/* Statement upload */}
-            <Card style={{ gap: spacing.sm }}>
-              <View style={{ gap: 2 }}>
-                <RNText style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h2 }}>
-                  Bank Statement
-                </RNText>
-                <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>
-                  Import CSV to reconcile and categorise transactions
-                </RNText>
-              </View>
-              <Pressable
-                onPress={() => setShowStatement(true)}
-                style={{
-                  flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm,
-                  paddingVertical: 12, borderRadius: radius.md,
-                  borderWidth: 1, borderColor: palette.primary,
-                }}
-              >
-                <Ionicons name="cloud-upload-outline" size={18} color={palette.primary} />
-                <RNText style={{ color: palette.primary, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: typography.body }}>
-                  Upload Statement
-                </RNText>
-              </Pressable>
-            </Card>
+                <PMon>Bank statement</PMon>
+                <PRow icon="ob-statement" title="Upload a bank statement" meta="Import a CSV to reconcile and categorise" onPress={() => setShowStatement(true)} />
+              </>}
+            />
           </View>
         )}
         <ErrorBanner message={error} />
@@ -3128,6 +2841,7 @@ function PastorFinanceScreen({ navigation }) {
 
   return (
     <Screen
+      tabletWide
       horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
       contentContainerStyle={{ flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
@@ -3138,6 +2852,8 @@ function PastorFinanceScreen({ navigation }) {
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
           <PTtl title="Finance" right={<Circ icon="chevron-forward" size={ui(38)} onPress={() => setShowAll(true)} />} />
+          <TwoColumns
+          left={<>
           <PMon>This month</PMon>
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>
             <Illo id="ob-coins" width={ui(40)} />
@@ -3158,6 +2874,8 @@ function PastorFinanceScreen({ navigation }) {
               {monthlyData.map((row, index) => { const on = index === currentIndex || (currentIndex < 0 && index === monthlyData.length - 1); const show = on || index % 3 === 0; return <RNText key={String(row?.month || index)} style={{ flex: 1, textAlign: index === 0 ? "left" : index === monthlyData.length - 1 ? "right" : "center", color: on ? palette.text : palette.faint || palette.muted, fontFamily: on ? fonts.bodyMedium : fonts.body, fontSize: ui(10.5) }}>{show ? String(row?.label || "").slice(0, 3) : ""}</RNText>; })}
             </View>
           </View>
+          </>}
+          right={<>
           <PMon>This week</PMon>
           <View style={{ gap: ui(8) }}>
             <PRow icon="ob-coins" title="Sunday's cash count" meta={pendingCount ? `${formatPastorMoney(pendingTotal)} · ${firstNameFromFullName(pendingCount.recorderName) || "Recorder"} + ${firstNameFromFullName(pendingCount.witnessName) || "Witness"}` : "No count waiting for approval"} trailing={pendingCount ? <SmallButton label={approvingId ? "Approving…" : "Approve"} tone="teal" onPress={approvePending} disabled={!!approvingId} /> : <StatusWord kind="soft" size={ui(12)}>Up to date</StatusWord>} />
@@ -3165,6 +2883,8 @@ function PastorFinanceScreen({ navigation }) {
           </View>
           <View style={{ flex: 1 }} />
           <PAlt actions={[{ label: "All giving and expenses", onPress: () => setShowAll(true) }]} />
+          </>}
+          />
         </View>
       )}
       <ErrorBanner message={error} />

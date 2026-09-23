@@ -44,6 +44,10 @@ export function keysAskedForByTheApp() {
       keys.add(unescapeJs(m[1]));
     }
     for (const label of dynamicTileLabels(source)) keys.add(label);
+    // status words take their text as children and translate it themselves: <SunsetStatus>{"Answered"}</SunsetStatus>
+    for (const m of source.matchAll(/<(?:SunsetStatus|StatusWord)\b[^>]*>\{"((?:[^"\\]|\\.){2,80})"\}<\/(?:SunsetStatus|StatusWord)>/g)) {
+      keys.add(unescapeJs(m[1]));
+    }
   }
   return keys;
 }

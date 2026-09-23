@@ -10508,6 +10508,81 @@ function ChurchLifeScreen({ navigation, route }) {
       </View>
     </Pressable>
   );
+  const renderLifeFamilyCard = () => {
+    const people = (lifeHousehold?.household?.members || []).filter((m) => m.status === "CONFIRMED");
+    const kids = (lifeHousehold?.kids || []).filter((k) => !k.memberPk || !people.some((m) => String(m.memberPk) === String(k.memberPk)));
+    const names = [...people.map((m) => m.name), ...kids.map((k) => k.childName)].map((n) => String(n || "").trim().split(/\s+/)[0]).filter(Boolean);
+    return renderLifeCard({
+      key: "family",
+      eyebrow: "My family",
+      title: names.length ? names.slice(0, 5).join(" \u00b7 ") + (names.length > 5 ? ` +${names.length - 5}` : "") : t("Add the people you live with"),
+      icon: "ob-people",
+      onPress: () => openLifeTool("family"),
+    });
+  };
+  // A tool page on a tablet: the tool on the left, and on the right what it relates to — this Sunday, your
+  // history with this tool, and your family. Before this every tool page was a phone-width column in the
+  // middle of the iPad, which is why tools already in the lock's language still looked like the old app.
+  const renderLifeToolContext = () => {
+    const prayerDone = (row) => ["ANSWERED", "CLOSED", "RESOLVED"].includes(String(row?.status || "").toUpperCase());
+    const myEvents = (events || []).filter((e) => {
+      const st = String(e?.myRegistrationStatus || "").toUpperCase();
+      return (st && st !== "CANCELLED") || e?.myHasPaidTicket === true;
+    });
+    return (
+      <>
+        {selectedService
+          ? renderLifeCard({ key: "ctx-service", eyebrow: lifeServiceEyebrow(selectedService), title: lifeServiceTitle(selectedService), icon: "ob-church" })
+          : null}
+        {activeAction === "prayer" && prayerRequests.length ? (
+          <>
+            <Mon>{t("Your requests")}</Mon>
+            {prayerRequests.slice(0, 6).map((row) => (
+              <SunsetRow
+                key={String(row?.id)}
+                icon="ob-pray"
+                title={String(row?.subject || "").trim() || lifePrayerCategoryLabel(row?.category)}
+                meta={row?.createdAt ? `${t("Sent")} ${formatDateLabel(String(row.createdAt).slice(0, 10))}` : undefined}
+                trailing={<SunsetStatus kind={prayerDone(row) ? "ok" : "wait"}>{prayerDone(row) ? "Answered" : "Praying"}</SunsetStatus>}
+              />
+            ))}
+          </>
+        ) : null}
+        {activeAction === "events" && myEvents.length ? (
+          <>
+            <Mon>{t("Your tickets")}</Mon>
+            {myEvents.map((e) => (
+              <SunsetRow
+                key={String(e?.id)}
+                icon="ob-qr"
+                title={e?.title || "Event"}
+                meta={formatDateTimeLabel(e?.startsAt)}
+                onPress={() => performAction(() => openMemberEventTicketModal({ eventId: e?.id }))}
+              />
+            ))}
+          </>
+        ) : null}
+        {activeAction === "volunteer" && upcomingVolunteerSchedules.length ? (
+          <>
+            <Mon>{t("Coming up for you")}</Mon>
+            {upcomingVolunteerSchedules.slice(0, 6).map((row) => {
+              const confirmed = String(row?.assignmentStatus || row?.status || "").toUpperCase() === "CONFIRMED";
+              return (
+                <SunsetRow
+                  key={String(row?.id || row?.scheduleId)}
+                  icon="ob-cal"
+                  title={[lifeShortWhen(row?.scheduleDate), row?.ministryName].filter(Boolean).join(" \u00b7 ")}
+                  meta={row?.serviceName || undefined}
+                  trailing={confirmed ? <SunsetStatus kind="ok">{"Confirmed"}</SunsetStatus> : <SmallButton label={t("Confirm")} onPress={() => confirmLifeAssignment(row)} disabled={lifeConfirmingAssignment} />}
+                />
+              );
+            })}
+          </>
+        ) : null}
+        {renderLifeFamilyCard()}
+      </>
+    );
+  };
   const renderLifePerson = ({ key, name, sub, on, trailing, onPress }) => {
     const initials = String(name || "").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join("") || "?";
     const inner = (
@@ -10533,6 +10608,7 @@ function ChurchLifeScreen({ navigation, route }) {
   if (!loading && status?.active && churchLifeActionOpen) {
     return (
       <Screen
+        tabletWide
         backgroundColor={memberPalette.background}
         horizontalPadding={16}
         verticalPadding={12}
@@ -10557,6 +10633,10 @@ function ChurchLifeScreen({ navigation, route }) {
         {renderLifeNote("error", error)}
         {lifeDoneState ? null : renderLifeNote("ok", feedback)}
 
+        <TwoColumns
+          rightOnlyOnTablet
+          right={renderLifeToolContext()}
+          left={<>
         {activeAction === "checkin" && !lifeCheckInDone ? (
           <>
             {checkInServices.length ? (
@@ -10870,111 +10950,93 @@ function ChurchLifeScreen({ navigation, route }) {
         ) : null}
 
         {activeAction === "events" ? (
-          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title={t("Upcoming events")} />
-            {events.length ? (
-              <View style={{ gap: spacing.md }}>
-                {events.map((event) => {
-                  const posterUri = String(event?.posterUrl || event?.posterDataUrl || "").trim();
-                  const registrationStatus = String(event?.myRegistrationStatus || "").trim().toUpperCase();
-                  const isRegistered = registrationStatus === "REGISTERED";
-                  const isCheckedIn = registrationStatus === "CHECKED_IN";
-                  const isCancelled = registrationStatus === "CANCELLED";
-                  const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
-                  const hasPaidTicket = isTicketed && event?.myHasPaidTicket === true;
-                  const hasMemberRegistration = Boolean(event?.myRegistrationId) && !isCancelled;
-                  const paidTicketOverridesCancelled = hasPaidTicket && isCancelled;
-                  const capacityRaw = Number(event?.capacity || 0);
-                  const hasCapacity = Number.isFinite(capacityRaw) && capacityRaw > 0;
-                  const registrationsCount = Math.max(0, Number(event?.registrationsCount || 0));
-                  const availableSpots = hasCapacity
-                    ? Math.max(Number.isFinite(Number(event?.availableSpots)) ? Number(event?.availableSpots) : capacityRaw - registrationsCount, 0)
-                    : null;
-                  const isFull = hasCapacity ? event?.isFull === true || availableSpots <= 0 : false;
-                  const hasTicketAccess = isRegistered || isCheckedIn || hasPaidTicket || hasMemberRegistration;
-                  const canRegister = !hasTicketAccess && !isFull;
-                  const primaryActionLabel = isTicketed
-                    ? isCancelled
-                      ? "Buy ticket again"
-                      : "Buy ticket"
-                    : isCancelled
-                      ? "Register again"
-                      : "Register";
-                  return (
-                    <Card key={String(event?.id)} style={{ gap: spacing.sm }} padding={spacing.md}>
-                      {posterUri ? (
-                        <Pressable
-                          onPress={() => openEventPosterPreview(event)}
-                          style={{
-                            borderRadius: radius.md,
-                            borderWidth: 1,
-                            borderColor: palette.border,
-                            backgroundColor: palette.card,
-                            overflow: "hidden",
-                            width: "100%",
-                          }}
-                        >
-                          <Image source={{ uri: posterUri }} style={{ width: "100%", height: ui(240), backgroundColor: palette.card }} resizeMode="contain" />
-                        </Pressable>
-                      ) : null}
-                      <Text style={{ color: palette.text, fontSize: typography.h2, fontWeight: "800" }}>{event?.title || "Event"}</Text>
-                      <Body>{formatDateTimeLabel(event?.startsAt)}</Body>
-                      {event?.venue ? <Body>{event.venue}</Body> : null}
-                      {event?.isTicketed && Number.isFinite(Number(event?.price)) ? <Body>Ticket: {money(event?.price)}</Body> : null}
+          // Lock language: one card per event — poster when the church uploaded one, otherwise the tent
+          // illustration — a status word instead of "Your status: TICKET PAID", and small pill buttons instead
+          // of the old grey full-width ones. Every action and rule is unchanged.
+          events.length ? (
+            <View style={{ gap: ui(10) }}>
+              <Mon>{t("Coming up")}</Mon>
+              {events.map((event) => {
+                const posterUri = String(event?.posterUrl || event?.posterDataUrl || "").trim();
+                const registrationStatus = String(event?.myRegistrationStatus || "").trim().toUpperCase();
+                const isRegistered = registrationStatus === "REGISTERED";
+                const isCheckedIn = registrationStatus === "CHECKED_IN";
+                const isCancelled = registrationStatus === "CANCELLED";
+                const isTicketed = event?.isTicketed === true && Number(event?.price || 0) > 0;
+                const hasPaidTicket = isTicketed && event?.myHasPaidTicket === true;
+                const hasMemberRegistration = Boolean(event?.myRegistrationId) && !isCancelled;
+                const paidTicketOverridesCancelled = hasPaidTicket && isCancelled;
+                const capacityRaw = Number(event?.capacity || 0);
+                const hasCapacity = Number.isFinite(capacityRaw) && capacityRaw > 0;
+                const registrationsCount = Math.max(0, Number(event?.registrationsCount || 0));
+                const availableSpots = hasCapacity
+                  ? Math.max(Number.isFinite(Number(event?.availableSpots)) ? Number(event?.availableSpots) : capacityRaw - registrationsCount, 0)
+                  : null;
+                const isFull = hasCapacity ? event?.isFull === true || availableSpots <= 0 : false;
+                const hasTicketAccess = isRegistered || isCheckedIn || hasPaidTicket || hasMemberRegistration;
+                const canRegister = !hasTicketAccess && !isFull;
+                const primaryActionLabel = isTicketed ? (isCancelled ? "Buy ticket again" : "Buy ticket") : isCancelled ? "Register again" : "Register";
+                const word =
+                  hasPaidTicket ? ["ok", "Ticket paid"]
+                  : isCheckedIn ? ["ok", "Checked in"]
+                  : isRegistered || hasMemberRegistration ? ["ok", "Registered"]
+                  : isCancelled ? ["off", "Cancelled"]
+                  : isFull ? ["late", "Full"]
+                  : isTicketed ? ["wait", money(event?.price)]
+                  : ["ok", "Free"];
+                const meta = [formatDateTimeLabel(event?.startsAt), event?.venue].filter(Boolean).join(" \u00b7 ");
+                return (
+                  <View key={String(event?.id)} style={{ backgroundColor: memberPalette.card, borderRadius: ui(18), overflow: "hidden" }}>
+                    {posterUri ? (
+                      <Pressable accessibilityRole="imagebutton" onPress={() => openEventPosterPreview(event)}>
+                        <Image source={{ uri: posterUri }} style={{ width: "100%", height: ui(180), backgroundColor: memberPalette.background }} resizeMode="cover" />
+                      </Pressable>
+                    ) : null}
+                    <View style={{ paddingVertical: ui(11), paddingHorizontal: ui(12), gap: ui(6) }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
+                        {posterUri ? null : <SunsetIllo id="ob-tent" width={ui(44)} />}
+                        <View style={{ flex: 1, minWidth: ui(0) }}>
+                          <Text numberOfLines={2} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{event?.title || "Event"}</Text>
+                          {meta ? <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{meta}</Text> : null}
+                        </View>
+                        <SunsetStatus kind={word[0]}>{word[1]}</SunsetStatus>
+                      </View>
                       {hasCapacity ? (
-                        <Body>Seats: {registrationsCount}/{Math.trunc(capacityRaw)}{isFull ? " (Full)" : ""}</Body>
-                      ) : (
-                        <Body>Registrations: {registrationsCount}</Body>
-                      )}
-                      {registrationStatus ? (
-                        <Text style={{ color: paidTicketOverridesCancelled ? palette.primary : isCancelled ? palette.muted : palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                          Your status: {paidTicketOverridesCancelled ? "TICKET PAID" : registrationStatus.replace(/_/g, " ")}
-                        </Text>
-                      ) : hasPaidTicket ? (
-                        <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>{t("Your status: TICKET PAID")}</Text>
+                        <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(11.5) }}>{`${registrationsCount} of ${Math.trunc(capacityRaw)} ${t("seats taken")}`}</Text>
                       ) : null}
                       {isCancelled && !paidTicketOverridesCancelled ? (
-                        <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                          Your previous registration was cancelled. You can buy again if you still want to attend.
-                        </Text>
+                        <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Your earlier registration was cancelled. You can book again.")}</Text>
                       ) : null}
-                      {event?.description ? <Text style={{ color: palette.muted }}>{event.description}</Text> : null}
-                      {event.householdRegistrationEnabled ? (
-                        <PrimaryButton label={t("Household registration and tickets")} variant="secondary" disabled={busy} onPress={() => navigation.navigate("EventHousehold",{eventId:event.id,eventTitle:event.title})} />
-                      ) : hasTicketAccess ? (
-                        <View style={{ gap: spacing.xs }}>
-                          <PrimaryButton
-                            label={busy || eventTicketLoading ? "Loading..." : "View ticket"}
-                            variant="secondary"
-                            onPress={() => performAction(() => openMemberEventTicketModal({ eventId: event?.id }))}
-                            disabled={busy || eventTicketLoading}
-                          />
-                          {isRegistered && !paidTicketOverridesCancelled ? (
-                            <PrimaryButton
-                              label={busy ? "Saving..." : "Cancel registration"}
-                              variant="ghost"
-                              onPress={() => performAction(() => submitEventRegistrationCancel(event))}
-                              disabled={busy}
+                      {event?.description ? (
+                        <Text numberOfLines={3} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{event.description}</Text>
+                      ) : null}
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(8), marginTop: ui(2) }}>
+                        {event.householdRegistrationEnabled ? (
+                          <SmallButton label={t("Household registration and tickets")} tone="action" disabled={busy} onPress={() => navigation.navigate("EventHousehold", { eventId: event.id, eventTitle: event.title })} />
+                        ) : hasTicketAccess ? (
+                          <>
+                            <SmallButton
+                              label={busy || eventTicketLoading ? t("Loading…") : t("View ticket")}
+                              tone="action"
+                              onPress={() => performAction(() => openMemberEventTicketModal({ eventId: event?.id }))}
+                              disabled={busy || eventTicketLoading}
                             />
-                          ) : null}
-                        </View>
-                      ) : (
-                        <View style={{ gap: spacing.xs }}>
-                          <PrimaryButton
-                            label={busy ? "Saving..." : primaryActionLabel}
-                            onPress={() => performAction(() => submitEventRegistration(event))}
-                            disabled={busy || !canRegister}
-                          />
-                        </View>
-                      )}
-                    </Card>
-                  );
-                })}
-              </View>
-            ) : (
-              <EmptyStateCard icon="calendar" title={t("No events right now")} />
-            )}
-          </Card>
+                            {isRegistered && !paidTicketOverridesCancelled ? (
+                              <SmallButton label={t("Cancel registration")} tone="ghost" onPress={() => performAction(() => submitEventRegistrationCancel(event))} disabled={busy} />
+                            ) : null}
+                          </>
+                        ) : (
+                          <SmallButton label={busy ? t("Saving…") : t(primaryActionLabel)} onPress={() => performAction(() => submitEventRegistration(event))} disabled={busy || !canRegister} />
+                        )}
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          ) : (
+            <SunsetEmpty icon="ob-tent" title={t("No events right now")} text={t("Events your church posts appear here")} />
+          )
         ) : null}
 
         {activeAction === "events" && !kioskMode ? (
@@ -10982,82 +11044,83 @@ function ChurchLifeScreen({ navigation, route }) {
         ) : null}
 
         {activeAction === "volunteer" ? (
-          <Card style={{ gap: spacing.md }} padding={spacing.lg}>
-            <SectionTitle title={t("Volunteer ministry")} />
+          // Lock language: the teams you serve on as cards with a status word, terms to agree to inside the card
+          // as two small buttons, and your next dates with Confirm. Same rules and calls as before.
+          <View style={{ gap: ui(10) }}>
+            <Mon>{t("You serve on")}</Mon>
             {volunteerTerms.length ? (
-              <View style={{ gap: spacing.sm }}>
-                {volunteerTerms.map((term) => {
-                  const ministryName = String(term?.ministryName || "Ministry").trim() || "Ministry";
-                  const roleName = String(term?.ministryRoleName || "Role").trim() || "Role";
-                  const statusText = String(term?.status || "ACTIVE").trim().toUpperCase();
-                  const joinedLabel = term?.startDate ? formatDateLabel(term.startDate) : "Not set";
-                  const endDateLabel = term?.endDate ? formatDateLabel(term.endDate) : "Open-ended";
-                  const termMonths = Number(term?.termLengthMonths || 0);
-                  const roleType = formatTokenLabel(term?.roleType || "MEMBER");
-                  const responsibilities = Array.isArray(term?.departmentPolicy?.responsibilitiesTemplate)
-                    ? term.departmentPolicy.responsibilitiesTemplate
-                    : [];
-                  const jobDescription = String(term?.departmentPolicy?.jobDescription || responsibilities.join("\n") || "").trim();
-                  return (
-                    <Card key={String(term?.id || `${ministryName}-${roleName}`)} style={{ gap: spacing.xs }} padding={spacing.md}>
-                      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                        <Text style={churchLifeCardHeadingStyle}>{`${ministryName} (${roleName})`}</Text>
-                        <StatusChip label={statusText} active={statusText === "ACTIVE" || statusText === "REVIEW_DUE"} />
+              volunteerTerms.map((term) => {
+                const ministryName = String(term?.ministryName || "Ministry").trim() || "Ministry";
+                const roleName = String(term?.ministryRoleName || "").trim();
+                const statusText = String(term?.status || "ACTIVE").trim().toUpperCase();
+                const statusWord =
+                  statusText === "ACTIVE" ? ["ok", "Active"]
+                  : statusText === "REVIEW_DUE" ? ["wait", "Review due"]
+                  : ["off", formatTokenLabel(statusText)];
+                const joined = term?.startDate ? `${t("Joined")} ${formatDateLabel(term.startDate)}` : "";
+                const ends = term?.endDate ? `${t("until")} ${formatDateLabel(term.endDate)}` : t("open-ended");
+                const responsibilities = Array.isArray(term?.departmentPolicy?.responsibilitiesTemplate) ? term.departmentPolicy.responsibilitiesTemplate : [];
+                const jobDescription = String(term?.departmentPolicy?.jobDescription || responsibilities.join("\n") || "").trim();
+                const busyThis = acceptingVolunteerTermId === String(term?.id || "");
+                return (
+                  <View key={String(term?.id || `${ministryName}-${roleName}`)} style={{ backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(11), paddingHorizontal: ui(12), gap: ui(6) }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
+                      <SunsetIllo id="ob-shirt" width={ui(44)} />
+                      <View style={{ flex: 1, minWidth: ui(0) }}>
+                        <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{roleName ? `${ministryName} \u00b7 ${roleName}` : ministryName}</Text>
+                        <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{[joined, ends].filter(Boolean).join(" \u00b7 ")}</Text>
                       </View>
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                        {`Position: ${roleType} · Joined: ${joinedLabel}`}
-                      </Text>
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                        {`Serving term: ${termMonths || 12} months · Ends: ${endDateLabel}`}
-                      </Text>
-                      <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                        {volunteerServiceRatingLabel(term)}
-                      </Text>
-                      {jobDescription ? (
-                        <Text style={{ color: palette.text, fontSize: typography.small }}>
-                          {jobDescription}
-                        </Text>
-                      ) : null}
-                      {term?.termsAcceptancePending ? (
-                        <Card style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border, backgroundColor: palette.background }} padding={spacing.sm}>
-                          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.small }}>
-                            {String(term?.departmentPolicy?.memberTermsTitle || "Volunteer terms")}
-                          </Text>
-                          {term?.memberTermsStatus === "DECLINED" ? (
-                            <Text style={{ color: palette.danger || palette.error || palette.muted, fontSize: typography.small, fontWeight: "700" }}>{t("You previously selected: I do not agree")}</Text>
-                          ) : null}
-                          {term?.departmentPolicy?.memberTermsText ? (
-                            <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                              {String(term.departmentPolicy.memberTermsText)}
-                            </Text>
-                          ) : null}
-                          <PrimaryButton
-                            label={acceptingVolunteerTermId === String(term?.id || "") && busy ? "Saving..." : "I agree"}
-                            onPress={() => performAction(() => submitVolunteerTermsAcceptance(term))}
-                            disabled={busy || acceptingVolunteerTermId === String(term?.id || "")}
-                          />
-                          <PrimaryButton
-                            label={acceptingVolunteerTermId === String(term?.id || "") && busy ? "Saving..." : "I do not agree"}
-                            variant="secondary"
-                            onPress={() => performAction(() => submitVolunteerTermsDecline(term))}
-                            disabled={busy || acceptingVolunteerTermId === String(term?.id || "")}
-                          />
-                        </Card>
-                      ) : term?.memberTermsStatus === "ACCEPTED" ? (
-                        <Text style={{ color: palette.primary, fontSize: typography.small, fontWeight: "700" }}>
-                          {`Terms accepted${term?.memberTermsAcceptedAt ? ` · ${formatDateLabel(term.memberTermsAcceptedAt)}` : ""}`}
-                        </Text>
-                      ) : term?.memberTermsStatus === "DECLINED" ? (
-                        <Text style={{ color: palette.danger || palette.error || palette.muted, fontSize: typography.small, fontWeight: "700" }}>{t("Terms declined")}</Text>
-                      ) : null}
-                    </Card>
+                      <SunsetStatus kind={statusWord[0]}>{statusWord[1]}</SunsetStatus>
+                    </View>
+                    {volunteerServiceRatingLabel(term) ? (
+                      <Text style={{ color: memberPalette.primary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{volunteerServiceRatingLabel(term)}</Text>
+                    ) : null}
+                    {jobDescription ? (
+                      <Text numberOfLines={4} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{jobDescription}</Text>
+                    ) : null}
+                    {term?.termsAcceptancePending ? (
+                      <View style={{ backgroundColor: memberPalette.background, borderRadius: ui(14), padding: ui(10), gap: ui(6) }}>
+                        <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{String(term?.departmentPolicy?.memberTermsTitle || t("Volunteer terms"))}</Text>
+                        {term?.memberTermsStatus === "DECLINED" ? (
+                          <SunsetStatus kind="late">{"You said you do not agree"}</SunsetStatus>
+                        ) : null}
+                        {term?.departmentPolicy?.memberTermsText ? (
+                          <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{String(term.departmentPolicy.memberTermsText)}</Text>
+                        ) : null}
+                        <View style={{ flexDirection: "row", gap: ui(8), flexWrap: "wrap" }}>
+                          <SmallButton label={busyThis && busy ? t("Saving…") : t("I agree")} onPress={() => performAction(() => submitVolunteerTermsAcceptance(term))} disabled={busy || busyThis} />
+                          <SmallButton label={t("I do not agree")} tone="ghost" onPress={() => performAction(() => submitVolunteerTermsDecline(term))} disabled={busy || busyThis} />
+                        </View>
+                      </View>
+                    ) : term?.memberTermsStatus === "ACCEPTED" ? (
+                      <SunsetStatus kind="ok">{`${t("Terms accepted")}${term?.memberTermsAcceptedAt ? ` \u00b7 ${formatDateLabel(term.memberTermsAcceptedAt)}` : ""}`}</SunsetStatus>
+                    ) : term?.memberTermsStatus === "DECLINED" ? (
+                      <SunsetStatus kind="late">{"Terms declined"}</SunsetStatus>
+                    ) : null}
+                  </View>
+                );
+              })
+            ) : (
+              <SunsetEmpty icon="ob-shirt" title={t("No volunteer roles yet")} text={t("When your church adds you to a team, it appears here with your serving dates.")} />
+            )}
+            {!isTabletLayout && upcomingVolunteerSchedules.length ? (
+              <>
+                <Mon>{t("Coming up for you")}</Mon>
+                {upcomingVolunteerSchedules.slice(0, 6).map((row) => {
+                  const confirmed = String(row?.assignmentStatus || row?.status || "").toUpperCase() === "CONFIRMED";
+                  return (
+                    <SunsetRow
+                      key={String(row?.id || row?.scheduleId)}
+                      icon="ob-cal"
+                      title={[lifeShortWhen(row?.scheduleDate), row?.ministryName].filter(Boolean).join(" \u00b7 ")}
+                      meta={row?.serviceName || undefined}
+                      trailing={confirmed ? <SunsetStatus kind="ok">{"Confirmed"}</SunsetStatus> : <SmallButton label={t("Confirm")} onPress={() => confirmLifeAssignment(row)} disabled={lifeConfirmingAssignment} />}
+                    />
                   );
                 })}
-              </View>
-            ) : (
-              <EmptyStateCard icon="handshake" title={t("No volunteer roles yet")} />
-            )}
-          </Card>
+              </>
+            ) : null}
+          </View>
         ) : null}
 
         {activeAction === "volunteer" && !kioskMode ? (
@@ -11305,7 +11368,7 @@ function ChurchLifeScreen({ navigation, route }) {
                     />
                     {isEditingChild ? (
                       <View style={{ gap: ui(8) }}>
-                        <TextField label={t("Child name")} value={editingHouseholdChildName} onChangeText={setEditingHouseholdChildName} placeholder={t("Child name")} autoCapitalize="words" />
+                        <SunsetField label={t("Child name")} value={editingHouseholdChildName} onChangeText={setEditingHouseholdChildName} placeholder={t("Child name")} autoCapitalize="words" />
                         <View style={{ flexDirection: "row", gap: ui(8) }}>
                           <WideButton label={busy ? "Saving…" : t("Save name")} onPress={() => performAction(() => submitHouseholdChildEdit(child))} disabled={busy || !String(editingHouseholdChildName || "").trim()} style={{ flex: 1 }} />
                           <WideButton label={t("Cancel")} tone="ghost" onPress={cancelHouseholdChildEdit} disabled={busy} style={{ flex: 0.6 }} />
@@ -11328,19 +11391,20 @@ function ChurchLifeScreen({ navigation, route }) {
             )}
 
             <Mon>{t("Add a child")}</Mon>
-            <TextField label={t("Child full name")} value={householdManualChildName} onChangeText={setHouseholdManualChildName} placeholder="Lwazi Dlamini" autoCapitalize="words" />
+            <SunsetField label={t("Child full name")} value={householdManualChildName} onChangeText={setHouseholdManualChildName} placeholder="Lwazi Dlamini" autoCapitalize="words" />
             <View style={{ flexDirection: "row", gap: ui(8) }}>
               <View style={{ flex: 1 }}>
-                <TextField label={t("Date of birth")} value={householdManualChildDateOfBirth} onChangeText={setHouseholdManualChildDateOfBirth} placeholder="YYYY-MM-DD" autoCapitalize="none" helper={t("Optional")} />
+                <SunsetField label={`${t("Date of birth")} \u00b7 ${t("optional")}`} value={householdManualChildDateOfBirth} onChangeText={setHouseholdManualChildDateOfBirth} placeholder="YYYY-MM-DD" autoCapitalize="none" />
               </View>
               <View style={{ flex: 1 }}>
-                <TextField label={t("School grade")} value={householdManualChildGrade} onChangeText={setHouseholdManualChildGrade} placeholder="Grade 4" autoCapitalize="words" helper={t("Optional")} />
+                <SunsetField label={`${t("School grade")} \u00b7 ${t("optional")}`} value={householdManualChildGrade} onChangeText={setHouseholdManualChildGrade} placeholder="Grade 4" autoCapitalize="words" />
               </View>
             </View>
             <WideButton label={busy ? "Saving…" : t("Add to My children")} onPress={() => performAction(submitHouseholdManualChildAdd)} disabled={busy || !String(householdManualChildName || "").trim()} />
 
             <Mon>{t("Already a member?")}</Mon>
-            <TextField
+            <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{t("Link a child who already has a church record so their history stays in one place.")}</Text>
+            <SunsetField
               label={t("Find their profile")}
               value={householdSearch}
               onChangeText={(next) => {
@@ -11349,7 +11413,6 @@ function ChurchLifeScreen({ navigation, route }) {
               }}
               placeholder={t("Name, phone, email or member ID")}
               autoCapitalize="none"
-              helper={t("Link a child who already has a church record so their history stays in one place.")}
             />
             <WideButton
               label={householdSearching ? "Searching…" : t("Search")}
@@ -11434,6 +11497,8 @@ function ChurchLifeScreen({ navigation, route }) {
         {activeAction === "groups" && !kioskMode ? (
           <AltRow actions={[{ label: "Groups and shared resources", onPress: () => navigation.navigate("GroupWorkspace") }]} />
         ) : null}
+          </>}
+        />
       </Screen>
     );
   }
@@ -11519,18 +11584,7 @@ function ChurchLifeScreen({ navigation, route }) {
           </View>
           </>}
           right={<>
-          {(() => {
-            const people = (lifeHousehold?.household?.members || []).filter((m) => m.status === "CONFIRMED");
-            const kids = (lifeHousehold?.kids || []).filter((k) => !k.memberPk || !people.some((m) => String(m.memberPk) === String(k.memberPk)));
-            const names = [...people.map((m) => m.name), ...kids.map((k) => k.childName)].map((n) => String(n || "").trim().split(/\s+/)[0]).filter(Boolean);
-            return renderLifeCard({
-              key: "family",
-              eyebrow: "My family",
-              title: names.length ? names.slice(0, 5).join(" \u00b7 ") + (names.length > 5 ? ` +${names.length - 5}` : "") : t("Add the people you live with"),
-              icon: "ob-people",
-              onPress: () => openLifeTool("family"),
-            });
-          })()}
+          {renderLifeFamilyCard()}
           {isTabletLayout && services.length > 1 ? (
             <View style={{ gap: ui(8) }}>
               <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("The week ahead")}</Text>

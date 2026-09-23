@@ -52,18 +52,22 @@ test("only a screen that opted in takes the whole width, so unconverted screens 
 test("every member page with the tab bar is laid out in two columns", async () => {
   const app = await readFile(APP, "utf8");
   assert.match(app, /import \{ Screen, TwoColumns \} from "\.\/src\/components\/ui\/Screen";/);
-  // Give, Your giving, Church Life, Projects, Notifications, Profile, Recurring plans, sign-in.
+  // Give, Your giving, Church Life, Projects, Notifications, Profile, Recurring plans, sign-in — and, since
+  // 2026-09-23, every Church Life tool page (check in, can't attend, prayer, events, volunteer, kids check-in,
+  // add a child), which were a phone column in the middle of an iPad.
   // Guest giving is deliberately left out: it builds its body as one variable across several picker states.
-  assert.equal((app.match(/<TwoColumns/g) || []).length, 8);
-  // six opt in outright; Profile only in its overview, not in its forms
-  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 6);
+  assert.equal((app.match(/<TwoColumns/g) || []).length, 9);
+  // seven opt in outright (the tool pages are the seventh); Profile only in its overview, not in its forms
+  assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 7);
   assert.match(app, /tabletWide=\{profileWorkspace === "overview" && !requireCompletion\}/);
 });
 
 test("the phone screens keep their order: the year card stays near the top, not under the giving", async () => {
   const app = await readFile(APP, "utf8");
-  // Give and Your giving move two cards to the tablet's right column, so on a phone they place them themselves
-  assert.equal((app.match(/^\s*rightOnlyOnTablet$/gm) || []).length, 3);
+  // Give and Your giving move two cards to the tablet's right column, so on a phone they place them themselves.
+  // The tool pages' right column (this Sunday, your history, your family) is tablet-only for the same reason:
+  // on a phone it would push the tool itself down the screen.
+  assert.equal((app.match(/^\s*rightOnlyOnTablet$/gm) || []).length, 4);
   assert.match(app, /\{isTabletLayout \? null : givenThisYearCard\}/);
   assert.match(app, /\{isTabletLayout \? null : lastGiftCard\}/);
   assert.match(app, /\{isTabletLayout \? null : givenThisYearPanel\}/);
