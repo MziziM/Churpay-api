@@ -71,15 +71,26 @@ export default function LoginHomeScreen({ navigation }) {
   useEffect(load, [load]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const goForm = (extra) => navigation.navigate("LoginForm", { ...(extra || {}) });
+  // A shortcut behind sign-in remembers what was tapped, so signing in lands on that tool instead of on Home.
+  const goForm = (extra) => {
+    const tool = extra?.tool;
+    if (tool) AsyncStorage.setItem("churpay.login.pendingTool", JSON.stringify({ tool, at: Date.now() })).catch(() => {});
+    navigation.navigate("LoginForm", { ...(extra || {}) });
+  };
   const routes = useMemo(() => ({
     give: () => navigation.navigate("GuestGive", { joinCode: church?.joinCode || undefined }),
     scan: () => navigation.navigate("Scan"),
     find: () => navigation.navigate("Register", { step: "church" }),
-    apologies: () => goForm({ next: "ChurchLife", tool: "cantAttend" }),
-    checkin: () => goForm({ next: "ChurchLife", tool: "checkIn" }),
-    prayer: () => goForm({ next: "ChurchLife", tool: "prayer" }),
-    events: () => goForm({ next: "ChurchLife", tool: "events" }),
+    checkin: () => goForm({ tool: "checkin" }),
+    apologies: () => goForm({ tool: "apologies" }),
+    prayer: () => goForm({ tool: "prayer" }),
+    children: () => goForm({ tool: "children" }),
+    family: () => goForm({ tool: "family" }),
+    calendar: () => goForm({ tool: "calendar" }),
+    events: () => goForm({ tool: "events" }),
+    volunteer: () => goForm({ tool: "volunteer" }),
+    help: () => goForm({ tool: "help" }),
+    projects: () => goForm({ tool: "projects" }),
   }), [navigation, church?.joinCode]);
 
   const tiles = shortcuts.map((k) => SHORTCUT_OPTIONS.find((o) => o.key === k)).filter(Boolean);

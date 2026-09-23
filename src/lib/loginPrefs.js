@@ -6,16 +6,25 @@ const KEY_SHORTCUTS = "churpay.login.shortcuts";
 const KEY_LAST_METHOD = "churpay.login.lastMethod";
 const KEY_LAST_CHURCH = "churpay.login.lastChurch";
 
+// Everything a member can do from the app, so they can pin what they actually use rather than choose from
+// a short list we picked for them. Church Life tools carry the key Church Life itself uses (`openAction`).
 export const SHORTCUT_OPTIONS = [
   { key: "give", label: "Give", icon: "ob-coins" },
   { key: "scan", label: "Scan", icon: "ob-qr" },
-  { key: "apologies", label: "Apologies", icon: "ob-cal" },
   { key: "checkin", label: "Check in", icon: "ob-qr" },
+  { key: "apologies", label: "Can't attend", icon: "ob-cal" },
   { key: "prayer", label: "Prayer", icon: "ob-pray" },
+  { key: "children", label: "Kids check-in", icon: "ob-child" },
+  { key: "family", label: "My family", icon: "ob-house" },
+  { key: "calendar", label: "What's on", icon: "ob-cal" },
   { key: "events", label: "Events", icon: "ob-tent" },
+  { key: "volunteer", label: "Volunteer", icon: "ob-shirt" },
+  { key: "help", label: "Someone needs help", icon: "ob-plate" },
+  { key: "projects", label: "Projects", icon: "ob-roof" },
 ];
 export const DEFAULT_SHORTCUTS = ["give", "scan", "apologies", "checkin", "prayer"];
-export const MAX_SHORTCUTS = 5;
+// Login plus eight fills three rows of three on a phone and sits comfortably on a tablet.
+export const MAX_SHORTCUTS = 8;
 
 const safeParse = (raw, fallback) => {
   try {

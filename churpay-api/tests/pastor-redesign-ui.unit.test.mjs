@@ -94,9 +94,13 @@ test("finance: given card with delta, 12-bar chart, cash count Approve, biggest 
 test("more: charcoal profile card, four illustrated rows, Sign out in art-dark", () => {
   const more = between("function PastorMoreScreen", "const todayISO");
   assert.match(more, /<Avatar size=\{ui\(56\)\}/);
-  assert.match(more, /title="Check-ins desk" meta="Door and kids tablets"/);
-  assert.match(more, /title="Volunteers" meta="Teams and schedules"/);
-  assert.match(more, /title="Profile and church" meta="Details, services, funds"/);
+  // 2026-09-23 (founder): the check-ins desk is gone from the pastors app; Volunteers opens a real volunteers
+  // screen instead of Church settings; the church and the pastor's own profile are two rows, not one row that
+  // opened the personal profile.
+  assert.doesNotMatch(more, /Check-ins desk/);
+  assert.match(more, /title="Volunteers" meta="Who is serving, and who has confirmed"/);
+  assert.match(more, /title="Church details" meta="Name, logo, join code, payouts"/);
+  assert.match(more, /title="My profile" meta="Your own details and settings"/);
   assert.match(more, /title="Switch to member view" meta="Give and check in as yourself"/);
   assert.match(more, /label: "Sign out", tone: "danger"/);
 });

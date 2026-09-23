@@ -34,6 +34,7 @@ import {
   listAdminChurchLifeServices,
   getChurchLifeServicePlan,
   listChurchLifeVolunteerSchedules,
+  listAdminChurchLifeSchedules,
   listAdminChurchLifeFollowups,
   updateAdminChurchLifeFollowup,
   listAdminChurchLifePrayerRequests,
@@ -400,11 +401,11 @@ const PMon = ({ children, style }) => {
   const { palette, fonts } = useTheme();
   return <RNText style={[{ color: palette.faint || palette.muted, fontFamily: fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.72, textTransform: "uppercase", marginTop: ui(2) }, style]}>{children}</RNText>;
 };
-const PTtl = ({ title, right = null }) => {
+const PTtl = ({ title, right = null, left = null }) => {
   const { palette, fonts } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", minHeight: ui(38) }}>
-      <View style={{ width: ui(38) }} />
+      <View style={{ width: ui(38) }}>{left}</View>
       <RNText style={{ flex: 1, textAlign: "center", color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{title}</RNText>
       <View style={{ width: ui(38), alignItems: "flex-end" }}>{right}</View>
     </View>
@@ -1210,7 +1211,7 @@ function PastorHomeScreen({ navigation }) {
           readPastorScreenData(() => getPastorOverview(), { attention: {}, snapshot: {}, generatedAt: null }),
           readPastorOptionalFeature(() => getPastorFinanceOverview(), null),
           readPastorScreenData(() => listAdminChurchLifeServices({ limit: 120 }), { services: [] }),
-          readPastorScreenData(() => listChurchLifeVolunteerSchedules({ limit: 40, fromDate: todayIso }), {
+          readPastorScreenData(() => listAdminChurchLifeSchedules({ limit: 40, fromDate: todayIso }), {
             schedules: [],
           }),
           readPastorScreenData(() => listAdminChurchLifeFollowups({ limit: 80 }), { followups: [], featureUnavailable: true }),
@@ -1355,7 +1356,9 @@ function PastorServicesScreen({ navigation }) {
         setError("");
         const [servicesRes, schedulesRes, overviewRes] = await Promise.all([
           readPastorScreenData(() => listAdminChurchLifeServices({ limit: 120 }), { services: [] }),
-          readPastorScreenData(() => listChurchLifeVolunteerSchedules({ limit: 120, fromDate: todayIso }), { schedules: [] }),
+          // the CHURCH's schedules. listChurchLifeVolunteerSchedules is the signed-in person's own roster, so a
+          // pastor only ever saw the teams they personally serve on, and the counts below read zero.
+          readPastorScreenData(() => listAdminChurchLifeSchedules({ limit: 120, fromDate: todayIso }), { schedules: [] }),
           readPastorScreenData(() => getPastorOverview(), {
             attention: {},
             snapshot: {},
@@ -1884,9 +1887,9 @@ function PastorMoreScreen({ navigation }) {
             </View>
           </View>
           <View style={{ gap: ui(8) }}>
-            <PRow icon="ob-qr" title="Check-ins desk" meta="Door and kids tablets" onPress={() => navigation.navigate("AdminCheckIns")} />
-            <PRow icon="ob-people" title="Volunteers" meta="Teams and schedules" onPress={() => navigation.navigate("AdminChurch")} />
-            <PRow icon="ob-church" title="Profile and church" meta="Details, services, funds" onPress={() => switchToMember("Profile")} />
+            <PRow icon="ob-shirt" title="Volunteers" meta="Who is serving, and who has confirmed" onPress={() => navigation.navigate("PastorVolunteers")} />
+            <PRow icon="ob-church" title="Church details" meta="Name, logo, join code, payouts" onPress={() => navigation.navigate("AdminChurch")} />
+            <PRow icon="ob-profile" title="My profile" meta="Your own details and settings" onPress={() => switchToMember("Profile")} />
             <PRow icon="ob-gift" title="Switch to member view" meta="Give and check in as yourself" onPress={() => switchToMember("ChurchLife")} />
           </View>
           <View style={{ flex: 1 }} />
@@ -1911,6 +1914,91 @@ const combineServiceDateAndTime = (dateValue, timeValue) => {
   if (!match) return null;
   return `${date}T${match[1].padStart(2, "0")}:${match[2]}:00`;
 };
+
+// Volunteers for the pastor: every team scheduled from today, grouped by day, with how many have confirmed.
+// The More screen's "Volunteers" row used to open Church settings, so there was nowhere to see this at all.
+const dayLabel = (iso) => {
+  const d = new Date(`${String(iso || "").slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return "Date to be set";
+  return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]} ${d.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]}`;
+};
+function PastorVolunteersScreen({ navigation }) {
+  const { palette, fonts } = useTheme();
+  const { booting, ready } = usePastorScreenAccess(navigation);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [schedules, setSchedules] = useState([]);
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!ready) return;
+    try {
+      if (!silent) setLoading(true);
+      setError("");
+      const res = await readPastorScreenData(() => listAdminChurchLifeSchedules({ fromDate: todayIso, limit: 120 }), { schedules: [] });
+      setSchedules(Array.isArray(res?.schedules) ? res.schedules : []);
+    } catch (err) {
+      setError(err?.message || "Could not load volunteers");
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [ready, todayIso]);
+  useEffect(() => { if (ready) load(); }, [load, ready]);
+  const onRefresh = useCallback(async () => { setRefreshing(true); await load({ silent: true }); setRefreshing(false); }, [load]);
+
+  const days = useMemo(() => {
+    const byDay = new Map();
+    for (const row of schedules) {
+      const key = String(row?.scheduleDate || "").slice(0, 10) || "tbc";
+      if (!byDay.has(key)) byDay.set(key, []);
+      byDay.get(key).push(row);
+    }
+    return Array.from(byDay.entries()).sort(([a], [b]) => a.localeCompare(b));
+  }, [schedules]);
+
+  return (
+    <Screen
+      tabletWide
+      horizontalPadding={ui(16)} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBarHeight={ui(80)}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
+      bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}
+    >
+      <PTtl title="Volunteers" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      {booting || !ready || loading ? (
+        <LoadingCards count={3} />
+      ) : days.length ? (
+        days.map(([day, rows]) => (
+          <View key={day} style={{ gap: ui(8) }}>
+            <PMon>{dayLabel(day)}</PMon>
+            {rows.map((row) => {
+              const assigned = Number(row?.assignmentCount || 0);
+              const confirmed = Number(row?.confirmedCount || 0);
+              const ready_ = assigned > 0 && confirmed >= assigned;
+              return (
+                <PRow
+                  key={String(row?.id)}
+                  icon="ob-shirt"
+                  title={row?.ministryName || row?.title || "Serving team"}
+                  meta={[row?.serviceName, assigned ? `${confirmed} of ${assigned} confirmed` : "Nobody scheduled yet"].filter(Boolean).join(" \u00b7 ")}
+                  status={ready_ ? "Ready" : assigned ? `${assigned - confirmed} to confirm` : "Empty"}
+                  kind={ready_ ? "ok" : assigned ? "wait" : "bad"}
+                />
+              );
+            })}
+          </View>
+        ))
+      ) : (
+        <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>
+          <Illo id="ob-shirt" width={ui(90)} />
+          <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>No teams scheduled yet</RNText>
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>Schedules made in the portal under Church Life appear here with who has confirmed.</RNText>
+        </View>
+      )}
+      <ErrorBanner message={error} />
+    </Screen>
+  );
+}
 
 function ServiceComposerScreen({ navigation }) {
   const { spacing, palette, typography, fonts, radius } = useTheme();
@@ -3092,6 +3180,7 @@ export {
   PastorCareScreen,
   PastorCommsScreen,
   PastorMoreScreen,
+  PastorVolunteersScreen,
   BroadcastComposerScreen,
   CareDetailScreen,
   PastorTabBar,

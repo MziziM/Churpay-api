@@ -210,6 +210,7 @@ import {
   PastorCareScreen,
   PastorCommsScreen,
   PastorMoreScreen,
+  PastorVolunteersScreen,
   BroadcastComposerScreen,
   CareDetailScreen,
 } from "./src/screens/PastorScreens";
@@ -4253,6 +4254,22 @@ const GivingFlowProgress = ({ activeStep = 1 }) => {
 function MemberTabsNavigator({ navigation }) {
   const { profile, token } = useContext(AuthContext);
   const showPastorTab = token ? (!profile ? true : hasPastorDashboardAccess(profile)) : false;
+
+  // A login shortcut behind sign-in (Prayer, My family, Volunteer…) remembered what was tapped. Signing in
+  // lands there instead of on Home — otherwise the shortcut is just a second Login button.
+  useEffect(() => {
+    if (!token) return;
+    AsyncStorage.getItem("churpay.login.pendingTool")
+      .then((raw) => {
+        if (!raw) return;
+        AsyncStorage.removeItem("churpay.login.pendingTool").catch(() => {});
+        const pending = JSON.parse(raw);
+        if (!pending?.tool || Date.now() - Number(pending.at || 0) > 10 * 60 * 1000) return;
+        if (pending.tool === "projects") navigation.navigate("MemberTabs", { screen: "Projects" });
+        else navigation.navigate("MemberTabs", { screen: "ChurchLife", params: { openAction: pending.tool } });
+      })
+      .catch(() => {});
+  }, [navigation, token]);
 
   useEffect(() => {
     if (Platform.OS !== "android") return undefined;
@@ -9202,6 +9219,23 @@ function ChurchLifeScreen({ navigation, route }) {
       navigation.setParams({ openAction: undefined, eventId: undefined, source: undefined });
     }
   }, [events, navigation, openChurchLifeAction, route?.params?.eventId, route?.params?.openAction, visibleChurchLifeActions]);
+
+  // Every other tool — prayer, kids check-in, my family, volunteer, add a child… — used to arrive here and do
+  // nothing, because only check-in, apologies and events were handled. The Household screen's "Add a child"
+  // also sends `action`, not `openAction`, so that link never opened anything either.
+  useEffect(() => {
+    const requested = String(route?.params?.openAction || route?.params?.action || "").trim().toLowerCase();
+    if (!requested || ["checkin", "apology", "apologies", "events"].includes(requested)) return;
+    const navigatesAway = ["family", "calendar", "help"].includes(requested);
+    const available = navigatesAway || visibleChurchLifeActions.some((a) => String(a?.key || "").trim().toLowerCase() === requested);
+    if (!available) {
+      if (!visibleChurchLifeActions.length) return; // still loading; try again when the tools arrive
+      setFeedback("That part of Church Life is not switched on for your church.");
+    } else {
+      openLifeTool(requested);
+    }
+    if (typeof navigation?.setParams === "function") navigation.setParams({ openAction: undefined, action: undefined });
+  }, [navigation, route?.params?.action, route?.params?.openAction, visibleChurchLifeActions]);
 
   useEffect(() => {
     const ticketToken = extractEventTicketTokenFromValue(route?.params?.ticket || route?.params?.ticketToken || "");
@@ -22843,6 +22877,7 @@ function RootNavigator() {
           <Stack.Screen name="PastorCare" component={PastorCareScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorComms" component={PastorCommsScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorMore" component={PastorMoreScreen} options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="PastorVolunteers" component={PastorVolunteersScreen} options={{ headerShown: false }} />
           <Stack.Screen name="BroadcastComposerScreen" component={BroadcastComposerScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="CareDetailScreen" component={CareDetailScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="AdminWorkspace" component={AdminWorkspaceScreen} options={{ headerShown: false, animation: "fade" }} />
