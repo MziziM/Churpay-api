@@ -84,6 +84,7 @@ import {
   updateProfile,
   getPublicGiveContext,
   listFunds,
+  getMyChurchBranches,
   listTransactions,
   createPaymentIntent,
   getPaymentPricingPreview,
@@ -818,7 +819,7 @@ async function requestAppleIdentityCredential() {
   }
 }
 
-const buildPublicGivingUrl = ({ joinCode, fundCode, amount, frequency, anonymous, project, projectSlug, projectId } = {}) => {
+const buildPublicGivingUrl = ({ joinCode, fundCode, amount, frequency, anonymous, project, projectSlug, projectId, branch } = {}) => {
   const code = String(joinCode || "").trim().toUpperCase();
   if (!code) return "";
   const params = new URLSearchParams();
@@ -835,6 +836,8 @@ const buildPublicGivingUrl = ({ joinCode, fundCode, amount, frequency, anonymous
     params.set("frequency", normalizedFrequency);
   }
   if (anonymous) params.set("anonymous", "1");
+  const normalizedBranch = String(branch || "").trim();
+  if (normalizedBranch) params.set("branch", normalizedBranch);
   const qs = params.toString();
   return `https://churpay.com/g/${encodeURIComponent(code)}${qs ? `?${qs}` : ""}`;
 };
@@ -7090,6 +7093,9 @@ function IosGivingLinkScreen({ navigation }) {
 
 function GiveScreen({ navigation, route }) {
   const isTabletLayout = useIsTablet();
+  // "Giving at": a church with two or more branches lets the member say which branch this gift is for
+  const [branches, setBranches] = useState([]);
+  const [branchId, setBranchId] = useState(null);
   const { spacing, palette, typography, radius, scheme, art } = useTheme();
   const { t } = useI18n();
   const windowWidth = useWindowWidth(); // live on a fold: see scale.js
@@ -7180,10 +7186,14 @@ function GiveScreen({ navigation, route }) {
     try {
       if (!silent) setLoading(true);
       setError("");
-      const [ownFundsRes, txRes] = await Promise.all([
+      const [ownFundsRes, txRes, branchRes] = await Promise.all([
         listFunds(),
         safe(listTransactions({ limit: 100 })),
+        safe(getMyChurchBranches()),
       ]);
+      const nextBranches = Array.isArray(branchRes?.branches) ? branchRes.branches : [];
+      setBranches(nextBranches);
+      setBranchId((prev) => (prev && nextBranches.some((b) => b.id === prev) ? prev : branchRes?.homeBranchId || nextBranches[0]?.id || null));
       const nextFunds = sortGivingFunds(ownFundsRes?.funds || []);
       setFunds(nextFunds);
       setSelected((prev) => {
@@ -7298,11 +7308,13 @@ function GiveScreen({ navigation, route }) {
     if (amt < MINIMUM_GIFT_AMOUNT) return setError(`Minimum gift amount is R${MINIMUM_GIFT_AMOUNT}.`);
     setError("");
     closeFundSheet();
+    const branch = branches.length >= 2 ? branches.find((b) => b.id === branchId) || null : null;
     navigation.navigate("Confirm", {
       fund: selected,
       amount: amt,
       givingFrequency,
       anonymousGiving,
+      branch: branch ? { id: branch.id, code: branch.code, name: branch.name } : null,
     });
   };
 
@@ -7547,6 +7559,58 @@ function GiveScreen({ navigation, route }) {
                 );
               })}
             </View>
+
+            {branches.length >= 2 ? (
+              <View style={{ gap: ui(6) }}>
+                <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Giving at")}</Text>
+                <View
+                  style={{
+                    minHeight: ui(44),
+                    borderRadius: radius.pill,
+                    backgroundColor: memberPalette.card,
+                    borderWidth: 1,
+                    borderColor: memberPalette.border,
+                    padding: ui(4),
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: ui(4),
+                  }}
+                >
+                  {branches.map((branch) => {
+                    const active = branchId === branch.id;
+                    return (
+                      <Pressable
+                        key={branch.id}
+                        onPress={() => setBranchId(branch.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        style={({ pressed }) => ({
+                          flexGrow: 1,
+                          minHeight: ui(36),
+                          paddingHorizontal: ui(12),
+                          borderRadius: radius.pill,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          backgroundColor: active ? memberPalette.text : "transparent",
+                          opacity: pressed ? 0.78 : 1,
+                        })}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: active ? memberPalette.card : memberPalette.muted,
+                            fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body,
+                            fontSize: ui(13),
+                          }}
+                        >
+                          {branch.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
 
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
               {numpadKeys.map((key, index) => {
@@ -11897,6 +11961,8 @@ function ConfirmScreen({ navigation, route }) {
   const [activeOptionTab, setActiveOptionTab] = useState(Platform.OS !== "ios" && requestedRecurringFrequency ? "recurring" : "card");
   const fund = route.params?.fund;
   const amount = route.params?.amount;
+  // the branch picked under "Giving at" on the Give screen (only for churches with two or more branches)
+  const givingBranch = route.params?.branch?.id ? route.params.branch : null;
   const externalGiving = route.params?.externalGiving || null;
   const requestedAnonymousGiving = [route.params?.anonymousGiving, externalGiving?.anonymous].some(
     (value) => value === true || ["1", "true", "yes", "on"].includes(String(value || "").trim().toLowerCase())
@@ -11921,6 +11987,7 @@ function ConfirmScreen({ navigation, route }) {
     amount,
     frequency: requestedGivingFrequency,
     anonymous: anonymousGiving,
+    branch: isExternalGiving ? "" : givingBranch?.code,
   });
   const fallbackPricing = useMemo(() => estimateCheckoutPricing(Number(amount || 0)), [amount]);
   const [pricingPreview, setPricingPreview] = useState(null);
@@ -12096,6 +12163,7 @@ function ConfirmScreen({ navigation, route }) {
             savedPaymentMethodId,
             anonymous: anonymousGiving,
             idempotencyKey: getPaymentAttemptKey({ useSavedCard, savedPaymentMethodId }),
+            campusId: givingBranch?.id,
           });
       const payload = res?.data || res || {};
       const checkoutUrl = payload?.checkoutUrl || payload?.paymentUrl;
@@ -12252,7 +12320,7 @@ function ConfirmScreen({ navigation, route }) {
   const busy = submitting || cashSubmitting || recurringSubmitting;
   const isRecurringRequest = !!requestedRecurringFrequency && !isExternalGiving && !useExternalDonationCheckout;
   const frequencyWord = isRecurringRequest ? String(recurringFrequencyLabel(recurringFrequency) || recurringFrequency).toLowerCase() : "once";
-  const givingSub = [fund?.name, frequencyWord, isExternalGiving ? recipientChurchName : null].filter(Boolean).join(" · ");
+  const givingSub = [fund?.name, frequencyWord, isExternalGiving ? recipientChurchName : givingBranch?.name || null].filter(Boolean).join(" · ");
   const cyclesLabel = Number(recurringCycles || 0) > 0 ? `${Number(recurringCycles)} cycles` : "Ongoing";
   const summaryRows = [
     { label: "Donation amount", value: money(pricing.donationAmount) },

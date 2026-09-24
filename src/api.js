@@ -890,7 +890,7 @@ export function getPaymentMethods() {
   return request("/payment-methods");
 }
 
-export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId, anonymous, paymentMethod, idempotencyKey } = {}) {
+export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId, anonymous, paymentMethod, idempotencyKey, campusId } = {}) {
   if (DEMO_MODE) {
     return request("/simulate-payment", { method: "POST", body: { fundId, amount, channel: "mobile_demo", anonymous: !!anonymous } });
   }
@@ -900,6 +900,7 @@ export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, sa
   if (savedPaymentMethodId) body.savedPaymentMethodId = savedPaymentMethodId;
   if (anonymous) body.anonymous = true;
   if (paymentMethod) body.paymentMethod = paymentMethod;
+  if (campusId) body.campusId = campusId;
   const headers = {};
   const normalizedIdempotencyKey = String(idempotencyKey || "").trim();
   if (normalizedIdempotencyKey) headers["Idempotency-Key"] = normalizedIdempotencyKey;
@@ -2265,4 +2266,10 @@ export function resendVisitingAsk(requestId) {
 
 export function getVisitingAsk(requestId) {
   return request(`/admin/church-life/check-ins/visiting-ask/${encodeURIComponent(String(requestId || ""))}`);
+}
+
+// The church's branches and the member's home branch, for "Giving at" on the Give screen. Empty when the church has
+// fewer than two branches.
+export function getMyChurchBranches() {
+  return request("/churches/me/branches");
 }
