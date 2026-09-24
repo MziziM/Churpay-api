@@ -17486,6 +17486,26 @@ router.get("/external-giving/pricing-preview", requireAuth, async (req, res) => 
   }
 });
 
+// The member app's Give screen (branches stage 1): the church's branches and the member's home branch, so a
+// member can say which branch a gift is for. Empty for churches with fewer than two branches.
+router.get("/churches/me/branches", requireAuth, async (req, res) => {
+  try {
+    const member = await loadMember(req.user.id);
+    if (!member?.church_id) return res.json({ ok: true, branches: [], homeBranchId: null });
+    const branches = await listChurchBranches(member.church_id);
+    if (branches.length < 2) return res.json({ ok: true, branches: [], homeBranchId: null });
+    const homeBranchId = await resolveGiftBranchId(member.church_id, null, member.id);
+    return res.json({
+      ok: true,
+      branches: branches.map((b) => ({ id: b.id, name: b.name, code: b.code, isMain: b.isMain })),
+      homeBranchId: homeBranchId || branches.find((b) => b.isMain)?.id || null,
+    });
+  } catch (err) {
+    console.error("[churches/me/branches] error", err?.message || err);
+    return res.json({ ok: true, branches: [], homeBranchId: null });
+  }
+});
+
 router.post("/payment-intents", requireAuth, async (req, res) => {
   try {
     let { fundId, amount, channel = "app", saveCard, useSavedCard, savedPaymentMethodId, paymentMethodId, paymentMethod } = req.body || {};
