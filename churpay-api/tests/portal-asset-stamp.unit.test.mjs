@@ -52,7 +52,9 @@ test("the server serves every portal page through the stamp", async () => {
   assert.match(index, /import \{ renderPortalHtml, stampPortalAssets \} from "\.\/portal-asset-stamp\.js";/);
   assert.match(index, /if \(!\/\^\\\/\(\?:admin\|super\)\\\/\/\.test\(pathname\)\) return next\(\);/); // /admin/*.html and /super/**/*.html
   assert.match(index, /return renderPortalHtml\(path\.join\(PUBLIC_DIR, portal, "index\.html"\), PUBLIC_DIR\)/); // /admin/home and friends
-  assert.match(index, /await stampPortalAssets\(shell\.replace\(\/__BETA_APP_V__\/g, version\), PUBLIC_DIR\)/); // beta.html
+  // beta.html: stamped on every request, so a changed beta-sunset.js is picked up without beta.html changing
+  assert.match(index, /betaShellCache = \{ key, shell: shell\.replace\(\/__BETA_APP_V__\/g, version\) \};/);
+  assert.match(index, /return stampPortalAssets\(betaShellCache\.shell, PUBLIC_DIR\);/);
   const stampAt = index.indexOf("await renderPortalHtml(absPath, PUBLIC_DIR)");
   assert.ok(stampAt > 0 && stampAt < index.indexOf("express.static(PUBLIC_DIR"), "the stamp must run before express.static");
   const rendered = await renderPortalHtml(new URL("../public/admin/index.html", import.meta.url).pathname, new URL("../public", import.meta.url).pathname);

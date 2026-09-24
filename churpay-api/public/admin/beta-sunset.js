@@ -1175,11 +1175,59 @@
       card('', 'Over budget', over.length ? over.length + ' line' + (over.length === 1 ? '' : 's') : 'Nothing over', '<div class="rows">' + (over.length ? over.map(function (r) { return row('ob-statement', r.category || 'Line', money(num(r.actualAmount)) + ' of ' + money(num(r.budgetAmount)) + ' · ' + money(num(r.actualAmount) - num(r.budgetAmount)) + ' over', 'late', pct(num(r.actualAmount), num(r.budgetAmount)) + '%'); }).join('') : quiet('ob-statement', 'All lines within plan', 'Overspend shows here as soon as an expense lands')) + '</div>') +
       card('', 'Biggest lines', 'Planned this month', '<div class="rows">' + (top.length ? top.map(function (r) { var p = num(r.budgetAmount) ? pct(num(r.actualAmount), num(r.budgetAmount)) : 0; return row('ob-coins', r.category || 'Line', money(num(r.actualAmount)) + ' of ' + money(num(r.budgetAmount)), p > 100 ? 'late' : p >= 80 ? 'wait' : 'ok', p + '%'); }).join('') : quiet('ob-coins', 'No budget yet', 'Prepare this month’s lines above')) + '</div>') + '</div>');
   }
+  /* Bank inbox (founder 2026-09-24, mockup admin/nexa/finance-bank-inbox-sunset.html): statement lines wait until sorted.
+     The logic lives in beta-app.js (window.betaBankInbox); these cards only draw it. Buttons are beta row actions. */
+  function inboxBtn(label, action, id, value, cls) { return '<button type="button" class="' + (cls || 'chip') + '" data-beta-row-action="' + esc(action) + '" data-id="' + esc(id || 'inbox') + '"' + (value != null ? ' data-value="' + esc(value) + '"' : '') + '>' + label + '</button>'; }
+  function inboxAmount(l) { return l.income > 0 ? money2(l.income) + ' in' : money2(l.expense) + ' out'; }
+  function inboxChoice(l) { return l.skipOnly ? 'Paystack payout' : l.fundId ? (l.fundId && window.betaBankInbox.view().label('fund:' + l.fundId)) : (l.category || ''); }
+  function inboxMore(l, v) {
+    var names = l.kind === 'INCOME' ? v.incomeNames : v.expenseNames;
+    var cur = l.fundId ? 'fund:' + l.fundId : (l.category ? 'cat:' + l.category : '');
+    var opts = '<option value="">More…</option>';
+    if (l.kind === 'INCOME' && v.funds.length) opts += '<optgroup label="Giving to a fund">' + v.funds.map(function (f) { return '<option value="fund:' + esc(f.id) + '"' + (cur === 'fund:' + f.id ? ' selected' : '') + '>' + esc(f.name) + '</option>'; }).join('') + '</optgroup>';
+    var groups = v.categories[l.kind] && v.categories[l.kind].length ? v.categories[l.kind] : [{ group: l.kind === 'INCOME' ? 'Money in' : 'Categories', names: names }];
+    opts += groups.map(function (g) { return '<optgroup label="' + esc(g.group) + '">' + g.names.map(function (n) { return '<option value="cat:' + esc(n) + '"' + (cur === 'cat:' + n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+    return '<select class="chip bi-more" data-inbox-more="' + esc(l.id) + '" aria-label="Choose a category">' + opts + '</select>';
+  }
+  function inboxUnsureRow(l, v) {
+    var cur = l.fundId ? 'fund:' + l.fundId : (l.category ? 'cat:' + l.category : '');
+    var title = l.row.description || l.row.reference || 'Bank line';
+    var picks = l.mixed ? '<span class="bi-note">Money in and out on one line · leave it out and record it by hand</span>'
+      : l.guesses.map(function (g) { return inboxBtn(esc(v.label(g)), 'inbox-pick', l.id, g, 'chip' + (g === cur ? ' on' : '')); }).join('') + inboxMore(l, v);
+    var remember = l.mixed ? '' : '<label class="bi-rule"><input type="checkbox" data-beta-row-action="inbox-always" data-id="' + esc(l.id) + '"' + (l.always ? ' checked' : '') + '> Always use this for “' + esc(title.slice(0, 34)) + '”</label>';
+    var word = l.ready ? stw('ok', l.picked ? 'Chosen' : 'Guess') : stw('wait', 'Not sure');
+    return '<div class="bi-line">' + svg(l.kind === 'INCOME' ? 'ob-gift' : 'ob-coins') + '<span><span class="bi-head"><b>' + esc(title) + '</b>' + word + '</span><small>' + esc(inboxAmount(l) + (l.row.date ? ' · ' + dayShort(l.row.date) : '') + ' · ' + l.why) + '</small><span class="fopts bi-picks">' + picks + inboxBtn('Leave out', 'inbox-skip', l.id, null, 'chip bi-skip') + '</span>' + remember + '</span></div>';
+  }
+  function bankInboxCards() {
+    var api = window.betaBankInbox; if (!api) return '';
+    var v = api.view();
+    if (!v.loaded) return card('', 'Bank inbox', 'Loading the lines waiting to be sorted…', '<div class="rows">' + quiet('ob-statement', 'One moment', 'Checking for statement lines') + '</div>');
+    if (v.error) return card('', 'Bank inbox', 'Could not load', '<div class="rows">' + row('ob-statement', 'The Bank inbox did not load', v.error, 'late', 'Try again') + '</div>');
+    if (!v.lines.length) return card('', 'Bank inbox', 'Nothing waiting', '<div class="rows">' + quiet('ob-statement', 'Upload the bank statement', 'CSV or PDF · its lines wait here until you sort them') + '</div>' + inboxBtn('Upload a statement', 'inbox-upload', 'inbox', null, 'btn block'));
+    var unsure = v.unsure, sure = v.sure;
+    var readyUnsure = unsure.filter(function (l) { return l.ready; }).length;
+    var eye = card('', 'Need your eye', unsure.length ? 'Churpay is not sure · pick one, tick Always and it is remembered' : 'Nothing to decide', unsure.length
+      ? '<div class="rows bi-rows">' + unsure.slice(0, 12).map(function (l) { return inboxUnsureRow(l, v); }).join('') + '</div>' + (unsure.length > 12 ? '<p class="fine">' + (unsure.length - 12) + ' more in All lines below.</p>' : '') + inboxBtn(v.busy ? 'Sending…' : 'Send ' + readyUnsure + ' answer' + (readyUnsure === 1 ? '' : 's'), 'inbox-send-unsure', 'inbox', null, 'btn block' + (readyUnsure && !v.busy ? '' : ' is-disabled'))
+      : '<div class="rows">' + quiet('ob-cert', 'All sorted', 'Every line has an answer') + '</div>');
+    var groups = {}; sure.forEach(function (l) { var k = inboxChoice(l) || 'Sorted'; (groups[k] = groups[k] || []).push(l); });
+    var out = sure.reduce(function (t, l) { return t + l.expense; }, 0), inn = sure.reduce(function (t, l) { return t + l.income; }, 0);
+    var sorted = card('', 'Sorted for you', 'From your earlier answers · change any line below before sending', sure.length
+      ? '<div class="close-num"><b class="num">' + sure.length + '</b><span>line' + (sure.length === 1 ? '' : 's') + ' · ' + money2(out) + ' out · ' + money2(inn) + ' in</span></div><div class="rows">' + Object.keys(groups).slice(0, 6).map(function (k) { var g = groups[k]; return row(g[0].kind === 'INCOME' ? 'ob-gift' : 'ob-church', k + ' · ' + g.length + ' line' + (g.length === 1 ? '' : 's'), g[0].why, 'ok', 'Sure'); }).join('') + '</div>' + inboxBtn(v.busy ? 'Sending…' : 'Send all ' + sure.length + ' for approval', 'inbox-send-sure', 'inbox', null, 'btn block' + (v.busy ? ' is-disabled' : ''))
+      : '<div class="rows">' + quiet('ob-cert', 'Nothing remembered yet', 'Tick Always on an answer and lines like it sort themselves next time') + '</div>');
+    var cats = v.categories.EXPENSE.concat(v.categories.INCOME);
+    var catCard = card('', 'Categories', 'Your church’s list · every admin sees the same one', '<div class="bi-cats">' + cats.map(function (g) { return '<b>' + esc(g.group) + '</b><span>' + g.names.map(esc).join(' · ') + '</span>'; }).join('') + '</div><div class="fopts">' + inboxBtn('Add an expense category', 'inbox-add-category', 'inbox', 'EXPENSE') + inboxBtn('Add a money-in category', 'inbox-add-category', 'inbox', 'INCOME') + '</div>', 'data-beta-row-action="inbox-add-category" data-id="inbox" data-value="EXPENSE"');
+    var table = '<section class="card" style="margin-top:14px"><h3>All ' + v.lines.length + ' lines</h3><div class="sub">One table · change the category in place · send a line on its own or all at once</div><div class="ic"><span><i class="ti ti-list-check"></i></span></div><div style="overflow-x:auto"><table class="tbl full"><thead><tr><th>Date</th><th>Bank description</th><th>Category or fund</th><th class="r">Amount</th><th class="r">Status</th><th class="r"></th></tr></thead><tbody>' +
+      v.lines.map(function (l) { return '<tr><td>' + esc(dayShort(l.row.date)) + '</td><td>' + esc(l.row.description || l.row.reference || '') + '</td><td>' + (l.skipOnly ? 'Paystack payout' : l.mixed ? 'Leave out' : inboxMore(l, v).replace('<option value="">More…</option>', '<option value="">Choose…</option>')) + '</td><td class="r">' + (l.income > 0 ? money2(l.income) : '−' + money2(l.expense)) + '</td><td class="r">' + (l.sure ? stw('ok', 'Sure') : l.ready ? stw('ok', 'Chosen') : stw('wait', 'Not sure')) + '</td><td class="r">' + (l.ready ? inboxBtn('Send', 'inbox-send-one', l.id, null, 'chip') : '') + '</td></tr>'; }).join('') +
+      '</tbody></table></div></section>';
+    // the lines to decide need room for their buttons: two columns (the grid resets span 2 on phones)
+    if (unsure.length) eye = eye.replace('<section class="card ', '<section style="grid-column:span 2" class="card ');
+    return '<div class="nv-grid hy">' + eye + sorted + catCard + '</div>' + table;
+  }
   function subStatements() {
     var l = live(); var ss = l.statementSummary || {}; var s = ss.summary || {}; var imports = arr(ss.statementImports).slice().sort(function (a, b) { return dt(b.importedAt || b.statementDate) - dt(a.importedAt || a.statementDate); });
     var net = first([s.netReceivedTotal, s.netReceived, s.netTotal], 0); var income = first([s.incomeAmount, s.incomeTotal, s.donationTotal], 0); var spent = first([s.expenseAmount, s.expenseTotal, ss.expenses && ss.expenses.summary && ss.expenses.summary.total], 0);
     var pending = imports.reduce(function (t, r) { return t + num(r.matchPendingCount); }, 0);
-    return subwrap('giving:bank-imports', '<div class="nv-grid hy">' +
+    return subwrap('giving:bank-imports', bankInboxCards() + '<div class="nv-grid hy" style="margin-top:14px">' +
       card('', 'This month on the statement', monthName(), '<div class="close-num"><b class="num">' + money(net) + '</b><span>net received</span></div><div class="rows">' + row('ob-gift', 'Income', money(income), 'ok', 'In') + row('ob-statement', 'Expenses', money(spent), spent ? 'wait' : 'ok', 'Out') + row('ob-cal', 'Rows this month', first([s.rowCount, s.count], 0) + ' on the statement', 'ok', 'Rows') + '</div>') +
       card('', 'Imports', imports.length ? imports.length + ' statement' + (imports.length === 1 ? '' : 's') + ' loaded' : 'No statement loaded yet', '<div class="rows">' + (imports.length ? imports.slice(0, 4).map(function (r) { var pend = num(r.matchPendingCount); return row('ob-statement', r.fileName || r.label || (r.provider ? r.provider + ' statement' : 'Statement'), [dayShort(r.importedAt || r.statementDate), num(r.importedCount) ? num(r.importedCount) + ' rows' : null, num(r.skippedCount) ? num(r.skippedCount) + ' skipped' : null].filter(Boolean).join(' · '), pend ? 'wait' : 'ok', pend ? pend + ' to match' : 'Matched', ' data-reveal-page'); }).join('') : quiet('ob-statement', 'Import the bank statement', 'CSV or PDF from the bank, once a month')) + '</div>' + '<a class="btn block"' + jump('importStatement', 'giving', 'Bank statements') + '>Import a statement</a>') +
       card('', 'Reconciliation', pending ? pending + ' row' + (pending === 1 ? '' : 's') + ' still unmatched' : 'Everything matched', '<div class="rows">' + row('ob-cert', pending ? 'Match the open rows' : 'Nothing to match', pending ? 'Each row becomes a gift, an expense or a fee' : 'The statement agrees with the books', pending ? 'wait' : 'ok', pending ? 'Match' : 'Clear', pending ? ' data-reveal-page' : '') + row('ob-coins', 'Payouts on the statement', 'Paystack settlements match to payout batches', 'ok', 'Auto', go('giving', 'Payouts')) + '</div>') + '</div>');

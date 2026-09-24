@@ -1,3 +1,14 @@
+import {
+  addFinanceCategory,
+  deleteStatementRule,
+  dismissInboxRows,
+  listFinanceCategories,
+  listInboxRows,
+  listStatementRules,
+  markInboxLineHandled,
+  saveStatementRule,
+  stageInboxRows,
+} from "./bank-inbox.js";
 import { isSubscriptionRecovery, subscriptionRecoveryMetadata, findOpenSubscriptionRecovery } from "./subscription-recovery.js";
 import { createEventHouseholdsRouter } from "./routes.event-households.js";
 import { enqueueEventRefund, createEventRefundProcessor } from "./event-refund-continuity.js";
@@ -45664,6 +45675,10 @@ router.post(
               ]
             );
             auditRowIds.push(auditRow.id);
+            // the Bank inbox line is done once it is in the books or needs nothing more (settlement, duplicate)
+            if (importStatus !== "SKIPPED" || ["PAYSTACK_SETTLEMENT", "ALREADY_POSTED", "DUPLICATE"].includes(String(auditSkipReason || "").toUpperCase())) {
+              await markInboxLineHandled(t, churchId, { date, reference, description, incomeAmount, expenseAmount });
+            }
             return auditRow;
           };
 
@@ -45679,6 +45694,7 @@ router.post(
           );
           if (existingAuditRow?.id && ["POSTED", "MATCH_PENDING", "CLEARED", "DUPLICATE"].includes(String(existingAuditRow.import_status || "").toUpperCase())) {
             skippedCount += 1;
+            await markInboxLineHandled(t, churchId, { date, reference, description, incomeAmount, expenseAmount });
             continue;
           }
 
@@ -46092,6 +46108,89 @@ router.post(
     }
   }
 );
+
+// Bank inbox (founder 2026-09-24): lines wait until sorted, categories and remembered answers belong to the church.
+const bankInboxGuards = [requireStaff, requireAdminPortalTabsAny("dashboard", "transactions", "statements"), requireAdvancedFinanceFeature];
+function bankInboxChurch(req, res) {
+  const churchId = resolveChurchId(req, res, "me");
+  if (!churchId) return null;
+  if (!DONOR_ADMIN_ROLES.has(normalizeChurchStaffRole(req.user?.role))) {
+    res.status(403).json({ error: "Only admin and finance roles can sort bank statement lines." });
+    return null;
+  }
+  return churchId;
+}
+function bankInboxError(res, where, err) {
+  if (err?.statusCode && err.statusCode < 500) return res.status(err.statusCode).json({ error: err.message });
+  console.error(`[${where}]`, err?.message || err, err?.stack);
+  return res.status(500).json({ error: "Internal server error" });
+}
+
+router.get("/admin/statement-inbox", ...bankInboxGuards, async (req, res) => {
+  try {
+    const churchId = bankInboxChurch(req, res);
+    if (!churchId) return;
+    const [rows, categories, rules] = await Promise.all([
+      listInboxRows(db, churchId, { limit: req.query?.limit }),
+      listFinanceCategories(db, churchId),
+      listStatementRules(db, churchId),
+    ]);
+    return res.json({ rows, categories, rules });
+  } catch (err) {
+    return bankInboxError(res, "admin/statement-inbox", err);
+  }
+});
+
+router.post("/admin/statement-inbox", ...bankInboxGuards, async (req, res) => {
+  try {
+    const churchId = bankInboxChurch(req, res);
+    if (!churchId) return;
+    const result = await stageInboxRows(db, churchId, req.body || {}, req.user?.id || null);
+    return res.status(201).json({ ok: true, ...result });
+  } catch (err) {
+    return bankInboxError(res, "admin/statement-inbox/stage", err);
+  }
+});
+
+router.post("/admin/statement-inbox/dismiss", ...bankInboxGuards, async (req, res) => {
+  try {
+    const churchId = bankInboxChurch(req, res);
+    if (!churchId) return;
+    return res.json({ ok: true, dismissed: await dismissInboxRows(db, churchId, req.body?.ids) });
+  } catch (err) {
+    return bankInboxError(res, "admin/statement-inbox/dismiss", err);
+  }
+});
+
+router.post("/admin/finance-categories", ...bankInboxGuards, async (req, res) => {
+  try {
+    const churchId = bankInboxChurch(req, res);
+    if (!churchId) return;
+    return res.status(201).json({ ok: true, category: await addFinanceCategory(db, churchId, req.body || {}, req.user?.id || null) });
+  } catch (err) {
+    return bankInboxError(res, "admin/finance-categories", err);
+  }
+});
+
+router.put("/admin/statement-rules", ...bankInboxGuards, async (req, res) => {
+  try {
+    const churchId = bankInboxChurch(req, res);
+    if (!churchId) return;
+    return res.json({ ok: true, rule: await saveStatementRule(db, churchId, req.body || {}, req.user?.id || null) });
+  } catch (err) {
+    return bankInboxError(res, "admin/statement-rules", err);
+  }
+});
+
+router.delete("/admin/statement-rules/:matchKey", ...bankInboxGuards, async (req, res) => {
+  try {
+    const churchId = bankInboxChurch(req, res);
+    if (!churchId) return;
+    return res.json({ ok: true, removed: await deleteStatementRule(db, churchId, req.params.matchKey) });
+  } catch (err) {
+    return bankInboxError(res, "admin/statement-rules/delete", err);
+  }
+});
 
 router.post(
   "/admin/statement-imports/:rowId/clear",

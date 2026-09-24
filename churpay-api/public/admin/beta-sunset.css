@@ -1142,3 +1142,17 @@ body.beta-form-modal-open{overflow:hidden}
   .bars-l,.bars-l span{font-size:12px}
   .chur-ai-disclaimer{font-size:12px!important}
 }
+/* Bank inbox (Finance › Bank statements): a line with its choices under it; picks reuse the .fopts chip states */
+.rows>div.bi-line{grid-template-columns:40px minmax(0,1fr);align-items:start}
+.bi-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.bi-head b{min-width:0;overflow-wrap:anywhere}.bi-head .stw{flex:none}
+.rows>div.bi-line>svg{margin-top:2px}
+.bi-picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bi-picks .chip{height:28px;font-size:12px;padding:0 11px}
+.bi-picks .chip.bi-skip{background:transparent;color:var(--muted)}
+.bi-more{height:28px;font-size:12px;padding:0 8px;max-width:190px;appearance:auto}
+.tbl .bi-more{height:30px;max-width:220px}
+.bi-rule{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);margin-top:6px;cursor:pointer}
+.bi-note{font-size:12px;color:var(--muted)}
+.bi-cats{display:grid;grid-template-columns:86px 1fr;gap:6px 12px;font-size:12.5px;margin:6px 0 12px}
+.bi-cats b{font-weight:500}.bi-cats span{color:var(--muted);line-height:1.45}
+.btn.block.is-disabled{opacity:.5;pointer-events:none}

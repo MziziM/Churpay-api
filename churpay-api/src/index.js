@@ -1083,12 +1083,13 @@ let betaShellCache = null;
 async function betaShellHtml() {
   const [shellStat, appStat] = await Promise.all([fsStat(BETA_SHELL_PATH), fsStat(BETA_APP_PATH)]);
   const key = `${shellStat.mtimeMs}:${shellStat.size}:${appStat.mtimeMs}:${appStat.size}`;
-  if (betaShellCache && betaShellCache.key === key) return betaShellCache.html;
-  const [shell, app] = await Promise.all([readFile(BETA_SHELL_PATH, "utf8"), readFile(BETA_APP_PATH)]);
-  const version = createHash("sha1").update(app).digest("hex").slice(0, 12);
-  const html = await stampPortalAssets(shell.replace(/__BETA_APP_V__/g, version), PUBLIC_DIR);
-  betaShellCache = { key, html };
-  return html;
+  if (!betaShellCache || betaShellCache.key !== key) {
+    const [shell, app] = await Promise.all([readFile(BETA_SHELL_PATH, "utf8"), readFile(BETA_APP_PATH)]);
+    const version = createHash("sha1").update(app).digest("hex").slice(0, 12);
+    betaShellCache = { key, shell: shell.replace(/__BETA_APP_V__/g, version) };
+  }
+  // stamped on every request: the page's other assets (beta-sunset.js, the CSS) change without beta.html changing
+  return stampPortalAssets(betaShellCache.shell, PUBLIC_DIR);
 }
 app.get("/admin/beta.html", async (req, res, next) => {
   try {

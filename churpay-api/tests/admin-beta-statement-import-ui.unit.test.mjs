@@ -24,7 +24,7 @@ test("Beta statement import classifies rows before posting", () => {
   assert.match(betaHtml, /importType:'PAYSTACK_SETTLEMENT'/);
   assert.match(betaHtml, /importType:'GIVING_INCOME'[\s\S]*fundId:fund\.id/);
   assert.match(betaHtml, /importType:'OTHER_INCOME'/);
-  assert.match(betaHtml, /Review statement import/);
+  assert.match(betaHtml, /Bank inbox/); // the review happens in the Bank inbox now
 
   const handler = betaHtml.match(/importStatement:function\(payload\)\{[\s\S]*?\n      \},\n      loadStatement:/)?.[0] || "";
   assert.ok(handler);
@@ -32,15 +32,13 @@ test("Beta statement import classifies rows before posting", () => {
   assert.doesNotMatch(handler, /body:\{\s*fundId:/);
 });
 
-test("Beta statement import provides row-level review and exclusion before posting", () => {
-  assert.match(betaHtml, /function reviewBetaStatementRows\(rows, context\)/);
+test("Beta statement upload lands in the Bank inbox, where each line is sorted before posting", () => {
+  // founder 2026-09-24: the one-off review dialog became the Bank inbox (lines wait on the server until sorted)
+  assert.doesNotMatch(betaHtml, /function reviewBetaStatementRows\(/);
   assert.match(betaHtml, /STATEMENT_INCOME_CATEGORY_OPTIONS/);
   assert.match(betaHtml, /STATEMENT_EXPENSE_CATEGORY_OPTIONS/);
-  assert.match(betaHtml, /Expense category/);
-  assert.match(betaHtml, /row\.reviewStatus === 'READY' && !row\.skipImport/);
-  assert.match(betaHtml, /is-skipped/);
-  assert.match(betaHtml, /reviewBetaStatementRows\(rows, \{ fileName:fileName \}\)/);
-  assert.match(betaHtml, /rows:reviewedRows/);
+  assert.match(betaHtml, /apiRequest\('\/api\/admin\/statement-inbox', \{\n\s*method:'POST'/);
+  assert.match(betaHtml, /apiRequest\('\/api\/admin\/statement-imports', \{ method:'POST', body:\{ fundId:fund\.id, donationMode:'UNATTRIBUTED', fileName:'Bank inbox', rows:ready\.map\(bankInboxPostRow\) \} \}\)/);
   assert.match(betaHtml, /action:'statement-clear'/);
   assert.match(betaHtml, /statement-imports\/' \+ encodeURIComponent\(id\) \+ '\/clear/);
 });
