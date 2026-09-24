@@ -417,6 +417,29 @@ async function seedChurch(t, church) {
   await insertMany(t, "church_calendar_activities", ["church_id", "organization_id", "title", "kind", "starts_on", "start_time", "end_time", "venue", "notes", "recurrence", "visible_to_members", "status"],
     activities.map(([title, kind, inDays, start, end, venue, recurrence]) => [churchId, churchId, title, kind, iso(day(inDays + (recurrence === "WEEKLY" ? 3 - new Date().getUTCDay() + 7 : 0))), start, end, venue, TAG, recurrence, true, "ACTIVE"]));
 
+  // ---------------------------------------------------------------- branches (stage 1: money per branch)
+  // Two branches so reps can show "By branch" on Finance: the main one and Soweto. About a third of the people,
+  // gifts and spending belong to Soweto. Branches are kept across --reset; their money is re-tagged each time.
+  const hasBranchColumns = await t.oneOrNone(
+    "select 1 from information_schema.columns where table_name = 'transactions' and column_name = 'campus_id'"
+  );
+  if (hasBranchColumns) {
+    const branch = async (name, code) => (await t.oneOrNone("select id from church_campuses where church_id = $1 and code = $2", [churchId, code]))
+      || t.one("insert into church_campuses (church_id, name, code, status) values ($1,$2,$3,'ACTIVE') returning id", [churchId, name, code]);
+    const main = await branch("Main campus", "MAIN");
+    const soweto = await branch("Soweto", "SOWETO");
+    await t.none("update church_campuses set is_main = (id = $2) where church_id = $1", [churchId, main.id]);
+    await t.none(`update church_member_profiles set campus_id = case when right(member_pk::text, 1) in ('0','1','2','3','4') then $3::uuid else $2::uuid end
+                   where church_id = $1 and member_pk in (select id from members where church_id = $1 and member_id like 'DM-%')`, [churchId, main.id, soweto.id]);
+    await t.none(`update payment_intents set campus_id = case when right(id::text, 1) in ('0','1','2','3','4') then $3::uuid else $2::uuid end
+                   where church_id = $1 and m_payment_id like 'DEMO-%'`, [churchId, main.id, soweto.id]);
+    await t.none(`update transactions t set campus_id = pi.campus_id from payment_intents pi
+                   where t.church_id = $1 and t.reference like 'DEMO%' and pi.id = t.payment_intent_id`, [churchId]);
+    await t.none(`update church_expenses set campus_id = case when right(id::text, 1) in ('0','1','2','3') then $3::uuid else $2::uuid end
+                   where church_id = $1 and notes = $4`, [churchId, main.id, soweto.id, TAG]);
+    counts.branches = "Main campus (main), Soweto";
+  }
+
   counts.pastor = pastor.name;
   return counts;
 }
