@@ -902,12 +902,19 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .beta-app-list .st{font-size:12px!important;font-weight:500!important;gap:4px!important;white-space:nowrap}
 .panel.has-sunset .beta-app-list .st i{width:auto!important;height:auto!important;border-radius:0!important;background:transparent!important;font-family:"tabler-icons"!important;font-style:normal;font-size:14px;line-height:1;display:inline-block}
 .panel.has-sunset .beta-app-list .st.ok i::before{content:"\ea67"}.panel.has-sunset .beta-app-list .st.warn i::before{content:"\ea6e"}.panel.has-sunset .beta-app-list .st.bad i::before{content:"\ea06"}.panel.has-sunset .beta-app-list .st.muted i::before,.panel.has-sunset .beta-app-list .st.neutral i::before{content:"\ea6b"}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions{gap:14px!important;flex-wrap:nowrap!important;justify-content:flex-start;width:auto!important;display:inline-flex!important}
+.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions{gap:6px!important;flex-wrap:nowrap!important;justify-content:flex-start;width:auto!important;display:inline-flex!important}
 .panel.has-sunset .beta-app-list td.beta-list-actions{width:1%!important;white-space:nowrap!important}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn{min-height:0!important;height:auto!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--teal-deep)!important;font-size:12.5px!important;font-weight:500!important;transform:none!important;width:auto!important}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn:hover{text-decoration:underline}
-.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.danger{color:var(--art-dark)!important}
+/* Table actions are buttons, not coloured words (founder 2026-09-24): the row's main action solid, the rest outlined,
+   destructive ones in the warm tone. Compact so a row's actions still sit on one line. */
+.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn{min-height:0!important;height:28px!important;padding:0 12px!important;border:0!important;border-radius:999px!important;background:var(--card)!important;box-shadow:inset 0 0 0 1px var(--line)!important;color:var(--ink)!important;font-size:12px!important;font-weight:600!important;transform:none!important;width:auto!important;display:inline-flex!important;align-items:center;gap:4px;cursor:pointer;transition:background .12s,color .12s,box-shadow .12s}
+.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary{background:var(--teal-deep)!important;color:var(--card)!important;box-shadow:none!important}
+.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.danger{color:var(--art-dark)!important;box-shadow:inset 0 0 0 1px var(--art-pale)!important}
+.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn:hover,.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn:focus-visible{box-shadow:inset 0 0 0 1.5px var(--teal-deep)!important;color:var(--teal-deep)!important;text-decoration:none}
+.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary:hover,.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.beta-row-primary:focus-visible{background:var(--teal)!important;color:var(--card)!important;box-shadow:none!important}
+.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.danger:hover,.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn.danger:focus-visible{background:var(--art-pale2)!important;color:var(--art-dark)!important;box-shadow:inset 0 0 0 1.5px var(--art-dark)!important}
 .panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn i{display:none!important}
+@media (max-width:860px),(pointer:coarse){.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn{height:36px!important;padding:0 14px!important}}
+@media (prefers-reduced-motion:reduce){.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn{transition:none}}
 .panel.has-sunset .beta-app-list td.beta-list-actions{text-align:right}
 .panel.has-sunset .beta-app-list td.beta-list-actions .page-table-actions.beta-row-actions{justify-content:flex-end}
 .panel.has-sunset .beta-app-list .money-progress{gap:4px;min-width:110px}
@@ -1173,3 +1180,15 @@ body.beta-form-modal-open{overflow:hidden}
 .stw i.nav{font-size:14px;color:var(--faint);margin-left:2px;transition:transform .12s}
 .rows>div.act:hover .stw i.nav{transform:translateX(2px);color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.rowbtn,.stw i.nav{transition:none}}
+/* Form action rows (filters, inline forms): buttons sized to their words with the label centred, not 128px
+   boxes with left-aligned text that read as input fields (founder 2026-09-24). */
+.panel.has-sunset .inline-page-actions{grid-column:1/-1;flex-wrap:wrap;align-items:center}
+.panel.has-sunset .inline-page-actions .btn,.panel.has-sunset .inline-page-actions button{min-width:0;justify-content:center;padding:0 16px;font-weight:600}
+.btn,button.btn{justify-content:center}
+/* Secondary buttons and chips (Export, Generate QR, Clear, Service plan, Open close): a visible outline and a
+   firmer label so they read as buttons on a white card, and they answer the pointer (founder 2026-09-24). */
+.panel.has-sunset :is(.btn:not(.primary,.btn-primary,.teal,.danger,.block,.beta-row-primary,.beta-row-secondary), .btn.block.ghost, a.chip, button.chip){border-color:color-mix(in srgb,var(--ink) 22%,var(--card));font-weight:600;color:var(--ink);cursor:pointer;transition:border-color .12s,color .12s,background .12s}
+.panel.has-sunset :is(.btn:not(.primary,.btn-primary,.teal,.danger,.block,.beta-row-primary,.beta-row-secondary), .btn.block.ghost, a.chip, button.chip):hover:not(:disabled){border-color:var(--teal-deep);color:var(--teal-deep)}
+.panel.has-sunset :is(.btn, a.chip, button.chip):focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.panel.has-sunset .btn:disabled{opacity:.45;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){.panel.has-sunset :is(.btn, a.chip, button.chip){transition:none}}

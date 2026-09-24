@@ -24,3 +24,16 @@ test("Awaiting you rows use the same ends, and the button style exists", () => {
   assert.match(css, /\.rowbtn\{display:inline-flex/);
   assert.match(css, /\.rows>div\.act:hover \.rowbtn/);
 });
+
+test("table actions are buttons again, not underlined coloured words", () => {
+  const rule = css.slice(css.indexOf("Table actions are buttons, not coloured words"));
+  assert.match(rule, /\.beta-row-actions \.btn\{min-height:0!important;height:28px!important;padding:0 12px!important;border:0!important;border-radius:999px!important;background:var\(--card\)!important;box-shadow:inset 0 0 0 1px var\(--line\)!important/);
+  assert.match(rule, /\.btn\.beta-row-primary\{background:var\(--teal-deep\)!important/);
+  assert.doesNotMatch(css, /beta-row-actions \.btn\{[^}]*background:transparent!important/);
+  assert.doesNotMatch(css, /beta-row-actions \.btn:hover\{text-decoration:underline\}/);
+});
+
+test("form action buttons fit their words and secondary buttons carry a visible outline", () => {
+  assert.match(css, /\.panel\.has-sunset \.inline-page-actions \.btn,\.panel\.has-sunset \.inline-page-actions button\{min-width:0;justify-content:center/);
+  assert.match(css, /border-color:color-mix\(in srgb,var\(--ink\) 22%,var\(--card\)\);font-weight:600/);
+});
