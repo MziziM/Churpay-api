@@ -59,7 +59,7 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 /* Admin for a pastor who holds the Admin role: five pills up front, the rest behind More settings (the open pill always shows). */
 .panel[data-panel="admin"] .section-tabs button[data-admin-more]{display:none}
 .panel[data-panel="admin"].admin-lite .section-tabs button[data-admin-more]{display:inline-flex}
-.panel[data-panel="admin"].admin-lite:not(.admin-more-open) .section-tabs button:is([data-section="branding"],[data-section="integrations"],[data-section="messaging"],[data-section="church-jobs"],[data-section="support"]):not(.active){display:none}
+.panel[data-panel="admin"].admin-lite:not(.admin-more-open) .section-tabs button:is([data-section="branding"],[data-section="integrations"],[data-section="messaging"],[data-section="church-jobs"],[data-section="network"],[data-section="support"]):not(.active){display:none}
 .chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--ink);cursor:pointer;text-decoration:none}
 .chip.dark{background:var(--action);color:var(--on-action);border-color:var(--action);font-weight:500}
 .who{display:flex;align-items:center;gap:9px;padding-left:10px;border-left:1px solid var(--line)}
@@ -1204,3 +1204,9 @@ body.beta-form-modal-open{overflow:hidden}
 .br-key i{display:inline-block;width:10px;height:6px;border-radius:3px}
 .br-key i.in{background:var(--teal)}
 .br-key i.out{background:var(--art)}
+/* Top-bar branch switcher (branches stage 2): compact, and never slides under the main tabs */
+.nv-top .nav{flex:none}
+.nv-top [data-branch-switch]{flex:0 1 auto;min-width:0;max-width:150px;height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12px;font-weight:500;text-overflow:ellipsis}
+.nv-top .who{min-width:0}
+.nv-top .who > div{min-width:0}
+.nv-top .who b,.nv-top .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}

@@ -125,6 +125,7 @@ import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage, recordMessagingUsage, sendProviderSms, smsProviderName } from "./messaging-router.js";
 import { messagingCapFor } from "./messaging-cap.js";
 import { branchFilterIds, branchForLimitedWrite, branchScopeForRequest, churchBranchOrNull, listChurchBranches, resolveGiftBranchId } from "./church-branches.js";
+import { LEVY_BASES, levyStatementCopy, monthLabel, monthStart, networkHeadedBy, notifyChurchAdmins } from "./church-networks.js";
 import { createCardTopup, listMessageTopups, messagePackCatalog, nextMessagingReset, verifyCardTopup } from "./message-packs.js";
 import { paystackApi } from "./payments/paystack-gateway.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
@@ -54053,6 +54054,322 @@ router.put("/admin/staff-branches/:memberId", requireAdmin, async (req, res) => 
     if (err?.code === "42P01") return res.status(503).json({ error: "Branch teams are not available yet. Run migrations and retry." });
     console.error("[admin/staff-branches] save error", err?.message || err);
     return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// ── Networks (branches stage 4, founder 2026-09-24) ────────────────────────────────────────────────────────────
+// Head office sees totals per assembly (giving, members, last Sunday) and tracks a monthly levy; never member
+// details. Joining is by invite and acceptance; leaving is always possible. Changes need an unlimited church admin.
+async function networkAdminChurch(req, res) {
+  if (!requireChurchAdminRole(req, res)) return null;
+  const churchId = requireChurch(req, res);
+  if (!churchId) return null;
+  if (await branchScopeForRequest(req, churchId)) {
+    res.status(403).json({ error: "Networks are looked after for the whole church. Ask an admin who is not limited to a branch.", code: "BRANCH_LIMITED" });
+    return null;
+  }
+  return churchId;
+}
+
+function networkError(res, err, where) {
+  if (err?.status) return res.status(err.status).json({ error: err.message, code: err.code || null });
+  if (err?.code === "42P01") return res.status(503).json({ error: "Networks are not available yet. Run migrations and retry." });
+  console.error(`[admin/networks] ${where} error`, err?.message || err, err?.stack);
+  return res.status(500).json({ error: "Internal server error" });
+}
+
+/** Totals per church for a month: giving by the Finance totals' rules, tithes and offerings, members, last Sunday. */
+async function networkChurchFigures(churchIds, periodMonth) {
+  const out = new Map(churchIds.map((id) => [id, { giving: 0, gifts: 0, tithesOfferings: 0, members: 0, lastSunday: 0 }]));
+  if (!churchIds.length) return out;
+  const [giving, members, sundays] = await Promise.all([
+    db.manyOrNone(
+      `select t.church_id as "churchId", coalesce(sum(t.amount),0)::numeric(14,2) as giving, count(*)::int as gifts,
+              coalesce(sum(t.amount) filter (where lower(coalesce(f.code,'') || ' ' || coalesce(f.name,'')) ~ '(tithe|offering)'),0)::numeric(14,2) as "tithesOfferings"
+         from transactions t
+         left join payment_intents pi on pi.id = t.payment_intent_id
+         left join funds f on f.id = t.fund_id
+        where t.church_id = any($1::uuid[]) and ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL}
+          and ${TX_EFFECTIVE_DATE_SQL} >= $3::date and ${TX_EFFECTIVE_DATE_SQL} < ($3::date + interval '1 month')
+        group by t.church_id`,
+      [churchIds, STATEMENT_DEFAULT_STATUSES, periodMonth]
+    ),
+    db.manyOrNone(
+      `select church_id as "churchId", count(*)::int as n from members
+        where church_id = any($1::uuid[]) and deleted_at is null and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        group by church_id`,
+      [churchIds]
+    ),
+    db.manyOrNone(
+      `select s.church_id as "churchId", count(*)::int as n
+         from church_services s join church_checkins ck on ck.service_id = s.id
+        where s.church_id = any($1::uuid[])
+          and s.service_date = (select max(s2.service_date) from church_services s2
+                                  join church_checkins c2 on c2.service_id = s2.id
+                                 where s2.church_id = s.church_id and s2.service_date <= current_date)
+        group by s.church_id`,
+      [churchIds]
+    ).catch((err) => { if (err?.code === "42P01") return []; throw err; }),
+  ]);
+  giving.forEach((r) => Object.assign(out.get(r.churchId), { giving: Number(r.giving), gifts: Number(r.gifts), tithesOfferings: Number(r.tithesOfferings) }));
+  members.forEach((r) => { out.get(r.churchId).members = Number(r.n); });
+  sundays.forEach((r) => { out.get(r.churchId).lastSunday = Number(r.n); });
+  return out;
+}
+
+function shapeLevy(r) {
+  return r ? { id: r.id, churchId: r.church_id, periodMonth: String(r.period_month instanceof Date ? r.period_month.toISOString() : r.period_month).slice(0, 10), basisAmount: Number(r.basis_amount), levyPct: Number(r.levy_pct), levyAmount: Number(r.levy_amount), status: r.status, paidAt: r.paid_at, paidReference: r.paid_reference, emailedAt: r.emailed_at } : null;
+}
+
+router.get("/admin/networks", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const periodMonth = monthStart(req.query?.month);
+    const head = await networkHeadedBy(churchId);
+    let headOf = null;
+    if (head) {
+      const members = await db.manyOrNone(
+        `select nm.church_id as "churchId", c.name, c.join_code as "joinCode", nm.status, nm.invited_at as "invitedAt", nm.responded_at as "respondedAt"
+           from church_network_members nm join churches c on c.id = nm.church_id
+          where nm.network_id = $1 and nm.status in ('INVITED','ACTIVE')
+          order by (nm.church_id = $2) desc, nm.status, lower(c.name)`,
+        [head.id, churchId]
+      );
+      const active = members.filter((m) => m.status === "ACTIVE").map((m) => m.churchId);
+      const figures = await networkChurchFigures(active, periodMonth);
+      const levies = await db.manyOrNone(`select * from church_network_levies where network_id = $1 and period_month = $2::date`, [head.id, periodMonth]);
+      const levyBy = new Map(levies.map((l) => [l.church_id, shapeLevy(l)]));
+      const rows = members.map((m) => ({ ...m, isHead: m.churchId === churchId, figures: m.status === "ACTIVE" ? figures.get(m.churchId) : null, levy: levyBy.get(m.churchId) || null }));
+      const sum = (k) => rows.reduce((t, r) => t + Number(r.figures?.[k] || 0), 0);
+      headOf = {
+        id: head.id, name: head.name, levyPct: Number(head.levy_pct), levyBasis: head.levy_basis,
+        members: rows,
+        totals: { assemblies: active.length, giving: sum("giving"), gifts: sum("gifts"), members: sum("members"), lastSunday: sum("lastSunday"),
+          levyDue: levies.filter((l) => l.status === "DUE").reduce((t, l) => t + Number(l.levy_amount), 0),
+          levyPaid: levies.filter((l) => l.status === "PAID").reduce((t, l) => t + Number(l.levy_amount), 0) },
+      };
+    }
+    const memberships = await db.manyOrNone(
+      `select n.id as "networkId", n.name, n.levy_pct as "levyPct", n.levy_basis as "levyBasis", hc.name as "headChurchName", nm.status, nm.invited_at as "invitedAt"
+         from church_network_members nm
+         join church_networks n on n.id = nm.network_id
+         join churches hc on hc.id = n.head_church_id
+        where nm.church_id = $1 and n.head_church_id <> $1 and nm.status in ('INVITED','ACTIVE')
+        order by nm.invited_at desc`,
+      [churchId]
+    );
+    const memberOf = [];
+    for (const m of memberships.filter((x) => x.status === "ACTIVE")) {
+      const levies = await db.manyOrNone(`select * from church_network_levies where network_id = $1 and church_id = $2 order by period_month desc limit 6`, [m.networkId, churchId]);
+      memberOf.push({ ...m, levyPct: Number(m.levyPct), levies: levies.map(shapeLevy) });
+    }
+    return res.json({ ok: true, periodMonth, monthLabel: monthLabel(periodMonth), headOf, memberOf, invites: memberships.filter((x) => x.status === "INVITED") });
+  } catch (err) {
+    return networkError(res, err, "list");
+  }
+});
+
+router.post("/admin/networks", requireAdmin, async (req, res) => {
+  try {
+    const churchId = await networkAdminChurch(req, res);
+    if (!churchId) return;
+    const name = String(req.body?.name || "").trim().slice(0, 120);
+    if (!name) return res.status(400).json({ error: "Give the network a name." });
+    if (await networkHeadedBy(churchId)) return res.status(409).json({ error: "Your church already leads a network." });
+    const levyPct = Math.min(Math.max(Number(req.body?.levyPct || 0), 0), 100);
+    const levyBasis = LEVY_BASES.includes(String(req.body?.levyBasis || "").toUpperCase()) ? String(req.body.levyBasis).toUpperCase() : "TITHES_OFFERINGS";
+    const network = await db.tx(async (t) => {
+      const row = await t.one(`insert into church_networks (name, head_church_id, levy_pct, levy_basis, created_by) values ($1,$2,$3,$4,$5) returning *`, [name, churchId, levyPct, levyBasis, req.user.id]);
+      await t.none(`insert into church_network_members (network_id, church_id, status, invited_by, responded_by, responded_at) values ($1,$2,'ACTIVE',$3,$3,now())`, [row.id, churchId, req.user.id]);
+      return row;
+    });
+    return res.status(201).json({ ok: true, network: { id: network.id, name: network.name } });
+  } catch (err) {
+    return networkError(res, err, "create");
+  }
+});
+
+router.patch("/admin/networks/:networkId", requireAdmin, async (req, res) => {
+  try {
+    const churchId = await networkAdminChurch(req, res);
+    if (!churchId) return;
+    const head = await networkHeadedBy(churchId);
+    if (!head || head.id !== req.params.networkId) return res.status(403).json({ error: "Only the head office can change the network." });
+    const name = String(req.body?.name ?? head.name).trim().slice(0, 120) || head.name;
+    const levyPct = req.body?.levyPct === undefined || req.body?.levyPct === "" ? Number(head.levy_pct) : Math.min(Math.max(Number(req.body.levyPct) || 0, 0), 100);
+    const levyBasis = LEVY_BASES.includes(String(req.body?.levyBasis || "").toUpperCase()) ? String(req.body.levyBasis).toUpperCase() : head.levy_basis;
+    await db.none(`update church_networks set name = $2, levy_pct = $3, levy_basis = $4, updated_at = now() where id = $1`, [head.id, name, levyPct, levyBasis]);
+    return res.json({ ok: true });
+  } catch (err) {
+    return networkError(res, err, "update");
+  }
+});
+
+router.post("/admin/networks/:networkId/invites", requireAdmin, async (req, res) => {
+  try {
+    const churchId = await networkAdminChurch(req, res);
+    if (!churchId) return;
+    const head = await networkHeadedBy(churchId);
+    if (!head || head.id !== req.params.networkId) return res.status(403).json({ error: "Only the head office can invite assemblies." });
+    const joinCode = String(req.body?.joinCode || "").trim().toUpperCase();
+    const target = joinCode ? await db.oneOrNone(`select id, name, coalesce(is_demo, false) as "isDemo" from churches where upper(join_code) = $1`, [joinCode]) : null;
+    if (!target) return res.status(404).json({ error: "No church has that join code. Ask the assembly for the code on its Church profile." });
+    if (target.id === churchId) return res.status(400).json({ error: "Your church is already the head office." });
+    const headIsDemo = (await db.one(`select coalesce(is_demo, false) as d from churches where id = $1`, [churchId])).d;
+    if (target.isDemo && !headIsDemo) return res.status(400).json({ error: "The demo church cannot join a real network." });
+    const existing = await db.oneOrNone(`select status from church_network_members where network_id = $1 and church_id = $2`, [head.id, target.id]);
+    if (existing?.status === "ACTIVE") return res.status(409).json({ error: `${target.name} is already in the network.` });
+    await db.none(
+      `insert into church_network_members (network_id, church_id, status, invited_by, invited_at) values ($1,$2,'INVITED',$3,now())
+       on conflict (network_id, church_id) do update set status = 'INVITED', invited_by = excluded.invited_by, invited_at = now(), responded_by = null, responded_at = null`,
+      [head.id, target.id, req.user.id]
+    );
+    const headChurch = await db.one(`select name from churches where id = $1`, [churchId]);
+    notifyChurchAdmins(target.id, {
+      subject: `${headChurch.name} invites ${target.name} to ${head.name}`,
+      headline: `An invitation to ${head.name}`,
+      intro: `${headChurch.name} has invited ${target.name} to join its network, ${head.name}, on Churpay. If you accept, head office sees your church's totals each month (giving, members and last Sunday's attendance), never your members' details${Number(head.levy_pct) ? `, and tracks a levy of ${Number(head.levy_pct)}% of ${head.levy_basis === "ALL_GIVING" ? "all giving" : "tithes and offerings"}` : ""}. You can leave at any time.`,
+      pill: "INVITE",
+      details: [["Network", head.name], ["Head office", headChurch.name]],
+      notes: ["Accept or decline in the portal under Admin, Network."],
+      actionLabel: "Open the invitation",
+    });
+    return res.json({ ok: true, church: { id: target.id, name: target.name } });
+  } catch (err) {
+    return networkError(res, err, "invite");
+  }
+});
+
+router.post("/admin/networks/:networkId/respond", requireAdmin, async (req, res) => {
+  try {
+    const churchId = await networkAdminChurch(req, res);
+    if (!churchId) return;
+    const accept = req.body?.accept === true || req.body?.accept === "true";
+    const row = await db.oneOrNone(
+      `update church_network_members set status = $3, responded_by = $4, responded_at = now()
+        where network_id = $1 and church_id = $2 and status = 'INVITED' returning network_id`,
+      [req.params.networkId, churchId, accept ? "ACTIVE" : "DECLINED", req.user.id]
+    );
+    if (!row) return res.status(404).json({ error: "That invitation is no longer open." });
+    const n = await db.one(`select n.name, n.head_church_id, c.name as church from church_networks n, churches c where n.id = $1 and c.id = $2`, [req.params.networkId, churchId]);
+    notifyChurchAdmins(n.head_church_id, {
+      subject: `${n.church} ${accept ? "joined" : "declined"} ${n.name}`,
+      headline: accept ? `${n.church} joined ${n.name}` : `${n.church} declined the invitation`,
+      intro: accept ? `${n.church} accepted your invitation. Its totals now show under Admin, Network.` : `${n.church} declined the invitation to ${n.name}.`,
+      pill: accept ? "JOINED" : "DECLINED",
+    });
+    return res.json({ ok: true, status: accept ? "ACTIVE" : "DECLINED" });
+  } catch (err) {
+    return networkError(res, err, "respond");
+  }
+});
+
+router.post("/admin/networks/:networkId/leave", requireAdmin, async (req, res) => {
+  try {
+    const churchId = await networkAdminChurch(req, res);
+    if (!churchId) return;
+    const n = await db.oneOrNone(`select head_church_id, name from church_networks where id = $1`, [req.params.networkId]);
+    if (!n) return res.status(404).json({ error: "Network not found." });
+    if (n.head_church_id === churchId) return res.status(400).json({ error: "The head office cannot leave its own network." });
+    const row = await db.oneOrNone(`update church_network_members set status = 'LEFT', responded_by = $3, responded_at = now() where network_id = $1 and church_id = $2 and status = 'ACTIVE' returning church_id`, [req.params.networkId, churchId, req.user.id]);
+    if (!row) return res.status(404).json({ error: "Your church is not in that network." });
+    const church = await db.one(`select name from churches where id = $1`, [churchId]);
+    notifyChurchAdmins(n.head_church_id, { subject: `${church.name} left ${n.name}`, headline: `${church.name} left the network`, intro: `${church.name} left ${n.name}. Its totals no longer show to head office.`, pill: "LEFT" });
+    return res.json({ ok: true });
+  } catch (err) {
+    return networkError(res, err, "leave");
+  }
+});
+
+router.delete("/admin/networks/:networkId/members/:churchId", requireAdmin, async (req, res) => {
+  try {
+    const churchId = await networkAdminChurch(req, res);
+    if (!churchId) return;
+    const head = await networkHeadedBy(churchId);
+    if (!head || head.id !== req.params.networkId) return res.status(403).json({ error: "Only the head office can remove an assembly." });
+    if (req.params.churchId === churchId) return res.status(400).json({ error: "The head office stays in its own network." });
+    await db.none(`update church_network_members set status = 'REMOVED', responded_at = now() where network_id = $1 and church_id = $2 and status in ('INVITED','ACTIVE')`, [head.id, req.params.churchId]);
+    return res.json({ ok: true });
+  } catch (err) {
+    return networkError(res, err, "remove");
+  }
+});
+
+// Levies: worked out from each assembly's tithes and offerings (or all giving) for the month; head office marks
+// them paid. Never taken automatically.
+router.post("/admin/networks/:networkId/levies/generate", requireAdmin, async (req, res) => {
+  try {
+    const churchId = await networkAdminChurch(req, res);
+    if (!churchId) return;
+    const head = await networkHeadedBy(churchId);
+    if (!head || head.id !== req.params.networkId) return res.status(403).json({ error: "Only the head office can work out levies." });
+    const periodMonth = monthStart(req.body?.month);
+    const members = (await db.manyOrNone(`select church_id from church_network_members where network_id = $1 and status = 'ACTIVE' and church_id <> $2`, [head.id, churchId])).map((r) => r.church_id);
+    const figures = await networkChurchFigures(members, periodMonth);
+    const pct = Number(head.levy_pct);
+    let made = 0;
+    for (const id of members) {
+      const f = figures.get(id);
+      const basis = head.levy_basis === "ALL_GIVING" ? f.giving : f.tithesOfferings;
+      const amount = Math.round(basis * pct) / 100;
+      const r = await db.result(
+        `insert into church_network_levies (network_id, church_id, period_month, basis_amount, levy_pct, levy_amount)
+         values ($1,$2,$3::date,$4,$5,$6)
+         on conflict (network_id, church_id, period_month) do update
+           set basis_amount = excluded.basis_amount, levy_pct = excluded.levy_pct, levy_amount = excluded.levy_amount, updated_at = now()
+           where church_network_levies.status = 'DUE'`,
+        [head.id, id, periodMonth, basis, pct, amount]
+      );
+      made += r.rowCount;
+    }
+    return res.json({ ok: true, periodMonth, levies: made });
+  } catch (err) {
+    return networkError(res, err, "generate levies");
+  }
+});
+
+router.patch("/admin/networks/:networkId/levies/:levyId", requireAdmin, async (req, res) => {
+  try {
+    const churchId = await networkAdminChurch(req, res);
+    if (!churchId) return;
+    const head = await networkHeadedBy(churchId);
+    if (!head || head.id !== req.params.networkId) return res.status(403).json({ error: "Only the head office can mark levies." });
+    const status = ["DUE", "PAID", "WAIVED"].includes(String(req.body?.status || "").toUpperCase()) ? String(req.body.status).toUpperCase() : null;
+    if (!status) return res.status(400).json({ error: "Choose paid, waived or due." });
+    const row = await db.oneOrNone(
+      `update church_network_levies set status = $3, paid_at = case when $3 = 'PAID' then now() else null end,
+              paid_reference = case when $3 = 'PAID' then nullif($4, '') else null end, marked_by = $5, updated_at = now()
+        where id = $2 and network_id = $1 returning *`,
+      [head.id, req.params.levyId, status, String(req.body?.reference || "").trim().slice(0, 120), req.user.id]
+    );
+    if (!row) return res.status(404).json({ error: "Levy not found." });
+    return res.json({ ok: true, levy: shapeLevy(row) });
+  } catch (err) {
+    return networkError(res, err, "mark levy");
+  }
+});
+
+router.post("/admin/networks/:networkId/levies/send", requireAdmin, async (req, res) => {
+  try {
+    const churchId = await networkAdminChurch(req, res);
+    if (!churchId) return;
+    const head = await networkHeadedBy(churchId);
+    if (!head || head.id !== req.params.networkId) return res.status(403).json({ error: "Only the head office can send levy statements." });
+    const periodMonth = monthStart(req.body?.month);
+    const levies = await db.manyOrNone(
+      `select l.*, c.name as church_name from church_network_levies l join churches c on c.id = l.church_id
+        where l.network_id = $1 and l.period_month = $2::date and l.status = 'DUE'`,
+      [head.id, periodMonth]
+    );
+    for (const l of levies) {
+      await notifyChurchAdmins(l.church_id, levyStatementCopy({ networkName: head.name, churchName: l.church_name, periodMonth, basis: head.levy_basis, basisAmount: Number(l.basis_amount), levyPct: Number(l.levy_pct), levyAmount: Number(l.levy_amount), status: l.status }));
+      await db.none(`update church_network_levies set emailed_at = now() where id = $1`, [l.id]);
+    }
+    return res.json({ ok: true, sent: levies.length });
+  } catch (err) {
+    return networkError(res, err, "send levies");
   }
 });
 

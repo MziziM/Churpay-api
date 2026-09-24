@@ -2332,7 +2332,7 @@
     var workspaceRequestWaiters = [];
     function workspaceFeedNeeded(path){
       var area=activePanelName();
-      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs|finance\/branches|staff-branches/.test(path)) return true;
+      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs|finance\/branches|staff-branches|admin\/networks/.test(path)) return true;
       // Home combines finance, people, care and Sunday summaries. Fetch its
       // dependencies on every load; a cold session must not rely on another tab's cache.
       if(area==='home') return [
@@ -2486,7 +2486,8 @@
         workspaceRequest('/api/admin/church-operations/subscription/invoices', { invoicingReady:false, invoices:[] }),
         workspaceRequest('/api/admin/messaging/packs', { packs:[], topups:[] }),
         workspaceRequest('/api/admin/finance/branches', { branches:[], rows:[] }),
-        workspaceRequest('/api/admin/staff-branches', { staff:[] })
+        workspaceRequest('/api/admin/staff-branches', { staff:[] }),
+        workspaceRequest('/api/admin/networks', { headOf:null, memberOf:[], invites:[] })
       ]).then(function(results){
         if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
@@ -2679,6 +2680,7 @@
         live.messagePacks = results[84] || { packs:[], topups:[] };
         live.financeBranches = results[85] || { branches:[], rows:[] };
         live.staffBranches = results[86] || { staff:[] };
+        live.networks = results[87] || { headOf:null, memberOf:[], invites:[] };
         live.cashCounts = cashCountsData || { cashCounts:[], meta:{} };
         live.portalPreferences = (portalPreferencesData && portalPreferencesData.preferences) || {};
         live.payrollMemberOptions = arrayOf(payrollMemberOptionsData.members);
@@ -3343,6 +3345,25 @@
         {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Soweto sunset', value:'soweto-sunset'}, {label:'Highveld', value:'highveld'}, {label:'Jozi market', value:'jozi-market'}, {label:'Black and white', value:'black-white'}], value:function(){ return (live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset'; }, required:true},
         {label:'Login shortcuts (comma separated: give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
       ] },
+      createNetwork:{ title:'Start a network', detail:'Your church becomes head office. Invite assemblies by their join code; each one accepts before head office sees anything, and only its totals are shared (giving, members, last Sunday), never member details. Set a levy to 0% if you do not use one.', cta:'Start the network', mode:'Live posting', modeClass:'live', when:function(){ return !(live.networks && live.networks.headOf); }, fields:[
+        {label:'Network name', name:'name', placeholder:'e.g. Grace Fellowship of Churches', required:true},
+        {label:'Levy (% a month)', name:'levyPct', placeholder:'0', inputmode:'decimal', value:'0'},
+        {label:'Levy is worked out from', name:'levyBasis', type:'select', options:[{label:'Tithes and offerings', value:'TITHES_OFFERINGS'}, {label:'All giving', value:'ALL_GIVING'}], value:'TITHES_OFFERINGS'}
+      ] },
+      editNetwork:{ when:function(){ return !!(live.networks && live.networks.headOf); }, title:'Network settings', detail:'Change the name or the levy. New levies use the new rate; levies already worked out keep theirs until you work them out again.', cta:'Save settings', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Network name', name:'name', value:function(){ return live.networks && live.networks.headOf && live.networks.headOf.name || ''; }, required:true},
+        {label:'Levy (% a month)', name:'levyPct', inputmode:'decimal', value:function(){ return String(live.networks && live.networks.headOf ? live.networks.headOf.levyPct : 0); }},
+        {label:'Levy is worked out from', name:'levyBasis', type:'select', options:[{label:'Tithes and offerings', value:'TITHES_OFFERINGS'}, {label:'All giving', value:'ALL_GIVING'}], value:function(){ return live.networks && live.networks.headOf ? live.networks.headOf.levyBasis : 'TITHES_OFFERINGS'; }}
+      ] },
+      inviteAssembly:{ when:function(){ return !!(live.networks && live.networks.headOf); }, title:'Invite an assembly', detail:'Ask the assembly for the join code on its Church profile. Its admins get an email and accept or decline in their portal.', cta:'Send the invitation', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Join code', name:'joinCode', placeholder:'e.g. GFC-00002', required:true}
+      ] },
+      generateLevies:{ when:function(){ return !!(live.networks && live.networks.headOf && Number(live.networks.headOf.levyPct) > 0); }, title:'Work out levies', detail:'Works out each assembly\'s levy for the month from its giving in Churpay. Levies already marked paid or waived are not changed.', cta:'Work out levies', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Month', name:'month', inputType:'month', value:function(){ return new Date().toISOString().slice(0, 7); }, required:true}
+      ] },
+      sendLevyStatements:{ when:function(){ return !!(live.networks && live.networks.headOf && Number(live.networks.headOf.levyPct) > 0); }, title:'Email levy statements', detail:'Emails each assembly that still owes its statement for the month: what it received, the rate and what is due.', cta:'Email statements', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Month', name:'month', inputType:'month', value:function(){ return new Date().toISOString().slice(0, 7); }, required:true}
+      ] },
       connectBranchBank:{ title:'Branch bank account', detail:'For a branch that banks separately. Gifts to this branch then settle into this account; payouts and reconciliation show per branch. Paystack checks the account, and the account holder must be the church (not a person). Other branches keep the church account.', cta:'Connect the account', mode:'Live posting', modeClass:'live', fields:[
         {label:'Branch', name:'campusId', type:'hidden', required:true},
         {label:'Bank', name:'bankCode', type:'select', options:function(){ return [{label:'Choose the bank', value:''}].concat(arrayOf(live.paystackBanks).map(function(b){ return { label:b.name, value:b.code }; })); }, required:true},
@@ -3606,6 +3627,7 @@
         subscription:{ title:'Subscription', detail:'Your plan, what each gift costs, and the Church+ upgrade.', render:renderSubscriptionPage, actions:['requestSubscription','requestSubscriptionInvoice','cancelSubscription'] },
         projects:{ title:'Projects', detail:'Create and manage projects your members can give to.', render:renderProjectsPage, actions:['createProject'] },
         'church-jobs':{ title:'Church Jobs', detail:'Review church jobs, applications, and publish a new advert.', render:renderJobsPage, actions:['createJob'] },
+        network:{ title:'Network', detail:'Churches that work together under one head office: invitations, each assembly\'s totals (never member details) and the monthly levy.', render:renderNetworkPage, actions:['createNetwork','editNetwork','inviteAssembly','generateLevies','sendLevyStatements'] },
         support:{ title:'Support', detail:'Talk to Churpay support, record readiness reviews, and see the audit log and what happened under the hood.', render:renderSupportPage }
       }
     };
@@ -3663,6 +3685,7 @@
       },
       admin:{
         support:['settings'],
+        network:['settings'],
         projects:['projects'],
         'church-jobs':['jobs'],
         forms:['forms'],
@@ -7057,6 +7080,60 @@
       block.appendChild(copy);
       card.appendChild(block);
     }
+    // Networks (branches stage 4): head office sees each assembly's totals and levies; an assembly sees its
+    // invitations, the networks it is in and what it owes.
+    function renderNetworkPage(card){
+      var data = live.networks || {}; var head = data.headOf; var money = function(v){ return formatMoney(firstNumber([v], 0)); };
+      var invites = arrayOf(data.invites); var memberOf = arrayOf(data.memberOf);
+      if(invites.length){
+        appendPageSubhead(card, 'Invitations', 'Head office sees your monthly totals only if you join, never member details. You can leave at any time.');
+        appendGeneratedTable(card, [
+          {label:'Network', render:function(row){ return row.name; }},
+          {label:'Head office', render:function(row){ return row.headChurchName; }},
+          {label:'Levy', render:function(row){ return Number(row.levyPct) ? row.levyPct + '% of ' + (row.levyBasis === 'ALL_GIVING' ? 'all giving' : 'tithes and offerings') : 'None'; }},
+          {label:'Actions', render:function(row){ return actionButtons([{label:'Join', action:'network-accept', id:row.networkId}, {label:'Decline', action:'network-decline', id:row.networkId, cls:'danger'}]); }}
+        ], invites, '');
+      }
+      if(head){
+        var t = head.totals || {};
+        renderMiniCard(card, [
+          ['Network', head.name],
+          ['Assemblies', formatCount(t.assemblies || 0)],
+          ['Giving · ' + (data.monthLabel || 'this month'), money(t.giving)],
+          ['Members', formatCount(t.members || 0)],
+          ['Levy', Number(head.levyPct) ? head.levyPct + '% of ' + (head.levyBasis === 'ALL_GIVING' ? 'all giving' : 'tithes and offerings') : 'None'],
+          ['Levy due / paid', money(t.levyDue) + ' / ' + money(t.levyPaid)]
+        ]);
+        appendPageSubhead(card, 'Assemblies', 'Totals for ' + (data.monthLabel || 'this month') + '. Head office never sees member details.');
+        appendGeneratedTable(card, [
+          {label:'Assembly', render:function(row){ return row.name + (row.isHead ? ' (head office)' : ''); }},
+          {label:'Status', render:function(row){ return row.status === 'INVITED' ? 'Invited · waiting' : 'In the network'; }},
+          {label:'Giving', align:'right', render:function(row){ return row.figures ? money(row.figures.giving) : '-'; }},
+          {label:'Gifts', align:'right', render:function(row){ return row.figures ? formatCount(row.figures.gifts) : '-'; }},
+          {label:'Members', align:'right', render:function(row){ return row.figures ? formatCount(row.figures.members) : '-'; }},
+          {label:'Last Sunday', align:'right', render:function(row){ return row.figures ? formatCount(row.figures.lastSunday) : '-'; }},
+          {label:'Levy', render:function(row){ var l = row.levy; return l ? money(l.levyAmount) + ' · ' + labelize(l.status) : (row.isHead ? '-' : 'Not worked out'); }},
+          {label:'Actions', render:function(row){ var l = row.levy; return actionButtons([
+            {label:'Mark paid', action:'levy-paid', id:l && l.id, hidden:!l || l.status !== 'DUE'},
+            {label:'Waive', action:'levy-waive', id:l && l.id, hidden:!l || l.status !== 'DUE'},
+            {label:'Set due', action:'levy-due', id:l && l.id, hidden:!l || l.status === 'DUE'},
+            {label:'Remove', action:'network-remove', id:row.churchId, cls:'danger', hidden:row.isHead}
+          ]); }}
+        ], arrayOf(head.members), 'No assemblies yet. Use “Invite an assembly” above.');
+      }
+      if(memberOf.length){
+        appendPageSubhead(card, 'Networks your church is in', 'Head office sees your monthly totals, never member details.');
+        appendGeneratedTable(card, [
+          {label:'Network', render:function(row){ return row.name; }},
+          {label:'Head office', render:function(row){ return row.headChurchName; }},
+          {label:'Latest levy', render:function(row){ var l = arrayOf(row.levies)[0]; return l ? formatDateOnly(l.periodMonth).replace(/^\d+\s/, '') + ' · ' + money(l.levyAmount) + ' · ' + labelize(l.status) : 'None yet'; }},
+          {label:'Actions', render:function(row){ return actionButtons([{label:'Leave', action:'network-leave', id:row.networkId, cls:'danger'}]); }}
+        ], memberOf, '');
+      }
+      if(!head && !memberOf.length && !invites.length){
+        appendPageSubhead(card, 'Not in a network', 'Start one if your church is the head office of a group of churches, or wait for your head office to invite you: the invitation shows here and by email.');
+      }
+    }
     function renderChurchProfilePage(card){
       var church = live.church || {};
       var campuses = arrayOf(live.campuses).slice(0,30);
@@ -8175,7 +8252,8 @@
       titleWrap.appendChild(make('p','', details.detail || 'This section opens as a full page.'));
       head.appendChild(titleWrap);
       card.appendChild(head);
-      var actionList = action ? [action] : actions;
+      // an action can say when it applies (e.g. "Start a network" only before there is one)
+      var actionList = (action ? [action] : actions).filter(function(name){ var c = betaActionConfig(name); return typeof c.when !== 'function' || c.when(); });
       if(actionList.length){
         var bar = make('div','page-actions');
         actionList.forEach(function(actionName, i){
@@ -12004,6 +12082,30 @@
         return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ illustrationPalette:String(payload.illustrationPalette || 'soweto-sunset'), loginShortcuts:String(payload.loginShortcuts || '') } })
           .then(function(){ return refreshLiveResult('Branding saved.'); });
       },
+      createNetwork:function(payload){
+        return apiRequest('/api/admin/networks', { method:'POST', body:{ name:requirePayload(payload, 'name', 'Network name'), levyPct:parseFloat(payload.levyPct || '0') || 0, levyBasis:String(payload.levyBasis || 'TITHES_OFFERINGS') } })
+          .then(function(){ return refreshLiveResult('Network started. Invite your assemblies by their join code.'); });
+      },
+      editNetwork:function(payload){
+        var net = live.networks && live.networks.headOf; if(!net) throw new Error('Start a network first.');
+        return apiRequest('/api/admin/networks/' + encodeURIComponent(net.id), { method:'PATCH', body:{ name:requirePayload(payload, 'name', 'Network name'), levyPct:parseFloat(payload.levyPct || '0') || 0, levyBasis:String(payload.levyBasis || 'TITHES_OFFERINGS') } })
+          .then(function(){ return refreshLiveResult('Network settings saved.'); });
+      },
+      inviteAssembly:function(payload){
+        var net = live.networks && live.networks.headOf; if(!net) throw new Error('Start a network first.');
+        return apiRequest('/api/admin/networks/' + encodeURIComponent(net.id) + '/invites', { method:'POST', body:{ joinCode:requirePayload(payload, 'joinCode', 'Join code') } })
+          .then(function(data){ return refreshLiveResult('Invitation sent to ' + (data && data.church && data.church.name || 'the assembly') + '.'); });
+      },
+      generateLevies:function(payload){
+        var net = live.networks && live.networks.headOf; if(!net) throw new Error('Start a network first.');
+        return apiRequest('/api/admin/networks/' + encodeURIComponent(net.id) + '/levies/generate', { method:'POST', body:{ month:requirePayload(payload, 'month', 'Month') } })
+          .then(function(data){ return refreshLiveResult((data && data.levies ? data.levies : 0) + ' levies worked out.'); });
+      },
+      sendLevyStatements:function(payload){
+        var net = live.networks && live.networks.headOf; if(!net) throw new Error('Start a network first.');
+        return apiRequest('/api/admin/networks/' + encodeURIComponent(net.id) + '/levies/send', { method:'POST', body:{ month:requirePayload(payload, 'month', 'Month') } })
+          .then(function(data){ return refreshLiveResult((data && data.sent ? data.sent : 0) + ' statements emailed.'); });
+      },
       connectBranchBank:function(payload){
         var campusId = requirePayload(payload, 'campusId', 'Branch');
         return apiRequest('/api/admin/campuses/' + encodeURIComponent(campusId) + '/bank', { method:'POST', body:{
@@ -13132,6 +13234,23 @@
             {label:'Country', name:'country', value:donorRow.country || 'South Africa'}
           ]);
           return;
+        }else if(action === 'network-accept' || action === 'network-decline'){
+          var accept = action === 'network-accept';
+          if(!await betaConfirm(accept ? 'Head office will see this church\'s monthly totals (giving, members, last Sunday), never member details. You can leave at any time.' : 'Decline this invitation?', { title:accept ? 'Join the network' : 'Decline the invitation', confirmText:accept ? 'Join' : 'Decline' })) return;
+          resultPromise = apiRequest('/api/admin/networks/' + encodeURIComponent(id) + '/respond', { method:'POST', body:{ accept:accept } }).then(function(){ return refreshLiveResult(accept ? 'Joined the network.' : 'Invitation declined.'); });
+        }else if(action === 'network-leave'){
+          if(!await betaConfirm('Head office stops seeing this church\'s totals. Levies already worked out stay on record.', { title:'Leave the network', confirmText:'Leave', danger:true })) return;
+          resultPromise = apiRequest('/api/admin/networks/' + encodeURIComponent(id) + '/leave', { method:'POST', body:{} }).then(function(){ return refreshLiveResult('Left the network.'); });
+        }else if(action === 'network-remove'){
+          var net = live.networks && live.networks.headOf;
+          if(!net || !await betaConfirm('Remove this assembly from the network? It can be invited again later.', { title:'Remove assembly', confirmText:'Remove', danger:true })) return;
+          resultPromise = apiRequest('/api/admin/networks/' + encodeURIComponent(net.id) + '/members/' + encodeURIComponent(id), { method:'DELETE' }).then(function(){ return refreshLiveResult('Assembly removed.'); });
+        }else if(action === 'levy-paid' || action === 'levy-waive' || action === 'levy-due'){
+          var netL = live.networks && live.networks.headOf; if(!netL) return;
+          var levyStatus = action === 'levy-paid' ? 'PAID' : action === 'levy-waive' ? 'WAIVED' : 'DUE';
+          var reference = '';
+          if(levyStatus === 'PAID'){ reference = await betaPrompt('The reference on head office\'s bank statement (optional).', { title:'Mark levy paid', confirmText:'Mark paid', placeholder:'e.g. GFC SOWETO SEPT' }); if(reference === null) return; }
+          resultPromise = apiRequest('/api/admin/networks/' + encodeURIComponent(netL.id) + '/levies/' + encodeURIComponent(id), { method:'PATCH', body:{ status:levyStatus, reference:reference || '' } }).then(function(){ return refreshLiveResult(levyStatus === 'PAID' ? 'Levy marked paid.' : levyStatus === 'WAIVED' ? 'Levy waived.' : 'Levy set back to due.'); });
         }else if(action === 'campus-bank'){
           var bankBranch = rowById(live.campuses, id) || {};
           resultPromise = apiRequest('/api/churches/paystack/banks').then(function(data){

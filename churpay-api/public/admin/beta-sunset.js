@@ -283,6 +283,7 @@
       // Nothing else on this screen matters if the church cannot take a cent. Paystack is connected by hand
       // after onboarding, and until it is the gateway refuses every gift, so say so before a member finds out.
       var pay = live().paystackStatus || {};
+      arr(live().networks && live().networks.invites).forEach(function (inv) { items.push({ illo: 'ob-church', title: 'Invitation to ' + (inv.name || 'a network'), meta: 'From ' + (inv.headChurchName || 'head office') + ' · join or decline', kind: 'new', word: 'Open', go: ['admin', 'Network'] }); });
       var msgs = live().messagePacks || {};
       if (msgs.capped) items.push({ illo: 'ob-more', title: 'WhatsApp and SMS are paused', meta: 'This month\'s ' + num(msgs.allowance) + ' messages are used · members get app notifications until ' + (msgs.resetsOn || 'the 1st'), kind: 'late', word: 'Buy more', go: ['admin', 'Messaging'] });
       else if (msgs.allowance && num(msgs.credits) <= 0 && num(msgs.used) >= Math.ceil(num(msgs.allowance) * 0.8)) items.push({ illo: 'ob-more', title: 'WhatsApp and SMS nearly used', meta: num(msgs.remaining) + ' of ' + num(msgs.allowance) + ' left this month', kind: 'wait', word: 'Buy more', go: ['admin', 'Messaging'] });
