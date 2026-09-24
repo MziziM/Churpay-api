@@ -2332,7 +2332,7 @@
     var workspaceRequestWaiters = [];
     function workspaceFeedNeeded(path){
       var area=activePanelName();
-      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications/.test(path)) return true;
+      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs/.test(path)) return true;
       // Home combines finance, people, care and Sunday summaries. Fetch its
       // dependencies on every load; a cold session must not rely on another tab's cache.
       if(area==='home') return [
@@ -2481,7 +2481,8 @@
         workspaceRequest('/api/admin/church-life/cash-counts' + buildQuery({ status:'ALL', limit:50 }), { cashCounts:[], meta:{} }),
         workspaceRequest('/api/admin/me/portal-preferences', { preferences:{} }),
         workspaceRequest('/api/admin/church-life/help-requests' + buildQuery({ open:1 }), { requests:[], counts:{} }),
-        workspaceRequest('/api/admin/church-operations/subscription/invoices', { invoicingReady:false, invoices:[] })
+        workspaceRequest('/api/admin/church-operations/subscription/invoices', { invoicingReady:false, invoices:[] }),
+        workspaceRequest('/api/admin/messaging/packs', { packs:[], topups:[] })
       ]).then(function(results){
         if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
@@ -2671,6 +2672,7 @@
         live.cashCountCandidates = cashCountCandidatesData || { cashCounts:[], meta:{} };
         live.helpRequests = helpRequestsData || { requests:[], counts:{} };
         live.subscriptionInvoices = results[83] || { invoicingReady:false, invoices:[] };
+        live.messagePacks = results[84] || { packs:[], topups:[] };
         live.cashCounts = cashCountsData || { cashCounts:[], meta:{} };
         live.portalPreferences = (portalPreferencesData && portalPreferencesData.preferences) || {};
         live.payrollMemberOptions = arrayOf(payrollMemberOptionsData.members);
@@ -3300,6 +3302,10 @@
       requestSubscription:{ title:'Pay by card', detail:'Opens the Paystack checkout for the plan you choose. It renews by itself and you can cancel any time.', cta:'Open checkout', mode:'Live posting', modeClass:'live', fields:[
         {label:'Plan', name:'planCode', type:'select', options:[{label:'Church+ monthly', value:'CHURCH_PLUS_MONTHLY'}, {label:'Church+ annual', value:'CHURCH_PLUS_ANNUAL'}, {label:'Growth monthly', value:'GROWTH_MONTHLY'}, {label:'Growth annual', value:'GROWTH_ANNUAL'}], required:true}
       ] },
+      buyMessages:{ title:'Buy extra messages', detail:'Extra WhatsApp and SMS messages for when this month\'s plan messages run out. They are used only after the plan\'s messages, and they never expire. Card: added as soon as Paystack confirms. EFT: you get an invoice, and the messages are added when Churpay confirms the money arrived.', cta:'Buy messages', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Pack', name:'packCode', type:'select', value:'MESSAGES_100', options:function(){ var packs = arrayOf(live.messagePacks && live.messagePacks.packs); return packs.length ? packs.map(function(p){ return { label:p.label + ' · ' + p.priceLabel, value:p.code }; }) : [{label:'100 extra messages · R69', value:'MESSAGES_100'}, {label:'500 extra messages · R299', value:'MESSAGES_500'}]; }, required:true},
+        {label:'Pay', name:'method', type:'select', value:'CARD', options:[{label:'By card now (Paystack)', value:'CARD'}, {label:'By EFT (get an invoice)', value:'EFT'}], required:true}
+      ] },
       requestSubscriptionInvoice:{ title:'Get an invoice', detail:'For churches that pay by EFT. You get a PDF invoice with Churpay\'s bank details; use the invoice number as the payment reference. The plan is extended when Churpay confirms the money arrived, usually within one working day.', cta:'Create the invoice', mode:'Live posting', modeClass:'live', fields:[
         {label:'Plan', name:'planCode', type:'select', value:function(){ var s = live.subscription && (live.subscription.subscription || live.subscription) || {}; return String(s.planCode || 'GROWTH_MONTHLY'); }, options:[{label:'Growth monthly · R499', value:'GROWTH_MONTHLY'}, {label:'Growth annual · R4 999', value:'GROWTH_ANNUAL'}, {label:'Church+ monthly · R1 499', value:'CHURCH_PLUS_MONTHLY'}, {label:'Church+ annual · R14 999', value:'CHURCH_PLUS_ANNUAL'}], required:true}
       ] },
@@ -3571,7 +3577,7 @@
         users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, kiosk and children logins, offering counters and accountant access.', render:renderAccessPage, actions:['saveDeviceAccount','saveAccountantAccess','updateMyAccount'] },
         branding:{ title:'Branding', detail:'The logo, illustration palette and login shortcuts members see.', render:renderBrandingPage, actions:['saveBranding'] },
         integrations:{ title:'Payments', detail:'Paystack settlement, what members see when they give, and Section 18A certificates.', render:renderPaymentsPage, actions:['connectPaystack','verifyPaystackAccount','saveGivingSettings','saveSection18aSettings'] },
-        messaging:{ title:'Messaging', detail:'WhatsApp and SMS: delivery settings, your consent, templates and usage.', render:renderMessagingPage, actions:['saveWhatsAppSettings','saveWhatsAppConsent','saveWhatsAppTemplate','testSms'] },
+        messaging:{ title:'Messaging', detail:'WhatsApp and SMS: delivery settings, your consent, templates, usage and extra messages.', render:renderMessagingPage, actions:['buyMessages','saveWhatsAppSettings','saveWhatsAppConsent','saveWhatsAppTemplate','testSms'] },
         subscription:{ title:'Subscription', detail:'Your plan, what each gift costs, and the Church+ upgrade.', render:renderSubscriptionPage, actions:['requestSubscription','requestSubscriptionInvoice','cancelSubscription'] },
         projects:{ title:'Projects', detail:'Create and manage projects your members can give to.', render:renderProjectsPage, actions:['createProject'] },
         'church-jobs':{ title:'Church Jobs', detail:'Review church jobs, applications, and publish a new advert.', render:renderJobsPage, actions:['createJob'] },
@@ -11852,6 +11858,23 @@
           return checkoutUrl ? 'Subscription checkout opened.' : (data && data.alreadyActive ? 'Subscription is already active.' : 'Subscription request saved.');
         });
       },
+      buyMessages:function(payload){
+        var packCode = requirePayload(payload, 'packCode', 'Pack');
+        var method = String(payload.method || 'CARD').toUpperCase() === 'EFT' ? 'EFT' : 'CARD';
+        return apiRequest('/api/admin/messaging/packs', { method:'POST', body:{ packCode:packCode, method:method } }).then(function(data){
+          if(method === 'CARD'){
+            var url = String(data && data.checkoutUrl || '').trim();
+            if(!url) throw new Error('Paystack did not open a checkout. Try again, or pay by EFT.');
+            // Paystack brings the admin back here (?msgpack=...), where the payment is checked and the messages added
+            window.location.assign(url);
+            return 'Opening the card checkout.';
+          }
+          var invoice = data && data.invoice || {};
+          var done = function(){ return refreshLiveResult('Invoice ' + (invoice.invoiceNumber || '') + ' is ready. Pay by EFT with the invoice number as the reference; the messages are added when Churpay confirms the money arrived.'); };
+          if(!invoice.id) return done();
+          return downloadAuthenticatedFile('/api/admin/church-operations/subscription/invoices/' + encodeURIComponent(invoice.id) + '/pdf', 'churpay-invoice-' + invoice.invoiceNumber + '.pdf').then(done, done);
+        });
+      },
       requestSubscriptionInvoice:function(payload){
         return apiRequest('/api/admin/church-operations/subscription/invoices', { method:'POST', body:{ planCode:requirePayload(payload, 'planCode', 'Plan') } }).then(function(data){
           var invoice = data && data.invoice || {};
@@ -13630,6 +13653,25 @@
     prepareSectionPages();
     build('home');
     loadLiveData();
+    checkMessagePackReturn();
+
+    // Back from Paystack after buying extra messages (?msgpack=CPMSG-...): ask the server to check the payment now,
+    // so the messages are added without waiting for Paystack's webhook, then drop the marker from the address.
+    function checkMessagePackReturn(){
+      var reference = '';
+      try{ reference = String(new URLSearchParams(window.location.search).get('msgpack') || '').trim(); }catch(_err){}
+      if(!reference || !live.token) return;
+      try{
+        var params = new URLSearchParams(window.location.search); params.delete('msgpack');
+        var rest = params.toString();
+        window.history.replaceState(null, '', window.location.pathname + (rest ? '?' + rest : '') + (window.location.hash || '#admin/messaging'));
+      }catch(_err){}
+      apiRequest('/api/admin/messaging/packs/verify', { method:'POST', body:{ reference:reference } }).then(function(data){
+        var topup = data && data.topup || {};
+        showToast(data && data.paid ? (topup.units ? topup.units + ' extra messages added.' : 'Extra messages added.') : 'Paystack has not confirmed the payment yet. The messages are added as soon as it does.');
+        loadLiveData();
+      }).catch(function(err){ showToast(err && err.message ? err.message : 'Could not check the payment.'); });
+    }
 
     document.getElementById('nav').addEventListener('click',function(ev){
       var b = ev.target.closest('button[data-tab]'); if(!b) return;

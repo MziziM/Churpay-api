@@ -62,7 +62,7 @@
   // A row's end word is either a status ("Planned", "Not yet") or, on a row you can press, an action ("Connect",
   // "Set up"). Actions are drawn as a button and statuses as plain words, so the two never look alike
   // (founder 2026-09-24: "buttons are text that is highlighted").
-  var ROW_ACTION_WORD = /^(Activate|Add|Approve|Ask|Assign|Call|Change|Choose|Confirm|Connect|Contact|Count|Download|Export|Fix|Get|Invite|Match|Open|Pay|Plan|Publish|Reconcile|Record|Reply|Review|Run|See|Send|Set a|Set up|Share|Show|Start|Support|Try|Upgrade|Upload|Use)\b/;
+  var ROW_ACTION_WORD = /^(Activate|Add|Approve|Ask|Assign|Buy|Call|Change|Choose|Confirm|Connect|Contact|Count|Download|Export|Fix|Get|Invite|Match|Open|Pay|Plan|Publish|Reconcile|Record|Reply|Review|Run|See|Send|Set a|Set up|Share|Show|Start|Support|Try|Upgrade|Upload|Use)\b/;
   var ROW_STATUS_WORD = /^(Pay run|Invite sent|Deposit missing|Request only)$/;
   function isRowAction(word) { var w = String(word || '').trim(); return ROW_ACTION_WORD.test(w) && !ROW_STATUS_WORD.test(w); }
   function rowBtn(kind, word) { return '<em class="rowbtn ' + kind + '">' + esc(word) + '<i class="ti ti-chevron-right"></i></em>'; }
@@ -281,6 +281,9 @@
       // Nothing else on this screen matters if the church cannot take a cent. Paystack is connected by hand
       // after onboarding, and until it is the gateway refuses every gift, so say so before a member finds out.
       var pay = live().paystackStatus || {};
+      var msgs = live().messagePacks || {};
+      if (msgs.capped) items.push({ illo: 'ob-more', title: 'WhatsApp and SMS are paused', meta: 'This month\'s ' + num(msgs.allowance) + ' messages are used · members get app notifications until ' + (msgs.resetsOn || 'the 1st'), kind: 'late', word: 'Buy more', go: ['admin', 'Messaging'] });
+      else if (msgs.allowance && num(msgs.credits) <= 0 && num(msgs.used) >= Math.ceil(num(msgs.allowance) * 0.8)) items.push({ illo: 'ob-more', title: 'WhatsApp and SMS nearly used', meta: num(msgs.remaining) + ' of ' + num(msgs.allowance) + ' left this month', kind: 'wait', word: 'Buy more', go: ['admin', 'Messaging'] });
       if (pay.connected === false) items.unshift({ illo: 'ob-coins', title: 'Your church cannot receive gifts yet', meta: 'Connect Paystack so giving reaches your bank', kind: 'late', word: 'Connect', go: ['admin', 'Payments'] });
       if (st.status === 'PAST_DUE' || st.status === 'GRACE') items.push({ illo: 'ob-coins', title: 'Churpay plan payment is overdue', meta: st.invoice ? 'Invoice ' + st.invoice.invoiceNumber + ' · ' + money2(st.invoice.amount) : 'Pay by card or get an invoice', kind: 'late', word: 'Pay', go: ['admin', 'Subscription'] });
       else if (st.invoice) items.push({ illo: 'ob-cert', title: 'Invoice ' + st.invoice.invoiceNumber + ' to pay', meta: money2(st.invoice.amount) + ' · due ' + dayShort(st.invoice.dueAt), kind: st.invoice.overdue ? 'late' : 'wait', word: st.invoice.overdue ? 'Overdue' : 'To pay', go: ['admin', 'Subscription'] });
@@ -992,6 +995,20 @@
   }
 
   /* Messaging: WhatsApp, SMS and how far the church's messages reach. */
+  // WhatsApp/SMS this month against the plan, the extra messages bought, and Buy more (founder 2026-09-24).
+  function messagesRows(usage, used, cap) {
+    var mp = live().messagePacks || {}; var buy = jump('buyMessages', 'admin', 'Messaging');
+    var allowance = num(first([mp.allowance, cap], 0)); var spent = num(first([mp.used, used], 0)); var credits = num(mp.credits); var back = mp.resetsOn || 'the 1st';
+    var pending = arr(mp.topups).filter(function (t) { return t.status === 'PENDING' && t.method === 'EFT'; })[0];
+    var capped = mp.capped != null ? !!mp.capped : !!usage.capped;
+    var near = !capped && allowance && credits <= 0 && spent >= Math.ceil(allowance * 0.8);
+    var out = capped
+      ? row('ob-more', 'WhatsApp and SMS paused', 'All ' + allowance + ' used this month · back on ' + back + ' · the app still notifies members; receipts, tickets, check-in and pickup messages still go', 'late', 'Buy more', buy)
+      : row('ob-more', 'WhatsApp and SMS', (spent ? spent + ' of ' + allowance + ' used this month' : 'Nothing sent yet · ' + allowance + ' a month on your plan') + (credits ? ' · then ' + credits + ' extra' : '') + (near ? ' · back on ' + back : ''), near ? 'wait' : spent ? 'ok' : 'off', near ? 'Nearly used' : spent ? 'Sending' : 'Quiet', go('life', 'Broadcasts'));
+    out += row('ob-coins', 'Extra messages', credits ? credits + ' bought and not used yet · they never expire' : 'R69 for 100, R299 for 500 · paid at once · they never expire', credits ? 'ok' : 'new', 'Buy more', buy);
+    if (pending) out += row('ob-cert', 'Invoice ' + pending.reference, pending.label + ' · added when Churpay confirms the EFT', 'wait', 'Waiting');
+    return out;
+  }
   function subAdminMessaging() {
     var l = live(); var wa = (l.whatsappSettings && l.whatsappSettings.settings) || {}; var provider = String(wa.provider || 'LOG').toUpperCase();
     var usage = (l.messagingUsage && (l.messagingUsage.usage || l.messagingUsage.summary)) || {}; var consent = (l.whatsappConsent && (l.whatsappConsent.consent || l.whatsappConsent)) || {};
@@ -999,7 +1016,7 @@
     var used = num(first([usage.used, usage.sent, usage.totalSent], 0)); var cap = num(first([usage.limit, usage.included], 0));
     return subwrap('admin:messaging', '<div class="nv-grid hy">' +
       card('', 'Messages', 'How the church talks', '<div class="rows">' + row('ob-more', 'WhatsApp Business', provider === 'WHATSAPP_CLOUD' ? (churchName() || 'Church') + (wa.phoneNumber || wa.fromNumber ? ' · ' + (wa.phoneNumber || wa.fromNumber) : '') : 'Not connected · messages log only', provider === 'WHATSAPP_CLOUD' ? 'ok' : 'wait', provider === 'WHATSAPP_CLOUD' ? 'On' : 'Set up', jump('saveWhatsAppSettings', 'admin', 'Messaging')) + row('ob-people', 'SMS', provider === 'TWILIO' ? 'Twilio · fallback for members without WhatsApp' : 'Fallback for members without WhatsApp', provider === 'TWILIO' ? 'ok' : 'off', provider === 'TWILIO' ? 'On' : 'Off', jump('saveWhatsAppSettings', 'admin', 'Messaging')) + row('ob-cert', 'Email receipts', 'From giving@churpay.com on behalf of ' + (churchName() || 'the church'), 'ok', 'On', go('admin', 'Messaging')) + '</div>') +
-      card('', 'Reach', 'This month', '<div class="rows">' + (usage.capped ? row('ob-more', 'WhatsApp and SMS paused', 'All ' + cap + ' used this month · they resume on the 1st, the app still notifies members, and receipts, tickets, check-in and pickup messages still go', 'late', 'Upgrade', go('admin', 'Subscription')) : row('ob-more', 'WhatsApp and SMS', used ? used + (cap ? ' of ' + cap : '') + ' used this month' : 'Nothing sent yet this month' + (cap ? ' · ' + cap + ' included' : ''), used ? 'ok' : 'off', used ? 'Sending' : 'Quiet', go('life', 'Broadcasts'))) + row('ob-cert', 'Templates', approved ? approved + ' approved' : 'No approved templates yet', approved ? 'ok' : 'wait', approved ? 'Ready' : 'Add', jump('saveWhatsAppTemplate', 'admin', 'Messaging')) + row('ob-people', 'Your consent', consent.whatsappOptIn ? 'You receive WhatsApp from Churpay' : 'You have not opted in to WhatsApp', consent.whatsappOptIn ? 'ok' : 'off', consent.whatsappOptIn ? 'Given' : 'Off', jump('saveWhatsAppConsent', 'admin', 'Messaging')) + '</div>') +
+      card('', 'Reach', 'This month', '<div class="rows">' + messagesRows(usage, used, cap) + row('ob-cert', 'Templates', approved ? approved + ' approved' : 'No approved templates yet', approved ? 'ok' : 'wait', approved ? 'Ready' : 'Add', jump('saveWhatsAppTemplate', 'admin', 'Messaging')) + row('ob-people', 'Your consent', consent.whatsappOptIn ? 'You receive WhatsApp from Churpay' : 'You have not opted in to WhatsApp', consent.whatsappOptIn ? 'ok' : 'off', consent.whatsappOptIn ? 'Given' : 'Off', jump('saveWhatsAppConsent', 'admin', 'Messaging')) + '</div>') +
       card('', 'Test it', 'Before Sunday', '<div class="rows">' + row('ob-qr', 'Send a test SMS', 'One welcome SMS to your own phone through the gateway', 'ok', 'Try', jump('testSms', 'admin', 'Messaging')) + row('ob-church', 'Email receipts', 'From giving@churpay.com on behalf of ' + (churchName() || 'the church'), 'ok', 'On', go('giving', 'Transactions')) + '</div>') + '</div>');
   }
 
@@ -1392,7 +1409,7 @@
       card('', 'Church+', churchPlus ? 'You are on it' : 'The full operations workspace', '<div class="rows">' + row('ob-cert', 'Section 18A certificates', churchPlus ? 'Included' : 'Church+ only', churchPlus ? 'ok' : 'off', churchPlus ? 'On' : 'Upgrade', churchPlus ? go('giving', '18A') : jump('requestSubscription', 'admin', 'Subscription')) + row('ob-people', 'Pledges and payroll', churchPlus ? 'Included' : 'Church+ only', churchPlus ? 'ok' : 'off', churchPlus ? 'On' : 'Upgrade', churchPlus ? go('giving', 'Pledges') : jump('requestSubscription', 'admin', 'Subscription')) + '</div>' + (churchPlus ? '' : '<a class="btn block"' + jump('requestSubscription', 'admin', 'Subscription') + '>Activate Church+</a>')) + '</div>');
   }
   /* How the church pays its plan: by card, or by invoice and EFT. */
-  function openInvoice() { return arr(live().subscriptionInvoices && live().subscriptionInvoices.invoices).filter(function (i) { return i.status === 'ISSUED'; })[0] || null; }
+  function openInvoice() { return arr(live().subscriptionInvoices && live().subscriptionInvoices.invoices).filter(function (i) { return i.status === 'ISSUED' && i.kind !== 'MESSAGE_PACK'; })[0] || null; }
   function subscriptionState() {
     var d = live().subscription || {}; var s = d.subscription || d || {}; var status = String(s.status || '').toUpperCase();
     var end = dt(s.trialEndsAt); var days = status === 'TRIALING' && end ? Math.ceil((end - new Date()) / 86400000) : null;

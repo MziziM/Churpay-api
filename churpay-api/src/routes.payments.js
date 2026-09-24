@@ -23,6 +23,7 @@ import { assetDepreciation, summariseDepreciation } from "./asset-depreciation.j
 import {
   buildSubscriptionInvoicePdf,
   getSubscriptionInvoice,
+  issueMessagePackInvoice,
   issueSubscriptionInvoice,
   listSubscriptionInvoices,
   loadBillingSettings,
@@ -120,6 +121,9 @@ import {
 import { addBusinessDays } from "./payouts.js";
 import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage, recordMessagingUsage, sendProviderSms, smsProviderName } from "./messaging-router.js";
+import { messagingCapFor } from "./messaging-cap.js";
+import { createCardTopup, listMessageTopups, messagePackCatalog, nextMessagingReset, verifyCardTopup } from "./message-packs.js";
+import { paystackApi } from "./payments/paystack-gateway.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { calcOverage, resolveAllowance, unitsFromCounters } from "./messaging-pricing.js";
 import { isKnownMessageTemplateKey, resolveTwilioContentSid } from "./messaging-twilio.js";
@@ -42913,6 +42917,55 @@ router.get(
     }
   }
 );
+
+// Extra WhatsApp/SMS messages (founder 2026-09-24): what is left, the packs, and buying one now by card or EFT invoice.
+// Open to every plan's admins (Starter runs out first), unlike the Church Life usage report above.
+function messagePackError(res, err, where) {
+  if (err?.status && err?.code) return res.status(err.status).json({ error: err.message, code: err.code });
+  if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Extra messages are not available yet. Run migrations and retry." });
+  console.error(`[admin/messaging/packs] ${where} error`, err?.message || err, err?.stack);
+  return res.status(500).json({ error: "Internal server error" });
+}
+
+router.get("/admin/messaging/packs", requireAdmin, async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const [state, topups, settings] = await Promise.all([messagingCapFor(churchId), listMessageTopups(churchId), loadBillingSettings()]);
+    return res.json({ ok: true, ...state, resetsOn: nextMessagingReset(), packs: messagePackCatalog(), topups, invoicingReady: !!settings?.ready });
+  } catch (err) {
+    return messagePackError(res, err, "list");
+  }
+});
+
+router.post("/admin/messaging/packs", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    const method = String(req.body?.method || "CARD").trim().toUpperCase() === "EFT" ? "EFT" : "CARD";
+    if (method === "EFT") {
+      const { invoice, reused } = await issueMessagePackInvoice({ churchId, packCode: req.body?.packCode, actorType: "ADMIN", actor: req.user?.email || req.user?.id || null, createdBy: req.user?.id || null });
+      return res.json({ ok: true, method, invoice, reused });
+    }
+    const member = await loadMember(req.user.id);
+    const topup = await createCardTopup({ churchId, packCode: req.body?.packCode, payerEmail: member?.email || req.user?.email, payerName: member?.full_name || null, actorId: req.user?.id || null, paystack: paystackApi });
+    return res.json({ ok: true, method, topup, checkoutUrl: topup.checkoutUrl });
+  } catch (err) {
+    return messagePackError(res, err, "buy");
+  }
+});
+
+router.post("/admin/messaging/packs/verify", requireAdmin, async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const result = await verifyCardTopup({ churchId, reference: req.body?.reference, paystack: paystackApi });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return messagePackError(res, err, "verify");
+  }
+});
 
 router.post(
   "/admin/church-life/broadcasts",

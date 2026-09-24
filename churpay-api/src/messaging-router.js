@@ -1,6 +1,5 @@
 import { db } from "./db.js";
 import { createNotification } from "./notifications.js";
-import { sendEmail } from "./email-delivery.js";
 import {
   calcOverage,
   providerCostForMessage,
@@ -10,14 +9,10 @@ import {
 import { sendViaBulkSms } from "./messaging-bulksms.js";
 import { sendViaSmsPortal } from "./messaging-smsportal.js";
 import { sendViaTwilio } from "./messaging-twilio.js";
-import { mayUseMessagingCredits } from "./messaging-cap.js";
+import { mayUseMessagingCredits, messageCreditBalance } from "./messaging-cap.js";
+import { checkMessagingAlerts } from "./message-packs.js";
 
 const CHANNELS = new Set(["WHATSAPP", "SMS", "IN_APP"]);
-const THRESHOLD_COPY = Object.freeze({
-  80: "Heads up — your church has used 80% of this month's WhatsApp and SMS messages.",
-  100: "Your church has used this month's WhatsApp and SMS messages. They pause until the 1st; members still get app notifications, and giving receipts, tickets, check-in and pickup messages still go. Upgrade your plan for more.",
-  125: "Receipts, tickets and child check-in messages went past this month's limit. Consider upgrading your plan.",
-});
 
 function cleanChannel(value) {
   const channel = String(value || "").trim().toUpperCase();
@@ -219,6 +214,12 @@ async function incrementUsage({ churchId, channel, conversationType }) {
   );
   const units = unitsFromCounters(row);
   const overage = calcOverage(units, allowance);
+  // past the plan's messages, a paid WhatsApp/SMS draws on the church's bought messages while any are left
+  if ((utilityInc || marketingInc || smsInc) && allowance != null && units > allowance && (await messageCreditBalance(churchId)) > 0) {
+    await db.none(`update church_message_usage set credits_used = credits_used + 1 where church_id=$1 and period_month=$2`, [churchId, row.periodMonth]).catch((err) => {
+      if (err?.code !== "42703") throw err;
+    });
+  }
   await db.none(
     `
     update church_message_usage
@@ -230,77 +231,13 @@ async function incrementUsage({ churchId, channel, conversationType }) {
     `,
     [churchId, row.periodMonth, units, overage.overageUnits, overage.overageAmount]
   );
-  await checkAndAlertThreshold(churchId, row.periodMonth);
+  await checkMessagingAlerts(churchId, row.periodMonth).catch((err) => console.error("[messaging] alert check failed", err?.message || err));
   return { periodMonth: row.periodMonth, units, allowance, ...overage };
 }
 
-async function notifyAdminsThreshold({ churchId, threshold, message }) {
-  const admins = await db.manyOrNone(
-    `
-    select id, full_name as "fullName", email
-    from members
-    where church_id=$1
-      and lower(coalesce(role,'')) = 'admin'
-    order by created_at asc
-    limit 25
-    `,
-    [churchId]
-  );
-  await Promise.allSettled(
-    admins.map((admin) =>
-      createNotification({
-        churchId,
-        memberId: admin.id,
-        type: "MESSAGING_ALLOWANCE",
-        title: `Messaging allowance ${threshold}%`,
-        body: message,
-        data: { threshold },
-        sendPush: true,
-      })
-    )
-  );
-  await Promise.allSettled(
-    admins
-      .filter((admin) => String(admin.email || "").trim())
-      .map((admin) =>
-        sendEmail({
-          to: admin.email,
-          subject: `ChurPay messaging allowance ${threshold}%`,
-          text: message,
-          html: `<p>${message}</p>`,
-        })
-      )
-  );
-}
-
+/** Kept for callers of the old name: the warnings now live in message-packs.js (email + app, plan and bought messages). */
 export async function checkAndAlertThreshold(churchId, periodMonth) {
-  const church = await loadChurch(churchId);
-  const allowance = resolveAllowance(church || {});
-  if (allowance == null || allowance <= 0) return;
-  const usage = await db.oneOrNone(
-    `
-    select total_billable_units as "totalBillable"
-    from church_message_usage
-    where church_id=$1 and period_month=$2
-    limit 1
-    `,
-    [churchId, periodMonth]
-  );
-  const used = Number(usage?.totalBillable || 0);
-  for (const threshold of [80, 100, 125]) {
-    if (used / allowance < threshold / 100) continue;
-    const inserted = await db.result(
-      `
-      insert into church_message_threshold_alerts (church_id, period_month, threshold_pct, alerted_at)
-      values ($1,$2,$3,now())
-      on conflict do nothing
-      `,
-      [churchId, periodMonth, threshold]
-    );
-    if (inserted.rowCount > 0) {
-      await notifyAdminsThreshold({ churchId, threshold, message: THRESHOLD_COPY[threshold] });
-    }
-  }
+  return checkMessagingAlerts(churchId, periodMonth);
 }
 
 export async function dispatchMessage({

@@ -17,6 +17,8 @@ import {
   loadChurchSubscription,
   normalizeChurchSubscriptionPlanCode,
 } from "./church-subscriptions.js";
+import { messagePack } from "./messaging-pricing.js";
+import { markTopupPaid } from "./message-packs.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS = path.resolve(__dirname, "../public/assets");
@@ -100,8 +102,10 @@ function shapeInvoice(row) {
     churchId: row.church_id,
     churchName: row.church_name || row.bill_to?.name || null,
     invoiceNumber: row.invoice_number,
+    kind: row.kind || "PLAN",
+    topupId: row.topup_id || null,
     planCode: row.plan_code,
-    planLabel: PLAN_WORDS[row.plan_code] || row.plan_code,
+    planLabel: row.kind === "MESSAGE_PACK" ? `Churpay ${messagePack(row.plan_code)?.label || "extra messages"}` : PLAN_WORDS[row.plan_code] || row.plan_code,
     periodStart: row.period_start,
     periodEnd: row.period_end,
     amountCents: Number(row.amount_cents),
@@ -172,7 +176,7 @@ export async function issueSubscriptionInvoice({ churchId, planCode = null, acto
 
   return db.tx(async (t) => {
     await t.one("select pg_advisory_xact_lock(hashtext($1))", [`subscription-invoice:${churchId}`]);
-    const open = await t.oneOrNone("select * from church_subscription_invoices where church_id = $1 and status = 'ISSUED' for update", [churchId]);
+    const open = await t.oneOrNone("select * from church_subscription_invoices where church_id = $1 and status = 'ISSUED' and coalesce(kind, 'PLAN') = 'PLAN' for update", [churchId]);
     if (open && open.plan_code === plan.code && Number(open.amount_cents) === amountCents) return { invoice: shapeInvoice({ ...open, church_name: church.name }), reused: true };
     if (open) {
       await t.none("update church_subscription_invoices set status = 'VOID', voided_at = now(), void_reason = $2, updated_at = now() where id = $1", [open.id, "Replaced by a new invoice"]);
@@ -186,6 +190,44 @@ export async function issueSubscriptionInvoice({ churchId, planCode = null, acto
       [churchId, number, plan.code, period.start, period.end, amountCents, vatCents, plan.currency || "ZAR", dueAt, JSON.stringify(billTo), JSON.stringify(seller), text(actorType, 12).toUpperCase() || "ADMIN", text(actor, 160) || null]
     );
     return { invoice: shapeInvoice({ ...row, church_name: church.name }), reused: false };
+  });
+}
+
+/**
+ * Extra WhatsApp/SMS messages paid by EFT: an invoice for the pack and the pack itself, waiting for the money.
+ * One open pack invoice per church; asking again for the same pack returns it, a different pack replaces it.
+ */
+export async function issueMessagePackInvoice({ churchId, packCode, actorType = "ADMIN", actor = null, createdBy = null } = {}) {
+  const pack = messagePack(packCode);
+  if (!pack) throw fail("Choose a message pack.", "MESSAGE_PACK_REQUIRED");
+  const { settings, church, billTo, seller } = await loadInvoiceParties(churchId);
+  if (!settings.ready) throw fail("Paying by invoice is not set up yet. Please pay by card.", "INVOICING_NOT_READY", 409);
+  const vatCents = text(settings.vatNumber) ? Math.round((pack.priceCents * VAT_RATE) / (1 + VAT_RATE)) : 0;
+  const now = new Date();
+  const dueAt = new Date(now.getTime() + settings.paymentTermsDays * 86400000);
+  return db.tx(async (t) => {
+    await t.one("select pg_advisory_xact_lock(hashtext($1))", [`message-pack-invoice:${churchId}`]);
+    const open = await t.oneOrNone("select * from church_subscription_invoices where church_id = $1 and status = 'ISSUED' and kind = 'MESSAGE_PACK' for update", [churchId]);
+    if (open && open.plan_code === pack.code) return { invoice: shapeInvoice({ ...open, church_name: church.name }), reused: true };
+    if (open) {
+      await t.none("update church_subscription_invoices set status = 'VOID', voided_at = now(), void_reason = 'Replaced by a new invoice', updated_at = now() where id = $1", [open.id]);
+      await t.none("update church_message_topups set status = 'CANCELLED', updated_at = now() where invoice_id = $1 and status = 'PENDING'", [open.id]);
+    }
+    const seq = await t.one("select nextval('church_subscription_invoice_seq') as n");
+    const number = `CP-${now.getUTCFullYear()}-${String(seq.n).padStart(5, "0")}`;
+    const row = await t.one(
+      `insert into church_subscription_invoices
+         (church_id, invoice_number, plan_code, period_start, period_end, amount_cents, vat_cents, currency, due_at, bill_to, seller, issued_by_type, issued_by, kind)
+       values ($1,$2,$3,$4,$4,$5,$6,'ZAR',$7,$8::jsonb,$9::jsonb,$10,$11,'MESSAGE_PACK') returning *`,
+      [churchId, number, pack.code, now, pack.priceCents, vatCents, dueAt, JSON.stringify(billTo), JSON.stringify(seller), text(actorType, 12).toUpperCase() || "ADMIN", text(actor, 160) || null]
+    );
+    const topup = await t.one(
+      `insert into church_message_topups (church_id, pack_code, units, amount_cents, method, reference, invoice_id, created_by)
+       values ($1,$2,$3,$4,'EFT',$5,$6,$7) returning id`,
+      [churchId, pack.code, pack.units, pack.priceCents, number, row.id, createdBy]
+    );
+    const linked = await t.one("update church_subscription_invoices set topup_id = $2 where id = $1 returning *", [row.id, topup.id]);
+    return { invoice: shapeInvoice({ ...linked, church_name: church.name }), reused: false };
   });
 }
 
@@ -311,18 +353,23 @@ export async function sendSubscriptionInvoiceEmail({ invoiceId, actor = null } =
   const seen = new Set(); const recipients = people.filter((p) => p.email && !seen.has(p.email) && seen.add(p.email));
   if (!recipients.length) throw fail("This church has no admin or contact email on file.", "NO_RECIPIENT", 409);
   const paid = invoice.status === "PAID"; const url = subscriptionInvoicePdfUrl(invoice);
-  const period = `${day(invoice.periodStart)} to ${day(invoice.periodEnd)}`;
+  const pack = invoice.kind === "MESSAGE_PACK";
+  const period = pack ? "Extra messages, they do not expire" : `${day(invoice.periodStart)} to ${day(invoice.periodEnd)}`;
   for (const person of recipients) {
     const message = buildBrandedInfoEmail({
       subject: paid ? `Your Churpay invoice ${invoice.invoiceNumber} · paid` : `Your Churpay invoice ${invoice.invoiceNumber} · due ${day(invoice.dueAt)}`,
       recipientName: person.name || "Church admin",
       headline: paid ? "Your invoice, paid" : "Your invoice",
-      intro: paid
+      intro: pack
+        ? (paid
+          ? `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")}. It is paid and the messages are added.`
+          : `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")}. Please pay by EFT with ${invoice.invoiceNumber} as the reference; the messages are added as soon as Churpay confirms the money arrived.`)
+        : paid
         ? `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")} plan, ${period}. It is already paid${invoice.paidMethod === "CARD" ? " by card" : ""}, so there is nothing to do: it is for your records.`
         : `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")} plan, ${period}. Please pay by EFT with ${invoice.invoiceNumber} as the reference.`,
       statusPill: paid ? "PAID" : "INVOICE",
-      details: [["Invoice", invoice.invoiceNumber], ["Plan", invoice.planLabel.replace("Churpay ", "")], ["Period", period], ["Amount", rand(invoice.amountCents)], paid ? ["Paid", `${day(invoice.paidAt)}${invoice.paidReference ? ` · reference ${invoice.paidReference}` : ""}`] : ["Due", day(invoice.dueAt)]],
-      notes: [paid ? "You will find every invoice in the portal under Admin, Subscription." : "Your plan is extended when Churpay confirms the money arrived, usually within one working day."],
+      details: [["Invoice", invoice.invoiceNumber], [pack ? "For" : "Plan", invoice.planLabel.replace("Churpay ", "")], [pack ? "Messages" : "Period", period], ["Amount", rand(invoice.amountCents)], paid ? ["Paid", `${day(invoice.paidAt)}${invoice.paidReference ? ` · reference ${invoice.paidReference}` : ""}`] : ["Due", day(invoice.dueAt)]],
+      notes: [paid ? "You will find every invoice in the portal under Admin, Subscription." : pack ? "The messages are added when Churpay confirms the money arrived, usually within one working day." : "Your plan is extended when Churpay confirms the money arrived, usually within one working day."],
       actionLabel: "Open the invoice (PDF)",
       actionUrl: url,
     });
@@ -362,6 +409,7 @@ export async function voidSubscriptionInvoice({ id, reason = "", actor = null } 
     [id, text(`${reason}${actor ? ` · ${actor}` : ""}`, 300) || "Voided by Churpay"]
   );
   if (!row) throw fail("Only an unpaid invoice can be voided.", "INVOICE_NOT_OPEN", 409);
+  if (row.kind === "MESSAGE_PACK") await db.none("update church_message_topups set status = 'CANCELLED', updated_at = now() where invoice_id = $1 and status = 'PENDING'", [row.id]);
   return shapeInvoice(row);
 }
 
@@ -384,6 +432,19 @@ export async function markSubscriptionInvoicePaid({ id, amountCents = null, meth
     [id, when, received, paidMethod, text(reference, 120) || null, text(note, 300) || null, text(actor, 160) || null]
   );
   if (!claimed) throw fail("This invoice was just closed by someone else.", "INVOICE_NOT_OPEN", 409);
+  if (claimed.kind === "MESSAGE_PACK") {
+    // a message pack: the money adds the messages, the plan is untouched
+    try {
+      const done = await markTopupPaid({ topupId: claimed.topup_id, reference: claimed.topup_id ? null : claimed.invoice_number, amountCents: received, providerPaymentId: claimed.invoice_number, paidAt: when });
+      return { invoice: shapeInvoice(claimed), topup: done.topup };
+    } catch (err) {
+      await db.none(
+        "update church_subscription_invoices set status = 'ISSUED', paid_at = null, paid_amount_cents = null, paid_method = null, paid_reference = null, paid_note = null, paid_marked_by = null, updated_at = now() where id = $1",
+        [id]
+      );
+      throw err;
+    }
+  }
   try {
     const result = await applySubscriptionPaymentEvent({
       churchId: claimed.church_id,
@@ -473,7 +534,7 @@ export function buildSubscriptionInvoicePdf(invoice) {
     y += 36;
     doc.font(M).fontSize(11.5).fillColor(TONE.ink).text(invoice.planLabel, L + 12, y, { width: W - 150 });
     doc.font(M).fontSize(11.5).text(rand(invoice.amountCents), L, y, { width: W - 12, align: "right" });
-    doc.font(R).fontSize(10).fillColor(TONE.muted).text(`${day(invoice.periodStart)} to ${day(invoice.periodEnd)}`, L + 12, y + 17, { width: W - 150 });
+    doc.font(R).fontSize(10).fillColor(TONE.muted).text(invoice.kind === "MESSAGE_PACK" ? "WhatsApp and SMS messages · used after the plan's monthly messages · they do not expire" : `${day(invoice.periodStart)} to ${day(invoice.periodEnd)}`, L + 12, y + 17, { width: W - 150 });
     y += 46;
     doc.moveTo(L, y).lineTo(L + W, y).strokeColor(TONE.line).stroke(); y += 12;
     const total = (label, value, strong) => { doc.font(strong ? M : R).fontSize(strong ? 13 : 10.5).fillColor(strong ? TONE.ink : TONE.muted).text(label, L + W - 260, y, { width: 140 }).text(value, L, y, { width: W - 12, align: "right" }); y += strong ? 24 : 18; };
@@ -491,6 +552,8 @@ export function buildSubscriptionInvoicePdf(invoice) {
     y += boxH + 14;
     const closing = invoice.status === "PAID"
       ? (byCard ? "This invoice is paid in full. Nothing more is due; please keep it for your records." : `Received ${invoice.paidAt ? day(invoice.paidAt) : ""}${invoice.paidReference ? ` · bank reference ${invoice.paidReference}` : ""}.`)
+      : invoice.kind === "MESSAGE_PACK"
+      ? `Please use ${invoice.invoiceNumber} as the payment reference so the payment is matched to your church. The messages are added as soon as Churpay confirms the money has arrived, usually within one working day. You can also pay by card in the portal under Admin, Messaging.`
       : `Please use ${invoice.invoiceNumber} as the payment reference so the payment is matched to your church. Your plan is extended as soon as Churpay confirms the money has arrived, usually within one working day. You can also pay by card in the portal under Admin, Subscription.`;
     doc.font(R).fontSize(9.5).fillColor(TONE.muted).text(closing, L, y, { width: W, lineGap: 2 });
 

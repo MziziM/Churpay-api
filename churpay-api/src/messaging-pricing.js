@@ -17,6 +17,17 @@ export function isEssentialMessage(templateKey) {
   return ESSENTIAL_MESSAGE_TEMPLATES.includes(String(templateKey || "").trim().toLowerCase());
 }
 
+// Extra messages a church buys once its plan's messages run out: paid at once, never expire (founder 2026-09-24).
+// About R0.60-0.69 a message against Twilio's ~R0.46.
+export const MESSAGE_PACKS = Object.freeze({
+  MESSAGES_100: Object.freeze({ code: "MESSAGES_100", units: 100, priceCents: 6900, label: "100 extra messages" }),
+  MESSAGES_500: Object.freeze({ code: "MESSAGES_500", units: 500, priceCents: 29900, label: "500 extra messages" }),
+});
+
+export function messagePack(code) {
+  return MESSAGE_PACKS[String(code || "").trim().toUpperCase()] || null;
+}
+
 export const OVERAGE_RATE_ZAR = 0.45;
 
 export const PROVIDER_COSTS_ZAR = Object.freeze({

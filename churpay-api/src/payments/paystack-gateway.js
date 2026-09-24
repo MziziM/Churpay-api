@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { applyPaystackMessagePackEvent, MESSAGE_PACK_REFERENCE_PREFIX } from "../message-packs.js";
 import { db } from "../db.js";
 import {
   paystackAllowMainAccountSettlement,
@@ -514,6 +515,11 @@ function normalizePaystackChannels(value) {
     .filter(Boolean);
 }
 
+/** The Paystack API with Churpay's own key (message packs call it directly: they are Churpay's sales, not a church's). */
+export async function paystackApi(path, options = {}) {
+  return paystackRequest(path, options);
+}
+
 async function paystackRequest(path, { method = "GET", body } = {}) {
   const secretKey = paystackSecretKey();
   if (!secretKey) {
@@ -921,6 +927,10 @@ export class PaystackGateway extends PaymentGateway {
       return processPaystackRefundEvent({ payload, eventName });
     }
     const reference = normalize(data.reference || data?.metadata?.providerIntentRef);
+    if (reference.startsWith(MESSAGE_PACK_REFERENCE_PREFIX)) {
+      // a church buying extra WhatsApp/SMS messages from Churpay: never giving, never a payment intent
+      return applyPaystackMessagePackEvent({ eventName, data });
+    }
     const subscriptionCode = extractPaystackSubscriptionCode(data);
     if (!reference) {
       return buildPaystackSubscriptionLifecycleEvent({ payload, data });
