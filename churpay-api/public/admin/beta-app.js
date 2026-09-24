@@ -3343,6 +3343,14 @@
         {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Soweto sunset', value:'soweto-sunset'}, {label:'Highveld', value:'highveld'}, {label:'Jozi market', value:'jozi-market'}, {label:'Black and white', value:'black-white'}], value:function(){ return (live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset'; }, required:true},
         {label:'Login shortcuts (comma separated: give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
       ] },
+      connectBranchBank:{ title:'Branch bank account', detail:'For a branch that banks separately. Gifts to this branch then settle into this account; payouts and reconciliation show per branch. Paystack checks the account, and the account holder must be the church (not a person). Other branches keep the church account.', cta:'Connect the account', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Branch', name:'campusId', type:'hidden', required:true},
+        {label:'Bank', name:'bankCode', type:'select', options:function(){ return [{label:'Choose the bank', value:''}].concat(arrayOf(live.paystackBanks).map(function(b){ return { label:b.name, value:b.code }; })); }, required:true},
+        {label:'Account type', name:'accountType', type:'select', options:[{label:'Current / cheque', value:'current'}, {label:'Savings', value:'savings'}], value:'current'},
+        {label:'Account number', name:'accountNumber', placeholder:'Branch account number', inputmode:'numeric', required:true},
+        {label:'Account holder', name:'accountName', value:function(){ return live.church && live.church.name || ''; }, required:true},
+        {label:'Church registration number (NPO or company)', name:'documentNumber', placeholder:'e.g. 123-456 NPO or 2015/123456/08', required:true}
+      ] },
       setStaffBranches:{ title:'Branch access', detail:'Pick the branches this person works in. They then see and act on those branches only: their people, services, giving, spending and cash counts. Pick none to give them the whole church again. Payroll and the church bank account stay with admins who are not limited.', cta:'Save branch access', mode:'Live posting', modeClass:'live', fields:[
         {label:'Person', name:'memberId', type:'hidden', required:true},
         {label:'Branches', name:'campusIds', type:'branchPicker'}
@@ -7083,7 +7091,12 @@
         {label:'Campus', render:function(row){ return row.name || '-'; }},
         {label:'Code', render:function(row){ return row.code || '-'; }},
         {label:'Status', render:function(row){ return labelize(row.status || (row.active === false ? 'Inactive' : 'Active')) + (row.isMain ? ' · main' : ''); }},
-        {label:'Actions', render:function(row){ return actionButtons([{label:'Edit', action:'campus-edit', id:row.id, hidden:!row.id}]); }}
+        {label:'Bank', render:function(row){ return row.bankConnected ? 'Own account' + (row.bankName ? ' · ' + row.bankName : '') + (row.bankAccountLast4 ? ' ••' + row.bankAccountLast4 : '') : 'Church account'; }},
+        {label:'Actions', render:function(row){ return actionButtons([
+          {label:'Edit', action:'campus-edit', id:row.id, hidden:!row.id},
+          {label:row.bankConnected ? 'Change bank' : 'Own bank account', action:'campus-bank', id:row.id, hidden:!row.id || String(row.status || 'ACTIVE').toUpperCase() !== 'ACTIVE'},
+          {label:'Use church account', action:'campus-bank-off', id:row.id, cls:'danger', hidden:!row.bankConnected}
+        ]); }}
       ], campuses, 'No campuses yet.');
     }
     function staffRoleWord(role){
@@ -11991,6 +12004,17 @@
         return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ illustrationPalette:String(payload.illustrationPalette || 'soweto-sunset'), loginShortcuts:String(payload.loginShortcuts || '') } })
           .then(function(){ return refreshLiveResult('Branding saved.'); });
       },
+      connectBranchBank:function(payload){
+        var campusId = requirePayload(payload, 'campusId', 'Branch');
+        return apiRequest('/api/admin/campuses/' + encodeURIComponent(campusId) + '/bank', { method:'POST', body:{
+          bankCode:requirePayload(payload, 'bankCode', 'Bank'),
+          accountType:String(payload.accountType || 'current'),
+          accountNumber:requirePayload(payload, 'accountNumber', 'Account number'),
+          accountName:requirePayload(payload, 'accountName', 'Account holder'),
+          documentType:'businessRegistrationNumber',
+          documentNumber:requirePayload(payload, 'documentNumber', 'Registration number')
+        } }).then(function(){ return refreshLiveResult(branchNameFor(campusId) + ' now has its own bank account. New gifts to it settle there.'); });
+      },
       setStaffBranches:function(payload){
         var memberId = requirePayload(payload, 'memberId', 'Person');
         var ids = String(payload.campusIds || '').split(',').map(function(v){ return v.trim(); }).filter(Boolean);
@@ -13108,6 +13132,17 @@
             {label:'Country', name:'country', value:donorRow.country || 'South Africa'}
           ]);
           return;
+        }else if(action === 'campus-bank'){
+          var bankBranch = rowById(live.campuses, id) || {};
+          resultPromise = apiRequest('/api/churches/paystack/banks').then(function(data){
+            live.paystackBanks = arrayOf(data && data.banks);
+            openInlineActionCard('connectBranchBank', 'Bank account · ' + (bankBranch.name || 'Branch'), 'Gifts to ' + (bankBranch.name || 'this branch') + ' will settle into this account.', actionFields('connectBranchBank', { campusId:id }));
+            return { message:'Enter the branch account.', refresh:false };
+          });
+        }else if(action === 'campus-bank-off'){
+          var offBranch = rowById(live.campuses, id) || {};
+          if(!await betaConfirm('New gifts to ' + (offBranch.name || 'this branch') + ' will settle into the church account again. Payouts already made are not affected.', { title:'Use the church account', confirmText:'Use church account', danger:true })) return;
+          resultPromise = apiRequest('/api/admin/campuses/' + encodeURIComponent(id) + '/bank', { method:'DELETE' }).then(function(){ return refreshLiveResult((offBranch.name || 'The branch') + ' uses the church account again.'); });
         }else if(action === 'staff-branches-edit'){
           var staffRow = arrayOf(live.staffBranches && live.staffBranches.staff).find(function(row){ return String(row.memberId || '') === id; }) || {};
           openInlineActionCard('setStaffBranches', 'Branch access · ' + (staffRow.fullName || 'Person'), 'Pick the branches ' + (staffRow.fullName || 'this person') + ' works in. None = the whole church.', actionFields('setStaffBranches', {

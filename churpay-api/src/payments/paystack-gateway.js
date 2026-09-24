@@ -6,6 +6,8 @@ import {
   hasPaystackSecretKey,
   paystackMode,
   paystackFeeBearer,
+  recordIntentSettlementAccount,
+  resolveBranchPaystackSubaccountForIntent,
   resolveChurchPaystackSubaccount,
   toPaystackSubunit,
 } from "../paystack-church.js";
@@ -594,11 +596,13 @@ export class PaystackGateway extends PaymentGateway {
     }
 
     const useMainAccount = input.useMainAccount === true;
+    // a gift to a branch that banks separately settles to the branch's own account (branches stage 3)
     const churchSubaccount = useMainAccount
       ? null
       : input.subaccountCode
         ? { subaccountCode: normalize(input.subaccountCode) }
-        : await resolveChurchPaystackSubaccount(churchId);
+        : (await resolveBranchPaystackSubaccountForIntent(providerIntentRef)) || (await resolveChurchPaystackSubaccount(churchId));
+    if (churchSubaccount?.subaccountCode) await recordIntentSettlementAccount(providerIntentRef, churchSubaccount.subaccountCode);
     const allowMainAccountSettlement = Boolean(input.allowMainAccountSettlement || paystackAllowMainAccountSettlement());
     if (!churchSubaccount?.subaccountCode && !allowMainAccountSettlement) {
       throw makeGatewayError("Paystack is not connected for this church. Add a church subaccount first.", {
@@ -758,11 +762,13 @@ export class PaystackGateway extends PaymentGateway {
     }
 
     const useMainAccount = input.useMainAccount === true;
+    // a gift to a branch that banks separately settles to the branch's own account (branches stage 3)
     const churchSubaccount = useMainAccount
       ? null
       : input.subaccountCode
         ? { subaccountCode: normalize(input.subaccountCode) }
-        : await resolveChurchPaystackSubaccount(churchId);
+        : (await resolveBranchPaystackSubaccountForIntent(providerIntentRef)) || (await resolveChurchPaystackSubaccount(churchId));
+    if (churchSubaccount?.subaccountCode) await recordIntentSettlementAccount(providerIntentRef, churchSubaccount.subaccountCode);
     const allowMainAccountSettlement = Boolean(input.allowMainAccountSettlement || paystackAllowMainAccountSettlement());
     if (!churchSubaccount?.subaccountCode && !allowMainAccountSettlement) {
       throw makeGatewayError("Paystack is not connected for this church. Add a church subaccount first.", {

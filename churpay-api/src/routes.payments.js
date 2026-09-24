@@ -67,6 +67,8 @@ import {
 } from "./payfast-church.js";
 import {
   connectChurchPaystackSubaccount,
+  connectBranchPaystackSubaccount,
+  disconnectBranchPaystackSubaccount,
   createPaystackPlan,
   disablePaystackSubscriptionByCode,
   disconnectChurchPaystackSubaccount,
@@ -1588,6 +1590,10 @@ function normalizeChurchCampusRow(row) {
     code: normalizeChurchCampusCode(row?.code || "MAIN"),
     status: normalizeChurchCampusStatus(row?.status),
     isMain: row?.isMain === true,
+    bankConnected: row?.bankConnected === true,
+    bankName: row?.bankName || null,
+    bankAccountLast4: row?.bankAccountLast4 || null,
+    bankAccountName: row?.bankAccountName || null,
     createdAt: row?.createdAt || null,
     updatedAt: row?.updatedAt || null,
   };
@@ -19561,6 +19567,71 @@ router.post("/churches/paystack/resolve-account", requireAdmin, async (req, res)
   }
 });
 
+// Branches stage 3: a branch that banks separately connects its own account, checked the same way as the church's
+// (Paystack verifies the account, and the holder must be the church). Its gifts then settle there.
+router.post("/admin/campuses/:campusId/bank", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    if (await branchScopeForRequest(req, churchId)) {
+      return res.status(403).json({ error: "Only an admin who is not limited to a branch can connect a branch bank account.", code: "BRANCH_LIMITED" });
+    }
+    const campusId = String(req.params?.campusId || "").trim();
+    const branch = UUID_REGEX.test(campusId) ? await db.oneOrNone(`select id, name from church_campuses where id = $1 and church_id = $2 and status = 'ACTIVE'`, [campusId, churchId]) : null;
+    if (!branch) return res.status(404).json({ error: "Branch not found." });
+    const church = await db.one(`select name from churches where id = $1`, [churchId]);
+    const accountName = String(req.body?.accountName || "").trim();
+    const nameCheck = validateChurchSettlementAccountName({ churchName: church.name, accountName });
+    if (!nameCheck.ok) {
+      return res.status(409).json({ error: nameCheck.reason || "The account holder must be the church, not a person.", code: nameCheck.code || "SETTLEMENT_ACCOUNT_NAME_MISMATCH" });
+    }
+    const verified = await resolvePaystackBankAccount({
+      accountNumber: req.body?.accountNumber,
+      bankCode: req.body?.bankCode,
+      accountName,
+      accountType: req.body?.accountType,
+      documentType: req.body?.documentType || "businessRegistrationNumber",
+      documentNumber: req.body?.documentNumber,
+    });
+    const result = await connectBranchPaystackSubaccount({
+      churchId,
+      campusId,
+      businessName: `${church.name} · ${branch.name}`.slice(0, 100),
+      settlementBank: verified.bankCode,
+      accountNumber: verified.accountNumber,
+      primaryContactEmail: req.user?.email,
+      primaryContactName: req.user?.full_name || req.user?.fullName,
+      primaryContactPhone: req.user?.phone,
+    });
+    console.info("[admin/campuses/bank] connected", { churchId, campusId, adminId: req.user?.id || null, subaccountCode: result?.subaccount?.subaccount_code || null });
+    return res.json({ ok: true, campusId, bankConnected: true, accountLast4: String(verified.accountNumber || "").slice(-4) });
+  } catch (err) {
+    const statusCode = Number(err?.statusCode || err?.status || 500);
+    if (statusCode >= 400 && statusCode < 500) return res.status(statusCode).json({ error: err?.message || "Paystack could not connect this account.", code: err?.code || null });
+    console.error("[admin/campuses/bank] connect error", err?.message || err, err?.stack);
+    return res.status(503).json({ error: err?.message || "Paystack is not available right now. Try again shortly." });
+  }
+});
+
+router.delete("/admin/campuses/:campusId/bank", requireAdmin, async (req, res) => {
+  try {
+    if (!requireChurchAdminRole(req, res)) return;
+    const churchId = requireChurch(req, res);
+    if (!churchId) return;
+    if (await branchScopeForRequest(req, churchId)) {
+      return res.status(403).json({ error: "Only an admin who is not limited to a branch can change a branch bank account.", code: "BRANCH_LIMITED" });
+    }
+    const campusId = String(req.params?.campusId || "").trim();
+    if (!UUID_REGEX.test(campusId)) return res.status(400).json({ error: "Branch not found." });
+    await disconnectBranchPaystackSubaccount(churchId, campusId);
+    return res.json({ ok: true, campusId, bankConnected: false });
+  } catch (err) {
+    console.error("[admin/campuses/bank] disconnect error", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post("/churches/paystack/connect", requireAdmin, async (req, res) => {
   try {
     if (!requireChurchAdminRole(req, res)) return;
@@ -23022,6 +23093,10 @@ router.get(
           code,
           status,
           coalesce(is_main, false) as "isMain",
+          coalesce(paystack_connected, false) as "bankConnected",
+          paystack_settlement_bank as "bankName",
+          paystack_account_last4 as "bankAccountLast4",
+          paystack_account_name as "bankAccountName",
           created_at as "createdAt",
           updated_at as "updatedAt"
         from church_campuses
@@ -44123,6 +44198,7 @@ function serializePayoutRow(row = {}) {
       : payoutAmount(Math.max(0, grossProcessedAmount - netToChurchAmount - providerFeeAmount - platformFeeAmount));
   return {
     id: row.id,
+    campusId: row.campusId || row.campus_id || null,
     churchId: row.churchId || row.church_id || undefined,
     churchName: row.churchName || row.church_name || undefined,
     status: row.status || "UNKNOWN",
@@ -44411,11 +44487,19 @@ router.get(
         params.push(to);
         idx += 1;
       }
+      // branches: a payout from a branch's own account belongs to that branch; the church account's to the main one
+      const payoutBranches = branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId);
+      if (payoutBranches) {
+        where.push(`coalesce(p.campus_id, churpay_main_campus(p.church_id)) = any($${idx}::uuid[])`);
+        params.push(payoutBranches);
+        idx += 1;
+      }
 
       const rows = await db.any(
         `
         select
           p.id,
+          p.campus_id as "campusId",
           p.status,
           p.amount_zar as "amountZar",
           ${PAYOUT_MONEY_SELECT},

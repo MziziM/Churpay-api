@@ -129,6 +129,16 @@ export async function runPayoutPoller() {
     order by name asc
     `
   );
+  // branches that bank separately have their own settlement account (branches stage 3)
+  const branchAccounts = await db.any(
+    `
+    select ch.id, ch.name || ' · ' || c.name as name, c.paystack_subaccount_code
+    from church_campuses c
+    join churches ch on ch.id = c.church_id
+    where c.paystack_connected and nullif(btrim(c.paystack_subaccount_code), '') is not null
+    `
+  ).catch((err) => { if (err?.code === "42703") return []; throw err; });
+  churches.push(...branchAccounts);
 
   let checkedPayouts = 0;
   let driftCount = 0;

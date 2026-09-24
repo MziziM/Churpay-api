@@ -95,15 +95,27 @@ export function extractPaystackPayout(data = {}, { eventName = "", source = "WEB
 export async function resolveChurchByPaystackSubaccountCode(subaccountCode) {
   const code = normalize(subaccountCode);
   if (!code) return null;
-  return db.oneOrNone(
+  const church = await db.oneOrNone(
     `
-    select id, name, payout_email_recipients
+    select id, name, payout_email_recipients, null::uuid as "campusId"
     from churches
     where paystack_subaccount_code = $1
     limit 1
     `,
     [code]
   );
+  if (church) return church;
+  // a branch that banks separately (branches stage 3): the payout belongs to its church, marked with the branch
+  return db.oneOrNone(
+    `
+    select ch.id, ch.name, ch.payout_email_recipients, c.id as "campusId"
+    from church_campuses c
+    join churches ch on ch.id = c.church_id
+    where c.paystack_subaccount_code = $1
+    limit 1
+    `,
+    [code]
+  ).catch((err) => { if (err?.code === "42703") return null; throw err; });
 }
 
 export async function logPayoutReconciliation({
@@ -131,7 +143,7 @@ export async function logPayoutReconciliation({
   );
 }
 
-export async function upsertChurchPayout({ churchId, payout, source = "WEBHOOK" } = {}) {
+export async function upsertChurchPayout({ churchId, payout, source = "WEBHOOK", campusId = null } = {}) {
   if (!churchId) throw new Error("churchId is required for payout upsert");
   const values = [
     churchId,
@@ -151,6 +163,7 @@ export async function upsertChurchPayout({ churchId, payout, source = "WEBHOOK" 
     payout.settledAt,
     JSON.stringify(payout.paystackEventJson || {}),
     source,
+    campusId || null,
   ];
   const conflictTarget = payout.paystackTransferId
     ? "(paystack_transfer_id) where paystack_transfer_id is not null"
@@ -162,8 +175,8 @@ export async function upsertChurchPayout({ churchId, payout, source = "WEBHOOK" 
       church_id, paystack_transfer_id, paystack_transfer_code, amount_zar,
       platform_fee_amount, net_to_church_amount, currency, status,
       failure_reason, bank_name, bank_account_last4, recipient_name,
-      settlement_date, initiated_at, settled_at, paystack_event_json, source
-    ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17)
+      settlement_date, initiated_at, settled_at, paystack_event_json, source, campus_id
+    ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18)
   `;
   if (!conflictTarget) {
     return db.one(`${insertSql} returning *`, values);
@@ -191,6 +204,7 @@ export async function upsertChurchPayout({ churchId, payout, source = "WEBHOOK" 
       end,
       paystack_event_json = excluded.paystack_event_json,
       source = excluded.source,
+      campus_id = coalesce(excluded.campus_id, church_payouts.campus_id),
       updated_at = now()
     returning *
     `,
@@ -228,6 +242,8 @@ export async function attachTransactionsToPayout({
   payoutAmountZar,
   payoutCutoffAt = null,
   logDrift = true,
+  subaccountCode = null,
+  churchSubaccountCode = null,
 } = {}) {
   if (!churchId || !payoutId) return { linkedCount: 0, linkedTotal: 0, drift: toMoney(payoutAmountZar) };
   const payoutAmount = toMoney(payoutAmountZar);
@@ -253,6 +269,15 @@ export async function attachTransactionsToPayout({
     const params = [churchId];
     const cutoffSql = cutoffAt ? "and coalesce(pi.created_at, tx.created_at) <= $2::timestamptz" : "";
     if (cutoffAt) params.push(cutoffAt);
+    // only gifts that settled to this payout's account: a branch account's own gifts, or the church's (gifts from
+    // before accounts were recorded count as the church's)
+    let accountSql = "";
+    if (subaccountCode) {
+      params.push(subaccountCode);
+      accountSql = churchSubaccountCode && subaccountCode === churchSubaccountCode
+        ? `and coalesce(pi.metadata->>'settlementSubaccount', $${params.length}) = $${params.length}`
+        : `and pi.metadata->>'settlementSubaccount' = $${params.length}`;
+    }
     const rows = await t.any(
       `
       select
@@ -266,6 +291,7 @@ export async function attachTransactionsToPayout({
         and lower(coalesce(tx.provider, pi.provider, '')) = 'paystack'
         and upper(coalesce(pi.status, '')) in ('CONFIRMED','SETTLED','PROCESSED','PAID')
         ${cutoffSql}
+        ${accountSql}
       order by tx.created_at asc
       `,
       params
@@ -379,7 +405,11 @@ export async function processPaystackTransferEvent({ payload = {}, eventName = "
   }
 
   const existing = await findExistingPayout(payout);
-  let row = await upsertChurchPayout({ churchId: church.id, payout, source });
+  let row = await upsertChurchPayout({ churchId: church.id, payout, source, campusId: church.campusId || null });
+  const churchSubaccountCode = church.campusId
+    ? null
+    : payout.subaccountCode || null;
+  const accountMatch = { subaccountCode: payout.subaccountCode || null, churchSubaccountCode: church.campusId ? null : churchSubaccountCode };
   const shouldNotify = !existing || normalize(existing.status).toUpperCase() !== normalize(row.status).toUpperCase();
   let linkResult = null;
   if (payout.status === "SUCCESS") {
@@ -388,6 +418,7 @@ export async function processPaystackTransferEvent({ payload = {}, eventName = "
       payoutId: row.id,
       payoutAmountZar: payout.netToChurchAmount ?? payout.amountZar,
       payoutCutoffAt: payoutTransactionCutoff(payout),
+      ...accountMatch,
     });
     if (payout.netToChurchAmount === null) {
       row = (await updatePayoutNetFromLinkedTransactions(row.id)) || row;
@@ -403,6 +434,7 @@ export async function processPaystackTransferEvent({ payload = {}, eventName = "
       payoutAmountZar: payout.netToChurchAmount ?? payout.amountZar,
       payoutCutoffAt: payoutTransactionCutoff(payout),
       logDrift: false,
+      ...accountMatch,
     });
     if (payout.netToChurchAmount === null) {
       row = (await updatePayoutNetFromLinkedTransactions(row.id)) || row;

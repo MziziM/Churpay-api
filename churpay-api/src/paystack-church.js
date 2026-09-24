@@ -711,3 +711,73 @@ export async function disconnectChurchPaystackSubaccount(churchId) {
   );
   return { ok: true };
 }
+
+// ── Branch bank accounts (branches stage 3, founder 2026-09-24) ─────────────────────────────────────────────────
+// A branch that banks separately has its own Paystack subaccount; gifts tagged with that branch settle there.
+
+/** The settlement account for one payment: its branch's own account when the branch has one, else null. */
+export async function resolveBranchPaystackSubaccountForIntent(providerIntentRef) {
+  const ref = normalize(providerIntentRef);
+  if (!ref) return null;
+  try {
+    const row = await db.oneOrNone(
+      `select c.paystack_subaccount_code as code, c.id as "campusId"
+         from payment_intents pi
+         join church_campuses c on c.id = pi.campus_id and c.church_id = pi.church_id
+        where (pi.m_payment_id = $1 or pi.provider_intent_ref = $1)
+          and c.paystack_connected and nullif(btrim(c.paystack_subaccount_code), '') is not null
+        limit 1`,
+      [ref]
+    );
+    return row?.code ? { subaccountCode: normalize(row.code), campusId: row.campusId } : null;
+  } catch (err) {
+    if (err?.code === "42703" || err?.code === "42P01") return null; // before the migration
+    throw err;
+  }
+}
+
+/** Remember which account a payment settles to, so payouts are matched to the right account's gifts. */
+export async function recordIntentSettlementAccount(providerIntentRef, subaccountCode) {
+  const ref = normalize(providerIntentRef);
+  const code = normalize(subaccountCode);
+  if (!ref || !code) return;
+  await db.none(
+    `update payment_intents set metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('settlementSubaccount', $2::text)
+      where m_payment_id = $1 or provider_intent_ref = $1`,
+    [ref, code]
+  ).catch(() => {});
+}
+
+export async function connectBranchPaystackSubaccount({ churchId, campusId, businessName, settlementBank, accountNumber, primaryContactEmail, primaryContactName, primaryContactPhone }) {
+  if (!paystackEnabled()) {
+    throw Object.assign(new Error("Paystack is disabled. Set PAYMENT_PROVIDER_ENABLE_PAYSTACK=1 first."), { code: "PAYSTACK_DISABLED", statusCode: 503 });
+  }
+  const subaccount = await createPaystackSubaccount({
+    businessName,
+    settlementBank,
+    accountNumber,
+    percentageCharge: 0,
+    primaryContactEmail,
+    primaryContactName,
+    primaryContactPhone,
+    metadata: { churchId, campusId },
+  });
+  const code = normalize(subaccount?.subaccount_code);
+  if (!code) throw new Error("Paystack did not return a subaccount code.");
+  const row = await db.one(
+    `update church_campuses
+        set paystack_subaccount_code = $3, paystack_connected = true, paystack_connected_at = now(),
+            paystack_settlement_bank = $4, paystack_account_last4 = $5, paystack_account_name = $6, updated_at = now()
+      where id = $1 and church_id = $2
+      returning id`,
+    [campusId, churchId, code, normalize(subaccount?.settlement_bank || settlementBank) || null, normalize(accountNumber).slice(-4) || null, normalize(subaccount?.account_name) || null]
+  );
+  return { campusId: row.id, subaccount };
+}
+
+export async function disconnectBranchPaystackSubaccount(churchId, campusId) {
+  await db.none(
+    `update church_campuses set paystack_connected = false, updated_at = now() where id = $1 and church_id = $2`,
+    [campusId, churchId]
+  );
+}
