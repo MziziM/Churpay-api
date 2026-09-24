@@ -731,8 +731,9 @@ export async function resolveBranchPaystackSubaccountForIntent(providerIntentRef
     );
     return row?.code ? { subaccountCode: normalize(row.code), campusId: row.campusId } : null;
   } catch (err) {
-    if (err?.code === "42703" || err?.code === "42P01") return null; // before the migration
-    throw err;
+    // never block a gift over this: it settles to the church's account instead
+    if (err?.code !== "42703" && err?.code !== "42P01") console.error("[paystack] branch account lookup failed", err?.message || err);
+    return null;
   }
 }
 
