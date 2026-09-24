@@ -136,6 +136,8 @@
     top.appendChild(el('<a class="nv-wordmark" href="/admin/beta.html" aria-label="Churpay"><img class="light" src="/assets/brand/churpay-wordmark.png?v=20260912sunset1" alt="Churpay" /><img class="dark" src="/assets/brand/churpay-wordmark-light.png?v=20260912sunset1" alt="Churpay" /></a>'));
     if (nav) top.appendChild(nav);
     top.appendChild(el('<span class="sp"></span>'));
+    // branch switcher (branches stage 2): shown when the person can see two or more branches
+    if (IS_ADMIN) top.appendChild(el('<select class="chip" data-branch-switch hidden aria-label="Show one branch"></select>'));
     top.appendChild(el('<button type="button" class="chip" data-week aria-haspopup="true"><i class="ti ti-calendar"></i> <span data-week-label>' + esc(weekRange(new Date())) + '</span> <i class="ti ti-chevron-down"></i></button>'));
     if (IS_ADMIN) top.appendChild(el('<button type="button" class="chip dark" data-record-giving><i class="ti ti-plus"></i> Record giving</button>'));
     top.appendChild(el('<div class="who"><i data-who-initials>NM</i><div><b data-who-name>Admin</b><span data-who-church>Church</span></div></div>'));
@@ -619,6 +621,18 @@
     return '<section class="card sunset br-card" style="margin-top:14px"><h3>By branch</h3><div class="sub">' + esc(monthName()) + ' so far · money without a branch counts at the main branch</div>' +
       '<div class="br-wrap"><table class="tbl full"><thead><tr><th>Branch</th><th class="r">Giving</th><th class="r">Other income</th><th class="r">Spending</th><th class="r">Payroll</th><th><span class="br-key"><i class="in"></i>in <i class="out"></i>out</span></th><th class="r">Net</th></tr></thead><tbody>' + body + '</tbody></table></div></section>';
   }
+  // Fills the top-bar branch switcher from the branches this person can see; "All branches" clears the filter.
+  function syncBranchSwitch() {
+    var sel = $('.nv-top [data-branch-switch]'); var h = window.betaBranchHelpers; if (!sel || !h) return;
+    var list = h.list(); var cur = h.current ? h.current() : '';
+    if (list.length < 2) { sel.hidden = true; return; }
+    var limited = h.limited && h.limited();
+    var html = '<option value="">' + (limited ? 'All my branches' : 'All branches') + '</option>' + list.map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === cur ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('');
+    if (sel.getAttribute('data-html') !== html) { sel.innerHTML = html; sel.setAttribute('data-html', html); }
+    sel.value = cur || ''; sel.hidden = false;
+  }
+  document.addEventListener('beta:live-rendered', function () { try { syncBranchSwitch(); } catch (_e) {} });
+  document.addEventListener('change', function (e) { var sel = e.target.closest && e.target.closest('[data-branch-switch]'); if (!sel) return; var h = window.betaBranchHelpers; if (h && h.set) h.set(sel.value); });
   function railsFromRecent() { var map = {}; arr(live().recent).forEach(function (t) { if (txKind(t).kind !== 'ok') return; var k = methodName(t); map[k] = (map[k] || 0) + num(t.amount); }); return Object.keys(map).map(function (k) { return { name: k, total: map[k] }; }).sort(function (a, b) { return b.total - a.total; }); }
 
   /* ---------- overview: People ---------- */

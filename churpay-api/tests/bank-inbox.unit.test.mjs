@@ -32,7 +32,7 @@ test("the server keeps the inbox, categories and rules, and posting clears the i
   for (const route of ['router.get("/admin/statement-inbox"', 'router.post("/admin/statement-inbox"', 'router.post("/admin/statement-inbox/dismiss"', 'router.post("/admin/finance-categories"', 'router.put("/admin/statement-rules"', 'router.delete("/admin/statement-rules/:matchKey"']) {
     assert.ok(routes.includes(route), route);
   }
-  assert.match(routes, /const bankInboxGuards = \[requireStaff, requireAdminPortalTabsAny\("dashboard", "transactions", "statements"\), requireAdvancedFinanceFeature\];/);
+  assert.match(routes, /const bankInboxGuards = \[requireStaff, requireAdminPortalTabsAny\("dashboard", "transactions", "statements"\), requireAdvancedFinanceFeature, requireWholeChurchStaff\];/);
   // a line leaves the inbox once it is in the books or needs nothing more
   assert.match(routes, /if \(importStatus !== "SKIPPED" \|\| \["PAYSTACK_SETTLEMENT", "ALREADY_POSTED", "DUPLICATE"\]\.includes\(String\(auditSkipReason \|\| ""\)\.toUpperCase\(\)\)\) \{\n\s*await markInboxLineHandled/);
   const migration = await read("../migrations/20260924_1100__bank_inbox.sql");

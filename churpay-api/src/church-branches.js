@@ -65,3 +65,48 @@ export async function publicGiftBranchId(churchId, body = {}, memberId = null, {
   if (fromCode) return fromCode;
   return resolveGiftBranchId(churchId, body?.campusId, memberId, { client });
 }
+
+// ── Branch teams (stage 2) ──────────────────────────────────────────────────────────────────────────────────────
+// A person with rows in church_staff_branches sees and acts on only those branches; no rows = the whole church.
+
+/** The branches this person is limited to, or null for the whole church. */
+export async function staffBranchScope(churchId, memberId, { client = db } = {}) {
+  if (!isBranchId(churchId) || !isBranchId(memberId)) return null;
+  try {
+    const rows = await client.manyOrNone(
+      `select s.campus_id from church_staff_branches s
+         join church_campuses c on c.id = s.campus_id and c.church_id = s.church_id
+        where s.church_id = $1 and s.member_id = $2`,
+      [churchId, memberId]
+    );
+    return rows.length ? rows.map((r) => r.campus_id) : null;
+  } catch (err) {
+    if (err?.code === "42P01") return null; // before the migration
+    throw err;
+  }
+}
+
+/** Remembered on the request so one request asks once. Super admins are never limited. */
+export async function branchScopeForRequest(req, churchId) {
+  if (String(req?.user?.role || "").toLowerCase() === "super") return null;
+  if (req._branchScope !== undefined && req._branchScopeChurch === churchId) return req._branchScope;
+  req._branchScope = await staffBranchScope(churchId, req?.user?.id);
+  req._branchScopeChurch = churchId;
+  return req._branchScope;
+}
+
+/**
+ * Which branches a list should show: the one asked for (if the person may see it), else everything they may see.
+ * null = no branch filter (whole church, nothing asked). An empty array = asked for a branch they may not see.
+ */
+export function branchFilterIds(scope, requested) {
+  const want = isBranchId(requested) ? String(requested) : null;
+  if (want) return !scope || scope.includes(want) ? [want] : [];
+  return scope ? [...scope] : null;
+}
+
+/** A branch for something a limited person creates: theirs if they picked one of theirs, else their first. */
+export function branchForLimitedWrite(scope, requested) {
+  if (!scope) return requested || null;
+  return scope.includes(String(requested || "")) ? String(requested) : scope[0];
+}

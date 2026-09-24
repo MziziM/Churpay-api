@@ -122,7 +122,7 @@ import { addBusinessDays } from "./payouts.js";
 import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage, recordMessagingUsage, sendProviderSms, smsProviderName } from "./messaging-router.js";
 import { messagingCapFor } from "./messaging-cap.js";
-import { churchBranchOrNull, listChurchBranches, resolveGiftBranchId } from "./church-branches.js";
+import { branchFilterIds, branchForLimitedWrite, branchScopeForRequest, churchBranchOrNull, listChurchBranches, resolveGiftBranchId } from "./church-branches.js";
 import { createCardTopup, listMessageTopups, messagePackCatalog, nextMessagingReset, verifyCardTopup } from "./message-packs.js";
 import { paystackApi } from "./payments/paystack-gateway.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
@@ -1209,6 +1209,36 @@ async function requireVolunteersFeature(req, res, next) {
   }
 }
 
+/**
+ * Branch teams (stage 2): some things belong to the whole church (payroll, the church's bank account and its
+ * statement lines). A person limited to some branches is refused them with a plain reason.
+ */
+async function requireWholeChurchStaff(req, res, next) {
+  try {
+    const churchId = req.user?.church_id || req.user?.churchId || null;
+    if (churchId && (await branchScopeForRequest(req, churchId))) {
+      return res.status(403).json({
+        error: "This is looked after for the whole church. Ask an admin who is not limited to a branch.",
+        code: "BRANCH_LIMITED",
+      });
+    }
+    return next();
+  } catch (err) {
+    console.error("[branch-teams] whole-church guard error", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+}
+
+/** Refuses (403) when the person is limited to branches that do not include this one (none = the main branch). */
+async function refuseOutsideBranches(req, res, churchId, campusId) {
+  const scope = await branchScopeForRequest(req, churchId);
+  if (!scope) return false;
+  const effective = campusId || (await db.oneOrNone("select churpay_main_campus($1) as id", [churchId]))?.id || null;
+  if (effective && scope.includes(effective)) return false;
+  res.status(403).json({ error: "That belongs to a branch you are not part of.", code: "BRANCH_LIMITED" });
+  return true;
+}
+
 async function requirePayrollFeature(req, res, next) {
   try {
     const role = normalizeChurchStaffRole(req.user?.role);
@@ -1217,6 +1247,9 @@ async function requirePayrollFeature(req, res, next) {
     }
     const churchId = requireChurch(req, res);
     if (!churchId) return;
+    if (await branchScopeForRequest(req, churchId)) {
+      return res.status(403).json({ error: "Payroll is looked after for the whole church. Ask an admin who is not limited to a branch.", code: "BRANCH_LIMITED" });
+    }
     const platformFee = await resolveChurchPlatformFeeConfig(db, churchId);
     const tier = normalizePlatformFeeTierCode(platformFee?.tierCode);
     if (PAYROLL_ENABLED_TIER_CODES.has(tier)) return next();
@@ -12286,15 +12319,15 @@ async function listFundsForChurch(churchId, includeInactive = false) {
   return funds;
 }
 
-function buildTransactionFilter({ churchId, fundId, channel, status, search, from, to, campusId = null, dateExpression = "t.created_at" }) {
+function buildTransactionFilter({ churchId, fundId, channel, status, search, from, to, campusIds = null, dateExpression = "t.created_at" }) {
   const where = ["t.church_id = $1"];
   const params = [churchId];
   let paramIndex = 2;
 
-  // one branch: gifts tagged with it, and untagged gifts when it is the main branch
-  if (campusId && UUID_REGEX.test(String(campusId))) {
-    params.push(String(campusId));
-    where.push(`coalesce(t.campus_id, churpay_main_campus(t.church_id)) = $${paramIndex}::uuid`);
+  // branches (stage 1 filter, stage 2 limits): gifts tagged with them, untagged gifts count at the main branch
+  if (Array.isArray(campusIds)) {
+    params.push(campusIds);
+    where.push(`coalesce(t.campus_id, churpay_main_campus(t.church_id)) = any($${paramIndex}::uuid[])`);
     paramIndex++;
   }
 
@@ -12347,7 +12380,7 @@ function buildTransactionFilter({ churchId, fundId, channel, status, search, fro
   return { where, params, nextParamIndex: paramIndex };
 }
 
-function buildStatementFilter({ churchId, fundId, channel, status, search, from, to, allStatuses }) {
+function buildStatementFilter({ churchId, fundId, channel, status, search, from, to, allStatuses, campusIds = null }) {
   const base = buildTransactionFilter({
     churchId,
     fundId,
@@ -12356,6 +12389,7 @@ function buildStatementFilter({ churchId, fundId, channel, status, search, from,
     search,
     from,
     to,
+    campusIds,
     dateExpression: TX_EFFECTIVE_AT_SQL,
   });
   const where = [...base.where];
@@ -13459,6 +13493,7 @@ async function loadAdminStatementData({
   fromIso,
   toIso,
   maxRows,
+  campusIds = null,
 }) {
   const from = fromIso ? new Date(fromIso + "T00:00:00.000Z") : null;
   const to = toIso ? new Date(toIso + "T23:59:59.999Z") : null;
@@ -13472,6 +13507,7 @@ async function loadAdminStatementData({
     from,
     to,
     allStatuses,
+    campusIds,
   });
 
   const summary = await db.one(
@@ -25199,6 +25235,8 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
         -- members check in to and apologise for this week's services; the calendar can hold months of them
         and s.service_date <= ($3::date + 7)
         and ($5::uuid is null or s.campus_id = $5::uuid)
+        -- a pastor or kiosk tablet limited to some branches sees those branches' services
+        and ($6::uuid[] is null or coalesce(s.campus_id, churpay_main_campus(s.church_id)) = any($6::uuid[]))
       -- nearest first: today, then the coming days in order, then anything older newest-first
       order by
         (s.service_date >= current_date) desc,
@@ -25208,7 +25246,7 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
         coalesce(s.starts_at, s.created_at) desc
       limit $4
       `,
-      [churchId, memberPk, fromDate, limit, campusId]
+      [churchId, memberPk, fromDate, limit, campusId, branchFilterIds(await branchScopeForRequest(req, churchId), null)]
     );
 
     // On a service day members see that day's service(s) only; otherwise the coming week, so an apology
@@ -29183,6 +29221,7 @@ router.get(
         left join church_campuses cc on cc.id = s.campus_id
         where s.church_id=$1
           and ($2::uuid is null or s.campus_id = $2)
+          and ($7::uuid[] is null or coalesce(s.campus_id, churpay_main_campus(s.church_id)) = any($7::uuid[]))
           and (
             not $4::bool
             or (s.published = true and s.service_date >= $5::date)
@@ -29197,7 +29236,7 @@ router.get(
           coalesce(s.starts_at, s.created_at) desc
         limit $3
         `,
-        [churchId, campusId, limit, activeOnly, todayIsoDate, includeConnectGroups]
+        [churchId, campusId, limit, activeOnly, todayIsoDate, includeConnectGroups, branchFilterIds(await branchScopeForRequest(req, churchId), null)]
       );
 
       return res.json({
@@ -30397,6 +30436,10 @@ router.post(
     try {
       const churchId = requireChurch(req, res);
       if (!churchId) return;
+      if (await refuseOutsideBranches(req, res, churchId, (await db.oneOrNone(
+        "select s.campus_id from church_cash_counts cc join church_services s on s.id = cc.service_id where cc.id = $1 and cc.church_id = $2",
+        [String(req.params?.cashCountId || ""), churchId]
+      ).catch(() => null))?.campus_id || null)) return;
       const cashCountId = String(req.params?.cashCountId || "").trim();
       if (!UUID_REGEX.test(cashCountId)) return res.status(400).json({ error: "cashCountId is required" });
       const count = await db.oneOrNone(`select id, status from church_cash_counts where id=$1 and church_id=$2`, [cashCountId, churchId]);
@@ -30435,6 +30478,10 @@ router.post(
     try {
       const churchId = requireChurch(req, res);
       if (!churchId) return;
+      if (await refuseOutsideBranches(req, res, churchId, (await db.oneOrNone(
+        "select s.campus_id from church_cash_counts cc join church_services s on s.id = cc.service_id where cc.id = $1 and cc.church_id = $2",
+        [String(req.params?.cashCountId || ""), churchId]
+      ).catch(() => null))?.campus_id || null)) return;
       const cashCountId = String(req.params?.cashCountId || "").trim();
       if (!UUID_REGEX.test(cashCountId)) return res.status(400).json({ error: "cashCountId is required" });
       const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 500) : "";
@@ -30737,6 +30784,9 @@ router.get(
       }
       const params = [churchId];
       const statusSql = requestedStatus === "ALL" ? "" : `and upper(cc.status)=$${params.push(requestedStatus)}`;
+      // branch teams: a count belongs to its service's branch
+      const countBranches = branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId);
+      const branchSql = countBranches ? `and coalesce(s.campus_id, churpay_main_campus(s.church_id)) = any($${params.push(countBranches)}::uuid[])` : "";
       params.push(limit);
       const rows = await db.manyOrNone(
         `
@@ -30761,6 +30811,7 @@ router.get(
         left join church_cash_count_entries entry on entry.cash_count_id=cc.id and entry.church_id=cc.church_id
         where cc.church_id=$1
           ${statusSql}
+          ${branchSql}
         group by cc.id, s.id, recorder.id, witness.id
         order by cc.submitted_at desc
         limit $${params.length}
@@ -34016,10 +34067,11 @@ router.get(
             or ($7 = 'VISITOR' and (${visitorProfileSql}))
             or ($7 = 'MEMBER' and not (${visitorProfileSql}))
           )
+          and ($8::uuid[] is null or coalesce(p.campus_id, churpay_main_campus(m.church_id)) = any($8::uuid[]))
         order by m.created_at desc, m.id desc
         limit $5 offset $6
         `,
-        [churchId, search, searchLike, tag, limit, offset, profileTypeFilter || ""]
+        [churchId, search, searchLike, tag, limit, offset, profileTypeFilter || "", branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId)]
       );
       const profileCounts = await db.one(
         `
@@ -43103,8 +43155,11 @@ router.get("/admin/finance/branches", requireStaff, requireAdminPortalTabsAny("d
       const moneyOut = round(r.spending + r.payroll);
       return { ...r, giving: round(r.giving), otherIncome: round(r.otherIncome), spending: round(r.spending), payroll: round(r.payroll), moneyIn, moneyOut, net: round(moneyIn - moneyOut) };
     }).sort((a, b) => (b.isMain - a.isMain) || b.moneyIn - a.moneyIn);
+    // branch teams: a person limited to some branches sees only theirs (and the portal learns the limit)
+    const scope = await branchScopeForRequest(req, churchId);
+    if (scope) list.splice(0, list.length, ...list.filter((r) => r.campusId && scope.includes(r.campusId)));
     const total = list.reduce((acc, r) => ({ moneyIn: acc.moneyIn + r.moneyIn, moneyOut: acc.moneyOut + r.moneyOut }), { moneyIn: 0, moneyOut: 0 });
-    return res.json({ ok: true, from, to, branchCount: branches.filter((b) => b.status === "ACTIVE").length, branches, rows: list, total: { moneyIn: Math.round(total.moneyIn * 100) / 100, moneyOut: Math.round(total.moneyOut * 100) / 100 } });
+    return res.json({ ok: true, from, to, scope: scope || null, branchCount: branches.filter((b) => b.status === "ACTIVE").length, branches: scope ? branches.filter((b) => scope.includes(b.id)) : branches, rows: list, total: { moneyIn: Math.round(total.moneyIn * 100) / 100, moneyOut: Math.round(total.moneyOut * 100) / 100 } });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Branch figures are not available yet. Run migrations and retry." });
     console.error("[admin/finance/branches] error", err?.message || err, err?.stack);
@@ -43676,6 +43731,8 @@ router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("d
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
+    // a person limited to some branches sees those branches' giving only (untagged money counts at main)
+    const totalsBranches = branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId);
 
     const [rows, summary] = await Promise.all([
       db.manyOrNone(
@@ -43693,13 +43750,14 @@ router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("d
             then t.amount else 0 end),0)::numeric(12,2) as "currentMonthTotal"
         from funds f
         left join transactions t on t.fund_id=f.id and t.church_id=f.church_id
+          and ($3::uuid[] is null or coalesce(t.campus_id, churpay_main_campus(t.church_id)) = any($3::uuid[]))
         left join payment_intents pi on pi.id = t.payment_intent_id
         where f.church_id=$1
         -- grouped by id as well, so two funds sharing a name stay two rows
         group by f.id, f.code, f.name
         order by f.name asc
         `,
-        [churchId, STATEMENT_DEFAULT_STATUSES]
+        [churchId, STATEMENT_DEFAULT_STATUSES, totalsBranches]
       ),
       db.one(
         `
@@ -43728,6 +43786,7 @@ router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("d
           left join payment_intents pi on pi.id = t.payment_intent_id
           cross join bounds b
           where t.church_id = $1
+            and ($3::uuid[] is null or coalesce(t.campus_id, churpay_main_campus(t.church_id)) = any($3::uuid[]))
         ),
         other_income_totals as (
           select
@@ -43746,6 +43805,7 @@ router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("d
           from church_income i
           cross join bounds b
           where i.church_id = $1
+            and ($3::uuid[] is null or coalesce(i.campus_id, churpay_main_campus(i.church_id)) = any($3::uuid[]))
         )
         select
           (tx_totals.all_time_total + other_income_totals.all_time_total)::numeric(12,2) as "allTimeTotal",
@@ -43753,7 +43813,7 @@ router.get("/admin/dashboard/totals", requireStaff, requireAdminPortalTabsAny("d
         from tx_totals
         cross join other_income_totals
         `,
-        [churchId, STATEMENT_DEFAULT_STATUSES]
+        [churchId, STATEMENT_DEFAULT_STATUSES, totalsBranches]
       ),
     ]);
 
@@ -44778,7 +44838,7 @@ router.post(
           ? req.body.donationDate.trim()
           : isoTodayDate();
       const notes = typeof req.body?.notes === "string" ? req.body.notes.trim() : "";
-      const manualBranchId = await churchBranchOrNull(churchId, req.body?.campusId);
+      const manualBranchId = branchForLimitedWrite(await branchScopeForRequest(req, churchId), await churchBranchOrNull(churchId, req.body?.campusId));
       const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
       const projectSlug = typeof req.body?.projectSlug === "string" ? req.body.projectSlug.trim().toLowerCase() : "";
 
@@ -45681,6 +45741,7 @@ router.post(
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
   requireAdvancedFinanceFeature,
+  requireWholeChurchStaff,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -46319,7 +46380,7 @@ router.post(
 );
 
 // Bank inbox (founder 2026-09-24): lines wait until sorted, categories and remembered answers belong to the church.
-const bankInboxGuards = [requireStaff, requireAdminPortalTabsAny("dashboard", "transactions", "statements"), requireAdvancedFinanceFeature];
+const bankInboxGuards = [requireStaff, requireAdminPortalTabsAny("dashboard", "transactions", "statements"), requireAdvancedFinanceFeature, requireWholeChurchStaff];
 function bankInboxChurch(req, res) {
   const churchId = resolveChurchId(req, res, "me");
   if (!churchId) return null;
@@ -49029,10 +49090,11 @@ router.get(
       if (!includeVoided) {
         where.push("coalesce(e.status,'ACTIVE') <> 'VOIDED'");
       }
-      if (UUID_REGEX.test(String(req.query?.campusId || ""))) {
-        // one branch: its spending, and untagged spending when it is the main branch
-        params.push(String(req.query.campusId));
-        where.push(`coalesce(e.campus_id, churpay_main_campus(e.church_id)) = $${idx}::uuid`);
+      const expenseBranches = branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId);
+      if (expenseBranches) {
+        // branches asked for or allowed: their spending, and untagged spending at the main branch
+        params.push(expenseBranches);
+        where.push(`coalesce(e.campus_id, churpay_main_campus(e.church_id)) = any($${idx}::uuid[])`);
         idx += 1;
       }
       if (search) {
@@ -49192,7 +49254,7 @@ router.post(
           rejected_at as "rejectedAt", rejected_by as "rejectedBy", rejection_reason as "rejectionReason",
           created_at as "createdAt", updated_at as "updatedAt"
         `,
-        [churchId, amount, vatAmount || 0, vatRate, category, payee, description, reference, source || "MANUAL", expenseDate, notes, req.user.id, await churchBranchOrNull(churchId, req.body?.campusId)]
+        [churchId, amount, vatAmount || 0, vatRate, category, payee, description, reference, source || "MANUAL", expenseDate, notes, req.user.id, branchForLimitedWrite(await branchScopeForRequest(req, churchId), await churchBranchOrNull(churchId, req.body?.campusId))]
       );
 
       await t.none(
@@ -49416,6 +49478,8 @@ router.patch(
       if (!expenseId || !UUID_REGEX.test(expenseId)) {
         return res.status(400).json({ error: "Valid expenseId is required." });
       }
+      // branch teams: a person limited to some branches acts only on those branches' spending
+      if (await refuseOutsideBranches(req, res, churchId, (await db.oneOrNone("select campus_id from church_expenses where id = $1 and church_id = $2", [expenseId, churchId]))?.campus_id || null)) return;
 
       const amount = toCurrencyNumber(req.body?.amount);
       const vatAmount = toCurrencyNumber(req.body?.vatAmount);
@@ -49506,7 +49570,12 @@ router.patch(
             created_at as "createdAt",
             updated_at as "updatedAt"
           `,
-          [expenseId, churchId, amount, vatAmount || 0, vatRate, category, payee, description, reference, source || "MANUAL", expenseDate, notes, req.user.id, await churchBranchOrNull(churchId, req.body?.campusId, { client: t })]
+          [expenseId, churchId, amount, vatAmount || 0, vatRate, category, payee, description, reference, source || "MANUAL", expenseDate, notes, req.user.id, await (async () => {
+            // a change of branch is kept only if it is one of the person's branches; no change keeps the branch it has
+            const asked = await churchBranchOrNull(churchId, req.body?.campusId, { client: t });
+            const scope = await branchScopeForRequest(req, churchId);
+            return asked && scope ? branchForLimitedWrite(scope, asked) : asked;
+          })()]
         );
 
         await t.none(
@@ -49557,6 +49626,8 @@ router.post(
       if (!expenseId || !UUID_REGEX.test(expenseId)) {
         return res.status(400).json({ error: "Valid expenseId is required." });
       }
+      // branch teams: a person limited to some branches acts only on those branches' spending
+      if (await refuseOutsideBranches(req, res, churchId, (await db.oneOrNone("select campus_id from church_expenses where id = $1 and church_id = $2", [expenseId, churchId]))?.campus_id || null)) return;
       const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 1000) : "";
 
       const row = await db.tx(async (t) => {
@@ -49659,6 +49730,8 @@ router.post(
       if (!expenseId || !UUID_REGEX.test(expenseId)) {
         return res.status(400).json({ error: "Valid expenseId is required." });
       }
+      // branch teams: a person limited to some branches acts only on those branches' spending
+      if (await refuseOutsideBranches(req, res, churchId, (await db.oneOrNone("select campus_id from church_expenses where id = $1 and church_id = $2", [expenseId, churchId]))?.campus_id || null)) return;
       const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 1000) : "";
       if (!reason) return res.status(400).json({ error: "Add a reason before rejecting this expense." });
 
@@ -49761,6 +49834,8 @@ router.post(
       if (!expenseId || !UUID_REGEX.test(expenseId)) {
         return res.status(400).json({ error: "Valid expenseId is required." });
       }
+      // branch teams: a person limited to some branches acts only on those branches' spending
+      if (await refuseOutsideBranches(req, res, churchId, (await db.oneOrNone("select campus_id from church_expenses where id = $1 and church_id = $2", [expenseId, churchId]))?.campus_id || null)) return;
       const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 1000) : "";
 
       const row = await db.tx(async (t) => {
@@ -49880,7 +49955,7 @@ router.post(
           id, amount, campus_id as "campusId", category, payer, description, reference, source,
           income_date as "incomeDate", notes, created_by as "createdBy", created_at as "createdAt", updated_at as "updatedAt"
         `,
-        [churchId, amount, category, payer, description, reference, source || "MANUAL", incomeDate, notes, req.user.id, await churchBranchOrNull(churchId, req.body?.campusId)]
+        [churchId, amount, category, payer, description, reference, source || "MANUAL", incomeDate, notes, req.user.id, branchForLimitedWrite(await branchScopeForRequest(req, churchId), await churchBranchOrNull(churchId, req.body?.campusId))]
       );
 
       return res.status(201).json({ ok: true, income: { ...row, amount: Number(row.amount || 0) } });
@@ -51151,6 +51226,7 @@ router.get(
         search: req.query?.search || null,
         from,
         to,
+        campusIds: branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId),
         dateExpression: TX_EFFECTIVE_AT_SQL,
       });
       const txWhere = [...baseFilter.where];
@@ -52908,7 +52984,7 @@ router.get(
     const channel = req.query.channel || null;
     const status = req.query.status || null;
     const search = req.query.search || null;
-    const campusId = UUID_REGEX.test(String(req.query.campusId || "")) ? String(req.query.campusId) : null;
+    const campusIds = branchFilterIds(await branchScopeForRequest(req, churchId), req.query.campusId);
     const from = req.query.from ? new Date(req.query.from + "T00:00:00.000Z") : null;
     const to = req.query.to ? new Date(req.query.to + "T23:59:59.999Z") : null;
 
@@ -52920,7 +52996,7 @@ router.get(
       search,
       from,
       to,
-      campusId,
+      campusIds,
       dateExpression: TX_EFFECTIVE_AT_SQL,
     });
     const params = [...filterParams];
@@ -53004,9 +53080,9 @@ router.get(
     const pendingParams = [churchId];
     let pendingParamIndex = 2;
 
-    if (campusId) {
-      pendingParams.push(campusId);
-      pendingWhere.push(`coalesce(pi.campus_id, churpay_main_campus(pi.church_id)) = $${pendingParamIndex}::uuid`);
+    if (campusIds) {
+      pendingParams.push(campusIds);
+      pendingWhere.push(`coalesce(pi.campus_id, churpay_main_campus(pi.church_id)) = any($${pendingParamIndex}::uuid[])`);
       pendingParamIndex++;
     }
 
@@ -53175,6 +53251,7 @@ router.get(
       search,
       from,
       to,
+      campusIds: branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId),
     });
     params.push(maxRows);
     const limitIdx = nextParamIndex;
@@ -53288,6 +53365,7 @@ router.get("/admin/statements/summary", requireStaff, requireAdminPortalTabsAny(
     const maxRows = Math.min(Math.max(Number(req.query.limit || 5000), 1), 50000);
     const data = await loadAdminStatementData({
       churchId,
+      campusIds: branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId),
       fundId,
       channel,
       status,
@@ -53327,6 +53405,7 @@ router.get("/admin/statements/export", requireStaff, requireAdminPortalTabsAny("
     const toIso = (typeof req.query.to === "string" && req.query.to.trim()) ? req.query.to.trim() : todayUtcIsoDate();
     const data = await loadAdminStatementData({
       churchId,
+      campusIds: branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId),
       fundId,
       channel,
       status,
@@ -53514,6 +53593,7 @@ router.get("/admin/statements/pdf", requireStaff, requireAdminPortalTabsAny("sta
     const [data, logoBuffer] = await Promise.all([
       loadAdminStatementData({
         churchId,
+        campusIds: branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId),
         fundId,
         channel,
         status,
@@ -53552,6 +53632,7 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
     const church = await db.oneOrNone(`select id, name, join_code, logo_url from churches where id=$1`, [churchId]);
     const data = await loadAdminStatementData({
       churchId,
+      campusIds: branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId),
       fundId,
       channel,
       status,
@@ -53821,6 +53902,73 @@ router.get("/admin/statements/print", requireStaff, requireAdminPortalTabsAny("s
   } catch (err) {
     console.error("[admin/statements/print] error", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Branch teams (stage 2): who is limited to which branches. Staff, pastors and kiosk tablets with no rows keep the
+// whole church. Only an admin who is not limited sets them, and the church always keeps one unlimited admin.
+router.get("/admin/staff-branches", requireAdmin, async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const rows = await db.manyOrNone(
+      `select m.id as "memberId", m.full_name as "fullName", lower(coalesce(m.role, 'member')) as role,
+              coalesce(m.account_type, 'PERSONAL') as "accountType", m.device_mode as "deviceMode",
+              coalesce(array_agg(sb.campus_id) filter (where sb.campus_id is not null), '{}') as "campusIds"
+         from members m
+         left join church_staff_branches sb on sb.member_id = m.id and sb.church_id = m.church_id
+        where m.church_id = $1 and m.deleted_at is null
+          and (lower(coalesce(m.role, 'member')) <> 'member' or coalesce(m.account_type, 'PERSONAL') = 'DEVICE')
+        group by m.id
+        order by (coalesce(m.account_type, 'PERSONAL') = 'DEVICE'), lower(m.full_name)`,
+      [churchId]
+    );
+    return res.json({ ok: true, staff: rows, myScope: await branchScopeForRequest(req, churchId) });
+  } catch (err) {
+    if (err?.code === "42P01") return res.status(503).json({ error: "Branch teams are not available yet. Run migrations and retry." });
+    console.error("[admin/staff-branches] list error", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.put("/admin/staff-branches/:memberId", requireAdmin, async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    if (await branchScopeForRequest(req, churchId)) {
+      return res.status(403).json({ error: "Only an admin who is not limited to a branch can change branch access.", code: "BRANCH_LIMITED" });
+    }
+    const memberId = String(req.params?.memberId || "").trim();
+    if (!UUID_REGEX.test(memberId)) return res.status(400).json({ error: "Choose a person." });
+    const person = await db.oneOrNone(`select id, lower(coalesce(role, 'member')) as role from members where id = $1 and church_id = $2 and deleted_at is null`, [memberId, churchId]);
+    if (!person) return res.status(404).json({ error: "That person is not in this church." });
+    const wanted = [...new Set((Array.isArray(req.body?.campusIds) ? req.body.campusIds : String(req.body?.campusIds || "").split(","))
+      .map((v) => String(v || "").trim()).filter((v) => UUID_REGEX.test(v)))];
+    const valid = wanted.length
+      ? (await db.manyOrNone(`select id from church_campuses where church_id = $1 and id = any($2::uuid[]) and status = 'ACTIVE'`, [churchId, wanted])).map((r) => r.id)
+      : [];
+    if (wanted.length && valid.length !== wanted.length) return res.status(400).json({ error: "Choose active branches of this church." });
+    if (valid.length && person.role === "admin") {
+      const unlimited = await db.one(
+        `select count(*)::int as n from members m
+          where m.church_id = $1 and lower(m.role) = 'admin' and m.deleted_at is null and m.id <> $2
+            and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+            and not exists (select 1 from church_staff_branches sb where sb.member_id = m.id and sb.church_id = m.church_id)`,
+        [churchId, memberId]
+      );
+      if (!unlimited.n) return res.status(409).json({ error: "The church needs at least one admin who is not limited to a branch." });
+    }
+    await db.tx(async (t) => {
+      await t.none(`delete from church_staff_branches where church_id = $1 and member_id = $2`, [churchId, memberId]);
+      for (const campusId of valid) {
+        await t.none(`insert into church_staff_branches (church_id, member_id, campus_id, created_by) values ($1,$2,$3,$4) on conflict do nothing`, [churchId, memberId, campusId, req.user.id]);
+      }
+    });
+    return res.json({ ok: true, memberId, campusIds: valid });
+  } catch (err) {
+    if (err?.code === "42P01") return res.status(503).json({ error: "Branch teams are not available yet. Run migrations and retry." });
+    console.error("[admin/staff-branches] save error", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -54502,6 +54650,15 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
       where.push(
         `(coalesce(m.full_name, '') ilike $${idx} or coalesce(m.email, '') ilike $${idx} or coalesce(m.phone, '') ilike $${idx})`
       );
+      idx++;
+    }
+
+    // branch teams: a person limited to some branches sees the members whose home branch is one of them
+    // (members without a home branch count at the main branch)
+    const memberBranches = hasMemberProfiles ? branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId) : null;
+    if (memberBranches) {
+      params.push(memberBranches);
+      where.push(`coalesce(p.campus_id, churpay_main_campus(m.church_id)) = any($${idx}::uuid[])`);
       idx++;
     }
 

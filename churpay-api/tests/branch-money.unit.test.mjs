@@ -41,8 +41,8 @@ test("gifts from the app, the give page (branch QR), and admins say which branch
 test("branch figures and filters count untagged money at the main branch", () => {
   assert.match(routes, /router\.get\("\/admin\/finance\/branches"/);
   assert.match(routes, /upper\(coalesce\(e\.source, ''\)\) <> 'PAYROLL'/, "payroll counted from payslips, not twice");
-  assert.match(routes, /coalesce\(t\.campus_id, churpay_main_campus\(t\.church_id\)\) = \$\$\{paramIndex\}::uuid/);
-  assert.match(routes, /coalesce\(e\.campus_id, churpay_main_campus\(e\.church_id\)\) = \$\$\{idx\}::uuid`\);\s*idx \+= 1;/);
+  assert.match(routes, /coalesce\(t\.campus_id, churpay_main_campus\(t\.church_id\)\) = any\(\$\$\{paramIndex\}::uuid\[\]\)/);
+  assert.match(routes, /coalesce\(e\.campus_id, churpay_main_campus\(e\.church_id\)\) = any\(\$\$\{idx\}::uuid\[\]\)`\);\s*idx \+= 1;/);
 });
 
 test("the portal shows branches only to churches with two or more", () => {

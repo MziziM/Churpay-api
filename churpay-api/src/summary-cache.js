@@ -64,12 +64,22 @@ export function summaryCacheInvalidator() {
 
 /** Express middleware placed after auth: serve a fresh cached JSON body, or capture the handler's res.json(). */
 export function summaryCache(keyFn) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     if (!TTL_MS) return next();
     const churchId = churchOf(req);
     if (!churchId) return next();
     const role = String((req.user && req.user.role) || "");
-    const key = `${churchId}|${role}|${keyFn ? keyFn(req) : `${req.method} ${req.baseUrl || ""}${req.path}?${stableQuery(req.query)}`}`;
+    // a person limited to some branches must never be served the whole church's figures, or the other way round
+    let branches = "all";
+    try {
+      // loaded here, not at the top, so modules that use this cache do not need the database to load
+      const { branchScopeForRequest } = await import("./church-branches.js");
+      const scope = await branchScopeForRequest(req, churchId);
+      if (scope) branches = [...scope].sort().join(",");
+    } catch (_err) {
+      return next();
+    }
+    const key = `${churchId}|${role}|${branches}|${keyFn ? keyFn(req) : `${req.method} ${req.baseUrl || ""}${req.path}?${stableQuery(req.query)}`}`;
     const version = currentVersion(churchId);
     const hit = entries.get(key);
     if (hit && hit.expiresAt > Date.now() && hit.version === version) {

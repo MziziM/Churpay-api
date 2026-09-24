@@ -2332,7 +2332,7 @@
     var workspaceRequestWaiters = [];
     function workspaceFeedNeeded(path){
       var area=activePanelName();
-      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs|finance\/branches/.test(path)) return true;
+      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs|finance\/branches|staff-branches/.test(path)) return true;
       // Home combines finance, people, care and Sunday summaries. Fetch its
       // dependencies on every load; a cold session must not rely on another tab's cache.
       if(area==='home') return [
@@ -2373,8 +2373,10 @@
       return false;
     }
     function workspaceRequest(path,fallback){
+      var feedPath = path; // which tab needs a feed is decided on its plain address
+      if(typeof withBranchFilter === 'function') path = withBranchFilter(path);
       var cacheKey=live.token+':'+path;
-      if(!workspaceFeedNeeded(path)) return Promise.resolve(workspaceFeedCache.get(cacheKey)||fallback);
+      if(!workspaceFeedNeeded(feedPath)) return Promise.resolve(workspaceFeedCache.get(cacheKey)||fallback);
       var fetchedAt=workspaceFeedFetchedAt.get(cacheKey);
       if(!workspaceForceFresh && fetchedAt && (Date.now()-fetchedAt)<WORKSPACE_FRESH_MS && workspaceFeedCache.has(cacheKey)) return Promise.resolve(workspaceFeedCache.get(cacheKey));
       return new Promise(function(resolve){
@@ -2483,7 +2485,8 @@
         workspaceRequest('/api/admin/church-life/help-requests' + buildQuery({ open:1 }), { requests:[], counts:{} }),
         workspaceRequest('/api/admin/church-operations/subscription/invoices', { invoicingReady:false, invoices:[] }),
         workspaceRequest('/api/admin/messaging/packs', { packs:[], topups:[] }),
-        workspaceRequest('/api/admin/finance/branches', { branches:[], rows:[] })
+        workspaceRequest('/api/admin/finance/branches', { branches:[], rows:[] }),
+        workspaceRequest('/api/admin/staff-branches', { staff:[] })
       ]).then(function(results){
         if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
@@ -2675,6 +2678,7 @@
         live.subscriptionInvoices = results[83] || { invoicingReady:false, invoices:[] };
         live.messagePacks = results[84] || { packs:[], topups:[] };
         live.financeBranches = results[85] || { branches:[], rows:[] };
+        live.staffBranches = results[86] || { staff:[] };
         live.cashCounts = cashCountsData || { cashCounts:[], meta:{} };
         live.portalPreferences = (portalPreferencesData && portalPreferencesData.preferences) || {};
         live.payrollMemberOptions = arrayOf(payrollMemberOptionsData.members);
@@ -3338,6 +3342,10 @@
       saveBranding:{ title:'Edit branding', detail:'The illustration palette and the login shortcuts members see in the app.', cta:'Save branding', mode:'Live posting', modeClass:'live', fields:[
         {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Soweto sunset', value:'soweto-sunset'}, {label:'Highveld', value:'highveld'}, {label:'Jozi market', value:'jozi-market'}, {label:'Black and white', value:'black-white'}], value:function(){ return (live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset'; }, required:true},
         {label:'Login shortcuts (comma separated: give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
+      ] },
+      setStaffBranches:{ title:'Branch access', detail:'Pick the branches this person works in. They then see and act on those branches only: their people, services, giving, spending and cash counts. Pick none to give them the whole church again. Payroll and the church bank account stay with admins who are not limited.', cta:'Save branch access', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Person', name:'memberId', type:'hidden', required:true},
+        {label:'Branches', name:'campusIds', type:'branchPicker'}
       ] },
       saveCampus:{ title:'Add campus', detail:'A campus is a second site with its own services and check-in.', cta:'Save campus', mode:'Live posting', modeClass:'live', fields:[
         {label:'Campus id', name:'campusId', type:'hidden'},
@@ -7106,6 +7114,16 @@
       ], 'Your profile has not loaded yet.');
       appendPageSubhead(card, 'Staff access', 'Find a person and give them the role they need. Saving a changed role ends their existing sessions.');
       renderDirectoryPage(card, '', true);
+      if(hasBranches()){
+        var staffBranches = arrayOf(live.staffBranches && live.staffBranches.staff);
+        appendPageSubhead(card, 'Branch access', 'Limit a pastor, treasurer or kiosk tablet to the branches they serve. They then see and act on those branches only. Nobody limited keeps the whole church, and the church always keeps one admin who is not limited.');
+        appendGeneratedTable(card, [
+          {label:'Person', render:function(row){ return row.fullName || '-'; }},
+          {label:'Role', render:function(row){ return row.accountType === 'DEVICE' ? 'Kiosk tablet' + (row.deviceMode ? ' · ' + labelize(row.deviceMode) : '') : staffRoleWord(row.role); }},
+          {label:'Branches', render:function(row){ var ids = arrayOf(row.campusIds); return ids.length ? ids.map(branchNameFor).filter(Boolean).join(', ') : 'Whole church'; }},
+          {label:'Actions', render:function(row){ return actionButtons([{label:'Change', action:'staff-branches-edit', id:row.memberId}]); }}
+        ], staffBranches, 'No staff, pastors or kiosk tablets yet.');
+      }
       appendPageSubhead(card, 'Kiosk and children logins', 'Restricted usernames and PINs for the door, kids and visitor desks.');
       appendGeneratedTable(card, [
         {label:'Access', render:function(row){ return row.fullName || row.name || row.username || 'Desk access'; }},
@@ -8675,6 +8693,29 @@
       form.appendChild(label);
     }
 
+    // Chips for the church's branches; the hidden value is their ids, comma-separated (none = whole church).
+    function renderBranchPickerField(form, field){
+      var picked = {}; String(typeof field.value === 'function' ? field.value() : field.value || '').split(',').forEach(function(v){ v = v.trim(); if(v) picked[v] = true; });
+      var label = make('div'); label.className = 'field field-wide';
+      label.appendChild(document.createTextNode((field.label || 'Branches') + ' '));
+      var hidden = make('input'); hidden.type = 'hidden'; hidden.name = field.name || 'campusIds';
+      var list = make('div'); list.className = 'fopts';
+      var note = make('small','', '');
+      function sync(){
+        var ids = betaBranches().filter(function(b){ return picked[b.id]; }).map(function(b){ return b.id; });
+        hidden.value = ids.join(',');
+        note.textContent = ids.length ? 'Limited to ' + ids.length + ' branch' + (ids.length === 1 ? '' : 'es') + '.' : 'Nothing picked: the whole church.';
+      }
+      betaBranches().forEach(function(b){
+        var chip = make('button','chip' + (picked[b.id] ? ' on' : ''), b.name + (b.isMain ? ' (main)' : '')); chip.type = 'button';
+        chip.setAttribute('aria-pressed', picked[b.id] ? 'true' : 'false');
+        chip.addEventListener('click', function(){ picked[b.id] = !picked[b.id]; chip.classList.toggle('on', !!picked[b.id]); chip.setAttribute('aria-pressed', picked[b.id] ? 'true' : 'false'); sync(); form.setAttribute('data-dirty','1'); });
+        list.appendChild(chip);
+      });
+      sync();
+      label.appendChild(list); label.appendChild(note); label.appendChild(hidden);
+      form.appendChild(label);
+    }
     // Branches on money (stage 1): the church's branches come with the branch figures; the Branch field shows only
     // when a church has two or more, and starts on the main branch.
     function betaBranches(){ var fb = live.financeBranches || {}; return arrayOf(fb.branches).filter(function(b){ return b && String(b.status || 'ACTIVE').toUpperCase() === 'ACTIVE'; }); }
@@ -8682,8 +8723,27 @@
     function branchSelectOptions(){ return betaBranches().map(function(b){ return { label:b.name + (b.isMain ? ' (main)' : ''), value:b.id }; }); }
     function mainBranchId(){ var main = betaBranches().filter(function(b){ return b.isMain; })[0]; return main ? main.id : ''; }
     function branchNameFor(id){ var b = betaBranches().filter(function(x){ return x.id === id; })[0]; return b ? b.name : ''; }
-    function branchField(label){ return {label:label || 'Branch', name:'campusId', type:'select', options:branchSelectOptions, value:mainBranchId, when:hasBranches}; }
-    window.betaBranchHelpers = { list:betaBranches, has:hasBranches, nameFor:branchNameFor };
+    function branchField(label){ return {label:label || 'Branch', name:'campusId', type:'select', options:branchSelectOptions, value:function(){ return currentBranchFilter() || mainBranchId(); }, when:hasBranches}; }
+    // The top-bar branch switcher (stage 2): one branch's figures and lists, remembered in this browser.
+    var BRANCH_FILTER_KEY = 'churpay.admin.branchFilter';
+    function currentBranchFilter(){
+      var id = ''; try{ id = window.localStorage.getItem(BRANCH_FILTER_KEY) || ''; }catch(_err){}
+      return id && betaBranches().some(function(b){ return b.id === id; }) ? id : '';
+    }
+    function setBranchFilter(id){
+      try{ if(id) window.localStorage.setItem(BRANCH_FILTER_KEY, id); else window.localStorage.removeItem(BRANCH_FILTER_KEY); }catch(_err){}
+      showToast(id ? 'Showing ' + branchNameFor(id) + ' only.' : 'Showing every branch.');
+      loadLiveData();
+    }
+    function branchLimited(){ var fb = live.financeBranches || {}; return Array.isArray(fb.scope) && fb.scope.length > 0; }
+    // lists and figures that understand ?campusId= (their totals follow the switcher)
+    var BRANCH_AWARE_PATH = /^\/api\/admin\/(dashboard\/transactions\/recent|dashboard\/transactions\/export|dashboard\/totals|expenses(\?|$)|members(\?|$)|church-life\/member-profiles|church-life\/cash-counts(\?|$)|church-life\/services(\?|$)|statements\/)/;
+    function withBranchFilter(path){
+      var id = currentBranchFilter();
+      if(!id || !BRANCH_AWARE_PATH.test(String(path || '')) || /[?&]campusId=/.test(path)) return path;
+      return path + (path.indexOf('?') >= 0 ? '&' : '?') + 'campusId=' + encodeURIComponent(id);
+    }
+    window.betaBranchHelpers = { list:betaBranches, has:hasBranches, nameFor:branchNameFor, current:currentBranchFilter, set:setBranchFilter, limited:branchLimited };
     function renderDrawerForm(form, fields){
       if(!form) return;
       clear(form);
@@ -8704,6 +8764,10 @@
         }
         if(field.type === 'formFields'){
           renderBetaFormFieldsEditor(form, field);
+          return;
+        }
+        if(field.type === 'branchPicker'){
+          renderBranchPickerField(form, field);
           return;
         }
         if(field.type === 'ministryPicker'){
@@ -11927,6 +11991,12 @@
         return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ illustrationPalette:String(payload.illustrationPalette || 'soweto-sunset'), loginShortcuts:String(payload.loginShortcuts || '') } })
           .then(function(){ return refreshLiveResult('Branding saved.'); });
       },
+      setStaffBranches:function(payload){
+        var memberId = requirePayload(payload, 'memberId', 'Person');
+        var ids = String(payload.campusIds || '').split(',').map(function(v){ return v.trim(); }).filter(Boolean);
+        return apiRequest('/api/admin/staff-branches/' + encodeURIComponent(memberId), { method:'PUT', body:{ campusIds:ids } })
+          .then(function(){ return refreshLiveResult(ids.length ? 'Branch access saved.' : 'Whole church access restored.'); });
+      },
       saveCampus:function(payload){
         var campusId = String(payload.campusId || '').trim();
         var body = { name:requirePayload(payload, 'name', 'Campus name'), status:String(payload.status || 'ACTIVE') };
@@ -13037,6 +13107,12 @@
             {label:'Postal code', name:'postalCode', value:donorRow.postalCode || '', placeholder:'Postal code'},
             {label:'Country', name:'country', value:donorRow.country || 'South Africa'}
           ]);
+          return;
+        }else if(action === 'staff-branches-edit'){
+          var staffRow = arrayOf(live.staffBranches && live.staffBranches.staff).find(function(row){ return String(row.memberId || '') === id; }) || {};
+          openInlineActionCard('setStaffBranches', 'Branch access · ' + (staffRow.fullName || 'Person'), 'Pick the branches ' + (staffRow.fullName || 'this person') + ' works in. None = the whole church.', actionFields('setStaffBranches', {
+            memberId:id, campusIds:arrayOf(staffRow.campusIds).join(',')
+          }));
           return;
         }else if(action === 'campus-edit'){
           var campusRow = rowById(live.campuses, id) || {};
