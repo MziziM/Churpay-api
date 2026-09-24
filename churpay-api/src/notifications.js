@@ -1,4 +1,5 @@
 import { db } from "./db.js";
+import { mayUseMessagingCredits } from "./messaging-cap.js";
 import { isExpoPushToken, sendExpoPushMessages } from "./push.js";
 import { resolveWhatsAppDeliveryContext } from "./whatsapp-delivery.js";
 
@@ -184,6 +185,12 @@ async function enqueueOutbox(conn, { churchId, memberId, notification, payload, 
   }
 
   if (!whatsappContext?.deliverable) return outbox;
+  // this month's WhatsApp messages are used up: the in-app notification above still reaches the member
+  try {
+    if (!(await mayUseMessagingCredits(churchId, whatsappContext.templateKey, conn))) return outbox;
+  } catch (err) {
+    console.error("[notifications] messaging cap check failed", err?.message || err);
+  }
 
   const whatsappPayload = {
     ...payload,

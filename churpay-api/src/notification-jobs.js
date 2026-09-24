@@ -1,6 +1,6 @@
 import { db } from "./db.js";
 import { createNotification, sendPushForNotification } from "./notifications.js";
-import { dispatchMessage } from "./messaging-router.js";
+import { dispatchMessage, recordMessagingUsage } from "./messaging-router.js";
 import { sendEmail } from "./email-delivery.js";
 import { sendWhatsAppMessage } from "./whatsapp-delivery.js";
 import { activityOccurrences } from "./church-calendar.js";
@@ -1596,6 +1596,14 @@ export async function runNotificationOutboxBatch() {
         providerMessageId =
           String(deliveryResult?.providerMessageId || "").trim() || `whatsapp:${payload.notificationId || row.id}`;
         successEventType = "WHATSAPP_SENT";
+        if (provider !== "log") {
+          // a real WhatsApp costs money, so it counts against the church's monthly cap
+          await recordMessagingUsage({
+            churchId: row?.churchId || payload?.churchId || null,
+            channel: "WHATSAPP",
+            conversationType: deliveryResult?.conversationType || null,
+          }).catch((err) => console.error("[notification-jobs] messaging usage count failed", err?.message || err));
+        }
       } else {
         const unsupportedChannelErr = new Error(`unsupported notification outbox channel: ${channel}`);
         unsupportedChannelErr.statusCode = 400;

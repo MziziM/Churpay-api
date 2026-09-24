@@ -10,12 +10,13 @@ import {
 import { sendViaBulkSms } from "./messaging-bulksms.js";
 import { sendViaSmsPortal } from "./messaging-smsportal.js";
 import { sendViaTwilio } from "./messaging-twilio.js";
+import { mayUseMessagingCredits } from "./messaging-cap.js";
 
 const CHANNELS = new Set(["WHATSAPP", "SMS", "IN_APP"]);
 const THRESHOLD_COPY = Object.freeze({
-  80: "Heads up — your church has used 80% of this month's messaging allowance.",
-  100: "Your church has reached this month's messaging allowance. Further messages cost R0.45 each.",
-  125: "Messaging usage is 25% above allowance this month. Consider upgrading.",
+  80: "Heads up — your church has used 80% of this month's WhatsApp and SMS messages.",
+  100: "Your church has used this month's WhatsApp and SMS messages. They pause until the 1st; members still get app notifications, and giving receipts, tickets, check-in and pickup messages still go. Upgrade your plan for more.",
+  125: "Receipts, tickets and child check-in messages went past this month's limit. Consider upgrading your plan.",
 });
 
 function cleanChannel(value) {
@@ -92,6 +93,7 @@ async function loadChurch(churchId) {
     select
       id,
       name,
+      platform_fee_tier,
       messaging_tier,
       messaging_allowance_override
     from churches
@@ -170,6 +172,12 @@ async function recordBroadcastRecipient({ churchId, broadcastId, memberPk, membe
     `,
     [broadcastId, churchId, memberPk, memberId || null, notificationId, status, error]
   );
+}
+
+/** Count one WhatsApp/SMS/in-app message against the church's month (also used by the notification outbox). */
+export async function recordMessagingUsage({ churchId, channel, conversationType = null }) {
+  if (!churchId || !cleanChannel(channel)) return null;
+  return incrementUsage({ churchId, channel: cleanChannel(channel), conversationType });
 }
 
 async function incrementUsage({ churchId, channel, conversationType }) {
@@ -312,7 +320,9 @@ export async function dispatchMessage({
     .filter(Boolean);
 
   let lastAttempt = null;
+  let paused = false;
   const mergedVars = { firstName: firstName(member.fullName), ...vars };
+  const externalAllowed = await mayUseMessagingCredits(churchId, templateKey);
 
   for (const channel of channels) {
     const whatsappPhone = cleanPhone(member.whatsappNumber || member.phone);
@@ -354,6 +364,11 @@ export async function dispatchMessage({
       continue;
     }
 
+    if (!externalAllowed) {
+      // this month's WhatsApp/SMS are used up: the next channel (the app) still reaches the member
+      paused = true;
+      continue;
+    }
     const targetPhone = channel === "WHATSAPP" ? whatsappPhone : smsPhone;
     const result = await sendExternalMessage({ channel, to: targetPhone, templateKey, vars: mergedVars });
     if (result.ok) {
@@ -391,6 +406,11 @@ export async function dispatchMessage({
     await recordBroadcastRecipient({ churchId, broadcastId, memberPk, memberId: member.memberId, status: "FAILED", error: result.error });
   }
 
+  if (paused) {
+    await recordLog({ churchId, broadcastId, memberPk, channel: lastAttempt || "SMS", templateKey, status: "FAILED", providerError: "ALLOWANCE_REACHED", billableUnits: 0, costZar: 0 });
+    await recordBroadcastRecipient({ churchId, broadcastId, memberPk, memberId: member.memberId, status: "FAILED", error: "ALLOWANCE_REACHED" });
+    return { ok: false, reason: "ALLOWANCE_REACHED", channel: lastAttempt };
+  }
   if (lastAttempt) return { ok: false, reason: "DELIVERY_FAILED", channel: lastAttempt };
   await recordLog({ churchId, broadcastId, memberPk, channel: "IN_APP", templateKey, status: "FAILED", providerError: "NO_CHANNEL", billableUnits: 0, costZar: 0 });
   await recordBroadcastRecipient({ churchId, broadcastId, memberPk, memberId: member.memberId, status: "FAILED", error: "NO_CHANNEL" });
@@ -419,6 +439,11 @@ export async function dispatchContactMessage({
       costZar: 0,
     });
     return { ok: false, reason: "NO_PHONE", channel: null };
+  }
+
+  if (!(await mayUseMessagingCredits(churchId, templateKey))) {
+    await recordLog({ churchId, channel: channels[0] || "SMS", templateKey, toPhone: targetPhone, status: "FAILED", providerError: "ALLOWANCE_REACHED", billableUnits: 0, costZar: 0 });
+    return { ok: false, reason: "ALLOWANCE_REACHED", channel: null };
   }
 
   let lastAttempt = null;

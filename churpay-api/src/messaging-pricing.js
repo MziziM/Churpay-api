@@ -1,9 +1,19 @@
+// WhatsApp + SMS messages a church may send each month. It is a cap, not a meter: at the limit, WhatsApp and
+// SMS pause until the 1st (members still get the app notification) except the essential messages in messaging-cap.js.
+// Enterprise is not sold for now (founder 2026-09-24), so it gets Church+'s cap rather than unlimited.
 export const MESSAGING_TIER_ALLOWANCES = Object.freeze({
   STARTER: 200,
   GROWTH: 2000,
   CHURCH_PLUS: 7000,
-  ENTERPRISE: null,
+  ENTERPRISE: 7000,
 });
+
+// Always sent, even at the cap: proof of a gift or ticket, and child-safety messages at check-in and pickup.
+export const ESSENTIAL_MESSAGE_TEMPLATES = Object.freeze(["giving_receipt", "event_ticket", "checkin_confirm", "pickup_collected_notice"]);
+
+export function isEssentialMessage(templateKey) {
+  return ESSENTIAL_MESSAGE_TEMPLATES.includes(String(templateKey || "").trim().toLowerCase());
+}
 
 export const OVERAGE_RATE_ZAR = 0.45;
 
@@ -32,7 +42,10 @@ export function resolveAllowance(church = {}) {
     const parsed = Number(override);
     if (Number.isFinite(parsed) && parsed >= 0) return Math.trunc(parsed);
   }
-  return MESSAGING_TIER_ALLOWANCES[normalizeMessagingTier(church.messaging_tier || church.messagingTier)];
+  // the church's plan sets the cap; a higher messaging tier set by the owner can raise it, never lower it
+  const plan = MESSAGING_TIER_ALLOWANCES[normalizeMessagingTier(church.platform_fee_tier || church.platformFeeTier)];
+  const extra = MESSAGING_TIER_ALLOWANCES[normalizeMessagingTier(church.messaging_tier || church.messagingTier)];
+  return Math.max(plan, extra);
 }
 
 export function unitsFromCounters({ whatsappUtility, whatsappMarketing, sms, inApp } = {}) {

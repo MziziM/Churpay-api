@@ -119,7 +119,7 @@ import {
 } from "./platform-member-limits.js";
 import { addBusinessDays } from "./payouts.js";
 import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
-import { dispatchMessage, sendProviderSms, smsProviderName } from "./messaging-router.js";
+import { dispatchMessage, recordMessagingUsage, sendProviderSms, smsProviderName } from "./messaging-router.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { calcOverage, resolveAllowance, unitsFromCounters } from "./messaging-pricing.js";
 import { isKnownMessageTemplateKey, resolveTwilioContentSid } from "./messaging-twilio.js";
@@ -42824,6 +42824,7 @@ router.post(
         templateKey: "visitor_welcome",
         vars: { firstName: "Friend", churchName: church?.name || "your church" },
       });
+      if (result?.ok === true) await recordMessagingUsage({ churchId, channel: "SMS" }).catch(() => {});
       return res.json({
         ok: result?.ok === true,
         provider,
@@ -42851,7 +42852,7 @@ router.get(
       const month = /^\d{4}-\d{2}$/.test(monthInput) ? `${monthInput}-01` : null;
       const church = await db.oneOrNone(
         `
-        select id, messaging_tier, messaging_allowance_override
+        select id, platform_fee_tier, messaging_tier, messaging_allowance_override
         from churches
         where id=$1
         limit 1
@@ -42899,6 +42900,8 @@ router.get(
           totalBillable: used,
         },
         overage: { units: overage.overageUnits, amountZar: overage.overageAmount },
+        // what the portal reads: WhatsApp + SMS used against the plan's monthly cap
+        usage: { used, limit: allowance, included: allowance, remaining: Math.max(0, allowance - used), capped: used >= allowance },
         thresholdsHit: thresholds.map((row) => Number(row.threshold || 0)).filter(Boolean),
       });
     } catch (err) {

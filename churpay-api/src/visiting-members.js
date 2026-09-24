@@ -3,7 +3,8 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { signChurpayPassToken, verifyChurpayPassToken } from "./auth.js";
 import { resolveTwilioContentSid, sendWhatsAppContentViaTwilio } from "./messaging-twilio.js";
-import { sendProviderSms } from "./messaging-router.js";
+import { recordMessagingUsage, sendProviderSms } from "./messaging-router.js";
+import { mayUseMessagingCredits } from "./messaging-cap.js";
 
 // A Churpay member visiting another church checks in with their own identity instead of being typed in again.
 //
@@ -232,11 +233,19 @@ export function createVisitingMembersRouter({ db, requireAuth, usher, helpers })
              or coalesce((select whatsapp_opt_in from member_message_consent where member_id = $1 and church_id = $2 limit 1), false)) as "whatsApp"`,
         [person.id, person.church_id]
       );
+      // the member's home church pays for the message, within its monthly WhatsApp/SMS cap
+      if (!(await mayUseMessagingCredits(person.church_id, ASK_TEMPLATE_KEY))) return;
       if (reach.whatsApp && resolveTwilioContentSid(ASK_TEMPLATE_KEY)) {
         const sent = await sendWhatsAppContentViaTwilio({ to: phone, templateKey: ASK_TEMPLATE_KEY, vars });
-        if (sent?.ok) return;
+        if (sent?.ok) {
+          await recordMessagingUsage({ churchId: person.church_id, channel: "WHATSAPP", conversationType: sent.conversationType || null });
+          return;
+        }
       }
-      if (!reach.hasPush) await sendProviderSms({ to: phone, templateKey: ASK_TEMPLATE_KEY, vars });
+      if (!reach.hasPush) {
+        const sms = await sendProviderSms({ to: phone, templateKey: ASK_TEMPLATE_KEY, vars });
+        if (sms?.ok) await recordMessagingUsage({ churchId: person.church_id, channel: "SMS" });
+      }
     } catch (err) {
       console.error("[visiting-members] ask delivery failed", err?.message || err);
     }
