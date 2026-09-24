@@ -4574,12 +4574,11 @@
         {label:'Net', align:'right', render:function(row){ return formatMoney(firstNumber([row.netTotal, row.netAmount],0)); }},
         {label:'Status', render:function(row){ return labelize(row.status || 'Draft'); }},
         {label:'Actions', render:function(row){
-          var payslip = firstArrayValue(row, ['payslips','items','lineItems']).filter(function(item){ return item && item.id; })[0] || null;
           return actionButtons([
           {label:'Approve', action:'payroll-approve', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'DRAFT'},
           {label:'Mark paid', action:'payroll-paid', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'APPROVED'},
-          {label:'Payslip PDF', action:'payroll-payslip', id:row.id, extra:{ item:payslip && payslip.id }},
-          {label:'Print payslip', action:'payroll-payslip-print', id:row.id, extra:{ item:payslip && payslip.id }},
+          {label:'Payslips', action:'payroll-payslip', id:row.id},
+          {label:'Print payslips', action:'payroll-payslip-print', id:row.id},
           {label:'Bank CSV', action:'payroll-bank-batch', id:row.id, hidden:['APPROVED','PAID'].indexOf(String(row.status || '').toUpperCase()) < 0}
         ]); }}
       ], runs, 'No payroll runs yet.');
@@ -4589,7 +4588,7 @@
       ], [
         {label:'EMP201 source', value:paidRuns.length ? formatCount(paidRuns.length) + ' paid run(s) available' : 'No paid runs for EMP201 yet'},
         {label:'Bank batch source', value:runs.filter(function(row){ return ['APPROVED','PAID'].indexOf(String(row.status || '').toUpperCase()) >= 0; }).length ? 'Approved or paid runs available' : 'No bank batch-ready runs'},
-        {label:'Payslips', value:runs.length ? 'PDF and print actions available per run' : 'No runs loaded'},
+        {label:'Payslips', value:runs.length ? 'Open a run to view, print or download each person’s payslip, or all of them' : 'No runs loaded'},
         {label:'Tax certificates', value:'CSV export available from actions'}
       ], 'No payroll reports available yet.');
       appendGeneratedTable(card, [
@@ -7882,35 +7881,6 @@
         });
       });
     }
-    function openAuthenticatedDocument(path, fallbackFilename){
-      return fetch(path, {
-        headers: live.token ? { Authorization:'Bearer ' + live.token } : {},
-        credentials:'same-origin'
-      }).then(function(res){
-        if(!res.ok){
-          return res.text().then(function(text){
-            var json = parseJsonSafe(text);
-            throw new Error((json && (json.error || json.message)) || text || ('HTTP ' + res.status));
-          });
-        }
-        return res.blob().then(function(blob){
-          var url = URL.createObjectURL(blob);
-          var opened = window.open(url, '_blank', 'noopener,noreferrer');
-          if(!opened){
-            var a = document.createElement('a');
-            a.href = url;
-            a.download = fallbackFilename || 'document';
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
-          }else{
-            setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
-          }
-          return true;
-        });
-      });
-    }
     function ensureStatementViewer(){
       var backdrop = document.getElementById('betaDocViewer');
       if(backdrop) return backdrop;
@@ -7921,19 +7891,15 @@
       modal.setAttribute('role','dialog');
       modal.setAttribute('aria-modal','true');
       modal.setAttribute('aria-labelledby','betaDocViewerTitle');
-      modal.innerHTML = '<div class="beta-doc-head"><div><h2 id="betaDocViewerTitle">Statement</h2><p id="betaDocViewerMeta"></p></div><div class="beta-doc-actions"><button class="btn ghost" type="button" data-doc-print><i class="ti ti-printer"></i>Print</button><button class="btn ghost" type="button" data-doc-pdf><i class="ti ti-download"></i>Download PDF</button><button class="btn primary" type="button" data-doc-close>Close</button></div></div><iframe id="betaDocFrame" title="Statement"></iframe>';
+      modal.innerHTML = '<div class="beta-doc-head"><div><h2 id="betaDocViewerTitle">Statement</h2><p id="betaDocViewerMeta"></p></div><div class="beta-doc-actions"><select id="betaDocPicker" class="beta-doc-picker" hidden aria-label="Choose which document"></select><button class="btn ghost" type="button" data-doc-print><i class="ti ti-printer"></i>Print</button><button class="btn ghost" type="button" data-doc-pdf><i class="ti ti-download"></i>Download PDF</button><button class="btn primary" type="button" data-doc-close>Close</button></div></div><iframe id="betaDocFrame" title="Statement"></iframe>';
       backdrop.appendChild(modal);
       document.body.appendChild(backdrop);
       return backdrop;
     }
     // The statement is shown inside the portal (the same document that prints and the PDF follow), never a blob tab
     // that some browsers download instead of opening.
-    function openStatementViewer(payload, printNow){
-      payload = payload || {};
-      var from = String(payload.from || '').trim();
-      var to = String(payload.to || '').trim();
-      var query = statementQuery(payload);
-      return fetch('/api/admin/statements/print' + query, {
+    function fetchAuthenticatedText(path){
+      return fetch(path, {
         headers: live.token ? { Authorization:'Bearer ' + live.token } : {},
         credentials:'same-origin'
       }).then(function(res){
@@ -7944,41 +7910,114 @@
           });
         }
         return res.text();
-      }).then(function(html){
-        var backdrop = ensureStatementViewer();
-        var frame = backdrop.querySelector('#betaDocFrame');
-        var meta = backdrop.querySelector('#betaDocViewerMeta');
-        meta.textContent = (from && to) ? (from + ' to ' + to) : 'This month';
-        function close(){
-          backdrop.hidden = true;
-          backdrop.classList.remove('open');
-          document.removeEventListener('keydown', onKey);
-          frame.removeAttribute('srcdoc');
-        }
-        function onKey(event){ if(event.key === 'Escape') close(); }
-        function printFrame(){
-          try{ frame.contentWindow.focus(); frame.contentWindow.print(); }
-          catch(_err){ showToast('Print is not available in this browser. Download the PDF instead.'); }
-        }
-        document.addEventListener('keydown', onKey);
-        backdrop.onclick = function(event){ if(event.target === backdrop) close(); };
-        backdrop.querySelector('[data-doc-close]').onclick = close;
-        backdrop.querySelector('[data-doc-print]').onclick = printFrame;
-        backdrop.querySelector('[data-doc-pdf]').onclick = function(){
-          downloadAuthenticatedFile('/api/admin/statements/pdf' + query, 'statement-' + (from || 'from') + '-to-' + (to || 'to') + '.pdf').then(function(){
-            showToast('Statement PDF downloaded.');
-          }).catch(function(err){ showToast(err && err.message || 'Could not download the PDF.'); });
-        };
-        if(printNow){
+      });
+    }
+    /* Documents are shown inside the portal and printed from there: statements, payslips. A new tab opened after a
+       fetch is blocked as a pop-up, and window.open(…, 'noopener') always reports no tab, so the old payslip button
+       downloaded an .html file instead of printing (founder 2026-09-24: "can't even print a payslip").
+       options: title, meta, value, choices [{value,label}], load(value) -> html, pdf(value) -> Promise, printNow */
+    function openDocumentViewer(options){
+      options = options || {};
+      var backdrop = ensureStatementViewer();
+      var frame = backdrop.querySelector('#betaDocFrame');
+      var picker = backdrop.querySelector('#betaDocPicker');
+      var pdfButton = backdrop.querySelector('[data-doc-pdf]');
+      backdrop.querySelector('#betaDocViewerTitle').textContent = options.title || 'Document';
+      backdrop.querySelector('#betaDocViewerMeta').textContent = options.meta || '';
+      frame.title = options.title || 'Document';
+      var current = options.value;
+      function close(){
+        backdrop.hidden = true;
+        backdrop.classList.remove('open');
+        document.removeEventListener('keydown', onKey);
+        frame.removeAttribute('srcdoc');
+      }
+      function onKey(event){ if(event.key === 'Escape') close(); }
+      function printFrame(){
+        try{ frame.contentWindow.focus(); frame.contentWindow.print(); }
+        catch(_err){ showToast('Print is not available in this browser. Download the PDF instead.'); }
+      }
+      function load(value){
+        current = value;
+        return Promise.resolve(options.load(value)).then(function(html){ frame.srcdoc = html; });
+      }
+      var choices = arrayOf(options.choices);
+      picker.innerHTML = '';
+      picker.hidden = choices.length < 2;
+      choices.forEach(function(choice){ var o = make('option', '', choice.label); o.value = choice.value; picker.appendChild(o); });
+      picker.value = current;
+      picker.onchange = function(){ load(picker.value).catch(function(err){ showToast(err && err.message || 'Could not open that document.'); }); };
+      pdfButton.hidden = typeof options.pdf !== 'function';
+      pdfButton.onclick = function(){
+        Promise.resolve(options.pdf(current)).then(function(){ showToast('PDF downloaded.'); })
+          .catch(function(err){ showToast(err && err.message || 'Could not download the PDF.'); });
+      };
+      document.addEventListener('keydown', onKey);
+      backdrop.onclick = function(event){ if(event.target === backdrop) close(); };
+      backdrop.querySelector('[data-doc-close]').onclick = close;
+      backdrop.querySelector('[data-doc-print]').onclick = printFrame;
+      return load(current).then(function(){
+        if(options.printNow){
           frame.addEventListener('load', function once(){
             frame.removeEventListener('load', once);
             setTimeout(printFrame, 350);
           });
         }
-        frame.srcdoc = html;
         backdrop.hidden = false;
         backdrop.classList.add('open');
         return true;
+      });
+    }
+    function openStatementViewer(payload, printNow){
+      payload = payload || {};
+      var from = String(payload.from || '').trim();
+      var to = String(payload.to || '').trim();
+      var query = statementQuery(payload);
+      return openDocumentViewer({
+        title:'Statement',
+        meta:(from && to) ? (from + ' to ' + to) : 'This month',
+        value:'statement',
+        load:function(){ return fetchAuthenticatedText('/api/admin/statements/print' + query); },
+        pdf:function(){ return downloadAuthenticatedFile('/api/admin/statements/pdf' + query, 'statement-' + (from || 'from') + '-to-' + (to || 'to') + '.pdf'); },
+        printNow:printNow
+      });
+    }
+    /* Several print documents as one, each on its own page: the first one's styles, every body. */
+    function combinePrintDocuments(htmls){
+      var parser = new DOMParser();
+      var docs = htmls.map(function(html){ return parser.parseFromString(html, 'text/html'); });
+      var head = docs[0] ? docs[0].head.innerHTML : '';
+      var pages = docs.map(function(doc, index){ return '<div class="print-page"' + (index ? ' style="break-before:page;page-break-before:always"' : '') + '>' + doc.body.innerHTML + '</div>'; });
+      return '<!doctype html><html><head>' + head + '</head><body>' + pages.join('') + '</body></html>';
+    }
+    function payslipItemName(item){ return String(item && (item.employeeName || item.fullName || item.employee_name) || 'Employee').trim(); }
+    /* A pay run's payslips: pick the person, or all of them at once for the monthly print. */
+    function openPayslipViewer(runId, itemId, printNow){
+      return apiRequest('/api/admin/payroll/runs/' + encodeURIComponent(runId)).then(function(data){
+        var run = data && (data.run || data) || {};
+        var items = firstArrayValue(run, ['items','payslips','lineItems']).filter(function(row){ return row && row.id; });
+        if(!items.length) throw new Error('This pay run has no payslips yet.');
+        var base = '/api/admin/payroll/runs/' + encodeURIComponent(runId) + '/payslips/';
+        var choices = items.map(function(item){ return { value:item.id, label:payslipItemName(item) }; });
+        if(items.length > 1) choices.push({ value:'ALL', label:'All ' + items.length + ' payslips' });
+        var start = itemId && items.some(function(item){ return item.id === itemId; }) ? itemId : (printNow && items.length > 1 ? 'ALL' : items[0].id);
+        return openDocumentViewer({
+          title:'Payslips',
+          meta:[run.title || 'Pay run', run.payDate ? 'pay date ' + formatDateOnly(run.payDate) : '', labelize(run.status || '')].filter(Boolean).join(' · '),
+          value:start,
+          choices:choices,
+          load:function(value){
+            if(value === 'ALL') return Promise.all(items.map(function(item){ return fetchAuthenticatedText(base + encodeURIComponent(item.id) + '/print'); })).then(combinePrintDocuments);
+            return fetchAuthenticatedText(base + encodeURIComponent(value) + '/print');
+          },
+          pdf:function(value){
+            var list = value === 'ALL' ? items : items.filter(function(item){ return item.id === value; });
+            return list.reduce(function(chain, item){
+              return chain.then(function(){ return downloadAuthenticatedFile(base + encodeURIComponent(item.id) + '/pdf', 'payslip-' + payslipItemName(item).replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.pdf'); });
+            }, Promise.resolve());
+          },
+          printNow:printNow
+        });
       });
     }
     function publicBase(){
@@ -12871,27 +12910,10 @@
         }else if(action === 'payroll-paid'){
           if(!await betaConfirm('Mark this payroll run as paid?', { title:'Mark payroll paid', confirmText:'Mark paid' })) return;
           resultPromise = liveActionHandlers.markPayrollPaid({ runId:id });
-        }else if(action === 'payroll-payslip'){
-          var itemId = String(button.getAttribute('data-item') || '').trim();
-          var downloadPayslipPdf = function(finalItemId){
-            if(!finalItemId) throw new Error('No payslip item is available for this run.');
-            return downloadAuthenticatedFile('/api/admin/payroll/runs/' + encodeURIComponent(id) + '/payslips/' + encodeURIComponent(finalItemId) + '/pdf').then(function(){ return { message:'Payslip PDF downloaded.', refresh:false }; });
-          };
-          resultPromise = itemId ? downloadPayslipPdf(itemId) : apiRequest('/api/admin/payroll/runs/' + encodeURIComponent(id)).then(function(data){
-            var run = data && data.run || {};
-            var item = firstArrayValue(run, ['items','payslips','lineItems']).filter(function(row){ return row && row.id; })[0];
-            return downloadPayslipPdf(item && item.id);
-          });
-        }else if(action === 'payroll-payslip-print'){
-          var printItemId = String(button.getAttribute('data-item') || '').trim();
-          var openPayslipPrint = function(finalItemId){
-            if(!finalItemId) throw new Error('No payslip item is available for this run.');
-            return openAuthenticatedDocument('/api/admin/payroll/runs/' + encodeURIComponent(id) + '/payslips/' + encodeURIComponent(finalItemId) + '/print', 'payslip-' + id + '.html').then(function(){ return { message:'Payslip print view opened.', refresh:false }; });
-          };
-          resultPromise = printItemId ? openPayslipPrint(printItemId) : apiRequest('/api/admin/payroll/runs/' + encodeURIComponent(id)).then(function(data){
-            var run = data && data.run || {};
-            var item = firstArrayValue(run, ['items','payslips','lineItems']).filter(function(row){ return row && row.id; })[0];
-            return openPayslipPrint(item && item.id);
+        }else if(action === 'payroll-payslip' || action === 'payroll-payslip-print'){
+          // the run's payslips open inside the portal: pick the person or all of them, then Print or Download PDF
+          resultPromise = openPayslipViewer(id, String(button.getAttribute('data-item') || '').trim(), action === 'payroll-payslip-print').then(function(){
+            return { message:action === 'payroll-payslip-print' ? 'Payslips ready to print.' : 'Payslips open.', refresh:false };
           });
         }else if(action === 'payroll-bank-batch'){
           resultPromise = downloadAuthenticatedText('/api/admin/payroll/runs/' + encodeURIComponent(id) + '/bank-batch.csv', 'payroll-bank-batch-' + id + '.csv', 'text/csv;charset=utf-8').then(function(){ return { message:'Payroll bank batch CSV downloaded.', refresh:false }; });
