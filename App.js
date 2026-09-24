@@ -8045,6 +8045,29 @@ function GiveScreen({ navigation, route }) {
         })}
       </View>
 
+      {/* giving at: which branch (churches with two or more branches) */}
+      {branches.length >= 2 ? (
+        <View style={{ gap: ui(6) }}>
+          <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Giving at")}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", backgroundColor: memberPalette.card, borderRadius: 999, padding: ui(4) }}>
+            {branches.map((branch) => {
+              const on = branchId === branch.id;
+              return (
+                <Pressable
+                  key={branch.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setBranchId(branch.id)}
+                  style={{ flexGrow: 1, alignItems: "center", paddingVertical: ui(8), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: on ? memberPalette.primary : "transparent" }}
+                >
+                  <Text numberOfLines={1} style={{ color: on ? memberPalette.onPrimary : memberPalette.muted, fontFamily: on ? Brand.fonts.bodyMedium : Brand.fonts.body, fontSize: ui(12) }}>{branch.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
       {/* suggested tithe */}
       {isTitheFundSelected ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
