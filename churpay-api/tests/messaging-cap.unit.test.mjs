@@ -6,12 +6,12 @@ import { isEssentialMessage } from "../src/messaging-pricing.js";
 
 // Founder 2026-09-24: WhatsApp/SMS are capped by the church's plan (no free overage), Enterprise is not sold.
 test("the plan sets the cap; an owner-set messaging tier or override can only raise it", () => {
-  assert.equal(resolveAllowance({ platform_fee_tier: "STARTER" }), 200);
-  assert.equal(resolveAllowance({ platform_fee_tier: "GROWTH" }), 2000);
-  assert.equal(resolveAllowance({ platform_fee_tier: "CHURCH_PLUS" }), 7000);
-  assert.equal(resolveAllowance({ platform_fee_tier: "CHURCH_PLUS", messaging_tier: "STARTER" }), 7000);
-  assert.equal(resolveAllowance({ platform_fee_tier: "STARTER", messaging_tier: "GROWTH" }), 2000);
-  assert.equal(resolveAllowance({ platform_fee_tier: "STARTER", messaging_allowance_override: 50 }), 50);
+  assert.equal(resolveAllowance({ platform_fee_tier: "STARTER" }), 50);
+  assert.equal(resolveAllowance({ platform_fee_tier: "GROWTH" }), 300);
+  assert.equal(resolveAllowance({ platform_fee_tier: "CHURCH_PLUS" }), 1000);
+  assert.equal(resolveAllowance({ platform_fee_tier: "CHURCH_PLUS", messaging_tier: "STARTER" }), 1000);
+  assert.equal(resolveAllowance({ platform_fee_tier: "STARTER", messaging_tier: "GROWTH" }), 300);
+  assert.equal(resolveAllowance({ platform_fee_tier: "STARTER", messaging_allowance_override: 20 }), 20);
   assert.equal(MESSAGING_TIER_ALLOWANCES.ENTERPRISE, MESSAGING_TIER_ALLOWANCES.CHURCH_PLUS, "no unlimited tier");
 });
 

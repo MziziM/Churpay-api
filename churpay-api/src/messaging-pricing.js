@@ -1,11 +1,13 @@
 // WhatsApp + SMS messages a church may send each month. It is a cap, not a meter: at the limit, WhatsApp and
 // SMS pause until the 1st (members still get the app notification) except the essential messages in messaging-cap.js.
 // Enterprise is not sold for now (founder 2026-09-24), so it gets Church+'s cap rather than unlimited.
+// Sized from Twilio's real bill (Sept 2026: ~$0.026, about R0.46, per WhatsApp) so a full month stays under ~30%
+// of the plan price: 50 ≈ R23 on free Starter, 300 ≈ R140 of R499 Growth, 1,000 ≈ R460 of R1,499 Church+.
 export const MESSAGING_TIER_ALLOWANCES = Object.freeze({
-  STARTER: 200,
-  GROWTH: 2000,
-  CHURCH_PLUS: 7000,
-  ENTERPRISE: 7000,
+  STARTER: 50,
+  GROWTH: 300,
+  CHURCH_PLUS: 1000,
+  ENTERPRISE: 1000,
 });
 
 // Always sent, even at the cap: proof of a gift or ticket, and child-safety messages at check-in and pickup.
