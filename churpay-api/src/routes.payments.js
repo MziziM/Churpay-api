@@ -46469,6 +46469,7 @@ function normalizePayrollRunRow(row = {}, items = []) {
     statutoryProfile: row.statutoryProfile || {},
     notes: row.notes || "",
     approvedAt: row.approvedAt || null,
+    selfApproved: row.selfApproved === true,
     paidAt: row.paidAt || null,
     createdAt: row.createdAt || null,
     updatedAt: row.updatedAt || null,
@@ -46560,6 +46561,17 @@ function resolvePayrollRoleTitle(roleTitle, memberRole) {
     : savedTitle;
 }
 
+/** Administrators of the church who could approve a pay run (people, not kiosk devices), leaving out `exceptId`. */
+async function countPayrollApprovers(churchId, client = db, exceptId = null) {
+  const row = await client.one(
+    `select count(*)::int as count from members
+      where church_id = $1 and lower(role) = 'admin' and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+        and deleted_at is null and ($2::uuid is null or id <> $2::uuid)`,
+    [churchId, exceptId]
+  );
+  return Number(row.count || 0);
+}
+
 async function loadPayrollRunWithItems(runId, churchId, client = db) {
   const run = await client.oneOrNone(
     `
@@ -46583,6 +46595,7 @@ async function loadPayrollRunWithItems(runId, churchId, client = db) {
       statutory_profile as "statutoryProfile",
       notes,
       approved_at as "approvedAt",
+      (approved_by is not null and approved_by = created_by) as "selfApproved",
       paid_at as "paidAt",
       created_at as "createdAt",
       updated_at as "updatedAt"
@@ -46898,6 +46911,7 @@ router.get(
           statutory_profile as "statutoryProfile",
           notes,
           approved_at as "approvedAt",
+          (approved_by is not null and approved_by = created_by) as "selfApproved",
           paid_at as "paidAt",
           created_at as "createdAt",
           updated_at as "updatedAt"
@@ -46933,6 +46947,7 @@ router.get(
           draftRuns: Number(summary.draftRuns || 0),
           approvedRuns: Number(summary.approvedRuns || 0),
         },
+        approval: { approvers: await countPayrollApprovers(churchId) },
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -47332,7 +47347,18 @@ router.patch(
         const before = await t.oneOrNone(`select * from church_payroll_runs where id=$1 and church_id=$2 for update`, [runId, churchId]);
         if (!before) throw Object.assign(new Error("Payroll run was not found."), { status: 404 });
         if (before.status !== "DRAFT") throw Object.assign(new Error("Only draft payroll runs can be approved."), { status: 409 });
-        if (String(before.created_by || '') === String(req.user.id)) throw Object.assign(new Error("A different administrator must approve this payroll run."), { status: 403 });
+        // Two people approve pay, except where the church has nobody else who could: then the preparer may approve
+        // after ticking that they know, and the run is marked self-approved for the treasurer or auditor.
+        const selfApproval = String(before.created_by || '') === String(req.user.id);
+        if (selfApproval) {
+          const others = await countPayrollApprovers(churchId, t, req.user.id);
+          if (others > 0) {
+            throw Object.assign(new Error(`You prepared this run, so another administrator must approve it (${others} other admin${others === 1 ? "" : "s"} can).`), { status: 403, code: "PAYROLL_SECOND_APPROVER_REQUIRED" });
+          }
+          if (req.body?.selfApprove !== true) {
+            throw Object.assign(new Error("You're the only person who can approve payroll. Approving your own run will be recorded."), { status: 409, code: "PAYROLL_SELF_APPROVAL_CONFIRM" });
+          }
+        }
         await t.none(
         `
         update church_payroll_runs
@@ -47343,14 +47369,15 @@ router.patch(
       );
         const updated = await loadPayrollRunWithItems(runId, churchId, t);
         await t.none(
-        `insert into church_payroll_audit_logs (church_id, run_id, action, actor_id, before_data, after_data) values ($1,$2,'RUN_APPROVE',$3,$4::jsonb,$5::jsonb)`,
-          [churchId, runId, req.user.id, JSON.stringify(before), JSON.stringify(updated)]
+        `insert into church_payroll_audit_logs (church_id, run_id, action, actor_id, before_data, after_data, reason) values ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7)`,
+          [churchId, runId, selfApproval ? 'RUN_APPROVE_SELF' : 'RUN_APPROVE', req.user.id, JSON.stringify(before), JSON.stringify(updated),
+            selfApproval ? 'Approved by the person who prepared it (only approver in the church).' : null]
         );
         return updated;
       });
       return res.json({ ok: true, run });
     } catch (err) {
-      if (err?.status) return res.status(err.status).json({ error: err.message });
+      if (err?.status) return res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
       console.error("[admin/payroll/runs] approve error", err?.message || err, err?.stack);
       return res.status(500).json({ error: "Internal server error" });
     }

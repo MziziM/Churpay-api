@@ -1158,3 +1158,8 @@ body.beta-form-modal-open{overflow:hidden}
 .btn.block.is-disabled{opacity:.5;pointer-events:none}
 /* document viewer: the employee picker on payslips sits with Print / PDF / Close */
 .beta-doc-picker{height:36px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;padding:0 12px;max-width:240px}
+/* the dialog's "I know" tick (approving your own pay run): hidden unless asked for, Continue waits for it */
+.beta-modal label.beta-modal-ack[hidden]{display:none!important}
+.beta-modal label.beta-modal-ack{margin-top:8px!important}
+.beta-modal label.beta-modal-ack > span{font-size:13px!important;color:var(--ink)!important}
+.beta-modal-actions .btn:disabled{opacity:.45;cursor:not-allowed}

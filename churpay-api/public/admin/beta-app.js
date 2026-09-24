@@ -1013,6 +1013,7 @@
               var err=new Error((json && (json.error || json.message)) || text || ('HTTP '+res.status));
               err.status=res.status;
               err.path=path;
+              if(json && json.code) err.code=json.code;
               if(res.status === 429){
                 var retryAfter = Number(res.headers && res.headers.get && res.headers.get('Retry-After')) || 15;
                 apiCooldowns[coolKey] = Date.now() + Math.min(30, Math.max(5, retryAfter)) * 1000;
@@ -4572,7 +4573,7 @@
         {label:'Gross', align:'right', render:function(row){ return formatMoney(firstNumber([row.grossTotal],0)); }},
         {label:'Deductions', align:'right', render:function(row){ return formatMoney(firstNumber([row.deductionTotal, row.deductionsTotal],0)); }},
         {label:'Net', align:'right', render:function(row){ return formatMoney(firstNumber([row.netTotal, row.netAmount],0)); }},
-        {label:'Status', render:function(row){ return labelize(row.status || 'Draft'); }},
+        {label:'Status', render:function(row){ return labelize(row.status || 'Draft') + (row.selfApproved ? ' · self-approved' : ''); }},
         {label:'Actions', render:function(row){
           return actionButtons([
           {label:'Approve', action:'payroll-approve', id:row.id, hidden:String(row.status || '').toUpperCase() !== 'DRAFT'},
@@ -7779,7 +7780,7 @@
       modal.setAttribute('role','dialog');
       modal.setAttribute('aria-modal','true');
       modal.setAttribute('aria-labelledby','betaModalTitle');
-      modal.innerHTML = '<h2 id="betaModalTitle"></h2><p id="betaModalMessage"></p><textarea id="betaModalInput"></textarea><div class="beta-modal-actions"><button class="btn ghost" type="button" data-beta-modal-cancel>Cancel</button><button class="btn primary" type="button" data-beta-modal-confirm>Continue</button></div>';
+      modal.innerHTML = '<h2 id="betaModalTitle"></h2><p id="betaModalMessage"></p><textarea id="betaModalInput"></textarea><label class="beta-modal-ack" id="betaModalAck" hidden><input type="checkbox" id="betaModalAckBox"><span></span></label><div class="beta-modal-actions"><button class="btn ghost" type="button" data-beta-modal-cancel>Cancel</button><button class="btn primary" type="button" data-beta-modal-confirm>Continue</button></div>';
       backdrop.appendChild(modal);
       document.body.appendChild(backdrop);
       return backdrop;
@@ -7800,6 +7801,16 @@
       confirm.textContent = options.confirmText || 'Continue';
       cancel.textContent = options.cancelText || 'Cancel';
       confirm.className = 'btn ' + (options.danger ? 'danger' : 'primary');
+      // a tick the person must give before Continue works (e.g. approving their own pay run)
+      var ack = backdrop.querySelector('#betaModalAck');
+      var ackBox = backdrop.querySelector('#betaModalAckBox');
+      if(ack && ackBox){
+        ack.hidden = !options.acknowledge;
+        ack.querySelector('span').textContent = options.acknowledge || '';
+        ackBox.checked = false;
+        confirm.disabled = !!options.acknowledge;
+        ackBox.onchange = function(){ confirm.disabled = !!options.acknowledge && !ackBox.checked; };
+      }
       backdrop.hidden = false;
       backdrop.classList.add('open');
 	      return new Promise(function(resolve){
@@ -7813,6 +7824,7 @@
 	          backdrop.onclick = null;
           cancel.onclick = null;
           confirm.onclick = null;
+          confirm.disabled = false;
           input.onkeydown = null;
           resolve(value);
         }
@@ -11894,8 +11906,8 @@
       },
       approvePayroll:function(payload){
         var runId = requirePayload(payload, 'runId', 'Payroll run');
-        return apiRequest('/api/admin/payroll/runs/' + encodeURIComponent(runId) + '/approve', { method:'PATCH', body:{} }).then(function(){
-          return 'Payroll run approved.';
+        return apiRequest('/api/admin/payroll/runs/' + encodeURIComponent(runId) + '/approve', { method:'PATCH', body:payload.selfApprove === true ? { selfApprove:true } : {} }).then(function(){
+          return payload.selfApprove === true ? 'Payroll run approved. It is marked self-approved.' : 'Payroll run approved.';
         });
       },
       filters:function(payload){
@@ -12905,8 +12917,28 @@
           showBetaPayoutDetail(id);
           return;
         }else if(action === 'payroll-approve'){
-          if(!await betaConfirm('Approve this payroll run?', { title:'Approve payroll', confirmText:'Approve' })) return;
-          resultPromise = liveActionHandlers.approvePayroll({ runId:id });
+          // A church with one admin approves its own run after ticking that it knows; with two or more, the
+          // person who prepared the run cannot approve it (the API says who else can).
+          var selfPayrollApproval = function(message){
+            return betaConfirm((message || 'You are the only person who can approve payroll. Approving your own run will be recorded.') + ' The run will show as self-approved, so a treasurer or auditor can see it. To keep two people on pay, give a treasurer or elder the Admin role.', {
+              title:'Approve your own pay run',
+              confirmText:'Approve my own run',
+              acknowledge:'I checked this run and I am approving it myself.'
+            });
+          };
+          var soleApprover = live.payroll && live.payroll.approval && Number(live.payroll.approval.approvers) === 1;
+          if(soleApprover){
+            if(!await selfPayrollApproval()) return;
+            resultPromise = liveActionHandlers.approvePayroll({ runId:id, selfApprove:true });
+          }else{
+            if(!await betaConfirm('Approve this payroll run?', { title:'Approve payroll', confirmText:'Approve' })) return;
+            resultPromise = liveActionHandlers.approvePayroll({ runId:id }).catch(function(err){
+              if(!err || err.code !== 'PAYROLL_SELF_APPROVAL_CONFIRM') throw err;
+              return selfPayrollApproval(err.message).then(function(ok){
+                return ok ? liveActionHandlers.approvePayroll({ runId:id, selfApprove:true }) : { message:'Payroll run not approved.', refresh:false };
+              });
+            });
+          }
         }else if(action === 'payroll-paid'){
           if(!await betaConfirm('Mark this payroll run as paid?', { title:'Mark payroll paid', confirmText:'Mark paid' })) return;
           resultPromise = liveActionHandlers.markPayrollPaid({ runId:id });
