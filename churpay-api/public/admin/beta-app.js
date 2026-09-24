@@ -2332,7 +2332,7 @@
     var workspaceRequestWaiters = [];
     function workspaceFeedNeeded(path){
       var area=activePanelName();
-      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs/.test(path)) return true;
+      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs|finance\/branches/.test(path)) return true;
       // Home combines finance, people, care and Sunday summaries. Fetch its
       // dependencies on every load; a cold session must not rely on another tab's cache.
       if(area==='home') return [
@@ -2482,7 +2482,8 @@
         workspaceRequest('/api/admin/me/portal-preferences', { preferences:{} }),
         workspaceRequest('/api/admin/church-life/help-requests' + buildQuery({ open:1 }), { requests:[], counts:{} }),
         workspaceRequest('/api/admin/church-operations/subscription/invoices', { invoicingReady:false, invoices:[] }),
-        workspaceRequest('/api/admin/messaging/packs', { packs:[], topups:[] })
+        workspaceRequest('/api/admin/messaging/packs', { packs:[], topups:[] }),
+        workspaceRequest('/api/admin/finance/branches', { branches:[], rows:[] })
       ]).then(function(results){
         if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
@@ -2673,6 +2674,7 @@
         live.helpRequests = helpRequestsData || { requests:[], counts:{} };
         live.subscriptionInvoices = results[83] || { invoicingReady:false, invoices:[] };
         live.messagePacks = results[84] || { packs:[], topups:[] };
+        live.financeBranches = results[85] || { branches:[], rows:[] };
         live.cashCounts = cashCountsData || { cashCounts:[], meta:{} };
         live.portalPreferences = (portalPreferencesData && portalPreferencesData.preferences) || {};
         live.payrollMemberOptions = arrayOf(payrollMemberOptionsData.members);
@@ -2721,6 +2723,7 @@
         {label:'Donor name', name:'donorName', placeholder:'Required only for named donor'},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'Giving date', name:'donationDate', inputType:'date', value:isoTodayLocal, required:true},
+        branchField(),
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Optional finance note'}
       ] },
       shopAddItem:{ title:'Add shop item', detail:'Sell a fundraising item on the public project page. Sales fill the project target but never count as donations.', cta:'Add item', mode:'Live posting', modeClass:'live', fields:[
@@ -2775,6 +2778,7 @@
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'Income date', name:'incomeDate', inputType:'date', value:isoTodayLocal, required:true},
         {label:'Reference', name:'reference', placeholder:'Optional reference'},
+        branchField(),
         {label:'Description', name:'description', type:'textarea', placeholder:'Bank interest, refund, venue hire...', required:true}
       ] },
       recordExpense:{ title:'Record expense', detail:'Submit an expense for finance approval.', cta:'Record expense', mode:'Live posting', modeClass:'live', fields:[
@@ -2782,6 +2786,7 @@
         {label:'Category', name:'category', placeholder:'Type or choose a category', required:true, suggestions:expenseCategorySuggestions},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
+        branchField(),
         {label:'Description', name:'description', type:'textarea', placeholder:'April utilities payment'}
       ] },
       editExpense:{ title:'Edit expense', detail:'Update the expense and return it to the approval queue.', cta:'Save expense', fields:[
@@ -2793,6 +2798,7 @@
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
         {label:'Expense date', name:'expenseDate', inputType:'date', required:true},
         {label:'Reference', name:'reference', placeholder:'Invoice or bank reference'},
+        branchField(),
         {label:'Description', name:'description', type:'textarea', placeholder:'Expense description'},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Optional approval or receipt note'}
       ] },
@@ -2869,6 +2875,7 @@
       ] },
       generateQr:{ title:'Generate QR', detail:'Generate a live donation QR/web link for a selected fund.', cta:'Generate QR', mode:'Live data', modeClass:'live', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
+        {label:'Branch', name:'campusId', type:'select', options:function(){ return [{label:'Whole church (no branch)', value:''}].concat(branchSelectOptions()); }, when:hasBranches},
         {label:'Amount', name:'amount', placeholder:'Optional fixed amount', inputmode:'decimal'}
       ] },
       serviceCheckInQr:{ title:'Service check-in QR', detail:'Generate, copy, open, or download the QR for one service check-in.', cta:'Run QR action', mode:'Live data', modeClass:'live', fields:[
@@ -2907,6 +2914,7 @@
         {label:'Employee number', name:'employeeNumber', placeholder:'Optional payroll number'},
         {label:'Full name', name:'fullName', placeholder:'Employee full name', required:true},
         {label:'Role title', name:'roleTitle', placeholder:'Pastor, Administrator, Kids team...'},
+        branchField('Paid by branch'),
         {label:'Base salary', name:'baseSalary', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'Pay type', name:'payType', type:'select', options:[{label:'Monthly', value:'MONTHLY'}, {label:'Hourly', value:'HOURLY'}, {label:'Stipend', value:'STIPEND'}, {label:'Honorarium', value:'HONORARIUM'}], required:true},
         {label:'Email', name:'email', inputType:'email', placeholder:'name@example.com'},
@@ -3335,7 +3343,8 @@
         {label:'Campus id', name:'campusId', type:'hidden'},
         {label:'Campus name', name:'name', placeholder:'e.g. Soweto campus', required:true},
         {label:'Code', name:'code', placeholder:'SOWETO'},
-        {label:'Status', name:'status', type:'select', options:[{label:'Active', value:'ACTIVE'}, {label:'Inactive', value:'INACTIVE'}], value:'ACTIVE'}
+        {label:'Status', name:'status', type:'select', options:[{label:'Active', value:'ACTIVE'}, {label:'Inactive', value:'INACTIVE'}], value:'ACTIVE'},
+        {label:'Main branch (money without a branch counts here)', name:'isMain', inputType:'checkbox', value:false}
       ] },
       exportTransactions:{ title:'Export transactions', detail:'Download live finance transaction rows as CSV.', cta:'Download transactions', mode:'Live export', modeClass:'live', fields:[
         {label:'Scope', name:'scope', type:'select', options:[{label:'Current live export', value:'current'}]}
@@ -7065,7 +7074,7 @@
       appendGeneratedTable(card, [
         {label:'Campus', render:function(row){ return row.name || '-'; }},
         {label:'Code', render:function(row){ return row.code || '-'; }},
-        {label:'Status', render:function(row){ return labelize(row.status || (row.active === false ? 'Inactive' : 'Active')); }},
+        {label:'Status', render:function(row){ return labelize(row.status || (row.active === false ? 'Inactive' : 'Active')) + (row.isMain ? ' · main' : ''); }},
         {label:'Actions', render:function(row){ return actionButtons([{label:'Edit', action:'campus-edit', id:row.id, hidden:!row.id}]); }}
       ], campuses, 'No campuses yet.');
     }
@@ -8666,11 +8675,21 @@
       form.appendChild(label);
     }
 
+    // Branches on money (stage 1): the church's branches come with the branch figures; the Branch field shows only
+    // when a church has two or more, and starts on the main branch.
+    function betaBranches(){ var fb = live.financeBranches || {}; return arrayOf(fb.branches).filter(function(b){ return b && String(b.status || 'ACTIVE').toUpperCase() === 'ACTIVE'; }); }
+    function hasBranches(){ return betaBranches().length >= 2; }
+    function branchSelectOptions(){ return betaBranches().map(function(b){ return { label:b.name + (b.isMain ? ' (main)' : ''), value:b.id }; }); }
+    function mainBranchId(){ var main = betaBranches().filter(function(b){ return b.isMain; })[0]; return main ? main.id : ''; }
+    function branchNameFor(id){ var b = betaBranches().filter(function(x){ return x.id === id; })[0]; return b ? b.name : ''; }
+    function branchField(label){ return {label:label || 'Branch', name:'campusId', type:'select', options:branchSelectOptions, value:mainBranchId, when:hasBranches}; }
+    window.betaBranchHelpers = { list:betaBranches, has:hasBranches, nameFor:branchNameFor };
     function renderDrawerForm(form, fields){
       if(!form) return;
       clear(form);
       form.hidden = false;
       fields.forEach(function(field){
+        if(typeof field.when === 'function' && !field.when()) return;
         if(field.type === 'serviceSchedule'){
           renderBetaServiceScheduleField(form);
           return;
@@ -9846,7 +9865,8 @@
       [/\b(conference|airline|flysafair|airlink|lift|hotel|lodge|guest house)\b/, 'Conferences & travel']
     ];
     function bankInbox(){
-      if(!live.bankInbox) live.bankInbox = { loaded:false, loading:false, rows:[], categories:[], rules:[], picks:{}, always:{}, busy:false, error:'' };
+      if(!live.bankInbox) live.bankInbox = { loaded:false, loading:false, rows:[], categories:[], rules:[], picks:{}, always:{}, branchPicks:{}, busy:false, error:'' };
+      if(!live.bankInbox.branchPicks) live.bankInbox.branchPicks = {};
       return live.bankInbox;
     }
     function bankInboxNotify(){ try{ document.dispatchEvent(new CustomEvent('beta:live-rendered', { detail:{ panel:'giving' } })); }catch(_e){} }
@@ -9900,6 +9920,7 @@
       var pick = st.picks[row.id];
       if(pick){ line.category = pick.category || ''; line.fundId = pick.fundId || ''; line.picked = true; }
       line.always = !!st.always[row.id];
+      line.campusId = st.branchPicks[row.id] || mainBranchId();
       line.ready = line.skipOnly || (!line.mixed && (line.kind === 'INCOME' ? !!(line.fundId || line.category) : !!line.category));
       // three buttons: the guess, then what this church uses most, then sensible church defaults
       var guesses = [];
@@ -9933,13 +9954,14 @@
         lines:lines, sure:lines.filter(function(l){ return l.sure; }), unsure:lines.filter(function(l){ return !l.sure; }),
         categories:grouped, expenseNames:bankInboxCategoryNames('EXPENSE'), incomeNames:bankInboxCategoryNames('INCOME'),
         funds:activeFunds().map(function(f){ return { id:f.id, name:f.name || f.code || 'Fund' }; }),
+        branches:hasBranches() ? betaBranches().map(function(b){ return { id:b.id, name:b.name, isMain:b.isMain }; }) : [],
         label:bankInboxLabel
       };
     }
     window.betaBankInbox = { view:bankInboxView, load:loadBankInbox };
     function bankInboxPostRow(line){
       var r = line.row;
-      var base = { date:r.date, description:r.description || '', reference:r.reference || '', incomeAmount:line.income, expenseAmount:line.expense };
+      var base = { date:r.date, description:r.description || '', reference:r.reference || '', incomeAmount:line.income, expenseAmount:line.expense, campusId:line.campusId || undefined };
       if(line.skipOnly) return Object.assign(base, { importType:'PAYSTACK_SETTLEMENT', reviewStatus:'SKIPPED', skipImport:true, skipReason:'PAYSTACK_SETTLEMENT' });
       if(line.kind === 'INCOME'){
         if(line.fundId) return Object.assign(base, { importType:'GIVING_INCOME', reviewStatus:'READY', skipImport:false, fundId:line.fundId, fundName:bankInboxFundName(line.fundId), incomeCategory:'Giving income' });
@@ -10005,6 +10027,8 @@
     document.addEventListener('change', function(ev){
       var more = ev.target && ev.target.closest ? ev.target.closest('select[data-inbox-more]') : null;
       if(more){ bankInboxPick(more.getAttribute('data-inbox-more'), more.value); return; }
+      var branch = ev.target && ev.target.closest ? ev.target.closest('select[data-inbox-branch]') : null;
+      if(branch){ bankInbox().branchPicks[branch.getAttribute('data-inbox-branch')] = branch.value; bankInboxNotify(); return; }
     });
     /* Classic opens the file picker straight from the button; the beta pill does the same. */
     function appendStatementImportLauncher(container, options){
@@ -10412,6 +10436,7 @@
           amount:amount,
           donorMode:donorMode,
           donationDate:String(payload.donationDate || isoTodayLocal()).trim(),
+          campusId:String(payload.campusId || '').trim() || undefined,
           notes:String(payload.notes || '').trim() || undefined
         };
         if(donorMode === 'NAMED'){
@@ -10596,6 +10621,7 @@
             incomeDate:requirePayload(payload, 'incomeDate', 'Income date'),
             description:requirePayload(payload, 'description', 'Description'),
             reference:String(payload.reference || '').trim(),
+            campusId:String(payload.campusId || '').trim() || undefined,
             source:'MANUAL'
           }
         }).then(function(){ return 'Income recorded.'; });
@@ -10635,6 +10661,7 @@
             category:requirePayload(payload, 'category', 'Category'),
             amount:amount,
             vatAmount:vatAmount || 0,
+            campusId:String(payload.campusId || '').trim() || undefined,
             description:String(payload.description || '').trim()
           }
         }).then(function(){ return 'Expense submitted for approval.'; });
@@ -10657,6 +10684,7 @@
             reference:String(payload.reference || '').trim(),
             description:String(payload.description || '').trim(),
             notes:String(payload.notes || '').trim(),
+            campusId:String(payload.campusId || '').trim() || undefined,
             source:'MANUAL'
           }
         }).then(function(){ return 'Expense updated and returned for approval.'; });
@@ -10808,6 +10836,7 @@
       generateQr:function(payload){
         var query = buildQuery({
           fundId:requirePayload(payload, 'fundId', 'Fund'),
+          campusId:String(payload.campusId || '').trim(),
           amount:parseMoneyInput(payload.amount) || ''
         });
         return apiRequest('/api/churches/me/qr' + query).then(function(data){
@@ -10895,6 +10924,7 @@
           method:employeeId ? 'PATCH' : 'POST',
           body:{
             memberId:String(payload.memberId || '').trim(),
+            campusId:String(payload.campusId || '').trim() || undefined,
             employeeNumber:String(payload.employeeNumber || '').trim(),
             fullName:fullName,
             roleTitle:String(payload.roleTitle || '').trim(),
@@ -11901,6 +11931,7 @@
         var campusId = String(payload.campusId || '').trim();
         var body = { name:requirePayload(payload, 'name', 'Campus name'), status:String(payload.status || 'ACTIVE') };
         if(String(payload.code || '').trim()) body.code = String(payload.code).trim();
+        if(payload.isMain === true || payload.isMain === 'true' || payload.isMain === 'on') body.isMain = true;
         return apiRequest(campusId ? '/api/admin/campuses/' + encodeURIComponent(campusId) : '/api/admin/campuses', { method:campusId ? 'PATCH' : 'POST', body:body })
           .then(function(){ return refreshLiveResult(campusId ? 'Campus updated.' : 'Campus added.'); });
       },
@@ -12841,7 +12872,8 @@
             expenseDate:dateInputValue(expenseRow.expenseDate || expenseRow.createdAt),
             reference:expenseRow.reference || '',
             description:expenseRow.description || '',
-            notes:expenseRow.notes || ''
+            notes:expenseRow.notes || '',
+            campusId:expenseRow.campusId || ''
           }));
           return;
         }else if(action === 'expense-receipt'){
@@ -12917,7 +12949,8 @@
             taxNumber:employeeRow.taxNumber || '', uifNumber:employeeRow.uifNumber || '', bankName:employeeRow.bankName || '',
             bankAccountHolder:employeeRow.bankAccountHolder || '', bankAccountNumber:employeeRow.bankAccountNumber || '',
             bankBranchCode:employeeRow.bankBranchCode || '', payeExempt:employeeRow.payeExempt === true,
-            uifExempt:employeeRow.uifExempt === true, sdlExempt:employeeRow.sdlExempt === true, status:String(employeeRow.status || 'ACTIVE').toUpperCase()
+            uifExempt:employeeRow.uifExempt === true, sdlExempt:employeeRow.sdlExempt === true, status:String(employeeRow.status || 'ACTIVE').toUpperCase(),
+            campusId:employeeRow.campusId || ''
           }));
           return;
         }else if(action === 'payroll-member-add'){
@@ -13008,7 +13041,8 @@
         }else if(action === 'campus-edit'){
           var campusRow = rowById(live.campuses, id) || {};
           openInlineActionCard('saveCampus', 'Edit campus', 'Update the campus name, code or status.', actionFields('saveCampus', {
-            campusId:id, name:campusRow.name || '', code:campusRow.code || '', status:String(campusRow.status || (campusRow.active === false ? 'INACTIVE' : 'ACTIVE')).toUpperCase()
+            campusId:id, name:campusRow.name || '', code:campusRow.code || '', status:String(campusRow.status || (campusRow.active === false ? 'INACTIVE' : 'ACTIVE')).toUpperCase(),
+            isMain:campusRow.isMain === true
           }));
           return;
         }else if(action === 'fund-edit'){

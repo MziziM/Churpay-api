@@ -122,6 +122,7 @@ import { addBusinessDays } from "./payouts.js";
 import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage, recordMessagingUsage, sendProviderSms, smsProviderName } from "./messaging-router.js";
 import { messagingCapFor } from "./messaging-cap.js";
+import { churchBranchOrNull, listChurchBranches, resolveGiftBranchId } from "./church-branches.js";
 import { createCardTopup, listMessageTopups, messagePackCatalog, nextMessagingReset, verifyCardTopup } from "./message-packs.js";
 import { paystackApi } from "./payments/paystack-gateway.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
@@ -1525,6 +1526,27 @@ async function findChurchCampusById(churchId, campusId) {
   );
 }
 
+/**
+ * Money with no branch counts at the main branch. A branch becomes main when asked, or when the church has no main
+ * branch yet (its first). Returns whether this branch is main now.
+ */
+async function markMainCampusIfNeeded(churchId, campusId, makeMain = false) {
+  try {
+    return await db.tx(async (t) => {
+      const current = await t.oneOrNone(`select id from church_campuses where church_id = $1 and is_main for update`, [churchId]);
+      if (makeMain || !current) {
+        await t.none(`update church_campuses set is_main = false, updated_at = now() where church_id = $1 and is_main and id <> $2`, [churchId, campusId]);
+        await t.none(`update church_campuses set is_main = true, updated_at = now() where church_id = $1 and id = $2`, [churchId, campusId]);
+        return true;
+      }
+      return current.id === campusId;
+    });
+  } catch (err) {
+    if (err?.code === "42703") return false;
+    throw err;
+  }
+}
+
 function normalizeChurchCampusRow(row) {
   return {
     id: row?.id || null,
@@ -1532,6 +1554,7 @@ function normalizeChurchCampusRow(row) {
     name: String(row?.name || "").trim(),
     code: normalizeChurchCampusCode(row?.code || "MAIN"),
     status: normalizeChurchCampusStatus(row?.status),
+    isMain: row?.isMain === true,
     createdAt: row?.createdAt || null,
     updatedAt: row?.updatedAt || null,
   };
@@ -12263,10 +12286,17 @@ async function listFundsForChurch(churchId, includeInactive = false) {
   return funds;
 }
 
-function buildTransactionFilter({ churchId, fundId, channel, status, search, from, to, dateExpression = "t.created_at" }) {
+function buildTransactionFilter({ churchId, fundId, channel, status, search, from, to, campusId = null, dateExpression = "t.created_at" }) {
   const where = ["t.church_id = $1"];
   const params = [churchId];
   let paramIndex = 2;
+
+  // one branch: gifts tagged with it, and untagged gifts when it is the main branch
+  if (campusId && UUID_REGEX.test(String(campusId))) {
+    params.push(String(campusId));
+    where.push(`coalesce(t.campus_id, churpay_main_campus(t.church_id)) = $${paramIndex}::uuid`);
+    paramIndex++;
+  }
 
   if (fundId) {
     params.push(fundId);
@@ -16845,9 +16875,18 @@ router.get("/churches/me/qr", requireStaff, requireAdminPortalTabsAny("qr"), asy
       deepLink = appendQueryParam(deepLink, "amount", Number(amount.toFixed(2)));
     }
 
+    // a branch's QR: gifts made through it are tagged with that branch
+    const qrBranchId = await churchBranchOrNull(churchId, req.query?.campusId);
+    const qrBranch = qrBranchId ? await db.oneOrNone(`select code, name from church_campuses where id = $1`, [qrBranchId]) : null;
+    if (qrBranch?.code) {
+      deepLink = appendQueryParam(deepLink, "branch", qrBranch.code);
+      qrPayload.branch = qrBranch.code;
+    }
+
     const webBase = normalizeWebBaseUrl();
     let webLink = `${webBase}/g/${encodeURIComponent(church.join_code)}`;
     webLink = appendQueryParam(webLink, "fund", fund.code);
+    if (qrBranch?.code) webLink = appendQueryParam(webLink, "branch", qrBranch.code);
     if (amount !== null) {
       webLink = appendQueryParam(webLink, "amount", Number(amount.toFixed(2)));
     }
@@ -16866,6 +16905,7 @@ router.get("/churches/me/qr", requireStaff, requireAdminPortalTabsAny("qr"), asy
         name: fund.name,
         active: fund.active,
       },
+      branch: qrBranch ? { id: qrBranchId, code: qrBranch.code, name: qrBranch.name } : null,
     });
   } catch (err) {
     console.error("[qr] GET /churches/me/qr error", err?.message || err, err?.stack);
@@ -17540,6 +17580,8 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
       fundId,
       churchId,
       memberId: String(member.id),
+      // the branch this gift is for: the member's choice on the Give screen, else their home branch
+      campusId: await resolveGiftBranchId(churchId, req.body?.campusId, member.id),
       idempotencyKey: idempotencyKey || null,
       saveCardRequested: wantsSaveCard,
       useSavedCard: wantsUseSavedCard,
@@ -17915,6 +17957,7 @@ router.post("/external-giving/payment-intents", requireAuth, async (req, res) =>
     const externalGivingMetadata = buildMemberGivingMetadata(member, {
       source: EXTERNAL_GIVING_SOURCE,
       churchId: recipientChurch.id,
+      campusId: await resolveGiftBranchId(recipientChurch.id, req.body?.campusId, null),
       fundId: fund.id,
       homeChurchId: member?.church_id || null,
       payerType: payerFields.payerType,
@@ -18222,6 +18265,7 @@ router.post("/external-giving/cash-givings", requireAuth, async (req, res) => {
         JSON.stringify(buildMemberGivingMetadata(member, {
           source: EXTERNAL_GIVING_SOURCE,
           churchId: recipientChurch.id,
+          campusId: await resolveGiftBranchId(recipientChurch.id, req.body?.campusId, null),
           fundId: fund.id,
           homeChurchId: member?.church_id || null,
           payerType: payerFields.payerType,
@@ -22921,12 +22965,14 @@ router.get(
           name,
           code,
           status,
+          coalesce(is_main, false) as "isMain",
           created_at as "createdAt",
           updated_at as "updatedAt"
         from church_campuses
         where church_id = $1
           and ($2::boolean = true or status = 'ACTIVE')
         order by
+          coalesce(is_main, false) desc,
           case when upper(code) = 'MAIN' then 0 else 1 end asc,
           lower(name) asc,
           created_at asc
@@ -22982,6 +23028,8 @@ router.post(
         [churchId, name, code, status]
       );
 
+      // the first branch, or one marked main, is where money without a branch is counted
+      row.isMain = await markMainCampusIfNeeded(churchId, row.id, req.body?.isMain === true);
       return res.status(201).json({ ok: true, campus: normalizeChurchCampusRow(row) });
     } catch (err) {
       if (err?.code === "23505") {
@@ -23044,6 +23092,7 @@ router.patch(
         [campusId, churchId, name, code, status]
       );
 
+      row.isMain = await markMainCampusIfNeeded(churchId, row.id, req.body?.isMain === true);
       return res.json({ ok: true, campus: normalizeChurchCampusRow(row) });
     } catch (err) {
       if (err?.code === "23505") {
@@ -42967,6 +43016,82 @@ router.post("/admin/messaging/packs/verify", requireAdmin, async (req, res) => {
   }
 });
 
+// Money in and out per branch (branches stage 1): gifts by the same rules as the Finance totals, other income,
+// approved spending (payroll left out and counted from payslips instead, by each employee's branch).
+// Money without a branch counts at the main branch.
+router.get("/admin/finance/branches", requireStaff, requireAdminPortalTabsAny("dashboard", "transactions", "statements"), async (req, res) => {
+  try {
+    const churchId = resolveChurchId(req, res, "me");
+    if (!churchId) return;
+    const today = isoTodayDate();
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.from || "")) ? String(req.query.from) : `${today.slice(0, 7)}-01`;
+    const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.to || "")) ? String(req.query.to) : today;
+    const branches = await listChurchBranches(churchId, { includeInactive: true });
+    const main = branches.find((b) => b.isMain) || null;
+    const [giving, income, spending, payroll] = await Promise.all([
+      db.manyOrNone(
+        `select t.campus_id as "campusId", coalesce(sum(t.amount),0)::numeric(14,2) as amount, count(*)::int as count
+           from transactions t
+           left join payment_intents pi on pi.id = t.payment_intent_id
+          where t.church_id = $1 and ${TX_STATUS_EXPR} = any($2) and ${NON_TICKET_INTENT_SQL}
+            and ${TX_EFFECTIVE_DATE_SQL} between $3::date and $4::date
+          group by t.campus_id`,
+        [churchId, STATEMENT_DEFAULT_STATUSES, from, to]
+      ),
+      db.manyOrNone(
+        `select campus_id as "campusId", coalesce(sum(amount),0)::numeric(14,2) as amount
+           from church_income where church_id = $1 and income_date between $2::date and $3::date group by campus_id`,
+        [churchId, from, to]
+      ),
+      db.manyOrNone(
+        `select e.campus_id as "campusId", coalesce(sum(e.amount),0)::numeric(14,2) as amount
+           from church_expenses e
+          where e.church_id = $1 and ${CHURCH_EXPENSE_CASH_COUNTED_STATUS_SQL}
+            and upper(coalesce(e.source, '')) <> 'PAYROLL'
+            and e.expense_date between $2::date and $3::date
+          group by e.campus_id`,
+        [churchId, from, to]
+      ),
+      db.manyOrNone(
+        `select emp.campus_id as "campusId", coalesce(sum(i.gross_pay),0)::numeric(14,2) as amount
+           from church_payroll_items i
+           join church_payroll_runs r on r.id = i.run_id and r.church_id = i.church_id
+           left join church_payroll_employees emp on emp.id = i.employee_id
+          where i.church_id = $1 and r.status = 'PAID' and r.pay_date between $2::date and $3::date
+          group by emp.campus_id`,
+        [churchId, from, to]
+      ).catch((err) => { if (err?.code === "42P01") return []; throw err; }),
+    ]);
+    const key = (id) => (id && branches.some((b) => b.id === id) ? id : main?.id || "none");
+    const rows = new Map();
+    const bucket = (id) => {
+      const k = key(id);
+      if (!rows.has(k)) {
+        const b = branches.find((x) => x.id === k);
+        rows.set(k, { campusId: b?.id || null, name: b?.name || "Main church", code: b?.code || null, isMain: b ? b.isMain : true, active: b ? b.status === "ACTIVE" : true, giving: 0, gifts: 0, otherIncome: 0, spending: 0, payroll: 0 });
+      }
+      return rows.get(k);
+    };
+    branches.filter((b) => b.status === "ACTIVE").forEach((b) => bucket(b.id));
+    giving.forEach((r) => { const x = bucket(r.campusId); x.giving += Number(r.amount); x.gifts += Number(r.count); });
+    income.forEach((r) => { bucket(r.campusId).otherIncome += Number(r.amount); });
+    spending.forEach((r) => { bucket(r.campusId).spending += Number(r.amount); });
+    payroll.forEach((r) => { bucket(r.campusId).payroll += Number(r.amount); });
+    const list = [...rows.values()].map((r) => {
+      const round = (n) => Math.round(n * 100) / 100;
+      const moneyIn = round(r.giving + r.otherIncome);
+      const moneyOut = round(r.spending + r.payroll);
+      return { ...r, giving: round(r.giving), otherIncome: round(r.otherIncome), spending: round(r.spending), payroll: round(r.payroll), moneyIn, moneyOut, net: round(moneyIn - moneyOut) };
+    }).sort((a, b) => (b.isMain - a.isMain) || b.moneyIn - a.moneyIn);
+    const total = list.reduce((acc, r) => ({ moneyIn: acc.moneyIn + r.moneyIn, moneyOut: acc.moneyOut + r.moneyOut }), { moneyIn: 0, moneyOut: 0 });
+    return res.json({ ok: true, from, to, branchCount: branches.filter((b) => b.status === "ACTIVE").length, branches, rows: list, total: { moneyIn: Math.round(total.moneyIn * 100) / 100, moneyOut: Math.round(total.moneyOut * 100) / 100 } });
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Branch figures are not available yet. Run migrations and retry." });
+    console.error("[admin/finance/branches] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.post(
   "/admin/church-life/broadcasts",
   requireChurchLifeStaff,
@@ -44633,6 +44758,7 @@ router.post(
           ? req.body.donationDate.trim()
           : isoTodayDate();
       const notes = typeof req.body?.notes === "string" ? req.body.notes.trim() : "";
+      const manualBranchId = await churchBranchOrNull(churchId, req.body?.campusId);
       const projectId = typeof req.body?.projectId === "string" ? req.body.projectId.trim() : "";
       const projectSlug = typeof req.body?.projectSlug === "string" ? req.body.projectSlug.trim().toLowerCase() : "";
 
@@ -44714,6 +44840,7 @@ router.post(
             ADMIN_MANUAL_DONATION_SOURCE,
             JSON.stringify({
               source: ADMIN_MANUAL_DONATION_SOURCE,
+              campusId: manualBranchId,
               projectId: project?.id || null,
               projectSlug: project?.slug || null,
               projectTitle: project?.title || null,
@@ -45606,6 +45733,7 @@ router.post(
       const importedExpenseKeyCounts = new Map();
 
       await db.tx(async (t) => {
+        const statementBranchIds = new Set((await listChurchBranches(churchId, { client: t })).map((b) => b.id));
         for (const rawRow of rows) {
           const date =
             typeof rawRow?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawRow.date.trim())
@@ -45625,6 +45753,8 @@ router.post(
             !STATEMENT_IMPORT_READY_TYPES.has(importType);
           const rowFundId = typeof rawRow?.fundId === "string" && UUID_REGEX.test(rawRow.fundId.trim()) ? rawRow.fundId.trim() : "";
           const rowFund = fundsById.get(rowFundId) || null;
+          // the branch this line belongs to, chosen in the Bank inbox; the database uses the main branch otherwise
+          const rowBranchId = statementBranchIds.has(String(rawRow?.campusId || "").trim()) ? String(rawRow.campusId).trim() : null;
           const rowProjectId = typeof rawRow?.projectId === "string" ? rawRow.projectId.trim() : "";
           const rowProjectSlug = typeof rawRow?.projectSlug === "string" ? rawRow.projectSlug.trim().toLowerCase() : "";
           const expenseCategory =
@@ -45845,9 +45975,9 @@ router.post(
                 const income = await t.one(
                   `
                   insert into church_income (
-                    church_id, amount, category, payer, description, reference, source, income_date, notes, created_by
+                    church_id, amount, category, payer, description, reference, source, income_date, notes, created_by, campus_id
                   ) values (
-                    $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,$10
+                    $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,$10,$11
                   )
                   returning id
                   `,
@@ -45862,6 +45992,7 @@ router.post(
                     date,
                     `Imported from bank statement · fingerprint:${rowFingerprint}`,
                     req.user.id,
+                    rowBranchId,
                   ]
                 );
                 importedOtherIncomeCount += 1;
@@ -45960,6 +46091,7 @@ router.post(
                   ADMIN_STATEMENT_IMPORT_SOURCE,
                   JSON.stringify({
                     source: ADMIN_STATEMENT_IMPORT_SOURCE,
+                    campusId: rowBranchId,
                     projectId: rowProject?.id || null,
                     projectSlug: rowProject?.slug || null,
                     projectTitle: rowProject?.title || null,
@@ -46083,9 +46215,9 @@ router.post(
               const expense = await t.one(
                 `
                 insert into church_expenses (
-                  church_id, amount, category, payee, description, reference, source, expense_date, notes, status, approved_at, approved_by, created_by, updated_by
+                  church_id, amount, category, payee, description, reference, source, expense_date, notes, status, approved_at, approved_by, created_by, updated_by, campus_id
                 ) values (
-                  $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,'PENDING',null,null,$10,$10
+                  $1,$2,$3,nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,$9,'PENDING',null,null,$10,$10,$11
                 )
                 returning id
                 `,
@@ -46100,6 +46232,7 @@ router.post(
                   date,
                   `Imported from bank statement · fingerprint:${rowFingerprint}`,
                   req.user.id,
+                  rowBranchId,
                 ]
               );
               importedExpenseCount += 1;
@@ -46441,9 +46574,19 @@ function calculatePayrollStatutory(item = {}, employee = {}, options = {}) {
   };
 }
 
+/** Which branch pays this person (payroll per branch). Only changed when the form sent one; returns the branch. */
+async function setPayrollEmployeeBranch(churchId, employeeId, requested) {
+  const branch = await churchBranchOrNull(churchId, requested);
+  const row = branch
+    ? await db.oneOrNone(`update church_payroll_employees set campus_id = $3 where id = $1 and church_id = $2 returning campus_id`, [employeeId, churchId, branch]).catch(() => null)
+    : await db.oneOrNone(`select campus_id from church_payroll_employees where id = $1 and church_id = $2`, [employeeId, churchId]).catch(() => null);
+  return row?.campus_id || null;
+}
+
 function normalizePayrollEmployeeRow(row = {}) {
   return {
     id: row.id,
+    campusId: row.campusId || null,
     memberId: row.memberId || null,
     employeeNumber: row.employeeNumber || "",
     fullName: row.fullName || "",
@@ -46916,6 +47059,7 @@ router.get(
           e.phone,
           e.role_title as "roleTitle",
           lower(coalesce(m.role, '')) as "memberRole",
+          e.campus_id as "campusId",
           e.pay_type as "payType",
           e.base_salary as "baseSalary",
           e.bank_name as "bankName",
@@ -47090,6 +47234,7 @@ router.post(
         `insert into church_payroll_audit_logs (church_id, employee_id, action, actor_id, after_data) values ($1,$2,'EMPLOYEE_CREATE',$3,$4::jsonb)`,
         [churchId, row.id, req.user.id, JSON.stringify(row)]
       ).catch(() => null);
+      row.campusId = await setPayrollEmployeeBranch(churchId, row.id, req.body?.campusId);
       return res.status(201).json({ ok: true, employee: normalizePayrollEmployeeRow(row) });
     } catch (err) {
       console.error("[admin/payroll/employees] create error", err?.message || err, err?.stack);
@@ -47199,6 +47344,7 @@ router.patch(
         `insert into church_payroll_audit_logs (church_id, employee_id, action, actor_id, before_data, after_data) values ($1,$2,'EMPLOYEE_UPDATE',$3,$4::jsonb,$5::jsonb)`,
         [churchId, employeeId, req.user.id, JSON.stringify(before), JSON.stringify(row)]
       ).catch(() => null);
+      row.campusId = await setPayrollEmployeeBranch(churchId, employeeId, req.body?.campusId);
       return res.json({ ok: true, employee: normalizePayrollEmployeeRow(row) });
     } catch (err) {
       console.error("[admin/payroll/employees] update error", err?.message || err, err?.stack);
@@ -48863,6 +49009,12 @@ router.get(
       if (!includeVoided) {
         where.push("coalesce(e.status,'ACTIVE') <> 'VOIDED'");
       }
+      if (UUID_REGEX.test(String(req.query?.campusId || ""))) {
+        // one branch: its spending, and untagged spending when it is the main branch
+        params.push(String(req.query.campusId));
+        where.push(`coalesce(e.campus_id, churpay_main_campus(e.church_id)) = $${idx}::uuid`);
+        idx += 1;
+      }
       if (search) {
         params.push(`%${search}%`);
         where.push(`(coalesce(e.payee, '') ilike $${idx} or coalesce(e.description, '') ilike $${idx} or coalesce(e.category, '') ilike $${idx} or coalesce(e.reference, '') ilike $${idx})`);
@@ -48888,6 +49040,7 @@ router.get(
           e.vat_rate as "vatRate",
           coalesce(e.status,'ACTIVE') as status,
           e.expense_date::text as "expenseDate",
+          coalesce(e.campus_id, churpay_main_campus(e.church_id)) as "campusId",
           e.notes,
           e.created_by as "createdBy",
           e.updated_by as "updatedBy",
@@ -49007,19 +49160,19 @@ router.post(
         const created = await t.one(
         `
         insert into church_expenses (
-          church_id, amount, vat_amount, vat_rate, category, payee, description, reference, source, expense_date, notes, status, created_by, updated_by
+          church_id, amount, vat_amount, vat_rate, category, payee, description, reference, source, expense_date, notes, status, created_by, updated_by, campus_id
         ) values (
-          $1,$2,$3,$4,nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,''),$9,$10,nullif($11,''),'PENDING',$12,$12
+          $1,$2,$3,$4,nullif($5,''),nullif($6,''),nullif($7,''),nullif($8,''),$9,$10,nullif($11,''),'PENDING',$12,$12,$13
         )
         returning
-          id, version, prepared_by as "preparedBy", amount, coalesce(vat_amount,0)::numeric(12,2) as "vatAmount", vat_rate as "vatRate", category, payee, description, reference, source,
+          id, version, campus_id as "campusId", prepared_by as "preparedBy", amount, coalesce(vat_amount,0)::numeric(12,2) as "vatAmount", vat_rate as "vatRate", category, payee, description, reference, source,
           coalesce(status,'ACTIVE') as status,
           expense_date::text as "expenseDate", notes, created_by as "createdBy", updated_by as "updatedBy",
           approved_at as "approvedAt", approved_by as "approvedBy",
           rejected_at as "rejectedAt", rejected_by as "rejectedBy", rejection_reason as "rejectionReason",
           created_at as "createdAt", updated_at as "updatedAt"
         `,
-        [churchId, amount, vatAmount || 0, vatRate, category, payee, description, reference, source || "MANUAL", expenseDate, notes, req.user.id]
+        [churchId, amount, vatAmount || 0, vatRate, category, payee, description, reference, source || "MANUAL", expenseDate, notes, req.user.id, await churchBranchOrNull(churchId, req.body?.campusId)]
       );
 
       await t.none(
@@ -49304,6 +49457,7 @@ router.patch(
             source = $10,
             expense_date = $11::date,
             notes = nullif($12,''),
+            campus_id = coalesce($14::uuid, campus_id),
             status = 'PENDING',
             approved_at = null,
             approved_by = null,
@@ -49332,7 +49486,7 @@ router.patch(
             created_at as "createdAt",
             updated_at as "updatedAt"
           `,
-          [expenseId, churchId, amount, vatAmount || 0, vatRate, category, payee, description, reference, source || "MANUAL", expenseDate, notes, req.user.id]
+          [expenseId, churchId, amount, vatAmount || 0, vatRate, category, payee, description, reference, source || "MANUAL", expenseDate, notes, req.user.id, await churchBranchOrNull(churchId, req.body?.campusId, { client: t })]
         );
 
         await t.none(
@@ -49698,15 +49852,15 @@ router.post(
       const row = await db.one(
         `
         insert into church_income (
-          church_id, amount, category, payer, description, reference, source, income_date, notes, created_by
+          church_id, amount, category, payer, description, reference, source, income_date, notes, created_by, campus_id
         ) values (
-          $1,$2,nullif($3,''),nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,nullif($9,''),$10
+          $1,$2,nullif($3,''),nullif($4,''),nullif($5,''),nullif($6,''),$7,$8,nullif($9,''),$10,$11
         )
         returning
-          id, amount, category, payer, description, reference, source,
+          id, amount, campus_id as "campusId", category, payer, description, reference, source,
           income_date as "incomeDate", notes, created_by as "createdBy", created_at as "createdAt", updated_at as "updatedAt"
         `,
-        [churchId, amount, category, payer, description, reference, source || "MANUAL", incomeDate, notes, req.user.id]
+        [churchId, amount, category, payer, description, reference, source || "MANUAL", incomeDate, notes, req.user.id, await churchBranchOrNull(churchId, req.body?.campusId)]
       );
 
       return res.status(201).json({ ok: true, income: { ...row, amount: Number(row.amount || 0) } });
@@ -52734,6 +52888,7 @@ router.get(
     const channel = req.query.channel || null;
     const status = req.query.status || null;
     const search = req.query.search || null;
+    const campusId = UUID_REGEX.test(String(req.query.campusId || "")) ? String(req.query.campusId) : null;
     const from = req.query.from ? new Date(req.query.from + "T00:00:00.000Z") : null;
     const to = req.query.to ? new Date(req.query.to + "T23:59:59.999Z") : null;
 
@@ -52745,6 +52900,7 @@ router.get(
       search,
       from,
       to,
+      campusId,
       dateExpression: TX_EFFECTIVE_AT_SQL,
     });
     const params = [...filterParams];
@@ -52794,6 +52950,7 @@ router.get(
         ob.phone as "onBehalfOfMemberPhone",
         ob.email as "onBehalfOfMemberEmail",
         f.id as "fundId",
+        coalesce(t.campus_id, churpay_main_campus(t.church_id)) as "campusId",
         ${TX_FUND_CODE_DISPLAY_SQL} as "fundCode",
         ${TX_FUND_NAME_DISPLAY_SQL} as "fundName"
       from transactions t
@@ -52826,6 +52983,12 @@ router.get(
     ];
     const pendingParams = [churchId];
     let pendingParamIndex = 2;
+
+    if (campusId) {
+      pendingParams.push(campusId);
+      pendingWhere.push(`coalesce(pi.campus_id, churpay_main_campus(pi.church_id)) = $${pendingParamIndex}::uuid`);
+      pendingParamIndex++;
+    }
 
     if (fundId) {
       pendingParams.push(fundId);
@@ -54473,6 +54636,7 @@ router.post("/cash-givings", requireAuth, async (req, res) => {
         JSON.stringify(buildMemberGivingMetadata(member, {
           source: "CASH",
           churchId,
+          campusId: await resolveGiftBranchId(churchId, req.body?.campusId, member.id),
           fundId,
           payerType: payerFields.payerType,
         }, anonymousGiving)),

@@ -1,4 +1,5 @@
 import { recordError } from "./error-tracking.js";
+import { publicGiftBranchId } from "./church-branches.js";
 import { buildSubscriptionInvoicePdf, getSubscriptionInvoice, verifySubscriptionInvoiceToken } from "./subscription-invoices.js";
 import express from "express";
 import { db } from "./db.js";
@@ -5854,6 +5855,7 @@ router.post("/give/payment-intents", async (req, res) => {
         JSON.stringify({
           source: "PUBLIC_GIVE",
           churchId: church.id,
+          campusId: await publicGiftBranchId(church.id, req.body, linkedMember?.id || null),
           fundId: fund.id,
           joinCode,
           anonymous,
@@ -6414,6 +6416,7 @@ router.post("/give/cash-givings", async (req, res) => {
         serviceDate,
         notes || null,
         JSON.stringify({
+          campusId: await publicGiftBranchId(church.id, req.body, null),
           source: "CASH",
           churchId: church.id,
           fundId: fund.id,

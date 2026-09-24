@@ -573,12 +573,14 @@
     var refunds = refundRequests(), isRefund = function (t) { return refunds.indexOf(t) >= 0; };
     var counts = { all: all.length, ok: all.filter(isOk).length, wait: all.filter(isWait).length, counted: all.filter(isCash).length, refunds: refunds.length };
     var tab = txState.tab, q = String(txState.q || '').trim().toLowerCase();
+    var br = branchesOn(), brPick = br ? String(txState.branch || '') : '';
     var recent = all.filter(tab === 'ok' ? isOk : tab === 'wait' ? isWait : tab === 'counted' ? isCash : tab === 'refunds' ? isRefund : function () { return true; }).filter(function (t) {
+      if (brPick && String(t.campusId || '') !== brPick) return false;
       if (!q) return true;
       return [t.payerName, t.memberName, t.giverName, t.fundName, t.fund, t.reference, t.providerReference, t.mPaymentId, methodName(t), String(t.amount || ''), money2(t.amount)].join(' ').toLowerCase().indexOf(q) >= 0;
     });
     var txTab = function (key, label) { return '<span role="tab" tabindex="0" data-tx-tab="' + key + '"' + (tab === key ? ' class="on"' : '') + '>' + label + '<b>' + counts[key] + '</b></span>'; };
-    var filtered = tab !== 'all' || q;
+    var filtered = tab !== 'all' || q || brPick;
     return '<div class="sunset-overview" data-sunset="finance">' +
       '<div class="sunset-page-head"><div><h3>Finance overview</h3><p>Live totals, trends, giving methods and month checks.</p></div><div class="acts"><a class="chip"' + jump('recordGiving', 'giving', 'Transactions') + '>Record giving</a><a class="chip"' + go('giving', 'Reports') + '>Reports</a></div></div>' +
       '<div class="nv-grid hy">' +
@@ -586,11 +588,36 @@
       card('', 'By fund', 'Target progress this month', '<div class="rows">' + (funds.length ? funds.map(function (f) { var p = f.target ? pct(f.got, f.target) : 0; var kind = f.target ? (p >= 90 ? 'ok' : p >= 50 ? 'wait' : 'late') : 'ok'; var word = f.target ? (p >= 90 ? p + '% there' : p >= 50 ? p + '% there' : 'Behind pace') : 'Received'; return row(fundIllo(f.name), f.name, f.target ? money(f.got) + ' of ' + money(f.target) + ' · ' + money(Math.max(f.target - f.got, 0)) + ' to go' : money(f.got) + ' this month', kind, word); }).join('') : row('ob-coins', 'No funds yet', 'Add Tithe, Offering, Building, Missions', 'off', 'Not yet')) + '</div>', go('giving', 'Funds').trim()) +
       card('', 'Recurring plans', 'Cards on a repeat, collected monthly', '<div class="kpis two"><div><span>Active plans</span><b class="num">' + active.length + '</b></div><div><span>Monthly value</span><b class="num">' + money(monthly) + '</b></div></div><div class="rows">' + row('ob-gift', failing.length + ' plan' + (failing.length === 1 ? '' : 's') + ' failing', failing.length ? 'Card expired or declined · retry due' : 'Every card charged on time', failing.length ? 'late' : 'ok', failing.length ? 'Contact' : 'Clear') + row('ob-cal', paused.length + ' plan' + (paused.length === 1 ? '' : 's') + ' paused', 'Member-initiated · reminders sent', paused.length ? 'wait' : 'ok', paused.length ? 'Paused' : 'None') + row('ob-coins', 'Next run' + (nextRun ? ' · ' + dayShort(nextRun) : ''), active.length + ' debit orders · ' + money(monthly) + ' expected', 'new', 'Preview') + '</div>', go('giving', 'Recurring').trim()) +
       '</div>' +
+      (br ? byBranchSection() : '') +
       '<section class="card sunset" style="margin-top:14px"><h3>Transactions</h3><div class="sub">Every gift with its reference and where it is</div><div class="tabs" role="tablist">' + txTab('all', 'All') + txTab('ok', 'Received') + txTab('wait', 'On its way') + txTab('counted', 'Counted') + txTab('refunds', 'Refunds') + '</div>' +
-      '<div class="toolbar"><label class="search"><i class="ti ti-search"></i><input placeholder="Search giver, reference, amount" data-tx-search value="' + esc(txState.q || '') + '"></label><button class="btn ghost" type="button" data-go-panel="giving" data-go-section="Transactions"><i class="ti ti-filter"></i> Fund · Method · Date</button><span class="sp"></span><button class="btn ghost" type="button" data-go-panel="giving" data-go-section="Transactions"><i class="ti ti-download"></i> Export</button></div>' +
-      '<table class="tbl full"><thead><tr><th>Giver</th><th>Fund</th><th>Method</th><th>Reference</th><th>Date</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody>' + (recent.length ? recent.slice(0, 6).map(function (t) { var k = txKind(t); var nm = t.payerName || t.memberName || t.giverName || 'Anonymous'; return '<tr><td><span class="av">' + esc(initials(nm)) + '</span><span class="name">' + esc(shortName(nm)) + '</span></td><td>' + esc(t.fundName || t.fund || '—') + '</td><td>' + esc(methodName(t)) + '</td><td class="num">' + esc(t.reference || t.providerReference || t.mPaymentId || String(t.id || '').slice(0, 8).toUpperCase()) + '</td><td class="num">' + esc(dayShort(t.createdAt || t.paidAt) + (t.createdAt ? ' · ' + hhmm(t.createdAt) : '')) + '</td><td class="r num">' + money2(t.amount) + '</td><td class="r">' + stw(k.kind, k.word) + '</td></tr>'; }).join('') : '<tr><td colspan="7" style="color:var(--muted)">' + (filtered ? 'No transactions match. <a href="#" data-tx-clear>Show all</a>' : 'No transactions yet.') + '</td></tr>') + '</tbody></table>' +
+      '<div class="toolbar"><label class="search"><i class="ti ti-search"></i><input placeholder="Search giver, reference, amount" data-tx-search value="' + esc(txState.q || '') + '"></label>' + (br ? branchSelect(brPick) : '') + '<button class="btn ghost" type="button" data-go-panel="giving" data-go-section="Transactions"><i class="ti ti-filter"></i> Fund · Method · Date</button><span class="sp"></span><button class="btn ghost" type="button" data-go-panel="giving" data-go-section="Transactions"><i class="ti ti-download"></i> Export</button></div>' +
+      '<table class="tbl full"><thead><tr><th>Giver</th><th>Fund</th>' + (br ? '<th>Branch</th>' : '') + '<th>Method</th><th>Reference</th><th>Date</th><th class="r">Amount</th><th class="r">Status</th></tr></thead><tbody>' + (recent.length ? recent.slice(0, 6).map(function (t) { var k = txKind(t); var nm = t.payerName || t.memberName || t.giverName || 'Anonymous'; return '<tr><td><span class="av">' + esc(initials(nm)) + '</span><span class="name">' + esc(shortName(nm)) + '</span></td><td>' + esc(t.fundName || t.fund || '—') + '</td>' + (br ? '<td>' + esc(branchLabel(t.campusId)) + '</td>' : '') + '<td>' + esc(methodName(t)) + '</td><td class="num">' + esc(t.reference || t.providerReference || t.mPaymentId || String(t.id || '').slice(0, 8).toUpperCase()) + '</td><td class="num">' + esc(dayShort(t.createdAt || t.paidAt) + (t.createdAt ? ' · ' + hhmm(t.createdAt) : '')) + '</td><td class="r num">' + money2(t.amount) + '</td><td class="r">' + stw(k.kind, k.word) + '</td></tr>'; }).join('') : '<tr><td colspan="' + (br ? 8 : 7) + '" style="color:var(--muted)">' + (filtered ? 'No transactions match. <a href="#" data-tx-clear>Show all</a>' : 'No transactions yet.') + '</td></tr>') + '</tbody></table>' +
       '<div class="pager"><span>Showing ' + (recent.length ? 1 : 0) + ' to ' + Math.min(6, recent.length) + ' of ' + (filtered ? recent.length : first([l.recentMeta && l.recentMeta.total], recent.length)) + '</span><span class="sp"></span><button type="button" data-go-panel="giving" data-go-section="Transactions"><i class="ti ti-chevron-right"></i></button></div></section>' +
       '</div>';
+  }
+  /* Branches on money (stage 1): money in and out per branch this month; only when a church has two or more. */
+  function branchesOn() { var h = window.betaBranchHelpers; return !!(h && h.has()); }
+  function branchLabel(id) { var h = window.betaBranchHelpers; return (h && id && h.nameFor(id)) || 'Main'; }
+  function branchSelect(current) {
+    var h = window.betaBranchHelpers; var list = h ? h.list() : [];
+    return '<select class="chip" data-tx-branch aria-label="Show one branch"><option value="">All branches</option>' + list.map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === current ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('') + '</select>';
+  }
+  function byBranchSection() {
+    var fb = live().financeBranches || {}; var rows = arr(fb.rows).filter(function (r) { return r.active !== false || r.moneyIn || r.moneyOut; });
+    if (!rows.length) return '';
+    var top = Math.max.apply(null, rows.map(function (r) { return Math.max(num(r.moneyIn), num(r.moneyOut)); }).concat([1]));
+    var body = rows.map(function (r) {
+      var inW = Math.round(num(r.moneyIn) / top * 100), outW = Math.round(num(r.moneyOut) / top * 100);
+      return '<tr><td><span class="name">' + esc(r.name) + '</span>' + (r.isMain ? ' <em class="stw off">main</em>' : '') + '</td>' +
+        '<td class="r num">' + money(num(r.giving)) + '<small class="br-sub">' + num(r.gifts) + ' gift' + (num(r.gifts) === 1 ? '' : 's') + '</small></td>' +
+        '<td class="r num">' + money(num(r.otherIncome)) + '</td>' +
+        '<td class="r num">' + money(num(r.spending)) + '</td>' +
+        '<td class="r num">' + money(num(r.payroll)) + '</td>' +
+        '<td class="br-bars"><span class="in" style="width:' + inW + '%"></span><span class="out" style="width:' + outW + '%"></span></td>' +
+        '<td class="r num"><b>' + money(num(r.net)) + '</b></td></tr>';
+    }).join('');
+    return '<section class="card sunset br-card" style="margin-top:14px"><h3>By branch</h3><div class="sub">' + esc(monthName()) + ' so far · money without a branch counts at the main branch</div>' +
+      '<div class="br-wrap"><table class="tbl full"><thead><tr><th>Branch</th><th class="r">Giving</th><th class="r">Other income</th><th class="r">Spending</th><th class="r">Payroll</th><th><span class="br-key"><i class="in"></i>in <i class="out"></i>out</span></th><th class="r">Net</th></tr></thead><tbody>' + body + '</tbody></table></div></section>';
   }
   function railsFromRecent() { var map = {}; arr(live().recent).forEach(function (t) { if (txKind(t).kind !== 'ok') return; var k = methodName(t); map[k] = (map[k] || 0) + num(t.amount); }); return Object.keys(map).map(function (k) { return { name: k, total: map[k] }; }).sort(function (a, b) { return b.total - a.total; }); }
 
@@ -1221,11 +1248,16 @@
     opts += groups.map(function (g) { return '<optgroup label="' + esc(g.group) + '">' + g.names.map(function (n) { return '<option value="cat:' + esc(n) + '"' + (cur === 'cat:' + n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</optgroup>'; }).join('');
     return '<select class="chip bi-more" data-inbox-more="' + esc(l.id) + '" aria-label="Choose a category">' + opts + '</select>';
   }
+  // which branch the line belongs to (branches stage 1); shown only when the church has two or more
+  function inboxBranch(l, v) {
+    if (!v.branches || v.branches.length < 2) return '';
+    return '<select class="chip bi-more" data-inbox-branch="' + esc(l.id) + '" aria-label="Choose the branch">' + v.branches.map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === l.campusId ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('') + '</select>';
+  }
   function inboxUnsureRow(l, v) {
     var cur = l.fundId ? 'fund:' + l.fundId : (l.category ? 'cat:' + l.category : '');
     var title = l.row.description || l.row.reference || 'Bank line';
     var picks = l.mixed ? '<span class="bi-note">Money in and out on one line · leave it out and record it by hand</span>'
-      : l.guesses.map(function (g) { return inboxBtn(esc(v.label(g)), 'inbox-pick', l.id, g, 'chip' + (g === cur ? ' on' : '')); }).join('') + inboxMore(l, v);
+      : l.guesses.map(function (g) { return inboxBtn(esc(v.label(g)), 'inbox-pick', l.id, g, 'chip' + (g === cur ? ' on' : '')); }).join('') + inboxMore(l, v) + inboxBranch(l, v);
     var remember = l.mixed ? '' : '<label class="bi-rule"><input type="checkbox" data-beta-row-action="inbox-always" data-id="' + esc(l.id) + '"' + (l.always ? ' checked' : '') + '> Always use this for “' + esc(title.slice(0, 34)) + '”</label>';
     var word = l.ready ? stw('ok', l.picked ? 'Chosen' : 'Guess') : stw('wait', 'Not sure');
     return '<div class="bi-line">' + svg(l.kind === 'INCOME' ? 'ob-gift' : 'ob-coins') + '<span><span class="bi-head"><b>' + esc(title) + '</b>' + word + '</span><small>' + esc(inboxAmount(l) + (l.row.date ? ' · ' + dayShort(l.row.date) : '') + ' · ' + l.why) + '</small><span class="fopts bi-picks">' + picks + inboxBtn('Leave out', 'inbox-skip', l.id, null, 'chip bi-skip') + '</span>' + remember + '</span></div>';
@@ -1876,7 +1908,7 @@
       if (dirState.minOpen && !e.target.closest('[data-min-menu]')) { dirState.minOpen = ''; placeOverviews(); placeSubviews(); }
       var dc = e.target.closest('[data-dir-close]'); if (dc) { dirState.open = ''; placeOverviews(); placeSubviews(); return; }
       var tt = e.target.closest('[data-tx-tab]'); if (tt) { txState.tab = tt.getAttribute('data-tx-tab'); placeOverviews(); return; }
-      if (e.target.closest('[data-tx-clear]')) { e.preventDefault(); txState.tab = 'all'; txState.q = ''; placeOverviews(); return; }
+      if (e.target.closest('[data-tx-clear]')) { e.preventDefault(); txState.tab = 'all'; txState.q = ''; txState.branch = ''; placeOverviews(); return; }
       var dk = e.target.closest('[data-dir-kind]'); if (dk) { dirState.kind = dk.getAttribute('data-dir-kind'); dirState.page = 0; placeOverviews(); placeSubviews(); return; }
       var dp = e.target.closest('[data-dir-page]'); if (dp) { dirState.page += dp.getAttribute('data-dir-page') === 'next' ? 1 : -1; placeOverviews(); placeSubviews(); return; }
       var dopen = e.target.closest('[data-dir-open]'); if (dopen) { e.preventDefault(); dirOpenMember(dopen.getAttribute('data-dir-open')); return; }
@@ -1903,6 +1935,7 @@
     }
   }
   document.addEventListener('change', function (e) { var sel = e.target.closest && e.target.closest('[data-dir-min]'); if (!sel) return; dirState.min = sel.value; dirState.page = 0; placeOverviews(); placeSubviews(); });
+  document.addEventListener('change', function (e) { var sel = e.target.closest && e.target.closest('[data-tx-branch]'); if (!sel) return; txState.branch = sel.value; placeOverviews(); });
   document.addEventListener('input', function (e) { var inp = e.target.closest && e.target.closest('[data-tx-search]'); if (!inp) return; txState.q = inp.value; window.clearTimeout(txState.t); txState.t = window.setTimeout(function () { placeOverviews(); var again = $$('[data-tx-search]').filter(function (i) { return i.offsetParent; })[0]; if (again) { again.focus(); var v = again.value; again.value = ''; again.value = v; } }, 220); });
   document.addEventListener('keydown', function (e) { if (e.key !== 'Enter' && e.key !== ' ') return; var tt = e.target.closest && e.target.closest('[data-tx-tab]'); if (!tt) return; e.preventDefault(); tt.click(); });
   document.addEventListener('input', function (e) { var inp = e.target.closest && e.target.closest('[data-dir-search]'); if (!inp) return; dirState.q = inp.value; dirState.page = 0; window.clearTimeout(dirState.t); dirState.t = window.setTimeout(function () { placeOverviews(); placeSubviews(); var again = $$('[data-dir-search]').filter(function (i) { return i.offsetParent; })[0]; if (again) { again.focus(); var v = again.value; again.value = ''; again.value = v; } }, 220); });

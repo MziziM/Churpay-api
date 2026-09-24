@@ -56,5 +56,5 @@ test("admins are emailed at 80%, when the plan runs out, when bought messages ru
 test("the portal offers the packs, checks the card payment on return, and always loads the balance", () => {
   assert.match(app, /buyMessages:\{ title:'Buy extra messages'/);
   assert.match(app, /apiRequest\('\/api\/admin\/messaging\/packs\/verify'/);
-  assert.match(app, /\\\/notifications\|messaging\\\/packs\/\.test\(path\)\) return true;/);
+  assert.match(app, /\\\/notifications\|messaging\\\/packs.*?\.test\(path\)\) return true;/);
 });

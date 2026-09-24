@@ -1192,3 +1192,15 @@ body.beta-form-modal-open{overflow:hidden}
 .panel.has-sunset :is(.btn, a.chip, button.chip):focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .panel.has-sunset .btn:disabled{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){.panel.has-sunset :is(.btn, a.chip, button.chip){transition:none}}
+/* By branch (branches stage 1): money in and out per branch on the Finance overview */
+.br-wrap{overflow-x:auto}
+.br-card .tbl td{vertical-align:middle}
+.br-sub{display:block;font-size:11px;color:var(--faint)}
+.br-bars{min-width:120px;width:22%}
+.br-bars span{display:block;height:6px;border-radius:3px;margin:2px 0}
+.br-bars .in{background:var(--teal)}
+.br-bars .out{background:var(--art)}
+.br-key{display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.br-key i{display:inline-block;width:10px;height:6px;border-radius:3px}
+.br-key i.in{background:var(--teal)}
+.br-key i.out{background:var(--art)}

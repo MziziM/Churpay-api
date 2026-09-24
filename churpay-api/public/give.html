@@ -2895,6 +2895,8 @@
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 joinCode: context.church.joinCode,
+                // a branch's QR code (?branch=CODE) tags the gift with that branch
+                branch: (function(){ try { return new URLSearchParams(window.location.search).get("branch") || undefined; } catch (_err) { return undefined; } })(),
                 fundId: fundSelect.value,
                 fundCode: selectedFundCode(),
                 projectId: currentProject && currentProject.id ? currentProject.id : undefined,
