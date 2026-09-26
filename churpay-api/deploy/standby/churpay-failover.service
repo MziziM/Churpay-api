@@ -1,0 +1,9 @@
+[Unit]
+Description=Churpay standby: take over if the main server is down (deploy/standby/RUNBOOK.md)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/churpay-failover
+TimeoutStartSec=900

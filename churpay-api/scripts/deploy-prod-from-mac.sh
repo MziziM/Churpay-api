@@ -20,6 +20,11 @@ API_BASE_URL="${API_BASE_URL:-https://api.churpay.com}"
 UPSTREAM_PORT="${UPSTREAM_PORT:-8080}"
 UPSTREAM_WAIT_RETRIES="${UPSTREAM_WAIT_RETRIES:-90}"
 REMOTE_SCHEMA_CHECKS="${REMOTE_SCHEMA_CHECKS:-1}"
+RUN_MIGRATIONS="${RUN_MIGRATIONS:-1}"
+# The standby server (deploy/standby/RUNBOOK.md) gets every deploy after the main one, with its background jobs off.
+# STANDBY_HOST="" skips it. IS_STANDBY_PASS is set by this script when it calls itself for the standby.
+STANDBY_HOST="${STANDBY_HOST-churpay-jnb-standby}"
+IS_STANDBY_PASS="${IS_STANDBY_PASS:-0}"
 REQUIRE_CLEAN_GIT="${REQUIRE_CLEAN_GIT:-1}"
 REQUIRE_TAGGED_RELEASE="${REQUIRE_TAGGED_RELEASE:-1}"
 AUTO_TAG_RELEASE="${AUTO_TAG_RELEASE:-1}"
@@ -160,8 +165,13 @@ fi
 
 echo "[mac-deploy] running remote deploy steps"
 ssh "${SSH_OPTS[@]}" "${SERVER_HOST}" \
-  "REMOTE_DIR='${REMOTE_DIR}' APP_CFG='${APP_CFG}' APP_NAME='${APP_NAME}' WORKER_APP_NAME='${WORKER_APP_NAME}' DEPLOY_WORKER='${DEPLOY_WORKER}' API_BASE_URL='${API_BASE_URL}' UPSTREAM_PORT='${UPSTREAM_PORT}' UPSTREAM_WAIT_RETRIES='${UPSTREAM_WAIT_RETRIES}' REMOTE_SCHEMA_CHECKS='${REMOTE_SCHEMA_CHECKS}' bash -s" <<'EOF'
+  "REMOTE_DIR='${REMOTE_DIR}' APP_CFG='${APP_CFG}' APP_NAME='${APP_NAME}' WORKER_APP_NAME='${WORKER_APP_NAME}' DEPLOY_WORKER='${DEPLOY_WORKER}' API_BASE_URL='${API_BASE_URL}' UPSTREAM_PORT='${UPSTREAM_PORT}' UPSTREAM_WAIT_RETRIES='${UPSTREAM_WAIT_RETRIES}' REMOTE_SCHEMA_CHECKS='${REMOTE_SCHEMA_CHECKS}' RUN_MIGRATIONS='${RUN_MIGRATIONS}' IS_STANDBY_PASS='${IS_STANDBY_PASS}' bash -s" <<'EOF'
 set -euo pipefail
+
+if [[ "${IS_STANDBY_PASS}" == "1" && -e /var/lib/churpay-failover/active ]]; then
+  echo "[remote] this standby has taken over and is serving; it was deployed as the main server, nothing to do"
+  exit 0
+fi
 
 echo "[remote] cwd=${REMOTE_DIR}"
 cd "${REMOTE_DIR}"
@@ -196,11 +206,15 @@ node -e '
 })();
 '
 
-echo "[remote] migrate"
-npm run migrate
+if [[ "${RUN_MIGRATIONS}" == "1" ]]; then
+  echo "[remote] migrate"
+  npm run migrate
 
-echo "[remote] drift check"
-npm run -s migrate:drift
+  echo "[remote] drift check"
+  npm run -s migrate:drift
+else
+  echo "[remote] migrations skipped (the main server ran them)"
+fi
 
 echo "[remote] apply pm2 ecosystem (reload-first for api)"
 if pm2 describe "${APP_NAME}" >/dev/null 2>&1; then
@@ -217,6 +231,9 @@ if [[ "${DEPLOY_WORKER}" == "1" ]]; then
   else
     echo "[remote] worker app ${WORKER_APP_NAME} is not declared in ecosystem; skipping"
   fi
+elif [[ "${IS_STANDBY_PASS}" == "1" ]]; then
+  # A standby must never run the background jobs: they would send every reminder and poll every payout twice.
+  pm2 delete "${WORKER_APP_NAME}" >/dev/null 2>&1 && echo "[remote] stopped background jobs on the standby" || true
 fi
 pm2 save
 
@@ -270,3 +287,25 @@ echo "[remote] deployed successfully"
 EOF
 
 echo "[mac-deploy] deploy complete"
+
+if [[ "${IS_STANDBY_PASS}" != "1" && -n "${STANDBY_HOST}" && "${DRY_RUN}" != "1" ]]; then
+  if ssh -o ConnectTimeout=8 -o BatchMode=yes "${STANDBY_HOST}" true >/dev/null 2>&1; then
+    echo "[mac-deploy] standby ${STANDBY_HOST}: HTTPS certificates from the main server"
+    # renewals happen on the server holding the address; the standby needs them to take over
+    if ssh "${SSH_OPTS[@]}" "${SERVER_HOST}" "sudo tar -C / -czf - etc/letsencrypt" \
+      | ssh "${STANDBY_HOST}" "sudo tar -C / -xzf - && sudo nginx -t -q && sudo systemctl reload nginx"; then
+      echo "[mac-deploy] standby certificates current"
+    else
+      echo "[mac-deploy] WARNING: could not copy certificates to the standby" >&2
+    fi
+    echo "[mac-deploy] standby ${STANDBY_HOST}: same code, background jobs off"
+    if IS_STANDBY_PASS=1 SERVER_HOST="${STANDBY_HOST}" DEPLOY_WORKER=0 RUN_MIGRATIONS=0 REMOTE_SCHEMA_CHECKS=0 AUTO_TAG_RELEASE=0 \
+      "${SCRIPT_DIR}/deploy-prod-from-mac.sh"; then
+      echo "[mac-deploy] standby deployed"
+    else
+      echo "[mac-deploy] WARNING: standby deploy failed; the main server is deployed and serving" >&2
+    fi
+  else
+    echo "[mac-deploy] WARNING: standby ${STANDBY_HOST} is not reachable; it is running older code (deploy/standby/RUNBOOK.md)" >&2
+  fi
+fi

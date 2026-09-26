@@ -26,11 +26,13 @@ if [[ "${DRY_RUN:-0}" == "1" ]]; then
   exit 0
 fi
 
+publish_to() {
+local REMOTE="$1"
 log "uploading dist/ to $REMOTE:$REMOTE_DIR"
 ssh "$REMOTE" "mkdir -p '$REMOTE_DIR'"
 rsync -az --delete "$HERE/dist/" "$REMOTE:$REMOTE_DIR/"
 
-log "installing nginx config"
+log "installing nginx config on $REMOTE"
 scp -q "$CONF" "$REMOTE:/tmp/churpay-web.nginx"
 ssh "$REMOTE" bash -s <<EOF
 set -e
@@ -42,6 +44,18 @@ sudo nginx -t
 sudo systemctl reload nginx
 echo "[site] nginx reloaded"
 EOF
+}
+publish_to "$REMOTE"
+
+# The standby server (churpay-api/deploy/standby/RUNBOOK.md) carries the site too, so it can take over.
+STANDBY="${STANDBY-churpay-jnb-standby}"
+if [[ -n "$STANDBY" ]]; then
+  if ssh -o ConnectTimeout=8 -o BatchMode=yes "$STANDBY" true >/dev/null 2>&1; then
+    publish_to "$STANDBY" || echo "[site] WARNING: standby $STANDBY not updated" >&2
+  else
+    echo "[site] WARNING: standby $STANDBY not reachable; it keeps the previous site" >&2
+  fi
+fi
 
 log "verifying"
 check() { local url="$1" want="$2"; local out; out=$(curl -s -m 15 -o /dev/null -w '%{http_code} %{redirect_url}' "$url"); printf '  %-42s %s\n' "$url" "$out"; [[ "$out" == $want* ]] || { echo "[site] unexpected for $url (wanted $want)" >&2; return 1; }; }
