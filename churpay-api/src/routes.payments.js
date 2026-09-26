@@ -18684,7 +18684,12 @@ router.post("/recurring-givings", requireAuth, async (req, res) => {
           code: err?.code || "PAYMENT_PROVIDER_UNAVAILABLE",
         });
       }
-      throw err;
+      // the provider refused the checkout (e.g. Paystack: invalid email): say why instead of a bare 500
+      console.error("[recurring-givings] checkout failed", err?.message || err);
+      return res.status(502).json({
+        error: err?.message ? `Could not open the card checkout: ${err.message}` : "Could not open the card checkout.",
+        code: "RECURRING_CHECKOUT_FAILED",
+      });
     }
     const checkoutUrl = checkoutResult.checkoutUrl;
 

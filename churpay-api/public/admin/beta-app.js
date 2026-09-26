@@ -3567,7 +3567,7 @@
     var sectionPageDetails = {
       giving:{
         overview:{ title:'Finance overview', detail:'Live totals, trends, giving methods, and month checks stay together here.' },
-        transactions:{ title:'Transactions', detail:'Live giving transactions, recent rows, and cash approvals that need finance review.', render:renderGivingPage, actions:['recordGiving','exportTransactions'] },
+        transactions:{ title:'Transactions', detail:'Live giving transactions, recent rows, and cash approvals that need finance review.', render:renderGivingPage, actions:['recordGiving','recordOtherIncome','exportTransactions'] },
         expenses:{ title:'Expenses', detail:'Live expenses, approvals, and audit logs from Finance.', render:renderExpensesPage, actions:['recordExpense'] },
         assets:{ title:'Assets', detail:'Track chairs, sound equipment, instruments, furniture, laptops, vehicles, and other church-owned items.', render:renderAssetsPage, actions:['registerAsset'] },
         liabilities:{ title:'Liabilities', detail:'Track loans, unpaid bills, payroll obligations, deposits held, and supplier balances.', render:renderLiabilitiesPage, actions:['registerLiability'] },
