@@ -77,6 +77,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <link rel="stylesheet" href="/admin/dashboard.css?v=20260728compactmodal1" />
 <link rel="stylesheet" href="/admin/portal-tools.css?v=20260918tools1" />
 <link rel="stylesheet" href="/admin/beta-sunset.css?v=20260923betafirst14" />
+<style>
+  /* an arrow with nowhere to go is not a button (click sweep 2026-09-26); badges like the owner-only lock stop looking tappable */
+  body .sunset-overview .card .ic span:not([data-go-panel]){cursor:default}
+  body .sunset-overview .card .ic span:not([data-go-panel]):has(> .ti-arrow-up-right){display:none}
+</style>
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 </head>
 <body>
@@ -1299,6 +1304,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       if(el.getAttribute('data-exp-ready')) return;
       el.setAttribute('data-exp-ready','1');
       var cfg=expConfig(el);
+      // a "full view" that points at the tab it already sits in only jumped to itself: hide it (click sweep 2026-09-26)
+      if(cfg.tab && cfg.tab===expPanelKey(el) && !cfg.sub){ el.hidden=true; el.style.display='none'; return; }
+      var ownPage=el.closest('.section-page');
+      if(cfg.tab && cfg.tab===expPanelKey(el) && ownPage && String(cfg.sub||'').toLowerCase().replace(/[^a-z]/g,'')===String(ownPage.getAttribute('data-page')||'')){ el.hidden=true; el.style.display='none'; return; }
       var card=el.closest('.card');
       var title=card && card.querySelector('h3') ? card.querySelector('h3').textContent.replace(/\s+/g,' ').trim() : 'tile';
       Array.from(el.classList).forEach(function(cls){ if(/^ti-/.test(cls)) el.classList.remove(cls); });
