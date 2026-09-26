@@ -2,7 +2,7 @@
 // Ten frames at 1200×834: idle, door, doorok, kids, kidsdone, pickup, visitor, visitorok, cashcount, cashok.
 // Every size below is the prototype's pixel value passed through k(), which scales from the 1200pt frame.
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import QRCode from "react-native-qrcode-svg";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -307,7 +307,12 @@ function Split({ landscape, main, side, mainFooter, scrollingMain = false }) {
   return (
     <View style={{ flex: 1, flexDirection: landscape ? "row" : "column", minHeight: 0 }}>
       <View style={{ flex: landscape ? 1.45 : scrollingMain ? 1.6 : undefined, minHeight: 0, paddingVertical: k(34), paddingHorizontal: k(40), gap: k(14) }}>{main}{mainFooter}</View>
-      <View style={{ flex: 1, minHeight: 0, backgroundColor: C.card, borderLeftWidth: landscape ? 1 : 0, borderTopWidth: landscape ? 0 : 1, borderColor: C.line, paddingVertical: k(30), paddingHorizontal: k(32), gap: k(12) }}>{side}</View>
+      {!landscape && scrollingMain ? (
+        // upright with a long form above: the side panel scrolls too, so its button is never pushed off the screen
+        <ScrollView style={{ flex: 1, minHeight: 0, backgroundColor: C.card, borderTopWidth: 1, borderColor: C.line }} contentContainerStyle={{ flexGrow: 1, paddingVertical: k(30), paddingHorizontal: k(32), gap: k(12) }} keyboardShouldPersistTaps="handled">{side}</ScrollView>
+      ) : (
+        <View style={{ flex: 1, minHeight: 0, backgroundColor: C.card, borderLeftWidth: landscape ? 1 : 0, borderTopWidth: landscape ? 0 : 1, borderColor: C.line, paddingVertical: k(30), paddingHorizontal: k(32), gap: k(12) }}>{side}</View>
+      )}
     </View>
   );
 }
@@ -1717,7 +1722,17 @@ export function ChurchLifeKioskRedesign(props) {
           <Big tone="ghost" label="Home screen" onPress={() => { setMenuOpen(false); backToIdle(); }} />
           <Big tone="ghost" label="Refresh" onPress={() => { setMenuOpen(false); props.onRefresh && props.onRefresh(); }} />
           <Big tone="ghost" label="Printer" onPress={() => { setMenuOpen(false); props.setPrinterSettingsOpen?.(true); }} />
-          <Big label="Sign out" onPress={() => { setMenuOpen(false); props.signOutTablet && props.signOutTablet(); }} />
+          <Big
+            label="Sign out"
+            onPress={() => {
+              setMenuOpen(false);
+              // anyone at the door can open this menu: ask first, since signing back in needs the tablet's password
+              Alert.alert("Sign this tablet out?", "You'll need the tablet's username and password to sign back in.", [
+                { text: "Cancel", style: "cancel" },
+                { text: "Sign out", style: "destructive", onPress: () => props.signOutTablet && props.signOutTablet() },
+              ]);
+            }}
+          />
         </Sheet>
       </View>
     </ScaleContext.Provider>

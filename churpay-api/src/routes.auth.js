@@ -3966,7 +3966,8 @@ router.patch("/profile/me", requireAuth, async (req, res) => {
         const currentPlain = String(currentPassword || "").trim();
         if (!currentPlain) return res.status(400).json({ error: "Current password is required to change password." });
         const currentMatches = await bcrypt.compare(currentPlain, existingHash).catch(() => false);
-        if (!currentMatches) return res.status(401).json({ error: "Current password is incorrect." });
+        // 422, not 401: a 401 makes the apps sign the person out
+        if (!currentMatches) return res.status(422).json({ error: "Current password is incorrect.", code: "CURRENT_PASSWORD_INCORRECT" });
       }
       const hash = await bcrypt.hash(password.trim(), 10);
       updates.push(`password_hash = $${idx++}`);

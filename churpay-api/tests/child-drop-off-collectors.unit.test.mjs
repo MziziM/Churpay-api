@@ -75,3 +75,12 @@ test("door: the family checks in together, ushers by default, QR means their pas
   assert.match(kiosk, /Show the check-in QR/);
   assert.doesNotMatch(kiosk, /\{ key: "TAP", label: "Tap" \}/);
 });
+
+test("a wrong counter PIN or current password is 422, never 401 (a 401 signs the app out)", () => {
+  const auth = fs.readFileSync(new URL("../src/routes.auth.js", import.meta.url), "utf8");
+  assert.match(routes, /status\(422\)\.json\(\{ error: "Recorder or witness PIN is incorrect\.", code: "COUNTER_PIN_INCORRECT" \}\)/);
+  assert.doesNotMatch(routes, /status\(401\)\.json\(\{ error: "Recorder or witness PIN is incorrect\." \}\)/);
+  assert.match(auth, /status\(422\)\.json\(\{ error: "Current password is incorrect\.", code: "CURRENT_PASSWORD_INCORRECT" \}\)/);
+  // the tablet menu asks before signing out
+  assert.match(kiosk, /Sign this tablet out\?/);
+});

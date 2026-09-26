@@ -30796,7 +30796,8 @@ router.post(
         bcrypt.compare(people.witnessPin, witness.counterPinHash),
       ]);
       if (!recorderPinValid || !witnessPinValid) {
-        return res.status(401).json({ error: "Recorder or witness PIN is incorrect." });
+        // 422, not 401: the apps treat any 401 as "session ended" and signed the kiosk out on a mistyped PIN
+        return res.status(422).json({ error: "Recorder or witness PIN is incorrect.", code: "COUNTER_PIN_INCORRECT" });
       }
 
       const funds = await db.manyOrNone(
