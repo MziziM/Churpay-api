@@ -8690,6 +8690,17 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   );
 }
 
+// An event poster that cannot load (a dead link) used to leave a 180pt blank block above the card; it now steps aside.
+function EventPoster({ uri, background, onPress }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <Pressable accessibilityRole="imagebutton" onPress={onPress}>
+      <Image source={{ uri }} onError={() => setFailed(true)} style={{ width: "100%", height: ui(180), backgroundColor: background }} resizeMode="cover" />
+    </Pressable>
+  );
+}
+
 function ChurchLifeScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, art } = useTheme();
   const { t } = useI18n();
@@ -11017,9 +11028,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 return (
                   <View key={String(event?.id)} style={{ backgroundColor: memberPalette.card, borderRadius: ui(18), overflow: "hidden" }}>
                     {posterUri ? (
-                      <Pressable accessibilityRole="imagebutton" onPress={() => openEventPosterPreview(event)}>
-                        <Image source={{ uri: posterUri }} style={{ width: "100%", height: ui(180), backgroundColor: memberPalette.background }} resizeMode="cover" />
-                      </Pressable>
+                      <EventPoster uri={posterUri} background={memberPalette.background} onPress={() => openEventPosterPreview(event)} />
                     ) : null}
                     <View style={{ paddingVertical: ui(11), paddingHorizontal: ui(12), gap: ui(6) }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>

@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Text, View, Switch, Linking } from "react-native";
+import { Text, View, Linking } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../components/ui/Screen";
-import { PrimaryButton } from "../components/ui/PrimaryButton";
 import { useTheme } from "../components/ui/theme";
+import { ui } from "../components/ui/scale";
+import { Ttl, Circ, Row, StatusWord, SectionLabel as Mon, EmptyState, OptToggle, SmallButton, WideButton, AltRow } from "../components/ui/sunset";
 import {
   getEventHousehold,
   createEventHousehold,
@@ -18,6 +20,9 @@ function actionId() {
     return (c === "x" ? n : (n & 3) | 8).toString(16);
   });
 }
+// Rebuilt in the lock language (2026-09-26): title bar with back, section labels, rows with status words, people
+// picked by tapping a row, toggles as OptToggle, one wide action. Loading, retries and API calls are unchanged.
+const refundKind = { REQUESTED: "wait", SUBMITTING: "wait", SUBMITTED: "wait", COMPLETED: "ok", NEEDS_REVIEW: "late" };
 const refundLabels = {
   REQUESTED: "Queued",
   SUBMITTING: "Awaiting provider verification",
@@ -26,7 +31,7 @@ const refundLabels = {
   NEEDS_REVIEW: "Church follow-up needed",
 };
 export function EventHouseholdScreen({ navigation, route }) {
-  const { palette, spacing } = useTheme();
+  const { palette, fonts, art } = useTheme();
   const [selected, setSelected] = useState(
     route.params?.eventId ? { id: route.params.eventId, title: route.params.eventTitle } : null
   );
@@ -39,6 +44,7 @@ export function EventHouseholdScreen({ navigation, route }) {
     [ack, setAck] = useState(false),
     [waitlist, setWaitlist] = useState(false),
     [notice, setNotice] = useState(""),
+    [noticeError, setNoticeError] = useState(false),
     [busy, setBusy] = useState(false);
   const mounted = useRef(true),
     locked = useRef(false),
@@ -78,10 +84,11 @@ export function EventHouseholdScreen({ navigation, route }) {
     locked.current = true;
     setBusy(true);
     setNotice("");
+    setNoticeError(false);
     try {
       await fn();
     } catch (e) {
-      if (mounted.current) setNotice(e.message);
+      if (mounted.current) { setNoticeError(true); setNotice(e.message); }
     } finally {
       locked.current = false;
       if (mounted.current) setBusy(false);
@@ -90,20 +97,10 @@ export function EventHouseholdScreen({ navigation, route }) {
   useEffect(() => {
     run(() => load());
   }, []);
-  const text = { color: palette.text };
-  const block = {
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: palette.border,
-  };
+  const para = { color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), lineHeight: ui(18) };
+  const card = { backgroundColor: palette.card, borderRadius: ui(18), padding: ui(12), gap: ui(10) };
   function toggle(label, value, set) {
-    return (
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-        <Switch accessibilityLabel={label} value={value} onValueChange={set} disabled={busy} />
-        <Text style={{ ...text, flex: 1 }}>{label}</Text>
-      </View>
-    );
+    return <OptToggle title={label} value={value} onValueChange={set} disabled={busy} />;
   }
   async function ticket(url) {
     if (!/^https:\/\//i.test(url) && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//i.test(url))
@@ -111,130 +108,93 @@ export function EventHouseholdScreen({ navigation, route }) {
     await Linking.openURL(url);
   }
   const unavailable = new Set((detail?.bookings || []).flatMap((b) => b.attendees.map((a) => a.memberPk)));
+  const note = notice ? (
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+      <Ionicons name={noticeError ? "alert-circle-outline" : "checkmark-circle-outline"} size={ui(18)} color={noticeError ? art.artDark : palette.primary} />
+      <Text style={{ flex: 1, color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{notice}</Text>
+    </View>
+  ) : null;
   return (
-    <Screen>
-      <PrimaryButton
-        label={selected ? "Back to my bookings" : "Back to Church Life"}
-        variant="ghost"
-        disabled={busy}
-        onPress={() => (selected ? run(() => load(null)) : navigation.goBack())}
+    <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background}>
+      <Ttl
+        title={selected?.title || "Event bookings"}
+        left={<Circ icon="chevron-back" label="Back" onPress={() => (busy ? null : selected && !route.params?.eventId ? run(() => load(null)) : navigation.goBack())} />}
       />
-      <Text style={{ ...text, fontSize: 26, fontWeight: "700" }}>
-        {selected?.title || "Household events and refunds"}
-      </Text>
-      {!!notice && (
-        <Text accessibilityLiveRegion="polite" style={text}>
-          {notice}
-        </Text>
-      )}
-      <PrimaryButton
-        label={busy ? "Loading…" : "Refresh"}
-        disabled={busy}
-        variant="ghost"
-        onPress={() => run(() => load())}
-      />
+      {note}
       {!selected ? (
         <>
-          <Text style={{ ...text, fontSize: 21, fontWeight: "700" }}>My household bookings</Text>
-          {!bookings.events.length && (
-            <Text style={text}>
-              No household bookings on this page. Open an event in Church Life to choose attendees.
-            </Text>
-          )}
-          {bookings.events.map((event) => (
-            <View key={event.id} style={block}>
-              <Text style={{ ...text, fontWeight: "700" }}>{event.title}</Text>
-              <Text style={text}>
-                {event.booking_count} household bookings
-                {event.status !== "PUBLISHED" ? " · Event " + event.status.toLowerCase() : ""}
-              </Text>
-              <PrimaryButton
-                label="Review household booking"
-                disabled={busy}
-                variant="secondary"
-                onPress={() => run(() => load(event))}
+          <Mon>My household bookings</Mon>
+          {bookings.events.length ? (
+            bookings.events.map((event) => (
+              <Row
+                key={event.id}
+                icon="ob-tent"
+                title={event.title}
+                meta={`${event.booking_count} booking${Number(event.booking_count) === 1 ? "" : "s"}${event.status !== "PUBLISHED" ? " · event " + String(event.status).toLowerCase() : ""}`}
+                onPress={busy ? undefined : () => run(() => load(event))}
               />
-            </View>
-          ))}
-          <Text style={text}>{bookings.total} booked events</Text>
-          <PrimaryButton
-            label="Previous household events"
-            variant="ghost"
-            disabled={busy || bookOffset === 0}
-            onPress={() => run(() => load(null, Math.max(0, bookOffset - 50)))}
+            ))
+          ) : (
+            <EmptyState icon="ob-tent" title="No bookings yet" text="Open an event in Church Life to book yourself and your children." />
+          )}
+          <AltRow
+            actions={[
+              bookOffset > 0 ? { label: "Newer", onPress: () => run(() => load(null, Math.max(0, bookOffset - 50))) } : null,
+              bookOffset + bookings.events.length < bookings.total ? { label: "Older", onPress: () => run(() => load(null, bookOffset + 50)) } : null,
+            ]}
           />
-          <PrimaryButton
-            label="Next household events"
-            variant="ghost"
-            disabled={busy || bookOffset + bookings.events.length >= bookings.total}
-            onPress={() => run(() => load(null, bookOffset + 50))}
-          />
-          <Text style={{ ...text, fontSize: 21, fontWeight: "700" }}>Ticket refunds</Text>
-          {refunds.requests.map((refund) => (
-            <View key={refund.id} style={block}>
-              <Text style={{ ...text, fontWeight: "700" }}>{refund.title}</Text>
-              <Text style={text}>
-                R {Number(refund.amount).toFixed(2)} · {refundLabels[refund.status] || refund.status}
-              </Text>
-              {!!refund.provider_reference && <Text style={text}>Reference: {refund.provider_reference}</Text>}
-            </View>
-          ))}
-          {!refunds.total && <Text style={text}>No ticket refund requests.</Text>}
-          <PrimaryButton
-            label="Previous refunds"
-            variant="ghost"
-            disabled={busy || refundOffset === 0}
-            onPress={() => run(() => load(null, bookOffset, Math.max(0, refundOffset - 50)))}
-          />
-          <PrimaryButton
-            label="Next refunds"
-            variant="ghost"
-            disabled={busy || refundOffset + refunds.requests.length >= refunds.total}
-            onPress={() => run(() => load(null, bookOffset, refundOffset + 50))}
+          <Mon>Ticket refunds</Mon>
+          {refunds.requests.length ? (
+            refunds.requests.map((refund) => (
+              <Row
+                key={refund.id}
+                icon="ob-coins"
+                title={refund.title}
+                meta={[`R ${Number(refund.amount).toFixed(2)}`, refund.provider_reference ? `Ref ${refund.provider_reference}` : null].filter(Boolean).join(" · ")}
+                trailing={<StatusWord kind={refundKind[refund.status] || "off"}>{refundLabels[refund.status] || refund.status}</StatusWord>}
+              />
+            ))
+          ) : (
+            <Text style={para}>No ticket refunds.</Text>
+          )}
+          <AltRow
+            actions={[
+              refundOffset > 0 ? { label: "Newer", onPress: () => run(() => load(null, bookOffset, Math.max(0, refundOffset - 50))) } : null,
+              refundOffset + refunds.requests.length < refunds.total ? { label: "Older", onPress: () => run(() => load(null, bookOffset, refundOffset + 50)) } : null,
+            ]}
           />
         </>
       ) : detail ? (
         <>
           {!detail.options.open && (
-            <Text style={text}>
-              This event is{" "}
-              {detail.options.eventStatus === "PUBLISHED"
-                ? "past its registration time"
-                : detail.options.eventStatus.toLowerCase()}
-              . You can still review or cancel your booking.
+            <Text style={para}>
+              {"This event is " +
+                (detail.options.eventStatus === "PUBLISHED" ? "past its registration time" : String(detail.options.eventStatus).toLowerCase()) +
+                ". You can still see or cancel your booking."}
             </Text>
           )}
-          {!!detail.options.consentText && <Text style={text}>{detail.options.consentText}</Text>}
-          {detail.options.open && toggle("I have reviewed the current event information", ack, setAck)}
           {detail.bookings.map((b) => (
-            <View key={b.id} style={block}>
-              <Text style={{ ...text, fontSize: 20, fontWeight: "700" }}>
-                {b.status === "WAITLISTED" ? "Waiting for places" : "Places confirmed"}
-              </Text>
-              {b.status === "WAITLISTED" && (
-                <Text style={text}>The church will confirm all attendees together when places become available.</Text>
-              )}
+            <View key={b.id} style={card}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>Your booking</Text>
+                <StatusWord kind={b.status === "WAITLISTED" ? "wait" : "ok"}>{b.status === "WAITLISTED" ? "Waiting for places" : "Places confirmed"}</StatusWord>
+              </View>
+              {b.status === "WAITLISTED" && <Text style={para}>The church confirms everyone together when places open.</Text>}
               {b.attendees.map((a) => (
-                <View key={a.memberPk} style={{ gap: spacing.xs }}>
-                  <Text style={text}>
-                    {a.name}
-                    {a.seatLabel ? " · " + a.seatLabel : ""}
-                  </Text>
-                  {!!a.ticket?.webTicketUrl && (
-                    <PrimaryButton
-                      label={"Open ticket for " + a.name}
-                      variant="secondary"
-                      disabled={busy}
-                      onPress={() => run(() => ticket(a.ticket.webTicketUrl))}
-                    />
-                  )}
-                </View>
+                <Row
+                  key={a.memberPk}
+                  icon="ob-profile"
+                  title={a.name}
+                  meta={a.seatLabel || (a.ticket?.webTicketUrl ? "Ticket ready" : "Booked")}
+                  style={{ backgroundColor: palette.background }}
+                  trailing={a.ticket?.webTicketUrl ? <SmallButton label="Ticket" icon="qr-code-outline" disabled={busy} onPress={() => run(() => ticket(a.ticket.webTicketUrl))} /> : null}
+                />
               ))}
               {b.status === "WAITLISTED" && b.consentVersion !== detail.options.version && (
                 <>
-                  <Text style={text}>Review the updated information before the church can confirm your household.</Text>
-                  <PrimaryButton
-                    label="Save updated review"
+                  <Text style={para}>The event details changed. Review them so the church can confirm your household.</Text>
+                  <SmallButton
+                    label="Save my review"
                     disabled={busy || !ack || !detail.options.open}
                     onPress={() =>
                       run(async () => {
@@ -250,41 +210,49 @@ export function EventHouseholdScreen({ navigation, route }) {
                   />
                 </>
               )}
-              <PrimaryButton
-                label="Cancel this household booking"
-                variant="ghost"
-                disabled={busy}
-                onPress={() =>
-                  run(async () => {
-                    await updateEventHousehold(selected.id, b.id, "cancel", { version: b.version });
-                    await load();
-                    setNotice("All attendees in this household booking were cancelled.");
-                  })
-                }
+              <AltRow
+                actions={[
+                  {
+                    label: "Cancel this booking",
+                    muted: true,
+                    onPress: () =>
+                      run(async () => {
+                        await updateEventHousehold(selected.id, b.id, "cancel", { version: b.version });
+                        await load();
+                        setNotice("Everyone in this booking was cancelled.");
+                      }),
+                  },
+                ]}
               />
             </View>
           ))}
           {detail.options.enabled && detail.options.open && detail.eligible.some((p) => !unavailable.has(p.id)) && (
-            <View style={block}>
-              <Text style={{ ...text, fontSize: 20, fontWeight: "700" }}>Choose attendees</Text>
-              <Text style={text}>
-                Choose yourself or linked children. Add a missing child in Household; ask your church to verify an
-                existing child profile.
-              </Text>
+            <>
+              <Mon>Who is coming</Mon>
+              <Text style={para}>Tap yourself and the children who are coming. A child missing here is added under My family.</Text>
               {detail.eligible
                 .filter((p) => !unavailable.has(p.id))
-                .map((p) => (
-                  <View key={p.id}>
-                    {toggle(p.full_name, ids.includes(p.id), (value) =>
-                      setIds((old) => (value ? [...old, p.id] : old.filter((id) => id !== p.id)))
-                    )}
-                  </View>
-                ))}
-              {detail.options.waitlistEnabled &&
-                toggle("If there are not enough places, add everyone selected to the waitlist", waitlist, setWaitlist)}
-              <PrimaryButton
-                label="Submit household registration"
+                .map((p) => {
+                  const on = ids.includes(p.id);
+                  return (
+                    <Row
+                      key={p.id}
+                      icon="ob-profile"
+                      title={p.full_name}
+                      selected={on}
+                      onPress={busy ? undefined : () => setIds((old) => (on ? old.filter((id) => id !== p.id) : [...old, p.id]))}
+                      trailing={<Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={ui(22)} color={on ? palette.primary : palette.faint} />}
+                    />
+                  );
+                })}
+              {!!detail.options.consentText && <Text style={para}>{detail.options.consentText}</Text>}
+              {toggle("I have read the event information", ack, setAck)}
+              {detail.options.waitlistEnabled && toggle("If it is full, put us all on the waitlist", waitlist, setWaitlist)}
+              <WideButton
+                icon="checkmark"
+                label={busy ? "Booking…" : ids.length ? `Book ${ids.length} ${ids.length === 1 ? "person" : "people"}` : "Choose who is coming"}
                 disabled={busy || !ack || !ids.length}
+                loading={busy}
                 onPress={() =>
                   run(async () => {
                     const result = await createEventHousehold(selected.id, {
@@ -297,20 +265,17 @@ export function EventHouseholdScreen({ navigation, route }) {
                     await load();
                     setNotice(
                       result.booking.status === "WAITLISTED"
-                        ? "Your household is waiting. Places are not confirmed yet."
+                        ? "Your household is on the waitlist. Places are not confirmed yet."
                         : "Your household places are confirmed."
                     );
                   })
                 }
               />
-              <PrimaryButton
-                label="Cancel selection"
-                variant="ghost"
-                disabled={busy}
-                onPress={() => run(() => load())}
-              />
-            </View>
+            </>
           )}
+          {detail.bookings.length && !detail.options.open ? null : detail.options.open && detail.bookings.length && !detail.eligible.some((p) => !unavailable.has(p.id)) ? (
+            <Text style={para}>Everyone in your household is already booked.</Text>
+          ) : null}
         </>
       ) : null}
     </Screen>

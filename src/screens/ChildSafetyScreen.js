@@ -1,36 +1,55 @@
-import React, { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { Keyboard, RefreshControl, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../components/ui/Screen";
-import { TextField } from "../components/ui/TextField";
-import { PrimaryButton } from "../components/ui/PrimaryButton";
 import { useTheme } from "../components/ui/theme";
+import { ui } from "../components/ui/scale";
+import { Ttl, Circ, Row, StatusWord, SectionLabel as Mon, Chips, Field, WideButton, Illo, EmptyState } from "../components/ui/sunset";
 import { getChildSafety, saveChildSafety } from "../api";
+
+// Rebuilt in the lock language (2026-09-26): title bar with back, the child as a card, allergy status as chips,
+// tinted fields, collectors as rows with a status word. Same load/save calls as before.
+const ALLERGY_OPTIONS = [
+  { key: "UNKNOWN", label: "Not confirmed yet" },
+  { key: "NONE", label: "No known allergies" },
+  { key: "RECORDED", label: "Has allergies" },
+];
+
 export function ChildSafetyScreen({ route, navigation }) {
-  const { palette, spacing } = useTheme();
+  const { palette, fonts, art } = useTheme();
   const [child, setChild] = useState(null),
     [collectors, setCollectors] = useState([]),
     [busy, setBusy] = useState(false),
-    [message, setMessage] = useState("");
+    [loading, setLoading] = useState(true),
+    [message, setMessage] = useState(""),
+    [messageKind, setMessageKind] = useState("ok");
   const id = route.params?.childId;
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
-      setBusy(true);
       const data = await getChildSafety(id);
       setChild(data.child);
       setCollectors(data.collectors || []);
       setMessage("");
     } catch (e) {
+      setMessageKind("error");
       setMessage(e.message);
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
-  };
+  }, [id]);
   useEffect(() => {
     load();
-  }, [id]);
+  }, [load]);
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
   const change = (key, value) => setChild((c) => ({ ...c, [key]: value }));
   const save = async () => {
     if (!child || busy) return;
+    Keyboard.dismiss();
     setBusy(true);
     try {
       const data = await saveChildSafety(id, {
@@ -42,81 +61,99 @@ export function ChildSafetyScreen({ route, navigation }) {
         emergencyContactPhone: child.emergency_contact_phone,
       });
       setChild(data.child);
-      setMessage("Safety information saved for the church team.");
+      setMessageKind("ok");
+      setMessage("Saved. The children's team sees this at check-in.");
     } catch (e) {
+      setMessageKind("error");
       setMessage(e.message);
     } finally {
       setBusy(false);
     }
   };
+  const note = message ? (
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+      <Ionicons name={messageKind === "error" ? "alert-circle-outline" : "checkmark-circle-outline"} size={ui(18)} color={messageKind === "error" ? art.artDark : palette.primary} />
+      <Text style={{ flex: 1, color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{message}</Text>
+    </View>
+  ) : null;
+
   return (
-    <Screen>
-      <PrimaryButton label="Back" variant="ghost" onPress={() => navigation.goBack()} />
-      <Text style={{ color: palette.text, fontWeight: "700", fontSize: 25 }}>Child safety information</Text>
-      {message ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: palette.text }}>
-          {message}
-        </Text>
-      ) : null}
-      <PrimaryButton label="Reload saved information" variant="ghost" onPress={load} disabled={busy} />
+    <Screen
+      horizontalPadding={16}
+      verticalPadding={12}
+      sectionGap={12}
+      backgroundColor={palette.background}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
+    >
+      <Ttl title="Safety and collectors" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      {note}
       {child ? (
         <>
-          <Text style={{ color: palette.text, fontWeight: "700" }}>{child.child_name}</Text>
-          <Text style={{ color: palette.muted }}>Allergy status</Text>
-          {[
-            ["UNKNOWN", "Not yet confirmed"],
-            ["NONE", "No known allergies"],
-            ["RECORDED", "Allergies to record"],
-          ].map(([key, label]) => (
-            <PrimaryButton
-              key={key}
-              label={(child.allergy_status === key ? "✓ " : "") + label}
-              variant="ghost"
-              onPress={() => change("allergy_status", key)}
-              disabled={busy}
-            />
-          ))}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), padding: ui(12) }}>
+            <Illo id="ob-profile" width={ui(44)} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{child.child_name}</Text>
+              <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{"Only the children's team and your church office see this."}</Text>
+            </View>
+          </View>
+
+          <Mon>Allergies</Mon>
+          <Chips
+            options={ALLERGY_OPTIONS.map((o) => ({ key: o.key, label: o.label }))}
+            value={child.allergy_status || "UNKNOWN"}
+            onChange={(key) => change("allergy_status", key)}
+          />
           {child.allergy_status === "RECORDED" ? (
-            <TextField
-              label="Allergies and instructions"
+            <Field
+              label="Allergies and what to do"
               value={child.allergy_notes || ""}
               onChangeText={(v) => change("allergy_notes", v)}
+              placeholder="e.g. Peanuts: EpiPen in the nappy bag"
               multiline
+              minHeight={ui(70)}
             />
           ) : null}
-          <TextField
-            label="Medical information the children’s team needs"
+
+          <Mon>Health</Mon>
+          <Field
+            label="Anything the children's team should know"
             value={child.medical_notes || ""}
             onChangeText={(v) => change("medical_notes", v)}
+            placeholder="e.g. Asthma pump in the bag"
             multiline
+            minHeight={ui(70)}
           />
-          <TextField
-            label="Emergency contact name"
-            value={child.emergency_contact_name || ""}
-            onChangeText={(v) => change("emergency_contact_name", v)}
-          />
-          <TextField
-            label="Emergency contact phone"
-            value={child.emergency_contact_phone || ""}
-            onChangeText={(v) => change("emergency_contact_phone", v)}
-            keyboardType="phone-pad"
-          />
-          <PrimaryButton label={busy ? "Saving…" : "Save safety information"} disabled={busy} onPress={save} />
-          <View style={{ gap: spacing.sm }}>
-            <Text style={{ color: palette.text, fontWeight: "700" }}>Collector permissions</Text>
-            <Text style={{ color: palette.muted }}>
-              Ask your church supervisor to review or change collection permissions.
-            </Text>
-            {collectors.map((c) => (
-              <Text key={c.id} style={{ color: palette.text }}>
-                {c.full_name} · {c.status === "APPROVED" ? "Approved" : "Not permitted"}
+
+          <Mon>Emergency contact</Mon>
+          <Field label="Name" value={child.emergency_contact_name || ""} onChangeText={(v) => change("emergency_contact_name", v)} placeholder="Who to call first" />
+          <Field label="Phone" value={child.emergency_contact_phone || ""} onChangeText={(v) => change("emergency_contact_phone", v)} placeholder="082 000 0000" keyboardType="phone-pad" />
+          <WideButton icon="shield-checkmark-outline" label={busy ? "Saving…" : "Save safety details"} disabled={busy} loading={busy} onPress={save} />
+
+          <Mon>Who may collect</Mon>
+          {collectors.map((c) => (
+            <Row
+              key={c.id}
+              icon="ob-people"
+              title={c.full_name}
+              meta={c.relationship || c.phone || "Collector"}
+              trailing={<StatusWord kind={c.status === "APPROVED" ? "ok" : "off"}>{c.status === "APPROVED" ? "Allowed" : "Not allowed"}</StatusWord>}
+            />
+          ))}
+          {!child.collectors_reviewed_at ? (
+            <View style={{ flexDirection: "row", gap: ui(10), alignItems: "center", backgroundColor: art.pale2, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
+              <Ionicons name="time-outline" size={ui(18)} color={art.artDark} />
+              <Text style={{ flex: 1, color: palette.text, fontFamily: fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>
+                A supervisor still has to review who may collect. Until then, collect at the kids desk.
               </Text>
-            ))}
-            {!child.collectors_reviewed_at ? (
-              <Text style={{ color: palette.muted }}>Collector review is still required before release.</Text>
-            ) : null}
-          </View>
+            </View>
+          ) : (
+            <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>
+              {"To change who may collect, ask your church's children's supervisor."}
+            </Text>
+          )}
         </>
+      ) : !loading ? (
+        <EmptyState failed title="Couldn't load this child" text="Pull down to try again." />
       ) : null}
     </Screen>
   );
