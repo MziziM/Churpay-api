@@ -8834,7 +8834,7 @@
     }
     function branchLimited(){ var fb = live.financeBranches || {}; return Array.isArray(fb.scope) && fb.scope.length > 0; }
     // lists and figures that understand ?campusId= (their totals follow the switcher)
-    var BRANCH_AWARE_PATH = /^\/api\/admin\/(dashboard\/transactions\/recent|dashboard\/transactions\/export|dashboard\/totals|expenses(\?|$)|members(\?|$)|church-life\/member-profiles|church-life\/cash-counts(\?|$)|church-life\/services(\?|$)|statements\/|operations\/attendance|operations\/insights|church-life\/followups(\?|$)|church-life\/events(\?|$))/;
+    var BRANCH_AWARE_PATH = /^\/api\/admin\/(dashboard\/transactions\/recent|dashboard\/transactions\/export|dashboard\/totals|expenses(\?|$)|members(\?|$)|church-life\/member-profiles|church-life\/cash-counts(\?|$)|church-life\/services(\?|$)|statements\/|operations\/attendance|operations\/insights|church-life\/followups(\?|$)|church-life\/events(\?|$)|cash-givings(\?|$)|payouts(\?|$)|church-life\/prayer-requests(\?|$)|church-life\/apologies(\?|$))/;
     function withBranchFilter(path){
       var id = currentBranchFilter();
       if(!id || !BRANCH_AWARE_PATH.test(String(path || '')) || /[?&]campusId=/.test(path)) return path;

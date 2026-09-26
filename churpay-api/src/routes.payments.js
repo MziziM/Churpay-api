@@ -32116,6 +32116,13 @@ router.get(
         params.push(serviceId);
         idx += 1;
       }
+      const apologyBranches = branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId);
+      if (apologyBranches) {
+        // an apology belongs to its service's branch; one with no service counts at the main branch
+        where.push(`coalesce(s.campus_id, churpay_main_campus(a.church_id)) = any($${idx}::uuid[])`);
+        params.push(apologyBranches);
+        idx += 1;
+      }
       params.push(limit);
 
       const rows = await db.manyOrNone(
@@ -57947,6 +57954,14 @@ router.get("/admin/cash-givings", requireStaff, requireAdminPortalTabsAny("trans
     if (fundId && UUID_REGEX.test(fundId)) {
       params.push(fundId);
       where.push(`pi.fund_id=$${idx}`);
+      idx++;
+    }
+
+    const cashBranches = branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId);
+    if (cashBranches) {
+      // untagged cash counts at the main branch, like the Finance totals
+      params.push(cashBranches);
+      where.push(`coalesce(pi.campus_id, churpay_main_campus(pi.church_id)) = any($${idx}::uuid[])`);
       idx++;
     }
 
