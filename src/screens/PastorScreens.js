@@ -2748,117 +2748,6 @@ function AddExpenseModal({ visible, onClose, onSaved }) {
 }
 
 // ---------------------------------------------------------------------------
-// StatementUploadSheet — shows what CSV/bank statement import looks like
-// ---------------------------------------------------------------------------
-function StatementUploadSheet({ visible, onClose }) {
-  const { spacing, palette, typography, radius, fonts } = useTheme();
-
-  const previewRows = [
-    { date: "2025-05-01", description: "PAYSTACK SETTLEMENT", amount: 12450.00, type: "income" },
-    { date: "2025-05-03", description: "ESKOM ELECTRICITY", amount: -1800.00, type: "expense" },
-    { date: "2025-05-07", description: "PAYFAST PAYOUT", amount: 8700.00, type: "income" },
-    { date: "2025-05-10", description: "CLEANING SERVICES", amount: -600.00, type: "expense" },
-    { date: "2025-05-12", description: "ONLINE GIVING TRANSFER", amount: 5500.00, type: "income" },
-  ];
-
-  if (!visible) return null;
-
-  return (
-    <View
-      style={{
-        position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
-        backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end", zIndex: 100,
-      }}
-    >
-      <View style={{ backgroundColor: palette.background, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.lg, gap: spacing.md, maxHeight: "80%" }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <RNText style={{ color: palette.text, fontFamily: fonts.display, fontSize: typography.h2 }}>Upload Bank Statement</RNText>
-          <Pressable onPress={onClose}>
-            <Ionicons name="close" size={22} color={palette.muted} />
-          </Pressable>
-        </View>
-
-        <View style={{ backgroundColor: palette.card, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border, borderStyle: "dashed", padding: spacing.xl, alignItems: "center", gap: spacing.sm }}>
-          <Ionicons name="document-text-outline" size={32} color={palette.primary} />
-          <RNText style={{ color: palette.text, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: typography.body }}>
-            Drop a CSV or OFX file
-          </RNText>
-          <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.body, textAlign: "center" }}>
-            We{"'"}ll detect income, expenses and flag unreconciled items
-          </RNText>
-          <Pressable
-            onPress={() =>
-              Alert.alert(
-                "Statement Import",
-                "Supports CSV exports from FNB, Nedbank, Standard Bank, Absa and most South African banks.\n\nChurpay will:\n• Auto-categorise transactions\n• Match giving deposits to your records\n• Flag unexplained items for review",
-                [{ text: "Got it" }]
-              )
-            }
-            style={{ marginTop: 4, paddingVertical: 8, paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: palette.primary }}
-          >
-            <RNText style={{ color: "#fff", fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 13 }}>
-              Choose File
-            </RNText>
-          </Pressable>
-        </View>
-
-        <RNText style={{ color: palette.muted, fontSize: 12, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-          PREVIEW — detected transactions
-        </RNText>
-        <ScrollView style={{ maxHeight: 220 }}>
-          {previewRows.map((row, i) => (
-            <View
-              key={i}
-              style={{
-                flexDirection: "row", justifyContent: "space-between", alignItems: "center",
-                paddingVertical: spacing.sm,
-                borderBottomWidth: i < previewRows.length - 1 ? StyleSheet.hairlineWidth : 0,
-                borderColor: palette.border,
-              }}
-            >
-              <View style={{ flex: 1, gap: 2 }}>
-                <RNText style={{ color: palette.text, fontSize: 12, fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body }}>
-                  {row.description}
-                </RNText>
-                <RNText style={{ color: palette.muted, fontSize: 11, fontFamily: fonts.body }}>{row.date}</RNText>
-              </View>
-              <RNText
-                style={{
-                  fontFamily: fonts.display,
-                  fontSize: 13,
-                  color: row.type === "income" ? "#09A895" : palette.danger,
-                }}
-              >
-                {row.type === "income" ? "+" : ""}R {Math.abs(row.amount).toLocaleString("en-ZA", { minimumFractionDigits: 2 })}
-              </RNText>
-            </View>
-          ))}
-        </ScrollView>
-
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
-          <Pressable
-            onPress={onClose}
-            style={{ flex: 1, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1, borderColor: palette.border, alignItems: "center" }}
-          >
-            <RNText style={{ color: palette.muted, fontFamily: fonts.bodyMedium || fonts.body, fontSize: typography.body }}>Cancel</RNText>
-          </Pressable>
-          <Pressable
-            onPress={() => { Alert.alert("Import", "Statement import coming soon — backend parsing will auto-match to your funds and flag discrepancies."); onClose(); }}
-            style={{ flex: 2, paddingVertical: 12, borderRadius: radius.md, backgroundColor: palette.primary, alignItems: "center" }}
-          >
-            <RNText style={{ color: "#fff", fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: typography.body }}>
-              Import Transactions
-            </RNText>
-          </Pressable>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// PastorFinanceScreen
-// ---------------------------------------------------------------------------
 function PastorFinanceLegacyScreen({ navigation, onBack }) {
   const { spacing, palette, typography, radius, fonts } = useTheme();
   const { profile, booting, ready } = usePastorScreenAccess(navigation);
@@ -2868,7 +2757,6 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
   const [overview, setOverview] = useState(null);
   const [expenses, setExpenses] = useState([]);
   const [showAddExpense, setShowAddExpense] = useState(false);
-  const [showStatement, setShowStatement] = useState(false);
   const [activeTab, setActiveTab] = useState("income"); // "income" | "expenses"
 
   const loadScreen = useCallback(
@@ -2995,7 +2883,7 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
                   <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>No expenses logged this month.</RNText>
                 )}
                 <PMon>Bank statement</PMon>
-                <PRow icon="ob-statement" title="Upload a bank statement" meta="Import a CSV to reconcile and categorise" onPress={() => setShowStatement(true)} />
+                <PRow icon="ob-statement" title="Bank statements" meta="Imported in the portal on a computer" onPress={() => Alert.alert("Bank statements", "Import statements in the Churpay portal: Finance \u203a Expenses \u203a Bank imports. Lines sorted there show in these totals.")} />
               </>}
             />
           </View>
@@ -3007,10 +2895,6 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
         visible={showAddExpense}
         onClose={() => setShowAddExpense(false)}
         onSaved={() => { setShowAddExpense(false); loadScreen({ silent: true }); }}
-      />
-      <StatementUploadSheet
-        visible={showStatement}
-        onClose={() => setShowStatement(false)}
       />
     </View>
   );
