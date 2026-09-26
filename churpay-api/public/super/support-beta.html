@@ -546,6 +546,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       cancel.type='button';
       var ok=make('button','btn '+(opts.danger?'danger':'primary'),opts.okText||'Continue');
       ok.type='submit';
+      // the buttons sit below the form, outside it: tie the submit to the form or it does nothing (dead since 2026-07-02)
+      form.id='betaActionForm'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); ok.setAttribute('form',form.id);
       bottom.appendChild(cancel);
       bottom.appendChild(ok);
       card.appendChild(form);
@@ -637,6 +639,8 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       var bottom=make('div','beta-form-actions');
       var cancel=make('button','btn ghost',opts.cancelText||'Cancel'); cancel.type='button';
       var submit=make('button','btn '+(opts.danger?'danger':'primary'),opts.submitText||'Save'); submit.type='submit';
+      // buttons below the form, outside it: tie the submit to the form (click sweep 2026-09-26)
+      form.id='spForm'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); submit.setAttribute('form',form.id);
       bottom.appendChild(cancel); bottom.appendChild(submit);
       card.appendChild(form); card.appendChild(bottom);
       shell.appendChild(head); shell.appendChild(card); panel.appendChild(shell); document.body.appendChild(panel);
