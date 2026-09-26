@@ -30,3 +30,17 @@ test("kiosk pickup: the desk taps who is collecting, only allowed people can be 
   assert.match(kiosk, /Who is collecting\? Tap them\./);
   assert.match(kiosk, /disabled=\{!c\.allowed \|\| childrenSubmitting\}/);
 });
+
+test("visiting children: the drop-off guardian collects with the matching code, confirmed by the desk", () => {
+  const visitor = fs.readFileSync(new URL("../migrations/20260926_2300__visitor_child_pickup.sql", import.meta.url), "utf8");
+  assert.match(visitor, /add column if not exists pickup_code_verified_at/);
+  // the trigger only lets a walk-in go when the code was checked on this release and the collector is the recorded guardian
+  assert.match(visitor, /new\.pickup_code_verified_at is not null and old\.pickup_code_verified_at is null/);
+  assert.match(visitor, /new\.parent_name is not distinct from old\.parent_name/);
+  assert.match(visitor, /Walk-in pickup needs a supervisor/);
+  assert.match(routes, /presented !== expected \|\| req\.body\?\.guardianConfirmed !== true/);
+  assert.match(kiosk, /Visiting family\?/);
+  assert.match(kiosk, /Visiting family\. Ask their name and phone, then tap to confirm\./);
+  // a visiting child needs a guardian name and phone at drop-off
+  assert.match(kiosk, /!String\(walkInGuardianName \|\| ""\)\.trim\(\) \|\| String\(walkInGuardianPhone \|\| ""\)\.replace\(\/\\D\/g, ""\)\.length < 9/);
+});

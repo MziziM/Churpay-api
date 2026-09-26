@@ -1916,13 +1916,16 @@ export function listAdminChurchLifeChildrenCheckIns({ serviceId, status = "open"
   return request(`/admin/church-life/children-check-ins${qs ? `?${qs}` : ""}`);
 }
 
-export function pickupAdminChurchLifeChildCheckIn(checkInId, { checkoutMethod, checkoutNotes, collectorMemberPk } = {}) {
+export function pickupAdminChurchLifeChildCheckIn(checkInId, { checkoutMethod, checkoutNotes, collectorMemberPk, pickupToken, guardianConfirmed } = {}) {
   const id = String(checkInId || "").trim();
   if (!id) return Promise.reject(new Error("checkInId is required"));
   const body = {};
   if (checkoutMethod) body.checkoutMethod = checkoutMethod;
   if (collectorMemberPk) body.collectorMemberPk = String(collectorMemberPk).trim();
   if (checkoutNotes) body.checkoutNotes = checkoutNotes;
+  // visiting child: the code the guardian brought and the desk's confirmation of who they are
+  if (pickupToken) body.pickupToken = String(pickupToken).trim().toUpperCase();
+  if (guardianConfirmed === true) body.guardianConfirmed = true;
   return request(`/admin/church-life/children-check-ins/${encodeURIComponent(id)}/pickup`, { method: "POST", body });
 }
 

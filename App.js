@@ -17676,7 +17676,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         const allowedCollectors = collectors.filter((c) => c?.allowed);
         const suggested = String(res?.suggestedCollectorMemberPk || "").trim();
         const preselect = allowedCollectors.some((c) => c.memberPk === suggested) ? suggested : allowedCollectors.length === 1 ? allowedCollectors[0].memberPk : "";
-        setPickupResult({ ...child, siblings: Array.isArray(res?.children) ? res.children : [child], collectors, collectorMemberPk: preselect });
+        setPickupResult({ ...child, siblings: Array.isArray(res?.children) ? res.children : [child], collectors, collectorMemberPk: preselect, verifiedToken: pickupPayload.token, guardianConfirmed: false });
         setPickupManualCode("");
         Keyboard.dismiss();
         setFeedback(`Verified pickup for ${child?.childName || "child"}. Confirm the guardian before release.`);
@@ -17854,7 +17854,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           }
         }
         if (kioskMode || !printerConfig || childPrinterWarning) {
-          setPickupCodeModal({ token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel, labelData });
+          setPickupCodeModal({ token: pickupToken, qrPayload: pickupQrPayload, childName: childLabel, labelData, visitor: !householdChildId });
         }
       }
       setChildrenNotes("");
@@ -17958,7 +17958,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   };
 
   const pickupReleaseInFlight = useRef(false);
-  const onChildPickup = async (checkInId, childLabel, { batch = false, collectorMemberPk = "" } = {}) => {
+  const onChildPickup = async (checkInId, childLabel, { batch = false, collectorMemberPk = "", pickupToken = "", guardianConfirmed = false } = {}) => {
     if (!batch) { setError(""); setFeedback(""); setChildrenSubmitting(true); }
     try {
       if (!canChildrenCheckIn) throw new Error("Your role cannot process children pickup.");
@@ -17967,6 +17967,8 @@ function AdminCheckInsScreen({ navigation, route }) {
       await pickupAdminChurchLifeChildCheckIn(id, {
         checkoutMethod: ["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER",
         collectorMemberPk: collectorMemberPk || undefined,
+        pickupToken: pickupToken || undefined,
+        guardianConfirmed: guardianConfirmed === true,
       });
       if (!batch) {
         setFeedback(`${childLabel || "Child"} checked out successfully.`);
@@ -17992,17 +17994,27 @@ function AdminCheckInsScreen({ navigation, route }) {
       setError("Tap who is collecting first.");
       return;
     }
+    // visiting children (no household profile) go to the drop-off guardian once the desk has confirmed them
+    const visitorPickup = matches.every((row) => !String(row?.householdChildId || "").trim());
+    if (visitorPickup && !pickupResult?.guardianConfirmed) {
+      setError("Confirm the guardian's name and phone first.");
+      return;
+    }
     pickupReleaseInFlight.current = true;
     setChildrenSubmitting(true); setError(""); setFeedback("");
     const unfinished = [];
     try {
       for (const match of matches) {
-        const result = await onChildPickup(match.checkinId, match.childName, { batch: true, collectorMemberPk: chosenCollector });
+        const result = await onChildPickup(match.checkinId, match.childName, {
+          batch: true,
+          collectorMemberPk: chosenCollector,
+          ...(String(match?.householdChildId || "").trim() ? {} : { pickupToken: pickupResult?.verifiedToken, guardianConfirmed: pickupResult?.guardianConfirmed === true }),
+        });
         if (!result.ok) unfinished.push({ ...match, pickupError: result.error });
       }
       const completed = matches.length - unfinished.length;
       if (unfinished.length) {
-        setPickupResult({ ...unfinished[0], siblings: unfinished, collectors: pickupResult?.collectors, collectorMemberPk: chosenCollector });
+        setPickupResult({ ...unfinished[0], siblings: unfinished, collectors: pickupResult?.collectors, collectorMemberPk: chosenCollector, verifiedToken: pickupResult?.verifiedToken, guardianConfirmed: pickupResult?.guardianConfirmed });
         setError(`${completed} of ${matches.length} released. Still pending: ${unfinished.map(row => `${row.childName || "Child"}: ${row.pickupError}`).join("; ")}. Retry the remaining children.`);
       } else {
         setPickupResult(null); setPickupManualCode("");
@@ -18562,6 +18574,18 @@ function AdminCheckInsScreen({ navigation, route }) {
           onOpenWalkIn={() => {
             setChildrenDeskFlow("WALK_IN");
             setWalkInGuardianExpanded(true);
+            setError("");
+            // start the guardian from who the desk already found, or from what was typed in the search
+            if (!String(walkInGuardianName || "").trim() && !String(walkInGuardianPhone || "").trim()) {
+              const typed = String(childrenParentRef || "").trim();
+              if (childrenHouseholdAdult?.fullName) {
+                setWalkInGuardianName(childrenHouseholdAdult.fullName);
+                setWalkInGuardianPhone(String(childrenHouseholdAdult.phone || ""));
+              } else if (typed && !/^[0-9a-f-]{36}$/i.test(typed)) {
+                if (typed.replace(/\D/g, "").length >= 9 && !/[a-z]/i.test(typed)) setWalkInGuardianPhone(typed);
+                else setWalkInGuardianName(typed);
+              }
+            }
           }}
           walkInChildName={walkInChildName}
           setWalkInChildName={setWalkInChildName}
@@ -18581,6 +18605,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           onScan={() => void onOpenPickupScanner()}
           onReleaseVerifiedPickup={() => void onReleaseVerifiedPickup()}
           onChoosePickupCollector={(memberPk) => setPickupResult((current) => (current ? { ...current, collectorMemberPk: memberPk } : current))}
+          onConfirmPickupGuardian={() => setPickupResult((current) => (current ? { ...current, guardianConfirmed: !current.guardianConfirmed } : current))}
           registerFullName={registerFullName}
           setRegisterFullName={setRegisterFullName}
           registerPhone={registerPhone}

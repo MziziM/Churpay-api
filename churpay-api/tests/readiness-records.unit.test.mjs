@@ -41,7 +41,7 @@ test('family release retains only failed children and a retry clears them after 
  const source=await fs.readFile(new URL('../../App.js',import.meta.url),'utf8');
  const start=source.indexOf('  const onReleaseVerifiedPickup = async');
  const body=source.slice(start,source.indexOf('\n  const selectedService =',start));
- let fail=true, selection={siblings:[{checkinId:'a',childName:'Amy'},{checkinId:'b',childName:'Ben'}]},error='',feedback='',submitting=false;
+ let fail=true, selection={siblings:[{checkinId:'a',childName:'Amy',householdChildId:'h1'},{checkinId:'b',childName:'Ben',householdChildId:'h2'}]},error='',feedback='',submitting=false;
  const ctx={pickupResult:selection,pickupReleaseInFlight:{current:false},setError:v=>error=v,setFeedback:v=>feedback=v,setChildrenSubmitting:v=>submitting=v,setPickupResult:v=>{selection=v;ctx.pickupResult=v;},setPickupManualCode:()=>{},onChildPickup:async id=>({ok:!(id==='a'&&fail),error:'Connection interrupted'}),loadChildrenCheckIns:async()=>{},selectedServiceId:'s',childrenStatusFilter:'open'};
  vm.createContext(ctx);vm.runInContext(body+'\nglobalThis.release=onReleaseVerifiedPickup;',ctx);
  await ctx.release();assert.equal(selection.siblings.length,1);assert.equal(selection.siblings[0].checkinId,'a');assert.match(error,/1 of 2/);assert.equal(feedback,'');assert.equal(submitting,false);

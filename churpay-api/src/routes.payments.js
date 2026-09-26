@@ -39533,6 +39533,18 @@ router.post(
         });
       }
 
+      // visiting child (no household profile): release to the drop-off guardian only with the matching pickup code and
+      // the desk's confirmation of who they are (founder 2026-09-26); the DB trigger checks the same thing.
+      const isWalkIn = !String(existing.householdChildId || "").trim();
+      let walkInVerified = false;
+      if (isWalkIn && (req.body?.pickupToken || req.body?.guardianConfirmed)) {
+        const presented = normalizeChurchChildPickupToken(req.body?.pickupToken || "");
+        const expected = normalizeChurchChildPickupToken(existing.pickupToken || "");
+        if (!presented || !expected || presented !== expected || req.body?.guardianConfirmed !== true) {
+          return res.status(409).json({ error: "Enter this child's pickup code and confirm the guardian first.", code: "CHILD_SAFETY_REVIEW_REQUIRED" });
+        }
+        walkInVerified = true;
+      }
       const namedCollector = String(req.body?.collectorMemberPk || req.body?.collector || "").trim();
       const collector = await resolveChurchChildPickupCollector(
         churchId,
@@ -39554,6 +39566,7 @@ router.post(
           picked_up_token_used_at = coalesce(picked_up_token_used_at, now()),
           picked_up_parent_member_pk = $7,
           picked_up_parent_name = $8,
+          pickup_code_verified_at = case when $9::boolean then now() else pickup_code_verified_at end,
           updated_at = now()
         where id=$1 and church_id=$2 and checked_out_at is null
         returning id
@@ -39565,8 +39578,9 @@ router.post(
           req.user?.id || null,
           normalizeChurchStaffRole(req.user?.role || "teacher"),
           checkoutNotes,
-          collector?.memberPk || existing.parentMemberPk || null,
-          collector?.name || existing.parentName || null,
+          walkInVerified ? null : collector?.memberPk || existing.parentMemberPk || null,
+          walkInVerified ? existing.parentName || null : collector?.name || existing.parentName || null,
+          walkInVerified,
         ]
       );
       if (!updated) {

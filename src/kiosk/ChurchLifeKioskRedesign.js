@@ -739,6 +739,12 @@ function KidsScreen(props) {
                   <Ionicons name="chevron-forward" size={k(22)} color={C.muted} />
                 </Pressable>
               ))}
+              {!parent ? (
+                // visitors (2026-09-26): a child whose family isn't on Churpay used to have no way in; the tile only showed after a parent was found
+                <View style={{ flexDirection: "row", gap: k(12) }}>
+                  <Tile dashed title="Visiting family?" sub="Check in a child who isn't on Churpay" onPress={() => { onOpenWalkIn && onOpenWalkIn(); setWalkInOpen(true); }} />
+                </View>
+              ) : null}
               {(parent ? pairs : []).map((pair, i) => (
                 <View key={i} style={{ flexDirection: "row", gap: k(12) }}>
                   {pair.map((item) => {
@@ -785,7 +791,7 @@ function KidsScreen(props) {
         <Field label="Child's full name" value={walkInChildName} onChangeText={setWalkInChildName} placeholder="Name" />
         <Field label="Guardian name" value={walkInGuardianName} onChangeText={setWalkInGuardianName} placeholder="Name" />
         <Field label="Guardian phone" value={walkInGuardianPhone} onChangeText={setWalkInGuardianPhone} placeholder="082 000 0000" keyboardType="phone-pad" autoCapitalize="none" />
-        <Big tone="teal" label={childrenSubmitting ? "Checking in…" : "Check in this child"} disabled={childrenSubmitting || !String(walkInChildName || "").trim()} onPress={() => { void onWalkInChildrenCheckIn(); setWalkInOpen(false); }} />
+        <Big tone="teal" label={childrenSubmitting ? "Checking in…" : "Check in this child"} disabled={childrenSubmitting || !String(walkInChildName || "").trim() || !String(walkInGuardianName || "").trim() || String(walkInGuardianPhone || "").replace(/\D/g, "").length < 9} onPress={() => { void onWalkInChildrenCheckIn(); setWalkInOpen(false); }} />
         <Big tone="ghost" label="Cancel" onPress={() => setWalkInOpen(false)} />
       </Sheet>
     </>
@@ -814,7 +820,7 @@ function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint
             <View style={{ flex: 1, minWidth: 0, gap: k(4) }}>
               <Text style={{ color: "#FFFFFF", opacity: 0.75, fontFamily: F.regular, fontSize: k(15) }}>{`Pickup code${family ? ` · ${family} family` : ""}`}</Text>
               <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: "#FFFFFF", fontFamily: F.semi, fontSize: k(96), lineHeight: k(100), letterSpacing: k(8) }}>{token || "—"}</Text>
-              <Text style={{ color: "#FFFFFF", opacity: 0.75, fontFamily: F.regular, fontSize: k(15), maxWidth: k(420) }}>Show it at pickup, or the usher scans it. It's also in the parent's Churpay app.</Text>
+              <Text style={{ color: "#FFFFFF", opacity: 0.75, fontFamily: F.regular, fontSize: k(15), maxWidth: k(420) }}>{pickup?.visitor ? "Give this code to the guardian. They show it at pickup, with their name and phone." : "Show it at pickup, or the usher scans it. It's also in the parent's Churpay app."}</Text>
             </View>
             {qr ? <View style={{ padding: k(8), borderRadius: k(14), backgroundColor: "#FFFFFF" }}><QRCode value={qr} size={k(104)} /></View> : null}
           </View>
@@ -847,7 +853,7 @@ function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint
 }
 
 /* ---------- 6. Pickup / release ---------- */
-function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease, onChooseCollector }) {
+function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease, onChooseCollector, onConfirmGuardian }) {
   const k = useK();
   const inputRef = useRef(null);
   const LEN = 4;
@@ -861,6 +867,10 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
   const collectors = Array.isArray(pickupResult?.collectors) ? pickupResult.collectors : [];
   const chosen = collectors.find((c) => c.memberPk === pickupResult?.collectorMemberPk) || null;
   const guardian = chosen ? chosen.name : collectors.length ? "" : pickupResult?.parentName || pickupResult?.pickedUpParentName || "";
+  // visiting children (not on Churpay): released to the guardian written at drop-off once the desk confirms them
+  const visitor = matches.length > 0 && matches.every((m) => !String(m?.householdChildId || "").trim());
+  const visitorPhoneEnd = String(pickupResult?.parentPhone || "").replace(/\D/g, "").slice(-3);
+  const needsConfirm = visitor && !pickupResult?.guardianConfirmed;
   useEffect(() => {
     const t = setTimeout(() => inputRef.current?.focus(), 250);
     return () => clearTimeout(t);
@@ -941,6 +951,25 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
                     <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(14), paddingHorizontal: k(4) }}>Nobody here may collect yet. Call the kids lead.</Text>
                   ) : null}
                 </View>
+              ) : visitor ? (
+                <View style={{ gap: k(8), paddingTop: k(6) }}>
+                  <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13), paddingHorizontal: k(4) }}>Visiting family. Ask their name and phone, then tap to confirm.</Text>
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: !!pickupResult?.guardianConfirmed }}
+                    disabled={childrenSubmitting}
+                    onPress={() => onConfirmGuardian && onConfirmGuardian()}
+                    style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(14), paddingVertical: k(10), paddingHorizontal: k(12), borderWidth: 2, borderColor: pickupResult?.guardianConfirmed ? C.tealDeep : "transparent" }}
+                  >
+                    <View style={{ width: k(40), height: k(40), borderRadius: k(20), backgroundColor: "#8A5A3B" }} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{guardian || "Guardian not recorded"}</Text>
+                      <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{["Guardian at drop-off", visitorPhoneEnd ? `phone ends ${visitorPhoneEnd}` : null].filter(Boolean).join(" · ")}</Text>
+                    </View>
+                    <Ionicons name={pickupResult?.guardianConfirmed ? "checkmark-circle" : "ellipse-outline"} size={k(24)} color={pickupResult?.guardianConfirmed ? C.tealDeep : C.muted} />
+                  </Pressable>
+                  {!guardian ? <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(14), paddingHorizontal: k(4) }}>No guardian was written down. Call the kids lead.</Text> : null}
+                </View>
               ) : (
               <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), paddingTop: k(8), paddingHorizontal: k(6), paddingBottom: k(2) }}>
                   <View style={{ width: k(44), height: k(44), borderRadius: k(22), backgroundColor: "#8A5A3B" }} />
@@ -957,7 +986,7 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
             <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>The children and their registered guardian show here once the code matches.</Text>
           )}
           </ScrollView>
-          <Big tone="teal" label={pickupResult ? (collectors.length && !chosen ? "Tap who is collecting" : `Release ${joinNames(matches.map((m) => firstName(m?.childName)))} to ${firstName(guardian) || "guardian"}`) : "Release"} onPress={onRelease} disabled={!pickupResult || (collectors.length > 0 && !chosen) || childrenSubmitting} />
+          <Big tone="teal" label={pickupResult ? (collectors.length && !chosen ? "Tap who is collecting" : needsConfirm ? "Confirm the guardian" : `Release ${joinNames(matches.map((m) => firstName(m?.childName)))} to ${firstName(guardian) || "guardian"}`) : "Release"} onPress={onRelease} disabled={!pickupResult || (collectors.length > 0 && !chosen) || needsConfirm || (visitor && !guardian) || childrenSubmitting} />
         </>
       }
     />
@@ -1627,7 +1656,7 @@ export function ChurchLifeKioskRedesign(props) {
   else if (pickupCodeModal && activeMode === "children" && childrenDeskFlow !== "PICKUP") body = <KidsDone landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} service={selectedService} onNext={nextFamily} onReprint={props.onReprintPickupLabel} />;
   else if (activeMode === "members") body = <DoorScreen {...props} landscape={landscape} onRegister={() => goToMode("register")} onScanPass={() => { setVisitingError(""); setPassScannerOpen(true); }} onAskVisiting={onAskVisiting} visitingBusy={visitingBusy} visitingError={visitingError} />;
   else if (activeMode === "register") body = <VisitorScreen {...props} landscape={landscape} onSaved={() => {}} />;
-  else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onChooseCollector={props.onChoosePickupCollector} onRelease={props.onReleaseVerifiedPickup} />;
+  else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onChooseCollector={props.onChoosePickupCollector} onConfirmGuardian={props.onConfirmPickupGuardian} onRelease={props.onReleaseVerifiedPickup} />;
   else if (activeMode === "children") body = <KidsScreen {...props} landscape={landscape} onPickup={() => setChildrenDeskFlow("PICKUP")} />;
   else if (activeMode === "cashCount") body = <CashCountScreen landscape={landscape} service={selectedService} funds={props.activeDoorCashFunds} deviceLabel={deviceLabel} envelopes={props.doorEnvelopeTally} onDone={backToIdle} />;
 
