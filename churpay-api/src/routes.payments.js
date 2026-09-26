@@ -7992,7 +7992,7 @@ function normalizeChurchChildCheckInRow(row, { includeParentContact = false } = 
   };
 }
 
-async function notifyChurchChildCheckInParent({ churchId, checkIn, service }) {
+async function notifyChurchChildCheckInParent({ churchId, checkIn, service, droppedOffBy = "" }) {
   const parentMemberPk = String(checkIn?.parentMemberPk || "").trim();
   if (!churchId || !UUID_REGEX.test(parentMemberPk)) return null;
 
@@ -8001,9 +8001,10 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service }) {
   const pickupToken = normalizeChurchChildPickupToken(checkIn?.pickup?.token || checkIn?.pickupToken || "");
   const pickupQrPayload = checkIn?.pickup?.qrPayload || checkIn?.pickupTokenQrPayload || (pickupToken ? buildChurchChildPickupQrPayload(pickupToken) : "");
   const title = "Child checked in";
+  const byWho = String(droppedOffBy || "").trim();
   const body = serviceName
-    ? `${childName} was checked in for ${serviceName}. Show the pickup QR when collecting.`
-    : `${childName} was checked in. Show the pickup QR when collecting.`;
+    ? `${childName} was checked in for ${serviceName}${byWho ? ` by ${byWho}` : ""}. Show the pickup QR when collecting.`
+    : `${childName} was checked in${byWho ? ` by ${byWho}` : ""}. Show the pickup QR when collecting.`;
 
   const notification = await createNotification({
     churchId,
@@ -36153,6 +36154,7 @@ async function listChurchChildCheckIns({
       and (
         $5::uuid is null
         or cc.parent_member_pk = $5
+        or cc.checked_in_by_member_pk = $5
         or exists (
           select 1
           from church_household_children sibling
@@ -36250,6 +36252,7 @@ async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberP
       and (
         $3::uuid is null
         or cc.parent_member_pk = $3
+        or cc.checked_in_by_member_pk = $3
         or exists (
           select 1
           from church_household_children sibling
@@ -39534,6 +39537,7 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
         and (
           cc.parent_member_pk = $2
           or c.parent_member_pk = $2
+          or cc.checked_in_by_member_pk = $2
           or exists (
             select 1
             from church_household_children sibling
@@ -39635,8 +39639,22 @@ router.post(["/church-life/children-check-ins", "/church-life/children/check-ins
     if (!isChildrenChurchEligibleHouseholdRow(child)) {
       return res.status(400).json({ error: "Selected household member is not a child profile.", code: "NOT_CHILD_PROFILE" });
     }
-    if (String(child.parentMemberPk || "") !== memberPk) {
-      return res.status(403).json({ error: "This child is not linked to your My Children list." });
+    // Drop-off (2026-09-26, founder): the child's parent, or any confirmed adult in the same household as that parent
+    // (a grandmother, an aunt, an older sibling). The check-in stays linked to the parent; who dropped off is recorded.
+    // Collecting is unchanged: the collector policy trigger releases only to an approved collector.
+    const childParentPk = String(child.parentMemberPk || "");
+    if (childParentPk !== memberPk) {
+      const sameHousehold = await db.oneOrNone(
+        `select 1 from church_household_members hm1
+           join church_household_members hm2 on hm2.household_id = hm1.household_id
+          where hm1.church_id = $1 and hm1.member_pk = $2 and hm1.status = 'CONFIRMED' and hm1.role <> 'CHILD'
+            and hm2.member_pk = $3 and hm2.status = 'CONFIRMED' and hm2.role <> 'CHILD'
+          limit 1`,
+        [churchId, memberPk, childParentPk]
+      );
+      if (!sameHousehold) {
+        return res.status(403).json({ error: "Only an adult in this child's household can check them in. Ask at the kids desk." });
+      }
     }
 
     const existingOpen = await db.oneOrNone(
@@ -39668,7 +39686,7 @@ router.post(["/church-life/children-check-ins", "/church-life/children/check-ins
     if (requestedFamilyPickupToken) {
       const ownedToken = await db.oneOrNone(
         `select pickup_token from church_children_checkins
-          where church_id = $1 and service_id = $2 and parent_member_pk = $3 and pickup_token = $4 and checked_out_at is null
+          where church_id = $1 and service_id = $2 and (parent_member_pk = $3 or checked_in_by_member_pk = $3) and pickup_token = $4 and checked_out_at is null
           limit 1`,
         [churchId, serviceId, memberPk, requestedFamilyPickupToken]
       );
@@ -39709,7 +39727,7 @@ router.post(["/church-life/children-check-ins", "/church-life/children/check-ins
         finalCampusId,
         serviceId,
         householdChildId,
-        memberPk,
+        UUID_REGEX.test(childParentPk) ? childParentPk : memberPk,
         child.parentMemberId || null,
         child.parentName || formatChurchPersonName(req.user?.fullName || req.user?.full_name || req.user?.memberId || "") || null,
         child.parentPhone || req.user?.phone || null,
@@ -39742,7 +39760,13 @@ router.post(["/church-life/children-check-ins", "/church-life/children/check-ins
       meta: { route: "church-life/children-check-ins:create", method: checkInMethod },
     });
     try {
-      await notifyChurchChildCheckInParent({ churchId, checkIn: normalized, service });
+      await notifyChurchChildCheckInParent({
+        churchId,
+        checkIn: normalized,
+        service,
+        // tell the parent when someone else in the household dropped the child off
+        droppedOffBy: childParentPk !== memberPk ? formatChurchPersonName(req.user?.fullName || req.user?.full_name || "") || "a family member" : "",
+      });
     } catch (notifyErr) {
       console.error("[church-life/children-check-ins] parent notify failed", notifyErr?.message || notifyErr);
     }
@@ -39881,6 +39905,8 @@ router.post(
         and church_id=$2
         and (
           parent_member_pk=$4
+          -- the household adult who dropped the child off; the collector policy trigger still requires them to be an approved collector
+          or checked_in_by_member_pk=$4
           or exists (
             select 1
             from church_household_children checked_child
