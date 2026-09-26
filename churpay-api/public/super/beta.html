@@ -2782,8 +2782,15 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var host=$('suDetail360');
     if(!host){ host=make('div'); host.id='suDetail360'; shell.insertBefore(host, shell.firstChild); }
     var h=Church360Sunset.hero(facts); var body=Church360Sunset.html(facts);
-    if(!h || !body){ host.innerHTML=''; shell.classList.remove('has-church360'); return; }
-    host.innerHTML='<div class="greet sun"><div><h1>'+kit.esc(h.h1)+'</h1><p>'+kit.esc(h.p)+'</p><div class="sun-line">'+kit.svg('ob-church')+'<div><b>'+kit.esc(h.b)+'</b><span>'+kit.esc(h.s)+'</span></div></div></div><div class="greet-art">'+kit.svg('il-sunday','0 0 392 150')+'</div></div>'+body;
+    // hero, then the church's actions (Free months, invoice, grace…), then the page: the actions were below the whole
+    // page, so owners never found them
+    var bodyHost=$('suDetail360Body'); var head=shell.querySelector('.beta-full-head');
+    if(!bodyHost){ bodyHost=make('div'); bodyHost.id='suDetail360Body'; }
+    if(head && head.parentNode===shell){ shell.insertBefore(head, host.nextSibling); shell.insertBefore(bodyHost, head.nextSibling); }
+    else if(!bodyHost.parentNode){ shell.insertBefore(bodyHost, host.nextSibling); }
+    if(!h || !body){ host.innerHTML=''; bodyHost.innerHTML=''; shell.classList.remove('has-church360'); return; }
+    bodyHost.innerHTML=body;
+    host.innerHTML='<div class="greet sun"><div><h1>'+kit.esc(h.h1)+'</h1><p>'+kit.esc(h.p)+'</p><div class="sun-line">'+kit.svg('ob-church')+'<div><b>'+kit.esc(h.b)+'</b><span>'+kit.esc(h.s)+'</span></div></div></div><div class="greet-art">'+kit.svg('il-sunday','0 0 392 150')+'</div></div>';
     shell.classList.add('has-church360');
   }
   async function openChurchDetail(id){

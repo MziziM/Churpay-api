@@ -917,6 +917,8 @@ html:not(.icons-ready) .ti{visibility:hidden}
 @media (prefers-reduced-motion:reduce){.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions .btn{transition:none}}
 .panel.has-sunset .beta-app-list td.beta-list-actions{text-align:right}
 .panel.has-sunset .beta-app-list td.beta-list-actions .page-table-actions.beta-row-actions{justify-content:flex-end}
+/* the list pills above force every row button visible, which beat the More rule (line ~798): the extra actions always showed and More did nothing */
+.panel.has-sunset .beta-app-list .page-table-actions.beta-row-actions:not(.show-more) .btn.beta-row-more{display:none!important}
 .panel.has-sunset .beta-app-list .money-progress{gap:4px;min-width:110px}
 .panel.has-sunset .beta-app-list .money-progress__bar{height:8px;border-radius:3px;background:var(--art-pale,#F6DCC8);-webkit-mask:repeating-linear-gradient(90deg,#000 0 8%,transparent 8% 10%);mask:repeating-linear-gradient(90deg,#000 0 8%,transparent 8% 10%);transform:skewX(-8deg)}
 .panel.has-sunset .beta-app-list .money-progress__bar span{background:var(--art,#E07A5F);border-radius:0}
