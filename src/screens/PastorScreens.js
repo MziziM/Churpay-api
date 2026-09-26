@@ -2013,7 +2013,10 @@ function PastorMoreScreen({ navigation }) {
           <View style={{ gap: ui(8) }}>
             <PRow icon="ob-cal" title="My diary" meta="Your engagements, public or private" onPress={() => navigation.navigate("PastorDiary")} />
             <PRow icon="ob-shirt" title="Volunteers" meta="Who is serving, and who has confirmed" onPress={() => navigation.navigate("PastorVolunteers")} />
-            <PRow icon="ob-church" title="Church details" meta="Name, logo, join code, payouts" onPress={() => navigation.navigate("AdminChurch")} />
+            {/* Church details is an admin screen: it sent a pastor straight to the member Home. Only admins see it. */}
+            {isAdminRole(profile?.role) ? (
+              <PRow icon="ob-church" title="Church details" meta="Name, logo, join code, payouts" onPress={() => navigation.navigate("AdminChurch")} />
+            ) : null}
             <PRow icon="ob-profile" title="My profile" meta="Your own details and settings" onPress={() => switchToMember("Profile")} />
             <PRow icon="ob-gift" title="Switch to member view" meta="Give and check in as yourself" onPress={() => switchToMember("ChurchLife")} />
           </View>
