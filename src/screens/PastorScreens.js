@@ -11,6 +11,10 @@ import {
   useWindowDimensions,
   Alert,
   StyleSheet,
+  Linking,
+  Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Path, Circle, Rect, Text as SvgText, G, Line } from "react-native-svg";
@@ -359,6 +363,26 @@ const formatPastorMoney = (value) => {
 };
 const formatPastorLongDate = (date = new Date()) => date.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" }).replace(/,/g, "");
 const formatPastorShortDate = (value) => { const d = pastorDate(value); return d ? d.toLocaleDateString("en-ZA", { day: "numeric", month: "short" }).replace(/,/g, "") : ""; };
+// "This Sunday" was printed for whatever service came next, even a Saturday one: name the service's real day
+const pastorServiceDayLabel = (value) => {
+  const d = pastorDate(value);
+  if (!d) return "This Sunday";
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((day - today) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  const name = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][day.getDay()];
+  return diff > 1 && diff < 7 ? `This ${name}` : name;
+};
+// Built-in groups the broadcast server understands (segmentKey). The Comms chips used to show made-up
+// "Members" / "Volunteers" options that were never sent anywhere; these are real.
+const PASTOR_BROADCAST_SEGMENTS = [
+  { id: "segment:FIRST_TIME_VISITORS", name: "Visitors", segmentKey: "FIRST_TIME_VISITORS" },
+  { id: "segment:NEW_MEMBERS_30D", name: "New members", segmentKey: "NEW_MEMBERS_30D" },
+  { id: "segment:MISSED_3_WEEKS", name: "Missed 3 weeks", segmentKey: "MISSED_3_WEEKS" },
+];
+const pastorSegmentFor = (id) => PASTOR_BROADCAST_SEGMENTS.find((row) => row.id === id) || null;
 const formatPastorTime = (row) => {
   const raw = row?.startTime || row?.startsAt || "";
   if (/^\d{1,2}:\d{2}/.test(String(raw))) return String(raw).slice(0, 5);
@@ -1375,7 +1399,7 @@ function PastorHomeScreen({ navigation }) {
           left={<>
           <PMon>This week</PMon>
           <PSundayCard
-            eyebrow={nextService ? `This Sunday · ${formatPastorShortDate(nextService.serviceDate)}` : "This Sunday"}
+            eyebrow={nextService ? `${pastorServiceDayLabel(nextService.serviceDate)} · ${formatPastorShortDate(nextService.serviceDate)}` : "This Sunday"}
             title={nextService ? `${formatPastorTime(nextService)} ${nextService.serviceName || "Celebration"}` : "No service scheduled"}
             meta={nextService ? [nextService.location || nextService.campusName || profile?.churchName, nextService.doorsOpenAt ? `doors ${nextService.doorsOpenAt}` : null].filter(Boolean).join(" · ") : "Plan the next service under Services."}
             pct={readinessPct}
@@ -1526,9 +1550,9 @@ function PastorServicesScreen({ navigation }) {
           <PTtl title="Services" right={<Circ icon="add" size={ui(38)} onPress={() => navigation.navigate("ServiceComposerScreen")} />} />
           <TwoColumns
           left={<>
-          <PMon>This Sunday</PMon>
+          <PMon>Next service</PMon>
           <PSundayCard
-            eyebrow={thisSunday ? `This Sunday · ${formatPastorShortDate(thisSunday.serviceDate)}` : "This Sunday"}
+            eyebrow={thisSunday ? `${pastorServiceDayLabel(thisSunday.serviceDate)} · ${formatPastorShortDate(thisSunday.serviceDate)}` : "This Sunday"}
             title={thisSunday ? `${formatPastorTime(thisSunday)} ${thisSunday.serviceName || "Celebration"}` : "No service scheduled"}
             meta={thisSunday ? [thisSunday.location || thisSunday.campusName || profile?.churchName, thisSunday.doorsOpenAt ? `doors ${thisSunday.doorsOpenAt}` : null].filter(Boolean).join(" · ") : "Tap + to plan the next service."}
             pct={thisSunday && readinessFor(thisSunday).assigned ? Math.round((readinessFor(thisSunday).confirmed / readinessFor(thisSunday).assigned) * 100) : 0}
@@ -1606,6 +1630,13 @@ function PastorCareScreen({ navigation }) {
     loadScreen();
   }, [loadScreen, ready]);
 
+  // coming back from a closed follow-up or a prayer reply: show the list as it is now, not as it was
+  useEffect(() => {
+    if (!ready) return undefined;
+    const unsubscribe = navigation.addListener("focus", () => loadScreen({ silent: true }));
+    return unsubscribe;
+  }, [loadScreen, navigation, ready]);
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await loadScreen({ silent: true });
@@ -1649,6 +1680,7 @@ function PastorCareScreen({ navigation }) {
         id: row?.id || `followup-${index}`,
         rawId: row?.id || null,
         type: "followup",
+        phone: String(row?.memberPhone || (/\d{7,}/.test(String(row?.visitorContact || "").replace(/\D/g, "")) ? row?.visitorContact : "") || "").trim(),
         title: String(row?.personName || row?.visitorName || row?.memberName || "Member").trim() || "Member",
         subtitle: [followupLabel, assigneeLabel].filter(Boolean).join(" · "),
         body: String(row?.details || row?.notes || row?.description || "").trim(),
@@ -1854,7 +1886,7 @@ function PastorCommsScreen({ navigation }) {
     const everyone = { id: "", name: "Everyone", count: Number(audiences.reduce((sum, row) => sum + Number(row?.memberCount || row?.count || 0), 0)) };
     const named = audiences.slice(0, 2);
     if (named.length >= 2) return [everyone, ...named];
-    const fallback = [{ id: "members", name: "Members", count: 0 }, { id: "volunteers", name: "Volunteers", count: 0 }].filter((row) => !named.some((item) => String(item?.name || "").toLowerCase() === row.name.toLowerCase()));
+    const fallback = PASTOR_BROADCAST_SEGMENTS.filter((row) => !named.some((item) => String(item?.name || "").toLowerCase() === row.name.toLowerCase()));
     return [everyone, ...named, ...fallback].slice(0, 3);
   }, [audiences]);
   const openComposer = useCallback(() => navigation.navigate("BroadcastComposerScreen", { audienceId: selectedAudienceId }), [navigation, selectedAudienceId]);
@@ -2253,9 +2285,13 @@ function EngagementSheet({ visible, engagement, onClose, onSaved }) {
     ]);
   };
 
+  // A real pop-up: it was an absolute view inside the page's scroll, so on a phone the form could sit partly
+  // above the screen with "What" unreachable. Its own scroll view keeps every field reachable over the keyboard.
   return (
-    <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end", zIndex: 100 }}>
-      <View style={{ backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26), paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(22), gap: ui(10) }}>
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
+      <View style={{ maxHeight: "92%", backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26) }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(28), gap: ui(10) }}>
         <PTtl title={engagement ? "Edit engagement" : "Add to my diary"} />
         <Field label="What" value={title} onChangeText={setTitle} placeholder="Wedding, hospital visit, guest preaching" />
         <OptToggle title="Public" text={isPublic ? "Members see it in Church Life" : "Private: only you and the church office"} value={isPublic} onValueChange={setIsPublic} />
@@ -2274,8 +2310,10 @@ function EngagementSheet({ visible, engagement, onClose, onSaved }) {
             { label: "Close", onPress: onClose },
           ]}
         />
+      </ScrollView>
       </View>
-    </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
@@ -2410,7 +2448,8 @@ function BroadcastComposerScreen({ navigation, route }) {
         title: t,
         body: b,
         templateId: selectedTemplateId || undefined,
-        audienceId: selectedAudienceId || undefined,
+        audienceId: selectedAudienceId && !pastorSegmentFor(selectedAudienceId) ? selectedAudienceId : undefined,
+        segmentKey: pastorSegmentFor(selectedAudienceId)?.segmentKey || undefined,
       });
       navigation.navigate("PastorComms");
     } catch (err) {
@@ -2446,6 +2485,7 @@ function BroadcastComposerScreen({ navigation, route }) {
           <PMon>Who gets it</PMon>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(6) }}>
             {chip("all", "All members", !selectedAudienceId, () => setSelectedAudienceId(""))}
+            {PASTOR_BROADCAST_SEGMENTS.map((segment) => chip(segment.id, segment.name, segment.id === selectedAudienceId, () => setSelectedAudienceId(segment.id)))}
             {audiences.map((audience) => {
               const id = String(audience?.id || "");
               return chip(id || String(audience?.name), String(audience?.name || "Audience").trim() || "Audience", !!id && id === selectedAudienceId, () => setSelectedAudienceId(id));
@@ -2570,6 +2610,21 @@ function CareDetailScreen({ navigation, route }) {
               </View>
               <StatusWord kind={statusKind} size={ui(12)}>{item.statusLabel || "New"}</StatusWord>
             </View>
+            {/* a follow-up is a person to reach: call or WhatsApp them from here instead of looking the number up */}
+            {item.type === "followup" && item.phone ? (
+              <View style={{ flexDirection: "row", gap: ui(8) }}>
+                <SmallButton label="Call" icon="call-outline" onPress={() => Linking.openURL(`tel:${String(item.phone).replace(/[^\d+]/g, "")}`).catch(() => {})} />
+                <SmallButton
+                  label="WhatsApp"
+                  icon="logo-whatsapp"
+                  onPress={() => {
+                    const digits = String(item.phone).replace(/\D/g, "");
+                    const intl = digits.startsWith("0") ? `27${digits.slice(1)}` : digits;
+                    Linking.openURL(`https://wa.me/${intl}`).catch(() => {});
+                  }}
+                />
+              </View>
+            ) : null}
             {item.meta || item.body ? (
               <>
                 <PMon>What is needed</PMon>
@@ -2759,6 +2814,7 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
   const [expenses, setExpenses] = useState([]);
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [activeTab, setActiveTab] = useState("income"); // "income" | "expenses"
+  const [expensesRestricted, setExpensesRestricted] = useState(false);
 
   const loadScreen = useCallback(
     async ({ silent = false } = {}) => {
@@ -2768,9 +2824,13 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
         setError("");
         const [finRes, expRes] = await Promise.all([
           readPastorScreenData(() => getPastorFinanceOverview(), null),
-          readPastorScreenData(() => listAdminExpenses({ limit: 20 }), { expenses: [] }),
+          // expenses are finance staff only: a pastor without that role still sees giving, and no red error
+          readPastorScreenData(() => listAdminExpenses({ limit: 20 }), { expenses: [] }).catch((err) =>
+            Number(err?.status || 0) === 403 ? { expenses: [], restricted: true } : Promise.reject(err)
+          ),
         ]);
         setOverview(finRes);
+        setExpensesRestricted(!!expRes?.restricted);
         setExpenses(Array.isArray(expRes?.expenses) ? expRes.expenses : []);
       } catch (err) {
         setError(err?.message || "Could not load Finance");
@@ -2862,7 +2922,7 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
                   {pill("income", "Giving")}
                   {pill("expenses", "Expenses")}
                   <View style={{ flex: 1 }} />
-                  {activeTab === "expenses" ? <SmallButton label="Log an expense" icon="add" onPress={() => setShowAddExpense(true)} /> : null}
+                  {activeTab === "expenses" && !expensesRestricted ? <SmallButton label="Log an expense" icon="add" onPress={() => setShowAddExpense(true)} /> : null}
                 </View>
                 {activeTab === "income" ? (
                   <View style={{ gap: ui(8) }}>
@@ -2881,7 +2941,7 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
                     {expenses.map((exp, index) => listRow(exp.id || index, exp.payee || "Unknown", `${exp.category || "Other"} \u00b7 ${exp.expenseDate || ""}`, fmtZarFull(exp.amount), palette.danger))}
                   </View>
                 ) : (
-                  <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>No expenses logged this month.</RNText>
+                  <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>{expensesRestricted ? "Expenses are kept by the church's finance team." : "No expenses logged this month."}</RNText>
                 )}
                 <PMon>Bank statement</PMon>
                 <PRow icon="ob-statement" title="Bank statements" meta="Imported in the portal on a computer" onPress={() => Alert.alert("Bank statements", "Import statements in the Churpay portal: Finance \u203a Expenses \u203a Bank imports. Lines sorted there show in these totals.")} />

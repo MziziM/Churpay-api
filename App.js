@@ -7174,6 +7174,11 @@ function GiveScreen({ navigation, route }) {
   const [titheIncome, setTitheIncome] = useState("");
   const [showTitheCalculator, setShowTitheCalculator] = useState(false);
   const [givingFrequency, setGivingFrequency] = useState("once");
+  // Recurring plans › Create new setup opens Give already on Monthly
+  const routeFrequency = String(route?.params?.frequency || "").trim().toLowerCase();
+  useEffect(() => {
+    if (routeFrequency === "weekly" || routeFrequency === "monthly") setGivingFrequency(routeFrequency);
+  }, [routeFrequency, route?.params?.frequencyAt]);
   const [anonymousGiving, setAnonymousGiving] = useState(false);
   const [givingComposerOpen, setGivingComposerOpen] = useState(false);
   const [fundPickerOpen, setFundPickerOpen] = useState(false);
@@ -13629,7 +13634,7 @@ function RecurringGivingsScreen({ navigation }) {
         <SunsetIllo id="il-counter" width={ui(90)} />
         <Text style={{ flex: 1, color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{t("Set the amount once. It goes out on the same day each time.")}</Text>
       </View>
-      <WideButton icon="add" label={t("Create new setup")} onPress={() => navigation.navigate("Give")} />
+      <WideButton icon="add" label={t("Create new setup")} onPress={() => navigation.navigate("Give", { frequency: "monthly", frequencyAt: Date.now() })} />
         </>}
       />
     </Screen>
