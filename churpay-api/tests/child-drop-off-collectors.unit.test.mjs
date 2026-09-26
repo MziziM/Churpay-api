@@ -53,3 +53,13 @@ test("the kiosk decides 'visiting child' from the server's explicit flag, never 
   assert.match(app, /matches\.every\(\(row\) => row\?\.visitor === true\)/);
   assert.doesNotMatch(kiosk, /every\(\(m\) => !String\(m\?\.householdChildId/);
 });
+
+test("door kiosk: household adults see the household's children, record the drop-off, and the code stays up", () => {
+  const app = fs.readFileSync(new URL("../../App.js", import.meta.url), "utf8");
+  assert.match(routes, /own children, plus the children of confirmed adults in the same household/);
+  assert.match(app, /droppedOffByMemberPk: selectedDoorMember\?\.id \|\| undefined/);
+  assert.match(app, /const holdSeconds = kioskDoorConfirmation\.kidsCode \? 12 : 4;/);
+  // portrait tablets: forms that scroll get a real share of the height
+  assert.match(kiosk, /scrollingMain \? 1\.6 : undefined/);
+  assert.match(kiosk, /More people match\. Keep typing/);
+});

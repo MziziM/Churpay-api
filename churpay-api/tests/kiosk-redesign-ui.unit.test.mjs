@@ -44,7 +44,7 @@ test("sizes come from the 1200pt lock through k()", () => {
   assert.match(kioskSource, /fontSize: k\(72\), lineHeight: k\(76\)/); // idle h1
   assert.match(kioskSource, /fontSize: k\(96\)/); // pickup code
   assert.match(kioskSource, /width: k\(92\), height: k\(112\), borderRadius: k\(20\)/); // code boxes
-  assert.match(kioskSource, /flex: landscape \? 1\.45 : undefined/); // split
+  assert.match(kioskSource, /flex: landscape \? 1\.45 : scrollingMain \? 1\.6 : undefined/); // split (upright: forms that scroll get a share)
   assert.match(kioskSource, /width: k\(220\), height: k\(200\), borderRadius: k\(40\)/); // ok-art
   assert.match(kioskSource, /teal: "#09A895"/);
   assert.match(kioskSource, /action: "#1B2430"/);

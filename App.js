@@ -16483,17 +16483,19 @@ function AdminCheckInsScreen({ navigation, route }) {
   }, []);
   useEffect(() => {
     if (!kioskDoorConfirmation) return undefined;
+    // a child's pickup code is on screen: give the parent time to note it (no label printer at every church)
+    const holdSeconds = kioskDoorConfirmation.kidsCode ? 12 : 4;
     const startedAt = Date.now();
     const interval = setInterval(() => {
-      const remaining = Math.max(0, 4 - Math.floor((Date.now() - startedAt) / 1000));
+      const remaining = Math.max(0, holdSeconds - Math.floor((Date.now() - startedAt) / 1000));
       setKioskDoorConfirmation((current) => (current ? { ...current, countdown: remaining } : current));
     }, 250);
-    const timeout = setTimeout(clearDoorConfirmation, 4000);
+    const timeout = setTimeout(clearDoorConfirmation, holdSeconds * 1000);
     return () => {
       clearInterval(interval);
       clearTimeout(timeout);
     };
-  }, [clearDoorConfirmation, kioskDoorConfirmation?.name, kioskDoorConfirmation?.serviceName]);
+  }, [clearDoorConfirmation, kioskDoorConfirmation?.name, kioskDoorConfirmation?.serviceName, kioskDoorConfirmation?.kidsCode]);
   const resetEventDeskState = useCallback(() => {
     setEventDeskEvents([]);
     setSelectedEventId("");
@@ -16539,6 +16541,8 @@ function AdminCheckInsScreen({ navigation, route }) {
     []
   );
   const selectDoorMember = useCallback((member) => {
+    // the person is chosen: put the keyboard away so "Check in" is in view
+    if (member) Keyboard.dismiss();
     const ref = String(member?.id || member?.memberId || member?.phone || member?.email || "").trim();
     setSelectedDoorMember(member || null);
     setDoorSelectedKidIds([]);
@@ -17123,7 +17127,8 @@ function AdminCheckInsScreen({ navigation, route }) {
           let kidsWarning = "";
           for (const householdChildId of doorSelectedKidIds) {
             try {
-              const kidRes = await createAdminChurchLifeChildCheckIn({ serviceId, householdChildId, checkInMethod: "USHER", pickupToken: kidsCode || undefined });
+              // the adult at the door is recorded as who dropped off when they aren't the parent (the server ignores it for the parent)
+              const kidRes = await createAdminChurchLifeChildCheckIn({ serviceId, householdChildId, checkInMethod: "USHER", pickupToken: kidsCode || undefined, droppedOffByMemberPk: selectedDoorMember?.id || undefined });
               kidsCode = kidsCode || String(kidRes?.checkIn?.pickup?.token || kidRes?.checkIn?.pickupToken || "").trim();
               kidNames.push(formatPersonName(kidRes?.checkIn?.childName || ""));
             } catch (kidError) {

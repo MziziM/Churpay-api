@@ -30507,10 +30507,22 @@ router.get(
               'dateOfBirth', c.date_of_birth,
               'roomId', c.room_id,
               'roomName', (select r.name from church_resources r where r.id = c.room_id),
-              'allergyNotes', c.allergy_notes
+              'allergyNotes', c.allergy_notes,
+              'parentMemberPk', c.parent_member_pk
             ) order by c.date_of_birth asc nulls last)
-            from church_household_children c
-            where c.church_id = m.church_id and c.parent_member_pk = m.id and coalesce(c.active, true)
+            from (
+              -- own children, plus the children of confirmed adults in the same household (a grandmother bringing
+              -- the grandchildren, 2026-09-26); one row per child, preferring this person's own row
+              select distinct on (coalesce(hc.child_member_pk::text, lower(trim(hc.child_name)) || '|' || coalesce(hc.date_of_birth::text, '')))
+                     hc.*
+                from church_household_children hc
+               where hc.church_id = m.church_id and coalesce(hc.active, true)
+                 and (hc.parent_member_pk = m.id or hc.parent_member_pk in (
+                   select hm2.member_pk from church_household_members hm1
+                     join church_household_members hm2 on hm2.household_id = hm1.household_id and hm2.status = 'CONFIRMED' and hm2.role <> 'CHILD'
+                    where hm1.church_id = m.church_id and hm1.member_pk = m.id and hm1.status = 'CONFIRMED' and hm1.role <> 'CHILD'))
+               order by coalesce(hc.child_member_pk::text, lower(trim(hc.child_name)) || '|' || coalesce(hc.date_of_birth::text, '')), (hc.parent_member_pk = m.id) desc
+            ) c
           ), '[]'::json) as "householdChildren"
         from members m
         where m.church_id=$1

@@ -301,11 +301,12 @@ function Row({ icon, title, meta, pill, selected, onPress, trailing }) {
   );
 }
 
-function Split({ landscape, main, side, mainFooter }) {
+function Split({ landscape, main, side, mainFooter, scrollingMain = false }) {
   const k = useK();
+  // portrait (an upright tablet): a main area that scrolls has no height of its own, so give it the larger share
   return (
     <View style={{ flex: 1, flexDirection: landscape ? "row" : "column", minHeight: 0 }}>
-      <View style={{ flex: landscape ? 1.45 : undefined, minHeight: 0, paddingVertical: k(34), paddingHorizontal: k(40), gap: k(14) }}>{main}{mainFooter}</View>
+      <View style={{ flex: landscape ? 1.45 : scrollingMain ? 1.6 : undefined, minHeight: 0, paddingVertical: k(34), paddingHorizontal: k(40), gap: k(14) }}>{main}{mainFooter}</View>
       <View style={{ flex: 1, minHeight: 0, backgroundColor: C.card, borderLeftWidth: landscape ? 1 : 0, borderTopWidth: landscape ? 0 : 1, borderColor: C.line, paddingVertical: k(30), paddingHorizontal: k(32), gap: k(12) }}>{side}</View>
     </View>
   );
@@ -558,21 +559,27 @@ function DoorScreen(props) {
               {memberSearchLoading ? <ActivityIndicator color={C.teal} /> : <Text style={{ color: C.faint, fontFamily: F.regular, fontSize: k(13) }}>Phone or surname works too</Text>}
             </View>
             <ScrollView contentContainerStyle={{ gap: k(10) }} keyboardShouldPersistTaps="handled">
-              {(memberSearchResults?.length ? memberSearchResults : selectedDoorMember ? [selectedDoorMember] : []).slice(0, 6).map((person) => {
+              {(memberSearchResults?.length ? memberSearchResults : selectedDoorMember ? [selectedDoorMember] : []).slice(0, 6).map((person, _i, shownList) => {
                 const visitor = /visitor|guest/i.test(String(person?.role || person?.memberType || person?.status || ""));
+                // two people with the same name (common in a big church): tell them apart by the last 3 phone digits only
+                const sameName = shownList.filter((other) => memberName(other).toLowerCase() === memberName(person).toLowerCase()).length > 1;
+                const phoneEnd = sameName ? String(person?.phone || "").replace(/\D/g, "").slice(-3) : "";
                 const selected = String(selectedDoorMember?.id || "") === String(person?.id || "");
                 return (
                   <Row
                     key={String(person?.id || person?.memberId)}
                     icon={visitor ? "ob-globe" : "ob-people"}
                     title={memberName(person)}
-                    meta={[visitor ? "Visitor" : "Member", person?.lastCheckInAt ? relativeDay(person.lastCheckInAt) : null, kidsOf(person).length ? `${kidsOf(person).length + 1} in household` : null].filter(Boolean).join(" · ")}
+                    meta={[visitor ? "Visitor" : "Member", phoneEnd ? `phone ends ${phoneEnd}` : null, person?.lastCheckInAt ? relativeDay(person.lastCheckInAt) : null, kidsOf(person).length ? `${kidsOf(person).length + 1} in household` : null].filter(Boolean).join(" · ")}
                     pill={kidsOf(person).length ? `Family of ${kidsOf(person).length + 1}` : undefined}
                     selected={selected}
                     onPress={() => selectDoorMember(person)}
                   />
                 );
               })}
+              {(memberSearchResults || []).length > 6 ? (
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14), paddingHorizontal: k(4) }}>More people match. Keep typing: add the surname or the phone number.</Text>
+              ) : null}
               {String(memberSearchQuery || "").length >= 2 && !memberSearchLoading && !selectedDoorMember && !(memberSearchResults || []).length ? (
                 looksLikePhone(memberSearchQuery) && onAskVisiting ? (
                   // Not one of ours. If the number is on Churpay they are asked on their own phone; the kiosk is told
@@ -1016,6 +1023,7 @@ function VisitorScreen(props) {
   return (
     <Split
       landscape={landscape}
+      scrollingMain
       main={
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: k(14), flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           <H2>Welcome. Tell us who you are.</H2>
@@ -1469,6 +1477,7 @@ function CashCountScreen({ landscape, service, funds, deviceLabel, envelopes, on
     <>
       <Split
         landscape={landscape}
+        scrollingMain
         main={
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: k(10), flexGrow: 1 }} keyboardShouldPersistTaps="handled">
             <H2>Count today's offering</H2>
