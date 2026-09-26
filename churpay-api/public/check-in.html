@@ -2,6 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+<script>
+/* Reports this page's crashes to Churpay (src/error-tracking.js). Tokens in the address are left out. */
+(function(){var n=0;function send(kind,msg,stack){if(n++>=5)return;try{fetch('/api/public/client-errors',{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,body:JSON.stringify({source:'public-page',kind:kind,message:String(msg||'').slice(0,500),stack:String(stack||'').slice(0,3000),page:location.pathname.replace(/[A-Za-z0-9_-]{16,}/g,':token')})}).catch(function(){});}catch(e){}}
+window.addEventListener('error',function(e){if(e&&e.message)send('error',e.message,e.error&&e.error.stack);});
+window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send('promise',r&&r.message||String(r),r&&r.stack);});})();
+</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ChurPay Check-in</title>
     <link rel="icon" href="/favicon.ico?v=20260915icon2" sizes="16x16 32x32 48x48" />

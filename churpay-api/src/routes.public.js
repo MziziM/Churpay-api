@@ -2036,10 +2036,10 @@ router.post("/client-errors", (req, res) => {
     const ip = req.ip || "unknown"; const now = Date.now(); const hit = clientErrorHits.get(ip);
     if (!hit || now - hit.at > 60000) clientErrorHits.set(ip, { at: now, n: 1 }); else if ((hit.n += 1) > 10) return res.status(204).end();
     if (clientErrorHits.size > 5000) clientErrorHits.clear();
-    const source = ["admin-portal", "owner-portal", "support-portal", "sales-portal", "give-page"].includes(String(req.body?.source)) ? String(req.body.source) : "browser";
+    const source = ["admin-portal", "owner-portal", "support-portal", "sales-portal", "give-page", "public-page", "app"].includes(String(req.body?.source)) ? String(req.body.source) : "browser";
     const message = String(req.body?.message || "").slice(0, 500);
     // Not errors: a session that ran out, a phone that lost signal, a request the page cancelled itself.
-    const noise = /^Script error\.?$|unauthori[sz]ed|session (has )?expired|failed to fetch|networkerror|load failed|aborted|cancell?ed/i;
+    const noise = /^Script error\.?$|unauthori[sz]ed|session (has )?expired|failed to fetch|network request failed|networkerror|load failed|aborted|cancell?ed|timed? ?out/i;
     if (message && !noise.test(message)) {
       recordError({ source, tag: `[${source}] ${String(req.body?.kind || "error").slice(0, 40)}`, message, stack: String(req.body?.stack || "").slice(0, 3000), route: String(req.body?.page || "").slice(0, 200) });
     }

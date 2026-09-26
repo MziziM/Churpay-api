@@ -46,6 +46,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { recordLastLogin, rememberChurch } from "./src/lib/loginPrefs";
 import * as Clipboard from "expo-clipboard";
 import * as Updates from "expo-updates";
+import { installCrashReporting, reportAppError } from "./src/lib/crashReport";
 import BottomSheet, { BottomSheetBackdrop, BottomSheetScrollView, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { WebView } from "react-native-webview";
 import { loadCheckoutPresentation, openPaymentSheet, usesPaymentSheet } from "./src/paymentSheet";
@@ -841,6 +842,51 @@ const buildPublicGivingUrl = ({ joinCode, fundCode, amount, frequency, anonymous
   const qs = params.toString();
   return `https://churpay.com/g/${encodeURIComponent(code)}${qs ? `?${qs}` : ""}`;
 };
+
+// A church's own link: churpay.com/app?church=CODE, posted on its WhatsApp channel, groups or Facebook. The stores
+// drop the link on install, so the web page copies the code and sign-up / Join church offer to paste it;
+// churpay://join?code=CODE (the page's "Open it and join") hands it over directly and parks it here until used.
+const JOIN_CODE_PATTERN = /^[A-Z0-9][A-Z0-9-]{2,31}$/;
+const extractJoinCode = (value) => {
+  const raw = String(value || "").trim();
+  const fromLink = raw.match(/[?&](?:church|code|joinCode)=([^&#\s]+)/i);
+  let code = fromLink ? fromLink[1] : raw;
+  try { code = decodeURIComponent(code); } catch (_e) { /* keep as typed */ }
+  code = String(code).trim().toUpperCase();
+  return JOIN_CODE_PATTERN.test(code) ? code : "";
+};
+let pendingChurchJoinCode = "";
+const takePendingChurchJoinCode = () => {
+  const code = pendingChurchJoinCode;
+  pendingChurchJoinCode = "";
+  return code;
+};
+
+// "Paste" inside the Join code field: shown while the field is empty and the clipboard has text (hasStringAsync
+// does not read it, so iPhone asks nothing until the member taps).
+function PasteJoinCode({ onCode, onMiss }) {
+  const { palette, fonts } = useTheme();
+  const { t } = useI18n();
+  const [hasText, setHasText] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const check = () => Clipboard.hasStringAsync().then((v) => { if (alive) setHasText(!!v); }).catch(() => {});
+    check();
+    const sub = AppState.addEventListener("change", (state) => { if (state === "active") check(); });
+    return () => { alive = false; sub.remove(); };
+  }, []);
+  if (!hasText) return null;
+  const onPress = async () => {
+    const code = extractJoinCode(await Clipboard.getStringAsync().catch(() => ""));
+    if (code) onCode(code);
+    else if (onMiss) onMiss(t("No church code copied. Type it in, or open your church's link again."));
+  };
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t("Paste code")} onPress={onPress} hitSlop={ui(8)} style={({ pressed }) => ({ minHeight: ui(40), justifyContent: "center", paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: palette.tealSoft || palette.background, opacity: pressed ? 0.7 : 1 })}>
+      <Text style={{ color: palette.primary, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{t("Paste code")}</Text>
+    </Pressable>
+  );
+}
 
 const getProfileJoinCode = (value) => {
   if (!value || typeof value !== "object") return "";
@@ -5826,6 +5872,15 @@ function RegisterScreen({ navigation, route }) {
   }, [route?.params?.appleBootstrap, route?.params?.email, route?.params?.googleBootstrap]);
 
   useEffect(() => {
+    const pending = takePendingChurchJoinCode();
+    const prefill = extractJoinCode(route?.params?.joinCode) || pending;
+    if (prefill) {
+      setJoinCode(prefill);
+      setSelectedRegisterChurch(null);
+    }
+  }, [route?.params?.joinCode]);
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       if (Platform.OS !== "ios") {
@@ -6444,6 +6499,7 @@ function RegisterScreen({ navigation, route }) {
             }}
             placeholder="GCCOC-1234"
             autoCapitalize="characters"
+            right={joinCode ? null : <PasteJoinCode onCode={(code) => { setError(""); setJoinCode(code); setSelectedRegisterChurch(null); }} onMiss={setError} />}
           />
           <View style={{ flex: 1 }} />
           <WideButton label={t("Continue")} onPress={goToNextRegisterStep} disabled={busy} />
@@ -6667,9 +6723,9 @@ function JoinChurchScreen({ navigation, route }) {
   const requireProfileCompletion = route?.params?.requireProfileCompletion === true;
 
   useEffect(() => {
-    const prefill = route?.params?.joinCode;
+    const prefill = route?.params?.joinCode ? String(route.params.joinCode).toUpperCase() : takePendingChurchJoinCode();
     if (prefill) {
-      setJoinCode(String(prefill).toUpperCase());
+      setJoinCode(prefill);
       setSelectedChurch(null);
     }
   }, [route?.params?.joinCode]);
@@ -6884,6 +6940,7 @@ function JoinChurchScreen({ navigation, route }) {
         }}
         placeholder="GCCOC-1234"
         autoCapitalize="characters"
+        right={joinCode ? null : <PasteJoinCode onCode={(code) => { setError(""); setJoinCode(code); setSelectedChurch(null); }} onMiss={setError} />}
       />
       <ErrorBanner message={error} />
       <View style={{ flex: 1 }} />
@@ -22379,6 +22436,23 @@ function RootNavigator() {
       return;
     }
 
+    const isCustomJoinLink = isChurpayAppProtocol(proto) && host === "join";
+    const isUniversalJoinLink = proto === "https:" && APP_EVENT_DEEP_LINK_HOSTS.has(host) && (path === "/app" || path === "/app/");
+    if (isCustomJoinLink || isUniversalJoinLink) {
+      const code = extractJoinCode(parsed.searchParams.get("code") || parsed.searchParams.get("church") || parsed.searchParams.get("joinCode"));
+      if (code && !kioskSession && navigationRef.current?.navigate) {
+        if (!sessionToken) {
+          // new here: sign-up's church step reads it
+          pendingChurchJoinCode = code;
+          navigationRef.current.navigate("Register", { joinCode: code });
+        } else if (!(profile?.organizationId || profile?.churchId)) {
+          navigationRef.current.navigate("JoinChurch", { joinCode: code, mode: "join" });
+        }
+        // already in a church: nothing to do (switching churches stays a deliberate step in Profile)
+      }
+      return;
+    }
+
     const isCustomGiveLink = isChurpayAppProtocol(proto) && host === "give";
     const isUniversalGiveLink =
       proto === "https:" &&
@@ -22417,7 +22491,7 @@ function RootNavigator() {
       fundCode: fundCode || null,
       amount: safeAmount,
     });
-  }, [applyEventLink, applyEventTicketLink, applyGiveLink, applyPaymentCallbackLink, applyProjectLink, applyServiceActionLink]);
+  }, [applyEventLink, applyEventTicketLink, applyGiveLink, applyPaymentCallbackLink, applyProjectLink, applyServiceActionLink, kioskSession, profile?.organizationId || profile?.churchId, sessionToken]);
 
   // iPhone: how Paystack's page opens (Safari's sheet, or the Safari app) is the server's choice. Read at start and whenever
   // the app comes back to the front, so a change on the server reaches phones without a new build.
@@ -22844,6 +22918,8 @@ function RootNavigator() {
   );
 }
 
+installCrashReporting();
+
 class AppErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -22859,6 +22935,7 @@ class AppErrorBoundary extends React.Component {
 
   componentDidCatch(error, info) {
     console.error("[app-error-boundary]", error, info);
+    reportAppError("screen", error, String(info?.componentStack || "").slice(0, 1200));
   }
 
   render() {
