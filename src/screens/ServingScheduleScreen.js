@@ -1,5 +1,6 @@
+import { isoDateFieldProps } from "../utils/dateTyping";
 import React, { useCallback, useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Keyboard, Text, View } from "react-native";
 import { Screen } from "../components/ui/Screen";
 import { TextField } from "../components/ui/TextField";
 import { PrimaryButton } from "../components/ui/PrimaryButton";
@@ -136,14 +137,15 @@ export function ServingScheduleScreen({ navigation }) {
           />
         </View>
       ))}
-      <TextField label="First day · YYYY-MM-DD" value={start} onChangeText={setStart} />
-      <TextField label="Last day · YYYY-MM-DD" value={end} onChangeText={setEnd} />
+      <TextField label="First day · YYYY-MM-DD" value={start} {...isoDateFieldProps(setStart)} />
+      <TextField label="Last day · YYYY-MM-DD" value={end} {...isoDateFieldProps(setEnd)} />
       <TextField label="Reason · optional" value={reason} onChangeText={setReason} />
       <PrimaryButton
         label="Save unavailable dates"
         disabled={busy}
         onPress={() =>
           run(async () => {
+            Keyboard.dismiss();
             const from = dateInput(start),
               to = dateInput(end);
             to.setUTCDate(to.getUTCDate() + 1);

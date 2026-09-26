@@ -1,3 +1,4 @@
+import { isoDateFieldProps, typeIsoDate } from "../utils/dateTyping";
 import React, { useState, useEffect, useMemo, useCallback, useContext } from "react";
 import {
   View,
@@ -2259,7 +2260,7 @@ function EngagementSheet({ visible, engagement, onClose, onSaved }) {
         <Field label="What" value={title} onChangeText={setTitle} placeholder="Wedding, hospital visit, guest preaching" />
         <OptToggle title="Public" text={isPublic ? "Members see it in Church Life" : "Private: only you and the church office"} value={isPublic} onValueChange={setIsPublic} />
         <View style={{ flexDirection: "row", gap: ui(8) }}>
-          <Field style={{ flex: 1.4 }} label="Date" value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" />
+          <Field style={{ flex: 1.4 }} label="Date" value={date} {...isoDateFieldProps(setDate)} />
           <Field style={{ flex: 1 }} label="Starts" value={startTime} onChangeText={setStartTime} placeholder="14:00" />
           <Field style={{ flex: 1 }} label="Ends" value={endTime} onChangeText={setEndTime} placeholder="16:00" />
         </View>
@@ -2334,7 +2335,7 @@ function ServiceComposerScreen({ navigation }) {
         left={<>
           <PMon>The service</PMon>
           <Field label="Service name" value={serviceName} onChangeText={(v) => { setServiceName(v); setError(""); }} placeholder="Sunday Morning Service" />
-          <Field label="Date" value={serviceDate} onChangeText={(v) => { setServiceDate(v); setError(""); }} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" />
+          <Field label="Date" value={serviceDate} onChangeText={(v) => { setServiceDate(typeIsoDate(v)); setError(""); }} placeholder="YYYY-MM-DD" keyboardType="number-pad" />
           <View style={{ flexDirection: "row", gap: ui(8) }}>
             <Field style={{ flex: 1 }} label="Starts" value={startsAt} onChangeText={setStartsAt} placeholder="09:00" keyboardType="numbers-and-punctuation" />
             <Field style={{ flex: 1 }} label="Ends" value={endsAt} onChangeText={setEndsAt} placeholder="10:30" keyboardType="numbers-and-punctuation" />
@@ -2723,7 +2724,7 @@ function AddExpenseModal({ visible, onClose, onSaved }) {
         <PTtl title="Log an expense" />
         <View style={{ flexDirection: "row", gap: ui(8) }}>
           <Field style={{ flex: 1 }} label="Amount (R)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
-          <Field style={{ flex: 1 }} label="Date" value={expenseDate} onChangeText={setExpenseDate} placeholder="YYYY-MM-DD" />
+          <Field style={{ flex: 1 }} label="Date" value={expenseDate} {...isoDateFieldProps(setExpenseDate)} />
         </View>
         <Field label="Paid to" value={payee} onChangeText={setPayee} placeholder="Who was paid?" />
         <PMon>Category</PMon>

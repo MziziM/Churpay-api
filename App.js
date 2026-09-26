@@ -220,6 +220,7 @@ import {
   CareDetailScreen,
 } from "./src/screens/PastorScreens";
 import { AdminWorkspaceScreen } from "./src/screens/AdminWorkspaceScreens";
+import { typeIsoDate } from "./src/utils/dateTyping";
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -5655,6 +5656,13 @@ function PasswordResetScreen({ navigation, route }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
+  // opened from Profile › Security by a signed-in member: "back" returns there instead of the sign-in page
+  const { token: resetSessionToken } = useContext(AuthContext);
+  const fromSignedIn = !!(resetSessionToken || getToken());
+  const leaveReset = () => {
+    if (fromSignedIn && navigation.canGoBack()) navigation.goBack();
+    else navigation.replace("Login");
+  };
 
   const onRequest = async () => {
     try {
@@ -5735,7 +5743,7 @@ function PasswordResetScreen({ navigation, route }) {
             <ErrorBanner message={error} />
             <View style={{ gap: 10, marginTop: authActionsTopGap }}>
               <AuthActionButton label={loading ? "Sending..." : "Send reset code"} onPress={onRequest} disabled={!identifier || loading} />
-              <AuthActionButton label="Back to sign in" variant="secondary" onPress={() => navigation.replace("Login")} />
+              <AuthActionButton label={fromSignedIn ? "Back" : "Back to sign in"} variant="secondary" onPress={leaveReset} />
             </View>
           </View>
         </View>
@@ -5805,7 +5813,7 @@ function PasswordResetScreen({ navigation, route }) {
               onPress={onConfirm}
               disabled={!identifier || !code || !newPassword || !newPasswordConfirm || loading}
             />
-            <AuthActionButton label="Back to sign in" variant="secondary" onPress={() => navigation.replace("Login")} />
+            <AuthActionButton label={fromSignedIn ? "Back" : "Back to sign in"} variant="secondary" onPress={leaveReset} />
           </View>
         </View>
       )}
@@ -10825,7 +10833,7 @@ function ChurchLifeScreen({ navigation, route }) {
               <SunsetEmpty icon="il-sunday" title={t("No published service yet")} text={t("Your church will post Sunday here.")} />
             )}
             {lifeApologyLonger ? (
-              <SunsetField label={t("Back on \u00b7 YYYY-MM-DD")} value={lifeApologyUntil} onChangeText={setLifeApologyUntil} placeholder={formatDateInput(new Date(Date.now() + 14 * 86400000))} keyboardType="numbers-and-punctuation" autoCapitalize="none" />
+              <SunsetField label={t("Back on \u00b7 YYYY-MM-DD")} value={lifeApologyUntil} onChangeText={(v) => setLifeApologyUntil(typeIsoDate(v))} placeholder={formatDateInput(new Date(Date.now() + 14 * 86400000))} keyboardType="numbers-and-punctuation" autoCapitalize="none" />
             ) : null}
             <Mon>{t("Reason \u00b7 optional")}</Mon>
             <SunsetChips
@@ -11410,7 +11418,7 @@ function ChurchLifeScreen({ navigation, route }) {
             <SunsetField label={t("Child full name")} value={householdManualChildName} onChangeText={setHouseholdManualChildName} placeholder="Lwazi Dlamini" autoCapitalize="words" />
             <View style={{ flexDirection: "row", gap: ui(8) }}>
               <View style={{ flex: 1 }}>
-                <SunsetField label={`${t("Date of birth")} \u00b7 ${t("optional")}`} value={householdManualChildDateOfBirth} onChangeText={setHouseholdManualChildDateOfBirth} placeholder="YYYY-MM-DD" autoCapitalize="none" />
+                <SunsetField label={`${t("Date of birth")} \u00b7 ${t("optional")}`} value={householdManualChildDateOfBirth} onChangeText={(v) => setHouseholdManualChildDateOfBirth(typeIsoDate(v))} keyboardType="number-pad" placeholder="YYYY-MM-DD" autoCapitalize="none" />
               </View>
               <View style={{ flex: 1 }}>
                 <SunsetField label={`${t("School grade")} \u00b7 ${t("optional")}`} value={householdManualChildGrade} onChangeText={setHouseholdManualChildGrade} placeholder="Grade 4" autoCapitalize="words" />
@@ -15475,7 +15483,7 @@ function ProfileScreen({ navigation, route }) {
           <View style={{ gap: ui(8) }}>
             <TextField label={t("Name")} value={firstName} onChangeText={setFirstName} />
             <TextField label={t("Surname")} value={lastName} onChangeText={setLastName} />
-            <TextField label={t("Date of birth")} value={dateOfBirth} onChangeText={setDateOfBirth} placeholder="YYYY-MM-DD (or DD-MM-YYYY)" />
+            <TextField label={t("Date of birth")} value={dateOfBirth} onChangeText={setDateOfBirth} placeholder="YYYY-MM-DD (or DD-MM-YYYY)" keyboardType="numbers-and-punctuation" />
             <TextField label={t("Mobile number")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
             <TextField label={t("Email")} value={email} onChangeText={setEmail} keyboardType="email-address" />
           </View>

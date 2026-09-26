@@ -1,5 +1,5 @@
 import React from "react";
-import { View, ScrollView, StyleSheet, useWindowDimensions, KeyboardAvoidingView, Platform } from "react-native";
+import { View, ScrollView, StyleSheet, useWindowDimensions, KeyboardAvoidingView, Platform, Keyboard, TextInput } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "./theme";
 import { contentColumnMaxWidth, setSafeSideInset, tabletColumns, ui, UI_WIDE_MIN_WIDTH, useIsTablet, useWindowWidth } from "./scale";
@@ -80,6 +80,45 @@ export const Screen = ({
         : viewportWidth >= UI_WIDE_MIN_WIDTH
           ? contentColumnMaxWidth() // an unfolded phone or a phone on its side: a centred column, not a stretched screen
           : viewportWidth;
+  // The page shrinks for the keyboard but never scrolled to the field being typed in, so a box low on the page
+  // (a prayer request, a reason) sat under the keyboard. When the keyboard opens, bring the focused field into view.
+  const ownScrollRef = React.useRef(null);
+  const scrollState = React.useRef({ y: 0, height: 0 });
+  const setScrollRef = React.useCallback(
+    (node) => {
+      ownScrollRef.current = node;
+      if (typeof scrollViewRef === "function") scrollViewRef(node);
+      else if (scrollViewRef) scrollViewRef.current = node;
+    },
+    [scrollViewRef]
+  );
+  React.useEffect(() => {
+    if (disableScroll) return undefined;
+    const sub = Keyboard.addListener("keyboardDidShow", () => {
+      setTimeout(() => {
+        const scroll = ownScrollRef.current;
+        const input = TextInput.State?.currentlyFocusedInput?.();
+        const inner = scroll?.getInnerViewRef?.();
+        if (!scroll || !input || !inner || typeof input.measureLayout !== "function") return;
+        try {
+          input.measureLayout(
+            inner,
+            (_x, y, _w, h) => {
+              const { y: offset, height: visible } = scrollState.current;
+              if (!visible) return;
+              const bottom = y + h + 24;
+              if (bottom > offset + visible) scroll.scrollTo({ y: Math.max(0, bottom - visible), animated: true });
+              else if (y < offset) scroll.scrollTo({ y: Math.max(0, y - 24), animated: true });
+            },
+            () => {}
+          );
+        } catch (_e) {
+          // best effort: a field outside this page's scroll view simply stays where it is
+        }
+      }, 60);
+    });
+    return () => sub.remove();
+  }, [disableScroll]);
   const detachedFooterInset = footer && !footerAvoidsKeyboard ? 104 : 0;
   const bottomInset = (bottomBar ? bottomBarHeight + spacing.sm : 0) + detachedFooterInset;
   const baseContentStyle = {
@@ -102,7 +141,10 @@ export const Screen = ({
           <View style={[styles.staticContent, combinedContentStyle]}>{children}</View>
         ) : (
           <ScrollView
-            ref={scrollViewRef}
+            ref={setScrollRef}
+            onLayout={(e) => { scrollState.current.height = e.nativeEvent.layout.height; }}
+            onScroll={(e) => { scrollState.current.y = e.nativeEvent.contentOffset.y; }}
+            scrollEventThrottle={32}
             contentContainerStyle={combinedContentStyle}
             showsVerticalScrollIndicator={false}
             refreshControl={refreshControl}
