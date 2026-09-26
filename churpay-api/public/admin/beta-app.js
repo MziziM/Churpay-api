@@ -7053,6 +7053,35 @@
       card.appendChild(row);
       return row;
     }
+    // the church's own app link (churpay.com/app?church=CODE): posted on its WhatsApp channel, groups or Facebook, it
+    // shows the church, the store buttons and the code, and the app pastes the code at sign-up
+    function churchAppLink(church){
+      var code = String(church && church.joinCode || '').trim();
+      return code ? 'https://churpay.com/app?church=' + encodeURIComponent(code) : '';
+    }
+    function churchAppInvite(church){
+      var link = churchAppLink(church);
+      if(!link) return '';
+      return 'Our church is now on Churpay \u{1F4F1}\nGive, check in your children, see events and get church news, all in one app.\n\n' +
+        '1. Download: ' + link + '\n2. Sign up with your phone number\n3. Our join code: ' + church.joinCode + '\n\nStuck? Ask at the welcome desk on Sunday.';
+    }
+    function appendChurchAppLink(card, church){
+      var link = churchAppLink(church);
+      if(!link) return;
+      appendPageSubhead(card, 'Your app link', 'Post it on your WhatsApp channel, groups or Facebook. Members tap it, get the app and paste your join code at sign-up.');
+      var row = make('div','profile-action-row');
+      var shown = make('span','app-link-text', link.replace(/^https:\/\//, ''));
+      var copyLink = make('button','btn', 'Copy link');
+      copyLink.type = 'button';
+      copyLink.addEventListener('click', function(){ copyText(link).then(function(){ showToast('App link copied.'); }).catch(function(){ showToast('Could not copy the link.'); }); });
+      var copyInvite = make('button','btn primary', 'Copy WhatsApp message');
+      copyInvite.type = 'button';
+      copyInvite.addEventListener('click', function(){ copyText(churchAppInvite(church)).then(function(){ showToast('Message copied. Paste it in your WhatsApp channel or group.'); }).catch(function(){ showToast('Could not copy the message.'); }); });
+      row.appendChild(shown);
+      row.appendChild(copyLink);
+      row.appendChild(copyInvite);
+      card.appendChild(row);
+    }
     function appendLogoPreview(card, church, actionLabel){
       var logoUrl = String(church.logoUrl || '').trim();
       var block = make('div','brand-preview-card');
@@ -7146,6 +7175,7 @@
         ['Status', church.active === false ? 'Paused' : 'Active']
       ]);
       appendProfileActions(card, 'Edit profile details');
+      appendChurchAppLink(card, church);
       appendLogoPreview(card, church, 'Edit logo');
       appendGeneratedTable(card, [
         {label:'Field', render:function(row){ return row.label; }},
@@ -7888,16 +7918,25 @@
     function copyText(value){
       var text = String(value || '').trim();
       if(!text) throw new Error('No link is available yet.');
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        return navigator.clipboard.writeText(text).then(function(){ return true; });
+      function legacyCopy(){
+        var input = make('textarea');
+        input.value = text;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        var ok = false;
+        try{ ok = document.execCommand('copy'); }catch(_err){ ok = false; }
+        input.remove();
+        if(!ok) throw new Error('Could not copy. Select the text and copy it yourself.');
+        return true;
       }
-      var input = make('textarea');
-      input.value = text;
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand('copy');
-      input.remove();
-      return Promise.resolve(true);
+      // a browser can refuse the clipboard (not focused, permission); the old copy command still works there
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        return navigator.clipboard.writeText(text).then(function(){ return true; }, legacyCopy);
+      }
+      try{ return Promise.resolve(legacyCopy()); }catch(err){ return Promise.reject(err); }
     }
     function ensureBetaModal(){
       var backdrop = document.getElementById('betaModalBackdrop');

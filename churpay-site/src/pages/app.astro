@@ -4,11 +4,26 @@ import PageHead from '../components/PageHead.astro';
 import AppLinks from '../components/AppLinks.astro';
 import Button from '../components/Button.astro';
 import Illo from '../components/Illo.astro';
+const API = import.meta.env.PUBLIC_API_BASE || 'https://api.churpay.com';
 ---
 <Base title="Churpay app · Give and tithe to your church from your phone" description="Give and tithe to your church, check in, and see your giving and your church's week from the free Churpay app on iPhone and Android." jsonld={[{ '@context': 'https://schema.org', '@type': 'MobileApplication', name: 'Churpay', operatingSystem: 'iOS, Android', applicationCategory: 'FinanceApplication', url: 'https://churpay.com/app/', installUrl: 'https://apps.apple.com/app/id6759453825', offers: { '@type': 'Offer', price: '0', priceCurrency: 'ZAR' } }]}>
   <PageHead eyebrow="For members" lead="Give in seconds, check in from the car park, keep every receipt, and see what is on at church.">Your church, <b>with you.</b>
     <div slot="aside" class="app-aside"><AppLinks /></div>
   </PageHead>
+  <!-- A church's own link: churpay.com/app?church=JOINCODE (posted on its WhatsApp channel, groups or Facebook).
+       The stores drop the link on install, so the page puts the code on the clipboard when a store button is
+       tapped and the app offers to paste it at sign-up; "Open the app" hands the code over directly. -->
+  <section class="browse join-sec" id="join" hidden data-api={API}>
+    <div class="join-card">
+      <div class="join-who"><span class="join-logo" aria-hidden="true"></span><div><small class="eyebrow">You are invited</small><h2>Join <b class="join-name">your church</b> on Churpay</h2></div></div>
+      <ol class="join-steps">
+        <li><b>Get the app</b><p>Free on iPhone and Android. Tapping a store copies your church's code.</p><div class="join-stores"><AppLinks /></div></li>
+        <li><b>Sign up with your phone number</b><p>When the app asks for your church, tap <em>Paste code</em>.</p></li>
+        <li><b>Your church's code</b><div class="join-code"><span class="num join-code-v"></span><button type="button" class="btn outl join-copy">Copy</button></div></li>
+      </ol>
+      <p class="join-have">Already have the app? <a class="join-open" href="#">Open it and join</a></p>
+    </div>
+  </section>
   <section class="browse">
     <div class="cgrid app-grid">
       <div class="claim"><b>Have a church link or QR?</b><p>Open it and give in your browser with a card or instant EFT. No account needed; the receipt still comes to you.</p><Button href="/give" kind="teal">Give to a church</Button><Illo name="ob-qr" vb="0 0 64 60" /></div>
@@ -17,6 +32,43 @@ import Illo from '../components/Illo.astro';
     </div>
   </section>
 </Base>
+<script>
+  // churpay.com/app?church=JOINCODE: show the church, keep its code one tap away
+  const sec = document.getElementById('join');
+  const code = String(new URLSearchParams(location.search).get('church') || '').trim().toUpperCase();
+  if (sec && /^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)) {
+    const api = sec.dataset.api;
+    const q = (s) => sec.querySelector(s);
+    q('.join-code-v').textContent = code;
+    q('.join-open').setAttribute('href', `churpay://join?code=${encodeURIComponent(code)}`);
+    sec.hidden = false;
+    document.querySelector('.phead')?.setAttribute('hidden', '');
+    const copy = async () => {
+      try { await navigator.clipboard.writeText(code); return true; } catch { return false; }
+    };
+    const btn = q('.join-copy');
+    btn.addEventListener('click', async () => {
+      btn.textContent = (await copy()) ? 'Copied' : 'Hold to copy';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 2200);
+    });
+    // store taps copy first; the link still opens the store
+    sec.querySelectorAll('.store').forEach((a) => a.addEventListener('click', () => { copy(); }));
+    fetch(`${api}/api/public/churches?q=${encodeURIComponent(code)}&limit=5`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((j) => {
+        const c = (j?.churches || []).find((x) => String(x.joinCode || '').toUpperCase() === code);
+        if (!c) { q('.join-name').textContent = 'your church'; return; }
+        q('.join-name').textContent = c.name;
+        document.title = `Join ${c.name} on Churpay`;
+        if (c.hasLogo) {
+          const img = document.createElement('img');
+          img.alt = ''; img.src = `${api}/api/public/churches/${encodeURIComponent(c.id)}/logo`;
+          q('.join-logo').append(img); q('.join-logo').classList.add('has');
+        }
+      })
+      .catch(() => {});
+  }
+</script>
 <style>
 .app-aside{display:grid;justify-items:start}
 .app-grid{grid-template-columns:repeat(3,1fr);margin:26px 0 60px}

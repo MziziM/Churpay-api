@@ -370,3 +370,22 @@ footer.foot .foot-apps{width:auto;margin:0}
 .peek img{display:block;width:100%;height:auto;border-radius:18px 18px 0 0;box-shadow:0 24px 60px rgba(20,27,34,.14)}
 .peek figcaption{font-size:13px;color:var(--muted);padding:14px 4px 16px}
 @media (max-width:860px){.peek{padding:44px 0 20px}.peek-head{grid-template-columns:1fr;gap:16px;margin-bottom:22px}.peek figure{border-radius:24px;padding:14px 14px 0}.peek img{border-radius:10px 10px 0 0}}
+/* app page: a church's own link, churpay.com/app?church=CODE (the logo is added by script, so this lives here, not scoped) */
+.join-sec{padding-top:28px;padding-bottom:0}
+.join-card{background:var(--art-pale2);border-radius:32px;padding:32px;display:grid;gap:26px}
+.join-who{display:flex;align-items:center;gap:18px}
+.join-who h2{font-size:clamp(28px,3.4vw,44px);font-weight:300;line-height:1.05}.join-who h2 b{font-weight:500}
+.join-who .eyebrow{display:block;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--art-dark);font-weight:500;margin-bottom:10px}
+.join-logo{display:none;width:72px;height:72px;flex:none;border-radius:20px;background:#fff;overflow:hidden}
+.join-logo.has{display:block}.join-logo img{width:100%;height:100%;object-fit:contain;padding:8px;display:block}
+.join-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:js}
+.join-steps li{background:#fff;border-radius:22px;padding:22px;counter-increment:js}
+.join-steps li::before{content:counter(js,decimal-leading-zero);display:block;font-size:13px;letter-spacing:.08em;color:var(--art-dark);font-weight:500;margin-bottom:8px}
+.join-steps b{display:block;font-size:19px;font-weight:500;line-height:1.2}
+.join-steps p{color:var(--muted);font-size:14.5px;line-height:1.5;margin-top:6px}.join-steps em{font-style:normal;color:var(--ink);font-weight:500}
+.join-stores{margin-top:14px}
+.join-code{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.join-code-v{font-size:28px;font-weight:500;letter-spacing:.04em;color:var(--teal-text)}
+.join-copy{height:40px;padding:0 18px;font-size:14px}
+.join-have{font-size:15px;color:var(--muted)}.join-have a{color:var(--teal-text);font-weight:500;text-decoration:none}
+@media (max-width:860px){.join-card{padding:22px;border-radius:24px}.join-steps{grid-template-columns:1fr}.join-logo{width:56px;height:56px;border-radius:16px}.join-code-v{font-size:24px}}
