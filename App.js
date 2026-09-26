@@ -19,7 +19,7 @@ import { createOfflineActionQueue } from "./src/offline-actions.mjs";
 import "react-native-gesture-handler";
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text as RNText, StyleSheet, ActivityIndicator, Linking, Image, Pressable, Alert, ScrollView, RefreshControl, Share, Modal, useWindowDimensions, AppState, Switch, Platform, TextInput as RNTextInput, Animated, Easing, BackHandler, StatusBar,
-  useColorScheme,
+  useColorScheme, Keyboard,
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
@@ -17664,8 +17664,14 @@ function AdminCheckInsScreen({ navigation, route }) {
         setChildrenSubmitting(true);
         const res = await verifyAdminChurchLifeChildPickupToken({ ...pickupPayload, verifyOnly: true });
         const child = res?.child || {};
-        setPickupResult({ ...child, siblings: Array.isArray(res?.children) ? res.children : [child] });
+        // who may collect (2026-09-26): the desk picks the person actually standing there; a scanned app QR names them
+        const collectors = Array.isArray(res?.collectors) ? res.collectors : [];
+        const allowedCollectors = collectors.filter((c) => c?.allowed);
+        const suggested = String(res?.suggestedCollectorMemberPk || "").trim();
+        const preselect = allowedCollectors.some((c) => c.memberPk === suggested) ? suggested : allowedCollectors.length === 1 ? allowedCollectors[0].memberPk : "";
+        setPickupResult({ ...child, siblings: Array.isArray(res?.children) ? res.children : [child], collectors, collectorMemberPk: preselect });
         setPickupManualCode("");
+        Keyboard.dismiss();
         setFeedback(`Verified pickup for ${child?.childName || "child"}. Confirm the guardian before release.`);
       } catch (err) {
         const code = String(err?.code || err?.error || "").trim().toUpperCase();
@@ -17939,13 +17945,16 @@ function AdminCheckInsScreen({ navigation, route }) {
   };
 
   const pickupReleaseInFlight = useRef(false);
-  const onChildPickup = async (checkInId, childLabel, { batch = false } = {}) => {
+  const onChildPickup = async (checkInId, childLabel, { batch = false, collectorMemberPk = "" } = {}) => {
     if (!batch) { setError(""); setFeedback(""); setChildrenSubmitting(true); }
     try {
       if (!canChildrenCheckIn) throw new Error("Your role cannot process children pickup.");
       const id = String(checkInId || "").trim();
       if (!id) throw new Error("Child check-in record is missing.");
-      await pickupAdminChurchLifeChildCheckIn(id, { checkoutMethod: ["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER" });
+      await pickupAdminChurchLifeChildCheckIn(id, {
+        checkoutMethod: ["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER",
+        collectorMemberPk: collectorMemberPk || undefined,
+      });
       if (!batch) {
         setFeedback(`${childLabel || "Child"} checked out successfully.`);
         await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {});
@@ -17965,17 +17974,22 @@ function AdminCheckInsScreen({ navigation, route }) {
     const matches = (Array.isArray(pickupResult?.siblings) && pickupResult.siblings.length ? pickupResult.siblings : [pickupResult])
       .filter(row => String(row?.checkinId || "").trim());
     if (!matches.length) { setError("Verify the pickup code first."); return; }
+    const chosenCollector = String(pickupResult?.collectorMemberPk || "").trim();
+    if (Array.isArray(pickupResult?.collectors) && pickupResult.collectors.length && !chosenCollector) {
+      setError("Tap who is collecting first.");
+      return;
+    }
     pickupReleaseInFlight.current = true;
     setChildrenSubmitting(true); setError(""); setFeedback("");
     const unfinished = [];
     try {
       for (const match of matches) {
-        const result = await onChildPickup(match.checkinId, match.childName, { batch: true });
+        const result = await onChildPickup(match.checkinId, match.childName, { batch: true, collectorMemberPk: chosenCollector });
         if (!result.ok) unfinished.push({ ...match, pickupError: result.error });
       }
       const completed = matches.length - unfinished.length;
       if (unfinished.length) {
-        setPickupResult({ ...unfinished[0], siblings: unfinished });
+        setPickupResult({ ...unfinished[0], siblings: unfinished, collectors: pickupResult?.collectors, collectorMemberPk: chosenCollector });
         setError(`${completed} of ${matches.length} released. Still pending: ${unfinished.map(row => `${row.childName || "Child"}: ${row.pickupError}`).join("; ")}. Retry the remaining children.`);
       } else {
         setPickupResult(null); setPickupManualCode("");
@@ -18547,6 +18561,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           onVerify={(code) => void submitPickupToken(code)}
           onScan={() => void onOpenPickupScanner()}
           onReleaseVerifiedPickup={() => void onReleaseVerifiedPickup()}
+          onChoosePickupCollector={(memberPk) => setPickupResult((current) => (current ? { ...current, collectorMemberPk: memberPk } : current))}
           registerFullName={registerFullName}
           setRegisterFullName={setRegisterFullName}
           registerPhone={registerPhone}

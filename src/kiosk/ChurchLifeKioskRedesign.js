@@ -822,7 +822,7 @@ function KidsDone({ landscape, pickup, printerConfig, service, onNext, onReprint
 }
 
 /* ---------- 6. Pickup / release ---------- */
-function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease }) {
+function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickupResult, childrenSubmitting, onVerify, onScan, onRelease, onChooseCollector }) {
   const k = useK();
   const inputRef = useRef(null);
   const LEN = 4;
@@ -832,7 +832,10 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
   const code = typed || (pickupResult ? String(pickupResult?.pickupToken || pickupResult?.token || lastVerified.current || "").toUpperCase().slice(0, MAX) : "");
   const boxes = Math.max(LEN, code.length);
   const matches = Array.isArray(pickupResult?.siblings) && pickupResult.siblings.length ? pickupResult.siblings : pickupResult ? [pickupResult] : [];
-  const guardian = pickupResult?.parentName || pickupResult?.pickedUpParentName || "";
+  // who may collect (2026-09-26): the desk taps the person in front of them; only allowed people can be chosen
+  const collectors = Array.isArray(pickupResult?.collectors) ? pickupResult.collectors : [];
+  const chosen = collectors.find((c) => c.memberPk === pickupResult?.collectorMemberPk) || null;
+  const guardian = chosen ? chosen.name : collectors.length ? "" : pickupResult?.parentName || pickupResult?.pickedUpParentName || "";
   useEffect(() => {
     const t = setTimeout(() => inputRef.current?.focus(), 250);
     return () => clearTimeout(t);
@@ -872,6 +875,8 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
       }
       side={
         <>
+          {/* the card scrolls so a long collector list never pushes Release outside the panel (iOS drops those taps) */}
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: k(12) }} keyboardShouldPersistTaps="handled">
           {pickupResult ? (
             <View style={{ backgroundColor: C.page, borderRadius: k(22), padding: k(14), gap: k(8), borderWidth: 2, borderColor: C.teal }}>
               {matches.map((m, i) => (
@@ -884,20 +889,50 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
                   <Ionicons name="checkmark-circle" size={k(22)} color={C.tealDeep} />
                 </View>
               ))}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), paddingTop: k(8), paddingHorizontal: k(6), paddingBottom: k(2) }}>
-                <View style={{ width: k(44), height: k(44), borderRadius: k(22), backgroundColor: "#8A5A3B" }} />
-                <View>
-                  <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(12) }}>Registered guardian</Text>
-                  <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{guardian || "Guardian on profile"}</Text>
-                  {pickupResult?.parentPhone ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{formatPhone(pickupResult.parentPhone)}</Text> : null}
+              {collectors.length ? (
+                <View style={{ gap: k(8), paddingTop: k(6) }}>
+                  <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13), paddingHorizontal: k(4) }}>Who is collecting? Tap them.</Text>
+                  {collectors.map((c) => {
+                    const on = c.memberPk === pickupResult?.collectorMemberPk;
+                    return (
+                      <Pressable
+                        key={c.memberPk}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on, disabled: !c.allowed }}
+                        disabled={!c.allowed || childrenSubmitting}
+                        onPress={() => onChooseCollector && onChooseCollector(c.memberPk)}
+                        style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(14), paddingVertical: k(10), paddingHorizontal: k(12), borderWidth: 2, borderColor: on ? C.tealDeep : "transparent", opacity: c.allowed ? 1 : 0.55 }}
+                      >
+                        <View style={{ width: k(40), height: k(40), borderRadius: k(20), backgroundColor: "#8A5A3B" }} />
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(16) }}>{c.name}</Text>
+                          <Text numberOfLines={1} style={{ color: c.allowed ? C.muted : C.artDark || C.muted, fontFamily: F.regular, fontSize: k(13) }}>{[c.relation, c.note].filter(Boolean).join(" · ")}</Text>
+                        </View>
+                        <Ionicons name={!c.allowed ? "close-circle-outline" : on ? "checkmark-circle" : "ellipse-outline"} size={k(24)} color={!c.allowed ? C.muted : on ? C.tealDeep : C.muted} />
+                      </Pressable>
+                    );
+                  })}
+                  {!collectors.some((c) => c.allowed) ? (
+                    <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(14), paddingHorizontal: k(4) }}>Nobody here may collect yet. Call the kids lead.</Text>
+                  ) : null}
                 </View>
-              </View>
+              ) : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), paddingTop: k(8), paddingHorizontal: k(6), paddingBottom: k(2) }}>
+                  <View style={{ width: k(44), height: k(44), borderRadius: k(22), backgroundColor: "#8A5A3B" }} />
+                  <View>
+                    <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(12) }}>Registered guardian</Text>
+                    <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{guardian || "Guardian on profile"}</Text>
+                    {pickupResult?.parentPhone ? <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{formatPhone(pickupResult.parentPhone)}</Text> : null}
+                  </View>
+                </View>
+  
+              )}
             </View>
           ) : (
             <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>The children and their registered guardian show here once the code matches.</Text>
           )}
-          <View style={{ flex: 1 }} />
-          <Big tone="teal" label={pickupResult ? `Release ${joinNames(matches.map((m) => firstName(m?.childName)))} to ${firstName(guardian) || "guardian"}` : "Release"} onPress={onRelease} disabled={!pickupResult || childrenSubmitting} />
+          </ScrollView>
+          <Big tone="teal" label={pickupResult ? (collectors.length && !chosen ? "Tap who is collecting" : `Release ${joinNames(matches.map((m) => firstName(m?.childName)))} to ${firstName(guardian) || "guardian"}`) : "Release"} onPress={onRelease} disabled={!pickupResult || (collectors.length > 0 && !chosen) || childrenSubmitting} />
         </>
       }
     />
@@ -1567,7 +1602,7 @@ export function ChurchLifeKioskRedesign(props) {
   else if (pickupCodeModal && activeMode === "children" && childrenDeskFlow !== "PICKUP") body = <KidsDone landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} service={selectedService} onNext={nextFamily} onReprint={props.onReprintPickupLabel} />;
   else if (activeMode === "members") body = <DoorScreen {...props} landscape={landscape} onRegister={() => goToMode("register")} onScanPass={() => { setVisitingError(""); setPassScannerOpen(true); }} onAskVisiting={onAskVisiting} visitingBusy={visitingBusy} visitingError={visitingError} />;
   else if (activeMode === "register") body = <VisitorScreen {...props} landscape={landscape} onSaved={() => {}} />;
-  else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onRelease={props.onReleaseVerifiedPickup} />;
+  else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onChooseCollector={props.onChoosePickupCollector} onRelease={props.onReleaseVerifiedPickup} />;
   else if (activeMode === "children") body = <KidsScreen {...props} landscape={landscape} onPickup={() => setChildrenDeskFlow("PICKUP")} />;
   else if (activeMode === "cashCount") body = <CashCountScreen landscape={landscape} service={selectedService} funds={props.activeDoorCashFunds} deviceLabel={deviceLabel} envelopes={props.doorEnvelopeTally} onDone={backToIdle} />;
 

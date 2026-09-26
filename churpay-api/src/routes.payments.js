@@ -36353,6 +36353,59 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
   );
 }
 
+// Who may collect a checked-in child, with the same rules as the enforce_child_collector_policy trigger
+// (2026-09-26): parents (linked or co-parent of the same child) unless PROHIBITED; anyone else only after a
+// supervisor review and an APPROVED entry. The adult who dropped the child off is listed too, allowed or not, so
+// the desk can see them. Used by the kiosk to ask "who is collecting?" instead of assuming the parent.
+async function listChurchChildPickupCollectors(churchId, checkIn) {
+  const childId = String(checkIn?.householdChildId || "").trim();
+  if (!churchId || !UUID_REGEX.test(childId)) return [];
+  const rows = await db.manyOrNone(
+    `
+    with child as (
+      select * from church_household_children where id = $2 and church_id = $1
+    ),
+    parents as (
+      select distinct sib.parent_member_pk as member_pk
+        from church_household_children sib, child
+       where sib.church_id = $1 and sib.active is not false and sib.parent_member_pk is not null
+         and (sib.id = child.id
+           or (sib.child_member_pk is not null and sib.child_member_pk = child.child_member_pk)
+           or (lower(trim(coalesce(sib.child_name,''))) <> '' and lower(trim(coalesce(sib.child_name,''))) = lower(trim(coalesce(child.child_name,'')))
+               and sib.date_of_birth is not distinct from child.date_of_birth))
+    ),
+    listed as (
+      select cc.member_pk, cc.status from church_child_collectors cc, child where cc.child_id = child.id and cc.church_id = $1
+    ),
+    people as (
+      select member_pk from parents
+      union select member_pk from listed
+      union select $3::uuid where $3::uuid is not null
+    )
+    select m.id as "memberPk", m.full_name as "fullName",
+           (m.id in (select member_pk from parents)) as "isParent",
+           (select status from listed where listed.member_pk = m.id) as "listedStatus",
+           (m.id = $3::uuid) as "droppedOff",
+           (select collectors_reviewed_at is not null from child) as "reviewed"
+      from people join members m on m.id = people.member_pk and m.church_id = $1
+    `,
+    [churchId, childId, UUID_REGEX.test(String(checkIn?.checkedInByMemberPk || "")) ? checkIn.checkedInByMemberPk : null]
+  );
+  return rows.map((r) => {
+    const prohibited = r.listedStatus === "PROHIBITED";
+    const allowed = !prohibited && (r.isParent || (r.reviewed && r.listedStatus === "APPROVED"));
+    const relation = r.isParent ? "Parent" : r.listedStatus === "APPROVED" ? "Approved collector" : r.droppedOff ? "Dropped off" : "Collector";
+    const note = prohibited
+      ? "Not allowed to collect"
+      : allowed
+        ? r.droppedOff && !r.isParent ? "Dropped off today" : ""
+        : !r.reviewed
+          ? "Not approved yet: collectors not reviewed"
+          : "Not on the approved list";
+    return { memberPk: r.memberPk, name: formatChurchPersonName(r.fullName) || "Member", relation, allowed, note, droppedOff: !!r.droppedOff };
+  }).sort((a, b) => Number(b.allowed) - Number(a.allowed) || Number(b.relation === "Parent") - Number(a.relation === "Parent"));
+}
+
 async function resolveChurchChildPickupCollector(churchId, checkIn, collectorMemberPk) {
   const collectorId = String(collectorMemberPk || "").trim();
   if (!churchId || !checkIn?.id || !UUID_REGEX.test(collectorId)) return null;
@@ -36367,6 +36420,8 @@ async function resolveChurchChildPickupCollector(churchId, checkIn, collectorMem
       and m.id = $2
       and (
         m.id = $3::uuid
+        or exists (select 1 from church_child_collectors cl where cl.church_id = $1 and cl.child_id = $4::uuid and cl.member_pk = m.id)
+        or exists (select 1 from church_children_checkins ck where ck.church_id = $1 and ck.id = $5::uuid and ck.checked_in_by_member_pk = m.id)
         or exists (
           select 1
           from church_household_children sibling
@@ -36398,6 +36453,7 @@ async function resolveChurchChildPickupCollector(churchId, checkIn, collectorMem
       collectorId,
       checkIn.parentMemberPk || null,
       checkIn.householdChildId || null,
+      checkIn.id || null,
     ]
   );
   if (!row?.id) return null;
@@ -39239,9 +39295,24 @@ router.post(
           token: pickupToken,
           meta: { route: "admin/church-life/children-check-ins:verify-pickup", verifyOnly: true },
         });
+        // who may collect: allowed only if allowed for every child on this code
+        const perChild = await Promise.all(groupRecords.filter(Boolean).map((row) => listChurchChildPickupCollectors(churchId, row)));
+        const byMember = new Map();
+        perChild.forEach((list, idx) => list.forEach((c) => {
+          const cur = byMember.get(c.memberPk);
+          if (!cur) byMember.set(c.memberPk, { ...c, seen: 1 });
+          else byMember.set(c.memberPk, { ...cur, allowed: cur.allowed && c.allowed, note: cur.note || c.note, droppedOff: cur.droppedOff || c.droppedOff, seen: cur.seen + 1 });
+        }));
+        const collectors = Array.from(byMember.values()).map(({ seen, ...c }) => ({
+          ...c,
+          allowed: c.allowed && seen === perChild.length,
+          note: c.allowed && seen !== perChild.length ? "Not allowed for every child on this code" : c.note,
+        }));
         return res.json({
           ok: true,
           verified: true,
+          collectors,
+          suggestedCollectorMemberPk: collector?.memberPk || null,
           child: {
             checkinId: existing?.id || null,
             childName: formatChurchPersonName(existing?.childName) || "Child",
@@ -39383,11 +39454,15 @@ router.post(
         });
       }
 
+      const namedCollector = String(req.body?.collectorMemberPk || req.body?.collector || "").trim();
       const collector = await resolveChurchChildPickupCollector(
         churchId,
         existing,
-        req.body?.collectorMemberPk || req.body?.collector || req.body?.parentMemberPk || existing.parentMemberPk
+        namedCollector || req.body?.parentMemberPk || existing.parentMemberPk
       );
+      if (namedCollector && !collector) {
+        return res.status(409).json({ error: "This person is not linked to this child. Ask the kids lead.", code: "CHILD_SAFETY_REVIEW_REQUIRED" });
+      }
       const updated = await db.oneOrNone(
         `
         update church_children_checkins

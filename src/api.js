@@ -1914,11 +1914,12 @@ export function listAdminChurchLifeChildrenCheckIns({ serviceId, status = "open"
   return request(`/admin/church-life/children-check-ins${qs ? `?${qs}` : ""}`);
 }
 
-export function pickupAdminChurchLifeChildCheckIn(checkInId, { checkoutMethod, checkoutNotes } = {}) {
+export function pickupAdminChurchLifeChildCheckIn(checkInId, { checkoutMethod, checkoutNotes, collectorMemberPk } = {}) {
   const id = String(checkInId || "").trim();
   if (!id) return Promise.reject(new Error("checkInId is required"));
   const body = {};
   if (checkoutMethod) body.checkoutMethod = checkoutMethod;
+  if (collectorMemberPk) body.collectorMemberPk = String(collectorMemberPk).trim();
   if (checkoutNotes) body.checkoutNotes = checkoutNotes;
   return request(`/admin/church-life/children-check-ins/${encodeURIComponent(id)}/pickup`, { method: "POST", body });
 }
