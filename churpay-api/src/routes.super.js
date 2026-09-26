@@ -1,4 +1,5 @@
 import { createSupportRepliesRouter } from "./routes.support-continuity.js";
+import { applyBranchPriceToCardSubscription, branchPriceCheck } from "./branch-billing.js";
 import { createSalesCrmRouter } from "./routes.super-sales.js";
 import { churAiHandler, superSafetyIdentifier } from "./routes.ai.js";
 import express from "express";
@@ -4100,6 +4101,33 @@ router.post("/churches/:churchId/operations-subscription/trial", requireSuperOwn
     }
     console.error("[super/churches/trial] error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Branch pricing (founder 2026-09-26): what a church should pay with its extra branches, and — by the owner's hand —
+// moving a card subscriber onto that amount from its next renewal. Invoices carry the branch line by themselves.
+router.get("/churches/:churchId/branch-price", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    return res.json({ ok: true, ...(await branchPriceCheck(churchId)) });
+  } catch (err) {
+    console.error("[super/branch-price] check error", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/churches/:churchId/branch-price/apply", requireSuperOwner, async (req, res) => {
+  try {
+    const churchId = normalize(req.params.churchId);
+    if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
+    const result = await applyBranchPriceToCardSubscription(churchId, { actor: superAdminEmail(req) });
+    await recordSuperAudit(req, { action: "subscription.branch_price_applied", targetType: "church_subscription", targetId: churchId, churchId, metadata: result });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    if (err?.status && err?.code) return res.status(err.status).json({ error: err.message, code: err.code });
+    console.error("[super/branch-price] apply error", err?.message || err, err?.stack);
+    return res.status(502).json({ error: err?.message || "Paystack could not move the subscription." });
   }
 });
 

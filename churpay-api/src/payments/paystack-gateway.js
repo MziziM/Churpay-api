@@ -219,6 +219,11 @@ async function buildPaystackSubscriptionLifecycleEvent({ payload = {}, data = {}
   if (!mappedEventType || (!subscriptionCode && !planCode)) return { kind: "IGNORED_WEBHOOK", provider: "paystack", reason: "unsupported_subscription_event" };
 
   const row = subscriptionCode ? await resolvePaystackSubscriptionChurch(subscriptionCode) : null;
+  // a subscription the church no longer uses (replaced when extra branches changed its price) must never cancel
+  // the church's plan when Paystack reports it switched off
+  if (mappedEventType === "CANCELED" && subscriptionCode && !row) {
+    return { kind: "IGNORED_WEBHOOK", provider: "paystack", reason: "subscription_not_current", providerSubscriptionId: subscriptionCode };
+  }
   const churchId = normalize(metadataValue(metadata, ["churchId", "church_id", "Church ID"]) || row?.churchId);
   if (!churchId) {
     return {

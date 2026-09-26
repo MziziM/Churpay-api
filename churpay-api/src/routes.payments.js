@@ -124,6 +124,7 @@ import { addBusinessDays } from "./payouts.js";
 import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage, recordMessagingUsage, sendProviderSms, smsProviderName } from "./messaging-router.js";
 import { messagingCapFor } from "./messaging-cap.js";
+import { branchAddonFor, churchBranchAddon, countActiveBranches, includedBranchesForPlan } from "./branch-pricing.js";
 import { branchFilterIds, branchForLimitedWrite, branchScopeForRequest, churchBranchOrNull, listChurchBranches, resolveGiftBranchId } from "./church-branches.js";
 import { LEVY_BASES, levyStatementCopy, monthLabel, monthStart, networkHeadedBy, notifyChurchAdmins } from "./church-networks.js";
 import { createCardTopup, listMessageTopups, messagePackCatalog, nextMessagingReset, verifyCardTopup } from "./message-packs.js";
@@ -1560,6 +1561,31 @@ async function findChurchCampusById(churchId, campusId) {
     `,
     [churchId, String(campusId).trim()]
   );
+}
+
+/** The church's plan, what it includes, and what its branches cost now (and after `adding` more). */
+async function churchBranchBilling(churchId, adding = 0) {
+  let planCode = "GROWTH_MONTHLY";
+  try { planCode = (await loadChurchOperationsSubscription(churchId))?.planCode || planCode; } catch (_err) {}
+  const active = await countActiveBranches(churchId);
+  return { planCode, now: branchAddonFor(planCode, active), after: branchAddonFor(planCode, active + adding) };
+}
+
+/**
+ * Adding (or switching on) a branch that goes beyond the plan's branches needs the admin's yes to the charge
+ * (body.acceptBranchCharge). Refuses with 409 BRANCH_CHARGE_CONFIRM and the numbers otherwise.
+ */
+async function refuseUnconfirmedBranchCharge(req, res, churchId, adding) {
+  const billing = await churchBranchBilling(churchId, adding);
+  if (billing.after.extra <= billing.now.extra || req.body?.acceptBranchCharge === true) return false;
+  const rand = (c) => `R${(c / 100).toLocaleString("en-ZA", { maximumFractionDigits: 0 })}`;
+  const annual = /_ANNUAL$/i.test(billing.planCode);
+  res.status(409).json({
+    error: `Your plan includes ${billing.after.included} branches (the main one counts). This will be branch ${billing.after.activeBranches}, so it adds ${rand(billing.after.unitCents)} a ${annual ? "year" : "month"} to your Churpay bill from your next ${annual ? "renewal" : "month"}.`,
+    code: "BRANCH_CHARGE_CONFIRM",
+    billing: billing.after,
+  });
+  return true;
 }
 
 /**
@@ -14135,7 +14161,9 @@ function normalizeBaseUrl() {
 
 async function createGrowthSubscriptionCheckout({ churchId, member, subscription }) {
   const planConfig = churchSubscriptionPlanConfig(subscription?.planCode);
-  const effectivePriceCents = Math.max(0, Math.trunc(Number(subscription?.priceCents || planConfig.priceCents || 0)));
+  // the plan (or the church's agreed price) plus any branches beyond what the plan includes
+  const branchAddon = await churchBranchAddon(churchId, planConfig.code);
+  const effectivePriceCents = Math.max(0, Math.trunc(Number(subscription?.priceCents || planConfig.priceCents || 0))) + branchAddon.addonCents;
   const amount = toCurrencyNumber(effectivePriceCents / 100);
   if (!Number.isFinite(amount) || amount <= 0) {
     const err = new Error("Invalid ChurPay subscription amount.");
@@ -22028,7 +22056,7 @@ router.get("/admin/church-operations/subscription/invoices/:invoiceId/pdf", requ
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
     const invoiceId = String(req.params.invoiceId || "").trim();
-    if (!isUuid(invoiceId)) return res.status(400).json({ error: "Invalid invoiceId" });
+    if (!UUID_REGEX.test(invoiceId)) return res.status(400).json({ error: "Invalid invoiceId" });
     const invoice = await getSubscriptionInvoice(invoiceId, { churchId });
     if (!invoice) return res.status(404).json({ error: "Invoice not found" });
     const pdf = await buildSubscriptionInvoicePdf(invoice);
@@ -23143,6 +23171,8 @@ router.post(
       const fallbackCodeFromName = name.replace(/[^A-Za-z0-9]+/g, "_");
       const code = normalizeChurchCampusCode(req.body?.code || fallbackCodeFromName || "CAMPUS");
       const status = normalizeChurchCampusStatus(req.body?.status || "ACTIVE");
+      // a branch beyond what the plan includes costs R149 a month: the admin agrees before it is added
+      if (status === "ACTIVE" && (await refuseUnconfirmedBranchCharge(req, res, churchId, 1))) return;
 
       const row = await db.one(
         `
@@ -23202,6 +23232,9 @@ router.patch(
       const status = normalizeChurchCampusStatus(
         typeof req.body?.status === "undefined" ? current.status || "ACTIVE" : req.body?.status
       );
+      // switching a branch back on can make it an extra (charged) branch again
+      if (status === "ACTIVE" && String(current.status || "").toUpperCase() !== "ACTIVE"
+        && (await refuseUnconfirmedBranchCharge(req, res, churchId, 1))) return;
 
       const row = await db.one(
         `
@@ -43235,7 +43268,8 @@ router.get("/admin/finance/branches", requireStaff, requireAdminPortalTabsAny("d
     const scope = await branchScopeForRequest(req, churchId);
     if (scope) list.splice(0, list.length, ...list.filter((r) => r.campusId && scope.includes(r.campusId)));
     const total = list.reduce((acc, r) => ({ moneyIn: acc.moneyIn + r.moneyIn, moneyOut: acc.moneyOut + r.moneyOut }), { moneyIn: 0, moneyOut: 0 });
-    return res.json({ ok: true, from, to, scope: scope || null, branchCount: branches.filter((b) => b.status === "ACTIVE").length, branches: scope ? branches.filter((b) => scope.includes(b.id)) : branches, rows: list, total: { moneyIn: Math.round(total.moneyIn * 100) / 100, moneyOut: Math.round(total.moneyOut * 100) / 100 } });
+    const billing = (await churchBranchBilling(churchId)).now;
+    return res.json({ ok: true, from, to, scope: scope || null, billing, branchCount: branches.filter((b) => b.status === "ACTIVE").length, branches: scope ? branches.filter((b) => scope.includes(b.id)) : branches, rows: list, total: { moneyIn: Math.round(total.moneyIn * 100) / 100, moneyOut: Math.round(total.moneyOut * 100) / 100 } });
   } catch (err) {
     if (err?.code === "42P01" || err?.code === "42703") return res.status(503).json({ error: "Branch figures are not available yet. Run migrations and retry." });
     console.error("[admin/finance/branches] error", err?.message || err, err?.stack);

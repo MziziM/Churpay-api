@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { acceptableSubscriptionAmountsCents } from "../branch-pricing.js";
 import { db } from "../db.js";
 import { createNotification } from "../notifications.js";
 import { sendEmail } from "../email-delivery.js";
@@ -1512,11 +1513,15 @@ export async function applyPaymentEvent(event) {
     if (!intent) {
       const fallbackChurchId = normalize(event?.churchId || payloadParams?.custom_str1);
       if (isGrowthSubscription && fallbackChurchId && ["PAID", "FAILED", "CANCELLED"].includes(normalizedStatus)) {
-        const expectedAmount = toCurrencyNumber(
-          Number(churchSubscriptionPlanConfig(planCode).priceCents || 0) / 100
+        // the plan's price, or the church's agreed price, plus any extra branches (R149 each): anything else is refused
+        const acceptable = await acceptableSubscriptionAmountsCents(
+          fallbackChurchId,
+          planCode,
+          Number(churchSubscriptionPlanConfig(planCode).priceCents || 0),
+          t
         );
         const incomingAmount = toCurrencyNumber(Number(event?.amount || payloadParams?.amount_gross || 0));
-        if (!Number.isFinite(incomingAmount) || incomingAmount <= 0 || incomingAmount !== expectedAmount) {
+        if (!Number.isFinite(incomingAmount) || incomingAmount <= 0 || !acceptable.has(Math.round(incomingAmount * 100))) {
           throw makeApplyError("subscription amount mismatch", 400);
         }
 

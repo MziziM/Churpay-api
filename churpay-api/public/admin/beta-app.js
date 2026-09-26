@@ -7164,6 +7164,12 @@
         {label:'Starts', render:function(row){ return row.startTime; }},
         {label:'Duration', render:function(row){ return row.durationMinutes + ' minutes'; }}
       ], serviceSchedule, 'No weekly service times have been added.');
+      // branch pricing: what the plan includes and what extra branches cost (R149 a month each)
+      var branchBilling = live.financeBranches && live.financeBranches.billing;
+      if(branchBilling && campuses.length){
+        var yearly = /_ANNUAL$/i.test(String((live.subscription && (live.subscription.subscription || live.subscription).planCode) || ''));
+        appendPageSubhead(card, 'Branches', branchBilling.activeBranches + ' active · your plan includes ' + branchBilling.included + ' (the main one counts)' + (branchBilling.extra ? ' · ' + branchBilling.extra + ' extra × ' + formatMoney(branchBilling.unitCents / 100) + ' = ' + formatMoney(branchBilling.addonCents / 100) + ' a ' + (yearly ? 'year' : 'month') + ' on your Churpay bill' : ' · no extra charge'));
+      }
       appendGeneratedTable(card, [
         {label:'Campus', render:function(row){ return row.name || '-'; }},
         {label:'Code', render:function(row){ return row.code || '-'; }},
@@ -12128,8 +12134,16 @@
         var body = { name:requirePayload(payload, 'name', 'Campus name'), status:String(payload.status || 'ACTIVE') };
         if(String(payload.code || '').trim()) body.code = String(payload.code).trim();
         if(payload.isMain === true || payload.isMain === 'true' || payload.isMain === 'on') body.isMain = true;
-        return apiRequest(campusId ? '/api/admin/campuses/' + encodeURIComponent(campusId) : '/api/admin/campuses', { method:campusId ? 'PATCH' : 'POST', body:body })
-          .then(function(){ return refreshLiveResult(campusId ? 'Campus updated.' : 'Campus added.'); });
+        var send = function(){ return apiRequest(campusId ? '/api/admin/campuses/' + encodeURIComponent(campusId) : '/api/admin/campuses', { method:campusId ? 'PATCH' : 'POST', body:body }); };
+        // a branch beyond the plan's costs R149 a month: say so and add it only on a yes
+        return send().catch(function(err){
+          if(!err || err.code !== 'BRANCH_CHARGE_CONFIRM') throw err;
+          return betaConfirm(err.message, { title:'An extra branch', confirmText:'Add it · R149 a month' }).then(function(ok){
+            if(!ok) throw new Error('Branch not added.');
+            body.acceptBranchCharge = true;
+            return send();
+          });
+        }).then(function(){ return refreshLiveResult(campusId ? 'Campus updated.' : 'Campus added.'); });
       },
       updateMyAccount:function(payload){
         var body = { fullName:String(payload.fullName || '').trim(), phone:String(payload.phone || '').trim(), email:String(payload.email || '').trim() };

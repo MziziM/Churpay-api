@@ -351,6 +351,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
             <button id="suDetailAnchorTrial" class="btn ghost" type="button"><i class="ti ti-anchor" aria-hidden="true"></i> Free months</button>
             <button id="suDetailIssueInvoice" class="btn ghost" type="button"><i class="ti ti-file-invoice" aria-hidden="true"></i> Issue invoice</button>
             <button id="suDetailChurchPlusDiscount" class="btn ghost" type="button"><i class="ti ti-discount-2" aria-hidden="true"></i> Church+ R499</button>
+            <button id="suDetailBranchPrice" class="btn ghost" type="button"><i class="ti ti-building-community" aria-hidden="true"></i> Branch price</button>
             <button id="suDetailGrowthGrace" class="btn ghost" type="button"><i class="ti ti-clock" aria-hidden="true"></i> Grace</button>
             <button id="suDetailGrowthCancel" class="btn ghost" type="button"><i class="ti ti-ban" aria-hidden="true"></i> Cancel Growth</button>
             <button id="suDetailBankAccounts" class="btn ghost" type="button"><i class="ti ti-building-bank" aria-hidden="true"></i> Bank accounts</button>
@@ -1145,6 +1146,25 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     });
     toast('Church+ R499 discount saved');
     await reloadSuperData();
+    await openChurchDetail(id);
+  }
+  // Branch pricing: extra branches are R149 a month each. Invoices add them by themselves; a card subscriber is moved
+  // onto the new amount only from here, starting at its next renewal (nothing is charged today).
+  async function checkBranchPrice(){
+    var church=detailChurch(), id=live.detailChurchId||church.id;
+    if(!id){ toast('Open a church first'); return; }
+    var r=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/branch-price');
+    var rand=function(c){ return 'R'+(Number(c||0)/100).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+    var b=r.branches||{};
+    var lines=[(b.activeBranches||0)+' active branches · the plan includes '+(b.included||1)+' · '+(b.extra||0)+' extra × '+rand(b.unitCents)+' = '+rand(b.addonCents),
+      'Should pay: '+rand(r.targetCents)+' ('+rand(r.baseCents)+' plan + '+rand(b.addonCents)+' branches)'];
+    if(!r.cardSubscription){ await actionModal({ title:'Branch price', body:lines.join('. ')+'. This church does not pay by card: its next invoice includes the branch charge by itself.', okText:'Close' }); return; }
+    lines.push('Its card subscription charges: '+(r.chargingCents==null?'unknown (Paystack did not answer)':rand(r.chargingCents)));
+    if(!r.needsMove){ await actionModal({ title:'Branch price', body:lines.join('. ')+'. Nothing to change.', okText:'Close' }); return; }
+    var ok=await actionModal({ title:'Move the card subscription', body:lines.join('. ')+'. Move it to '+rand(r.targetCents)+' from its next renewal? Paystack keeps the same saved card; nothing is charged today. Tell the church before you do this.', okText:'Move to '+rand(r.targetCents) });
+    if(!ok) return;
+    var done=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/branch-price/apply',{ method:'POST', body:{} });
+    toast('Card subscription moved to '+rand(done.toCents)+' from '+String(done.startsOn||'').slice(0,10));
     await openChurchDetail(id);
   }
   function bankAccountFields(accounts){
@@ -3031,6 +3051,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var issueInvoice=$('suDetailIssueInvoice'); if(issueInvoice) issueInvoice.addEventListener('click',function(){ issueChurchInvoice().catch(function(err){ toast(err&&err.message?err.message:'Could not issue the invoice'); }); });
     var anchorTrial=$('suDetailAnchorTrial'); if(anchorTrial) anchorTrial.addEventListener('click',function(){ grantAnchorTrial().catch(function(err){ toast(err&&err.message?err.message:'Could not grant Anchor trial'); }); });
     var churchPlusDiscount=$('suDetailChurchPlusDiscount'); if(churchPlusDiscount) churchPlusDiscount.addEventListener('click',function(){ setChurchPlusDiscount().catch(function(err){ toast(err&&err.message?err.message:'Could not save discount'); }); });
+    var branchPriceBtn=$('suDetailBranchPrice'); if(branchPriceBtn) branchPriceBtn.addEventListener('click',function(){ checkBranchPrice().catch(function(err){ toast(err&&err.message?err.message:'Could not check the branch price'); }); });
     var growthGrace=$('suDetailGrowthGrace'); if(growthGrace) growthGrace.addEventListener('click',function(){ setGrowthState('GRACE').catch(function(err){ toast(err&&err.message?err.message:'Could not start grace'); }); });
     var growthCancel=$('suDetailGrowthCancel'); if(growthCancel) growthCancel.addEventListener('click',function(){ setGrowthState('CANCELLED').catch(function(err){ toast(err&&err.message?err.message:'Could not cancel Growth'); }); });
     var bankAccounts=$('suDetailBankAccounts'); if(bankAccounts) bankAccounts.addEventListener('click',function(){ editBankAccounts().catch(function(err){ toast(err&&err.message?err.message:'Could not update bank accounts'); }); });
