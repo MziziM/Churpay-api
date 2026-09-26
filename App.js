@@ -16277,12 +16277,14 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [doorGivingMode, setDoorGivingMode] = useState("none");
   const [doorEnvelopeTally, setDoorEnvelopeTally] = useState({ count: 0, cents: 0 });
   const [doorSelectedKidIds, setDoorSelectedKidIds] = useState([]);
+  // other adults of the household checking in with the person at the door (2026-09-26)
+  const [doorSelectedAdultIds, setDoorSelectedAdultIds] = useState([]);
   const [doorCashAmount, setDoorCashAmount] = useState("");
   const [doorCashFundId, setDoorCashFundId] = useState("");
   const [doorCashFlow, setDoorCashFlow] = useState("received");
   const [doorTerminalResult, setDoorTerminalResult] = useState(null);
   const [doorTerminalSubmitting, setDoorTerminalSubmitting] = useState(false);
-  const [kioskDoorEntryMethod, setKioskDoorEntryMethod] = useState("TAP");
+  const [kioskDoorEntryMethod, setKioskDoorEntryMethod] = useState("USHER");
   const [kioskDoorConfirmation, setKioskDoorConfirmation] = useState(null);
   const [liveRows, setLiveRows] = useState([]);
   const [summary, setSummary] = useState({
@@ -16546,6 +16548,8 @@ function AdminCheckInsScreen({ navigation, route }) {
     const ref = String(member?.id || member?.memberId || member?.phone || member?.email || "").trim();
     setSelectedDoorMember(member || null);
     setDoorSelectedKidIds([]);
+    setDoorSelectedAdultIds([]);
+    setKioskDoorEntryMethod("USHER");
     setMemberRef(ref);
     setMemberSearchQuery(String(member?.fullName || member?.memberId || ref || "").trim());
     setMemberSearchResults([]);
@@ -17143,6 +17147,25 @@ function AdminCheckInsScreen({ navigation, route }) {
           }
           setKioskDoorConfirmation((current) => (current ? { ...current, kidsCheckedIn: kidNames.filter(Boolean), kidsCode, kidsWarning } : current));
           setDoorSelectedKidIds([]);
+        }
+        // the rest of the family: the household's other adults ticked at the door, checked in the same way
+        if (!visitorMode && doorSelectedAdultIds.length) {
+          const adultNames = [];
+          let adultsWarning = "";
+          const adults = Array.isArray(selectedDoorMember?.householdAdults) ? selectedDoorMember.householdAdults : [];
+          for (const adultId of doorSelectedAdultIds) {
+            const adultName = formatPersonName(adults.find((a) => String(a?.id) === String(adultId))?.fullName || "");
+            try {
+              await createAdminChurchLifeUsherCheckIn({ serviceId, checkInSubject: "MEMBER", memberRef: adultId, checkInMethod: kioskMode && ["QR", "USHER"].includes(kioskDoorEntryMethod) ? kioskDoorEntryMethod : "USHER" });
+              adultNames.push(adultName);
+            } catch (adultError) {
+              const code = String(adultError?.code || adultError?.data?.code || "").trim().toUpperCase();
+              if (/ALREADY/.test(code) || Number(adultError?.status) === 409) adultNames.push(adultName);
+              else adultsWarning = `${adultName || "Someone"} could not be checked in: ${adultError?.message || "try again"}`;
+            }
+          }
+          setKioskDoorConfirmation((current) => (current ? { ...current, adultsCheckedIn: adultNames.filter(Boolean), adultsWarning } : current));
+          setDoorSelectedAdultIds([]);
         }
       }
       let visitorPrinterWarning = "";
@@ -18530,6 +18553,20 @@ function AdminCheckInsScreen({ navigation, route }) {
           doorEnvelopeTally={doorEnvelopeTally}
           doorSelectedKidIds={doorSelectedKidIds}
           setDoorSelectedKidIds={setDoorSelectedKidIds}
+          doorSelectedAdultIds={doorSelectedAdultIds}
+          setDoorSelectedAdultIds={setDoorSelectedAdultIds}
+          onDoorMemberScanned={async (memberRef) => {
+            // their own Churpay pass: find them by id and select them, recorded as a QR check-in
+            try {
+              const res = await searchAdminChurchLifeCheckInMembers({ search: String(memberRef || ""), limit: 2 });
+              const found = (Array.isArray(res?.members) ? res.members : []).find((m) => String(m?.id) === String(memberRef));
+              if (!found) throw new Error("That pass isn't linked to anyone here. Search their name instead.");
+              selectDoorMember(found);
+              setKioskDoorEntryMethod("QR");
+            } catch (scanError) {
+              setError(scanError?.message || "Could not read that pass.");
+            }
+          }}
           kioskServices={services}
           profile={profile}
           selectedService={selectedService}

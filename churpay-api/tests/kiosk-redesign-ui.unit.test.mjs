@@ -79,13 +79,13 @@ test("idle stage: hero at 52% of the stage (40% upright), service pills, four ti
   assert.match(appSource, /kioskServices=\{services\}/);
 });
 
-test("door: household chips, envelope row as a toggle, Tap entry default recorded as the check-in method", () => {
+test("door: household chips, envelope row as a toggle, Usher by default (founder 2026-09-26) recorded as the check-in method", () => {
   assert.match(kioskSource, /label: `\$\{firstName\(childName\(child\)\)\} · kids`/);
-  assert.match(kioskSource, /pill=\{kidsOf\(person\)\.length \? `Family of \$\{kidsOf\(person\)\.length \+ 1\}` : undefined\}/);
+  assert.match(kioskSource, /pill=\{householdSize\(person\) > 1 \? `Family of \$\{householdSize\(person\)\}` : undefined\}/);
   assert.match(kioskSource, /accessibilityRole="switch" accessibilityState=\{\{ checked: envelope \}\}/);
   assert.match(kioskSource, /`Check in \$\{peopleCount\} \$\{peopleCount === 1 \? "person" : "people"\}`/);
   assert.match(appSource, /doorSelectedKidIds/);
-  assert.match(appSource, /useState\("TAP"\)/);
+  assert.match(appSource, /useState\("USHER"\)/);
   assert.match(appSource, /checkInMethod: kioskMode && \["TAP", "QR", "USHER"\]\.includes\(kioskDoorEntryMethod\) \? kioskDoorEntryMethod : "USHER"/);
   assert.match(appSource, /householdChildren: Array\.isArray\(selectedDoorMember\?\.householdChildren\)/);
 });
@@ -176,6 +176,6 @@ test("deep links skip the idle stage; the tablet menu has a visible button and s
 
 test("door QR entry uses the real service check-in link", () => {
   assert.match(kioskSource, /getAdminChurchLifeServiceCheckInLink\(selectedService\.id\)/);
-  assert.match(kioskSource, /if \(next === "QR"\) void openQr\(\)/);
+  assert.match(kioskSource, /onPress=\{\(\) => void openQr\(\)\}/); // "Long queue? Show the check-in QR"
   assert.match(appSource, /getAdminChurchLifeServiceCheckInLink\(selectedServiceId\)/);
 });

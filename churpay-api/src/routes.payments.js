@@ -30471,8 +30471,16 @@ router.get(
         `coalesce(m.member_id, '') ilike $2 escape '\\'`,
         `lower(coalesce(m.member_id, '')) = $3`,
         `lower(coalesce(m.email, '')) = $3`,
+        // a scanned Churpay pass resolves to the member id (door QR, 2026-09-26)
+        `m.id::text = $3`,
       ];
       const params = [churchId, like, exact];
+      const searchDigits = search.replace(/\D/g, "");
+      if (searchDigits.length >= 9 && !/[a-z]/i.test(search)) {
+        // "083 111 0001", "+27 83 111 0001" and "0831110001" are the same phone
+        params.push(searchDigits.slice(-9));
+        whereParts.push(`right(regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g'), 9) = $${params.length}`);
+      }
       if (compact.length >= 2) {
         params.push(`%${compact}%`);
         whereParts.push(`regexp_replace(lower(coalesce(m.full_name, '')), '[^a-z0-9]+', '', 'g') like $${params.length}`);
@@ -30523,7 +30531,19 @@ router.get(
                     where hm1.church_id = m.church_id and hm1.member_pk = m.id and hm1.status = 'CONFIRMED' and hm1.role <> 'CHILD'))
                order by coalesce(hc.child_member_pk::text, lower(trim(hc.child_name)) || '|' || coalesce(hc.date_of_birth::text, '')), (hc.parent_member_pk = m.id) desc
             ) c
-          ), '[]'::json) as "householdChildren"
+          ), '[]'::json) as "householdChildren",
+          -- the other confirmed adults in this person's household, so the door can check the family in together
+          coalesce((
+            select json_agg(json_build_object('id', adult.id, 'fullName', adult.full_name) order by adult.full_name)
+              from (
+                select distinct am.id, am.full_name
+                  from church_household_members hm1
+                  join church_household_members hm2 on hm2.household_id = hm1.household_id and hm2.status = 'CONFIRMED' and hm2.role <> 'CHILD'
+                  join members am on am.id = hm2.member_pk and am.church_id = m.church_id
+                 where hm1.church_id = m.church_id and hm1.member_pk = m.id and hm1.status = 'CONFIRMED' and hm1.role <> 'CHILD'
+                   and hm2.member_pk <> m.id
+              ) adult
+          ), '[]'::json) as "householdAdults"
         from members m
         where m.church_id=$1
           and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'

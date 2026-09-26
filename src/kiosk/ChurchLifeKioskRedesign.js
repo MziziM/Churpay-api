@@ -516,13 +516,20 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
 }
 
 /* ---------- 2. Door ---------- */
+// the person, the other adults of their household and the children (2026-09-26: adults count too)
+const householdSize = (person) => 1 + (Array.isArray(person?.householdAdults) ? person.householdAdults.length : 0) + kidsOf(person).length;
+
 function DoorScreen(props) {
   const k = useK();
-  const { landscape, memberSearchQuery, runDoorMemberSearch, memberSearchLoading, memberSearchResults, selectedDoorMember, selectDoorMember, entryMethod, setEntryMethod, doorGivingMode, setDoorGivingMode, doorCashAmount, setDoorCashAmount, activeDoorCashFunds, selectedDoorCashFund, setDoorCashFundId, submitting, onCheckIn, selectedService, onRegister, doorSelectedKidIds, setDoorSelectedKidIds } = props;
-  const { onScanPass, onAskVisiting, visitingBusy, visitingError } = props;
+  const { landscape, memberSearchQuery, runDoorMemberSearch, memberSearchLoading, memberSearchResults, selectedDoorMember, selectDoorMember, doorGivingMode, setDoorGivingMode, doorCashAmount, setDoorCashAmount, activeDoorCashFunds, selectedDoorCashFund, setDoorCashFundId, submitting, onCheckIn, selectedService, onRegister, doorSelectedKidIds, setDoorSelectedKidIds } = props;
+  const { onScanPass, onAskVisiting, visitingBusy, visitingError, doorSelectedAdultIds, setDoorSelectedAdultIds } = props;
   const selectedKids = Array.isArray(doorSelectedKidIds) ? doorSelectedKidIds : [];
   const toggleKid = (id) => setDoorSelectedKidIds && setDoorSelectedKidIds(selectedKids.includes(id) ? selectedKids.filter((x) => x !== id) : [...selectedKids, id]);
-  const peopleCount = 1 + selectedKids.length;
+  // the household's other adults check in together with them (2026-09-26)
+  const householdAdults = Array.isArray(selectedDoorMember?.householdAdults) ? selectedDoorMember.householdAdults.filter((a) => a?.id) : [];
+  const selectedAdults = Array.isArray(doorSelectedAdultIds) ? doorSelectedAdultIds : [];
+  const toggleAdult = (id) => setDoorSelectedAdultIds && setDoorSelectedAdultIds(selectedAdults.includes(id) ? selectedAdults.filter((x) => x !== id) : [...selectedAdults, id]);
+  const peopleCount = 1 + selectedAdults.length + selectedKids.length;
   const [qrOpen, setQrOpen] = useState(false);
   const [qrValue, setQrValue] = useState("");
   const [qrError, setQrError] = useState("");
@@ -541,7 +548,6 @@ function DoorScreen(props) {
       setQrError(error?.message || "Could not load the check-in QR.");
     }
   };
-  const entry = String(entryMethod || "TAP").toUpperCase();
   const funds = activeDoorCashFunds || [];
   const fundIndex = Math.max(0, funds.findIndex((f) => String(f.id) === String(selectedDoorCashFund?.id)));
   const cycleFund = () => { if (!funds.length) return; setDoorCashFundId(String(funds[(fundIndex + 1) % funds.length].id)); };
@@ -570,8 +576,8 @@ function DoorScreen(props) {
                     key={String(person?.id || person?.memberId)}
                     icon={visitor ? "ob-globe" : "ob-people"}
                     title={memberName(person)}
-                    meta={[visitor ? "Visitor" : "Member", phoneEnd ? `phone ends ${phoneEnd}` : null, person?.lastCheckInAt ? relativeDay(person.lastCheckInAt) : null, kidsOf(person).length ? `${kidsOf(person).length + 1} in household` : null].filter(Boolean).join(" · ")}
-                    pill={kidsOf(person).length ? `Family of ${kidsOf(person).length + 1}` : undefined}
+                    meta={[visitor ? "Visitor" : "Member", phoneEnd ? `phone ends ${phoneEnd}` : null, person?.lastCheckInAt ? relativeDay(person.lastCheckInAt) : null, householdSize(person) > 1 ? `${householdSize(person)} in household` : null].filter(Boolean).join(" · ")}
+                    pill={householdSize(person) > 1 ? `Family of ${householdSize(person)}` : undefined}
                     selected={selected}
                     onPress={() => selectDoorMember(person)}
                   />
@@ -598,11 +604,15 @@ function DoorScreen(props) {
             {qrError || visitingError ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(14) }}>{qrError || visitingError}</Text> : null}
             {onScanPass ? (
               <Pressable onPress={onScanPass} style={{ marginTop: "auto" }}>
-                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>From another Churpay church? <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>Scan their pass</Text></Text>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>Have the Churpay app? <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>Scan their pass</Text></Text>
               </Pressable>
             ) : null}
             <Pressable onPress={onRegister} style={{ marginTop: onScanPass ? 0 : "auto" }}>
               <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>Can't find them? <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>Register a new person</Text></Text>
+            </Pressable>
+            {/* a long queue: members scan the service QR with their own phones instead */}
+            <Pressable onPress={() => void openQr()}>
+              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>Long queue? <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>Show the check-in QR</Text></Text>
             </Pressable>
           </>
         }
@@ -618,18 +628,16 @@ function DoorScreen(props) {
             </View>
             <Lab>Who's with you today?</Lab>
             <ChipsRow
-              options={[{ key: "self", label: name ? firstName(name) : "You" }, ...kidsOf(selectedDoorMember).map((child) => ({ key: childKey(child), label: `${firstName(childName(child))} · kids` }))]}
-              value={["self", ...selectedKids]}
-              onChange={(key) => { if (key !== "self") toggleKid(key); }}
-            />
-            <Lab>Entry</Lab>
-            <ChipsRow
-              seg
-              options={[{ key: "TAP", label: "Tap" }, { key: "QR", label: "QR" }, { key: "USHER", label: "Usher" }]}
-              value={entry}
-              onChange={(next) => {
-                setEntryMethod && setEntryMethod(next);
-                if (next === "QR") void openQr();
+              options={[
+                { key: "self", label: name ? firstName(name) : "You" },
+                ...householdAdults.map((adult) => ({ key: `adult:${adult.id}`, label: firstName(adult.fullName) || "Family" })),
+                ...kidsOf(selectedDoorMember).map((child) => ({ key: childKey(child), label: `${firstName(childName(child))} · kids` })),
+              ]}
+              value={["self", ...selectedAdults.map((id) => `adult:${id}`), ...selectedKids]}
+              onChange={(key) => {
+                if (key === "self") return;
+                if (key.startsWith("adult:")) toggleAdult(key.slice(6));
+                else toggleKid(key);
               }}
             />
             <Pressable accessibilityRole="switch" accessibilityState={{ checked: envelope }} onPress={() => setDoorGivingMode(envelope ? "none" : "cash")} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(18), paddingVertical: k(12), paddingHorizontal: k(14), borderWidth: envelope ? 2 : 0, borderColor: C.teal }}>
@@ -672,6 +680,9 @@ function DoorOk({ confirmation, service, onDone }) {
   const checkedKids = (confirmation?.kidsCheckedIn || []).map((n) => firstName(n)).filter(Boolean);
   const event = useNextEvent();
   const minis = [];
+  const checkedAdults = (confirmation?.adultsCheckedIn || []).map((n) => firstName(n)).filter(Boolean);
+  if (checkedAdults.length) minis.push({ icon: "ob-people", title: joinNames(checkedAdults), sub: "Checked in with you" });
+  else if (confirmation?.adultsWarning) minis.push({ icon: "ob-people", title: "Family", sub: String(confirmation.adultsWarning) });
   if (checkedKids.length) minis.push({ icon: "ob-tent", title: joinNames(checkedKids), sub: confirmation?.kidsCode ? `In Kids church · pickup code ${confirmation.kidsCode}` : "In Kids church" });
   else if (confirmation?.kidsWarning) minis.push({ icon: "ob-tent", title: "Kids church", sub: String(confirmation.kidsWarning) });
   else if (kids.length) minis.push({ icon: "ob-tent", title: joinNames(kids), sub: `Kids church opens at ${serviceTime(service) || "the service"}${service?.roomName ? `, ${service.roomName}` : ""}` });
@@ -1595,7 +1606,7 @@ export function ChurchLifeKioskRedesign(props) {
     try {
       const found = await resolveChurpayPass(token);
       // One of this church's own members showed their pass: find them the normal way.
-      if (found?.kind === "MEMBER") return props.runDoorMemberSearch?.(found.name || "");
+      if (found?.kind === "MEMBER") return props.onDoorMemberScanned ? props.onDoorMemberScanned(found.memberRef) : props.runDoorMemberSearch?.(found.name || "");
       setVisiting({ kind: "pass", token, name: found?.name || "", homeChurchName: found?.homeChurchName || "", scannedAt: new Date() });
     } catch (error) {
       setVisitingError(error?.message || "That pass could not be read. Ask them to open it again.");

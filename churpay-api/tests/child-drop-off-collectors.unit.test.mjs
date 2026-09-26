@@ -63,3 +63,15 @@ test("door kiosk: household adults see the household's children, record the drop
   assert.match(kiosk, /scrollingMain \? 1\.6 : undefined/);
   assert.match(kiosk, /More people match\. Keep typing/);
 });
+
+test("door: the family checks in together, ushers by default, QR means their pass was scanned", () => {
+  const app = fs.readFileSync(new URL("../../App.js", import.meta.url), "utf8");
+  assert.match(routes, /as "householdAdults"/);
+  assert.match(routes, /`m\.id::text = \$3`/);
+  assert.match(app, /useState\("USHER"\);/);
+  assert.match(app, /setKioskDoorEntryMethod\("QR"\)/);
+  assert.match(app, /doorSelectedAdultIds\.length/);
+  assert.match(kiosk, /Have the Churpay app\?/);
+  assert.match(kiosk, /Show the check-in QR/);
+  assert.doesNotMatch(kiosk, /\{ key: "TAP", label: "Tap" \}/);
+});
