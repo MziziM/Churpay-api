@@ -10,7 +10,7 @@ const paymentRoutesSource = fs.readFileSync(new URL("../src/routes.payments.js",
 const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
 
 test("pastor main tabs use the locked time labels and the 392pt scale", () => {
-  for (const label of ["This week", "Last Sunday", "Later this month", "This month", "This Sunday", "Say it once"]) {
+  for (const label of ["This week", "Last Sunday", "Later this month", "This month", "Next service", "Say it once"]) {
     assert.ok(source.includes(`<PMon>${label}</PMon>`) || source.includes(`<PMon>{\`${label}`), `missing time label ${label}`);
   }
   assert.match(source, /import \{ ui, useWindowWidth \} from "\.\.\/components\/ui\/scale"/);
@@ -76,7 +76,9 @@ test("care: one merged queue of person rows, month pair, teal log button", () =>
 test("comms: compose card with audience chips, this week's sent rows, month pair, two links", () => {
   const comms = between("function PastorCommsScreen", "function PastorMoreScreen");
   assert.match(comms, /Message your church…/);
-  assert.match(comms, /\{ id: "members", name: "Members", count: 0 \}, \{ id: "volunteers", name: "Volunteers", count: 0 \}/);
+  // the chips beside Everyone are real server segments, not placeholders that were never sent (2026-09-26)
+  assert.match(comms, /PASTOR_BROADCAST_SEGMENTS\.filter/);
+  assert.match(source, /segmentKey: "FIRST_TIME_VISITORS"/);
   assert.match(comms, /status="Sent" kind="ok"/);
   assert.match(comms, /label: "Messages sent"/);
   assert.match(comms, /label: "Average read rate"/);
