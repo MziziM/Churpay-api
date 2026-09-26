@@ -680,9 +680,14 @@ function DoorOk({ confirmation, service, onDone }) {
 function KidsScreen(props) {
   const k = useK();
   const { landscape, selectedService, childrenParentRef, setChildrenParentRef, childrenRosterLoading, onFindChildrenHousehold, childrenHousehold, selectedKioskChildIds, toggleKioskChild, childrenMethod, setChildrenMethod, childrenSubmitting, onChildrenCheckIn, resetKioskChildren, onOpenWalkIn, walkInChildName, setWalkInChildName, walkInGuardianName, setWalkInGuardianName, walkInGuardianPhone, setWalkInGuardianPhone, onWalkInChildrenCheckIn, onPickup } = props;
+  const { childrenHouseholdAdult, childrenHouseholdMatches, onPickHouseholdMatch } = props;
   const [walkInOpen, setWalkInOpen] = useState(false);
   const household = childrenHousehold || [];
   const parent = household[0] || null;
+  // the adult the desk found: a parent, or another adult in the household who is dropping off (2026-09-26)
+  const adultPk = String(childrenHouseholdAdult?.memberPk || "");
+  const adultIsParent = !adultPk || household.some((c) => String(c?.parentMemberPk || "") === adultPk);
+  const matches = !parent && Array.isArray(childrenHouseholdMatches) ? childrenHouseholdMatches : [];
   const selected = household.filter((child) => (selectedKioskChildIds || []).includes(childKey(child)) && !isYouth(child));
   const pairs = [];
   const cards = [...household.map((c) => ({ kind: "child", child: c })), { kind: "add" }];
@@ -698,8 +703,10 @@ function KidsScreen(props) {
               <View style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14), borderWidth: 2, borderColor: C.teal }}>
                 <Illo id="ob-people" width={k(52)} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{parentName(parent)}</Text>
-                  <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>{["Parent", parentPhone(parent)].filter(Boolean).join(" · ")}</Text>
+                  <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(17) }}>{childrenHouseholdAdult?.fullName || parentName(parent)}</Text>
+                  <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(13) }}>
+                    {adultIsParent ? ["Parent", parentPhone(parent)].filter(Boolean).join(" · ") : "Family · dropping off, not the parent"}
+                  </Text>
                 </View>
                 <Pressable onPress={resetKioskChildren}><Text style={{ color: C.tealDeep, fontFamily: F.medium, fontSize: k(15) }}>Change parent</Text></Pressable>
               </View>
@@ -712,8 +719,26 @@ function KidsScreen(props) {
                 </Pressable>
               </View>
             )}
-            <H2>{parent ? "Who's staying with us today?" : "Find the parent"}</H2>
+            <H2>{parent ? "Who's staying with us today?" : matches.length ? "Which family?" : "Find the parent"}</H2>
             <ScrollView contentContainerStyle={{ gap: k(12) }} keyboardShouldPersistTaps="handled">
+              {matches.map((m) => (
+                <Pressable
+                  key={m.memberPk}
+                  accessibilityRole="button"
+                  disabled={childrenRosterLoading}
+                  onPress={() => onPickHouseholdMatch && onPickHouseholdMatch(m.memberPk)}
+                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.card, borderRadius: k(18), paddingVertical: k(14), paddingHorizontal: k(16), opacity: pressed ? 0.85 : 1 })}
+                >
+                  <Illo id="ob-people" width={k(44)} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text numberOfLines={1} style={{ color: C.ink, fontFamily: F.medium, fontSize: k(18) }}>{m.fullName}</Text>
+                    <Text numberOfLines={1} style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>
+                      {[m.phoneEnd ? `Phone ends ${m.phoneEnd}` : null, (m.childNames || []).map((n) => firstName(n) || n).join(", ")].filter(Boolean).join(" · ")}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={k(22)} color={C.muted} />
+                </Pressable>
+              ))}
               {(parent ? pairs : []).map((pair, i) => (
                 <View key={i} style={{ flexDirection: "row", gap: k(12) }}>
                   {pair.map((item) => {

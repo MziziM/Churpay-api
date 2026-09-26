@@ -16326,6 +16326,9 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [childrenRosterMode, setChildrenRosterMode] = useState("");
   const [childrenRosterLoading, setChildrenRosterLoading] = useState(false);
   const [childrenHousehold, setChildrenHousehold] = useState([]);
+  // kids desk: the adult the search found (may be a grandmother, not the parent) and, for a common name, the people to choose from
+  const [childrenHouseholdAdult, setChildrenHouseholdAdult] = useState(null);
+  const [childrenHouseholdMatches, setChildrenHouseholdMatches] = useState([]);
   const [selectedHouseholdChildId, setSelectedHouseholdChildId] = useState("");
   const [selectedKioskChildIds, setSelectedKioskChildIds] = useState([]);
   const [walkInChildName, setWalkInChildName] = useState("");
@@ -16451,6 +16454,8 @@ function AdminCheckInsScreen({ navigation, route }) {
   }, []);
   const resetKioskChildren = useCallback(() => {
     setChildrenParentRef("");
+    setChildrenHouseholdAdult(null);
+    setChildrenHouseholdMatches([]);
     setChildrenRosterMode("");
     setChildrenHousehold([]);
     setSelectedHouseholdChildId("");
@@ -16756,6 +16761,8 @@ function AdminCheckInsScreen({ navigation, route }) {
         });
         const rows = Array.isArray(res?.children) ? res.children : [];
         setChildrenRosterMode(rosterSource);
+        setChildrenHouseholdAdult(res?.parent || null);
+        setChildrenHouseholdMatches(Array.isArray(res?.matches) ? res.matches : []);
         setChildrenHousehold(rows);
         setSelectedHouseholdChildId("");
         if (announce) {
@@ -17729,6 +17736,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         announce: true,
         source: rosterSource,
       });
+      Keyboard.dismiss();
     } catch (e) {
       setChildrenHousehold([]);
       setSelectedHouseholdChildId("");
@@ -17816,6 +17824,11 @@ function AdminCheckInsScreen({ navigation, route }) {
         pickupToken: sharedPickupToken || undefined,
         checkInMethod: childrenMethod,
         checkInNotes: String(childrenNotes || "").trim() || undefined,
+        // the adult at the desk is not this child's parent: record them as who dropped off
+        droppedOffByMemberPk:
+          householdChildId && childrenHouseholdAdult?.memberPk && String(selectedChild?.parentMemberPk || "") !== String(childrenHouseholdAdult.memberPk)
+            ? childrenHouseholdAdult.memberPk
+            : undefined,
       });
       const childLabel = res?.checkIn?.childName || res?.checkIn?.childMemberId || "Child";
       const pickup = res?.pickup || res?.checkIn?.pickup || {};
@@ -18537,6 +18550,12 @@ function AdminCheckInsScreen({ navigation, route }) {
           setChildrenMethod={setChildrenMethod}
           childrenSubmitting={childrenSubmitting}
           onChildrenCheckIn={onKioskChildrenCheckIn}
+          childrenHouseholdAdult={childrenHouseholdAdult}
+          childrenHouseholdMatches={childrenHouseholdMatches}
+          onPickHouseholdMatch={(memberPk) => {
+            setChildrenParentRef(memberPk);
+            loadChildrenHouseholdRoster({ parentRef: memberPk, includeAll: false, announce: true, source: "HOUSEHOLD" }).catch((e) => setError(e?.message || "Could not load that family"));
+          }}
           childrenDeskFlow={childrenDeskFlow}
           setChildrenDeskFlow={setChildrenDeskFlow}
           resetKioskChildren={resetKioskChildren}

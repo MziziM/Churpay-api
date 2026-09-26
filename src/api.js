@@ -1892,8 +1892,10 @@ export function createAdminChurchLifeChildCheckIn({
   pickupToken,
   checkInMethod = "TEACHER",
   checkInNotes,
+  droppedOffByMemberPk,
 } = {}) {
   const body = { serviceId, checkInMethod };
+  if (droppedOffByMemberPk) body.droppedOffByMemberPk = String(droppedOffByMemberPk).trim();
   if (householdChildId) body.householdChildId = householdChildId;
   if (Array.isArray(householdChildIds) && householdChildIds.length) body.householdChildIds = householdChildIds;
   if (childName) body.childName = childName;
