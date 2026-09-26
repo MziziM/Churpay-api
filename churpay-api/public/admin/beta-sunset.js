@@ -137,7 +137,7 @@
     if (nav) top.appendChild(nav);
     top.appendChild(el('<span class="sp"></span>'));
     // branch switcher (branches stage 2): shown when the person can see two or more branches
-    if (IS_ADMIN) top.appendChild(el('<select class="chip" data-branch-switch hidden aria-label="Show one branch"></select>'));
+    if (IS_ADMIN) top.appendChild(el('<select class="chip" data-branch-switch hidden aria-label="Show one branch" title="Show one branch: its giving, spending, people, services and attendance"></select>'));
     top.appendChild(el('<button type="button" class="chip" data-week aria-haspopup="true"><i class="ti ti-calendar"></i> <span data-week-label>' + esc(weekRange(new Date())) + '</span> <i class="ti ti-chevron-down"></i></button>'));
     if (IS_ADMIN) top.appendChild(el('<button type="button" class="chip dark" data-record-giving><i class="ti ti-plus"></i> Record giving</button>'));
     top.appendChild(el('<div class="who"><i data-who-initials>NM</i><div><b data-who-name>Admin</b><span data-who-church>Church</span></div></div>'));
@@ -631,7 +631,14 @@
     var html = '<option value="">' + (limited ? 'All my branches' : 'All branches') + '</option>' + list.map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === cur ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('');
     if (sel.getAttribute('data-html') !== html) { sel.innerHTML = html; sel.setAttribute('data-html', html); }
     sel.value = cur || ''; sel.hidden = false;
+    // when one branch is chosen, say so plainly under the top bar, with the way back
+    var bar = $('.nv-branch-bar'); var top = $('.nv-top');
+    if (cur && top) {
+      if (!bar) { bar = document.createElement('div'); bar.className = 'nv-branch-bar'; top.parentNode.insertBefore(bar, top.nextSibling); }
+      bar.innerHTML = '<i class="ti ti-building-community" aria-hidden="true"></i><span>Showing <b>' + esc(h.nameFor(cur)) + '</b> only: giving, spending, people, services and attendance for this branch.</span><button type="button" class="btn" data-branch-clear>Show every branch</button>';
+    } else if (bar) bar.remove();
   }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-branch-clear]')) { var h = window.betaBranchHelpers; if (h && h.set) h.set(''); } });
   document.addEventListener('beta:live-rendered', function () { try { syncBranchSwitch(); } catch (_e) {} });
   document.addEventListener('change', function (e) { var sel = e.target.closest && e.target.closest('[data-branch-switch]'); if (!sel) return; var h = window.betaBranchHelpers; if (h && h.set) h.set(sel.value); });
   function railsFromRecent() { var map = {}; arr(live().recent).forEach(function (t) { if (txKind(t).kind !== 'ok') return; var k = methodName(t); map[k] = (map[k] || 0) + num(t.amount); }); return Object.keys(map).map(function (k) { return { name: k, total: map[k] }; }).sort(function (a, b) { return b.total - a.total; }); }
