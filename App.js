@@ -8003,10 +8003,14 @@ function GiveScreen({ navigation, route }) {
 
       {loading && !funds.length ? <LoadingCards count={2} /> : null}
 
-      {/* funds, four across, eight at most */}
+      {/* funds, four across, eight at most; a fund picked from elsewhere (a project's "Support") moves into view
+          instead of hiding behind More */}
       {funds.length ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(8) }}>
-          {funds.slice(0, 8).map((fund, fundIndex) => {
+          {(() => {
+            const pickedIndex = selected ? funds.findIndex((f) => String(f?.id || f?.code) === String(selected?.id || selected?.code)) : -1;
+            return funds.length > 8 && pickedIndex >= 7 ? [funds[pickedIndex], ...funds.filter((_, i) => i !== pickedIndex)] : funds;
+          })().slice(0, 8).map((fund, fundIndex) => {
             const isMoreTile = funds.length > 8 && fundIndex === 7;
             if (isMoreTile) {
               return (
@@ -10353,6 +10357,8 @@ function ChurchLifeScreen({ navigation, route }) {
   // ---- Locked "life" layout (2026-09-11): helpers and local UI state ----
   const [lifeCheckInChildIds, setLifeCheckInChildIds] = useState(null);
   const [lifeCheckInAdultPks, setLifeCheckInAdultPks] = useState(null);
+  // the adults checked in by the last family check-in, so the "Checked in" screen counts and names them too
+  const [lifeAdultsJustCheckedIn, setLifeAdultsJustCheckedIn] = useState([]);
   const [lifeCheckInDone, setLifeCheckInDone] = useState(false);
   const [lifeApologySent, setLifeApologySent] = useState(null);
   const [lifePrayerSent, setLifePrayerSent] = useState(null);
@@ -10476,10 +10482,11 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const lifeAdultsToCheckIn = lifeAdultRows.filter((m) => lifeSelectedAdultPks.includes(String(m.memberPk)));
   const lifeCheckInCount = (lifeMemberCheckedIn ? 0 : 1) + lifeChildrenToCheckIn.length + lifeAdultsToCheckIn.length;
-  const lifeCheckedInCount = 1 + lifeChildRows.filter((row) => row.checkedIn).length;
+  const lifeCheckedInCount = 1 + lifeAdultsJustCheckedIn.length + lifeChildRows.filter((row) => row.checkedIn).length;
   const submitLifeFamilyCheckIn = async () => {
     const householdMemberPks = lifeAdultsToCheckIn.map((m) => String(m.memberPk));
     if (!lifeMemberCheckedIn || householdMemberPks.length) await submitCheckIn({ householdMemberPks });
+    setLifeAdultsJustCheckedIn(lifeAdultsToCheckIn.map((m) => ({ pk: String(m.memberPk), name: String(m.name || "").trim() })));
     let familyPickupToken = "";
     for (const row of lifeChildrenToCheckIn) {
       const result = await submitHouseholdChildCheckIn(row.child, { pickupToken: familyPickupToken || undefined });
@@ -10768,6 +10775,7 @@ function ChurchLifeScreen({ navigation, route }) {
             <SumRows
               rows={[
                 { label: String(lifeMemberName || "").split(/\s+/)[0] || lifeMemberName, value: String(selectedService?.serviceName || "Main service").trim() || "Main service" },
+                ...lifeAdultsJustCheckedIn.map((m) => ({ label: m.name.split(/\s+/)[0] || m.name, value: String(selectedService?.serviceName || "Main service").trim() || "Main service" })),
                 ...lifeChildRows.filter((row) => row.checkedIn).map((row) => ({ label: String(row.label || "").split(/\s+/)[0] || row.label, value: row.room || "Kids church" })),
               ]}
             />
@@ -13796,11 +13804,21 @@ function ProjectsScreen({ navigation, route }) {
       if (url) await openExternalDonationCheckout(url);
       return;
     }
+    const projectJoinCode = String(project?.joinCode || "").trim().toUpperCase();
+    const fundCode = String(project?.fundCode || "").trim().toLowerCase() || undefined;
+    const ownJoinCode = String(getProfileJoinCode(profile) || "").trim().toUpperCase();
+    const projectChurchId = String(project?.churchId || project?.church_id || "").trim();
+    const ownChurchId = String(profile?.organizationId || profile?.churchId || "").trim();
+    // your own church's project gives from Home with its fund picked; "Give to another church" told members
+    // "this is your own church" and dropped the project
+    if (!projectJoinCode || projectJoinCode === ownJoinCode || (projectChurchId && projectChurchId === ownChurchId)) {
+      const currentRouteNames = Array.isArray(navigation?.getState?.()?.routeNames) ? navigation.getState().routeNames : [];
+      if (currentRouteNames.includes("Give")) navigation.navigate("Give", { fundCode });
+      else navigation.navigate("MemberTabs", { screen: "Give", params: { fundCode } });
+      return;
+    }
     const stackNavigation = findStackNavigationWithRoute(navigation, "ExternalGiving") || navigation;
-    stackNavigation.navigate("ExternalGiving", {
-      joinCode: String(project?.joinCode || "").trim().toUpperCase() || undefined,
-      fundCode: String(project?.fundCode || "").trim().toLowerCase() || undefined,
-    });
+    stackNavigation.navigate("ExternalGiving", { joinCode: projectJoinCode, fundCode });
   };
   const liveProjects = projectItems.filter((project) => !project?.fallback);
   const heroProject = liveProjects[0] || null;

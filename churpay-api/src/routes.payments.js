@@ -39959,6 +39959,11 @@ router.post(
     if (err?.code === "42P01" || err?.code === "42703") {
       return res.status(503).json({ error: "Children's Church check-ins are not available yet. Run migrations and retry." });
     }
+    // a child-safety rule in the database refused the release (e.g. collectors not reviewed yet): say so, like the
+    // admin routes do, instead of a bare 500 the app shows as nothing
+    if (err?.code === "P0001") {
+      return res.status(409).json({ error: `${err.message} Collect your child at the kids desk.`, code: "CHILD_SAFETY_REVIEW_REQUIRED" });
+    }
     console.error("[church-life/children-check-ins] pickup error", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
   }
