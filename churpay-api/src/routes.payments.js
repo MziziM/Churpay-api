@@ -39364,6 +39364,9 @@ router.post(
           parentName: formatChurchPersonName(row.parentName) || null,
           parentPhone: row.parentPhone || null,
           roomName: row.roomName || row.childAgeGroup || row.ageGroup || null,
+          // visiting child (no household profile): the desk confirms the drop-off guardian instead of picking a collector
+          householdChildId: row.householdChildId || null,
+          visitor: !String(row.householdChildId || "").trim(),
         }));
         await writeChurchChildSecurityAudit({
           churchId,
@@ -39399,6 +39402,8 @@ router.post(
             parentName: formatChurchPersonName(existing?.parentName) || null,
             parentPhone: existing?.parentPhone || null,
             roomName: existing?.roomName || existing?.childAgeGroup || existing?.ageGroup || null,
+            householdChildId: existing?.householdChildId || null,
+            visitor: !String(existing?.householdChildId || "").trim(),
           },
           children: groupChildren,
         });

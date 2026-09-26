@@ -44,3 +44,12 @@ test("visiting children: the drop-off guardian collects with the matching code, 
   // a visiting child needs a guardian name and phone at drop-off
   assert.match(kiosk, /!String\(walkInGuardianName \|\| ""\)\.trim\(\) \|\| String\(walkInGuardianPhone \|\| ""\)\.replace\(\/\\D\/g, ""\)\.length < 9/);
 });
+
+test("the kiosk decides 'visiting child' from the server's explicit flag, never from a missing field", () => {
+  const app = fs.readFileSync(new URL("../../App.js", import.meta.url), "utf8");
+  assert.match(routes, /visitor: !String\(row\.householdChildId \|\| ""\)\.trim\(\)/);
+  assert.match(routes, /visitor: !String\(existing\?\.householdChildId \|\| ""\)\.trim\(\)/);
+  assert.match(kiosk, /matches\.every\(\(m\) => m\?\.visitor === true\)/);
+  assert.match(app, /matches\.every\(\(row\) => row\?\.visitor === true\)/);
+  assert.doesNotMatch(kiosk, /every\(\(m\) => !String\(m\?\.householdChildId/);
+});

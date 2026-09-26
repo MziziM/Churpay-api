@@ -868,7 +868,7 @@ function PickupScreen({ landscape, pickupManualCode, setPickupManualCode, pickup
   const chosen = collectors.find((c) => c.memberPk === pickupResult?.collectorMemberPk) || null;
   const guardian = chosen ? chosen.name : collectors.length ? "" : pickupResult?.parentName || pickupResult?.pickedUpParentName || "";
   // visiting children (not on Churpay): released to the guardian written at drop-off once the desk confirms them
-  const visitor = matches.length > 0 && matches.every((m) => !String(m?.householdChildId || "").trim());
+  const visitor = matches.length > 0 && matches.every((m) => m?.visitor === true);
   const visitorPhoneEnd = String(pickupResult?.parentPhone || "").replace(/\D/g, "").slice(-3);
   const needsConfirm = visitor && !pickupResult?.guardianConfirmed;
   useEffect(() => {
@@ -1681,6 +1681,13 @@ export function ChurchLifeKioskRedesign(props) {
         {props.error && !idle && !kioskDoorConfirmation && !visitorSaved && !visiting && !visitingDone ? (
           <View style={{ paddingVertical: 10, paddingHorizontal: 40, backgroundColor: C.artPale2 }}>
             <Text style={{ color: C.artDark, fontFamily: F.medium, fontSize: 15 }}>{String(props.error)}</Text>
+          </View>
+        ) : null}
+        {/* kids desk: say when children have gone home, so the volunteer knows the release went through */}
+        {!props.error && props.feedback && activeMode === "children" && childrenDeskFlow === "PICKUP" ? (
+          <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 40, backgroundColor: C.card, borderBottomWidth: 1, borderColor: C.line }}>
+            <Ionicons name="checkmark-circle" size={20} color={C.tealDeep} />
+            <Text style={{ flex: 1, color: C.tealDeep, fontFamily: F.medium, fontSize: 15 }}>{String(props.feedback)}</Text>
           </View>
         ) : null}
         <View style={{ flex: 1, minHeight: 0 }}>{body}</View>

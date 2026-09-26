@@ -17679,7 +17679,6 @@ function AdminCheckInsScreen({ navigation, route }) {
         setPickupResult({ ...child, siblings: Array.isArray(res?.children) ? res.children : [child], collectors, collectorMemberPk: preselect, verifiedToken: pickupPayload.token, guardianConfirmed: false });
         setPickupManualCode("");
         Keyboard.dismiss();
-        setFeedback(`Verified pickup for ${child?.childName || "child"}. Confirm the guardian before release.`);
       } catch (err) {
         const code = String(err?.code || err?.error || "").trim().toUpperCase();
         const message =
@@ -17995,7 +17994,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       return;
     }
     // visiting children (no household profile) go to the drop-off guardian once the desk has confirmed them
-    const visitorPickup = matches.every((row) => !String(row?.householdChildId || "").trim());
+    const visitorPickup = matches.every((row) => row?.visitor === true);
     if (visitorPickup && !pickupResult?.guardianConfirmed) {
       setError("Confirm the guardian's name and phone first.");
       return;
@@ -18008,7 +18007,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         const result = await onChildPickup(match.checkinId, match.childName, {
           batch: true,
           collectorMemberPk: chosenCollector,
-          ...(String(match?.householdChildId || "").trim() ? {} : { pickupToken: pickupResult?.verifiedToken, guardianConfirmed: pickupResult?.guardianConfirmed === true }),
+          ...(match?.visitor === true ? { pickupToken: pickupResult?.verifiedToken, guardianConfirmed: pickupResult?.guardianConfirmed === true } : {}),
         });
         if (!result.ok) unfinished.push({ ...match, pickupError: result.error });
       }
@@ -18018,7 +18017,13 @@ function AdminCheckInsScreen({ navigation, route }) {
         setError(`${completed} of ${matches.length} released. Still pending: ${unfinished.map(row => `${row.childName || "Child"}: ${row.pickupError}`).join("; ")}. Retry the remaining children.`);
       } else {
         setPickupResult(null); setPickupManualCode("");
-        setFeedback(`${completed} child${completed === 1 ? "" : "ren"} checked out successfully.`);
+        const goneHome = matches.map((row) => String(row?.childName || "").trim().split(/\s+/)[0]).filter(Boolean);
+        const collectorName = (pickupResult?.collectors || []).find((c) => c.memberPk === chosenCollector)?.name || pickupResult?.parentName || "";
+        setFeedback(
+          goneHome.length
+            ? `${goneHome.length > 1 ? `${goneHome.slice(0, -1).join(", ")} and ${goneHome[goneHome.length - 1]}` : goneHome[0]} released${collectorName ? ` to ${collectorName}` : ""}.`
+            : `${completed} child${completed === 1 ? "" : "ren"} checked out successfully.`
+        );
       }
       await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {});
     } finally {
