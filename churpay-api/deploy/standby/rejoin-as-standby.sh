@@ -24,6 +24,8 @@ gcloud compute instances start "$OLD" --zone "$OLD_ZONE" --project "$P"
 IP="$(gcloud compute instances describe "$OLD" --zone "$OLD_ZONE" --project "$P" --format='value(networkInterfaces[0].accessConfigs[0].natIP)')"
 step "churpay-jnb-standby now means $OLD ($IP)"
 /usr/bin/sed -i '' "/^Host churpay-jnb-standby$/,/^Host /s/^  HostName .*/  HostName $IP/" ~/.ssh/config
+# Google reuses temporary addresses: this Mac may remember another server's key under this one
+ssh-keygen -R "$IP" >/dev/null 2>&1 || true
 for i in $(seq 1 40); do ssh -o ConnectTimeout=5 -o BatchMode=yes -o StrictHostKeyChecking=accept-new churpay-jnb-standby true 2>/dev/null && break; sleep 5; done
 
 PRIMARY="$NOW" PRIMARY_ZONE="$NOW_ZONE" SELF="$OLD" SELF_ZONE="$OLD_ZONE" "$(dirname "$0")/setup-standby.sh"

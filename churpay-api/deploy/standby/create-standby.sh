@@ -52,6 +52,7 @@ if grep -q "^Host churpay-jnb-standby$" ~/.ssh/config 2>/dev/null; then
 else
   printf '\nHost churpay-jnb-standby\n  HostName %s\n  User mzizimzwakhe\n  IdentityFile ~/.ssh/google_compute_engine\n  StrictHostKeyChecking accept-new\n' "$IP" >> ~/.ssh/config
 fi
+ssh-keygen -R "$IP" >/dev/null 2>&1 || true  # Google reuses temporary addresses
 step "waiting for it to boot"
 for i in $(seq 1 40); do ssh -o ConnectTimeout=5 -o BatchMode=yes churpay-jnb-standby true 2>/dev/null && break; sleep 5; done
 # after a takeover it answers on the public address, so ssh must know its key under that address too
