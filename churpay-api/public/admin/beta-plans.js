@@ -6,7 +6,7 @@
 (function () {
   var TOKEN_KEY = 'churpay.admin.token';
   var HORIZON_DAYS = 120;
-  var KINDS = [['SONG', 'Song', 'ob-more', 'new'], ['READING', 'Reading', 'ob-cert', 'ok'], ['PRAYER', 'Prayer', 'il-give', 'ok'], ['MESSAGE', 'Message', 'ob-church', 'ok'], ['OTHER', 'Other', 'ob-cal', 'off']];
+  var KINDS = [['SONG', 'Song', 'ob-piano', 'new'], ['READING', 'Reading', 'ob-cert', 'ok'], ['PRAYER', 'Prayer', 'il-give', 'ok'], ['MESSAGE', 'Message', 'ob-church', 'ok'], ['OTHER', 'Other', 'ob-cal', 'off']];
   var state = { host: null, ctx: null, tab: 'services', catalog: null, serviceId: '', service: null, plan: null, items: [], teams: [], ministries: [], loading: false, word: null, error: '' };
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -21,6 +21,10 @@
     return fetch(path, { method: options.method || 'GET', headers: headers, body: options.body ? JSON.stringify(options.body) : undefined, credentials: 'same-origin' })
       .then(function (res) { return res.text().then(function (text) { var json; try { json = text ? JSON.parse(text) : {}; } catch (e) { json = {}; } if (!res.ok) { var err = new Error(json.error || json.message || ('HTTP ' + res.status)); err.status = res.status; throw err; } return json; }); });
   }
+  /* A song is drawn as one of the sprite's instruments, picked from its name so it looks the same everywhere. */
+  var MUSIC = ['ob-piano', 'ob-guitar', 'ob-drum', 'ob-mic'];
+  function songIllo(key) { var k = String(key || ''), h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return MUSIC[h % MUSIC.length]; }
+  function itemIllo(item) { return item.kind === 'SONG' ? songIllo(item.songId || String(item.title || '').toLowerCase()) : kindMeta(item.kind)[2]; }
   function kindMeta(kind) { return KINDS.filter(function (k) { return k[0] === kind; })[0] || KINDS[KINDS.length - 1]; }
   function isoToday() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -91,7 +95,7 @@
     var itemRows = state.items.map(function (item, i) {
       var k = kindMeta(item.kind); var start = clock(elapsed); elapsed += Number(item.durationSeconds || 0);
       var meta = [Math.round(Number(item.durationSeconds || 0) / 60) + ' min', item.leader || null, item.key ? 'key ' + item.key : null, item.arrangement || null].filter(Boolean).join(' · ');
-      return '<div data-plan-item="' + i + '">' + svg(k[2]) + '<span><b><em>' + start + '</em>' + esc(item.title || 'Untitled') + '</b><small>' + esc(meta) + '</small></span>' + stw(k[3], k[1]) +
+      return '<div data-plan-item="' + i + '">' + svg(itemIllo(item)) + '<span><b><em>' + start + '</em>' + esc(item.title || 'Untitled') + '</b><small>' + esc(meta) + '</small></span>' + stw(k[3], k[1]) +
         '<span class="rw-act"><button type="button" title="Move up" data-plan-up="' + i + '"><i class="ti ti-chevron-up"></i></button><button type="button" title="Move down" data-plan-down="' + i + '"><i class="ti ti-chevron-down"></i></button><button type="button" title="Edit" data-plan-edit="' + i + '"><i class="ti ti-pencil"></i></button><button type="button" title="Remove" data-plan-remove="' + i + '"><i class="ti ti-x"></i></button></span></div>';
     });
     var templates = state.catalog ? state.catalog.templates : [];
@@ -136,8 +140,8 @@
   }
   function renderSongs() {
     var songs = state.catalog ? state.catalog.songs : [];
-    var rows = songs.length ? songs.map(function (g) { var arr = (g.arrangements || []).map(function (a) { return [a.title, a.key].filter(Boolean).join(' · '); }).filter(Boolean).join(', '); return '<div>' + svg('ob-more') + '<span><b>' + esc(g.title) + '</b><small>' + esc([g.author || null, arr || null].filter(Boolean).join(' · ') || 'No arrangement yet') + '</small></span><button type="button" class="chip" data-plan-song-edit="' + esc(g.id) + '">Edit</button></div>'; }).join('') :
-      '<div class="quiet">' + svg('ob-more') + '<span><b>No songs yet</b><small>Add the songs your worship team sings</small></span>' + stw('off', 'Not yet') + '</div>';
+    var rows = songs.length ? songs.map(function (g) { var arr = (g.arrangements || []).map(function (a) { return [a.title, a.key].filter(Boolean).join(' · '); }).filter(Boolean).join(', '); return '<div>' + svg(songIllo(g.id)) + '<span><b>' + esc(g.title) + '</b><small>' + esc([g.author || null, arr || null].filter(Boolean).join(' · ') || 'No arrangement yet') + '</small></span><button type="button" class="chip" data-plan-song-edit="' + esc(g.id) + '">Edit</button></div>'; }).join('') :
+      '<div class="quiet">' + svg('ob-guitar') + '<span><b>No songs yet</b><small>Add the songs your worship team sings</small></span>' + stw('off', 'Not yet') + '</div>';
     return '<section class="card sunset"><h3>Song library</h3><div class="sub">Songs, keys and rehearsal links · pick them when you add a song to an order</div><div class="rows">' + rows + '</div><a class="band link" data-plan-song-add>Add a song</a></section>';
   }
 
@@ -317,7 +321,7 @@
   }
   function openPrint() {
     var s = state.service; var elapsed = 0;
-    var rows = state.items.map(function (item) { var start = clock(elapsed); elapsed += Number(item.durationSeconds || 0); var k = kindMeta(item.kind); return '<div>' + svg(k[2]) + '<span><b><em>' + start + '</em>' + esc(item.title) + '</b><small>' + esc([Math.round(Number(item.durationSeconds || 0) / 60) + ' min', item.leader, item.key ? 'key ' + item.key : null, item.arrangement, item.notes].filter(Boolean).join(' · ')) + '</small></span>' + stw(k[3], k[1]) + '</div>'; }).join('');
+    var rows = state.items.map(function (item) { var start = clock(elapsed); elapsed += Number(item.durationSeconds || 0); var k = kindMeta(item.kind); return '<div>' + svg(itemIllo(item)) + '<span><b><em>' + start + '</em>' + esc(item.title) + '</b><small>' + esc([Math.round(Number(item.durationSeconds || 0) / 60) + ' min', item.leader, item.key ? 'key ' + item.key : null, item.arrangement, item.notes].filter(Boolean).join(' · ')) + '</small></span>' + stw(k[3], k[1]) + '</div>'; }).join('');
     var team = state.teams.filter(function (t) { return t.people.length; }).map(function (t) { return '<p class="tiny"><b>' + esc(t.ministry_name) + '</b> · ' + esc(t.people.map(function (p) { return p.full_name; }).join(', ')) + '</p>'; }).join('');
     var wrap = modal(s ? s.service_name : 'Running order', s ? dayWord(s.service_date) + ' · ' + (hhmm(s.starts_at) || '') + ' · ' + Math.round(plannedSeconds() / 60) + ' min' : '', '<div class="sunset-overview plans"><div class="rows">' + rows + '</div>' + team + (state.plan && state.plan.notes ? '<p class="tiny">' + esc(state.plan.notes) + '</p>' : '') + '</div>',
       '<button type="button" class="btn ghost sm" data-plan-close>Close</button><button type="button" class="chip dark" data-plan-do-print><i class="ti ti-printer"></i> Print</button>');
