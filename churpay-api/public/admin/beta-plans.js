@@ -77,24 +77,36 @@
     host.innerHTML = '<div class="sunset-overview plans">' + tabs() + body + '</div>';
   }
 
+  var SHOW_FIRST = 6;
   function renderList() {
     var today = isoToday(), cap = addDays(today, HORIZON_DAYS);
     var all = state.catalog ? state.catalog.services : [];
     var up = all.filter(function (s) { return dayOf(s) >= today && dayOf(s) <= cap; });
-    var past = all.filter(function (s) { return dayOf(s) < today; }).reverse().slice(0, 6);
-    function rowOf(s) {
-      var st = planStatus(s);
-      var meta = [hhmm(s.starts_at) || null, s.item_count ? plural(s.item_count, 'item', 'items') : 'no order yet', s.team_count ? plural(s.team_count, 'team', 'teams') + ' · ' + plural(s.people_count, 'person', 'people') : 'no team yet'].filter(Boolean).join(' · ');
-      return '<div class="act" role="button" tabindex="0" data-plan-open="' + esc(s.id) + '">' + svg('ob-church') + '<span><b>' + esc(dayWord(s.service_date) + ' · ' + s.service_name) + '</b><small>' + esc(meta) + '</small></span>' + stw(st[0], st[1]).replace(/<\/em>$/, '<i class="ti ti-chevron-right nav"></i></em>') + '</div>';
+    var past = all.filter(function (s) { return dayOf(s) < today; }).reverse().slice(0, 3);
+    // one short line per service: the date as a block, name + counts, the plan's status
+    function line(s) {
+      var st = planStatus(s), d = new Date(dayOf(s) + 'T00:00:00');
+      var meta = [hhmm(s.starts_at) || null, s.item_count ? plural(s.item_count, 'item', 'items') : null, s.team_count ? plural(s.people_count, 'person', 'people') : null].filter(Boolean).join(' · ');
+      return '<div class="pl" role="button" tabindex="0" data-plan-open="' + esc(s.id) + '"><span class="pl-d"><b>' + d.getDate() + '</b><em>' + d.toLocaleDateString('en-ZA', { weekday: 'short' }) + '</em></span>' +
+        '<span class="pl-n"><b>' + esc(s.service_name) + '</b><small>' + esc(meta || 'nothing planned yet') + '</small></span>' + stw(st[0], st[1]) + '<i class="ti ti-chevron-right pl-go"></i></div>';
+    }
+    function month(iso) { return new Date(iso + 'T00:00:00').toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' }); }
+    // later services are grouped under their month so a long season still reads at a glance
+    function grouped(list) {
+      var out = '', last = '';
+      list.forEach(function (s) { var m = month(dayOf(s)); if (m !== last) { out += '<div class="pl-m">' + esc(m) + '</div>'; last = m; } out += line(s); });
+      return out;
     }
     var open = up.filter(function (s) { return !s.plan_published_at; }).length;
-    var upCard = '<section class="card sunset"><h3>Coming up</h3><div class="sub">' + (up.length ? plural(up.length, 'service', 'services') + ' in the next ' + HORIZON_DAYS + ' days' + (open ? ' · ' + open + ' not published yet' : ' · all published') : 'Nothing in the next ' + HORIZON_DAYS + ' days') + '</div><div class="ic"><span class="ic-go" data-go-panel="life" data-go-section="Services"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Services</em></span></div>' +
-      '<div class="rows">' + (up.length ? up.map(rowOf).join('') : '<div class="quiet">' + svg('ob-cal') + '<span><b>No services scheduled</b><small>Services come from the weekly schedule and the calendar</small></span>' + stw('off', 'Not yet') + '</div>') + '</div></section>';
-    var how = '<section class="card sunset"><h3>How a plan goes out</h3><div class="sub">Four steps for each service</div><div class="rows">' +
-      [['ob-church', 'Pick the service', 'From the list, or the calendar makes it for you'], ['ob-cert', 'Build the order', 'Songs, readings, prayer, the message · or start from a template'], ['ob-people', 'Put the team on it', 'Worship, ushers, sound · from your Serving teams'], ['ob-cal', 'Publish', 'The pastors app shows the order and the team is asked in the app']]
-        .map(function (r, i) { return '<div>' + svg(r[0]) + '<span><b>' + (i + 1) + '. ' + esc(r[1]) + '</b><small>' + esc(r[2]) + '</small></span><span></span></div>'; }).join('') + '</div></section>';
-    var pastCard = past.length ? '<section class="card sunset"><h3>Recent</h3><div class="sub">The last 30 days</div><div class="rows">' + past.map(rowOf).join('') + '</div></section>' : '';
-    return '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + upCard + '<div style="display:grid;gap:14px;align-content:start">' + how + pastCard + '</div></div>';
+    var first = up.slice(0, SHOW_FIRST), rest = up.slice(SHOW_FIRST);
+    var body = up.length
+      ? '<div class="plan-lines">' + (state.showAll ? grouped(up) : first.map(line).join('')) + '</div>' +
+        (rest.length ? '<button type="button" class="pl-more" data-plan-more>' + (state.showAll ? 'Show the next ' + SHOW_FIRST + ' only' : 'Show ' + rest.length + ' more · until ' + esc(dayWord(dayOf(up[up.length - 1])))) + '</button>' : '')
+      : '<div class="rows"><div class="quiet">' + svg('ob-cal') + '<span><b>No services scheduled</b><small>Services come from the weekly schedule and the calendar</small></span>' + stw('off', 'Not yet') + '</div></div>';
+    var upCard = '<section class="card sunset"><h3>Coming up</h3><div class="sub">' + (up.length ? plural(up.length, 'service', 'services') + (open ? ' · ' + open + ' not published' : ' · all published') : 'Nothing in the next ' + HORIZON_DAYS + ' days') + '</div><div class="ic"><span class="ic-go" data-go-panel="life" data-go-section="Services"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Services</em></span></div>' +
+      body + '<p class="tiny pl-how">Open a service → build the order → put the team on it → publish. The team is asked in the app.</p></section>';
+    var pastCard = past.length ? '<section class="card sunset"><h3>Recent</h3><div class="sub">Last few services</div><div class="plan-lines">' + past.map(line).join('') + '</div></section>' : '';
+    return '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + upCard + '<div style="display:grid;gap:14px;align-content:start">' + pastCard + '</div></div>';
   }
 
   function renderService() {
@@ -370,6 +382,7 @@
     host.addEventListener('click', function (e) {
       var t = e.target;
       var b;
+      if (t.closest('[data-plan-more]')) { state.showAll = !state.showAll; render(); return; }
       if ((b = t.closest('[data-plan-tab]'))) { state.tab = b.getAttribute('data-plan-tab'); render(); return; }
       if ((b = t.closest('[data-plan-open]'))) { openService(b.getAttribute('data-plan-open')); return; }
       if (t.closest('[data-plan-back]')) { backToList(); return; }
