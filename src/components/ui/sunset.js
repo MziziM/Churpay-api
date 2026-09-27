@@ -29,6 +29,10 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
   const { palette, radius, fonts, typography } = useTheme();
   const isAction = tone === "action";
   const ring = selected || tone === "give";
+  // A long single word ("Benevolence") on a narrow phone split mid-word: set it a little smaller, and let it shrink
+  // further only if it still does not fit, so the word stays whole.
+  const longestWord = String(label || "").split(/\s+/).reduce((n, w) => Math.max(n, w.length), 0);
+  const labelSize = longestWord > 9 ? Math.round(typography.tiny * 0.88 * 10) / 10 : typography.tiny;
   return (
     <Pressable
       accessibilityRole="button"
@@ -48,7 +52,7 @@ export const Tile = ({ label, hint, icon = "ob-more", tone = "default", selected
       ]}
     >
       <Illo id={icon} width={iconWidth} />
-      <Text numberOfLines={2} style={{ color: isAction ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.tiny, lineHeight: ui(14), textAlign: "center", marginTop: ui(4) }}>
+      <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82} style={{ color: isAction ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: labelSize, lineHeight: ui(14), textAlign: "center", marginTop: ui(4) }}>
         {label}
       </Text>
       {hint ? (
