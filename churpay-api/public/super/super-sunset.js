@@ -84,11 +84,15 @@
       var all = churches(); var trial = all.filter(function (c) { return churchWord(c)[1] === 'Trial'; }).length; var paused = all.filter(function (c) { return c.active === false; }).length; var pend = onbPending();
       out.p = plural(s.activeChurches, 'live church', 'live churches') + ' · ' + trial + ' on trial · ' + pend.length + ' onboarding · ' + paused + ' paused';
       out.b = 'Onboarding · ' + pend.length + ' in review'; out.s = pend.length ? pend.filter(function (r) { return !onbNeedsInfo(r); }).length + ' to review, ' + pend.filter(onbNeedsInfo).length + ' need a document · oldest request ' + plural(Math.max.apply(null, pend.map(function (r) { return daysOld(r.createdAt); })), 'day', 'days') : 'No requests waiting'; out.chip = 'Review queue'; out.go = ['churches', 'Onboarding'];
-    } else if (panelName === 'growth') {
+    } else if (panelName === 'crm') {
       var lc = leadCounts(); var next = leads().filter(function (l) { return l.stage === 'DEMO' && l.nextStepAt && new Date(l.nextStepAt) > new Date(); })[0];
-      out.p = K.monthName() + ' · ' + plural(visitors().total, 'site visitor', 'site visitors') + ' · ' + plural(num(lc.booked), 'demo booked', 'demos booked') + ' · ' + plural(jobs().length, 'role', 'roles') + ' on Church jobs';
-      if (next) { out.b = 'Demo · ' + next.churchName + ' · ' + K.dayWeek(next.nextStepAt).split(' ')[0] + ' ' + K.hhmm(next.nextStepAt); out.s = [label(next.source).replace('Book demo', 'Demo booking'), next.ownerName ? 'with ' + String(next.ownerName).split(' ')[0] : 'nobody assigned yet'].join(' · '); }
+      out.p = K.monthName() + ' · ' + plural(num(lc.followup) + num(lc.booked), 'open lead', 'open leads') + ' · ' + plural(num(lc.booked), 'demo booked', 'demos booked') + (num(lc.unassigned) ? ' · ' + plural(lc.unassigned, 'lead', 'leads') + ' with no owner' : '');
+      if (next) { out.b = 'Demo · ' + next.churchName + ' · ' + K.dayWeek(next.nextStepAt).split(' ')[0] + ' ' + K.hhmm(next.nextStepAt); out.s = [label(next.source).replace('Book demo', 'Demo booking'), next.ownerName ? 'with ' + next.ownerName : 'no owner yet'].filter(Boolean).join(' · '); }
       else { out.b = 'Pipeline · ' + plural(num(lc.followup) + num(lc.booked), 'open lead', 'open leads'); out.s = num(lc.unassigned) ? plural(lc.unassigned, 'lead has', 'leads have') + ' no owner yet' : 'No demo booked this week'; }
+    } else if (panelName === 'growth') {
+      var toReview = projects().filter(projectPending).length;
+      out.p = K.monthName() + ' · ' + plural(visitors().total, 'site visitor', 'site visitors') + ' · ' + plural(jobs().length, 'role', 'roles') + ' on Church jobs · ' + plural(toReview, 'project to review', 'projects to review');
+      out.b = 'Marketplace · ' + plural(toReview, 'project to review', 'projects to review'); out.s = toReview ? 'Approve or send back from Growth, Projects' : 'Church jobs and projects are up to date';
     } else if (panelName === 'admin') {
       var logs = auditLogs(); var todayKey = new Date().toDateString(); var todays = logs.filter(function (a) { return K.dt(a.createdAt) && K.dt(a.createdAt).toDateString() === todayKey; });
       out.p = 'Platform settings, legal, providers, audit · support queue ' + tickets().filter(ticketOpen).length + ' open';
@@ -103,7 +107,7 @@
     return {
       money: { Payouts: payouts().filter(function (p) { return payoutWord(p)[0] !== 'ok'; }).length, Transactions: num(tx.count) || num(S().totalTransactions) },
       churches: { Directory: churchTotal(), Onboarding: onbPending().length, Members: num(mem.count) },
-      growth: { CRM: num(lc.booked) + num(lc.followup), Projects: projects().filter(projectPending).length },
+      growth: { Projects: projects().filter(projectPending).length },
       admin: { Support: tickets().filter(ticketOpen).length, Alerts: alertsList().length }
     };
   }
@@ -185,7 +189,7 @@
   }
 
   /* ---------- Growth ---------- */
-  function leadRow(l) { var st = l.status || {}; var due = l.nextStepAt ? K.dayWeek(l.nextStepAt).split(' ')[0] + ' ' + K.hhmm(l.nextStepAt) : ''; return goRow(l.stage === 'DEMO' ? 'ob-cal' : 'ob-people', l.churchName, [l.nextStep, due].filter(Boolean).join(' · ') || 'No next step yet', st.tone === 'off' ? 'off' : (st.tone || 'wait'), st.label || 'Follow up', 'growth', 'CRM'); }
+  function leadRow(l) { var st = l.status || {}; var due = l.nextStepAt ? K.dayWeek(l.nextStepAt).split(' ')[0] + ' ' + K.hhmm(l.nextStepAt) : ''; return goRow(l.stage === 'DEMO' ? 'ob-cal' : 'ob-people', l.churchName, [l.nextStep, due].filter(Boolean).join(' · ') || 'No next step yet', st.tone === 'off' ? 'off' : (st.tone || 'wait'), st.label || 'Follow up', 'crm', ''); }
   function growthOverview() {
     if (!L().loaded) return '';
     var v = visitors(); var lc = leadCounts(); var open = num(lc.booked) + num(lc.followup);
@@ -195,7 +199,7 @@
     return overview(
       '<div class="nv-grid hy">' +
       card('', 'Site traffic', 'Weekly visitors · churpay.com', big(count(v.total), 'visitors · last 30 days') + (weeks.length ? barsCard(weeks.slice(-9), count) : '') + '<div class="rows">' + (v.top ? row('ob-globe', 'Top page · ' + (v.top.title || v.top.path || v.top.page || '/'), count(v.top.views || v.top.pageViews || v.top.sessions) + ' views', 'ok', 'Best') : row('ob-globe', weeks.length ? 'Top pages need Google Analytics' : 'No traffic recorded yet', 'Connect GA4 under Admin › Settings', 'off', 'Quiet')) + '</div>') +
-      card('', 'Demo bookings and CRM', 'This week', big(count(open), (open === 1 ? 'open lead' : 'open leads') + ' · ' + plural(num(lc.booked), 'demo booked', 'demos booked')) + '<div class="rows">' + (leads().slice(0, 4).map(leadRow).join('') || row('ob-cal', 'Nothing due this week', 'Demo bookings and new leads land here', 'off', 'Quiet')) + '</div>' + goBtn('Open CRM', 'growth', 'CRM'), openIcon('growth', 'CRM')) +
+      card('', 'Demo bookings and CRM', 'This week', big(count(open), (open === 1 ? 'open lead' : 'open leads') + ' · ' + plural(num(lc.booked), 'demo booked', 'demos booked')) + '<div class="rows">' + (leads().slice(0, 4).map(leadRow).join('') || row('ob-cal', 'Nothing due this week', 'Demo bookings and new leads land here', 'off', 'Quiet')) + '</div>' + goBtn('Open CRM', 'crm', ''), openIcon('crm', '')) +
       card('', 'Marketplace', 'Church jobs and projects', big(count(jobs().length), (jobs().length === 1 ? 'role' : 'roles') + ' · ' + plural(projects().filter(projectPending).length, 'project to review', 'projects to review')) + '<div class="rows">' + (market.join('') || row('ob-shirt', 'Nothing to moderate', 'Church jobs and project reviews land here', 'ok', 'Clear')) + '</div>', openIcon('growth', 'Marketplace')) +
       '</div>');
   }

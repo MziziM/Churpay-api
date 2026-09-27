@@ -12,7 +12,8 @@
       pulse: { il: 'il-hero', vb: '0 0 392 190', h1: 'Pulse', p: 'Platform health · churches, payouts, income, alerts', ob: 'ob-church', b: 'Payout run', s: 'Review anomalies before the batch goes.', chip: 'Payouts', go: ['money', ''] },
       money: { il: 'il-give', vb: '0 0 160 150', h1: 'Money', p: 'Income, payouts, transactions, funds', ob: 'ob-coins', b: 'Payout batch', s: 'Held churches need an owner before the run.', chip: 'Review batch', go: ['money', ''] },
       churches: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Churches', p: 'Directory, onboarding, members', ob: 'ob-church', b: 'Onboarding', s: 'FICA documents waiting for review.', chip: 'Review queue', go: ['churches', ''] },
-      growth: { il: 'il-growth', vb: '0 0 150 104', h1: 'Growth', p: 'Analytics, CRM, marketplace, projects', ob: 'ob-globe', b: 'Demos this week', s: 'Bookings from the website and the app store.', chip: 'Open CRM', go: ['growth', 'CRM'] },
+      crm: { il: 'il-greeter', vb: '0 0 150 104', h1: 'CRM', p: 'Leads, demos, follow-ups and commission', ob: 'ob-people', b: 'Pipeline', s: 'Demo bookings from the website and the reps.', chip: 'Add lead', act: '#suSalesCrm .btn.primary', go: ['crm', ''] },
+      growth: { il: 'il-growth', vb: '0 0 150 104', h1: 'Growth', p: 'Analytics, marketplace, projects', ob: 'ob-globe', b: 'Marketplace', s: 'Church jobs and projects waiting for review.', chip: 'Open marketplace', go: ['growth', 'Marketplace'] },
       admin: { il: 'il-keys', vb: '0 0 150 104', h1: 'Admin', p: 'Settings, audit, support', ob: 'ob-cert', b: 'Audit', s: 'Every owner and support action, today.', chip: 'Open audit', go: ['admin', ''] }
     },
     support: {
@@ -228,7 +229,7 @@
       }
       if (!d) return;
       var hero = $('[data-beta-hero]', panel);
-      var html = '<div><h1>' + esc(d.h1) + '</h1><p>' + esc(d.p) + '</p><div class="sun-line">' + svg(d.ob) + '<div><b>' + esc(d.b) + '</b><span>' + esc(d.s) + '</span></div>' + (d.chip ? '<a class="chip" data-go-panel="' + d.go[0] + '" data-go-section="' + esc(d.go[1]) + '">' + esc(d.chip) + '</a>' : '') + '</div></div><div class="greet-art">' + svg(d.il, d.vb) + '</div>';
+      var html = '<div><h1>' + esc(d.h1) + '</h1><p>' + esc(d.p) + '</p><div class="sun-line">' + svg(d.ob) + '<div><b>' + esc(d.b) + '</b><span>' + esc(d.s) + '</span></div>' + (d.chip ? (d.act ? '<a class="chip" data-hero-act="' + esc(d.act) + '">' : '<a class="chip" data-go-panel="' + d.go[0] + '" data-go-section="' + esc(d.go[1]) + '">') + esc(d.chip) + '</a>' : '') + '</div></div><div class="greet-art">' + svg(d.il, d.vb) + '</div>';
       if (!hero) { hero = document.createElement('div'); hero.className = 'greet sun'; hero.setAttribute('data-beta-hero', tab || panelName); panel.insertBefore(hero, panel.firstChild); }
       // the beta shows blocks per section page; the hero belongs to every section of its tab
       var keys = IS_ADMIN ? sectionKeys(panel) : []; if (keys.length && hero.getAttribute('data-section-page') !== keys.join(' ')) hero.setAttribute('data-section-page', keys.join(' '));
@@ -1953,6 +1954,8 @@
       var dk = e.target.closest('[data-dir-kind]'); if (dk) { dirState.kind = dk.getAttribute('data-dir-kind'); dirState.page = 0; placeOverviews(); placeSubviews(); return; }
       var dp = e.target.closest('[data-dir-page]'); if (dp) { dirState.page += dp.getAttribute('data-dir-page') === 'next' ? 1 : -1; placeOverviews(); placeSubviews(); return; }
       var dopen = e.target.closest('[data-dir-open]'); if (dopen) { e.preventDefault(); dirOpenMember(dopen.getAttribute('data-dir-open')); return; }
+      // a hero button that does what a button further down the page does (CRM › Add lead), rather than a tab jump that goes nowhere
+      var ha = e.target.closest('[data-hero-act]'); if (ha) { e.preventDefault(); var hat = $(ha.getAttribute('data-hero-act')); if (hat) hat.click(); return; }
       var sr = e.target.closest('[data-sun-row]'); if (sr) { e.preventDefault(); e.stopPropagation(); triggerRowAction(sr.getAttribute('data-sun-row'), sr.getAttribute('data-id')); return; }
       var sa = e.target.closest('[data-sun-action]');
       if (sa) {

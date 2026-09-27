@@ -529,7 +529,7 @@
     }
 
     function addLead(){
-      formPanel({title:'Add a lead',detail:'A church you are speaking to. It stays yours until it is won or lost.',mode:'Growth · CRM',submitText:'Add lead',fields:leadFields(null,state)})
+      formPanel({title:'Add a lead',detail:'A church you are speaking to. It stays yours until it is won or lost.',mode:'CRM',submitText:'Add lead',fields:leadFields(null,state)})
         .then(function(values){ if(!values) return; var body=leadPayload(values);
           return sendOrQueue({path:'/leads',body:body,label:'New lead · '+(body.churchName||''),at:Date.now()}).then(function(r){ if(r&&r.queued){ toast('No signal. The lead is saved on this phone and will be added when you are back online.'); return; } toast('Lead added'); return load(); }).catch(function(err){
             if(err.status!==409||!err.body.duplicateOf) throw err;
@@ -539,7 +539,7 @@
     /* the API refused a twin: show who it is, open it, or add anyway */
     function duplicatePrompt(body, twin, message){
       return new Promise(function(resolve){
-          var p=openPanel('Looks like a duplicate',message||(twin.churchName+' is already in the pipeline.'),'Growth · CRM'); p.focus(); p.onClose=function(){ resolve(); };
+          var p=openPanel('Looks like a duplicate',message||(twin.churchName+' is already in the pipeline.'),'CRM'); p.focus(); p.onClose=function(){ resolve(); };
           var card=make('div','card sunset-overview'); var rows=make('div','rows');
           rows.appendChild(illoRow('ob-church',twin.churchName,[labelOf(STAGES,twin.stage),twin.ownerName?'with '+twin.ownerName:'no owner yet'].join(' · '),make('em','stw wait','In the pipeline')));
           card.appendChild(rows); var act=make('div','sales-crm-quick');
@@ -551,7 +551,7 @@
 
     /* ---- import a spreadsheet, export the list ---- */
     function openImportExport(){
-      var p=openPanel('Import / export','Bring a spreadsheet of churches in, or take the list out as CSV.','Growth · CRM'); p.focus(); p.onClose=function(){ load(); };
+      var p=openPanel('Import / export','Bring a spreadsheet of churches in, or take the list out as CSV.','CRM'); p.focus(); p.onClose=function(){ load(); };
       var grid=make('div','nv-grid hy sales-crm-two');
       var out=cardEl('Export','The leads you can see, as a CSV for Excel or Sheets'); var outRows=make('div','rows');
       outRows.appendChild(illoRow('ob-statement','Leads · CSV','Church, contact, stage, next step, owner, dates',make('em','stw ok','Ready')));
@@ -587,7 +587,7 @@
 
     /* ---- the report: how the pipeline is doing ---- */
     function openReport(){
-      var p=openPanel('Pipeline report','Where leads are, how they convert, and why they are lost. Leads older than 45 days count towards conversion.','Growth · CRM'); p.focus();
+      var p=openPanel('Pipeline report','Where leads are, how they convert, and why they are lost. Leads older than 45 days count towards conversion.','CRM'); p.focus();
       var body=make('div','sunset-overview'); p.shell.appendChild(body);
       var repSel=null, monthsSel=null;
       var tools=make('div','beta-tools inline-action-card');
@@ -714,7 +714,7 @@
         timeline.appendChild(tl); body.appendChild(timeline);
 
         edit.addEventListener('click',function(){
-          formPanel({title:'Edit lead',detail:lead.churchName,mode:'Growth · CRM',fields:leadFields(lead,state)}).then(function(values){ if(!values) return; return patch(lead.id,leadPayload(values),'Lead saved'); }).catch(function(err){ toast(err.message||'Could not save'); });
+          formPanel({title:'Edit lead',detail:lead.churchName,mode:'CRM',fields:leadFields(lead,state)}).then(function(values){ if(!values) return; return patch(lead.id,leadPayload(values),'Lead saved'); }).catch(function(err){ toast(err.message||'Could not save'); });
         });
       }
       function refresh(){ return request('/leads/'+leadId).then(paint).catch(function(err){ toast(err.message||'Could not open the lead'); p.close(null); }); }
@@ -741,12 +741,12 @@
         }).catch(function(err){ toast(err.message||'Could not log that'); });
       }
       function moveStage(lead){
-        formPanel({title:'Move stage',detail:lead.churchName+' · Onboarding, Trial and Won also move by themselves when the church signs up.',mode:'Growth · CRM',fields:[
+        formPanel({title:'Move stage',detail:lead.churchName+' · Onboarding, Trial and Won also move by themselves when the church signs up.',mode:'CRM',fields:[
           {key:'stage',label:'Stage',type:'select',value:lead.stage,options:options(STAGES.filter(function(s){ return s[0]!=='LOST'; }))}
         ]}).then(function(values){ if(!values||values.stage===lead.stage) return; return patch(lead.id,{stage:values.stage},'Stage moved'); });
       }
       function markLost(lead){
-        formPanel({title:'Mark lost',detail:lead.churchName,mode:'Growth · CRM',danger:true,submitText:'Mark lost',fields:[
+        formPanel({title:'Mark lost',detail:lead.churchName,mode:'CRM',danger:true,submitText:'Mark lost',fields:[
           {key:'lostReason',label:'Why was it lost?',type:'textarea',wide:true,required:true,placeholder:'Staying with their bank’s speedpoint; revisit in January'}
         ]}).then(function(values){ if(!values) return; return patch(lead.id,{stage:'LOST',lostReason:values.lostReason},'Marked lost'); });
       }

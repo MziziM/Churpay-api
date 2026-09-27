@@ -121,6 +121,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
       <button class="active" data-tab="pulse"><i class="ti ti-activity" aria-hidden="true"></i> Pulse</button>
       <button data-tab="money"><i class="ti ti-wallet" aria-hidden="true"></i> Money</button>
       <button data-tab="churches"><i class="ti ti-building-church" aria-hidden="true"></i> Churches</button>
+      <button data-tab="crm"><i class="ti ti-address-book" aria-hidden="true"></i> CRM</button>
       <button data-tab="growth"><i class="ti ti-chart-line" aria-hidden="true"></i> Growth</button>
       <button data-tab="admin"><i class="ti ti-adjustments" aria-hidden="true"></i> Admin</button>
     </nav>
@@ -250,6 +251,11 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   </section>
 
   <!-- GROWTH (owner only) -->
+  <!-- CRM is its own tab (founder 2026-09-27); sales-crm.js mounts into #suSalesCrm the first time it is on screen -->
+  <section class="panel" data-panel="crm">
+    <div id="suSalesCrm"></div>
+  </section>
+
   <section class="panel" data-panel="growth">
     <div class="page-head">
       <div>
@@ -260,7 +266,6 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     </div>
     <div class="section-tabs" aria-label="Growth sections" data-sub="growth">
       <button class="active" type="button"><span class="ci"><i class="ti ti-chart-line" aria-hidden="true"></i></span><span class="qa-label">Analytics</span></button>
-      <button type="button"><span class="ci"><i class="ti ti-address-book" aria-hidden="true"></i></span><span class="qa-label">CRM</span></button>
       <button type="button"><span class="ci"><i class="ti ti-briefcase" aria-hidden="true"></i></span><span class="qa-label">Marketplace</span></button>
       <button type="button"><span class="ci"><i class="ti ti-target-arrow" aria-hidden="true"></i></span><span class="qa-label">Projects</span></button>
     </div>
@@ -271,9 +276,6 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         <div class="card"><h3>Leads</h3><div class="lead"><b id="suLeads">—</b></div></div>
         <div class="card"><h3>Open roles</h3><div class="lead"><b id="suRoles">—</b></div></div>
       </div></div>
-    </div>
-    <div class="section-page" data-page="crm">
-      <div id="suSalesCrm"></div>
     </div>
     <div class="section-page" data-page="marketplace">
       <div class="row c-1"><div class="card"><i class="ti ti-briefcase exp" aria-hidden="true"></i><h3>Job listings</h3>
@@ -2887,7 +2889,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     'churches|church directory':{tab:'churches',sub:'Directory'},
     'churches|onboarding requests':{tab:'churches',sub:'Onboarding'},
     'churches|member directory':{tab:'churches',sub:'Members'},
-    'growth|demo bookings & crm':{tab:'growth',sub:'CRM'},
+    'growth|demo bookings & crm':{tab:'crm'},
     'growth|job listings':{tab:'growth',sub:'Marketplace'},
     'growth|project reviews':{tab:'growth',sub:'Projects'},
     'admin|legal & content':{tab:'admin',sub:'Settings'},
@@ -2978,7 +2980,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     if(live.bound) return;
     live.bound=true;
     if(window.BetaTables) BetaTables.bindPager(document);
-    // Growth › CRM is its own module (sales-crm.js). It mounts the first time the page is actually on screen, so
+    // The CRM tab is its own module (sales-crm.js). It mounts the first time the page is actually on screen, so
     // opening the portal does not pay for a pipeline nobody is looking at.
     var salesCrmMounted=false;
     function mountSalesCrmWhenVisible(){

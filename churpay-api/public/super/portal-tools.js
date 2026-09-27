@@ -16,12 +16,12 @@
 
   /* ---------- what each portal can search and open ---------- */
   var PAGES = {
-    super: [['pulse', '', 'Pulse', 'Platform health'], ['money', 'Income', 'Money · Income', 'Fees and gross'], ['money', 'Payouts', 'Money · Payouts', 'What is due to churches'], ['money', 'Transactions', 'Money · Transactions', 'Every payment'], ['money', 'Funds', 'Money · Funds', 'Funds across churches'], ['churches', 'Directory', 'Churches · Directory', 'Every church'], ['churches', 'Onboarding', 'Churches · Onboarding', 'FICA review queue'], ['churches', 'Members', 'Churches · Members', 'People across churches'], ['growth', 'Analytics', 'Growth · Analytics', 'Site traffic'], ['growth', 'CRM', 'Growth · CRM', 'Sales pipeline'], ['growth', 'Marketplace', 'Growth · Marketplace', 'Church jobs'], ['growth', 'Projects', 'Growth · Projects', 'Project reviews'], ['admin', 'Settings', 'Admin · Settings', 'Plans, providers, legal'], ['admin', 'Audit', 'Admin · Audit', 'Every owner and support action'], ['admin', 'Support', 'Admin · Support', 'Support queue'], ['admin', 'Alerts', 'Admin · Alerts', 'Everything that needs someone']],
+    super: [['pulse', '', 'Pulse', 'Platform health'], ['money', 'Income', 'Money · Income', 'Fees and gross'], ['money', 'Payouts', 'Money · Payouts', 'What is due to churches'], ['money', 'Transactions', 'Money · Transactions', 'Every payment'], ['money', 'Funds', 'Money · Funds', 'Funds across churches'], ['churches', 'Directory', 'Churches · Directory', 'Every church'], ['churches', 'Onboarding', 'Churches · Onboarding', 'FICA review queue'], ['churches', 'Members', 'Churches · Members', 'People across churches'], ['growth', 'Analytics', 'Growth · Analytics', 'Site traffic'], ['crm', '', 'CRM', 'Sales pipeline'], ['growth', 'Marketplace', 'Growth · Marketplace', 'Church jobs'], ['growth', 'Projects', 'Growth · Projects', 'Project reviews'], ['admin', 'Settings', 'Admin · Settings', 'Plans, providers, legal'], ['admin', 'Audit', 'Admin · Audit', 'Every owner and support action'], ['admin', 'Support', 'Admin · Support', 'Support queue'], ['admin', 'Alerts', 'Admin · Alerts', 'Everything that needs someone']],
     support: [['queue', 'Open', 'Queue · Open', 'Open tickets'], ['queue', 'Mine', 'Queue · Mine', 'Assigned to me'], ['queue', 'Resolved', 'Queue · Resolved', 'Closed tickets'], ['church360', 'Overview', 'Church 360', 'One church, everything support may see'], ['onboarding', 'Pending', 'Onboarding review', 'FICA documents waiting'], ['onboarding', 'Needs info', 'Onboarding · Needs info', 'Waiting on the church'], ['notes', '', 'Notes', 'Per-church timeline']],
     sales: [['pipeline', '', 'Pipeline', 'Your leads'], ['commission', '', 'Commission', 'What you have earned'], ['account', '', 'Account', 'Your sign-in and link']]
   };
   var ACTIONS = {
-    super: [['New church', 'Create a church record', 'churches', 'Directory', 'suNewChurchBtn', 'ti-building-church'], ['New ticket', 'Open a support ticket', 'admin', 'Support', 'suNewSupportTicketBtn', 'ti-inbox'], ['Add lead', 'A church you are speaking to', 'growth', 'CRM', null, 'ti-address-book']],
+    super: [['New church', 'Create a church record', 'churches', 'Directory', 'suNewChurchBtn', 'ti-building-church'], ['New ticket', 'Open a support ticket', 'admin', 'Support', 'suNewSupportTicketBtn', 'ti-inbox'], ['Add lead', 'A church you are speaking to', 'crm', '', null, 'ti-address-book']],
     support: [['New ticket', 'Open a support ticket', 'queue', 'Open', 'spNewTicketBtn', 'ti-inbox']],
     sales: [['Add lead', 'A church you are speaking to', 'pipeline', '', null, 'ti-address-book']]
   };
@@ -45,7 +45,7 @@
       items = items.concat(churchItems(l.churches && l.churches.churches, function (c) { tap('data-super-open-church', c.id, 50); }));
       items = items.concat(onboardingItems(l.onboarding && l.onboarding.requests, 'churches', 'Onboarding'));
       items = items.concat(ticketItems(l.tickets && l.tickets.tickets, 'admin', 'Support'));
-      items = items.concat(leadItems(l.salesLeads && l.salesLeads.leads, 'growth', 'CRM'));
+      items = items.concat(leadItems(l.salesLeads && l.salesLeads.leads, 'crm', ''));
     } else if (portal === 'support') {
       items = items.concat(churchItems(l.churches && l.churches.churches, function (c) { goTo('church360', 'Overview'); window.setTimeout(function () { var s = document.getElementById('spChurchSelect'); if (s) { s.value = c.id; s.dispatchEvent(new Event('change', { bubbles: true })); } }, 200); }));
       items = items.concat(onboardingItems(l.onboarding, 'onboarding', 'Pending'));
