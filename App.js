@@ -10588,18 +10588,30 @@ function ChurchLifeScreen({ navigation, route }) {
     return [dayPart, timePart].filter(Boolean).join(" · ");
   };
   const [lifeConfirmingAssignment, setLifeConfirmingAssignment] = useState(false);
-  const confirmLifeAssignment = async (row) => {
+  const confirmLifeAssignment = async (row, answer = "CONFIRMED") => {
     const scheduleId = String(row?.scheduleId || row?.id || "").trim();
     if (!scheduleId || lifeConfirmingAssignment) return;
     try {
       setLifeConfirmingAssignment(true);
-      await respondChurchLifeVolunteerSchedule(scheduleId, "CONFIRMED");
+      await respondChurchLifeVolunteerSchedule(scheduleId, answer);
       await onRefresh();
     } catch (e) {
-      Alert.alert("Couldn't confirm", e?.message || "Try again in a moment.");
+      Alert.alert(answer === "DECLINED" ? "Couldn't send that" : "Couldn't confirm", e?.message || "Try again in a moment.");
     } finally {
       setLifeConfirmingAssignment(false);
     }
+  };
+  // Serving answer right on the row: the answer once given, otherwise Can't / Confirm side by side (no sheet to open).
+  const servingAnswer = (row) => {
+    const answer = String(row?.assignmentStatus || "").toUpperCase();
+    if (answer === "CONFIRMED" || answer === "SERVED") return <SunsetStatus kind="ok">{t("Confirmed")}</SunsetStatus>;
+    if (answer === "DECLINED") return <SunsetStatus kind="off">{t("Can't make it")}</SunsetStatus>;
+    return (
+      <View style={{ flexDirection: "row", gap: ui(6) }}>
+        <SmallButton label={t("Can't")} tone="ghost" onPress={() => confirmLifeAssignment(row, "DECLINED")} disabled={lifeConfirmingAssignment} />
+        <SmallButton label={lifeConfirmingAssignment ? t("Saving…") : t("Confirm")} onPress={() => confirmLifeAssignment(row, "CONFIRMED")} disabled={lifeConfirmingAssignment} />
+      </View>
+    );
   };
   const renderLifeCard = ({ key, eyebrow, title, icon, onPress, trailing }) => (
     <Pressable key={key} accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
@@ -11145,14 +11157,13 @@ function ChurchLifeScreen({ navigation, route }) {
               <>
                 <Mon>{t("Coming up for you")}</Mon>
                 {upcomingVolunteerSchedules.slice(0, 6).map((row) => {
-                  const confirmed = String(row?.assignmentStatus || row?.status || "").toUpperCase() === "CONFIRMED";
                   return (
                     <SunsetRow
                       key={String(row?.id || row?.scheduleId)}
                       icon="ob-cal"
                       title={[lifeShortWhen(row?.scheduleDate), row?.ministryName].filter(Boolean).join(" \u00b7 ")}
                       meta={row?.serviceName || undefined}
-                      trailing={confirmed ? <SunsetStatus kind="ok">{"Confirmed"}</SunsetStatus> : <SmallButton label={t("Confirm")} onPress={() => confirmLifeAssignment(row)} disabled={lifeConfirmingAssignment} />}
+                      trailing={servingAnswer(row)}
                     />
                   );
                 })}
@@ -11669,16 +11680,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   .join(" · "),
                 icon: "ob-shirt",
                 onPress: () => (!kioskMode ? navigation.navigate("ServingSchedule") : openLifeTool("volunteer")),
-                // the member's own answer (assignmentStatus); `status` is the schedule's, which is PUBLISHED, so the
-                // card kept offering Confirm after a confirm had saved (founder 2026-09-27)
-                trailing:
-                  String(lifeNextAssignment?.assignmentStatus || lifeNextAssignment?.status || "").toUpperCase() === "CONFIRMED" ? (
-                    <SunsetStatus kind="ok">{t("Confirmed")}</SunsetStatus>
-                  ) : String(lifeNextAssignment?.assignmentStatus || "").toUpperCase() === "DECLINED" ? (
-                    <SunsetStatus kind="off">{t("Can't make it")}</SunsetStatus>
-                  ) : (
-                    <SmallButton label={lifeConfirmingAssignment ? "Confirming…" : "Confirm"} onPress={() => confirmLifeAssignment(lifeNextAssignment)} disabled={lifeConfirmingAssignment} />
-                  ),
+                trailing: servingAnswer(lifeNextAssignment),
               })
             : null}
           {groups.length
