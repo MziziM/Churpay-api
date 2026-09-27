@@ -113,9 +113,9 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     );
     if (!teams.length) return [];
     const people = await t.manyOrNone(
-      `select a.id,a.schedule_id,a.member_pk,a.status,a.ministry_role_id,m.full_name,r.role_name from ministry_schedule_assignments a
+      `select a.id,a.schedule_id,a.member_pk,a.status,a.ministry_role_id,a.notes as reason,m.full_name,r.role_name from ministry_schedule_assignments a
       join members m on m.id=a.member_pk left join church_ministry_roles r on r.id=a.ministry_role_id
-      where a.schedule_id=any($1::uuid[]) and a.status<>'DECLINED' order by lower(m.full_name)`,
+      where a.schedule_id=any($1::uuid[]) order by (a.status='DECLINED'),lower(m.full_name)`,
       [teams.map((x) => x.id)]
     );
     return teams.map((x) => ({ ...x, people: people.filter((p) => p.schedule_id === x.id) }));
@@ -863,7 +863,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       : [];
     const [declines, swaps, reviews] = await Promise.all([
       db.manyOrNone(
-        `select a.id,mb.full_name as name,m.name as team_name,ms.schedule_date::text as date,ms.service_id from ministry_schedule_assignments a
+        `select a.id,mb.full_name as name,m.name as team_name,ms.schedule_date::text as date,ms.service_id,a.notes as reason from ministry_schedule_assignments a
         join ministry_schedules ms on ms.id=a.schedule_id join church_ministries m on m.id=ms.ministry_id join members mb on mb.id=a.member_pk
         where a.church_id=$1 and a.status='DECLINED' and ms.schedule_date>=current_date and ms.status<>'CLOSED' order by ms.schedule_date limit 20`,
         [c]

@@ -56,7 +56,7 @@
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function plannedSeconds() { return state.items.reduce(function (t, i) { return t + Number(i.durationSeconds || 0); }, 0); }
   function published() { return !!(state.plan && state.plan.published_at); }
-  function peopleCount() { return state.teams.reduce(function (t, x) { return t + (x.people || []).length; }, 0); }
+  function peopleCount() { return state.teams.reduce(function (t, x) { return t + (x.people || []).filter(function (p) { return p.status !== 'DECLINED'; }).length; }, 0); }
 
   /* Where a service's plan is: nothing yet, being put together, or out with the team. */
   function planStatus(s) {
@@ -142,8 +142,9 @@
     var addable = state.ministries.filter(function (m) { return onService.indexOf(m.id) < 0; });
     var teamRows = state.teams.map(function (t) {
       var ppl = (t.people || []).map(function (p) {
-        var st = p.status === 'CONFIRMED' ? ['ok', 'Accepted'] : p.status === 'SERVED' ? ['ok', 'Served'] : t.status === 'PUBLISHED' ? ['wait', 'Asked'] : ['off', 'Not asked yet'];
-        return '<div class="team-person"><span><b>' + esc(p.full_name) + '</b>' + (p.role_name ? '<small>' + esc(p.role_name) + '</small>' : '') + '</span>' + stw(st[0], st[1]) + '<span class="rw-act"><button type="button" title="Take off the team" data-plan-person-remove="' + esc(p.id) + '"><i class="ti ti-x"></i></button></span></div>';
+        var st = p.status === 'CONFIRMED' ? ['ok', 'Accepted'] : p.status === 'SERVED' ? ['ok', 'Served'] : p.status === 'DECLINED' ? ['late', 'Can\'t make it'] : t.status === 'PUBLISHED' ? ['wait', 'Asked'] : ['off', 'Not asked yet'];
+        var sub = [p.role_name && !/^(member|volunteer)$/i.test(p.role_name) ? p.role_name : null, p.status === 'DECLINED' && p.reason ? '“' + p.reason + '”' : null].filter(Boolean).join(' · ');
+        return '<div class="team-person"><span><b>' + esc(p.full_name) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + stw(st[0], st[1]) + '<span class="rw-act"><button type="button" title="Take off the team" data-plan-person-remove="' + esc(p.id) + '"><i class="ti ti-x"></i></button></span></div>';
       }).join('');
       return '<div class="team">' + '<div class="team-head">' + svg(t.illo || (window.ChurpayIllos ? window.ChurpayIllos.auto('team', t.ministry_name) : 'ob-people')) + '<span><b>' + esc(t.ministry_name) + '</b><small>' + (t.people.length ? plural(t.people.length, 'person', 'people') : 'Nobody on it yet') + '</small></span>' +
         '<button type="button" class="chip" data-plan-person-add="' + esc(t.id) + '"><i class="ti ti-user-plus"></i> Add</button><span class="rw-act"><button type="button" title="Take this team off the service" data-plan-team-remove="' + esc(t.id) + '"><i class="ti ti-x"></i></button></span></div>' + ppl + '</div>';
@@ -364,7 +365,8 @@
   function openPrint() {
     var s = state.service; var elapsed = 0;
     var rows = state.items.map(function (item) { var start = clock(elapsed); elapsed += Number(item.durationSeconds || 0); var k = kindMeta(item.kind); return '<div>' + svg(itemIllo(item)) + '<span><b><em>' + start + '</em>' + esc(item.title) + '</b><small>' + esc([Math.round(Number(item.durationSeconds || 0) / 60) + ' min', item.leader, item.key ? 'key ' + item.key : null, item.arrangement, item.notes].filter(Boolean).join(' · ')) + '</small></span>' + stw(k[3], k[1]) + '</div>'; }).join('');
-    var team = state.teams.filter(function (t) { return t.people.length; }).map(function (t) { return '<p class="tiny"><b>' + esc(t.ministry_name) + '</b> · ' + esc(t.people.map(function (p) { return p.full_name; }).join(', ')) + '</p>'; }).join('');
+    var serving = function (t) { return t.people.filter(function (p) { return p.status !== 'DECLINED'; }); };
+    var team = state.teams.filter(function (t) { return serving(t).length; }).map(function (t) { return '<p class="tiny"><b>' + esc(t.ministry_name) + '</b> · ' + esc(serving(t).map(function (p) { return p.full_name; }).join(', ')) + '</p>'; }).join('');
     var wrap = modal(s ? s.service_name : 'Running order', s ? dayWord(s.service_date) + ' · ' + (hhmm(s.starts_at) || '') + ' · ' + Math.round(plannedSeconds() / 60) + ' min' : '', '<div class="sunset-overview plans"><div class="rows">' + rows + '</div>' + team + (state.plan && state.plan.notes ? '<p class="tiny">' + esc(state.plan.notes) + '</p>' : '') + '</div>',
       '<button type="button" class="btn ghost sm" data-plan-close>Close</button><button type="button" class="chip dark" data-plan-do-print><i class="ti ti-printer"></i> Print</button>');
     wrap.addEventListener('click', function (e) { if (e.target.closest('[data-plan-do-print]')) { document.body.classList.add('print-order'); window.print(); window.setTimeout(function () { document.body.classList.remove('print-order'); }, 500); } });

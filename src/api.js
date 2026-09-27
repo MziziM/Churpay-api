@@ -1134,9 +1134,9 @@ export function listChurchLifeVolunteerSchedules({
   return request(`/church-life/volunteer-schedules${qs ? `?${qs}` : ""}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
-export function respondChurchLifeVolunteerSchedule(scheduleId, status) {
+export function respondChurchLifeVolunteerSchedule(scheduleId, status, reason) {
   return request(`/church-life/volunteer-schedules/${encodeURIComponent(scheduleId)}/respond`, {
-    method: "PATCH", body: { status },
+    method: "PATCH", body: { status, reason: reason || undefined },
   });
 }
 

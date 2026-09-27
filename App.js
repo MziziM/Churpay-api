@@ -18,7 +18,7 @@ import { revokeSessions } from "./src/api";
 import { createOfflineActionQueue } from "./src/offline-actions.mjs";
 import "react-native-gesture-handler";
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text as RNText, StyleSheet, ActivityIndicator, Linking, Image, Pressable, Alert, ScrollView, RefreshControl, Share, Modal, useWindowDimensions, AppState, Switch, Platform, TextInput as RNTextInput, Animated, Easing, BackHandler, StatusBar,
+import { View, Text as RNText, StyleSheet, KeyboardAvoidingView, ActivityIndicator, Linking, Image, Pressable, Alert, ScrollView, RefreshControl, Share, Modal, useWindowDimensions, AppState, Switch, Platform, TextInput as RNTextInput, Animated, Easing, BackHandler, StatusBar,
   useColorScheme, Keyboard,
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -10588,28 +10588,46 @@ function ChurchLifeScreen({ navigation, route }) {
     return [dayPart, timePart].filter(Boolean).join(" · ");
   };
   const [lifeConfirmingAssignment, setLifeConfirmingAssignment] = useState(false);
-  const confirmLifeAssignment = async (row, answer = "CONFIRMED") => {
+  // Can't → a small sheet asks why; the team leader sees the reason on the plan and on Serving
+  const [servingDeclineFor, setServingDeclineFor] = useState(null);
+  const [servingDeclineReason, setServingDeclineReason] = useState("");
+  const confirmLifeAssignment = async (row, answer = "CONFIRMED", reason = "") => {
     const scheduleId = String(row?.scheduleId || row?.id || "").trim();
-    if (!scheduleId || lifeConfirmingAssignment) return;
+    if (!scheduleId || lifeConfirmingAssignment) return false;
     try {
       setLifeConfirmingAssignment(true);
-      await respondChurchLifeVolunteerSchedule(scheduleId, answer);
+      await respondChurchLifeVolunteerSchedule(scheduleId, answer, reason);
       await onRefresh();
+      return true;
     } catch (e) {
       Alert.alert(answer === "DECLINED" ? "Couldn't send that" : "Couldn't confirm", e?.message || "Try again in a moment.");
     } finally {
       setLifeConfirmingAssignment(false);
     }
+    return false;
   };
   // Serving answer right on the row: the answer once given, otherwise Can't / Confirm side by side (no sheet to open).
+  // Both answers stay on the row and show which one is given: Confirm → Confirmed, Can't → Declined. Either can be
+  // changed; Can't asks for a reason first.
   const servingAnswer = (row) => {
     const answer = String(row?.assignmentStatus || "").toUpperCase();
-    if (answer === "CONFIRMED" || answer === "SERVED") return <SunsetStatus kind="ok">{t("Confirmed")}</SunsetStatus>;
-    if (answer === "DECLINED") return <SunsetStatus kind="off">{t("Can't make it")}</SunsetStatus>;
+    const confirmed = answer === "CONFIRMED" || answer === "SERVED", declined = answer === "DECLINED";
     return (
       <View style={{ flexDirection: "row", gap: ui(6) }}>
-        <SmallButton label={t("Can't")} tone="ghost" onPress={() => confirmLifeAssignment(row, "DECLINED")} disabled={lifeConfirmingAssignment} />
-        <SmallButton label={lifeConfirmingAssignment ? t("Saving…") : t("Confirm")} onPress={() => confirmLifeAssignment(row, "CONFIRMED")} disabled={lifeConfirmingAssignment} />
+        <SmallButton
+          label={declined ? t("Declined") : t("Can't")}
+          tone={declined ? "action" : "ghost"}
+          icon={declined ? "close" : undefined}
+          onPress={declined ? undefined : () => { setServingDeclineReason(""); setServingDeclineFor(row); }}
+          disabled={lifeConfirmingAssignment}
+        />
+        <SmallButton
+          label={confirmed ? t("Confirmed") : lifeConfirmingAssignment ? t("Saving…") : t("Confirm")}
+          tone={confirmed ? "primary" : declined ? "ghost" : "primary"}
+          icon={confirmed ? "checkmark" : undefined}
+          onPress={confirmed ? undefined : () => confirmLifeAssignment(row, "CONFIRMED")}
+          disabled={lifeConfirmingAssignment}
+        />
       </View>
     );
   };
@@ -11707,6 +11725,35 @@ function ChurchLifeScreen({ navigation, route }) {
           </>}
         />
       ) : null}
+
+      <Modal visible={!!servingDeclineFor} transparent animationType="fade" onRequestClose={() => setServingDeclineFor(null)}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "center", padding: spacing.lg }}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => (lifeConfirmingAssignment ? null : setServingDeclineFor(null))} />
+          <View style={{ backgroundColor: memberPalette.background, borderRadius: ui(22), padding: ui(16), gap: ui(12), width: "100%", maxWidth: 520, alignSelf: "center" }}>
+            <View style={{ gap: ui(3) }}>
+              <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(17) }}>{t("I can't make it")}</Text>
+              <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13) }}>
+                {[String(servingDeclineFor?.ministryName || "").trim(), lifeShortWhen(servingDeclineFor?.scheduleDate), servingDeclineFor?.serviceName].filter(Boolean).join(" \u00b7 ")}
+              </Text>
+            </View>
+            <SunsetField
+              label={t("Type your reason")}
+              value={servingDeclineReason}
+              onChangeText={setServingDeclineReason}
+              multiline
+              minHeight={ui(70)}
+            />
+            <View style={{ flexDirection: "row", gap: ui(8), justifyContent: "flex-end" }}>
+              <SmallButton label={t("Cancel")} tone="ghost" onPress={() => setServingDeclineFor(null)} disabled={lifeConfirmingAssignment} />
+              <SmallButton
+                label={lifeConfirmingAssignment ? t("Saving…") : t("Send")}
+                onPress={async () => { const ok = await confirmLifeAssignment(servingDeclineFor, "DECLINED", servingDeclineReason.trim()); if (ok) setServingDeclineFor(null); }}
+                disabled={lifeConfirmingAssignment || !servingDeclineReason.trim()}
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       <Modal
         visible={eventTicketModalOpen}

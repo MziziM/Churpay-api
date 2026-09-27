@@ -28599,17 +28599,19 @@ router.patch("/church-life/volunteer-schedules/:scheduleId/respond", requireAuth
     const status = String(req.body?.status || "").trim().toUpperCase();
     if (!UUID_REGEX.test(scheduleId) || !UUID_REGEX.test(memberPk)) return res.status(400).json({error:"Invalid schedule."});
     if (!["CONFIRMED", "DECLINED"].includes(status)) return res.status(400).json({error:"Choose Confirmed or Declined."});
+    // why they can't make it goes to the church with the decline; confirming clears an old reason
+    const reason = status === "DECLINED" ? String(req.body?.reason || "").trim().slice(0, 500) || null : null;
     const assignment = await db.oneOrNone(`
       update ministry_schedule_assignments a
-      set status=$4, responded_at=now(), updated_at=now()
+      set status=$4, notes=$5, responded_at=now(), updated_at=now()
       from ministry_schedules s
       where a.church_id=$1 and a.member_pk=$2 and a.schedule_id=$3
         and s.id=a.schedule_id and s.church_id=a.church_id
         and s.status='PUBLISHED'
         and s.schedule_date >= (now() at time zone 'Africa/Johannesburg')::date
         and a.status in ('ASSIGNED','CONFIRMED','DECLINED')
-      returning a.id, a.schedule_id as "scheduleId", a.status, a.responded_at as "respondedAt"
-    `,[churchId,memberPk,scheduleId,status]);
+      returning a.id, a.schedule_id as "scheduleId", a.status, a.notes as "reason", a.responded_at as "respondedAt"
+    `,[churchId,memberPk,scheduleId,status,reason]);
     if (!assignment) return res.status(409).json({error:"This assignment is no longer open for your response. Refresh your schedule or contact the ministry leader."});
     await writeChurchLifeAuditLog({churchId,actorMemberId:memberPk,actorRole:req.user?.role,action:"SCHEDULE_ASSIGNMENT_RESPONDED",entityType:"MINISTRY_SCHEDULE",entityId:scheduleId,after:{assignment},meta:{route:"church-life/volunteer-schedules/respond"}});
     return res.json({ok:true,assignment});
