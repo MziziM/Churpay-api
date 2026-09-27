@@ -105,6 +105,88 @@ export async function createCardTopup({ churchId, packCode, payerEmail, payerNam
   }
 }
 
+/* Paying with the card already on the Churpay subscription (founder 2026-09-27: "without adding the card again").
+   The subscription's reusable Paystack authorization lives on Churpay's own account, the same account packs are paid
+   into, so it can be charged directly. The portal only ever sees the brand, last four digits and expiry. */
+const cardCache = new Map(); // churchId -> { at, card }
+const CARD_CACHE_MS = 10 * 60 * 1000;
+
+export async function subscriptionCard(churchId, { paystack, fresh = false } = {}) {
+  const hit = cardCache.get(churchId);
+  if (!fresh && hit && Date.now() - hit.at < CARD_CACHE_MS) return hit.card;
+  const sub = await db.oneOrNone(
+    `select provider_subscription_id from church_subscriptions
+      where church_id = $1 and lower(coalesce(provider, '')) = 'paystack' and coalesce(provider_subscription_id, '') <> ''
+      order by updated_at desc nulls last limit 1`,
+    [churchId]
+  );
+  let card = null;
+  if (sub?.provider_subscription_id) {
+    const res = await paystack(`/subscription/${encodeURIComponent(sub.provider_subscription_id)}`);
+    const a = res?.data?.authorization || {};
+    const email = String(res?.data?.customer?.email || "").trim();
+    if (a.authorization_code && a.reusable !== false && email) {
+      const brand = String(a.brand || a.card_type || "card").trim();
+      card = {
+        authorizationCode: a.authorization_code,
+        email,
+        brand: brand.charAt(0).toUpperCase() + brand.slice(1).toLowerCase(),
+        last4: String(a.last4 || "").slice(-4),
+        exp: a.exp_month && a.exp_year ? `${String(a.exp_month).padStart(2, "0")}/${String(a.exp_year).slice(-2)}` : "",
+      };
+    }
+  }
+  cardCache.set(churchId, { at: Date.now(), card });
+  return card;
+}
+
+/** What the portal may know about the saved card. */
+export function publicSubscriptionCard(card) {
+  return card ? { brand: card.brand, last4: card.last4, exp: card.exp } : null;
+}
+
+export async function chargeSavedCardTopup({ churchId, packCode, actorId = null, paystack }) {
+  const pack = messagePack(packCode);
+  if (!pack) throw fail("Choose a message pack.", "MESSAGE_PACK_REQUIRED");
+  const card = await subscriptionCard(churchId, { paystack, fresh: true });
+  if (!card) throw fail("There is no card on your Churpay subscription to use. Choose Pay by card instead.", "NO_SAVED_CARD", 409);
+  const reference = `${MESSAGE_PACK_REFERENCE_PREFIX}${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  const row = await db.one(
+    `insert into church_message_topups (church_id, pack_code, units, amount_cents, method, reference, created_by)
+     values ($1,$2,$3,$4,'CARD',$5,$6) returning *`,
+    [churchId, pack.code, pack.units, pack.priceCents, reference, actorId]
+  );
+  let data;
+  try {
+    const res = await paystack("/transaction/charge_authorization", {
+      method: "POST",
+      body: {
+        email: card.email,
+        amount: pack.priceCents,
+        currency: "ZAR",
+        authorization_code: card.authorizationCode,
+        reference,
+        metadata: { kind: "MESSAGE_PACK", churchId, topupId: row.id, packCode: pack.code, savedCard: true },
+      },
+    });
+    data = res?.data || {};
+  } catch (err) {
+    await db.none(`update church_message_topups set status = 'FAILED', updated_at = now() where id = $1`, [row.id]);
+    throw fail(`The card could not be charged${err?.message ? ": " + err.message : ""}. Choose Pay by card instead.`, "SAVED_CARD_FAILED", 502);
+  }
+  const status = String(data.status || "").toLowerCase();
+  if (status === "success") {
+    const done = await markTopupPaid({ topupId: row.id, amountCents: data.amount, providerPaymentId: data.id, paidAt: data.paid_at || data.transaction_date || null });
+    return { status: "PAID", card: publicSubscriptionCard(card), ...done };
+  }
+  if (["failed", "abandoned", "reversed"].includes(status)) {
+    await db.none(`update church_message_topups set status = 'FAILED', updated_at = now() where id = $1`, [row.id]);
+    throw fail(`${card.brand} ending ${card.last4} was declined${data.gateway_response ? " (" + data.gateway_response + ")" : ""}. Choose Pay by card instead.`, "SAVED_CARD_DECLINED", 402);
+  }
+  // pending or a bank check: Paystack's webhook finishes it (same CPMSG- reference as a checkout)
+  return { status: "PENDING", card: publicSubscriptionCard(card), topup: shapeTopup(row) };
+}
+
 /** Money arrived for a pack: add the messages (once), and tell the admins. Returns the topup. */
 export async function markTopupPaid({ topupId = null, reference = null, amountCents = null, providerPaymentId = null, paidAt = null } = {}) {
   const row = await db.oneOrNone(

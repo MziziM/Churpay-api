@@ -127,7 +127,7 @@ import { messagingCapFor } from "./messaging-cap.js";
 import { branchAddonFor, churchBranchAddon, countActiveBranches, includedBranchesForPlan } from "./branch-pricing.js";
 import { branchFilterIds, branchForLimitedWrite, branchScopeForRequest, churchBranchOrNull, listChurchBranches, resolveGiftBranchId } from "./church-branches.js";
 import { LEVY_BASES, levyStatementCopy, monthLabel, monthStart, networkHeadedBy, notifyChurchAdmins } from "./church-networks.js";
-import { createCardTopup, listMessageTopups, messagePackCatalog, nextMessagingReset, verifyCardTopup } from "./message-packs.js";
+import { createCardTopup, chargeSavedCardTopup, subscriptionCard, publicSubscriptionCard, listMessageTopups, messagePackCatalog, nextMessagingReset, verifyCardTopup } from "./message-packs.js";
 import { paystackApi } from "./payments/paystack-gateway.js";
 import { validateChurchSettlementAccountName } from "./settlement-kyb.js";
 import { calcOverage, resolveAllowance, unitsFromCounters } from "./messaging-pricing.js";
@@ -43524,8 +43524,14 @@ router.get("/admin/messaging/packs", requireAdmin, async (req, res) => {
   try {
     const churchId = resolveChurchId(req, res, "me");
     if (!churchId) return;
-    const [state, topups, settings] = await Promise.all([messagingCapFor(churchId), listMessageTopups(churchId), loadBillingSettings()]);
-    return res.json({ ok: true, ...state, resetsOn: nextMessagingReset(), packs: messagePackCatalog(), topups, invoicingReady: !!settings?.ready });
+    const [state, topups, settings, card] = await Promise.all([
+      messagingCapFor(churchId),
+      listMessageTopups(churchId),
+      loadBillingSettings(),
+      // the card on the Churpay subscription, so a pack can be bought without typing a card again (brand and last four only)
+      subscriptionCard(churchId, { paystack: paystackApi }).catch(() => null),
+    ]);
+    return res.json({ ok: true, ...state, resetsOn: nextMessagingReset(), packs: messagePackCatalog(), topups, invoicingReady: !!settings?.ready, savedCard: publicSubscriptionCard(card) });
   } catch (err) {
     return messagePackError(res, err, "list");
   }
@@ -43536,7 +43542,12 @@ router.post("/admin/messaging/packs", requireAdmin, async (req, res) => {
     if (!requireChurchAdminRole(req, res)) return;
     const churchId = requireChurch(req, res);
     if (!churchId) return;
-    const method = String(req.body?.method || "CARD").trim().toUpperCase() === "EFT" ? "EFT" : "CARD";
+    const asked = String(req.body?.method || "CARD").trim().toUpperCase();
+    const method = asked === "EFT" ? "EFT" : asked === "SAVED" ? "SAVED" : "CARD";
+    if (method === "SAVED") {
+      const charged = await chargeSavedCardTopup({ churchId, packCode: req.body?.packCode, actorId: req.user?.id || null, paystack: paystackApi });
+      return res.json({ ok: true, method, ...charged });
+    }
     if (method === "EFT") {
       const { invoice, reused } = await issueMessagePackInvoice({ churchId, packCode: req.body?.packCode, actorType: "ADMIN", actor: req.user?.email || req.user?.id || null, createdBy: req.user?.id || null });
       return res.json({ ok: true, method, invoice, reused });

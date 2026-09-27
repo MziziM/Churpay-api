@@ -3353,7 +3353,8 @@
       ] },
       buyMessages:{ title:'Buy extra messages', detail:'Extra WhatsApp and SMS messages for when this month\'s plan messages run out. They are used only after the plan\'s messages, and they never expire. Card: added as soon as Paystack confirms. EFT: you get an invoice, and the messages are added when Churpay confirms the money arrived.', cta:'Buy messages', mode:'Live posting', modeClass:'live', fields:[
         {label:'Pack', name:'packCode', type:'select', value:'MESSAGES_100', options:function(){ var packs = arrayOf(live.messagePacks && live.messagePacks.packs); return packs.length ? packs.map(function(p){ return { label:p.label + ' · ' + p.priceLabel, value:p.code }; }) : [{label:'100 extra messages · R69', value:'MESSAGES_100'}, {label:'500 extra messages · R299', value:'MESSAGES_500'}]; }, required:true},
-        {label:'Pay', name:'method', type:'select', value:'CARD', options:[{label:'By card now (Paystack)', value:'CARD'}, {label:'By EFT (get an invoice)', value:'EFT'}], required:true}
+        // the card already on the Churpay subscription comes first, so nobody types a card again (founder 2026-09-27)
+        {label:'Pay', name:'method', type:'select', value:function(){ return live.messagePacks && live.messagePacks.savedCard ? 'SAVED' : 'CARD'; }, options:function(){ var c = live.messagePacks && live.messagePacks.savedCard; return (c ? [{label:'With ' + c.brand + ' ending ' + c.last4 + ' (your subscription card)', value:'SAVED'}] : []).concat([{label:(c ? 'With another card' : 'By card now') + ' (Paystack)', value:'CARD'}, {label:'By EFT (get an invoice)', value:'EFT'}]); }, required:true}
       ] },
       requestSubscriptionInvoice:{ title:'Get an invoice', detail:'For churches that pay by EFT. You get a PDF invoice with Churpay\'s bank details; use the invoice number as the payment reference. The plan is extended when Churpay confirms the money arrived, usually within one working day.', cta:'Create the invoice', mode:'Live posting', modeClass:'live', fields:[
         {label:'Plan', name:'planCode', type:'select', value:function(){ var s = live.subscription && (live.subscription.subscription || live.subscription) || {}; return String(s.planCode || 'GROWTH_MONTHLY'); }, options:[{label:'Growth monthly · R499', value:'GROWTH_MONTHLY'}, {label:'Growth annual · R4 999', value:'GROWTH_ANNUAL'}, {label:'Church+ monthly · R1 499', value:'CHURCH_PLUS_MONTHLY'}, {label:'Church+ annual · R14 999', value:'CHURCH_PLUS_ANNUAL'}], required:true}
@@ -12182,8 +12183,16 @@
       },
       buyMessages:function(payload){
         var packCode = requirePayload(payload, 'packCode', 'Pack');
-        var method = String(payload.method || 'CARD').toUpperCase() === 'EFT' ? 'EFT' : 'CARD';
+        var asked = String(payload.method || 'CARD').toUpperCase();
+        var method = asked === 'EFT' ? 'EFT' : asked === 'SAVED' ? 'SAVED' : 'CARD';
         return apiRequest('/api/admin/messaging/packs', { method:'POST', body:{ packCode:packCode, method:method } }).then(function(data){
+          if(method === 'SAVED'){
+            var card = data && data.card || {};
+            var cardName = card.brand ? card.brand + ' ending ' + card.last4 : 'your subscription card';
+            live.messagePacks = null;
+            if(data && data.status === 'PAID') return refreshLiveResult('Messages added. Charged to ' + cardName + '.');
+            return refreshLiveResult('Your bank is confirming the payment on ' + cardName + '. The messages are added as soon as it clears.');
+          }
           if(method === 'CARD'){
             var url = String(data && data.checkoutUrl || '').trim();
             if(!url) throw new Error('Paystack did not open a checkout. Try again, or pay by EFT.');
