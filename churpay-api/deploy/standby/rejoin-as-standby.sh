@@ -10,6 +10,13 @@ OLD="${1:?stopped server}"; OLD_ZONE="${2:?its zone}"; NOW="${3:?serving server}
 step() { echo "[rejoin] $*"; }
 
 status="$(gcloud compute instances describe "$OLD" --zone "$OLD_ZONE" --project "$P" --format='value(status)')"
+tags="$(gcloud compute instances describe "$OLD" --zone "$OLD_ZONE" --project "$P" --format='value(tags.items)')"
+if [ "$status" = "RUNNING" ] && [[ "$tags" == *churpay-quarantine* ]]; then
+  # a half-finished rejoin: it is still off the database, so stopping it loses nothing
+  step "stopping $OLD (quarantined) so its identity can change"
+  gcloud compute instances stop "$OLD" --zone "$OLD_ZONE" --project "$P" --quiet
+  status=TERMINATED
+fi
 [ "$status" = "TERMINATED" ] || { echo "[rejoin] $OLD is $status; this is only for a stopped server" >&2; exit 1; }
 
 step "quarantine $OLD (no database until setup is done)"
@@ -18,6 +25,10 @@ if [ -z "$(gcloud compute instances describe "$OLD" --zone "$OLD_ZONE" --project
   step "a temporary public address for $OLD (its old one moved to $NOW)"
   gcloud compute instances add-access-config "$OLD" --zone "$OLD_ZONE" --project "$P" --access-config-name external-nat
 fi
+step "the standby's identity for $OLD (it may only stop the serving server and move the address)"
+# Google only changes this on a stopped server; the default identity cannot manage servers at all
+gcloud compute instances set-service-account "$OLD" --zone "$OLD_ZONE" --project "$P" \
+  --service-account "churpay-failover@${P}.iam.gserviceaccount.com" --scopes cloud-platform
 step "starting $OLD"
 gcloud compute instances start "$OLD" --zone "$OLD_ZONE" --project "$P"
 
