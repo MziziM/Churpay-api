@@ -1285,3 +1285,7 @@ body.beta-form-modal-open{overflow:hidden}
 /* Two teal labels sat on grey at 4.4:1 (form builder "Required", project form "Add from a link instead"): the same
    teal a shade deeper, mixed from the portal's own colours, reads 4.5+ in both themes (2026-09-27). */
 :is(.panel.has-sunset,.beta-form-modal) .project-setup-media-foot button,[data-field-required].stw.ok{color:color-mix(in srgb,var(--teal-deep) 82%,var(--ink))!important}
+/* Home: messages running low (terracotta, like "needs you") or paused (the portal's alert red) */
+.nv-msg-bar i{color:var(--art-dark)}
+.nv-msg-bar.is-paused{background:color-mix(in srgb,var(--bad) 12%,var(--card))}
+.nv-msg-bar.is-paused i{color:var(--bad)}

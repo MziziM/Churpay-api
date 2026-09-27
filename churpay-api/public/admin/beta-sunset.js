@@ -411,6 +411,8 @@
 
   /* ---------- overview: Home ---------- */
   function homeOverview() {
+    // the messages bar reads the same feed as these cards, so it follows every Home render (the feed can land late)
+    window.setTimeout(function () { try { syncMessageBar(); } catch (_e) {} }, 0);
     var l = live(); var close = closeProgress(); var awaiting = awaitingItems(); var recon = reconSummary(); var months = monthlySeries(); var rangeKey = homeLayout().range; var series = homeRangeSeries(rangeKey, months);
     var max = Math.max.apply(null, series.map(function (s) { return s.value; }).concat([1]));
     var recent = arr(l.recent).slice(0, 4); var kids = kidsSummary(); var care = careCounts(); var att = lastSunday();
@@ -653,6 +655,27 @@
       bar.innerHTML = '<i class="ti ti-building-community" aria-hidden="true"></i><span>Showing <b>' + esc(h.nameFor(cur)) + '</b> only: giving, spending, people, services and attendance for this branch.</span><button type="button" class="btn" data-branch-clear>Show every branch</button>';
     } else if (bar) bar.remove();
   }
+  /* Messages running low or paused: a bar at the top of Home with the way to buy more (founder 2026-09-27). Only
+     admins get the messaging feed, so pastors and staff never see it. Low = under a fifth of this month's plan left,
+     counting bought messages too. */
+  function msgCount(n) { return Math.round(num(n)).toLocaleString('en-ZA'); }
+  function syncMessageBar() {
+    var top = $('.nv-top'); var bar = $('.nv-msg-bar'); var panel = $('.panel.active');
+    var m = live().messagePacks || null; var allowance = num(m && m.allowance); var left = num(m && m.remaining);
+    var onHome = panel && panel.getAttribute('data-panel') === 'home';
+    var low = m && allowance > 0 && (m.capped || left <= Math.max(10, Math.ceil(allowance * 0.2)));
+    if (!top || !onHome || !low) { if (bar) bar.remove(); return; }
+    var text = m.capped
+      ? 'WhatsApp and SMS are <b>paused</b>: this month\'s ' + msgCount(allowance) + ' messages are used. Members get app notifications until ' + esc(m.resetsOn || 'the 1st') + '.'
+      : 'Messages running low: <b>' + msgCount(left) + ' of ' + msgCount(allowance) + '</b> left this month. When they run out, reminders go by app notification only.';
+    var html = '<i class="ti ti-message-exclamation" aria-hidden="true"></i><span>' + text + '</span><button type="button" class="btn"' + jump('buyMessages', 'home', '') + '>Buy more messages</button>';
+    if (!bar) { bar = document.createElement('div'); bar.className = 'nv-branch-bar nv-msg-bar'; var after = $('.nv-branch-bar:not(.nv-msg-bar)') || top; after.parentNode.insertBefore(bar, after.nextSibling); }
+    if (bar.getAttribute('data-html') !== html) { bar.innerHTML = html; bar.setAttribute('data-html', html); }
+    bar.classList.toggle('is-paused', !!m.capped);
+  }
+  document.addEventListener('beta:live-rendered', function () { try { syncMessageBar(); } catch (_e) {} });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.nv-top .nav, [data-go-panel], .rail')) window.setTimeout(function () { try { syncMessageBar(); } catch (_e) {} }, 80); });
+  window.addEventListener('hashchange', function () { try { syncMessageBar(); } catch (_e) {} });
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-branch-clear]')) { var h = window.betaBranchHelpers; if (h && h.set) h.set(''); } });
   document.addEventListener('beta:live-rendered', function () { try { syncBranchSwitch(); } catch (_e) {} });
   document.addEventListener('change', function (e) { var sel = e.target.closest && e.target.closest('[data-branch-switch]'); if (!sel) return; var h = window.betaBranchHelpers; if (h && h.set) h.set(sel.value); });
