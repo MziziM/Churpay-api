@@ -37232,7 +37232,15 @@ router.post("/church-life/household", requireAuth, async (req, res) => {
     const memberPk = req.user.id;
     const mine = await householdsForMember(db, churchId, memberPk);
     if (mine.household) return res.status(409).json({ error: "You are already in a household." });
-    const address = householdAddressFromBody(req.body || {});
+    let address = householdAddressFromBody(req.body || {});
+    if (!address.addressLine1 && !address.suburb) {
+      // nothing typed: the household starts at the address already on the member's profile (founder 2026-09-27)
+      const own = await db.oneOrNone(
+        `select address_line1, address_line2, suburb, city, province, postal_code from church_member_profiles where church_id = $1 and member_pk = $2`,
+        [churchId, memberPk]
+      );
+      if (own && (own.address_line1 || own.suburb)) address = householdAddressFromBody(own);
+    }
     const name = normalizeProjectText(req.body?.name, 120) || `${String(req.user.fullName || req.user.full_name || "My").trim().split(/\s+/).pop()} household`;
     const created = await householdInternals.createHousehold(db, { churchId, name, address, headMemberPk: memberPk, source: "MEMBER", createdBy: memberPk });
     await householdInternals.addMembership(db, { householdId: created.id, churchId, memberPk, role: "HEAD", status: "CONFIRMED", reason: "member", addedBy: memberPk });

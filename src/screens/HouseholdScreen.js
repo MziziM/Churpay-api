@@ -35,7 +35,9 @@ export function HouseholdScreen({ navigation }) {
       setError("");
       const next = await getMyHousehold();
       setData(next);
-      const a = next.household || next.myAddress || {};
+      // A household saved without an address shows the member's own profile address to start from, not empty boxes.
+      const h = next.household;
+      const a = h && (h.addressLine1 || h.suburb) ? h : (next.myAddress || {});
       setAddress({ addressLine1: a.addressLine1 || "", addressLine2: a.addressLine2 || "", suburb: a.suburb || "", city: a.city || "", postalCode: a.postalCode || "" });
     } catch (e) {
       setError(e?.message || t("Could not load your household."));
