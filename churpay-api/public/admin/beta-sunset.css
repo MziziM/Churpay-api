@@ -1252,4 +1252,4 @@ body.beta-form-modal-open{overflow:hidden}
 .nv-top .who i{flex:none}
 /* dark theme: --teal-deep turns light there, so white words on it vanished (Review all, Record cash count); use the
    theme's own text-on-fill colour instead (2026-09-27) */
-:root[data-theme="dark"] :is(.btn.block,.btn.primary,.btn-primary,.btn.teal):not(.ghost){color:var(--on-action)}
+:root[data-theme="dark"] :is(.btn.block,.btn.primary,.btn-primary,.btn.teal):not(.ghost):not(.section-page-generated *){color:var(--on-action)}
