@@ -11032,7 +11032,7 @@ function ChurchLifeScreen({ navigation, route }) {
                     ) : null}
                     <View style={{ paddingVertical: ui(11), paddingHorizontal: ui(12), gap: ui(6) }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-                        {posterUri ? null : <SunsetIllo id="ob-tent" width={ui(44)} />}
+                        {posterUri ? null : <SunsetIllo id={event?.illo || "ob-tent"} width={ui(44)} />}
                         <View style={{ flex: 1, minWidth: ui(0) }}>
                           <Text numberOfLines={2} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{event?.title || "Event"}</Text>
                           {meta ? <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{meta}</Text> : null}
@@ -11388,7 +11388,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 return (
                   <View key={String(child?.id || childLabel)} style={{ gap: ui(6) }}>
                     <SunsetRow
-                      icon="ob-tent"
+                      icon="ob-child"
                       title={childLabel}
                       meta={meta}
                       onPress={childId ? () => navigation.navigate("ChildSafety", { childId }) : undefined}
@@ -11425,7 +11425,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 );
               })
             ) : (
-              <SunsetRow icon="ob-tent" title={t("No children yet")} meta={t("Add a child below. Every adult in your household will see them.")} />
+              <SunsetRow icon="ob-child" title={t("No children yet")} meta={t("Add a child below. Every adult in your household will see them.")} />
             )}
 
             <Mon>{t("Add a child")}</Mon>

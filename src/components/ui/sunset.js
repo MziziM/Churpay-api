@@ -230,7 +230,7 @@ export const fundIconId = (fund) => {
   if (/feed|food|meal/.test(name)) return "ob-bowl";
   if (/mission|outreach/.test(name)) return "ob-globe";
   if (/build|roof|sanctuary/.test(name)) return "ob-church";
-  if (/kid|child/.test(name)) return "ob-people";
+  if (/kid|child/.test(name)) return "ob-child";
   if (/shirt|merch/.test(name)) return "ob-shirt";
   if (/thanks|gift|offering/.test(name)) return "ob-gift";
   if (/18a|certificate/.test(name)) return "ob-cert";

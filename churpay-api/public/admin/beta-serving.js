@@ -23,6 +23,7 @@
   function isLeader(m) { return m.role_type === 'LEADER' || m.role_type === 'DEPUTY'; }
   /* A team is drawn by what it does, like the asset and plan pictures. */
   var TEAM_ILLOS = [[/worship|praise|music|band|choir|vocal/, 'ob-piano'], [/media|camera|stream|photo|video/, 'ob-camera'], [/sound|audio|tech|production/, 'ob-mixer'], [/kid|child|sunday school|creche|youth/, 'ob-child'], [/park|\bcars?\b|traffic|marshal/, 'ob-car'], [/usher|welcome|greet|door|security/, 'ob-chair'], [/hospitality|tea|coffee|kitchen|catering|food/, 'ob-fridge'], [/prayer|intercess/, 'ob-pray'], [/slide|projector|screen/, 'ob-projector'], [/transport|bus|driver/, 'ob-bus'], [/outreach|mission|evangel/, 'ob-globe'], [/clean|maintenance|facilit/, 'ob-tools'], [/finance|count|offering|money/, 'ob-coins']];
+  function teamPic(t) { return (t && t.illo) || (window.ChurpayIllos ? window.ChurpayIllos.auto('team', t && (t.name || t.team_name)) : teamIllo(t && (t.name || t.team_name))); }
   function teamIllo(name) { var s = String(name || '').toLowerCase(); for (var i = 0; i < TEAM_ILLOS.length; i++) if (TEAM_ILLOS[i][0].test(s)) return TEAM_ILLOS[i][1]; return 'ob-people'; }
   function currentTeam() { return state.data && state.data.teams.filter(function (t) { return t.id === state.teamId; })[0]; }
   /* Open a service on the Service plans page (its Team card is where Sunday's people are put). */
@@ -40,7 +41,7 @@
     var teamRows = d.teams.map(function (t) {
       var leaders = t.members.filter(isLeader).length;
       var meta = t.members.length ? plural(t.members.length, 'person', 'people') + (leaders ? ' · ' + plural(leaders, 'leader', 'leaders') : '') : 'Nobody on it yet';
-      return '<div class="act" role="button" tabindex="0" data-serve-team="' + esc(t.id) + '">' + svg(teamIllo(t.name)) + '<span><b>' + esc(t.name) + '</b><small>' + esc(meta) + '</small></span>' + stw(t.members.length ? 'ok' : 'off', t.members.length ? String(t.members.length) : 'Empty').replace(/<\/em>$/, '<i class="ti ti-chevron-right nav"></i></em>') + '</div>';
+      return '<div class="act" role="button" tabindex="0" data-serve-team="' + esc(t.id) + '">' + svg(teamPic(t)) + '<span><b>' + esc(t.name) + '</b><small>' + esc(meta) + '</small></span>' + stw(t.members.length ? 'ok' : 'off', t.members.length ? String(t.members.length) : 'Empty').replace(/<\/em>$/, '<i class="ti ti-chevron-right nav"></i></em>') + '</div>';
     }).join('') || '<div class="quiet">' + svg('ob-people') + '<span><b>No teams yet</b><small>Worship, ushers, kids, media, hospitality</small></span>' + stw('off', 'Not yet') + '</div>';
     var people = {}; d.teams.forEach(function (t) { t.members.forEach(function (m) { people[m.member_pk] = 1; }); });
     var teamsCard = '<section class="card sunset"><h3>Teams</h3><div class="sub">' + plural(d.teams.length, 'team', 'teams') + ' · ' + plural(Object.keys(people).length, 'person serving', 'people serving') + '</div>' +
@@ -50,7 +51,7 @@
     var sundayRows = s ? (s.teams.length ? s.teams.map(function (t) {
       var kind = !t.asked ? 'off' : t.accepted >= t.asked ? 'ok' : 'wait';
       var word = !t.asked ? 'Nobody yet' : t.accepted + ' of ' + t.asked + ' accepted';
-      return '<div>' + svg(teamIllo(t.team_name)) + '<span><b>' + esc(t.team_name) + '</b><small>' + esc(t.status === 'PUBLISHED' ? (t.declined ? plural(t.declined, 'decline', 'declines') : 'Asked in the app') : 'Not asked yet · publish the plan') + '</small></span>' + stw(kind, word) + '</div>';
+      return '<div>' + svg(teamPic(t)) + '<span><b>' + esc(t.team_name) + '</b><small>' + esc(t.status === 'PUBLISHED' ? (t.declined ? plural(t.declined, 'decline', 'declines') : 'Asked in the app') : 'Not asked yet · publish the plan') + '</small></span>' + stw(kind, word) + '</div>';
     }).join('') : '<div class="quiet">' + svg('ob-people') + '<span><b>No teams on this service</b><small>Add them on the service plan</small></span>' + stw('off', 'Not yet') + '</div>') : '<div class="quiet">' + svg('ob-cal') + '<span><b>No service coming up</b><small>Services come from the weekly schedule and the calendar</small></span>' + stw('off', 'Not yet') + '</div>';
     var sundayCard = '<section class="card sunset"><h3>' + (s ? esc(s.service_name) + ' · ' + esc(dayWord(s.service_date)) : 'Next service') + '</h3><div class="sub">' + (s ? (s.plan_published_at ? 'Plan published · the team is asked in the app' : 'Plan not published yet') : 'Who is serving') + '</div>' +
       '<div class="rows">' + sundayRows + '</div>' + (s ? '<div class="plan-foot"><button type="button" class="chip" data-serve-plan="' + esc(s.id) + '"><i class="ti ti-users"></i> Put people on this service</button></div>' : '') + '</section>';
@@ -67,13 +68,13 @@
 
   function renderTeam(t) {
     var head = '<div class="plan-head"><button type="button" class="chip" data-serve-back><i class="ti ti-arrow-left"></i> All teams</button><div class="plan-title"><b>' + esc(t.name) + '</b><small>' + esc(t.members.length ? plural(t.members.length, 'person', 'people') : 'Nobody on it yet') + '</small></div>' + (state.error ? stw('late', state.error) : '') + '<span class="sp"></span>' +
-      '<button type="button" class="chip" data-serve-rename><i class="ti ti-pencil"></i> Rename</button><button type="button" class="chip dark" data-serve-add><i class="ti ti-user-plus"></i> Add people</button></div>';
+      '<button type="button" class="chip" data-serve-rename><i class="ti ti-pencil"></i> Edit team</button><button type="button" class="chip dark" data-serve-add><i class="ti ti-user-plus"></i> Add people</button></div>';
     var rows = t.members.map(function (m) {
       var meta = [m.role_name && !/^(member|volunteer)$/i.test(m.role_name) ? m.role_name : null, m.training_completed ? 'trained' : null, m.end_date ? 'until ' + dayWord(m.end_date) : null].filter(Boolean).join(' · ');
       return '<div>' + svg('ob-profile') + '<span><b>' + esc(m.name) + '</b><small>' + esc(meta) + '</small></span>' +
         '<button type="button" class="chip' + (isLeader(m) ? ' on' : '') + '" data-serve-leader="' + esc(m.term_id) + '" aria-pressed="' + (isLeader(m) ? 'true' : 'false') + '"><i class="ti ti-star' + (isLeader(m) ? '-filled' : '') + '"></i> Leader</button>' +
         '<span class="rw-act"><button type="button" title="Role, training" data-serve-edit="' + esc(m.term_id) + '"><i class="ti ti-pencil"></i></button><button type="button" title="Take off the team" data-serve-end="' + esc(m.term_id) + '" data-name="' + esc(m.name) + '"><i class="ti ti-x"></i></button></span></div>';
-    }).join('') || '<div class="quiet">' + svg(teamIllo(t.name)) + '<span><b>Nobody on ' + esc(t.name) + ' yet</b><small>Add people · they show first when you put this team on a service</small></span>' + stw('off', 'Empty') + '</div>';
+    }).join('') || '<div class="quiet">' + svg(teamPic(t)) + '<span><b>Nobody on ' + esc(t.name) + ' yet</b><small>Add people · they show first when you put this team on a service</small></span>' + stw('off', 'Empty') + '</div>';
     return head + '<section class="card sunset"><h3>People</h3><div class="sub">Leaders first · role and training are optional</div><div class="rows serve-people">' + rows + '</div>' +
       '<div class="plan-foot"><span class="tiny">Roles: ' + esc(t.roles.map(function (r) { return r.name; }).join(', ') || 'none yet') + '</span><span class="sp"></span><button type="button" class="chip" data-serve-archive><i class="ti ti-archive"></i> Archive team</button></div></section>';
   }
@@ -96,13 +97,14 @@
     return wrap;
   }
   function showError(wrap, err) { var box = $('.cal-error', wrap); if (box) { box.hidden = false; box.textContent = err.message || 'Could not save.'; } }
-  function nameModal(title, sub, value, cta, save) {
-    var wrap = modal(title, sub, '<label class="fld"><span>Team name</span><input name="name" required maxlength="120" placeholder="Worship, Ushers, Kids, Media" value="' + esc(value || '') + '"></label>',
+  function nameModal(title, sub, value, cta, save, pic) {
+    var wrap = modal(title, sub, '<label class="fld"><span>Team name</span><input name="name" required maxlength="120" placeholder="Worship, Ushers, Kids, Media" value="' + esc(value || '') + '"></label>' +
+      (window.ChurpayIllos ? window.ChurpayIllos.picker({ name: 'illo', value: pic, kind: 'team', text: value, autoFrom: 'name' }) : ''),
       '<button type="button" class="btn ghost sm" data-serve-close>Cancel</button><button type="submit" class="chip dark">' + esc(cta) + '</button>');
     var form = $('form', wrap); form.name.focus();
     form.addEventListener('submit', function (e) {
       e.preventDefault(); var btn = $('button[type="submit"]', wrap); btn.disabled = true;
-      save(form.name.value.trim()).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
+      save(form.name.value.trim(), form.illo ? form.illo.value : undefined).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
     });
   }
   /* Add people: search by name, tick as many as you like, one tap adds them all. */
@@ -167,13 +169,13 @@
       var t = e.target, b, team = currentTeam();
       if ((b = t.closest('[data-serve-team]'))) { state.teamId = b.getAttribute('data-serve-team'); state.error = ''; render(); return; }
       if (t.closest('[data-serve-back]')) { state.teamId = ''; state.error = ''; render(); return; }
-      if (t.closest('[data-serve-new]')) { nameModal('New team', 'People are added once it exists', '', 'Create team', function (name) { return act(api('/api/admin/serving/teams', { method: 'POST', body: { name: name } }).then(function (d) { state.teamId = d.team.id; })); }); return; }
+      if (t.closest('[data-serve-new]')) { nameModal('New team', 'People are added once it exists', '', 'Create team', function (name, pic) { return act(api('/api/admin/serving/teams', { method: 'POST', body: { name: name, illo: pic || null } }).then(function (d) { state.teamId = d.team.id; })); }); return; }
       if ((b = t.closest('[data-serve-plan]'))) { goPlan(b.getAttribute('data-serve-plan')); return; }
       if ((b = t.closest('[data-serve-renew]'))) { b.disabled = true; act(api('/api/admin/serving/terms/' + b.getAttribute('data-serve-renew'), { method: 'PATCH', body: { renew: true } })).catch(function () {}); return; }
       if ((b = t.closest('[data-serve-end]'))) { if (window.confirm('Take ' + b.getAttribute('data-name') + ' off ' + (team ? team.name : 'the team') + '? Services they are already on keep them.')) act(api('/api/admin/serving/terms/' + b.getAttribute('data-serve-end'), { method: 'DELETE' })).catch(function () {}); return; }
       if (!team) return;
       if (t.closest('[data-serve-add]')) { openAdd(team); return; }
-      if (t.closest('[data-serve-rename]')) { nameModal('Rename team', team.name, team.name, 'Save', function (name) { return act(api('/api/admin/serving/teams/' + team.id, { method: 'PATCH', body: { name: name } })); }); return; }
+      if (t.closest('[data-serve-rename]')) { nameModal('Edit team', team.name, team.name, 'Save', function (name, pic) { return act(api('/api/admin/serving/teams/' + team.id, { method: 'PATCH', body: { name: name, illo: pic || null } })); }, team.illo); return; }
       if (t.closest('[data-serve-archive]')) { if (window.confirm('Archive ' + team.name + '? Its ' + plural(team.members.length, 'person comes', 'people come') + ' off the team; past services keep their records.')) act(api('/api/admin/serving/teams/' + team.id, { method: 'PATCH', body: { active: false } }).then(function () { state.teamId = ''; })).catch(function () {}); return; }
       if ((b = t.closest('[data-serve-leader]'))) { var m = team.members.filter(function (x) { return x.term_id === b.getAttribute('data-serve-leader'); })[0]; if (m) { b.disabled = true; act(api('/api/admin/serving/terms/' + m.term_id, { method: 'PATCH', body: { leader: !isLeader(m) } })).catch(function () {}); } return; }
       if ((b = t.closest('[data-serve-edit]'))) { var m2 = team.members.filter(function (x) { return x.term_id === b.getAttribute('data-serve-edit'); })[0]; if (m2) openEdit(team, m2); return; }

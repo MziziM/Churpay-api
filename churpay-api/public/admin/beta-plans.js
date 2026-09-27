@@ -133,7 +133,7 @@
         var st = p.status === 'CONFIRMED' ? ['ok', 'Accepted'] : p.status === 'SERVED' ? ['ok', 'Served'] : t.status === 'PUBLISHED' ? ['wait', 'Asked'] : ['off', 'Not asked yet'];
         return '<div class="team-person"><span><b>' + esc(p.full_name) + '</b>' + (p.role_name ? '<small>' + esc(p.role_name) + '</small>' : '') + '</span>' + stw(st[0], st[1]) + '<span class="rw-act"><button type="button" title="Take off the team" data-plan-person-remove="' + esc(p.id) + '"><i class="ti ti-x"></i></button></span></div>';
       }).join('');
-      return '<div class="team">' + '<div class="team-head">' + svg('ob-people') + '<span><b>' + esc(t.ministry_name) + '</b><small>' + (t.people.length ? plural(t.people.length, 'person', 'people') : 'Nobody on it yet') + '</small></span>' +
+      return '<div class="team">' + '<div class="team-head">' + svg(t.illo || (window.ChurpayIllos ? window.ChurpayIllos.auto('team', t.ministry_name) : 'ob-people')) + '<span><b>' + esc(t.ministry_name) + '</b><small>' + (t.people.length ? plural(t.people.length, 'person', 'people') : 'Nobody on it yet') + '</small></span>' +
         '<button type="button" class="chip" data-plan-person-add="' + esc(t.id) + '"><i class="ti ti-user-plus"></i> Add</button><span class="rw-act"><button type="button" title="Take this team off the service" data-plan-team-remove="' + esc(t.id) + '"><i class="ti ti-x"></i></button></span></div>' + ppl + '</div>';
     }).join('');
     if (!teamRows) teamRows = '<div class="rows"><div class="quiet">' + svg('ob-people') + '<span><b>No team on this service</b><small>' + (state.ministries.length ? 'Add the teams serving, then the people' : 'Set up teams in Church Life › Serving first') + '</small></span>' + stw('off', 'Not yet') + '</div></div>';

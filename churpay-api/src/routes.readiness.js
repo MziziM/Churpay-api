@@ -10,6 +10,8 @@ const id = (value) => {
   if (!UUID.test(String(value || ""))) throw fail(400, "A valid record reference is required.");
   return value;
 };
+// A picture the church chose from the illustration set; blank means Auto (follows the name).
+const illo = (value) => (/^(ob|il)-[a-z-]{2,30}$/.test(String(value || "").trim()) ? String(value).trim() : null);
 const date = (value) => {
   const d = new Date(value);
   if (!value || !Number.isFinite(d.getTime())) throw fail(400, "Enter a valid date and time.");
@@ -103,7 +105,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
   // The service's teams: every ministry schedule linked to it, with the people on it.
   const loadTeams = async (t, s) => {
     const teams = await t.manyOrNone(
-      `select ms.id,ms.ministry_id,ms.status,ms.title,m.name as ministry_name from ministry_schedules ms
+      `select ms.id,ms.ministry_id,ms.status,ms.title,m.name as ministry_name,m.illo from ministry_schedules ms
       join church_ministries m on m.id=ms.ministry_id where ms.service_id=$1 and ms.church_id=$2 order by lower(m.name),ms.id`,
       [s.id, s.church_id]
     );
@@ -790,7 +792,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
   admin("get", "/admin/serving", "volunteers.read", async (req, res) => {
     const c = church(req);
     const [teams, roles, members, sunday] = await Promise.all([
-      db.manyOrNone("select id,name,description from church_ministries where church_id=$1 and active order by lower(name)", [c]),
+      db.manyOrNone("select id,name,description,illo from church_ministries where church_id=$1 and active order by lower(name)", [c]),
       db.manyOrNone(
         "select id,ministry_id,role_name from church_ministry_roles where church_id=$1 and active order by created_at,id",
         [c]
@@ -811,12 +813,12 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     ]);
     const sundayTeams = sunday
       ? await db.manyOrNone(
-          `select ms.id,ms.status,m.name as team_name,
+          `select ms.id,ms.status,m.name as team_name,m.illo,
             count(a.id) filter (where a.status in ('ASSIGNED','CONFIRMED','SERVED'))::int as asked,
             count(a.id) filter (where a.status in ('CONFIRMED','SERVED'))::int as accepted,
             count(a.id) filter (where a.status='DECLINED')::int as declined
           from ministry_schedules ms join church_ministries m on m.id=ms.ministry_id left join ministry_schedule_assignments a on a.schedule_id=ms.id
-          where ms.service_id=$1 and ms.church_id=$2 group by ms.id,m.name order by lower(m.name)`,
+          where ms.service_id=$1 and ms.church_id=$2 group by ms.id,m.name,m.illo order by lower(m.name)`,
           [sunday.id, c]
         )
       : [];
@@ -867,8 +869,8 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       const m = old
         ? await t.one("update church_ministries set active=true,updated_by=$2,updated_at=now() where id=$1 returning *", [old.id, req.user.id])
         : await t.one(
-            "insert into church_ministries(church_id,name,description,active,created_by,updated_by) values($1,$2,$3,true,$4,$4) returning *",
-            [church(req), name, text(req.body.description, 500) || null, req.user.id]
+            "insert into church_ministries(church_id,name,description,active,created_by,updated_by,illo) values($1,$2,$3,true,$4,$4,$5) returning *",
+            [church(req), name, text(req.body.description, 500) || null, req.user.id, illo(req.body.illo)]
           );
       await defaultRole(t, m, req.user.id);
       await audit(t, req, "SERVING_TEAM_CREATED", m.id, { name });
@@ -885,8 +887,8 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
         throw fail(409, name + " already exists.");
       const active = req.body.active === false ? false : m.active;
       const next = await t.one(
-        "update church_ministries set name=$2,description=$3,active=$4,updated_by=$5,updated_at=now() where id=$1 returning *",
-        [m.id, name, req.body.description === undefined ? m.description : text(req.body.description, 500) || null, active, req.user.id]
+        "update church_ministries set name=$2,description=$3,active=$4,updated_by=$5,illo=$6,updated_at=now() where id=$1 returning *",
+        [m.id, name, req.body.description === undefined ? m.description : text(req.body.description, 500) || null, active, req.user.id, req.body.illo === undefined ? m.illo : illo(req.body.illo)]
       );
       if (!active)
         await t.none(

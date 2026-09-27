@@ -40,7 +40,7 @@
     if (item.kind === 'SERVICE') return item.serviceId ? stw('ok', 'Service') : item.createsService ? stw('wait', 'Service pending') : stw('off', 'No check-in');
     return stw('new', 'Planned');
   }
-  function itemIllo(item) { if (item.type === 'schedule' || item.type === 'service') return 'ob-church'; if (item.type === 'event') return 'ob-tent'; return kindMeta(item.kind)[2]; }
+  function itemIllo(item) { if (item.illo) return item.illo; if (item.type === 'schedule' || item.type === 'service') return 'ob-church'; if (item.type === 'event') return 'ob-tent'; return kindMeta(item.kind)[2]; }
 
   function itemRow(it, extra, tag) {
     var coming = Number(it.comingCount || 0) + Number(it.guestCount || 0);
@@ -152,6 +152,7 @@
       '<label class="fld" data-cal-online-url' + (activity && activity.isOnline ? '' : ' hidden') + '><span>Join link (optional)</span><input name="onlineUrl" maxlength="500" placeholder="meet.google.com/abc-defg-hij" value="' + esc(activity && activity.onlineUrl ? activity.onlineUrl : '') + '"></label>' +
       (isEdit ? '' : '<label class="fld half"><span>Repeats</span><select name="recurrence"><option value="NONE">Once</option><option value="WEEKLY">Every week</option><option value="MONTHLY">Every month</option><option value="YEARLY">Every year</option></select></label><label class="fld half"><span>Until</span><input name="recurrenceUntil" type="date" value="' + state.year + '-12-31"></label>') +
       '<label class="fld"><span>Notes</span><textarea name="notes" rows="2" maxlength="1000" placeholder="Anything the team should know">' + esc(activity && activity.notes ? activity.notes : '') + '</textarea></label>' +
+      (window.ChurpayIllos ? window.ChurpayIllos.picker({ name: 'illo', value: activity && activity.illo, kind: 'activity', text: activity ? activity.title : '', extra: kind, autoFrom: 'title' }) : '') +
       (isEdit ? '' : '<div class="note-row" data-cal-service-note' + (kind === 'SERVICE' ? '' : ' hidden') + '>' + svg('ob-church') + '<div><b>A service will be created for check-in</b><span>It shows in Services, the pastors app, the kiosk and the plans.</span></div></div>') +
       '<div class="mf">' + (isEdit ? '<button type="button" class="btn ghost sm" data-cal-cancel-activity>' + (activity.status === 'CANCELLED' ? 'Restore' : 'Cancel activity') + '</button><button type="button" class="btn ghost sm" data-cal-delete>Delete</button><span class="sp"></span>' : '') + '<button type="button" class="btn ghost sm" data-cal-close>Close</button><button type="submit" class="btn block" style="width:auto;margin:0;padding:0 16px">' + (isEdit ? 'Save changes' : 'Add to calendar') + '</button></div><div class="cal-error" hidden></div></form>';
     document.body.appendChild(wrap);
@@ -160,7 +161,7 @@
       if (e.target.closest('[data-cal-close]')) { closeModal(); return; } // outside clicks keep the form (founder 2026-09-27)
       var ob = e.target.closest('[data-cal-online]');
       if (ob) { var urlField = wrap.querySelector('[data-cal-online-url]'); if (urlField) urlField.hidden = !ob.checked; return; }
-      var kb = e.target.closest('[data-kind]'); if (kb) { wrap.querySelectorAll('[data-kind]').forEach(function (b) { b.classList.toggle('on', b === kb); }); var note = wrap.querySelector('[data-cal-service-note]'); if (note) note.hidden = kb.getAttribute('data-kind') !== 'SERVICE'; return; }
+      var kb = e.target.closest('[data-kind]'); if (kb) { wrap.querySelectorAll('[data-kind]').forEach(function (b) { b.classList.toggle('on', b === kb); }); var pf = wrap.querySelector('.illo-field'); if (pf && window.ChurpayIllos) { pf.setAttribute('data-extra', kb.getAttribute('data-kind')); window.ChurpayIllos.refresh(pf); } var note = wrap.querySelector('[data-cal-service-note]'); if (note) note.hidden = kb.getAttribute('data-kind') !== 'SERVICE'; return; }
       if (e.target.closest('[data-cal-cancel-activity]')) { save({ status: activity.status === 'CANCELLED' ? 'ACTIVE' : 'CANCELLED' }); return; }
       if (e.target.closest('[data-cal-delete]')) { if (!window.confirm('Delete "' + activity.title + '" from the calendar? Future services it created without check-ins are removed too.')) return; api('/api/admin/church-life/calendar/activities/' + activity.id, { method: 'DELETE' }).then(function () { closeModal(); load(); calendarChanged(); }).catch(showError); return; }
     });
@@ -172,6 +173,7 @@
       body.isOnline = !!(wrap.querySelector('[data-cal-online]') || {}).checked;
       body.onlineUrl = body.isOnline ? String(f.get('onlineUrl') || '').trim() : '';
       var kindBtn = wrap.querySelector('[data-kind].on'); body.kind = kindBtn ? kindBtn.getAttribute('data-kind') : 'EVENT';
+      if (wrap.querySelector('.illo-field')) body.illo = String(f.get('illo') || '').trim() || null;
       save(body);
     });
     function showError(err) { var box = wrap.querySelector('.cal-error'); if (box) { box.hidden = false; box.textContent = err.message || 'Could not save.'; } }

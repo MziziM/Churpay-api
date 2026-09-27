@@ -1548,7 +1548,7 @@ function PastorServicesScreen({ navigation }) {
           <PTtl title="Past services" right={<Circ icon="close" size={ui(38)} onPress={() => setShowPast(false)} />} />
           <PTwo items={insightsTiles.slice(1).map((tile) => ({ value: tile.value, label: tile.label }))} />
           <View style={{ gap: ui(8) }}>
-            {pastServices.slice(0, 30).map((row, index) => <PRow key={String(row?.id || index)} icon={pastorServiceIllo(row?.serviceName)} title={row?.serviceName || "Service"} meta={`${formatPastorDay(row?.serviceDate)} · ${pickPastorMetricNumber(row, PASTOR_ATTENDANCE_KEYS)} attended`} />)}
+            {pastServices.slice(0, 30).map((row, index) => <PRow key={String(row?.id || index)} icon={row?.illo || pastorServiceIllo(row?.serviceName)} title={row?.serviceName || "Service"} meta={`${formatPastorDay(row?.serviceDate)} · ${pickPastorMetricNumber(row, PASTOR_ATTENDANCE_KEYS)} attended`} />)}
           </View>
         </View>
       ) : (
@@ -1579,7 +1579,7 @@ function PastorServicesScreen({ navigation }) {
           <PMon>Later this month</PMon>
           {laterThisMonth.length ? (
             <View style={{ gap: ui(8) }}>
-              {laterThisMonth.map((row, index) => { const readiness = readinessFor(row); return <PRow key={String(row?.id || index)} icon={pastorServiceIllo(row?.serviceName)} title={row?.serviceName || "Service"} meta={[formatPastorDay(row?.serviceDate), row?.location || row?.campusName].filter(Boolean).join(" · ")} status={readiness.ready ? "Ready" : "Needs team"} kind={readiness.ready ? "ok" : "wait"} />; })}
+              {laterThisMonth.map((row, index) => { const readiness = readinessFor(row); return <PRow key={String(row?.id || index)} icon={row?.illo || pastorServiceIllo(row?.serviceName)} title={row?.serviceName || "Service"} meta={[formatPastorDay(row?.serviceDate), row?.location || row?.campusName].filter(Boolean).join(" · ")} status={readiness.ready ? "Ready" : "Needs team"} kind={readiness.ready ? "ok" : "wait"} />; })}
             </View>
           ) : (
             <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>Nothing else scheduled this month.</RNText>

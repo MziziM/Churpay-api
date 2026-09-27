@@ -2886,7 +2886,8 @@
         {label:'Fund ID', name:'fundId', type:'hidden'},
         {label:'Fund name', name:'name', placeholder:'Building Project', required:true},
         {label:'Code', name:'code', placeholder:'BLDG'},
-        {label:'Status', name:'active', type:'select', options:[{label:'Active', value:'true'}, {label:'Inactive', value:'false'}], required:true}
+        {label:'Status', name:'active', type:'select', options:[{label:'Active', value:'true'}, {label:'Inactive', value:'false'}], required:true},
+        {label:'Picture', name:'illo', type:'illo', kind:'fund', autoFrom:'name', extraFrom:'code'}
       ] },
       generateQr:{ title:'Generate QR', detail:'Generate a live donation QR/web link for a selected fund.', cta:'Generate QR', mode:'Live data', modeClass:'live', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
@@ -3133,7 +3134,8 @@
         {label:'Start time', name:'startsAtTime', inputType:'time'},
         {label:'End time', name:'endsAtTime', inputType:'time'},
         {label:'Location', name:'location', placeholder:'Main auditorium'},
-        {label:'Published', name:'published', inputType:'checkbox', value:true}
+        {label:'Published', name:'published', inputType:'checkbox', value:true},
+        {label:'Picture', name:'illo', type:'illo', kind:'service', autoFrom:'serviceName'}
       ] },
       recordAttendance:{ title:'Record attendance', detail:'Add manual headcount totals for a selected service without naming each person.', cta:'Save attendance', mode:'Live posting', modeClass:'live', fields:[
         {label:'Service', name:'serviceId', type:'select', options:serviceSelectOptions, required:true},
@@ -3222,7 +3224,8 @@
         {label:'Seat rows', name:'seatingRows', inputType:'number', placeholder:'Rows'},
         {label:'Seats per row', name:'seatingSeatsPerRow', inputType:'number', placeholder:'Seats'},
         {label:'Auto assign seats', name:'seatingAutoAssign', inputType:'checkbox', value:true},
-        {label:'Description', name:'description', type:'textarea', placeholder:'Event description'}
+        {label:'Description', name:'description', type:'textarea', placeholder:'Event description'},
+        {label:'Picture', name:'illo', type:'illo', kind:'event', autoFrom:'title'}
       ] },
       createChurchForm:{ title:'Create church form', detail:'Build a form connected to this church, then share it with members or visitors.', cta:'Save form', mode:'Live builder', modeClass:'live', fields:[
         {label:'Form ID', name:'formId', type:'hidden'},
@@ -3425,7 +3428,8 @@
         {label:'End time', name:'endsAtTime', inputType:'time'},
         {label:'Location', name:'location', placeholder:'Main auditorium'},
         {label:'Notes', name:'notes', type:'textarea', placeholder:'Optional service note'},
-        {label:'Published', name:'published', inputType:'checkbox', value:true}
+        {label:'Published', name:'published', inputType:'checkbox', value:true},
+        {label:'Picture', name:'illo', type:'illo', kind:'service', autoFrom:'serviceName'}
       ] },
       editEvent:{ title:'Edit event', detail:'Update event details, tickets, capacity, and publish status.', cta:'Save event', mode:'Live posting', modeClass:'live', fields:[
         hiddenField('eventId',''),
@@ -3446,7 +3450,8 @@
         {label:'Seat rows', name:'seatingRows', inputType:'number', placeholder:'Rows'},
         {label:'Seats per row', name:'seatingSeatsPerRow', inputType:'number', placeholder:'Seats'},
         {label:'Auto assign seats', name:'seatingAutoAssign', inputType:'checkbox', value:true},
-        {label:'Description', name:'description', type:'textarea', placeholder:'Event description'}
+        {label:'Description', name:'description', type:'textarea', placeholder:'Event description'},
+        {label:'Picture', name:'illo', type:'illo', kind:'event', autoFrom:'title'}
       ] },
       editProject:{ title:'Edit project', detail:'Update a project that is not already approved or archived.', cta:'Save project', mode:'Live posting', modeClass:'live', fields:[
         hiddenField('projectId',''),
@@ -8920,6 +8925,14 @@
           renderMinistryPickerField(form, field);
           return;
         }
+        if(field.type === 'illo'){
+          if(!window.ChurpayIllos) return;
+          var holder = make('div'); holder.className = 'field-wide';
+          holder.innerHTML = window.ChurpayIllos.picker({ name:field.name || 'illo', value:typeof field.value === 'function' ? field.value() : field.value, kind:field.kind, autoFrom:field.autoFrom, extraFrom:field.extraFrom });
+          form.appendChild(holder.firstChild);
+          window.setTimeout(function(){ var f = form.querySelector('.illo-field'); if(f) window.ChurpayIllos.refresh(f); }, 0);
+          return;
+        }
         if(field.inputType === 'hidden' || field.type === 'hidden'){
           var hidden = make('input');
           hidden.type = 'hidden';
@@ -10355,6 +10368,7 @@
       }
       var body = {
         title:requirePayload(payload, 'title', 'Title'),
+        illo:String(payload.illo || '').trim() || null,
         description:String(payload.description || '').trim() || null,
         startsAt:buildIsoDateTime(startDate, startTime),
         endsAt:endTime ? buildIsoDateTime(endDate, endTime) : null,
@@ -11039,7 +11053,8 @@
           body:{
             name:requirePayload(payload, 'name', 'Fund name'),
             code:String(payload.code || '').trim() || undefined,
-            active:String(payload.active || 'true') === 'true'
+            active:String(payload.active || 'true') === 'true',
+            illo:String(payload.illo || '').trim() || null
           }
         }).then(function(){ return fundId ? 'Fund updated.' : 'Fund created.'; });
       },
@@ -11518,7 +11533,8 @@
             startsAt:startsAt,
             endsAt:endsAt,
             location:String(payload.location || '').trim() || null,
-            published:payload.published === true
+            published:payload.published === true,
+            illo:String(payload.illo || '').trim() || null
           }
         }).then(function(){ return 'Service created.'; });
       },
@@ -11741,7 +11757,8 @@
             endsAt:endsAt,
             location:String(payload.location || '').trim() || null,
             notes:String(payload.notes || '').trim() || null,
-            published:payload.published === true
+            published:payload.published === true,
+            illo:String(payload.illo || '').trim() || null
           }
         }).then(function(){ return 'Service updated.'; });
       },
@@ -12778,7 +12795,8 @@
             endsAtTime:timeInputValue(service && service.endsAt),
             location:service && service.location || '',
             notes:service && service.notes || '',
-            published:!service || service.published !== false
+            published:!service || service.published !== false,
+            illo:service && service.illo || ''
           }));
           return;
         }
@@ -12811,7 +12829,8 @@
             seatingRows:event && event.seatingRows || '',
             seatingSeatsPerRow:event && event.seatingSeatsPerRow || '',
             seatingAutoAssign:!event || event.seatingAutoAssign !== false,
-            description:event && event.description || ''
+            description:event && event.description || '',
+            illo:event && event.illo || ''
           }));
           return;
         }else if(action === 'event-share'){
@@ -13372,7 +13391,7 @@
         }else if(action === 'fund-edit'){
           var fundRow = rowById(live.funds, id) || {};
           openInlineActionCard('createFund', 'Edit fund', 'Update the fund name, code, or status.', actionFields('createFund', {
-            fundId:id, name:fundRow.name || '', code:fundRow.code || '', active:fundRow.active === false ? 'false' : 'true'
+            fundId:id, name:fundRow.name || '', code:fundRow.code || '', active:fundRow.active === false ? 'false' : 'true', illo:fundRow.iconId || fundRow.illo || ''
           }));
           return;
         }else if(action === 'fund-qr'){

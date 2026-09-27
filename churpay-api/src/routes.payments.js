@@ -5689,7 +5689,7 @@ async function findChurchServiceById(churchId, serviceId, campusId = null, { tx 
       s.campus_id as "campusId",
       cc.name as "campusName",
       cc.code as "campusCode",
-      s.service_name as "serviceName",
+      s.service_name as "serviceName", s.illo as "illo",
       s.service_date as "serviceDate",
       s.starts_at as "startsAt",
       s.ends_at as "endsAt",
@@ -5731,7 +5731,7 @@ async function findLatestChurchService(churchId, campusId = null, options = {}) 
       s.campus_id as "campusId",
       cc.name as "campusName",
       cc.code as "campusCode",
-      s.service_name as "serviceName",
+      s.service_name as "serviceName", s.illo as "illo",
       s.service_date as "serviceDate",
       s.starts_at as "startsAt",
       s.ends_at as "endsAt",
@@ -5785,7 +5785,7 @@ async function findChurchEventById(churchId, eventId, { tx = db } = {}) {
       e.starts_at as "startsAt",
       e.ends_at as "endsAt",
       e.venue,
-      e.poster_url as "posterUrl",
+      e.poster_url as "posterUrl", e.illo as "illo",
       e.poster_data_url as "posterDataUrl",
       e.capacity,
       e.is_ticketed as "isTicketed",
@@ -5827,7 +5827,7 @@ async function findPublishedChurchEventById(eventId, { tx = db } = {}) {
       e.starts_at as "startsAt",
       e.ends_at as "endsAt",
       e.venue,
-      e.poster_url as "posterUrl",
+      e.poster_url as "posterUrl", e.illo as "illo",
       e.poster_data_url as "posterDataUrl",
       e.capacity,
       e.is_ticketed as "isTicketed",
@@ -7081,6 +7081,12 @@ async function requireChurchGrowthActive(req, res, next) {
   }
 }
 
+// A picture the church chose from the illustration set; anything else (or blank) means Auto.
+function cleanIllo(value) {
+  const v = String(value || "").trim();
+  return /^(ob|il)-[a-z-]{2,30}$/.test(v) ? v : null;
+}
+
 function normalizeChurchServiceRow(row) {
   const serviceDate = formatDateIsoLike(row?.serviceDate);
   const isClosed = typeof row?.isClosed === "boolean" ? row.isClosed : isChurchServiceClosed(serviceDate);
@@ -7106,6 +7112,7 @@ function normalizeChurchServiceRow(row) {
     campusName: row?.campusName || null,
     campusCode: row?.campusCode || null,
     serviceName: String(row?.serviceName || ""),
+    illo: cleanIllo(row?.illo),
     serviceDate,
     startsAt: row?.startsAt || null,
     endsAt: row?.endsAt || null,
@@ -7294,6 +7301,7 @@ function normalizeChurchEventRow(row) {
     endsAt: row?.endsAt || null,
     venue: row?.venue || null,
     posterUrl: row?.posterUrl || null,
+    illo: cleanIllo(row?.illo),
     posterDataUrl,
     posterDataTooLarge,
     status: normalizeChurchLifeEventStatus(row?.status),
@@ -10688,7 +10696,7 @@ async function findMinistryScheduleById(churchId, scheduleId) {
       s.ministry_id as "ministryId",
       m.name as "ministryName",
       s.service_id as "serviceId",
-      srv.service_name as "serviceName",
+      srv.service_name as "serviceName", srv.illo as "illo",
       s.schedule_date as "scheduleDate",
       s.title,
       s.notes,
@@ -10784,7 +10792,7 @@ async function loadMinistryScheduleWithStats(churchId, scheduleId) {
       s.ministry_id as "ministryId",
       m.name as "ministryName",
       s.service_id as "serviceId",
-      srv.service_name as "serviceName",
+      srv.service_name as "serviceName", srv.illo as "illo",
       s.schedule_date as "scheduleDate",
       s.title,
       s.notes,
@@ -12324,7 +12332,7 @@ async function listFundsForChurch(churchId, includeInactive = false) {
 
   const where = includeInactive ? "church_id=$1" : "church_id=$1 and coalesce(active, true)=true";
   let funds = await db.manyOrNone(
-    `select id, code, name, active, created_at as "createdAt" from funds where ${where}
+    `select id, code, name, active, illo as "iconId", created_at as "createdAt" from funds where ${where}
      order by
        case lower(code)
          when 'general' then 0
@@ -12338,7 +12346,7 @@ async function listFundsForChurch(churchId, includeInactive = false) {
   if (!includeInactive && funds.length === 0) {
     await ensureRequiredChurchFunds(churchId);
     funds = await db.manyOrNone(
-      `select id, code, name, active, created_at as "createdAt" from funds where ${where}
+      `select id, code, name, active, illo as "iconId", created_at as "createdAt" from funds where ${where}
        order by
          case lower(code)
            when 'general' then 0
@@ -17317,6 +17325,11 @@ router.patch("/funds/:id", requireAdmin, async (req, res) => {
       params.push(name);
     }
 
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, "illo")) {
+      sets.push(`illo = $${idx++}`);
+      params.push(cleanIllo(req.body.illo));
+    }
+
     if (typeof active !== "undefined") {
       if (isRequiredFundCode(existing.code) && active === false) {
         return res.status(400).json({ error: "General Offering and Tithe are required funds and cannot be disabled" });
@@ -17333,7 +17346,7 @@ router.patch("/funds/:id", requireAdmin, async (req, res) => {
     params.push(churchId);
 
     const updated = await db.one(
-      `update funds set ${sets.join(", ")} where id=$${idx++} and church_id=$${idx} returning id, code, name, active`,
+      `update funds set ${sets.join(", ")} where id=$${idx++} and church_id=$${idx} returning id, code, name, active, illo as "iconId"`,
       params
     );
 
@@ -17381,8 +17394,8 @@ router.post("/funds", requireAdmin, async (req, res) => {
     }
 
     const row = await db.one(
-      `insert into funds (church_id, code, name, active) values ($1,$2,$3,$4) returning id, code, name, active`,
-      [churchId, normalizedCode, name, typeof active === "undefined" ? true : !!active]
+      `insert into funds (church_id, code, name, active, illo) values ($1,$2,$3,$4,$5) returning id, code, name, active, illo as "iconId"`,
+      [churchId, normalizedCode, name, typeof active === "undefined" ? true : !!active, cleanIllo(req.body?.illo)]
     );
 
     res.json({ fund: row });
@@ -23313,7 +23326,7 @@ router.get(
         select
           a.id,
           a.service_id as "serviceId",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           a.campus_id as "campusId",
           cc.name as "campusName",
           cc.code as "campusCode",
@@ -24125,7 +24138,7 @@ router.get(
           with service_rows as (
             select
               s.id as "serviceId",
-              s.service_name as "serviceName",
+              s.service_name as "serviceName", s.illo as "illo",
               s.service_date as "serviceDate",
               s.campus_id as "campusId",
               coalesce(cc.name, 'Unspecified') as campus,
@@ -25313,7 +25326,7 @@ router.get("/church-life/services", requireAuth, requireChurchGrowthActive, asyn
         s.campus_id as "campusId",
         cc.name as "campusName",
         cc.code as "campusCode",
-        s.service_name as "serviceName",
+        s.service_name as "serviceName", s.illo as "illo",
         s.service_date as "serviceDate",
         s.starts_at as "startsAt",
         s.ends_at as "endsAt",
@@ -25599,7 +25612,7 @@ router.post("/church-life/apologies", requireAuth, requireChurchGrowthActive, as
 
     const service = await db.oneOrNone(
       `
-      select id, service_name as "serviceName", service_date as "serviceDate"
+      select id, service_name as "serviceName", illo as "illo", service_date as "serviceDate"
       from church_services
       where id=$1 and church_id=$2
       limit 1
@@ -25729,7 +25742,7 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           e.starts_at as "startsAt",
           e.ends_at as "endsAt",
           e.venue,
-          e.poster_url as "posterUrl",
+          e.poster_url as "posterUrl", e.illo as "illo",
           e.poster_data_url as "posterDataUrl",
           e.capacity,
           e.is_ticketed as "isTicketed",
@@ -25817,7 +25830,7 @@ router.get("/church-life/events", requireAuth, requireChurchGrowthActive, async 
           e.starts_at as "startsAt",
           e.ends_at as "endsAt",
           e.venue,
-          e.poster_url as "posterUrl",
+          e.poster_url as "posterUrl", e.illo as "illo",
           e.poster_data_url as "posterDataUrl",
           e.capacity,
           e.is_ticketed as "isTicketed",
@@ -26798,7 +26811,7 @@ router.get("/public/church-life/services/:serviceId/stream-checkin-context", asy
         s.campus_id as "campusId",
         cc.name as "campusName",
         cc.code as "campusCode",
-        s.service_name as "serviceName",
+        s.service_name as "serviceName", s.illo as "illo",
         s.service_date as "serviceDate",
         s.starts_at as "startsAt",
         s.ends_at as "endsAt",
@@ -26861,7 +26874,7 @@ router.post("/public/church-life/services/:serviceId/stream-checkins", async (re
         s.campus_id as "campusId",
         cc.name as "campusName",
         cc.code as "campusCode",
-        s.service_name as "serviceName",
+        s.service_name as "serviceName", s.illo as "illo",
         s.service_date as "serviceDate",
         s.starts_at as "startsAt",
         s.ends_at as "endsAt",
@@ -27116,7 +27129,7 @@ router.get("/public/church-life/events", async (req, res) => {
         e.starts_at as "startsAt",
         e.ends_at as "endsAt",
         e.venue,
-        e.poster_url as "posterUrl",
+        e.poster_url as "posterUrl", e.illo as "illo",
         e.poster_data_url as "posterDataUrl",
         e.capacity,
         e.is_ticketed as "isTicketed",
@@ -27983,7 +27996,7 @@ router.get("/church-life/groups/:groupId/meetings", requireAuth, requireChurchGr
         gm.notes,
         gm.status,
         coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
-        s.service_name as "serviceName",
+        s.service_name as "serviceName", s.illo as "illo",
         s.published as "servicePublished",
         gm.created_at as "createdAt",
         gm.updated_at as "updatedAt",
@@ -28469,7 +28482,7 @@ router.get("/church-life/volunteer-schedules", requireAuth, requireChurchGrowthA
         s.ministry_id as "ministryId",
         ministry.name as "ministryName",
         s.service_id as "serviceId",
-        srv.service_name as "serviceName",
+        srv.service_name as "serviceName", srv.illo as "illo",
         srv.starts_at as "serviceStartsAt",
         s.schedule_date as "scheduleDate",
         s.title,
@@ -29257,7 +29270,7 @@ router.get(
           s.campus_id as "campusId",
           cc.name as "campusName",
           cc.code as "campusCode",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           s.service_date as "serviceDate",
           s.starts_at as "startsAt",
           s.ends_at as "endsAt",
@@ -29621,13 +29634,14 @@ router.post(
         `
         with inserted as (
           insert into church_services (
-            church_id, campus_id, service_name, service_date, starts_at, ends_at, location, notes, published, service_category, created_by, updated_by
+            church_id, campus_id, service_name, service_date, starts_at, ends_at, location, notes, published, service_category, created_by, updated_by, illo
           )
-          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12)
           returning
             id,
             church_id,
             campus_id,
+            illo,
             service_name,
             service_date,
             starts_at,
@@ -29645,7 +29659,7 @@ router.post(
           i.campus_id as "campusId",
           cc.name as "campusName",
           cc.code as "campusCode",
-          i.service_name as "serviceName",
+          i.service_name as "serviceName", i.illo as "illo",
           i.service_date as "serviceDate",
           i.starts_at as "startsAt",
           i.ends_at as "endsAt",
@@ -29670,6 +29684,7 @@ router.post(
           published,
           CHURCH_SERVICE_MAIN_CATEGORY,
           req.user.id,
+          cleanIllo(req.body?.illo),
         ]
       );
 
@@ -29757,12 +29772,14 @@ router.patch(
             published = $10,
             service_category = $11,
             updated_by = $12,
+            illo = $13,
             updated_at = now()
           where id = $1 and church_id = $2
           returning
             id,
             church_id,
             campus_id,
+            illo,
             service_name,
             service_date,
             starts_at,
@@ -29780,7 +29797,7 @@ router.patch(
           u.campus_id as "campusId",
           cc.name as "campusName",
           cc.code as "campusCode",
-          u.service_name as "serviceName",
+          u.service_name as "serviceName", u.illo as "illo",
           u.service_date as "serviceDate",
           u.starts_at as "startsAt",
           u.ends_at as "endsAt",
@@ -29806,6 +29823,7 @@ router.patch(
           published,
           currentServiceCategory,
           req.user.id,
+          Object.prototype.hasOwnProperty.call(req.body || {}, "illo") ? cleanIllo(req.body.illo) : cleanIllo(current.illo),
         ]
       );
 
@@ -29848,7 +29866,7 @@ router.delete(
           id,
           church_id as "churchId",
           campus_id as "campusId",
-          service_name as "serviceName",
+          service_name as "serviceName", illo as "illo",
           service_date as "serviceDate",
           coalesce(service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory"
         from church_services
@@ -30943,7 +30961,7 @@ router.get(
         select
           cc.id,
           cc.service_id as "serviceId",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           s.service_date as "serviceDate",
           cc.status,
           cc.device_label as "deviceLabel",
@@ -32251,7 +32269,7 @@ router.get(
           a.created_at as "createdAt",
           a.updated_at as "updatedAt",
           a.resolved_at as "resolvedAt",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           s.service_date as "serviceDate"
         from church_apologies a
         join members m on m.id = a.member_pk
@@ -32315,7 +32333,7 @@ router.patch(
           a.created_at as "createdAt",
           a.updated_at as "updatedAt",
           a.resolved_at as "resolvedAt",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           s.service_date as "serviceDate"
         from church_apologies a
         join members m on m.id = a.member_pk
@@ -32888,7 +32906,7 @@ router.get(
           e.starts_at as "startsAt",
           e.ends_at as "endsAt",
           e.venue,
-          e.poster_url as "posterUrl",
+          e.poster_url as "posterUrl", e.illo as "illo",
           e.poster_data_url as "posterDataUrl",
           e.capacity,
           e.is_ticketed as "isTicketed",
@@ -33061,16 +33079,17 @@ router.post(
             church_id, campus_id, title, description, starts_at, ends_at, venue,
             poster_url, poster_data_url, capacity, is_ticketed, price,
             seating_mode, seating_section_name, seating_rows, seating_seats_per_row, seating_auto_assign,
-            status, notify_on_publish, published_at, created_by, updated_by
+            status, notify_on_publish, published_at, created_by, updated_by, illo
           )
           values (
             $1,$2,$3,$4,$5,$6,$7,
-            $8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,case when $18 = 'PUBLISHED' then now() else null end,$20,$20
+            $8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,case when $18 = 'PUBLISHED' then now() else null end,$20,$20,$21
           )
           returning
             id,
             church_id,
             campus_id,
+            illo,
             title,
             description,
             starts_at,
@@ -33103,7 +33122,7 @@ router.post(
           i.starts_at as "startsAt",
           i.ends_at as "endsAt",
           i.venue,
-          i.poster_url as "posterUrl",
+          i.poster_url as "posterUrl", i.illo as "illo",
           i.poster_data_url as "posterDataUrl",
           i.capacity,
           i.is_ticketed as "isTicketed",
@@ -33146,6 +33165,7 @@ router.post(
           status,
           notifyOnPublish,
           req.user.id,
+          cleanIllo(req.body?.illo),
         ]
       );
 
@@ -33303,12 +33323,14 @@ router.patch(
               else published_at
             end,
             updated_by = $21,
+            illo = $24,
             updated_at = now()
           where id=$1 and church_id=$2
           returning
             id,
             church_id,
             campus_id,
+            illo,
             title,
             description,
             starts_at,
@@ -33341,7 +33363,7 @@ router.patch(
           u.starts_at as "startsAt",
           u.ends_at as "endsAt",
           u.venue,
-          u.poster_url as "posterUrl",
+          u.poster_url as "posterUrl", u.illo as "illo",
           u.poster_data_url as "posterDataUrl",
           u.capacity,
           u.is_ticketed as "isTicketed",
@@ -33420,6 +33442,7 @@ router.patch(
           req.user.id,
           CHURCH_EVENT_REGISTRATION_ACTIVE_STATUSES,
           CHURCH_EVENT_EXTERNAL_ACTIVE_STATUSES,
+          Object.prototype.hasOwnProperty.call(req.body || {}, "illo") ? cleanIllo(req.body.illo) : cleanIllo(current.illo),
         ]
       );
 
@@ -36190,7 +36213,7 @@ async function listChurchChildCheckIns({
       cc.id,
       cc.church_id as "churchId",
       cc.service_id as "serviceId",
-      s.service_name as "serviceName",
+      s.service_name as "serviceName", s.illo as "illo",
       s.service_date as "serviceDate",
       s.starts_at as "serviceStartsAt",
       coalesce(cc.campus_id, s.campus_id) as "campusId",
@@ -36295,7 +36318,7 @@ async function findChurchChildCheckInRecord(churchId, checkInId, { parentMemberP
       cc.id,
       cc.church_id as "churchId",
       cc.service_id as "serviceId",
-      s.service_name as "serviceName",
+      s.service_name as "serviceName", s.illo as "illo",
       s.service_date as "serviceDate",
       s.starts_at as "serviceStartsAt",
       coalesce(cc.campus_id, s.campus_id) as "campusId",
@@ -36393,7 +36416,7 @@ async function findChurchChildCheckInByPickupToken(churchId, token) {
       cc.id,
       cc.church_id as "churchId",
       cc.service_id as "serviceId",
-      s.service_name as "serviceName",
+      s.service_name as "serviceName", s.illo as "illo",
       s.service_date as "serviceDate",
       s.starts_at as "serviceStartsAt",
       coalesce(cc.campus_id, s.campus_id) as "campusId",
@@ -39749,7 +39772,7 @@ router.get("/me/children-checkins/active", requireAuth, requireChurchGrowthActiv
         cc.id,
         cc.church_id as "churchId",
         cc.service_id as "serviceId",
-        s.service_name as "serviceName",
+        s.service_name as "serviceName", s.illo as "illo",
         s.service_date as "serviceDate",
         s.starts_at as "serviceStartsAt",
         coalesce(cc.campus_id, s.campus_id) as "campusId",
@@ -41121,7 +41144,7 @@ router.get(
           gm.notes,
           gm.status,
           coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           s.published as "servicePublished",
           gm.created_at as "createdAt",
           gm.updated_at as "updatedAt",
@@ -41471,7 +41494,7 @@ router.get(
           gm.notes,
           gm.status,
           coalesce(s.service_category, '${CHURCH_SERVICE_MAIN_CATEGORY}') as "serviceCategory",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           s.published as "servicePublished",
           gm.created_at as "createdAt",
           gm.updated_at as "updatedAt"
@@ -41814,7 +41837,7 @@ router.get(
           f.visitor_name as "visitorName",
           f.visitor_contact as "visitorContact",
           f.service_id as "serviceId",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           s.service_date as "serviceDate",
           f.followup_type as "followupType",
           f.status,
@@ -42041,7 +42064,7 @@ router.post(
           f.visitor_name as "visitorName",
           f.visitor_contact as "visitorContact",
           f.service_id as "serviceId",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           s.service_date as "serviceDate",
           f.followup_type as "followupType",
           f.status,
@@ -42337,7 +42360,7 @@ router.patch(
           f.visitor_name as "visitorName",
           f.visitor_contact as "visitorContact",
           f.service_id as "serviceId",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           s.service_date as "serviceDate",
           f.followup_type as "followupType",
           f.status,
@@ -45434,7 +45457,7 @@ router.get(
           cc.status,
           cc.submitted_at as "submittedAt",
           cc.device_label as "deviceLabel",
-          s.service_name as "serviceName",
+          s.service_name as "serviceName", s.illo as "illo",
           s.service_date as "serviceDate",
           recorder.full_name as "recorderName",
           witness.full_name as "witnessName",
@@ -55019,7 +55042,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
             f.visitor_name as "visitorName",
             f.visitor_contact as "visitorContact",
             f.service_id as "serviceId",
-            s.service_name as "serviceName",
+            s.service_name as "serviceName", s.illo as "illo",
             s.service_date as "serviceDate",
             f.followup_type as "followupType",
             f.status,
@@ -55067,7 +55090,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
           `
           select
             s.id as "serviceId",
-            s.service_name as "serviceName",
+            s.service_name as "serviceName", s.illo as "illo",
             s.service_date as "serviceDate",
             s.starts_at as "serviceStartsAt",
             s.campus_id as "campusId",
@@ -57547,7 +57570,7 @@ router.get(
           s.ministry_id as "ministryId",
           m.name as "ministryName",
           s.service_id as "serviceId",
-          srv.service_name as "serviceName",
+          srv.service_name as "serviceName", srv.illo as "illo",
           s.schedule_date as "scheduleDate",
           s.title,
           s.notes,

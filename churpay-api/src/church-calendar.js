@@ -56,13 +56,16 @@ function scheduleDatesInYear(entry, year) {
   while (d.getUTCFullYear() === year) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 7); }
   return out;
 }
+// The picture a church chose for an activity/service/event (null = Auto, follows the name and kind).
+const cleanIllo = (v) => (/^(ob|il)-[a-z-]{2,30}$/.test(String(v || "").trim()) ? String(v).trim() : null);
+
 function rowToActivity(row) {
   if (!row) return null;
   return {
     id: row.id, churchId: row.church_id, campusId: row.campus_id || null, title: row.title, kind: row.kind, startsOn: row.starts_on, endsOn: row.ends_on || null,
     startTime: row.start_time || null, endTime: row.end_time || null, venue: row.venue || null, notes: row.notes || null, recurrence: row.recurrence || "NONE",
     recurrenceUntil: row.recurrence_until || null, createsService: !!row.creates_service, visibleToMembers: row.visible_to_members !== false, status: row.status || "ACTIVE",
-    isOnline: row.is_online === true, onlineUrl: row.online_url || null,
+    isOnline: row.is_online === true, onlineUrl: row.online_url || null, illo: cleanIllo(row.illo),
     createdAt: row.created_at, updatedAt: row.updated_at,
   };
 }
@@ -99,12 +102,12 @@ export async function materializeCalendarServices(db, churchId, { from, to, acti
       const endTime = isTime(activity.end_time) ? activity.end_time : null;
       const inserted = await db.oneOrNone(
         `
-        insert into church_services (church_id, organization_id, campus_id, service_name, service_date, starts_at, ends_at, location, notes, published, created_by, updated_by, calendar_activity_id, is_online, online_url)
+        insert into church_services (church_id, organization_id, campus_id, service_name, service_date, starts_at, ends_at, location, notes, published, created_by, updated_by, calendar_activity_id, is_online, online_url, illo)
         select $1, $2, $3, $4, $5::date,
           (($5::text || ' ' || $6::text)::timestamp at time zone $9),
           case when $7::text is null then (($5::text || ' ' || $6::text)::timestamp + ($10::int * interval '1 minute')) at time zone $9
                else (($5::text || ' ' || $7::text)::timestamp at time zone $9) end,
-          $8, $11, true, $12, $12, $13, $14, $15
+          $8, $11, true, $12, $12, $13, $14, $15, $16
         where not exists (
           select 1 from church_services s
           where s.church_id=$1 and s.service_date=$5::date
@@ -112,7 +115,7 @@ export async function materializeCalendarServices(db, churchId, { from, to, acti
         )
         returning id
         `,
-        [churchId, activity.organization_id || churchId, activity.campus_id || null, str(activity.title, 120), date, startTime, endTime, str(activity.venue, 180) || null, timezone, DEFAULT_DURATION_MINUTES, `[CALENDAR:${activity.id}] From the church calendar.`, actorId, activity.id, activity.is_online === true, activity.online_url || null]
+        [churchId, activity.organization_id || churchId, activity.campus_id || null, str(activity.title, 120), date, startTime, endTime, str(activity.venue, 180) || null, timezone, DEFAULT_DURATION_MINUTES, `[CALENDAR:${activity.id}] From the church calendar.`, actorId, activity.id, activity.is_online === true, activity.online_url || null, cleanIllo(activity.illo)]
       );
       if (inserted) created += 1;
     }
@@ -200,7 +203,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
       [churchId, from, to]
     )).map(rowToActivity);
     const services = await db.manyOrNone(
-      `select s.id, s.service_name as "serviceName", s.service_date as "serviceDate", s.starts_at as "startsAt", s.ends_at as "endsAt", s.location, s.notes, s.published, s.calendar_activity_id as "activityId",
+      `select s.id, s.service_name as "serviceName", s.illo, s.service_date as "serviceDate", s.starts_at as "startsAt", s.ends_at as "endsAt", s.location, s.notes, s.published, s.calendar_activity_id as "activityId",
               s.is_online as "isOnline", s.online_url as "onlineUrl",
               -- what members have answered, so the church can set out chairs before the day
               (select count(*)::int from church_service_rsvps r where r.service_id=s.id and r.response='COMING') as "comingCount",
@@ -211,7 +214,7 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
       [churchId, from, to]
     );
     const events = await db.manyOrNone(
-      `select id, title, starts_at as "startsAt", ends_at as "endsAt", venue, status, capacity from church_events where church_id=$1 and starts_at is not null and (starts_at at time zone 'UTC')::date between $2::date and $3::date ${forMembers ? "and upper(coalesce(status,'DRAFT'))='PUBLISHED'" : ""} order by starts_at`,
+      `select id, title, illo, starts_at as "startsAt", ends_at as "endsAt", venue, status, capacity from church_events where church_id=$1 and starts_at is not null and (starts_at at time zone 'UTC')::date between $2::date and $3::date ${forMembers ? "and upper(coalesce(status,'DRAFT'))='PUBLISHED'" : ""} order by starts_at`,
       [churchId, from, to]
     );
     const items = [];
@@ -220,16 +223,16 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     activities.forEach((a) => {
       activityOccurrences({ starts_on: a.startsOn, recurrence: a.recurrence, recurrence_until: a.recurrenceUntil }, from, to).forEach((date) => {
         const linked = serviceByActivityDate.get(`${a.id}|${date}`) || null;
-        items.push({ type: "activity", kind: a.kind, title: a.title, date, endsOn: a.endsOn, time: a.startTime, endTime: a.endTime, venue: a.venue, notes: a.notes, activityId: a.id, recurrence: a.recurrence, status: a.status, createsService: a.createsService, isOnline: a.isOnline, onlineUrl: a.onlineUrl, serviceId: linked ? linked.id : null, hasCheckIns: linked ? !!linked.hasCheckIns : false, comingCount: linked ? Number(linked.comingCount || 0) : 0, guestCount: linked ? Number(linked.guestCount || 0) : 0, notComingCount: linked ? Number(linked.notComingCount || 0) : 0 });
+        items.push({ type: "activity", kind: a.kind, title: a.title, date, endsOn: a.endsOn, time: a.startTime, endTime: a.endTime, venue: a.venue, notes: a.notes, activityId: a.id, recurrence: a.recurrence, status: a.status, createsService: a.createsService, isOnline: a.isOnline, onlineUrl: a.onlineUrl, illo: (linked && cleanIllo(linked.illo)) || a.illo || null, serviceId: linked ? linked.id : null, hasCheckIns: linked ? !!linked.hasCheckIns : false, comingCount: linked ? Number(linked.comingCount || 0) : 0, guestCount: linked ? Number(linked.guestCount || 0) : 0, notComingCount: linked ? Number(linked.notComingCount || 0) : 0 });
       });
     });
     services.filter((s) => !s.activityId).forEach((s) => {
       const notes = String(s.notes || "");
       const source = notes.includes("[AUTO_EVENT:") ? "event" : notes.startsWith(SCHEDULE_NOTE) ? "schedule" : "manual";
-      items.push({ type: "service", kind: "SERVICE", source, title: s.serviceName, date: String(s.serviceDate).slice(0, 10), time: s.startsAt ? new Date(s.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }) : null, venue: s.location, serviceId: s.id, published: s.published !== false, isOnline: s.isOnline === true, onlineUrl: s.onlineUrl || null, hasCheckIns: !!s.hasCheckIns, comingCount: Number(s.comingCount || 0), guestCount: Number(s.guestCount || 0), notComingCount: Number(s.notComingCount || 0) });
+      items.push({ type: "service", kind: "SERVICE", source, title: s.serviceName, date: String(s.serviceDate).slice(0, 10), time: s.startsAt ? new Date(s.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }) : null, venue: s.location, illo: cleanIllo(s.illo), serviceId: s.id, published: s.published !== false, isOnline: s.isOnline === true, onlineUrl: s.onlineUrl || null, hasCheckIns: !!s.hasCheckIns, comingCount: Number(s.comingCount || 0), guestCount: Number(s.guestCount || 0), notComingCount: Number(s.notComingCount || 0) });
     });
     events.forEach((e) => {
-      items.push({ type: "event", kind: "EVENT", title: e.title, date: new Date(e.startsAt).toLocaleDateString("en-CA", { timeZone: DEFAULT_TIMEZONE }), time: new Date(e.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }), venue: e.venue, eventId: e.id, status: e.status, capacity: e.capacity });
+      items.push({ type: "event", kind: "EVENT", title: e.title, date: new Date(e.startsAt).toLocaleDateString("en-CA", { timeZone: DEFAULT_TIMEZONE }), time: new Date(e.startsAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: DEFAULT_TIMEZONE }), venue: e.venue, illo: cleanIllo(e.illo), eventId: e.id, status: e.status, capacity: e.capacity });
     });
     // weekly schedule days that have no service row yet are still "given"
     const haveService = new Set(services.map((s) => `${String(s.serviceDate).slice(0, 10)}|${String(s.serviceName || "").trim().toLowerCase()}`));
@@ -265,9 +268,9 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     const createsService = kind === "SERVICE" ? (body.createsService !== false && body.createsService !== "false") : !!(body.createsService === true || body.createsService === "true");
     const campusId = uuidLike(body.campusId) ? body.campusId : null;
     const row = await db.one(
-      `insert into church_calendar_activities (church_id, organization_id, campus_id, title, kind, starts_on, ends_on, start_time, end_time, venue, notes, recurrence, recurrence_until, creates_service, visible_to_members, created_by, updated_by, is_online, online_url)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17,$18) returning *`,
-      [church(req), req.user.organization_id || req.user.organizationId || church(req), campusId, title, kind, startsOn, endsOn, startTime, endTime, str(body.venue, 180) || null, str(body.notes, 1000) || null, recurrence, recurrenceUntil, createsService, body.visibleToMembers !== false && body.visibleToMembers !== "false", req.user.id, asBool(body.isOnline), onlineLink(body.onlineUrl)]
+      `insert into church_calendar_activities (church_id, organization_id, campus_id, title, kind, starts_on, ends_on, start_time, end_time, venue, notes, recurrence, recurrence_until, creates_service, visible_to_members, created_by, updated_by, is_online, online_url, illo)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$17,$18,$19) returning *`,
+      [church(req), req.user.organization_id || req.user.organizationId || church(req), campusId, title, kind, startsOn, endsOn, startTime, endTime, str(body.venue, 180) || null, str(body.notes, 1000) || null, recurrence, recurrenceUntil, createsService, body.visibleToMembers !== false && body.visibleToMembers !== "false", req.user.id, asBool(body.isOnline), onlineLink(body.onlineUrl), cleanIllo(body.illo)]
     );
     let servicesCreated = 0;
     if (createsService) {
@@ -299,9 +302,10 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
     const wasService = existing.kind === "SERVICE" && existing.creates_service;
     const isOnline = Object.hasOwn(body, "isOnline") ? asBool(body.isOnline) : existing.is_online === true;
     const onlineUrl = Object.hasOwn(body, "onlineUrl") ? onlineLink(body.onlineUrl) : (existing.online_url || null);
+    const illo = Object.hasOwn(body, "illo") ? cleanIllo(body.illo) : cleanIllo(existing.illo);
     const row = await db.one(
-      `update church_calendar_activities set title=$3, venue=$4, notes=$5, start_time=$6, end_time=$7, status=$8, visible_to_members=$9, updated_by=$10, kind=$11, creates_service=$12, is_online=$13, online_url=$14, updated_at=now() where id=$1 and church_id=$2 returning *`,
-      [existing.id, church(req), title, venue, notes, startTime, endTime, status, visible, req.user.id, kind, createsService, isOnline, onlineUrl]
+      `update church_calendar_activities set title=$3, venue=$4, notes=$5, start_time=$6, end_time=$7, status=$8, visible_to_members=$9, updated_by=$10, kind=$11, creates_service=$12, is_online=$13, online_url=$14, illo=$15, updated_at=now() where id=$1 and church_id=$2 returning *`,
+      [existing.id, church(req), title, venue, notes, startTime, endTime, status, visible, req.user.id, kind, createsService, isOnline, onlineUrl, illo]
     );
     const today = todayIso();
     let servicesRemoved = 0;
@@ -321,10 +325,10 @@ export function createChurchCalendarRouter({ db, requireAuth, staff, permission,
         `update church_services s set service_name=$3, location=$4,
            starts_at = case when $5::text is null then s.starts_at else ((s.service_date::text || ' ' || $5::text)::timestamp at time zone $6) end,
            ends_at = case when $7::text is null then s.ends_at else ((s.service_date::text || ' ' || $7::text)::timestamp at time zone $6) end,
-           is_online = $9, online_url = $10,
+           is_online = $9, online_url = $10, illo = $11,
            published = true, updated_at=now()
          where s.calendar_activity_id=$1 and s.church_id=$2 and s.service_date >= $8::date and not exists (select 1 from church_checkins c where c.service_id=s.id)`,
-        [existing.id, church(req), title, venue, startTime, DEFAULT_TIMEZONE, endTime, today, isOnline, onlineUrl]
+        [existing.id, church(req), title, venue, startTime, DEFAULT_TIMEZONE, endTime, today, isOnline, onlineUrl, illo]
       );
       if (row.kind === "SERVICE" && row.creates_service && !(wasService && !createsService)) await materializeCalendarServices(db, church(req), { from: today, to: capHorizon(row.recurrence_until || row.starts_on), activityId: row.id, actorId: req.user.id });
     }

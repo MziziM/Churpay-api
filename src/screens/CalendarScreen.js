@@ -218,7 +218,7 @@ export function CalendarScreen({ navigation, route }) {
             const needsCard = !!strip || item.isOnline || focused;
             const head = (
               <Row
-                icon={KIND_ICON[item.kind] || "ob-cal"}
+                icon={item.illo || KIND_ICON[item.kind] || "ob-cal"}
                 title={`${dayOf(item.date)} · ${item.title}`}
                 meta={metaFor(item)}
                 trailing={item.isOnline ? <StatusWord kind="new">{t("Online")}</StatusWord> : undefined}
