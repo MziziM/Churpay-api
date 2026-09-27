@@ -9,6 +9,7 @@ the earlier scripts wrote, so no layout moves. The SVG files embed the same pict
   python3 scripts/generate-logo-canva.py <page1.png> <page2-white-word.png> <page3-mark.png>
   (page 1 = teal mark + black word, page 2 = teal mark + white word for dark backgrounds, page 3 = the mark)
   python3 scripts/generate-app-icons.py          (Android launcher + splash from the new foreground)
+  python3 scripts/logo-svgs-from-canva-pdf.py <canva.pdf>   (true vector SVGs from the Canva PDF export)
 """
 import importlib.util, json, os, sys
 from PIL import Image
