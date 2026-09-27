@@ -2818,7 +2818,7 @@
       ] },
       recordExpense:{ title:'Record expense', detail:'Submit an expense for finance approval.', cta:'Record expense', mode:'Live posting', modeClass:'live', fields:[
         {label:'Payee', name:'payee', placeholder:'Supplier or person paid', required:true},
-        {label:'Category', name:'category', placeholder:'Type or choose a category', required:true, suggestions:expenseCategorySuggestions},
+        {label:'Category', name:'category', type:'categoryPicker', required:true},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
         branchField(),
@@ -2828,7 +2828,7 @@
         {label:'Expense ID', name:'expenseId', type:'hidden', required:true},
         {label:'Version', name:'version', type:'hidden', required:true},
         {label:'Payee', name:'payee', placeholder:'Supplier or person paid'},
-        {label:'Category', name:'category', placeholder:'Type or choose a category', suggestions:expenseCategorySuggestions},
+        {label:'Category', name:'category', type:'categoryPicker'},
         {label:'Amount', name:'amount', placeholder:'R 0.00', inputmode:'decimal', required:true},
         {label:'VAT amount', name:'vatAmount', placeholder:'R 0.00', inputmode:'decimal'},
         {label:'Expense date', name:'expenseDate', inputType:'date', required:true},
@@ -8945,6 +8945,27 @@
           renderMinistryPickerField(form, field);
           return;
         }
+        if(field.type === 'categoryPicker'){
+          // Was a text box with suggestions: on Edit the browser only suggested categories matching the current
+          // one, so no other category could be picked (founder 2026-09-27).
+          var wrapLabel = make('label'); wrapLabel.appendChild(document.createTextNode(field.label + ' '));
+          var pick = make('select'); pick.name = field.name || 'category'; if(field.required) pick.required = true;
+          var custom = make('input'); custom.name = (field.name || 'category') + 'New'; custom.placeholder = 'New category name'; custom.maxLength = 80; custom.style.display = 'none'; custom.style.marginTop = '6px';
+          var current = String(typeof field.value === 'function' ? field.value() : field.value || '').trim();
+          var fill = function(){
+            var keep = pick.value || current; pick.innerHTML = '';
+            var list = expenseCategorySuggestions(); if(current && list.map(function(c){ return c.toLowerCase(); }).indexOf(current.toLowerCase()) < 0) list.unshift(current);
+            var blank = make('option','', 'Choose a category'); blank.value = ''; pick.appendChild(blank);
+            list.forEach(function(c){ var o = make('option','', c); o.value = c; pick.appendChild(o); });
+            var add = make('option','', 'New category…'); add.value = '__new'; pick.appendChild(add);
+            pick.value = keep || '';
+          };
+          fill();
+          if(!bankInbox().loaded) loadBankInbox().then(fill).catch(function(){});
+          pick.addEventListener('change', function(){ var isNew = pick.value === '__new'; custom.style.display = isNew ? '' : 'none'; custom.required = isNew; if(isNew) custom.focus(); });
+          wrapLabel.appendChild(pick); wrapLabel.appendChild(custom); form.appendChild(wrapLabel);
+          return;
+        }
         if(field.type === 'illo'){
           if(!window.ChurpayIllos) return;
           var holder = make('div'); holder.className = 'field-wide';
@@ -9886,9 +9907,20 @@
     var STATEMENT_INCOME_CATEGORY_OPTIONS = ['Other income','Bank deposit','Grant','Rental income','Refund received','Interest','Project income','Sponsorship','Transfers'];
     /* Same key and scope as Classic (app.js), so a category taught in either portal is remembered in both. */
     var STATEMENT_IMPORT_RULES_KEY = 'churpay.admin.statementImportRules.v1';
+    // "New category…" from the picker: use the typed name, and add it to the church's list so it is there next time
+    function resolveExpenseCategory(payload){
+      if(String(payload.category || '') !== '__new') return;
+      var name = String(payload.categoryNew || '').trim();
+      if(!name) throw new Error('Type the new category name.');
+      payload.category = name;
+      var known = arrayOf(bankInbox().categories).some(function(c){ return String(c && c.name || '').toLowerCase() === name.toLowerCase(); });
+      if(!known) apiRequest('/api/admin/finance-categories', { method:'POST', body:{ kind:'EXPENSE', group:'Ministry', name:name } })
+        .then(function(){ loadBankInbox(true); }).catch(function(){});
+    }
     function expenseCategorySuggestions(){
       var seen = {}; var out = [];
       function add(value){ var c = String(value || '').trim(); if(c && !seen[c.toLowerCase()]){ seen[c.toLowerCase()] = true; out.push(c); } }
+      arrayOf(bankInbox().categories).filter(function(c){ return c && c.active !== false && String(c.kind || '').toUpperCase() === 'EXPENSE'; }).forEach(function(c){ add(c.name); });
       arrayOf(live.expenses && live.expenses.expenses).forEach(function(row){ add(row && row.category); });
       STATEMENT_EXPENSE_CATEGORY_OPTIONS.forEach(add);
       return out;
@@ -10896,6 +10928,7 @@
         });
       },
       recordExpense:function(payload){
+        resolveExpenseCategory(payload);
         var amount = parseMoneyInput(payload.amount);
         var vatAmount = parseMoneyInput(payload.vatAmount);
         if(!amount || amount <= 0) throw new Error('Expense amount must be greater than zero.');
@@ -10913,6 +10946,7 @@
         }).then(function(){ return 'Expense submitted for approval.'; });
       },
       editExpense:function(payload){
+        resolveExpenseCategory(payload);
         var expenseId = requirePayload(payload, 'expenseId', 'Expense');
         var amount = parseMoneyInput(payload.amount);
         var vatAmount = parseMoneyInput(payload.vatAmount);
