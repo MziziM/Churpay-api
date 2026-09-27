@@ -157,7 +157,7 @@
     document.body.appendChild(wrap);
     var form = wrap.querySelector('form');
     wrap.addEventListener('click', function (e) {
-      if (e.target === wrap || e.target.closest('[data-cal-close]')) { closeModal(); return; }
+      if (e.target.closest('[data-cal-close]')) { closeModal(); return; } // outside clicks keep the form (founder 2026-09-27)
       var ob = e.target.closest('[data-cal-online]');
       if (ob) { var urlField = wrap.querySelector('[data-cal-online-url]'); if (urlField) urlField.hidden = !ob.checked; return; }
       var kb = e.target.closest('[data-kind]'); if (kb) { wrap.querySelectorAll('[data-kind]').forEach(function (b) { b.classList.toggle('on', b === kb); }); var note = wrap.querySelector('[data-cal-service-note]'); if (note) note.hidden = kb.getAttribute('data-kind') !== 'SERVICE'; return; }

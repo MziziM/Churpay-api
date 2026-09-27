@@ -121,7 +121,7 @@
     document.body.appendChild(wrap);
     var form = wrap.querySelector('form');
     wrap.addEventListener('click', function (e) {
-      if (e.target === wrap || e.target.closest('[data-diary-close]')) { closeModal(); return; }
+      if (e.target.closest('[data-diary-close]')) { closeModal(); return; } // outside clicks keep the form (founder 2026-09-27)
       var v = e.target.closest('[data-vis]'); if (v) { vis = v.getAttribute('data-vis'); wrap.querySelectorAll('[data-vis]').forEach(function (b) { b.classList.toggle('on', b === v); }); return; }
       if (e.target.closest('[data-diary-cancel]')) { save({ status: eng.status === 'CANCELLED' ? 'ACTIVE' : 'CANCELLED' }, eng.status === 'CANCELLED' ? 'Restored' : 'Cancelled'); return; }
       if (e.target.closest('[data-diary-delete]')) {

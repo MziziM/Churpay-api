@@ -203,7 +203,7 @@
     var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaPlanModal';
     wrap.innerHTML = '<form class="modal"><div class="mh"><div><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div><i class="ti ti-x" data-plan-close></i></div>' + bodyHtml + '<div class="cal-error" hidden></div><div class="mf">' + footHtml + '</div></form>';
     document.body.appendChild(wrap);
-    wrap.addEventListener('click', function (e) { if (e.target === wrap || e.target.closest('[data-plan-close]')) closeModal(); });
+    wrap.addEventListener('click', function (e) { if (e.target.closest('[data-plan-close]')) closeModal(); /* outside clicks keep the form (founder 2026-09-27) */ });
     return wrap;
   }
   function showError(wrap, err) { var box = $('.cal-error', wrap); if (box) { box.hidden = false; box.textContent = err.message || 'Could not save.'; } }
