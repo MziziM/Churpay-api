@@ -80,7 +80,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <style>
   /* an arrow with nowhere to go is not a button (click sweep 2026-09-26); badges like the owner-only lock stop looking tappable */
   body .sunset-overview .card .ic span:not([data-go-panel]){cursor:default}
-  body .sunset-overview .card .ic span:not([data-go-panel]):has(> .ti-arrow-up-right){display:none}
+  body .sunset-overview .card .ic span:not([data-go-panel]):not([data-hero-act]):has(> .ti-arrow-up-right){display:none}
 </style>
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 </head>

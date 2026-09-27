@@ -12,7 +12,7 @@
       pulse: { il: 'il-hero', vb: '0 0 392 190', h1: 'Pulse', p: 'Platform health · churches, payouts, income, alerts', ob: 'ob-church', b: 'Payout run', s: 'Review anomalies before the batch goes.', chip: 'Payouts', go: ['money', ''] },
       money: { il: 'il-give', vb: '0 0 160 150', h1: 'Money', p: 'Income, payouts, transactions, funds', ob: 'ob-coins', b: 'Payout batch', s: 'Held churches need an owner before the run.', chip: 'Review batch', go: ['money', ''] },
       churches: { il: 'il-sunday', vb: '0 0 392 150', h1: 'Churches', p: 'Directory, onboarding, members', ob: 'ob-church', b: 'Onboarding', s: 'FICA documents waiting for review.', chip: 'Review queue', go: ['churches', ''] },
-      crm: { il: 'il-greeter', vb: '0 0 150 104', h1: 'CRM', p: 'Leads, demos, follow-ups and commission', ob: 'ob-people', b: 'Pipeline', s: 'Demo bookings from the website and the reps.', chip: 'Add lead', act: '#suSalesCrm .btn.primary', go: ['crm', ''] },
+      crm: { il: 'il-greeter', vb: '0 0 150 104', h1: 'CRM', p: 'Leads, demos, follow-ups and commission', ob: 'ob-people', b: 'Pipeline', s: 'Demo bookings from the website and the reps.', chip: 'Add lead', act: '#suSalesCrm [data-crm="add"]', go: ['crm', ''] },
       growth: { il: 'il-growth', vb: '0 0 150 104', h1: 'Growth', p: 'Analytics, marketplace, projects', ob: 'ob-globe', b: 'Marketplace', s: 'Church jobs and projects waiting for review.', chip: 'Open marketplace', go: ['growth', 'Marketplace'] },
       admin: { il: 'il-keys', vb: '0 0 150 104', h1: 'Admin', p: 'Settings, audit, support', ob: 'ob-cert', b: 'Audit', s: 'Every owner and support action, today.', chip: 'Open audit', go: ['admin', ''] }
     },
@@ -76,9 +76,9 @@
   function card(cls, title, sub, body, icon) {
     // go() hands over ' data-go-panel=…' with a leading space; it belongs on the button, not in the icon's class
     var raw = String(icon || '').trim(); var attr = /^data-/.test(raw) ? ' ' + raw : ''; if (attr) icon = '';
-    var dest = /data-go-section="([^"]*)"/.exec(attr);
+    var dest = /data-go-section="([^"]*)"/.exec(attr); var own = /data-word="([^"]*)"/.exec(attr);
     // the corner says where it goes; one with no destination opens this page's records below
-    var word = dest ? dest[1] : 'See all';
+    var word = own ? own[1] : dest ? dest[1] : 'See all';
     return '<section class="card ' + (cls || '') + '"><h3>' + esc(title) + '</h3>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '<div class="ic"><span class="ic-go"' + attr + '><i class="ti ti-' + (icon || 'arrow-up-right') + '"></i><em class="ic-t">' + esc(word) + '</em></span></div>' + body + '</section>';
   }
   function txKind(tx) {
@@ -1955,7 +1955,7 @@
       var dp = e.target.closest('[data-dir-page]'); if (dp) { dirState.page += dp.getAttribute('data-dir-page') === 'next' ? 1 : -1; placeOverviews(); placeSubviews(); return; }
       var dopen = e.target.closest('[data-dir-open]'); if (dopen) { e.preventDefault(); dirOpenMember(dopen.getAttribute('data-dir-open')); return; }
       // a hero button that does what a button further down the page does (CRM › Add lead), rather than a tab jump that goes nowhere
-      var ha = e.target.closest('[data-hero-act]'); if (ha) { e.preventDefault(); var hat = $(ha.getAttribute('data-hero-act')); if (hat) hat.click(); return; }
+      var ha = e.target.closest('[data-hero-act]'); if (ha) { e.preventDefault(); var hat = $(ha.getAttribute('data-hero-act')); if (hat) { hat.click(); if (hat.closest('[role="tablist"], .page-pills, .section-tabs') || hat.hasAttribute('data-view')) hat.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
       var sr = e.target.closest('[data-sun-row]'); if (sr) { e.preventDefault(); e.stopPropagation(); triggerRowAction(sr.getAttribute('data-sun-row'), sr.getAttribute('data-id')); return; }
       var sa = e.target.closest('[data-sun-action]');
       if (sa) {

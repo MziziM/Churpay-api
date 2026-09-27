@@ -103,7 +103,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 <style>
   /* an arrow with nowhere to go is not a button (click sweep 2026-09-26); badges like the owner-only lock stop looking tappable */
   body .sunset-overview .card .ic span:not([data-go-panel]){cursor:default}
-  body .sunset-overview .card .ic span:not([data-go-panel]):has(> .ti-arrow-up-right){display:none}
+  body .sunset-overview .card .ic span:not([data-go-panel]):not([data-hero-act]):has(> .ti-arrow-up-right){display:none}
 </style>
 <script src="/admin/beta-tables.js?v=20260916tables2"></script>
 <link rel="stylesheet" href="/super/sales-crm.css?v=20260921crm17" />
@@ -3136,10 +3136,16 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     feeds.subscriptionInvoices=(window.betaLive&&window.betaLive.subscriptionInvoices)||null;
     feeds.appErrors=(window.betaLive&&window.betaLive.appErrors)||null;
     feeds.salesLeads=(window.betaLive&&window.betaLive.salesLeads)||null;
+    feeds.salesReport=(window.betaLive&&window.betaLive.salesReport)||null;
+    feeds.salesAll=(window.betaLive&&window.betaLive.salesAll)||null;
     feeds.txFilter=(window.betaLive&&window.betaLive.txFilter)||'all';
     window.betaLive=feeds;
     document.dispatchEvent(new CustomEvent('beta:live-rendered'));
     safeRequest('/api/super/sales/leads?view=week', { leads:[], counts:{} }).then(function(res){ if(window.betaLive!==feeds) return; feeds.salesLeads=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
+    // the CRM tab's cards: this month against target, the funnel, the team and wins by month; and demos still to come
+    // the report first: it pulls new website and onboarding leads in, so the full list read after it agrees with it
+    safeRequest('/api/super/sales/report?months=6', null).then(function(res){ if(window.betaLive!==feeds) return; feeds.salesReport=res; return safeRequest('/api/super/sales/leads?view=all', { leads:[], counts:{} }); })
+      .then(function(res){ if(window.betaLive!==feeds || !res) return; feeds.salesAll=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/app-errors').catch(function(){ return { errors:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.appErrors=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/subscription-invoices').catch(function(){ return { invoicingReady:false, invoices:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.subscriptionInvoices=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/email-bounces').catch(function(){ return { bounces:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.emailBounces=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });

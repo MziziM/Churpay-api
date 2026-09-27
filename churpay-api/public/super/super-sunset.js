@@ -85,10 +85,10 @@
       out.p = plural(s.activeChurches, 'live church', 'live churches') + ' · ' + trial + ' on trial · ' + pend.length + ' onboarding · ' + paused + ' paused';
       out.b = 'Onboarding · ' + pend.length + ' in review'; out.s = pend.length ? pend.filter(function (r) { return !onbNeedsInfo(r); }).length + ' to review, ' + pend.filter(onbNeedsInfo).length + ' need a document · oldest request ' + plural(Math.max.apply(null, pend.map(function (r) { return daysOld(r.createdAt); })), 'day', 'days') : 'No requests waiting'; out.chip = 'Review queue'; out.go = ['churches', 'Onboarding'];
     } else if (panelName === 'crm') {
-      var lc = leadCounts(); var next = leads().filter(function (l) { return l.stage === 'DEMO' && l.nextStepAt && new Date(l.nextStepAt) > new Date(); })[0];
-      out.p = K.monthName() + ' · ' + plural(num(lc.followup) + num(lc.booked), 'open lead', 'open leads') + ' · ' + plural(num(lc.booked), 'demo booked', 'demos booked') + (num(lc.unassigned) ? ' · ' + plural(lc.unassigned, 'lead', 'leads') + ' with no owner' : '');
+      var lc = crmCounts(); var upcoming = booked().sort(function (a, b) { return String(a.nextStepAt).localeCompare(String(b.nextStepAt)); }); var next = upcoming[0]; var openN = openCount();
+      out.p = K.monthName() + ' · ' + plural(openN, 'open lead', 'open leads') + ' · ' + plural(upcoming.length, 'demo booked', 'demos booked') + (num(lc.unassigned) ? ' · ' + plural(lc.unassigned, 'lead', 'leads') + ' with no owner' : '');
       if (next) { out.b = 'Demo · ' + next.churchName + ' · ' + K.dayWeek(next.nextStepAt).split(' ')[0] + ' ' + K.hhmm(next.nextStepAt); out.s = [label(next.source).replace('Book demo', 'Demo booking'), next.ownerName ? 'with ' + next.ownerName : 'no owner yet'].filter(Boolean).join(' · '); }
-      else { out.b = 'Pipeline · ' + plural(num(lc.followup) + num(lc.booked), 'open lead', 'open leads'); out.s = num(lc.unassigned) ? plural(lc.unassigned, 'lead has', 'leads have') + ' no owner yet' : 'No demo booked this week'; }
+      else { out.b = 'Pipeline · ' + plural(openN, 'open lead', 'open leads'); out.s = num(lc.unassigned) ? plural(lc.unassigned, 'lead has', 'leads have') + ' no owner yet' : 'No demo booked yet'; }
     } else if (panelName === 'growth') {
       var toReview = projects().filter(projectPending).length;
       out.p = K.monthName() + ' · ' + plural(visitors().total, 'site visitor', 'site visitors') + ' · ' + plural(jobs().length, 'role', 'roles') + ' on Church jobs · ' + plural(toReview, 'project to review', 'projects to review');
@@ -203,6 +203,47 @@
       card('', 'Marketplace', 'Church jobs and projects', big(count(jobs().length), (jobs().length === 1 ? 'role' : 'roles') + ' · ' + plural(projects().filter(projectPending).length, 'project to review', 'projects to review')) + '<div class="rows">' + (market.join('') || row('ob-shirt', 'Nothing to moderate', 'Church jobs and project reviews land here', 'ok', 'Clear')) + '</div>', openIcon('growth', 'Marketplace')) +
       '</div>');
   }
+
+  /* ---------- CRM (its own tab since 2026-09-27): the month, the funnel, what needs someone, demos, the team, wins ---------- */
+  function report() { return L().salesReport || null; }
+  // the full list, read after the report (so both count the same leads); this week's list until it arrives
+  function allLeads() { return L().salesAll ? arr(L().salesAll.leads) : leads(); }
+  function openLeads() { return allLeads().filter(function (l) { return l.stage !== 'WON' && l.stage !== 'LOST'; }); }
+  function crmCounts() { return (L().salesAll && L().salesAll.counts) || leadCounts(); }
+  function booked() { var now = Date.now(); return openLeads().filter(function (l) { var d = K.dt(l.nextStepAt); return l.stage === 'DEMO' && d && d.getTime() >= now; }); }
+  function openCount() { var st = (report() || {}).stages; return st ? STAGES.reduce(function (n, s) { return n + num(st[s[0]]); }, 0) : num(crmCounts().followup) + num(crmCounts().booked); }
+  // a card corner that does what the CRM's own buttons do: open a filter, the team, the report
+  function act(selector, word) { return 'data-hero-act="' + esc('#suSalesCrm ' + selector) + '" data-word="' + esc(word) + '"'; }
+  function leadAttr(l) { return ' data-crm-lead="' + esc(l.id) + '"'; }
+  var STAGES = [['NEW', 'New', 'Not contacted yet', 'ob-people', 'new'], ['CONTACTED', 'Contacted', 'Spoken to, no demo yet', 'ob-bell', 'wait'], ['DEMO', 'Demo', 'Demo booked or done', 'ob-cal', 'wait'], ['ONBOARDING', 'Onboarding', 'Signing up', 'ob-cert', 'wait'], ['TRIAL', 'On trial', 'Using Churpay on a free period', 'ob-church', 'ok']];
+  function when(v) { var d = K.dt(v); return d ? K.dayWeek(v).split(' ')[0] + ' ' + d.getDate() + ' ' + d.toLocaleDateString('en-ZA', { month: 'short' }) + ' · ' + K.hhmm(v) : ''; }
+  function crmOverview() {
+    if (!L().loaded) return '';
+    var r = report() || {}; var t = r.target || {}; var st = r.stages || {}; var now = Date.now();
+    var open = openCount();
+    var overdue = openLeads().filter(function (l) { var d = K.dt(l.nextStepAt); return d && d.getTime() < now; });
+    var ownerless = openLeads().filter(function (l) { return !l.ownerEmail && overdue.indexOf(l) < 0; });
+    var needs = overdue.concat(ownerless);
+    var demos = booked().slice().sort(function (a, b) { return String(a.nextStepAt).localeCompare(String(b.nextStepAt)); });
+    var reps = arr(r.byRep); var monthly = arr(r.monthly);
+    var series = monthly.map(function (m) { var d = new Date(m.month + '-01T12:00:00'); return { label: d.toLocaleDateString('en-ZA', { month: 'short' }), value: num(m.won) }; });
+    var monthCard = num(t.target)
+      ? big(count(t.won), 'of ' + plural(t.target, 'paid church', 'paid churches') + ' this month') + bricks(pct(t.won, t.target), 10) + kpis2([['Likely by month end', String(t.forecast != null ? t.forecast : t.won)], ['Still to win', count(t.gap)]])
+      : big(count(t.won), plural(t.won, 'paid church', 'paid churches').replace(/^\S+ /, '') + ' this month') + '<div class="rows">' + row('ob-cert', 'No monthly target yet', 'Give each rep a target under Sales team', 'off', 'Not set') + '</div>';
+    var conv = r.conversion || {};
+    return overview(
+      '<div class="nv-grid hy">' +
+      card('', K.monthName() + ' so far', 'Paid churches against the target', monthCard + (conv.rate != null ? '<div class="rows">' + row('ob-coins', 'Win rate ' + conv.rate + '%', plural(conv.won, 'church won', 'churches won') + ' of ' + count(conv.total) + (conv.avgDaysToWon ? ' · about ' + plural(conv.avgDaysToWon, 'day', 'days') + ' to win' : ''), 'ok', 'Rate') + '</div>' : ''), act('[data-crm="report"]', 'Report')) +
+      card('', 'Pipeline', 'Every open lead, by stage', big(count(open), open === 1 ? 'open lead' : 'open leads') + '<div class="rows">' + STAGES.map(function (s) { var n = num(st[s[0]]); return row(s[3], s[1], s[2], n ? s[4] : 'off', count(n)); }).join('') + '</div>', act('[data-view="followup"]', 'Follow up')) +
+      card('', 'Needs you', 'Overdue next steps and leads with no owner', big(count(needs.length), needs.length === 1 ? 'lead waiting' : 'leads waiting') + '<div class="rows">' + (needs.slice(0, 4).map(function (l) { var late = overdue.indexOf(l) >= 0; return row(late ? 'ob-cal' : 'ob-people', l.churchName || 'Lead', late ? (l.nextStep || 'Next step') + ' · was due ' + when(l.nextStepAt) : 'No owner yet · ' + label(l.source), late ? 'late' : 'new', late ? 'Overdue' : 'Assign', leadAttr(l)); }).join('') || row('ob-people', 'Nothing waiting', 'Every lead has an owner and a next step on time', 'ok', 'Clear')) + '</div>', act('[data-crm="assign"]', 'Assign')) +
+      '</div><div class="nv-grid hy">' +
+      card('', 'Demos coming up', demos.length ? plural(demos.length, 'demo', 'demos') + ' booked' : 'None booked', '<div class="rows">' + (demos.slice(0, 5).map(function (l) { return row('ob-cal', l.churchName || 'Demo', [when(l.nextStepAt), l.ownerName ? 'with ' + l.ownerName : 'no owner yet'].filter(Boolean).join(' · '), 'new', K.dayWeek(l.nextStepAt).split(' ')[0] || 'Demo', leadAttr(l)); }).join('') || row('ob-cal', 'No demo booked', 'Bookings from the website and the reps land here', 'off', 'Quiet')) + '</div>', act('[data-view="booked"]', 'Booked')) +
+      card('', 'Sales team', reps.length ? plural(reps.length, 'rep', 'reps') + ' · last 30 days' : 'No reps yet', '<div class="rows">' + (reps.map(function (p) { return row('ob-people', p.name || p.email, plural(p.open, 'open lead', 'open leads') + ' · ' + plural(p.activities30d, 'call or note', 'calls and notes'), num(p.won30d) ? 'ok' : num(p.open) ? 'wait' : 'off', num(p.won30d) ? plural(p.won30d, 'win', 'wins') : 'No wins'); }).join('') || row('ob-people', 'Nobody on the team yet', 'Add a rep so leads have an owner', 'off', 'Add')) + '</div>', act('[data-crm="team"]', 'Team')) +
+      card('', 'Won by month', 'Paid churches, last ' + plural(monthly.length || 6, 'month', 'months'), big(count(series.reduce(function (n, s) { return n + s.value; }, 0)), 'won in ' + plural(monthly.length || 6, 'month', 'months')) + (series.length ? barsCard(series, count) : '') + kpis2([['Leads in', count(monthly.reduce(function (n, m) { return n + num(m.created); }, 0))], ['Lost', count(monthly.reduce(function (n, m) { return n + num(m.lost); }, 0))]]), act('[data-view="won"]', 'Won')) +
+      '</div>');
+  }
+  // a lead in the cards opens in the CRM's own sheet
+  document.addEventListener('click', function (e) { var el = e.target.closest && e.target.closest('[data-crm-lead]'); if (!el || !window.SalesCrm || typeof window.SalesCrm.openLead !== 'function') return; e.preventDefault(); window.SalesCrm.openLead(el.getAttribute('data-crm-lead')); });
 
   /* ---------- Admin ---------- */
   function adminOverview() {
@@ -343,5 +384,5 @@
     btn.disabled = true; Promise.resolve(run(btn.getAttribute('data-id'))).then(function () { btn.disabled = false; }, function () { btn.disabled = false; });
   });
 
-  K.register({ hero: hero, counts: counts, subviews: { 'money:payouts': payoutsSubview, 'money:transactions': transactionsSubview, 'money:funds': fundsSubview, 'churches:onboarding': onboardingSubview, 'churches:members': membersSubview, 'admin:support': supportSubview, 'admin:alerts': alertsSubview }, overviews: { pulse: pulseOverview, money: moneyOverview, churches: churchesOverview, growth: growthOverview, admin: adminOverview } });
+  K.register({ hero: hero, counts: counts, subviews: { 'money:payouts': payoutsSubview, 'money:transactions': transactionsSubview, 'money:funds': fundsSubview, 'churches:onboarding': onboardingSubview, 'churches:members': membersSubview, 'admin:support': supportSubview, 'admin:alerts': alertsSubview }, overviews: { pulse: pulseOverview, money: moneyOverview, churches: churchesOverview, crm: crmOverview, growth: growthOverview, admin: adminOverview } });
 })();

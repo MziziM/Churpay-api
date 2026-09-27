@@ -466,14 +466,14 @@
     var head=make('div','page-head'); var headText=make('div');
     headText.appendChild(make('h3','','Demo bookings and leads')); var sub=make('p','','From the website, the app store and referrals'); headText.appendChild(sub);
     var headActions=make('div','page-head-actions');
-    var teamBtn=make('button','btn ghost'); teamBtn.type='button'; teamBtn.appendChild(icon('users')); teamBtn.appendChild(document.createTextNode(' Sales team')); teamBtn.hidden=true;
-    var assignBtn=make('button','btn ghost'); assignBtn.type='button'; assignBtn.appendChild(icon('user-check')); assignBtn.appendChild(document.createTextNode(' Assign leads')); assignBtn.hidden=true;
+    var teamBtn=make('button','btn ghost'); teamBtn.type='button'; teamBtn.setAttribute('data-crm','team'); teamBtn.appendChild(icon('users')); teamBtn.appendChild(document.createTextNode(' Sales team')); teamBtn.hidden=true;
+    var assignBtn=make('button','btn ghost'); assignBtn.type='button'; assignBtn.setAttribute('data-crm','assign'); assignBtn.appendChild(icon('user-check')); assignBtn.appendChild(document.createTextNode(' Assign leads')); assignBtn.hidden=true;
     var waitingBtn=make('button','btn ghost sales-crm-waiting'); waitingBtn.type='button'; waitingBtn.hidden=true;
     outboxListeners.push(function(items){ waitingBtn.hidden=!items.length; clear(waitingBtn); waitingBtn.appendChild(icon('cloud-upload')); waitingBtn.appendChild(document.createTextNode(' '+items.length+' waiting to send')); });
     waitingBtn.addEventListener('click',function(){ if(navigator.onLine===false){ toast('Still no signal. They are safe on this phone.'); return; } flushOutbox().then(function(n){ if(n) load(); }); });
-    var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
+    var reportBtn=make('button','btn ghost'); reportBtn.type='button'; reportBtn.setAttribute('data-crm','report'); reportBtn.appendChild(icon('chart-bar')); reportBtn.appendChild(document.createTextNode(' Report'));
     var moreBtn=make('button','btn ghost'); moreBtn.type='button'; moreBtn.appendChild(icon('file-spreadsheet')); moreBtn.appendChild(document.createTextNode(' Import / export'));
-    var addBtn=make('button','btn primary'); addBtn.type='button'; addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode(' Add lead'));
+    var addBtn=make('button','btn primary'); addBtn.type='button'; addBtn.setAttribute('data-crm','add'); addBtn.appendChild(icon('plus')); addBtn.appendChild(document.createTextNode(' Add lead'));
     headActions.appendChild(waitingBtn); headActions.appendChild(teamBtn); headActions.appendChild(assignBtn); headActions.appendChild(reportBtn); headActions.appendChild(moreBtn); headActions.appendChild(addBtn); head.appendChild(headText); head.appendChild(headActions);
     var tools=make('div','beta-tools inline-action-card'); tools.setAttribute('aria-label','Lead filters');
     var searchField=make('label','field field-wide'); searchField.appendChild(make('span','','Search')); var searchInput=make('input'); searchInput.type='search'; searchInput.placeholder='Church, contact, area or phone'; searchField.appendChild(searchInput);
@@ -808,6 +808,8 @@
     addBtn.addEventListener('click',addLead); teamBtn.addEventListener('click',openTeam); assignBtn.addEventListener('click',openAssign); reportBtn.addEventListener('click',openReport); moreBtn.addEventListener('click',openImportExport);
     tableHost.addEventListener('click',function(ev){ var b=ev.target.closest('[data-lead-id]'); if(b){ openLead(b.getAttribute('data-lead-id')); return; } var tr=ev.target.closest('tbody tr'); if(tr&&!ev.target.closest('button,a')){ var o=tr.querySelector('[data-lead-id]'); if(o) openLead(o.getAttribute('data-lead-id')); } });
 
+    // the CRM tab's cards open a lead straight into its sheet (super-sunset.js)
+    if(window.SalesCrm) window.SalesCrm.openLead=openLead;
     renderTabs();
     var ready=request('/me').then(function(data){
       state.role=data.role; state.me=data.me||{};
