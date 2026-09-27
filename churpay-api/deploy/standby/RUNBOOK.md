@@ -43,7 +43,13 @@ ssh churpay-jnb-standby 'sudo rm /var/lib/churpay-failover/disabled'
 
 Leave the old main server stopped until you are ready. **Never start it with its background jobs on.** Its saved process list still includes them, and the database is shared, so every reminder would go out twice.
 
-The simplest course is to make the old main server the new standby:
+The simplest course is to make the old main server the new standby. One script does all of it:
+
+```bash
+deploy/standby/rejoin-as-standby.sh churpay-api-jnb africa-south1-a churpay-api-jnb-standby africa-south1-b
+```
+
+Swap the names if the takeover went the other way. The script does these steps, which you can also do by hand:
 
 1. Tag it so it starts cut off from the database:
 
@@ -72,3 +78,15 @@ The `churpay-jnb` entry in `~/.ssh/config` stays pointed at 34.35.48.102, which 
 ## Cost
 
 About R600 a month: an e2-medium and a 30 GB disk in zone B.
+
+## Drill, 2026-09-27
+
+The main server was stopped at about 03:47 SAST.
+
+| Time (SAST) | What happened |
+|---|---|
+| 03:50:55 | The watchdog started the takeover. |
+| 03:53:25 | The public address was on the standby. Moving it took Google about 2.5 minutes. |
+| 03:53:37 | Everything answered again. |
+
+Churches saw about 6–7 minutes of downtime.
