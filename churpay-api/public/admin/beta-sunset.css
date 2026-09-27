@@ -36,10 +36,14 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 
 /* ---------- Nova shell: icon rail + main ---------- */
 .nova{display:grid;grid-template-columns:56px 1fr;min-height:100vh}
-.rail{padding:16px 0 18px;display:flex;flex-direction:column;align-items:center;gap:8px;position:sticky;top:0;height:100vh}
+.rail{padding:16px 0 18px;display:flex;flex-direction:column;align-items:center;gap:10px;position:sticky;top:0;height:100vh}
 .rail .mark{display:none}
-.rail button{width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--muted);display:grid;place-items:center;font-size:15px;position:relative;cursor:pointer;padding:0}
-.rail button.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.rail button{width:54px;background:none;border:0;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:0}
+.rail .ri{width:34px;height:34px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;font-size:15px;position:relative}
+.rail button.on .ri{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.rail button:hover .ri,.rail button:focus-visible .ri{border-color:var(--ink)}
+.rail .rl{font-size:10.5px;line-height:1.1;letter-spacing:.01em;color:var(--muted);white-space:nowrap}
+.rail button:hover .rl{color:var(--ink)}
 .rail button b{position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--bad)}
 .rail .gap{flex:1}
 .nv-main{padding:18px 26px 34px 6px;min-width:0}
@@ -275,6 +279,7 @@ body.sunset .panel > [data-sunset-head]{display:none!important}
 .pager .sp{flex:1}
 .pager button{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);background:var(--card);cursor:pointer}
 .pager button.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.pager button.pager-all{width:auto;padding:0 8px 0 10px;display:inline-flex;gap:3px;font-size:12px;color:var(--ink)}
 .docs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
 
 /* ---------- beta pieces that stay, in the lock's language ---------- */
@@ -1046,7 +1051,7 @@ body.beta-form-modal-open{overflow:hidden}
    reliably. The desktop rhythm from the lock (34px pills, 32px chips) is unchanged for mouse users. */
 @media (max-width:860px),(pointer:coarse){
   .nv-top .nav button{height:40px;padding:0 16px}
-  .rail button{width:40px;height:40px}
+  .rail .ri{width:40px;height:40px}
   .chip,.panel .chip{height:40px;min-width:40px}
   .section-tabs button,.page-pills button{min-height:40px;padding-top:9px;padding-bottom:9px}
   .btn,.btn.block,.row-acts button{min-height:40px}
@@ -1054,6 +1059,7 @@ body.beta-form-modal-open{overflow:hidden}
   .drawer-close{width:40px!important;height:40px!important}
   .nv-wordmark{min-height:40px;display:inline-flex;align-items:center}
   .card .ic span,.card .ic button{width:40px;height:40px}
+  .card .ic span.ic-go{width:auto;min-width:40px}
   .chur-ai-close{width:40px!important;height:40px!important}
 }
 
@@ -1217,3 +1223,13 @@ body.beta-form-modal-open{overflow:hidden}
 .nv-branch-bar i{font-size:18px;color:var(--art-dark)}
 .nv-branch-bar span{flex:1;min-width:0}
 .nv-branch-bar .btn{height:32px;padding:0 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ink) 22%,var(--card));background:var(--card);color:var(--ink);font-weight:600;font-size:12px;cursor:pointer}
+
+/* Card corner (2026-09-27): the arrow carries a word, the page it opens ("Transactions") or "See all" for the
+   records below, so no card needs a hover to say what its corner does. */
+.card .ic span.ic-go{width:auto;padding:0 11px 0 9px;border-radius:999px;gap:5px;display:inline-flex;align-items:center;font-size:12px;color:var(--ink)}
+.card .ic span.ic-go i{font-size:13px;color:var(--muted)}
+.card .ic span.ic-go .ic-t{font-style:normal;font-weight:500;white-space:nowrap}
+.card .ic span.ic-go:hover{border-color:var(--ink)}
+.card:has(> .ic .ic-go) > h3,.card:has(> .ic .ic-go) > .sub{padding-right:118px}
+/* the range pills sat in the card's top-right corner, which now holds the labelled link: give them their own line */
+.card:has(> .ic .ic-go) > .range{position:static;display:inline-flex;margin:10px 0 4px}

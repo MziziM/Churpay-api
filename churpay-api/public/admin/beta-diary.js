@@ -65,7 +65,7 @@
 
     var diaryCard = '<section class="card sunset cal-month"><h3>' + esc(p ? pastorLabel(p) : 'Pastor diaries') + '</h3><div class="sub">' +
       esc(shortDay(state.weekStart) + ' – ' + shortDay(weekEnd) + (p ? ' · ' + mine.length + (mine.length === 1 ? ' engagement' : ' engagements') + ' · ' + pub + ' public' : '')) + '</div>' +
-      (p ? '<div class="ic"><span data-diary-add title="Add engagement"><i class="ti ti-plus"></i></span></div>' : '') +
+      (p ? '<div class="ic"><span class="ic-go" data-diary-add title="Add engagement"><i class="ti ti-plus"></i><em class="ic-t">Add</em></span></div>' : '') +
       '<div class="rows' + (state.loading ? ' skel' : '') + '">' + rows + '</div></section>';
 
     var list = pastors().map(function (x) {
