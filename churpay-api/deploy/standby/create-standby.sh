@@ -56,5 +56,5 @@ ssh-keygen -R "$IP" >/dev/null 2>&1 || true  # Google reuses temporary addresses
 step "waiting for it to boot"
 for i in $(seq 1 40); do ssh -o ConnectTimeout=5 -o BatchMode=yes churpay-jnb-standby true 2>/dev/null && break; sleep 5; done
 # after a takeover it answers on the public address, so ssh must know its key under that address too
-ssh-keyscan -T 10 "$IP" 2>/dev/null | /usr/bin/sed "s/^[^ ]*/34.35.48.102/" >> ~/.ssh/known_hosts
+ssh-keyscan -T 10 "$IP" 2>/dev/null | grep -v "^#" | /usr/bin/sed "s/^[^ ]*/34.35.48.102/" >> ~/.ssh/known_hosts  # comment lines are not keys
 step "done: standby $SELF at $IP (quarantined). Next: churpay-api/deploy/standby/setup-standby.sh"
