@@ -82,25 +82,174 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       db.manyOrNone("select * from church_songs where church_id=$1 order by lower(title),id", [church(req)]),
       db.manyOrNone("select * from church_plan_templates where church_id=$1 order by lower(name),id", [church(req)]),
       db.manyOrNone(
-        "select id,service_name,service_date,starts_at,ends_at,published from church_services where church_id=$1 and service_date>=current_date-30 order by service_date,starts_at",
+        `select s.id,s.service_name,s.service_date,s.starts_at,s.ends_at,s.published,
+          coalesce(jsonb_array_length(p.items),0)::int as item_count,p.published_at as plan_published_at,
+          (select count(*)::int from ministry_schedules ms where ms.service_id=s.id and ms.church_id=s.church_id) as team_count,
+          (select count(*)::int from ministry_schedule_assignments a join ministry_schedules ms on ms.id=a.schedule_id
+            where ms.service_id=s.id and ms.church_id=s.church_id and a.status in ('ASSIGNED','CONFIRMED')) as people_count
+        from church_services s left join church_service_plans p on p.service_id=s.id
+        where s.church_id=$1 and s.service_date>=current_date-30 order by s.service_date,s.starts_at`,
         [church(req)]
       ),
     ]);
     res.json({ songs, templates, services });
   });
-  const getPlan = async (req, res) => {
-    const s = await service(db, req);
-    const plan = await db.oneOrNone("select * from church_service_plans where service_id=$1 and church_id=$2", [
-      s.id,
-      church(req),
-    ]);
-    res.json({ service: s, plan: plan || { items: [], version: 0, notes: "", rehearsal_at: null } });
+  const loadPlan = (s) =>
+    db.oneOrNone("select * from church_service_plans where service_id=$1 and church_id=$2", [s.id, s.church_id]);
+  const emptyPlan = { items: [], version: 0, notes: "", rehearsal_at: null, published_at: null };
+  // The service's teams: every ministry schedule linked to it, with the people on it.
+  const loadTeams = async (t, s) => {
+    const teams = await t.manyOrNone(
+      `select ms.id,ms.ministry_id,ms.status,ms.title,m.name as ministry_name from ministry_schedules ms
+      join church_ministries m on m.id=ms.ministry_id where ms.service_id=$1 and ms.church_id=$2 order by lower(m.name),ms.id`,
+      [s.id, s.church_id]
+    );
+    if (!teams.length) return [];
+    const people = await t.manyOrNone(
+      `select a.id,a.schedule_id,a.member_pk,a.status,a.ministry_role_id,m.full_name,r.role_name from ministry_schedule_assignments a
+      join members m on m.id=a.member_pk left join church_ministry_roles r on r.id=a.ministry_role_id
+      where a.schedule_id=any($1::uuid[]) and a.status<>'DECLINED' order by lower(m.full_name)`,
+      [teams.map((x) => x.id)]
+    );
+    return teams.map((x) => ({ ...x, people: people.filter((p) => p.schedule_id === x.id) }));
   };
-  admin("get", "/admin/planning/services/:serviceId", "services.read", getPlan);
+  admin("get", "/admin/planning/services/:serviceId", "services.read", async (req, res) => {
+    const s = await service(db, req);
+    const [plan, teams, ministries] = await Promise.all([
+      loadPlan(s),
+      loadTeams(db, s),
+      db.manyOrNone(
+        `select m.id,m.name,coalesce((select jsonb_agg(jsonb_build_object('memberPk',v.member_pk,'name',mb.full_name,'roleId',v.ministry_role_id,'role',r.role_name) order by lower(mb.full_name))
+          from volunteer_role_terms v join members mb on mb.id=v.member_pk and mb.deleted_at is null left join church_ministry_roles r on r.id=v.ministry_role_id
+          where v.ministry_id=m.id and v.church_id=m.church_id and upper(v.status)='ACTIVE'),'[]'::jsonb) as volunteers
+        from church_ministries m where m.church_id=$1 and m.active order by lower(m.name)`,
+        [s.church_id]
+      ),
+    ]);
+    res.json({ service: s, plan: plan || emptyPlan, teams, ministries });
+  });
   member("get", "/church-life/services/:serviceId/plan", async (req, res) => {
     const s = await service(db, req);
     if (!s.published) throw fail(404, "Service plan is not published.");
-    await getPlan(req, res);
+    const plan = await loadPlan(s);
+    if (plan && !plan.published_at) throw fail(404, "Service plan is not published.");
+    res.json({ service: s, plan: plan || emptyPlan });
+  });
+  const tellServing = (t, s, where, params) =>
+    t.none(
+      `insert into notifications(church_id,member_id,type,title,body,data,data_json)
+      select $1,a.member_pk,'SERVING_SCHEDULED','You are serving',ms.title||' · '||to_char(ms.schedule_date,'Dy DD Mon')||'. Open Serving in the app to accept or decline.',
+        jsonb_build_object('scheduleId',ms.id::text,'serviceId',$2::text),jsonb_build_object('scheduleId',ms.id::text,'serviceId',$2::text)
+      from ministry_schedule_assignments a join ministry_schedules ms on ms.id=a.schedule_id join members m on m.id=a.member_pk and m.deleted_at is null
+      where a.church_id=$1 and a.status='ASSIGNED' and ${where}`,
+      [s.church_id, s.id, ...params]
+    );
+  // Publish: the pastors app sees the order and every draft team for this service goes out to its people.
+  admin("post", "/admin/planning/services/:serviceId/publish", "services.write", async (req, res) => {
+    const publish = req.body.publish !== false;
+    const plan = await db.tx(async (t) => {
+      const s = await service(t, req, true);
+      const row = await t.one(
+        `insert into church_service_plans(service_id,church_id,items,updated_by,published_at,published_by) values($1,$2,'[]'::jsonb,$3,${publish ? "now()" : "null"},${publish ? "$3" : "null"})
+        on conflict(service_id) do update set published_at=${publish ? "now()" : "null"},published_by=${publish ? "$3" : "null"} returning *`,
+        [s.id, s.church_id, req.user.id]
+      );
+      if (publish) {
+        const flipped = await t.manyOrNone(
+          "update ministry_schedules set status='PUBLISHED',updated_by=$3,updated_at=now() where service_id=$1 and church_id=$2 and status='DRAFT' returning id",
+          [s.id, s.church_id, req.user.id]
+        );
+        if (flipped.length) await tellServing(t, s, "ms.id=any($3::uuid[])", [flipped.map((x) => x.id)]);
+      }
+      await audit(t, req, publish ? "SERVICE_PLAN_PUBLISHED" : "SERVICE_PLAN_UNPUBLISHED", s.id, {});
+      return row;
+    });
+    res.json({ plan });
+  });
+  // Teams on a service: add a ministry, put people on it, take them off.
+  admin("post", "/admin/planning/services/:serviceId/teams", "schedules.write", async (req, res) => {
+    const teams = await db.tx(async (t) => {
+      const s = await service(t, req, true);
+      const m = await t.oneOrNone("select id,name,campus_id from church_ministries where id=$1 and church_id=$2 and active", [
+        id(req.body.ministryId),
+        s.church_id,
+      ]);
+      if (!m) throw fail(400, "Choose a team in this church.");
+      if (await t.oneOrNone("select 1 from ministry_schedules where service_id=$1 and ministry_id=$2", [s.id, m.id]))
+        throw fail(409, m.name + " is already on this service.");
+      const plan = await loadPlan(s);
+      const row = await t.one(
+        `insert into ministry_schedules(church_id,campus_id,ministry_id,service_id,schedule_date,title,status,created_by,updated_by)
+        values($1,$2,$3,$4,(select service_date from church_services where id=$4),$5,$6,$7,$7) returning id`,
+        [s.church_id, m.campus_id, m.id, s.id, m.name + " · " + s.service_name, plan?.published_at ? "PUBLISHED" : "DRAFT", req.user.id]
+      );
+      await audit(t, req, "SERVICE_TEAM_ADDED", s.id, { scheduleId: row.id, ministryId: m.id });
+      return loadTeams(t, s);
+    });
+    res.json({ teams });
+  });
+  admin("delete", "/admin/planning/services/:serviceId/teams/:scheduleId", "schedules.write", async (req, res) => {
+    const teams = await db.tx(async (t) => {
+      const s = await service(t, req, true);
+      const gone = await t.oneOrNone(
+        "delete from ministry_schedules ms where id=$1 and service_id=$2 and church_id=$3 and not exists(select 1 from ministry_schedule_assignments a where a.schedule_id=ms.id and a.status in ('CONFIRMED','SERVED')) returning id",
+        [id(req.params.scheduleId), s.id, s.church_id]
+      );
+      if (!gone) throw fail(409, "Someone on this team has already accepted. Take people off one by one first.");
+      await audit(t, req, "SERVICE_TEAM_REMOVED", s.id, { scheduleId: gone.id });
+      return loadTeams(t, s);
+    });
+    res.json({ teams });
+  });
+  admin("post", "/admin/planning/services/:serviceId/teams/:scheduleId/people", "schedules.write", async (req, res) => {
+    const teams = await db.tx(async (t) => {
+      const s = await service(t, req, true);
+      const ms = await t.oneOrNone("select * from ministry_schedules where id=$1 and service_id=$2 and church_id=$3", [
+        id(req.params.scheduleId),
+        s.id,
+        s.church_id,
+      ]);
+      if (!ms) throw fail(404, "Team not found on this service.");
+      const m = await t.oneOrNone(
+        "select id,member_id from members where id=$1 and church_id=$2 and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL'",
+        [id(req.body.memberPk), s.church_id]
+      );
+      if (!m) throw fail(400, "Choose an active member of this church.");
+      const roleId = req.body.ministryRoleId ? id(req.body.ministryRoleId) : null;
+      if (roleId && !(await t.oneOrNone("select 1 from church_ministry_roles where id=$1 and ministry_id=$2", [roleId, ms.ministry_id])))
+        throw fail(400, "That role is not part of this team.");
+      const a = await t.one(
+        `insert into ministry_schedule_assignments(church_id,schedule_id,member_pk,member_id,ministry_role_id,status,assigned_by) values($1,$2,$3,$4,$5,'ASSIGNED',$6)
+        on conflict(schedule_id,member_pk) do update set status='ASSIGNED',ministry_role_id=excluded.ministry_role_id,responded_at=null,updated_at=now() returning id`,
+        [s.church_id, ms.id, m.id, m.member_id, roleId, req.user.id]
+      );
+      if (ms.status === "PUBLISHED") await tellServing(t, s, "a.id=$3", [a.id]);
+      await audit(t, req, "SERVICE_TEAM_PERSON_ADDED", s.id, { scheduleId: ms.id, assignmentId: a.id });
+      return loadTeams(t, s);
+    });
+    res.json({ teams });
+  });
+  admin("delete", "/admin/planning/services/:serviceId/people/:assignmentId", "schedules.write", async (req, res) => {
+    const teams = await db.tx(async (t) => {
+      const s = await service(t, req, true);
+      const gone = await t.oneOrNone(
+        "delete from ministry_schedule_assignments a using ministry_schedules ms where a.id=$1 and ms.id=a.schedule_id and ms.service_id=$2 and a.church_id=$3 and a.status<>'SERVED' returning a.id",
+        [id(req.params.assignmentId), s.id, s.church_id]
+      );
+      if (!gone) throw fail(404, "This person is not on the service.");
+      await audit(t, req, "SERVICE_TEAM_PERSON_REMOVED", s.id, { assignmentId: gone.id });
+      return loadTeams(t, s);
+    });
+    res.json({ teams });
+  });
+  admin("get", "/admin/planning/people", "schedules.read", async (req, res) => {
+    const q = text(req.query.search, 80);
+    if (q.length < 2) return res.json({ people: [] });
+    const people = await db.manyOrNone(
+      "select id as \"memberPk\",full_name as name from members where church_id=$1 and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL' and full_name ilike $2 order by lower(full_name) limit 12",
+      [church(req), "%" + q + "%"]
+    );
+    res.json({ people });
   });
   admin("put", "/admin/planning/services/:serviceId", "services.write", async (req, res) => {
     const items = validatePlanItems(req.body.items),

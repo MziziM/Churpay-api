@@ -445,6 +445,16 @@ body .command-palette-backdrop .command-empty{padding:32px;font-family:var(--fon
 .plans .band.link{cursor:pointer}
 .plans .rows.skel div{height:52px;background:var(--page);border-radius:14px}
 .plans .tiny{font-size:11.5px;color:var(--faint);margin:6px 0 0}
+.plans .plan-head .plan-title{display:grid;line-height:1.2}.plans .plan-head .plan-title b{font-size:15px;font-weight:500}.plans .plan-head .plan-title small{font-size:12px;color:var(--muted)}
+.plans .plan-head .stw{margin-left:0}
+.plans .rows>div.act{grid-template-columns:40px 1fr auto;cursor:pointer}
+.plans .teams{display:grid;gap:8px;margin-top:14px}
+.plans .team{background:var(--page);border-radius:14px;padding:9px 12px;display:grid;gap:6px}
+.plans .team-head{display:grid;grid-template-columns:40px 1fr auto auto;gap:10px;align-items:center}.plans .team-head>svg{width:40px;height:38px}
+.plans .team-head span b,.plans .team-person span b{display:block;font-size:13px;font-weight:500}.plans .team-head span small,.plans .team-person span small{font-size:11.5px;color:var(--muted)}
+.plans .team-person{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:6px 0 0 50px;border-top:1px solid var(--line)}
+.plans .teams .rows{margin-top:0}
+@media (max-width:760px){.plans .plan-head .fld{min-width:0}.plans .team-person{padding-left:0}}
 @media print{body.print-order > *:not(.sunset-modal-backdrop){display:none!important}.print-order .sunset-modal-backdrop{position:static;background:none;padding:0}.print-order .modal{box-shadow:none;width:100%;max-height:none}.print-order .mf,.print-order .mh>i{display:none}}
 
 /* ---------- landing rule on every tab: the lock's cards only; card arrows reveal the beta page beneath ---------- */
@@ -1240,3 +1250,6 @@ body.beta-form-modal-open{overflow:hidden}
 .nv-top .who b,.nv-top .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
 .nv-top > :is(.chip, button, a, select):not(.nav){flex:none;white-space:nowrap}
 .nv-top .who i{flex:none}
+/* dark theme: --teal-deep turns light there, so white words on it vanished (Review all, Record cash count); use the
+   theme's own text-on-fill colour instead (2026-09-27) */
+:root[data-theme="dark"] :is(.btn.block,.btn.primary,.btn-primary,.btn.teal):not(.ghost){color:var(--on-action)}

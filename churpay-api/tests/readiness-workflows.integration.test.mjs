@@ -399,7 +399,7 @@ else {
     await call("/admin/planning/catalog", { role: "parent", status: 403 });
     await call("/admin/planning/resources", { role: "kids", method: "POST", body: { name: "Forbidden" }, status: 403 });
   });
-  test("service plan save is versioned, member-readable and validates unsafe links", async () => {
+  test("service plan save is versioned, member-readable once published and validates unsafe links", async () => {
     const path = "/admin/planning/services/" + service.id;
     const initial = await call(path);
     assert.equal(initial.plan.version, 0);
@@ -421,8 +421,14 @@ else {
       body: { version: 1, items: [{ title: "Unsafe", resources: [{ url: "javascript:alert(1)" }] }] },
       status: 400,
     });
+    await call("/church-life/services/" + service.id + "/plan", { role: "parent", status: 404 });
+    await call(path + "/publish", { method: "POST", body: { publish: true } });
     const member = await call("/church-life/services/" + service.id + "/plan", { role: "parent" });
     assert.equal(member.plan.items.length, 2);
+    const resaved = await call(path, { method: "PUT", body: { version: 1, items: items.slice(0, 1) } });
+    assert.ok(resaved.plan.published_at, "saving a published plan keeps it published");
+    await call(path + "/publish", { method: "POST", body: { publish: false } });
+    await call("/church-life/services/" + service.id + "/plan", { role: "parent", status: 404 });
   });
   test("resource bookings serialize conflicts and require another approver", async () => {
     const { resource } = await call("/admin/planning/resources", {

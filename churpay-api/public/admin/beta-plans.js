@@ -1,11 +1,13 @@
-/* beta-plans.js — Church Life › Services › Service plans on the admin portal, in the lock language
-   (cards, rows with illustrations, status words, one modal for editing). The running order lives in
-   church_service_plans and is read by the pastors app through /church-life/services/:id/plan. */
+/* beta-plans.js — Church Life › Services › Service plans on the admin portal, in the lock language.
+   The flow (founder 2026-09-27): pick a service → build the order → put the team on it → publish.
+   The list shows every upcoming service with where its plan is; opening one shows the order, the teams and the
+   rehearsal, and one Publish sends it out: the pastors app reads the order (/church-life/services/:id/plan) and every
+   draft team for the service goes to its people's Serving. Templates and the song library are their own tabs. */
 (function () {
   var TOKEN_KEY = 'churpay.admin.token';
   var HORIZON_DAYS = 120;
   var KINDS = [['SONG', 'Song', 'ob-more', 'new'], ['READING', 'Reading', 'ob-cert', 'ok'], ['PRAYER', 'Prayer', 'il-give', 'ok'], ['MESSAGE', 'Message', 'ob-church', 'ok'], ['OTHER', 'Other', 'ob-cal', 'off']];
-  var state = { host: null, ctx: null, catalog: null, serviceId: '', service: null, plan: null, items: [], loading: false, word: null, error: '' };
+  var state = { host: null, ctx: null, tab: 'services', catalog: null, serviceId: '', service: null, plan: null, items: [], teams: [], ministries: [], loading: false, word: null, error: '' };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -22,68 +24,138 @@
   function kindMeta(kind) { return KINDS.filter(function (k) { return k[0] === kind; })[0] || KINDS[KINDS.length - 1]; }
   function isoToday() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function dayOf(s) { return String(s.service_date).slice(0, 10); }
   function dayWord(iso) { if (!iso) return ''; var d = new Date(String(iso).slice(0, 10) + 'T00:00:00'); return d.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/,/g, ''); }
   function hhmm(v) { if (!v) return ''; var d = new Date(v); return isNaN(d.getTime()) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
   function clock(seconds) { var m = Math.floor(seconds / 60), s = seconds % 60; return m + ':' + String(s).padStart(2, '0'); }
   function localInput(v) { if (!v) return ''; var d = new Date(v); if (isNaN(d.getTime())) return ''; return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
-  function serviceLabel(s) { return dayWord(s.service_date) + ' · ' + (hhmm(s.starts_at) || '09:00') + ' · ' + s.service_name; }
-  function visibleServices() {
-    var today = isoToday(), cap = addDays(today, HORIZON_DAYS);
-    return (state.catalog ? state.catalog.services : []).filter(function (s) { var d = String(s.service_date).slice(0, 10); return d <= cap; });
-  }
-  function nearestService() {
-    var today = isoToday(); var list = visibleServices();
-    return list.filter(function (s) { return String(s.service_date).slice(0, 10) >= today; })[0] || list[list.length - 1] || null;
-  }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function plannedSeconds() { return state.items.reduce(function (t, i) { return t + Number(i.durationSeconds || 0); }, 0); }
+  function published() { return !!(state.plan && state.plan.published_at); }
+  function peopleCount() { return state.teams.reduce(function (t, x) { return t + (x.people || []).length; }, 0); }
+
+  /* Where a service's plan is: nothing yet, being put together, or out with the team. */
+  function planStatus(s) {
+    if (s.plan_published_at) return ['ok', 'Published'];
+    if (s.item_count || s.team_count) return ['wait', 'Planning'];
+    return ['off', 'No plan'];
+  }
 
   /* ---------- render ---------- */
+  function tabs() {
+    var t = function (key, label, n) { return '<span data-plan-tab="' + key + '"' + (state.tab === key ? ' class="on"' : '') + '>' + label + (n != null ? '<b>' + n + '</b>' : '') + '</span>'; };
+    var c = state.catalog || { songs: [], templates: [] };
+    return '<div class="tabs" role="tablist" style="margin:0 0 14px">' + t('services', 'Services') + t('templates', 'Templates', c.templates.length) + t('songs', 'Song library', c.songs.length) + '</div>';
+  }
   function render() {
     var host = state.host; if (!host) return;
-    var services = visibleServices();
-    var options = services.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === state.serviceId ? ' selected' : '') + '>' + esc(serviceLabel(s)) + '</option>'; }).join('');
-    var word = state.error ? stw('late', state.error) : state.word === 'saving' ? stw('wait', 'Saving') : state.word === 'saved' ? stw('ok', 'Saved') : '';
-    var head = '<div class="plan-head"><label class="fld"><span>Service</span><select data-plan-service>' + (options || '<option value="">No services in the next ' + HORIZON_DAYS + ' days</option>') + '</select></label>' + word + '<span class="sp"></span>' +
-      '<button type="button" class="chip" data-plan-print' + (state.items.length ? '' : ' disabled') + '><i class="ti ti-printer"></i> Print order</button>' +
-      '<button type="button" class="chip dark" data-plan-add' + (state.serviceId ? '' : ' disabled') + '><i class="ti ti-plus"></i> Add item</button></div>';
+    var body = state.tab === 'templates' ? renderTemplates() : state.tab === 'songs' ? renderSongs() : state.serviceId ? renderService() : renderList();
+    host.innerHTML = '<div class="sunset-overview plans">' + tabs() + body + '</div>';
+  }
 
-    var s = state.service; var total = plannedSeconds(); var elapsed = 0;
+  function renderList() {
+    var today = isoToday(), cap = addDays(today, HORIZON_DAYS);
+    var all = state.catalog ? state.catalog.services : [];
+    var up = all.filter(function (s) { return dayOf(s) >= today && dayOf(s) <= cap; });
+    var past = all.filter(function (s) { return dayOf(s) < today; }).reverse().slice(0, 6);
+    function rowOf(s) {
+      var st = planStatus(s);
+      var meta = [hhmm(s.starts_at) || null, s.item_count ? plural(s.item_count, 'item', 'items') : 'no order yet', s.team_count ? plural(s.team_count, 'team', 'teams') + ' · ' + plural(s.people_count, 'person', 'people') : 'no team yet'].filter(Boolean).join(' · ');
+      return '<div class="act" role="button" tabindex="0" data-plan-open="' + esc(s.id) + '">' + svg('ob-church') + '<span><b>' + esc(dayWord(s.service_date) + ' · ' + s.service_name) + '</b><small>' + esc(meta) + '</small></span>' + stw(st[0], st[1]).replace(/<\/em>$/, '<i class="ti ti-chevron-right nav"></i></em>') + '</div>';
+    }
+    var open = up.filter(function (s) { return !s.plan_published_at; }).length;
+    var upCard = '<section class="card sunset"><h3>Coming up</h3><div class="sub">' + (up.length ? plural(up.length, 'service', 'services') + ' in the next ' + HORIZON_DAYS + ' days' + (open ? ' · ' + open + ' not published yet' : ' · all published') : 'Nothing in the next ' + HORIZON_DAYS + ' days') + '</div><div class="ic"><span class="ic-go" data-go-panel="life" data-go-section="Services"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Services</em></span></div>' +
+      '<div class="rows">' + (up.length ? up.map(rowOf).join('') : '<div class="quiet">' + svg('ob-cal') + '<span><b>No services scheduled</b><small>Services come from the weekly schedule and the calendar</small></span>' + stw('off', 'Not yet') + '</div>') + '</div></section>';
+    var how = '<section class="card sunset"><h3>How a plan goes out</h3><div class="sub">Four steps for each service</div><div class="rows">' +
+      [['ob-church', 'Pick the service', 'From the list, or the calendar makes it for you'], ['ob-cert', 'Build the order', 'Songs, readings, prayer, the message · or start from a template'], ['ob-people', 'Put the team on it', 'Worship, ushers, sound · from your Serving teams'], ['ob-cal', 'Publish', 'The pastors app shows the order and the team is asked in the app']]
+        .map(function (r, i) { return '<div>' + svg(r[0]) + '<span><b>' + (i + 1) + '. ' + esc(r[1]) + '</b><small>' + esc(r[2]) + '</small></span><span></span></div>'; }).join('') + '</div></section>';
+    var pastCard = past.length ? '<section class="card sunset"><h3>Recent</h3><div class="sub">The last 30 days</div><div class="rows">' + past.map(rowOf).join('') + '</div></section>' : '';
+    return '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + upCard + '<div style="display:grid;gap:14px;align-content:start">' + how + pastCard + '</div></div>';
+  }
+
+  function renderService() {
+    var s = state.service;
+    var word = state.error ? stw('late', state.error) : state.word === 'saving' ? stw('wait', 'Saving') : state.word === 'saved' ? stw('ok', 'Saved') : '';
+    var total = plannedSeconds(), people = peopleCount();
+    var head = '<div class="plan-head"><button type="button" class="chip" data-plan-back><i class="ti ti-arrow-left"></i> All services</button>' +
+      '<div class="plan-title"><b>' + esc(s ? s.service_name : 'Service') + '</b><small>' + esc(s ? dayWord(s.service_date) + (hhmm(s.starts_at) ? ' · ' + hhmm(s.starts_at) : '') : '') + '</small></div>' +
+      (published() ? stw('ok', 'Published') : stw('wait', 'Not published')) + word + '<span class="sp"></span>' +
+      '<button type="button" class="chip" data-plan-print' + (state.items.length ? '' : ' disabled') + '><i class="ti ti-printer"></i> Print order</button>' +
+      (published() ? '<button type="button" class="chip" data-plan-unpublish>Unpublish</button>' : '<button type="button" class="chip dark" data-plan-publish' + (state.items.length ? '' : ' disabled title="Add the order first"') + '><i class="ti ti-send"></i> Publish to the team</button>') + '</div>';
+    var hasRehearsal = !!(state.plan && state.plan.rehearsal_at);
+    var steps = [['Order', state.items.length > 0], ['Team', people > 0], ['Rehearsal', hasRehearsal], ['Publish', published()]];
+    var firstOpen = steps.map(function (x) { return x[1]; }).indexOf(false);
+    var stepBar = '<div class="steps" style="grid-template-columns:repeat(4,1fr);margin:0 0 14px">' + steps.map(function (x, i) { return '<div class="' + (x[1] ? 'done' : i === firstOpen ? 'now' : '') + '">' + (i + 1) + '. ' + x[0] + '<i></i></div>'; }).join('') + '</div>';
+
+    var elapsed = 0;
     var itemRows = state.items.map(function (item, i) {
       var k = kindMeta(item.kind); var start = clock(elapsed); elapsed += Number(item.durationSeconds || 0);
       var meta = [Math.round(Number(item.durationSeconds || 0) / 60) + ' min', item.leader || null, item.key ? 'key ' + item.key : null, item.arrangement || null].filter(Boolean).join(' · ');
       return '<div data-plan-item="' + i + '">' + svg(k[2]) + '<span><b><em>' + start + '</em>' + esc(item.title || 'Untitled') + '</b><small>' + esc(meta) + '</small></span>' + stw(k[3], k[1]) +
         '<span class="rw-act"><button type="button" title="Move up" data-plan-up="' + i + '"><i class="ti ti-chevron-up"></i></button><button type="button" title="Move down" data-plan-down="' + i + '"><i class="ti ti-chevron-down"></i></button><button type="button" title="Edit" data-plan-edit="' + i + '"><i class="ti ti-pencil"></i></button><button type="button" title="Remove" data-plan-remove="' + i + '"><i class="ti ti-x"></i></button></span></div>';
     });
-    if (!itemRows.length) itemRows.push('<div class="quiet">' + svg('ob-cal') + '<span><b>No running order yet</b><small>' + (state.serviceId ? 'Add the first item, or start from a template' : 'Choose a service first') + '</small></span>' + stw('off', 'Not yet') + '</div>');
-    var orderCard = '<section class="card sunset"><h3>Running order</h3><div class="sub">' + esc(s ? s.service_name + ' · ' + dayWord(s.service_date) + ' · ' + (total ? Math.round(total / 60) + ' min planned' : 'nothing planned yet') : 'Choose a service') + '</div><div class="ic"><span class="ic-go" data-go-panel="life" data-go-section="Services"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Services</em></span></div>' +
-      '<div class="rows">' + (state.loading ? '<div></div><div></div>' : itemRows.join('')) + '</div>' +
-      '<div class="plan-meta"><label class="fld"><span>Rehearsal</span><input type="datetime-local" data-plan-rehearsal value="' + esc(localInput(state.plan && state.plan.rehearsal_at)) + '"' + (state.serviceId ? '' : ' disabled') + '></label><label class="fld"><span>Notes for the team</span><input type="text" maxlength="1000" data-plan-notes placeholder="Sound check 08:00, communion after the message" value="' + esc(state.plan && state.plan.notes || '') + '"' + (state.serviceId ? '' : ' disabled') + '></label></div>' +
-      '<div class="plan-foot"><span class="tiny">Changes save as you go. The pastors app shows this order under Services.</span><span class="sp"></span><button type="button" class="chip" data-plan-template-save' + (state.items.length ? '' : ' disabled') + '><i class="ti ti-bookmark"></i> Save as template</button></div></section>';
-
     var templates = state.catalog ? state.catalog.templates : [];
-    var tRows = templates.length ? templates.map(function (t) { return '<div>' + svg('ob-cert') + '<span><b>' + esc(t.name) + '</b><small>' + (t.items || []).length + (((t.items || []).length === 1) ? ' item' : ' items') + '</small></span><button type="button" class="chip" data-plan-use="' + esc(t.id) + '"' + (state.serviceId ? '' : ' disabled') + '>Use</button></div>'; }) : ['<div class="quiet">' + svg('ob-cert') + '<span><b>No templates yet</b><small>Save a running order as a template to reuse it</small></span>' + stw('off', 'Not yet') + '</div>'];
-    var templatesCard = '<section class="card sunset"><h3>Templates</h3><div class="sub">Start a service from a saved order</div><div class="rows">' + tRows.join('') + '</div></section>';
+    if (!itemRows.length) itemRows.push('<div class="quiet">' + svg('ob-cal') + '<span><b>No running order yet</b><small>' + (templates.length ? 'Start from a template, or add the first item' : 'Add the first item · save it as a template to reuse it') + '</small></span>' + stw('off', 'Not yet') + '</div>');
+    var orderCard = '<section class="card sunset"><h3>1 · Running order</h3><div class="sub">' + (total ? plural(state.items.length, 'item', 'items') + ' · ' + Math.round(total / 60) + ' min planned' : 'Nothing planned yet') + '</div>' +
+      '<div class="rows">' + (state.loading ? '<div></div><div></div>' : itemRows.join('')) + '</div>' +
+      '<div class="plan-foot">' + (templates.length ? '<button type="button" class="chip" data-plan-template-pick><i class="ti ti-copy"></i> ' + (state.items.length ? 'Use a template' : 'Start from a template') + '</button>' : '') +
+      '<button type="button" class="chip dark" data-plan-add><i class="ti ti-plus"></i> Add item</button><span class="sp"></span>' +
+      '<button type="button" class="chip" data-plan-template-save' + (state.items.length ? '' : ' disabled') + '><i class="ti ti-bookmark"></i> Save as template</button></div></section>';
 
+    var onService = state.teams.map(function (t) { return t.ministry_id; });
+    var addable = state.ministries.filter(function (m) { return onService.indexOf(m.id) < 0; });
+    var teamRows = state.teams.map(function (t) {
+      var ppl = (t.people || []).map(function (p) {
+        var st = p.status === 'CONFIRMED' ? ['ok', 'Accepted'] : p.status === 'SERVED' ? ['ok', 'Served'] : t.status === 'PUBLISHED' ? ['wait', 'Asked'] : ['off', 'Not asked yet'];
+        return '<div class="team-person"><span><b>' + esc(p.full_name) + '</b>' + (p.role_name ? '<small>' + esc(p.role_name) + '</small>' : '') + '</span>' + stw(st[0], st[1]) + '<span class="rw-act"><button type="button" title="Take off the team" data-plan-person-remove="' + esc(p.id) + '"><i class="ti ti-x"></i></button></span></div>';
+      }).join('');
+      return '<div class="team">' + '<div class="team-head">' + svg('ob-people') + '<span><b>' + esc(t.ministry_name) + '</b><small>' + (t.people.length ? plural(t.people.length, 'person', 'people') : 'Nobody on it yet') + '</small></span>' +
+        '<button type="button" class="chip" data-plan-person-add="' + esc(t.id) + '"><i class="ti ti-user-plus"></i> Add</button><span class="rw-act"><button type="button" title="Take this team off the service" data-plan-team-remove="' + esc(t.id) + '"><i class="ti ti-x"></i></button></span></div>' + ppl + '</div>';
+    }).join('');
+    if (!teamRows) teamRows = '<div class="rows"><div class="quiet">' + svg('ob-people') + '<span><b>No team on this service</b><small>' + (state.ministries.length ? 'Add the teams serving, then the people' : 'Set up teams in Church Life › Serving first') + '</small></span>' + stw('off', 'Not yet') + '</div></div>';
+    var teamCard = '<section class="card sunset"><h3>2 · Team</h3><div class="sub">' + (people ? plural(people, 'person', 'people') + ' on ' + plural(state.teams.length, 'team', 'teams') + (published() ? ' · asked in the app' : ' · asked when you publish') : 'Who is serving') + '</div><div class="ic"><span class="ic-go" data-go-panel="life" data-go-section="Serving"><i class="ti ti-arrow-up-right"></i><em class="ic-t">Serving</em></span></div>' +
+      '<div class="teams">' + teamRows + '</div>' +
+      (addable.length ? '<div class="plan-foot"><label class="fld" style="margin:0;flex:1"><select data-plan-team-pick><option value="">Add a team…</option>' + addable.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>'; }).join('') + '</select></label></div>' : '') + '</section>';
+
+    var rehearsalCard = '<section class="card sunset"><h3>3 · Rehearsal and notes</h3><div class="sub">The team sees these with the order</div>' +
+      '<div class="plan-meta" style="grid-template-columns:1fr"><label class="fld"><span>Rehearsal</span><input type="datetime-local" data-plan-rehearsal value="' + esc(localInput(state.plan && state.plan.rehearsal_at)) + '"></label><label class="fld"><span>Notes for the team</span><input type="text" maxlength="1000" data-plan-notes placeholder="Sound check 08:00, communion after the message" value="' + esc(state.plan && state.plan.notes || '') + '"></label></div></section>';
+
+    var publishCard = '<section class="card sunset"><h3>4 · Publish</h3><div class="sub">' + (published() ? 'Published ' + dayWord(state.plan.published_at) + ' · changes go out as you save' : 'Nobody sees this plan until you publish') + '</div><div class="rows">' +
+      '<div>' + svg('ob-church') + '<span><b>Pastors app</b><small>' + (published() ? 'Shows this order under Services' : 'Shows the order once published') + '</small></span>' + stw(published() ? 'ok' : 'off', published() ? 'Showing' : 'Not yet') + '</div>' +
+      '<div>' + svg('ob-people') + '<span><b>The team</b><small>' + (people ? (published() ? 'Asked to accept or decline in Serving' : plural(people, 'person', 'people') + ' will be asked in the app') : 'Nobody on the team yet') + '</small></span>' + stw(published() && people ? 'ok' : 'off', published() && people ? 'Asked' : 'Not yet') + '</div>' +
+      '</div>' + (s && s.published === false ? '<p class="tiny">This service is a draft on the Services page, so the pastors app cannot open it yet.</p>' : '') + '</section>';
+
+    return head + stepBar + (state.loading ? '<div class="rows skel"><div></div><div></div><div></div></div>' : '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + orderCard + '<div style="display:grid;gap:14px;align-content:start">' + teamCard + rehearsalCard + publishCard + '</div></div>');
+  }
+
+  function renderTemplates() {
+    var templates = state.catalog ? state.catalog.templates : [];
+    var rows = templates.length ? templates.map(function (t) { var n = (t.items || []).length; var mins = Math.round((t.items || []).reduce(function (a, i) { return a + Number(i.durationSeconds || 0); }, 0) / 60); return '<div>' + svg('ob-cert') + '<span><b>' + esc(t.name) + '</b><small>' + esc(plural(n, 'item', 'items') + ' · ' + mins + ' min · ' + (t.items || []).slice(0, 4).map(function (i) { return i.title; }).join(', ')) + '</small></span><span class="rw-act"><button type="button" title="Delete template" data-plan-template-delete="' + esc(t.id) + '"><i class="ti ti-trash"></i></button></span></div>'; }).join('') :
+      '<div class="quiet">' + svg('ob-cert') + '<span><b>No templates yet</b><small>Build an order on a service, then Save as template</small></span>' + stw('off', 'Not yet') + '</div>';
+    return '<section class="card sunset"><h3>Templates</h3><div class="sub">Orders you reuse · Sunday celebration, Youth night</div><div class="rows">' + rows + '</div></section>';
+  }
+  function renderSongs() {
     var songs = state.catalog ? state.catalog.songs : [];
-    var sRows = songs.length ? songs.slice(0, 12).map(function (g) { var arr = (g.arrangements || []).map(function (a) { return [a.title, a.key].filter(Boolean).join(' · '); }).filter(Boolean).join(', '); return '<div>' + svg('ob-more') + '<span><b>' + esc(g.title) + '</b><small>' + esc([g.author || null, arr || null].filter(Boolean).join(' · ') || 'No arrangement yet') + '</small></span><button type="button" class="chip" data-plan-song-edit="' + esc(g.id) + '">Edit</button></div>'; }) : ['<div class="quiet">' + svg('ob-more') + '<span><b>No songs yet</b><small>Add the songs your worship team sings</small></span>' + stw('off', 'Not yet') + '</div>'];
-    var songsCard = '<section class="card sunset"><h3>Song library</h3><div class="sub">' + (songs.length ? songs.length + (songs.length === 1 ? ' song' : ' songs') + (songs.length > 12 ? ' · first 12 shown' : '') : 'Songs, keys and rehearsal links') + '</div><div class="rows">' + sRows.join('') + '</div><a class="band link" data-plan-song-add>Add a song</a></section>';
-
-    host.innerHTML = '<div class="sunset-overview plans">' + head + '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + orderCard + '<div style="display:grid;gap:14px;align-content:start">' + templatesCard + songsCard + '</div></div></div>';
+    var rows = songs.length ? songs.map(function (g) { var arr = (g.arrangements || []).map(function (a) { return [a.title, a.key].filter(Boolean).join(' · '); }).filter(Boolean).join(', '); return '<div>' + svg('ob-more') + '<span><b>' + esc(g.title) + '</b><small>' + esc([g.author || null, arr || null].filter(Boolean).join(' · ') || 'No arrangement yet') + '</small></span><button type="button" class="chip" data-plan-song-edit="' + esc(g.id) + '">Edit</button></div>'; }).join('') :
+      '<div class="quiet">' + svg('ob-more') + '<span><b>No songs yet</b><small>Add the songs your worship team sings</small></span>' + stw('off', 'Not yet') + '</div>';
+    return '<section class="card sunset"><h3>Song library</h3><div class="sub">Songs, keys and rehearsal links · pick them when you add a song to an order</div><div class="rows">' + rows + '</div><a class="band link" data-plan-song-add>Add a song</a></section>';
   }
 
   /* ---------- data ---------- */
   function loadCatalog() {
     return api('/api/admin/planning/catalog').then(function (c) { state.catalog = { songs: c.songs || [], templates: c.templates || [], services: c.services || [] }; });
   }
-  function loadPlan(serviceId) {
-    state.serviceId = serviceId || ''; state.plan = null; state.items = []; state.service = null; state.error = ''; state.word = null;
+  function openService(serviceId) {
+    state.serviceId = serviceId || ''; state.plan = null; state.items = []; state.teams = []; state.service = null; state.error = ''; state.word = null;
     if (!serviceId) { render(); return Promise.resolve(); }
     state.loading = true; render();
     return api('/api/admin/planning/services/' + serviceId).then(function (d) {
       state.service = d.service; state.plan = d.plan || { items: [], version: 0, notes: '', rehearsal_at: null }; state.items = JSON.parse(JSON.stringify(state.plan.items || []));
+      state.teams = d.teams || []; state.ministries = d.ministries || [];
       state.loading = false; render();
     }).catch(function (err) { state.loading = false; state.error = err.message || 'Could not load the plan'; render(); });
   }
+  function backToList() { state.serviceId = ''; state.error = ''; state.word = null; render(); loadCatalog().then(render).catch(function () {}); }
   function savePlan() {
     if (!state.serviceId || !state.plan) return Promise.resolve();
     var rehearsal = $('[data-plan-rehearsal]', state.host), notes = $('[data-plan-notes]', state.host);
@@ -91,7 +163,12 @@
     state.word = 'saving'; state.error = ''; render();
     return api('/api/admin/planning/services/' + state.serviceId, { method: 'PUT', body: body }).then(function (d) {
       state.plan = d.plan; state.items = JSON.parse(JSON.stringify(d.plan.items || [])); state.word = 'saved'; render();
-    }).catch(function (err) { state.error = err.message || 'Could not save'; state.word = null; render(); if (err.status === 409) loadPlan(state.serviceId); });
+    }).catch(function (err) { state.error = err.message || 'Could not save'; state.word = null; render(); if (err.status === 409) openService(state.serviceId); });
+  }
+  function teamCall(path, method, body) {
+    state.error = ''; state.word = 'saving'; render();
+    return api('/api/admin/planning/services/' + state.serviceId + path, { method: method, body: body }).then(function (d) { state.teams = d.teams || []; state.word = 'saved'; render(); })
+      .catch(function (err) { state.word = null; state.error = err.message || 'Could not save'; render(); throw err; });
   }
 
   /* ---------- modals ---------- */
@@ -177,10 +254,72 @@
         .catch(function (err) { if (btn) btn.disabled = false; showError(wrap, err); });
     });
   }
+  /* A template either becomes the order or goes after it — never stacked without asking. */
+  function openTemplatePick() {
+    var templates = state.catalog ? state.catalog.templates : [];
+    var has = state.items.length > 0;
+    var wrap = modal(has ? 'Use a template' : 'Start from a template', has ? 'This service already has ' + plural(state.items.length, 'item', 'items') : 'Its items become this service\'s order',
+      '<label class="fld"><span>Template</span><select name="tpl">' + templates.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.name) + ' · ' + plural((t.items || []).length, 'item', 'items') + '</option>'; }).join('') + '</select></label>' +
+      (has ? '<div class="fopts" data-plan-mode><button type="button" class="chip on" data-mode="replace">Replace the order</button><button type="button" class="chip" data-mode="append">Add after it</button></div>' : ''),
+      '<button type="button" class="btn ghost sm" data-plan-close>Cancel</button><button type="submit" class="chip dark">Use template</button>');
+    wrap.addEventListener('click', function (e) { var mb = e.target.closest('[data-mode]'); if (mb) $$('[data-mode]', wrap).forEach(function (b) { b.classList.toggle('on', b === mb); }); });
+    $('form', wrap).addEventListener('submit', function (e) {
+      e.preventDefault();
+      var id = $('select[name="tpl"]', wrap).value; var tpl = templates.filter(function (x) { return x.id === id; })[0]; if (!tpl) return;
+      var mode = $('[data-mode].on', wrap); var copy = JSON.parse(JSON.stringify(tpl.items || []));
+      state.items = mode && mode.getAttribute('data-mode') === 'append' ? state.items.concat(copy) : copy;
+      closeModal(); savePlan();
+    });
+  }
+  function openPersonAdd(scheduleId) {
+    var team = state.teams.filter(function (t) { return t.id === scheduleId; })[0]; if (!team) return;
+    var ministry = state.ministries.filter(function (m) { return m.id === team.ministry_id; })[0] || { volunteers: [] };
+    var on = (team.people || []).map(function (p) { return p.member_pk; });
+    var vols = (ministry.volunteers || []).filter(function (v) { return on.indexOf(v.memberPk) < 0; });
+    function pickRow(p) { return '<div class="act" role="button" tabindex="0" data-pick="' + esc(p.memberPk) + '" data-role="' + esc(p.roleId || '') + '">' + svg('ob-people') + '<span><b>' + esc(p.name) + '</b>' + (p.role ? '<small>' + esc(p.role) + '</small>' : '') + '</span><i class="ti ti-plus"></i></div>'; }
+    var wrap = modal('Add to ' + team.ministry_name, 'They are asked in the app ' + (team.status === 'PUBLISHED' ? 'now' : 'when you publish'),
+      (vols.length ? '<div class="sub" style="margin:0 0 6px">On the ' + esc(team.ministry_name) + ' team</div><div class="rows" style="margin-top:0">' + vols.map(pickRow).join('') + '</div>' : '') +
+      '<label class="fld" style="margin-top:12px"><span>Someone else · search by name</span><input name="q" autocomplete="off" placeholder="Type two letters"></label><div class="rows" data-plan-search></div>',
+      '<button type="button" class="btn ghost sm" data-plan-close>Done</button>');
+    var timer = null;
+    $('input[name="q"]', wrap).addEventListener('input', function (e) {
+      var q = e.target.value.trim(); window.clearTimeout(timer);
+      timer = window.setTimeout(function () {
+        if (q.length < 2) { $('[data-plan-search]', wrap).innerHTML = ''; return; }
+        api('/api/admin/planning/people?search=' + encodeURIComponent(q)).then(function (d) { $('[data-plan-search]', wrap).innerHTML = (d.people || []).filter(function (p) { return on.indexOf(p.memberPk) < 0; }).map(pickRow).join('') || '<p class="tiny">Nobody by that name</p>'; }).catch(function (err) { showError(wrap, err); });
+      }, 250);
+    });
+    $('form', wrap).addEventListener('submit', function (e) { e.preventDefault(); });
+    wrap.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pick]'); if (!b || b.classList.contains('done')) return;
+      b.classList.add('done'); b.style.opacity = '.5';
+      teamCall('/teams/' + scheduleId + '/people', 'POST', { memberPk: b.getAttribute('data-pick'), ministryRoleId: b.getAttribute('data-role') || null })
+        .then(function () { on.push(b.getAttribute('data-pick')); var i = $('i.ti', b); if (i) i.className = 'ti ti-check'; })
+        .catch(function (err) { b.classList.remove('done'); b.style.opacity = ''; showError(wrap, err); });
+    });
+  }
+  function openPublish() {
+    var people = peopleCount(), draftTeams = state.teams.filter(function (t) { return t.status !== 'PUBLISHED'; }).length;
+    var wrap = modal('Publish this plan', state.service ? state.service.service_name + ' · ' + dayWord(state.service.service_date) : '',
+      '<div class="sunset-overview plans"><div class="rows">' +
+      '<div>' + svg('ob-church') + '<span><b>The pastors app shows the order</b><small>' + plural(state.items.length, 'item', 'items') + ' · ' + Math.round(plannedSeconds() / 60) + ' min</small></span><span></span></div>' +
+      '<div>' + svg('ob-people') + '<span><b>' + (people ? plural(people, 'person', 'people') + (draftTeams ? (people === 1 ? ' is' : ' are') + ' asked to serve' : ' on the team') : 'No team yet') + '</b><small>' + (people ? (draftTeams ? 'They get a notice and accept or decline in Serving' : 'Already asked') : 'You can add the team later · they are asked as you add them') + '</small></span><span></span></div>' +
+      '</div><p class="tiny">After publishing, changes you save go straight out. Unpublish hides the order again.</p></div>',
+      '<button type="button" class="btn ghost sm" data-plan-close>Cancel</button><button type="submit" class="chip dark"><i class="ti ti-send"></i> Publish</button>');
+    $('form', wrap).addEventListener('submit', function (e) {
+      e.preventDefault(); var btn = $('button[type="submit"]', wrap); if (btn) btn.disabled = true;
+      setPublished(true).then(closeModal).catch(function (err) { if (btn) btn.disabled = false; showError(wrap, err); });
+    });
+  }
+  function setPublished(on) {
+    return api('/api/admin/planning/services/' + state.serviceId + '/publish', { method: 'POST', body: { publish: on } })
+      .then(function () { return openService(state.serviceId); });
+  }
   function openPrint() {
     var s = state.service; var elapsed = 0;
     var rows = state.items.map(function (item) { var start = clock(elapsed); elapsed += Number(item.durationSeconds || 0); var k = kindMeta(item.kind); return '<div>' + svg(k[2]) + '<span><b><em>' + start + '</em>' + esc(item.title) + '</b><small>' + esc([Math.round(Number(item.durationSeconds || 0) / 60) + ' min', item.leader, item.key ? 'key ' + item.key : null, item.arrangement, item.notes].filter(Boolean).join(' · ')) + '</small></span>' + stw(k[3], k[1]) + '</div>'; }).join('');
-    var wrap = modal(s ? s.service_name : 'Running order', s ? dayWord(s.service_date) + ' · ' + (hhmm(s.starts_at) || '') + ' · ' + Math.round(plannedSeconds() / 60) + ' min' : '', '<div class="sunset-overview plans"><div class="rows">' + rows + '</div>' + (state.plan && state.plan.notes ? '<p class="tiny">' + esc(state.plan.notes) + '</p>' : '') + '</div>',
+    var team = state.teams.filter(function (t) { return t.people.length; }).map(function (t) { return '<p class="tiny"><b>' + esc(t.ministry_name) + '</b> · ' + esc(t.people.map(function (p) { return p.full_name; }).join(', ')) + '</p>'; }).join('');
+    var wrap = modal(s ? s.service_name : 'Running order', s ? dayWord(s.service_date) + ' · ' + (hhmm(s.starts_at) || '') + ' · ' + Math.round(plannedSeconds() / 60) + ' min' : '', '<div class="sunset-overview plans"><div class="rows">' + rows + '</div>' + team + (state.plan && state.plan.notes ? '<p class="tiny">' + esc(state.plan.notes) + '</p>' : '') + '</div>',
       '<button type="button" class="btn ghost sm" data-plan-close>Close</button><button type="button" class="chip dark" data-plan-do-print><i class="ti ti-printer"></i> Print</button>');
     wrap.addEventListener('click', function (e) { if (e.target.closest('[data-plan-do-print]')) { document.body.classList.add('print-order'); window.print(); window.setTimeout(function () { document.body.classList.remove('print-order'); }, 500); } });
   }
@@ -190,18 +329,28 @@
     if (host.getAttribute('data-plans-bound')) return;
     host.setAttribute('data-plans-bound', '1');
     host.addEventListener('change', function (e) {
-      if (e.target.matches('[data-plan-service]')) { loadPlan(e.target.value); return; }
-      if (e.target.matches('[data-plan-rehearsal], [data-plan-notes]')) savePlan();
+      if (e.target.matches('[data-plan-rehearsal], [data-plan-notes]')) { savePlan(); return; }
+      if (e.target.matches('[data-plan-team-pick]') && e.target.value) { teamCall('/teams', 'POST', { ministryId: e.target.value }).catch(function () {}); }
     });
+    host.addEventListener('keydown', function (e) { var r = e.target.closest && e.target.closest('[data-plan-open]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openService(r.getAttribute('data-plan-open')); } });
     host.addEventListener('click', function (e) {
       var t = e.target;
       var b;
+      if ((b = t.closest('[data-plan-tab]'))) { state.tab = b.getAttribute('data-plan-tab'); render(); return; }
+      if ((b = t.closest('[data-plan-open]'))) { openService(b.getAttribute('data-plan-open')); return; }
+      if (t.closest('[data-plan-back]')) { backToList(); return; }
       if (t.closest('[data-plan-add]')) { openItemModal(null); return; }
       if (t.closest('[data-plan-print]')) { openPrint(); return; }
+      if (t.closest('[data-plan-publish]')) { openPublish(); return; }
+      if (t.closest('[data-plan-unpublish]')) { setPublished(false).catch(function (err) { state.error = err.message; render(); }); return; }
       if (t.closest('[data-plan-template-save]')) { openTemplateSave(); return; }
+      if (t.closest('[data-plan-template-pick]')) { openTemplatePick(); return; }
+      if ((b = t.closest('[data-plan-template-delete]'))) { var tid = b.getAttribute('data-plan-template-delete'); var tp = (state.catalog.templates || []).filter(function (x) { return x.id === tid; })[0]; if (tp && window.confirm('Delete the template "' + tp.name + '"? Services that used it keep their order.')) api('/api/admin/planning/templates/' + tid, { method: 'DELETE' }).then(loadCatalog).then(render).catch(function (err) { window.alert(err.message); }); return; }
       if (t.closest('[data-plan-song-add]')) { openSongModal(null); return; }
       if ((b = t.closest('[data-plan-song-edit]'))) { var g = (state.catalog.songs || []).filter(function (x) { return x.id === b.getAttribute('data-plan-song-edit'); })[0]; if (g) openSongModal(g); return; }
-      if ((b = t.closest('[data-plan-use]'))) { var tpl = (state.catalog.templates || []).filter(function (x) { return x.id === b.getAttribute('data-plan-use'); })[0]; if (tpl) { state.items = state.items.concat(JSON.parse(JSON.stringify(tpl.items || []))); savePlan(); } return; }
+      if ((b = t.closest('[data-plan-person-add]'))) { openPersonAdd(b.getAttribute('data-plan-person-add')); return; }
+      if ((b = t.closest('[data-plan-person-remove]'))) { teamCall('/people/' + b.getAttribute('data-plan-person-remove'), 'DELETE').catch(function () {}); return; }
+      if ((b = t.closest('[data-plan-team-remove]'))) { var tm = state.teams.filter(function (x) { return x.id === b.getAttribute('data-plan-team-remove'); })[0]; if (tm && (!tm.people.length || window.confirm('Take ' + tm.ministry_name + ' off this service? Its ' + plural(tm.people.length, 'person', 'people') + ' come off too.'))) teamCall('/teams/' + tm.id, 'DELETE').catch(function () {}); return; }
       if ((b = t.closest('[data-plan-edit]'))) { openItemModal(Number(b.getAttribute('data-plan-edit'))); return; }
       if ((b = t.closest('[data-plan-remove]'))) { state.items.splice(Number(b.getAttribute('data-plan-remove')), 1); savePlan(); return; }
       if ((b = t.closest('[data-plan-up]'))) { var i = Number(b.getAttribute('data-plan-up')); if (i > 0) { var tmp = state.items[i - 1]; state.items[i - 1] = state.items[i]; state.items[i] = tmp; savePlan(); } return; }
@@ -214,9 +363,8 @@
     host.innerHTML = '<div class="sunset-overview plans"><div class="rows skel"><div></div><div></div><div></div></div></div>';
     bind(host);
     loadCatalog().then(function () {
-      var keep = state.serviceId && visibleServices().some(function (s) { return s.id === state.serviceId; });
-      var next = keep ? state.serviceId : (nearestService() || {}).id || '';
-      return loadPlan(next);
+      if (state.serviceId && state.catalog.services.some(function (s) { return s.id === state.serviceId; })) return openService(state.serviceId);
+      state.serviceId = ''; render();
     }).catch(function (err) { state.error = err.message || 'Could not load service plans'; state.catalog = { songs: [], templates: [], services: [] }; render(); });
   }
   window.ChurpaySunsetPlans = { render: render_ };
