@@ -1379,6 +1379,15 @@
         return { label:[row.ministryName || row.ministry_name || 'Team', row.roleName || row.role_name || 'Member'].filter(Boolean).join(' · '), value:String(row.id) };
       });
     }
+    /* A schedule belongs to one team, so its assignment can only take that team's roles; blank = no particular role. */
+    function scheduleRoleSelectOptions(scheduleId){
+      var schedule = arrayOf(live.schedules).filter(function(row){ return row && String(row.id) === String(scheduleId || ''); })[0];
+      var ministryId = schedule && (schedule.ministryId || schedule.ministry_id);
+      var rows = arrayOf(live.ministryRoles).filter(function(row){ return row && row.id && row.active !== false && (!ministryId || String(row.ministryId || row.ministry_id || '') === String(ministryId)); });
+      return [{ label:'No particular role', value:'' }].concat(rows.map(function(row){
+        return { label:ministryId ? String(row.roleName || row.role_name || 'Member') : [row.ministryName || row.ministry_name || 'Team', row.roleName || row.role_name || 'Member'].join(' · '), value:String(row.id) };
+      }));
+    }
     function scheduleSelectOptions(){
       var rows = arrayOf(live.schedules).filter(function(row){ return row && row.id; });
       if(!rows.length) return [{ label:'No schedules loaded', value:'' }];
@@ -3498,7 +3507,7 @@
         {label:'Team name', name:'name', placeholder:'Welcome Team', required:true},
         {label:'Code', name:'code', placeholder:'WELCOME'},
         {label:'Description', name:'description', type:'textarea', placeholder:'What this team carries'},
-        {label:'First role name', name:'roleName', placeholder:'Volunteer', required:true},
+        {label:'First role name', name:'roleName', placeholder:'Volunteer', value:'Volunteer', required:true},
         {label:'Default term months', name:'defaultTermMonths', inputType:'number', value:'12', required:true},
         {label:'Active', name:'active', inputType:'checkbox', value:true}
       ] },
@@ -3535,7 +3544,7 @@
       assignSchedule:{ title:'Assign schedule volunteer', detail:'Assign a member to a volunteer schedule.', cta:'Assign schedule', mode:'Live posting', modeClass:'live', fields:[
         {label:'Schedule', name:'scheduleId', type:'select', options:scheduleSelectOptions, required:true},
         {label:'Member', name:'memberPk', type:'select', options:memberSelectOptions, required:true},
-        {label:'Role', name:'ministryRoleId', type:'select', options:ministryRoleSelectOptions},
+        {label:'Role', name:'ministryRoleId', type:'select', options:function(){ return scheduleRoleSelectOptions(''); }},
         {label:'Status', name:'status', type:'select', options:[{label:'Assigned', value:'ASSIGNED'}, {label:'Confirmed', value:'CONFIRMED'}, {label:'Served', value:'SERVED'}, {label:'Declined', value:'DECLINED'}, {label:'No show', value:'NO_SHOW'}]},
         {label:'Notes', name:'notes', placeholder:'Optional assignment note'}
       ] },
@@ -12526,6 +12535,7 @@
         }
         var name = next.name || next.label;
         if(Object.prototype.hasOwnProperty.call(values, name)) next.value = values[name];
+        if(action === 'assignSchedule' && name === 'ministryRoleId' && values.scheduleId) next.options = function(){ return scheduleRoleSelectOptions(values.scheduleId); };
         return next;
       });
     }
