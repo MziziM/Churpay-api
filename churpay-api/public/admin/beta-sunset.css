@@ -1259,3 +1259,11 @@ body.beta-form-modal-open{overflow:hidden}
 /* dark theme: --teal-deep turns light there, so white words on it vanished (Review all, Record cash count); use the
    theme's own text-on-fill colour instead (2026-09-27) */
 :root[data-theme="dark"] :is(.btn.block,.btn.primary,.btn-primary,.btn.teal):not(.ghost):not(.section-page-generated *){color:var(--on-action)}
+
+/* CHUR AI's send arrow and the "open full view" icon carry their word too (2026-09-27) */
+#churAiSend,.chur-ai-composer button[type="submit"]{width:auto!important;padding:0 12px 0 14px!important;border-radius:999px!important;display:inline-flex!important;align-items:center;gap:4px;font-size:12.5px;font-weight:500}
+.exp[data-word]::after{content:attr(data-word);font-family:var(--font);font-size:12px;font-weight:500;margin-left:5px;color:var(--ink)}
+.panel.has-sunset .section-page-generated .page-head-actions .exp[data-word]{width:auto;padding:0 12px 0 10px;border-radius:999px;display:inline-flex;align-items:center}
+/* plain links in tables and pages (Apply link, an email) had no colour at all: the browser's blue vanished on the
+   dark theme. The portal's own deep teal reads on both. */
+.panel a:not([class]),.beta-detail-page a:not([class]),.drawer a:not([class]){color:var(--teal-deep)}

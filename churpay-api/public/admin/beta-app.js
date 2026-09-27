@@ -14423,6 +14423,7 @@
         el.removeAttribute('aria-hidden');
         el.setAttribute('aria-label', cfg.refresh ? ('Refresh ' + title) : ('Open ' + title + ' in full view'));
         el.setAttribute('title', cfg.refresh ? 'Refresh' : 'Open full view');
+        el.setAttribute('data-word', cfg.refresh ? 'Refresh' : 'Full view'); // shown beside the icon: no hover needed
       });
     }
     document.addEventListener('click',function(ev){

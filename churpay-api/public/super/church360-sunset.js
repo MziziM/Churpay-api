@@ -67,6 +67,6 @@
       '</div></div>';
   }
 
-  function plain(fn) { return function (f, o) { return fn(f, o).replace(/<div class="ic"><span><i class="ti ti-arrow-up-right"><\/i><\/span><\/div>/g, ''); }; }
+  function plain(fn) { return function (f, o) { return fn(f, o).replace(/<div class="ic"><span( class="ic-go")?><i class="ti ti-arrow-up-right"><\/i>(<em class="ic-t">See all<\/em>)?<\/span><\/div>/g, ''); }; }
   window.Church360Sunset = { html: plain(html), hero: heroFacts };
 })();
