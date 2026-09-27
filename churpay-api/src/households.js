@@ -142,7 +142,52 @@ async function syncHouseholdAddressToProfiles(db, household) {
  *  - suggests membership of an existing household at the same address.
  * Returns counts. Safe to run repeatedly.
  */
+/**
+ * A household saved without an address (before 2026-09-27 the head's address was ignored) takes its head's profile
+ * address, or a confirmed member's when the head has none. The address then fills the profiles of confirmed members
+ * that have no address; an address someone already has is never overwritten. Only blank households change, so it is
+ * safe to run as often as needed. churchId null = every church. Returns how many households were filled.
+ */
+export async function fillMissingHouseholdAddresses(db, churchId = null) {
+  const rows = await db.manyOrNone(
+    `select h.id, src.address_line1, src.address_line2, src.suburb, src.city, src.province, src.postal_code
+       from church_households h
+       join lateral (
+         select p.address_line1, p.address_line2, p.suburb, p.city, p.province, p.postal_code
+           from church_household_members hm
+           join church_member_profiles p on p.church_id = hm.church_id and p.member_pk = hm.member_pk
+          where hm.household_id = h.id and hm.status = 'CONFIRMED'
+            and (coalesce(p.address_line1, '') <> '' or coalesce(p.suburb, '') <> '')
+          order by (hm.member_pk = h.head_member_pk) desc, hm.created_at
+          limit 1
+       ) src on true
+      where coalesce(h.address_line1, '') = '' and coalesce(h.suburb, '') = ''
+        and ($1::uuid is null or h.church_id = $1)`,
+    [churchId]
+  );
+  let filled = 0;
+  for (const r of rows) {
+    const a = { addressLine1: r.address_line1, addressLine2: r.address_line2, suburb: r.suburb, city: r.city, province: r.province, postalCode: r.postal_code };
+    const done = await db.oneOrNone(
+      `update church_households set address_line1 = $2, address_line2 = $3, suburb = $4, city = $5, province = $6, postal_code = $7, address_key = $8, updated_at = now()
+        where id = $1 and coalesce(address_line1, '') = '' and coalesce(suburb, '') = '' returning id`,
+      [r.id, a.addressLine1 || null, a.addressLine2 || null, a.suburb || null, a.city || null, a.province || null, a.postalCode || null, addressKey(a)]
+    );
+    if (!done) continue;
+    filled += 1;
+    await db.none(
+      `update church_member_profiles p set address_line1 = $2, address_line2 = $3, suburb = $4, city = $5, province = $6, postal_code = $7, updated_at = now()
+         from church_household_members hm
+        where hm.household_id = $1 and hm.status = 'CONFIRMED' and p.church_id = hm.church_id and p.member_pk = hm.member_pk
+          and coalesce(p.address_line1, '') = '' and coalesce(p.suburb, '') = ''`,
+      [r.id, a.addressLine1 || null, a.addressLine2 || null, a.suburb || null, a.city || null, a.province || null, a.postalCode || null]
+    );
+  }
+  return filled;
+}
+
 export async function reconcileHouseholds(db, churchId, { actorId = null } = {}) {
+  try { await fillMissingHouseholdAddresses(db, churchId); } catch (err) { if (err?.code !== "42P01") console.error("[households] fill addresses", err?.message || err); }
   const profiles = await loadProfiles(db, churchId);
   const households = await loadHouseholds(db, churchId);
   const membershipOf = new Map(); // memberPk -> { householdId, status }

@@ -1918,6 +1918,13 @@ async function boot() {
     startPayoutReconciliationLoop();
     startSuperPayoutDigestLoop();
     startSalesDigestLoop();
+    // once per start: households saved before 2026-09-27 without an address take their head's (idempotent)
+    setTimeout(() => {
+      import("./households.js")
+        .then(({ fillMissingHouseholdAddresses }) => fillMissingHouseholdAddresses(db))
+        .then((n) => console.log(`[households] filled the address of ${n} household${n === 1 ? "" : "s"} from a member's profile`))
+        .catch((err) => console.error("[households] fill addresses", err?.message || err));
+    }, 20000);
   } else {
     console.log("[runtime] background jobs disabled for api-only role");
   }
