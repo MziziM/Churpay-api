@@ -98,7 +98,7 @@ export function createChildSafetyRouter({ db, requireAuth, staff, permission, gr
       offset = Math.max(0, Number(req.query.offset) || 0),
       limit = 50;
     const rows = await db.manyOrNone(
-      "select c.*,m.full_name as parent_name,r.name as room_name,count(*)over()::int as total_count from church_household_children c join members m on m.id=c.parent_member_pk left join church_resources r on r.id=c.room_id where c.church_id=$1 and c.active=true and (c.child_name ilike $2 or m.full_name ilike $2) order by c.child_name,c.id limit $3 offset $4",
+      "select c.*,m.full_name as parent_name,r.name as room_name,count(*)over()::int as total_count from church_household_children c join members m on m.id=c.parent_member_pk left join church_resources r on r.id=c.room_id where c.church_id=$1 and c.active=true and (coalesce(trim(c.relationship), '') = '' or c.relationship ~* '^\\s*(child|son|daughter|kid|step[\\s_-]?child|foster|ward|dependa[nt]t)') and (c.child_name ilike $2 or m.full_name ilike $2) order by c.child_name,c.id limit $3 offset $4",
       [church(req), search, limit, offset]
     );
     const total = rows.length
@@ -106,7 +106,7 @@ export function createChildSafetyRouter({ db, requireAuth, staff, permission, gr
       : Number(
           (
             await db.one(
-              "select count(*) as count from church_household_children c join members m on m.id=c.parent_member_pk where c.church_id=$1 and c.active=true and (c.child_name ilike $2 or m.full_name ilike $2)",
+              "select count(*) as count from church_household_children c join members m on m.id=c.parent_member_pk where c.church_id=$1 and c.active=true and (coalesce(trim(c.relationship), '') = '' or c.relationship ~* '^\\s*(child|son|daughter|kid|step[\\s_-]?child|foster|ward|dependa[nt]t)') and (c.child_name ilike $2 or m.full_name ilike $2)",
               [church(req), search]
             )
           ).count

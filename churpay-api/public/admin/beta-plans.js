@@ -25,7 +25,7 @@
   var MUSIC = ['ob-piano', 'ob-guitar', 'ob-drum', 'ob-mic'];
   function songIllo(key) { var k = String(key || ''), h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return MUSIC[h % MUSIC.length]; }
   /* Every picture a service uses, for the picker in the item form. */
-  var CHURCH_ILLOS = ['ob-church', 'ob-pray', 'ob-mic', 'ob-piano', 'ob-guitar', 'ob-drum', 'ob-speaker', 'ob-mixer', 'ob-cable', 'ob-lights', 'ob-projector', 'ob-camera', 'ob-laptop', 'ob-statement', 'ob-cert', 'ob-candle', 'ob-bell', 'ob-coins', 'ob-plate', 'ob-gift', 'ob-people', 'ob-child', 'ob-bowl', 'ob-chair', 'ob-cal', 'ob-qr', 'ob-tent', 'ob-globe', 'ob-fridge', 'ob-bus'];
+  var CHURCH_ILLOS = ['ob-church', 'ob-pray', 'ob-mic', 'ob-piano', 'ob-guitar', 'ob-drum', 'ob-speaker', 'ob-mixer', 'ob-cable', 'ob-lights', 'ob-projector', 'ob-camera', 'ob-laptop', 'ob-statement', 'ob-cert', 'ob-candle', 'ob-bell', 'ob-coins', 'ob-plate', 'ob-gift', 'ob-people', 'ob-child', 'ob-bowl', 'ob-chair', 'ob-cal', 'ob-qr', 'ob-tent', 'ob-globe', 'ob-fridge', 'ob-bus', 'ob-car'];
   /* Like the asset pictures: the item's name decides (Offering gets the coins, Communion the plate); songs without a
      hint get an instrument, anything else its kind's picture. First match wins, so prayer beats worship. */
   var ITEM_ILLOS = [
@@ -36,7 +36,7 @@
     [/welcome|greet|visitor|newcomer|fellowship/, 'ob-people'], [/mission|outreach|nations/, 'ob-globe'], [/video|stream|clip|photo/, 'ob-camera'],
     [/slide|screen|presentation|projector/, 'ob-projector'], [/lighting|\blights?\b/, 'ob-lights'], [/sound|mixer|audio/, 'ob-mixer'],
     [/tea|refreshment|lunch|meal|braai|food/, 'ob-fridge'], [/gift|birthday|anniversar|celebrat/, 'ob-gift'], [/certificate|graduat|commission|ordination/, 'ob-cert'],
-    [/check.?in|register|\bqr\b/, 'ob-qr'], [/transport|\bbus\b/, 'ob-bus'], [/tent|outdoor|crusade|camp/, 'ob-tent'], [/usher|seating/, 'ob-chair'],
+    [/check.?in|register|\bqr\b/, 'ob-qr'], [/park|\bcars?\b/, 'ob-car'], [/transport|\bbus\b/, 'ob-bus'], [/tent|outdoor|crusade|camp/, 'ob-tent'], [/usher|seating/, 'ob-chair'],
     [/choir|solo|vocal|special item/, 'ob-mic'], [/piano|keys|organ|hymn/, 'ob-piano'], [/guitar|acoustic/, 'ob-guitar'], [/drum|percussion|praise/, 'ob-drum'], [/worship/, 'ob-piano']
   ];
   function autoIllo(item) {

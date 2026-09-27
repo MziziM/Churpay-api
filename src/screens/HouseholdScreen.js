@@ -199,7 +199,7 @@ export function HouseholdScreen({ navigation }) {
           {roster.map((p) => (
             <Row
               key={p.key}
-              icon={p.role === "CHILD" ? "ob-tent" : "ob-people"}
+              icon={p.role === "CHILD" ? "ob-child" : "ob-people"}
               title={p.name}
               // the kids desk is a record you open, not a separate list of people
               meta={p.kid ? `${t(ROLE_WORD[p.role] || "Lives here")} \u00b7 ${t("kids desk")}` : t(ROLE_WORD[p.role] || "Lives here")}

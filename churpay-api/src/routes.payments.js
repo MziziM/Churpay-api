@@ -30525,6 +30525,8 @@ router.get(
                      hc.*
                 from church_household_children hc
                where hc.church_id = m.church_id and coalesce(hc.active, true)
+                 -- only children: a spouse or relative linked to the adult is one of the adults, not a kid (2026-09-27)
+                 and (coalesce(trim(hc.relationship), '') = '' or hc.relationship ~* '^\\s*(child|son|daughter|kid|step[\\s_-]?child|foster|ward|dependa[nt]t)')
                  and (hc.parent_member_pk = m.id or hc.parent_member_pk in (
                    select hm2.member_pk from church_household_members hm1
                      join church_household_members hm2 on hm2.household_id = hm1.household_id and hm2.status = 'CONFIRMED' and hm2.role <> 'CHILD'

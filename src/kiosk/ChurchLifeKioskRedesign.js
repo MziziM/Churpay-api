@@ -115,7 +115,7 @@ const isYouth = (child) => {
 };
 const roomIllo = (child) => {
   const room = roomName(child).toLowerCase();
-  if (/sunbeam|toddler|baby|nursery|creche/.test(room)) return "ob-tent";
+  if (/sunbeam|toddler|baby|nursery|creche/.test(room)) return "ob-child";
   if (/youth|teen/.test(room)) return "ob-shirt";
   return "ob-people";
 };
@@ -429,8 +429,8 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
   const width = useWindowWidth(); // live on a turn or a fold
   const height = useWindowHeight();
   const tiles = [
-    deviceMode !== "KIDS" ? { key: "members", icon: "ob-people", title: "Check in", sub: "Members and families", first: true } : { key: "children", icon: "ob-tent", title: "Kids church", sub: "Drop off and pick up", first: true },
-    deviceMode !== "KIDS" ? { key: "children", icon: "ob-tent", title: "Kids church", sub: "Drop off and pick up" } : { key: "pickup", icon: "ob-qr", title: "Pickup", sub: "Release to a guardian" },
+    deviceMode !== "KIDS" ? { key: "members", icon: "ob-people", title: "Check in", sub: "Members and families", first: true } : { key: "children", icon: "ob-child", title: "Kids church", sub: "Drop off and pick up", first: true },
+    deviceMode !== "KIDS" ? { key: "children", icon: "ob-child", title: "Kids church", sub: "Drop off and pick up" } : { key: "pickup", icon: "ob-qr", title: "Pickup", sub: "Release to a guardian" },
     { key: "register", icon: "ob-cert", title: "I'm new here", sub: "Visitor, or a decision today" },
     deviceMode === "DOOR" ? { key: "cashCount", icon: "ob-coins", title: "Count offering", sub: "Staff, after the service", soft: true } : { key: "members", icon: "ob-people", title: "Check in", sub: "Members and families" },
   ];
@@ -690,9 +690,9 @@ function DoorOk({ confirmation, service, onDone }) {
   const checkedAdults = (confirmation?.adultsCheckedIn || []).map((n) => firstName(n)).filter(Boolean);
   if (checkedAdults.length) minis.push({ icon: "ob-people", title: joinNames(checkedAdults), sub: "Checked in with you" });
   else if (confirmation?.adultsWarning) minis.push({ icon: "ob-people", title: "Family", sub: String(confirmation.adultsWarning) });
-  if (checkedKids.length) minis.push({ icon: "ob-tent", title: joinNames(checkedKids), sub: confirmation?.kidsCode ? `In Kids church · pickup code ${confirmation.kidsCode}` : "In Kids church" });
-  else if (confirmation?.kidsWarning) minis.push({ icon: "ob-tent", title: "Kids church", sub: String(confirmation.kidsWarning) });
-  else if (kids.length) minis.push({ icon: "ob-tent", title: joinNames(kids), sub: `Kids church opens at ${serviceTime(service) || "the service"}${service?.roomName ? `, ${service.roomName}` : ""}` });
+  if (checkedKids.length) minis.push({ icon: "ob-child", title: joinNames(checkedKids), sub: confirmation?.kidsCode ? `In Kids church · pickup code ${confirmation.kidsCode}` : "In Kids church" });
+  else if (confirmation?.kidsWarning) minis.push({ icon: "ob-child", title: "Kids church", sub: String(confirmation.kidsWarning) });
+  else if (kids.length) minis.push({ icon: "ob-child", title: joinNames(kids), sub: `Kids church opens at ${serviceTime(service) || "the service"}${service?.roomName ? `, ${service.roomName}` : ""}` });
   if (event) minis.push({ icon: "ob-cal", title: event.title || "Next event", sub: [eventWhen(event), Number.isFinite(Number(event?.availableSpots)) && event?.availableSpots !== null ? `${event.availableSpots} places left` : null].filter(Boolean).join(" · ") });
   return (
     <Pressable onPress={onDone} style={{ flex: 1 }}>

@@ -95,3 +95,4 @@ export { default as ObGenerator, ObGeneratorRatio } from './ObGenerator';
 export { default as ObCamera, ObCameraRatio } from './ObCamera';
 export { default as ObTools, ObToolsRatio } from './ObTools';
 export { default as ObBank, ObBankRatio } from './ObBank';
+export { default as ObCar, ObCarRatio } from './ObCar';

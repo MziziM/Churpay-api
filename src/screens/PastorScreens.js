@@ -397,7 +397,8 @@ const formatPastorTime = (row) => {
 const pastorServiceIllo = (name) => {
   const key = String(name || "").toLowerCase();
   if (/youth|camp|teen/.test(key)) return "ob-tent";
-  if (/baptism|prayer|family|people|kids|children/.test(key)) return "ob-people";
+  if (/kids|children|sunday school/.test(key)) return "ob-child";
+  if (/baptism|prayer|family|people/.test(key)) return "ob-people";
   if (/mission|outreach/.test(key)) return "ob-globe";
   return "ob-church";
 };

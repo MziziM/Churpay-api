@@ -3,7 +3,7 @@
    Nova rail + pill tab bar + sunset hero + pill sub-nav, and draws the locked overview cards for each tab. */
 (function () {
   var cfg = window.BETA_SUNSET || { portal: 'admin' };
-  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20260917a';
+  var SPRITE_URL = '/admin/illustrations-sunset.svg.html?v=20260927car';
   var TAB_BY_PANEL = { home: 'home', giving: 'finance', people: 'people', life: 'life', forms: 'forms', admin: 'admin' };
   var IS_ADMIN = (cfg.portal || 'admin') === 'admin';
   // super and support betas share the shell; their heroes are fixed copy (their data lives in their own engines)
@@ -1200,7 +1200,7 @@
     [/piano|keyboard|keys|organ|synth/, 'ob-piano'], [/guitar|bass|violin|cello|string/, 'ob-guitar'], [/drum|cajon|percussion|cymbal|djembe/, 'ob-drum'],
     [/chair|seat|bench|pew|table|desk|furniture|pulpit|lectern|podium/, 'ob-chair'], [/projector|screen|\btv\b|television|display|monitor|led wall/, 'ob-projector'],
     [/laptop|computer|\bpc\b|macbook|tablet|ipad|printer|router|wifi|modem|phone/, 'ob-laptop'], [/light|lamp|spot|par can|led bar|stage lighting|floodlight/, 'ob-lights'],
-    [/\bbus\b|\btaxi\b|kombi|quantum|vehicle|\bvan\b|bakkie|\bcar\b|trailer|truck|minibus/, 'ob-bus'], [/fridge|freezer|stove|urn|kettle|microwave|kitchen|catering|oven/, 'ob-fridge'],
+    [/\bcars?\b|sedan|hatchback|\bsuv\b|parking/, 'ob-car'], [/\bbus\b|\btaxi\b|kombi|quantum|vehicle|\bvan\b|bakkie|trailer|truck|minibus/, 'ob-bus'], [/fridge|freezer|stove|urn|kettle|microwave|kitchen|catering|oven/, 'ob-fridge'],
     [/generator|solar|inverter|battery|ups|power/, 'ob-generator'], [/camera|gopro|tripod|streaming|video|gimbal/, 'ob-camera'],
     [/tool|ladder|drill|spanner|mower|garden|maintenance|cleaning|vacuum/, 'ob-tools'], [/tent|gazebo|marquee|canopy/, 'ob-tent'],
     [/building|hall|land|property|plot|erf|church/, 'ob-church'], [/house|manse|parsonage|flat|accommodation/, 'ob-house'], [/clothes|robe|gown|uniform|banner|cloth|linen/, 'ob-clothes'],
