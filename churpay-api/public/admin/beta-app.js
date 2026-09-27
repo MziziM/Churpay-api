@@ -2731,6 +2731,26 @@
       admin:function(){ renderLiveAdmin(); }
     };
     var tabLabels = { home:'Search home...', giving:'Search finance...', people:'Search people...', life:'Search church life...', forms:'Search forms...', admin:'Search admin...' };
+    /* New household: choosing the head fills the address from their profile, and the name from their surname. Only
+       boxes that are empty (or that this filled earlier) change, so nothing typed is overwritten. */
+    function fillHouseholdFromHead(memberPk, form){
+      var p = arrayOf(live.profiles).find(function(row){ return String(row.memberPk || row.id || '') === String(memberPk || ''); });
+      if(!p || !form) return;
+      var fill = function(name, value){
+        var el = form.elements[name]; if(!el) return;
+        if(el.value && el.getAttribute('data-from-head') !== '1') return;
+        el.value = value || '';
+        if(value){ el.setAttribute('data-from-head', '1'); el.addEventListener('input', function(){ el.removeAttribute('data-from-head'); }, { once:true }); }
+        else el.removeAttribute('data-from-head');
+      };
+      var surname = String(p.fullName || p.name || '').trim().split(/\s+/).pop();
+      fill('name', surname ? surname + ' household' : '');
+      fill('addressLine1', p.addressLine1);
+      fill('suburb', p.suburb);
+      fill('city', p.city);
+      fill('postalCode', p.postalCode);
+      if(!p.addressLine1 && !p.suburb) showToast((p.fullName || 'This member') + ' has no address on their profile yet. Type it here and it goes onto everyone in the household.');
+    }
     var betaActionGuide = {
       recordGiving:{ title:'Record giving', detail:'Record a gift received in cash or EFT. It appears in finance immediately.', cta:'Record giving', mode:'Live posting', modeClass:'live', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
@@ -3051,7 +3071,7 @@
       ] },
       createHousehold:{ title:'New household', detail:'Group people who live together. The address goes onto every member’s profile.', cta:'Save household', mode:'Live posting', modeClass:'live', fields:[
         {label:'Household name', name:'name', placeholder:'Dlamini household'},
-        {label:'Head of household', name:'headMemberPk', type:'select', options:function(){ return [{label:'Choose a member', value:''}].concat(arrayOf(live.profiles).slice(0, 400).map(function(p){ return { label:(p.fullName || p.name || 'Member') + (p.phone ? ' · ' + p.phone : ''), value:String(p.memberPk || p.id || '') }; })); }},
+        {label:'Head of household', name:'headMemberPk', type:'select', onChange:fillHouseholdFromHead, options:function(){ return [{label:'Choose a member', value:''}].concat(arrayOf(live.profiles).slice(0, 400).map(function(p){ return { label:(p.fullName || p.name || 'Member') + (p.phone ? ' · ' + p.phone : ''), value:String(p.memberPk || p.id || '') }; })); }},
         {label:'Also in the household (names or phones, one per line)', name:'members', type:'textarea', placeholder:'Nomsa Dlamini\n083 111 0003'},
         {label:'Street address', name:'addressLine1', placeholder:'12 Vilakazi Street'},
         {label:'Suburb', name:'suburb', placeholder:'Orlando West'},
@@ -8981,6 +9001,8 @@
         }
         label.appendChild(input);
         form.appendChild(label);
+        // a field may fill others when it changes (the household head fills the address)
+        if(typeof field.onChange === 'function') input.addEventListener('change', function(){ try{ field.onChange(input.value, form); }catch(_err){} });
       });
     }
 

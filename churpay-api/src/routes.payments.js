@@ -37532,7 +37532,16 @@ router.post("/admin/households", requireStaff, requireAdminPortalTabsAny("people
     const headMemberPk = normalizeProjectText(req.body?.headMemberPk, 60) || memberPks[0] || null;
     const headRow = headMemberPk ? await db.oneOrNone(`select full_name as "fullName" from members where id = $1 and church_id = $2`, [headMemberPk, churchId]) : null;
     const name = normalizeProjectText(req.body?.name, 120) || (headRow ? `${headRow.fullName.trim().split(/\s+/).pop()} household` : "Household");
-    const created = await householdInternals.createHousehold(db, { churchId, name, address: householdAddressFromBody(req.body || {}), headMemberPk, source: "ADMIN", createdBy: req.user?.id || null });
+    // No address typed: the household lives where its head lives (founder 2026-09-27: the head's address was ignored)
+    let address = householdAddressFromBody(req.body || {});
+    if (!address.addressLine1 && !address.suburb && headMemberPk) {
+      const headAddress = await db.oneOrNone(
+        `select address_line1, address_line2, suburb, city, province, postal_code from church_member_profiles where church_id = $1 and member_pk = $2`,
+        [churchId, headMemberPk]
+      );
+      if (headAddress && (headAddress.address_line1 || headAddress.suburb)) address = householdAddressFromBody(headAddress);
+    }
+    const created = await householdInternals.createHousehold(db, { churchId, name, address, headMemberPk, source: "ADMIN", createdBy: req.user?.id || null });
     for (const pk of memberPks) await householdInternals.addMembership(db, { householdId: created.id, churchId, memberPk: pk, role: pk === headMemberPk ? "HEAD" : normalizeHouseholdRole(req.body?.role), status: "CONFIRMED", reason: "admin", addedBy: req.user?.id || null });
     await householdInternals.syncHouseholdAddressToProfiles(db, created);
     return res.status(201).json({ ok: true, ...(await adminHouseholdsPayload(churchId)), message: `${name} saved.` });
