@@ -311,7 +311,9 @@ const summarizePastorServices = (services, todayIso) => {
   };
 };
 
-const PASTOR_PLAN_ILLOS = { SONG: "ob-more", READING: "ob-cert", PRAYER: "il-give", MESSAGE: "ob-church", OTHER: "ob-cal" };
+// The portal saves each item's illustration (picked, or matched from its name); older items fall back to their kind.
+const PASTOR_PLAN_ILLOS = { SONG: "ob-piano", READING: "ob-statement", PRAYER: "ob-pray", MESSAGE: "ob-mic", OTHER: "ob-cal" };
+const planItemIllo = (item) => (/^ob-[a-z-]+$/.test(String(item?.illo || "")) ? item.illo : PASTOR_PLAN_ILLOS[item?.kind] || "ob-cal");
 const PASTOR_PLAN_LABELS = { SONG: "Song", READING: "Reading", PRAYER: "Prayer", MESSAGE: "Message", OTHER: "Other" };
 const PASTOR_FOLLOWUP_LABELS = {
   NEW_CONVERTS: "New convert welcome",
@@ -1565,7 +1567,7 @@ function PastorServicesScreen({ navigation }) {
           <PMon>Running order</PMon>
           {plan.items.length ? (
             <View style={{ gap: ui(8) }}>
-              {(() => { let elapsed = 0; return plan.items.map((item, index) => { const start = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`; elapsed += Number(item?.durationSeconds || 0); const mins = Math.round(Number(item?.durationSeconds || 0) / 60); return <PRow key={`${index}-${item?.title || ""}`} icon={PASTOR_PLAN_ILLOS[item?.kind] || "ob-cal"} title={`${start}  ${item?.title || "Item"}`} meta={[`${mins} min`, item?.leader || null, item?.key ? `key ${item.key}` : null].filter(Boolean).join(" · ")} status={PASTOR_PLAN_LABELS[item?.kind] || "Other"} kind={item?.kind === "SONG" ? "new" : item?.kind === "OTHER" ? "off" : "ok"} />; }); })()}
+              {(() => { let elapsed = 0; return plan.items.map((item, index) => { const start = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`; elapsed += Number(item?.durationSeconds || 0); const mins = Math.round(Number(item?.durationSeconds || 0) / 60); return <PRow key={`${index}-${item?.title || ""}`} icon={planItemIllo(item)} title={`${start}  ${item?.title || "Item"}`} meta={[`${mins} min`, item?.leader || null, item?.key ? `key ${item.key}` : null].filter(Boolean).join(" · ")} status={PASTOR_PLAN_LABELS[item?.kind] || "Other"} kind={item?.kind === "SONG" ? "new" : item?.kind === "OTHER" ? "off" : "ok"} />; }); })()}
               {plan.notes ? <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingHorizontal: ui(4) }}>{plan.notes}</RNText> : null}
             </View>
           ) : (

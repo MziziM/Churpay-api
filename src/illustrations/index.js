@@ -78,3 +78,20 @@ export const BY_ID = {
   'il-counter': 'IlCounter',
   'ob-profile': 'ObProfile',
 };
+export { default as ObSpeaker, ObSpeakerRatio } from './ObSpeaker';
+export { default as ObCable, ObCableRatio } from './ObCable';
+export { default as ObMic, ObMicRatio } from './ObMic';
+export { default as ObMixer, ObMixerRatio } from './ObMixer';
+export { default as ObPiano, ObPianoRatio } from './ObPiano';
+export { default as ObGuitar, ObGuitarRatio } from './ObGuitar';
+export { default as ObDrum, ObDrumRatio } from './ObDrum';
+export { default as ObChair, ObChairRatio } from './ObChair';
+export { default as ObProjector, ObProjectorRatio } from './ObProjector';
+export { default as ObLaptop, ObLaptopRatio } from './ObLaptop';
+export { default as ObLights, ObLightsRatio } from './ObLights';
+export { default as ObBus, ObBusRatio } from './ObBus';
+export { default as ObFridge, ObFridgeRatio } from './ObFridge';
+export { default as ObGenerator, ObGeneratorRatio } from './ObGenerator';
+export { default as ObCamera, ObCameraRatio } from './ObCamera';
+export { default as ObTools, ObToolsRatio } from './ObTools';
+export { default as ObBank, ObBankRatio } from './ObBank';

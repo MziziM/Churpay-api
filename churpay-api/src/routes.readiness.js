@@ -41,6 +41,8 @@ export function validatePlanItems(input) {
       leader: text(item.leader, 120),
       notes: text(item.notes),
       resources,
+      illo: /^ob-[a-z-]{2,30}$/.test(String(item.illo || "")) ? item.illo : null,
+      illoPicked: item.illoPicked === true,
     };
   });
 }

@@ -6,7 +6,7 @@
 (function () {
   var TOKEN_KEY = 'churpay.admin.token';
   var HORIZON_DAYS = 120;
-  var KINDS = [['SONG', 'Song', 'ob-piano', 'new'], ['READING', 'Reading', 'ob-cert', 'ok'], ['PRAYER', 'Prayer', 'il-give', 'ok'], ['MESSAGE', 'Message', 'ob-church', 'ok'], ['OTHER', 'Other', 'ob-cal', 'off']];
+  var KINDS = [['SONG', 'Song', 'ob-piano', 'new'], ['READING', 'Reading', 'ob-statement', 'ok'], ['PRAYER', 'Prayer', 'ob-pray', 'ok'], ['MESSAGE', 'Message', 'ob-mic', 'ok'], ['OTHER', 'Other', 'ob-cal', 'off']];
   var state = { host: null, ctx: null, tab: 'services', catalog: null, serviceId: '', service: null, plan: null, items: [], teams: [], ministries: [], loading: false, word: null, error: '' };
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -24,7 +24,27 @@
   /* A song is drawn as one of the sprite's instruments, picked from its name so it looks the same everywhere. */
   var MUSIC = ['ob-piano', 'ob-guitar', 'ob-drum', 'ob-mic'];
   function songIllo(key) { var k = String(key || ''), h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return MUSIC[h % MUSIC.length]; }
-  function itemIllo(item) { return item.kind === 'SONG' ? songIllo(item.songId || String(item.title || '').toLowerCase()) : kindMeta(item.kind)[2]; }
+  /* Every picture a service uses, for the picker in the item form. */
+  var CHURCH_ILLOS = ['ob-church', 'ob-pray', 'ob-mic', 'ob-piano', 'ob-guitar', 'ob-drum', 'ob-speaker', 'ob-mixer', 'ob-cable', 'ob-lights', 'ob-projector', 'ob-camera', 'ob-laptop', 'ob-statement', 'ob-cert', 'ob-candle', 'ob-bell', 'ob-coins', 'ob-plate', 'ob-gift', 'ob-people', 'ob-child', 'ob-bowl', 'ob-chair', 'ob-cal', 'ob-qr', 'ob-tent', 'ob-globe', 'ob-fridge', 'ob-bus'];
+  /* Like the asset pictures: the item's name decides (Offering gets the coins, Communion the plate); songs without a
+     hint get an instrument, anything else its kind's picture. First match wins, so prayer beats worship. */
+  var ITEM_ILLOS = [
+    [/pray|intercession|blessing|benediction|altar call|ministry time/, 'ob-pray'], [/offering|tithe|giving|offertory|collection/, 'ob-coins'],
+    [/communion|lord.?s supper|eucharist|bread and wine/, 'ob-plate'], [/baptis/, 'ob-bowl'], [/candle|advent|vigil/, 'ob-candle'], [/bell|call to worship/, 'ob-bell'],
+    [/announce|notice|\bnews\b/, 'ob-speaker'], [/sermon|message|preach|homily|\bword\b|teaching|testimon/, 'ob-mic'],
+    [/reading|scripture|bible|psalm|gospel|epistle|lesson/, 'ob-statement'], [/child|kids|dedication|sunday school/, 'ob-child'],
+    [/welcome|greet|visitor|newcomer|fellowship/, 'ob-people'], [/mission|outreach|nations/, 'ob-globe'], [/video|stream|clip|photo/, 'ob-camera'],
+    [/slide|screen|presentation|projector/, 'ob-projector'], [/lighting|\blights?\b/, 'ob-lights'], [/sound|mixer|audio/, 'ob-mixer'],
+    [/tea|refreshment|lunch|meal|braai|food/, 'ob-fridge'], [/gift|birthday|anniversar|celebrat/, 'ob-gift'], [/certificate|graduat|commission|ordination/, 'ob-cert'],
+    [/check.?in|register|\bqr\b/, 'ob-qr'], [/transport|\bbus\b/, 'ob-bus'], [/tent|outdoor|crusade|camp/, 'ob-tent'], [/usher|seating/, 'ob-chair'],
+    [/choir|solo|vocal|special item/, 'ob-mic'], [/piano|keys|organ|hymn/, 'ob-piano'], [/guitar|acoustic/, 'ob-guitar'], [/drum|percussion|praise/, 'ob-drum'], [/worship/, 'ob-piano']
+  ];
+  function autoIllo(item) {
+    var t = String(item.title || '').toLowerCase();
+    for (var i = 0; i < ITEM_ILLOS.length; i++) if (ITEM_ILLOS[i][0].test(t)) return ITEM_ILLOS[i][1];
+    return item.kind === 'SONG' ? songIllo(item.songId || t) : kindMeta(item.kind)[2];
+  }
+  function itemIllo(item) { return item.illoPicked && item.illo ? item.illo : autoIllo(item); }
   function kindMeta(kind) { return KINDS.filter(function (k) { return k[0] === kind; })[0] || KINDS[KINDS.length - 1]; }
   function isoToday() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -163,6 +183,7 @@
   function savePlan() {
     if (!state.serviceId || !state.plan) return Promise.resolve();
     var rehearsal = $('[data-plan-rehearsal]', state.host), notes = $('[data-plan-notes]', state.host);
+    state.items.forEach(function (it) { it.illo = itemIllo(it); it.illoPicked = !!it.illoPicked; });
     var body = { version: state.plan.version, items: state.items, rehearsalAt: rehearsal && rehearsal.value ? new Date(rehearsal.value).toISOString() : null, notes: notes ? notes.value : (state.plan.notes || '') };
     state.word = 'saving'; state.error = ''; render();
     return api('/api/admin/planning/services/' + state.serviceId, { method: 'PUT', body: body }).then(function (d) {
@@ -192,24 +213,32 @@
     var wrap = modal(isEdit ? 'Edit item' : 'Add to the running order', isEdit ? item.title : 'Songs, readings, prayers and the message',
       '<label class="fld"><span>Name</span><input name="title" required maxlength="180" placeholder="Opening song, Announcements, Message" value="' + esc(item.title || '') + '"></label>' +
       '<div class="fopts" data-plan-kinds>' + KINDS.map(function (k) { return '<button type="button" class="chip' + (k[0] === (item.kind || 'OTHER') ? ' on' : '') + '" data-kind="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="fld"><span>Picture · follows the name unless you pick one</span><div class="illo-pick" data-plan-illos><button type="button" class="' + (item.illoPicked ? '' : 'on') + '" data-illo="" title="Follow the name">' + svg(autoIllo(item)) + '<em>Auto</em></button>' + CHURCH_ILLOS.map(function (id) { return '<button type="button" class="' + (item.illoPicked && item.illo === id ? 'on' : '') + '" data-illo="' + id + '" title="' + id.slice(3) + '">' + svg(id) + '</button>'; }).join('') + '</div></div>' +
       '<label class="fld half"><span>Minutes</span><input name="minutes" type="number" min="0" max="240" step="1" required value="' + esc(Math.round(Number(item.durationSeconds || 300) / 60)) + '"></label><label class="fld half"><span>Leader</span><input name="leader" maxlength="120" placeholder="Lerato K." value="' + esc(item.leader || '') + '"></label>' +
       (songs.length ? '<label class="fld"><span>From the song library</span><select name="songId"><option value="">Not a library song</option>' + songs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === item.songId ? ' selected' : '') + '>' + esc(g.title) + (g.author ? ' · ' + esc(g.author) : '') + '</option>'; }).join('') + '</select></label>' : '') +
-      '<label class="fld half"><span>Key</span><input name="key" maxlength="30" placeholder="G" value="' + esc(item.key || '') + '"></label><label class="fld half"><span>Arrangement</span><input name="arrangement" maxlength="120" placeholder="Standard" value="' + esc(item.arrangement || '') + '"></label>' +
+      '<label class="fld half" style="margin-left:0"><span>Key</span><input name="key" maxlength="30" placeholder="G" value="' + esc(item.key || '') + '"></label><label class="fld half"><span>Arrangement</span><input name="arrangement" maxlength="120" placeholder="Standard" value="' + esc(item.arrangement || '') + '"></label>' +
       '<label class="fld"><span>Rehearsal links · one HTTPS link per line</span><textarea name="links" rows="2">' + esc((item.resources || []).map(function (r) { return r.url; }).join('\n')) + '</textarea></label>' +
       '<label class="fld"><span>Notes</span><textarea name="notes" rows="2" maxlength="1000">' + esc(item.notes || '') + '</textarea></label>',
       (isEdit ? '<button type="button" class="btn ghost sm" data-plan-modal-remove>Remove</button><span class="sp"></span>' : '') + '<button type="button" class="btn ghost sm" data-plan-close>Cancel</button><button type="submit" class="chip dark">' + (isEdit ? 'Save item' : 'Add item') + '</button>');
     var form = $('form', wrap);
     wrap.addEventListener('click', function (e) {
-      var kb = e.target.closest('[data-kind]'); if (kb) { $$('[data-kind]', wrap).forEach(function (b) { b.classList.toggle('on', b === kb); }); return; }
+      var kb = e.target.closest('[data-kind]'); if (kb) { $$('[data-kind]', wrap).forEach(function (b) { b.classList.toggle('on', b === kb); }); refreshAuto(); return; }
+      var ib = e.target.closest('[data-illo]'); if (ib) { $$('[data-illo]', wrap).forEach(function (b) { b.classList.toggle('on', b === ib); }); return; }
       if (e.target.closest('[data-plan-modal-remove]')) { state.items.splice(index, 1); closeModal(); savePlan(); }
     });
     var songSel = $('select[name="songId"]', wrap);
+    function refreshAuto() {
+      var kb2 = $('[data-kind].on', wrap); var a = $('[data-illo=""]', wrap);
+      if (a) a.innerHTML = svg(autoIllo({ title: form.title.value, kind: kb2 ? kb2.getAttribute('data-kind') : 'OTHER', songId: songSel && songSel.value || null })) + '<em>Auto</em>';
+    }
+    form.title.addEventListener('input', refreshAuto);
     if (songSel) songSel.addEventListener('change', function () {
       var g = songs.filter(function (x) { return x.id === songSel.value; })[0]; if (!g) return;
       var first = (g.arrangements || [])[0] || {};
       form.title.value = g.title; if (first.key) form.key.value = first.key; if (first.title) form.arrangement.value = first.title;
       form.links.value = (first.resources || []).map(function (r) { return r.url; }).join('\n');
       $$('[data-kind]', wrap).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-kind') === 'SONG'); });
+      refreshAuto();
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -218,6 +247,7 @@
         title: form.title.value.trim(), durationSeconds: Math.round(Number(form.minutes.value || 0) * 60), kind: kb ? kb.getAttribute('data-kind') : 'OTHER',
         leader: form.leader.value.trim(), key: form.key.value.trim(), arrangement: form.arrangement.value.trim(), notes: form.notes.value.trim(),
         songId: songSel && songSel.value ? songSel.value : null,
+        illoPicked: !!($('[data-illo].on', wrap) && $('[data-illo].on', wrap).getAttribute('data-illo')), illo: ($('[data-illo].on', wrap) && $('[data-illo].on', wrap).getAttribute('data-illo')) || null,
         resources: form.links.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (url) { return { label: 'Rehearsal resource', url: url }; })
       };
       if (!next.title) { showError(wrap, new Error('Give the item a name.')); return; }

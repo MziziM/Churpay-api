@@ -454,6 +454,12 @@ body .command-palette-backdrop .command-empty{padding:32px;font-family:var(--fon
 .plans .team-head span b,.plans .team-person span b{display:block;font-size:13px;font-weight:500}.plans .team-head span small,.plans .team-person span small{font-size:11.5px;color:var(--muted)}
 .plans .team-person{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:6px 0 0 50px;border-top:1px solid var(--line)}
 .plans .teams .rows{margin-top:0}
+.illo-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px;margin-top:4px}
+.illo-pick button{position:relative;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--page);display:grid;place-items:center;cursor:pointer;padding:3px}
+.illo-pick button svg{width:36px;height:34px}
+.illo-pick button em{position:absolute;bottom:-1px;left:0;right:0;font-style:normal;font-size:9px;color:var(--muted);text-align:center}
+.illo-pick button[data-illo=""] svg{width:28px;height:26px;margin-top:-8px}
+.illo-pick button.on{border-color:var(--action);box-shadow:0 0 0 1px var(--action);background:var(--card)}
 @media (max-width:760px){.plans .plan-head .fld{min-width:0}.plans .team-person{padding-left:0}}
 @media print{body.print-order > *:not(.sunset-modal-backdrop){display:none!important}.print-order .sunset-modal-backdrop{position:static;background:none;padding:0}.print-order .modal{box-shadow:none;width:100%;max-height:none}.print-order .mf,.print-order .mh>i{display:none}}
 
