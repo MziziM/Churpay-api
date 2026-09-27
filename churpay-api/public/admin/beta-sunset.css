@@ -1195,8 +1195,8 @@ body.beta-form-modal-open{overflow:hidden}
 .btn,button.btn{justify-content:center}
 /* Secondary buttons and chips (Export, Generate QR, Clear, Service plan, Open close): a visible outline and a
    firmer label so they read as buttons on a white card, and they answer the pointer (founder 2026-09-24). */
-.panel.has-sunset :is(.btn:not(.primary,.btn-primary,.teal,.danger,.block,.beta-row-primary,.beta-row-secondary), .btn.block.ghost, a.chip, button.chip){border-color:color-mix(in srgb,var(--ink) 22%,var(--card));font-weight:600;color:var(--ink);cursor:pointer;transition:border-color .12s,color .12s,background .12s}
-.panel.has-sunset :is(.btn:not(.primary,.btn-primary,.teal,.danger,.block,.beta-row-primary,.beta-row-secondary), .btn.block.ghost, a.chip, button.chip):hover:not(:disabled){border-color:var(--teal-deep);color:var(--teal-deep)}
+.panel.has-sunset :is(.btn:not(.primary,.btn-primary,.teal,.danger,.block,.dark,.on,.beta-row-primary,.beta-row-secondary), .btn.block.ghost, a.chip:not(.dark,.on,.teal,.primary), button.chip:not(.dark,.on,.teal,.primary)){border-color:color-mix(in srgb,var(--ink) 22%,var(--card));font-weight:600;color:var(--ink);cursor:pointer;transition:border-color .12s,color .12s,background .12s}
+.panel.has-sunset :is(.btn:not(.primary,.btn-primary,.teal,.danger,.block,.dark,.on,.beta-row-primary,.beta-row-secondary), .btn.block.ghost, a.chip:not(.dark,.on,.teal,.primary), button.chip:not(.dark,.on,.teal,.primary)):hover:not(:disabled){border-color:var(--teal-deep);color:var(--teal-deep)}
 .panel.has-sunset :is(.btn, a.chip, button.chip):focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .panel.has-sunset .btn:disabled{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){.panel.has-sunset :is(.btn, a.chip, button.chip){transition:none}}
@@ -1214,7 +1214,7 @@ body.beta-form-modal-open{overflow:hidden}
 .br-key i.out{background:var(--art)}
 /* Top-bar branch switcher (branches stage 2): compact, and never slides under the main tabs */
 .nv-top .nav{flex:none}
-.nv-top [data-branch-switch]{flex:0 1 auto;min-width:0;max-width:150px;height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12px;font-weight:500;text-overflow:ellipsis}
+.nv-top [data-branch-switch]{flex:none;min-width:128px;max-width:170px;height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12px;font-weight:500;text-overflow:ellipsis}
 .nv-top .who{min-width:0}
 .nv-top .who > div{min-width:0}
 .nv-top .who b,.nv-top .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
@@ -1233,3 +1233,10 @@ body.beta-form-modal-open{overflow:hidden}
 .card:has(> .ic .ic-go) > h3,.card:has(> .ic .ic-go) > .sub{padding-right:118px}
 /* the range pills sat in the card's top-right corner, which now holds the labelled link: give them their own line */
 .card:has(> .ic .ic-go) > .range{position:static;display:inline-flex;margin:10px 0 4px}
+
+/* the branch menu keeps its words; a long church name shortens with an ellipsis instead (2026-09-27) */
+.nv-top .who{min-width:0;flex:0 1 auto}
+.nv-top .who > div,.nv-top .who > span:not(:first-child){min-width:0}
+.nv-top .who b,.nv-top .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+.nv-top > :is(.chip, button, a, select):not(.nav){flex:none;white-space:nowrap}
+.nv-top .who i{flex:none}
