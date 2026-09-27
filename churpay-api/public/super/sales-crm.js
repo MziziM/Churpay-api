@@ -809,7 +809,7 @@
     tableHost.addEventListener('click',function(ev){ var b=ev.target.closest('[data-lead-id]'); if(b){ openLead(b.getAttribute('data-lead-id')); return; } var tr=ev.target.closest('tbody tr'); if(tr&&!ev.target.closest('button,a')){ var o=tr.querySelector('[data-lead-id]'); if(o) openLead(o.getAttribute('data-lead-id')); } });
 
     // the CRM tab's cards open a lead straight into its sheet (super-sunset.js)
-    if(window.SalesCrm) window.SalesCrm.openLead=openLead;
+    if(window.SalesCrm){ window.SalesCrm.openLead=openLead; window.SalesCrm.reload=load; }
     renderTabs();
     var ready=request('/me').then(function(data){
       state.role=data.role; state.me=data.me||{};

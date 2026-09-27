@@ -3145,7 +3145,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     // the CRM tab's cards: this month against target, the funnel, the team and wins by month; and demos still to come
     // the report first: it pulls new website and onboarding leads in, so the full list read after it agrees with it
     safeRequest('/api/super/sales/report?months=6', null).then(function(res){ if(window.betaLive!==feeds) return; feeds.salesReport=res; return safeRequest('/api/super/sales/leads?view=all', { leads:[], counts:{} }); })
-      .then(function(res){ if(window.betaLive!==feeds || !res) return; feeds.salesAll=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
+      .then(function(res){ if(window.betaLive!==feeds || !res) return; feeds.salesAll=res; document.dispatchEvent(new CustomEvent('beta:live-rendered'));
+        // the pipeline below may have loaded before the report pulled new leads in: refresh it so its counts match the cards
+        if(window.SalesCrm && typeof window.SalesCrm.reload==='function') window.SalesCrm.reload(); });
     apiRequest('/api/super/app-errors').catch(function(){ return { errors:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.appErrors=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/subscription-invoices').catch(function(){ return { invoicingReady:false, invoices:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.subscriptionInvoices=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/email-bounces').catch(function(){ return { bounces:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.emailBounces=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
