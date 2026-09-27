@@ -22,7 +22,7 @@ test("kiosk carries the ten locked frames' copy", () => {
     "Or scan the label or the parent's app",
     "Wrong guardian?",
     "Welcome. Tell us who you are.",
-    "Made a first-time decision today",
+    "Made a decision today", // founder 2026-09-27: the decision is recorded after the altar call, not on the morning form
     "What happens next",
     "Count today's offering",
     "Envelopes noted at the door",

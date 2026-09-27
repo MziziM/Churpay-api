@@ -2,7 +2,7 @@
 // Ten frames at 1200×834: idle, door, doorok, kids, kidsdone, pickup, visitor, visitorok, cashcount, cashok.
 // Every size below is the prototype's pixel value passed through k(), which scales from the 1200pt frame.
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, Image, Keyboard, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import QRCode from "react-native-qrcode-svg";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -19,8 +19,10 @@ import {
   getVisitingAsk,
   listChurchLifeCashCounters,
   listChurchLifeEvents,
+  recordChurchLifeNewConvertDecision,
   resendVisitingAsk,
   resolveChurpayPass,
+  searchAdminChurchLifeCheckInMembers,
 } from "../api";
 
 // The pass scanner uses the camera the app already ships (expo-camera, as the pickup scanner does); loaded the same
@@ -429,7 +431,7 @@ function IdleScreen({ landscape, deviceMode, service, services, onPick }) {
   const tiles = [
     deviceMode !== "KIDS" ? { key: "members", icon: "ob-people", title: "Check in", sub: "Members and families", first: true } : { key: "children", icon: "ob-tent", title: "Kids church", sub: "Drop off and pick up", first: true },
     deviceMode !== "KIDS" ? { key: "children", icon: "ob-tent", title: "Kids church", sub: "Drop off and pick up" } : { key: "pickup", icon: "ob-qr", title: "Pickup", sub: "Release to a guardian" },
-    { key: "register", icon: "ob-cert", title: "I'm new here", sub: "Visitor or first-time decision" },
+    { key: "register", icon: "ob-cert", title: "I'm new here", sub: "Visitor, or a decision today" },
     deviceMode === "DOOR" ? { key: "cashCount", icon: "ob-coins", title: "Count offering", sub: "Staff, after the service", soft: true } : { key: "members", icon: "ob-people", title: "Check in", sub: "Members and families" },
   ];
   const today = new Date().toDateString();
@@ -1024,6 +1026,55 @@ function VisitorScreen(props) {
   const hasPhone = String(registerPhone || "").replace(/\D/g, "").length >= 9;
   const [more, setMore] = useState(false);
   const [message, setMessage] = useState("");
+  // Morning or after the altar call (founder 2026-09-27): someone registered at the door at 08:30 can respond at 11:30.
+  // "Decision today" finds them (or anyone already on Churpay) and records it; the form is only for people not yet here.
+  const [mode, setMode] = useState("new");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [chosen, setChosen] = useState(null);
+  const [recording, setRecording] = useState(false);
+  const [formForDecision, setFormForDecision] = useState(false);
+  const searchSeq = useRef(0);
+  const search = async (text) => {
+    setQuery(text);
+    setChosen(null);
+    const q = String(text || "").trim();
+    const seq = ++searchSeq.current;
+    if (q.length < 2) { setResults([]); return; }
+    setSearching(true);
+    try {
+      const res = await searchAdminChurchLifeCheckInMembers({ search: q, limit: 8 });
+      if (seq === searchSeq.current) setResults(Array.isArray(res?.members) ? res.members : []);
+    } catch (error) {
+      if (seq === searchSeq.current) { setResults([]); setMessage(error?.message || "Could not search."); }
+    } finally {
+      if (seq === searchSeq.current) setSearching(false);
+    }
+  };
+  const switchMode = (next) => {
+    setMode(next);
+    setMessage("");
+    setChosen(null);
+    setFormForDecision(false);
+    setRegisterNewConvert && setRegisterNewConvert(next === "decision");
+  };
+  const recordDecision = async () => {
+    if (!chosen?.id || recording) return;
+    setRecording(true);
+    setMessage("");
+    try {
+      await recordChurchLifeNewConvertDecision({ memberPk: chosen.id, serviceId: selectedService?.id });
+      props.onDecisionRecorded && props.onDecisionRecorded({ name: memberName(chosen), newConvert: true, decisionOnly: true });
+      setChosen(null); setQuery(""); setResults([]); setMode("new");
+      setRegisterNewConvert && setRegisterNewConvert(false);
+    } catch (error) {
+      setMessage(error?.message || "Could not record the decision. Try again.");
+    } finally {
+      setRecording(false);
+    }
+  };
+  const showForm = mode === "new" || formForDecision;
   const submit = async () => {
     if (!String(registerFullName || "").trim()) { setMessage("Add a name to continue."); return; }
     setMessage("");
@@ -1042,7 +1093,39 @@ function VisitorScreen(props) {
       scrollingMain
       main={
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: k(14), flexGrow: 1 }} keyboardShouldPersistTaps="handled">
-          <H2>Welcome. Tell us who you are.</H2>
+          <ChipsRow seg options={[{ key: "new", label: "New here" }, { key: "decision", label: "Made a decision today" }]} value={mode} onChange={switchMode} />
+          <H2>{mode === "decision" ? (formForDecision ? "Their details" : "Who made a decision?") : "Welcome. Tell us who you are."}</H2>
+          {mode === "decision" && !formForDecision ? (
+            <View style={{ gap: k(10) }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), paddingVertical: k(18), paddingHorizontal: k(20) }}>
+                <Ionicons name="search-outline" size={k(22)} color={C.muted} />
+                <TextInput value={query} onChangeText={(t) => void search(t)} placeholder="Name or phone" placeholderTextColor={C.faint} autoCapitalize="words" autoCorrect={false} style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(22), padding: 0 }} />
+                {searching ? <ActivityIndicator color={C.teal} /> : null}
+              </View>
+              {results.slice(0, 6).map((person) => {
+                const on = String(chosen?.id || "") === String(person?.id || "");
+                const sameName = results.filter((o) => memberName(o).toLowerCase() === memberName(person).toLowerCase()).length > 1;
+                const phoneEnd = sameName ? String(person?.phone || "").replace(/\D/g, "").slice(-3) : "";
+                return (
+                  <Row
+                    key={String(person?.id)}
+                    icon="ob-people"
+                    title={memberName(person)}
+                    meta={[person?.lastCheckInAt ? `here ${relativeDay(person.lastCheckInAt)}` : null, phoneEnd ? `phone ends ${phoneEnd}` : null].filter(Boolean).join(" · ") || "On Churpay"}
+                    selected={on}
+                    onPress={() => { Keyboard.dismiss(); setChosen(on ? null : person); }}
+                  />
+                );
+              })}
+              {String(query).trim().length >= 2 && !searching && !results.length ? (
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(15) }}>Nobody by that name yet.</Text>
+              ) : null}
+              <Pressable onPress={() => { setFormForDecision(true); setChosen(null); setRegisterNewConvert && setRegisterNewConvert(true); if (!registerFullName && query && !/\d/.test(query)) setRegisterFullName(query); }}>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>Not on the list? <Text style={{ color: C.tealDeep, fontFamily: F.medium }}>Fill in their details</Text></Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {showForm ? (
           <View style={{ gap: k(10) }}>
             <Field label="Full name" value={registerFullName} onChangeText={setRegisterFullName} placeholder="Name and surname" />
             <Field label="Phone" value={registerPhone} onChangeText={setRegisterPhone} placeholder="082 000 0000" keyboardType="phone-pad" autoCapitalize="none" />
@@ -1055,15 +1138,8 @@ function VisitorScreen(props) {
               </>
             ) : null}
           </View>
-          <Pressable accessibilityRole="button" onPress={() => setRegisterNewConvert && setRegisterNewConvert(!registerNewConvert)} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), paddingVertical: k(12), paddingHorizontal: k(16), borderWidth: registerNewConvert ? 2 : 0, borderColor: C.teal }}>
-            <Illo id="il-give" width={k(96)} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>Made a first-time decision today</Text>
-              <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>The pastor's team will follow up this week.</Text>
-            </View>
-            <Ionicons name={registerNewConvert ? "checkmark-circle" : "ellipse-outline"} size={k(26)} color={registerNewConvert ? C.tealDeep : C.faint} />
-          </Pressable>
-          {hasPhone && setRegisterAppInvite ? (
+          ) : null}
+          {showForm && hasPhone && setRegisterAppInvite ? (
             // Off until the usher asks. Ticking it is the visitor's consent to the WhatsApp message as well.
             <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!registerAppInvite }} onPress={() => setRegisterAppInvite(!registerAppInvite)} style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), paddingVertical: k(12), paddingHorizontal: k(16), borderWidth: registerAppInvite ? 2 : 0, borderColor: C.teal }}>
               <Illo id="ob-qr" width={k(56)} />
@@ -1076,9 +1152,11 @@ function VisitorScreen(props) {
           ) : null}
           {shown ? <Text style={{ color: C.artDark, fontFamily: F.regular, fontSize: k(15) }}>{shown}</Text> : null}
           <View style={{ flex: 1 }} />
+          {showForm ? (
           <Pressable onPress={() => setMore((v) => !v)}>
             <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}><Text style={{ color: C.tealDeep, fontFamily: F.medium }}>{more ? "Fewer details" : "More details"}</Text> · email, birthday, address</Text>
           </Pressable>
+          ) : null}
         </ScrollView>
       }
       side={
@@ -1086,8 +1164,10 @@ function VisitorScreen(props) {
           <Lab>What happens next</Lab>
           <View style={{ gap: k(10) }}>
             {[
-              { icon: "ob-people", title: "You're checked in", sub: serviceLabel(selectedService) || serviceName(selectedService) },
-              { icon: "ob-cal", title: "A call this week", sub: "From the pastor's team" },
+              mode === "decision"
+                ? { icon: "il-give", title: "Welcome to the family", sub: "Recorded as a first-time decision today" }
+                : { icon: "ob-people", title: "You're checked in", sub: serviceLabel(selectedService) || serviceName(selectedService) },
+              { icon: "ob-cal", title: "A call this week", sub: mode === "decision" ? "The new-converts team follows up" : "From the pastor's team" },
               registerAppInvite && hasPhone ? { icon: "ob-qr", title: "The Churpay app", sub: "We'll send a link to your phone" } : null,
             ].filter(Boolean).map((row) => (
               <View key={row.title} style={{ flexDirection: "row", alignItems: "center", gap: k(12), backgroundColor: C.page, borderRadius: k(16), paddingVertical: k(12), paddingHorizontal: k(14) }}>
@@ -1100,7 +1180,11 @@ function VisitorScreen(props) {
             ))}
           </View>
           <View style={{ flex: 1 }} />
-          <Big tone="teal" label={registerSubmitting ? "Saving…" : "Save and check in"} onPress={() => void submit()} disabled={registerSubmitting} />
+          {mode === "decision" && !formForDecision ? (
+            <Big tone="teal" label={recording ? "Saving…" : chosen ? `Record ${firstName(memberName(chosen))}'s decision` : "Choose who made the decision"} onPress={() => void recordDecision()} disabled={!chosen || recording} />
+          ) : (
+            <Big tone="teal" label={registerSubmitting ? "Saving…" : mode === "decision" ? "Save their decision" : "Save and check in"} onPress={() => void submit()} disabled={registerSubmitting} />
+          )}
         </>
       }
     />
@@ -1111,17 +1195,23 @@ function VisitorOk({ saved, onDone }) {
   const name = firstName(saved?.name) || "friend";
   const line = saved?.warning
     ? String(saved.warning)
-    : ["Checked in", saved?.newConvert ? "new convert noted" : null, saved?.appInviteSent && saved?.phone ? `app link sent to ${formatPhone(saved.phone)}` : null].filter(Boolean).join(" · ");
+    : saved?.decisionOnly
+    ? "First-time decision recorded · the new-converts team will call this week"
+    : ["Checked in", saved?.newConvert ? "first-time decision recorded" : null, saved?.appInviteSent && saved?.phone ? `app link sent to ${formatPhone(saved.phone)}` : null].filter(Boolean).join(" · ");
   return (
     <Pressable onPress={onDone} style={{ flex: 1 }}>
       <OkScreen
         art="il-camper"
         title={`Welcome, ${name}.`}
         line={line}
-        minis={[
-          saved?.cameWith ? { icon: "ob-people", title: `Sit with the ${surname(saved.cameWith)} row`, sub: "An usher will walk you in" } : { icon: "ob-people", title: "Sit anywhere you like", sub: "An usher will walk you in" },
-          { icon: "ob-gift", title: "No pressure to give", sub: "Today you're our guest" },
-        ]}
+        minis={
+          saved?.decisionOnly
+            ? [{ icon: "ob-cal", title: "A call this week", sub: "From the new-converts team" }]
+            : [
+                saved?.cameWith ? { icon: "ob-people", title: `Sit with the ${surname(saved.cameWith)} row`, sub: "An usher will walk you in" } : { icon: "ob-people", title: "Sit anywhere you like", sub: "An usher will walk you in" },
+                { icon: "ob-gift", title: "No pressure to give", sub: "Today you're our guest" },
+              ]
+        }
         autoLine={`Next person in ${saved?.countdown ?? 4}…`}
       />
     </Pressable>
@@ -1680,7 +1770,7 @@ export function ChurchLifeKioskRedesign(props) {
   else if (visiting?.kind === "ask") body = <VisitingAskScreen key={`${visiting.requestId}-${visiting.askedAt?.getTime?.() || 0}`} landscape={landscape} ask={visiting} churchName={profile?.churchName} busy={visitingBusy} error={visitingError} onConfirmed={onAskConfirmed} onAskAgain={onAskAgain} onRegisterInstead={onRegisterInstead} onCancel={() => { setVisiting(null); setVisitingError(""); }} />;
   else if (pickupCodeModal && activeMode === "children" && childrenDeskFlow !== "PICKUP") body = <KidsDone landscape={landscape} pickup={pickupCodeModal} printerConfig={props.printerConfig} service={selectedService} onNext={nextFamily} onReprint={props.onReprintPickupLabel} />;
   else if (activeMode === "members") body = <DoorScreen {...props} landscape={landscape} onRegister={() => goToMode("register")} onScanPass={() => { setVisitingError(""); setPassScannerOpen(true); }} onAskVisiting={onAskVisiting} visitingBusy={visitingBusy} visitingError={visitingError} />;
-  else if (activeMode === "register") body = <VisitorScreen {...props} landscape={landscape} onSaved={() => {}} />;
+  else if (activeMode === "register") body = <VisitorScreen {...props} landscape={landscape} onSaved={() => {}} onDecisionRecorded={(done) => setVisitorSaved({ ...done, countdown: 6 })} />;
   else if (activeMode === "children" && childrenDeskFlow === "PICKUP") body = <PickupScreen {...props} landscape={landscape} onChooseCollector={props.onChoosePickupCollector} onConfirmGuardian={props.onConfirmPickupGuardian} onRelease={props.onReleaseVerifiedPickup} />;
   else if (activeMode === "children") body = <KidsScreen {...props} landscape={landscape} onPickup={() => setChildrenDeskFlow("PICKUP")} />;
   else if (activeMode === "cashCount") body = <CashCountScreen landscape={landscape} service={selectedService} funds={props.activeDoorCashFunds} deviceLabel={deviceLabel} envelopes={props.doorEnvelopeTally} onDone={backToIdle} />;

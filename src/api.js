@@ -1881,6 +1881,14 @@ export function getAdminChurchLifeChildrenHousehold({ parentRef, includeAll = fa
   });
 }
 
+// First-time decision after the altar call: tags an existing person as a new convert and opens their follow-up.
+export function recordChurchLifeNewConvertDecision({ memberPk, serviceId, decisionDate } = {}) {
+  const body = { memberPk: String(memberPk || "").trim() };
+  if (serviceId) body.serviceId = String(serviceId).trim();
+  if (decisionDate) body.decisionDate = String(decisionDate).trim();
+  return request("/admin/church-life/new-converts/decision", { method: "POST", body });
+}
+
 export function createAdminChurchLifeChildCheckIn({
   serviceId,
   householdChildId,

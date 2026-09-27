@@ -30981,6 +30981,73 @@ router.get(
   }
 );
 
+// First-time decision recorded after the altar call (founder 2026-09-27): the decision happens at the end of the
+// service, long after the person registered at the door in the morning. Tags an EXISTING person as a new convert and
+// opens (or refreshes) their NEW_CONVERTS follow-up. Used by the kiosk, the pastors app and the portal.
+router.post(
+  "/admin/church-life/new-converts/decision",
+  requireChurchLifeStaff,
+  requireAdminPortalTabsAny("operations"),
+  requireChurchGrowthActive,
+  requireChurchLifeAnyPermission(["checkins.usher.write", "followups.write", "profiles.write"]),
+  async (req, res) => {
+    try {
+      const churchId = requireChurch(req, res);
+      if (!churchId) return;
+      let memberPk = String(req.body?.memberPk || req.body?.memberId || "").trim();
+      if (!UUID_REGEX.test(memberPk)) {
+        // the portal form takes a phone, email, member ID or a unique full name
+        const byRef = String(req.body?.memberRef || "").trim() ? await findChurchMemberByReference(churchId, req.body.memberRef) : null;
+        if (!byRef) return res.status(404).json({ error: "Nobody matches that. Use their phone, email or member ID." });
+        memberPk = String(byRef.id);
+      }
+      const member = await findMemberInChurchByUuid(churchId, memberPk);
+      if (!member) return res.status(404).json({ error: "That person is not in this church." });
+      const serviceIdRaw = String(req.body?.serviceId || "").trim();
+      const serviceId = UUID_REGEX.test(serviceIdRaw) ? serviceIdRaw : null;
+      const decisionDate = normalizeDecisionDate(req.body?.decisionDate, todayUtcIsoDate());
+      const fullName = String(member.fullName || member.full_name || "").trim();
+      const result = await db.tx(async (t) => {
+        const tagged = await t.result(
+          `update church_member_profiles
+              set ministry_tags = coalesce(ministry_tags, '[]'::jsonb) || to_jsonb('new_convert'::text), updated_at = now()
+            where church_id = $1 and member_pk = $2
+              and not exists (select 1 from jsonb_array_elements_text(coalesce(ministry_tags, '[]'::jsonb)) t(v) where lower(trim(t.v)) = 'new_convert')`,
+          [churchId, memberPk]
+        );
+        const hasProfile = await t.oneOrNone("select 1 from church_member_profiles where church_id=$1 and member_pk=$2", [churchId, memberPk]);
+        if (!hasProfile) {
+          await upsertChurchMemberProfileFromImport({
+            tx: t,
+            churchId,
+            memberPk,
+            memberId: member.memberId || member.member_id || null,
+            actorId: req.user?.id || null,
+            profilePatch: { ministryTags: buildNewConvertProfileTags([], true) },
+          });
+        }
+        const followupId = await upsertNewConvertFollowup({
+          tx: t,
+          churchId,
+          serviceId,
+          member: { ...member, fullName },
+          decisionDate,
+          actorId: req.user?.id || null,
+        });
+        return { followupId, newlyTagged: tagged.rowCount > 0 || !hasProfile };
+      });
+      return res.json({
+        ok: true,
+        member: { memberPk, fullName: formatChurchPersonName(fullName) || fullName || null },
+        newConvert: { tagged: true, decisionDate, followupId: result.followupId || null, alreadyRecorded: !result.newlyTagged },
+      });
+    } catch (err) {
+      console.error("[admin/church-life/new-converts/decision] error", err?.message || err);
+      return res.status(500).json({ error: "Could not record the decision. Try again." });
+    }
+  }
+);
+
 router.post(
   "/admin/church-life/check-ins/register-member",
   requireChurchLifeStaff,

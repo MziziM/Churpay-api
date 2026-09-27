@@ -15,6 +15,7 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
+  Keyboard,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Path, Circle, Rect, Text as SvgText, G, Line } from "react-native-svg";
@@ -57,6 +58,8 @@ import {
   createAdminChurchLifeBroadcast,
   closePrayerRequest,
   getToken,
+  searchAdminChurchLifeCheckInMembers,
+  recordChurchLifeNewConvertDecision,
 } from "../api";
 
 // ---------------------------------------------------------------------------
@@ -1597,6 +1600,7 @@ function PastorCareScreen({ navigation }) {
   const [closingId, setClosingId] = useState(null);
   const [closingFollowupId, setClosingFollowupId] = useState(null);
   const [showAllCare, setShowAllCare] = useState(false);
+  const [decisionOpen, setDecisionOpen] = useState(false);
   const [followups, setFollowups] = useState([]);
   const [prayerRequests, setPrayerRequests] = useState([]);
   const [apologies, setApologies] = useState([]);
@@ -1812,6 +1816,9 @@ function PastorCareScreen({ navigation }) {
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
           <PTtl title={showAllCare ? "Care queue" : "Care"} right={<Circ icon={showAllCare ? "close" : "search"} size={ui(38)} onPress={() => setShowAllCare((value) => !value)} />} />
+          {/* after the altar call, or from a decision card: someone already on Churpay made a first-time decision */}
+          <PWideButton label="Record a first-time decision" icon="heart-outline" onPress={() => setDecisionOpen(true)} />
+          <DecisionSheet visible={decisionOpen} onClose={() => setDecisionOpen(false)} onSaved={() => { setDecisionOpen(false); loadScreen({ silent: true }); }} />
           <TwoColumns
           left={<>
           <PMon>{`This week · ${careRows.length} need someone`}</PMon>
@@ -2237,6 +2244,76 @@ function PastorDiaryScreen({ navigation }) {
         onSaved={() => { setSheet(null); load({ silent: true }); }}
       />
     </Screen>
+  );
+}
+
+// First-time decision (founder 2026-09-27): find the person (registered at the door this morning, or a member) and
+// record it. Tags them as a new convert and opens their follow-up. New people are registered at the kiosk instead.
+function DecisionSheet({ visible, onClose, onSaved }) {
+  const { palette, fonts } = useTheme();
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+  const [chosen, setChosen] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState("");
+  useEffect(() => {
+    if (!visible) return;
+    setQuery(""); setResults([]); setChosen(null); setError(""); setDone("");
+  }, [visible]);
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) { setResults([]); return undefined; }
+    let live = true;
+    const t = setTimeout(() => {
+      searchAdminChurchLifeCheckInMembers({ search: q, limit: 8 })
+        .then((res) => { if (live) setResults(Array.isArray(res?.members) ? res.members : []); })
+        .catch((err) => { if (live) setError(err?.message || "Could not search"); });
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [query]);
+  if (!visible) return null;
+  const save = async () => {
+    if (!chosen?.id) return;
+    setSaving(true); setError("");
+    try {
+      const res = await recordChurchLifeNewConvertDecision({ memberPk: chosen.id });
+      setDone(res?.newConvert?.alreadyRecorded ? `${chosen.fullName} was already recorded.` : `Decision recorded for ${chosen.fullName}. The new-converts team has a follow-up.`);
+      setTimeout(onSaved, 1200);
+    } catch (err) {
+      setError(err?.message || "Could not record the decision");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
+      <View style={{ maxHeight: "92%", backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26) }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(28), gap: ui(10) }}>
+        <PTtl title="First-time decision" />
+        <Field label="Who made the decision" value={query} onChangeText={(v) => { setQuery(v); setChosen(null); }} placeholder="Name or phone" autoCapitalize="words" />
+        {results.slice(0, 6).map((person) => (
+          <PPersonRow
+            key={person.id}
+            name={person.fullName}
+            meta={person.lastCheckInAt ? `Here ${String(person.lastCheckInAt).slice(0, 10)}` : "On Churpay"}
+            status={chosen?.id === person.id ? "Chosen" : ""}
+            kind={chosen?.id === person.id ? "ok" : "off"}
+            onPress={() => { Keyboard.dismiss(); setChosen(chosen?.id === person.id ? null : person); }}
+          />
+        ))}
+        {query.trim().length >= 2 && !results.length ? (
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{"Nobody by that name. Someone new is registered at the kiosk: I'm new here, Made a decision today."}</RNText>
+        ) : null}
+        {error ? <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(12) }}>{error}</RNText> : null}
+        {done ? <RNText style={{ color: palette.primary, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{done}</RNText> : null}
+        <PWideButton label={saving ? "Saving\u2026" : chosen ? `Record ${String(chosen.fullName || "").split(" ")[0]}'s decision` : "Choose the person"} icon="heart-outline" onPress={save} disabled={!chosen || saving || !!done} />
+        <PAlt actions={[{ label: "Close", onPress: onClose }]} />
+      </ScrollView>
+      </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 

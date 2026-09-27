@@ -3102,6 +3102,9 @@
         {label:'Max uses', name:'maxUses', inputType:'number', value:'1', required:true},
         {label:'Message', name:'message', type:'textarea', placeholder:'Optional message shown with the link'}
       ] },
+      recordDecision:{ title:'Record a first-time decision', detail:'For someone already on Churpay (for example registered at the door this morning). New people: register them at the kiosk under I\'m new here, Made a decision today.', cta:'Record decision', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Who', name:'memberRef', placeholder:'Phone, email, member ID or full name', required:true}
+      ] },
       createFollowup:{ title:'Create care follow-up', detail:'Create a live care case for a member or visitor.', cta:'Create follow-up', mode:'Live posting', modeClass:'live', fields:[
         {label:'Title', name:'title', placeholder:'Call Rebecca after Sunday visit', required:true},
         {label:'Member ref', name:'memberRef', placeholder:'Phone, email, or member ID'},
@@ -3604,7 +3607,7 @@
         events:{ title:'Events', detail:'Create, edit, share, and export event registrations.', render:renderEventsPage, actions:['createEvent'] },
         children:{ title:'Children', detail:'Child desk: individual child profiles, check-ins, and pickups. Sunday headcounts (including children) live under Check-in.', render:renderChildrenPage, actions:['addChildProfile','importChildrenCsv','childCheckIn','childPickup'] },
         care:{ title:'Care', detail:'Live care follow-ups and apologies plus care creation controls.', render:renderCarePage, actions:['createFollowup','runAutoFollowups'] },
-        'new-converts':{ title:'New Converts', detail:'People who made a first-time decision, their care status, and linked member profiles.', render:renderNewConvertsPage, actions:['createFollowup'] },
+        'new-converts':{ title:'New Converts', detail:'People who made a first-time decision, their care status, and linked member profiles.', render:renderNewConvertsPage, actions:['recordDecision','createFollowup'] },
         prayer:{ title:'Prayer', detail:'Review prayer requests, assignments, and pastoral prayer work.', render:renderPrayerPage },
         groups:{ title:'Groups', detail:'Create connect groups, manage members, and create meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
         volunteers:{ title:'Volunteers', detail:'Review volunteer teams, terms, reviews due, and schedules.', render:renderVolunteersPage, actions:['createVolunteerTeam','assignVolunteer','createSchedule','assignSchedule'] },
@@ -11462,6 +11465,15 @@
           return 'Broadcast template saved.';
         });
       },
+      recordDecision:function(payload){
+        return apiRequest('/api/admin/church-life/new-converts/decision', {
+          method:'POST',
+          body:{ memberRef:requirePayload(payload, 'memberRef', 'Who') }
+        }).then(function(data){
+          var who = data && data.member && data.member.fullName || 'them';
+          return data && data.newConvert && data.newConvert.alreadyRecorded ? who + ' was already recorded.' : 'Decision recorded for ' + who + '.';
+        });
+      },
       createFollowup:function(payload){
         var memberRef = String(payload.memberRef || '').trim();
         var visitorName = String(payload.visitorName || '').trim();
@@ -12256,6 +12268,7 @@
           {label:'Edit profile', action:'edit', id:key},
           {label:isVisitor ? 'Mark as member' : 'Mark as visitor', action:isVisitor ? 'mark-member' : 'mark-visitor', id:key, cls:'ghost'},
           {label:'New follow-up', action:'person-followup', id:key, cls:'ghost', more:true},
+          {label:'Record first-time decision', action:'record-decision', id:key, cls:'ghost', more:true},
           {label:'Delete', action:'delete', id:key, cls:'danger', more:true}
         ]));
         actions.querySelectorAll('[data-beta-row-action]').forEach(function(btn){ if(btn.getAttribute('data-beta-row-action') === 'person-followup') return; btn.setAttribute('data-person-action', btn.getAttribute('data-beta-row-action')); btn.setAttribute('data-person-id', key); btn.removeAttribute('data-beta-row-action'); btn.removeAttribute('data-id'); });
@@ -12370,6 +12383,25 @@
         enhanceResponsiveTables(body);
       });
     }
+    // First-time decision recorded after the altar call or from a decision card (founder 2026-09-27): tags the person
+    // as a new convert and opens their new-convert follow-up. Same endpoint as the kiosk and the pastors app.
+    async function recordBetaFirstTimeDecision(key, triggerButton){
+      var row = betaPersonByKey(key);
+      var label = row ? personName(row) : 'this person';
+      var ok = await betaConfirm('Record that ' + label + ' made a first-time decision today? The new-converts team gets a follow-up.', {
+        title:'First-time decision',
+        confirmText:'Record decision'
+      });
+      if(!ok) return { message:'Cancelled.', refresh:false };
+      if(triggerButton) triggerButton.disabled = true;
+      return apiRequest('/api/admin/church-life/new-converts/decision', { method:'POST', body:{ memberPk:key } })
+        .then(function(data){ return loadLiveData().then(function(){ return data; }); })
+        .then(function(data){
+          if(triggerButton) triggerButton.disabled = false;
+          return { message:data && data.newConvert && data.newConvert.alreadyRecorded ? label + ' was already recorded. Their follow-up is up to date.' : 'Decision recorded for ' + label + '.' };
+        }, function(err){ if(triggerButton) triggerButton.disabled = false; throw err; });
+    }
+
     async function updateBetaPersonType(key, profileType, triggerButton){
       var row = betaPersonByKey(key);
       if(!row) throw new Error('Could not find that person. Refresh and try again.');
@@ -12473,6 +12505,7 @@
           if(action === 'mark-member') return updateBetaPersonType(key, 'MEMBER', button);
           if(action === 'mark-visitor') return updateBetaPersonType(key, 'VISITOR', button);
           if(action === 'delete') return deleteBetaPerson(key, button);
+          if(action === 'record-decision') return recordBetaFirstTimeDecision(key, button);
           return { message:'Unknown person action.', refresh:false };
         })
         .then(function(result){
