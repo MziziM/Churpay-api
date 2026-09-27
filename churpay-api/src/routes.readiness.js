@@ -124,7 +124,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       db.manyOrNone(
         `select m.id,m.name,coalesce((select jsonb_agg(jsonb_build_object('memberPk',v.member_pk,'name',mb.full_name,'roleId',v.ministry_role_id,'role',r.role_name) order by lower(mb.full_name))
           from volunteer_role_terms v join members mb on mb.id=v.member_pk and mb.deleted_at is null left join church_ministry_roles r on r.id=v.ministry_role_id
-          where v.ministry_id=m.id and v.church_id=m.church_id and upper(v.status)='ACTIVE'),'[]'::jsonb) as volunteers
+          where v.ministry_id=m.id and v.church_id=m.church_id and upper(v.status) in ('ACTIVE','REVIEW_DUE')),'[]'::jsonb) as volunteers
         from church_ministries m where m.church_id=$1 and m.active order by lower(m.name)`,
         [s.church_id]
       ),
@@ -756,6 +756,238 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       return row;
     });
     res.json({ booking });
+  });
+  /* ---------- Serving (founder 2026-09-27): two ideas only. Who is on a team (a volunteer term, added from the
+     team with sensible defaults) and who serves on a Sunday (the Service plans Team card). ---------- */
+  const OPEN_TERM = "upper(v.status) in ('ACTIVE','REVIEW_DUE')";
+  const tagProfile = (t, churchId, memberPk, name, on) =>
+    on
+      ? t.none(
+          `update church_member_profiles set ministry_tags=coalesce(ministry_tags,'[]'::jsonb)||to_jsonb($3::text),updated_at=now()
+          where church_id=$1 and member_pk=$2 and not exists(select 1 from jsonb_array_elements_text(coalesce(ministry_tags,'[]'::jsonb)) x(v) where lower(trim(x.v))=lower($3))`,
+          [churchId, memberPk, name]
+        )
+      : t.none(
+          `update church_member_profiles set ministry_tags=coalesce((select jsonb_agg(x.v) from jsonb_array_elements_text(coalesce(ministry_tags,'[]'::jsonb)) x(v) where lower(trim(x.v))<>lower($3)),'[]'::jsonb),updated_at=now()
+          where church_id=$1 and member_pk=$2`,
+          [churchId, memberPk, name]
+        );
+  const team = async (t, req, lock = false) => {
+    const row = await t.oneOrNone(`select * from church_ministries where id=$1 and church_id=$2 ${lock ? "for update" : ""}`, [
+      id(req.params.teamId),
+      church(req),
+    ]);
+    if (!row) throw fail(404, "Team not found.");
+    return row;
+  };
+  const defaultRole = async (t, m, userId) =>
+    // A plain 'Member' role, so nobody lands on Keys or Drums by accident; the role is changed on the person.
+    t.one(
+      `insert into church_ministry_roles(church_id,ministry_id,role_name,default_term_months,active,created_by,updated_by) values($1,$2,'Member',12,true,$3,$3)
+      on conflict(church_id,ministry_id,lower(role_name)) do update set active=true returning *`,
+      [m.church_id, m.id, userId]
+    );
+  admin("get", "/admin/serving", "volunteers.read", async (req, res) => {
+    const c = church(req);
+    const [teams, roles, members, sunday] = await Promise.all([
+      db.manyOrNone("select id,name,description from church_ministries where church_id=$1 and active order by lower(name)", [c]),
+      db.manyOrNone(
+        "select id,ministry_id,role_name from church_ministry_roles where church_id=$1 and active order by created_at,id",
+        [c]
+      ),
+      db.manyOrNone(
+        `select v.id as term_id,v.ministry_id,v.member_pk,m.full_name as name,v.ministry_role_id as role_id,r.role_name,v.role_type,v.status,
+          v.start_date::text as start_date,v.end_date::text as end_date,v.training_completed
+        from volunteer_role_terms v join members m on m.id=v.member_pk and m.deleted_at is null left join church_ministry_roles r on r.id=v.ministry_role_id
+        where v.church_id=$1 and ${OPEN_TERM} order by (v.role_type in ('LEADER','DEPUTY')) desc,lower(m.full_name)`,
+        [c]
+      ),
+      db.oneOrNone(
+        `select s.id,s.service_name,s.service_date::text as service_date,s.starts_at,p.published_at as plan_published_at from church_services s
+        left join church_service_plans p on p.service_id=s.id
+        where s.church_id=$1 and s.service_date>=current_date order by s.service_date,s.starts_at limit 1`,
+        [c]
+      ),
+    ]);
+    const sundayTeams = sunday
+      ? await db.manyOrNone(
+          `select ms.id,ms.status,m.name as team_name,
+            count(a.id) filter (where a.status in ('ASSIGNED','CONFIRMED','SERVED'))::int as asked,
+            count(a.id) filter (where a.status in ('CONFIRMED','SERVED'))::int as accepted,
+            count(a.id) filter (where a.status='DECLINED')::int as declined
+          from ministry_schedules ms join church_ministries m on m.id=ms.ministry_id left join ministry_schedule_assignments a on a.schedule_id=ms.id
+          where ms.service_id=$1 and ms.church_id=$2 group by ms.id,m.name order by lower(m.name)`,
+          [sunday.id, c]
+        )
+      : [];
+    const [declines, swaps, reviews] = await Promise.all([
+      db.manyOrNone(
+        `select a.id,mb.full_name as name,m.name as team_name,ms.schedule_date::text as date,ms.service_id from ministry_schedule_assignments a
+        join ministry_schedules ms on ms.id=a.schedule_id join church_ministries m on m.id=ms.ministry_id join members mb on mb.id=a.member_pk
+        where a.church_id=$1 and a.status='DECLINED' and ms.schedule_date>=current_date and ms.status<>'CLOSED' order by ms.schedule_date limit 20`,
+        [c]
+      ),
+      db.manyOrNone(
+        `select r.id,mb.full_name as name,m.name as team_name,ms.schedule_date::text as date,ms.service_id,r.reason from ministry_replacement_requests r
+        join ministry_schedule_assignments a on a.id=r.assignment_id join ministry_schedules ms on ms.id=a.schedule_id
+        join church_ministries m on m.id=ms.ministry_id join members mb on mb.id=r.member_pk
+        where r.church_id=$1 and r.status='OPEN' order by ms.schedule_date limit 20`,
+        [c]
+      ),
+      db.manyOrNone(
+        `select v.id as term_id,v.ministry_id,m.full_name as name,t.name as team_name,v.end_date::text as end_date from volunteer_role_terms v
+        join members m on m.id=v.member_pk and m.deleted_at is null join church_ministries t on t.id=v.ministry_id and t.active
+        where v.church_id=$1 and ${OPEN_TERM} and (upper(v.status)='REVIEW_DUE' or v.end_date<=current_date+30) order by v.end_date nulls last limit 20`,
+        [c]
+      ),
+    ]);
+    const perPerson = new Map();
+    for (const x of members) {
+      if (!teams.some((t) => t.id === x.ministry_id)) continue;
+      const p = perPerson.get(x.member_pk) || { name: x.name, teams: [] };
+      p.teams.push(teams.find((t) => t.id === x.ministry_id).name);
+      perPerson.set(x.member_pk, p);
+    }
+    res.json({
+      teams: teams.map((t) => ({
+        ...t,
+        roles: roles.filter((r) => r.ministry_id === t.id).map((r) => ({ id: r.id, name: r.role_name })),
+        members: members.filter((x) => x.ministry_id === t.id),
+      })),
+      sunday: sunday && { ...sunday, teams: sundayTeams },
+      needs: { declines, swaps, reviews, stretched: [...perPerson.values()].filter((p) => p.teams.length >= 3) },
+    });
+  });
+  admin("post", "/admin/serving/teams", "volunteers.write", async (req, res) => {
+    const name = text(req.body.name, 120);
+    if (!name) throw fail(400, "Give the team a name.");
+    const row = await db.tx(async (t) => {
+      const old = await t.oneOrNone("select * from church_ministries where church_id=$1 and lower(name)=lower($2)", [church(req), name]);
+      if (old && old.active) throw fail(409, name + " already exists.");
+      const m = old
+        ? await t.one("update church_ministries set active=true,updated_by=$2,updated_at=now() where id=$1 returning *", [old.id, req.user.id])
+        : await t.one(
+            "insert into church_ministries(church_id,name,description,active,created_by,updated_by) values($1,$2,$3,true,$4,$4) returning *",
+            [church(req), name, text(req.body.description, 500) || null, req.user.id]
+          );
+      await defaultRole(t, m, req.user.id);
+      await audit(t, req, "SERVING_TEAM_CREATED", m.id, { name });
+      return m;
+    });
+    res.status(201).json({ team: row });
+  });
+  admin("patch", "/admin/serving/teams/:teamId", "volunteers.write", async (req, res) => {
+    const row = await db.tx(async (t) => {
+      const m = await team(t, req, true);
+      const name = req.body.name === undefined ? m.name : text(req.body.name, 120);
+      if (!name) throw fail(400, "Give the team a name.");
+      if (name.toLowerCase() !== m.name.toLowerCase() && (await t.oneOrNone("select 1 from church_ministries where church_id=$1 and lower(name)=lower($2) and id<>$3", [m.church_id, name, m.id])))
+        throw fail(409, name + " already exists.");
+      const active = req.body.active === false ? false : m.active;
+      const next = await t.one(
+        "update church_ministries set name=$2,description=$3,active=$4,updated_by=$5,updated_at=now() where id=$1 returning *",
+        [m.id, name, req.body.description === undefined ? m.description : text(req.body.description, 500) || null, active, req.user.id]
+      );
+      if (!active)
+        await t.none(
+          "update volunteer_role_terms v set status='ENDED',end_reason='ENDED',end_date=least(coalesce(end_date,current_date),current_date),updated_by=$2,updated_at=now() where ministry_id=$1 and " + OPEN_TERM,
+          [m.id, req.user.id]
+        );
+      await audit(t, req, active ? "SERVING_TEAM_UPDATED" : "SERVING_TEAM_ARCHIVED", m.id, { name });
+      return next;
+    });
+    res.json({ team: row });
+  });
+  admin("post", "/admin/serving/teams/:teamId/roles", "volunteers.write", async (req, res) => {
+    const name = text(req.body.name, 120);
+    if (!name) throw fail(400, "Give the role a name.");
+    const role = await db.tx(async (t) => {
+      const m = await team(t, req);
+      const r = await t.one(
+        `insert into church_ministry_roles(church_id,ministry_id,role_name,default_term_months,active,created_by,updated_by) values($1,$2,$3,12,true,$4,$4)
+        on conflict(church_id,ministry_id,lower(role_name)) do update set active=true,updated_at=now() returning id,role_name as name`,
+        [m.church_id, m.id, name, req.user.id]
+      );
+      await audit(t, req, "SERVING_ROLE_ADDED", m.id, { roleId: r.id });
+      return r;
+    });
+    res.status(201).json({ role });
+  });
+  // Add people: a term each with the defaults (first role, 12 months from today). Already on the team = skipped.
+  admin("post", "/admin/serving/teams/:teamId/members", "volunteers.write", async (req, res) => {
+    const pks = [...new Set((Array.isArray(req.body.memberPks) ? req.body.memberPks : []).map(id))].slice(0, 100);
+    if (!pks.length) throw fail(400, "Choose at least one person.");
+    const result = await db.tx(async (t) => {
+      const m = await team(t, req, true);
+      if (!m.active) throw fail(409, "This team is archived.");
+      const role = await defaultRole(t, m, req.user.id);
+      const people = await t.manyOrNone(
+        "select id,member_id from members where church_id=$1 and id=any($2::uuid[]) and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL'",
+        [m.church_id, pks]
+      );
+      if (people.length !== pks.length) throw fail(400, "Someone you chose is not an active member of this church.");
+      const months = Number(role.default_term_months) || 12;
+      let added = 0;
+      for (const p of people) {
+        const row = await t.oneOrNone(
+          `insert into volunteer_role_terms(church_id,member_pk,member_id,ministry_id,ministry_role_id,role_type,start_date,end_date,term_length_months,status,training_completed,member_terms_status,member_terms_version,member_terms_updated_at,created_by,updated_by)
+          select $1,$2,$3,$4,$5,'MEMBER',current_date,(current_date+make_interval(months=>$6))::date,$6,'ACTIVE',false,$7,$8,now(),$9,$9
+          where not exists(select 1 from volunteer_role_terms v where v.church_id=$1 and v.member_pk=$2 and v.ministry_id=$4 and ${OPEN_TERM})
+          returning id`,
+          [m.church_id, p.id, p.member_id, m.id, role.id, months, role.member_terms_required ? "PENDING" : "NOT_REQUIRED", role.member_terms_required ? role.member_terms_version || 1 : null, req.user.id]
+        );
+        if (!row) continue;
+        added += 1;
+        await tagProfile(t, m.church_id, p.id, m.name, true);
+      }
+      await audit(t, req, "SERVING_MEMBERS_ADDED", m.id, { added, asked: pks.length });
+      return { added, skipped: pks.length - added };
+    });
+    res.json(result);
+  });
+  const term = async (t, req) => {
+    const row = await t.oneOrNone(
+      `select v.*,m.name as team_name from volunteer_role_terms v join church_ministries m on m.id=v.ministry_id where v.id=$1 and v.church_id=$2 and ${OPEN_TERM} for update of v`,
+      [id(req.params.termId), church(req)]
+    );
+    if (!row) throw fail(404, "This person is no longer on the team.");
+    return row;
+  };
+  admin("patch", "/admin/serving/terms/:termId", "volunteers.write", async (req, res) => {
+    const row = await db.tx(async (t) => {
+      const v = await term(t, req);
+      let roleId = v.ministry_role_id;
+      if (req.body.roleId) {
+        roleId = id(req.body.roleId);
+        if (!(await t.oneOrNone("select 1 from church_ministry_roles where id=$1 and ministry_id=$2 and active", [roleId, v.ministry_id])))
+          throw fail(400, "That role is not part of this team.");
+      }
+      const roleType = req.body.leader === undefined ? v.role_type : req.body.leader ? "LEADER" : "MEMBER";
+      const training = req.body.trainingCompleted === undefined ? v.training_completed : req.body.trainingCompleted === true;
+      const renew = req.body.renew === true;
+      const next = await t.one(
+        `update volunteer_role_terms set ministry_role_id=$2,role_type=$3,training_completed=$4,
+          end_date=case when $5 then (greatest(coalesce(end_date,current_date),current_date)+make_interval(months=>term_length_months))::date else end_date end,
+          status=case when $5 then 'ACTIVE' else status end,reviewed_by=case when $5 then $6 else reviewed_by end,reviewed_at=case when $5 then now() else reviewed_at end,
+          updated_by=$6,updated_at=now() where id=$1 returning id`,
+        [v.id, roleId, roleType, training, renew, req.user.id]
+      );
+      await audit(t, req, renew ? "SERVING_TERM_RENEWED" : "SERVING_TERM_UPDATED", v.id, { roleId, roleType, training });
+      return next;
+    });
+    res.json({ term: row });
+  });
+  admin("delete", "/admin/serving/terms/:termId", "volunteers.write", async (req, res) => {
+    await db.tx(async (t) => {
+      const v = await term(t, req);
+      await t.none(
+        "update volunteer_role_terms set status='ENDED',end_reason='ENDED',end_date=least(coalesce(end_date,current_date),current_date),updated_by=$2,updated_at=now() where id=$1",
+        [v.id, req.user.id]
+      );
+      await tagProfile(t, v.church_id, v.member_pk, v.team_name, false);
+      await audit(t, req, "SERVING_TERM_ENDED", v.id, {});
+    });
+    res.json({ ok: true });
   });
   return router;
 }

@@ -460,6 +460,12 @@ body .command-palette-backdrop .command-empty{padding:32px;font-family:var(--fon
 .illo-pick button em{position:absolute;bottom:-1px;left:0;right:0;font-style:normal;font-size:9px;color:var(--muted);text-align:center}
 .illo-pick button[data-illo=""] svg{width:28px;height:26px;margin-top:-8px}
 .illo-pick button.on{border-color:var(--action);box-shadow:0 0 0 1px var(--action);background:var(--card)}
+.serving .rw-pair{display:inline-flex;gap:6px}
+.serving .serve-people>div{grid-template-columns:40px 1fr auto auto}
+.serving .chip.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.serve-pick{max-height:300px;overflow:auto;margin-top:6px}.serve-pick>div{grid-template-columns:40px 1fr auto}.serve-pick>div.done{opacity:.55;cursor:default}.serve-pick>div>i{font-size:18px;color:var(--action)}
+.serve-picked{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.serve-picked .chip{height:28px;font-size:12px}.serve-picked .chip.on{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.fld.check{display:flex;align-items:center;gap:8px}.fld.check input{width:auto}
 @media (max-width:760px){.plans .plan-head .fld{min-width:0}.plans .team-person{padding-left:0}}
 @media print{body.print-order > *:not(.sunset-modal-backdrop){display:none!important}.print-order .sunset-modal-backdrop{position:static;background:none;padding:0}.print-order .modal{box-shadow:none;width:100%;max-height:none}.print-order .mf,.print-order .mh>i{display:none}}
 

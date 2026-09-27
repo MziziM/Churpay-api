@@ -310,9 +310,9 @@
     var ministry = state.ministries.filter(function (m) { return m.id === team.ministry_id; })[0] || { volunteers: [] };
     var on = (team.people || []).map(function (p) { return p.member_pk; });
     var vols = (ministry.volunteers || []).filter(function (v) { return on.indexOf(v.memberPk) < 0; });
-    function pickRow(p) { return '<div class="act" role="button" tabindex="0" data-pick="' + esc(p.memberPk) + '" data-role="' + esc(p.roleId || '') + '">' + svg('ob-people') + '<span><b>' + esc(p.name) + '</b>' + (p.role ? '<small>' + esc(p.role) + '</small>' : '') + '</span><i class="ti ti-plus"></i></div>'; }
+    function pickRow(p) { return '<div class="act" role="button" tabindex="0" data-pick="' + esc(p.memberPk) + '" data-role="' + esc(p.roleId || '') + '">' + svg('ob-people') + '<span><b>' + esc(p.name) + '</b>' + (p.role && !/^(member|volunteer)$/i.test(p.role) ? '<small>' + esc(p.role) + '</small>' : '') + '</span><i class="ti ti-plus"></i></div>'; }
     var wrap = modal('Add to ' + team.ministry_name, 'They are asked in the app ' + (team.status === 'PUBLISHED' ? 'now' : 'when you publish'),
-      (vols.length ? '<div class="sub" style="margin:0 0 6px">On the ' + esc(team.ministry_name) + ' team</div><div class="rows" style="margin-top:0">' + vols.map(pickRow).join('') + '</div>' : '') +
+      (vols.length ? '<div class="sub" style="margin:0 0 6px">From ' + esc(team.ministry_name) + '</div><div class="rows" style="margin-top:0">' + vols.map(pickRow).join('') + '</div>' : '') +
       '<label class="fld" style="margin-top:12px"><span>Someone else · search by name</span><input name="q" autocomplete="off" placeholder="Type two letters"></label><div class="rows" data-plan-search></div>',
       '<button type="button" class="btn ghost sm" data-plan-close>Done</button>');
     var timer = null;
@@ -396,6 +396,8 @@
     state.host = host; state.ctx = ctx || {};
     host.innerHTML = '<div class="sunset-overview plans"><div class="rows skel"><div></div><div></div><div></div></div></div>';
     bind(host);
+    // Serving's "Find someone" / "Put people on this service" opens that service straight away.
+    if (window.ChurpayPlanOpen) { state.serviceId = window.ChurpayPlanOpen; state.tab = 'services'; window.ChurpayPlanOpen = ''; }
     loadCatalog().then(function () {
       if (state.serviceId && state.catalog.services.some(function (s) { return s.id === state.serviceId; })) return openService(state.serviceId);
       state.serviceId = ''; render();

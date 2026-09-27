@@ -3619,7 +3619,7 @@
         'new-converts':{ title:'New Converts', detail:'People who made a first-time decision, their care status, and linked member profiles.', render:renderNewConvertsPage, actions:['recordDecision','createFollowup'] },
         prayer:{ title:'Prayer', detail:'Review prayer requests, assignments, and pastoral prayer work.', render:renderPrayerPage },
         groups:{ title:'Groups', detail:'Create connect groups, manage members, and create meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
-        volunteers:{ title:'Volunteers', detail:'Review volunteer teams, terms, reviews due, and schedules.', render:renderVolunteersPage, actions:['createVolunteerTeam','assignVolunteer','createSchedule','assignSchedule'] },
+        volunteers:{ title:'Serving', detail:'Teams, who is on them, and how Sunday is going.', render:function(card){ if(window.ChurpaySunsetServing) window.ChurpaySunsetServing.render(card); else renderVolunteersPage(card); } },
         broadcasts:{ title:'Broadcasts', detail:'Live broadcasts, audiences, templates, and message usage.', render:renderBroadcastsPage, actions:['broadcast','createBroadcastAudience','createBroadcastTemplate'] }
       },
       forms:{
