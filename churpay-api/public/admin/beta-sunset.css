@@ -528,7 +528,7 @@ html:not(.icons-ready) .ti{visibility:hidden}
 .panel.has-sunset .section-page-generated .btn:hover{background:var(--page)}
 .panel.has-sunset .section-page-generated .btn.primary,.panel.has-sunset .section-page-generated .btn-primary{background:var(--action);color:var(--on-action);border-color:var(--action)}
 .panel.has-sunset .section-page-generated .btn.primary:hover{background:var(--action-hi)}
-.panel.has-sunset .section-page-generated .btn.danger{background:var(--card);color:var(--bad);border-color:var(--line)}
+.panel.has-sunset .section-page-generated .btn.danger{background:var(--card);color:var(--art-dark);border-color:var(--line)}
 .panel.has-sunset .section-page-generated .btn.ghost{background:transparent}
 .panel.has-sunset .section-page-generated .btn:disabled{opacity:.5}
 .panel.has-sunset .section-page-generated .beta-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0}
@@ -805,8 +805,8 @@ html:not(.icons-ready) .ti{visibility:hidden}
 
 /* Approve / decline inside a row */
 .rows>div .row-acts{display:flex;gap:6px;margin-left:8px}
-.rows>div .row-acts button{border:0;border-radius:999px;padding:5px 10px;font:inherit;font-size:11.5px;font-weight:500;cursor:pointer;background:var(--teal);color:#fff}
-.rows>div .row-acts button.danger{background:var(--page);color:var(--warn,#B4462E);box-shadow:inset 0 0 0 1px var(--line)}
+.rows>div .row-acts button{border:0;border-radius:999px;padding:5px 10px;font:inherit;font-size:11.5px;font-weight:500;cursor:pointer;background:var(--teal-deep);color:var(--on-action)}
+.rows>div .row-acts button.danger{background:var(--page);color:var(--art-dark);box-shadow:inset 0 0 0 1px var(--line)}
 .rows>div:has(.row-acts){grid-template-columns:40px 1fr auto auto}
 .rows>div:has(.row-acts) .stw{display:none}
 .rows>div:has(.row-acts){grid-template-columns:40px 1fr auto}
