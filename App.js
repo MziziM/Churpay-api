@@ -11669,9 +11669,13 @@ function ChurchLifeScreen({ navigation, route }) {
                   .join(" · "),
                 icon: "ob-shirt",
                 onPress: () => (!kioskMode ? navigation.navigate("ServingSchedule") : openLifeTool("volunteer")),
+                // the member's own answer (assignmentStatus); `status` is the schedule's, which is PUBLISHED, so the
+                // card kept offering Confirm after a confirm had saved (founder 2026-09-27)
                 trailing:
-                  String(lifeNextAssignment?.status || "").toUpperCase() === "CONFIRMED" ? (
+                  String(lifeNextAssignment?.assignmentStatus || lifeNextAssignment?.status || "").toUpperCase() === "CONFIRMED" ? (
                     <SunsetStatus kind="ok">{t("Confirmed")}</SunsetStatus>
+                  ) : String(lifeNextAssignment?.assignmentStatus || "").toUpperCase() === "DECLINED" ? (
+                    <SunsetStatus kind="off">{t("Can't make it")}</SunsetStatus>
                   ) : (
                     <SmallButton label={lifeConfirmingAssignment ? "Confirming…" : "Confirm"} onPress={() => confirmLifeAssignment(lifeNextAssignment)} disabled={lifeConfirmingAssignment} />
                   ),
