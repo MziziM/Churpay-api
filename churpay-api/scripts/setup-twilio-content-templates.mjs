@@ -37,6 +37,8 @@ const VARIABLE_EXAMPLES = Object.freeze({
   ticketCode: "CP-1234",
   code: "123456",
   link: "https://churpay.com/app",
+  teamName: "Worship Team",
+  serviceDate: "Sun 5 Oct",
 });
 
 function getTwilioClient() {

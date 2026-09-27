@@ -1,4 +1,6 @@
 import express from "express";
+import { createNotification } from "./notifications.js";
+import { dispatchMessage } from "./messaging-router.js";
 // Any 8-4-4-4-12 hex id: older rows (members especially) carry ids that are not RFC version 1-5.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -140,18 +142,51 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     if (plan && !plan.published_at) throw fail(404, "Service plan is not published.");
     res.json({ service: s, plan: plan || emptyPlan });
   });
-  const tellServing = (t, s, where, params) =>
-    t.none(
-      `insert into notifications(church_id,member_id,type,title,body,data,data_json)
-      select $1,a.member_pk,'SERVING_SCHEDULED','You are serving',ms.title||' · '||to_char(ms.schedule_date,'Dy DD Mon')||'. Open Serving in the app to accept or decline.',
-        jsonb_build_object('scheduleId',ms.id::text,'serviceId',$2::text),jsonb_build_object('scheduleId',ms.id::text,'serviceId',$2::text)
-      from ministry_schedule_assignments a join ministry_schedules ms on ms.id=a.schedule_id join members m on m.id=a.member_pk and m.deleted_at is null
-      where a.church_id=$1 and a.status='ASSIGNED' and ${where}`,
+  // Who to tell that they are serving: people still only "asked" on the given schedules/assignments.
+  const servingRecipients = (t, s, where, params) =>
+    t.manyOrNone(
+      `select a.member_pk,m.full_name,ms.id as schedule_id,ms.title,ms.schedule_date::text as schedule_date,t.name as team_name,c.name as church_name
+      from ministry_schedule_assignments a join ministry_schedules ms on ms.id=a.schedule_id join church_ministries t on t.id=ms.ministry_id
+      join members m on m.id=a.member_pk and m.deleted_at is null join churches c on c.id=a.church_id
+      where a.church_id=$1 and ms.service_id=$2::uuid and a.status='ASSIGNED' and ${where}`,
       [s.church_id, s.id, ...params]
     );
+  // After the save commits: in-app + push through the notification outbox, then WhatsApp (SMS if they have no
+  // WhatsApp consent) — the same two channels the service reminders use. Never fails the publish.
+  const tellServing = (s, rows) => {
+    if (!rows || !rows.length) return;
+    const day = (iso) => new Date(String(iso).slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(/,/g, "");
+    (async () => {
+      for (const r of rows) {
+        const when = day(r.schedule_date);
+        const data = { scheduleId: r.schedule_id, serviceId: s.id, teamName: r.team_name, serviceName: s.service_name, serviceDate: when };
+        try {
+          await createNotification({
+            churchId: s.church_id,
+            memberId: r.member_pk,
+            type: "SERVING_SCHEDULED",
+            title: "You are serving " + when,
+            body: r.team_name + " · " + s.service_name + ". Open Serving to accept or decline.",
+            data,
+            sendWhatsApp: false,
+          });
+          await dispatchMessage({
+            churchId: s.church_id,
+            memberPk: r.member_pk,
+            templateKey: "serving_scheduled",
+            vars: { churchName: r.church_name, teamName: String(r.team_name || "").slice(0, 30), serviceName: s.service_name, serviceDate: when },
+            preferredChannels: ["WHATSAPP", "SMS"],
+          });
+        } catch (err) {
+          console.error("[serving] notify failed", r.member_pk, err?.message || err);
+        }
+      }
+    })();
+  };
   // Publish: the pastors app sees the order and every draft team for this service goes out to its people.
   admin("post", "/admin/planning/services/:serviceId/publish", "services.write", async (req, res) => {
     const publish = req.body.publish !== false;
+    let tell = [], svc = null;
     const plan = await db.tx(async (t) => {
       const s = await service(t, req, true);
       const row = await t.one(
@@ -164,12 +199,14 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
           "update ministry_schedules set status='PUBLISHED',updated_by=$3,updated_at=now() where service_id=$1 and church_id=$2 and status='DRAFT' returning id",
           [s.id, s.church_id, req.user.id]
         );
-        if (flipped.length) await tellServing(t, s, "ms.id=any($3::uuid[])", [flipped.map((x) => x.id)]);
+        if (flipped.length) tell = await servingRecipients(t, s, "ms.id=any($3::uuid[])", [flipped.map((x) => x.id)]);
+        svc = s;
       }
       await audit(t, req, publish ? "SERVICE_PLAN_PUBLISHED" : "SERVICE_PLAN_UNPUBLISHED", s.id, {});
       return row;
     });
-    res.json({ plan });
+    tellServing(svc, tell);
+    res.json({ plan, told: tell.length });
   });
   // Teams on a service: add a ministry, put people on it, take them off.
   admin("post", "/admin/planning/services/:serviceId/teams", "schedules.write", async (req, res) => {
@@ -207,6 +244,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     res.json({ teams });
   });
   admin("post", "/admin/planning/services/:serviceId/teams/:scheduleId/people", "schedules.write", async (req, res) => {
+    let tell = [], svc = null;
     const teams = await db.tx(async (t) => {
       const s = await service(t, req, true);
       const ms = await t.oneOrNone("select * from ministry_schedules where id=$1 and service_id=$2 and church_id=$3", [
@@ -228,10 +266,11 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
         on conflict(schedule_id,member_pk) do update set status='ASSIGNED',ministry_role_id=excluded.ministry_role_id,responded_at=null,updated_at=now() returning id`,
         [s.church_id, ms.id, m.id, m.member_id, roleId, req.user.id]
       );
-      if (ms.status === "PUBLISHED") await tellServing(t, s, "a.id=$3", [a.id]);
+      if (ms.status === "PUBLISHED") { tell = await servingRecipients(t, s, "a.id=$3", [a.id]); svc = s; }
       await audit(t, req, "SERVICE_TEAM_PERSON_ADDED", s.id, { scheduleId: ms.id, assignmentId: a.id });
       return loadTeams(t, s);
     });
+    tellServing(svc, tell);
     res.json({ teams });
   });
   admin("delete", "/admin/planning/services/:serviceId/people/:assignmentId", "schedules.write", async (req, res) => {

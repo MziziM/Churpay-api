@@ -18,6 +18,8 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   pickup_code: "UTILITY",
   otp_code: "AUTH",
   sales_pipeline_reminder: "UTILITY",
+  // Service plans: someone was put on a Sunday team (founder 2026-09-27)
+  serving_scheduled: "UTILITY",
 });
 
 export const KNOWN_MESSAGE_TEMPLATE_KEYS = Object.freeze(Object.keys(TEMPLATE_CONVERSATION_TYPES));
@@ -54,6 +56,8 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   otp_code: "Your ChurPay code is {{code}}.",
   // Churpay's own sales team, from the morning digest (SMS only)
   sales_pipeline_reminder: "Hi {{firstName}}, Churpay sales: {{summary}}. Open your pipeline: {{link}}",
+  // SMS is cut at 160: the sender caps firstName (20) and teamName (30), so the worst case is ~145.
+  serving_scheduled: "Hi {{firstName}}, you are serving on {{teamName}} on {{serviceDate}}. Open Churpay to accept or decline.",
 });
 
 export const WHATSAPP_CONTENT_TEMPLATE_BODIES = Object.freeze({
@@ -87,6 +91,8 @@ export const WHATSAPP_CONTENT_TEMPLATE_BODIES = Object.freeze({
   // The SMS body keeps the short wording, and its trailing link, because SMS is billed by length and has no such rule.
   sales_pipeline_reminder:
     "Hi {{firstName}}, here is your Churpay sales pipeline for today. {{summary}}. Open {{link}} to see which leads are waiting on you, log the visits and calls you make, and keep your commission statement current.",
+  serving_scheduled:
+    "Hi {{firstName}}, {{churchName}} has asked you to serve on the {{teamName}} team at {{serviceName}} on {{serviceDate}}. Please open ChurPay to accept or decline, so your team leader knows who is coming and can plan the service with you.",
 });
 
 const SMS_TEMPLATES = MESSAGE_TEMPLATE_BODIES;
