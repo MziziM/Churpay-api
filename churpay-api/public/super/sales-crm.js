@@ -270,7 +270,7 @@
     api.close=function(value){ if(api.closed) return; api.closed=true; if(backdrop.parentNode) backdrop.parentNode.removeChild(backdrop); if(release) release(); if(!document.querySelector('.sales-crm-modal-backdrop')) document.body.classList.remove('beta-form-modal-open'); if(api.onClose) api.onClose(value); };
     api.focus=function(){ release=trapDialog(panel,function(){ api.close(null); }); };
     closeBtn.addEventListener('click',function(){ api.close(null); });
-    backdrop.addEventListener('click',function(ev){ if(ev.target===backdrop) api.close(null); });
+    // founder 2026-09-27: a click outside a form no longer closes it (what was typed was lost); ×, Cancel, save or Esc do
     return api;
   }
   function formPanel(opts){

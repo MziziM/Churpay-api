@@ -7713,7 +7713,7 @@
       block.appendChild(form);
       modal.appendChild(block);
       backdrop.appendChild(modal);
-      backdrop.addEventListener('click', function(event){ if(event.target === backdrop) closeActionModal(); });
+      // founder 2026-09-27: a click outside a form no longer closes it (what was typed was lost); ×, Cancel, save or Esc do
       document.body.appendChild(backdrop);
       document.body.classList.add('beta-form-modal-open');
       var first = form.querySelector('input:not([type="hidden"]):not([type="file"]),textarea,select');
@@ -8009,9 +8009,7 @@
           resolve(value);
         }
 	        activeBetaModalFinish = finish;
-	        backdrop.onclick = function(event){
-	          if(event.target === backdrop) finish(null);
-	        };
+	        backdrop.onclick = null; // founder 2026-09-27: a click outside a form no longer closes it (what was typed was lost); ×, Cancel, save or Esc do
         cancel.onclick = function(){ finish(null); };
         confirm.onclick = function(){
           if(options.prompt){
@@ -14189,7 +14187,7 @@
     });
     document.getElementById('drawerClose').addEventListener('click',closeDrawer);
     document.getElementById('drawerCancel').addEventListener('click',closeDrawer);
-    document.getElementById('drawerBackdrop').addEventListener('click',closeDrawer);
+    // founder 2026-09-27: a click outside a form no longer closes it (what was typed was lost); ×, Cancel, save or Esc do
     document.getElementById('drawerSave').addEventListener('click',submitBetaAction);
     document.addEventListener('submit',function(ev){
       var form = ev.target && ev.target.closest ? ev.target.closest('form[data-inline-action]') : null;
