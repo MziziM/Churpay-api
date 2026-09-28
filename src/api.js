@@ -980,6 +980,11 @@ export function getChurchLifeStatus() {
 }
 
 /** The running order for a published service (church_service_plans), read by the pastors app. */
+// The office's view of one service (running order, teams and who is on them). Staff with services.read: the pastors app.
+export function getAdminServicePlanning(serviceId) {
+  return request(`/admin/planning/services/${encodeURIComponent(serviceId)}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+
 export function getChurchLifeServicePlan(serviceId) {
   return request(`/church-life/services/${encodeURIComponent(serviceId)}/plan`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }

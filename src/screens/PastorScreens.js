@@ -43,6 +43,7 @@ import {
   createAdminExpense,
   listAdminChurchLifeServices,
   getChurchLifeServicePlan,
+  getAdminServicePlanning,
   listChurchLifeVolunteerSchedules,
   listAdminChurchLifeSchedules,
   listAdminChurchLifeFollowups,
@@ -488,6 +489,44 @@ const PRow = ({ icon = "ob-more", title, meta, status, kind = "ok", trailing, on
     </View>
   );
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>{inner}</Pressable> : inner;
+};
+// One team on a service, as on the portal's service plan: the team, then each person with the instrument or job of
+// their role (Drums → drum kit, Keys, Choir…) and their answer (founder 2026-09-28).
+const PTeamCard = ({ team }) => {
+  const { palette, fonts } = useTheme();
+  const people = Array.isArray(team?.people) ? team.people : [];
+  const going = people.filter((p) => p?.status !== "DECLINED");
+  const accepted = people.filter((p) => p?.status === "CONFIRMED" || p?.status === "SERVED").length;
+  const published = team?.status === "PUBLISHED";
+  return (
+    <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12) }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
+        <Illo id={servingIllo({ teamName: team?.ministry_name, teamIllo: team?.illo, fallback: "ob-people" })} width={ui(44)} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{team?.ministry_name || "Team"}</RNText>
+          <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>
+            {people.length ? (published ? `${accepted} of ${going.length} accepted` : `${people.length} ${people.length === 1 ? "person" : "people"} · not asked yet`) : "Nobody on it yet"}
+          </RNText>
+        </View>
+      </View>
+      {people.map((p) => {
+        const role = /^(member|volunteer)$/i.test(String(p?.role_name || "").trim()) ? "" : String(p?.role_name || "").trim();
+        const [kind, word] = p?.status === "CONFIRMED" ? ["ok", "Accepted"] : p?.status === "SERVED" ? ["ok", "Served"] : p?.status === "DECLINED" ? ["late", "Can't make it"] : published ? ["wait", "Asked"] : ["off", "Not asked yet"];
+        return (
+          <View key={String(p?.id)} style={{ flexDirection: "row", alignItems: "center", gap: ui(10), paddingTop: ui(7), marginTop: ui(7), borderTopWidth: 1, borderTopColor: palette.border, paddingLeft: ui(8) }}>
+            <Illo id={servingIllo({ roleName: role, fallback: "ob-profile" })} width={ui(30)} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.body, fontSize: ui(12.5) }}>{p?.full_name || "Someone"}</RNText>
+              {role || (p?.status === "DECLINED" && p?.reason) ? (
+                <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11) }}>{[role, p?.status === "DECLINED" && p?.reason ? `“${p.reason}”` : null].filter(Boolean).join(" · ")}</RNText>
+              ) : null}
+            </View>
+            <StatusWord kind={kind} size={ui(11.5)}>{word}</StatusWord>
+          </View>
+        );
+      })}
+    </View>
+  );
 };
 const PPersonRow = ({ name, meta, status, kind = "wait", onPress }) => {
   const { palette, fonts } = useTheme();
@@ -1495,6 +1534,16 @@ function PastorServicesScreen({ navigation }) {
   const upcoming = useMemo(() => (Array.isArray(services) ? services : []).filter((row) => String(row?.serviceDate || "") >= todayIso).sort((a, b) => String(a?.serviceDate || "").localeCompare(String(b?.serviceDate || ""))), [services, todayIso]);
   const thisSunday = upcoming[0] || null;
   const [plan, setPlan] = useState({ items: [], notes: "", serviceId: null });
+  const [planTeams, setPlanTeams] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    if (!ready || !thisSunday?.id) { setPlanTeams([]); return undefined; }
+    // who is serving: the office's plan view (a church without service plans, or a failed read, just shows no team)
+    getAdminServicePlanning(thisSunday.id)
+      .then((res) => { if (!cancelled) setPlanTeams(Array.isArray(res?.teams) ? res.teams : []); })
+      .catch(() => { if (!cancelled) setPlanTeams([]); });
+    return () => { cancelled = true; };
+  }, [ready, thisSunday?.id]);
   useEffect(() => {
     let cancelled = false;
     if (!ready || !thisSunday?.id) { setPlan({ items: [], notes: "", serviceId: null }); return undefined; }
@@ -1574,6 +1623,14 @@ function PastorServicesScreen({ navigation }) {
           ) : (
             <PRow icon="ob-cal" title="No running order yet" meta="The office builds it under Church Life › Service plans" status="Not yet" kind="off" />
           )}
+          {planTeams.length ? (
+            <>
+              <PMon>Team</PMon>
+              <View style={{ gap: ui(8) }}>
+                {planTeams.map((team) => <PTeamCard key={String(team?.id)} team={team} />)}
+              </View>
+            </>
+          ) : null}
           </>}
           right={<>
           <PMon>Later this month</PMon>

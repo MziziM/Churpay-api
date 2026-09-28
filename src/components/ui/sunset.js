@@ -30,8 +30,8 @@ const TEAM_ILLOS = [[/choir|chorister/, "ob-hymnal"], [/brass/, "ob-trumpet"], [
   [/usher|welcome|greet|door|security/, "ob-chair"], [/hospitality|tea|coffee|kitchen|catering|food/, "ob-fridge"], [/prayer|intercess/, "ob-pray"], [/slide|projector|screen/, "ob-projector"],
   [/transport|bus|driver/, "ob-bus"], [/outreach|mission|evangel/, "ob-globe"], [/clean|maintenance|facilit/, "ob-tools"], [/finance|count|offering|money/, "ob-coins"]];
 const firstMatch = (list, text) => { const s = String(text || "").toLowerCase(); if (!s) return ""; const hit = list.find(([re]) => re.test(s)); return hit ? hit[1] : ""; };
-export function servingIllo({ roleName, teamName, teamIllo } = {}) {
-  return firstMatch(ROLE_ILLOS, roleName) || (teamIllo && ILLO_BY_ID[teamIllo] ? teamIllo : "") || firstMatch(TEAM_ILLOS, teamName) || "ob-shirt";
+export function servingIllo({ roleName, teamName, teamIllo, fallback = "ob-shirt" } = {}) {
+  return firstMatch(ROLE_ILLOS, roleName) || (teamIllo && ILLO_BY_ID[teamIllo] ? teamIllo : "") || firstMatch(TEAM_ILLOS, teamName) || fallback;
 }
 
 /** Draws one illustration by symbol id, in the church's palette. Memoised: an illustration is dozens of
