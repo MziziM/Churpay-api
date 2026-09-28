@@ -715,6 +715,9 @@ const CASH_DEPOSIT_STATUSES = new Set(["DRAFT", "RECONCILING", "RECONCILED", "VO
 const CASH_DEPOSIT_ALLOCATION_TYPES = new Set(["UNRECORDED_CASH", "DONOR_GIVING", "OTHER_GIVING", "ADJUSTMENT"]);
 const CHURCH_MEMBER_IMPORT_TARGET_FIELDS = Object.freeze([
   { key: "fullName", label: "Full Name" },
+  // most church spreadsheets split the name: joined into the full name when there is no full-name column (2026-09-28)
+  { key: "firstName", label: "First Name" },
+  { key: "lastName", label: "Surname" },
   { key: "memberId", label: "Member ID" },
   { key: "email", label: "Email" },
   { key: "phone", label: "Phone" },
@@ -744,6 +747,8 @@ const CHURCH_MEMBER_IMPORT_TARGET_FIELDS = Object.freeze([
   { key: "baptismStatus", label: "Baptism Status" },
 ]);
 const CHURCH_MEMBER_IMPORT_FIELD_ALIASES = Object.freeze({
+  firstName: ["firstname", "firstnames", "givenname", "givennames", "forename", "forenames", "christianname", "preferredname", "name1"],
+  lastName: ["surname", "lastname", "familyname", "lname", "surnames", "name2"],
   fullName: [
     "fullname",
     "fullnames",
@@ -784,7 +789,7 @@ const CHURCH_MEMBER_IMPORT_FIELD_ALIASES = Object.freeze({
   ],
   dateOfBirth: ["dateofbirth", "dob", "birthdate", "birth", "birthday", "bornon"],
   joinDate: ["joindate", "joinedon", "datejoined", "joineddate", "membershipdate", "joined"],
-  householdName: ["householdname", "household", "familyname", "family", "surname"],
+  householdName: ["householdname", "household", "family"],
   householdRole: ["householdrole", "familyrole", "relationship", "relation"],
   addressLine1: ["addressline1", "address1", "streetaddress", "street", "address"],
   addressLine2: ["addressline2", "address2", "unit", "building", "complex"],
@@ -3247,7 +3252,8 @@ function buildMemberImportColumnStats(headers = [], tableRows = []) {
       if (/[a-z]/i.test(text) && /\s/.test(text) && !/@/.test(text) && text.length <= 160) {
         stat.nameLike += 1;
       }
-      if (/^[a-z0-9][a-z0-9._/-]{2,}$/i.test(text) && !/@/.test(text) && !/\s/.test(text)) {
+      // a member number has a digit in it (M001, 12345, TGC-0012): a word like "Male" or "Thabo" is not one
+      if (/^[a-z0-9][a-z0-9._/-]{2,}$/i.test(text) && /\d/.test(text) && !/@/.test(text) && !/\s/.test(text)) {
         stat.memberIdLike += 1;
       }
       if (text.length >= 24) stat.longText += 1;
@@ -3662,12 +3668,29 @@ function buildMemberImportRecommendedMapping(headers = [], tableRows = []) {
     ...CHURCH_MEMBER_IMPORT_TARGET_FIELDS.map((field) => field.key).filter((key) => !priority.includes(key)),
   ];
 
+  // A column whose header names a field exactly belongs to that field: no other field may take it by guessing from
+  // its contents (2026-09-28: "First Name" was read as the member ID and "Address" as the member's name).
+  const reservedFor = new Map();
+  for (const entry of indexedHeaders) {
+    if (!entry?.header) continue;
+    let bestKey = null;
+    let bestScore = 0;
+    for (const key of orderedFieldKeys) {
+      const score = scoreMemberImportHeaderTokenForField(key, entry.token);
+      if (score > bestScore) { bestScore = score; bestKey = key; }
+    }
+    if (bestScore >= 100) reservedFor.set(entry.header, bestKey);
+  }
+  // separate first-name/surname columns make the full name: it is then never guessed from another column
+  const hasSplitName = [...reservedFor.values()].some((key) => key === "firstName" || key === "lastName");
+
   for (const fieldKey of orderedFieldKeys) {
     let best = { header: null, score: 0 };
     for (const entry of indexedHeaders) {
       if (!entry?.header || usedHeaders.has(entry.header)) continue;
+      if (reservedFor.has(entry.header) && reservedFor.get(entry.header) !== fieldKey) continue;
       const aliasScore = scoreMemberImportHeaderTokenForField(fieldKey, entry.token);
-      const inferenceScore = inferMemberImportFieldScore(fieldKey, statsByHeader.get(entry.header));
+      const inferenceScore = fieldKey === "fullName" && hasSplitName ? 0 : inferMemberImportFieldScore(fieldKey, statsByHeader.get(entry.header));
       const combinedScore = aliasScore > 0 ? aliasScore : inferenceScore;
       if (combinedScore > best.score) {
         best = { header: entry.header, score: combinedScore };
@@ -3909,7 +3932,13 @@ function prepareMemberImportRows(tableRows, mapping, duplicateMode = "skip") {
     const rawJoinDate = mappedImportCell(sourceRow, mapping, "joinDate");
     const rawBaptismStatus = mappedImportCell(sourceRow, mapping, "baptismStatus");
 
-    const fullName = typeof rawFullName === "undefined" ? undefined : normalizeImportText(rawFullName, 160);
+    const rawFirstName = mappedImportCell(sourceRow, mapping, "firstName");
+    const rawLastName = mappedImportCell(sourceRow, mapping, "lastName");
+    let fullName = typeof rawFullName === "undefined" ? undefined : normalizeImportText(rawFullName, 160);
+    if (!fullName && (typeof rawFirstName !== "undefined" || typeof rawLastName !== "undefined")) {
+      const joined = [rawFirstName, rawLastName].map((v) => String(v ?? "").trim()).filter(Boolean).join(" ");
+      fullName = joined ? normalizeImportText(joined, 160) : fullName;
+    }
     const memberId = typeof rawMemberId === "undefined" ? undefined : normalizeImportMemberId(rawMemberId);
 
     let email = undefined;

@@ -3425,15 +3425,15 @@
       exportMembers:{ title:'Export people', detail:'Download the current people list as CSV.', cta:'Download people CSV', mode:'Live export', modeClass:'live', fields:[
         {label:'People', name:'profileType', type:'select', options:[{label:'All people', value:'ALL'}, {label:'Members', value:'MEMBER'}, {label:'Visitors', value:'VISITOR'}], required:true}
       ] },
-      importMembersPreview:{ title:'Preview member import', detail:'Upload a CSV/XLS/XLSX member file and preview create/update/skip counts before importing.', cta:'Preview import', mode:'Live import', modeClass:'live', fields:[
+      importMembersPreview:{ title:'Preview member import', detail:'Upload your members as an Excel (.xlsx) or CSV file and see what will be created, updated or skipped before anything is saved. A full name column, or separate first name and surname columns, is needed; phone, email, date of birth and address are picked up by their column names.', cta:'Preview import', mode:'Live import', modeClass:'live', fields:[
         {label:'Duplicate handling', name:'duplicateMode', type:'select', options:[{label:'Update matching people', value:'UPDATE'}, {label:'Skip matching people', value:'SKIP'}, {label:'Create only', value:'CREATE_ONLY'}], required:true},
         {label:'Sheet name', name:'sheetName', placeholder:'Optional spreadsheet sheet name'},
-        {label:'Member file', name:'memberImportFile', inputType:'file', accept:'.csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', required:true}
+        {label:'Member file', name:'memberImportFile', inputType:'file', accept:'.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', required:true}
       ] },
       importMembersExecute:{ title:'Import members', detail:'Run the live member import using Churpay’s parser and duplicate handling.', cta:'Import members', mode:'Live posting', modeClass:'live', fields:[
         {label:'Duplicate handling', name:'duplicateMode', type:'select', options:[{label:'Update matching people', value:'UPDATE'}, {label:'Skip matching people', value:'SKIP'}, {label:'Create only', value:'CREATE_ONLY'}], required:true},
         {label:'Sheet name', name:'sheetName', placeholder:'Optional spreadsheet sheet name'},
-        {label:'Member file', name:'memberImportFile', inputType:'file', accept:'.csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', required:true}
+        {label:'Member file', name:'memberImportFile', inputType:'file', accept:'.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', required:true}
       ] },
       exportPayrollTaxCsv:{ title:'Export payroll tax certificates', detail:'Download payroll tax certificate CSV for a selected tax year.', cta:'Download CSV', mode:'Live export', modeClass:'live', fields:[
         {label:'Tax year', name:'taxYear', inputType:'number', value:function(){ return String(new Date().getFullYear()); }, required:true}
