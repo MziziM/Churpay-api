@@ -121,8 +121,8 @@ Last service,Inkonzo edlule,Tshebeletso ya ho qetela
 Later this month,Kamuva kule nyanga,Hamorao kgweding ena
 Left over,Okusele,Se setseng
 Loading templates…,Kulayishwa izifanekiso…,Ho kenya mehlala…
-Log a visit or call,Bhala ukuvakasha noma ucingo,Ngola ketelo kapa mohala
-Log an expense,Bhala izindleko,Ngola tshenyehelo
+Log a visit or call,Faka ukuvakasha noma ucingo,Kenya ketelo kapa mohala
+Log an expense,Faka izindleko,Kenya tshenyehelo
 "Main hall, Soweto, hospital","Ihholo elikhulu, eSoweto, esibhedlela","Holo e kgolo, Soweto, sepetlele"
 "Main hall, online, etc.","Ihholo elikhulu, ku-inthanethi, njll.","Holo e kgolo, inthaneteng, jj."
 Maintenance,Ukulungisa,Tokiso
@@ -160,7 +160,7 @@ No saved templates yet.,Azikho izifanekiso ezigciniwe okwamanje.,Ha ho mehlala e
 No service scheduled,Ayikho inkonzo ehleliwe,Ha ho tshebeletso e rerilweng
 No team scheduled yet,Alikho ithimba elihleliwe okwamanje,Ha ho sehlopha se rerilweng hajwale
 No teams scheduled yet,Awekho amathimba ahleliwe okwamanje,Ha ho dihlopha tse rerilweng hajwale
-"Nobody by that name. Someone new is registered at the kiosk: I'm new here, Made a decision today.","Akekho onalelo gama. Umuntu omusha ubhaliswa ku-kiosk: I'm new here, Made a decision today.","Ha ho motho ya nang le lebitso leo. Motho e motjha o ngodiswa kiosk: I'm new here, Made a decision today."
+"Nobody by that name. Someone new is registered at the kiosk: I'm new here, Made a decision today.",Akekho onalelo gama. Umuntu omusha ubhaliswa ku-kiosk: “I'm new here” noma “Made a decision today”.,Ha ho motho ya nang le lebitso leo. Motho e motjha o ngodiswa kiosk: “I'm new here” kapa “Made a decision today”.
 Nobody is waiting on care this week.,Akekho olinde ukunakekelwa kuleli sonto.,Ha ho motho ya emetseng tlhokomelo bekeng ena.
 Nobody on it yet,Akekho kulo okwamanje,Ha ho motho ho sona hajwale
 Nobody scheduled yet,Akekho ohleliwe okwamanje,Ha ho motho ya rerilweng hajwale

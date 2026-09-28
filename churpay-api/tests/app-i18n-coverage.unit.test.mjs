@@ -82,3 +82,17 @@ test("the three family tiles no longer compete over the same word", () => {
   assert.doesNotMatch(block, /label: "My children"/);
   assert.doesNotMatch(block, /label: "Children"/);
 });
+
+test("every translation keeps the blanks the code fills in ({name}, {amount}…)", () => {
+  // t() fills {name} by replacing the text "{name}"; a translation that drops or renames a blank shows the pastor a
+  // sentence with a hole in it (or the raw "{amount}"), so a slip in wording must fail here, not on a phone.
+  const blanks = (text) => (String(text).match(/\{[a-zA-Z]+\}/g) || []).sort().join(",");
+  const en = scan.table("en");
+  for (const lang of ["zu", "st"]) {
+    const table = scan.table(lang);
+    for (const key of Object.keys(en)) {
+      if (!(key in table)) continue;
+      assert.equal(blanks(table[key]), blanks(en[key]), `${lang} "${key}" lost or renamed a blank`);
+    }
+  }
+});
