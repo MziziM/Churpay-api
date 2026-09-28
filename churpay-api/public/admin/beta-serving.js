@@ -19,6 +19,17 @@
       .then(function (res) { return res.text().then(function (text) { var json; try { json = text ? JSON.parse(text) : {}; } catch (e) { json = {}; } if (!res.ok) { var err = new Error(json.error || json.message || ('HTTP ' + res.status)); err.status = res.status; throw err; } return json; }); });
   }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  var REVIEW_WORDS = ['', 'Needs support', 'Growing', 'Steady', 'Strong', 'Excellent'];
+  function reviewScale(m) { var n = Number(m && m.review_score); return Number.isFinite(n) && n > 0 ? Math.max(1, Math.min(5, Math.round(n / 20))) : 0; }
+  function sinceWord(iso) { if (!iso) return ''; var d = new Date(String(iso).slice(0, 10) + 'T00:00:00'); return isNaN(d) ? '' : d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getFullYear(); }
+  function todayIso() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  // The team's roles as options, plus "New role…" (typed below it). selected = a role id, or the first role.
+  function roleOptions(t, selected) { return t.roles.map(function (r, i) { return '<option value="' + esc(r.id) + '"' + ((selected ? r.id === selected : i === 0) ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '<option value="__new">New role…</option>'; }
+  function roleStepFor(t, form) {
+    if (form.roleId.value !== '__new') return Promise.resolve(form.roleId.value || null);
+    var name = form.newRole.value.trim(); if (!name) return Promise.reject(new Error('Give the new role a name, like Drums or Keys.'));
+    return api('/api/admin/serving/teams/' + t.id + '/roles', { method: 'POST', body: { name: name } }).then(function (d) { return d.role.id; });
+  }
   function dayWord(iso) { if (!iso) return ''; var d = new Date(String(iso).slice(0, 10) + 'T00:00:00'); var o = { weekday: 'short', day: 'numeric', month: 'short' }; if (d.getFullYear() !== new Date().getFullYear()) { o = { day: 'numeric', month: 'short', year: 'numeric' }; } return d.toLocaleDateString('en-ZA', o).replace(/,/g, ''); }
   function isLeader(m) { return m.role_type === 'LEADER' || m.role_type === 'DEPUTY'; }
   /* A team is drawn by what it does, like the asset and plan pictures. */
@@ -66,17 +77,56 @@
     return (state.error ? '<p class="tiny" style="color:var(--late)">' + esc(state.error) + '</p>' : '') + '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + teamsCard + '<div style="display:grid;gap:14px;align-content:start">' + sundayCard + needsCard + '</div></div>';
   }
 
+  /* The team's roles (Drums, Keys, Usher…) with their job descriptions; CHUR AI drafts the missing ones. */
+  function rolesCard(t) {
+    var real = t.roles.filter(function (r) { return !/^(member|volunteer)$/i.test(r.name); });
+    var missing = real.filter(function (r) { return !String(r.description || '').trim(); }).length;
+    var rows = real.map(function (r) {
+      var first = String(r.description || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean)[0] || '';
+      return '<div>' + svg(teamPic(t)) + '<span><b>' + esc(r.name) + '</b><small>' + esc(first || 'No job description yet') + '</small></span>' + (first ? stw('ok', 'Described') : stw('off', 'Not yet')) +
+        '<span class="row-acts"><button type="button" data-serve-role="' + esc(r.id) + '">Edit</button></span></div>';
+    }).join('') || '<div class="quiet">' + svg(teamPic(t)) + '<span><b>No roles yet</b><small>Add roles like Drums, Keys, Vocals or Sound desk, then give each one a job description</small></span></div>';
+    return '<section class="card sunset" style="margin-top:14px"><h3>Roles and job descriptions</h3><div class="sub">' + (real.length ? plural(real.length, 'role', 'roles') + (missing ? ' · ' + missing + ' without a description' : ' · all described') : 'What each person on ' + esc(t.name) + ' does') + '</div>' +
+      '<div class="ic"><span class="ic-go" data-serve-role-new><i class="ti ti-plus"></i><em class="ic-t">Add role</em></span></div>' +
+      '<div class="rows">' + rows + '</div>' +
+      (missing ? '<div class="plan-foot"><span class="tiny">CHUR AI drafts from the team and role name. Read and adjust before you rely on them.</span><span class="sp"></span><button type="button" class="chip dark" data-serve-describe-all><i class="ti ti-sparkles"></i> Write the ' + (missing === 1 ? 'missing one' : missing + ' missing ones') + '</button></div>' : '') + '</section>';
+  }
+  function openRole(t, r) {
+    var wrap = modal(r ? r.name : 'New role on ' + t.name, r ? t.name : 'Drums, Keys, Vocals, Sound desk…',
+      '<label class="fld"><span>Role</span><input name="name" maxlength="120" required value="' + esc(r ? r.name : '') + '" placeholder="Drums"></label>' +
+      '<label class="fld"><span>Job description</span><textarea name="description" rows="9" maxlength="2000" placeholder="What this person does before, during and after a service">' + esc(r ? r.description || '' : '') + '</textarea></label>' +
+      '<button type="button" class="chip" data-serve-draft><i class="ti ti-sparkles"></i> Write it for me</button> <span class="tiny" data-draft-note>CHUR AI drafts it from the team and role; nothing is saved until you press Save.</span>',
+      '<button type="button" class="btn ghost sm" data-serve-close>Cancel</button><button type="submit" class="chip dark">Save</button>');
+    var form = $('form', wrap), roleId = r ? r.id : null;
+    function ensureRole() {
+      if (roleId) return Promise.resolve(roleId);
+      var name = form.name.value.trim(); if (!name) return Promise.reject(new Error('Give the role a name first, like Drums.'));
+      return api('/api/admin/serving/teams/' + t.id + '/roles', { method: 'POST', body: { name: name } }).then(function (d) { roleId = d.role.id; return roleId; });
+    }
+    $('[data-serve-draft]', wrap).addEventListener('click', function (e) {
+      var b = e.currentTarget; b.disabled = true; $('[data-draft-note]', wrap).textContent = 'CHUR AI is writing…';
+      ensureRole().then(function (rid) { return api('/api/admin/serving/teams/' + t.id + '/describe', { method: 'POST', body: { roleId: rid } }); }).then(function (d) {
+        var got = d.roles && d.roles[0]; if (got) form.description.value = got.description;
+        $('[data-draft-note]', wrap).textContent = 'Drafted · read it, change anything, then Save.'; b.disabled = false;
+      }).catch(function (err) { b.disabled = false; $('[data-draft-note]', wrap).textContent = ''; showError(wrap, err); });
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); var btn = $('button[type="submit"]', wrap); btn.disabled = true;
+      act(ensureRole().then(function (rid) { return api('/api/admin/serving/roles/' + rid, { method: 'PATCH', body: { name: form.name.value.trim(), description: form.description.value.trim() } }); })).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
+    });
+  }
   function renderTeam(t) {
     var head = '<div class="plan-head"><button type="button" class="chip" data-serve-back><i class="ti ti-arrow-left"></i> All teams</button><div class="plan-title"><b>' + esc(t.name) + '</b><small>' + esc(t.members.length ? plural(t.members.length, 'person', 'people') : 'Nobody on it yet') + '</small></div>' + (state.error ? stw('late', state.error) : '') + '<span class="sp"></span>' +
       '<button type="button" class="chip" data-serve-rename><i class="ti ti-pencil"></i> Edit team</button><button type="button" class="chip dark" data-serve-add><i class="ti ti-user-plus"></i> Add people</button></div>';
     var rows = t.members.map(function (m) {
-      var meta = [m.role_name && !/^(member|volunteer)$/i.test(m.role_name) ? m.role_name : null, m.training_completed ? 'trained' : null, m.end_date ? 'until ' + dayWord(m.end_date) : null].filter(Boolean).join(' · ');
+      var meta = [m.role_name && !/^(member|volunteer)$/i.test(m.role_name) ? m.role_name : null, m.start_date ? 'since ' + sinceWord(m.start_date) : null, m.training_completed ? 'trained' : null, reviewScale(m) ? 'rated ' + reviewScale(m) + '/5 ' + REVIEW_WORDS[reviewScale(m)].toLowerCase() : null, m.end_date ? 'review due ' + sinceWord(m.end_date) : null].filter(Boolean).join(' · ');
       return '<div>' + svg('ob-profile') + '<span><b>' + esc(m.name) + '</b><small>' + esc(meta) + '</small></span>' +
         '<button type="button" class="chip' + (isLeader(m) ? ' on' : '') + '" data-serve-leader="' + esc(m.term_id) + '" aria-pressed="' + (isLeader(m) ? 'true' : 'false') + '"><i class="ti ti-star' + (isLeader(m) ? '-filled' : '') + '"></i> Leader</button>' +
-        '<span class="rw-act"><button type="button" title="Role, training" data-serve-edit="' + esc(m.term_id) + '"><i class="ti ti-pencil"></i></button><button type="button" title="Take off the team" data-serve-end="' + esc(m.term_id) + '" data-name="' + esc(m.name) + '"><i class="ti ti-x"></i></button></span></div>';
+        // worded buttons: nothing here needs a hover to explain itself (founder 2026-09-27)
+        '<span class="row-acts"><button type="button" data-serve-edit="' + esc(m.term_id) + '">Edit</button><button type="button" class="danger" data-serve-end="' + esc(m.term_id) + '" data-name="' + esc(m.name) + '">Remove</button></span></div>';
     }).join('') || '<div class="quiet">' + svg(teamPic(t)) + '<span><b>Nobody on ' + esc(t.name) + ' yet</b><small>Add people · they show first when you put this team on a service</small></span>' + stw('off', 'Empty') + '</div>';
-    return head + '<section class="card sunset"><h3>People</h3><div class="sub">Leaders first · role and training are optional</div><div class="rows serve-people">' + rows + '</div>' +
-      '<div class="plan-foot"><span class="tiny">Roles: ' + esc(t.roles.map(function (r) { return r.name; }).join(', ') || 'none yet') + '</span><span class="sp"></span><button type="button" class="chip" data-serve-archive><i class="ti ti-archive"></i> Archive team</button></div></section>';
+    return head + '<section class="card sunset"><h3>People</h3><div class="sub">Leaders first · each person with their role (drums, keys…) and when they started</div><div class="rows serve-people">' + rows + '</div>' +
+      '<div class="plan-foot"><span class="sp"></span><button type="button" class="chip" data-serve-archive><i class="ti ti-archive"></i> Archive team</button></div></section>' + rolesCard(t);
   }
 
   /* ---------- data ---------- */
@@ -112,7 +162,10 @@
     var on = {}; t.members.forEach(function (m) { on[m.member_pk] = 1; });
     var picked = {};
     var wrap = modal('Add people to ' + t.name, 'Search by name · tick everyone who serves on this team',
-      '<label class="fld"><span>Name</span><input name="q" autocomplete="off" placeholder="Type two letters"></label><div class="rows serve-pick" data-serve-results><p class="tiny">Start typing a name</p></div><div class="serve-picked" data-serve-picked></div>',
+      '<label class="fld"><span>Name</span><input name="q" autocomplete="off" placeholder="Type two letters"></label><div class="rows serve-pick" data-serve-results><p class="tiny">Start typing a name</p></div><div class="serve-picked" data-serve-picked></div>' +
+      '<label class="fld half"><span>Role on the team</span><select name="roleId">' + roleOptions(t) + '</select></label>' +
+      '<label class="fld half"><span>Started serving</span><input type="date" name="startDate" value="' + todayIso() + '" max="' + todayIso() + '"></label>' +
+      '<label class="fld" data-new-role style="display:none"><span>New role name</span><input name="newRole" maxlength="120" placeholder="Drums, Keys, Bass, Vocals, Sound desk"></label>',
       '<button type="button" class="btn ghost sm" data-serve-close>Cancel</button><button type="submit" class="chip dark" disabled>Add</button>');
     var form = $('form', wrap), btn = $('button[type="submit"]', wrap), timer = null, last = [];
     function paintPicked() {
@@ -127,6 +180,7 @@
       }).join('') : '<p class="tiny">Nobody by that name</p>';
     }
     form.q.focus();
+    form.roleId.addEventListener('change', function () { $('[data-new-role]', wrap).style.display = form.roleId.value === '__new' ? '' : 'none'; });
     form.q.addEventListener('input', function () {
       var q = form.q.value.trim(); window.clearTimeout(timer);
       timer = window.setTimeout(function () {
@@ -140,23 +194,27 @@
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault(); var ids = Object.keys(picked); if (!ids.length) return; btn.disabled = true;
-      act(api('/api/admin/serving/teams/' + t.id + '/members', { method: 'POST', body: { memberPks: ids } })).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
+      act(roleStepFor(t, form).then(function (roleId) { return api('/api/admin/serving/teams/' + t.id + '/members', { method: 'POST', body: { memberPks: ids, roleId: roleId, startDate: form.startDate.value || null } }); })).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
     });
   }
   function openEdit(t, m) {
-    var wrap = modal(m.name, t.name, '<label class="fld"><span>Role</span><select name="roleId">' + t.roles.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === m.role_id ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '<option value="__new">New role…</option></select></label>' +
-      '<label class="fld" data-new-role hidden><span>New role name</span><input name="newRole" maxlength="120" placeholder="Keys, Car park, Check-in desk"></label>' +
+    var wrap = modal(m.name, t.name, '<label class="fld half"><span>Role on the team</span><select name="roleId">' + roleOptions(t, m.role_id) + '</select></label>' +
+      '<label class="fld half"><span>Started serving</span><input type="date" name="startDate" value="' + esc(String(m.start_date || '').slice(0, 10)) + '" max="' + todayIso() + '"></label>' +
+      '<label class="fld" data-new-role style="display:none"><span>New role name</span><input name="newRole" maxlength="120" placeholder="Drums, Keys, Bass, Vocals, Sound desk"></label>' +
       '<label class="fld check"><input type="checkbox" name="trained"' + (m.training_completed ? ' checked' : '') + '> <span>Training done</span></label>' +
-      '<p class="tiny">On the team since ' + esc(dayWord(m.start_date)) + (m.end_date ? ' · review ' + esc(dayWord(m.end_date)) : '') + '</p>',
+      '<p class="tiny">' + (m.end_date ? 'Review due ' + esc(sinceWord(m.end_date)) + ' · changing the start date moves it too' : 'Changing the start date moves the review date too') + '</p>' +
+      '<div class="fld"><span>How are they serving?</span><div class="fopts" data-review>' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="chip' + (reviewScale(m) === n ? ' on' : '') + '" data-scale="' + n + '">' + n + ' · ' + REVIEW_WORDS[n] + '</button>'; }).join('') + '</div></div>' +
+      '<label class="fld"><span>Review notes (leaders and admins only)</span><textarea name="reviewNotes" rows="2" maxlength="1000" placeholder="Always early, leads the team in prayer">' + esc(m.review_notes || '') + '</textarea></label>' +
+      '<p class="tiny">' + esc([Number.isFinite(Number(m.attendance_rate)) && m.attendance_rate !== null ? Math.round(m.attendance_rate) + '% attendance' : null, Number.isFinite(Number(m.reliability_rate)) && m.reliability_rate !== null ? Math.round(m.reliability_rate) + '% reliability' : null, m.reviewed_at ? 'last reviewed ' + sinceWord(m.reviewed_at) + (m.reviewed_by_name ? ' by ' + m.reviewed_by_name : '') : 'not reviewed yet'].filter(Boolean).join(' · ')) + '</p>',
       '<button type="button" class="btn ghost sm" data-serve-close>Cancel</button><button type="submit" class="chip dark">Save</button>');
     var form = $('form', wrap);
-    form.roleId.addEventListener('change', function () { $('[data-new-role]', wrap).hidden = form.roleId.value !== '__new'; });
+    form.roleId.addEventListener('change', function () { $('[data-new-role]', wrap).style.display = form.roleId.value === '__new' ? '' : 'none'; });
+    var scale = reviewScale(m);
+    $('[data-review]', wrap).addEventListener('click', function (e) { var c = e.target.closest('[data-scale]'); if (!c) return; var n = Number(c.getAttribute('data-scale')); scale = scale === n ? 0 : n; wrap.querySelectorAll('[data-scale]').forEach(function (x) { x.classList.toggle('on', Number(x.getAttribute('data-scale')) === scale); }); });
     form.addEventListener('submit', function (e) {
       e.preventDefault(); var btn = $('button[type="submit"]', wrap); btn.disabled = true;
-      var roleStep = form.roleId.value === '__new'
-        ? (form.newRole.value.trim() ? api('/api/admin/serving/teams/' + t.id + '/roles', { method: 'POST', body: { name: form.newRole.value.trim() } }).then(function (d) { return d.role.id; }) : Promise.reject(new Error('Give the new role a name.')))
-        : Promise.resolve(form.roleId.value);
-      act(roleStep.then(function (roleId) { return api('/api/admin/serving/terms/' + m.term_id, { method: 'PATCH', body: { roleId: roleId, trainingCompleted: form.trained.checked } }); })).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
+      var startChanged = form.startDate.value && form.startDate.value !== String(m.start_date || '').slice(0, 10);
+      act(roleStepFor(t, form).then(function (roleId) { var body = { roleId: roleId, trainingCompleted: form.trained.checked }; if (startChanged) body.startDate = form.startDate.value; if (scale !== reviewScale(m)) body.reviewScore = scale || null; if (form.reviewNotes.value.trim() !== String(m.review_notes || '').trim()) body.reviewNotes = form.reviewNotes.value.trim(); return api('/api/admin/serving/terms/' + m.term_id, { method: 'PATCH', body: body }); })).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
     });
   }
 
@@ -178,6 +236,9 @@
       if (t.closest('[data-serve-rename]')) { nameModal('Edit team', team.name, team.name, 'Save', function (name, pic) { return act(api('/api/admin/serving/teams/' + team.id, { method: 'PATCH', body: { name: name, illo: pic || null } })); }, team.illo); return; }
       if (t.closest('[data-serve-archive]')) { if (window.confirm('Archive ' + team.name + '? Its ' + plural(team.members.length, 'person comes', 'people come') + ' off the team; past services keep their records.')) act(api('/api/admin/serving/teams/' + team.id, { method: 'PATCH', body: { active: false } }).then(function () { state.teamId = ''; })).catch(function () {}); return; }
       if ((b = t.closest('[data-serve-leader]'))) { var m = team.members.filter(function (x) { return x.term_id === b.getAttribute('data-serve-leader'); })[0]; if (m) { b.disabled = true; act(api('/api/admin/serving/terms/' + m.term_id, { method: 'PATCH', body: { leader: !isLeader(m) } })).catch(function () {}); } return; }
+      if (t.closest('[data-serve-role-new]')) { openRole(team, null); return; }
+      if ((b = t.closest('[data-serve-role]'))) { var r = team.roles.filter(function (x) { return x.id === b.getAttribute('data-serve-role'); })[0]; if (r) openRole(team, r); return; }
+      if ((b = t.closest('[data-serve-describe-all]'))) { b.disabled = true; b.innerHTML = '<i class="ti ti-sparkles"></i> CHUR AI is writing…'; act(api('/api/admin/serving/teams/' + team.id + '/describe', { method: 'POST', body: {} })).catch(function () {}); return; }
       if ((b = t.closest('[data-serve-edit]'))) { var m2 = team.members.filter(function (x) { return x.term_id === b.getAttribute('data-serve-edit'); })[0]; if (m2) openEdit(team, m2); return; }
     });
   }

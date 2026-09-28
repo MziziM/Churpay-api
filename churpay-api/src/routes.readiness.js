@@ -1,6 +1,7 @@
 import express from "express";
 import { createNotification } from "./notifications.js";
 import { dispatchMessage } from "./messaging-router.js";
+import { churAiWrite } from "./routes.ai.js";
 // Any 8-4-4-4-12 hex id: older rows (members especially) carry ids that are not RFC version 1-5.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -11,6 +12,18 @@ const text = (value, max = 2000) =>
 const id = (value) => {
   if (!UUID.test(String(value || ""))) throw fail(400, "A valid record reference is required.");
   return value;
+};
+// The date someone started serving on a team (founder 2026-09-28): a real calendar day, from 1950 to a year ahead.
+// A role's job description is stored the way Classic keeps it: a list of lines (jsonb array), shown and edited as text.
+const roleDescText = (v) => (Array.isArray(v) ? v.map((x) => String(x || "").trim()).filter(Boolean).join("\n") : String(v || "").trim());
+const roleDescJson = (value) => JSON.stringify(String(value || "").split(/\r?\n/).map((l) => l.replace(/^\s*[-•*]\s+/, "").trim()).filter(Boolean).slice(0, 40));
+const servingStartDate = (value) => {
+  const raw = String(value || "").trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const d = new Date(`${raw}T12:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== raw) return null;
+  if (raw < "1950-01-01" || d.getTime() > Date.now() + 366 * 86400000) return null;
+  return raw;
 };
 // A picture the church chose from the illustration set; blank means Auto (follows the name).
 const illo = (value) => (/^(ob|il)-[a-z-]{2,30}$/.test(String(value || "").trim()) ? String(value).trim() : null);
@@ -833,13 +846,16 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     const [teams, roles, members, sunday] = await Promise.all([
       db.manyOrNone("select id,name,description,illo from church_ministries where church_id=$1 and active order by lower(name)", [c]),
       db.manyOrNone(
-        "select id,ministry_id,role_name from church_ministry_roles where church_id=$1 and active order by created_at,id",
+        "select id,ministry_id,role_name,responsibilities_template from church_ministry_roles where church_id=$1 and active order by created_at,id",
         [c]
       ),
       db.manyOrNone(
         `select v.id as term_id,v.ministry_id,v.member_pk,m.full_name as name,v.ministry_role_id as role_id,r.role_name,v.role_type,v.status,
-          v.start_date::text as start_date,v.end_date::text as end_date,v.training_completed
+          v.start_date::text as start_date,v.end_date::text as end_date,v.training_completed,
+          v.manual_review_score::float as review_score,v.performance_notes as review_notes,v.attendance_rate::float as attendance_rate,
+          v.reliability_rate::float as reliability_rate,v.reviewed_at,rv.full_name as reviewed_by_name
         from volunteer_role_terms v join members m on m.id=v.member_pk and m.deleted_at is null left join church_ministry_roles r on r.id=v.ministry_role_id
+        left join members rv on rv.id=v.reviewed_by
         where v.church_id=$1 and ${OPEN_TERM} order by (v.role_type in ('LEADER','DEPUTY')) desc,lower(m.full_name)`,
         [c]
       ),
@@ -892,7 +908,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     res.json({
       teams: teams.map((t) => ({
         ...t,
-        roles: roles.filter((r) => r.ministry_id === t.id).map((r) => ({ id: r.id, name: r.role_name })),
+        roles: roles.filter((r) => r.ministry_id === t.id).map((r) => ({ id: r.id, name: r.role_name, description: roleDescText(r.responsibilities_template) })),
         members: members.filter((x) => x.ministry_id === t.id),
       })),
       sunday: sunday && { ...sunday, teams: sundayTeams },
@@ -954,14 +970,63 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     });
     res.status(201).json({ role });
   });
-  // Add people: a term each with the defaults (first role, 12 months from today). Already on the team = skipped.
+  // A role's name and job description (founder 2026-09-28: "automated job descriptions for departments").
+  admin("patch", "/admin/serving/roles/:roleId", "volunteers.write", async (req, res) => {
+    const role = await db.tx(async (t) => {
+      const r = await t.oneOrNone("select * from church_ministry_roles where id=$1 and church_id=$2 and active for update", [id(req.params.roleId), church(req)]);
+      if (!r) throw fail(404, "This role is no longer on the team.");
+      const name = req.body.name === undefined ? r.role_name : text(req.body.name, 120);
+      if (!name) throw fail(400, "Give the role a name.");
+      const description = req.body.description === undefined ? JSON.stringify(r.responsibilities_template || []) : roleDescJson(text(req.body.description, 2000));
+      const next = await t.one(
+        "update church_ministry_roles set role_name=$2,responsibilities_template=$3::jsonb,updated_by=$4,updated_at=now() where id=$1 returning id,role_name as name,responsibilities_template as description",
+        [r.id, name, description, req.user.id]
+      );
+      await audit(t, req, "SERVING_ROLE_UPDATED", r.ministry_id, { roleId: r.id });
+      return next;
+    });
+    res.json({ role: { ...role, description: roleDescText(role.description) } });
+  });
+  // CHUR AI drafts job descriptions: one role (returned for the leader to read and edit), or every role on the team
+  // that has none yet (saved, so the team fills in at once). Never overwrites a description someone wrote.
+  admin("post", "/admin/serving/teams/:teamId/describe", "volunteers.write", async (req, res) => {
+    const c = church(req);
+    const m = await db.oneOrNone("select id,name,description from church_ministries where id=$1 and church_id=$2", [id(req.params.teamId), c]);
+    if (!m) throw fail(404, "Team not found.");
+    const [ch, roles] = await Promise.all([
+      db.oneOrNone("select name from churches where id=$1", [c]),
+      db.manyOrNone("select id,role_name,responsibilities_template from church_ministry_roles where ministry_id=$1 and church_id=$2 and active order by created_at", [m.id, c]),
+    ]);
+    const one = req.body.roleId ? roles.find((r) => r.id === req.body.roleId) : null;
+    if (req.body.roleId && !one) throw fail(400, "That role is not part of this team.");
+    const targets = one ? [one] : roles.filter((r) => !roleDescText(r.responsibilities_template) && !/^(member|volunteer)$/i.test(r.role_name));
+    if (!targets.length) return res.json({ written: 0, roles: [] });
+    const instructions = `You write short job descriptions for volunteer roles on a church serving team in South Africa. Plain, warm, practical English a volunteer understands at once. Format exactly: one sentence saying what the role is for; then 4 to 6 lines starting with "- " each beginning with a verb (what they do before, during and after a service); then a line "Good to have:" followed by 1 or 2 lines starting with "- ". No headings, no bold, no emojis, under 120 words. Do not invent names, times or places.`;
+    const written = [];
+    for (const r of targets.slice(0, 12)) {
+      const input = `Church: ${ch?.name || "the church"}\nTeam (department): ${m.name}${m.description ? " — " + m.description : ""}\nRole: ${r.role_name}\nOther roles on this team: ${roles.filter((x) => x.id !== r.id).map((x) => x.role_name).join(", ") || "none"}`;
+      const description = (await churAiWrite({ instructions, input, maxTokens: 400, safetyId: String(req.user.id || c), surface: "serving_roles" })).slice(0, 2000);
+      if (!one) await db.none("update church_ministry_roles set responsibilities_template=$2::jsonb,updated_by=$3,updated_at=now() where id=$1 and coalesce(responsibilities_template,'[]'::jsonb) in ('[]'::jsonb,'null'::jsonb,'\"\"'::jsonb)", [r.id, roleDescJson(description), req.user.id]);
+      written.push({ id: r.id, name: r.role_name, description });
+    }
+    res.json({ written: one ? 0 : written.length, roles: written });
+  });
+  // Add people: a term each, in the role chosen (drums, keys…; the team's first role if none) from the date chosen
+  // (today if none), for the role's term length. Already on the team = skipped. Founder 2026-09-28.
   admin("post", "/admin/serving/teams/:teamId/members", "volunteers.write", async (req, res) => {
     const pks = [...new Set((Array.isArray(req.body.memberPks) ? req.body.memberPks : []).map(id))].slice(0, 100);
     if (!pks.length) throw fail(400, "Choose at least one person.");
+    const startDate = servingStartDate(req.body.startDate);
     const result = await db.tx(async (t) => {
       const m = await team(t, req, true);
       if (!m.active) throw fail(409, "This team is archived.");
-      const role = await defaultRole(t, m, req.user.id);
+      let role;
+      if (req.body.roleId) {
+        role = await t.oneOrNone("select * from church_ministry_roles where id=$1 and ministry_id=$2 and church_id=$3 and active", [id(req.body.roleId), m.id, m.church_id]);
+        if (!role) throw fail(400, "That role is not part of this team.");
+      } else {
+        role = await defaultRole(t, m, req.user.id);
+      }
       const people = await t.manyOrNone(
         "select id,member_id from members where church_id=$1 and id=any($2::uuid[]) and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL'",
         [m.church_id, pks]
@@ -972,10 +1037,10 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       for (const p of people) {
         const row = await t.oneOrNone(
           `insert into volunteer_role_terms(church_id,member_pk,member_id,ministry_id,ministry_role_id,role_type,start_date,end_date,term_length_months,status,training_completed,member_terms_status,member_terms_version,member_terms_updated_at,created_by,updated_by)
-          select $1,$2,$3,$4,$5,'MEMBER',current_date,(current_date+make_interval(months=>$6))::date,$6,'ACTIVE',false,$7,$8,now(),$9,$9
+          select $1,$2,$3,$4,$5,'MEMBER',coalesce($10::date,current_date),(coalesce($10::date,current_date)+make_interval(months=>$6))::date,$6,'ACTIVE',false,$7,$8,now(),$9,$9
           where not exists(select 1 from volunteer_role_terms v where v.church_id=$1 and v.member_pk=$2 and v.ministry_id=$4 and ${OPEN_TERM})
           returning id`,
-          [m.church_id, p.id, p.member_id, m.id, role.id, months, role.member_terms_required ? "PENDING" : "NOT_REQUIRED", role.member_terms_required ? role.member_terms_version || 1 : null, req.user.id]
+          [m.church_id, p.id, p.member_id, m.id, role.id, months, role.member_terms_required ? "PENDING" : "NOT_REQUIRED", role.member_terms_required ? role.member_terms_version || 1 : null, req.user.id, startDate]
         );
         if (!row) continue;
         added += 1;
@@ -1006,6 +1071,25 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       const roleType = req.body.leader === undefined ? v.role_type : req.body.leader ? "LEADER" : "MEMBER";
       const training = req.body.trainingCompleted === undefined ? v.training_completed : req.body.trainingCompleted === true;
       const renew = req.body.renew === true;
+      // a new start date moves the review date with it (start + the term's length)
+      const newStart = req.body.startDate === undefined ? null : servingStartDate(req.body.startDate);
+      // How they are serving, on the 1–5 scale the portal shows (stored 0–100, as Classic and the app read it) and notes
+      if (req.body.reviewScore !== undefined || req.body.reviewNotes !== undefined) {
+        const scale = req.body.reviewScore === null || req.body.reviewScore === "" ? null : Math.round(Number(req.body.reviewScore));
+        if (scale !== null && !(scale >= 1 && scale <= 5)) throw fail(400, "Choose a review from 1 to 5.");
+        await t.none(
+          `update volunteer_role_terms set manual_review_score=case when $2 then $3::numeric else manual_review_score end,
+            performance_notes=case when $4 then $5 else performance_notes end,reviewed_by=$6,reviewed_at=now() where id=$1`,
+          [v.id, req.body.reviewScore !== undefined, scale === null ? null : scale * 20, req.body.reviewNotes !== undefined, text(req.body.reviewNotes, 1000) || null, req.user.id]
+        );
+      }
+      if (req.body.startDate !== undefined && !newStart) throw fail(400, "Choose the date they started serving.");
+      if (newStart) {
+        await t.none(
+          "update volunteer_role_terms set start_date=$2::date,end_date=($2::date+make_interval(months=>term_length_months))::date where id=$1",
+          [v.id, newStart]
+        );
+      }
       const next = await t.one(
         `update volunteer_role_terms set ministry_role_id=$2,role_type=$3,training_completed=$4,
           end_date=case when $5 then (greatest(coalesce(end_date,current_date),current_date)+make_interval(months=>term_length_months))::date else end_date end,
@@ -1013,7 +1097,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
           updated_by=$6,updated_at=now() where id=$1 returning id`,
         [v.id, roleId, roleType, training, renew, req.user.id]
       );
-      await audit(t, req, renew ? "SERVING_TERM_RENEWED" : "SERVING_TERM_UPDATED", v.id, { roleId, roleType, training });
+      await audit(t, req, renew ? "SERVING_TERM_RENEWED" : "SERVING_TERM_UPDATED", v.id, { roleId, roleType, training, startDate: newStart || undefined });
       return next;
     });
     res.json({ term: row });

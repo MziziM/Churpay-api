@@ -173,6 +173,48 @@ export function superSafetyIdentifier(req) {
   return createHash("sha256").update(identity || "chur-ai-super").digest("hex").slice(0, 32);
 }
 
+/**
+ * CHUR AI writing a short piece of text for the portal (e.g. a serving role's job description), on the same model and
+ * key as the assistant. Returns the text; throws an Error with .status (503 not set up, 429 busy, 502 failed).
+ */
+export async function churAiWrite({ instructions, input, maxTokens = 500, safetyId = "churpay", surface = "admin_writer" } = {}) {
+  const apiKey = String(process.env.OPENAI_API_KEY || "").trim();
+  if (!apiKey) throw Object.assign(new Error("CHUR AI is not set up yet, so it cannot write this for you."), { status: 503 });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const response = await fetch(OPENAI_RESPONSES_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: CHUR_AI_MODEL,
+        instructions,
+        input,
+        reasoning: { effort: "low" },
+        text: { verbosity: "low" },
+        max_output_tokens: maxTokens,
+        store: false,
+        safety_identifier: safetyId,
+        metadata: { product: "chur_ai", surface },
+      }),
+      signal: controller.signal,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      console.error("[chur-ai] write failed", response.status, data?.error?.code || data?.error?.type || "unknown");
+      throw Object.assign(new Error(response.status === 429 ? "CHUR AI is busy right now. Try again in a moment." : "CHUR AI could not write this right now."), { status: response.status === 429 ? 429 : 502 });
+    }
+    const text = extractChurAiText(data);
+    if (!text) throw Object.assign(new Error("CHUR AI returned nothing. Try again."), { status: 502 });
+    return text.trim();
+  } catch (err) {
+    if (err?.name === "AbortError") throw Object.assign(new Error("CHUR AI took too long. Try again."), { status: 504 });
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 router.post("/ask", requireAdmin, churAiHandler("admin"));
 
 export { CHUR_AI_MODEL };
