@@ -453,7 +453,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
   });
   member("get", "/church-life/serving", async (req, res) => {
     const assignments = await db.manyOrNone(
-      `select a.*,s.title,s.schedule_date,s.status as schedule_status,sv.starts_at,sv.ends_at,r.id as replacement_request_id from ministry_schedule_assignments a join ministry_schedules s on s.id=a.schedule_id left join church_services sv on sv.id=s.service_id left join ministry_replacement_requests r on r.assignment_id=a.id and r.status='OPEN' where a.church_id=$1 and a.member_pk=$2 and s.schedule_date>=current_date-7 and s.status='PUBLISHED' order by s.schedule_date`,
+      `select a.*,s.title,s.schedule_date,s.status as schedule_status,sv.starts_at,sv.ends_at,r.id as replacement_request_id,m.name as team_name,m.illo as team_illo,mr.role_name from ministry_schedule_assignments a join ministry_schedules s on s.id=a.schedule_id left join church_ministries m on m.id=s.ministry_id left join church_ministry_roles mr on mr.id=a.ministry_role_id left join church_services sv on sv.id=s.service_id left join ministry_replacement_requests r on r.assignment_id=a.id and r.status='OPEN' where a.church_id=$1 and a.member_pk=$2 and s.schedule_date>=current_date-7 and s.status='PUBLISHED' order by s.schedule_date`,
       [church(req), req.user.id]
     );
     res.json({ assignments });

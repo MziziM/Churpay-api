@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { ui } from "../components/ui/scale";
-import { Ttl, Circ, Row, StatusWord, SectionLabel as Mon, EmptyState, Field, SmallButton, WideButton, AltRow, Illo } from "../components/ui/sunset";
+import { Ttl, Circ, Row, StatusWord, SectionLabel as Mon, EmptyState, Field, SmallButton, WideButton, AltRow, Illo, servingIllo } from "../components/ui/sunset";
 import {
   getServingSchedule,
   getServingAvailability,
@@ -116,11 +116,11 @@ export function ServingScheduleScreen({ navigation }) {
           return (
             <View key={a.id} style={{ backgroundColor: palette.card, borderRadius: ui(18), padding: ui(12), gap: ui(10) }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-                <Illo id="ob-shirt" width={ui(40)} />
+                <Illo id={servingIllo({ roleName: a.role_name, teamName: a.team_name, teamIllo: a.team_illo })} width={ui(40)} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13.5) }}>{a.title}</Text>
                   <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>
-                    {[dayLabel(a.schedule_date), timeLabel(a.starts_at)].filter(Boolean).join(" · ")}
+                    {[a.role_name && !/^(member|volunteer)$/i.test(a.role_name) ? a.role_name : null, dayLabel(a.schedule_date), timeLabel(a.starts_at)].filter(Boolean).join(" · ")}
                   </Text>
                 </View>
                 <StatusWord kind={status.kind}>{status.word}</StatusWord>

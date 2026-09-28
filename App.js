@@ -3,7 +3,7 @@ import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowH
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
 import { I18nProvider, useI18n } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
-import { Row as SunsetRow, Illo as SunsetIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
+import { Row as SunsetRow, Illo as SunsetIllo, servingIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
 import { IllustrationProvider, resolvePalette } from "./src/illustrations";
 import { EventHouseholdScreen } from "./src/screens/EventHouseholdScreen";
@@ -10558,6 +10558,8 @@ function ChurchLifeScreen({ navigation, route }) {
     setLifeApologyUntil("");
   };
   const lifeNextAssignment = todayVolunteerSchedules[0] || upcomingVolunteerSchedules[0] || null;
+  // The member's role on a team (Drums, Keys…), so a roster row shows their instrument, not just the team.
+  const servingRoleFor = (ministryId) => String((volunteerTerms.find((term) => String(term?.ministryId || "") === String(ministryId || "")) || {}).ministryRoleName || "");
   const lifeToolTitle =
     activeAction === "checkin"
       ? lifeCheckInDone
@@ -11133,7 +11135,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 return (
                   <View key={String(term?.id || `${ministryName}-${roleName}`)} style={{ backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(11), paddingHorizontal: ui(12), gap: ui(6) }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-                      <SunsetIllo id="ob-shirt" width={ui(44)} />
+                      <SunsetIllo id={servingIllo({ roleName, teamName: ministryName })} width={ui(44)} />
                       <View style={{ flex: 1, minWidth: ui(0) }}>
                         <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{roleName ? `${ministryName} \u00b7 ${roleName}` : ministryName}</Text>
                         <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{[joined, ends].filter(Boolean).join(" \u00b7 ")}</Text>
@@ -11178,7 +11180,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   return (
                     <SunsetRow
                       key={String(row?.id || row?.scheduleId)}
-                      icon="ob-cal"
+                      icon={servingIllo({ roleName: row?.ministryRoleName || servingRoleFor(row?.ministryId), teamName: row?.ministryName })}
                       title={[lifeShortWhen(row?.scheduleDate), row?.ministryName].filter(Boolean).join(" \u00b7 ")}
                       meta={row?.serviceName || undefined}
                       trailing={servingAnswer(row)}
@@ -11696,7 +11698,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 ]
                   .filter(Boolean)
                   .join(" · "),
-                icon: "ob-shirt",
+                icon: servingIllo({ roleName: lifeNextAssignment?.ministryRoleName || servingRoleFor(lifeNextAssignment?.ministryId), teamName: lifeNextAssignment?.ministryName }),
                 onPress: () => (!kioskMode ? navigation.navigate("ServingSchedule") : openLifeTool("volunteer")),
                 trailing: servingAnswer(lifeNextAssignment),
               })

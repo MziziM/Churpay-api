@@ -26,7 +26,7 @@ import { PrimaryButton } from "../components/ui/PrimaryButton";
 import { TextField } from "../components/ui/TextField";
 import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
 import { AuthContext } from "../context/AuthContext";
-import { Illo, Bricks, StatusWord, Avatar, Circ, SmallButton, Field, OptToggle } from "../components/ui/sunset";
+import { Illo, Bricks, StatusWord, Avatar, Circ, SmallButton, Field, OptToggle, servingIllo } from "../components/ui/sunset";
 import { ui, useWindowWidth } from "../components/ui/scale";
 import {
   getPastorDiary,
@@ -2118,7 +2118,7 @@ function PastorVolunteersScreen({ navigation }) {
               return (
                 <PRow
                   key={String(row?.id)}
-                  icon="ob-shirt"
+                  icon={servingIllo({ teamName: row?.ministryName || row?.title })}
                   title={row?.ministryName || row?.title || "Serving team"}
                   meta={[row?.serviceName, assigned ? `${confirmed} of ${assigned} confirmed` : "Nobody scheduled yet"].filter(Boolean).join(" \u00b7 ")}
                   status={ready_ ? "Ready" : assigned ? `${assigned - confirmed} to confirm` : "Empty"}

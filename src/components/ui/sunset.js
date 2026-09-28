@@ -16,6 +16,24 @@ const ILLO_BY_ID = {
   "ob-speaker": "ObSpeaker", "ob-cable": "ObCable", "ob-mic": "ObMic", "ob-mixer": "ObMixer", "ob-piano": "ObPiano", "ob-guitar": "ObGuitar", "ob-drum": "ObDrum", "ob-bass": "ObBass", "ob-eguitar": "ObEguitar", "ob-keyboard": "ObKeyboard", "ob-drumkit": "ObDrumkit", "ob-organ": "ObOrgan", "ob-violin": "ObViolin", "ob-trumpet": "ObTrumpet", "ob-trombone": "ObTrombone", "ob-sax": "ObSax", "ob-djembe": "ObDjembe", "ob-tambourine": "ObTambourine", "ob-marimba": "ObMarimba", "ob-hymnal": "ObHymnal", "ob-stand": "ObStand", "ob-chair": "ObChair", "ob-projector": "ObProjector", "ob-laptop": "ObLaptop", "ob-lights": "ObLights", "ob-bus": "ObBus", "ob-car": "ObCar", "ob-fridge": "ObFridge", "ob-generator": "ObGenerator", "ob-camera": "ObCamera", "ob-tools": "ObTools", "ob-bank": "ObBank",
 };
 
+/* Serving pictures — the same rules as the portal (churpay-api/public/admin/beta-illo.js ROLE and TEAM), so a person
+   sees the instrument they play in the app and in the portal alike. Role first (Drums, Keys, Bass, Choir…), then the
+   picture the church chose for the team, then the team's name, then the serving shirt. */
+const ROLE_ILLOS = [[/bass/, "ob-bass"], [/electric|lead guitar|rhythm guitar|e-?guitar/, "ob-eguitar"], [/guitar|acoustic|ukulele/, "ob-guitar"], [/organ/, "ob-organ"], [/piano|pianist/, "ob-piano"],
+  [/keys|keyboard|synth/, "ob-keyboard"], [/snare/, "ob-drum"], [/drum|kit\b/, "ob-drumkit"], [/djembe|conga|bongo|cajon|percussion/, "ob-djembe"], [/tambourine|shaker/, "ob-tambourine"],
+  [/marimba|xylophone|vibraphone/, "ob-marimba"], [/violin|viola|cello|fiddle|strings/, "ob-violin"], [/trumpet|cornet|bugle|brass/, "ob-trumpet"], [/trombone|tuba|euphonium|horn/, "ob-trombone"],
+  [/sax/, "ob-sax"], [/choir|chorister|hymn|soprano|alto|tenor/, "ob-hymnal"], [/vocal|sing|voice|worship lead|praise lead|\bbvs?\b/, "ob-mic"],
+  [/director|conductor|band ?lead|\bmd\b|music/, "ob-stand"], [/sound|audio|mix|\bfoh\b/, "ob-mixer"], [/monitor|speaker|\bpa\b/, "ob-speaker"], [/light/, "ob-lights"],
+  [/camera|video|stream|photo/, "ob-camera"], [/slide|projection|propresenter|screen|lyrics/, "ob-projector"]];
+const TEAM_ILLOS = [[/choir|chorister/, "ob-hymnal"], [/brass/, "ob-trumpet"], [/marimba/, "ob-marimba"], [/orchestra|strings/, "ob-violin"], [/worship|praise|music|band|vocal/, "ob-piano"],
+  [/media|camera|stream|photo|video/, "ob-camera"], [/sound|audio|tech|production/, "ob-mixer"], [/kid|child|sunday school|creche|youth/, "ob-child"], [/park|\bcars?\b|traffic|marshal/, "ob-car"],
+  [/usher|welcome|greet|door|security/, "ob-chair"], [/hospitality|tea|coffee|kitchen|catering|food/, "ob-fridge"], [/prayer|intercess/, "ob-pray"], [/slide|projector|screen/, "ob-projector"],
+  [/transport|bus|driver/, "ob-bus"], [/outreach|mission|evangel/, "ob-globe"], [/clean|maintenance|facilit/, "ob-tools"], [/finance|count|offering|money/, "ob-coins"]];
+const firstMatch = (list, text) => { const s = String(text || "").toLowerCase(); if (!s) return ""; const hit = list.find(([re]) => re.test(s)); return hit ? hit[1] : ""; };
+export function servingIllo({ roleName, teamName, teamIllo } = {}) {
+  return firstMatch(ROLE_ILLOS, roleName) || (teamIllo && ILLO_BY_ID[teamIllo] ? teamIllo : "") || firstMatch(TEAM_ILLOS, teamName) || "ob-shirt";
+}
+
 /** Draws one illustration by symbol id, in the church's palette. Memoised: an illustration is dozens of
     SVG paths, and a rotation or a parent re-render should not redraw every one of them. */
 export const Illo = React.memo(({ id, width = ui(56), style }) => {
