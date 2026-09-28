@@ -30426,9 +30426,29 @@ router.post(
         });
       }
 
+      // The teams they are rostered on for this service, so the kiosk welcome shows what they play today
+      // (founder 2026-09-28). A declined slot is left out; a lookup failure never fails the check-in.
+      const servingToday = visitorMode
+        ? []
+        : await db
+            .manyOrNone(
+              `select m.name as "teamName", m.illo as "teamIllo", mr.role_name as "roleName", a.status
+               from ministry_schedule_assignments a
+               join ministry_schedules s on s.id = a.schedule_id
+               join church_ministries m on m.id = s.ministry_id
+               left join church_ministry_roles mr on mr.id = a.ministry_role_id
+               where a.church_id = $1 and a.member_pk = $2 and s.status = 'PUBLISHED' and a.status <> 'DECLINED'
+                 and (s.service_id = $3 or (s.service_id is null and s.schedule_date = $4::date))
+               order by m.name
+               limit 3`,
+              [churchId, member.id, service.id, formatDateIsoLike(service.serviceDate)]
+            )
+            .catch(() => []);
+
       return res.status(row.idempotent ? 200 : 201).json({
         ok: true,
         idempotent: row.idempotent === true,
+        servingToday,
         checkIn: {
           ...normalizeChurchCheckinRow({
             ...row,

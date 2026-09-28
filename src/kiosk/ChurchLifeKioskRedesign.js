@@ -8,7 +8,7 @@ import QRCode from "react-native-qrcode-svg";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { IlHeroRatio } from "../illustrations/IlHero";
 import { Brand } from "../../brand/brand";
-import { Illo } from "../components/ui/sunset";
+import { Illo, servingIllo } from "../components/ui/sunset";
 import { useWindowHeight, useWindowWidth } from "../components/ui/scale";
 import {
   askVisitingMember,
@@ -687,6 +687,11 @@ function DoorOk({ confirmation, service, onDone }) {
   const checkedKids = (confirmation?.kidsCheckedIn || []).map((n) => firstName(n)).filter(Boolean);
   const event = useNextEvent();
   const minis = [];
+  // Serving at this service: their instrument or job (drum kit, keys, choir…) with the team, first on the screen.
+  (confirmation?.servingToday || []).slice(0, 2).forEach((x) => {
+    const role = /^(member|volunteer)$/i.test(String(x?.roleName || "").trim()) ? "" : String(x?.roleName || "").trim();
+    minis.push({ icon: servingIllo({ roleName: role, teamName: x?.teamName, teamIllo: x?.teamIllo }), title: role || x?.teamName || "Serving", sub: role ? `${x?.teamName || "Serving"} · serving today` : "Serving today" });
+  });
   const checkedAdults = (confirmation?.adultsCheckedIn || []).map((n) => firstName(n)).filter(Boolean);
   if (checkedAdults.length) minis.push({ icon: "ob-people", title: joinNames(checkedAdults), sub: "Checked in with you" });
   else if (confirmation?.adultsWarning) minis.push({ icon: "ob-people", title: "Family", sub: String(confirmation.adultsWarning) });

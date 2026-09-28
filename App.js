@@ -17173,6 +17173,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
           envelopeNoted: doorGivingMode === "cash" && Number(String(doorCashAmount || "").replace(",", ".")) > 0,
           householdChildren: Array.isArray(selectedDoorMember?.householdChildren) ? selectedDoorMember.householdChildren : [],
+          servingToday: !visitorMode && Array.isArray(res?.servingToday) ? res.servingToday : [],
           countdown: 4,
         });
         if (doorGivingMode === "cash" && Number(String(doorCashAmount || "").replace(",", ".")) > 0) {
