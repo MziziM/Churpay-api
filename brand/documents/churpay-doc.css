@@ -26,7 +26,7 @@ p{margin:0}
 .num,table{font-variant-numeric:tabular-nums}
 .il{display:block}
 .logo{display:block;color:var(--ink)}
-.logo svg{display:block;height:100%;width:auto}
+.logo svg{display:block;height:100%;width:auto;fill:currentColor}
 
 /* building blocks, named after the portal's */
 .card{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:22px 24px}
