@@ -30,14 +30,20 @@ export function messagePack(code) {
 
 export const OVERAGE_RATE_ZAR = 0.45;
 
+// Measured September 2026: Twilio's bill put a WhatsApp message at about $0.026 (R0.46, Meta's conversation fee
+// included) and its price list puts an SMS to any South African network at $0.1355 (about R2.40).
 export const PROVIDER_COSTS_ZAR = Object.freeze({
-  WHATSAPP_UTILITY: 0.18,
+  WHATSAPP_UTILITY: 0.46,
   WHATSAPP_MARKETING: 0.7,
-  WHATSAPP_AUTH: 0.18,
+  WHATSAPP_AUTH: 0.46,
   WHATSAPP_SERVICE: 0,
-  SMS_SA: 0.9,
+  SMS_SA: 2.4,
   IN_APP: 0,
 });
+
+// An SMS costs about four WhatsApp messages, so it uses four of a church's messages (plan and bought alike).
+// Founder 2026-09-27. SMS only goes out when WhatsApp could not be sent (messaging-router.js dispatches in order).
+export const SMS_UNITS = 4;
 
 export function normalizeMessagingTier(value) {
   const tier = String(value || "").trim().toUpperCase();
@@ -62,7 +68,7 @@ export function resolveAllowance(church = {}) {
 }
 
 export function unitsFromCounters({ whatsappUtility, whatsappMarketing, sms, inApp } = {}) {
-  return (Number(whatsappUtility) || 0) + (Number(whatsappMarketing) || 0) + (Number(sms) || 0);
+  return (Number(whatsappUtility) || 0) + (Number(whatsappMarketing) || 0) + (Number(sms) || 0) * SMS_UNITS;
 }
 
 export function calcOverage(units, allowance) {

@@ -5,6 +5,7 @@ import {
   providerCostForMessage,
   resolveAllowance,
   unitsFromCounters,
+  SMS_UNITS,
 } from "./messaging-pricing.js";
 import { sendViaBulkSms } from "./messaging-bulksms.js";
 import { sendViaSmsPortal } from "./messaging-smsportal.js";
@@ -214,11 +215,17 @@ async function incrementUsage({ churchId, channel, conversationType }) {
   );
   const units = unitsFromCounters(row);
   const overage = calcOverage(units, allowance);
-  // past the plan's messages, a paid WhatsApp/SMS draws on the church's bought messages while any are left
-  if ((utilityInc || marketingInc || smsInc) && allowance != null && units > allowance && (await messageCreditBalance(churchId)) > 0) {
-    await db.none(`update church_message_usage set credits_used = credits_used + 1 where church_id=$1 and period_month=$2`, [churchId, row.periodMonth]).catch((err) => {
-      if (err?.code !== "42703") throw err;
-    });
+  // past the plan's messages, a paid WhatsApp/SMS draws on the church's bought messages while any are left: only the
+  // part of this message beyond the plan, never more than is left (an SMS is SMS_UNITS messages)
+  const unitInc = utilityInc + marketingInc + smsInc * SMS_UNITS;
+  if (unitInc && allowance != null && units > allowance) {
+    const balance = await messageCreditBalance(churchId);
+    const take = Math.min(unitInc, units - allowance, balance);
+    if (take > 0) {
+      await db.none(`update church_message_usage set credits_used = credits_used + $3 where church_id=$1 and period_month=$2`, [churchId, row.periodMonth, take]).catch((err) => {
+        if (err?.code !== "42703") throw err;
+      });
+    }
   }
   await db.none(
     `

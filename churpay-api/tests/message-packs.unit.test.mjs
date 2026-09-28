@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { MESSAGE_PACKS, messagePack } from "../src/messaging-pricing.js";
+import { MESSAGE_PACKS, messagePack, SMS_UNITS, unitsFromCounters } from "../src/messaging-pricing.js";
 
 // Founder 2026-09-24: churches buy extra WhatsApp/SMS messages, paid at once (card now, or an EFT invoice), and the
 // admins get an email before their messages run out.
@@ -26,7 +26,16 @@ test("two packs, priced above Twilio's ~R0.46 a message", () => {
 test("bought messages are used after the plan's, and a church is capped only when both are gone", () => {
   assert.match(cap, /capped: used >= allowance && credits <= 0/);
   assert.match(cap, /sum\(units\) from church_message_topups where church_id = \$1 and status = 'PAID'/);
-  assert.match(router, /units > allowance && \(await messageCreditBalance\(churchId\)\) > 0\) \{\s*await db\.none\(`update church_message_usage set credits_used = credits_used \+ 1/);
+  // only the part of a message beyond the plan draws on bought messages, and never more than is left
+  assert.match(router, /const take = Math\.min\(unitInc, units - allowance, balance\);/);
+  assert.match(router, /credits_used = credits_used \+ \$3/);
+});
+
+test("an SMS uses four messages (it costs about four WhatsApps), in the plan and the bought balance alike", () => {
+  assert.equal(SMS_UNITS, 4);
+  assert.equal(unitsFromCounters({ whatsappUtility: 3, whatsappMarketing: 1, sms: 2 }), 12);
+  assert.match(cap, /coalesce\(sms_count, 0\) \* \$\{SMS_UNITS\} as used/);
+  assert.match(router, /const unitInc = utilityInc \+ marketingInc \+ smsInc \* SMS_UNITS;/);
 });
 
 test("card packs go to Churpay's own Paystack account and are never giving", () => {

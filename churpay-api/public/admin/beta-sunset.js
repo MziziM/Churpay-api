@@ -667,7 +667,7 @@
     if (!top || !onHome || !low) { if (bar) bar.remove(); return; }
     var text = m.capped
       ? 'WhatsApp and SMS are <b>paused</b>: this month\'s ' + msgCount(allowance) + ' messages are used. Members get app notifications until ' + esc(m.resetsOn || 'the 1st') + '.'
-      : 'Messages running low: <b>' + msgCount(left) + ' of ' + msgCount(allowance) + '</b> left this month. When they run out, reminders go by app notification only.';
+      : 'Messages running low: <b>' + msgCount(left) + ' of ' + msgCount(allowance) + '</b> left this month (an SMS uses four). When they run out, reminders go by app notification only.';
     var html = '<i class="ti ti-message-exclamation" aria-hidden="true"></i><span>' + text + '</span><button type="button" class="btn"' + jump('buyMessages', 'home', '') + '>Buy more messages</button>';
     if (!bar) { bar = document.createElement('div'); bar.className = 'nv-branch-bar nv-msg-bar'; var after = $('.nv-branch-bar:not(.nv-msg-bar)') || top; after.parentNode.insertBefore(bar, after.nextSibling); }
     if (bar.getAttribute('data-html') !== html) { bar.innerHTML = html; bar.setAttribute('data-html', html); }

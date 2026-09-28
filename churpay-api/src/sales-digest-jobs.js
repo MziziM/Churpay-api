@@ -4,6 +4,7 @@ import { db } from "./db.js";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
 import { sendProviderSms } from "./messaging-router.js";
+import { resolveTwilioContentSid, sendWhatsAppContentViaTwilio } from "./messaging-twilio.js";
 
 const TZ = "Africa/Johannesburg";
 const portalBase = () => String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
@@ -89,10 +90,15 @@ export async function runSalesDailyDigest() {
       await sendEmail({ to: recipient.email, ...digest.mail, idempotencyKey: `sales-digest:${recipient.email}:${claimed.id}` });
       await db.none(`update sales_digest_log set items = $2 where id = $1`, [claimed.id, digest.items]);
       sent += 1;
-      // An SMS to the same person when something is due: a rep in the field sees a text before an email.
-      // (WhatsApp would need a Meta-approved template; SMS goes through the gateway the platform already uses.)
+      // A message to the same person when something is due: a rep in the field sees it before an email. WhatsApp
+      // first (the template was approved 2026-09-23); an SMS, four times the cost, only when WhatsApp did not go.
       if (digest.sms && recipient.smsEnabled && recipient.phone && !["0", "false", "no", "off"].includes(String(process.env.SALES_DIGEST_SMS_ENABLED || "true").toLowerCase())) {
-        const result = await sendProviderSms({ to: recipient.phone, templateKey: "sales_pipeline_reminder", vars: { firstName: String(recipient.fullName || "").split(" ")[0] || "there", ...digest.sms } }).catch((err) => ({ ok: false, error: err?.message }));
+        const vars = { firstName: String(recipient.fullName || "").split(" ")[0] || "there", ...digest.sms };
+        let result = { ok: false };
+        if (resolveTwilioContentSid("sales_pipeline_reminder")) {
+          result = await sendWhatsAppContentViaTwilio({ to: recipient.phone, templateKey: "sales_pipeline_reminder", vars }).catch((err) => ({ ok: false, error: err?.message }));
+        }
+        if (!result?.ok) result = await sendProviderSms({ to: recipient.phone, templateKey: "sales_pipeline_reminder", vars }).catch((err) => ({ ok: false, error: err?.message }));
         if (result?.ok) { smsSent += 1; await db.none(`update sales_digest_log set sms_sent = true where id = $1`, [claimed.id]); }
         else console.error("[sales-digest] sms failed for", recipient.email, result?.error || "");
       }

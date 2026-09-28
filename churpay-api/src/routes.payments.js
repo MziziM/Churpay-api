@@ -8037,6 +8037,8 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service, drop
   });
 
   if (pickupToken) {
+    // WhatsApp first; the SMS (four times the cost) only when the WhatsApp did not go (founder 2026-09-27)
+    let pickupWhatsAppSent = false;
     try {
       const whatsappResult = await dispatchMessage({
         churchId,
@@ -8051,6 +8053,7 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service, drop
         title,
         body,
       });
+      pickupWhatsAppSent = whatsappResult?.ok === true;
       if (!whatsappResult?.ok) {
         console.error("[church-life/children-check-ins] pickup whatsapp not sent", whatsappResult?.reason || "unknown");
       }
@@ -8058,7 +8061,7 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service, drop
       console.error("[church-life/children-check-ins] pickup whatsapp failed", messageErr?.message || messageErr);
     }
 
-    try {
+    if (!pickupWhatsAppSent) try {
       const smsResult = await dispatchMessage({
         churchId,
         memberPk: parentMemberPk,
