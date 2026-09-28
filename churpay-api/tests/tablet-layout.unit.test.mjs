@@ -130,7 +130,7 @@ test("sign-in keeps a phone-width column for its fields and says the greeting on
 
 test("sign-up asks only for what it needs; the rest waits for the profile, which already collects it", async () => {
   const app = await readFile(APP, "utf8");
-  const step3 = app.slice(app.indexOf("{registerStep === 3 ? ("), app.indexOf('label={loading ? "Creating…" : t("Create account")}'));
+  const step3 = app.slice(app.indexOf("{registerStep === 3 ? ("), app.indexOf('label={loading ? t("Creating…") : t("Create account")}'));
   assert.match(step3, /Your birthday, then you\\u2019re in\./); // the source keeps the apostrophe as an escape
   assert.match(step3, /I accept the Terms and Privacy/);
   // date of birth earns its place: a job wishes members well on the day, and church reports group by age

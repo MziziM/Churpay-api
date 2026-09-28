@@ -42,7 +42,7 @@ test('family release retains only failed children and a retry clears them after 
  const start=source.indexOf('  const onReleaseVerifiedPickup = async');
  const body=source.slice(start,source.indexOf('\n  const selectedService =',start));
  let fail=true, selection={siblings:[{checkinId:'a',childName:'Amy'},{checkinId:'b',childName:'Ben'}]},error='',feedback='',submitting=false;
- const ctx={pickupResult:selection,pickupReleaseInFlight:{current:false},setError:v=>error=v,setFeedback:v=>feedback=v,setChildrenSubmitting:v=>submitting=v,setPickupResult:v=>{selection=v;ctx.pickupResult=v;},setPickupManualCode:()=>{},onChildPickup:async id=>({ok:!(id==='a'&&fail),error:'Connection interrupted'}),loadChildrenCheckIns:async()=>{},selectedServiceId:'s',childrenStatusFilter:'open'};
+ const ctx={t:(k,v)=>Object.keys(v||{}).reduce((s,x)=>s.replace('{'+x+'}',v[x]),k),tk:(k)=>k,pickupResult:selection,pickupReleaseInFlight:{current:false},setError:v=>error=v,setFeedback:v=>feedback=v,setChildrenSubmitting:v=>submitting=v,setPickupResult:v=>{selection=v;ctx.pickupResult=v;},setPickupManualCode:()=>{},onChildPickup:async id=>({ok:!(id==='a'&&fail),error:'Connection interrupted'}),loadChildrenCheckIns:async()=>{},selectedServiceId:'s',childrenStatusFilter:'open'};
  vm.createContext(ctx);vm.runInContext(body+'\nglobalThis.release=onReleaseVerifiedPickup;',ctx);
  await ctx.release();assert.equal(selection.siblings.length,1);assert.equal(selection.siblings[0].checkinId,'a');assert.match(error,/1 of 2/);assert.equal(feedback,'');assert.equal(submitting,false);
  fail=false;await ctx.release();assert.equal(selection,null);assert.equal(error,'');assert.match(feedback,/^Amy released/);
@@ -53,7 +53,7 @@ test('family check-in keeps failures selected, prevents double submission and re
  const start=source.indexOf('  const onKioskChildrenCheckIn = async');
  const body=source.slice(start,source.indexOf('  const onReprintPickupLabel',start));
  let selected=['a','b'],fail=true,error='',feedback='',busy=false,calls=[];
- const ctx={kioskRedesignEnabled:false,selectedKioskChildIds:selected,childCheckInBatchInFlight:{current:false},setError:v=>error=v,setFeedback:v=>feedback=v,setChildrenSubmitting:v=>busy=v,setSelectedKioskChildIds:v=>{selected=v;ctx.selectedKioskChildIds=v;},setPickupCodeModal:()=>{},onChildCheckIn:async(id,token,options)=>{calls.push(id);assert.equal(options.batch,true);return id==='a'&&fail?{ok:false,error:'Room full'}:{ok:true,pickup:{childName:id,token:'FAMILY'}};}};
+ const ctx={t:(k,v)=>Object.keys(v||{}).reduce((s,x)=>s.replace('{'+x+'}',v[x]),k),tk:(k)=>k,kioskRedesignEnabled:false,selectedKioskChildIds:selected,childCheckInBatchInFlight:{current:false},setError:v=>error=v,setFeedback:v=>feedback=v,setChildrenSubmitting:v=>busy=v,setSelectedKioskChildIds:v=>{selected=v;ctx.selectedKioskChildIds=v;},setPickupCodeModal:()=>{},onChildCheckIn:async(id,token,options)=>{calls.push(id);assert.equal(options.batch,true);return id==='a'&&fail?{ok:false,error:'Room full'}:{ok:true,pickup:{childName:id,token:'FAMILY'}};}};
  vm.createContext(ctx);vm.runInContext(body+'\nglobalThis.checkIn=onKioskChildrenCheckIn;',ctx);
  await Promise.all([ctx.checkIn(),ctx.checkIn()]);assert.deepEqual(calls,['a','b']);assert.deepEqual(Array.from(selected),['a']);assert.match(error,/Room full/);assert.equal(busy,false);
  fail=false;await ctx.checkIn();assert.deepEqual(calls,['a','b','a']);assert.equal(selected.length,0);assert.equal(error,'');assert.match(feedback,/1 child/);

@@ -2,8 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const appSource = await readFile(new URL("../../App.js", import.meta.url), "utf8");
-const workspaceSource = await readFile(new URL("../../src/screens/AdminWorkspaceScreens.js", import.meta.url), "utf8");
+// The app translates its words (t()/tk() from src/lib/i18n). Read it with the wrappers peeled off, so these checks
+// still pin the English wording: title={t("X")} -> title="X", t("X") -> "X".
+const untranslated = (s) => s
+  .replace(/=\{t\("((?:[^"\\]|\\.)*)"\)\}/g, '="$1"')
+  .replace(/>\{t\("((?:[^"\\]|\\.)*)"\)\}</g, ">$1<")
+  .replace(/\b(?:t|tk)\("((?:[^"\\]|\\.)*)"\)/g, '"$1"');
+const appSource = untranslated(await readFile(new URL("../../App.js", import.meta.url), "utf8"));
+const workspaceSource = untranslated(await readFile(new URL("../../src/screens/AdminWorkspaceScreens.js", import.meta.url), "utf8"));
 const pastorSource = await readFile(new URL("../../src/screens/PastorScreens.js", import.meta.url), "utf8");
 const apiSource = await readFile(new URL("../../src/api.js", import.meta.url), "utf8");
 
@@ -29,7 +35,7 @@ test("the admin app is drawn in the lock's staff language, the same pieces as th
     assert.match(workspaceSource, new RegExp(`\\b${piece}\\b`), `workspace does not use ${piece}`);
   }
   assert.doesNotMatch(workspaceSource, /LiquidGlassSurface|TextField|Ionicons name=\{selected/);
-  assert.match(workspaceSource, /bottomBar=\{<StaffPillBar tabs=\{TABS\} active=\{tab\} onChange=\{setTab\} \/>\}/);
+  assert.match(workspaceSource, /bottomBar=\{<StaffPillBar tabs=\{TABS\.map\(\(x\) => \(\{ \.\.\.x, label: t\(x\.label\) \}\)\)\} active=\{tab\} onChange=\{setTab\} \/>\}/);
   // the admin pages one tap deeper: back to the workspace, no old hero header, no second tab bar
   for (const screen of ["AdminChurchScreen", "AdminFundsScreen", "AdminQrScreen", "AdminTransactionsScreen"]) {
     const start = appSource.indexOf(`function ${screen}(`);

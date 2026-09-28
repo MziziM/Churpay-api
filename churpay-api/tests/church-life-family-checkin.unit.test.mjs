@@ -7,7 +7,13 @@ import { dedupeHouseholdChildren } from "../src/households.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..", "..");
-const app = fs.readFileSync(path.join(root, "App.js"), "utf8");
+// The app translates its words (t()/tk() from src/lib/i18n). Read it with the wrappers peeled off, so these checks
+// still pin the English wording: title={t("X")} -> title="X", t("X") -> "X".
+const untranslated = (s) => s
+  .replace(/=\{t\("((?:[^"\\]|\\.)*)"\)\}/g, '="$1"')
+  .replace(/>\{t\("((?:[^"\\]|\\.)*)"\)\}</g, ">$1<")
+  .replace(/\b(?:t|tk)\("((?:[^"\\]|\\.)*)"\)/g, '"$1"');
+const app = untranslated(fs.readFileSync(path.join(root, "App.js"), "utf8"));
 const routes = fs.readFileSync(path.join(here, "..", "src", "routes.payments.js"), "utf8");
 const screen = fs.readFileSync(path.join(root, "src", "components", "ui", "Screen.js"), "utf8");
 

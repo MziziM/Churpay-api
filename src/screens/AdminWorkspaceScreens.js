@@ -41,6 +41,8 @@ import {
   listFunds,
   searchAdminChurchLifeCheckInMembers,
 } from "../api";
+// tr() reads the language in use; every component here calls useI18n() so it redraws when the language changes.
+import { tr as t, tk, useI18n } from "../lib/i18n";
 
 const CLOSED = new Set(["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED"]);
 const ATTENDANCE_KEYS = ["attendanceTotal", "totalAttendance", "totalCheckInsCount", "checkInsCount", "attendanceCount"];
@@ -68,7 +70,7 @@ const initials = (value) => {
   const words = String(value || "").trim().split(/\s+/).filter(Boolean);
   return (words.length > 1 ? `${words[0][0]}${words.at(-1)[0]}` : words[0]?.slice(0, 2) || "CP").toUpperCase();
 };
-const firstName = (profile) => String(profile?.fullName || profile?.name || "Admin").trim().split(/\s+/)[0] || "Admin";
+const firstName = (profile) => String(profile?.fullName || profile?.name || t("Admin")).trim().split(/\s+/)[0] || t("Admin");
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const startOfWeekIso = () => {
   const date = new Date();
@@ -92,21 +94,22 @@ const serviceTime = (row) => {
 // The admin workspace in the lock's staff language (pastor-sunset.html): the pastor app's cards, rows,
 // time labels and pill bar, so an admin and a pastor see one app. Data and routes are unchanged.
 const TABS = [
-  { key: "home", label: "Home", icon: "ChurchLife" },
-  { key: "money", label: "Money", icon: "Give" },
-  { key: "people", label: "People", icon: "Profile" },
-  { key: "sunday", label: "Sunday", icon: "PastorServices" },
-  { key: "setup", label: "Setup", icon: "PastorMore" },
+  { key: "home", label: tk("Home"), icon: "ChurchLife" },
+  { key: "money", label: tk("Money"), icon: "Give" },
+  { key: "people", label: tk("People"), icon: "Profile" },
+  { key: "sunday", label: tk("Sunday"), icon: "PastorServices" },
+  { key: "setup", label: tk("Setup"), icon: "PastorMore" },
 ];
 
 const greetingWord = () => {
   const hour = new Date().getHours();
-  return hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+  return hour < 12 ? t("Morning") : hour < 17 ? t("Afternoon") : t("Evening");
 };
 const delta = (value) => `${value >= 0 ? "\u25b2" : "\u25bc"}${Math.abs(value)}%`;
 
 function Quiet({ children }) {
   const { palette, fonts } = useTheme();
+  useI18n();
   return (
     <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14) }}>
       <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{children}</Text>
@@ -116,6 +119,7 @@ function Quiet({ children }) {
 
 function MoneyFigure({ eyebrow, amount, change, changeLabel }) {
   const { palette, fonts } = useTheme();
+  useI18n();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>
       <Illo id="ob-coins" width={ui(40)} />
@@ -135,10 +139,10 @@ function MoneyFigure({ eyebrow, amount, change, changeLabel }) {
   );
 }
 
-const cashRow = (navigation, count, status = "Review") => ({
+const cashRow = (navigation, count, status = t("Review")) => ({
   key: `cash-${count.id}`,
   icon: "ob-coins",
-  title: "Sunday\u2019s cash count",
+  title: t("Sunday\u2019s cash count"),
   meta: `${formatPastorMoney(count.amount)} \u00b7 ${count.recorder} + ${count.witness}${count.device ? ` \u00b7 ${count.device}` : ""}`,
   status,
   kind: "wait",
@@ -153,36 +157,36 @@ function HomeTab({ navigation, data, profile }) {
   return (
     <>
       <PChurchHd eyebrow={formatPastorLongDate()} title={`${greetingWord()}, ${first}.`} />
-      <PMon>This week</PMon>
-      <MoneyFigure eyebrow={`Given since Sunday \u00b7 ${data.weekGiftCount} gift${data.weekGiftCount === 1 ? "" : "s"}`} amount={data.weekGiving} />
-      {waiting.length ? <View style={{ gap: ui(8) }}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} />)}</View> : <Quiet>Nothing is waiting on you.</Quiet>}
-      <PMon>Last Sunday</PMon>
+      <PMon>{t("This week")}</PMon>
+      <MoneyFigure eyebrow={t(data.weekGiftCount === 1 ? tk("Given since Sunday · 1 gift") : tk("Given since Sunday · {n} gifts"), { n: data.weekGiftCount })} amount={data.weekGiving} />
+      {waiting.length ? <View style={{ gap: ui(8) }}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} />)}</View> : <Quiet>{t("Nothing is waiting on you.")}</Quiet>}
+      <PMon>{t("Last Sunday")}</PMon>
       <PTrio attendance={data.lastSunday.attendance} delta={data.lastSunday.attendanceDelta} visitors={data.lastSunday.visitors} converts={data.lastSunday.newConverts} onPressConverts={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
-      <PMon>This month</PMon>
+      <PMon>{t("This month")}</PMon>
       <PTwo items={[
-        { value: formatPastorCurrency(data.monthGiving), label: "Given \u00b7 ", em: delta(data.monthChange), tail: ` in ${monthName}` },
-        data.membersJoinedAvailable ? { value: String(data.membersJoined), label: "New members" } : { value: String(data.totalMembers), label: "Members" },
+        { value: formatPastorCurrency(data.monthGiving), label: t("Given \u00b7 "), em: delta(data.monthChange), tail: ` in ${monthName}` },
+        data.membersJoinedAvailable ? { value: String(data.membersJoined), label: t("New members") } : { value: String(data.totalMembers), label: t("Members") },
       ]} />
     </>
   );
 }
 
 function MoneyTab({ navigation, data }) {
-  const waiting = [...data.cashCounts.map((count) => cashRow(navigation, count, "Approve")), ...(data.payout ? [payoutRow(navigation, data.payout)] : [])].slice(0, 4);
+  const waiting = [...data.cashCounts.map((count) => cashRow(navigation, count, t("Approve"))), ...(data.payout ? [payoutRow(navigation, data.payout)] : [])].slice(0, 4);
   const monthKey = new Date().toISOString().slice(0, 7);
   const currentIndex = data.monthlyGiving.findIndex((row) => row?.month === monthKey);
   return (
     <>
-      <PTtl title="Money" />
-      <PMon>This month</PMon>
-      <MoneyFigure eyebrow="Given so far" amount={data.monthGiving} change={data.monthChange} changeLabel="vs last month" />
+      <PTtl title={t("Money")} />
+      <PMon>{t("This month")}</PMon>
+      <MoneyFigure eyebrow={t("Given so far")} amount={data.monthGiving} change={data.monthChange} changeLabel={t("vs last month")} />
       {data.monthlyGiving.length ? <PMonthBars data={data.monthlyGiving} currentIndex={currentIndex} /> : null}
-      <PMon>Waiting on you</PMon>
-      {waiting.length ? <View style={{ gap: ui(8) }}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} />)}</View> : <Quiet>You\u2019re all caught up.</Quiet>}
-      <PMon>More</PMon>
+      <PMon>{t("Waiting on you")}</PMon>
+      {waiting.length ? <View style={{ gap: ui(8) }}>{waiting.map(({ key, ...row }) => <PRow key={key} {...row} />)}</View> : <Quiet>{t("You’re all caught up.")}</Quiet>}
+      <PMon>{t("More")}</PMon>
       <View style={{ gap: ui(8) }}>
-        <PRow icon="ob-coins" title="All transactions" meta="Giving, cash and reconciliation" onPress={() => navigation.navigate("AdminTransactions")} />
-        <PRow icon="il-give" title="Funds" meta={`${data.activeFunds} active`} onPress={() => navigation.navigate("AdminFunds")} />
+        <PRow icon="ob-coins" title={t("All transactions")} meta={t("Giving, cash and reconciliation")} onPress={() => navigation.navigate("AdminTransactions")} />
+        <PRow icon="il-give" title={t("Funds")} meta={t("{n} active", { n: data.activeFunds })} onPress={() => navigation.navigate("AdminFunds")} />
       </View>
     </>
   );
@@ -206,34 +210,34 @@ function PeopleTab({ navigation, data }) {
   }, [query]);
   return (
     <>
-      <PTtl title="People" />
-      <PMon>This month</PMon>
+      <PTtl title={t("People")} />
+      <PMon>{t("This month")}</PMon>
       <PTwo items={[
-        { value: String(data.totalMembers), label: "Members" },
-        data.membersJoinedAvailable ? { value: String(data.membersJoined), label: "Joined this month" } : null,
+        { value: String(data.totalMembers), label: t("Members") },
+        data.membersJoinedAvailable ? { value: String(data.membersJoined), label: t("Joined this month") } : null,
       ].filter(Boolean)} />
-      <Field value={query} onChangeText={setQuery} placeholder="Search a member" autoCapitalize="words" returnKeyType="search" />
+      <Field value={query} onChangeText={setQuery} placeholder={t("Search a member")} autoCapitalize="words" returnKeyType="search" />
       {searching ? <ActivityIndicator color="#087F73" /> : null}
       {results.length ? (
         <View style={{ gap: ui(8) }}>
           {results.map((row, index) => (
             <PPersonRow
               key={row?.id || row?.memberPk || index}
-              name={row?.fullName || row?.name || "Member"}
-              meta={row?.phone || row?.email || "Church member"}
+              name={row?.fullName || row?.name || t("Member")}
+              meta={row?.phone || row?.email || t("Church member")}
               onPress={() => navigation.navigate("AdminCheckIns", { mode: "members", memberId: row?.id || row?.memberPk, search: query })}
             />
           ))}
         </View>
       ) : null}
-      <PMon>This week</PMon>
+      <PMon>{t("This week")}</PMon>
       {data.arrivals.length ? (
         <View style={{ gap: ui(8) }}>
           {data.arrivals.map((row, index) => (
             <PPersonRow key={row.id || index} name={row.name} meta={row.meta} status={row.right} kind={row.right === "Done" ? "ok" : "wait"} onPress={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
           ))}
         </View>
-      ) : <Quiet>No new arrivals need attention this week.</Quiet>}
+      ) : <Quiet>{t("No new arrivals need attention this week.")}</Quiet>}
     </>
   );
 }
@@ -244,29 +248,29 @@ function SundayTab({ navigation, data }) {
   const kids = live ? data.liveKids : data.lastSundayKids;
   return (
     <>
-      <PTtl title="Sunday" />
-      <PMon>{live ? `Live now \u00b7 ${live?.serviceName || "Service"}` : "Last Sunday"}</PMon>
+      <PTtl title={t("Sunday")} />
+      <PMon>{live ? t("Live now · {service}", { service: live?.serviceName || t("Service") }) : t("Last Sunday")}</PMon>
       <PTwo items={[
-        { value: String(checked), label: "Checked in" },
-        data.kidsAvailable ? { value: String(kids), label: live ? "Kids still in" : "Kids checked in" } : null,
+        { value: String(checked), label: t("Checked in") },
+        data.kidsAvailable ? { value: String(kids), label: live ? t("Kids still in") : t("Kids checked in") } : null,
       ].filter(Boolean)} />
-      <PMon>Desks</PMon>
+      <PMon>{t("Desks")}</PMon>
       <View style={{ gap: ui(8) }}>
-        <PRow icon="ob-people" title="Door desk" meta="Members and visitors" onPress={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
-        <PRow icon="ob-cert" title="Kids desk" meta="Check-in, labels and pickup" onPress={() => navigation.navigate("AdminCheckIns", { mode: "children" })} />
-        <PRow icon="ob-qr" title="QR posters" meta="Service check-in links" onPress={() => navigation.navigate("AdminQr", { mode: "checkin", serviceId: live?.id || data.nextService?.id })} />
+        <PRow icon="ob-people" title={t("Door desk")} meta={t("Members and visitors")} onPress={() => navigation.navigate("AdminCheckIns", { mode: "members" })} />
+        <PRow icon="ob-cert" title={t("Kids desk")} meta={t("Check-in, labels and pickup")} onPress={() => navigation.navigate("AdminCheckIns", { mode: "children" })} />
+        <PRow icon="ob-qr" title={t("QR posters")} meta={t("Service check-in links")} onPress={() => navigation.navigate("AdminQr", { mode: "checkin", serviceId: live?.id || data.nextService?.id })} />
       </View>
       {data.devicesAvailable && data.devices.length ? (
         <>
-          <PMon>Tablets</PMon>
+          <PMon>{t("Tablets")}</PMon>
           <View style={{ gap: ui(8) }}>
             {data.devices.map((device, index) => (
               <PRow
                 key={device.id || index}
                 icon="ob-church"
-                title={device.fullName || device.username || "Church tablet"}
-                meta={[device.deviceMode ? `${device.deviceMode.toLowerCase()} desk` : null, device.username].filter(Boolean).join(" \u00b7 ")}
-                status={device.online ? "Online" : undefined}
+                title={device.fullName || device.username || t("Church tablet")}
+                meta={[device.deviceMode ? t({ DOOR: tk("Door desk"), KIDS: tk("Kids desk"), VISITOR: tk("Visitor desk") }[String(device.deviceMode).toUpperCase()] || tk("Church tablet")) : null, device.username].filter(Boolean).join(" \u00b7 ")}
+                status={device.online ? t("Online") : undefined}
                 kind="ok"
               />
             ))}
@@ -279,33 +283,34 @@ function SundayTab({ navigation, data }) {
 
 function SetupTab({ navigation, data }) {
   const { palette, fonts } = useTheme();
+  useI18n();
   const church = data.church || {};
-  const location = [church.city, data.totalMembers ? `${data.totalMembers} members` : null].filter(Boolean).join(" \u00b7 ");
+  const location = [church.city, data.totalMembers ? t("{n} members", { n: data.totalMembers }) : null].filter(Boolean).join(" \u00b7 ");
   const bankLast4 = data.paystack?.accountLast4;
   return (
     <>
-      <PTtl title="Setup" />
+      <PTtl title={t("Setup")} />
       <Pressable accessibilityRole="button" onPress={() => navigation.navigate("AdminChurch")} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12), opacity: pressed ? 0.85 : 1 })}>
         <Illo id="ob-church" width={ui(52)} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{church.name || "Your church"}</Text>
+          <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{church.name || t("Your church")}</Text>
           {location ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{location}</Text> : null}
         </View>
         <Ionicons name="chevron-forward" size={ui(16)} color={palette.faint || palette.muted} />
       </Pressable>
-      <PMon>Money</PMon>
+      <PMon>{t("Money")}</PMon>
       <View style={{ gap: ui(8) }}>
-        <PRow icon="ob-coins" title="Get paid" meta={`Paystack${bankLast4 ? ` \u00b7 \u00b7\u00b7\u00b7\u00b7 ${bankLast4}` : ""}`} status={data.paystack?.connected ? "Connected" : "Not connected"} kind={data.paystack?.connected ? "ok" : "wait"} onPress={() => navigation.navigate("AdminChurch", { focus: "paystack" })} />
-        <PRow icon="il-give" title="Funds" meta={`${data.activeFunds} active`} onPress={() => navigation.navigate("AdminFunds")} />
+        <PRow icon="ob-coins" title={t("Get paid")} meta={`Paystack${bankLast4 ? ` \u00b7 \u00b7\u00b7\u00b7\u00b7 ${bankLast4}` : ""}`} status={data.paystack?.connected ? t("Connected") : t("Not connected")} kind={data.paystack?.connected ? "ok" : "wait"} onPress={() => navigation.navigate("AdminChurch", { focus: "paystack" })} />
+        <PRow icon="il-give" title={t("Funds")} meta={t("{n} active", { n: data.activeFunds })} onPress={() => navigation.navigate("AdminFunds")} />
       </View>
-      <PMon>Church</PMon>
+      <PMon>{t("Church")}</PMon>
       <View style={{ gap: ui(8) }}>
-        <PRow icon="ob-cert" title="Profile & logo" meta="Name, join code and identity" onPress={() => navigation.navigate("AdminChurch", { focus: "profile" })} />
-        <PRow icon="ob-people" title="Team & roles" meta="Staff access and permissions" onPress={() => navigation.navigate("AdminChurch", { focus: "team" })} />
-        <PRow icon="ob-qr" title="Devices & access" meta="Kiosk logins and counter PINs" onPress={() => navigation.navigate("AdminChurch", { focus: "devices" })} />
+        <PRow icon="ob-cert" title={t("Profile & logo")} meta={t("Name, join code and identity")} onPress={() => navigation.navigate("AdminChurch", { focus: "profile" })} />
+        <PRow icon="ob-people" title={t("Team & roles")} meta={t("Staff access and permissions")} onPress={() => navigation.navigate("AdminChurch", { focus: "team" })} />
+        <PRow icon="ob-qr" title={t("Devices & access")} meta={t("Kiosk logins and counter PINs")} onPress={() => navigation.navigate("AdminChurch", { focus: "devices" })} />
       </View>
-      <PMon>You</PMon>
-      <PRow icon="ob-more" title="My profile" meta="Your details, sign-in and app settings" onPress={() => navigation.navigate("Profile")} />
+      <PMon>{t("You")}</PMon>
+      <PRow icon="ob-more" title={t("My profile")} meta={t("Your details, sign-in and app settings")} onPress={() => navigation.navigate("Profile")} />
     </>
   );
 }
@@ -313,6 +318,7 @@ function SetupTab({ navigation, data }) {
 export function AdminWorkspaceScreen({ navigation }) {
   const { profile, booting } = useContext(AuthContext);
   const { palette } = useTheme();
+  useI18n();
   const [tab, setTab] = useState("home");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -355,7 +361,7 @@ export function AdminWorkspaceScreen({ navigation }) {
       ]) : [];
       setRaw({ finance, operations, pastor, servicesResult, followups, church, paystack, funds, cash, cashCounts, transactions, payout, devices, liveService, livePeople: liveReads[0], liveKids: liveReads[1] });
     } catch (loadError) {
-      setError(loadError?.message || "Could not load the admin workspace.");
+      setError(loadError?.message || t("Could not load the admin workspace."));
     } finally {
       if (!silent) setLoading(false);
     }
@@ -390,13 +396,13 @@ export function AdminWorkspaceScreen({ navigation }) {
       cashMap.set(row.id, {
         id: row.id,
         amount: Number(row?.totalAmountCents || 0) / 100,
-        recorder: row?.recorderName || "Recorder",
-        witness: row?.witnessName || "Witness",
+        recorder: row?.recorderName || t("Recorder"),
+        witness: row?.witnessName || t("Witness"),
         device: row?.deviceLabel || "",
       });
     });
     cashRows.filter((row) => row?.cashCountId && !["CONFIRMED", "REJECTED"].includes(String(row?.cashCountStatus || "").toUpperCase())).forEach((row) => {
-      const current = cashMap.get(row.cashCountId) || { id: row.cashCountId, amount: 0, recorder: row.recordedByMemberName || "Recorder", witness: row.witnessedByMemberName || "Witness", device: row.cashCountDeviceLabel || "" };
+      const current = cashMap.get(row.cashCountId) || { id: row.cashCountId, amount: 0, recorder: row.recordedByMemberName || t("Recorder"), witness: row.witnessedByMemberName || t("Witness"), device: row.cashCountDeviceLabel || "" };
       current.amount += Number(row?.amountGross || row?.amount || 0);
       cashMap.set(row.cashCountId, current);
     });
@@ -416,8 +422,8 @@ export function AdminWorkspaceScreen({ navigation }) {
     const joined = operations?.summary?.membersJoinedThisMonth;
     const payoutAvailable = raw.payout && raw.payout.featureUnavailable !== true && Number(raw.payout?.estimateZar || 0) > 0;
     const settlement = raw.payout?.expectedSettlementDate ? new Date(raw.payout.expectedSettlementDate) : null;
-    const payout = payoutAvailable ? { title: settlement && Number.isFinite(settlement.getTime()) ? `Payout on ${settlement.toLocaleDateString("en-ZA", { weekday: "long" })}` : "Next payout", meta: `${money(raw.payout.estimateZar)} ready${raw.paystack?.accountLast4 ? ` · bank ···· ${raw.paystack.accountLast4}` : ""}` } : null;
-    const weekArrivals = followupRows.filter((row) => String(row?.followupType || "").toUpperCase() === "NEW_CONVERTS" && String(row?.createdAt || row?.decisionDate || row?.serviceDate || "").slice(0, 10) >= startOfWeekIso()).map((row) => ({ id: row.id, name: row.personName || row.fullName || row.title || "New convert", meta: `New convert · welcome follow-up ${CLOSED.has(String(row?.status || "").toUpperCase()) ? "done" : "open"}`, right: CLOSED.has(String(row?.status || "").toUpperCase()) ? "Done" : "Open", tone: "teal" })).slice(0, 5);
+    const payout = payoutAvailable ? { title: settlement && Number.isFinite(settlement.getTime()) ? t("Payout on {day}", { day: settlement.toLocaleDateString("en-ZA", { weekday: "long" }) }) : t("Next payout"), meta: t("{amount} ready", { amount: money(raw.payout.estimateZar) }) + (raw.paystack?.accountLast4 ? ` · ${t("bank")} ···· ${raw.paystack.accountLast4}` : "") } : null;
+    const weekArrivals = followupRows.filter((row) => String(row?.followupType || "").toUpperCase() === "NEW_CONVERTS" && String(row?.createdAt || row?.decisionDate || row?.serviceDate || "").slice(0, 10) >= startOfWeekIso()).map((row) => ({ id: row.id, name: row.personName || row.fullName || row.title || t("New convert"), meta: t(CLOSED.has(String(row?.status || "").toUpperCase()) ? tk("New convert · welcome follow-up done") : tk("New convert · welcome follow-up open")), right: CLOSED.has(String(row?.status || "").toUpperCase()) ? tk("Done") : tk("Open"), tone: "teal" })).slice(0, 5);
     const livePeopleTotal = Number(raw.livePeople?.summary?.checkedInPeopleTotal ?? raw.livePeople?.summary?.total ?? rowsFrom(raw.livePeople, "rows").length);
     const liveKidsRows = rowsFrom(raw.liveKids, "checkIns");
     const lastSundayKids = numberFrom(lastService, ["childrenCheckInsCount", "childrenAttendance", "childrenCount"]);
@@ -458,7 +464,7 @@ export function AdminWorkspaceScreen({ navigation }) {
       tabletWide
       horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
       contentContainerStyle={{ flexGrow: 1 }}
-      bottomBar={<StaffPillBar tabs={TABS} active={tab} onChange={setTab} />}
+      bottomBar={<StaffPillBar tabs={TABS.map((x) => ({ ...x, label: t(x.label) }))} active={tab} onChange={setTab} />}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
     >
       {booting || loading ? (

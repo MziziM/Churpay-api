@@ -15,15 +15,17 @@ import {
   requestServingReplacement,
   cancelServingReplacement,
 } from "../api";
+// tr() reads the language in use; every component here calls useI18n() so it redraws when the language changes.
+import { tr as t, useI18n } from "../lib/i18n";
 
 // Rebuilt in the lock language (2026-09-26): title bar with back, section labels, cards with a status word,
 // pill buttons, and the unavailable-dates form as tinted fields. Same actions and API calls as before.
 const statusFor = (a) => {
-  if (a.replacement_request_id) return { kind: "wait", word: "Replacement asked" };
+  if (a.replacement_request_id) return { kind: "wait", word: t("Replacement asked") };
   const s = String(a.status || "").toUpperCase();
-  if (s === "CONFIRMED") return { kind: "ok", word: "Confirmed" };
-  if (s === "DECLINED") return { kind: "late", word: "Declined" };
-  if (s === "ASSIGNED") return { kind: "new", word: "Please reply" };
+  if (s === "CONFIRMED") return { kind: "ok", word: t("Confirmed") };
+  if (s === "DECLINED") return { kind: "late", word: t("Declined") };
+  if (s === "ASSIGNED") return { kind: "new", word: t("Please reply") };
   return { kind: "off", word: s ? s.charAt(0) + s.slice(1).toLowerCase() : "" };
 };
 const dayLabel = (value) => {
@@ -34,11 +36,12 @@ const dayLabel = (value) => {
 };
 const timeLabel = (value) => {
   const d = value ? new Date(value) : null;
-  return d && Number.isFinite(d.getTime()) ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "Time to be confirmed";
+  return d && Number.isFinite(d.getTime()) ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : t("Time to be confirmed");
 };
 
 export function ServingScheduleScreen({ navigation }) {
   const { palette, fonts, art } = useTheme();
+  useI18n();
   const [assignments, setAssignments] = useState([]),
     [blockouts, setBlockouts] = useState([]),
     [busy, setBusy] = useState(false),
@@ -65,12 +68,12 @@ export function ServingScheduleScreen({ navigation }) {
       setMessageKind("ok");
       setMessage(
         result?.affectedAssignments?.length
-          ? "Saved. You already serve during these dates: decline them or ask for a replacement above."
-          : "Saved."
+          ? t("Saved. You already serve during these dates: decline them or ask for a replacement above.")
+          : t("Saved.")
       );
     } catch (e) {
       setMessageKind("error");
-      setMessage(e.message || "Could not save. Please retry.");
+      setMessage(e.message || t("Could not save. Please retry."));
     } finally {
       setBusy(false);
     }
@@ -83,10 +86,10 @@ export function ServingScheduleScreen({ navigation }) {
     try { await load(); } catch (e) { setMessageKind("error"); setMessage(e.message); } finally { setRefreshing(false); }
   }, [load]);
   const dateInput = (value) => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Use YYYY-MM-DD for dates.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(t("Use YYYY-MM-DD for dates."));
     const d = new Date(value + "T00:00:00+02:00");
     if (!Number.isFinite(d.getTime()) || new Date(d.getTime() + 7200000).toISOString().slice(0, 10) !== value)
-      throw new Error("Enter a valid date.");
+      throw new Error(t("Enter a valid date."));
     return d;
   };
   const note = message ? (
@@ -104,10 +107,10 @@ export function ServingScheduleScreen({ navigation }) {
       backgroundColor={palette.background}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
     >
-      <Ttl title="My serving" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      <Ttl title={t("My serving")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
       {note}
 
-      <Mon>Where you serve</Mon>
+      <Mon>{t("Where you serve")}</Mon>
       {assignments.length ? (
         assignments.map((a) => {
           const status = statusFor(a);
@@ -128,13 +131,13 @@ export function ServingScheduleScreen({ navigation }) {
               {canRespond ? (
                 <View style={{ flexDirection: "row", gap: ui(8) }}>
                   <SmallButton
-                    label={a.status === "CONFIRMED" ? "Accepted" : "Accept"}
+                    label={a.status === "CONFIRMED" ? t("Accepted") : t("Accept")}
                     icon="checkmark"
                     disabled={busy || a.status === "CONFIRMED"}
                     onPress={() => run(() => respondToServingAssignment(a.id, { status: "CONFIRMED", version: a.version }))}
                   />
                   <SmallButton
-                    label={a.status === "DECLINED" ? "Declined" : "Can't make it"}
+                    label={a.status === "DECLINED" ? t("Declined") : t("Can't make it")}
                     tone="ghost"
                     disabled={busy || a.status === "DECLINED"}
                     onPress={() => run(() => respondToServingAssignment(a.id, { status: "DECLINED", version: a.version }))}
@@ -144,14 +147,14 @@ export function ServingScheduleScreen({ navigation }) {
               {canReplace && replacementOpen === a.id ? (
                 <>
                   <Field
-                    label="Why you need someone to stand in"
+                    label={t("Why you need someone to stand in")}
                     value={replacementReasons[a.id] || ""}
                     onChangeText={(v) => setReplacementReasons((x) => ({ ...x, [a.id]: v }))}
-                    placeholder="e.g. Travelling that weekend"
+                    placeholder={t("e.g. Travelling that weekend")}
                     style={{ backgroundColor: palette.background }}
                   />
                   <SmallButton
-                    label={a.replacement_request_id ? "Update request" : "Ask for a replacement"}
+                    label={a.replacement_request_id ? t("Update request") : t("Ask for a replacement")}
                     icon="swap-horizontal"
                     disabled={busy || !String(replacementReasons[a.id] || "").trim()}
                     onPress={() => run(async () => { const r = await requestServingReplacement(a.id, { reason: replacementReasons[a.id] }); setReplacementOpen(null); return r; })}
@@ -160,35 +163,35 @@ export function ServingScheduleScreen({ navigation }) {
               ) : null}
               <AltRow
                 actions={[
-                  canReplace && replacementOpen !== a.id ? { label: a.replacement_request_id ? "Change the replacement request" : "Ask for a replacement", onPress: () => setReplacementOpen(a.id) } : null,
-                  a.replacement_request_id ? { label: "Cancel replacement request", muted: true, onPress: () => run(() => cancelServingReplacement(a.id)) } : null,
+                  canReplace && replacementOpen !== a.id ? { label: a.replacement_request_id ? t("Change the replacement request") : t("Ask for a replacement"), onPress: () => setReplacementOpen(a.id) } : null,
+                  a.replacement_request_id ? { label: t("Cancel replacement request"), muted: true, onPress: () => run(() => cancelServingReplacement(a.id)) } : null,
                 ]}
               />
             </View>
           );
         })
       ) : (
-        <EmptyState icon="ob-shirt" title="Nothing to serve on yet" text="When your team leader schedules you, it shows here to accept or decline." />
+        <EmptyState icon="ob-shirt" title={t("Nothing to serve on yet")} text={t("When your team leader schedules you, it shows here to accept or decline.")} />
       )}
 
-      <Mon>{"Dates you can't serve"}</Mon>
+      <Mon>{t("Dates you can't serve")}</Mon>
       {blockouts.map((b) => (
         <Row
           key={b.id}
           icon="ob-cal"
           title={`${dayLabel(b.starts_at)} – ${dayLabel(new Date(new Date(b.ends_at).getTime() - 1).toISOString())}`}
-          meta={b.reason || "Unavailable"}
-          trailing={<SmallButton label="Remove" tone="ghost" disabled={busy} onPress={() => run(() => deleteServingAvailability(b.id))} />}
+          meta={b.reason || t("Unavailable")}
+          trailing={<SmallButton label={t("Remove")} tone="ghost" disabled={busy} onPress={() => run(() => deleteServingAvailability(b.id))} />}
         />
       ))}
       <View style={{ flexDirection: "row", gap: ui(8) }}>
-        <Field style={{ flex: 1 }} label="First day" value={start} {...isoDateFieldProps(setStart)} />
-        <Field style={{ flex: 1 }} label="Last day" value={end} {...isoDateFieldProps(setEnd)} />
+        <Field style={{ flex: 1 }} label={t("First day")} value={start} {...isoDateFieldProps(setStart)} />
+        <Field style={{ flex: 1 }} label={t("Last day")} value={end} {...isoDateFieldProps(setEnd)} />
       </View>
-      <Field label="Reason · optional" value={reason} onChangeText={setReason} placeholder="e.g. Family holiday" />
+      <Field label={t("Reason · optional")} value={reason} onChangeText={setReason} placeholder={t("e.g. Family holiday")} />
       <WideButton
         icon="calendar-outline"
-        label={busy ? "Saving…" : "Save these dates"}
+        label={busy ? t("Saving…") : t("Save these dates")}
         disabled={busy || !start || !end}
         loading={busy}
         onPress={() =>

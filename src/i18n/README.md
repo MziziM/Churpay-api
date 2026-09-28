@@ -37,3 +37,13 @@ categories) mark their words with `tk("...")`, which returns the key unchanged a
 the scanner counts `tk("...")` like `t("...")`. Values that are stored or compared (an expense's category, a care
 item's status word) stay English and are translated only on screen. Dates stay in the South African English format,
 as in the member app.
+
+## Every app screen (2026-09-28)
+
+The member screens that had no `t()` at all (My serving, Child safety, Event household, Group), the admin app
+(`AdminWorkspaceScreens.js` and the Admin* screens in `App.js`, including the check-in desk) and the rest of the
+member screens in `App.js` now translate. Text that is saved or sent as a record stays English on purpose: the prayer
+"URGENT •" subject, visitor "Came with…" and desk "Captured at…" notes, Connect Group apology reasons, the door
+terminal payment description, and the CSS injected into the checkout page. A file with no `t()` is invisible to the
+coverage scan, so check new screens with `grep -c 't("'`. `churpay-api/tests/app-translator-scope.unit.test.mjs`
+fails if any `t()` reaches something other than the translator. The kiosk (`src/kiosk/`) is still English only.

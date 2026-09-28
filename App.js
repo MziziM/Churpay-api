@@ -4310,6 +4310,7 @@ function MemberTabsNavigator({ navigation }) {
 }
 
 function BootScreen() {
+  const { t } = useI18n();
   const bootScheme = useColorScheme() === "dark" ? "dark" : "light";
   const [heroOpacity] = useState(() => new Animated.Value(0));
   const [heroScale] = useState(() => new Animated.Value(0.9));
@@ -5646,6 +5647,7 @@ function LoginScreen({ navigation, route }) {
 }
 
 function PasswordResetScreen({ navigation, route }) {
+  const { t } = useI18n();
   const { palette, spacing } = useTheme();
   const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
 
@@ -5671,10 +5673,10 @@ function PasswordResetScreen({ navigation, route }) {
       setError("");
       setStatus("");
       await requestPasswordReset({ identifier });
-      setStatus("If the account exists, we sent a reset code to the email on file.");
+      setStatus(t("If the account exists, we sent a reset code to the email on file."));
       setStep("confirm");
     } catch (e) {
-      setError(e?.message || "Failed to request password reset");
+      setError(e?.message || t("Failed to request password reset"));
     } finally {
       setLoading(false);
     }
@@ -5691,14 +5693,14 @@ function PasswordResetScreen({ navigation, route }) {
         newPassword,
         newPasswordConfirm,
       });
-      Alert.alert("Password updated", "You can now sign in with your new password.", [
+      Alert.alert(t("Password updated"), t("You can now sign in with your new password."), [
         {
           text: "OK",
           onPress: () => navigation.replace("Login"),
         },
       ]);
     } catch (e) {
-      setError(e?.message || "Failed to reset password");
+      setError(e?.message || t("Failed to reset password"));
     } finally {
       setLoading(false);
     }
@@ -5727,13 +5729,13 @@ function PasswordResetScreen({ navigation, route }) {
             <BrandHeader showLogo auth surfaceColor={palette.background} />
             <View style={{ marginBottom: 2 }}>
               <AuthHeading
-                title="Forgot password"
-                subtitle="We’ll email you a code to reset your password."
+                title={t("Forgot password")}
+                subtitle={t("We’ll email you a code to reset your password.")}
               />
             </View>
             <View style={{ gap: 12 }}>
               <AuthField
-                label="Email"
+                label={t("Email")}
                 value={identifier}
                 onChangeText={setIdentifier}
                 placeholder="you@church.org"
@@ -5743,8 +5745,8 @@ function PasswordResetScreen({ navigation, route }) {
             </View>
             <ErrorBanner message={error} />
             <View style={{ gap: 10, marginTop: authActionsTopGap }}>
-              <AuthActionButton label={loading ? "Sending..." : "Send reset code"} onPress={onRequest} disabled={!identifier || loading} />
-              <AuthActionButton label={fromSignedIn ? "Back" : "Back to sign in"} variant="secondary" onPress={leaveReset} />
+              <AuthActionButton label={loading ? t("Sending...") : t("Send reset code")} onPress={onRequest} disabled={!identifier || loading} />
+              <AuthActionButton label={fromSignedIn ? t("Back") : t("Back to sign in")} variant="secondary" onPress={leaveReset} />
             </View>
           </View>
         </View>
@@ -5753,14 +5755,14 @@ function PasswordResetScreen({ navigation, route }) {
           <BrandHeader showLogo auth surfaceColor={palette.background} />
           <View style={{ marginBottom: 2 }}>
             <AuthHeading
-              title="Reset password"
-              subtitle="Enter the code from your email and choose a new password."
+              title={t("Reset password")}
+              subtitle={t("Enter the code from your email and choose a new password.")}
             />
           </View>
 
           <View style={{ gap: 12 }}>
             <AuthField
-              label="Email"
+              label={t("Email")}
               value={identifier}
               onChangeText={setIdentifier}
               placeholder="you@church.org"
@@ -5768,33 +5770,33 @@ function PasswordResetScreen({ navigation, route }) {
               keyboardType="email-address"
             />
             <AuthField
-              label="Reset code"
+              label={t("Reset code")}
               value={code}
               onChangeText={setCode}
-              placeholder="6-digit code"
+              placeholder={t("6-digit code")}
               editable={!loading}
               keyboardType="number-pad"
             />
             <AuthField
-              label="New password"
+              label={t("New password")}
               value={newPassword}
               onChangeText={setNewPassword}
-              placeholder="Enter a new password"
+              placeholder={t("Enter a new password")}
               secureTextEntry
               showPasswordToggle
               editable={!loading}
             />
             <AuthField
-              label="Confirm new password"
+              label={t("Confirm new password")}
               value={newPasswordConfirm}
               onChangeText={setNewPasswordConfirm}
-              placeholder="Confirm your new password"
+              placeholder={t("Confirm your new password")}
               secureTextEntry
               showPasswordToggle
               editable={!loading}
             />
             <AuthLink
-              label={loading ? "Resend disabled..." : "Resend code"}
+              label={loading ? t("Resend disabled...") : t("Resend code")}
               align="left"
               onPress={onRequest}
               disabled={loading || !identifier}
@@ -5810,11 +5812,11 @@ function PasswordResetScreen({ navigation, route }) {
           <ErrorBanner message={error} />
           <View style={{ gap: 10 }}>
             <AuthActionButton
-              label={loading ? "Updating..." : "Reset password"}
+              label={loading ? t("Updating...") : t("Reset password")}
               onPress={onConfirm}
               disabled={!identifier || !code || !newPassword || !newPasswordConfirm || loading}
             />
-            <AuthActionButton label={fromSignedIn ? "Back" : "Back to sign in"} variant="secondary" onPress={leaveReset} />
+            <AuthActionButton label={fromSignedIn ? t("Back") : t("Back to sign in")} variant="secondary" onPress={leaveReset} />
           </View>
         </View>
       )}
@@ -5873,10 +5875,10 @@ function RegisterScreen({ navigation, route }) {
       setEmailConfirm(prefillEmail);
     }
     if (bootstrap) {
-      setError("Complete Sign up with Google to create a new account.");
+      setError(t("Complete Sign up with Google to create a new account."));
     }
     if (appleBootstrap) {
-      setError("Complete Sign up with Apple to create a new account.");
+      setError(t("Complete Sign up with Apple to create a new account."));
     }
   }, [route?.params?.appleBootstrap, route?.params?.email, route?.params?.googleBootstrap]);
 
@@ -5915,7 +5917,7 @@ function RegisterScreen({ navigation, route }) {
       setChurchMatches([]);
       return;
     }
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         setChurchSearching(true);
         const res = await searchChurchesPublic(q, { limit: 10 });
@@ -5929,7 +5931,7 @@ function RegisterScreen({ navigation, route }) {
     }, 450);
     return () => {
       cancelled = true;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [churchQuery]);
 
@@ -5947,7 +5949,7 @@ function RegisterScreen({ navigation, route }) {
     if (/[^A-Za-z0-9]/.test(value)) score += 1;
     return Math.max(0, Math.min(4, score));
   }, [password]);
-  const passwordStrengthLabel = ["Too weak", "Weak", "Fair", "Good", "Strong"][passwordStrength];
+  const passwordStrengthLabel = [t("Too weak"), t("Weak"), t("Fair"), t("Good"), t("Strong")][passwordStrength];
   const passwordMismatch =
     !!String(password || "") &&
     !!String(passwordConfirm || "") &&
@@ -5969,10 +5971,10 @@ function RegisterScreen({ navigation, route }) {
   const registerReady = accountStepReady && detailsStepReady;
   const currentStepTitle =
     registerStep === 1
-      ? "Account"
+      ? t("Account")
       : registerStep === 2
-      ? "Church"
-      : "Profile";
+      ? t("Church")
+      : t("Profile");
 
   const scrollRegisterFieldIntoView = useCallback(
     (key) => {
@@ -6016,15 +6018,15 @@ function RegisterScreen({ navigation, route }) {
   );
 
   const validateRegisterAccountStep = useCallback(() => {
-    if (!String(fullName || "").trim()) return "Full name is required.";
-    if (!normalizedEmailInput) return "Email is required.";
-    if (!isValidMemberEmail(normalizedEmailInput)) return "Enter a valid email address.";
-    if (!normalizedEmailConfirmInput) return "Confirm your email address.";
-    if (normalizedEmailInput !== normalizedEmailConfirmInput) return "Email and confirm email must match.";
-    if (!normalizedPhoneInput) return "Phone is required.";
-    if (!isValidMemberPhone(normalizedPhoneInput)) return "Enter a valid phone number.";
-    if (String(password || "").trim().length < 8) return "Password must be at least 8 characters.";
-    if (String(password || "") !== String(passwordConfirm || "")) return "Password and confirm password must match.";
+    if (!String(fullName || "").trim()) return t("Full name is required.");
+    if (!normalizedEmailInput) return t("Email is required.");
+    if (!isValidMemberEmail(normalizedEmailInput)) return t("Enter a valid email address.");
+    if (!normalizedEmailConfirmInput) return t("Confirm your email address.");
+    if (normalizedEmailInput !== normalizedEmailConfirmInput) return t("Email and confirm email must match.");
+    if (!normalizedPhoneInput) return t("Phone is required.");
+    if (!isValidMemberPhone(normalizedPhoneInput)) return t("Enter a valid phone number.");
+    if (String(password || "").trim().length < 8) return t("Password must be at least 8 characters.");
+    if (String(password || "") !== String(passwordConfirm || "")) return t("Password and confirm password must match.");
     return "";
   }, [
     fullName,
@@ -6036,7 +6038,7 @@ function RegisterScreen({ navigation, route }) {
   ]);
 
   const validateRegisterChurchStep = useCallback(() => {
-    if (!String(joinCode || "").trim()) return "Select your church or enter a join code.";
+    if (!String(joinCode || "").trim()) return t("Select your church or enter a join code.");
     return "";
   }, [joinCode]);
 
@@ -6056,7 +6058,7 @@ function RegisterScreen({ navigation, route }) {
       }
     }
     if (registerStep === 1 && !accountStepReady) {
-      setError(validateRegisterAccountStep() || "Complete your account details first.");
+      setError(validateRegisterAccountStep() || t("Complete your account details first."));
       return;
     }
     setError("");
@@ -6075,7 +6077,7 @@ function RegisterScreen({ navigation, route }) {
       const nextValue = await pickProfilePhotoDataUrl();
       if (nextValue) setProfilePhotoDataUrl(nextValue);
     } catch (e) {
-      setError(e?.message || "Could not load the selected photo.");
+      setError(e?.message || t("Could not load the selected photo."));
     } finally {
       setProfilePhotoLoading(false);
     }
@@ -6102,47 +6104,47 @@ function RegisterScreen({ navigation, route }) {
     const normalizedBaptismStatus = normalizeBaptismStatus(baptismStatus, "UNKNOWN");
 
     if (!normalizedEmail) {
-      setError("Email is required");
+      setError(t("Email is required"));
       return null;
     }
     if (!isValidMemberEmail(normalizedEmail)) {
-      setError("Enter a valid email address.");
+      setError(t("Enter a valid email address."));
       return null;
     }
     if (!String(password || "").trim()) {
-      setError("Password is required");
+      setError(t("Password is required"));
       return null;
     }
     if (normalizedEmail !== normalizedEmailConfirmInput) {
-      setError("Email and confirm email must match.");
+      setError(t("Email and confirm email must match."));
       return null;
     }
     if (String(password || "") !== String(passwordConfirm || "")) {
-      setError("Password and confirm password must match.");
+      setError(t("Password and confirm password must match."));
       return null;
     }
     if (!normalizedPhone) {
-      setError("Phone is required");
+      setError(t("Phone is required"));
       return null;
     }
     if (!isValidMemberPhone(normalizedPhone)) {
-      setError("Enter a valid phone number.");
+      setError(t("Enter a valid phone number."));
       return null;
     }
     if (!resolvedFullName) {
-      setError("Full name is required");
+      setError(t("Full name is required"));
       return null;
     }
     if (!requestedJoinCode) {
-      setError("Join code is required");
+      setError(t("Join code is required"));
       return null;
     }
     if (!normalizedBirthDate) {
-      setError("Date of birth is required (DD-MM-YYYY).");
+      setError(t("Date of birth is required (DD-MM-YYYY)."));
       return null;
     }
     if (!acceptTerms || !acceptCookies) {
-      setError("You must accept the Terms and Privacy to continue.");
+      setError(t("You must accept the Terms and Privacy to continue."));
       return null;
     }
 
@@ -6220,7 +6222,7 @@ function RegisterScreen({ navigation, route }) {
       }
       navigation.replace("JoinChurch", { mode: "join" });
     } catch (e) {
-      setError(e?.message || "Registration failed");
+      setError(e?.message || t("Registration failed"));
     } finally {
       setLoading(false);
     }
@@ -6261,7 +6263,7 @@ function RegisterScreen({ navigation, route }) {
         await setSession(null);
         navigation.replace("Login", {
           identifier: String(nextProfile?.email || email || "").trim(),
-          googleNotice: "This Google account already exists. Use Sign in with Google.",
+          googleNotice: t("This Google account already exists. Use Sign in with Google."),
         });
         return;
       }
@@ -6295,12 +6297,12 @@ function RegisterScreen({ navigation, route }) {
       }
       navigation.replace(resolveMemberHomeRoute(nextProfile));
     } catch (e) {
-      const message = e?.message || "Google sign-up failed";
+      const message = e?.message || t("Google sign-up failed");
       if (String(message).toLowerCase().includes("cancelled")) return;
       if (String(e?.code || "").toUpperCase() === "ACCOUNT_EXISTS") {
         navigation.replace("Login", {
           identifier: String(email || "").trim(),
-          googleNotice: "This Google account already exists. Use Sign in with Google.",
+          googleNotice: t("This Google account already exists. Use Sign in with Google."),
         });
         return;
       }
@@ -6338,12 +6340,12 @@ function RegisterScreen({ navigation, route }) {
       }
       navigation.replace(resolveMemberHomeRoute(nextProfile));
     } catch (e) {
-      const message = e?.message || "Apple sign-up failed";
+      const message = e?.message || t("Apple sign-up failed");
       if (String(message).toLowerCase().includes("cancelled")) return;
       if (String(e?.code || "").toUpperCase() === "ACCOUNT_EXISTS") {
         navigation.replace("Login", {
           identifier: String(email || "").trim(),
-          authNotice: "This Apple account already exists. Use Sign in with Apple.",
+          authNotice: t("This Apple account already exists. Use Sign in with Apple."),
         });
         return;
       }
@@ -6357,12 +6359,12 @@ function RegisterScreen({ navigation, route }) {
   const orRow = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), paddingVertical: ui(2) }}>
       <View style={{ flex: 1, height: ui(1), backgroundColor: palette.border }} />
-      <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>or</Text>
+      <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("or")}</Text>
       <View style={{ flex: 1, height: ui(1), backgroundColor: palette.border }} />
     </View>
   );
   const eyeToggle = (
-    <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? "Hide password" : "Show password"} onPress={() => setShowPassword((current) => !current)} hitSlop={ui(8)}>
+    <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? t("Hide password") : t("Show password")} onPress={() => setShowPassword((current) => !current)} hitSlop={ui(8)}>
       <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={ui(18)} color={palette.faint} />
     </Pressable>
   );
@@ -6394,7 +6396,7 @@ function RegisterScreen({ navigation, route }) {
       contentContainerStyle={{ flexGrow: 1, gap: ui(10), paddingBottom: ui(16) }}
     >
       <Ttl
-        title={registerStep === 1 ? "Create account" : registerStep === 2 ? "Your church" : "One last thing"}
+        title={registerStep === 1 ? t("Create account") : registerStep === 2 ? t("Your church") : t("One last thing")}
         left={<Circ icon="chevron-back" label={t("Back")} onPress={onBack} />}
       />
       <View style={{ flexDirection: "row", gap: ui(6) }}>
@@ -6406,12 +6408,12 @@ function RegisterScreen({ navigation, route }) {
 
       {registerStep === 1 ? (
         <>
-          <WideButton tone="ghost" icon="logo-google" label={googleLoading ? "Opening Google…" : "Sign up with Google"} onPress={onGoogleRegister} disabled={busy} />
+          <WideButton tone="ghost" icon="logo-google" label={googleLoading ? t("Opening Google…") : t("Sign up with Google")} onPress={onGoogleRegister} disabled={busy} />
           {Platform.OS === "ios" || appleAvailable ? (
-            <WideButton tone="ghost" icon="logo-apple" label={appleLoading ? "Opening Apple…" : "Sign up with Apple"} onPress={onAppleRegister} disabled={busy} />
+            <WideButton tone="ghost" icon="logo-apple" label={appleLoading ? t("Opening Apple…") : t("Sign up with Apple")} onPress={onAppleRegister} disabled={busy} />
           ) : null}
           {orRow}
-          <SunsetField label={t("Full name")} value={fullName} onChangeText={setFullName} placeholder="Thabo Mkhize" autoCapitalize="words" textContentType="name" />
+          <SunsetField label={t("Full name")} value={fullName} onChangeText={setFullName} placeholder={t("Thabo Mkhize")} autoCapitalize="words" textContentType="name" />
           <SunsetField
             label={t("Email")}
             value={email}
@@ -6426,7 +6428,7 @@ function RegisterScreen({ navigation, route }) {
           />
           <SunsetField label={t("Phone")} value={phone} onChangeText={setPhone} placeholder="063 000 0000" keyboardType="phone-pad" textContentType="telephoneNumber" />
           <SunsetField
-            label={password ? `Password · ${passwordStrengthLabel}` : "Password · at least 8 characters"}
+            label={password ? t("Password · {passwordStrengthLabel}", { passwordStrengthLabel }) : t("Password · at least 8 characters")}
             value={password}
             onChangeText={(value) => {
               setPassword(value);
@@ -6452,7 +6454,7 @@ function RegisterScreen({ navigation, route }) {
         <>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={profilePhotoDataUrl ? "Change photo" : "Add photo"}
+            accessibilityLabel={profilePhotoDataUrl ? t("Change photo") : t("Add photo")}
             onPress={onPickProfilePhoto}
             disabled={profilePhotoLoading || busy}
             style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(14), opacity: pressed ? 0.85 : 1 })}
@@ -6460,7 +6462,7 @@ function RegisterScreen({ navigation, route }) {
             <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl} fullName={fullName} size={ui(48)} />
             <View style={{ flex: 1, minWidth: ui(0) }}>
               <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>
-                {profilePhotoLoading ? "Opening photos…" : profilePhotoDataUrl ? "Change photo" : "Add photo"}
+                {profilePhotoLoading ? t("Opening photos…") : profilePhotoDataUrl ? t("Change photo") : t("Add photo")}
               </Text>
               <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Optional")}</Text>
             </View>
@@ -6519,7 +6521,7 @@ function RegisterScreen({ navigation, route }) {
         <>
           {/* Sign-up asks only for what it needs (2026-09-22). Address, emergency contact, WhatsApp, occupation and
               baptism all live in Profile › Personal details already, and the app prompts for them there; asking for
-              fifteen optional fields on a screen called "Almost there" is what made this feel old. */}
+              fifteen optional fields on a screen called t("Almost there") is what made this feel old. */}
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
             <SunsetIllo id="il-usher" width={ui(110)} />
             <View style={{ flex: 1, gap: ui(4) }}>
@@ -6551,12 +6553,12 @@ function RegisterScreen({ navigation, route }) {
           />
           <AltRow
             actions={[
-              { label: "Terms", onPress: () => Linking.openURL("https://churpay.com/legal/terms") },
-              { label: "Privacy", onPress: () => Linking.openURL("https://churpay.com/legal/privacy") },
+              { label: t("Terms"), onPress: () => Linking.openURL("https://churpay.com/legal/terms") },
+              { label: t("Privacy"), onPress: () => Linking.openURL("https://churpay.com/legal/privacy") },
             ]}
           />
           <View style={{ flex: 1 }} />
-          <WideButton label={loading ? "Creating…" : t("Create account")} onPress={onSubmit} disabled={busy} />
+          <WideButton label={loading ? t("Creating…") : t("Create account")} onPress={onSubmit} disabled={busy} />
         </>
       ) : null}
     </Screen>
@@ -8257,7 +8259,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       setChurchMatches([]);
       return;
     }
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         setChurchSearching(true);
         const res = await searchChurchesPublic(q, { limit: 10 });
@@ -8271,7 +8273,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
     }, 450);
     return () => {
       cancelled = true;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [churchQuery]);
 
@@ -8305,7 +8307,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       const data = externalRes?.data || {};
       const church = data?.church || null;
       const contextFunds = sortGivingFunds(Array.isArray(data?.funds) ? data.funds : []);
-      if (!church?.id) throw new Error("Church not found for that join code.");
+      if (!church?.id) throw new Error(t("Church not found for that join code."));
 
       setLoadedJoinCode(requestedJoinCode);
       setExternalContext({
@@ -8323,13 +8325,13 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
         null;
       setSelected(nextSelected);
       if ((profile?.organizationId || profile?.churchId) && String(church.id) === String((profile.organizationId || profile.churchId))) {
-        setError("This join code belongs to your own church. Use My church for regular giving.");
+        setError(t("This join code belongs to your own church. Use My church for regular giving."));
       }
     } catch (e) {
       setExternalContext(null);
       setFunds([]);
       setSelected(null);
-      setError(e?.message || "Could not load recipient church funds");
+      setError(e?.message || t("Could not load recipient church funds"));
     } finally {
       if (!silent) setLoading(false);
     }
@@ -8383,10 +8385,10 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
 
   const onContinue = () => {
     const amt = Number.parseFloat(String(amount || ""));
-    if (!selected) return setError("Choose a fund first.");
-    if (!Number.isFinite(amt) || amt <= 0) return setError("Enter an amount to continue.");
-    if (amt < MINIMUM_GIFT_AMOUNT) return setError(`Minimum gift amount is R${MINIMUM_GIFT_AMOUNT}.`);
-    if (!isExternalChurch) return setError("Load a valid external church join code.");
+    if (!selected) return setError(t("Choose a fund first."));
+    if (!Number.isFinite(amt) || amt <= 0) return setError(t("Enter an amount to continue."));
+    if (amt < MINIMUM_GIFT_AMOUNT) return setError(t("Minimum gift amount is R{min}.", { min: MINIMUM_GIFT_AMOUNT }));
+    if (!isExternalChurch) return setError(t("Load a valid external church join code."));
 
     setError("");
     navigation.navigate("Confirm", {
@@ -8417,7 +8419,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
   const loadExternalByJoinCode = async (joinCodeRaw) => {
     const requestedJoinCode = String(joinCodeRaw || "").trim().toUpperCase();
     if (!requestedJoinCode) {
-      setError("Join code is required for external giving.");
+      setError(t("Join code is required for external giving."));
       return;
     }
     setLoadedJoinCode(requestedJoinCode);
@@ -8429,9 +8431,9 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
     !!selected && Number.isFinite(currentAmount) && currentAmount >= MINIMUM_GIFT_AMOUNT && isExternalChurch;
   const amountDisplay = amount && Number(amount) > 0 ? money(Number(amount)).replace("R", "").trim() : "0";
   const frequencyOptions = [
-    { key: "once", label: "Once" },
-    { key: "weekly", label: "Weekly" },
-    { key: "monthly", label: "Monthly" },
+    { key: "once", label: t("Once") },
+    { key: "weekly", label: t("Weekly") },
+    { key: "monthly", label: t("Monthly") },
   ];
   const numpadKeys = CURRENCY_NUMPAD_KEYS;
   const anonymousGivingToggle = (
@@ -8468,7 +8470,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       setError("");
       const requestedJoinCode = String(externalJoinCode || loadedJoinCode || routeJoinCode || "").trim().toUpperCase();
       if (!requestedJoinCode) {
-        setError("Enter a church join code to open the giving website.");
+        setError(t("Enter a church join code to open the giving website."));
         return;
       }
       await openExternalDonationCheckout(
@@ -8480,7 +8482,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
         })
       );
     } catch (err) {
-      setError(err?.message || "Could not open the giving website.");
+      setError(err?.message || t("Could not open the giving website."));
     }
   };
 
@@ -8514,7 +8516,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: ui(12), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
         <View style={{ flex: 1, minWidth: ui(0) }}>
           <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Giving to")}</Text>
-          <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{externalContext?.church?.name || "Church"}</Text>
+          <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{externalContext?.church?.name || t("Church")}</Text>
         </View>
         <Pressable hitSlop={ui(10)} accessibilityRole="button" onPress={resetChurch}>
           <Text style={{ color: art.artDark, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12) }}>{t("Change")}</Text>
@@ -8539,7 +8541,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
             return (
               <SunsetTile
                 key={fund.id}
-                label={fund.name || fund.code || "Fund"}
+                label={fund.name || fund.code || t("Fund")}
                 icon={fundIconId(fund)}
                 selected={selected?.id === fund.id}
                 iconWidth={ui(44)}
@@ -8574,7 +8576,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
               keyboardType="decimal-pad"
               placeholder="0"
               placeholderTextColor={memberPalette.faint}
-              accessibilityLabel="Amount"
+              accessibilityLabel={t("Amount")}
               style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(44), letterSpacing: -1.2, minWidth: ui(72), maxWidth: "72%", textAlign: "center", padding: ui(0) }}
             />
           </View>
@@ -8609,7 +8611,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: ui(8), marginTop: ui(2) }}>
                   <View>
                     <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Income")}</Text>
-                    <RNTextInput value={titheIncome} onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))} keyboardType="decimal-pad" placeholder="R 5 000,00" placeholderTextColor={memberPalette.faint} accessibilityLabel="Income amount" style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), padding: ui(0), minWidth: ui(96) }} />
+                    <RNTextInput value={titheIncome} onChangeText={(raw) => setTitheIncome(normalizeCurrencyInput(raw))} keyboardType="decimal-pad" placeholder="R 5 000,00" placeholderTextColor={memberPalette.faint} accessibilityLabel={t("Income amount")} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), padding: ui(0), minWidth: ui(96) }} />
                   </View>
                   <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{money(titheAmount)}</Text>
                 </View>
@@ -8621,7 +8623,7 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
           ) : null}
           <OptToggle title={t("Give anonymously")} text={t("The church sees the gift, not your name")} value={anonymousGiving} onValueChange={setAnonymousGiving} />
           <WideButton
-            label={givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? "Set Up Weekly" : "Set Up Monthly")}
+            label={givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? t("Set Up Weekly") : t("Set Up Monthly"))}
             onPress={onContinue}
             disabled={!canConfirmGift}
           />
@@ -8656,11 +8658,11 @@ function ExternalGivingScreen({ navigation, route, embedded = false }) {
         label={t("Join code")}
         value={externalJoinCode}
         onChangeText={(value) => setExternalJoinCode(String(value || "").toUpperCase())}
-        placeholder="e.g. GCCOC-1234"
+        placeholder={t("e.g. GCCOC-1234")}
         autoCapitalize="characters"
         returnKeyType="go"
         onSubmitEditing={() => pickChurch(externalJoinCode)}
-        right={<SmallButton label="Load" onPress={() => pickChurch(externalJoinCode)} disabled={!String(externalJoinCode || "").trim() || loading} />}
+        right={<SmallButton label={t("Load")} onPress={() => pickChurch(externalJoinCode)} disabled={!String(externalJoinCode || "").trim() || loading} />}
       />
       {loading ? <LoadingCards count={2} /> : null}
       {externalQuery.length < 2 && !loading ? (
@@ -8704,7 +8706,7 @@ function EventPoster({ uri, background, onPress }) {
 
 function ChurchLifeScreen({ navigation, route }) {
   const { spacing, palette, typography, radius, art } = useTheme();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   // Your home, shown on Church Life itself so family is never something you have to go looking for — and so
   // the tablet's right-hand column always has something in it. Reloads on focus, after an add or a remove.
   const [lifeHousehold, setLifeHousehold] = useState(null);
@@ -8832,7 +8834,7 @@ function ChurchLifeScreen({ navigation, route }) {
   }, [volunteerTerms]);
 
   const memberVolunteerRoleSummary = useMemo(() => {
-    const name = String(profile?.fullName || "Member").trim() || "Member";
+    const name = String(profile?.fullName || t("Member")).trim() || t("Member");
     if (!volunteerRoleLabels.length) return name;
     return `${name} (${volunteerRoleLabels.join(", ")})`;
   }, [profile?.fullName, volunteerRoleLabels]);
@@ -8949,7 +8951,7 @@ function ChurchLifeScreen({ navigation, route }) {
       const resolvedEventId = String(eventId || "").trim();
       const ticketToken = extractEventTicketTokenFromValue(ticketValue);
       if (!resolvedEventId && !ticketToken) {
-        throw new Error("Event ticket reference is missing.");
+        throw new Error(t("Event ticket reference is missing."));
       }
       setEventTicketModalOpen(true);
       setEventTicketLoading(true);
@@ -8966,7 +8968,7 @@ function ChurchLifeScreen({ navigation, route }) {
         mergeChurchLifeEvent(response?.event);
       } catch (err) {
         setEventTicketData({
-          error: err?.message || "Could not load event ticket.",
+          error: err?.message || t("Could not load event ticket."),
         });
       } finally {
         setEventTicketLoading(false);
@@ -9019,9 +9021,9 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const churchLifeHomeActions = useMemo(() => {
     const desired = [
-      { key: "checkin", label: "Check in", meta: "Mark yourself present" },
-      { key: "apologies", label: "Can't attend", meta: "Send an apology" },
-      { key: "prayer", label: "Prayer", meta: "Share a request" },
+      { key: "checkin", label: "Check in", meta: t("Mark yourself present") },
+      { key: "apologies", label: "Can't attend", meta: t("Send an apology") },
+      { key: "prayer", label: "Prayer", meta: t("Share a request") },
       {
         // Three tiles used to compete over the same word: "Children" (this one, the Sunday check-in),
         // "Household" (the roster) and "My children" (profiles). Each says its own job now, and the one
@@ -9029,15 +9031,15 @@ function ChurchLifeScreen({ navigation, route }) {
         key: "children",
         label: "Kids check-in",
         meta: activeChildrenPickupItems.length
-          ? `${activeChildrenPickupItems.length} child${activeChildrenPickupItems.length === 1 ? "" : "ren"} checked in now`
-          : "Sunday check-in",
+          ? t(activeChildrenPickupItems.length === 1 ? tk("1 child checked in now") : tk("{n} children checked in now"), { n: activeChildrenPickupItems.length })
+          : t("Sunday check-in"),
       },
-      { key: "calendar", label: "What's on", meta: "The year at your church" },
-      { key: "help", label: "Someone needs help", meta: "Tell your church about a need" },
-      { key: "events", label: "Events", meta: "Register or view tickets" },
-      { key: "volunteer", label: "Volunteer", meta: "Serving availability" },
-      { key: "family", label: "My family", meta: "Everyone in your home" },
-      { key: "household", label: "Add a child", meta: "Profiles and pickup" },
+      { key: "calendar", label: "What's on", meta: t("The year at your church") },
+      { key: "help", label: "Someone needs help", meta: t("Tell your church about a need") },
+      { key: "events", label: "Events", meta: t("Register or view tickets") },
+      { key: "volunteer", label: "Volunteer", meta: t("Serving availability") },
+      { key: "family", label: "My family", meta: t("Everyone in your home") },
+      { key: "household", label: "Add a child", meta: t("Profiles and pickup") },
     ];
     return desired.filter((item) => visibleChurchLifeActionKeys.has(item.key));
   }, [activeChildrenPickupItems.length, visibleChurchLifeActionKeys]);
@@ -9075,7 +9077,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const activeActionLabel = useMemo(() => {
     const match = CHURCH_LIFE_ACTIONS.find((item) => String(item?.key || "") === String(activeAction || ""));
-    return match?.label || "Church Life";
+    return match?.label || t("Church Life");
   }, [activeAction]);
   const shouldShowChurchLifeDetails = false;
   const openChurchLifeAction = useCallback((nextAction) => {
@@ -9088,21 +9090,21 @@ function ChurchLifeScreen({ navigation, route }) {
     setChurchLifeActionOpen(false);
   }, []);
   const sundayCardLabel = useMemo(() => {
-    if (!selectedService) return "No published service yet";
+    if (!selectedService) return t("No published service yet");
     return formatServiceLabel(selectedService);
   }, [selectedService]);
 
   const sundayStatus = useMemo(() => {
     if (!selectedService) {
-      return { label: "Waiting", active: false };
+      return { label: t("Waiting"), active: false };
     }
     if (activeServiceStatus?.checkedInAt) {
-      return { label: "Checked in", active: true };
+      return { label: t("Checked in"), active: true };
     }
     if (activeServiceStatus?.apologyStatus) {
-      return { label: "Apology sent", active: false };
+      return { label: t("Apology sent"), active: false };
     }
-    return { label: "Planned", active: false };
+    return { label: t("Planned"), active: false };
   }, [activeServiceStatus?.apologyStatus, activeServiceStatus?.checkedInAt, selectedService]);
 
   const shouldIgnoreChurchLifeModuleError = useCallback((err) => {
@@ -9129,7 +9131,7 @@ function ChurchLifeScreen({ navigation, route }) {
       if (item.type === "checkin") return createChurchLifeCheckIn(payload);
       if (item.type === "apology") return createChurchLifeApology(payload);
       if (item.type === "prayer") return createChurchLifePrayerRequest(payload);
-      throw new Error("This saved action needs support. It has been kept on this device.");
+      throw new Error(t("This saved action needs support. It has been kept on this device."));
     });
     setOfflinePending(result.items || []);
     return result;
@@ -9217,7 +9219,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
     const memberChurchId = String(profile?.organizationId || profile?.churchId || "").trim();
     if (deepLinkChurchId && memberChurchId && deepLinkChurchId !== memberChurchId) {
-      setFeedback("This check-in QR belongs to another church.");
+      setFeedback(t("This check-in QR belongs to another church."));
       if (typeof navigation?.setParams === "function") {
         navigation.setParams({
           openAction: undefined,
@@ -9239,10 +9241,10 @@ function ChurchLifeScreen({ navigation, route }) {
     if (hasTargetAction) {
       let nextFeedback =
         targetAction === "apologies"
-          ? "Opened from service apology reminder."
+          ? t("Opened from service apology reminder.")
           : deepLinkServiceId
-            ? "Opened from service check-in QR."
-            : "Opened from church check-in QR.";
+            ? t("Opened from service check-in QR.")
+            : t("Opened from church check-in QR.");
       openChurchLifeAction(targetAction);
       if (targetAction === "checkin") {
         setCheckInEntryMethod(nextCheckInMethod);
@@ -9254,15 +9256,15 @@ function ChurchLifeScreen({ navigation, route }) {
         if (preferred?.id) {
           setSelectedServiceId(String(preferred.id));
         } else {
-          nextFeedback = "No open service is available for this check-in QR yet.";
+          nextFeedback = t("No open service is available for this check-in QR yet.");
         }
       }
       setFeedback(nextFeedback);
     } else {
       setFeedback(
         targetAction === "apologies"
-          ? "This account does not currently have Apology access."
-          : "This account does not currently have Check In access."
+          ? t("This account does not currently have Apology access.")
+          : t("This account does not currently have Check In access.")
       );
     }
 
@@ -9311,9 +9313,9 @@ function ChurchLifeScreen({ navigation, route }) {
       openChurchLifeAction("events");
       const linkedEvent = (events || []).find((row) => String(row?.id || "").trim() === deepLinkEventId);
       const linkedEventTitle = String(linkedEvent?.title || "").trim();
-      setFeedback(linkedEventTitle ? `Opened from shared event link: ${linkedEventTitle}.` : "Opened from shared event link.");
+      setFeedback(linkedEventTitle ? t("Opened from shared event link: {linkedEventTitle}.", { linkedEventTitle }) : t("Opened from shared event link."));
     } else {
-      setFeedback("This account does not currently have Events access.");
+      setFeedback(t("This account does not currently have Events access."));
     }
 
     if (typeof navigation?.setParams === "function") {
@@ -9331,7 +9333,7 @@ function ChurchLifeScreen({ navigation, route }) {
     const available = navigatesAway || visibleChurchLifeActions.some((a) => String(a?.key || "").trim().toLowerCase() === requested);
     if (!available) {
       if (!visibleChurchLifeActions.length) return; // still loading; try again when the tools arrive
-      setFeedback("That part of Church Life is not switched on for your church.");
+      setFeedback(t("That part of Church Life is not switched on for your church."));
     } else {
       openLifeTool(requested);
     }
@@ -9348,14 +9350,14 @@ function ChurchLifeScreen({ navigation, route }) {
       (action) => String(action?.key || "").trim().toLowerCase() === "events"
     );
     if (!hasEventsAction) {
-      setFeedback("This account does not currently have Events access.");
+      setFeedback(t("This account does not currently have Events access."));
       return;
     }
 
     openChurchLifeAction("events");
-    setFeedback("Opened from shared ticket link.");
+    setFeedback(t("Opened from shared ticket link."));
     openMemberEventTicketModal({ ticketValue: ticketToken }).catch((err) => {
-      setError(err?.message || "Could not open ticket.");
+      setError(err?.message || t("Could not open ticket."));
     });
 
     if (typeof navigation?.setParams === "function") {
@@ -9375,7 +9377,7 @@ function ChurchLifeScreen({ navigation, route }) {
     } else {
       setChurchLifeActionOpen(true);
     }
-    setFeedback("Accept your department terms to unlock volunteer actions.");
+    setFeedback(t("Accept your department terms to unlock volunteer actions."));
   }, [activeAction, activeVolunteerTerms.length, hasPendingVolunteerTerms, openChurchLifeAction]);
 
   useEffect(() => {
@@ -9411,9 +9413,9 @@ function ChurchLifeScreen({ navigation, route }) {
       const queuedSync = await flushChurchLifeOfflineQueue();
       const statusRes = await getChurchLifeStatus();
       setStatus(statusRes || { active: false, memberId: null, subscription: null });
-      if (queuedSync.pending > 0) setError(`${queuedSync.pending} saved action(s) still need attention. Pull down to retry. Your work remains on this device.`);
+      if (queuedSync.pending > 0) setError(t("{pending} saved action(s) still need attention. Pull down to retry. Your work remains on this device.", { pending: queuedSync.pending }));
       if (queuedSync.flushed > 0) {
-        setFeedback(`Synced ${queuedSync.flushed} saved Church Life action${queuedSync.flushed === 1 ? "" : "s"}.`);
+        setFeedback(t(queuedSync.flushed === 1 ? tk("Synced 1 saved Church Life action.") : tk("Synced {n} saved Church Life actions."), { n: queuedSync.flushed }));
       }
 
       if (!statusRes?.active) {
@@ -9546,11 +9548,11 @@ function ChurchLifeScreen({ navigation, route }) {
     } catch (err) {
       if (isLikelyNetworkError(err) || err?.code === "REQUEST_TIMEOUT") {
         if (!silent) {
-          setFeedback("Connection is slow. Showing available Church Life tools.");
+          setFeedback(t("Connection is slow. Showing available Church Life tools."));
         }
         return;
       }
-      setError(err?.message || "Could not load Church Life.");
+      setError(err?.message || t("Could not load Church Life."));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -9601,7 +9603,7 @@ function ChurchLifeScreen({ navigation, route }) {
       } catch (err) {
         if (cancelled) return;
         setGroupMeetings([]);
-        setError(err?.message || "Could not load group meetings.");
+        setError(err?.message || t("Could not load group meetings."));
       }
     })();
 
@@ -9617,12 +9619,12 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitVolunteerTermsAcceptance = async (term) => {
     const termId = String(term?.id || "").trim();
-    if (!termId) throw new Error("Volunteer term reference is missing.");
+    if (!termId) throw new Error(t("Volunteer term reference is missing."));
     setAcceptingVolunteerTermId(termId);
     setError("");
     try {
       await acceptChurchLifeVolunteerTerm(termId);
-      setFeedback("Department terms accepted.");
+      setFeedback(t("Department terms accepted."));
       await loadChurchLife({ silent: true });
     } finally {
       setAcceptingVolunteerTermId("");
@@ -9631,12 +9633,12 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitVolunteerTermsDecline = async (term) => {
     const termId = String(term?.id || "").trim();
-    if (!termId) throw new Error("Volunteer term reference is missing.");
+    if (!termId) throw new Error(t("Volunteer term reference is missing."));
     setAcceptingVolunteerTermId(termId);
     setError("");
     try {
       await declineChurchLifeVolunteerTerm(termId);
-      setFeedback("Department terms declined.");
+      setFeedback(t("Department terms declined."));
       await loadChurchLife({ silent: true });
     } finally {
       setAcceptingVolunteerTermId("");
@@ -9645,13 +9647,13 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitCheckIn = async ({ householdMemberPks } = {}) => {
     const serviceId = String(selectedService?.id || "").trim();
-    if (!serviceId) throw new Error("Select a service first.");
+    if (!serviceId) throw new Error(t("Select a service first."));
     const checkInMethod = normalizeUpperToken(checkInEntryMethod) === "QR" ? "QR" : "TAP";
     const throttleKey = serviceId;
     const now = Date.now();
     const previous = Number(recentCheckInSubmissionsRef.current.get(throttleKey) || 0);
     if (previous && now - previous < CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS) {
-      throw new Error("Check-in already submitted. Please wait a moment before retrying.");
+      throw new Error(t("Check-in already submitted. Please wait a moment before retrying."));
     }
     recentCheckInSubmissionsRef.current.set(throttleKey, now);
     try {
@@ -9664,8 +9666,8 @@ function ChurchLifeScreen({ navigation, route }) {
       setCheckInNotes("");
       setCheckInEntryMethod("TAP");
       const serviceLabel = response?.service?.serviceName || "service";
-      const actionLabel = response?.idempotent ? "already checked in. Existing record reused" : "checked in";
-      setFeedback(`You are ${actionLabel} for ${serviceLabel}.`);
+      const actionLabel = response?.idempotent ? t("already checked in. Existing record reused") : t("checked in");
+      setFeedback(t("You are {actionLabel} for {serviceLabel}.", { actionLabel, serviceLabel }));
       await loadChurchLife({ silent: true });
     } catch (err) {
       recentCheckInSubmissionsRef.current.delete(throttleKey);
@@ -9681,7 +9683,7 @@ function ChurchLifeScreen({ navigation, route }) {
         });
         setCheckInNotes("");
         setCheckInEntryMethod("TAP");
-        setFeedback("No connection. Check-in saved on this device. Open Church Life when connected to retry.");
+        setFeedback(t("No connection. Check-in saved on this device. Open Church Life when connected to retry."));
         return;
       }
       throw err;
@@ -9697,10 +9699,10 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitApology = async ({ attendees, untilDate } = {}) => {
     const serviceId = String(selectedService?.id || "").trim();
-    if (!serviceId) throw new Error("Select a service first.");
+    if (!serviceId) throw new Error(t("Select a service first."));
     const reason = String(apologyReason === "Other" ? apologyCustomReason : apologyReason || CHURCH_LIFE_APOLOGY_REASONS[0]).trim();
     const message = String(apologyMessage || "").trim();
-    if (!reason && !message) throw new Error("Add a reason or short message.");
+    if (!reason && !message) throw new Error(t("Add a reason or short message."));
     try {
       const response = await createChurchLifeApology({
         serviceId,
@@ -9712,7 +9714,7 @@ function ChurchLifeScreen({ navigation, route }) {
       setApologyReason("");
       setApologyCustomReason("");
       setApologyMessage("");
-      setFeedback(`Apology submitted for ${response?.service?.serviceName || "service"}.`);
+      setFeedback(t("Apology submitted for {service}.", { service: response?.service?.serviceName || t("the service") }));
       await loadChurchLife({ silent: true });
     } catch (err) {
       if (isLikelyNetworkError(err)) {
@@ -9728,7 +9730,7 @@ function ChurchLifeScreen({ navigation, route }) {
         setApologyReason("");
         setApologyCustomReason("");
         setApologyMessage("");
-        setFeedback("No connection. Apology saved on this device. Open Church Life when connected to retry.");
+        setFeedback(t("No connection. Apology saved on this device. Open Church Life when connected to retry."));
         return;
       }
       throw err;
@@ -9737,14 +9739,14 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitGroupMeetingApology = async (meeting) => {
     const serviceId = String(meeting?.serviceId || "").trim();
-    if (!serviceId) throw new Error("This group meeting is not linked to a service yet.");
+    if (!serviceId) throw new Error(t("This group meeting is not linked to a service yet."));
     try {
       const response = await createChurchLifeApology({
         serviceId,
         reason: "Can't attend",
         message: "Submitted from Connect Groups.",
       });
-      setFeedback(`Apology submitted for ${response?.service?.serviceName || "group meeting"}.`);
+      setFeedback(t("Apology submitted for {service}.", { service: response?.service?.serviceName || t("group meeting") }));
       await loadChurchLife({ silent: true });
       const groupId = String(selectedGroup?.id || "").trim();
       if (groupId) {
@@ -9762,7 +9764,7 @@ function ChurchLifeScreen({ navigation, route }) {
             message: "Submitted from Connect Groups.",
           },
         });
-        setFeedback("No connection. Group apology saved on this device. Open Church Life when connected to retry.");
+        setFeedback(t("No connection. Group apology saved on this device. Open Church Life when connected to retry."));
         return;
       }
       throw err;
@@ -9771,12 +9773,12 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitGroupMeetingCheckIn = async (meeting) => {
     const serviceId = String(meeting?.serviceId || "").trim();
-    if (!serviceId) throw new Error("This group meeting is not linked to a service yet.");
+    if (!serviceId) throw new Error(t("This group meeting is not linked to a service yet."));
     const throttleKey = `group:${serviceId}`;
     const now = Date.now();
     const previous = Number(recentCheckInSubmissionsRef.current.get(throttleKey) || 0);
     if (previous && now - previous < CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS) {
-      throw new Error("Check-in already submitted. Please wait a moment before retrying.");
+      throw new Error(t("Check-in already submitted. Please wait a moment before retrying."));
     }
     recentCheckInSubmissionsRef.current.set(throttleKey, now);
     try {
@@ -9785,9 +9787,9 @@ function ChurchLifeScreen({ navigation, route }) {
         method: "TAP",
         notes: "Connect Group check-in",
       });
-      const serviceLabel = response?.service?.serviceName || "group meeting";
-      const actionLabel = response?.idempotent ? "already checked in. Existing record reused" : "checked in";
-      setFeedback(`You are ${actionLabel} for ${serviceLabel}.`);
+      const serviceLabel = response?.service?.serviceName || t("group meeting");
+      const actionLabel = response?.idempotent ? t("already checked in. Existing record reused") : t("checked in");
+      setFeedback(t("You are {actionLabel} for {serviceLabel}.", { actionLabel, serviceLabel }));
       await loadChurchLife({ silent: true });
       const groupId = String(selectedGroup?.id || "").trim();
       if (groupId) {
@@ -9806,7 +9808,7 @@ function ChurchLifeScreen({ navigation, route }) {
             notes: "Connect Group check-in",
           },
         });
-        setFeedback("No connection. Group check-in saved on this device. Open Church Life when connected to retry.");
+        setFeedback(t("No connection. Group check-in saved on this device. Open Church Life when connected to retry."));
         return;
       }
       throw err;
@@ -9815,7 +9817,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitPrayer = async () => {
     const message = String(prayerMessage || "").trim();
-    if (!message) throw new Error("Prayer message is required.");
+    if (!message) throw new Error(t("Prayer message is required."));
     const subject = String(prayerSubject || "").trim();
     try {
       await createChurchLifePrayerRequest({
@@ -9844,7 +9846,7 @@ function ChurchLifeScreen({ navigation, route }) {
         setPrayerSubject("");
         setPrayerMessage("");
         setPrayerUrgency("NORMAL");
-        setFeedback("No connection. Prayer request saved on this device. Open Church Life when connected to retry.");
+        setFeedback(t("No connection. Prayer request saved on this device. Open Church Life when connected to retry."));
         return;
       }
       throw err;
@@ -9853,7 +9855,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const searchFamilyMembers = async () => {
     const query = String(familySearch || "").trim();
-    if (!query) throw new Error("Enter a member ID, phone, email, or name.");
+    if (!query) throw new Error(t("Enter a member ID, phone, email, or name."));
     const relationshipType = String(familyRelationshipType || "OTHER").trim().toUpperCase() || "OTHER";
     const isChildLink = relationshipType === "CHILD" || relationshipType === "STEP_CHILD";
     setFamilySearching(true);
@@ -9870,7 +9872,7 @@ function ChurchLifeScreen({ navigation, route }) {
         : await listChurchLifeFamilyCandidates({ search: query, limit: 30, relationshipType });
       const rows = Array.isArray(res?.members) ? res.members : [];
       setFamilyCandidates(rows);
-      setFeedback(rows.length ? `Found ${rows.length} ${isChildLink ? "child" : "family"} match candidate(s).` : `No ${isChildLink ? "child" : "CRM member"} matched your search.`);
+      setFeedback(rows.length ? t(isChildLink ? tk("Found {n} possible child matches.") : tk("Found {n} possible family matches."), { n: rows.length }) : t(isChildLink ? tk("No child matched your search.") : tk("No CRM member matched your search.")));
     } finally {
       setFamilySearching(false);
     }
@@ -9878,7 +9880,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitFamilyRelationshipAdd = async (memberRow) => {
     const memberPk = String(memberRow?.memberPk || "").trim();
-    if (!memberPk) throw new Error("Selected member is missing an ID.");
+    if (!memberPk) throw new Error(t("Selected member is missing an ID."));
     const relationshipType = String(familyRelationshipType || "OTHER").trim().toUpperCase() || "OTHER";
     if (relationshipType === "CHILD" || relationshipType === "STEP_CHILD") {
       await submitHouseholdMemberAdd(memberRow);
@@ -9897,9 +9899,9 @@ function ChurchLifeScreen({ navigation, route }) {
       relatedMemberPk: memberPk,
       relationshipType,
     });
-    const memberName = String(memberRow?.fullName || memberRow?.memberId || "Member").trim() || "Member";
+    const memberName = String(memberRow?.fullName || memberRow?.memberId || t("Member")).trim() || t("Member");
     const relationshipLabel = formatTokenLabel(response?.relationship?.relationshipType || relationshipType);
-    setFeedback(`${memberName} added as ${relationshipLabel.toLowerCase()} in your family tree.`);
+    setFeedback(t("{memberName} added as {relationshipLabel} in your family tree.", { memberName, relationshipLabel: relationshipLabel.toLowerCase() }));
     await loadChurchLife({ silent: true });
     if (String(familySearch || "").trim()) {
       const refreshed = await listChurchLifeFamilyCandidates({
@@ -9913,10 +9915,10 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitFamilyRelationshipRemove = async (relationshipRow) => {
     const relationshipId = String(relationshipRow?.id || "").trim();
-    if (!relationshipId) throw new Error("Relationship is missing an ID.");
+    if (!relationshipId) throw new Error(t("Relationship is missing an ID."));
     await deleteChurchLifeFamilyRelationship(relationshipId);
-    const memberName = String(relationshipRow?.relatedMember?.fullName || relationshipRow?.relatedMember?.memberId || "Member").trim() || "Member";
-    setFeedback(`${memberName} removed from your family tree.`);
+    const memberName = String(relationshipRow?.relatedMember?.fullName || relationshipRow?.relatedMember?.memberId || t("Member")).trim() || t("Member");
+    setFeedback(t("{memberName} removed from your family tree.", { memberName }));
     await loadChurchLife({ silent: true });
     if (String(familySearch || "").trim()) {
       const refreshed = await listChurchLifeFamilyCandidates({ search: String(familySearch || "").trim(), limit: 30, relationshipType: familyRelationshipType });
@@ -9926,7 +9928,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const searchHouseholdMembers = async ({ allowEmpty = false, silent = false } = {}) => {
     const query = String(householdSearch || "").trim();
-    if (!query && !allowEmpty) throw new Error("Enter a member ID, phone, email, or name.");
+    if (!query && !allowEmpty) throw new Error(t("Enter a member ID, phone, email, or name."));
     if (!query) {
       setHouseholdCandidates([]);
       if (!silent) setFeedback("");
@@ -9945,7 +9947,7 @@ function ChurchLifeScreen({ navigation, route }) {
       const rows = Array.isArray(res?.members) ? res.members : [];
       setHouseholdCandidates(rows);
       if (!silent) {
-        setFeedback(rows.length ? `Found ${rows.length} child profile(s).` : "No child profile matched your search.");
+        setFeedback(rows.length ? t("Found {rows} child profile(s).", { rows: rows.length }) : t("No child profile matched your search."));
       }
     } finally {
       setHouseholdSearching(false);
@@ -9954,19 +9956,19 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitHouseholdMemberAdd = async (memberRow) => {
     const memberPk = String(memberRow?.memberPk || "").trim();
-    if (!memberPk) throw new Error("Selected member is missing an ID.");
+    if (!memberPk) throw new Error(t("Selected member is missing an ID."));
     const response = await createChurchLifeHouseholdChild({
       childMemberPk: memberPk,
       relationship: "CHILD",
       shareAddress: true,
     });
-    const memberName = String(memberRow?.fullName || memberRow?.memberId || "Member").trim() || "Member";
+    const memberName = String(memberRow?.fullName || memberRow?.memberId || t("Member")).trim() || t("Member");
     const copiedFields = Array.isArray(response?.addressSync?.copiedFields) ? response.addressSync.copiedFields : [];
     const copiedAddress = response?.addressSync?.updated === true;
     const copiedAddressText = copiedAddress
-      ? ` Address updated from CRM (${copiedFields.map((field) => field.replace(/([A-Z])/g, " $1").toLowerCase()).join(", ")}).`
+      ? " " + t("Address updated from CRM ({fields}).", { fields: copiedFields.map((field) => field.replace(/([A-Z])/g, " $1").toLowerCase()).join(", ") })
       : "";
-    setFeedback(`${memberName} added to your household.${copiedAddressText}`);
+    setFeedback(t("{memberName} added to your household.{copiedAddressText}", { memberName, copiedAddressText }));
     await loadChurchLife({ silent: true });
     const query = String(householdSearch || "").trim();
     if (query) {
@@ -9986,7 +9988,7 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitHouseholdManualChildAdd = async () => {
     const childName = String(householdManualChildName || "").trim();
-    if (!childName) throw new Error("Child name is required.");
+    if (!childName) throw new Error(t("Child name is required."));
     const dateOfBirth = String(householdManualChildDateOfBirth || "").trim();
     const schoolGrade = String(householdManualChildGrade || "").trim();
     await createChurchLifeHouseholdChild({
@@ -9999,13 +10001,13 @@ function ChurchLifeScreen({ navigation, route }) {
     setHouseholdManualChildName("");
     setHouseholdManualChildDateOfBirth("");
     setHouseholdManualChildGrade("");
-    setFeedback(`${childName} added to My Children.`);
+    setFeedback(t("{childName} added to My Children.", { childName }));
     await loadChurchLife({ silent: true });
   };
 
   const startHouseholdChildEdit = (child) => {
     const childId = String(child?.id || "").trim();
-    if (!childId) throw new Error("Child profile is missing an id.");
+    if (!childId) throw new Error(t("Child profile is missing an id."));
     const label = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim();
     setEditingHouseholdChildId(childId);
     setEditingHouseholdChildName(label);
@@ -10018,13 +10020,13 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitHouseholdChildEdit = async (child) => {
     const childId = String(child?.id || editingHouseholdChildId || "").trim();
-    if (!childId) throw new Error("Child profile is missing an id.");
+    if (!childId) throw new Error(t("Child profile is missing an id."));
     const childName = String(editingHouseholdChildName || "").trim();
-    if (!childName) throw new Error("Child name is required.");
+    if (!childName) throw new Error(t("Child name is required."));
     const response = await updateChurchLifeHouseholdChild(childId, { childName });
     const savedName =
-      String(response?.child?.childName || response?.child?.childMemberName || childName).trim() || "Child";
-    setFeedback(`${savedName} profile updated.`);
+      String(response?.child?.childName || response?.child?.childMemberName || childName).trim() || t("Child");
+    setFeedback(t("{savedName} profile updated.", { savedName }));
     setEditingHouseholdChildId("");
     setEditingHouseholdChildName("");
     await loadChurchLife({ silent: true });
@@ -10032,15 +10034,15 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitHouseholdChildRemove = async (child) => {
     const childId = String(child?.id || "").trim();
-    if (!childId) throw new Error("Child profile is missing an id.");
+    if (!childId) throw new Error(t("Child profile is missing an id."));
     await deleteChurchLifeHouseholdChild(childId);
     const childLabel =
-      String(child?.childName || child?.childMemberName || child?.childMemberId || "Household member").trim() ||
-      "Household member";
+      String(child?.childName || child?.childMemberName || child?.childMemberId || t("Household member")).trim() ||
+      t("Household member");
     if (editingHouseholdChildId === childId) {
       cancelHouseholdChildEdit();
     }
-    setFeedback(`${childLabel} removed from household.`);
+    setFeedback(t("{childLabel} removed from household.", { childLabel }));
     await loadChurchLife({ silent: true });
     const query = String(householdSearch || "").trim();
     if (query) {
@@ -10060,15 +10062,15 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const confirmHouseholdChildRemove = (child) => {
     const childLabel =
-      String(child?.childName || child?.childMemberName || child?.childMemberId || "this household member").trim() ||
-      "this household member";
+      String(child?.childName || child?.childMemberName || child?.childMemberId || t("this household member")).trim() ||
+      t("this household member");
     Alert.alert(
-      "Remove household member?",
-      `This will remove ${childLabel} from your household list.`,
+      t("Remove household member?"),
+      t("This will remove {childLabel} from your household list.", { childLabel }),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: "Remove",
+          text: t("Remove"),
           style: "destructive",
           onPress: () => {
             performAction(() => submitHouseholdChildRemove(child));
@@ -10080,11 +10082,11 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const submitHouseholdChildCheckIn = async (child, { pickupToken: sharedPickupToken } = {}) => {
     const childId = String(child?.id || "").trim();
-    if (!childId) throw new Error("Child profile is missing an id.");
+    if (!childId) throw new Error(t("Child profile is missing an id."));
     const serviceId = String(selectedService?.id || selectedServiceId || "").trim();
-    if (!serviceId) throw new Error("No published service is available for check-in yet.");
+    if (!serviceId) throw new Error(t("No published service is available for check-in yet."));
     const childLabel =
-      String(child?.childName || child?.childMemberName || child?.childMemberId || "Child").trim() || "Child";
+      String(child?.childName || child?.childMemberName || child?.childMemberId || t("Child")).trim() || t("Child");
     const response = await createChurchLifeChildCheckIn({
       serviceId,
       householdChildId: childId,
@@ -10101,7 +10103,7 @@ function ChurchLifeScreen({ navigation, route }) {
         householdChildId: childId,
         childName: savedCheckIn?.childName || childLabel,
         checkedInAt: savedCheckIn?.checkedInAt || new Date().toISOString(),
-        serviceName: serviceName || "Service",
+        serviceName: serviceName || t("Service"),
         roomName: savedCheckIn?.campusName || savedCheckIn?.campusCode || "",
         pickup,
       };
@@ -10125,29 +10127,29 @@ function ChurchLifeScreen({ navigation, route }) {
             childName: savedCheckIn?.childName || childLabel,
             status: savedCheckIn?.status || "CHECKED_IN",
             checkedInAt: savedCheckIn?.checkedInAt || activePickupItem.checkedInAt,
-            serviceName: serviceName || savedCheckIn?.serviceName || "Service",
+            serviceName: serviceName || savedCheckIn?.serviceName || t("Service"),
           };
           return [normalizedCheckIn, ...rows.filter((item) => String(item?.id || "") !== savedCheckInId)];
         });
       }
     }
-    setFeedback(`${childLabel} checked in${serviceName ? ` for ${serviceName}` : ""}.`);
+    setFeedback(serviceName ? t("{childLabel} checked in for {serviceName}.", { childLabel, serviceName }) : t("{childLabel} checked in.", { childLabel }));
     await loadChurchLife({ silent: true });
     return { pickup, checkIn: savedCheckIn };
   };
 
   const submitChildPickup = async (checkInId, childName) => {
     const id = String(checkInId || "").trim();
-    if (!id) throw new Error("Child check-in record is missing.");
+    if (!id) throw new Error(t("Child check-in record is missing."));
     await pickupChurchLifeChildCheckIn(id, { checkoutMethod: "PARENT" });
-    const label = String(childName || "Child").trim() || "Child";
-    setFeedback(`${label} marked as collected.`);
+    const label = String(childName || t("Child")).trim() || t("Child");
+    setFeedback(t("{label} marked as collected.", { label }));
     await loadChurchLife({ silent: true });
   };
 
   const submitEventRegistration = async (eventRow) => {
     const eventId = String(eventRow?.id || "").trim();
-    if (!eventId) throw new Error("Event is missing id.");
+    if (!eventId) throw new Error(t("Event is missing id."));
     const isTicketed = eventRow?.isTicketed === true && Number(eventRow?.price || 0) > 0;
     if (isTicketed) {
       try {
@@ -10160,7 +10162,7 @@ function ChurchLifeScreen({ navigation, route }) {
           setEventTicketData(existingTicket);
           setEventTicketEventId(String(existingTicket?.event?.id || eventId));
           mergeChurchLifeEvent(existingTicket?.event);
-          setFeedback(`Ticket ready for ${title}.`);
+          setFeedback(t("Ticket ready for {title}.", { title }));
           await loadChurchLife({ silent: true });
           return;
         }
@@ -10177,12 +10179,12 @@ function ChurchLifeScreen({ navigation, route }) {
       if (checkout?.alreadyRegistered || checkout?.registration) {
         await openMemberEventTicketModal({ eventId });
         const title = String(checkout?.event?.title || eventRow?.title || "event").trim() || "event";
-        setFeedback(`Ticket ready for ${title}.`);
+        setFeedback(t("Ticket ready for {title}.", { title }));
         await loadChurchLife({ silent: true });
         return;
       }
       const checkoutUrl = checkout?.checkoutUrl || checkout?.paymentUrl;
-      if (!checkoutUrl) throw new Error("Ticket checkout link is missing.");
+      if (!checkoutUrl) throw new Error(t("Ticket checkout link is missing."));
       const title = String(eventRow?.title || checkout?.event?.title || "event").trim() || "event";
       const paymentIntentId = checkout?.paymentIntentId || checkout?.id || null;
       const mPaymentId = checkout?.mPaymentId || checkout?.m_payment_id || null;
@@ -10201,30 +10203,30 @@ function ChurchLifeScreen({ navigation, route }) {
         },
       });
       await openIntegratedCheckout(checkoutUrl, { provider: checkout?.provider });
-      setFeedback(`Opening ticket checkout for ${title}.`);
+      setFeedback(t("Opening ticket checkout for {title}.", { title }));
       return;
     }
     const response = await registerChurchLifeEvent(eventId);
     const title = String(response?.event?.title || eventRow?.title || "event").trim() || "event";
     const reused = response?.idempotent === true;
-    setFeedback(reused ? `You are already registered for ${title}.` : `Registered for ${title}.`);
+    setFeedback(reused ? t("You are already registered for {title}.", { title }) : t("Registered for {title}.", { title }));
     await loadChurchLife({ silent: true });
     await openMemberEventTicketModal({ eventId });
   };
 
   const submitEventRegistrationCancel = async (eventRow) => {
     const eventId = String(eventRow?.id || "").trim();
-    if (!eventId) throw new Error("Event is missing id.");
+    if (!eventId) throw new Error(t("Event is missing id."));
     const response = await cancelChurchLifeEventRegistration(eventId);
     const title = String(response?.event?.title || eventRow?.title || "event").trim() || "event";
     const reused = response?.idempotent === true;
-    setFeedback(reused ? `Registration already cancelled for ${title}.` : `Registration cancelled for ${title}.`);
+    setFeedback(reused ? t("Registration already cancelled for {title}.", { title }) : t("Registration cancelled for {title}.", { title }));
     await loadChurchLife({ silent: true });
   };
 
   const submitMemberEventTicketCheckIn = async () => {
     const eventId = String(eventTicketEventId || eventTicketData?.event?.id || "").trim();
-    if (!eventId) throw new Error("Event ticket is missing an event id.");
+    if (!eventId) throw new Error(t("Event ticket is missing an event id."));
     setEventTicketSubmitting(true);
     try {
       const response = await checkInChurchLifeEvent(eventId);
@@ -10234,8 +10236,8 @@ function ChurchLifeScreen({ navigation, route }) {
       const eventTitle = String(response?.event?.title || eventTicketData?.event?.title || "event").trim() || "event";
       setFeedback(
         response?.idempotent
-          ? `You are already checked in for ${eventTitle}.`
-          : `Check-in confirmed for ${eventTitle}.`
+          ? t("You are already checked in for {eventTitle}.", { eventTitle })
+          : t("Check-in confirmed for {eventTitle}.", { eventTitle })
       );
     } finally {
       setEventTicketSubmitting(false);
@@ -10247,7 +10249,7 @@ function ChurchLifeScreen({ navigation, route }) {
     if (!uri) return;
     setEventPosterPreview({
       uri,
-      title: String(eventRow?.title || "Event poster").trim() || "Event poster",
+      title: String(eventRow?.title || t("Event poster")).trim() || t("Event poster"),
     });
   };
 
@@ -10262,7 +10264,7 @@ function ChurchLifeScreen({ navigation, route }) {
       setFeedback("");
       await fn();
     } catch (err) {
-      setError(err?.message || "Action failed.");
+      setError(err?.message || t("Action failed."));
     } finally {
       setBusy(false);
     }
@@ -10333,10 +10335,10 @@ function ChurchLifeScreen({ navigation, route }) {
       ? eventTicketAssignedSeatLabel || eventTicketSeatCode || "GA"
       : String(eventTicketAssignedSeatNumber);
   const eventTicketTypeLabel = eventTicketAssignedSeatLabel
-    ? `Assigned seating - ${String(activeEventTicket?.seatSection || activeEventTicketEvent?.seatingSectionName || "General").trim() || "General"}`
+    ? t("Assigned seating - {section}", { section: String(activeEventTicket?.seatSection || activeEventTicketEvent?.seatingSectionName || t("General")).trim() || t("General") })
     : activeEventTicketEvent?.isTicketed
-      ? "General admission"
-      : "Registration";
+      ? t("General admission")
+      : t("Registration");
   const eventTicketPosterUri = String(activeEventTicketEvent?.posterDataUrl || activeEventTicketEvent?.posterUrl || "").trim();
   const eventTicketDateLabel = formatDateTimeLabel(activeEventTicketEvent?.startsAt);
   useEffect(() => {
@@ -10387,7 +10389,7 @@ function ChurchLifeScreen({ navigation, route }) {
   const [lifeCheckInDone, setLifeCheckInDone] = useState(false);
   const [lifeApologySent, setLifeApologySent] = useState(null);
   const [lifePrayerSent, setLifePrayerSent] = useState(null);
-  const lifeDayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const lifeDayNames = [t("Sunday"), t("Monday"), t("Tuesday"), t("Wednesday"), t("Thursday"), t("Friday"), t("Saturday")];
   const lifeTodayKey = formatDateInput(new Date());
   const lifeServiceDay = (service) => {
     const key = getChurchLifeServiceDateKey(service);
@@ -10406,12 +10408,12 @@ function ChurchLifeScreen({ navigation, route }) {
     const day = lifeServiceDay(service);
     if (!day) return t("This Sunday");
     const name = lifeDayNames[day.getDay()];
-    return getChurchLifeServiceDateKey(service) === lifeTodayKey ? `This ${name} · today` : `This ${name} · ${formatDateLabel(day)}`;
+    return getChurchLifeServiceDateKey(service) === lifeTodayKey ? t("This {name} · today", { name }) : t("This {name} · {day}", { name, day: formatDateLabel(day) });
   };
   const lifeServiceTitle = (service) => {
     const time = lifeServiceTime(service);
     if (time) return `${time} ${t("service")}`;
-    return String(service?.serviceName || "Service").trim() || "Service";
+    return String(service?.serviceName || t("Service")).trim() || t("Service");
   };
   const lifeServicePill = (service) => {
     const day = lifeServiceDay(service);
@@ -10421,7 +10423,7 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const lifeServiceDateLine = (service) => {
     const day = lifeServiceDay(service);
-    if (!day) return String(service?.serviceName || "Service").trim() || "Service";
+    if (!day) return String(service?.serviceName || t("Service")).trim() || t("Service");
     return `${lifeDayNames[day.getDay()]} ${formatDateLabel(day)}`;
   };
   const lifeServiceSentence = (service) => {
@@ -10430,13 +10432,14 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const lifeReturnLine = (message) => {
     const match = String(message || "").match(/\b(?:back|return(?:ing)?|home)\b[^0-9]{0,24}?(\d{1,2})(st|nd|rd|th)?\b/i);
-    if (!match) return "See you soon";
+    if (!match) return t("See you soon");
     const n = Number(match[1]);
-    if (!n || n > 31) return "See you soon";
+    if (!n || n > 31) return t("See you soon");
     const suffix = match[2] ? match[2].toLowerCase() : n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th";
-    return `See you on the ${n}${suffix}`;
+    // the "th"/"st" ending is English; isiZulu and Sesotho say the day number alone
+    return t("See you on the {day}", { day: lang === "en" ? `${n}${suffix}` : String(n) });
   };
-  const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? "Away" : reason === "Sick" ? "Not well" : String(reason || ""));
+  const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? t("Away") : reason === "Sick" ? t("Not well") : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
   const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-shirt", family: "ob-house", household: "ob-profile", calendar: "ob-cal", help: "ob-plate" };
   const lifeToolsAcross = tilesAcross(4, viewportWidth);
@@ -10470,12 +10473,12 @@ function ChurchLifeScreen({ navigation, route }) {
     closeChurchLifeSheet();
   };
   const openKidsQr = () => openLifeTool(lifeHasChildrenTool ? "children" : "checkin");
-  const lifeMemberName = String(profile?.fullName || "").trim() || "You";
-  const lifeFamilySurname = lifeMemberName === "You" ? "" : lifeMemberName.split(/\s+/).filter(Boolean).slice(-1)[0] || "";
+  const lifeMemberName = String(profile?.fullName || "").trim() || t("You");
+  const lifeFamilySurname = lifeMemberName === t("You") ? "" : lifeMemberName.split(/\s+/).filter(Boolean).slice(-1)[0] || "";
   const lifeMemberCheckedIn = Boolean(activeServiceStatus?.checkedInAt);
   const lifeChildRows = householdChildren.map((child) => {
     const childId = String(child?.id || "").trim();
-    const label = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || "Child";
+    const label = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || t("Child");
     const activeCheckIn = childId
       ? childrenCheckIns.find(
           (item) => String(item?.householdChildId || "") === childId && String(item?.status || "").toUpperCase() !== "CHECKED_OUT"
@@ -10523,9 +10526,9 @@ function ChurchLifeScreen({ navigation, route }) {
     setLifeCheckInDone(true);
   };
   const lifeApologyPeople = [
-    { key: "me", name: lifeMemberName, sub: "You" },
+    { key: "me", name: lifeMemberName, sub: t("You") },
     ...(lifeChildRows.length
-      ? [{ key: "children", name: lifeChildRows.map((row) => String(row.label || "").split(/\s+/)[0]).filter(Boolean).join(" and "), sub: lifeChildRows.length === 1 ? "Child" : "Children" }]
+      ? [{ key: "children", name: lifeChildRows.map((row) => String(row.label || "").split(/\s+/)[0]).filter(Boolean).join(" and "), sub: lifeChildRows.length === 1 ? t("Child") : t("Children") }]
       : []),
   ];
   const lifeApologySelected = lifeApologyWho || ["me"];
@@ -10545,7 +10548,7 @@ function ChurchLifeScreen({ navigation, route }) {
     );
     const untilDate = lifeApologyLonger && /^\d{4}-\d{2}-\d{2}$/.test(String(lifeApologyUntil || "").trim()) ? String(lifeApologyUntil).trim() : undefined;
     const sent = {
-      reason: apologyReason === "Other" ? String(apologyCustomReason || "").trim() || "Other" : lifeApologyReasonLabel(apologyReason || CHURCH_LIFE_APOLOGY_REASONS[0]),
+      reason: apologyReason === "Other" ? String(apologyCustomReason || "").trim() || t("Other") : lifeApologyReasonLabel(apologyReason || CHURCH_LIFE_APOLOGY_REASONS[0]),
       message: String(apologyMessage || "").trim(),
       service: selectedService,
       who,
@@ -10564,12 +10567,12 @@ function ChurchLifeScreen({ navigation, route }) {
   const lifeToolTitle =
     activeAction === "checkin"
       ? lifeCheckInDone
-        ? "Checked in"
-        : "Check in"
+        ? t("Checked in")
+        : t("Check in")
       : activeAction === "apologies"
         ? lifeApologySent
-          ? "Apologies sent"
-          : "Send apologies"
+          ? t("Apologies sent")
+          : t("Send apologies")
         : churchLifeHomeActions.find((item) => item.key === activeAction)?.label || activeActionLabel;
   const lifeDoneState = (activeAction === "checkin" && lifeCheckInDone) || (activeAction === "apologies" && !!lifeApologySent);
   const renderLifeNote = (kind, message) =>
@@ -10584,8 +10587,8 @@ function ChurchLifeScreen({ navigation, route }) {
     const dayPart = day && !Number.isNaN(day.getTime()) ? `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day.getDay()]} ${formatDateLabel(day)}` : "";
     let timePart = "";
     if (timeValue) {
-      const t = new Date(timeValue);
-      if (!Number.isNaN(t.getTime())) timePart = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+      const tm = new Date(timeValue);
+      if (!Number.isNaN(tm.getTime())) timePart = `${String(tm.getHours()).padStart(2, "0")}:${String(tm.getMinutes()).padStart(2, "0")}`;
       else if (/^\d{1,2}:\d{2}/.test(String(timeValue))) timePart = String(timeValue).slice(0, 5);
     }
     return [dayPart, timePart].filter(Boolean).join(" · ");
@@ -10603,7 +10606,7 @@ function ChurchLifeScreen({ navigation, route }) {
       await onRefresh();
       return true;
     } catch (e) {
-      Alert.alert(answer === "DECLINED" ? "Couldn't send that" : "Couldn't confirm", e?.message || "Try again in a moment.");
+      Alert.alert(answer === "DECLINED" ? t("Couldn't send that") : t("Couldn't confirm"), e?.message || t("Try again in a moment."));
     } finally {
       setLifeConfirmingAssignment(false);
     }
@@ -10651,7 +10654,7 @@ function ChurchLifeScreen({ navigation, route }) {
     const names = [...people.map((m) => m.name), ...kids.map((k) => k.childName)].map((n) => String(n || "").trim().split(/\s+/)[0]).filter(Boolean);
     return renderLifeCard({
       key: "family",
-      eyebrow: "My family",
+      eyebrow: t("My family"),
       title: names.length ? names.slice(0, 5).join(" \u00b7 ") + (names.length > 5 ? ` +${names.length - 5}` : "") : t("Add the people you live with"),
       icon: "ob-people",
       onPress: () => openLifeTool("family"),
@@ -10715,7 +10718,7 @@ function ChurchLifeScreen({ navigation, route }) {
               <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: memberPalette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
                 <View style={{ flex: 1, minWidth: ui(0) }}>
                   <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{lifeServiceDateLine(selectedService)}</Text>
-                  <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{profile?.churchName || "Your church"}</Text>
+                  <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{profile?.churchName || t("Your church")}</Text>
                 </View>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: ui(5), maxWidth: "55%" }}>
                   {checkInServices.map((service) => {
@@ -10743,14 +10746,14 @@ function ChurchLifeScreen({ navigation, route }) {
               {renderLifePerson({
                 key: "me",
                 name: lifeMemberName,
-                sub: lifeMemberCheckedIn ? "You · checked in" : "You",
+                sub: lifeMemberCheckedIn ? t("You · checked in") : t("You"),
                 on: true,
               })}
               {lifeAdultRows.map((m) =>
                 renderLifePerson({
                   key: `adult-${m.memberPk}`,
                   name: m.name,
-                  sub: t({ SPOUSE: "Spouse", PARENT: "Parent", RELATIVE: "Relative", HEAD: "Head of household" }[m.role] || "Lives here"),
+                  sub: t({ SPOUSE: t("Spouse"), PARENT: t("Parent"), RELATIVE: t("Relative"), HEAD: t("Head of household") }[m.role] || t("Lives here")),
                   on: lifeSelectedAdultPks.includes(String(m.memberPk)),
                   onPress: () => toggleLifeAdult(String(m.memberPk)),
                 })
@@ -10759,7 +10762,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 renderLifePerson({
                   key: row.childId || row.label,
                   name: row.label,
-                  sub: row.room || "Kids church",
+                  sub: row.room || t("Kids church"),
                   on: row.checkedIn || lifeSelectedChildIds.includes(row.childId),
                   trailing: row.checkedIn ? <SunsetStatus kind="ok">{t("Pickup code")}</SunsetStatus> : null,
                   onPress: row.checkedIn || !row.childId ? undefined : () => toggleLifeChild(row.childId),
@@ -10771,8 +10774,8 @@ function ChurchLifeScreen({ navigation, route }) {
               icon="checkmark"
               label={
                 lifeCheckInCount === 0
-                  ? "Checked in"
-                  : `Check in ${lifeCheckInCount} ${lifeCheckInCount === 1 ? "person" : "people"}`
+                  ? t("Checked in")
+                  : t(lifeCheckInCount === 1 ? tk("Check in 1 person") : tk("Check in {n} people"), { n: lifeCheckInCount })
               }
               onPress={() => performAction(submitLifeFamilyCheckIn)}
               disabled={busy || !selectedService || lifeCheckInCount === 0}
@@ -10780,7 +10783,7 @@ function ChurchLifeScreen({ navigation, route }) {
               style={{ marginTop: ui(4) }}
             />
             {visibleChurchLifeActionKeys.has("apologies") ? (
-              <AltRow actions={[{ label: "Someone can't come?", onPress: () => openLifeTool("apologies") }]} />
+              <AltRow actions={[{ label: t("Someone can't come?"), onPress: () => openLifeTool("apologies") }]} />
             ) : null}
           </>
         ) : null}
@@ -10789,8 +10792,8 @@ function ChurchLifeScreen({ navigation, route }) {
           <>
             <BigObj id="ob-people" />
             <Youre
-              label={lifeFamilySurname ? `Welcome, ${lifeFamilySurname} family` : "Welcome"}
-              amount={`${lifeCheckedInCount} checked in`}
+              label={lifeFamilySurname ? t("Welcome, {lifeFamilySurname} family", { lifeFamilySurname }) : t("Welcome")}
+              amount={t("{lifeCheckedInCount} checked in", { lifeCheckedInCount })}
               sub={[lifeServiceTitle(selectedService), profile?.churchName].filter(Boolean).join(" · ")}
             />
             {Object.values(
@@ -10806,7 +10809,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 return acc;
               }, {})
             ).map((group, index) => {
-              const item = { childName: group.names.length > 1 ? `${group.names.slice(0, -1).join(", ")} and ${group.names[group.names.length - 1]}` : group.names[0] || "" };
+              const item = { childName: group.names.length > 1 ? `${group.names.slice(0, -1).join(", ")} ${t("and")} ${group.names[group.names.length - 1]}` : group.names[0] || "" };
               const pickup = { instructions: group.instructions };
               const qrPayload = group.qrPayload;
               const tokenValue = group.tokenValue;
@@ -10818,7 +10821,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(34), letterSpacing: 3, lineHeight: ui(40) }}>{tokenValue}</Text>
                     ) : null}
                     <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(16) }}>
-                      {[item?.childName, "show this at pickup, or the usher scans it"].filter(Boolean).join(" · ")}
+                      {[item?.childName, t("show this at pickup, or the usher scans it")].filter(Boolean).join(" · ")}
                     </Text>
                   </View>
                   {qrPayload ? (
@@ -10831,16 +10834,16 @@ function ChurchLifeScreen({ navigation, route }) {
             })}
             <SumRows
               rows={[
-                { label: String(lifeMemberName || "").split(/\s+/)[0] || lifeMemberName, value: String(selectedService?.serviceName || "Main service").trim() || "Main service" },
-                ...lifeAdultsJustCheckedIn.map((m) => ({ label: m.name.split(/\s+/)[0] || m.name, value: String(selectedService?.serviceName || "Main service").trim() || "Main service" })),
-                ...lifeChildRows.filter((row) => row.checkedIn).map((row) => ({ label: String(row.label || "").split(/\s+/)[0] || row.label, value: row.room || "Kids church" })),
+                { label: String(lifeMemberName || "").split(/\s+/)[0] || lifeMemberName, value: String(selectedService?.serviceName || t("Main service")).trim() || t("Main service") },
+                ...lifeAdultsJustCheckedIn.map((m) => ({ label: m.name.split(/\s+/)[0] || m.name, value: String(selectedService?.serviceName || t("Main service")).trim() || t("Main service") })),
+                ...lifeChildRows.filter((row) => row.checkedIn).map((row) => ({ label: String(row.label || "").split(/\s+/)[0] || row.label, value: row.room || t("Kids church") })),
               ]}
             />
             <WideButton label={t("Done")} onPress={closeLifeTool} style={{ marginTop: ui(4) }} />
             <AltRow
               actions={[
-                lifeChildRows.some((row) => !row.checkedIn) ? { label: "Add someone", onPress: () => setLifeCheckInDone(false) } : null,
-                { label: "Give now", onPress: () => navigation.navigate("Give") },
+                lifeChildRows.some((row) => !row.checkedIn) ? { label: t("Add someone"), onPress: () => setLifeCheckInDone(false) } : null,
+                { label: t("Give now"), onPress: () => navigation.navigate("Give") },
               ]}
             />
           </>
@@ -10849,7 +10852,7 @@ function ChurchLifeScreen({ navigation, route }) {
         {activeAction === "apologies" && !lifeApologySent ? (
           <>
             <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>
-              {`Let ${profile?.churchName || "your church"} know you won't be there. Only the pastor and care team see this.`}
+              {t("Let {church} know you won't be there. Only the pastor and care team see this.", { church: profile?.churchName || t("your church") })}
             </Text>
             <Mon>{t("Who")}</Mon>
             {lifeApologyPeople.map((person) =>
@@ -10866,7 +10869,7 @@ function ChurchLifeScreen({ navigation, route }) {
               <ChipRow
                 options={[
                   ...apologyServices.map((service) => ({ key: String(service?.id || ""), label: lifeServicePill(service) })),
-                  { key: "__longer", label: "Longer" },
+                  { key: "__longer", label: t("Longer") },
                 ]}
                 value={lifeApologyLonger ? "__longer" : String(selectedService?.id || "")}
                 onChange={(next) => {
@@ -10915,7 +10918,7 @@ function ChurchLifeScreen({ navigation, route }) {
             <BigObj id="ob-cal" />
             <Youre
               label={t("Thank you for letting us know")}
-              amount={lifeApologySent.untilDate ? `See you on ${formatDateLabel(lifeApologySent.untilDate)}` : lifeReturnLine(lifeApologySent.message)}
+              amount={lifeApologySent.untilDate ? t("See you on {untilDate}", { untilDate: formatDateLabel(lifeApologySent.untilDate) }) : lifeReturnLine(lifeApologySent.message)}
               sub={[
                 (lifeApologySent.who || []).map((person) => (person.key === "children" ? person.name : String(person.name || "").split(/\s+/)[0])).join(" and ") || lifeMemberName,
                 lifeServiceSentence(lifeApologySent.service),
@@ -10926,9 +10929,9 @@ function ChurchLifeScreen({ navigation, route }) {
             />
             <SumRows
               rows={[
-                { label: "Sent to", value: "Pastor and care team" },
+                { label: t("Sent to"), value: t("Pastor and care team") },
                 lifeApologySent.childrenStay
-                  ? { label: lifeChildRows.map((row) => String(row.label || "").split(/\s+/)[0]).filter(Boolean).join(" and "), value: "Still expected · Kids church" }
+                  ? { label: lifeChildRows.map((row) => String(row.label || "").split(/\s+/)[0]).filter(Boolean).join(" and "), value: t("Still expected · Kids church") }
                   : null,
               ]}
             />
@@ -10952,14 +10955,14 @@ function ChurchLifeScreen({ navigation, route }) {
                 style={{ marginTop: ui(4) }}
               />
             ) : null}
-            <AltRow actions={[{ label: "Done", onPress: closeLifeTool }]} />
+            <AltRow actions={[{ label: t("Done"), onPress: closeLifeTool }]} />
           </>
         ) : null}
 
         {activeAction === "prayer" && !lifePrayerSent ? (
           <>
             <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(13), lineHeight: ui(18) }}>
-              {`Ask ${profile?.churchName || "your church"} to pray with you. Only the pastor and care team see this unless you choose to share it.`}
+              {t("Ask {church} to pray with you. Only the pastor and care team see this unless you choose to share it.", { church: profile?.churchName || t("your church") })}
             </Text>
             <Mon>{t("What is it about")}</Mon>
             <SunsetChips
@@ -11003,22 +11006,22 @@ function ChurchLifeScreen({ navigation, route }) {
               label={t("Your church is praying with you")}
               amount={lifePrayerSent.subject || lifePrayerCategoryLabel(lifePrayerSent.category)}
               sub={[
-                lifePrayerSent.urgency === "URGENT" ? "Urgent" : null,
+                lifePrayerSent.urgency === "URGENT" ? t("Urgent") : null,
                 lifePrayerCategoryLabel(lifePrayerSent.category),
-                `Sent ${formatDateLabel(new Date(lifePrayerSent.at).toISOString().slice(0, 10))}`,
+                t("Sent {date}", { date: formatDateLabel(new Date(lifePrayerSent.at).toISOString().slice(0, 10)) }),
               ]
                 .filter(Boolean)
                 .join(" \u00b7 ")}
             />
             <SumRows
               rows={[
-                { label: "Sent to", value: lifePrayerSent.visibility === "CHURCH" ? "Pastor, care team and the church" : lifePrayerSent.visibility === "TEAM_ONLY" ? "Pastor and care team" : "Pastor only" },
-                { label: "What happens next", value: lifePrayerSent.urgency === "URGENT" ? "Someone reaches out today" : "The team prays this week" },
+                { label: t("Sent to"), value: lifePrayerSent.visibility === "CHURCH" ? t("Pastor, care team and the church") : lifePrayerSent.visibility === "TEAM_ONLY" ? t("Pastor and care team") : t("Pastor only") },
+                { label: t("What happens next"), value: lifePrayerSent.urgency === "URGENT" ? t("Someone reaches out today") : t("The team prays this week") },
               ]}
             />
             <View style={{ flex: 1 }} />
             <WideButton tone="ghost" label={t("Send another request")} onPress={() => setLifePrayerSent(null)} style={{ marginTop: ui(4) }} />
-            <AltRow actions={[{ label: "Done", onPress: closeLifeTool }]} />
+            <AltRow actions={[{ label: t("Done"), onPress: closeLifeTool }]} />
           </>
         ) : null}
 
@@ -11048,15 +11051,15 @@ function ChurchLifeScreen({ navigation, route }) {
                 const isFull = hasCapacity ? event?.isFull === true || availableSpots <= 0 : false;
                 const hasTicketAccess = isRegistered || isCheckedIn || hasPaidTicket || hasMemberRegistration;
                 const canRegister = !hasTicketAccess && !isFull;
-                const primaryActionLabel = isTicketed ? (isCancelled ? "Buy ticket again" : "Buy ticket") : isCancelled ? "Register again" : "Register";
+                const primaryActionLabel = isTicketed ? (isCancelled ? t("Buy ticket again") : t("Buy ticket")) : isCancelled ? t("Register again") : t("Register");
                 const word =
-                  hasPaidTicket ? ["ok", "Ticket paid"]
-                  : isCheckedIn ? ["ok", "Checked in"]
-                  : isRegistered || hasMemberRegistration ? ["ok", "Registered"]
-                  : isCancelled ? ["off", "Cancelled"]
-                  : isFull ? ["late", "Full"]
+                  hasPaidTicket ? ["ok", t("Ticket paid")]
+                  : isCheckedIn ? ["ok", t("Checked in")]
+                  : isRegistered || hasMemberRegistration ? ["ok", t("Registered")]
+                  : isCancelled ? ["off", t("Cancelled")]
+                  : isFull ? ["late", t("Full")]
                   : isTicketed ? ["wait", money(event?.price)]
-                  : ["ok", "Free"];
+                  : ["ok", t("Free")];
                 const meta = [formatDateTimeLabel(event?.startsAt), event?.venue].filter(Boolean).join(" \u00b7 ");
                 return (
                   <View key={String(event?.id)} style={{ backgroundColor: memberPalette.card, borderRadius: ui(18), overflow: "hidden" }}>
@@ -11067,7 +11070,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
                         {posterUri ? null : <SunsetIllo id={event?.illo || "ob-tent"} width={ui(44)} />}
                         <View style={{ flex: 1, minWidth: ui(0) }}>
-                          <Text numberOfLines={2} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{event?.title || "Event"}</Text>
+                          <Text numberOfLines={2} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{event?.title || t("Event")}</Text>
                           {meta ? <Text numberOfLines={1} style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{meta}</Text> : null}
                         </View>
                         <SunsetStatus kind={word[0]}>{word[1]}</SunsetStatus>
@@ -11111,7 +11114,7 @@ function ChurchLifeScreen({ navigation, route }) {
         ) : null}
 
         {activeAction === "events" && !kioskMode ? (
-          <AltRow actions={[{ label: "Household bookings and refunds", onPress: () => navigation.navigate("EventHousehold") }]} />
+          <AltRow actions={[{ label: t("Household bookings and refunds"), onPress: () => navigation.navigate("EventHousehold") }]} />
         ) : null}
 
         {activeAction === "volunteer" ? (
@@ -11121,12 +11124,12 @@ function ChurchLifeScreen({ navigation, route }) {
             <Mon>{t("You serve on")}</Mon>
             {volunteerTerms.length ? (
               volunteerTerms.map((term) => {
-                const ministryName = String(term?.ministryName || "Ministry").trim() || "Ministry";
+                const ministryName = String(term?.ministryName || t("Ministry")).trim() || t("Ministry");
                 const roleName = String(term?.ministryRoleName || "").trim();
                 const statusText = String(term?.status || "ACTIVE").trim().toUpperCase();
                 const statusWord =
-                  statusText === "ACTIVE" ? ["ok", "Active"]
-                  : statusText === "REVIEW_DUE" ? ["wait", "Review due"]
+                  statusText === "ACTIVE" ? ["ok", t("Active")]
+                  : statusText === "REVIEW_DUE" ? ["wait", t("Review due")]
                   : ["off", formatTokenLabel(statusText)];
                 const joined = term?.startDate ? `${t("Joined")} ${formatDateLabel(term.startDate)}` : "";
                 const ends = term?.endDate ? `${t("until")} ${formatDateLabel(term.endDate)}` : t("open-ended");
@@ -11153,7 +11156,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       <View style={{ backgroundColor: memberPalette.background, borderRadius: ui(14), padding: ui(10), gap: ui(6) }}>
                         <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>{String(term?.departmentPolicy?.memberTermsTitle || t("Volunteer terms"))}</Text>
                         {term?.memberTermsStatus === "DECLINED" ? (
-                          <SunsetStatus kind="late">{"You said you do not agree"}</SunsetStatus>
+                          <SunsetStatus kind="late">{t("You said you do not agree")}</SunsetStatus>
                         ) : null}
                         {term?.departmentPolicy?.memberTermsText ? (
                           <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{String(term.departmentPolicy.memberTermsText)}</Text>
@@ -11164,9 +11167,9 @@ function ChurchLifeScreen({ navigation, route }) {
                         </View>
                       </View>
                     ) : term?.memberTermsStatus === "ACCEPTED" ? (
-                      <SunsetStatus kind="ok">{`${t("Terms accepted")}${term?.memberTermsAcceptedAt ? ` \u00b7 ${formatDateLabel(term.memberTermsAcceptedAt)}` : ""}`}</SunsetStatus>
+                      <SunsetStatus kind="ok">{`${t("Terms accepted")}${term?.memberTermsAcceptedAt ? ` · ${formatDateLabel(term.memberTermsAcceptedAt)}` : ""}`}</SunsetStatus>
                     ) : term?.memberTermsStatus === "DECLINED" ? (
-                      <SunsetStatus kind="late">{"Terms declined"}</SunsetStatus>
+                      <SunsetStatus kind="late">{t("Terms declined")}</SunsetStatus>
                     ) : null}
                   </View>
                 );
@@ -11194,7 +11197,7 @@ function ChurchLifeScreen({ navigation, route }) {
         ) : null}
 
         {activeAction === "volunteer" && !kioskMode ? (
-          <AltRow actions={[{ label: "My serving schedule and availability", onPress: () => navigation.navigate("ServingSchedule") }]} />
+          <AltRow actions={[{ label: t("My serving schedule and availability"), onPress: () => navigation.navigate("ServingSchedule") }]} />
         ) : null}
 
         {activeAction === "children" ? (
@@ -11216,7 +11219,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 return acc;
               }, {})
             ).map((group, index) => {
-              const names = group.names.length > 1 ? `${group.names.slice(0, -1).join(", ")} and ${group.names[group.names.length - 1]}` : group.names[0] || "";
+              const names = group.names.length > 1 ? `${group.names.slice(0, -1).join(", ")} ${t("and")} ${group.names[group.names.length - 1]}` : group.names[0] || "";
               return (
                 <View key={String(group.key || `pickup-${index}`)} style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: memberPalette.action, borderRadius: ui(20), paddingVertical: ui(14), paddingHorizontal: ui(16) }}>
                   <View style={{ flex: 1, minWidth: 0, gap: ui(4) }}>
@@ -11225,7 +11228,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       <Text style={{ color: memberPalette.onAction, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(34), letterSpacing: 3, lineHeight: ui(40) }}>{group.tokenValue}</Text>
                     ) : null}
                     <Text style={{ color: memberPalette.onAction, opacity: 0.7, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(16) }}>
-                      {[names, "show this at pickup, or the usher scans it"].filter(Boolean).join(" \u00b7 ")}
+                      {[names, t("show this at pickup, or the usher scans it")].filter(Boolean).join(" \u00b7 ")}
                     </Text>
                   </View>
                   {group.qrPayload ? (
@@ -11244,7 +11247,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   renderLifePerson({
                     key: row.childId || row.label,
                     name: row.label,
-                    sub: row.checkedIn ? row.room || "Kids church" : selectedService ? lifeServiceTitle(selectedService) : "Not checked in",
+                    sub: row.checkedIn ? row.room || t("Kids church") : selectedService ? lifeServiceTitle(selectedService) : t("Not checked in"),
                     on: row.checkedIn,
                     trailing: row.checkedIn ? (
                       <SunsetStatus kind="ok">{t("Pickup code")}</SunsetStatus>
@@ -11274,12 +11277,12 @@ function ChurchLifeScreen({ navigation, route }) {
                 <SumRows
                   rows={childrenCheckIns.map((row) => {
                     const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
-                    const childLabel = String(row?.childName || row?.childMemberId || "Child").trim().split(/\s+/)[0] || "Child";
+                    const childLabel = String(row?.childName || row?.childMemberId || t("Child")).trim().split(/\s+/)[0] || t("Child");
                     const collectorLabel = formatPickupCollectorDisplayName(row);
                     const when = formatDateTimeLabel(checkedOut ? row?.checkedOutAt || row?.checkedInAt : row?.checkedInAt);
                     return {
                       label: childLabel,
-                      value: checkedOut ? [collectorLabel ? `Collected by ${collectorLabel}` : "Collected", when].filter(Boolean).join(" \u00b7 ") : [row?.roomName || "Checked in", when].filter(Boolean).join(" \u00b7 "),
+                      value: checkedOut ? [collectorLabel ? t("Collected by {collectorLabel}", { collectorLabel }) : t("Collected"), when].filter(Boolean).join(" \u00b7 ") : [row?.roomName || t("Checked in"), when].filter(Boolean).join(" \u00b7 "),
                     };
                   })}
                 />
@@ -11288,8 +11291,8 @@ function ChurchLifeScreen({ navigation, route }) {
                     actions={childrenCheckIns
                       .filter((row) => String(row?.status || "").toUpperCase() !== "CHECKED_OUT" && row?.id)
                       .map((row) => {
-                        const childLabel = String(row?.childName || row?.childMemberId || "Child").trim().split(/\s+/)[0] || "Child";
-                        return { label: `${childLabel} collected`, onPress: () => performAction(() => submitChildPickup(row?.id, childLabel)) };
+                        const childLabel = String(row?.childName || row?.childMemberId || t("Child")).trim().split(/\s+/)[0] || t("Child");
+                        return { label: t("{childLabel} collected", { childLabel }), onPress: () => performAction(() => submitChildPickup(row?.id, childLabel)) };
                       })}
                   />
                 ) : null}
@@ -11299,8 +11302,8 @@ function ChurchLifeScreen({ navigation, route }) {
             <WideButton label={t("Done")} onPress={closeLifeTool} style={{ marginTop: ui(4) }} />
             <AltRow
               actions={[
-                { label: "My children", onPress: () => { setError(""); setFeedback(""); setActiveAction("household"); } },
-                lifeChildRows.some((row) => !row.checkedIn) && visibleChurchLifeActionKeys.has("checkin") ? { label: "Check in the family", onPress: () => openLifeTool("checkin") } : null,
+                { label: t("My children"), onPress: () => { setError(""); setFeedback(""); setActiveAction("household"); } },
+                lifeChildRows.some((row) => !row.checkedIn) && visibleChurchLifeActionKeys.has("checkin") ? { label: t("Check in the family"), onPress: () => openLifeTool("checkin") } : null,
               ]}
             />
           </>
@@ -11321,7 +11324,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 >
                   {familyRelationships.map((relationship) => {
                     const related = relationship?.relatedMember || {};
-                    const relatedName = String(related?.fullName || related?.memberId || "").trim() || "Family member";
+                    const relatedName = String(related?.fullName || related?.memberId || "").trim() || t("Family member");
                     return (
                       <Card key={String(relationship?.id || relatedName)} style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }} padding={spacing.sm}>
                         <Text style={{ color: palette.text, fontWeight: "700" }}>{relatedName}</Text>
@@ -11329,7 +11332,7 @@ function ChurchLifeScreen({ navigation, route }) {
                           {formatTokenLabel(relationship?.relationshipType || "OTHER")}
                         </Text>
                         <PrimaryButton
-                          label={busy ? "Updating..." : "Remove from tree"}
+                          label={busy ? t("Updating...") : t("Remove from tree")}
                           variant="secondary"
                           onPress={() => performAction(() => submitFamilyRelationshipRemove(relationship))}
                           disabled={busy || !relationship?.id}
@@ -11357,12 +11360,12 @@ function ChurchLifeScreen({ navigation, route }) {
                 onChange={(next) => setFamilyRelationshipType(String(next || "OTHER"))}
               />
               <PrimaryButton
-                label={familySearching ? "Searching..." : "Search CRM"}
+                label={familySearching ? t("Searching...") : t("Search CRM")}
                 variant="secondary"
                 onPress={() => {
                   setError("");
                   setFeedback("");
-                  searchFamilyMembers().catch((err) => setError(err?.message || "Could not search family candidates."));
+                  searchFamilyMembers().catch((err) => setError(err?.message || t("Could not search family candidates.")));
                 }}
                 disabled={familySearching || busy || !String(familySearch || "").trim()}
               />
@@ -11376,13 +11379,13 @@ function ChurchLifeScreen({ navigation, route }) {
                 >
                   {familyCandidates.map((member) => {
                     const memberPk = String(member?.memberPk || "").trim();
-                    const memberLabel = String(member?.fullName || member?.memberId || "").trim() || "Member";
+                    const memberLabel = String(member?.fullName || member?.memberId || "").trim() || t("Member");
                     const isChildLink = ["CHILD", "STEP_CHILD"].includes(String(familyRelationshipType || "").trim().toUpperCase());
                     return (
                       <Card key={memberPk || memberLabel} style={{ gap: spacing.xs }} padding={spacing.sm}>
                         <Text style={{ color: palette.text, fontWeight: "700" }}>{memberLabel}</Text>
                         <PrimaryButton
-                          label={busy ? "Saving..." : isChildLink ? "Link to My Children" : "Add to family tree"}
+                          label={busy ? t("Saving...") : isChildLink ? t("Link to My Children") : t("Add to family tree")}
                           onPress={() => performAction(() => submitFamilyRelationshipAdd(member))}
                           disabled={busy || !memberPk || member?.alreadyRelated === true || member?.alreadyLinked === true}
                         />
@@ -11402,7 +11405,7 @@ function ChurchLifeScreen({ navigation, route }) {
               householdChildren.map((child) => {
                 const childId = String(child?.id || "").trim();
                 const isEditingChild = childId && childId === editingHouseholdChildId;
-                const childLabel = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || "Household member";
+                const childLabel = String(child?.childName || child?.childMemberName || child?.childMemberId || "").trim() || t("Household member");
                 const activeChildCheckIn = childId
                   ? childrenCheckIns.find(
                       (item) =>
@@ -11440,7 +11443,7 @@ function ChurchLifeScreen({ navigation, route }) {
                       <View style={{ gap: ui(8) }}>
                         <SunsetField label={t("Child name")} value={editingHouseholdChildName} onChangeText={setEditingHouseholdChildName} placeholder={t("Child name")} autoCapitalize="words" />
                         <View style={{ flexDirection: "row", gap: ui(8) }}>
-                          <WideButton label={busy ? "Saving…" : t("Save name")} onPress={() => performAction(() => submitHouseholdChildEdit(child))} disabled={busy || !String(editingHouseholdChildName || "").trim()} style={{ flex: 1 }} />
+                          <WideButton label={busy ? t("Saving…") : t("Save name")} onPress={() => performAction(() => submitHouseholdChildEdit(child))} disabled={busy || !String(editingHouseholdChildName || "").trim()} style={{ flex: 1 }} />
                           <WideButton label={t("Cancel")} tone="ghost" onPress={cancelHouseholdChildEdit} disabled={busy} style={{ flex: 0.6 }} />
                         </View>
                       </View>
@@ -11467,10 +11470,10 @@ function ChurchLifeScreen({ navigation, route }) {
                 <SunsetField label={`${t("Date of birth")} \u00b7 ${t("optional")}`} value={householdManualChildDateOfBirth} onChangeText={(v) => setHouseholdManualChildDateOfBirth(typeIsoDate(v))} keyboardType="number-pad" placeholder="YYYY-MM-DD" autoCapitalize="none" />
               </View>
               <View style={{ flex: 1 }}>
-                <SunsetField label={`${t("School grade")} \u00b7 ${t("optional")}`} value={householdManualChildGrade} onChangeText={setHouseholdManualChildGrade} placeholder="Grade 4" autoCapitalize="words" />
+                <SunsetField label={`${t("School grade")} \u00b7 ${t("optional")}`} value={householdManualChildGrade} onChangeText={setHouseholdManualChildGrade} placeholder={t("Grade 4")} autoCapitalize="words" />
               </View>
             </View>
-            <WideButton label={busy ? "Saving…" : t("Add to My children")} onPress={() => performAction(submitHouseholdManualChildAdd)} disabled={busy || !String(householdManualChildName || "").trim()} />
+            <WideButton label={busy ? t("Saving…") : t("Add to My children")} onPress={() => performAction(submitHouseholdManualChildAdd)} disabled={busy || !String(householdManualChildName || "").trim()} />
 
             <Mon>{t("Already a member?")}</Mon>
             <Text style={{ color: memberPalette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{t("Link a child who already has a church record so their history stays in one place.")}</Text>
@@ -11485,18 +11488,18 @@ function ChurchLifeScreen({ navigation, route }) {
               autoCapitalize="none"
             />
             <WideButton
-              label={householdSearching ? "Searching…" : t("Search")}
+              label={householdSearching ? t("Searching…") : t("Search")}
               tone="ghost"
               onPress={() => {
                 setError("");
                 setFeedback("");
-                searchHouseholdMembers({ allowEmpty: false }).catch((err) => setError(err?.message || "Could not search church records."));
+                searchHouseholdMembers({ allowEmpty: false }).catch((err) => setError(err?.message || t("Could not search church records.")));
               }}
               disabled={householdSearching || busy || !String(householdSearch || "").trim()}
             />
             {householdCandidates.map((member) => {
               const memberPk = String(member?.memberPk || "").trim();
-              const memberLabel = String(member?.fullName || member?.memberId || "").trim() || "Member";
+              const memberLabel = String(member?.fullName || member?.memberId || "").trim() || t("Member");
               return (
                 <SunsetRow
                   key={memberPk || memberLabel}
@@ -11520,7 +11523,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 <>
                   <Mon>{t("My groups")}</Mon>
                   <SunsetChips
-                    options={groups.map((group) => ({ key: group.id, label: group.name || "Group" }))}
+                    options={groups.map((group) => ({ key: group.id, label: group.name || t("Group") }))}
                     value={selectedGroup?.id || ""}
                     onChange={setSelectedGroupId}
                   />
@@ -11532,7 +11535,7 @@ function ChurchLifeScreen({ navigation, route }) {
                   const cancelled = String(meeting?.status || "").toUpperCase() === "CANCELLED";
                   const checkedIn = !!(meeting?.myCheckInAt || meeting?.myAttendanceStatus);
                   const apologised = !!meeting?.myApologyStatus;
-                  const word = cancelled ? ["late", "Cancelled"] : checkedIn ? ["ok", "Checked in"] : apologised ? ["off", "Apology sent"] : null;
+                  const word = cancelled ? ["late", t("Cancelled")] : checkedIn ? ["ok", t("Checked in")] : apologised ? ["off", t("Apology sent")] : null;
                   return (
                     <View
                       key={String(meeting?.id || `${meeting?.meetingDate || ""}-${meeting?.status || ""}`)}
@@ -11570,7 +11573,7 @@ function ChurchLifeScreen({ navigation, route }) {
           )
         ) : null}
         {activeAction === "groups" && !kioskMode ? (
-          <AltRow actions={[{ label: "Groups and shared resources", onPress: () => navigation.navigate("GroupWorkspace") }]} />
+          <AltRow actions={[{ label: t("Groups and shared resources"), onPress: () => navigation.navigate("GroupWorkspace") }]} />
         ) : null}
           </>}
         />
@@ -11592,19 +11595,19 @@ function ChurchLifeScreen({ navigation, route }) {
     >
       <Ttl
         title={t("Church Life")}
-        left={<Circ icon="refresh" label="Refresh" onPress={onRefresh} />}
+        left={<Circ icon="refresh" label={t("Refresh")} onPress={onRefresh} />}
         right={<Circ icon="qr-code-outline" label={t("Kids QR")} onPress={openKidsQr} />}
       />
 
       {legacyOfflineRecovery ? (
-        <SunsetBanner icon="archive-outline" title={t("Older saved work needs recovery")} text="Saved by an older app version. Ask church support before recovering; do not clear app data." />
+        <SunsetBanner icon="archive-outline" title={t("Older saved work needs recovery")} text={t("Saved by an older app version. Ask church support before recovering; do not clear app data.")} />
       ) : null}
       {offlinePending.length > 0 ? (
         <SunsetBanner
           icon="cloud-upload-outline"
-          title={`${offlinePending.length} saved action${offlinePending.length === 1 ? "" : "s"} waiting to send`}
-          text={offlinePending.map((item) => `${item.type}: ${item.error || "Waiting for connection"}`).join(" · ")}
-          actionLabel="Retry"
+          title={t(offlinePending.length === 1 ? tk("1 saved action waiting to send") : tk("{n} saved actions waiting to send"), { n: offlinePending.length })}
+          text={offlinePending.map((item) => `${item.type}: ${item.error || t("Waiting for connection")}`).join(" · ")}
+          actionLabel={t("Retry")}
           onAction={() => loadChurchLife({ silent: true })}
         />
       ) : null}
@@ -11632,7 +11635,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 <Text numberOfLines={1} style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{lifeServiceTitle(selectedService)}</Text>
                 <View style={{ flexDirection: "row", gap: ui(6), marginTop: ui(10) }}>
                   {canCheckInFromHome ? (
-                    <SmallButton label={t(lifeMemberCheckedIn ? "Checked in" : "Check in")} onPress={() => openLifeTool("checkin")} />
+                    <SmallButton label={t(lifeMemberCheckedIn ? t("Checked in") : t("Check in"))} onPress={() => openLifeTool("checkin")} />
                   ) : null}
                   {lifeHasChildrenTool ? <SmallButton label={t("Kids QR")} tone="ghost" onPress={openKidsQr} /> : null}
                 </View>
@@ -11683,8 +11686,8 @@ function ChurchLifeScreen({ navigation, route }) {
           {activeChildrenPickupItems.length && lifeHasChildrenTool
             ? renderLifeCard({
                 key: "pickup",
-                eyebrow: "Children to pick up",
-                title: activeChildrenPickupItems.map((item) => (String(item?.childName || "Child").trim().split(/\s+/)[0] || "Child")).join(" · "),
+                eyebrow: t("Children to pick up"),
+                title: activeChildrenPickupItems.map((item) => (String(item?.childName || t("Child")).trim().split(/\s+/)[0] || t("Child"))).join(" · "),
                 icon: "ob-qr",
                 onPress: () => openLifeTool("children"),
               })
@@ -11692,7 +11695,7 @@ function ChurchLifeScreen({ navigation, route }) {
           {lifeNextAssignment
             ? renderLifeCard({
                 key: "assignment",
-                eyebrow: "Your next assignments",
+                eyebrow: t("Your next assignments"),
                 title: [
                   String(lifeNextAssignment?.ministryName || "").trim(),
                   lifeShortWhen(lifeNextAssignment?.scheduleDate, lifeNextAssignment?.serviceStartsAt || lifeNextAssignment?.startsAt || lifeNextAssignment?.serviceStartTime),
@@ -11707,15 +11710,15 @@ function ChurchLifeScreen({ navigation, route }) {
           {groups.length
             ? renderLifeCard({
                 key: "groups",
-                eyebrow: "My groups",
+                eyebrow: t("My groups"),
                 title: [
-                  groups.map((group) => String(group?.name || "Group").trim() || "Group").join(" · "),
+                  groups.map((group) => String(group?.name || t("Group")).trim() || t("Group")).join(" · "),
                   groups.length === 1 && groups[0]?.nextMeeting?.meetingDate
                     ? (() => {
                         const m = groups[0].nextMeeting;
                         const d = new Date(`${String(m.meetingDate).slice(0, 10)}T00:00:00`);
-                        const t = m.startsAt ? new Date(m.startsAt) : null;
-                        return [Number.isNaN(d.getTime()) ? "" : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()], t && !Number.isNaN(t.getTime()) ? `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}` : ""].filter(Boolean).join(" ");
+                        const tm = m.startsAt ? new Date(m.startsAt) : null;
+                        return [Number.isNaN(d.getTime()) ? "" : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()], tm && !Number.isNaN(tm.getTime()) ? `${String(tm.getHours()).padStart(2, "0")}:${String(tm.getMinutes()).padStart(2, "0")}` : ""].filter(Boolean).join(" ");
                       })()
                     : "",
                 ]
@@ -11898,32 +11901,32 @@ function ChurchLifeScreen({ navigation, route }) {
                       </View>
 
                       <View style={{ gap: ui(6) }}>
-                        <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>EVENT</Text>
+                        <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("EVENT")}</Text>
                         <Text style={{ color: "#111111", fontSize: ui(27), lineHeight: ui(31), fontWeight: "500" }}>
-                          {activeEventTicketEvent?.title || "Church event"}
+                          {activeEventTicketEvent?.title || t("Church event")}
                         </Text>
                       </View>
 
                       <View style={{ flexDirection: "row", gap: spacing.md }}>
                         <View style={{ flex: 1, gap: ui(4) }}>
-                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>ROW</Text>
+                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("ROW")}</Text>
                           <Text style={{ color: "#111111", fontSize: ui(25) }}>{eventTicketDisplayRow}</Text>
                         </View>
                         <View style={{ width: ui(86), gap: ui(4), alignItems: "flex-end" }}>
-                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>SEAT</Text>
+                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("SEAT")}</Text>
                           <Text style={{ color: "#111111", fontSize: ui(25) }}>{eventTicketDisplaySeat}</Text>
                         </View>
                       </View>
 
                       <View style={{ flexDirection: "row", gap: spacing.lg }}>
                         <View style={{ flex: 1, gap: ui(5) }}>
-                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>LOCATION</Text>
+                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("LOCATION")}</Text>
                           <Text style={{ color: "#111111", fontSize: ui(15), lineHeight: ui(20) }}>
-                            {activeEventTicketEvent?.venue || "Venue to be confirmed"}
+                            {activeEventTicketEvent?.venue || t("Venue to be confirmed")}
                           </Text>
                         </View>
                         <View style={{ flex: 1, gap: ui(5) }}>
-                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>TICKET TYPE</Text>
+                          <Text style={{ color: "#111111", fontSize: ui(12), fontWeight: "900", letterSpacing: 0.8 }}>{t("TICKET TYPE")}</Text>
                           <Text style={{ color: "#111111", fontSize: ui(18), lineHeight: ui(22) }}>{eventTicketTypeLabel}</Text>
                         </View>
                       </View>
@@ -11978,12 +11981,12 @@ function ChurchLifeScreen({ navigation, route }) {
 
                 {!eventTicketCheckedIn ? (
                   <PrimaryButton
-                    label={eventTicketSubmitting ? "Checking in..." : "Check in now"}
+                    label={eventTicketSubmitting ? t("Checking in...") : t("Check in now")}
                     onPress={() => {
                       setError("");
                       setFeedback("");
                       submitMemberEventTicketCheckIn().catch((err) => {
-                        setError(err?.message || "Could not check in event ticket.");
+                        setError(err?.message || t("Could not check in event ticket."));
                       });
                     }}
                     disabled={eventTicketSubmitting || eventTicketLoading}
@@ -11992,14 +11995,14 @@ function ChurchLifeScreen({ navigation, route }) {
                   <Text style={{ color: palette.primary, fontWeight: "700", fontSize: typography.small }}>{t("Check-in already confirmed. Keep this ticket as your proof.")}</Text>
                 )}
                 <PrimaryButton
-                  label={eventTicketLoading ? "Refreshing..." : "Refresh ticket"}
+                  label={eventTicketLoading ? t("Refreshing...") : t("Refresh ticket")}
                   variant="ghost"
                   onPress={() =>
                     openMemberEventTicketModal({
                       eventId: eventTicketEventId || activeEventTicketEvent?.id,
                       ticketValue: activeEventTicket?.token || activeEventTicket?.webTicketUrl || activeEventTicket?.qrValue,
                     }).catch((err) => {
-                      setError(err?.message || "Could not refresh ticket.");
+                      setError(err?.message || t("Could not refresh ticket."));
                     })
                   }
                   disabled={eventTicketSubmitting || eventTicketLoading}
@@ -12071,7 +12074,7 @@ function ChurchLifeScreen({ navigation, route }) {
             padding={spacing.md}
           >
             <Text style={{ color: palette.text, fontWeight: "800", fontSize: typography.h3 }}>
-              {eventPosterPreview.title || "Event poster"}
+              {eventPosterPreview.title || t("Event poster")}
             </Text>
             <View
               style={{
@@ -12701,6 +12704,7 @@ function ConfirmScreen({ navigation, route }) {
 }
 
 function GivingLinkScreen({ navigation, route }) {
+  const { t } = useI18n();
   const { spacing, palette, typography } = useTheme();
   const { profile } = useContext(AuthContext);
   const fund = route.params?.fund;
@@ -12759,7 +12763,7 @@ function GivingLinkScreen({ navigation, route }) {
     try {
       setCreating(true);
       setError("");
-      if (!fund?.id) throw new Error("Choose a fund first");
+      if (!fund?.id) throw new Error(t("Choose a fund first"));
 
       const hours = Number(expiresInHours || 48);
       const uses = Number(maxUses || 1);
@@ -12774,20 +12778,20 @@ function GivingLinkScreen({ navigation, route }) {
 
       if (!allowOpenAmount) {
         const amt = Number(amountFixed);
-        if (!Number.isFinite(amt) || amt <= 0) throw new Error("Enter a valid amount");
+        if (!Number.isFinite(amt) || amt <= 0) throw new Error(t("Enter a valid amount"));
         payload.amountFixed = amt;
       }
 
       const res = await createGivingLink(payload);
       const share = normalizePublicGivingLink(res?.data?.shareUrl || "");
-      if (!share) throw new Error("Share link missing");
+      if (!share) throw new Error(t("Share link missing"));
       setResult({
         givingLink: res?.data?.givingLink || null,
         shareUrl: share,
         fund: res?.data?.fund || fund,
       });
     } catch (e) {
-      setError(e?.message || "Could not create giving link");
+      setError(e?.message || t("Could not create giving link"));
     } finally {
       setCreating(false);
     }
@@ -12796,18 +12800,18 @@ function GivingLinkScreen({ navigation, route }) {
   const copyLink = async () => {
     if (!shareUrl) return;
     await Clipboard.setStringAsync(shareUrl);
-    Alert.alert("Copied", "Giving link copied.");
+    Alert.alert(t("Copied"), t("Giving link copied."));
   };
 
   const shareLink = async () => {
     if (!shareUrl) return;
-    const title = `${profile?.churchName || "Churpay"} giving link`;
+    const title = t("{church} giving link", { church: profile?.churchName || "Churpay" });
     const lines = [
-      "Someone wants you to give on their behalf.",
-      fund?.name ? `Fund: ${fund.name}` : null,
-      allowOpenAmount ? "Amount: choose any amount" : `Amount: ${money(Number(amountFixed || 0))}`,
-      message?.trim() ? `Message: ${message.trim()}` : null,
-      `Link: ${shareUrl}`,
+      t("Someone wants you to give on their behalf."),
+      fund?.name ? t("Fund: {name}", { name: fund.name }) : null,
+      allowOpenAmount ? t("Amount: choose any amount") : t("Amount: {amountFixed}", { amountFixed: money(Number(amountFixed || 0)) }),
+      message?.trim() ? t("Message: {message}", { message: message.trim() }) : null,
+      t("Link: {shareUrl}", { shareUrl }),
     ].filter(Boolean);
     await Share.share({ title, message: lines.join("\n") });
   };
@@ -12822,60 +12826,60 @@ function GivingLinkScreen({ navigation, route }) {
       footer={
         <View style={{ gap: spacing.sm }}>
           {!result ? (
-            <PrimaryButton label={creating ? "Creating..." : "Create link"} onPress={onCreate} disabled={creating} />
+            <PrimaryButton label={creating ? t("Creating...") : t("Create link")} onPress={onCreate} disabled={creating} />
           ) : (
             <View style={{ gap: spacing.sm }}>
-              <PrimaryButton label="Share link" variant="secondary" onPress={shareLink} />
-              <PrimaryButton label="Copy link" variant="ghost" onPress={copyLink} />
-              <PrimaryButton label="Open link" variant="ghost" onPress={openLink} />
+              <PrimaryButton label={t("Share link")} variant="secondary" onPress={shareLink} />
+              <PrimaryButton label={t("Copy link")} variant="ghost" onPress={copyLink} />
+              <PrimaryButton label={t("Open link")} variant="ghost" onPress={openLink} />
             </View>
           )}
-          <PrimaryButton label="Back" variant="ghost" onPress={() => navigation.goBack()} />
+          <PrimaryButton label={t("Back")} variant="ghost" onPress={() => navigation.goBack()} />
         </View>
       }
     >
       <BrandHeader />
       <SectionTitle
-        title="Share a giving link"
+        title={t("Share a giving link")}
         churchName={profile?.churchName}
       />
 
       <Card style={{ gap: spacing.md }}>
-        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Details</Text>
+        <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>{t("Details")}</Text>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: palette.muted }}>Fund</Text>
+          <Text style={{ color: palette.muted }}>{t("Fund")}</Text>
           <Text style={{ color: palette.text, fontWeight: "700", maxWidth: "65%", textAlign: "right" }}>{fund?.name || "-"}</Text>
         </View>
 
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flex: 1, paddingRight: spacing.md }}>
-            <Text style={{ color: palette.text, fontWeight: "700" }}>Allow payer to choose amount</Text>
+            <Text style={{ color: palette.text, fontWeight: "700" }}>{t("Allow payer to choose amount")}</Text>
           </View>
           <Switch value={allowOpenAmount} onValueChange={setAllowOpenAmount} />
         </View>
 
         {!allowOpenAmount ? (
           <>
-            <TextField label="Amount (fixed)" value={amountFixed} onChangeText={setAmountFixed} keyboardType="decimal-pad" placeholder="100" />
+            <TextField label={t("Amount (fixed)")} value={amountFixed} onChangeText={setAmountFixed} keyboardType="decimal-pad" placeholder="100" />
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: palette.muted }}>Churpay fee</Text>
-              <Text style={{ color: palette.text, fontWeight: "700" }}>{linkPricingPending ? "Calculating..." : money(pricingPreview.churpayFee)}</Text>
+              <Text style={{ color: palette.muted }}>{t("Churpay fee")}</Text>
+              <Text style={{ color: palette.text, fontWeight: "700" }}>{linkPricingPending ? t("Calculating...") : money(pricingPreview.churpayFee)}</Text>
             </View>
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: palette.muted }}>Total charged</Text>
-              <Text style={{ color: palette.text, fontWeight: "800" }}>{linkPricingPending ? "Calculating..." : money(pricingPreview.totalCharged)}</Text>
+              <Text style={{ color: palette.muted }}>{t("Total charged")}</Text>
+              <Text style={{ color: palette.text, fontWeight: "800" }}>{linkPricingPending ? t("Calculating...") : money(pricingPreview.totalCharged)}</Text>
             </View>
           </>
         ) : null}
 
-        <TextField label="Message (optional)" value={message} onChangeText={setMessage} placeholder="e.g. Please give on my behalf" />
+        <TextField label={t("Message (optional)")} value={message} onChangeText={setMessage} placeholder={t("e.g. Please give on my behalf")} />
 
         <View style={{ flexDirection: "row", gap: spacing.sm }}>
           <View style={{ flex: 1 }}>
-            <TextField label="Expires (hours)" value={expiresInHours} onChangeText={setExpiresInHours} keyboardType="number-pad" placeholder="48" />
+            <TextField label={t("Expires (hours)")} value={expiresInHours} onChangeText={setExpiresInHours} keyboardType="number-pad" placeholder="48" />
           </View>
           <View style={{ flex: 1 }}>
-            <TextField label="Max uses" value={maxUses} onChangeText={setMaxUses} keyboardType="number-pad" placeholder="1" />
+            <TextField label={t("Max uses")} value={maxUses} onChangeText={setMaxUses} keyboardType="number-pad" placeholder="1" />
           </View>
         </View>
 
@@ -12883,7 +12887,7 @@ function GivingLinkScreen({ navigation, route }) {
 
       {result ? (
         <Card style={{ alignItems: "center", gap: spacing.md }}>
-          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>Scan QR to pay</Text>
+          <Text style={{ color: palette.text, fontWeight: "700", fontSize: typography.h2 }}>{t("Scan QR to pay")}</Text>
           <View style={{ padding: spacing.md, backgroundColor: "#fff", borderRadius: 16 }}>
             <QRCode value={shareUrl} size={200} />
           </View>
@@ -12899,11 +12903,12 @@ function GivingLinkScreen({ navigation, route }) {
 }
 
 function PaymentCheckoutScreen({ navigation, route }) {
+  const { t } = useI18n();
   const { spacing, palette, typography, radius, scheme } = useTheme();
   const checkoutUrl = String(route?.params?.checkoutUrl || "").trim();
   const intent = route?.params?.intent || {};
   const provider = String(route?.params?.provider || intent?.provider || "").trim().toLowerCase();
-  const providerLabel = provider === "paystack" ? "Paystack" : provider === "payfast" ? "Legacy provider" : "payment";
+  const providerLabel = provider === "paystack" ? t("Paystack") : provider === "payfast" ? t("Legacy provider") : "payment";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const handledRef = useRef(false);
@@ -12994,8 +12999,8 @@ function PaymentCheckoutScreen({ navigation, route }) {
   if (!checkoutUrl) {
     return (
       <Screen horizontalPadding={16} verticalPadding={12} sectionGap={14} backgroundColor={palette.background}>
-        <SectionTitle title="Payment unavailable" align="center" />
-        <PrimaryButton label="Back" variant="secondary" onPress={() => navigation.goBack()} />
+        <SectionTitle title={t("Payment unavailable")} align="center" />
+        <PrimaryButton label={t("Back")} variant="secondary" onPress={() => navigation.goBack()} />
       </Screen>
     );
   }
@@ -13035,7 +13040,7 @@ function PaymentCheckoutScreen({ navigation, route }) {
               borderColor: palette.border,
             })}
           >
-            <Text style={{ color: palette.primary, fontWeight: "800" }}>Close</Text>
+            <Text style={{ color: palette.primary, fontWeight: "800" }}>{t("Close")}</Text>
           </Pressable>
         </View>
         <GivingFlowProgress activeStep={3} />
@@ -13052,7 +13057,7 @@ function PaymentCheckoutScreen({ navigation, route }) {
           startInLoadingState
           onLoadStart={() => setLoading(true)}
           onLoadEnd={() => setLoading(false)}
-          onError={(event) => setError(event?.nativeEvent?.description || "Could not load payment page.")}
+          onError={(event) => setError(event?.nativeEvent?.description || t("Could not load payment page."))}
           onShouldStartLoadWithRequest={(request) => shouldHandleUrl(request?.url)}
           onNavigationStateChange={(navState) => {
             shouldHandleUrl(navState?.url);
@@ -13098,7 +13103,7 @@ function PendingScreen({ navigation, route }) {
   const [intentContext, setIntentContext] = useState(null);
   const fundName = String(intentContext?.fundName || intentContext?.fund?.name || intent?.fundName || intent?.fund?.name || "").trim();
   const providerName = String(intentContext?.provider || intent?.provider || "").trim().toLowerCase();
-  const providerLabel = providerName === "paystack" ? "Paystack" : providerName === "payfast" ? "Legacy provider" : "payment";
+  const providerLabel = providerName === "paystack" ? t("Paystack") : providerName === "payfast" ? t("Legacy provider") : "payment";
   const [status, setStatus] = useState("PENDING");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
@@ -13134,12 +13139,12 @@ function PendingScreen({ navigation, route }) {
       }
 
       if (nextStatus === "FAILED" || nextStatus === "CANCELLED") {
-        setError(`Payment ${nextStatus.toLowerCase()}. You can try again.`);
+        setError(t("Payment {nextStatus}. You can try again.", { nextStatus: nextStatus.toLowerCase() }));
       } else {
         setError("");
       }
     } catch (e) {
-      setError(e?.message || "Could not verify payment status");
+      setError(e?.message || t("Could not verify payment status"));
     } finally {
       setChecking(false);
     }
@@ -13170,7 +13175,7 @@ function PendingScreen({ navigation, route }) {
   const onCopyReference = async () => {
     if (!fallbackRef) return;
     await Clipboard.setStringAsync(fallbackRef);
-    setNotice("Payment reference copied.");
+    setNotice(t("Payment reference copied."));
   };
 
   const onCancelAndReturn = () => {
@@ -13189,24 +13194,24 @@ function PendingScreen({ navigation, route }) {
   const totalCharged = Number(intentContext?.pricing?.totalCharged || intent?.pricing?.totalCharged || intent?.totalCharged || intentContext?.amount_gross || intentContext?.amountGross || intent?.amount || intentContext?.amount || 0);
   const startedAt = intentContext?.created_at || intentContext?.createdAt || intent?.createdAt || intent?.created_at || null;
   const failed = status === "FAILED" || status === "CANCELLED";
-  const providerWord = providerName === "paystack" ? "Paystack" : "the bank";
+  const providerWord = providerName === "paystack" ? t("Paystack") : t("the bank");
   const onShareReference = async () => {
     const message = [
-      `Churpay payment · ${status.toLowerCase()}`,
-      `Amount: ${money(totalCharged)}`,
-      fundName ? `Fund: ${fundName}` : null,
-      fallbackRef ? `Reference: ${fallbackRef}` : null,
-      recipientChurchName ? `Church: ${recipientChurchName}` : null,
+      t("Churpay payment · {status}", { status: status.toLowerCase() }),
+      t("Amount: {totalCharged}", { totalCharged: money(totalCharged) }),
+      fundName ? t("Fund: {fundName}", { fundName }) : null,
+      fallbackRef ? t("Reference: {fallbackRef}", { fallbackRef }) : null,
+      recipientChurchName ? t("Church: {recipientChurchName}", { recipientChurchName }) : null,
     ].filter(Boolean).join("\n");
-    await Share.share({ title: "Churpay payment", message });
+    await Share.share({ title: t("Churpay payment"), message });
   };
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      <Ttl title={failed ? "Payment failed" : "Payment pending"} right={<Circ icon="close" label={t("Close")} onPress={onCancelAndReturn} />} />
+      <Ttl title={failed ? t("Payment failed") : t("Payment pending")} right={<Circ icon="close" label={t("Close")} onPress={onCancelAndReturn} />} />
       <BigObj id="ob-coins" wait={status === "PENDING"} fail={failed} />
       <Youre
-        label={failed ? "Your gift didn't go through" : `Waiting for ${providerWord}`}
+        label={failed ? t("Your gift didn't go through") : t("Waiting for {providerWord}", { providerWord })}
         amount={money(totalCharged)}
         sub={[fundName, fallbackRef].filter(Boolean).join(" · ")}
       />
@@ -13214,14 +13219,14 @@ function PendingScreen({ navigation, route }) {
         rows={
           failed
             ? [
-                { label: "Reason", value: status === "CANCELLED" ? "The payment was cancelled" : "The bank didn't approve it" },
-                { label: "Charged", value: "Nothing" },
-                recipientChurchName ? { label: "Church", value: recipientChurchName } : null,
+                { label: t("Reason"), value: status === "CANCELLED" ? t("The payment was cancelled") : t("The bank didn't approve it") },
+                { label: t("Charged"), value: t("Nothing") },
+                recipientChurchName ? { label: t("Church"), value: recipientChurchName } : null,
               ]
             : [
-                recipientChurchName ? { label: "Church", value: recipientChurchName } : null,
-                startedAt ? { label: "Started", value: formatDateTimeLabel(startedAt) } : null,
-                { label: "Status", value: status },
+                recipientChurchName ? { label: t("Church"), value: recipientChurchName } : null,
+                startedAt ? { label: t("Started"), value: formatDateTimeLabel(startedAt) } : null,
+                { label: t("Status"), value: status },
               ]
         }
       />
@@ -13244,11 +13249,11 @@ function PendingScreen({ navigation, route }) {
       <AltRow
         actions={[
           failed && String(profile?.churchContactPhone || "").replace(/\D/g, "").length >= 9
-            ? { label: "Get help on WhatsApp", onPress: () => Linking.openURL(`https://wa.me/${String(profile.churchContactPhone).replace(/\D/g, "").replace(/^0/, "27")}`).catch(() => {}) }
+            ? { label: t("Get help on WhatsApp"), onPress: () => Linking.openURL(`https://wa.me/${String(profile.churchContactPhone).replace(/\D/g, "").replace(/^0/, "27")}`).catch(() => {}) }
             : null,
-          !failed ? { label: checking ? "Checking…" : "Check again", onPress: checkStatus } : null,
-          fallbackRef ? { label: "Copy reference", onPress: onCopyReference } : null,
-          { label: "Share receipt", onPress: onShareReference },
+          !failed ? { label: checking ? t("Checking…") : t("Check again"), onPress: checkStatus } : null,
+          fallbackRef ? { label: t("Copy reference"), onPress: onCopyReference } : null,
+          { label: t("Share receipt"), onPress: onShareReference },
         ]}
       />
     </Screen>
@@ -14267,7 +14272,7 @@ function NotificationsScreen({ navigation }) {
       setUnreadCount(Number(countRes?.count || 0));
       setItems(listRes?.notifications || []);
     } catch (e) {
-      const message = e?.message || "Could not load alerts";
+      const message = e?.message || t("Could not load alerts");
       if (String(message).toLowerCase().includes("unauthorized")) {
         await logout();
         navigation.replace("Login");
@@ -14322,7 +14327,7 @@ function NotificationsScreen({ navigation }) {
       await safe(refreshUnreadNotificationCount?.());
       await load();
     } catch (e) {
-      setError(e?.message || "Could not mark all as read");
+      setError(e?.message || t("Could not mark all as read"));
     }
   };
 
@@ -14337,7 +14342,7 @@ function NotificationsScreen({ navigation }) {
         setUnreadCount((c) => Math.max(0, Number(c || 0) - 1));
         await safe(refreshUnreadNotificationCount?.());
       }
-      const title = n?.title || "Alert";
+      const title = n?.title || t("Alert");
       const body = n?.body || "";
       setOpenedNotification({
         id: n?.id || null,
@@ -14349,22 +14354,22 @@ function NotificationsScreen({ navigation }) {
         readAt: n?.readAt || null,
       });
     } catch (e) {
-      setError(e?.message || "Could not open alert");
+      setError(e?.message || t("Could not open alert"));
     }
   };
 
   const notificationStatusCard = useMemo(() => {
     if (!notificationsEnabled) {
       return {
-        title: "Push alerts are off",
+        title: t("Push alerts are off"),
       };
     }
     if (Number(pushActiveTokenCount || 0) === 0) {
       return {
-        title: "Push setup pending",
+        title: t("Push setup pending"),
       };
     }
-    return { title: "Push alerts are on", on: true };
+    return { title: t("Push alerts are on"), on: true };
   }, [notificationsEnabled, pushActiveTokenCount]);
 
   const notificationDataFor = useCallback((notification) => {
@@ -14439,16 +14444,16 @@ function NotificationsScreen({ navigation }) {
       const openAction = normalizeServiceNotificationAction(data?.openAction || data?.action || "checkin");
       if (openAction === "rsvp") {
         return {
-          primaryLabel: String(labels.coming || "I'm coming").trim() || "I'm coming",
+          primaryLabel: String(labels.coming || t("I'm coming")).trim() || t("I'm coming"),
           primaryAction: "rsvp",
-          secondaryLabel: String(labels.not_coming || labels.notComing || "Can't make it").trim() || "Can't make it",
+          secondaryLabel: String(labels.not_coming || labels.notComing || t("Can't make it")).trim() || t("Can't make it"),
           secondaryAction: "rsvp",
         };
       }
       return {
-        primaryLabel: String(labels.checkin || labels.checkIn || "Check in").trim() || "Check in",
+        primaryLabel: String(labels.checkin || labels.checkIn || t("Check in")).trim() || t("Check in"),
         primaryAction: "checkin",
-        secondaryLabel: String(labels.apologies || labels.apology || labels.cantAttend || "Can't attend").trim() || "Can't attend",
+        secondaryLabel: String(labels.apologies || labels.apology || labels.cantAttend || t("Can't attend")).trim() || t("Can't attend"),
         secondaryAction: "apologies",
       };
     },
@@ -14462,10 +14467,10 @@ function NotificationsScreen({ navigation }) {
     const minute = 60 * 1000;
     const hour = 60 * minute;
     const day = 24 * hour;
-    if (diffMs < minute) return "just now";
-    if (diffMs < hour) return `${Math.max(1, Math.floor(diffMs / minute))}m ago`;
-    if (diffMs < day) return `${Math.max(1, Math.floor(diffMs / hour))}h ago`;
-    if (diffMs < 7 * day) return `${Math.max(1, Math.floor(diffMs / day))}d ago`;
+    if (diffMs < minute) return t("just now");
+    if (diffMs < hour) return t("{n}m ago", { n: Math.max(1, Math.floor(diffMs / minute)) });
+    if (diffMs < day) return t("{n}h ago", { n: Math.max(1, Math.floor(diffMs / hour)) });
+    if (diffMs < 7 * day) return t("{n}d ago", { n: Math.max(1, Math.floor(diffMs / day)) });
     return formatDateLabel(value);
   }, []);
 
@@ -14473,8 +14478,8 @@ function NotificationsScreen({ navigation }) {
     const now = Date.now();
     const day = 24 * 60 * 60 * 1000;
     const buckets = [
-      { key: "week", label: "This week", rows: [] },
-      { key: "earlier", label: "Earlier", rows: [] },
+      { key: "week", label: t("This week"), rows: [] },
+      { key: "earlier", label: t("Earlier"), rows: [] },
     ];
     (items || []).forEach((notification) => {
       const ts = Date.parse(notification?.createdAt || "");
@@ -14499,7 +14504,7 @@ function NotificationsScreen({ navigation }) {
       if (isSystem) {
         return { label: "ChurPay", initial: "C", system: true };
       }
-      const churchName = String(notification?.senderName || data?.senderName || profile?.churchName || "Church").trim();
+      const churchName = String(notification?.senderName || data?.senderName || profile?.churchName || t("Church")).trim();
       return {
         label: churchName,
         initial: churchName.slice(0, 1).toUpperCase() || "C",
@@ -14540,7 +14545,7 @@ function NotificationsScreen({ navigation }) {
           source: openAction === "apologies" ? "notification_apology_action" : "notification_checkin_action",
         });
       } catch (e) {
-        setError(e?.message || "Could not open service action");
+        setError(e?.message || t("Could not open service action"));
       }
     },
     [markNotificationReadLocally, navigation, serviceActionForNotification]
@@ -14618,7 +14623,7 @@ function NotificationsScreen({ navigation }) {
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
             <SunsetIllo id={notificationIlloFor(openedNotification)} width={ui(46)} />
             <View style={{ flex: 1, minWidth: ui(0) }}>
-              <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{openedNotification?.title || "Notification"}</Text>
+              <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{openedNotification?.title || t("Notification")}</Text>
               <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>
                 {[openedSender.label, notificationRelativeTime(openedNotification.createdAt)].filter(Boolean).join(" · ")}
               </Text>
@@ -14656,7 +14661,7 @@ function NotificationsScreen({ navigation }) {
     <SunsetBanner
       icon={notificationStatusCard.on ? "notifications-outline" : "notifications-off-outline"}
       title={notificationStatusCard.title}
-      actionLabel={notificationStatusCard.on ? undefined : notificationsEnabled ? "Open profile" : "Turn on"}
+      actionLabel={notificationStatusCard.on ? undefined : notificationsEnabled ? t("Open profile") : t("Turn on")}
       onAction={notificationStatusCard.on ? undefined : () => navigation.navigate("Profile")}
     />
   ) : null;
@@ -14674,7 +14679,7 @@ function NotificationsScreen({ navigation }) {
     >
       <Ttl
         title={t("Notifications")}
-        left={<Circ icon="refresh" label="Refresh" onPress={() => load()} />}
+        left={<Circ icon="refresh" label={t("Refresh")} onPress={() => load()} />}
         right={<Circ icon="checkmark-done" label={t("Mark all as read")} dot={unreadCount > 0} onPress={onMarkAllRead} />}
       />
       <TwoColumns
@@ -14699,7 +14704,7 @@ function NotificationsScreen({ navigation }) {
                   <TxRow
                     key={String(n.id || `${bucket.key}-${index}`)}
                     icon={notificationIlloFor(n)}
-                    title={n.title || "Notification"}
+                    title={n.title || t("Notification")}
                     meta={notificationMetaFor(n)}
                     onPress={() => openNotification(n)}
                     trailing={
@@ -14933,10 +14938,10 @@ function ProfileScreen({ navigation, route }) {
         );
       }
       await refreshProfile();
-      setProfileNotice("Profile photo updated.");
+      setProfileNotice(t("Profile photo updated."));
     } catch (e) {
       setProfilePhotoDataUrl(previousValue);
-      setError(e?.message || "Could not load the selected photo.");
+      setError(e?.message || t("Could not load the selected photo."));
     } finally {
       setProfilePhotoLoading(false);
     }
@@ -14970,10 +14975,10 @@ function ProfileScreen({ navigation, route }) {
         );
       }
       await refreshProfile();
-      setProfileNotice("Profile photo removed.");
+      setProfileNotice(t("Profile photo removed."));
     } catch (e) {
       setProfilePhotoDataUrl(previousValue);
-      setError(e?.message || "Could not remove the profile photo.");
+      setError(e?.message || t("Could not remove the profile photo."));
     } finally {
       setProfilePhotoLoading(false);
     }
@@ -14990,8 +14995,8 @@ function ProfileScreen({ navigation, route }) {
             setBiometricSupported(false);
             setBiometricSupportReason(
               isKioskMode(profile)
-                ? "Biometric unlock is disabled for kiosk devices."
-                : "Biometric unlock is available for member and pastor accounts."
+                ? t("Biometric unlock is disabled for kiosk devices.")
+                : t("Biometric unlock is available for member and pastor accounts.")
             );
             setBiometricEnabledState(false);
           }
@@ -15038,7 +15043,7 @@ function ProfileScreen({ navigation, route }) {
         }
       } catch (e) {
         if (!cancelled) {
-          setError(e?.message || "Could not load WhatsApp consent");
+          setError(e?.message || t("Could not load WhatsApp consent"));
         }
       } finally {
         if (!cancelled) {
@@ -15061,8 +15066,8 @@ function ProfileScreen({ navigation, route }) {
         setBiometricEnabledState(false);
         setProfileNotice(
           isKioskMode(profile)
-            ? "Biometric unlock is disabled for kiosk devices."
-            : "Biometric unlock is available for member and pastor accounts."
+            ? t("Biometric unlock is disabled for kiosk devices.")
+            : t("Biometric unlock is available for member and pastor accounts.")
         );
         return;
       }
@@ -15070,10 +15075,10 @@ function ProfileScreen({ navigation, route }) {
       const next = !!nextValue;
       const updated = await setBiometricEnabled(next);
       setBiometricEnabledState(!!updated);
-      setProfileNotice(next ? "Biometric unlock enabled." : "Biometric unlock disabled.");
+      setProfileNotice(next ? t("Biometric unlock enabled.") : t("Biometric unlock disabled."));
     } catch (e) {
       setBiometricEnabledState(false);
-      setError(e?.message || "Could not update biometric settings");
+      setError(e?.message || t("Could not update biometric settings"));
     } finally {
       setBiometricLoading(false);
     }
@@ -15086,9 +15091,9 @@ function ProfileScreen({ navigation, route }) {
       setNotificationsSaving(true);
       const next = !!nextValue;
       await updateNotificationsEnabled(next);
-      setProfileNotice(next ? "Alerts enabled." : "Alerts disabled.");
+      setProfileNotice(next ? t("Alerts enabled.") : t("Alerts disabled."));
     } catch (e) {
-      setError(e?.message || "Could not update notification settings");
+      setError(e?.message || t("Could not update notification settings"));
     } finally {
       setNotificationsSaving(false);
     }
@@ -15102,9 +15107,9 @@ function ProfileScreen({ navigation, route }) {
       setPushStatusRefreshing(true);
       await safe(new Promise((resolve) => setTimeout(resolve, 800)));
       await safe(refreshPushTokenState?.());
-      setProfileNotice("Push setup retry started.");
+      setProfileNotice(t("Push setup retry started."));
     } catch (e) {
-      setError(e?.message || "Could not retry push setup");
+      setError(e?.message || t("Could not retry push setup"));
     } finally {
       setPushStatusRefreshing(false);
     }
@@ -15116,9 +15121,9 @@ function ProfileScreen({ navigation, route }) {
       setProfileNotice("");
       setPushStatusRefreshing(true);
       await refreshPushTokenState?.();
-      setProfileNotice("Push status refreshed.");
+      setProfileNotice(t("Push status refreshed."));
     } catch (e) {
-      setError(e?.message || "Could not refresh push status");
+      setError(e?.message || t("Could not refresh push status"));
     } finally {
       setPushStatusRefreshing(false);
     }
@@ -15153,16 +15158,16 @@ function ProfileScreen({ navigation, route }) {
             : current
         );
         setWhatsAppConsentUnavailable(false);
-        setProfileNotice("WhatsApp consent updated.");
+        setProfileNotice(t("WhatsApp consent updated."));
         return;
       }
       if (res?.unavailable) {
         setWhatsAppConsentUnavailable(true);
-        throw new Error(res?.error || "WhatsApp consent service is unavailable right now.");
+        throw new Error(res?.error || t("WhatsApp consent service is unavailable right now."));
       }
-      throw new Error("Could not update WhatsApp consent");
+      throw new Error(t("Could not update WhatsApp consent"));
     } catch (e) {
-      setError(e?.message || "Could not update WhatsApp consent");
+      setError(e?.message || t("Could not update WhatsApp consent"));
     } finally {
       setWhatsAppConsentSaving(false);
     }
@@ -15181,8 +15186,8 @@ function ProfileScreen({ navigation, route }) {
       const fullNameChanged =
         nextFirstName !== currentNameParts.firstName || nextLastName !== currentNameParts.lastName;
       if (fullNameChanged) {
-        if (!nextFirstName) throw new Error("Name is required.");
-        if (!nextLastName) throw new Error("Surname is required.");
+        if (!nextFirstName) throw new Error(t("Name is required."));
+        if (!nextLastName) throw new Error(t("Surname is required."));
       }
       const nextFullName = combineNameParts(nextFirstName, nextLastName);
       const nextPhone = String(phone || "").trim();
@@ -15220,14 +15225,14 @@ function ProfileScreen({ navigation, route }) {
       } else if (dobRaw) {
         const normalizedDob = normalizeBirthDateInput(dobRaw);
         if (!normalizedDob) {
-          throw new Error("Date of birth must be YYYY-MM-DD (or DD-MM-YYYY) and cannot be in the future.");
+          throw new Error(t("Date of birth must be YYYY-MM-DD (or DD-MM-YYYY) and cannot be in the future."));
         }
         if (normalizedDob !== currentDobNormalized) updates.dateOfBirth = normalizedDob;
       }
 
       if (requireCompletion) {
-        if (!nextFirstName) throw new Error("Name is required.");
-        if (!nextLastName) throw new Error("Surname is required.");
+        if (!nextFirstName) throw new Error(t("Name is required."));
+        if (!nextLastName) throw new Error(t("Surname is required."));
         const completionMissing = getMissingRequiredProfileKeys({
           phone: nextPhone,
           dateOfBirth: dobRaw,
@@ -15244,13 +15249,13 @@ function ProfileScreen({ navigation, route }) {
         });
         if (completionMissing.length) {
           const fieldLabel = GOOGLE_SIGNUP_REQUIRED_PROFILE_LABELS[completionMissing[0]] || completionMissing[0];
-          throw new Error(`${fieldLabel} is required.`);
+          throw new Error(t("{fieldLabel} is required.", { fieldLabel }));
         }
         if (!completionAcceptTerms) {
-          throw new Error("Accept Terms and Conditions to continue.");
+          throw new Error(t("Accept Terms and Conditions to continue."));
         }
         if (!completionAcceptCookies) {
-          throw new Error("Accept Privacy and cookie consent to continue.");
+          throw new Error(t("Accept Privacy and cookie consent to continue."));
         }
       }
 
@@ -15297,13 +15302,13 @@ function ProfileScreen({ navigation, route }) {
           });
           if (!completionMissingNoChange.length) {
             await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY).catch(() => {});
-            setProfileNotice("Profile completed.");
+            setProfileNotice(t("Profile completed."));
             navigation.replace(memberHomeRoute);
             return;
           }
-          throw new Error("Complete all required fields before continuing.");
+          throw new Error(t("Complete all required fields before continuing."));
         }
-        setProfileNotice("No changes to save.");
+        setProfileNotice(t("No changes to save."));
         return;
       }
 
@@ -15336,16 +15341,16 @@ function ProfileScreen({ navigation, route }) {
         const missingAfterSave = getMissingRequiredProfileKeys(refreshedProfile || res?.member || res?.profile || {});
         if (missingAfterSave.length) {
           const fieldLabel = GOOGLE_SIGNUP_REQUIRED_PROFILE_LABELS[missingAfterSave[0]] || missingAfterSave[0];
-          throw new Error(`${fieldLabel} is still missing.`);
+          throw new Error(t("{fieldLabel} is still missing.", { fieldLabel }));
         }
         await AsyncStorage.removeItem(GOOGLE_SIGNUP_COMPLETION_PENDING_KEY).catch(() => {});
-        setProfileNotice("Profile completed.");
+        setProfileNotice(t("Profile completed."));
         navigation.replace(memberHomeRoute);
         return;
       }
-      setProfileNotice("Profile updated.");
+      setProfileNotice(t("Profile updated."));
     } catch (e) {
-      setError(e?.message || "Could not update profile");
+      setError(e?.message || t("Could not update profile"));
     } finally {
       setLoading(false);
     }
@@ -15357,7 +15362,7 @@ function ProfileScreen({ navigation, route }) {
       await revokeSessions();
       await logout();
       navigation.reset({ index: 0, routes: [{ name: "Login" }] });
-    } catch (err) { setError(err?.message || "Could not sign out devices. Please retry."); }
+    } catch (err) { setError(err?.message || t("Could not sign out devices. Please retry.")); }
     finally { setLoading(false); }
   };
 
@@ -15388,37 +15393,37 @@ function ProfileScreen({ navigation, route }) {
           {
             name: "Login",
             params: {
-              authNotice: "Your ChurPay account has been deleted.",
+              authNotice: t("Your ChurPay account has been deleted."),
             },
           },
         ],
       });
     } catch (e) {
-      setError(e?.message || "Could not delete your account");
+      setError(e?.message || t("Could not delete your account"));
     } finally {
       setDeleteAccountLoading(false);
     }
   };
 
   const pushStatusSummary = useMemo(() => {
-    if (notificationsSettingsLoading) return "Checking your notification setting...";
-    if (!notificationsEnabled) return "Notifications are disabled.";
+    if (notificationsSettingsLoading) return t("Checking your notification setting...");
+    if (!notificationsEnabled) return t("Notifications are disabled.");
     if (pushRegistrationStatus === "registered" && Number(pushActiveTokenCount || 0) > 0) {
-      return `Notifications are enabled. This device has ${Number(pushActiveTokenCount || 0)} active push token${Number(pushActiveTokenCount || 0) === 1 ? "" : "s"}.`;
+      return t(Number(pushActiveTokenCount || 0) === 1 ? tk("Notifications are enabled. This device has 1 active push token.") : tk("Notifications are enabled. This device has {n} active push tokens."), { n: Number(pushActiveTokenCount || 0) });
     }
     if (pushRegistrationStatus === "registering" || pushRegistrationStatus === "checking") {
-      return "Setting up push notifications for this device...";
+      return t("Setting up push notifications for this device...");
     }
     if (pushRegistrationStatus === "blocked") {
-      return "Notifications are enabled in ChurPay, but blocked in device settings.";
+      return t("Notifications are enabled in ChurPay, but blocked in device settings.");
     }
     if (pushRegistrationStatus === "unsupported") {
-      return "This build does not include push notification support.";
+      return t("This build does not include push notification support.");
     }
     if (pushRegistrationStatus === "error") {
-      return pushRegistrationMessage || "Push setup is pending. Retry push setup below.";
+      return pushRegistrationMessage || t("Push setup is pending. Retry push setup below.");
     }
-    return "Push setup is pending. Retry push setup below.";
+    return t("Push setup is pending. Retry push setup below.");
   }, [
     notificationsEnabled,
     notificationsSettingsLoading,
@@ -15448,11 +15453,11 @@ function ProfileScreen({ navigation, route }) {
       if (cancelled || !res) return;
       const receivedStatuses = ["PAID", "CONFIRMED", "COMPLETED", "SUCCESS", "SUCCESSFUL", "CLEARED", "SETTLED", "RECORDED", "VERIFIED"];
       const thisYear = new Date().getFullYear();
-      const total = (res?.transactions || []).reduce((sum, t) => {
-        const when = new Date(t?.serviceDate || t?.createdAt || 0);
+      const total = (res?.transactions || []).reduce((sum, tx) => {
+        const when = new Date(tx?.serviceDate || tx?.createdAt || 0);
         if (when.getFullYear() !== thisYear) return sum;
-        if (!receivedStatuses.includes(String(t?.status || "").toUpperCase())) return sum;
-        return sum + Number(t?.amount || 0);
+        if (!receivedStatuses.includes(String(tx?.status || "").toUpperCase())) return sum;
+        return sum + Number(tx?.amount || 0);
       }, 0);
       setGivenThisYear(total);
     })();
@@ -15461,16 +15466,16 @@ function ProfileScreen({ navigation, route }) {
     };
   }, [token, requireCompletion, profile?.organizationId, profile?.churchId]);
 
-  const profileDisplayName = combineNameParts(firstName, lastName) || profile?.fullName || "Member";
+  const profileDisplayName = combineNameParts(firstName, lastName) || profile?.fullName || t("Member");
   const profileChurchName = profile?.churchName || profile?.organizationName || "";
   const memberCardStats = [
-    givenThisYear !== null ? { label: "Given this year", value: money(givenThisYear) } : null,
+    givenThisYear !== null ? { label: t("Given this year"), value: money(givenThisYear) } : null,
   ].filter(Boolean);
   const openOverview = () => setProfileWorkspace("overview");
   const profileFooter = requireCompletion ? (
     <View style={{ gap: ui(8) }}>
-      <WideButton label={loading ? "Saving…" : "Complete profile"} onPress={onSave} disabled={loading} loading={loading} />
-      <AltRow actions={[{ label: "Log out", onPress: onLogout }, { label: "Sign out all devices", onPress: onSignOutAllDevices, muted: true }]} />
+      <WideButton label={loading ? t("Saving…") : t("Complete profile")} onPress={onSave} disabled={loading} loading={loading} />
+      <AltRow actions={[{ label: t("Log out"), onPress: onLogout }, { label: t("Sign out all devices"), onPress: onSignOutAllDevices, muted: true }]} />
     </View>
   ) : profileWorkspace === "details" ? (
     <WideButton label={t("Save changes")} onPress={onSave} disabled={loading} loading={loading} />
@@ -15515,15 +15520,15 @@ function ProfileScreen({ navigation, route }) {
           right={<Circ icon="create-outline" label={t("Edit personal details")} onPress={() => setProfileWorkspace("details")} />}
         />
       ) : profileWorkspace === "details" ? (
-        workspaceTitle({ title: requireCompletion ? "Complete profile" : "Personal details" })
+        workspaceTitle({ title: requireCompletion ? t("Complete profile") : t("Personal details") })
       ) : profileWorkspace === "communications" ? (
-        workspaceTitle({ title: "Notifications" })
+        workspaceTitle({ title: t("Notifications") })
       ) : profileWorkspace === "security" ? (
-        workspaceTitle({ title: "Security" })
+        workspaceTitle({ title: t("Security") })
       ) : profileWorkspace === "language" ? (
-        workspaceTitle({ title: "Language" })
+        workspaceTitle({ title: t("Language") })
       ) : profileWorkspace === "shortcuts" ? (
-        workspaceTitle({ title: "Login shortcuts" })
+        workspaceTitle({ title: t("Login shortcuts") })
       ) : null}
       <ErrorBanner message={error} />
       {profileNotice ? <SunsetBanner icon="checkmark-circle-outline" title={profileNotice} /> : null}
@@ -15562,8 +15567,8 @@ function ProfileScreen({ navigation, route }) {
           <AltRow
             style={{ marginTop: ui(6) }}
             actions={[
-              { label: "Log out", onPress: onLogout },
-              { label: "Sign out all devices", onPress: onSignOutAllDevices, muted: true },
+              { label: t("Log out"), onPress: onLogout },
+              { label: t("Sign out all devices"), onPress: onSignOutAllDevices, muted: true },
             ]}
           />
           </>}
@@ -15574,16 +15579,16 @@ function ProfileScreen({ navigation, route }) {
         <>
           {requireCompletion ? (
             <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>
-              {completionMissingLabels.length ? `Still needed: ${completionMissingLabels.join(", ")}` : "Ready to save"}
+              {completionMissingLabels.length ? t("Still needed: {fields}", { fields: completionMissingLabels.join(", ") }) : t("Ready to save")}
             </Text>
           ) : null}
-          <Mon>Photo</Mon>
+          <Mon>{t("Photo")}</Mon>
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
             <ProfilePhotoAvatar profilePhotoDataUrl={profilePhotoDataUrl} fullName={`${firstName} ${lastName}`.trim() || profile?.fullName} size={ui(56)} />
             <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", gap: ui(8) }}>
               <SmallButton
                 tone="action"
-                label={profilePhotoLoading ? "Opening photos…" : profilePhotoDataUrl ? "Change photo" : "Add photo"}
+                label={profilePhotoLoading ? t("Opening photos…") : profilePhotoDataUrl ? t("Change photo") : t("Add photo")}
                 onPress={onPickProfilePhoto}
                 disabled={profilePhotoLoading || loading}
               />
@@ -15594,7 +15599,7 @@ function ProfileScreen({ navigation, route }) {
           <View style={{ gap: ui(8) }}>
             <TextField label={t("Name")} value={firstName} onChangeText={setFirstName} />
             <TextField label={t("Surname")} value={lastName} onChangeText={setLastName} />
-            <TextField label={t("Date of birth")} value={dateOfBirth} onChangeText={setDateOfBirth} placeholder="YYYY-MM-DD (or DD-MM-YYYY)" keyboardType="numbers-and-punctuation" />
+            <TextField label={t("Date of birth")} value={dateOfBirth} onChangeText={setDateOfBirth} placeholder={t("YYYY-MM-DD (or DD-MM-YYYY)")} keyboardType="numbers-and-punctuation" />
             <TextField label={t("Mobile number")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
             <TextField label={t("Email")} value={email} onChangeText={setEmail} keyboardType="email-address" />
           </View>
@@ -15602,20 +15607,20 @@ function ProfileScreen({ navigation, route }) {
           <View style={{ gap: ui(8) }}>
             <TextField label={t("Address line 1")} value={addressLine1} onChangeText={setAddressLine1} placeholder={t("Street and number")} />
             <TextField label={t("Address line 2")} value={addressLine2} onChangeText={setAddressLine2} placeholder={t("Apartment, unit, building")} />
-            <TextField label={t("Suburb")} value={suburb} onChangeText={setSuburb} placeholder="e.g. Morningside" />
-            <TextField label={t("City")} value={city} onChangeText={setCity} placeholder="e.g. Johannesburg" />
-            <TextField label={t("Province")} value={province} onChangeText={setProvince} placeholder="e.g. Gauteng" />
+            <TextField label={t("Suburb")} value={suburb} onChangeText={setSuburb} placeholder={t("e.g. Morningside")} />
+            <TextField label={t("City")} value={city} onChangeText={setCity} placeholder={t("e.g. Johannesburg")} />
+            <TextField label={t("Province")} value={province} onChangeText={setProvince} placeholder={t("e.g. Gauteng")} />
             <TextField label={t("Postal code")} value={postalCode} onChangeText={setPostalCode} keyboardType="numbers-and-punctuation" placeholder="e.g. 2000" />
-            <TextField label={t("Country")} value={country} onChangeText={setCountry} placeholder="e.g. South Africa" />
+            <TextField label={t("Country")} value={country} onChangeText={setCountry} placeholder={t("e.g. South Africa")} />
           </View>
           <Mon>{t("Contact and care")}</Mon>
           <View style={{ gap: ui(8) }}>
             <TextField label={t("WhatsApp number")} value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="phone-pad" />
             <TextField label={t("Alternate phone")} value={alternatePhone} onChangeText={setAlternatePhone} keyboardType="phone-pad" />
-            <TextField label={t("Occupation")} value={occupation} onChangeText={setOccupation} placeholder="e.g. Teacher" />
-            <TextField label={t("Emergency contact name")} value={emergencyContactName} onChangeText={setEmergencyContactName} placeholder="e.g. Nomusa Dlamini" />
+            <TextField label={t("Occupation")} value={occupation} onChangeText={setOccupation} placeholder={t("e.g. Teacher")} />
+            <TextField label={t("Emergency contact name")} value={emergencyContactName} onChangeText={setEmergencyContactName} placeholder={t("e.g. Nomusa Dlamini")} />
             <TextField label={t("Emergency contact phone")} value={emergencyContactPhone} onChangeText={setEmergencyContactPhone} placeholder="e.g. 0712345678" keyboardType="phone-pad" />
-            <TextField label={t("Emergency contact relationship")} value={emergencyContactRelation} onChangeText={setEmergencyContactRelation} placeholder="e.g. Sister" />
+            <TextField label={t("Emergency contact relationship")} value={emergencyContactRelation} onChangeText={setEmergencyContactRelation} placeholder={t("e.g. Sister")} />
           </View>
           <Mon>{t("Church life")}</Mon>
           <View style={{ gap: ui(6) }}>
@@ -15634,8 +15639,8 @@ function ProfileScreen({ navigation, route }) {
                 <OptToggle title={t("I agree to cookie consent and the Privacy Policy")} value={completionAcceptCookies} onValueChange={(value) => setCompletionAcceptCookies(!!value)} />
                 <AltRow
                   actions={[
-                    { label: "Terms and Conditions", onPress: () => Linking.openURL("https://churpay.com/legal/terms"), muted: true },
-                    { label: "Privacy Policy", onPress: () => Linking.openURL("https://churpay.com/legal/privacy"), muted: true },
+                    { label: t("Terms and Conditions"), onPress: () => Linking.openURL("https://churpay.com/legal/terms"), muted: true },
+                    { label: t("Privacy Policy"), onPress: () => Linking.openURL("https://churpay.com/legal/privacy"), muted: true },
                   ]}
                 />
               </View>
@@ -15656,14 +15661,14 @@ function ProfileScreen({ navigation, route }) {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(8) }}>
               {needsPushRetry ? (
                 <SmallButton
-                  label={pushStatusRefreshing || pushDiagnosticsLoading ? "Retrying…" : "Retry push setup"}
+                  label={pushStatusRefreshing || pushDiagnosticsLoading ? t("Retrying…") : t("Retry push setup")}
                   onPress={onRetryPushSetup}
                   disabled={pushStatusRefreshing || pushDiagnosticsLoading || notificationsSaving}
                 />
               ) : null}
               <SmallButton
                 tone="ghost"
-                label={pushStatusRefreshing || pushDiagnosticsLoading ? "Refreshing…" : "Refresh push status"}
+                label={pushStatusRefreshing || pushDiagnosticsLoading ? t("Refreshing…") : t("Refresh push status")}
                 onPress={onRefreshPushStatus}
                 disabled={pushStatusRefreshing || pushDiagnosticsLoading || notificationsSaving}
               />
@@ -15678,7 +15683,7 @@ function ProfileScreen({ navigation, route }) {
               ) : null}
             </View>
           </View>
-          <Mon>WhatsApp</Mon>
+          <Mon>{t("WhatsApp")}</Mon>
           <View style={{ gap: ui(8) }}>
             <OptToggle
               title={t("WhatsApp updates")}
@@ -15713,13 +15718,13 @@ function ProfileScreen({ navigation, route }) {
 
       {profileWorkspace === "security" ? (
         <>
-          <Mon>Unlock</Mon>
+          <Mon>{t("Unlock")}</Mon>
           <View style={{ gap: ui(8) }}>
             {biometricSupported ? (
               <OptToggle title={t("Biometric unlock")} text={t("Use your device biometrics when opening ChurPay.")} value={biometricEnabled} disabled={biometricLoading} onValueChange={onToggleBiometrics} />
             ) : (
               <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>
-                {biometricLoading ? "Checking device biometrics…" : biometricSupportReason || "Biometric unlock is not available on this device."}
+                {biometricLoading ? t("Checking device biometrics…") : biometricSupportReason || t("Biometric unlock is not available on this device.")}
               </Text>
             )}
             {!requireCompletion ? (
@@ -15731,7 +15736,7 @@ function ProfileScreen({ navigation, route }) {
           </View>
           <Mon>{t("Church")}</Mon>
           <View style={{ gap: ui(8) }}>
-            <Opt items={[{ label: "Your church", value: profile?.churchName || "Not joined" }]} />
+            <Opt items={[{ label: t("Your church"), value: profile?.churchName || t("Not joined") }]} />
             {isChurchAdmin ? (
               <TxRow icon="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} />
             ) : canOpenStaffDesk ? (
@@ -15739,7 +15744,7 @@ function ProfileScreen({ navigation, route }) {
             ) : (
               <TxRow
                 icon="ob-church"
-                title={profile?.organizationId || profile?.churchId ? "Switch church" : "Join a church"}
+                title={profile?.organizationId || profile?.churchId ? t("Switch church") : t("Join a church")}
                 onPress={() => navigation.navigate("JoinChurch", { mode: profile?.organizationId || profile?.churchId ? "switch" : "join" })}
               />
             )}
@@ -15747,10 +15752,10 @@ function ProfileScreen({ navigation, route }) {
           <Mon>{t("App build")}</Mon>
           <SumRows
             rows={[
-              { label: "Channel", value: String(Updates.channel || "-") },
-              { label: "Runtime", value: String(Updates.runtimeVersion || "-") },
-              { label: "Update ID", value: String(Updates.updateId || "-") },
-              { label: "Embedded", value: Updates.isEmbeddedLaunch ? "yes" : "no" },
+              { label: t("Channel"), value: String(Updates.channel || "-") },
+              { label: t("Runtime"), value: String(Updates.runtimeVersion || "-") },
+              { label: t("Update ID"), value: String(Updates.updateId || "-") },
+              { label: t("Embedded"), value: Updates.isEmbeddedLaunch ? "yes" : "no" },
             ]}
           />
         </>
@@ -15767,6 +15772,7 @@ const adminBack = (navigation) => {
 };
 
 function AdminChurchScreen({ navigation }) {
+  const { t } = useI18n();
   const { palette, fonts } = useTheme();
   const { profile, setProfile, refreshProfile } = useContext(AuthContext);
   const [loading, setLoading] = useState(true);
@@ -15831,7 +15837,7 @@ function AdminChurchScreen({ navigation }) {
         setJoinCode("");
         setLogoUrl("");
       } else {
-        setError(e?.message || "Could not load church profile");
+        setError(e?.message || t("Could not load church profile"));
       }
     } finally {
       setLoading(false);
@@ -15863,7 +15869,7 @@ function AdminChurchScreen({ navigation }) {
       const dataUrl = await pickProfilePhotoDataUrl();
       if (dataUrl) setLogoUrl(dataUrl);
     } catch (e) {
-      setError(e?.message || "Could not choose church logo");
+      setError(e?.message || t("Could not choose church logo"));
     } finally {
       setLogoPicking(false);
     }
@@ -15876,8 +15882,8 @@ function AdminChurchScreen({ navigation }) {
       const payload = { name: String(name || "").trim() };
       const normalizedJoinCode = String(joinCode || "").trim().toUpperCase();
       const normalizedLogoUrl = String(logoUrl || "").trim();
-      if (!payload.name) throw new Error("Church name is required");
-      if (!normalizedLogoUrl) throw new Error("Church logo is required");
+      if (!payload.name) throw new Error(t("Church name is required"));
+      if (!normalizedLogoUrl) throw new Error(t("Church logo is required"));
       if (normalizedJoinCode) payload.joinCode = normalizedJoinCode;
       payload.logoUrl = normalizedLogoUrl;
 
@@ -15885,9 +15891,9 @@ function AdminChurchScreen({ navigation }) {
       if (res?.member) setProfile((current) => preserveKnownProfilePhoto(res.member, current));
       await refreshProfile();
       await loadChurch();
-      Alert.alert(churchExists ? "Church updated" : "Church created");
+      Alert.alert(churchExists ? t("Church updated") : t("Church created"));
     } catch (e) {
-      setError(e?.message || "Could not save church profile");
+      setError(e?.message || t("Could not save church profile"));
     } finally {
       setSaving(false);
     }
@@ -15903,9 +15909,9 @@ function AdminChurchScreen({ navigation }) {
       });
       const account = res?.account || null;
       setPaystackAccountName(account?.accountName || "");
-      Alert.alert("Bank verified", account?.accountName || "Paystack verified this account.");
+      Alert.alert(t("Bank verified"), account?.accountName || t("Paystack verified this account."));
     } catch (e) {
-      setError(e?.message || "Could not verify Paystack bank account");
+      setError(e?.message || t("Could not verify Paystack bank account"));
     } finally {
       setPaystackBusy(false);
     }
@@ -15922,9 +15928,9 @@ function AdminChurchScreen({ navigation }) {
       });
       const nextStatus = await getChurchPaystackStatus();
       setPaystackStatus(nextStatus || null);
-      Alert.alert("Paystack connected", "Split settlement is ready for this church.");
+      Alert.alert(t("Paystack connected"), t("Split settlement is ready for this church."));
     } catch (e) {
-      setError(e?.message || "Could not connect Paystack");
+      setError(e?.message || t("Could not connect Paystack"));
     } finally {
       setPaystackBusy(false);
     }
@@ -15937,9 +15943,9 @@ function AdminChurchScreen({ navigation }) {
       await disconnectChurchPaystack();
       const nextStatus = await getChurchPaystackStatus();
       setPaystackStatus(nextStatus || null);
-      Alert.alert("Paystack disconnected");
+      Alert.alert(t("Paystack disconnected"));
     } catch (e) {
-      setError(e?.message || "Could not disconnect Paystack");
+      setError(e?.message || t("Could not disconnect Paystack"));
     } finally {
       setPaystackBusy(false);
     }
@@ -15954,9 +15960,9 @@ function AdminChurchScreen({ navigation }) {
       verticalPadding={12}
       sectionGap={12}
       backgroundColor={palette.background}
-      footer={<WideButton label={saving ? "Saving\u2026" : churchExists ? "Save church profile" : "Create church"} onPress={onSave} disabled={saving} />}
+      footer={<WideButton label={saving ? t("Saving\u2026") : churchExists ? t("Save church profile") : t("Create church")} onPress={onSave} disabled={saving} />}
     >
-      <Ttl title="Church profile" left={<Circ icon="chevron-back" label="Back" onPress={() => adminBack(navigation)} />} />
+      <Ttl title={t("Church profile")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => adminBack(navigation)} />} />
       {loading ? (
         <LoadingCards count={2} />
       ) : (
@@ -15965,56 +15971,56 @@ function AdminChurchScreen({ navigation }) {
             <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14) }}>
               <ChurchLogoAvatar profile={{ logoUrl }} size={ui(56)} />
               <View style={{ flex: 1, minWidth: 0, gap: ui(6) }}>
-                <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{name || "Your church"}</Text>
+                <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{name || t("Your church")}</Text>
                 <View style={{ flexDirection: "row", gap: ui(8), flexWrap: "wrap" }}>
-                  <SmallButton label={logoPicking ? "Opening\u2026" : logoUrl ? "Change logo" : "Upload logo"} tone="action" onPress={onPickChurchLogo} disabled={logoPicking || saving} />
-                  {logoUrl ? <SmallButton label="Remove" tone="ghost" onPress={() => setLogoUrl("")} disabled={logoPicking || saving} /> : null}
+                  <SmallButton label={logoPicking ? t("Opening\u2026") : logoUrl ? t("Change logo") : t("Upload logo")} tone="action" onPress={onPickChurchLogo} disabled={logoPicking || saving} />
+                  {logoUrl ? <SmallButton label={t("Remove")} tone="ghost" onPress={() => setLogoUrl("")} disabled={logoPicking || saving} /> : null}
                 </View>
               </View>
             </View>
-            <Mon>Church</Mon>
+            <Mon>{t("Church")}</Mon>
             <View style={{ gap: ui(8) }}>
-              <SunsetField label="Church name" value={name} onChangeText={setName} placeholder="Great Commission Church of Christ" />
-              <SunsetField label="Join code (optional)" value={joinCode} onChangeText={setJoinCode} placeholder="Made from the name, e.g. GCCOC-1234" autoCapitalize="characters" />
-              <SunsetField label="Logo link" value={logoUrl} onChangeText={setLogoUrl} placeholder="https://example.com/church-logo.png" autoCapitalize="none" />
+              <SunsetField label={t("Church name")} value={name} onChangeText={setName} placeholder="Great Commission Church of Christ" />
+              <SunsetField label={t("Join code (optional)")} value={joinCode} onChangeText={setJoinCode} placeholder={t("Made from the name, e.g. GCCOC-1234")} autoCapitalize="characters" />
+              <SunsetField label={t("Logo link")} value={logoUrl} onChangeText={setLogoUrl} placeholder="https://example.com/church-logo.png" autoCapitalize="none" />
             </View>
-            <Mon>Get paid \u00b7 Paystack</Mon>
+            <Mon>{t("Get paid · Paystack")}</Mon>
             <SumRows rows={[
-              { label: "Status", value: <SunsetStatus kind={paystackStatus?.connected ? "ok" : "wait"}>{paystackStatus?.connected ? "Connected" : "Not connected"}</SunsetStatus> },
-              paystackStatus?.accountLast4 ? { label: "Account", value: `\u00b7\u00b7\u00b7\u00b7 ${paystackStatus.accountLast4}` } : null,
-              { label: "Split settlement", value: caps.splitSettlement ? "Ready" : "Pending" },
-              { label: "Saved cards", value: caps.savedCards ? "Ready" : "Pending" },
-              { label: "Recurring giving", value: caps.recurringGiving ? "Ready" : "Pending" },
-              { label: "Bank verification", value: caps.bankAccountVerification ? "Ready" : "Pending" },
+              { label: t("Status"), value: <SunsetStatus kind={paystackStatus?.connected ? "ok" : "wait"}>{paystackStatus?.connected ? t("Connected") : t("Not connected")}</SunsetStatus> },
+              paystackStatus?.accountLast4 ? { label: t("Account"), value: `\u00b7\u00b7\u00b7\u00b7 ${paystackStatus.accountLast4}` } : null,
+              { label: t("Split settlement"), value: caps.splitSettlement ? t("Ready") : t("Pending") },
+              { label: t("Saved cards"), value: caps.savedCards ? t("Ready") : t("Pending") },
+              { label: t("Recurring giving"), value: caps.recurringGiving ? t("Ready") : t("Pending") },
+              { label: t("Bank verification"), value: caps.bankAccountVerification ? t("Ready") : t("Pending") },
             ]} />
-            {!paystackStatus?.connected ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>Check the settlement account, then connect Paystack so gifts settle to the church.</Text> : null}
+            {!paystackStatus?.connected ? <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Check the settlement account, then connect Paystack so gifts settle to the church.")}</Text> : null}
             <View style={{ gap: ui(8) }}>
               <SunsetField
-                label="Paystack bank code"
+                label={t("Paystack bank code")}
                 value={paystackBankCode}
                 onChangeText={(value) => {
                   setPaystackBankCode(value);
                   setPaystackAccountName("");
                 }}
-                placeholder={paystackBanks[0]?.code ? `e.g. ${paystackBanks[0].code}` : "Bank code from Paystack"}
+                placeholder={paystackBanks[0]?.code ? `e.g. ${paystackBanks[0].code}` : t("Bank code from Paystack")}
                 autoCapitalize="none"
               />
               <SunsetField
-                label="Settlement account number"
+                label={t("Settlement account number")}
                 value={paystackAccountNumber}
                 onChangeText={(value) => {
                   setPaystackAccountNumber(value);
                   setPaystackAccountName("");
                 }}
-                placeholder="Account number"
+                placeholder={t("Account number")}
                 keyboardType="number-pad"
               />
-              {paystackAccountName ? <Opt items={[{ label: "Account holder", value: paystackAccountName }]} trailing={<SunsetStatus kind="ok">Checked</SunsetStatus>} /> : null}
+              {paystackAccountName ? <Opt items={[{ label: t("Account holder"), value: paystackAccountName }]} trailing={<SunsetStatus kind="ok">{t("Checked")}</SunsetStatus>} /> : null}
             </View>
             <View style={{ flexDirection: "row", gap: ui(8), flexWrap: "wrap" }}>
-              <SmallButton label={paystackBusy ? "Checking\u2026" : "Check account"} tone="action" onPress={onVerifyPaystackAccount} disabled={paystackBusy || !paystackBankCode || !paystackAccountNumber} />
+              <SmallButton label={paystackBusy ? t("Checking\u2026") : t("Check account")} tone="action" onPress={onVerifyPaystackAccount} disabled={paystackBusy || !paystackBankCode || !paystackAccountNumber} />
               <SmallButton
-                label={paystackBusy ? "Saving\u2026" : paystackStatus?.connected ? "Disconnect Paystack" : "Connect Paystack"}
+                label={paystackBusy ? t("Saving\u2026") : paystackStatus?.connected ? t("Disconnect Paystack") : t("Connect Paystack")}
                 tone={paystackStatus?.connected ? "ghost" : "primary"}
                 onPress={paystackStatus?.connected ? onDisconnectPaystack : onConnectPaystack}
                 disabled={paystackBusy}
@@ -16029,6 +16035,7 @@ function AdminChurchScreen({ navigation }) {
 }
 
 function AdminFundsScreen({ navigation }) {
+  const { t } = useI18n();
   const { palette, fonts } = useTheme();
   const { profile } = useContext(AuthContext);
   const [funds, setFunds] = useState([]);
@@ -16082,7 +16089,7 @@ function AdminFundsScreen({ navigation }) {
         lastDonationAt: recentRes?.transactions?.[0]?.createdAt || null,
       });
     } catch (e) {
-      setError(e?.message || "We could not load funds right now. Please try again.");
+      setError(e?.message || t("We could not load funds right now. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -16121,7 +16128,7 @@ function AdminFundsScreen({ navigation }) {
       setCode("");
       await loadFunds();
     } catch (e) {
-      setError(e?.message || "Could not create fund");
+      setError(e?.message || t("Could not create fund"));
     } finally {
       setCreating(false);
     }
@@ -16132,7 +16139,7 @@ function AdminFundsScreen({ navigation }) {
       await apiUpdateFund({ fundId: fund.id, active: !fund.active, name: fund.name });
       await loadFunds();
     } catch (e) {
-      setError(e?.message || "Could not update fund");
+      setError(e?.message || t("Could not update fund"));
     }
   };
 
@@ -16151,7 +16158,7 @@ function AdminFundsScreen({ navigation }) {
   const shareFundQr = async (fund) => {
     const link = buildFundGiveLink(fund);
     if (!link) {
-      Alert.alert("Join code missing", "Set your church join code in Church settings before sharing Fund QR links.");
+      Alert.alert(t("Join code missing"), t("Set your church join code in Church settings before sharing Fund QR links."));
       return;
     }
     await Share.share({
@@ -16163,11 +16170,11 @@ function AdminFundsScreen({ navigation }) {
   const copyFundPayload = async (fund) => {
     const link = buildFundGiveLink(fund);
     if (!link) {
-      Alert.alert("Join code missing", "Set your church join code in Church settings before copying Fund QR links.");
+      Alert.alert(t("Join code missing"), t("Set your church join code in Church settings before copying Fund QR links."));
       return;
     }
     await Clipboard.setStringAsync(link);
-    Alert.alert("Copied", "Give link copied.");
+    Alert.alert(t("Copied"), t("Give link copied."));
   };
 
   const fundTile = (label, value) => (
@@ -16186,14 +16193,14 @@ function AdminFundsScreen({ navigation }) {
       backgroundColor={palette.background}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
     >
-      <Ttl title="Funds" left={<Circ icon="chevron-back" label="Back" onPress={() => adminBack(navigation)} />} />
+      <Ttl title={t("Funds")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => adminBack(navigation)} />} />
       <TwoColumns
         left={<>
           <View style={{ flexDirection: "row", gap: ui(8) }}>
-            {fundTile("Funds active", String(summary.activeCount))}
-            {fundTile("Last gift", summary.lastDonationAt ? formatDateLabel(summary.lastDonationAt) : "None yet")}
+            {fundTile(t("Funds active"), String(summary.activeCount))}
+            {fundTile(t("Last gift"), summary.lastDonationAt ? formatDateLabel(summary.lastDonationAt) : t("None yet"))}
           </View>
-          <Mon>Your funds</Mon>
+          <Mon>{t("Your funds")}</Mon>
           {loading ? <LoadingCards count={3} /> : null}
           {!loading ? funds.map((f) => {
             const fundGiveLink = buildFundGiveLink(f);
@@ -16203,9 +16210,9 @@ function AdminFundsScreen({ navigation }) {
                   <SunsetIllo id={fundIconId(f)} width={ui(44)} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{f.name}</Text>
-                    <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>{f.code ? `Code ${String(f.code).toUpperCase()}` : "No code"}</Text>
+                    <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>{f.code ? t("Code {code}", { code: String(f.code).toUpperCase() }) : t("No code")}</Text>
                   </View>
-                  <SunsetStatus kind={f.active ? "ok" : "off"}>{f.active ? "Active" : "Off"}</SunsetStatus>
+                  <SunsetStatus kind={f.active ? "ok" : "off"}>{f.active ? t("Active") : t("Off")}</SunsetStatus>
                 </View>
                 <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(4) }}>
                   {fundGiveLink ? (
@@ -16213,23 +16220,23 @@ function AdminFundsScreen({ navigation }) {
                       <QRCode value={fundGiveLink} size={ui(112)} />
                     </View>
                   ) : (
-                    <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{"Set your church join code in Church settings to get this fund\u2019s QR."}</Text>
+                    <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Set your church join code in Church settings to get this fund\u2019s QR.")}</Text>
                   )}
                 </View>
                 <AltRow actions={[
-                  fundGiveLink ? { label: "Share QR", onPress: () => shareFundQr(f) } : null,
-                  fundGiveLink ? { label: "Copy give link", onPress: () => copyFundPayload(f) } : null,
-                  { label: f.active ? "Turn off" : "Turn on", muted: true, onPress: () => toggleActive(f) },
+                  fundGiveLink ? { label: t("Share QR"), onPress: () => shareFundQr(f) } : null,
+                  fundGiveLink ? { label: t("Copy give link"), onPress: () => copyFundPayload(f) } : null,
+                  { label: f.active ? t("Turn off") : t("Turn on"), muted: true, onPress: () => toggleActive(f) },
                 ]} />
               </View>
             );
           }) : null}
-          {!loading && funds.length === 0 ? <SunsetEmpty icon="ob-coins" title="No funds yet" text="Add your first fund below so people can choose where their gift goes." /> : null}
-          <Mon>New fund</Mon>
+          {!loading && funds.length === 0 ? <SunsetEmpty icon="ob-coins" title={t("No funds yet")} text={t("Add your first fund below so people can choose where their gift goes.")} /> : null}
+          <Mon>{t("New fund")}</Mon>
           <View style={{ gap: ui(8) }}>
-            <SunsetField label="Fund name" value={name} onChangeText={setName} placeholder="Building Project" />
-            <SunsetField label="Code (optional)" value={code} onChangeText={setCode} placeholder="BLDG" autoCapitalize="characters" />
-            <WideButton label={creating ? "Creating\u2026" : "Create fund"} onPress={onCreate} disabled={!name || creating} />
+            <SunsetField label={t("Fund name")} value={name} onChangeText={setName} placeholder={t("Building Project")} />
+            <SunsetField label={t("Code (optional)")} value={code} onChangeText={setCode} placeholder="BLDG" autoCapitalize="characters" />
+            <WideButton label={creating ? t("Creating\u2026") : t("Create fund")} onPress={onCreate} disabled={!name || creating} />
           </View>
         </>}
       />
@@ -16298,6 +16305,7 @@ const DeskBody = ({ children, muted }) => {
 };
 
 function AdminCheckInsScreen({ navigation, route }) {
+  const { t } = useI18n();
   const { spacing, palette, typography, radius, fonts } = useTheme();
   const viewportHeight = useWindowHeight(); // live on a fold or a turn: see scale.js
   const viewportWidth = useWindowWidth(); // live on a fold or a turn: see scale.js
@@ -16313,8 +16321,8 @@ function AdminCheckInsScreen({ navigation, route }) {
     profile?.capabilities?.deviceMode || profile?.deviceMode || profile?.device_mode || ""
   );
   const kioskModeLabel = kioskDeviceMode
-    ? `${kioskDeviceMode === "DOOR" ? "Door" : kioskDeviceMode === "KIDS" ? "Kids" : "Visitor"} Tablet`
-    : "Kiosk Tablet";
+    ? t(kioskDeviceMode === "DOOR" ? tk("Door tablet") : kioskDeviceMode === "KIDS" ? tk("Kids tablet") : tk("Visitor tablet"))
+    : t("Kiosk Tablet");
   const requestedDeskMode = String(route?.params?.mode || route?.params?.deskMode || "")
     .trim()
     .toLowerCase();
@@ -16490,7 +16498,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     [kioskMode]
   );
   const childKioskLabel = useCallback(
-    (value, index, fallback = "Child") => {
+    (value, index, fallback = t("Child")) => {
       const plain = formatPersonName(value) || String(fallback || "");
       // Kids desk operators must see child names to run check-in safely.
       if (!kioskMode || ["teacher", "kids_team"].includes(roleKey)) return plain;
@@ -16632,7 +16640,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       } catch (err) {
         if (memberSearchSeqRef.current !== searchSeq) return;
         setMemberSearchResults([]);
-        setError(err?.message || "Could not search members.");
+        setError(err?.message || t("Could not search members."));
       } finally {
         if (memberSearchSeqRef.current === searchSeq) setMemberSearchLoading(false);
       }
@@ -16723,7 +16731,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       setOperationsView("desk");
       setActiveMode("events");
       setEventTicketValue(requestedTicket);
-      setFeedback("Ticket loaded. Confirm the event, then tap Check in ticket.");
+      setFeedback(t("Ticket loaded. Confirm the event, then tap Check in ticket."));
       shouldClearParams = true;
     }
 
@@ -16853,7 +16861,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         setChildrenRosterMode(rosterSource);
         setChildrenHousehold([]);
         setSelectedHouseholdChildId("");
-        if (announce) setFeedback(rosterSource === "WALK_IN" ? "Enter a child or guardian name first." : "Search parent first.");
+        if (announce) setFeedback(rosterSource === "WALK_IN" ? t("Enter a child or guardian name first.") : t("Search parent first."));
         return { children: [] };
       }
       setChildrenRosterLoading(true);
@@ -16872,10 +16880,10 @@ function AdminCheckInsScreen({ navigation, route }) {
         setSelectedHouseholdChildId("");
         if (announce) {
           if (rosterSource === "WALK_IN") {
-            setFeedback(rows.length ? `Found ${rows.length} match${rows.length === 1 ? "" : "es"}.` : "No matches.");
+            setFeedback(rows.length ? t(rows.length === 1 ? tk("Found 1 match.") : tk("Found {n} matches."), { n: rows.length }) : t("No matches."));
           } else {
             const parentLabel = formatPersonName(res?.parent?.fullName || res?.parent?.memberId || ref) || ref;
-            setFeedback(rows.length ? `Found ${rows.length} child${rows.length === 1 ? "" : "ren"} for ${parentLabel}.` : "No child profiles matched.");
+            setFeedback(rows.length ? t(rows.length === 1 ? tk("Found 1 child for {parent}.") : tk("Found {n} children for {parent}."), { n: rows.length, parent: parentLabel }) : t("No child profiles matched."));
           }
         }
         return res;
@@ -16965,7 +16973,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               return;
             }
             resetChildrenState();
-            setError(err?.message || "Could not load children check-ins");
+            setError(err?.message || t("Could not load children check-ins"));
           })
         );
         if (childrenRosterMode) {
@@ -16982,7 +16990,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               }
               setChildrenHousehold([]);
               setSelectedHouseholdChildId("");
-              setError(err?.message || "Could not load children roster");
+              setError(err?.message || t("Could not load children roster"));
             })
           );
         } else {
@@ -17036,7 +17044,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       }
       if (tasks.length) await Promise.all(tasks);
     } catch (e) {
-      setError(e?.message || "Could not load check-ins");
+      setError(e?.message || t("Could not load check-ins"));
       resetLiveState();
       resetChildrenState();
       resetEventDeskState();
@@ -17105,7 +17113,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             resetLiveState();
             return;
           }
-          setError(e?.message || "Could not load live check-ins");
+          setError(e?.message || t("Could not load live check-ins"));
         })
       );
     }
@@ -17116,7 +17124,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             resetChildrenState();
             return;
           }
-          setError(e?.message || "Could not load children check-ins");
+          setError(e?.message || t("Could not load children check-ins"));
         })
       );
     }
@@ -17147,7 +17155,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     try {
       setError("");
       setFeedback("");
-      if (!canMemberCheckIn) throw new Error("Your role cannot perform member check-ins.");
+      if (!canMemberCheckIn) throw new Error(t("Your role cannot perform member check-ins."));
       const serviceId = String(selectedServiceId || "").trim();
       const visitorMode = kioskVisitorOnly || String(checkInSubject || "member").toLowerCase() === "visitor";
       const member = String(memberRef || "").trim();
@@ -17160,18 +17168,18 @@ function AdminCheckInsScreen({ navigation, route }) {
       const visitorAddressValue = String(visitorAddress || "").trim();
       const visitorCameWithValue = String(visitorCameWith || "").trim();
       const visitorHeardAboutValue = String(visitorHeardAbout || "").trim();
-      if (!serviceId) throw new Error("Select a service first.");
+      if (!serviceId) throw new Error(t("Select a service first."));
       if (visitorMode) {
-        if (!visitorNameValue) throw new Error("Visitor name is required.");
-        if (!visitorDateOfBirthValue) throw new Error("Visitor date of birth is required (DD-MM-YYYY).");
+        if (!visitorNameValue) throw new Error(t("Visitor name is required."));
+        if (!visitorDateOfBirthValue) throw new Error(t("Visitor date of birth is required (DD-MM-YYYY)."));
         throttleKey = `${serviceId}:visitor:${visitorNameValue.toLowerCase()}:${visitorPhoneValue.toLowerCase()}:${visitorEmailValue}`;
       } else {
         if (!member && typedLookup) {
           setMemberRef(typedLookup);
         }
-        if (!member && !typedLookup) throw new Error("Search and select a member first.");
+        if (!member && !typedLookup) throw new Error(t("Search and select a member first."));
         if (doorGivingMode === "cash" && !canSubmitDoorCash) {
-          throw new Error("Choose a fund and valid cash amount, or switch giving to none.");
+          throw new Error(t("Choose a fund and valid cash amount, or switch giving to none."));
         }
         throttleKey = `${serviceId}:member:${String(member || typedLookup).toLowerCase()}`;
       }
@@ -17189,7 +17197,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       submittedAt = Date.now();
       const previous = Number(recentMemberCheckInSubmissionsRef.current.get(throttleKey) || 0);
       if (previous && submittedAt - previous < CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS) {
-        throw new Error("Duplicate submission blocked. Wait a moment before retrying.");
+        throw new Error(t("Duplicate submission blocked. Wait a moment before retrying."));
       }
       recentMemberCheckInSubmissionsRef.current.set(throttleKey, submittedAt);
       setSubmitting(true);
@@ -17212,7 +17220,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       if (kioskMode) {
         setKioskDoorConfirmation({
           name: visitorMode ? visitorNameValue : selectedDoorMember?.fullName || res?.checkIn?.fullName || member || typedLookup,
-          serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
+          serviceName: selectedService?.serviceName || selectedService?.name || t("today’s service"),
           envelopeNoted: doorGivingMode === "cash" && Number(String(doorCashAmount || "").replace(",", ".")) > 0,
           householdChildren: Array.isArray(selectedDoorMember?.householdChildren) ? selectedDoorMember.householdChildren : [],
           servingToday: !visitorMode && Array.isArray(res?.servingToday) ? res.servingToday : [],
@@ -17239,7 +17247,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 kidsCode = kidsCode || String(kidError?.data?.checkIn?.pickup?.token || "").trim();
                 kidNames.push(formatPersonName(kidError?.data?.checkIn?.childName || ""));
               } else {
-                kidsWarning = kidError?.message || "A child could not be checked in.";
+                kidsWarning = kidError?.message || t("A child could not be checked in.");
               }
             }
           }
@@ -17259,7 +17267,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             } catch (adultError) {
               const code = String(adultError?.code || adultError?.data?.code || "").trim().toUpperCase();
               if (/ALREADY/.test(code) || Number(adultError?.status) === 409) adultNames.push(adultName);
-              else adultsWarning = `${adultName || "Someone"} could not be checked in: ${adultError?.message || "try again"}`;
+              else adultsWarning = t("{name} could not be checked in: {reason}", { name: adultName || t("Someone"), reason: adultError?.message || t("try again") });
             }
           }
           setKioskDoorConfirmation((current) => (current ? { ...current, adultsCheckedIn: adultNames.filter(Boolean), adultsWarning } : current));
@@ -17271,8 +17279,8 @@ function AdminCheckInsScreen({ navigation, route }) {
         const printResult = await printKioskLabel({
           template: "VISITOR_BADGE",
           data: {
-            visitorName: visitorNameValue.split(/\s+/).filter(Boolean)[0] || visitorNameValue || "Visitor",
-            serviceName: selectedService?.serviceName || selectedService?.name || "Service",
+            visitorName: visitorNameValue.split(/\s+/).filter(Boolean)[0] || visitorNameValue || t("Visitor"),
+            serviceName: selectedService?.serviceName || selectedService?.name || t("Service"),
             churchName: profile?.churchName || profile?.organizationName || "",
           },
         });
@@ -17282,40 +17290,40 @@ function AdminCheckInsScreen({ navigation, route }) {
       }
       const appInviteNote = res?.appInvite
         ? res.appInvite.sent
-          ? ` App link sent on ${res.appInvite.channel === "WHATSAPP" ? "WhatsApp" : "SMS"}.`
+          ? " " + t("App link sent on {channel}.", { channel: res.appInvite.channel === "WHATSAPP" ? "WhatsApp" : "SMS" })
           : " App link could not be sent."
         : "";
       if (kioskMode) {
         if (visitorMode) {
-          setFeedback(`${res?.idempotent ? "Visitor was already checked in." : "Visitor checked in successfully."}${visitorPrinterWarning}${appInviteNote}`);
+          setFeedback(`${res?.idempotent ? t("Visitor was already checked in.") : t("Visitor checked in successfully.")}${visitorPrinterWarning}${appInviteNote}`);
         } else {
           const cashGiving = res?.givingCapture?.cashGiving;
           const digitalNote = res?.givingCapture?.alreadyGaveDigitally;
           setFeedback(
             cashGiving
-              ? `Member checked in. Cash ${money(cashGiving.amount)} saved for admin verification.`
+              ? t("Member checked in. Cash {amount} saved for admin verification.", { amount: money(cashGiving.amount) })
               : digitalNote
-              ? "Member checked in. Digital giving noted without creating a duplicate cash record."
+              ? t("Member checked in. Digital giving noted without creating a duplicate cash record.")
               : res?.idempotent
-              ? "Check-in already exists for this member."
-              : "Member checked in successfully."
+              ? t("Check-in already exists for this member.")
+              : t("Member checked in successfully.")
           );
         }
       } else {
         if (visitorMode) {
-          const visitorLabel = res?.visitor?.name || visitorNameValue || "Visitor";
-          const actionLabel = res?.idempotent ? "was already checked in (existing record reused)" : "checked in successfully";
+          const visitorLabel = res?.visitor?.name || visitorNameValue || t("Visitor");
+          const actionLabel = res?.idempotent ? t("was already checked in (existing record reused)") : t("checked in successfully");
           setFeedback(`${visitorLabel} ${actionLabel}.${visitorPrinterWarning}${appInviteNote}`);
         } else {
           const memberLabel = formatChurchLifeMemberLabel(res?.checkIn, member);
-          const actionLabel = res?.idempotent ? "was already checked in (existing record reused)" : "checked in successfully";
+          const actionLabel = res?.idempotent ? t("was already checked in (existing record reused)") : t("checked in successfully");
           const cashGiving = res?.givingCapture?.cashGiving;
           const digitalNote = res?.givingCapture?.alreadyGaveDigitally;
           setFeedback(
             cashGiving
-              ? `${memberLabel} ${actionLabel}. Cash ${money(cashGiving.amount)} saved for admin verification.`
+              ? t("{memberLabel} {actionLabel}. Cash {amount} saved for admin verification.", { memberLabel, actionLabel, amount: money(cashGiving.amount) })
               : digitalNote
-              ? `${memberLabel} ${actionLabel}. Digital giving noted without a duplicate cash record.`
+              ? t("{memberLabel} {actionLabel}. Digital giving noted without a duplicate cash record.", { memberLabel, actionLabel })
               : `${memberLabel} ${actionLabel}.`
           );
         }
@@ -17344,7 +17352,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       if (throttleKey) {
         recentMemberCheckInSubmissionsRef.current.delete(throttleKey);
       }
-      setError(e?.message || "Could not complete check-in");
+      setError(e?.message || t("Could not complete check-in"));
     } finally {
       const cutoff = (submittedAt || Date.now()) - CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS * 6;
       for (const [key, timestamp] of recentMemberCheckInSubmissionsRef.current.entries()) {
@@ -17360,7 +17368,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     try {
       setError("");
       setFeedback("");
-      if (!canProvisionMembers) throw new Error("This kiosk cannot register members.");
+      if (!canProvisionMembers) throw new Error(t("This kiosk cannot register members."));
       const fullName = String(registerFullName || "").trim();
       const phone = String(registerPhone || "").trim();
       const email = String(registerEmail || "").trim().toLowerCase();
@@ -17378,13 +17386,13 @@ function AdminCheckInsScreen({ navigation, route }) {
       const alternatePhone = String(registerAlternatePhone || "").trim();
       const occupation = String(registerOccupation || "").trim();
       const baptismStatus = normalizeBaptismStatus(registerBaptismStatus, "UNKNOWN");
-      if (!fullName) throw new Error("Full name is required.");
-      if (String(registerDateOfBirth || "").trim() && !normalizedDateOfBirth) throw new Error("Enter a valid date of birth (DD-MM-YYYY), or leave it blank.");
-      if (!kioskMode && !country) throw new Error("Country is required.");
-      if (!kioskMode && !emergencyContactName) throw new Error("Emergency contact name is required.");
-      if (!kioskMode && !emergencyContactPhone) throw new Error("Emergency contact phone is required.");
-      if (!kioskMode && !emergencyContactRelation) throw new Error("Emergency contact relationship is required.");
-      if (!kioskMode && !occupation) throw new Error("Occupation is required.");
+      if (!fullName) throw new Error(t("Full name is required."));
+      if (String(registerDateOfBirth || "").trim() && !normalizedDateOfBirth) throw new Error(t("Enter a valid date of birth (DD-MM-YYYY), or leave it blank."));
+      if (!kioskMode && !country) throw new Error(t("Country is required."));
+      if (!kioskMode && !emergencyContactName) throw new Error(t("Emergency contact name is required."));
+      if (!kioskMode && !emergencyContactPhone) throw new Error(t("Emergency contact phone is required."));
+      if (!kioskMode && !emergencyContactRelation) throw new Error(t("Emergency contact relationship is required."));
+      if (!kioskMode && !occupation) throw new Error(t("Occupation is required."));
 
       setRegisterSubmitting(true);
       const response = await registerAdminChurchLifeMember({
@@ -17415,11 +17423,11 @@ function AdminCheckInsScreen({ navigation, route }) {
         visitorAppInvite: kioskMode && registerAppInvite && phone ? true : undefined,
       });
       const memberLabel =
-        String(response?.member?.fullName || response?.member?.memberId || fullName).trim() || "Member";
+        String(response?.member?.fullName || response?.member?.memberId || fullName).trim() || t("Member");
       let kioskCheckInWarning = "";
       if (kioskMode && selectedServiceId) {
         const registeredMemberRef = String(response?.member?.id || response?.member?.memberId || "").trim();
-        if (!registeredMemberRef) throw new Error("Member was registered but could not be checked in. Ask a staff member for help.");
+        if (!registeredMemberRef) throw new Error(t("Member was registered but could not be checked in. Ask a staff member for help."));
         try {
           await createAdminChurchLifeUsherCheckIn({
             serviceId: selectedServiceId,
@@ -17435,11 +17443,11 @@ function AdminCheckInsScreen({ navigation, route }) {
             appInviteSent: response?.appInvite?.sent === true,
             newConvert: !!registerNewConvert,
             cameWith: String(registerCameWith || "").trim(),
-            serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
+            serviceName: selectedService?.serviceName || selectedService?.name || t("today’s service"),
             countdown: 4,
           });
         } catch (checkInError) {
-          kioskCheckInWarning = `${memberLabel} was registered, but check-in failed: ${checkInError?.message || "ask a staff member for help"}`;
+          kioskCheckInWarning = t("{name} was registered, but check-in failed: {reason}", { name: memberLabel, reason: checkInError?.message || t("ask a staff member for help") });
           if (kioskRedesignEnabled) {
             setKioskDoorConfirmation({
               kind: "visitor",
@@ -17448,7 +17456,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               appInviteSent: response?.appInvite?.sent === true,
               newConvert: !!registerNewConvert,
               cameWith: String(registerCameWith || "").trim(),
-              serviceName: selectedService?.serviceName || selectedService?.name || "today’s service",
+              serviceName: selectedService?.serviceName || selectedService?.name || t("today’s service"),
               warning: kioskCheckInWarning,
               countdown: 6,
             });
@@ -17458,10 +17466,10 @@ function AdminCheckInsScreen({ navigation, route }) {
       setFeedback(
         kioskCheckInWarning ||
           (kioskMode && !selectedServiceId
-            ? `${memberLabel} was registered successfully. No open service was available, so check-in was skipped.`
+            ? t("{memberLabel} was registered successfully. No open service was available, so check-in was skipped.", { memberLabel })
             : response?.existing
-              ? `${memberLabel} already existed. Profile refreshed and ready for app activation.`
-              : `${memberLabel} captured successfully. Ask them to create password in the app and verify email.`)
+              ? t("{memberLabel} already existed. Profile refreshed and ready for app activation.", { memberLabel })
+              : t("{memberLabel} captured successfully. Ask them to create password in the app and verify email.", { memberLabel }))
       );
       setRegisterFullName("");
       setRegisterPhone("");
@@ -17485,7 +17493,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       setRegisterNewConvert(false);
       return { ok: true, memberLabel, warning: kioskCheckInWarning };
     } catch (e) {
-      const message = e?.message || "Could not register member";
+      const message = e?.message || t("Could not register member");
       setError(message);
       return { ok: false, error: message };
     } finally {
@@ -17497,14 +17505,14 @@ function AdminCheckInsScreen({ navigation, route }) {
     try {
       setError("");
       setFeedback("");
-      if (!canEventDeskCheckIn) throw new Error("Your role cannot process event ticket check-ins.");
+      if (!canEventDeskCheckIn) throw new Error(t("Your role cannot process event ticket check-ins."));
       const eventId = String(selectedEventId || "").trim();
-      if (!eventId) throw new Error("Select an event first.");
+      if (!eventId) throw new Error(t("Select an event first."));
       const rawTicketValue = String(eventTicketValue || "").trim();
       const ticketToken = extractEventTicketTokenFromValue(rawTicketValue);
       const registrationId = String(eventRegistrationIdInput || "").trim();
       if (!ticketToken && !registrationId) {
-        throw new Error("Paste ticket QR/link or enter a registration id.");
+        throw new Error(t("Paste ticket QR/link or enter a registration id."));
       }
 
       setEventSubmitting(true);
@@ -17534,19 +17542,19 @@ function AdminCheckInsScreen({ navigation, route }) {
 
       const eventTitle = String(res?.event?.title || "event").trim() || "event";
       if (kioskMode) {
-        setFeedback(res?.idempotent ? `Ticket already checked in for ${eventTitle}.` : `Ticket checked in for ${eventTitle}.`);
+        setFeedback(res?.idempotent ? t("Ticket already checked in for {eventTitle}.", { eventTitle }) : t("Ticket checked in for {eventTitle}.", { eventTitle }));
       } else {
         const holderName =
           String(res?.ticket?.holderName || res?.registration?.memberName || res?.registration?.fullName || "").trim() ||
-          "Attendee";
+          t("Attendee");
         setFeedback(
           res?.idempotent
-            ? `${holderName} was already checked in for ${eventTitle}.`
-            : `${holderName} checked in for ${eventTitle}.`
+            ? t("{holderName} was already checked in for {eventTitle}.", { holderName, eventTitle })
+            : t("{holderName} checked in for {eventTitle}.", { holderName, eventTitle })
         );
       }
     } catch (e) {
-      setError(e?.message || "Could not check in event ticket");
+      setError(e?.message || t("Could not check in event ticket"));
     } finally {
       setEventSubmitting(false);
     }
@@ -17561,9 +17569,9 @@ function AdminCheckInsScreen({ navigation, route }) {
     try {
       setError("");
       setFeedback("");
-      if (!canEventDeskCheckIn) throw new Error("Your role cannot process event ticket check-ins.");
+      if (!canEventDeskCheckIn) throw new Error(t("Your role cannot process event ticket check-ins."));
       if (!ExpoCameraView) {
-        throw new Error("Camera scanner is unavailable in this app build. Please update the app.");
+        throw new Error(t("Camera scanner is unavailable in this app build. Please update the app."));
       }
       setEventScannerBusy(true);
       let permission = null;
@@ -17574,12 +17582,12 @@ function AdminCheckInsScreen({ navigation, route }) {
         permission = await requestExpoCameraPermissionsAsync();
       }
       if (!isCameraPermissionGranted(permission) && typeof requestExpoCameraPermissionsAsync === "function") {
-        throw new Error("Camera permission denied. Enable camera access in phone settings.");
+        throw new Error(t("Camera permission denied. Enable camera access in phone settings."));
       }
       setEventScannerLocked(false);
       setEventScannerVisible(true);
     } catch (e) {
-      setError(e?.message || "Could not open camera scanner");
+      setError(e?.message || t("Could not open camera scanner"));
     } finally {
       setEventScannerBusy(false);
     }
@@ -17606,7 +17614,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         // Ignore URL parse errors for plain QR token values.
       }
       setEventScannerVisible(false);
-      setFeedback("Ticket scanned. Tap Check in ticket.");
+      setFeedback(t("Ticket scanned. Tap Check in ticket."));
       setTimeout(() => setEventScannerLocked(false), 600);
     },
     [eventScannerLocked]
@@ -17628,10 +17636,10 @@ function AdminCheckInsScreen({ navigation, route }) {
       setPrinterDiscoveryLoading(true);
       const found = await discoverBrotherPrinters();
       setPrinterResults(Array.isArray(found) ? found : []);
-      setPrinterStatusMessage(found?.length ? `${found.length} printer${found.length === 1 ? "" : "s"} found.` : "No Brother printer found.");
+      setPrinterStatusMessage(found?.length ? t(found.length === 1 ? tk("1 printer found.") : tk("{n} printers found."), { n: found.length }) : t("No Brother printer found."));
     } catch (err) {
       setPrinterResults([]);
-      setPrinterStatusMessage(err?.message || "Could not find Brother printers.");
+      setPrinterStatusMessage(err?.message || t("Could not find Brother printers."));
     } finally {
       setPrinterDiscoveryLoading(false);
     }
@@ -17641,26 +17649,26 @@ function AdminCheckInsScreen({ navigation, route }) {
     try {
       await saveSelectedPrinter(printer);
       setPrinterConfig(printer || null);
-      setPrinterStatusMessage(printer?.name || printer?.model ? `Saved ${printer.name || printer.model}.` : "Printer saved.");
+      setPrinterStatusMessage(printer?.name || printer?.model ? t("Saved {model}.", { model: printer.name || printer.model }) : t("Printer saved."));
     } catch (err) {
-      setPrinterStatusMessage(err?.message || "Could not save printer.");
+      setPrinterStatusMessage(err?.message || t("Could not save printer."));
     }
   }, []);
 
   const handleTestPrint = useCallback(async () => {
     try {
-      setPrinterStatusMessage("Sending test label...");
+      setPrinterStatusMessage(t("Sending test label..."));
       const service = services.find((row) => String(row?.id || "") === String(selectedServiceId || "")) || null;
       const result = await printKioskLabel({
         template: "VISITOR_BADGE",
         data: {
-          visitorName: "Test",
-          serviceName: service?.serviceName || service?.name || "Service",
+          visitorName: t("Test"),
+          serviceName: service?.serviceName || service?.name || t("Service"),
         },
       });
-      setPrinterStatusMessage(result?.ok ? "Test label sent." : result?.error || "Printer not reachable.");
+      setPrinterStatusMessage(result?.ok ? t("Test label sent.") : result?.error || t("Printer not reachable."));
     } catch (err) {
-      setPrinterStatusMessage(err?.message || "Printer not reachable.");
+      setPrinterStatusMessage(err?.message || t("Printer not reachable."));
     }
   }, [printKioskLabel, selectedServiceId, services]);
 
@@ -17670,15 +17678,15 @@ function AdminCheckInsScreen({ navigation, route }) {
       <Card style={{ gap: spacing.md }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
           <SectionTitle
-            title="Label printer"
+            title={t("Label printer")}
             subtitle={
               printerConfig
-                ? `Saved: ${printerConfig.name || printerConfig.model || printerConfig.ip || "Brother printer"}`
-                : "No Brother printer configured."
+                ? t("Saved: {printer}", { printer: printerConfig.name || printerConfig.model || printerConfig.ip || t("Brother printer") })
+                : t("No Brother printer configured.")
             }
           />
           <PrimaryButton
-            label={printerSettingsOpen ? "Hide" : "Printer settings"}
+            label={printerSettingsOpen ? t("Hide") : t("Printer settings")}
             variant="ghost"
             onPress={() => setPrinterSettingsOpen((prev) => !prev)}
           />
@@ -17691,7 +17699,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
               <View style={{ flex: 1 }}>
                 <PrimaryButton
-                  label={printerDiscoveryLoading ? "Searching..." : "Find printer"}
+                  label={printerDiscoveryLoading ? t("Searching...") : t("Find printer")}
                   variant="secondary"
                   onPress={() => {
                     void handleDiscoverPrinters();
@@ -17701,7 +17709,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               </View>
               <View style={{ flex: 1 }}>
                 <PrimaryButton
-                  label="Test print"
+                  label={t("Test print")}
                   variant="ghost"
                   onPress={() => {
                     void handleTestPrint();
@@ -17713,7 +17721,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             {printerResults.length ? (
               <View style={{ gap: spacing.xs }}>
                 {printerResults.map((printer, index) => {
-                  const label = printer?.name || printer?.model || printer?.ip || `Brother printer ${index + 1}`;
+                  const label = printer?.name || printer?.model || printer?.ip || t("Brother printer {index}", { index: index + 1 });
                   const active =
                     String(printerConfig?.ip || "") &&
                     String(printerConfig?.ip || "") === String(printer?.ip || "");
@@ -17734,7 +17742,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     >
                       <Text style={{ color: palette.text, fontWeight: "800" }}>{label}</Text>
                       <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                        {[printer?.model, printer?.ip].filter(Boolean).join(" • ") || "Tap to save"}
+                        {[printer?.model, printer?.ip].filter(Boolean).join(" • ") || t("Tap to save")}
                       </Text>
                     </Pressable>
                   );
@@ -17757,9 +17765,9 @@ function AdminCheckInsScreen({ navigation, route }) {
       setError("");
       setFeedback("");
       setPickupResult(null);
-      if (!canChildrenCheckIn) throw new Error("Your role cannot process children pickup.");
+      if (!canChildrenCheckIn) throw new Error(t("Your role cannot process children pickup."));
       if (!ExpoCameraView) {
-        throw new Error("Camera scanner is unavailable in this app build. Please update the app.");
+        throw new Error(t("Camera scanner is unavailable in this app build. Please update the app."));
       }
       setPickupScannerBusy(true);
       let permission = null;
@@ -17770,12 +17778,12 @@ function AdminCheckInsScreen({ navigation, route }) {
         permission = await requestExpoCameraPermissionsAsync();
       }
       if (!isCameraPermissionGranted(permission) && typeof requestExpoCameraPermissionsAsync === "function") {
-        throw new Error("Camera permission denied. Enable camera access in phone settings.");
+        throw new Error(t("Camera permission denied. Enable camera access in phone settings."));
       }
       setPickupScannerLocked(false);
       setPickupScannerVisible(true);
     } catch (err) {
-      setError(err?.message || "Could not open pickup scanner");
+      setError(err?.message || t("Could not open pickup scanner"));
     } finally {
       setPickupScannerBusy(false);
     }
@@ -17787,7 +17795,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         rawToken && typeof rawToken === "object" ? rawToken : extractPickupPayloadFromValue(rawToken);
       const token = String(pickupPayload?.token || "").trim();
       if (!token) {
-        setError("Enter or scan a pickup code.");
+        setError(t("Enter or scan a pickup code."));
         return;
       }
       try {
@@ -17809,12 +17817,12 @@ function AdminCheckInsScreen({ navigation, route }) {
         const code = String(err?.code || err?.error || "").trim().toUpperCase();
         const message =
           code === "NOT_FOUND"
-            ? "Code not recognised."
+            ? t("Code not recognised.")
             : code === "ALREADY_PICKED_UP"
-            ? "This child has already been picked up."
+            ? t("This child has already been picked up.")
             : code === "TOKEN_USED"
-            ? "This code has been used — ask parent for a new one."
-            : err?.message || "Could not verify pickup code.";
+            ? t("This code has been used — ask parent for a new one.")
+            : err?.message || t("Could not verify pickup code.");
         setError(message);
       } finally {
         setChildrenSubmitting(false);
@@ -17843,7 +17851,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     try {
       setError("");
       setFeedback("");
-      if (!canChildrenCheckIn) throw new Error("Your role cannot access children's household data.");
+      if (!canChildrenCheckIn) throw new Error(t("Your role cannot access children's household data."));
       const ref = String(childrenParentRef || "").trim();
       const rosterSource = String(source || "HOUSEHOLD")
         .trim()
@@ -17852,7 +17860,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         setChildrenRosterMode(rosterSource);
         setChildrenHousehold([]);
         setSelectedHouseholdChildId("");
-        setFeedback(rosterSource === "WALK_IN" ? "Enter a child or guardian name first." : "Search parent first.");
+        setFeedback(rosterSource === "WALK_IN" ? t("Enter a child or guardian name first.") : t("Search parent first."));
         return;
       }
       await loadChildrenHouseholdRoster({
@@ -17865,7 +17873,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     } catch (e) {
       setChildrenHousehold([]);
       setSelectedHouseholdChildId("");
-      setError(e?.message || "Could not load parent household");
+      setError(e?.message || t("Could not load parent household"));
     }
   };
 
@@ -17874,7 +17882,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     let submittedAt = 0;
     try {
       if (!batch) { setError(""); setFeedback(""); }
-      if (!canChildrenCheckIn) throw new Error("Your role cannot perform children check-ins.");
+      if (!canChildrenCheckIn) throw new Error(t("Your role cannot perform children check-ins."));
       const serviceId = String(selectedServiceId || "").trim();
       const selectedChildRef = String(typeof overrideChildRef === "string" && overrideChildRef ? overrideChildRef : selectedHouseholdChildId || "").trim();
       const selectedChild =
@@ -17925,16 +17933,16 @@ function AdminCheckInsScreen({ navigation, route }) {
       const effectiveParentName = parentName || formatPersonName(selectedChild?.parentMemberName || "");
       const effectiveParentPhone = parentPhone || String(selectedChild?.parentPhone || "").trim();
       const effectiveParentEmail = String(selectedChild?.parentEmail || "").trim();
-      if (!serviceId) throw new Error("Select a service first.");
+      if (!serviceId) throw new Error(t("Select a service first."));
       if (!householdChildId && !effectiveChildName) {
-        throw new Error("Select a household child or enter a walk-in child name.");
+        throw new Error(t("Select a household child or enter a walk-in child name."));
       }
       const childRef = householdChildId || selectedChildRef || effectiveChildName.toLowerCase();
       throttleKey = `${serviceId}:${childRef}`;
       submittedAt = Date.now();
       const previous = Number(recentChildCheckInSubmissionsRef.current.get(throttleKey) || 0);
       if (previous && submittedAt - previous < CHURCH_LIFE_CHECKIN_SUBMIT_THROTTLE_MS) {
-        throw new Error("Duplicate child check-in blocked. Wait a moment before retrying.");
+        throw new Error(t("Duplicate child check-in blocked. Wait a moment before retrying."));
       }
       recentChildCheckInSubmissionsRef.current.set(throttleKey, submittedAt);
       if (!batch) setChildrenSubmitting(true);
@@ -17955,7 +17963,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             ? childrenHouseholdAdult.memberPk
             : undefined,
       });
-      const childLabel = res?.checkIn?.childName || res?.checkIn?.childMemberId || "Child";
+      const childLabel = res?.checkIn?.childName || res?.checkIn?.childMemberId || t("Child");
       const pickup = res?.pickup || res?.checkIn?.pickup || {};
       const pickupToken = String(pickup?.token || "").trim().toUpperCase();
       const pickupQrPayload = String(pickup?.qrPayload || (pickupToken ? `churpay://pickup/${pickupToken}` : "")).trim();
@@ -17963,8 +17971,8 @@ function AdminCheckInsScreen({ navigation, route }) {
       if (pickupToken) {
         const labelData = {
           childName: childLabel,
-          parentName: effectiveParentName || effectiveParentPhone || "Parent",
-          serviceName: selectedService?.serviceName || selectedService?.name || "Service",
+          parentName: effectiveParentName || effectiveParentPhone || t("Parent"),
+          serviceName: selectedService?.serviceName || selectedService?.name || t("Service"),
           roomName: res?.checkIn?.roomName || selectedService?.roomName || "",
           allergyStatus: res?.checkIn?.allergyStatus || "UNKNOWN",
           allergyNotes: res?.checkIn?.allergyNotes || "",
@@ -17975,7 +17983,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         if (printerConfig) {
           const printResult = await printKioskLabel({ template: "KIDS_PICKUP", data: labelData });
           if (!printResult?.ok) {
-            childPrinterWarning = ` Printer not reachable — give the parent the pickup code: ${pickupToken}.`;
+            childPrinterWarning = t(" Printer not reachable — give the parent the pickup code: {pickupToken}.", { pickupToken });
           }
         }
         if (kioskMode || !printerConfig || childPrinterWarning) {
@@ -17989,7 +17997,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         setWalkInGuardianPhone("");
         setWalkInGuardianExpanded(false);
       }
-      if (!batch) setFeedback(`${kioskMode ? "Child checked in successfully." : `${childLabel} checked in successfully.`}${childPrinterWarning}`);
+      if (!batch) setFeedback(`${kioskMode ? t("Child checked in successfully.") : t("{name} checked in successfully.", { name: childLabel })}${childPrinterWarning}`);
       const tasks = [loadChildrenCheckIns(serviceId, childrenStatusFilter)];
       if (childrenRosterMode) {
         tasks.push(
@@ -18010,14 +18018,14 @@ function AdminCheckInsScreen({ navigation, route }) {
       const duplicateCode = String(e?.code || "").trim().toUpperCase();
       if (duplicateCode === "CHILD_ALREADY_CHECKED_IN" || duplicateCode === "WALK_IN_CHILD_ALREADY_CHECKED_IN") {
         const duplicateLabel =
-          formatPersonName(e?.data?.checkIn?.childName || e?.data?.checkIn?.childMemberId || "Child") || "Child";
-        if (!batch) setFeedback(`${duplicateLabel} is already checked in for this service.`);
+          formatPersonName(e?.data?.checkIn?.childName || e?.data?.checkIn?.childMemberId || t("Child")) || t("Child");
+        if (!batch) setFeedback(t("{duplicateLabel} is already checked in for this service.", { duplicateLabel }));
         if (selectedServiceId) {
           await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => { /* best-effort refresh after duplicate — feedback already shown */ });
         }
         return { ok: true, alreadyCheckedIn: true, checkIn: e?.data?.checkIn, pickup: { childName: duplicateLabel } };
       }
-      const message = e?.message || "Could not check in child";
+      const message = e?.message || t("Could not check in child");
       if (!batch) setError(message);
       return { ok: false, error: message };
     } finally {
@@ -18035,7 +18043,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const onKioskChildrenCheckIn = async () => {
     if (childCheckInBatchInFlight.current) return;
     const selected = [...selectedKioskChildIds];
-    if (!selected.length) { setError("Select at least one child."); return; }
+    if (!selected.length) { setError(t("Select at least one child.")); return; }
     childCheckInBatchInFlight.current = true;
     setChildrenSubmitting(true); setError(""); setFeedback("");
     let sharedPickupToken = "";
@@ -18043,7 +18051,7 @@ function AdminCheckInsScreen({ navigation, route }) {
     try {
       for (const selectionKey of selected) {
         const result = await onChildCheckIn(selectionKey, sharedPickupToken, { batch: true });
-        if (!result?.ok) { unfinished.push(selectionKey); failures.push(result?.error || "Could not check in child"); continue; }
+        if (!result?.ok) { unfinished.push(selectionKey); failures.push(result?.error || t("Could not check in child")); continue; }
         if (result.alreadyCheckedIn && result.checkIn) existingCheckIns.push(result.checkIn);
         if (!sharedPickupToken && result?.pickup?.token) sharedPickupToken = result.pickup.token;
         if (result?.pickup?.childName && !result.alreadyCheckedIn) checkedInNames.push(result.pickup.childName);
@@ -18055,7 +18063,7 @@ function AdminCheckInsScreen({ navigation, route }) {
         setPickupCodeModal({
           token: String(existing?.pickup?.token || existing?.pickupToken || "").trim(),
           qrPayload: String(existing?.pickup?.qrPayload || existing?.pickupTokenQrPayload || "").trim(),
-          childName: existingCheckIns.map((row) => formatPersonName(row?.childName || "Child")).join(", "),
+          childName: existingCheckIns.map((row) => formatPersonName(row?.childName || t("Child"))).join(", "),
           parentName: existing?.parentName || "",
           parentPhone: existing?.parentPhone || "",
           alreadyPresent: true,
@@ -18064,8 +18072,8 @@ function AdminCheckInsScreen({ navigation, route }) {
       }
       setSelectedKioskChildIds(unfinished);
       const completed = selected.length - unfinished.length;
-      if (unfinished.length) setError(`${completed} of ${selected.length} checked in. ${unfinished.length} still selected for retry: ${[...new Set(failures)].join("; ")}`);
-      else setFeedback(`${completed} child${completed === 1 ? "" : "ren"} checked in or already present.${printerWarnings.join(" ")}`);
+      if (unfinished.length) setError(t("{completed} of {total} checked in. {left} still selected for retry: {reasons}", { completed, total: selected.length, left: unfinished.length, reasons: [...new Set(failures)].join("; ") }));
+      else setFeedback(t(completed === 1 ? tk("1 child checked in or already present.") : tk("{n} children checked in or already present."), { n: completed }) + printerWarnings.join(" "));
     } finally {
       childCheckInBatchInFlight.current = false;
       setChildrenSubmitting(false);
@@ -18075,20 +18083,20 @@ function AdminCheckInsScreen({ navigation, route }) {
   const onReprintPickupLabel = async () => {
     const labelData = pickupCodeModal?.labelData;
     if (!labelData) {
-      setError("Pickup label details are unavailable.");
+      setError(t("Pickup label details are unavailable."));
       return;
     }
     const result = await printKioskLabel({ template: "KIDS_PICKUP", data: labelData });
-    setPrinterStatusMessage(result?.ok ? "Pickup label sent." : result?.error || "Printer not reachable.");
+    setPrinterStatusMessage(result?.ok ? t("Pickup label sent.") : result?.error || t("Printer not reachable."));
   };
 
   const pickupReleaseInFlight = useRef(false);
   const onChildPickup = async (checkInId, childLabel, { batch = false, collectorMemberPk = "", pickupToken = "", guardianConfirmed = false } = {}) => {
     if (!batch) { setError(""); setFeedback(""); setChildrenSubmitting(true); }
     try {
-      if (!canChildrenCheckIn) throw new Error("Your role cannot process children pickup.");
+      if (!canChildrenCheckIn) throw new Error(t("Your role cannot process children pickup."));
       const id = String(checkInId || "").trim();
-      if (!id) throw new Error("Child check-in record is missing.");
+      if (!id) throw new Error(t("Child check-in record is missing."));
       await pickupAdminChurchLifeChildCheckIn(id, {
         checkoutMethod: ["teacher", "kids_team"].includes(roleKey) ? "TEACHER" : "USHER",
         collectorMemberPk: collectorMemberPk || undefined,
@@ -18096,12 +18104,12 @@ function AdminCheckInsScreen({ navigation, route }) {
         guardianConfirmed: guardianConfirmed === true,
       });
       if (!batch) {
-        setFeedback(`${childLabel || "Child"} checked out successfully.`);
+        setFeedback(t("{name} checked out successfully.", { name: childLabel || t("Child") }));
         await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {});
       }
       return { ok: true, checkInId: id };
     } catch (e) {
-      const message = e?.message || "Could not complete child pickup";
+      const message = e?.message || t("Could not complete child pickup");
       if (!batch) setError(message);
       return { ok: false, checkInId, error: message };
     } finally {
@@ -18113,16 +18121,16 @@ function AdminCheckInsScreen({ navigation, route }) {
     if (pickupReleaseInFlight.current) return;
     const matches = (Array.isArray(pickupResult?.siblings) && pickupResult.siblings.length ? pickupResult.siblings : [pickupResult])
       .filter(row => String(row?.checkinId || "").trim());
-    if (!matches.length) { setError("Verify the pickup code first."); return; }
+    if (!matches.length) { setError(t("Verify the pickup code first.")); return; }
     const chosenCollector = String(pickupResult?.collectorMemberPk || "").trim();
     if (Array.isArray(pickupResult?.collectors) && pickupResult.collectors.length && !chosenCollector) {
-      setError("Tap who is collecting first.");
+      setError(t("Tap who is collecting first."));
       return;
     }
     // visiting children (no household profile) go to the drop-off guardian once the desk has confirmed them
     const visitorPickup = matches.every((row) => row?.visitor === true);
     if (visitorPickup && !pickupResult?.guardianConfirmed) {
-      setError("Confirm the guardian's name and phone first.");
+      setError(t("Confirm the guardian's name and phone first."));
       return;
     }
     pickupReleaseInFlight.current = true;
@@ -18140,15 +18148,15 @@ function AdminCheckInsScreen({ navigation, route }) {
       const completed = matches.length - unfinished.length;
       if (unfinished.length) {
         setPickupResult({ ...unfinished[0], siblings: unfinished, collectors: pickupResult?.collectors, collectorMemberPk: chosenCollector, verifiedToken: pickupResult?.verifiedToken, guardianConfirmed: pickupResult?.guardianConfirmed });
-        setError(`${completed} of ${matches.length} released. Still pending: ${unfinished.map(row => `${row.childName || "Child"}: ${row.pickupError}`).join("; ")}. Retry the remaining children.`);
+        setError(t("{completed} of {total} released. Still pending: {pending}. Retry the remaining children.", { completed, total: matches.length, pending: unfinished.map((row) => `${row.childName || t("Child")}: ${row.pickupError}`).join("; ") }));
       } else {
         setPickupResult(null); setPickupManualCode("");
         const goneHome = matches.map((row) => String(row?.childName || "").trim().split(/\s+/)[0]).filter(Boolean);
         const collectorName = (pickupResult?.collectors || []).find((c) => c.memberPk === chosenCollector)?.name || pickupResult?.parentName || "";
         setFeedback(
           goneHome.length
-            ? `${goneHome.length > 1 ? `${goneHome.slice(0, -1).join(", ")} and ${goneHome[goneHome.length - 1]}` : goneHome[0]} released${collectorName ? ` to ${collectorName}` : ""}.`
-            : `${completed} child${completed === 1 ? "" : "ren"} checked out successfully.`
+            ? t(collectorName ? tk("{names} released to {collector}.") : tk("{names} released."), { names: goneHome.length > 1 ? `${goneHome.slice(0, -1).join(", ")} ${t("and")} ${goneHome[goneHome.length - 1]}` : goneHome[0], collector: collectorName })
+            : t(completed === 1 ? tk("1 child checked out successfully.") : tk("{n} children checked out successfully."), { n: completed })
         );
       }
       await loadChildrenCheckIns(selectedServiceId, childrenStatusFilter).catch(() => {});
@@ -18190,9 +18198,9 @@ function AdminCheckInsScreen({ navigation, route }) {
       setDoorTerminalSubmitting(true);
       setError("");
       setFeedback("");
-      if (!selectedDoorCashFund?.id) throw new Error("Choose a fund first.");
+      if (!selectedDoorCashFund?.id) throw new Error(t("Choose a fund first."));
       if (!Number.isFinite(doorCashAmountValue) || doorCashAmountValue < MINIMUM_GIFT_AMOUNT) {
-        throw new Error(`Enter an amount of at least R${MINIMUM_GIFT_AMOUNT}.`);
+        throw new Error(t("Enter an amount of at least R{min}.", { min: MINIMUM_GIFT_AMOUNT }));
       }
       const res = await createGivingLink({
         fundId: selectedDoorCashFund.id,
@@ -18209,15 +18217,15 @@ function AdminCheckInsScreen({ navigation, route }) {
         payerEmail: visitorMode ? visitorEmail : selectedDoorMember?.email,
         notes: String(notes || "").trim(),
       });
-      if (!shareUrl) throw new Error("Checkout link missing");
+      if (!shareUrl) throw new Error(t("Checkout link missing"));
       setDoorTerminalResult({
         shareUrl,
         amount: doorCashAmountValue,
-        fundName: selectedDoorCashFund?.name || selectedDoorCashFund?.code || "Fund",
+        fundName: selectedDoorCashFund?.name || selectedDoorCashFund?.code || t("Fund"),
       });
-      setFeedback("Paystack terminal checkout is ready to scan.");
+      setFeedback(t("Paystack terminal checkout is ready to scan."));
     } catch (e) {
-      setError(e?.message || "Could not create terminal checkout");
+      setError(e?.message || t("Could not create terminal checkout"));
     } finally {
       setDoorTerminalSubmitting(false);
     }
@@ -18225,20 +18233,20 @@ function AdminCheckInsScreen({ navigation, route }) {
   const shareDoorTerminal = async () => {
     const url = String(doorTerminalResult?.shareUrl || "").trim();
     if (!url) return;
-    await Share.share({ title: "Churpay door payment", message: url });
+    await Share.share({ title: t("Churpay door payment"), message: url });
   };
   const copyDoorTerminal = async () => {
     const url = String(doorTerminalResult?.shareUrl || "").trim();
     if (!url) return;
     await Clipboard.setStringAsync(url);
-    Alert.alert("Copied", "Terminal link copied.");
+    Alert.alert(t("Copied"), t("Terminal link copied."));
   };
   const openDoorTerminal = async () => {
     const url = String(doorTerminalResult?.shareUrl || "").trim();
     if (!url) return;
     await Linking.openURL(url);
   };
-  const roleBadge = ["teacher", "kids_team"].includes(roleKey) ? "Kids Team Workspace" : "Staff Workspace";
+  const roleBadge = ["teacher", "kids_team"].includes(roleKey) ? t("Kids Team Workspace") : t("Staff Workspace");
   const pickupPendingCount = Math.max(effectiveChildrenTotal - Number(childrenSummary.checkedOutCount || 0), 0);
   const operationsSummary = operationsOverview?.summary && typeof operationsOverview.summary === "object" ? operationsOverview.summary : {};
   const operationsAttendance = operationsOverview?.attendance && typeof operationsOverview.attendance === "object" ? operationsOverview.attendance : {};
@@ -18257,32 +18265,32 @@ function AdminCheckInsScreen({ navigation, route }) {
   const givingTotalLastWindow = Number(operationsSummary?.givingTotalLast30Days || 0);
   const givingTotalLabel = `R${Math.round(givingTotalLastWindow || 0).toLocaleString("en-ZA")}`;
   const adminOverviewStats = [
-    { label: "Services tracked", value: String(trackedServicesCount) },
-    { label: `Check-ins (${operationsPeriodDays}d)`, value: String(operationsCheckInsCount) },
-    { label: `Children (${operationsPeriodDays}d)`, value: String(operationsChildrenCount) },
+    { label: t("Services tracked"), value: String(trackedServicesCount) },
+    { label: t("Check-ins ({operationsPeriodDays}d)", { operationsPeriodDays }), value: String(operationsCheckInsCount) },
+    { label: t("Children ({operationsPeriodDays}d)", { operationsPeriodDays }), value: String(operationsChildrenCount) },
   ];
   const adminCurrentTaskRows = [
     {
       key: "door",
-      title: "Live attendance ready",
+      title: t("Live attendance ready"),
       meta: selectedService
-        ? `${formatServiceLabel(selectedService)} · ${effectiveAttendanceTotal} arrivals`
+        ? t("{selectedService} · {effectiveAttendanceTotal} arrivals", { selectedService: formatServiceLabel(selectedService), effectiveAttendanceTotal })
         : trackedServicesCount > 0
         ? `Latest attendance ${latestAttendanceValue} · Avg last 8 ${Math.round(
             Number(operationsAttendance?.avgLast8Services || 0)
           ).toLocaleString("en-ZA")}`
-        : "Choose a service for arrivals and live attendance.",
-      value: selectedService ? "Open" : "Setup",
+        : t("Choose a service for arrivals and live attendance."),
+      value: selectedService ? t("Open") : t("Setup"),
     },
     {
       key: "children",
-      title: "Children and apologies",
+      title: t("Children and apologies"),
       meta:
         operationsChildrenCount || Number(operationsSummary?.apologiesLast30Days || 0)
           ? `${operationsChildrenCount} child check-ins · ${Number(
               operationsSummary?.apologiesLast30Days || 0
             )} apologies in ${operationsPeriodDays} days`
-          : `${effectiveChildrenTotal} checked in now · ${pickupPendingCount} pickups pending`,
+          : t("{effectiveChildrenTotal} checked in now · {pickupPendingCount} pickups pending", { effectiveChildrenTotal, pickupPendingCount }),
       value: String(
         Math.max(
           Number(operationsSummary?.childrenUniqueAttendeesLast30Days || 0),
@@ -18292,19 +18300,19 @@ function AdminCheckInsScreen({ navigation, route }) {
     },
     {
       key: "registration",
-      title: canProvisionMembers ? "Registration and events" : "Event desk ready",
+      title: canProvisionMembers ? t("Registration and events") : t("Event desk ready"),
       meta:
         canProvisionMembers
-          ? `Capture new member details without leaving the desk${Number(operationsSummary?.uniqueGiversLast30Days || 0) ? ` · ${Number(operationsSummary?.uniqueGiversLast30Days || 0)} givers in ${operationsPeriodDays} days` : ""}.`
-          : `${Number(eventDeskEvents.length || 0)} published event${Number(eventDeskEvents.length || 0) === 1 ? "" : "s"} available for scanning.`,
-      value: canProvisionMembers && Number(operationsSummary?.transactionsLast30Days || 0) ? givingTotalLabel : "Open",
+          ? (Number(operationsSummary?.uniqueGiversLast30Days || 0) ? t("Capture new member details without leaving the desk · {givers} givers in {days} days.", { givers: Number(operationsSummary?.uniqueGiversLast30Days || 0), days: operationsPeriodDays }) : t("Capture new member details without leaving the desk."))
+          : t(Number(eventDeskEvents.length || 0) === 1 ? tk("1 published event available for scanning.") : tk("{n} published events available for scanning."), { n: Number(eventDeskEvents.length || 0) }),
+      value: canProvisionMembers && Number(operationsSummary?.transactionsLast30Days || 0) ? givingTotalLabel : t("Open"),
     },
   ];
   const deskModeOptions = [
-    ...(canMemberMode ? [{ value: "members", label: "Members" }] : []),
-    ...(canEventDeskCheckIn ? [{ value: "events", label: "Events" }] : []),
-    ...(canChildrenCheckIn ? [{ value: "children", label: roleSurface === "children" ? "Children" : "Children" }] : []),
-    ...(canProvisionMembers ? [{ value: "register", label: "Register" }] : []),
+    ...(canMemberMode ? [{ value: "members", label: t("Members") }] : []),
+    ...(canEventDeskCheckIn ? [{ value: "events", label: t("Events") }] : []),
+    ...(canChildrenCheckIn ? [{ value: "children", label: roleSurface === "children" ? t("Children") : t("Children") }] : []),
+    ...(canProvisionMembers ? [{ value: "register", label: t("Register") }] : []),
   ];
   const deskCards = useMemo(
     () =>
@@ -18313,21 +18321,21 @@ function AdminCheckInsScreen({ navigation, route }) {
           ? [
               {
                 key: "members",
-                label: canMemberCheckIn ? (kioskVisitorOnly ? "Visitor desk" : "Live attendance") : "Live attendance",
+                label: canMemberCheckIn ? (kioskVisitorOnly ? t("Visitor desk") : t("Live attendance")) : t("Live attendance"),
                 description: canMemberCheckIn
                   ? kioskVisitorOnly
-                    ? "Capture visitors quickly and keep the line moving."
-                    : "Record members, visitors, and giving for the active service."
-                  : "Watch member attendance update in real time.",
+                    ? t("Capture visitors quickly and keep the line moving.")
+                    : t("Record members, visitors, and giving for the active service.")
+                  : t("Watch member attendance update in real time."),
                 summary: selectedService
                   ? formatServiceLabel(selectedService)
                   : canMemberCheckIn
-                  ? "Choose a service for arrivals."
-                  : `${effectiveAttendanceTotal} arrivals`,
-                heroTitle: canMemberCheckIn ? (kioskVisitorOnly ? "Visitor desk" : "Live attendance") : "Live attendance",
+                  ? t("Choose a service for arrivals.")
+                  : t("{effectiveAttendanceTotal} arrivals", { effectiveAttendanceTotal }),
+                heroTitle: canMemberCheckIn ? (kioskVisitorOnly ? t("Visitor desk") : t("Live attendance")) : t("Live attendance"),
                 heroSubtitle: canMemberCheckIn
-                  ? "Arrivals, visitors, and giving in one flow."
-                  : "Keep an eye on live service attendance without opening extra tools.",
+                  ? t("Arrivals, visitors, and giving in one flow.")
+                  : t("Keep an eye on live service attendance without opening extra tools."),
               },
             ]
           : []),
@@ -18335,15 +18343,15 @@ function AdminCheckInsScreen({ navigation, route }) {
           ? [
               {
                 key: "events",
-                label: "Event desk",
-                description: "Scan tickets, paste links, and confirm event entry.",
+                label: t("Event desk"),
+                description: t("Scan tickets, paste links, and confirm event entry."),
                 summary: selectedEvent
-                  ? selectedEvent.title || "Event selected"
+                  ? selectedEvent.title || t("Event selected")
                   : eventDeskEvents.length
-                  ? `${eventDeskEvents.length} published event${eventDeskEvents.length === 1 ? "" : "s"}`
-                  : "No event selected yet.",
-                heroTitle: "Event desk",
-                heroSubtitle: "Handle event access with ticket scans, pasted links, or manual registration lookup.",
+                  ? t(eventDeskEvents.length === 1 ? tk("1 published event") : tk("{n} published events"), { n: eventDeskEvents.length })
+                  : t("No event selected yet."),
+                heroTitle: t("Event desk"),
+                heroSubtitle: t("Handle event access with ticket scans, pasted links, or manual registration lookup."),
               },
             ]
           : []),
@@ -18351,13 +18359,13 @@ function AdminCheckInsScreen({ navigation, route }) {
           ? [
               {
                 key: "children",
-                label: "Kids desk",
-                description: "Check children in safely and complete pickup from one desk.",
+                label: t("Kids desk"),
+                description: t("Check children in safely and complete pickup from one desk."),
                 summary: selectedService
                   ? formatServiceLabel(selectedService)
-                  : `${effectiveChildrenTotal} child${effectiveChildrenTotal === 1 ? "" : "ren"} checked in`,
-                heroTitle: "Kids desk",
-                heroSubtitle: "Run children check-in and pickup with one focused workflow.",
+                  : t(effectiveChildrenTotal === 1 ? tk("1 child checked in") : tk("{n} children checked in"), { n: effectiveChildrenTotal }),
+                heroTitle: t("Kids desk"),
+                heroSubtitle: t("Run children check-in and pickup with one focused workflow."),
               },
             ]
           : []),
@@ -18365,11 +18373,11 @@ function AdminCheckInsScreen({ navigation, route }) {
           ? [
               {
                 key: "register",
-                label: "Registration",
-                description: "Capture a member profile now and let them activate later in the app.",
-                summary: "Name, contact details, and date of birth are captured here.",
-                heroTitle: "Registration desk",
-                heroSubtitle: "Register unactivated members without pulling staff into other desk flows.",
+                label: t("Registration"),
+                description: t("Capture a member profile now and let them activate later in the app."),
+                summary: t("Name, contact details, and date of birth are captured here."),
+                heroTitle: t("Registration desk"),
+                heroSubtitle: t("Register unactivated members without pulling staff into other desk flows."),
               },
             ]
           : []),
@@ -18509,7 +18517,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       visibleChildrenRows.filter((row) => String(row?.source || "").trim().toUpperCase() === "WALK_IN").length,
     [visibleChildrenRows]
   );
-  const childrenRosterModeLabel = childrenRosterMode === "WALK_IN" ? "walk-ins" : childrenRosterMode === "HOUSEHOLD" ? "profiled children" : "";
+  const childrenRosterModeLabel = childrenRosterMode === "WALK_IN" ? "walk-ins" : childrenRosterMode === "HOUSEHOLD" ? t("profiled children") : "";
   const childrenProfiledFlowActive = childrenDeskFlow === "PROFILED";
   const childrenWalkInFlowActive = childrenDeskFlow === "WALK_IN";
   const childrenPickupFlowActive = childrenDeskFlow === "PICKUP";
@@ -18602,17 +18610,17 @@ function AdminCheckInsScreen({ navigation, route }) {
         <Ttl
           title={
             roleSurface === "admin" && operationsView === "overview"
-              ? "Today in church life"
+              ? t("Today in church life")
               : roleSurface === "children"
-              ? "Kids desk"
-              : activeDeskCard?.heroTitle || "Check-ins"
+              ? t("Kids desk")
+              : activeDeskCard?.heroTitle || t("Check-ins")
           }
           left={
             roleSurface === "admin" || navigation.canGoBack() ? (
-              <Circ icon="chevron-back" label="Back" onPress={() => (roleSurface === "admin" ? adminBack(navigation) : navigation.goBack())} />
+              <Circ icon="chevron-back" label={t("Back")} onPress={() => (roleSurface === "admin" ? adminBack(navigation) : navigation.goBack())} />
             ) : null
           }
-          right={<Circ icon="refresh" label="Refresh" onPress={refreshing || submitting || childrenSubmitting || eventSubmitting || registerSubmitting ? undefined : onRefresh} />}
+          right={<Circ icon="refresh" label={t("Refresh")} onPress={refreshing || submitting || childrenSubmitting || eventSubmitting || registerSubmitting ? undefined : onRefresh} />}
         />
       ) : null}
 
@@ -18626,18 +18634,18 @@ function AdminCheckInsScreen({ navigation, route }) {
               </View>
             ))}
           </View>
-          <Mon>Current task</Mon>
+          <Mon>{t("Current task")}</Mon>
           <View style={{ gap: ui(8) }}>
             <TxRow icon="ob-people" title={adminCurrentTaskRows[0].title} meta={adminCurrentTaskRows[0].meta} trailing={<SunsetStatus kind={adminCurrentTaskRows[0].value === "Open" ? "ok" : "wait"}>{adminCurrentTaskRows[0].value}</SunsetStatus>} onPress={() => setOperationsView("desk")} />
             <TxRow icon="ob-cert" title={adminCurrentTaskRows[1].title} meta={adminCurrentTaskRows[1].meta} trailing={<SunsetStatus kind="soft">{adminCurrentTaskRows[1].value}</SunsetStatus>} onPress={() => { setOperationsView("desk"); setActiveMode("children"); }} />
             <TxRow icon="ob-cal" title={adminCurrentTaskRows[2].title} meta={adminCurrentTaskRows[2].meta} trailing={<SunsetStatus kind="soft">{adminCurrentTaskRows[2].value}</SunsetStatus>} onPress={() => { setOperationsView("desk"); setActiveMode(canProvisionMembers ? "register" : "events"); }} />
           </View>
-          <WideButton label="Open the desk" tone="action" onPress={() => setOperationsView("desk")} />
+          <WideButton label={t("Open the desk")} tone="action" onPress={() => setOperationsView("desk")} />
           <AltRow actions={[
-            { label: "Church setup", onPress: () => navigation.navigate("AdminChurch") },
-            { label: "Funds", onPress: () => navigation.navigate("AdminFunds") },
+            { label: t("Church setup"), onPress: () => navigation.navigate("AdminChurch") },
+            { label: t("Funds"), onPress: () => navigation.navigate("AdminFunds") },
             { label: "QR", onPress: () => navigation.navigate("AdminQr") },
-            { label: "Transactions", onPress: () => navigation.navigate("AdminTransactions") },
+            { label: t("Transactions"), onPress: () => navigation.navigate("AdminTransactions") },
           ]} />
         </View>
       ) : null}
@@ -18658,11 +18666,11 @@ function AdminCheckInsScreen({ navigation, route }) {
             try {
               const res = await searchAdminChurchLifeCheckInMembers({ search: String(memberRef || ""), limit: 2 });
               const found = (Array.isArray(res?.members) ? res.members : []).find((m) => String(m?.id) === String(memberRef));
-              if (!found) throw new Error("That pass isn't linked to anyone here. Search their name instead.");
+              if (!found) throw new Error(t("That pass isn't linked to anyone here. Search their name instead."));
               selectDoorMember(found);
               setKioskDoorEntryMethod("QR");
             } catch (scanError) {
-              setError(scanError?.message || "Could not read that pass.");
+              setError(scanError?.message || t("Could not read that pass."));
             }
           }}
           kioskServices={services}
@@ -18711,7 +18719,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           childrenHouseholdMatches={childrenHouseholdMatches}
           onPickHouseholdMatch={(memberPk) => {
             setChildrenParentRef(memberPk);
-            loadChildrenHouseholdRoster({ parentRef: memberPk, includeAll: false, announce: true, source: "HOUSEHOLD" }).catch((e) => setError(e?.message || "Could not load that family"));
+            loadChildrenHouseholdRoster({ parentRef: memberPk, includeAll: false, announce: true, source: "HOUSEHOLD" }).catch((e) => setError(e?.message || t("Could not load that family")));
           }}
           childrenDeskFlow={childrenDeskFlow}
           setChildrenDeskFlow={setChildrenDeskFlow}
@@ -18803,10 +18811,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                     letterSpacing: -0.4,
                   }}
                 >
-                  {profile?.churchName || "Church check-in"}
+                  {profile?.churchName || t("Church check-in")}
                 </Text>
                 <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                  {selectedService ? formatServiceLabel(selectedService) : "Select today’s service"}
+                  {selectedService ? formatServiceLabel(selectedService) : t("Select today’s service")}
                 </Text>
               </View>
             </View>
@@ -18827,7 +18835,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 })}
               >
                 <Text style={{ color: palette.text, fontWeight: "800", fontSize: 12 }}>
-                  {refreshing ? "Refreshing" : "Refresh"}
+                  {refreshing ? t("Refreshing") : t("Refresh")}
                 </Text>
               </Pressable>
               <Pressable
@@ -18841,7 +18849,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   backgroundColor: pressed ? withAlpha(palette.danger, 0.16) : withAlpha(palette.danger, 0.1),
                 })}
               >
-                <Text style={{ color: palette.danger, fontWeight: "800", fontSize: 12 }}>Sign out</Text>
+                <Text style={{ color: palette.danger, fontWeight: "800", fontSize: 12 }}>{t("Sign out")}</Text>
               </Pressable>
             </View>
           </View>
@@ -18881,8 +18889,8 @@ function AdminCheckInsScreen({ navigation, route }) {
         <View style={{ gap: ui(12) }}>
           <DeskPills
             options={[
-              { value: "checkin", label: "Child check-in" },
-              { value: "pickup", label: "Pickup" },
+              { value: "checkin", label: t("Child check-in") },
+              { value: "pickup", label: t("Pickup") },
             ]}
             value={childrenSurfaceValue}
             onChange={(next) => {
@@ -18893,9 +18901,9 @@ function AdminCheckInsScreen({ navigation, route }) {
           />
           <View style={{ flexDirection: "row", gap: ui(8) }}>
             {[
-              { label: "Checked in", value: String(Number(childrenSummary.checkedInCount || 0)) },
-              { label: "Pickup pending", value: String(pickupPendingCount) },
-              { label: "Walk-ins", value: String(Number(visibleWalkInChildrenCount || 0)) },
+              { label: t("Checked in"), value: String(Number(childrenSummary.checkedInCount || 0)) },
+              { label: t("Pickup pending"), value: String(pickupPendingCount) },
+              { label: t("Walk-ins"), value: String(Number(visibleWalkInChildrenCount || 0)) },
             ].map((item) => (
               <View key={item.label} style={{ flex: 1, backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
                 <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(20) }}>{item.value}</Text>
@@ -18903,16 +18911,16 @@ function AdminCheckInsScreen({ navigation, route }) {
               </View>
             ))}
           </View>
-          <Mon>Current service</Mon>
+          <Mon>{t("Current service")}</Mon>
           <TxRow
             icon="ob-people"
-            title={selectedService ? formatServiceLabel(selectedService) : "No active kids service"}
-            meta={`Checked in now ${effectiveChildrenTotal} \u00b7 Picked up ${Number(childrenSummary.checkedOutCount || 0)}`}
-            trailing={<SunsetStatus kind={selectedService ? "ok" : "wait"}>{selectedService ? "Live" : "Setup"}</SunsetStatus>}
+            title={selectedService ? formatServiceLabel(selectedService) : t("No active kids service")}
+            meta={t("Checked in now {effectiveChildrenTotal} · Picked up {checkedOutCount}", { effectiveChildrenTotal, checkedOutCount: Number(childrenSummary.checkedOutCount || 0) })}
+            trailing={<SunsetStatus kind={selectedService ? "ok" : "wait"}>{selectedService ? t("Live") : t("Setup")}</SunsetStatus>}
           />
           <View style={{ flexDirection: "row", gap: ui(8) }}>
-            <WideButton style={{ flex: 1 }} label="Add a child" onPress={() => { setOperationsView("desk"); setChildrenDeskFlow("PROFILED"); setActiveMode("children"); }} />
-            <WideButton style={{ flex: 1 }} tone="action" label="Record pickup" onPress={() => { setOperationsView("desk"); setChildrenDeskFlow("PICKUP"); setActiveMode("children"); }} />
+            <WideButton style={{ flex: 1 }} label={t("Add a child")} onPress={() => { setOperationsView("desk"); setChildrenDeskFlow("PROFILED"); setActiveMode("children"); }} />
+            <WideButton style={{ flex: 1 }} tone="action" label={t("Record pickup")} onPress={() => { setOperationsView("desk"); setChildrenDeskFlow("PICKUP"); setActiveMode("children"); }} />
           </View>
         </View>
       ) : null}
@@ -18920,7 +18928,7 @@ function AdminCheckInsScreen({ navigation, route }) {
       {operationsView !== "overview" && deskModeOptions.length && roleSurface !== "kiosk" && roleSurface !== "children" ? (
         <View style={{ gap: ui(8) }}>
           <DeskPills options={deskModeOptions} value={activeMode} onChange={(next) => setActiveMode(String(next || defaultCheckInMode))} />
-          {roleSurface === "admin" ? <AltRow style={{ justifyContent: "flex-start" }} actions={[{ label: "Back to today\u2019s overview", muted: true, onPress: () => setOperationsView("overview") }]} /> : null}
+          {roleSurface === "admin" ? <AltRow style={{ justifyContent: "flex-start" }} actions={[{ label: t("Back to today\u2019s overview"), muted: true, onPress: () => setOperationsView("overview") }]} /> : null}
         </View>
       ) : null}
 
@@ -18954,15 +18962,15 @@ function AdminCheckInsScreen({ navigation, route }) {
                         marginTop: 2,
                       }}
                     >
-                      {checkInSubject === "visitor" ? "Visitor" : "Find member"}
+                      {checkInSubject === "visitor" ? t("Visitor") : t("Find member")}
                     </Text>
                   </View>
                   <View style={{ flexDirection: "row", gap: spacing.md }}>
                     {(kioskVisitorOnly
-                      ? [{ value: "visitor", label: "Visitor" }]
+                      ? [{ value: "visitor", label: t("Visitor") }]
                       : [
-                          { value: "member", label: "Member" },
-                          { value: "visitor", label: "Visitor" },
+                          { value: "member", label: t("Member") },
+                          { value: "visitor", label: t("Visitor") },
                         ]
                     ).map((option) => {
                       const active = String(checkInSubject) === option.value;
@@ -18990,11 +18998,11 @@ function AdminCheckInsScreen({ navigation, route }) {
                   <View style={{ gap: spacing.sm }}>
                     <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                       <View style={{ flex: 1 }}>
-                        <TextField label="Visitor name" value={visitorName} onChangeText={setVisitorName} placeholder="Full name" />
+                        <TextField label={t("Visitor name")} value={visitorName} onChangeText={setVisitorName} placeholder={t("Full name")} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <TextField
-                          label="Date of birth"
+                          label={t("Date of birth")}
                           value={visitorDateOfBirth}
                           onChangeText={setVisitorDateOfBirth}
                           placeholder="DD-MM-YYYY"
@@ -19005,7 +19013,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                       <View style={{ flex: 1 }}>
                         <TextField
-                          label="Phone"
+                          label={t("Phone")}
                           value={visitorPhone}
                           onChangeText={setVisitorPhone}
                           placeholder="0820000000"
@@ -19014,7 +19022,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       </View>
                       <View style={{ flex: 1 }}>
                         <TextField
-                          label="Email"
+                          label={t("Email")}
                           value={visitorEmail}
                           onChangeText={setVisitorEmail}
                           placeholder="name@email.com"
@@ -19042,7 +19050,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       <TextInput
                         value={memberSearchQuery}
                         onChangeText={runDoorMemberSearch}
-                        placeholder="Search by name, phone, or email"
+                        placeholder={t("Search by name, phone, or email")}
                         placeholderTextColor={palette.muted}
                         autoCapitalize="none"
                         style={{
@@ -19084,10 +19092,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: palette.text, fontSize: 20, fontWeight: "900" }}>
-                            {selectedDoorMember?.fullName || "Selected member"}
+                            {selectedDoorMember?.fullName || t("Selected member")}
                           </Text>
                           <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                            {selectedDoorMember?.phone || selectedDoorMember?.email || selectedDoorMember?.memberId || "Profile linked"}
+                            {selectedDoorMember?.phone || selectedDoorMember?.email || selectedDoorMember?.memberId || t("Profile linked")}
                           </Text>
                         </View>
                         <Pressable onPress={() => selectDoorMember(null)} hitSlop={12}>
@@ -19128,7 +19136,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                               </Text>
                             </View>
                             <View style={{ flex: 1 }}>
-                              <Text style={{ color: palette.text, fontWeight: "800" }}>{member?.fullName || "Member"}</Text>
+                              <Text style={{ color: palette.text, fontWeight: "800" }}>{member?.fullName || t("Member")}</Text>
                               <Text style={{ color: palette.muted, fontSize: typography.small }}>
                                 {member?.phone || member?.email || member?.memberId || ""}
                               </Text>
@@ -19138,7 +19146,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                         ))}
                       </View>
                     ) : memberSearchQuery.length >= 2 && !memberSearchLoading && !selectedDoorMember ? (
-                      <Text style={{ color: palette.muted, fontSize: typography.small }}>No matching member yet.</Text>
+                      <Text style={{ color: palette.muted, fontSize: typography.small }}>{t("No matching member yet.")}</Text>
                     ) : null}
                   </View>
                 )}
@@ -19152,23 +19160,23 @@ function AdminCheckInsScreen({ navigation, route }) {
                   }}
                 >
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }}>
-                    <Text style={{ color: palette.text, fontSize: 20, fontWeight: "900" }}>Giving</Text>
+                    <Text style={{ color: palette.text, fontSize: 20, fontWeight: "900" }}>{t("Giving")}</Text>
                     <Text style={{ color: palette.muted, fontSize: typography.small }}>
                       {doorGivingMode === "cash"
                         ? money(doorCashAmountValue || 0)
                         : doorGivingMode === "terminal"
-                        ? "Paystack"
+                        ? t("Paystack")
                         : doorGivingMode === "alreadyDigital"
-                        ? "Noted"
-                        : "None"}
+                        ? t("Noted")
+                        : t("None")}
                     </Text>
                   </View>
                   <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.lg }}>
                     {[
-                      { value: "none", label: "Attendance only" },
-                      { value: "cash", label: "Cash" },
-                      { value: "terminal", label: "Paystack QR" },
-                      { value: "alreadyDigital", label: "Already gave" },
+                      { value: "none", label: t("Attendance only") },
+                      { value: "cash", label: t("Cash") },
+                      { value: "terminal", label: t("Paystack QR") },
+                      { value: "alreadyDigital", label: t("Already gave") },
                     ].map((option) => {
                       const active = doorGivingMode === option.value;
                       return (
@@ -19193,8 +19201,8 @@ function AdminCheckInsScreen({ navigation, route }) {
                     <View style={{ gap: spacing.sm }}>
                       <View style={{ flexDirection: "row", gap: spacing.lg }}>
                         {[
-                          { value: "received", label: "Received" },
-                          { value: "expected", label: "Will give" },
+                          { value: "received", label: t("Received") },
+                          { value: "expected", label: t("Will give") },
                         ].map((option) => {
                           const active = doorCashFlow === option.value;
                           return (
@@ -19239,7 +19247,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                         })}
                       </View>
                       <TextField
-                        label="Amount"
+                        label={t("Amount")}
                         value={doorCashAmount}
                         onChangeText={setDoorCashAmount}
                         placeholder="e.g. 150"
@@ -19247,7 +19255,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       />
                       {activeDoorCashFunds.length ? (
                         <View style={{ gap: spacing.xs }}>
-                          <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>FUND</Text>
+                          <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>{t("FUND")}</Text>
                           {activeDoorCashFunds.map((fund) => {
                             const active = String(selectedDoorCashFund?.id || "") === String(fund.id);
                             return (
@@ -19265,7 +19273,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                                 })}
                               >
                                 <Text style={{ color: active ? palette.text : palette.muted, fontSize: 14, fontWeight: "900" }}>
-                                  {fund.name || fund.code || "Fund"}
+                                  {fund.name || fund.code || t("Fund")}
                                 </Text>
                                 {active ? <Ionicons name="checkmark" size={18} color={palette.primary} /> : null}
                               </Pressable>
@@ -19273,7 +19281,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                           })}
                         </View>
                       ) : (
-                        <Text style={{ color: palette.danger, fontSize: typography.small }}>No active funds available.</Text>
+                        <Text style={{ color: palette.danger, fontSize: typography.small }}>{t("No active funds available.")}</Text>
                       )}
                     </View>
                   ) : null}
@@ -19306,7 +19314,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                         })}
                       </View>
                       <TextField
-                        label="Terminal amount"
+                        label={t("Terminal amount")}
                         value={doorCashAmount}
                         onChangeText={(value) => {
                           setDoorCashAmount(value);
@@ -19317,7 +19325,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       />
                       {activeDoorCashFunds.length ? (
                         <View style={{ gap: spacing.xs }}>
-                          <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>FUND</Text>
+                          <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>{t("FUND")}</Text>
                           {activeDoorCashFunds.map((fund) => {
                             const active = String(selectedDoorCashFund?.id || "") === String(fund.id);
                             return (
@@ -19338,7 +19346,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                                 })}
                               >
                                 <Text style={{ color: active ? palette.text : palette.muted, fontSize: 14, fontWeight: "900" }}>
-                                  {fund.name || fund.code || "Fund"}
+                                  {fund.name || fund.code || t("Fund")}
                                 </Text>
                                 {active ? <Ionicons name="checkmark" size={18} color={palette.primary} /> : null}
                               </Pressable>
@@ -19346,10 +19354,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                           })}
                         </View>
                       ) : (
-                        <Text style={{ color: palette.danger, fontSize: typography.small }}>No active funds available.</Text>
+                        <Text style={{ color: palette.danger, fontSize: typography.small }}>{t("No active funds available.")}</Text>
                       )}
                       <PrimaryButton
-                        label={doorTerminalSubmitting ? "Creating..." : "Create Paystack QR"}
+                        label={doorTerminalSubmitting ? t("Creating...") : t("Create Paystack QR")}
                         variant="secondary"
                         onPress={onCreateDoorTerminal}
                         disabled={doorTerminalSubmitting || !canCreateDoorTerminal}
@@ -19364,13 +19372,13 @@ function AdminCheckInsScreen({ navigation, route }) {
                           </Text>
                           <View style={{ flexDirection: "row", gap: spacing.xs }}>
                             <View style={{ flex: 1 }}>
-                              <PrimaryButton label="Open" variant="ghost" onPress={openDoorTerminal} />
+                              <PrimaryButton label={t("Open")} variant="ghost" onPress={openDoorTerminal} />
                             </View>
                             <View style={{ flex: 1 }}>
-                              <PrimaryButton label="Share" variant="ghost" onPress={shareDoorTerminal} />
+                              <PrimaryButton label={t("Share")} variant="ghost" onPress={shareDoorTerminal} />
                             </View>
                             <View style={{ flex: 1 }}>
-                              <PrimaryButton label="Copy" variant="ghost" onPress={copyDoorTerminal} />
+                              <PrimaryButton label={t("Copy")} variant="ghost" onPress={copyDoorTerminal} />
                             </View>
                           </View>
                         </View>
@@ -19411,14 +19419,14 @@ function AdminCheckInsScreen({ navigation, route }) {
                 >
                   <Text style={{ color: palette.onPrimary, fontSize: 17, fontWeight: "900" }}>
                     {submitting
-                      ? "Saving"
+                      ? t("Saving")
                       : doorGivingMode === "cash"
-                      ? `Save with ${money(doorCashAmountValue || 0)}`
+                      ? t("Save with {doorCashAmountValue}", { doorCashAmountValue: money(doorCashAmountValue || 0) })
                       : doorGivingMode === "terminal"
-                      ? "Save + Paystack QR"
+                      ? t("Save + Paystack QR")
                       : checkInSubject === "visitor"
-                      ? "Save visitor"
-                      : "Save check-in"}
+                      ? t("Save visitor")
+                      : t("Save check-in")}
                   </Text>
                   <View
                     style={{
@@ -19454,8 +19462,8 @@ function AdminCheckInsScreen({ navigation, route }) {
               </Text>
               <View style={{ flexDirection: "row", gap: spacing.sm }}>
                 {[
-                  { label: "Usher", value: summary.usherCount },
-                  { label: "Tap", value: summary.tapCount + summary.qrCount },
+                  { label: t("Usher"), value: summary.usherCount },
+                  { label: t("Tap"), value: summary.tapCount + summary.qrCount },
                 ].map((item) => (
                   <View key={item.label} style={{ flex: 1, gap: 4 }}>
                     <Text style={{ color: withAlpha(palette.background, 0.56), fontSize: 11, fontWeight: "800" }}>{item.label}</Text>
@@ -19471,16 +19479,16 @@ function AdminCheckInsScreen({ navigation, route }) {
                   gap: 4,
                 }}
               >
-                <Text style={{ color: withAlpha(palette.background, 0.56), fontSize: 11, fontWeight: "800" }}>Giving</Text>
+                <Text style={{ color: withAlpha(palette.background, 0.56), fontSize: 11, fontWeight: "800" }}>{t("Giving")}</Text>
                 <Text style={{ color: palette.primary, fontSize: 28, fontWeight: "900" }}>
                   {Number(summary.givingCashAmount || 0) > 0
                     ? money(summary.givingCashAmount)
                     : Number(summary.givingDigitalNotedCount || 0) > 0
-                    ? `${summary.givingDigitalNotedCount} noted`
+                    ? t("{givingDigitalNotedCount} noted", { givingDigitalNotedCount: summary.givingDigitalNotedCount })
                     : doorGivingMode === "cash"
                     ? money(doorCashAmountValue || 0)
                     : doorGivingMode === "alreadyDigital"
-                    ? "Noted"
+                    ? t("Noted")
                     : "-"}
                 </Text>
               </View>
@@ -19493,7 +19501,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 gap: spacing.sm,
               }}
             >
-              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.6 }}>SERVICE</Text>
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.6 }}>{t("SERVICE")}</Text>
               {services.length ? (
                 <View style={{ gap: spacing.xs }}>
                   {services.slice(0, 4).map((service) => {
@@ -19514,7 +19522,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       >
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: active ? palette.text : palette.muted, fontSize: 14, fontWeight: "900" }}>
-                            {service.serviceName || "Service"}
+                            {service.serviceName || t("Service")}
                           </Text>
                           <Text style={{ color: palette.muted, fontSize: 11 }}>
                             {formatDateLabel(service.serviceDate || service.startsAt)}
@@ -19526,7 +19534,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   })}
                 </View>
               ) : (
-                <EmptyStateCard icon="church" title="No active services" />
+                <EmptyStateCard icon="church" title={t("No active services")} />
               )}
               <Text style={{ color: palette.muted, fontSize: typography.small }}>
                 Last check-in: {summary.lastCheckInAt ? formatDateTimeLabel(summary.lastCheckInAt) : "-"}
@@ -19567,7 +19575,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(15) }}>
-                        {selectedService ? formatServiceLabel(selectedService) : "Select service"}
+                        {selectedService ? formatServiceLabel(selectedService) : t("Select service")}
                       </Text>
                       <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                         Attendance and giving
@@ -19582,7 +19590,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       }}
                     >
                       <Text style={{ color: palette.primary, fontFamily: Brand.fonts.bodyStrong || Brand.fonts.bodyMedium || Brand.fonts.body, fontSize: 12 }}>
-                        {checkInSubject === "visitor" ? "Visitor" : "Member"}
+                        {checkInSubject === "visitor" ? t("Visitor") : t("Member")}
                       </Text>
                     </View>
                   </View>
@@ -19590,21 +19598,21 @@ function AdminCheckInsScreen({ navigation, route }) {
                 </>
               ) : (
                 <DeskTitle
-                  title={kioskVisitorOnly ? "Visitor desk" : "Live attendance"}
+                  title={kioskVisitorOnly ? t("Visitor desk") : t("Live attendance")}
                   subtitle={
                     checkInSubject === "visitor"
-                      ? "Name and date of birth required."
-                      : "Search by member ID, phone, or email."
+                      ? t("Name and date of birth required.")
+                      : t("Search by member ID, phone, or email.")
                   }
                 />
               )}
               <DeskPills
                 options={
                   kioskVisitorOnly
-                    ? [{ value: "visitor", label: "Visitor" }]
+                    ? [{ value: "visitor", label: t("Visitor") }]
                     : [
-                        { value: "member", label: "Member" },
-                        { value: "visitor", label: "Visitor" },
+                        { value: "member", label: t("Member") },
+                        { value: "visitor", label: t("Visitor") },
                       ]
                 }
                 value={checkInSubject}
@@ -19618,27 +19626,27 @@ function AdminCheckInsScreen({ navigation, route }) {
               {checkInSubject === "visitor" ? (
                 <>
                   <DeskField
-                    label="Visitor name"
+                    label={t("Visitor name")}
                     value={visitorName}
                     onChangeText={setVisitorName}
-                    placeholder="Full name"
+                    placeholder={t("Full name")}
                   />
                   <DeskField
-                    label="Date of birth (required)"
+                    label={t("Date of birth (required)")}
                     value={visitorDateOfBirth}
                     onChangeText={setVisitorDateOfBirth}
                     placeholder="DD-MM-YYYY"
                     keyboardType="numbers-and-punctuation"
                   />
                   <DeskField
-                    label="Visitor phone (optional)"
+                    label={t("Visitor phone (optional)")}
                     value={visitorPhone}
                     onChangeText={setVisitorPhone}
                     placeholder="0820000000"
                     keyboardType="phone-pad"
                   />
                   <DeskField
-                    label="Visitor email (optional)"
+                    label={t("Visitor email (optional)")}
                     value={visitorEmail}
                     onChangeText={setVisitorEmail}
                     placeholder="name@email.com"
@@ -19681,7 +19689,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     </View>
                   ) : null}
                   <DeskButton
-                    label={visitorDetailsExpanded ? "Hide extra visitor fields" : "Add more visitor details"}
+                    label={visitorDetailsExpanded ? t("Hide extra visitor fields") : t("Add more visitor details")}
                     variant="ghost"
                     onPress={() => setVisitorDetailsExpanded((prev) => !prev)}
                     disabled={submitting}
@@ -19689,22 +19697,22 @@ function AdminCheckInsScreen({ navigation, route }) {
                   {visitorDetailsExpanded ? (
                     <>
                       <DeskField
-                        label="Home address (optional)"
+                        label={t("Home address (optional)")}
                         value={visitorAddress}
                         onChangeText={setVisitorAddress}
-                        placeholder="Street, area"
+                        placeholder={t("Street, area")}
                       />
                       <DeskField
-                        label="Person they came with (optional)"
+                        label={t("Person they came with (optional)")}
                         value={visitorCameWith}
                         onChangeText={setVisitorCameWith}
-                        placeholder="Name of friend/family"
+                        placeholder={t("Name of friend/family")}
                       />
                       <DeskField
-                        label="How they heard about us (optional)"
+                        label={t("How they heard about us (optional)")}
                         value={visitorHeardAbout}
                         onChangeText={setVisitorHeardAbout}
-                        placeholder="Friend, social media, flyer..."
+                        placeholder={t("Friend, social media, flyer...")}
                       />
                     </>
                   ) : null}
@@ -19728,7 +19736,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     <TextInput
                       value={memberSearchQuery}
                       onChangeText={runDoorMemberSearch}
-                      placeholder="Search name, phone, or email"
+                      placeholder={t("Search name, phone, or email")}
                       placeholderTextColor={palette.muted}
                       autoCapitalize="none"
                       style={{
@@ -19771,10 +19779,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ color: palette.text, fontFamily: Brand.fonts.display, fontSize: ui(13) }}>
-                          {selectedDoorMember?.fullName || "Selected member"}
+                          {selectedDoorMember?.fullName || t("Selected member")}
                         </Text>
                         <Text style={{ color: palette.muted, fontSize: ui(12) }}>
-                          {selectedDoorMember?.phone || selectedDoorMember?.email || selectedDoorMember?.memberId || "Profile linked"}
+                          {selectedDoorMember?.phone || selectedDoorMember?.email || selectedDoorMember?.memberId || t("Profile linked")}
                         </Text>
                       </View>
                       <Pressable onPress={() => selectDoorMember(null)} hitSlop={12}>
@@ -19815,9 +19823,9 @@ function AdminCheckInsScreen({ navigation, route }) {
                             </Text>
                           </View>
                           <View style={{ flex: 1 }}>
-                            <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium }}>{member?.fullName || "Member"}</Text>
+                            <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium }}>{member?.fullName || t("Member")}</Text>
                             <Text style={{ color: palette.muted, fontSize: ui(12) }}>
-                              {member?.phone || member?.email || member?.memberId || "Tap to select"}
+                              {member?.phone || member?.email || member?.memberId || t("Tap to select")}
                             </Text>
                           </View>
                           <Ionicons name="chevron-forward" size={18} color={palette.muted} />
@@ -19825,7 +19833,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       ))}
                     </View>
                   ) : memberSearchQuery.length >= 2 && !memberSearchLoading && !selectedDoorMember ? (
-                    <Text style={{ color: palette.muted, fontSize: ui(12) }}>No matching member yet.</Text>
+                    <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("No matching member yet.")}</Text>
                   ) : null}
                 </View>
               )}
@@ -19840,14 +19848,14 @@ function AdminCheckInsScreen({ navigation, route }) {
                     <Ionicons name="cash-outline" size={24} color={palette.primary} />
                   </View>
                 ) : (
-                  <DeskTitle title="Giving" />
+                  <DeskTitle title={t("Giving")} />
                 )}
                 <DeskPills
                   options={[
-                    { value: "none", label: "Attendance only" },
-                    { value: "cash", label: "Cash giving" },
-                    { value: "terminal", label: "Paystack QR" },
-                    { value: "alreadyDigital", label: "Already gave" },
+                    { value: "none", label: t("Attendance only") },
+                    { value: "cash", label: t("Cash giving") },
+                    { value: "terminal", label: t("Paystack QR") },
+                    { value: "alreadyDigital", label: t("Already gave") },
                   ]}
                   value={doorGivingMode}
                   onChange={(next) => setDoorGivingMode(String(next || "none"))}
@@ -19870,8 +19878,8 @@ function AdminCheckInsScreen({ navigation, route }) {
                   >
                     <DeskPills
                       options={[
-                        { value: "received", label: "Cash received" },
-                        { value: "expected", label: "Will give cash" },
+                        { value: "received", label: t("Cash received") },
+                        { value: "expected", label: t("Will give cash") },
                       ]}
                       value={doorCashFlow}
                       onChange={(next) => setDoorCashFlow(String(next || "received"))}
@@ -19913,7 +19921,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       })}
                     </View>
                     <DeskField
-                      label="Custom amount"
+                      label={t("Custom amount")}
                       value={doorCashAmount}
                       onChangeText={setDoorCashAmount}
                       placeholder="e.g. 150"
@@ -19925,7 +19933,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                           Fund
                         </Text>
                         <DeskPills
-                          options={activeDoorCashFunds.map((fund) => ({ value: fund.id, label: fund.name || fund.code || "Fund" }))}
+                          options={activeDoorCashFunds.map((fund) => ({ value: fund.id, label: fund.name || fund.code || t("Fund") }))}
                           value={selectedDoorCashFund?.id || ""}
                           onChange={(next) => setDoorCashFundId(String(next || ""))}
                           activeFillColor={kioskMode ? kioskTeal : undefined}
@@ -19992,7 +20000,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       })}
                     </View>
                     <DeskField
-                      label="Terminal amount"
+                      label={t("Terminal amount")}
                       value={doorCashAmount}
                       onChangeText={(value) => {
                         setDoorCashAmount(value);
@@ -20007,7 +20015,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                           Fund
                         </Text>
                         <DeskPills
-                          options={activeDoorCashFunds.map((fund) => ({ value: fund.id, label: fund.name || fund.code || "Fund" }))}
+                          options={activeDoorCashFunds.map((fund) => ({ value: fund.id, label: fund.name || fund.code || t("Fund") }))}
                           value={selectedDoorCashFund?.id || ""}
                           onChange={(next) => {
                             setDoorCashFundId(String(next || ""));
@@ -20024,7 +20032,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       </Text>
                     )}
                     <DeskButton
-                      label={doorTerminalSubmitting ? "Creating..." : "Create Paystack QR"}
+                      label={doorTerminalSubmitting ? t("Creating...") : t("Create Paystack QR")}
                       variant="secondary"
                       onPress={onCreateDoorTerminal}
                       disabled={doorTerminalSubmitting || !canCreateDoorTerminal}
@@ -20039,13 +20047,13 @@ function AdminCheckInsScreen({ navigation, route }) {
                         </Text>
                         <View style={{ width: "100%", flexDirection: "row", gap: spacing.xs }}>
                           <View style={{ flex: 1 }}>
-                            <DeskButton label="Open" variant="ghost" onPress={openDoorTerminal} />
+                            <DeskButton label={t("Open")} variant="ghost" onPress={openDoorTerminal} />
                           </View>
                           <View style={{ flex: 1 }}>
-                            <DeskButton label="Share" variant="ghost" onPress={shareDoorTerminal} />
+                            <DeskButton label={t("Share")} variant="ghost" onPress={shareDoorTerminal} />
                           </View>
                           <View style={{ flex: 1 }}>
-                            <DeskButton label="Copy" variant="ghost" onPress={copyDoorTerminal} />
+                            <DeskButton label={t("Copy")} variant="ghost" onPress={copyDoorTerminal} />
                           </View>
                         </View>
                       </View>
@@ -20075,16 +20083,16 @@ function AdminCheckInsScreen({ navigation, route }) {
               <DeskButton
                 label={
                   submitting
-                    ? "Saving..."
+                    ? t("Saving...")
                     : doorGivingMode === "cash"
-                    ? `Save + ${money(doorCashAmountValue || 0)} cash`
+                    ? t("Save + {doorCashAmountValue} cash", { doorCashAmountValue: money(doorCashAmountValue || 0) })
                     : doorGivingMode === "terminal"
-                    ? "Save + Paystack QR"
+                    ? t("Save + Paystack QR")
                     : doorGivingMode === "alreadyDigital"
-                    ? "Save + digital giving"
+                    ? t("Save + digital giving")
                     : checkInSubject === "visitor"
-                    ? "Save visitor"
-                    : "Save member"
+                    ? t("Save visitor")
+                    : t("Save member")
                 }
                 onPress={onCheckIn}
                 disabled={
@@ -20102,13 +20110,13 @@ function AdminCheckInsScreen({ navigation, route }) {
 
           <View style={kioskLandscape ? { flex: 1, minWidth: 0, gap: spacing.md } : { gap: spacing.md }}>
           <DeskCard style={{ gap: kioskLandscape ? spacing.sm : spacing.md }}>
-            <DeskTitle title="Select service" />
+            <DeskTitle title={t("Select service")} />
             {services.length ? (
               <>
                 <DeskPills
                   options={services.map((service) => ({
                     value: service.id,
-                    label: `${service.serviceName || "Service"} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
+                    label: `${service.serviceName || t("Service")} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
                   }))}
                   value={selectedServiceId}
                   onChange={(next) => setSelectedServiceId(String(next || ""))}
@@ -20124,13 +20132,13 @@ function AdminCheckInsScreen({ navigation, route }) {
                 ) : null}
               </>
             ) : (
-              <DeskEmpty icon="church" title="No active services" />
+              <DeskEmpty icon="church" title={t("No active services")} />
             )}
           </DeskCard>
 
           {canMemberLive ? (
             <DeskCard style={{ gap: kioskLandscape ? spacing.sm : spacing.md }}>
-              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>Live attendance</Text>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{t("Live attendance")}</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
                 <View
                   style={{
@@ -20143,7 +20151,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Total</Text>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Total")}</Text>
                   <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{effectiveAttendanceTotal}</Text>
                 </View>
                 <View
@@ -20157,7 +20165,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Usher</Text>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Usher")}</Text>
                   <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{summary.usherCount}</Text>
                 </View>
                 <View
@@ -20171,7 +20179,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Tap/QR</Text>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Tap/QR")}</Text>
                   <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
                     {summary.tapCount + summary.qrCount}
                   </Text>
@@ -20187,16 +20195,16 @@ function AdminCheckInsScreen({ navigation, route }) {
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Giving</Text>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Giving")}</Text>
                   <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
                     {Number(summary.givingCashAmount || 0) > 0
                       ? money(summary.givingCashAmount)
                       : Number(summary.givingDigitalNotedCount || 0) > 0
-                      ? `${summary.givingDigitalNotedCount} noted`
+                      ? t("{givingDigitalNotedCount} noted", { givingDigitalNotedCount: summary.givingDigitalNotedCount })
                       : doorGivingMode === "cash"
                       ? money(doorCashAmountValue || 0)
                       : doorGivingMode === "alreadyDigital"
-                      ? "Noted"
+                      ? t("Noted")
                       : "-"}
                   </Text>
                 </View>
@@ -20215,14 +20223,14 @@ function AdminCheckInsScreen({ navigation, route }) {
           <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.md, alignItems: "stretch" } : { gap: spacing.md }}>
             <View style={kioskLandscape ? { flex: 1.35, minWidth: 0, padding: spacing.lg, gap: spacing.lg } : { padding: spacing.md, gap: spacing.lg }}>
               <View>
-                <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>EVENTS</Text>
+                <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>{t("EVENTS")}</Text>
                 <Text style={{ color: palette.text, fontSize: kioskLandscape ? 30 : 24, fontWeight: "900", letterSpacing: -0.7, marginTop: 2 }}>
                   Ticket check-in
                 </Text>
               </View>
 
               <View style={{ gap: spacing.xs }}>
-                <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>SELECT EVENT</Text>
+                <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>{t("SELECT EVENT")}</Text>
                 {eventDeskEvents.length ? (
                   eventDeskEvents.slice(0, 5).map((event) => {
                     const active = String(selectedEventId || "") === String(event.id || "");
@@ -20245,7 +20253,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       >
                         <View style={{ flex: 1 }}>
                           <Text style={{ color: active ? palette.text : palette.muted, fontSize: 15, fontWeight: "900" }}>
-                            {event.title || "Event"}
+                            {event.title || t("Event")}
                           </Text>
                           <Text style={{ color: palette.muted, fontSize: 11 }}>{formatDateLabel(event?.startsAt)}</Text>
                         </View>
@@ -20254,22 +20262,22 @@ function AdminCheckInsScreen({ navigation, route }) {
                     );
                   })
                 ) : (
-                  <Text style={{ color: palette.muted, fontSize: typography.small }}>No published events available.</Text>
+                  <Text style={{ color: palette.muted, fontSize: typography.small }}>{t("No published events available.")}</Text>
                 )}
               </View>
 
               <View style={{ gap: spacing.sm }}>
                 <TextField
-                  label="Ticket link / QR value"
+                  label={t("Ticket link / QR value")}
                   value={eventTicketValue}
                   onChangeText={setEventTicketValue}
-                  placeholder="Paste full URL or ticket token"
+                  placeholder={t("Paste full URL or ticket token")}
                   autoCapitalize="none"
                 />
                 <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                   <View style={{ flex: 1 }}>
                     <PrimaryButton
-                      label={eventScannerBusy ? "Opening camera..." : "Scan QR"}
+                      label={eventScannerBusy ? t("Opening camera...") : t("Scan QR")}
                       variant="secondary"
                       onPress={() => {
                         void onOpenEventScanner();
@@ -20279,18 +20287,18 @@ function AdminCheckInsScreen({ navigation, route }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <TextField
-                      label="Registration id"
+                      label={t("Registration id")}
                       value={eventRegistrationIdInput}
                       onChangeText={setEventRegistrationIdInput}
-                      placeholder="Optional fallback"
+                      placeholder={t("Optional fallback")}
                       autoCapitalize="none"
                     />
                   </View>
                 </View>
                 <View style={{ flexDirection: "row", gap: spacing.lg }}>
                   {[
-                    { value: "MEMBER", label: "Member" },
-                    { value: "EXTERNAL", label: "External" },
+                    { value: "MEMBER", label: t("Member") },
+                    { value: "EXTERNAL", label: t("External") },
                   ].map((option) => {
                     const active = eventRegistrationKind === option.value;
                     return (
@@ -20332,7 +20340,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 })}
               >
                 <Text style={{ color: palette.onPrimary, fontSize: 17, fontWeight: "900" }}>
-                  {eventSubmitting ? "Checking in" : "Check in ticket"}
+                  {eventSubmitting ? t("Checking in") : t("Check in ticket")}
                 </Text>
                 <Ionicons name="arrow-forward" size={18} color={palette.onPrimary} />
               </Pressable>
@@ -20344,10 +20352,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                   EVENT STATUS
                 </Text>
                 <Text style={{ color: palette.background, fontSize: 28, fontWeight: "900" }}>
-                  {selectedEvent?.title || "No event"}
+                  {selectedEvent?.title || t("No event")}
                 </Text>
                 <Text style={{ color: withAlpha(palette.background, 0.66), fontSize: typography.small }}>
-                  {selectedEvent ? formatDateTimeLabel(selectedEvent?.startsAt) : "Select an event to begin."}
+                  {selectedEvent ? formatDateTimeLabel(selectedEvent?.startsAt) : t("Select an event to begin.")}
                 </Text>
                 {selectedEvent ? (
                   <Text style={{ color: palette.primary, fontSize: 22, fontWeight: "900", marginTop: spacing.sm }}>
@@ -20358,8 +20366,8 @@ function AdminCheckInsScreen({ navigation, route }) {
 
               {eventCheckInResult?.ticket ? (
                 <View style={{ paddingHorizontal: spacing.sm, paddingVertical: spacing.md, gap: spacing.sm }}>
-                  <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.6 }}>CONFIRMED</Text>
-                  <Text style={{ color: palette.text, fontSize: 20, fontWeight: "900" }}>Attendee confirmed</Text>
+                  <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.6 }}>{t("CONFIRMED")}</Text>
+                  <Text style={{ color: palette.text, fontSize: 20, fontWeight: "900" }}>{t("Attendee confirmed")}</Text>
                   <Text style={{ color: palette.muted, fontSize: typography.small }}>
                     Code: {eventCheckInResult?.ticket?.ticketCode || "-"}
                   </Text>
@@ -20374,7 +20382,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           <Modal transparent animationType="slide" visible={eventScannerVisible} onRequestClose={onCloseEventScanner}>
             <View style={styles.modalBackdrop}>
               <Card style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
-                <SectionTitle title="Scan event ticket QR" />
+                <SectionTitle title={t("Scan event ticket QR")} />
                 {ExpoCameraView ? (
                   <View
                     style={{
@@ -20397,9 +20405,9 @@ function AdminCheckInsScreen({ navigation, route }) {
                     />
                   </View>
                 ) : (
-                  <Body muted>Camera scanner unavailable in this build. Update the app to the latest version.</Body>
+                  <Body muted>{t("Camera scanner unavailable in this build. Update the app to the latest version.")}</Body>
                 )}
-                <PrimaryButton label="Close scanner" variant="ghost" onPress={onCloseEventScanner} />
+                <PrimaryButton label={t("Close scanner")} variant="ghost" onPress={onCloseEventScanner} />
               </Card>
             </View>
           </Modal>
@@ -20409,12 +20417,12 @@ function AdminCheckInsScreen({ navigation, route }) {
       {operationsView !== "overview" && activeMode === "events" && !kioskMode ? (
         <>
           <DeskCard style={{ gap: spacing.md }}>
-            <DeskTitle title="Event desk" />
+            <DeskTitle title={t("Event desk")} />
             {eventDeskEvents.length ? (
               <DeskPills
                 options={eventDeskEvents.map((event) => ({
                   value: event.id,
-                  label: `${event.title || "Event"} • ${formatDateLabel(event?.startsAt)}`,
+                  label: `${event.title || t("Event")} • ${formatDateLabel(event?.startsAt)}`,
                 }))}
                 value={selectedEventId}
                 onChange={(next) => {
@@ -20423,12 +20431,12 @@ function AdminCheckInsScreen({ navigation, route }) {
                 }}
               />
             ) : (
-              <DeskBody muted>No published events available for event desk check-in yet.</DeskBody>
+              <DeskBody muted>{t("No published events available for event desk check-in yet.")}</DeskBody>
             )}
             {selectedEvent ? (
               <DeskCard style={{ gap: spacing.xs, borderWidth: 1, borderColor: palette.border }} padding={spacing.sm}>
                 <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>
-                  {selectedEvent.title || "Event"}
+                  {selectedEvent.title || t("Event")}
                 </Text>
                 <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                   {formatDateTimeLabel(selectedEvent?.startsAt)}
@@ -20437,7 +20445,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                   Registrations: {Number(selectedEvent?.totalRegistrationCount || selectedEvent?.registrationsCount || 0)}
                   {Number(selectedEvent?.ticketTarget || 0) > 0
-                    ? ` / Target ${Math.trunc(Number(selectedEvent.ticketTarget || 0))}`
+                    ? t(" / Target {ticketTarget}", { ticketTarget: Math.trunc(Number(selectedEvent.ticketTarget || 0)) })
                     : ""}
                 </Text>
                 {selectedEvent?.isTicketed && Number(selectedEvent?.price || 0) > 0 ? (
@@ -20448,14 +20456,14 @@ function AdminCheckInsScreen({ navigation, route }) {
               </DeskCard>
             ) : null}
             <DeskField
-              label="Ticket link / QR value"
+              label={t("Ticket link / QR value")}
               value={eventTicketValue}
               onChangeText={setEventTicketValue}
-              placeholder="Paste full URL or ticket token"
+              placeholder={t("Paste full URL or ticket token")}
               autoCapitalize="none"
             />
             <DeskButton
-              label={eventScannerBusy ? "Opening camera..." : "Scan QR with camera"}
+              label={eventScannerBusy ? t("Opening camera...") : t("Scan QR with camera")}
               variant="secondary"
               onPress={() => {
                 void onOpenEventScanner();
@@ -20463,22 +20471,22 @@ function AdminCheckInsScreen({ navigation, route }) {
               disabled={eventScannerBusy || eventSubmitting}
             />
             <DeskField
-              label="Registration id (optional fallback)"
+              label={t("Registration id (optional fallback)")}
               value={eventRegistrationIdInput}
               onChangeText={setEventRegistrationIdInput}
-              placeholder="Registration ID"
+              placeholder={t("Registration ID")}
               autoCapitalize="none"
             />
             <DeskPills
               options={[
-                { value: "MEMBER", label: "Member" },
-                { value: "EXTERNAL", label: "External" },
+                { value: "MEMBER", label: t("Member") },
+                { value: "EXTERNAL", label: t("External") },
               ]}
               value={eventRegistrationKind}
               onChange={(next) => setEventRegistrationKind(String(next || "MEMBER"))}
             />
             <DeskButton
-              label={eventSubmitting ? "Checking in..." : "Check in ticket"}
+              label={eventSubmitting ? t("Checking in...") : t("Check in ticket")}
               onPress={onEventDeskCheckIn}
               disabled={eventSubmitting || !selectedEventId || (!String(eventTicketValue || "").trim() && !String(eventRegistrationIdInput || "").trim())}
             />
@@ -20487,14 +20495,14 @@ function AdminCheckInsScreen({ navigation, route }) {
           {eventCheckInResult?.ticket ? (
             <DeskCard style={{ gap: spacing.sm, borderWidth: 1, borderColor: palette.border }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
-                <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>Check-in proof</Text>
+                <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{t("Check-in proof")}</Text>
                 <DeskStatus
                   label={String(eventCheckInResult?.ticket?.status || "CHECKED_IN").replace(/_/g, " ")}
                   active
                 />
               </View>
               <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>
-                {kioskMode ? "Attendee confirmed" : eventCheckInResult?.ticket?.holderName || "Attendee"}
+                {kioskMode ? t("Attendee confirmed") : eventCheckInResult?.ticket?.holderName || t("Attendee")}
               </Text>
               {!kioskMode && eventCheckInResult?.ticket?.holderEmail ? (
                 <Text style={{ color: palette.muted, fontSize: ui(12) }}>{eventCheckInResult.ticket.holderEmail}</Text>
@@ -20529,7 +20537,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           <Modal transparent animationType="slide" visible={eventScannerVisible} onRequestClose={onCloseEventScanner}>
             <View style={styles.modalBackdrop}>
               <DeskCard style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
-                <DeskTitle title="Scan event ticket QR" />
+                <DeskTitle title={t("Scan event ticket QR")} />
                 {ExpoCameraView ? (
                   <View
                     style={{
@@ -20552,9 +20560,9 @@ function AdminCheckInsScreen({ navigation, route }) {
                     />
                   </View>
                 ) : (
-                  <DeskBody muted>Camera scanner unavailable in this build. Update the app to the latest version.</DeskBody>
+                  <DeskBody muted>{t("Camera scanner unavailable in this build. Update the app to the latest version.")}</DeskBody>
                 )}
-                <DeskButton label="Close scanner" variant="ghost" onPress={onCloseEventScanner} />
+                <DeskButton label={t("Close scanner")} variant="ghost" onPress={onCloseEventScanner} />
               </DeskCard>
             </View>
           </Modal>
@@ -20566,22 +20574,22 @@ function AdminCheckInsScreen({ navigation, route }) {
           {(childrenProfiledFlowActive || childrenWalkInFlowActive) ? (
             <DeskCard style={{ gap: spacing.md }}>
               <DeskTitle
-                title={childrenProfiledFlowActive ? "Profiled child" : "Walk-in child"}
-                subtitle={childrenProfiledFlowActive ? "Search parent first." : "Add by name."}
+                title={childrenProfiledFlowActive ? t("Profiled child") : t("Walk-in child")}
+                subtitle={childrenProfiledFlowActive ? t("Search parent first.") : t("Add by name.")}
               />
               {childrenProfiledFlowActive ? (
                 <>
                   <DeskField
-                    label="Search parent"
+                    label={t("Search parent")}
                     value={childrenParentRef}
                     onChangeText={setChildrenParentRef}
-                    placeholder="Phone, email, member ID, or name"
+                    placeholder={t("Phone, email, member ID, or name")}
                     autoCapitalize="none"
                   />
                   <View style={{ flexDirection: "row", gap: spacing.sm }}>
                     <View style={{ flex: 1 }}>
                       <DeskButton
-                        label={childrenRosterLoading && childrenRosterMode === "HOUSEHOLD" ? "Searching..." : "Search"}
+                        label={childrenRosterLoading && childrenRosterMode === "HOUSEHOLD" ? t("Searching...") : t("Search")}
                         variant="secondary"
                         onPress={() => {
                           void onFindChildrenHousehold("HOUSEHOLD");
@@ -20592,7 +20600,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     {String(childrenParentRef || "").trim() ? (
                       <View style={{ flex: 1 }}>
                         <DeskButton
-                          label="Clear"
+                          label={t("Clear")}
                           variant="ghost"
                           onPress={() => {
                             setChildrenParentRef("");
@@ -20610,16 +20618,16 @@ function AdminCheckInsScreen({ navigation, route }) {
               ) : (
                 <>
                   <DeskField
-                    label="Child name"
+                    label={t("Child name")}
                     value={walkInChildName}
                     onChangeText={(value) => {
                       setWalkInChildName(value);
                       if (String(value || "").trim()) setSelectedHouseholdChildId("");
                     }}
-                    placeholder="e.g. Sipho Dlamini"
+                    placeholder={t("e.g. Sipho Dlamini")}
                   />
                   <DeskButton
-                    label={walkInGuardianExpanded ? "Hide guardian" : "Add guardian"}
+                    label={walkInGuardianExpanded ? t("Hide guardian") : t("Add guardian")}
                     variant="ghost"
                     onPress={() => setWalkInGuardianExpanded((prev) => !prev)}
                     disabled={childrenSubmitting}
@@ -20628,18 +20636,18 @@ function AdminCheckInsScreen({ navigation, route }) {
                     <View style={{ flexDirection: "row", gap: spacing.sm }}>
                       <View style={{ flex: 1 }}>
                         <DeskField
-                          label="Guardian name (optional)"
+                          label={t("Guardian name (optional)")}
                           value={walkInGuardianName}
                           onChangeText={setWalkInGuardianName}
-                          placeholder="Optional"
+                          placeholder={t("Optional")}
                         />
                       </View>
                       <View style={{ flex: 1 }}>
                         <DeskField
-                          label="Guardian phone (optional)"
+                          label={t("Guardian phone (optional)")}
                           value={walkInGuardianPhone}
                           onChangeText={setWalkInGuardianPhone}
-                          placeholder="Optional"
+                          placeholder={t("Optional")}
                           keyboardType="phone-pad"
                         />
                       </View>
@@ -20651,25 +20659,25 @@ function AdminCheckInsScreen({ navigation, route }) {
               {childrenProfiledRosterVisible ? (
                 <>
                   <DeskField
-                    label="Filter results"
+                    label={t("Filter results")}
                     value={childrenRosterSearch}
                     onChangeText={setChildrenRosterSearch}
-                    placeholder="Child, parent, or age group"
+                    placeholder={t("Child, parent, or age group")}
                   />
                   {selectedRosterChild ? (
                     <Text style={{ color: palette.primary, fontSize: ui(12), fontFamily: fonts.bodyMedium }}>
-                      {`Selected child: ${formatPersonName(selectedRosterChild?.childName || selectedRosterChild?.childMemberName || "Child")}`}
+                      {t("Selected child: {name}", { name: formatPersonName(selectedRosterChild?.childName || selectedRosterChild?.childMemberName || t("Child")) })}
                     </Text>
                   ) : (
-                    <DeskBody muted>Select a child.</DeskBody>
+                    <DeskBody muted>{t("Select a child.")}</DeskBody>
                   )}
                   {filteredChildrenHousehold.length ? (
                     <View style={{ gap: spacing.sm }}>
                       {filteredChildrenHousehold.map((child, index) => {
                         const selectionKey = String(child?.selectionKey || child?.id || "");
                         const selected = String(selectedHouseholdChildId || "") === selectionKey;
-                        const childLabel = childKioskLabel(child.childName || child.childMemberId || "Child", index, "Child");
-                        const parentLabel = kioskMode ? "Redacted" : formatParentDisplayName(child);
+                        const childLabel = childKioskLabel(child.childName || child.childMemberId || t("Child"), index, t("Child"));
+                        const parentLabel = kioskMode ? t("Redacted") : formatParentDisplayName(child);
                         const ageGroupLabel = String(child?.childAgeGroup || child?.ageGroup || "").trim();
                         const walkInSource = String(child?.source || "").trim().toUpperCase() === "WALK_IN";
                         return (
@@ -20699,7 +20707,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                             <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                               {[
                                 ageGroupLabel ? ageGroupLabel.toUpperCase() : "",
-                                !kioskMode ? `Parent: ${parentLabel}` : "",
+                                !kioskMode ? t("Parent: {parentLabel}", { parentLabel }) : "",
                               ]
                                 .filter(Boolean)
                                 .join(" • ")}
@@ -20709,43 +20717,43 @@ function AdminCheckInsScreen({ navigation, route }) {
                       })}
                     </View>
                   ) : childrenRosterLoading ? null : (
-                    <DeskBody muted>{`No ${childrenRosterModeLabel || "children"} match this filter.`}</DeskBody>
+                    <DeskBody muted>{t("No {list} match this filter.", { list: childrenRosterModeLabel || t("children") })}</DeskBody>
                   )}
                 </>
               ) : childrenRosterLoading ? (
                 <Text style={{ color: palette.muted, fontSize: ui(12) }}>
-                  {`Loading ${childrenRosterModeLabel || "child list"}...`}
+                  {t("Loading {list}…", { list: childrenRosterModeLabel || t("child list") })}
                 </Text>
               ) : (
                 <DeskBody muted>
-                  {childrenProfiledFlowActive ? "Search parent to link a saved child." : "Enter the child name to check in."}
+                  {childrenProfiledFlowActive ? t("Search parent to link a saved child.") : t("Enter the child name to check in.")}
                 </DeskBody>
               )}
 
               <DeskPills
                 options={[
-                  { value: "TEACHER", label: "Teacher" },
-                  { value: "USHER", label: "Usher" },
+                  { value: "TEACHER", label: t("Teacher") },
+                  { value: "USHER", label: t("Usher") },
                   { value: "QR", label: "QR" },
-                  { value: "KIOSK", label: "Kiosk" },
-                  { value: "MANUAL", label: "Manual" },
+                  { value: "KIOSK", label: t("Kiosk") },
+                  { value: "MANUAL", label: t("Manual") },
                 ]}
                 value={childrenMethod}
                 onChange={(next) => setChildrenMethod(String(next || "TEACHER"))}
               />
               <DeskField
-                label="Notes (optional)"
+                label={t("Notes (optional)")}
                 value={childrenNotes}
                 onChangeText={setChildrenNotes}
-                placeholder="Optional note"
+                placeholder={t("Optional note")}
               />
               <DeskButton
                 label={
                   childrenSubmitting
-                    ? "Checking in..."
+                    ? t("Checking in...")
                     : childrenProfiledFlowActive
-                    ? "Check in selected child"
-                    : "Create walk-in check-in"
+                    ? t("Check in selected child")
+                    : t("Create walk-in check-in")
                 }
                 onPress={onChildCheckIn}
                 disabled={
@@ -20762,7 +20770,7 @@ function AdminCheckInsScreen({ navigation, route }) {
           {childrenPickupFlowActive ? (
             <DeskCard style={{ gap: spacing.md }}>
               <View style={{ gap: spacing.xs }}>
-                <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>Pickup board</Text>
+                <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{t("Pickup board")}</Text>
                 <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                   Open children stay at the top so teachers can see who is still waiting.
                 </Text>
@@ -20778,7 +20786,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     }}
                   >
                     <Text style={{ color: palette.primary, fontSize: ui(24), fontFamily: fonts.bodyMedium }}>
-                      ✓ Picked up: {pickupResult?.childName || "Child"}
+                      ✓ Picked up: {pickupResult?.childName || t("Child")}
                     </Text>
                     <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                       {formatDateTimeLabel(pickupResult?.pickedUpAt)}
@@ -20793,7 +20801,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                   <View style={{ flex: 1 }}>
                     <DeskButton
-                      label={pickupScannerBusy ? "Opening camera..." : "Scan pickup QR"}
+                      label={pickupScannerBusy ? t("Opening camera...") : t("Scan pickup QR")}
                       variant="secondary"
                       onPress={() => {
                         void onOpenPickupScanner();
@@ -20803,7 +20811,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <DeskField
-                      label="Manual code"
+                      label={t("Manual code")}
                       value={pickupManualCode}
                       onChangeText={(value) => setPickupManualCode(String(value || "").toUpperCase())}
                       placeholder="B7K9XQ2M4PRA"
@@ -20812,7 +20820,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                   </View>
                   <View style={{ flex: 1, justifyContent: "flex-end" }}>
                     <DeskButton
-                      label={childrenSubmitting ? "Verifying..." : "Verify code"}
+                      label={childrenSubmitting ? t("Verifying...") : t("Verify code")}
                       onPress={() => {
                         void submitPickupToken(pickupManualCode);
                       }}
@@ -20822,19 +20830,19 @@ function AdminCheckInsScreen({ navigation, route }) {
                 </View>
                 <DeskPills
                   options={[
-                    { value: "open", label: "Checked in" },
-                    { value: "checked_out", label: "Checked out" },
-                    { value: "all", label: "All" },
+                    { value: "open", label: t("Checked in") },
+                    { value: "checked_out", label: t("Checked out") },
+                    { value: "all", label: t("All") },
                   ]}
                   value={childrenStatusFilter}
                   onChange={(next) => setChildrenStatusFilter(String(next || "open"))}
                 />
               </View>
               <DeskField
-                label="Find child or parent"
+                label={t("Find child or parent")}
                 value={childrenAttendanceSearch}
                 onChangeText={setChildrenAttendanceSearch}
-                placeholder="Search child, parent, age group, or service"
+                placeholder={t("Search child, parent, age group, or service")}
               />
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
                 <View
@@ -20849,7 +20857,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Checked in</Text>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Checked in")}</Text>
                   <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
                     {childrenSummary.checkedInCount}
                   </Text>
@@ -20866,7 +20874,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Picked up</Text>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Picked up")}</Text>
                   <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
                     {childrenSummary.checkedOutCount}
                   </Text>
@@ -20883,7 +20891,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>Walk-ins shown</Text>
+                  <Text style={{ color: palette.muted, fontSize: ui(12) }}>{t("Walk-ins shown")}</Text>
                   <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{visibleWalkInChildrenCount}</Text>
                 </View>
               </View>
@@ -20891,7 +20899,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 Last check-in: {childrenSummary.lastCheckInAt ? formatDateTimeLabel(childrenSummary.lastCheckInAt) : "-"}
               </Text>
               {!visibleChildrenRows.length && childrenAttendanceSearch ? (
-                <DeskBody muted>No children match this search yet.</DeskBody>
+                <DeskBody muted>{t("No children match this search yet.")}</DeskBody>
               ) : null}
               {visibleChildrenRows.length ? (
                 <View style={{ gap: spacing.sm }}>
@@ -20901,9 +20909,9 @@ function AdminCheckInsScreen({ navigation, route }) {
                     ? childrenPickedUpRows
                     : visibleChildrenRows
                   ).map((row, index) => {
-                    const childLabel = childKioskLabel(row?.childName || row?.childMemberId || "Child", index, "Child");
+                    const childLabel = childKioskLabel(row?.childName || row?.childMemberId || t("Child"), index, t("Child"));
                     const parentLabel = kioskMode
-                      ? "Redacted"
+                      ? t("Redacted")
                       : formatParentDisplayName(row);
                     const checkedOut = String(row?.status || "").toUpperCase() === "CHECKED_OUT";
                     const collectorLabel = formatPickupCollectorDisplayName(row);
@@ -20916,7 +20924,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                       <DeskCard key={String(row?.id)} style={{ gap: spacing.xs }} padding={spacing.sm}>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm }}>
                           <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{childLabel}</Text>
-                          <DeskStatus label={checkedOut ? "PICKED UP" : "CHECKED IN"} active={!checkedOut} />
+                          <DeskStatus label={checkedOut ? t("PICKED UP") : t("CHECKED IN")} active={!checkedOut} />
                         </View>
                         <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                           {[serviceLabel, ageGroupLabel ? ageGroupLabel.toUpperCase() : "", walkInSource ? "WALK-IN" : ""]
@@ -20940,7 +20948,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                           </View>
                         ) : (
                           <DeskButton
-                            label={childrenSubmitting ? "Saving..." : "Check out child"}
+                            label={childrenSubmitting ? t("Saving...") : t("Check out child")}
                             variant="secondary"
                             onPress={() => onChildPickup(row?.id, childLabel)}
                             disabled={childrenSubmitting || !row?.id}
@@ -20951,17 +20959,17 @@ function AdminCheckInsScreen({ navigation, route }) {
                   })}
                 </View>
               ) : (
-                <DeskEmpty icon="child" title="No children check-ins yet" />
+                <DeskEmpty icon="child" title={t("No children check-ins yet")} />
               )}
             </DeskCard>
           ) : null}
 
           <DeskCard style={{ gap: spacing.md }}>
-            <DeskTitle title="Kids desk" />
+            <DeskTitle title={t("Kids desk")} />
             <DeskPills
               options={[
-                { value: "checkin", label: "Check in" },
-                { value: "pickup", label: "Pickup" },
+                { value: "checkin", label: t("Check in") },
+                { value: "pickup", label: t("Pickup") },
               ]}
               value={childrenSurfaceValue}
               onChange={(next) => {
@@ -20983,18 +20991,18 @@ function AdminCheckInsScreen({ navigation, route }) {
               {[
                 {
                   key: "PROFILED",
-                  label: "Profiled child",
-                  meta: "Search parent first.",
+                  label: t("Profiled child"),
+                  meta: t("Search parent first."),
                 },
                 {
                   key: "WALK_IN",
-                  label: "Walk-in child",
-                  meta: "Add by name.",
+                  label: t("Walk-in child"),
+                  meta: t("Add by name."),
                 },
                 {
                   key: "PICKUP",
-                  label: "Pickup",
-                  meta: "Open check-outs.",
+                  label: t("Pickup"),
+                  meta: t("Open check-outs."),
                 },
               ].map((tile) => {
                 const active = childrenDeskFlow === tile.key;
@@ -21045,13 +21053,13 @@ function AdminCheckInsScreen({ navigation, route }) {
           </DeskCard>
 
           <DeskCard style={{ gap: spacing.md }}>
-            <DeskTitle title="Select kids service" />
+            <DeskTitle title={t("Select kids service")} />
             {services.length ? (
               <>
                 <DeskPills
                   options={services.map((service) => ({
                     value: service.id,
-                    label: `${service.serviceName || "Service"} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
+                    label: `${service.serviceName || t("Service")} • ${formatDateLabel(service.serviceDate || service.startsAt)}`,
                   }))}
                   value={selectedServiceId}
                   onChange={(next) => setSelectedServiceId(String(next || ""))}
@@ -21064,7 +21072,7 @@ function AdminCheckInsScreen({ navigation, route }) {
                 ) : null}
               </>
             ) : (
-              <DeskEmpty icon="church" title="No active services" />
+              <DeskEmpty icon="church" title={t("No active services")} />
             )}
           </DeskCard>
         </>
@@ -21074,49 +21082,49 @@ function AdminCheckInsScreen({ navigation, route }) {
         <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.md, alignItems: "flex-start" } : { gap: spacing.md }}>
           <View style={kioskLandscape ? { flex: 1, minWidth: 0, padding: spacing.lg, gap: spacing.lg } : { padding: spacing.md, gap: spacing.lg }}>
             <View>
-              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>REGISTER</Text>
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.7 }}>{t("REGISTER")}</Text>
               <Text style={{ color: palette.text, fontSize: kioskLandscape ? 30 : 24, fontWeight: "900", letterSpacing: -0.7, marginTop: 2 }}>
                 New person
               </Text>
             </View>
 
             <View style={{ gap: spacing.sm }}>
-              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>ACCOUNT</Text>
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>{t("ACCOUNT")}</Text>
               <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                 <View style={{ flex: 1 }}>
-                  <TextField label="Full name" value={registerFullName} onChangeText={setRegisterFullName} placeholder="Thabo Mkhize" autoCapitalize="words" />
+                  <TextField label={t("Full name")} value={registerFullName} onChangeText={setRegisterFullName} placeholder={t("Thabo Mkhize")} autoCapitalize="words" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <TextField label="Date of birth" value={registerDateOfBirth} onChangeText={setRegisterDateOfBirth} placeholder="DD-MM-YYYY" keyboardType="numbers-and-punctuation" />
+                  <TextField label={t("Date of birth")} value={registerDateOfBirth} onChangeText={setRegisterDateOfBirth} placeholder="DD-MM-YYYY" keyboardType="numbers-and-punctuation" />
                 </View>
               </View>
               <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                 <View style={{ flex: 1 }}>
-                  <TextField label="Phone" value={registerPhone} onChangeText={setRegisterPhone} placeholder="063 000 0000" keyboardType="phone-pad" />
+                  <TextField label={t("Phone")} value={registerPhone} onChangeText={setRegisterPhone} placeholder="063 000 0000" keyboardType="phone-pad" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <TextField label="Email" value={registerEmail} onChangeText={setRegisterEmail} placeholder="thabo@gmail.com" autoCapitalize="none" keyboardType="email-address" />
+                  <TextField label={t("Email")} value={registerEmail} onChangeText={setRegisterEmail} placeholder="thabo@gmail.com" autoCapitalize="none" keyboardType="email-address" />
                 </View>
               </View>
             </View>
 
             <View style={{ gap: spacing.sm }}>
-              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>ADDRESS</Text>
-              <TextField label="Address line 1" value={registerAddressLine1} onChangeText={setRegisterAddressLine1} placeholder="Street address" autoCapitalize="words" />
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>{t("ADDRESS")}</Text>
+              <TextField label={t("Address line 1")} value={registerAddressLine1} onChangeText={setRegisterAddressLine1} placeholder={t("Street address")} autoCapitalize="words" />
               <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                 <View style={{ flex: 1 }}>
-                  <TextField label="Suburb" value={registerSuburb} onChangeText={setRegisterSuburb} placeholder="Suburb" autoCapitalize="words" />
+                  <TextField label={t("Suburb")} value={registerSuburb} onChangeText={setRegisterSuburb} placeholder={t("Suburb")} autoCapitalize="words" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <TextField label="City" value={registerCity} onChangeText={setRegisterCity} placeholder="City" autoCapitalize="words" />
+                  <TextField label={t("City")} value={registerCity} onChangeText={setRegisterCity} placeholder={t("City")} autoCapitalize="words" />
                 </View>
               </View>
               <View style={kioskLandscape ? { flexDirection: "row", gap: spacing.sm } : { gap: spacing.sm }}>
                 <View style={{ flex: 1 }}>
-                  <TextField label="Province" value={registerProvince} onChangeText={setRegisterProvince} placeholder="Province" autoCapitalize="words" />
+                  <TextField label={t("Province")} value={registerProvince} onChangeText={setRegisterProvince} placeholder={t("Province")} autoCapitalize="words" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <TextField label="Country" value={registerCountry} onChangeText={setRegisterCountry} placeholder="South Africa" autoCapitalize="words" />
+                  <TextField label={t("Country")} value={registerCountry} onChangeText={setRegisterCountry} placeholder={t("South Africa")} autoCapitalize="words" />
                 </View>
               </View>
             </View>
@@ -21137,23 +21145,23 @@ function AdminCheckInsScreen({ navigation, route }) {
                 PROFILE
               </Text>
               <Text style={{ color: palette.text, fontSize: 28, fontWeight: "900" }}>
-                {registerFullName || "New member"}
+                {registerFullName || t("New member")}
               </Text>
               <Text style={{ color: palette.muted, fontSize: typography.small }}>
-                {registerPhone || registerEmail || "Phone or email required"}
+                {registerPhone || registerEmail || t("Phone or email required")}
               </Text>
             </View>
 
             <View style={{ gap: spacing.sm }}>
-              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>EMERGENCY</Text>
-              <TextField label="Contact name" value={registerEmergencyContactName} onChangeText={setRegisterEmergencyContactName} placeholder="Nomusa Dlamini" autoCapitalize="words" />
-              <TextField label="Contact phone" value={registerEmergencyContactPhone} onChangeText={setRegisterEmergencyContactPhone} placeholder="0712345678" keyboardType="phone-pad" />
-              <TextField label="Relationship" value={registerEmergencyContactRelation} onChangeText={setRegisterEmergencyContactRelation} placeholder="Sister" autoCapitalize="words" />
-              <TextField label="Occupation" value={registerOccupation} onChangeText={setRegisterOccupation} placeholder="Teacher" autoCapitalize="words" />
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>{t("EMERGENCY")}</Text>
+              <TextField label={t("Contact name")} value={registerEmergencyContactName} onChangeText={setRegisterEmergencyContactName} placeholder="Nomusa Dlamini" autoCapitalize="words" />
+              <TextField label={t("Contact phone")} value={registerEmergencyContactPhone} onChangeText={setRegisterEmergencyContactPhone} placeholder="0712345678" keyboardType="phone-pad" />
+              <TextField label={t("Relationship")} value={registerEmergencyContactRelation} onChangeText={setRegisterEmergencyContactRelation} placeholder={t("Sister")} autoCapitalize="words" />
+              <TextField label={t("Occupation")} value={registerOccupation} onChangeText={setRegisterOccupation} placeholder={t("Teacher")} autoCapitalize="words" />
             </View>
 
             <View style={{ gap: spacing.xs }}>
-              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>BAPTISM</Text>
+              <Text style={{ color: palette.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 }}>{t("BAPTISM")}</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.lg }}>
                 {BAPTISM_STATUS_OPTIONS.map((option) => {
                   const value = typeof option === "string" ? option : option.value;
@@ -21215,7 +21223,7 @@ function AdminCheckInsScreen({ navigation, route }) {
               })}
             >
               <Text style={{ color: palette.onPrimary, fontSize: 17, fontWeight: "900" }}>
-                {registerSubmitting ? "Saving" : "Save profile"}
+                {registerSubmitting ? t("Saving") : t("Save profile")}
               </Text>
               <Ionicons name="arrow-forward" size={18} color={palette.onPrimary} />
             </Pressable>
@@ -21225,23 +21233,23 @@ function AdminCheckInsScreen({ navigation, route }) {
 
       {operationsView !== "overview" && activeMode === "register" && !kioskMode ? (
         <DeskCard style={{ gap: spacing.md }}>
-          <DeskTitle title="Registration desk" />
+          <DeskTitle title={t("Registration desk")} />
           <DeskField
-            label="Full name"
+            label={t("Full name")}
             value={registerFullName}
             onChangeText={setRegisterFullName}
-            placeholder="Thabo Mkhize"
+            placeholder={t("Thabo Mkhize")}
             autoCapitalize="words"
           />
           <DeskField
-            label="Phone"
+            label={t("Phone")}
             value={registerPhone}
             onChangeText={setRegisterPhone}
             placeholder="063 000 0000"
             keyboardType="phone-pad"
           />
           <DeskField
-            label="Email"
+            label={t("Email")}
             value={registerEmail}
             onChangeText={setRegisterEmail}
             placeholder="thabo@gmail.com"
@@ -21249,94 +21257,94 @@ function AdminCheckInsScreen({ navigation, route }) {
             keyboardType="email-address"
           />
           <DeskField
-            label="Date of birth (required)"
+            label={t("Date of birth (required)")}
             value={registerDateOfBirth}
             onChangeText={setRegisterDateOfBirth}
             placeholder="DD-MM-YYYY"
             keyboardType="numbers-and-punctuation"
           />
           <DeskField
-            label="Address line 1"
+            label={t("Address line 1")}
             value={registerAddressLine1}
             onChangeText={setRegisterAddressLine1}
-            placeholder="Street address"
+            placeholder={t("Street address")}
             autoCapitalize="words"
           />
           <DeskField
-            label="Suburb"
+            label={t("Suburb")}
             value={registerSuburb}
             onChangeText={setRegisterSuburb}
-            placeholder="Suburb"
+            placeholder={t("Suburb")}
             autoCapitalize="words"
           />
           <DeskField
-            label="City"
+            label={t("City")}
             value={registerCity}
             onChangeText={setRegisterCity}
-            placeholder="City"
+            placeholder={t("City")}
             autoCapitalize="words"
           />
           <DeskField
-            label="Province"
+            label={t("Province")}
             value={registerProvince}
             onChangeText={setRegisterProvince}
-            placeholder="Province"
+            placeholder={t("Province")}
             autoCapitalize="words"
           />
           <DeskField
-            label="Postal code"
+            label={t("Postal code")}
             value={registerPostalCode}
             onChangeText={setRegisterPostalCode}
-            placeholder="Postal code"
+            placeholder={t("Postal code")}
             keyboardType="numbers-and-punctuation"
           />
           <DeskField
-            label="Country (required)"
+            label={t("Country (required)")}
             value={registerCountry}
             onChangeText={setRegisterCountry}
-            placeholder="e.g. South Africa"
+            placeholder={t("e.g. South Africa")}
             autoCapitalize="words"
           />
           <DeskField
-            label="Emergency contact name (required)"
+            label={t("Emergency contact name (required)")}
             value={registerEmergencyContactName}
             onChangeText={setRegisterEmergencyContactName}
-            placeholder="e.g. Nomusa Dlamini"
+            placeholder={t("e.g. Nomusa Dlamini")}
             autoCapitalize="words"
           />
           <DeskField
-            label="Emergency contact phone (required)"
+            label={t("Emergency contact phone (required)")}
             value={registerEmergencyContactPhone}
             onChangeText={setRegisterEmergencyContactPhone}
             placeholder="e.g. 0712345678"
             keyboardType="phone-pad"
           />
           <DeskField
-            label="Emergency contact relationship (required)"
+            label={t("Emergency contact relationship (required)")}
             value={registerEmergencyContactRelation}
             onChangeText={setRegisterEmergencyContactRelation}
-            placeholder="e.g. Sister"
+            placeholder={t("e.g. Sister")}
             autoCapitalize="words"
           />
           <DeskField
-            label="WhatsApp number"
+            label={t("WhatsApp number")}
             value={registerWhatsappNumber}
             onChangeText={setRegisterWhatsappNumber}
-            placeholder="Defaults to mobile number if empty"
+            placeholder={t("Defaults to mobile number if empty")}
             keyboardType="phone-pad"
           />
           <DeskField
-            label="Alternate phone"
+            label={t("Alternate phone")}
             value={registerAlternatePhone}
             onChangeText={setRegisterAlternatePhone}
-            placeholder="Optional"
+            placeholder={t("Optional")}
             keyboardType="phone-pad"
           />
           <DeskField
-            label="Occupation (required)"
+            label={t("Occupation (required)")}
             value={registerOccupation}
             onChangeText={setRegisterOccupation}
-            placeholder="e.g. Teacher"
+            placeholder={t("e.g. Teacher")}
             autoCapitalize="words"
           />
           <View style={{ gap: spacing.xs }}>
@@ -21350,7 +21358,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             />
           </View>
           <DeskButton
-            label={registerSubmitting ? "Saving..." : "Save member profile"}
+            label={registerSubmitting ? t("Saving...") : t("Save member profile")}
             onPress={onRegisterDeskMember}
             disabled={
               registerSubmitting ||
@@ -21374,10 +21382,10 @@ function AdminCheckInsScreen({ navigation, route }) {
           {liveRows.map((row, index) => (
             <DeskCard key={row.id} style={{ gap: spacing.xs }}>
               <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>
-                {formatChurchLifeMemberLabel(row, "Member")}
+                {formatChurchLifeMemberLabel(row, t("Member"))}
               </Text>
               <Text style={{ color: palette.muted, fontSize: ui(12) }}>
-                {row?.memberId || "No member ID"} • {String(row?.method || "USHER").toUpperCase()}
+                {row?.memberId || t("No member ID")} • {String(row?.method || "USHER").toUpperCase()}
               </Text>
               <Text style={{ color: palette.muted, fontSize: ui(12) }}>
                 Checked in: {formatDateTimeLabel(row?.checkedInAt)}
@@ -21387,13 +21395,13 @@ function AdminCheckInsScreen({ navigation, route }) {
           ))}
         </View>
       ) : operationsView !== "overview" && activeMode === "members" && canMemberLive && !kioskMode ? (
-        <DeskEmpty icon="check" title="No check-ins yet" />
+        <DeskEmpty icon="check" title={t("No check-ins yet")} />
       ) : null}
 
       <Modal transparent animationType="slide" visible={pickupScannerVisible} onRequestClose={onClosePickupScanner}>
         <View style={styles.modalBackdrop}>
           <DeskCard style={{ width: "100%", maxWidth: 560, gap: spacing.md }}>
-            <DeskTitle title="Scan pickup QR" subtitle="Scan the QR code shown in the parent app or on the printed label." />
+            <DeskTitle title={t("Scan pickup QR")} subtitle={t("Scan the QR code shown in the parent app or on the printed label.")} />
             {ExpoCameraView ? (
               <View
                 style={{
@@ -21416,9 +21424,9 @@ function AdminCheckInsScreen({ navigation, route }) {
                 />
               </View>
             ) : (
-              <DeskBody muted>Camera scanner unavailable in this build. Update the app to the latest version.</DeskBody>
+              <DeskBody muted>{t("Camera scanner unavailable in this build. Update the app to the latest version.")}</DeskBody>
             )}
-            <DeskButton label="Close scanner" variant="ghost" onPress={onClosePickupScanner} />
+            <DeskButton label={t("Close scanner")} variant="ghost" onPress={onClosePickupScanner} />
           </DeskCard>
         </View>
       </Modal>
@@ -21432,8 +21440,8 @@ function AdminCheckInsScreen({ navigation, route }) {
         <View style={styles.modalBackdrop}>
           <DeskCard style={{ width: "100%", maxWidth: 460, gap: spacing.md, alignItems: "center" }}>
             <DeskTitle
-              title="Give parent this pickup code"
-              subtitle={pickupCodeModal?.childName || "Child checked in"}
+              title={t("Give parent this pickup code")}
+              subtitle={pickupCodeModal?.childName || t("Child checked in")}
             />
             {pickupCodeModal?.qrPayload ? (
               <View
@@ -21454,7 +21462,7 @@ function AdminCheckInsScreen({ navigation, route }) {
             <Text style={{ color: palette.muted, fontSize: ui(13), textAlign: "center" }}>
               Parent can show this QR or code to the kids desk volunteer at pickup.
             </Text>
-            <DeskButton label="Done" onPress={() => setPickupCodeModal(null)} />
+            <DeskButton label={t("Done")} onPress={() => setPickupCodeModal(null)} />
           </DeskCard>
         </View>
       </Modal>
@@ -21465,6 +21473,7 @@ function AdminCheckInsScreen({ navigation, route }) {
 }
 
 function AdminQrScreen({ navigation, route }) {
+  const { t } = useI18n();
   const { palette, fonts } = useTheme();
   const { profile } = useContext(AuthContext);
   const [funds, setFunds] = useState([]);
@@ -21508,7 +21517,7 @@ function AdminQrScreen({ navigation, route }) {
         setSelectedFundId(rows[0].id);
       }
     } catch (e) {
-      setError(e?.message || "We could not load funds right now. Please try again.");
+      setError(e?.message || t("We could not load funds right now. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -21545,7 +21554,7 @@ function AdminQrScreen({ navigation, route }) {
         setServices(sortServicesNearestFirst(rows));
         setSelectedServiceId((current) => rows.some((service) => String(service?.id) === String(current)) ? current : String(rows[0]?.id || ""));
       })
-      .catch((loadError) => setError(loadError?.message || "Could not load services."));
+      .catch((loadError) => setError(loadError?.message || t("Could not load services.")));
     return () => { active = false; };
   }, [isAdmin, qrMode]);
 
@@ -21553,7 +21562,7 @@ function AdminQrScreen({ navigation, route }) {
     try {
       setGenerating(true);
       setError("");
-      if (!selectedFundId) throw new Error("Select a fund");
+      if (!selectedFundId) throw new Error(t("Select a fund"));
       const amountValue = amount ? Number(amount) : undefined;
       setTerminalResult(null);
       const res = await getChurchQr({ fundId: selectedFundId, amount: amountValue });
@@ -21562,7 +21571,7 @@ function AdminQrScreen({ navigation, route }) {
       setDeepLink(res?.deepLink || "");
       setWebLink(res?.webLink || "");
     } catch (e) {
-      setError(e?.message || "Could not generate QR");
+      setError(e?.message || t("Could not generate QR"));
     } finally {
       setGenerating(false);
     }
@@ -21572,10 +21581,10 @@ function AdminQrScreen({ navigation, route }) {
     try {
       setGenerating(true);
       setError("");
-      if (!selectedFundId) throw new Error("Select a fund");
+      if (!selectedFundId) throw new Error(t("Select a fund"));
       const amountValue = Number(amount || 0);
       if (!Number.isFinite(amountValue) || amountValue < MINIMUM_GIFT_AMOUNT) {
-        throw new Error(`Enter an amount of at least R${MINIMUM_GIFT_AMOUNT}.`);
+        throw new Error(t("Enter an amount of at least R{min}.", { min: MINIMUM_GIFT_AMOUNT }));
       }
       setQrValue("");
       setQrPayload(null);
@@ -21587,10 +21596,10 @@ function AdminQrScreen({ navigation, route }) {
         amountFixed: amountValue,
         expiresInHours: 2,
         maxUses: 1,
-        message: "Virtual terminal payment",
+        message: t("Virtual terminal payment"),
       });
       const shareUrl = normalizePublicGivingLink(res?.data?.shareUrl || "");
-      if (!shareUrl) throw new Error("Checkout link missing");
+      if (!shareUrl) throw new Error(t("Checkout link missing"));
       setTerminalResult({
         shareUrl,
         givingLink: res?.data?.givingLink || null,
@@ -21598,7 +21607,7 @@ function AdminQrScreen({ navigation, route }) {
         amount: amountValue,
       });
     } catch (e) {
-      setError(e?.message || "Could not create terminal checkout");
+      setError(e?.message || t("Could not create terminal checkout"));
     } finally {
       setGenerating(false);
     }
@@ -21608,15 +21617,15 @@ function AdminQrScreen({ navigation, route }) {
     try {
       setGenerating(true);
       setError("");
-      if (!selectedServiceId) throw new Error("Select an open service.");
+      if (!selectedServiceId) throw new Error(t("Select an open service."));
       const response = await getAdminChurchLifeServiceCheckInLink(selectedServiceId);
       const value = String(response?.checkIn?.qrValue || response?.qr?.value || response?.checkIn?.link || "").trim();
-      if (!value) throw new Error("Check-in QR was not returned.");
+      if (!value) throw new Error(t("Check-in QR was not returned."));
       setCheckInResult({ ...response?.checkIn, value, service: response?.service || services.find((service) => String(service?.id) === String(selectedServiceId)) });
       setQrValue("");
       setTerminalResult(null);
     } catch (generateError) {
-      setError(generateError?.message || "Could not generate the service check-in QR.");
+      setError(generateError?.message || t("Could not generate the service check-in QR."));
     } finally {
       setGenerating(false);
     }
@@ -21627,13 +21636,13 @@ function AdminQrScreen({ navigation, route }) {
   const copyValue = async (label, value) => {
     if (!value) return;
     await Clipboard.setStringAsync(String(value));
-    Alert.alert("Copied", `${label} copied.`);
+    Alert.alert(t("Copied"), t("{label} copied.", { label }));
   };
 
   const shareLink = async () => {
     const message = checkInResult?.value || terminalResult?.shareUrl || webLink || deepLink || qrValue;
     if (!message) return;
-    await Share.share({ title: qrMode === "checkin" ? "Church service check-in" : qrMode === "terminal" ? "Churpay terminal payment" : "Churpay QR", message });
+    await Share.share({ title: qrMode === "checkin" ? t("Church service check-in") : qrMode === "terminal" ? t("Churpay terminal payment") : t("Churpay QR"), message });
   };
 
   const openTerminalLink = async () => {
@@ -21643,11 +21652,11 @@ function AdminQrScreen({ navigation, route }) {
   };
 
   const qrModes = [
-    { key: "checkin", label: "Service check-in" },
-    { key: "fund", label: "Fund QR" },
-    { key: "terminal", label: "Virtual terminal" },
+    { key: "checkin", label: t("Service check-in") },
+    { key: "fund", label: t("Fund QR") },
+    { key: "terminal", label: t("Virtual terminal") },
   ];
-  const qrModeHint = { checkin: "Attendance posters and the welcome desk.", fund: "Reusable, for posters and giving stations.", terminal: "One payment, and it expires fast." }[qrMode];
+  const qrModeHint = { checkin: t("Attendance posters and the welcome desk."), fund: t("Reusable, for posters and giving stations."), terminal: t("One payment, and it expires fast.") }[qrMode];
   const qrCard = (children) => (
     <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(14), paddingHorizontal: ui(14), alignItems: "center", gap: ui(8) }}>{children}</View>
   );
@@ -21669,7 +21678,7 @@ function AdminQrScreen({ navigation, route }) {
       sectionGap={12}
       backgroundColor={palette.background}
     >
-      <Ttl title="QR codes" left={<Circ icon="chevron-back" label="Back" onPress={() => adminBack(navigation)} />} />
+      <Ttl title={t("QR codes")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => adminBack(navigation)} />} />
       <TwoColumns
         left={<>
           <ChipRow options={qrModes} value={qrMode} onChange={(key) => { setQrMode(key); setCheckInResult(null); setError(""); }} />
@@ -21677,33 +21686,33 @@ function AdminQrScreen({ navigation, route }) {
 
           {qrMode === "checkin" ? (
             <>
-              <Mon>Choose a service</Mon>
+              <Mon>{t("Choose a service")}</Mon>
               {services.length ? (
                 <ChipRow
-                  options={services.map((service) => ({ key: String(service.id), label: `${service.serviceName || "Service"} \u00b7 ${formatDateLabel(service.serviceDate)}` }))}
+                  options={services.map((service) => ({ key: String(service.id), label: `${service.serviceName || t("Service")} \u00b7 ${formatDateLabel(service.serviceDate)}` }))}
                   value={String(selectedServiceId || "")}
                   onChange={(key) => { setSelectedServiceId(key); setCheckInResult(null); }}
                 />
-              ) : <SunsetEmpty icon="ob-cal" title="No open service" text="Publish an upcoming service first, then make its check-in QR here." />}
-              <WideButton label={generating ? "Making the QR\u2026" : "Make check-in QR"} onPress={onGenerateCheckIn} disabled={generating || !selectedServiceId} />
+              ) : <SunsetEmpty icon="ob-cal" title={t("No open service")} text={t("Publish an upcoming service first, then make its check-in QR here.")} />}
+              <WideButton label={generating ? t("Making the QR\u2026") : t("Make check-in QR")} onPress={onGenerateCheckIn} disabled={generating || !selectedServiceId} />
             </>
           ) : loading ? (
             <LoadingCards count={2} />
           ) : (
             <>
-              <Mon>Choose a fund</Mon>
+              <Mon>{t("Choose a fund")}</Mon>
               {funds.length ? (
                 <ChipRow options={funds.map((f) => ({ key: f.id, label: f.name }))} value={selectedFundId} onChange={setSelectedFundId} />
-              ) : <SunsetEmpty icon="ob-coins" title="No active funds" text="Turn on a fund under Money \u203a Funds first." />}
+              ) : <SunsetEmpty icon="ob-coins" title={t("No active funds")} text={t("Turn on a fund under Money \u203a Funds first.")} />}
               <SunsetField
-                label={qrMode === "terminal" ? "Amount" : "Amount (optional)"}
+                label={qrMode === "terminal" ? t("Amount") : t("Amount (optional)")}
                 value={amount}
                 onChangeText={setAmount}
                 keyboardType="decimal-pad"
                 placeholder="10.00"
               />
               <WideButton
-                label={generating ? "Making the QR\u2026" : qrMode === "terminal" ? "Create terminal checkout" : "Make fund QR"}
+                label={generating ? t("Making the QR\u2026") : qrMode === "terminal" ? t("Create terminal checkout") : t("Make fund QR")}
                 onPress={qrMode === "terminal" ? onGenerateTerminal : onGenerate}
                 disabled={generating || !selectedFundId}
               />
@@ -21711,32 +21720,32 @@ function AdminQrScreen({ navigation, route }) {
           )}
 
           {checkInResult?.value ? qrCard(<>
-            {qrTitle(profile?.churchName || "Church", `${checkInResult?.service?.serviceName || "Service check-in"} \u00b7 ${formatDateLabel(checkInResult?.service?.serviceDate)}`)}
+            {qrTitle(profile?.churchName || t("Church"), `${checkInResult?.service?.serviceName || t("Service check-in")} \u00b7 ${formatDateLabel(checkInResult?.service?.serviceDate)}`)}
             {qrImage(checkInResult.value, 220)}
             <AltRow actions={[
-              { label: "Share poster", onPress: shareLink },
-              { label: "Copy link", onPress: () => copyValue("Check-in link", checkInResult.value) },
+              { label: t("Share poster"), onPress: shareLink },
+              { label: t("Copy link"), onPress: () => copyValue(t("Check-in link"), checkInResult.value) },
             ]} />
           </>) : null}
 
           {terminalResult?.shareUrl ? qrCard(<>
-            {qrTitle("Virtual terminal", `One-use Paystack checkout \u00b7 ${selectedFund?.name || "selected fund"} \u00b7 ${money(terminalResult.amount || amount || 0)}`)}
+            {qrTitle(t("Virtual terminal"), t("One-use Paystack checkout · {fund} · {amount}", { fund: selectedFund?.name || t("selected fund"), amount: money(terminalResult.amount || amount || 0) }))}
             {qrImage(terminalResult.shareUrl, 200)}
-            <SmallButton label="Open checkout" tone="primary" onPress={openTerminalLink} />
+            <SmallButton label={t("Open checkout")} tone="primary" onPress={openTerminalLink} />
             <AltRow actions={[
-              { label: "Share link", onPress: shareLink },
-              { label: "Copy link", onPress: () => copyValue("Terminal link", terminalResult.shareUrl) },
+              { label: t("Share link"), onPress: shareLink },
+              { label: t("Copy link"), onPress: () => copyValue(t("Terminal link"), terminalResult.shareUrl) },
             ]} />
             <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11) }}>{terminalResult.shareUrl}</Text>
           </>) : null}
 
           {qrValue ? qrCard(<>
-            {qrTitle(profile?.churchName || "Church", [selectedFund?.name || "Selected fund", amount ? money(amount) : null].filter(Boolean).join(" \u00b7 "))}
+            {qrTitle(profile?.churchName || t("Church"), [selectedFund?.name || t("Selected fund"), amount ? money(amount) : null].filter(Boolean).join(" \u00b7 "))}
             {qrImage(qrValue, 180)}
             <AltRow actions={[
-              { label: "Share link", onPress: shareLink },
-              { label: "Copy web link", onPress: () => copyValue("Web link", webLink) },
-              { label: "Copy QR data", muted: true, onPress: () => copyValue("QR data", JSON.stringify(qrPayload || {})) },
+              { label: t("Share link"), onPress: shareLink },
+              { label: t("Copy web link"), onPress: () => copyValue(t("Web link"), webLink) },
+              { label: t("Copy QR data"), muted: true, onPress: () => copyValue(t("QR data"), JSON.stringify(qrPayload || {})) },
             ]} />
             {deepLink ? <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11) }}>{deepLink}</Text> : null}
           </>) : null}
@@ -21748,6 +21757,7 @@ function AdminQrScreen({ navigation, route }) {
 }
 
 function AdminTransactionsScreen({ navigation }) {
+  const { t } = useI18n();
   const { palette, fonts } = useTheme();
   const { profile } = useContext(AuthContext);
   const [txns, setTxns] = useState([]);
@@ -21800,7 +21810,7 @@ function AdminTransactionsScreen({ navigation }) {
       setGrandTotal(totalsRes?.grandTotal || "0.00");
       setTxns(recentRes?.transactions || []);
     } catch (e) {
-      setError(e?.message || "Could not load transactions");
+      setError(e?.message || t("Could not load transactions"));
     } finally {
       setLoading(false);
     }
@@ -21881,11 +21891,11 @@ function AdminTransactionsScreen({ navigation }) {
       });
 
       await Share.share({
-        title: "Churpay transactions export",
+        title: t("Churpay transactions export"),
         message: csv,
       });
     } catch (e) {
-      setError(e?.message || "Could not export CSV");
+      setError(e?.message || t("Could not export CSV"));
     } finally {
       setExporting(false);
     }
@@ -21894,7 +21904,7 @@ function AdminTransactionsScreen({ navigation }) {
   const copyReference = async (reference) => {
     if (!reference) return;
     await Clipboard.setStringAsync(reference);
-    Alert.alert("Copied", "Transaction reference copied.");
+    Alert.alert(t("Copied"), t("Transaction reference copied."));
   };
 
   const isCashPending = (txn) => {
@@ -21908,18 +21918,18 @@ function AdminTransactionsScreen({ navigation }) {
     if (!selectedTxn) return;
     const paymentIntentId = selectedTxn.paymentIntentId || selectedTxn.payment_intent_id || null;
     if (!paymentIntentId) {
-      Alert.alert("Record not found", "Could not find this record. Refresh and try again.");
+      Alert.alert(t("Record not found"), t("Could not find this record. Refresh and try again."));
       return;
     }
     try {
       setCashActionLoading(true);
       setError("");
       await confirmAdminCashGiving(paymentIntentId);
-      Alert.alert("Confirmed", "Cash record confirmed.");
+      Alert.alert(t("Confirmed"), t("Cash record confirmed."));
       setSelectedTxn(null);
       await loadData();
     } catch (e) {
-      setError(e?.message || "Could not confirm cash record");
+      setError(e?.message || t("Could not confirm cash record"));
     } finally {
       setCashActionLoading(false);
     }
@@ -21949,39 +21959,39 @@ function AdminTransactionsScreen({ navigation }) {
     const paymentIntentId = targetTxn.paymentIntentId || targetTxn.payment_intent_id || null;
     const note = String(rejectCashNote || "").trim();
     if (!paymentIntentId) {
-      Alert.alert("Record not found", "Could not find this record. Refresh and try again.");
+      Alert.alert(t("Record not found"), t("Could not find this record. Refresh and try again."));
       return;
     }
     if (!note) {
-      Alert.alert("Reason required", "Please enter a short reason for rejecting this cash record.");
+      Alert.alert(t("Reason required"), t("Please enter a short reason for rejecting this cash record."));
       return;
     }
     try {
       setCashActionLoading(true);
       setError("");
       await rejectAdminCashGiving(paymentIntentId, note);
-      Alert.alert("Rejected", "Cash record rejected.");
+      Alert.alert(t("Rejected"), t("Cash record rejected."));
       setRejectCashOpen(false);
       setRejectCashTxn(null);
       setSelectedTxn(null);
       await loadData();
     } catch (e) {
-      setError(e?.message || "Could not reject cash record");
+      setError(e?.message || t("Could not reject cash record"));
     } finally {
       setCashActionLoading(false);
     }
   };
 
   const channelOptions = [
-    { key: "", label: "All methods" },
-    { key: "paystack", label: "Paystack" },
-    { key: "cash", label: "Cash" },
+    { key: "", label: t("All methods") },
+    { key: "paystack", label: t("Paystack") },
+    { key: "cash", label: t("Cash") },
   ];
-  const fundOptions = [{ key: "", label: "All funds" }, ...funds.map((f) => ({ key: f.id, label: f.name }))];
+  const fundOptions = [{ key: "", label: t("All funds") }, ...funds.map((f) => ({ key: f.id, label: f.name }))];
   const quickOptions = [
-    { key: 1, label: "Today" },
-    { key: 7, label: "7 days" },
-    { key: 30, label: "30 days" },
+    { key: 1, label: t("Today") },
+    { key: 7, label: t("7 days") },
+    { key: 30, label: t("30 days") },
   ];
   const activeQuick = quickOptions.find((option) => hasQuickRange(option.key))?.key ?? null;
   const detail = selectedTxn ? resolveTransactionPersona(selectedTxn) : null;
@@ -21996,42 +22006,42 @@ function AdminTransactionsScreen({ navigation }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
     >
       <Ttl
-        title="Transactions"
-        left={<Circ icon="chevron-back" label="Back" onPress={() => adminBack(navigation)} />}
-        right={<Circ icon="share-outline" label="Export CSV" onPress={exporting ? undefined : onExportCsv} />}
+        title={t("Transactions")}
+        left={<Circ icon="chevron-back" label={t("Back")} onPress={() => adminBack(navigation)} />}
+        right={<Circ icon="share-outline" label={t("Export CSV")} onPress={exporting ? undefined : onExportCsv} />}
       />
       <TwoColumns
         left={<>
-          <Youre label="Total received" amount={money(grandTotal)} sub={fromDate || toDate ? `${fromDate || "Start"} to ${toDate || "today"}` : "All time"} />
-          <Mon>Paystack reconciliation</Mon>
+          <Youre label={t("Total received")} amount={money(grandTotal)} sub={fromDate || toDate ? `${fromDate || t("Start")} to ${toDate || "today"}` : t("All time")} />
+          <Mon>{t("Paystack reconciliation")}</Mon>
           <SumRows rows={[
-            { label: "Paystack gifts", value: String(reconciliation.paystackCount) },
-            { label: "Paystack paid", value: money(reconciliation.paystackPaidAmount) },
-            { label: "Pending", value: `${reconciliation.pendingCount} \u00b7 ${money(reconciliation.pendingAmount)}` },
-            { label: "Churpay fees", value: money(reconciliation.churpayFees) },
-            { label: "Provider fees", value: money(reconciliation.providerFees) },
-            { label: "Church net", value: money(reconciliation.churchNet), total: true },
+            { label: t("Paystack gifts"), value: String(reconciliation.paystackCount) },
+            { label: t("Paystack paid"), value: money(reconciliation.paystackPaidAmount) },
+            { label: t("Pending"), value: `${reconciliation.pendingCount} \u00b7 ${money(reconciliation.pendingAmount)}` },
+            { label: t("Churpay fees"), value: money(reconciliation.churpayFees) },
+            { label: t("Provider fees"), value: money(reconciliation.providerFees) },
+            { label: t("Church net"), value: money(reconciliation.churchNet), total: true },
           ]} />
-          <Mon>Filter</Mon>
+          <Mon>{t("Filter")}</Mon>
           <ChipRow options={quickOptions} value={activeQuick} onChange={(days) => applyQuickRange(days)} />
           <ChipRow options={channelOptions} value={channel} onChange={setChannel} />
           {funds.length ? <ChipRow options={fundOptions} value={fundId} onChange={setFundId} /> : null}
           <View style={{ flexDirection: "row", gap: ui(8) }}>
-            <SunsetField style={{ flex: 1 }} label="From" value={fromDate} onChangeText={setFromDate} placeholder="2026-02-01" />
-            <SunsetField style={{ flex: 1 }} label="To" value={toDate} onChangeText={setToDate} placeholder="2026-02-28" />
+            <SunsetField style={{ flex: 1 }} label={t("From")} value={fromDate} onChangeText={setFromDate} placeholder="2026-02-01" />
+            <SunsetField style={{ flex: 1 }} label={t("To")} value={toDate} onChangeText={setToDate} placeholder="2026-02-28" />
           </View>
-          <SmallButton label="Apply filters" tone="action" onPress={applyFilters} />
-          <Mon>Gifts</Mon>
+          <SmallButton label={t("Apply filters")} tone="action" onPress={applyFilters} />
+          <Mon>{t("Gifts")}</Mon>
           {loading ? <LoadingCards count={4} /> : null}
           {!loading ? txns.map((row) => {
             const persona = resolveTransactionPersona(row);
             const word = statusWordFor(row?.status || "PAID");
-            const who = persona.onBehalf ? `for ${persona.beneficiaryLabel}` : persona.visitor ? `Visitor ${persona.payerLabel}` : persona.payerLabel;
+            const who = persona.onBehalf ? t("for {beneficiaryLabel}", { beneficiaryLabel: persona.beneficiaryLabel }) : persona.visitor ? t("Visitor {payerLabel}", { payerLabel: persona.payerLabel }) : persona.payerLabel;
             return (
               <TxRow
                 key={row.id}
                 icon={fundIconId({ name: row?.fundName, code: row?.fundCode })}
-                title={`${row.fundName || row.fundCode || "Fund"} \u00b7 ${money(row.amount)}`}
+                title={`${row.fundName || row.fundCode || t("Fund")} \u00b7 ${money(row.amount)}`}
                 meta={[who, String(row.provider || row.channel || "app").toLowerCase(), formatDateTimeLabel(row.createdAt)].filter(Boolean).join(" \u00b7 ")}
                 trailing={word.word ? <SunsetStatus kind={word.kind}>{word.word}</SunsetStatus> : null}
                 onPress={() => setSelectedTxn(row)}
@@ -22039,7 +22049,7 @@ function AdminTransactionsScreen({ navigation }) {
             );
           }) : null}
           {!loading && txns.length === 0 ? (
-            <SunsetEmpty icon="ob-coins" title="No transactions found" text="Nothing matches these filters." actionLabel={fundId ? "Clear fund filter" : undefined} onAction={fundId ? () => setFundId("") : undefined} />
+            <SunsetEmpty icon="ob-coins" title={t("No transactions found")} text={t("Nothing matches these filters.")} actionLabel={fundId ? t("Clear fund filter") : undefined} onAction={fundId ? () => setFundId("") : undefined} />
           ) : null}
         </>}
       />
@@ -22049,38 +22059,38 @@ function AdminTransactionsScreen({ navigation }) {
         {selectedTxn ? (
           <View style={{ flex: 1, backgroundColor: palette.background }}>
             <ScrollView contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(28), gap: ui(12) }}>
-              <Ttl title={detail?.tag || "Gift"} left={<Circ icon="close" label="Close" onPress={closeSelectedTxn} />} />
-              <Youre label={selectedTxn?.fundName || selectedTxn?.fundCode || "Fund"} amount={money(selectedTxn?.amount)} sub={formatDateTimeLabel(selectedTxn?.createdAt)} />
+              <Ttl title={detail?.tag || t("Gift")} left={<Circ icon="close" label={t("Close")} onPress={closeSelectedTxn} />} />
+              <Youre label={selectedTxn?.fundName || selectedTxn?.fundCode || t("Fund")} amount={money(selectedTxn?.amount)} sub={formatDateTimeLabel(selectedTxn?.createdAt)} />
               <SumRows rows={[
-                detail?.onBehalf ? { label: "Paid for", value: detail.beneficiaryLabel } : null,
-                { label: detail?.onBehalf ? "Payer" : detail?.visitor ? "Visitor" : "Member", value: detail?.payerLabel || "-" },
-                { label: "Method", value: String(selectedTxn?.provider || selectedTxn?.channel || "app").toUpperCase() },
-                { label: "Status", value: String(selectedTxn?.status || "PAID").toUpperCase() },
-                { label: "Reference", value: selectedTxn?.reference || "-" },
+                detail?.onBehalf ? { label: t("Paid for"), value: detail.beneficiaryLabel } : null,
+                { label: detail?.onBehalf ? t("Payer") : detail?.visitor ? t("Visitor") : t("Member"), value: detail?.payerLabel || "-" },
+                { label: t("Method"), value: String(selectedTxn?.provider || selectedTxn?.channel || "app").toUpperCase() },
+                { label: t("Status"), value: String(selectedTxn?.status || "PAID").toUpperCase() },
+                { label: t("Reference"), value: selectedTxn?.reference || "-" },
               ]} />
-              <Mon>Reconciliation</Mon>
+              <Mon>{t("Reconciliation")}</Mon>
               <SumRows rows={[
-                { label: "Gross charged", value: money(selectedTxn?.amountGross || selectedTxn?.amount || 0) },
-                { label: "Gift", value: money(selectedTxn?.amount || 0) },
-                { label: "Churpay fee", value: money(selectedTxn?.platformFeeAmount || 0) },
-                { label: "Provider fee", value: money(selectedTxn?.payfastFeeAmount || 0) },
-                selectedTxn?.providerPaymentId ? { label: "Provider payment", value: selectedTxn.providerPaymentId } : null,
-                selectedTxn?.paymentIntentId ? { label: "Payment intent", value: selectedTxn.paymentIntentId } : null,
-                { label: "Church net", value: money(selectedTxn?.churchNetAmount || selectedTxn?.amount || 0), total: true },
+                { label: t("Gross charged"), value: money(selectedTxn?.amountGross || selectedTxn?.amount || 0) },
+                { label: t("Gift"), value: money(selectedTxn?.amount || 0) },
+                { label: t("Churpay fee"), value: money(selectedTxn?.platformFeeAmount || 0) },
+                { label: t("Provider fee"), value: money(selectedTxn?.payfastFeeAmount || 0) },
+                selectedTxn?.providerPaymentId ? { label: t("Provider payment"), value: selectedTxn.providerPaymentId } : null,
+                selectedTxn?.paymentIntentId ? { label: t("Payment intent"), value: selectedTxn.paymentIntentId } : null,
+                { label: t("Church net"), value: money(selectedTxn?.churchNetAmount || selectedTxn?.amount || 0), total: true },
               ]} />
               {isCashPending(selectedTxn) ? (
                 <>
-                  <Mon>Cash approval</Mon>
+                  <Mon>{t("Cash approval")}</Mon>
                   <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14), gap: ui(10) }}>
-                    <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>Confirm after counting the cash, or reject it with a note.</Text>
+                    <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Confirm after counting the cash, or reject it with a note.")}</Text>
                     <View style={{ flexDirection: "row", gap: ui(8) }}>
-                      <SmallButton label={cashActionLoading ? "Confirming\u2026" : "Confirm cash"} tone="primary" onPress={onConfirmCash} disabled={cashActionLoading} />
-                      <SmallButton label="Reject" tone="ghost" onPress={onOpenRejectCash} disabled={cashActionLoading} />
+                      <SmallButton label={cashActionLoading ? t("Confirming\u2026") : t("Confirm cash")} tone="primary" onPress={onConfirmCash} disabled={cashActionLoading} />
+                      <SmallButton label={t("Reject")} tone="ghost" onPress={onOpenRejectCash} disabled={cashActionLoading} />
                     </View>
                   </View>
                 </>
               ) : null}
-              <AltRow actions={[{ label: "Copy reference", onPress: () => copyReference(selectedTxn?.reference) }]} />
+              <AltRow actions={[{ label: t("Copy reference"), onPress: () => copyReference(selectedTxn?.reference) }]} />
             </ScrollView>
           </View>
         ) : null}
@@ -22089,12 +22099,12 @@ function AdminTransactionsScreen({ navigation }) {
       <Modal visible={rejectCashOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={cashActionLoading ? undefined : closeRejectCash}>
         <View style={{ flex: 1, backgroundColor: palette.background }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: ui(16), paddingTop: ui(14), paddingBottom: ui(28), gap: ui(12) }}>
-            <Ttl title="Reject cash" left={<Circ icon="close" label="Close" onPress={cashActionLoading ? undefined : closeRejectCash} />} />
-            {rejectCashTxn ? <Youre label={rejectCashTxn?.fundName || rejectCashTxn?.fundCode || "Fund"} amount={money(rejectCashTxn?.amount)} /> : null}
-            <SunsetField label="Why is it rejected?" value={rejectCashNote} onChangeText={setRejectCashNote} placeholder="e.g. Amount does not match the counting sheet" multiline minHeight={ui(96)} />
-            <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>The member sees this note, so say what to fix.</Text>
-            <WideButton label={cashActionLoading ? "Rejecting\u2026" : "Reject cash"} tone="action" onPress={onRejectCash} disabled={cashActionLoading} />
-            <AltRow actions={[{ label: "Cancel", muted: true, onPress: cashActionLoading ? undefined : closeRejectCash }]} />
+            <Ttl title={t("Reject cash")} left={<Circ icon="close" label={t("Close")} onPress={cashActionLoading ? undefined : closeRejectCash} />} />
+            {rejectCashTxn ? <Youre label={rejectCashTxn?.fundName || rejectCashTxn?.fundCode || t("Fund")} amount={money(rejectCashTxn?.amount)} /> : null}
+            <SunsetField label={t("Why is it rejected?")} value={rejectCashNote} onChangeText={setRejectCashNote} placeholder={t("e.g. Amount does not match the counting sheet")} multiline minHeight={ui(96)} />
+            <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("The member sees this note, so say what to fix.")}</Text>
+            <WideButton label={cashActionLoading ? t("Rejecting\u2026") : t("Reject cash")} tone="action" onPress={onRejectCash} disabled={cashActionLoading} />
+            <AltRow actions={[{ label: t("Cancel"), muted: true, onPress: cashActionLoading ? undefined : closeRejectCash }]} />
           </ScrollView>
         </View>
       </Modal>

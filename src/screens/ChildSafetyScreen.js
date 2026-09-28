@@ -6,17 +6,20 @@ import { useTheme } from "../components/ui/theme";
 import { ui } from "../components/ui/scale";
 import { Ttl, Circ, Row, StatusWord, SectionLabel as Mon, Chips, Field, WideButton, Illo, EmptyState } from "../components/ui/sunset";
 import { getChildSafety, saveChildSafety } from "../api";
+// tr() reads the language in use; every component here calls useI18n() so it redraws when the language changes.
+import { tr as t, tk, useI18n } from "../lib/i18n";
 
 // Rebuilt in the lock language (2026-09-26): title bar with back, the child as a card, allergy status as chips,
 // tinted fields, collectors as rows with a status word. Same load/save calls as before.
 const ALLERGY_OPTIONS = [
-  { key: "UNKNOWN", label: "Not confirmed yet" },
-  { key: "NONE", label: "No known allergies" },
-  { key: "RECORDED", label: "Has allergies" },
+  { key: "UNKNOWN", label: tk("Not confirmed yet") },
+  { key: "NONE", label: tk("No known allergies") },
+  { key: "RECORDED", label: tk("Has allergies") },
 ];
 
 export function ChildSafetyScreen({ route, navigation }) {
   const { palette, fonts, art } = useTheme();
+  useI18n();
   const [child, setChild] = useState(null),
     [collectors, setCollectors] = useState([]),
     [busy, setBusy] = useState(false),
@@ -62,7 +65,7 @@ export function ChildSafetyScreen({ route, navigation }) {
       });
       setChild(data.child);
       setMessageKind("ok");
-      setMessage("Saved. The children's team sees this at check-in.");
+      setMessage(t("Saved. The children's team sees this at check-in."));
     } catch (e) {
       setMessageKind("error");
       setMessage(e.message);
@@ -85,7 +88,7 @@ export function ChildSafetyScreen({ route, navigation }) {
       backgroundColor={palette.background}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
     >
-      <Ttl title="Safety and collectors" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      <Ttl title={t("Safety and collectors")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
       {note}
       {child ? (
         <>
@@ -93,50 +96,50 @@ export function ChildSafetyScreen({ route, navigation }) {
             <Illo id="ob-profile" width={ui(44)} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{child.child_name}</Text>
-              <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{"Only the children's team and your church office see this."}</Text>
+              <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Only the children's team and your church office see this.")}</Text>
             </View>
           </View>
 
-          <Mon>Allergies</Mon>
+          <Mon>{t("Allergies")}</Mon>
           <Chips
-            options={ALLERGY_OPTIONS.map((o) => ({ key: o.key, label: o.label }))}
+            options={ALLERGY_OPTIONS.map((o) => ({ key: o.key, label: t(o.label) }))}
             value={child.allergy_status || "UNKNOWN"}
             onChange={(key) => change("allergy_status", key)}
           />
           {child.allergy_status === "RECORDED" ? (
             <Field
-              label="Allergies and what to do"
+              label={t("Allergies and what to do")}
               value={child.allergy_notes || ""}
               onChangeText={(v) => change("allergy_notes", v)}
-              placeholder="e.g. Peanuts: EpiPen in the nappy bag"
+              placeholder={t("e.g. Peanuts: EpiPen in the nappy bag")}
               multiline
               minHeight={ui(70)}
             />
           ) : null}
 
-          <Mon>Health</Mon>
+          <Mon>{t("Health")}</Mon>
           <Field
-            label="Anything the children's team should know"
+            label={t("Anything the children's team should know")}
             value={child.medical_notes || ""}
             onChangeText={(v) => change("medical_notes", v)}
-            placeholder="e.g. Asthma pump in the bag"
+            placeholder={t("e.g. Asthma pump in the bag")}
             multiline
             minHeight={ui(70)}
           />
 
-          <Mon>Emergency contact</Mon>
-          <Field label="Name" value={child.emergency_contact_name || ""} onChangeText={(v) => change("emergency_contact_name", v)} placeholder="Who to call first" />
-          <Field label="Phone" value={child.emergency_contact_phone || ""} onChangeText={(v) => change("emergency_contact_phone", v)} placeholder="082 000 0000" keyboardType="phone-pad" />
-          <WideButton icon="shield-checkmark-outline" label={busy ? "Saving…" : "Save safety details"} disabled={busy} loading={busy} onPress={save} />
+          <Mon>{t("Emergency contact")}</Mon>
+          <Field label={t("Name")} value={child.emergency_contact_name || ""} onChangeText={(v) => change("emergency_contact_name", v)} placeholder={t("Who to call first")} />
+          <Field label={t("Phone")} value={child.emergency_contact_phone || ""} onChangeText={(v) => change("emergency_contact_phone", v)} placeholder="082 000 0000" keyboardType="phone-pad" />
+          <WideButton icon="shield-checkmark-outline" label={busy ? t("Saving…") : t("Save safety details")} disabled={busy} loading={busy} onPress={save} />
 
-          <Mon>Who may collect</Mon>
+          <Mon>{t("Who may collect")}</Mon>
           {collectors.map((c) => (
             <Row
               key={c.id}
               icon="ob-people"
               title={c.full_name}
-              meta={c.relationship || c.phone || "Collector"}
-              trailing={<StatusWord kind={c.status === "APPROVED" ? "ok" : "off"}>{c.status === "APPROVED" ? "Allowed" : "Not allowed"}</StatusWord>}
+              meta={c.relationship || c.phone || t("Collector")}
+              trailing={<StatusWord kind={c.status === "APPROVED" ? "ok" : "off"}>{c.status === "APPROVED" ? t("Allowed") : t("Not allowed")}</StatusWord>}
             />
           ))}
           {!child.collectors_reviewed_at ? (
@@ -148,12 +151,12 @@ export function ChildSafetyScreen({ route, navigation }) {
             </View>
           ) : (
             <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>
-              {"To change who may collect, ask your church's children's supervisor."}
+              {t("To change who may collect, ask your church's children's supervisor.")}
             </Text>
           )}
         </>
       ) : !loading ? (
-        <EmptyState failed title="Couldn't load this child" text="Pull down to try again." />
+        <EmptyState failed title={t("Couldn't load this child")} text={t("Pull down to try again.")} />
       ) : null}
     </Screen>
   );
