@@ -5512,7 +5512,7 @@
         { id:'02', group:'board', title:'Giving by fund', detail:'Fund totals for board review.', figure:betaScheduleFigure('02', pack, workbook) },
         { id:'03', group:'board', title:'Giving by method', detail:'Provider and source totals.', figure:betaScheduleFigure('03', pack, workbook) },
         { id:'04', group:'board', title:'Projects & form payments', detail:'Project giving plus form and event balances.', figure:betaScheduleFigure('04', pack, workbook) },
-        { id:'05', group:'board', title:'Expenses by category', detail:'Approved expenses grouped by category.', figure:betaScheduleFigure('05', pack, workbook) },
+        { id:'05', group:'board', title:'Expenses by category', detail:'Approved expenses, and ones the bank shows as paid, by category.', figure:betaScheduleFigure('05', pack, workbook) },
         { id:'06', group:'accountant', title:'Cashbook', detail:'Money in, money out, and running book balance.', figure:betaScheduleFigure('06', pack, workbook) },
         { id:'07', group:'accountant', title:'Trial balance & ledger', detail:'Account movement and double-entry lines.', figure:betaScheduleFigure('07', pack, workbook) },
         { id:'08', group:'accountant', title:'Fund balances', detail:'Restricted fund opening, movement, and closing balances.', figure:betaScheduleFigure('08', pack, workbook) },
