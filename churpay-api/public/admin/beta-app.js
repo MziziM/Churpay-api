@@ -3621,7 +3621,7 @@
         recurring:{ title:'Recurring', detail:'Live recurring giving rows and cancellation controls.', render:renderRecurringPage, action:'startRecurring' }
       },
       people:{
-        migration:{title:'Migration',detail:'Preview, resume, reconcile and undo imports.',render:function(card){window.ChurpayMigrations.render(card,{request:apiRequest});}},
+        migration:{title:'Migration',detail:'Preview, resume, reconcile and undo imports.',render:function(card){(window.ChurpaySunsetMigration||window.ChurpayMigrations).render(card,{request:apiRequest});}},
         members:{ title:'Members', detail:'Add members, import a CSV, or edit any profile.', render:renderMembersPage, actions:['addMember','editMemberProfile','exportMembers','importMembersPreview','importMembersExecute'] },
         visitors:{ title:'Visitors', detail:'Review visitors, capture their details, and mark returning visitors as members.', render:renderVisitorsPage, actions:['editMemberProfile','exportMembers'] },
         'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup','runAutoFollowups'] },
@@ -3630,11 +3630,11 @@
         'add-member':{ title:'Add member', detail:'Capture a full member profile in People.', action:'addMember' }
       },
       life:{
-        safety:{title:'Child safety',detail:'Medical alerts, rooms, collectors and pickup exceptions.',render:function(card){window.ChurpayChildSafety.render(card,{request:apiRequest,profile:live.profile});}},
+        safety:{title:'Child safety',detail:'Medical alerts, rooms, collectors and pickup exceptions.',render:function(card){(window.ChurpaySunsetChildSafety||window.ChurpayChildSafety).render(card,{request:apiRequest,profile:live.profile});}},
         'pastor-diary':{title:'Pastor diaries',detail:'Each pastor\u2019s engagements, public or private.',render:function(card){window.ChurpayPastorDiary.render(card,{request:apiRequest,profile:live.profile});}},
         planning:{title:'Service plans',detail:'The running order for each service, songs and templates.',render:function(card){window.ChurpaySunsetPlans.render(card,{request:apiRequest,profile:live.profile,live:live});}},
-        availability:{title:'Volunteer coordination',detail:'Availability, conflicts and replacement requests.',render:function(card){window.ChurpayPlanning.render(card,'volunteers',{request:apiRequest,profile:live.profile});}},
-        facilities:{title:'Rooms and equipment',detail:'Request bookings and resolve conflicts before Sunday.',render:function(card){window.ChurpayPlanning.render(card,'resources',{request:apiRequest,profile:live.profile});}},
+        availability:{title:'Volunteer coordination',detail:'Availability, conflicts and replacement requests.',render:function(card){if(window.ChurpaySunsetCoordination) window.ChurpaySunsetCoordination.render(card,{request:apiRequest,profile:live.profile}); else window.ChurpayPlanning.render(card,'volunteers',{request:apiRequest,profile:live.profile});}},
+        facilities:{title:'Rooms and equipment',detail:'Request bookings and resolve conflicts before Sunday.',render:function(card){if(window.ChurpaySunsetFacilities) window.ChurpaySunsetFacilities.render(card,{request:apiRequest,profile:live.profile}); else window.ChurpayPlanning.render(card,'resources',{request:apiRequest,profile:live.profile});}},
         attendance:{ title:'Attendance', detail:'Review attendance records and live Sunday signals.', render:renderAttendancePage, actions:['recordAttendance'] },
         insights:{ title:'Follow-ups', detail:'Ministry growth, engagement trend, and members at risk of drifting.', render:renderInsightsPage },
         services:{ title:'Services', detail:'Create, edit, stream, record attendance, share QR links, and remove services.', render:renderServicesPage, actions:['createService','recordAttendance','serviceCheckInQr','permanentCheckInQr'] },
