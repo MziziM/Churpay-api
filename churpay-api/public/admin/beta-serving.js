@@ -33,8 +33,9 @@
   function dayWord(iso) { if (!iso) return ''; var d = new Date(String(iso).slice(0, 10) + 'T00:00:00'); var o = { weekday: 'short', day: 'numeric', month: 'short' }; if (d.getFullYear() !== new Date().getFullYear()) { o = { day: 'numeric', month: 'short', year: 'numeric' }; } return d.toLocaleDateString('en-ZA', o).replace(/,/g, ''); }
   function isLeader(m) { return m.role_type === 'LEADER' || m.role_type === 'DEPUTY'; }
   /* A team is drawn by what it does, like the asset and plan pictures. */
-  var TEAM_ILLOS = [[/worship|praise|music|band|choir|vocal/, 'ob-piano'], [/media|camera|stream|photo|video/, 'ob-camera'], [/sound|audio|tech|production/, 'ob-mixer'], [/kid|child|sunday school|creche|youth/, 'ob-child'], [/park|\bcars?\b|traffic|marshal/, 'ob-car'], [/usher|welcome|greet|door|security/, 'ob-chair'], [/hospitality|tea|coffee|kitchen|catering|food/, 'ob-fridge'], [/prayer|intercess/, 'ob-pray'], [/slide|projector|screen/, 'ob-projector'], [/transport|bus|driver/, 'ob-bus'], [/outreach|mission|evangel/, 'ob-globe'], [/clean|maintenance|facilit/, 'ob-tools'], [/finance|count|offering|money/, 'ob-coins']];
+  var TEAM_ILLOS = [[/choir|chorister/, 'ob-hymnal'], [/brass/, 'ob-trumpet'], [/marimba/, 'ob-marimba'], [/orchestra|strings/, 'ob-violin'], [/worship|praise|music|band|vocal/, 'ob-piano'], [/media|camera|stream|photo|video/, 'ob-camera'], [/sound|audio|tech|production/, 'ob-mixer'], [/kid|child|sunday school|creche|youth/, 'ob-child'], [/park|\bcars?\b|traffic|marshal/, 'ob-car'], [/usher|welcome|greet|door|security/, 'ob-chair'], [/hospitality|tea|coffee|kitchen|catering|food/, 'ob-fridge'], [/prayer|intercess/, 'ob-pray'], [/slide|projector|screen/, 'ob-projector'], [/transport|bus|driver/, 'ob-bus'], [/outreach|mission|evangel/, 'ob-globe'], [/clean|maintenance|facilit/, 'ob-tools'], [/finance|count|offering|money/, 'ob-coins']];
   function teamPic(t) { return (t && t.illo) || (window.ChurpayIllos ? window.ChurpayIllos.auto('team', t && (t.name || t.team_name)) : teamIllo(t && (t.name || t.team_name))); }
+  function roleIllo(name) { return (window.ChurpayIllos && window.ChurpayIllos.auto('role', name)) || ''; }
   function teamIllo(name) { var s = String(name || '').toLowerCase(); for (var i = 0; i < TEAM_ILLOS.length; i++) if (TEAM_ILLOS[i][0].test(s)) return TEAM_ILLOS[i][1]; return 'ob-people'; }
   function currentTeam() { return state.data && state.data.teams.filter(function (t) { return t.id === state.teamId; })[0]; }
   /* Open a service on the Service plans page (its Team card is where Sunday's people are put). */
@@ -83,7 +84,7 @@
     var missing = real.filter(function (r) { return !String(r.description || '').trim(); }).length;
     var rows = real.map(function (r) {
       var first = String(r.description || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean)[0] || '';
-      return '<div>' + svg(teamPic(t)) + '<span><b>' + esc(r.name) + '</b><small>' + esc(first || 'No job description yet') + '</small></span>' + (first ? stw('ok', 'Described') : stw('off', 'Not yet')) +
+      return '<div>' + svg(roleIllo(r.name) || teamPic(t)) + '<span><b>' + esc(r.name) + '</b><small>' + esc(first || 'No job description yet') + '</small></span>' + (first ? stw('ok', 'Described') : stw('off', 'Not yet')) +
         '<span class="row-acts"><button type="button" data-serve-role="' + esc(r.id) + '">Edit</button></span></div>';
     }).join('') || '<div class="quiet">' + svg(teamPic(t)) + '<span><b>No roles yet</b><small>Add roles like Drums, Keys, Vocals or Sound desk, then give each one a job description</small></span></div>';
     return '<section class="card sunset" style="margin-top:14px"><h3>Roles and job descriptions</h3><div class="sub">' + (real.length ? plural(real.length, 'role', 'roles') + (missing ? ' · ' + missing + ' without a description' : ' · all described') : 'What each person on ' + esc(t.name) + ' does') + '</div>' +
@@ -120,7 +121,7 @@
       '<button type="button" class="chip" data-serve-rename><i class="ti ti-pencil"></i> Edit team</button><button type="button" class="chip dark" data-serve-add><i class="ti ti-user-plus"></i> Add people</button></div>';
     var rows = t.members.map(function (m) {
       var meta = [m.role_name && !/^(member|volunteer)$/i.test(m.role_name) ? m.role_name : null, m.start_date ? 'since ' + sinceWord(m.start_date) : null, m.training_completed ? 'trained' : null, reviewScale(m) ? 'rated ' + reviewScale(m) + '/5 ' + REVIEW_WORDS[reviewScale(m)].toLowerCase() : null, m.end_date ? 'review due ' + sinceWord(m.end_date) : null].filter(Boolean).join(' · ');
-      return '<div>' + svg('ob-profile') + '<span><b>' + esc(m.name) + '</b><small>' + esc(meta) + '</small></span>' +
+      return '<div>' + svg(roleIllo(m.role_name) || 'ob-profile') + '<span><b>' + esc(m.name) + '</b><small>' + esc(meta) + '</small></span>' +
         '<button type="button" class="chip' + (isLeader(m) ? ' on' : '') + '" data-serve-leader="' + esc(m.term_id) + '" aria-pressed="' + (isLeader(m) ? 'true' : 'false') + '"><i class="ti ti-star' + (isLeader(m) ? '-filled' : '') + '"></i> Leader</button>' +
         // worded buttons: nothing here needs a hover to explain itself (founder 2026-09-27)
         '<span class="row-acts"><button type="button" data-serve-edit="' + esc(m.term_id) + '">Edit</button><button type="button" class="danger" data-serve-end="' + esc(m.term_id) + '" data-name="' + esc(m.name) + '">Remove</button></span></div>';
