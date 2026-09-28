@@ -9,7 +9,13 @@ const beta = (await read("../public/admin/beta.html")) + (await read("../public/
 const calendar = await read("../src/church-calendar.js");
 const payments = await read("../src/routes.payments.js");
 const publicRoutes = await read("../src/routes.public.js");
-const pastor = await read("../../src/screens/PastorScreens.js");
+// The pastors app translates its words (2026-09-28, t()/tk() from src/lib/i18n). Read it with the wrappers
+// peeled off, so these checks still pin the locked English wording: title={t("X")} -> title="X", t("X") -> "X".
+const untranslated = (s) => s
+  .replace(/=\{t\("((?:[^"\\]|\\.)*)"\)\}/g, '="$1"')
+  .replace(/>\{t\("((?:[^"\\]|\\.)*)"\)\}</g, ">$1<")
+  .replace(/\b(?:t|tk)\("((?:[^"\\]|\\.)*)"\)/g, '"$1"');
+const pastor = untranslated(await read("../../src/screens/PastorScreens.js"));
 const loginPrefs = await read("../../src/lib/loginPrefs.js");
 const loginHome = await read("../../src/screens/LoginHomeScreen.js");
 const sunsetUi = await read("../../src/components/ui/sunset.js");

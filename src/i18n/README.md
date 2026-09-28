@@ -27,3 +27,13 @@ Three things worth knowing before adding strings:
 - Strings Claude composes from this vocabulary go to `REVIEW-NEEDED.csv` until the founder has read them.
   Every composed string so far (15, then 34, then 4 for My groups, then 11 for the project sheet, then 2 for project pictures) was approved on 2026-09-23, so the list is
   empty; delete a row once it has been checked.
+
+## The pastors app (2026-09-28)
+
+`src/screens/PastorScreens.js` translates with `tr()` (imported as `t`), which reads the language in use without a
+hook, so helpers and lists built at render can translate too. Every component there still calls `useI18n()` so it
+redraws when the language changes. Lists built once at load (tab names, plan item kinds, follow-up kinds, expense
+categories) mark their words with `tk("...")`, which returns the key unchanged and is translated where it is shown;
+the scanner counts `tk("...")` like `t("...")`. Values that are stored or compared (an expense's category, a care
+item's status word) stay English and are translated only on screen. Dates stay in the South African English format,
+as in the member app.

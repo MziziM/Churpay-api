@@ -27,6 +27,8 @@ import { TextField } from "../components/ui/TextField";
 import { LiquidGlassSurface } from "../components/ui/LiquidGlassSurface";
 import { AuthContext } from "../context/AuthContext";
 import { Illo, Bricks, StatusWord, Avatar, Circ, SmallButton, Field, OptToggle, servingIllo } from "../components/ui/sunset";
+// tr() reads the language in use; every component below also calls useI18n() so it redraws when the language changes.
+import { tr as t, tk, useI18n } from "../lib/i18n";
 import { ui, useWindowWidth } from "../components/ui/scale";
 import {
   getPastorDiary,
@@ -171,15 +173,15 @@ const isPastorAppRole = (profile) => {
 };
 const getPastorGreeting = () => {
   const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return t("Good morning");
+  if (hour < 18) return t("Good afternoon");
+  return t("Good evening");
 };
 const PASTOR_NAME_PREFIXES = new Set(["pastor", "ps", "ps.", "rev", "rev.", "reverend", "dr", "dr.", "bishop", "apostle", "prophet", "elder"]);
 const getPastorFirstName = (profile) => {
   const parts = String(profile?.fullName || profile?.name || "").trim().split(/\s+/).filter(Boolean);
   while (parts.length > 1 && PASTOR_NAME_PREFIXES.has(parts[0].toLowerCase())) parts.shift();
-  return parts[0] || "Pastor";
+  return parts[0] || t("Pastor");
 };
 const getPastorAvatarInitials = (profile) => getProfilePhotoInitials(profile) || "P";
 const readPastorScreenData = async (reader, fallback) => {
@@ -301,7 +303,7 @@ const summarizePastorServices = (services, todayIso) => {
   const sum = (list, keys) => list.reduce((total, row) => total + pickPastorMetricNumber(row, keys), 0);
   return {
     lastService,
-    lastServiceName: lastService?.serviceName || "Last service",
+    lastServiceName: lastService?.serviceName || t("Last service"),
     lastServiceDate: lastService?.serviceDate || lastService?.startsAt || null,
     lastAttendance: pickPastorMetricNumber(lastService, PASTOR_ATTENDANCE_KEYS),
     lastVisitors: pickPastorMetricNumber(lastService, PASTOR_VISITOR_KEYS),
@@ -315,21 +317,21 @@ const summarizePastorServices = (services, todayIso) => {
 // The portal saves each item's illustration (picked, or matched from its name); older items fall back to their kind.
 const PASTOR_PLAN_ILLOS = { SONG: "ob-piano", READING: "ob-statement", PRAYER: "ob-pray", MESSAGE: "ob-mic", OTHER: "ob-cal" };
 const planItemIllo = (item) => (/^ob-[a-z-]+$/.test(String(item?.illo || "")) ? item.illo : PASTOR_PLAN_ILLOS[item?.kind] || "ob-cal");
-const PASTOR_PLAN_LABELS = { SONG: "Song", READING: "Reading", PRAYER: "Prayer", MESSAGE: "Message", OTHER: "Other" };
+const PASTOR_PLAN_LABELS = { SONG: tk("Song"), READING: tk("Reading"), PRAYER: tk("Prayer"), MESSAGE: tk("Message"), OTHER: tk("Other") };
 const PASTOR_FOLLOWUP_LABELS = {
-  NEW_CONVERTS: "New convert welcome",
-  NEW_CONVERT: "New convert welcome",
-  FIRST_TIME_VISITOR: "First-time visitor call",
-  FIRST_TIME_VISITORS: "First-time visitor call",
-  VISITOR: "Visitor follow-up",
-  HOSPITAL: "Hospital visit",
-  HOSPITAL_VISIT: "Hospital visit",
-  BEREAVEMENT: "Bereavement visit",
-  MISSED_SUNDAYS: "Missed Sundays",
-  ABSENTEE: "Missed Sundays",
-  APOLOGY: "Apology follow-up",
-  PRAYER: "Prayer",
-  BIRTHDAY: "Birthday call",
+  NEW_CONVERTS: tk("New convert welcome"),
+  NEW_CONVERT: tk("New convert welcome"),
+  FIRST_TIME_VISITOR: tk("First-time visitor call"),
+  FIRST_TIME_VISITORS: tk("First-time visitor call"),
+  VISITOR: tk("Visitor follow-up"),
+  HOSPITAL: tk("Hospital visit"),
+  HOSPITAL_VISIT: tk("Hospital visit"),
+  BEREAVEMENT: tk("Bereavement visit"),
+  MISSED_SUNDAYS: tk("Missed Sundays"),
+  ABSENTEE: tk("Missed Sundays"),
+  APOLOGY: tk("Apology follow-up"),
+  PRAYER: tk("Prayer"),
+  BIRTHDAY: tk("Birthday call"),
 };
 const CLOSED_PASTOR_STATUSES = new Set(["DONE", "CLOSED", "COMPLETED", "CANCELLED", "CANCELED", "ANSWERED", "DISMISSED"]);
 const PASTOR_TEAL = "#09A895";
@@ -358,7 +360,7 @@ const isPastorThisMonth = (value, anchor = new Date()) => {
 };
 const formatPastorDay = (value) => {
   const date = pastorDate(value);
-  if (!date) return "This week";
+  if (!date) return t("This week");
   return date.toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" });
 };
 const formatPastorCurrency = (value) => `R${Math.round(Number(value || 0)).toLocaleString("en-ZA").replace(/,/g, " ")}`;
@@ -372,21 +374,21 @@ const formatPastorShortDate = (value) => { const d = pastorDate(value); return d
 // "This Sunday" was printed for whatever service came next, even a Saturday one: name the service's real day
 const pastorServiceDayLabel = (value) => {
   const d = pastorDate(value);
-  if (!d) return "This Sunday";
+  if (!d) return t("This Sunday");
   const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const diff = Math.round((day - today) / 86400000);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Tomorrow";
-  const name = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][day.getDay()];
-  return diff > 1 && diff < 7 ? `This ${name}` : name;
+  if (diff === 0) return t("Today");
+  if (diff === 1) return t("Tomorrow");
+  const name = [t("Sunday"), t("Monday"), t("Tuesday"), t("Wednesday"), t("Thursday"), t("Friday"), t("Saturday")][day.getDay()];
+  return diff > 1 && diff < 7 ? t("This {day}", { day: name }) : name;
 };
 // Built-in groups the broadcast server understands (segmentKey). The Comms chips used to show made-up
 // "Members" / "Volunteers" options that were never sent anywhere; these are real.
 const PASTOR_BROADCAST_SEGMENTS = [
-  { id: "segment:FIRST_TIME_VISITORS", name: "Visitors", segmentKey: "FIRST_TIME_VISITORS" },
-  { id: "segment:NEW_MEMBERS_30D", name: "New members", segmentKey: "NEW_MEMBERS_30D" },
-  { id: "segment:MISSED_3_WEEKS", name: "Missed 3 weeks", segmentKey: "MISSED_3_WEEKS" },
+  { id: "segment:FIRST_TIME_VISITORS", name: tk("Visitors"), segmentKey: "FIRST_TIME_VISITORS" },
+  { id: "segment:NEW_MEMBERS_30D", name: tk("New members"), segmentKey: "NEW_MEMBERS_30D" },
+  { id: "segment:MISSED_3_WEEKS", name: tk("Missed 3 weeks"), segmentKey: "MISSED_3_WEEKS" },
 ];
 const pastorSegmentFor = (id) => PASTOR_BROADCAST_SEGMENTS.find((row) => row.id === id) || null;
 const formatPastorTime = (row) => {
@@ -424,6 +426,7 @@ const readPastorOptionalFeature = async (reader, fallback) => {
 
 const PastorSectionLabel = ({ children }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   return (
     <RNText style={{ color: withAlpha(palette.text, 0.36), fontFamily: fonts.bodyStrong || fonts.bodyMedium || fonts.body, fontSize: 12, letterSpacing: 1.44, textTransform: "uppercase" }}>
       {children}
@@ -435,10 +438,12 @@ const PastorSectionLabel = ({ children }) => {
 const P_TEAL_DEEP = "#087F73";
 const PMon = ({ children, style }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   return <RNText style={[{ color: palette.faint || palette.muted, fontFamily: fonts.bodyMedium, fontSize: ui(12), letterSpacing: 0.72, textTransform: "uppercase", marginTop: ui(2) }, style]}>{children}</RNText>;
 };
 const PTtl = ({ title, right = null, left = null }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", minHeight: ui(38) }}>
       <View style={{ width: ui(38) }}>{left}</View>
@@ -449,6 +454,7 @@ const PTtl = ({ title, right = null, left = null }) => {
 };
 const PChurchHd = ({ eyebrow, title }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(14) }}>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -461,6 +467,7 @@ const PChurchHd = ({ eyebrow, title }) => {
 };
 const PSundayCard = ({ eyebrow, title, meta, pct = 0, readiness, onPress }) => {
   const { palette, fonts, art } = useTheme();
+  useI18n();
   return (
     <Pressable onPress={onPress} style={({ pressed }) => ({ borderRadius: ui(22), overflow: "hidden", backgroundColor: palette.action, opacity: pressed ? 0.92 : 1 })}>
       <View style={{ height: ui(96), backgroundColor: art.sky, justifyContent: "flex-end", overflow: "hidden" }}>
@@ -478,6 +485,7 @@ const PSundayCard = ({ eyebrow, title, meta, pct = 0, readiness, onPress }) => {
 };
 const PRow = ({ icon = "ob-more", title, meta, status, kind = "ok", trailing, onPress }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   const inner = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12) }}>
       <Illo id={icon} width={ui(44)} />
@@ -494,6 +502,7 @@ const PRow = ({ icon = "ob-more", title, meta, status, kind = "ok", trailing, on
 // their role (Drums → drum kit, Keys, Choir…) and their answer (founder 2026-09-28).
 const PTeamCard = ({ team }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   const people = Array.isArray(team?.people) ? team.people : [];
   const going = people.filter((p) => p?.status !== "DECLINED");
   const accepted = people.filter((p) => p?.status === "CONFIRMED" || p?.status === "SERVED").length;
@@ -503,20 +512,20 @@ const PTeamCard = ({ team }) => {
       <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
         <Illo id={servingIllo({ teamName: team?.ministry_name, teamIllo: team?.illo, fallback: "ob-people" })} width={ui(44)} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{team?.ministry_name || "Team"}</RNText>
+          <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{team?.ministry_name || t("Team")}</RNText>
           <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>
-            {people.length ? (published ? `${accepted} of ${going.length} accepted` : `${people.length} ${people.length === 1 ? "person" : "people"} · not asked yet`) : "Nobody on it yet"}
+            {people.length ? (published ? t("{a} of {b} accepted", { a: accepted, b: going.length }) : t(people.length === 1 ? tk("1 person · not asked yet") : tk("{n} people · not asked yet"), { n: people.length })) : t("Nobody on it yet")}
           </RNText>
         </View>
       </View>
       {people.map((p) => {
         const role = /^(member|volunteer)$/i.test(String(p?.role_name || "").trim()) ? "" : String(p?.role_name || "").trim();
-        const [kind, word] = p?.status === "CONFIRMED" ? ["ok", "Accepted"] : p?.status === "SERVED" ? ["ok", "Served"] : p?.status === "DECLINED" ? ["late", "Can't make it"] : published ? ["wait", "Asked"] : ["off", "Not asked yet"];
+        const [kind, word] = p?.status === "CONFIRMED" ? ["ok", t("Accepted")] : p?.status === "SERVED" ? ["ok", t("Served")] : p?.status === "DECLINED" ? ["late", t("Can't make it")] : published ? ["wait", t("Asked")] : ["off", t("Not asked yet")];
         return (
           <View key={String(p?.id)} style={{ flexDirection: "row", alignItems: "center", gap: ui(10), paddingTop: ui(7), marginTop: ui(7), borderTopWidth: 1, borderTopColor: palette.border, paddingLeft: ui(8) }}>
             <Illo id={servingIllo({ roleName: role, fallback: "ob-profile" })} width={ui(30)} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.body, fontSize: ui(12.5) }}>{p?.full_name || "Someone"}</RNText>
+              <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.body, fontSize: ui(12.5) }}>{p?.full_name || t("Someone")}</RNText>
               {role || (p?.status === "DECLINED" && p?.reason) ? (
                 <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11) }}>{[role, p?.status === "DECLINED" && p?.reason ? `“${p.reason}”` : null].filter(Boolean).join(" · ")}</RNText>
               ) : null}
@@ -530,6 +539,7 @@ const PTeamCard = ({ team }) => {
 };
 const PPersonRow = ({ name, meta, status, kind = "wait", onPress }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12), opacity: pressed ? 0.85 : 1 })}>
       <Avatar size={ui(38)} />
@@ -543,6 +553,7 @@ const PPersonRow = ({ name, meta, status, kind = "wait", onPress }) => {
 };
 const PTwo = ({ items = [] }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   return (
     <View style={{ flexDirection: "row", gap: ui(8) }}>
       {items.slice(0, 2).map((item, index) => (
@@ -560,19 +571,21 @@ const PTwo = ({ items = [] }) => {
 };
 const PTrio = ({ attendance = 0, delta = 0, visitors = 0, converts = 0, onPressConverts }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   const tile = { flex: 1, backgroundColor: palette.card, borderRadius: ui(18), paddingTop: ui(10), paddingHorizontal: ui(8), paddingBottom: ui(10) };
   const num = { color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(22) };
   const lab = { color: palette.muted, fontFamily: fonts.body, fontSize: ui(11) };
   return (
     <View style={{ flexDirection: "row", gap: ui(8) }}>
-      <View style={tile}><Illo id="ob-people" width={ui(38)} style={{ marginBottom: ui(4) }} /><RNText style={num}>{Number(attendance || 0)}</RNText><RNText style={lab}>Attended <RNText style={{ color: P_TEAL_DEEP, fontFamily: fonts.bodyMedium }}>{Number(delta) >= 0 ? "▲" : "▼"}{Math.abs(Number(delta || 0))}</RNText></RNText></View>
-      <View style={tile}><Illo id="ob-globe" width={ui(38)} style={{ marginBottom: ui(4) }} /><RNText style={num}>{Number(visitors || 0)}</RNText><RNText style={lab}>Visitors</RNText></View>
-      <Pressable onPress={onPressConverts} style={({ pressed }) => [tile, { backgroundColor: P_TEAL_DEEP, opacity: pressed ? 0.88 : 1 }]}><Illo id="il-give" width={ui(38)} style={{ marginBottom: ui(4) }} /><RNText style={[num, { color: "#FFFFFF" }]}>{Number(converts || 0)}</RNText><RNText style={[lab, { color: "rgba(255,255,255,0.85)" }]}>New converts</RNText></Pressable>
+      <View style={tile}><Illo id="ob-people" width={ui(38)} style={{ marginBottom: ui(4) }} /><RNText style={num}>{Number(attendance || 0)}</RNText><RNText style={lab}>{t("Attended")} <RNText style={{ color: P_TEAL_DEEP, fontFamily: fonts.bodyMedium }}>{Number(delta) >= 0 ? "▲" : "▼"}{Math.abs(Number(delta || 0))}</RNText></RNText></View>
+      <View style={tile}><Illo id="ob-globe" width={ui(38)} style={{ marginBottom: ui(4) }} /><RNText style={num}>{Number(visitors || 0)}</RNText><RNText style={lab}>{t("Visitors")}</RNText></View>
+      <Pressable onPress={onPressConverts} style={({ pressed }) => [tile, { backgroundColor: P_TEAL_DEEP, opacity: pressed ? 0.88 : 1 }]}><Illo id="il-give" width={ui(38)} style={{ marginBottom: ui(4) }} /><RNText style={[num, { color: "#FFFFFF" }]}>{Number(converts || 0)}</RNText><RNText style={[lab, { color: "rgba(255,255,255,0.85)" }]}>{t("New converts")}</RNText></Pressable>
     </View>
   );
 };
 const PMonthBars = ({ data = [], currentIndex = -1 }) => {
   const { palette, fonts, art } = useTheme();
+  useI18n();
   const chartMax = Math.max(1, ...data.map((row) => Number(row?.amount || 0)));
   const isOn = (index) => index === currentIndex || (currentIndex < 0 && index === data.length - 1);
   return (
@@ -588,6 +601,7 @@ const PMonthBars = ({ data = [], currentIndex = -1 }) => {
 };
 const PAlt = ({ actions = [], style }) => {
   const { palette, fonts, art } = useTheme();
+  useI18n();
   return (
     <View style={[{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: ui(6), marginBottom: ui(14), flexWrap: "wrap" }, style]}>
       {actions.map((action, index) => (
@@ -601,6 +615,7 @@ const PAlt = ({ actions = [], style }) => {
 };
 const PWideButton = ({ label, icon, onPress, disabled }) => {
   const { fonts } = useTheme();
+  useI18n();
   return (
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => ({ height: ui(54), borderRadius: 999, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: ui(8), backgroundColor: P_TEAL_DEEP, opacity: disabled ? 0.45 : pressed ? 0.88 : 1 })}>
       {icon ? <Ionicons name={icon} size={ui(16)} color="#FFFFFF" /> : null}
@@ -610,6 +625,7 @@ const PWideButton = ({ label, icon, onPress, disabled }) => {
 };
 const PastorScreenTitle = ({ children, profile }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
       <RNText style={{ flex: 1, color: palette.text, fontFamily: fonts.display, fontSize: 30, lineHeight: 34, letterSpacing: -0.8 }}>{children}</RNText>
@@ -622,6 +638,7 @@ const PastorScreenTitle = ({ children, profile }) => {
 
 const PastorDarkCard = ({ title, meta, action, onPress, progress }) => {
   const { palette, fonts, art } = useTheme();
+  useI18n();
   const pct = typeof progress === "number" ? Math.round(Math.max(0, Math.min(1, progress)) * 100) : null;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => ({ borderRadius: 22, overflow: "hidden", backgroundColor: palette.action, opacity: pressed ? 0.92 : 1 })}>
@@ -640,6 +657,7 @@ const PastorDarkCard = ({ title, meta, action, onPress, progress }) => {
 
 const PastorListRow = ({ title, meta, right, tone = "neutral", initials, onPress, last = false, icon }) => {
   const { palette, fonts, radius } = useTheme();
+  useI18n();
   const kind = tone === "danger" ? "late" : tone === "warning" ? "wait" : tone === "teal" ? "new" : "off";
   return (
     <Pressable onPress={onPress} style={({ pressed }) => ({ minHeight: 60, paddingVertical: 10, paddingHorizontal: 12, marginBottom: last ? 0 : 8, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: radius.md, backgroundColor: palette.card, opacity: pressed ? 0.85 : 1 })}>
@@ -655,6 +673,7 @@ const PastorListRow = ({ title, meta, right, tone = "neutral", initials, onPress
 
 const PastorMetricBlock = ({ value, label, tone = "teal" }) => {
   const { palette, fonts } = useTheme();
+  useI18n();
   const tones = {
     teal: { background: withAlpha(PASTOR_TEAL, 0.11), value: PASTOR_TEAL, label: PASTOR_TEAL },
     gold: { background: "rgba(212,147,37,0.14)", value: "#A86E13", label: "#8D611D" },
@@ -677,12 +696,12 @@ const PastorMetricBlock = ({ value, label, tone = "teal" }) => {
 // PASTOR_TABS / storage key
 // ---------------------------------------------------------------------------
 const PASTOR_TABS = [
-  { key: "home", label: "Home", screen: "PastorHome", icon: "home-outline", iconActive: "home" },
-  { key: "services", label: "Services", screen: "PastorServices", icon: "business-outline", iconActive: "business" },
-  { key: "finance", label: "Finance", screen: "PastorFinance", icon: "cash-outline", iconActive: "cash" },
-  { key: "care", label: "Care", screen: "PastorCare", icon: "heart-outline", iconActive: "heart" },
-  { key: "comms", label: "Comms", screen: "PastorComms", icon: "chatbubble-ellipses-outline", iconActive: "chatbubble-ellipses" },
-  { key: "more", label: "More", screen: "PastorMore", icon: "ellipsis-horizontal", iconActive: "ellipsis-horizontal" },
+  { key: "home", label: tk("Home"), screen: "PastorHome", icon: "home-outline", iconActive: "home" },
+  { key: "services", label: tk("Services"), screen: "PastorServices", icon: "business-outline", iconActive: "business" },
+  { key: "finance", label: tk("Finance"), screen: "PastorFinance", icon: "cash-outline", iconActive: "cash" },
+  { key: "care", label: tk("Care"), screen: "PastorCare", icon: "heart-outline", iconActive: "heart" },
+  { key: "comms", label: tk("Comms"), screen: "PastorComms", icon: "chatbubble-ellipses-outline", iconActive: "chatbubble-ellipses" },
+  { key: "more", label: tk("More"), screen: "PastorMore", icon: "ellipsis-horizontal", iconActive: "ellipsis-horizontal" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -838,6 +857,7 @@ const ChoicePillRow = ({
   inactiveBorderColor,
 }) => {
   const { spacing, palette, typography, fonts, radius } = useTheme();
+  useI18n();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
       {options.map((option, index) => {
@@ -882,6 +902,7 @@ const ChoicePillRow = ({
 
 const StatusChip = ({ label, active = true, tone }) => {
   const { palette, spacing, typography, fonts } = useTheme();
+  useI18n();
   const toneKey = tone || (active ? "success" : "warning");
   const toneColor =
     toneKey === "danger"
@@ -917,6 +938,7 @@ const StatusChip = ({ label, active = true, tone }) => {
 
 const LoadingCards = ({ count = 3 }) => {
   const { palette, spacing } = useTheme();
+  useI18n();
   return (
     <View style={{ gap: spacing.sm }}>
       {Array.from({ length: count }).map((_, index) => (
@@ -937,6 +959,7 @@ const LoadingCards = ({ count = 3 }) => {
 
 const ErrorBanner = ({ message }) => {
   const { palette, spacing, typography, fonts } = useTheme();
+  useI18n();
   if (!message) return null;
   return (
     <Card
@@ -956,6 +979,7 @@ const ErrorBanner = ({ message }) => {
 
 const Body = ({ children, muted }) => {
   const { palette, typography } = useTheme();
+  useI18n();
   return (
     <RNText style={{ lineHeight: 22, color: muted ? palette.muted : palette.text, fontSize: typography.body }}>
       {children}
@@ -966,6 +990,7 @@ const Body = ({ children, muted }) => {
 // RoleActionRow — used in PastorCareScreen
 const RoleActionRow = ({ actions = [] }) => {
   const { spacing, palette, radius, typography, fonts } = useTheme();
+  useI18n();
   return (
     <View style={{ flexDirection: "row", gap: spacing.sm }}>
       {actions.map((action, index) => (
@@ -1007,6 +1032,7 @@ const RoleActionRow = ({ actions = [] }) => {
 // TopHeroHeader — used in ServiceComposerScreen, BroadcastComposerScreen, CareDetailScreen
 const TopHeroHeader = ({ title, subtitle, churchName, badge, actions = [] }) => {
   const { palette, spacing, typography, radius, fonts } = useTheme();
+  useI18n();
   const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
   const compact = viewportWidth < 380;
   const backgroundColor = palette.card;
@@ -1161,6 +1187,7 @@ const TopHeroHeader = ({ title, subtitle, churchName, badge, actions = [] }) => 
 // Any staff tab set (pastor, admin workspace) draws this bar: the member app's MemberTabBar, measure for measure.
 const StaffPillBar = ({ tabs, active, onChange }) => {
   const { palette, fonts, scheme } = useTheme();
+  useI18n();
   return (
     <View
       style={{
@@ -1213,7 +1240,7 @@ const PASTOR_TAB_ICON = { home: "PastorHome", services: "PastorServices", financ
 
 const PastorTabBar = ({ navigation, activeTab }) => (
   <StaffPillBar
-    tabs={PASTOR_TABS.map((tab) => ({ ...tab, icon: PASTOR_TAB_ICON[tab.key] }))}
+    tabs={PASTOR_TABS.map((tab) => ({ ...tab, label: t(tab.label), icon: PASTOR_TAB_ICON[tab.key] }))}
     active={activeTab}
     onChange={(key) => {
       const tab = PASTOR_TABS.find((row) => row.key === key);
@@ -1226,6 +1253,7 @@ const PastorTabBar = ({ navigation, activeTab }) => (
 
 const PastorHeaderRow = ({ title, subtitle, profile }) => {
   const { palette, spacing, typography, radius, fonts } = useTheme();
+  useI18n();
   return (
     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.md }}>
       <View style={{ flex: 1, gap: spacing.xs }}>
@@ -1267,6 +1295,7 @@ const PastorHeaderRow = ({ title, subtitle, profile }) => {
 
 const PastorActionCard = ({ title, description, onPress }) => {
   const { palette, spacing, radius, typography, fonts } = useTheme();
+  useI18n();
   return (
     <Pressable
       onPress={onPress}
@@ -1317,6 +1346,7 @@ const PastorActionCard = ({ title, description, onPress }) => {
 // ---------------------------------------------------------------------------
 function PastorHomeScreen({ navigation }) {
   const { spacing, palette, fonts } = useTheme();
+  useI18n();
   const { profile, booting, ready } = usePastorScreenAccess(navigation);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1358,7 +1388,7 @@ function PastorHomeScreen({ navigation }) {
         setFollowups(Array.isArray(followupsRes?.followups) ? followupsRes.followups : []);
         setPrayerRequests(Array.isArray(prayerRes?.prayerRequests) ? prayerRes.prayerRequests : []);
       } catch (err) {
-        setError(err?.message || "Could not load Pastor Home");
+        setError(err?.message || t("Could not load Pastor Home"));
       } finally {
         if (!silent) setLoading(false);
       }
@@ -1414,7 +1444,7 @@ function PastorHomeScreen({ navigation }) {
     const now = new Date();
     const overdue = (Array.isArray(followups) ? followups : []).filter((row) => !CLOSED_PASTOR_STATUSES.has(String(row?.status || "").toUpperCase()) && String(row?.assignedMemberId || "") === String(profile?.id || "") && pastorDate(row?.dueAt) && pastorDate(row.dueAt) < now);
     const newPrayer = (Array.isArray(prayerRequests) ? prayerRequests : []).filter((row) => String(row?.status || "NEW").toUpperCase() === "NEW");
-    return [overdue.length ? { key: "overdue", title: overdue[0]?.title || `Visit ${overdue[0]?.personName || "member"}`, meta: "Overdue · assigned to you", color: palette.danger } : null, newPrayer.length ? { key: "prayer", title: `${newPrayer.length} new prayer request${newPrayer.length === 1 ? "" : "s"}`, meta: "Needs care this week", color: PASTOR_TEAL } : null].filter(Boolean).slice(0, 2);
+    return [overdue.length ? { key: "overdue", title: overdue[0]?.title || t("Visit {name}", { name: overdue[0]?.personName || t("member") }), meta: t("Overdue · assigned to you"), color: palette.danger } : null, newPrayer.length ? { key: "prayer", title: t(newPrayer.length === 1 ? tk("1 new prayer request") : tk("{n} new prayer requests"), { n: newPrayer.length }), meta: t("Needs care this week"), color: PASTOR_TEAL } : null].filter(Boolean).slice(0, 2);
   }, [followups, palette.danger, prayerRequests, profile?.id]);
   const currentMonthIndex = (finance?.monthlyGiving || []).findIndex((row) => String(row?.month || "") === todayIso.slice(0, 7));
   const currentMonthGiving = Number(finance?.thisMonthGiving || 0);
@@ -1425,7 +1455,7 @@ function PastorHomeScreen({ navigation }) {
   const previousMonthName = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toLocaleDateString("en-ZA", { month: "long" });
   const givingDelta = percentChange(currentMonthGiving, previousMonthGiving);
   const readinessPct = nextServiceSchedule.assignments ? Math.round((nextServiceSchedule.confirmed / nextServiceSchedule.assignments) * 100) : 0;
-  const readinessLine = !nextService ? "" : nextServiceSchedule.assignments ? `${nextServiceSchedule.confirmed} of ${nextServiceSchedule.assignments} confirmed${nextServiceSchedule.gaps ? ` · ${nextServiceSchedule.gaps} role${nextServiceSchedule.gaps === 1 ? "" : "s"} still open` : ""}` : "No team scheduled yet";
+  const readinessLine = !nextService ? "" : nextServiceSchedule.assignments ? t("{a} of {b} confirmed", { a: nextServiceSchedule.confirmed, b: nextServiceSchedule.assignments }) + (nextServiceSchedule.gaps ? " · " + t(nextServiceSchedule.gaps === 1 ? tk("1 role still open") : tk("{n} roles still open"), { n: nextServiceSchedule.gaps }) : "") : t("No team scheduled yet");
   const oldestNewPrayer = (Array.isArray(prayerRequests) ? prayerRequests : []).filter((row) => String(row?.status || "NEW").toUpperCase() === "NEW").map((row) => pastorDate(row?.createdAt)).filter(Boolean).sort((a, b) => a - b)[0];
 
   return (
@@ -1439,14 +1469,14 @@ function PastorHomeScreen({ navigation }) {
         <LoadingCards count={3} />
       ) : (
         <View style={{ gap: ui(12) }}>
-          <PChurchHd eyebrow={formatPastorLongDate()} title={`${pastorGreeting.replace(/^Good /i, "").replace(/^./, (c) => c.toUpperCase())}, Pastor ${pastorFirstName}.`} />
+          <PChurchHd eyebrow={formatPastorLongDate()} title={t(new Date().getHours() < 12 ? tk("Morning, Pastor {name}.") : new Date().getHours() < 18 ? tk("Afternoon, Pastor {name}.") : tk("Evening, Pastor {name}."), { name: pastorFirstName })} />
           <TwoColumns
           left={<>
-          <PMon>This week</PMon>
+          <PMon>{t("This week")}</PMon>
           <PSundayCard
-            eyebrow={nextService ? `${pastorServiceDayLabel(nextService.serviceDate)} · ${formatPastorShortDate(nextService.serviceDate)}` : "This Sunday"}
-            title={nextService ? `${formatPastorTime(nextService)} ${nextService.serviceName || "Celebration"}` : "No service scheduled"}
-            meta={nextService ? [nextService.location || nextService.campusName || profile?.churchName, nextService.doorsOpenAt ? `doors ${nextService.doorsOpenAt}` : null].filter(Boolean).join(" · ") : "Plan the next service under Services."}
+            eyebrow={nextService ? `${pastorServiceDayLabel(nextService.serviceDate)} · ${formatPastorShortDate(nextService.serviceDate)}` : t("This Sunday")}
+            title={nextService ? `${formatPastorTime(nextService)} ${nextService.serviceName || t("Celebration")}` : t("No service scheduled")}
+            meta={nextService ? [nextService.location || nextService.campusName || profile?.churchName, nextService.doorsOpenAt ? t("doors {time}", { time: nextService.doorsOpenAt }) : null].filter(Boolean).join(" · ") : t("Plan the next service under Services.")}
             pct={readinessPct}
             readiness={readinessLine}
             onPress={() => navigation.navigate("PastorServices")}
@@ -1454,16 +1484,16 @@ function PastorHomeScreen({ navigation }) {
           {attentionRows.length ? (
             <View style={{ gap: ui(8) }}>
               {attentionRows.map((item) => (
-                <PRow key={item.key} icon={item.key === "overdue" ? "ob-people" : "il-give"} title={item.title} meta={item.key === "overdue" ? "Follow-up · assigned to you" : oldestNewPrayer ? `Since ${oldestNewPrayer.toLocaleDateString("en-ZA", { weekday: "long" })}` : "This week"} status={item.key === "overdue" ? "Overdue" : "New"} kind={item.key === "overdue" ? "late" : "new"} onPress={() => navigation.navigate("PastorCare")} />
+                <PRow key={item.key} icon={item.key === "overdue" ? "ob-people" : "il-give"} title={item.title} meta={item.key === "overdue" ? t("Follow-up · assigned to you") : oldestNewPrayer ? t("Since {day}", { day: oldestNewPrayer.toLocaleDateString("en-ZA", { weekday: "long" }) }) : t("This week")} status={item.key === "overdue" ? t("Overdue") : t("New")} kind={item.key === "overdue" ? "late" : "new"} onPress={() => navigation.navigate("PastorCare")} />
               ))}
             </View>
           ) : null}
           </>}
           right={<>
-          <PMon>Last Sunday</PMon>
+          <PMon>{t("Last Sunday")}</PMon>
           <PTrio attendance={lastAttendance} delta={attendanceDelta} visitors={lastVisitors} converts={lastConverts} onPressConverts={() => navigation.navigate("PastorCare")} />
-          <PMon>This month</PMon>
-          <PTwo items={[{ value: formatPastorCurrency(currentMonthGiving), label: "Given · ", em: `${givingDelta >= 0 ? "▲" : "▼"}${Math.abs(givingDelta)}%`, tail: ` vs ${previousMonthName}` }, { value: String(monthVisitors), label: "First-time visitors" }]} />
+          <PMon>{t("This month")}</PMon>
+          <PTwo items={[{ value: formatPastorCurrency(currentMonthGiving), label: t("Given · "), em: `${givingDelta >= 0 ? "▲" : "▼"}${Math.abs(givingDelta)}%`, tail: " " + t("vs {month}", { month: previousMonthName }) }, { value: String(monthVisitors), label: t("First-time visitors") }]} />
           </>}
           />
         </View>
@@ -1475,6 +1505,7 @@ function PastorHomeScreen({ navigation }) {
 
 function PastorServicesScreen({ navigation }) {
   const { spacing, palette, fonts, scheme } = useTheme();
+  useI18n();
   const { profile, booting, ready } = usePastorScreenAccess(navigation);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1512,7 +1543,7 @@ function PastorServicesScreen({ navigation }) {
           generatedAt: overviewRes?.generatedAt || null,
         });
       } catch (err) {
-        setError(err?.message || "Could not load Services");
+        setError(err?.message || t("Could not load Services"));
       } finally {
         if (!silent) setLoading(false);
       }
@@ -1566,17 +1597,17 @@ function PastorServicesScreen({ navigation }) {
     () => [
       {
         key: "services",
-        label: "Services tracked",
+        label: t("Services tracked"),
         value: String(Number(overview?.snapshot?.servicesToday || services.length || 0)),
       },
       {
         key: "attendance",
-        label: "Attendance avg",
+        label: t("Attendance avg"),
         value: String(averagePastorTrendValue(overviewTrendWeeks, "attendance")),
       },
       {
         key: "guests",
-        label: "First-time avg",
+        label: t("First-time avg"),
         value: String(averagePastorTrendValue(overviewTrendWeeks, "firstTimeVisitors")),
       },
     ],
@@ -1594,38 +1625,38 @@ function PastorServicesScreen({ navigation }) {
         <LoadingCards count={3} />
       ) : showPast ? (
         <View style={{ gap: ui(12) }}>
-          <PTtl title="Past services" right={<Circ icon="close" size={ui(38)} onPress={() => setShowPast(false)} />} />
+          <PTtl title={t("Past services")} right={<Circ icon="close" size={ui(38)} onPress={() => setShowPast(false)} />} />
           <PTwo items={insightsTiles.slice(1).map((tile) => ({ value: tile.value, label: tile.label }))} />
           <View style={{ gap: ui(8) }}>
-            {pastServices.slice(0, 30).map((row, index) => <PRow key={String(row?.id || index)} icon={row?.illo || pastorServiceIllo(row?.serviceName)} title={row?.serviceName || "Service"} meta={`${formatPastorDay(row?.serviceDate)} · ${pickPastorMetricNumber(row, PASTOR_ATTENDANCE_KEYS)} attended`} />)}
+            {pastServices.slice(0, 30).map((row, index) => <PRow key={String(row?.id || index)} icon={row?.illo || pastorServiceIllo(row?.serviceName)} title={row?.serviceName || t("Service")} meta={`${formatPastorDay(row?.serviceDate)} · ${t("{n} attended", { n: pickPastorMetricNumber(row, PASTOR_ATTENDANCE_KEYS) })}`} />)}
           </View>
         </View>
       ) : (
         <View style={{ gap: ui(12) }}>
-          <PTtl title="Services" right={<Circ icon="add" size={ui(38)} onPress={() => navigation.navigate("ServiceComposerScreen")} />} />
+          <PTtl title={t("Services")} right={<Circ icon="add" size={ui(38)} onPress={() => navigation.navigate("ServiceComposerScreen")} />} />
           <TwoColumns
           left={<>
-          <PMon>Next service</PMon>
+          <PMon>{t("Next service")}</PMon>
           <PSundayCard
-            eyebrow={thisSunday ? `${pastorServiceDayLabel(thisSunday.serviceDate)} · ${formatPastorShortDate(thisSunday.serviceDate)}` : "This Sunday"}
-            title={thisSunday ? `${formatPastorTime(thisSunday)} ${thisSunday.serviceName || "Celebration"}` : "No service scheduled"}
-            meta={thisSunday ? [thisSunday.location || thisSunday.campusName || profile?.churchName, thisSunday.doorsOpenAt ? `doors ${thisSunday.doorsOpenAt}` : null].filter(Boolean).join(" · ") : "Tap + to plan the next service."}
+            eyebrow={thisSunday ? `${pastorServiceDayLabel(thisSunday.serviceDate)} · ${formatPastorShortDate(thisSunday.serviceDate)}` : t("This Sunday")}
+            title={thisSunday ? `${formatPastorTime(thisSunday)} ${thisSunday.serviceName || t("Celebration")}` : t("No service scheduled")}
+            meta={thisSunday ? [thisSunday.location || thisSunday.campusName || profile?.churchName, thisSunday.doorsOpenAt ? t("doors {time}", { time: thisSunday.doorsOpenAt }) : null].filter(Boolean).join(" · ") : t("Tap + to plan the next service.")}
             pct={thisSunday && readinessFor(thisSunday).assigned ? Math.round((readinessFor(thisSunday).confirmed / readinessFor(thisSunday).assigned) * 100) : 0}
-            readiness={thisSunday ? (readinessFor(thisSunday).assigned ? `${readinessFor(thisSunday).confirmed} of ${readinessFor(thisSunday).assigned} confirmed${readinessFor(thisSunday).gaps ? ` · ${readinessFor(thisSunday).gaps} still needed` : ""}` : "No team scheduled yet") : ""}
+            readiness={thisSunday ? (readinessFor(thisSunday).assigned ? t("{a} of {b} confirmed", { a: readinessFor(thisSunday).confirmed, b: readinessFor(thisSunday).assigned }) + (readinessFor(thisSunday).gaps ? " · " + t("{n} still needed", { n: readinessFor(thisSunday).gaps }) : "") : t("No team scheduled yet")) : ""}
             onPress={() => (thisSunday ? setShowPast(true) : navigation.navigate("ServiceComposerScreen"))}
           />
-          <PMon>Running order</PMon>
+          <PMon>{t("Running order")}</PMon>
           {plan.items.length ? (
             <View style={{ gap: ui(8) }}>
-              {(() => { let elapsed = 0; return plan.items.map((item, index) => { const start = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`; elapsed += Number(item?.durationSeconds || 0); const mins = Math.round(Number(item?.durationSeconds || 0) / 60); return <PRow key={`${index}-${item?.title || ""}`} icon={planItemIllo(item)} title={`${start}  ${item?.title || "Item"}`} meta={[`${mins} min`, item?.leader || null, item?.key ? `key ${item.key}` : null].filter(Boolean).join(" · ")} status={PASTOR_PLAN_LABELS[item?.kind] || "Other"} kind={item?.kind === "SONG" ? "new" : item?.kind === "OTHER" ? "off" : "ok"} />; }); })()}
+              {(() => { let elapsed = 0; return plan.items.map((item, index) => { const start = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`; elapsed += Number(item?.durationSeconds || 0); const mins = Math.round(Number(item?.durationSeconds || 0) / 60); return <PRow key={`${index}-${item?.title || ""}`} icon={planItemIllo(item)} title={`${start}  ${item?.title || t("Item")}`} meta={[t("{n} min", { n: mins }), item?.leader || null, item?.key ? t("key {key}", { key: item.key }) : null].filter(Boolean).join(" · ")} status={PASTOR_PLAN_LABELS[item?.kind] || t("Other")} kind={item?.kind === "SONG" ? "new" : item?.kind === "OTHER" ? "off" : "ok"} />; }); })()}
               {plan.notes ? <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingHorizontal: ui(4) }}>{plan.notes}</RNText> : null}
             </View>
           ) : (
-            <PRow icon="ob-cal" title="No running order yet" meta="The office builds it under Church Life › Service plans" status="Not yet" kind="off" />
+            <PRow icon="ob-cal" title={t("No running order yet")} meta={t("The office builds it under Church Life › Service plans")} status={t("Not yet")} kind="off" />
           )}
           {planTeams.length ? (
             <>
-              <PMon>Team</PMon>
+              <PMon>{t("Team")}</PMon>
               <View style={{ gap: ui(8) }}>
                 {planTeams.map((team) => <PTeamCard key={String(team?.id)} team={team} />)}
               </View>
@@ -1633,15 +1664,15 @@ function PastorServicesScreen({ navigation }) {
           ) : null}
           </>}
           right={<>
-          <PMon>Later this month</PMon>
+          <PMon>{t("Later this month")}</PMon>
           {laterThisMonth.length ? (
             <View style={{ gap: ui(8) }}>
-              {laterThisMonth.map((row, index) => { const readiness = readinessFor(row); return <PRow key={String(row?.id || index)} icon={row?.illo || pastorServiceIllo(row?.serviceName)} title={row?.serviceName || "Service"} meta={[formatPastorDay(row?.serviceDate), row?.location || row?.campusName].filter(Boolean).join(" · ")} status={readiness.ready ? "Ready" : "Needs team"} kind={readiness.ready ? "ok" : "wait"} />; })}
+              {laterThisMonth.map((row, index) => { const readiness = readinessFor(row); return <PRow key={String(row?.id || index)} icon={row?.illo || pastorServiceIllo(row?.serviceName)} title={row?.serviceName || t("Service")} meta={[formatPastorDay(row?.serviceDate), row?.location || row?.campusName].filter(Boolean).join(" · ")} status={readiness.ready ? t("Ready") : t("Needs team")} kind={readiness.ready ? "ok" : "wait"} />; })}
             </View>
           ) : (
-            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>Nothing else scheduled this month.</RNText>
+            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>{t("Nothing else scheduled this month.")}</RNText>
           )}
-          <PAlt actions={[{ label: "Past services and insights", onPress: () => setShowPast(true) }]} style={{ marginTop: ui(12) }} />
+          <PAlt actions={[{ label: t("Past services and insights"), onPress: () => setShowPast(true) }]} style={{ marginTop: ui(12) }} />
           </>}
           />
         </View>
@@ -1653,6 +1684,7 @@ function PastorServicesScreen({ navigation }) {
 
 function PastorCareScreen({ navigation }) {
   const { spacing, palette, fonts } = useTheme();
+  useI18n();
   const { profile, booting, ready } = usePastorScreenAccess(navigation);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1681,7 +1713,7 @@ function PastorCareScreen({ navigation }) {
         setPrayerRequests(Array.isArray(prayerRes?.prayerRequests) ? prayerRes.prayerRequests : []);
         setApologies(Array.isArray(apologiesRes?.apologies) ? apologiesRes.apologies : []);
       } catch (err) {
-        setError(err?.message || "Could not load Care");
+        setError(err?.message || t("Could not load Care"));
       } finally {
         if (!silent) setLoading(false);
       }
@@ -1715,7 +1747,7 @@ function PastorCareScreen({ navigation }) {
         await closePrayerRequest(item.rawId);
         setPrayerRequests((prev) => prev.filter((r) => r.id !== item.rawId));
       } catch (err) {
-        Alert.alert("Error", err?.message || "Could not close prayer request.");
+        Alert.alert(t("Error"), err?.message || t("Could not close prayer request."));
       } finally {
         setClosingId(null);
       }
@@ -1737,7 +1769,7 @@ function PastorCareScreen({ navigation }) {
       const createdAt = row?.createdAt || row?.updatedAt || dueAt;
       const dueDateIso = dueAt ? new Date(dueAt).toISOString().slice(0, 10) : "";
       const followupKind = String(row?.followupType || "").trim().toUpperCase();
-      const followupLabel = PASTOR_FOLLOWUP_LABELS[followupKind] || String(row?.title || "").replace(/:\s*.*$/, "").trim() || "Follow-up";
+      const followupLabel = t(PASTOR_FOLLOWUP_LABELS[followupKind] || "") || String(row?.title || "").replace(/:\s*.*$/, "").trim() || t("Follow-up");
       const assigneeName = String(row?.assignedMemberName || row?.assigneeName || row?.assignedToName || "").trim();
       const assigneeLabel = String(row?.assignedMemberId || "") === String(profile?.id || "") ? "you" : firstNameFromFullName(assigneeName) ? assigneeName.split(/\s+/).slice(-1)[0] && assigneeName.split(/\s+/).length > 1 ? `${assigneeName.split(/\s+/)[0]}` : assigneeName : "";
       rows.push({
@@ -1745,18 +1777,18 @@ function PastorCareScreen({ navigation }) {
         rawId: row?.id || null,
         type: "followup",
         phone: String(row?.memberPhone || (/\d{7,}/.test(String(row?.visitorContact || "").replace(/\D/g, "")) ? row?.visitorContact : "") || "").trim(),
-        title: String(row?.personName || row?.visitorName || row?.memberName || "Member").trim() || "Member",
+        title: String(row?.personName || row?.visitorName || row?.memberName || t("Member")).trim() || t("Member"),
         subtitle: [followupLabel, assigneeLabel].filter(Boolean).join(" · "),
         body: String(row?.details || row?.notes || row?.description || "").trim(),
-        meta: dueAt ? formatDateTimeLabel(dueAt) : "Open",
+        meta: dueAt ? formatDateTimeLabel(dueAt) : t("Open"),
         statusLabel:
           dueDateIso && dueDateIso < todayIso
-            ? "Overdue"
+            ? tk("Overdue")
             : dueDateIso === todayIso
-              ? "Today"
+              ? tk("Today")
               : String(row?.followupType || "").toUpperCase() === "NEW_CONVERTS"
-                ? "New"
-                : dueAt ? formatPastorDay(dueAt).split(",")[0] : "New",
+                ? tk("New")
+                : dueAt ? formatPastorDay(dueAt).split(",")[0] : tk("New"),
         urgent: !!dueDateIso && dueDateIso < todayIso,
         dueToday: dueDateIso === todayIso,
         assignedToMe: String(row?.assignedMemberId || "") === String(profile?.id || ""),
@@ -1778,11 +1810,11 @@ function PastorCareScreen({ navigation }) {
         id: row?.id || `prayer-${index}`,
         rawId: row?.id || null,
         type: "prayer",
-        title: String(row?.memberName || row?.memberId || "Member").trim() || "Member",
-        subtitle: String(row?.subject || row?.message || "Prayer request").trim() || "Prayer request",
+        title: String(row?.memberName || row?.memberId || t("Member")).trim() || t("Member"),
+        subtitle: String(row?.subject || row?.message || t("Prayer request")).trim() || t("Prayer request"),
         body: String(row?.message || row?.subject || "").trim(),
-        meta: createdAt ? formatDateTimeLabel(createdAt) : "New",
-        statusLabel: status === "NEW" ? "New" : createdDateIso === todayIso ? "Today" : formatPastorDay(createdAt).split(",")[0],
+        meta: createdAt ? formatDateTimeLabel(createdAt) : t("New"),
+        statusLabel: status === "NEW" ? tk("New") : createdDateIso === todayIso ? tk("Today") : formatPastorDay(createdAt).split(",")[0],
         urgent: CHURCH_LIFE_PRAYER_URGENT_CATEGORIES.has(category),
         dueToday: createdDateIso === todayIso,
         assignedToMe: String(row?.assignedToUserId || "") === String(profile?.id || ""),
@@ -1800,17 +1832,17 @@ function PastorCareScreen({ navigation }) {
       const serviceLine = [row?.serviceName, row?.serviceDate ? formatDateLabel(row.serviceDate) : ""]
         .filter(Boolean)
         .join(" · ");
-      const reason = String(row?.reason || "Apology").trim();
+      const reason = String(row?.reason || t("Apology")).trim();
       const message = String(row?.message || "").trim();
       rows.push({
         id: row?.id || `apology-${index}`,
         rawId: row?.id || null,
         type: "apology",
-        title: String(row?.memberName || row?.memberId || "Member").trim() || "Member",
-        subtitle: serviceLine || reason || "Apology",
+        title: String(row?.memberName || row?.memberId || t("Member")).trim() || t("Member"),
+        subtitle: serviceLine || reason || t("Apology"),
         body: [reason, message].filter(Boolean).join("\n\n"),
-        meta: createdAt ? formatDateTimeLabel(createdAt) : "Open",
-        statusLabel: createdDateIso === todayIso ? "New apology" : "Apology",
+        meta: createdAt ? formatDateTimeLabel(createdAt) : t("Open"),
+        statusLabel: createdDateIso === todayIso ? tk("New apology") : tk("Apology"),
         urgent: false,
         dueToday: createdDateIso === todayIso,
         assignedToMe: false,
@@ -1831,17 +1863,17 @@ function PastorCareScreen({ navigation }) {
       [
         {
           key: "urgent",
-          label: "Urgent",
+          label: t("Urgent"),
           count: mergedItems.filter((item) => item.urgent).length,
           tone: palette.danger,
         },
         {
           key: "due",
-          label: "Due today",
+          label: t("Due today"),
           count: mergedItems.filter((item) => item.dueToday).length,
           tone: palette.primary,
         },
-        { key: "open", label: "Open", count: mergedItems.length, tone: palette.text },
+        { key: "open", label: t("Open"), count: mergedItems.length, tone: palette.text },
       ].filter((chip) => chip.count > 0),
     [mergedItems, palette.danger, palette.primary, palette.text]
   );
@@ -1853,7 +1885,7 @@ function PastorCareScreen({ navigation }) {
       await updateAdminChurchLifeFollowup(item.rawId, { status: "CLOSED" });
       setFollowups((prev) => prev.filter((row) => row.id !== item.rawId));
     } catch (err) {
-      Alert.alert("Error", err?.message || "Could not close follow-up.");
+      Alert.alert(t("Error"), err?.message || t("Could not close follow-up."));
     } finally {
       setClosingFollowupId(null);
     }
@@ -1875,27 +1907,27 @@ function PastorCareScreen({ navigation }) {
         <LoadingCards count={3} />
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
-          <PTtl title={showAllCare ? "Care queue" : "Care"} right={<Circ icon={showAllCare ? "close" : "search"} size={ui(38)} onPress={() => setShowAllCare((value) => !value)} />} />
+          <PTtl title={showAllCare ? t("Care queue") : t("Care")} right={<Circ icon={showAllCare ? "close" : "search"} size={ui(38)} onPress={() => setShowAllCare((value) => !value)} />} />
           {/* after the altar call, or from a decision card: someone already on Churpay made a first-time decision */}
-          <PWideButton label="Record a first-time decision" icon="heart-outline" onPress={() => setDecisionOpen(true)} />
+          <PWideButton label={t("Record a first-time decision")} icon="heart-outline" onPress={() => setDecisionOpen(true)} />
           <DecisionSheet visible={decisionOpen} onClose={() => setDecisionOpen(false)} onSaved={() => { setDecisionOpen(false); loadScreen({ silent: true }); }} />
           <TwoColumns
           left={<>
-          <PMon>{`This week · ${careRows.length} need someone`}</PMon>
+          <PMon>{t("This week · {n} need someone", { n: careRows.length })}</PMon>
           {careRows.length ? (
             <View style={{ gap: ui(8) }}>
               {careRows.map((item) => <PPersonRow key={item.id} name={item.title} meta={item.type === "followup" ? item.subtitle : `${item.subtitle}${item.assignedToMe ? " · you" : ""}`} status={item.statusLabel} kind={item.urgent ? "late" : item.statusLabel === "New" ? "new" : "wait"} onPress={() => navigation.navigate("CareDetailScreen", { item })} />)}
             </View>
           ) : (
-            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>Nobody is waiting on care this week.</RNText>
+            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>{t("Nobody is waiting on care this week.")}</RNText>
           )}
           </>}
           right={!showAllCare ? (
             <>
-              <PMon>This month</PMon>
-              <PTwo items={[{ value: String(completedThisMonth), label: "Visits and calls made" }, { value: String(prayersAnsweredThisMonth), label: "Prayers answered" }]} />
+              <PMon>{t("This month")}</PMon>
+              <PTwo items={[{ value: String(completedThisMonth), label: t("Visits and calls made") }, { value: String(prayersAnsweredThisMonth), label: t("Prayers answered") }]} />
               <View style={{ flex: 1 }} />
-              <PWideButton label="Log a visit or call" icon="call-outline" disabled={!careRows.length} onPress={() => careRows[0] && navigation.navigate("CareDetailScreen", { item: careRows[0], logMode: true })} />
+              <PWideButton label={t("Log a visit or call")} icon="call-outline" disabled={!careRows.length} onPress={() => careRows[0] && navigation.navigate("CareDetailScreen", { item: careRows[0], logMode: true })} />
             </>
           ) : null}
           />
@@ -1908,6 +1940,7 @@ function PastorCareScreen({ navigation }) {
 
 function PastorCommsScreen({ navigation }) {
   const { spacing, palette, fonts } = useTheme();
+  useI18n();
   const { profile, booting, ready } = usePastorScreenAccess(navigation);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1929,7 +1962,7 @@ function PastorCommsScreen({ navigation }) {
         setBroadcasts(Array.isArray(broadcastsRes?.broadcasts) ? broadcastsRes.broadcasts : []);
         setAudiences(Array.isArray(audiencesRes?.audiences) ? audiencesRes.audiences : []);
       } catch (err) {
-        setError(err?.message || "Could not load Comms");
+        setError(err?.message || t("Could not load Comms"));
       } finally {
         if (!silent) setLoading(false);
       }
@@ -1973,8 +2006,8 @@ function PastorCommsScreen({ navigation }) {
 
   const describeBroadcastAuthor = useCallback((row) => {
     const createdByName = String(row?.createdByName || "").trim();
-    if (createdByName) return `Sent by ${createdByName}`;
-    return "Automated";
+    if (createdByName) return t("Sent by {name}", { name: createdByName });
+    return t("Automated");
   }, []);
 
   return (
@@ -1989,33 +2022,33 @@ function PastorCommsScreen({ navigation }) {
         <LoadingCards count={3} />
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
-          <PTtl title="Comms" right={<Circ icon="time-outline" size={ui(38)} onPress={() => navigation.navigate("BroadcastComposerScreen", { history: true })} />} />
+          <PTtl title={t("Comms")} right={<Circ icon="time-outline" size={ui(38)} onPress={() => navigation.navigate("BroadcastComposerScreen", { history: true })} />} />
           <TwoColumns
           left={<>
-          <PMon>Say it once</PMon>
+          <PMon>{t("Say it once")}</PMon>
           <Pressable onPress={openComposer} style={({ pressed }) => ({ flexDirection: "row", gap: ui(12), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(14), opacity: pressed ? 0.88 : 1 })}>
             <Illo id="ob-more" width={ui(44)} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <RNText style={{ color: palette.faint || palette.muted, fontFamily: fonts.body, fontSize: ui(14), marginBottom: ui(8) }}>Message your church…</RNText>
+              <RNText style={{ color: palette.faint || palette.muted, fontFamily: fonts.body, fontSize: ui(14), marginBottom: ui(8) }}>{t("Message your church…")}</RNText>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(6) }}>
-                {audienceOptions.map((audience) => { const id = String(audience?.id || ""); const active = id === selectedAudienceId; const count = Number(audience?.count || audience?.memberCount || 0); return <Pressable key={id || "everyone"} onPress={() => setSelectedAudienceId(id)} style={{ paddingVertical: ui(6), paddingHorizontal: ui(10), borderRadius: 999, backgroundColor: active ? palette.action : palette.card, borderWidth: active ? 0 : 1, borderColor: palette.border }}><RNText style={{ color: active ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(11.5) }}>{String(audience?.name || "Audience")}{count > 0 ? ` · ${count}` : ""}</RNText></Pressable>; })}
+                {audienceOptions.map((audience) => { const id = String(audience?.id || ""); const active = id === selectedAudienceId; const count = Number(audience?.count || audience?.memberCount || 0); return <Pressable key={id || "everyone"} onPress={() => setSelectedAudienceId(id)} style={{ paddingVertical: ui(6), paddingHorizontal: ui(10), borderRadius: 999, backgroundColor: active ? palette.action : palette.card, borderWidth: active ? 0 : 1, borderColor: palette.border }}><RNText style={{ color: active ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(11.5) }}>{String(audience?.name || t("Audience"))}{count > 0 ? ` · ${count}` : ""}</RNText></Pressable>; })}
               </View>
             </View>
           </Pressable>
           </>}
           right={<>
-          <PMon>This week</PMon>
+          <PMon>{t("This week")}</PMon>
           {filteredBroadcasts.length ? (
             <View style={{ gap: ui(8) }}>
-              {filteredBroadcasts.map((row, index) => { const day = pastorDate(row?.sentAt || row?.createdAt)?.toLocaleDateString("en-ZA", { weekday: "short" }) || "This week"; const rate = readRateOf(row); const sent = Number(row?.sentCount || row?.audienceCount || 0); return <PRow key={String(row?.id || index)} icon={commsIllos[index % commsIllos.length]} title={String(row?.title || "Broadcast")} meta={`${day} · ${rate !== null ? `${rate}% read` : `${sent} delivered`}`} status="Sent" kind="ok" onPress={() => navigation.navigate("BroadcastComposerScreen", { broadcastId: row?.id })} />; })}
+              {filteredBroadcasts.map((row, index) => { const day = pastorDate(row?.sentAt || row?.createdAt)?.toLocaleDateString("en-ZA", { weekday: "short" }) || t("This week"); const rate = readRateOf(row); const sent = Number(row?.sentCount || row?.audienceCount || 0); return <PRow key={String(row?.id || index)} icon={commsIllos[index % commsIllos.length]} title={String(row?.title || t("Broadcast"))} meta={`${day} · ${rate !== null ? t("{n}% read", { n: rate }) : t("{n} delivered", { n: sent })}`} status={t("Sent")} kind="ok" onPress={() => navigation.navigate("BroadcastComposerScreen", { broadcastId: row?.id })} />; })}
             </View>
           ) : (
-            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>No messages sent this week.</RNText>
+            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>{t("No messages sent this week.")}</RNText>
           )}
-          <PMon>This month</PMon>
-          <PTwo items={[{ value: String(monthBroadcasts.length), label: "Messages sent" }, { value: averageReadRate !== null ? `${averageReadRate}%` : "—", label: "Average read rate" }]} />
+          <PMon>{t("This month")}</PMon>
+          <PTwo items={[{ value: String(monthBroadcasts.length), label: t("Messages sent") }, { value: averageReadRate !== null ? `${averageReadRate}%` : "—", label: t("Average read rate") }]} />
           <View style={{ flex: 1 }} />
-          <PAlt actions={[{ label: "All broadcasts", onPress: () => navigation.navigate("BroadcastComposerScreen", { history: true }) }, { label: "Automated messages", onPress: () => navigation.navigate("BroadcastComposerScreen", { automated: true }) }]} />
+          <PAlt actions={[{ label: t("All broadcasts"), onPress: () => navigation.navigate("BroadcastComposerScreen", { history: true }) }, { label: t("Automated messages"), onPress: () => navigation.navigate("BroadcastComposerScreen", { automated: true }) }]} />
           </>}
           />
         </View>
@@ -2027,6 +2060,7 @@ function PastorCommsScreen({ navigation }) {
 
 function PastorMoreScreen({ navigation }) {
   const { palette, fonts, scheme } = useTheme();
+  useI18n();
   const { profile, booting, ready } = usePastorScreenAccess(navigation);
   const { logout } = useContext(AuthContext);
   const [refreshing, setRefreshing] = useState(false);
@@ -2045,10 +2079,10 @@ function PastorMoreScreen({ navigation }) {
       await logout();
       navigation.replace("Login");
     } catch (err) {
-      setError(err?.message || "Could not sign out");
+      setError(err?.message || t("Could not sign out"));
     }
   }, [logout, navigation]);
-  const roleLabel = String(profile?.role || "Pastor").replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+  const roleLabel = String(profile?.role || t("Pastor")).replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
 
   return (
     <Screen
@@ -2062,7 +2096,7 @@ function PastorMoreScreen({ navigation }) {
         <LoadingCards count={3} />
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
-          <PTtl title="More" />
+          <PTtl title={t("More")} />
           <TwoColumns
           left={<>
           <View style={{ backgroundColor: palette.action, borderRadius: ui(22), padding: ui(16), overflow: "hidden" }}>
@@ -2070,25 +2104,25 @@ function PastorMoreScreen({ navigation }) {
             <View style={{ flexDirection: "row", alignItems: "center", gap: ui(12) }}>
               <Avatar size={ui(56)} style={{ borderColor: "rgba(255,255,255,0.25)" }} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <RNText numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{profile?.fullName || profile?.name || "Pastor"}</RNText>
-                <RNText numberOfLines={1} style={{ color: withAlpha(palette.onAction, 0.65), fontFamily: fonts.body, fontSize: ui(12) }}>{`${profile?.churchName || profile?.organizationName || "Your church"} · ${roleLabel}`}</RNText>
+                <RNText numberOfLines={1} style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: ui(15) }}>{profile?.fullName || profile?.name || t("Pastor")}</RNText>
+                <RNText numberOfLines={1} style={{ color: withAlpha(palette.onAction, 0.65), fontFamily: fonts.body, fontSize: ui(12) }}>{`${profile?.churchName || profile?.organizationName || t("Your church")} · ${roleLabel}`}</RNText>
               </View>
             </View>
           </View>
           </>}
           right={<>
           <View style={{ gap: ui(8) }}>
-            <PRow icon="ob-cal" title="My diary" meta="Your engagements, public or private" onPress={() => navigation.navigate("PastorDiary")} />
-            <PRow icon="ob-shirt" title="Volunteers" meta="Who is serving, and who has confirmed" onPress={() => navigation.navigate("PastorVolunteers")} />
+            <PRow icon="ob-cal" title={t("My diary")} meta={t("Your engagements, public or private")} onPress={() => navigation.navigate("PastorDiary")} />
+            <PRow icon="ob-shirt" title={t("Volunteers")} meta={t("Who is serving, and who has confirmed")} onPress={() => navigation.navigate("PastorVolunteers")} />
             {/* Church details is an admin screen: it sent a pastor straight to the member Home. Only admins see it. */}
             {isAdminRole(profile?.role) ? (
-              <PRow icon="ob-church" title="Church details" meta="Name, logo, join code, payouts" onPress={() => navigation.navigate("AdminChurch")} />
+              <PRow icon="ob-church" title={t("Church details")} meta={t("Name, logo, join code, payouts")} onPress={() => navigation.navigate("AdminChurch")} />
             ) : null}
-            <PRow icon="ob-profile" title="My profile" meta="Your own details and settings" onPress={() => switchToMember("Profile")} />
-            <PRow icon="ob-gift" title="Switch to member view" meta="Give and check in as yourself" onPress={() => switchToMember("ChurchLife")} />
+            <PRow icon="ob-profile" title={t("My profile")} meta={t("Your own details and settings")} onPress={() => switchToMember("Profile")} />
+            <PRow icon="ob-gift" title={t("Switch to member view")} meta={t("Give and check in as yourself")} onPress={() => switchToMember("ChurchLife")} />
           </View>
           <View style={{ flex: 1 }} />
-          <PAlt actions={[{ label: "Sign out", tone: "danger", onPress: signOut }]} />
+          <PAlt actions={[{ label: t("Sign out"), tone: "danger", onPress: signOut }]} />
           </>}
           />
         </View>
@@ -2116,11 +2150,12 @@ const combineServiceDateAndTime = (dateValue, timeValue) => {
 // The More screen's "Volunteers" row used to open Church settings, so there was nowhere to see this at all.
 const dayLabel = (iso) => {
   const d = new Date(`${String(iso || "").slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return "Date to be set";
+  if (Number.isNaN(d.getTime())) return t("Date to be set");
   return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getDay()]} ${d.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]}`;
 };
 function PastorVolunteersScreen({ navigation }) {
   const { palette, fonts } = useTheme();
+  useI18n();
   const { booting, ready } = usePastorScreenAccess(navigation);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -2136,7 +2171,7 @@ function PastorVolunteersScreen({ navigation }) {
       const res = await readPastorScreenData(() => listAdminChurchLifeSchedules({ fromDate: todayIso, limit: 120 }), { schedules: [] });
       setSchedules(Array.isArray(res?.schedules) ? res.schedules : []);
     } catch (err) {
-      setError(err?.message || "Could not load volunteers");
+      setError(err?.message || t("Could not load volunteers"));
     } finally {
       if (!silent) setLoading(false);
     }
@@ -2161,7 +2196,7 @@ function PastorVolunteersScreen({ navigation }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}
     >
-      <PTtl title="Volunteers" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      <PTtl title={t("Volunteers")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
       {booting || !ready || loading ? (
         <LoadingCards count={3} />
       ) : days.length ? (
@@ -2176,9 +2211,9 @@ function PastorVolunteersScreen({ navigation }) {
                 <PRow
                   key={String(row?.id)}
                   icon={servingIllo({ teamName: row?.ministryName || row?.title })}
-                  title={row?.ministryName || row?.title || "Serving team"}
-                  meta={[row?.serviceName, assigned ? `${confirmed} of ${assigned} confirmed` : "Nobody scheduled yet"].filter(Boolean).join(" \u00b7 ")}
-                  status={ready_ ? "Ready" : assigned ? `${assigned - confirmed} to confirm` : "Empty"}
+                  title={row?.ministryName || row?.title || t("Serving team")}
+                  meta={[row?.serviceName, assigned ? t("{a} of {b} confirmed", { a: confirmed, b: assigned }) : t("Nobody scheduled yet")].filter(Boolean).join(" \u00b7 ")}
+                  status={ready_ ? t("Ready") : assigned ? t("{n} to confirm", { n: assigned - confirmed }) : t("Empty")}
                   kind={ready_ ? "ok" : assigned ? "wait" : "bad"}
                 />
               );
@@ -2188,8 +2223,8 @@ function PastorVolunteersScreen({ navigation }) {
       ) : (
         <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>
           <Illo id="ob-shirt" width={ui(90)} />
-          <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>No teams scheduled yet</RNText>
-          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>Schedules made in the portal under Church Life appear here with who has confirmed.</RNText>
+          <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{t("No teams scheduled yet")}</RNText>
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Schedules made in the portal under Church Life appear here with who has confirmed.")}</RNText>
         </View>
       )}
       <ErrorBanner message={error} />
@@ -2202,19 +2237,20 @@ function PastorVolunteersScreen({ navigation }) {
 // Church Life. The church secretary can add to it from the portal ("added by …").
 // ---------------------------------------------------------------------------
 const diaryIllo = (e) => {
-  const t = String(e?.title || "").toLowerCase();
-  if (/hospital|sick|clinic|visit/.test(t)) return "ob-medical";
-  if (/wedding|marriage|anniversary/.test(t)) return "ob-gift";
-  if (/funeral|memorial|burial/.test(t)) return "ob-pray";
-  if (/radio|tv|interview|podcast|online|zoom/.test(t) || e?.isOnline) return "ob-globe";
-  if (/counsel|meeting|couple|family/.test(t)) return "ob-people";
-  if (/preach|conference|service|crusade|revival/.test(t)) return "ob-church";
+  const words = String(e?.title || "").toLowerCase();
+  if (/hospital|sick|clinic|visit/.test(words)) return "ob-medical";
+  if (/wedding|marriage|anniversary/.test(words)) return "ob-gift";
+  if (/funeral|memorial|burial/.test(words)) return "ob-pray";
+  if (/radio|tv|interview|podcast|online|zoom/.test(words) || e?.isOnline) return "ob-globe";
+  if (/counsel|meeting|couple|family/.test(words)) return "ob-people";
+  if (/preach|conference|service|crusade|revival/.test(words)) return "ob-church";
   return "ob-cal";
 };
 const isoPlusDays = (days) => { const d = new Date(Date.now() + 2 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 
 function PastorDiaryScreen({ navigation }) {
   const { palette, fonts } = useTheme();
+  useI18n();
   const { booting, ready } = usePastorScreenAccess(navigation);
   const { profile } = useContext(AuthContext);
   const [loading, setLoading] = useState(true);
@@ -2232,7 +2268,7 @@ function PastorDiaryScreen({ navigation }) {
       const res = await readPastorScreenData(() => getPastorDiary({ from: isoPlusDays(0), to: isoPlusDays(60), pastor: profile?.id }), { engagements: [] });
       setEngagements(Array.isArray(res?.engagements) ? res.engagements : []);
     } catch (err) {
-      setError(err?.message || "Could not load your diary");
+      setError(err?.message || t("Could not load your diary"));
     } finally {
       if (!silent) setLoading(false);
     }
@@ -2259,10 +2295,10 @@ function PastorDiaryScreen({ navigation }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
       bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}
     >
-      <PTtl title="My diary" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      <PTtl title={t("My diary")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
       {!booting && ready && !loading ? (
         <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>
-          {mine.length ? `${mine.length} coming up · ${publicCount} public` : "Your engagements for the next two months"}
+          {mine.length ? t("{n} coming up · {p} public", { n: mine.length, p: publicCount }) : t("Your engagements for the next two months")}
         </RNText>
       ) : null}
       {booting || !ready || loading ? (
@@ -2273,14 +2309,14 @@ function PastorDiaryScreen({ navigation }) {
             <PMon>{dayLabel(day)}</PMon>
             {rows.map((row) => {
               const cancelled = row.status === "CANCELLED";
-              const by = row.createdBy && profile?.id && row.createdBy !== profile.id && row.createdByName ? `added by ${String(row.createdByName).split(" ")[0]}` : null;
+              const by = row.createdBy && profile?.id && row.createdBy !== profile.id && row.createdByName ? t("added by {name}", { name: String(row.createdByName).split(" ")[0] }) : null;
               return (
                 <PRow
                   key={String(row.id)}
                   icon={diaryIllo(row)}
                   title={row.title}
-                  meta={[row.startTime ? row.startTime + (row.endTime ? `–${row.endTime}` : "") : null, row.isOnline ? "Online" : row.venue, by].filter(Boolean).join(" \u00b7 ")}
-                  status={cancelled ? "Cancelled" : row.visibility === "PUBLIC" ? "Public" : "Private"}
+                  meta={[row.startTime ? row.startTime + (row.endTime ? `–${row.endTime}` : "") : null, row.isOnline ? t("Online") : row.venue, by].filter(Boolean).join(" \u00b7 ")}
+                  status={cancelled ? t("Cancelled") : row.visibility === "PUBLIC" ? t("Public") : t("Private")}
                   kind={cancelled ? "off" : row.visibility === "PUBLIC" ? "ok" : "soft"}
                   onPress={() => setSheet({ engagement: row })}
                 />
@@ -2291,12 +2327,12 @@ function PastorDiaryScreen({ navigation }) {
       ) : (
         <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>
           <Illo id="ob-cal" width={ui(90)} />
-          <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>Nothing in your diary yet</RNText>
-          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>Add an engagement. It stays private unless you make it public for members.</RNText>
+          <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{t("Nothing in your diary yet")}</RNText>
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Add an engagement. It stays private unless you make it public for members.")}</RNText>
         </View>
       )}
       <ErrorBanner message={error} />
-      {ready ? <PWideButton label="Add engagement" icon="add" onPress={() => setSheet({})} /> : null}
+      {ready ? <PWideButton label={t("Add engagement")} icon="add" onPress={() => setSheet({})} /> : null}
       <EngagementSheet
         visible={!!sheet}
         engagement={sheet?.engagement || null}
@@ -2311,6 +2347,7 @@ function PastorDiaryScreen({ navigation }) {
 // record it. Tags them as a new convert and opens their follow-up. New people are registered at the kiosk instead.
 function DecisionSheet({ visible, onClose, onSaved }) {
   const { palette, fonts } = useTheme();
+  useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [chosen, setChosen] = useState(null);
@@ -2325,12 +2362,12 @@ function DecisionSheet({ visible, onClose, onSaved }) {
     const q = query.trim();
     if (q.length < 2) { setResults([]); return undefined; }
     let live = true;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       searchAdminChurchLifeCheckInMembers({ search: q, limit: 8 })
         .then((res) => { if (live) setResults(Array.isArray(res?.members) ? res.members : []); })
-        .catch((err) => { if (live) setError(err?.message || "Could not search"); });
+        .catch((err) => { if (live) setError(err?.message || t("Could not search")); });
     }, 250);
-    return () => { live = false; clearTimeout(t); };
+    return () => { live = false; clearTimeout(timer); };
   }, [query]);
   if (!visible) return null;
   const save = async () => {
@@ -2338,10 +2375,10 @@ function DecisionSheet({ visible, onClose, onSaved }) {
     setSaving(true); setError("");
     try {
       const res = await recordChurchLifeNewConvertDecision({ memberPk: chosen.id });
-      setDone(res?.newConvert?.alreadyRecorded ? `${chosen.fullName} was already recorded.` : `Decision recorded for ${chosen.fullName}. The new-converts team has a follow-up.`);
+      setDone(res?.newConvert?.alreadyRecorded ? t("{name} was already recorded.", { name: chosen.fullName }) : t("Decision recorded for {name}. The new-converts team has a follow-up.", { name: chosen.fullName }));
       setTimeout(onSaved, 1200);
     } catch (err) {
-      setError(err?.message || "Could not record the decision");
+      setError(err?.message || t("Could not record the decision"));
     } finally {
       setSaving(false);
     }
@@ -2351,25 +2388,25 @@ function DecisionSheet({ visible, onClose, onSaved }) {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
       <View style={{ maxHeight: "92%", backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26) }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(28), gap: ui(10) }}>
-        <PTtl title="First-time decision" />
-        <Field label="Who made the decision" value={query} onChangeText={(v) => { setQuery(v); setChosen(null); }} placeholder="Name or phone" autoCapitalize="words" />
+        <PTtl title={t("First-time decision")} />
+        <Field label={t("Who made the decision")} value={query} onChangeText={(v) => { setQuery(v); setChosen(null); }} placeholder={t("Name or phone")} autoCapitalize="words" />
         {results.slice(0, 6).map((person) => (
           <PPersonRow
             key={person.id}
             name={person.fullName}
-            meta={person.lastCheckInAt ? `Here ${String(person.lastCheckInAt).slice(0, 10)}` : "On Churpay"}
-            status={chosen?.id === person.id ? "Chosen" : ""}
+            meta={person.lastCheckInAt ? t("Here {date}", { date: String(person.lastCheckInAt).slice(0, 10) }) : t("On Churpay")}
+            status={chosen?.id === person.id ? t("Chosen") : ""}
             kind={chosen?.id === person.id ? "ok" : "off"}
             onPress={() => { Keyboard.dismiss(); setChosen(chosen?.id === person.id ? null : person); }}
           />
         ))}
         {query.trim().length >= 2 && !results.length ? (
-          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{"Nobody by that name. Someone new is registered at the kiosk: I'm new here, Made a decision today."}</RNText>
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Nobody by that name. Someone new is registered at the kiosk: I'm new here, Made a decision today.")}</RNText>
         ) : null}
         {error ? <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(12) }}>{error}</RNText> : null}
         {done ? <RNText style={{ color: palette.primary, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{done}</RNText> : null}
-        <PWideButton label={saving ? "Saving\u2026" : chosen ? `Record ${String(chosen.fullName || "").split(" ")[0]}'s decision` : "Choose the person"} icon="heart-outline" onPress={save} disabled={!chosen || saving || !!done} />
-        <PAlt actions={[{ label: "Close", onPress: onClose }]} />
+        <PWideButton label={saving ? t("Saving\u2026") : chosen ? t("Record {name}'s decision", { name: String(chosen.fullName || "").split(" ")[0] }) : t("Choose the person")} icon="heart-outline" onPress={save} disabled={!chosen || saving || !!done} />
+        <PAlt actions={[{ label: t("Close"), onPress: onClose }]} />
       </ScrollView>
       </View>
       </KeyboardAvoidingView>
@@ -2379,6 +2416,7 @@ function DecisionSheet({ visible, onClose, onSaved }) {
 
 function EngagementSheet({ visible, engagement, onClose, onSaved }) {
   const { palette, fonts } = useTheme();
+  useI18n();
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(isoPlusDays(0));
   const [startTime, setStartTime] = useState("");
@@ -2404,8 +2442,8 @@ function EngagementSheet({ visible, engagement, onClose, onSaved }) {
   if (!visible) return null;
 
   const save = async (extra = {}) => {
-    if (!title.trim()) { setError("Say what the engagement is"); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) { setError("Date as YYYY-MM-DD"); return; }
+    if (!title.trim()) { setError(t("Say what the engagement is")); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) { setError(t("Date as YYYY-MM-DD")); return; }
     setSaving(true); setError("");
     const body = { title: title.trim(), date: date.trim(), startTime: startTime.trim(), endTime: endTime.trim(), venue: venue.trim(), officeNotes: notes.trim(), visibility: isPublic ? "PUBLIC" : "PRIVATE", ...extra };
     try {
@@ -2413,15 +2451,15 @@ function EngagementSheet({ visible, engagement, onClose, onSaved }) {
       else await createPastorEngagement(body);
       onSaved();
     } catch (err) {
-      setError(err?.message || "Could not save");
+      setError(err?.message || t("Could not save"));
     } finally {
       setSaving(false);
     }
   };
   const remove = () => {
-    Alert.alert("Delete this engagement?", engagement?.title || "", [
-      { text: "Keep", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: async () => { try { await deletePastorEngagement(engagement.id); onSaved(); } catch (err) { setError(err?.message || "Could not delete"); } } },
+    Alert.alert(t("Delete this engagement?"), engagement?.title || "", [
+      { text: t("Keep"), style: "cancel" },
+      { text: t("Delete"), style: "destructive", onPress: async () => { try { await deletePastorEngagement(engagement.id); onSaved(); } catch (err) { setError(err?.message || t("Could not delete")); } } },
     ]);
   };
 
@@ -2432,22 +2470,22 @@ function EngagementSheet({ visible, engagement, onClose, onSaved }) {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
       <View style={{ maxHeight: "92%", backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26) }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(28), gap: ui(10) }}>
-        <PTtl title={engagement ? "Edit engagement" : "Add to my diary"} />
-        <Field label="What" value={title} onChangeText={setTitle} placeholder="Wedding, hospital visit, guest preaching" />
-        <OptToggle title="Public" text={isPublic ? "Members see it in Church Life" : "Private: only you and the church office"} value={isPublic} onValueChange={setIsPublic} />
+        <PTtl title={engagement ? t("Edit engagement") : t("Add to my diary")} />
+        <Field label={t("What")} value={title} onChangeText={setTitle} placeholder={t("Wedding, hospital visit, guest preaching")} />
+        <OptToggle title={t("Public")} text={isPublic ? t("Members see it in Church Life") : t("Private: only you and the church office")} value={isPublic} onValueChange={setIsPublic} />
         <View style={{ flexDirection: "row", gap: ui(8) }}>
-          <Field style={{ flex: 1.4 }} label="Date" value={date} {...isoDateFieldProps(setDate)} />
-          <Field style={{ flex: 1 }} label="Starts" value={startTime} onChangeText={setStartTime} placeholder="14:00" />
-          <Field style={{ flex: 1 }} label="Ends" value={endTime} onChangeText={setEndTime} placeholder="16:00" />
+          <Field style={{ flex: 1.4 }} label={t("Date")} value={date} {...isoDateFieldProps(setDate)} />
+          <Field style={{ flex: 1 }} label={t("Starts")} value={startTime} onChangeText={setStartTime} placeholder="14:00" />
+          <Field style={{ flex: 1 }} label={t("Ends")} value={endTime} onChangeText={setEndTime} placeholder="16:00" />
         </View>
-        <Field label="Where" value={venue} onChangeText={setVenue} placeholder="Main hall, Soweto, hospital" />
-        <Field label="Notes for the office · never shown to members" value={notes} onChangeText={setNotes} placeholder="Optional" multiline minHeight={ui(56)} />
+        <Field label={t("Where")} value={venue} onChangeText={setVenue} placeholder={t("Main hall, Soweto, hospital")} />
+        <Field label={t("Notes for the office · never shown to members")} value={notes} onChangeText={setNotes} placeholder={t("Optional")} multiline minHeight={ui(56)} />
         {error ? <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(12) }}>{error}</RNText> : null}
-        <PWideButton label={saving ? "Saving\u2026" : "Save"} icon="checkmark" onPress={() => save()} disabled={saving} />
+        <PWideButton label={saving ? t("Saving\u2026") : t("Save")} icon="checkmark" onPress={() => save()} disabled={saving} />
         <PAlt
           actions={[
-            ...(engagement ? [{ label: engagement.status === "CANCELLED" ? "Restore" : "Cancel engagement", onPress: () => save({ status: engagement.status === "CANCELLED" ? "ACTIVE" : "CANCELLED" }) }, { label: "Delete", tone: "danger", onPress: remove }] : []),
-            { label: "Close", onPress: onClose },
+            ...(engagement ? [{ label: engagement.status === "CANCELLED" ? t("Restore") : t("Cancel engagement"), onPress: () => save({ status: engagement.status === "CANCELLED" ? "ACTIVE" : "CANCELLED" }) }, { label: t("Delete"), tone: "danger", onPress: remove }] : []),
+            { label: t("Close"), onPress: onClose },
           ]}
         />
       </ScrollView>
@@ -2459,6 +2497,7 @@ function EngagementSheet({ visible, engagement, onClose, onSaved }) {
 
 function ServiceComposerScreen({ navigation }) {
   const { spacing, palette, typography, fonts, radius } = useTheme();
+  useI18n();
   const [serviceName, setServiceName] = useState("");
   const [serviceDate, setServiceDate] = useState(todayISO);
   const [startsAt, setStartsAt] = useState("");
@@ -2472,13 +2511,13 @@ function ServiceComposerScreen({ navigation }) {
   const handleSubmit = useCallback(async () => {
     const name = serviceName.trim();
     const date = serviceDate.trim();
-    if (!name) { setError("Service name is required."); return; }
-    if (!date) { setError("Date is required (YYYY-MM-DD)."); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setError("Date must be YYYY-MM-DD."); return; }
+    if (!name) { setError(t("Service name is required.")); return; }
+    if (!date) { setError(t("Date is required (YYYY-MM-DD).")); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setError(t("Date must be YYYY-MM-DD.")); return; }
     const startsAtValue = combineServiceDateAndTime(date, startsAt);
-    if (startsAtValue === null) { setError("Start time must be HH:MM, for example 09:00."); return; }
+    if (startsAtValue === null) { setError(t("Start time must be HH:MM, for example 09:00.")); return; }
     const endsAtValue = combineServiceDateAndTime(date, endsAt);
-    if (endsAtValue === null) { setError("End time must be HH:MM, for example 10:30."); return; }
+    if (endsAtValue === null) { setError(t("End time must be HH:MM, for example 10:30.")); return; }
     setError("");
     setSubmitting(true);
     try {
@@ -2493,7 +2532,7 @@ function ServiceComposerScreen({ navigation }) {
       });
       navigation.navigate("PastorServices");
     } catch (err) {
-      setError(err?.message || "Failed to create service. Please try again.");
+      setError(err?.message || t("Failed to create service. Please try again."));
     } finally {
       setSubmitting(false);
     }
@@ -2506,24 +2545,24 @@ function ServiceComposerScreen({ navigation }) {
     <Screen
       tabletWide
       horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
-      footer={<PWideButton label={submitting ? "Creating…" : "Create service"} icon="add" onPress={handleSubmit} disabled={submitting} />}
+      footer={<PWideButton label={submitting ? t("Creating…") : t("Create service")} icon="add" onPress={handleSubmit} disabled={submitting} />}
     >
-      <PTtl title="New service" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.navigate("PastorServices")} />} />
+      <PTtl title={t("New service")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.navigate("PastorServices")} />} />
       <TwoColumns
         left={<>
-          <PMon>The service</PMon>
-          <Field label="Service name" value={serviceName} onChangeText={(v) => { setServiceName(v); setError(""); }} placeholder="Sunday Morning Service" />
-          <Field label="Date" value={serviceDate} onChangeText={(v) => { setServiceDate(typeIsoDate(v)); setError(""); }} placeholder="YYYY-MM-DD" keyboardType="number-pad" />
+          <PMon>{t("The service")}</PMon>
+          <Field label={t("Service name")} value={serviceName} onChangeText={(v) => { setServiceName(v); setError(""); }} placeholder={t("Sunday Morning Service")} />
+          <Field label={t("Date")} value={serviceDate} onChangeText={(v) => { setServiceDate(typeIsoDate(v)); setError(""); }} placeholder="YYYY-MM-DD" keyboardType="number-pad" />
           <View style={{ flexDirection: "row", gap: ui(8) }}>
-            <Field style={{ flex: 1 }} label="Starts" value={startsAt} onChangeText={setStartsAt} placeholder="09:00" keyboardType="numbers-and-punctuation" />
-            <Field style={{ flex: 1 }} label="Ends" value={endsAt} onChangeText={setEndsAt} placeholder="10:30" keyboardType="numbers-and-punctuation" />
+            <Field style={{ flex: 1 }} label={t("Starts")} value={startsAt} onChangeText={setStartsAt} placeholder="09:00" keyboardType="numbers-and-punctuation" />
+            <Field style={{ flex: 1 }} label={t("Ends")} value={endsAt} onChangeText={setEndsAt} placeholder="10:30" keyboardType="numbers-and-punctuation" />
           </View>
-          <Field label="Where" value={location} onChangeText={setLocation} placeholder="Main hall, online, etc." />
+          <Field label={t("Where")} value={location} onChangeText={setLocation} placeholder={t("Main hall, online, etc.")} />
         </>}
         right={<>
-          <PMon>For the team</PMon>
-          <Field label="Pastor notes · optional" value={notes} onChangeText={setNotes} placeholder="Sermon theme, leaders, service details" multiline minHeight={96} />
-          <OptToggle title="Publish for check-in" text="Members, the kiosk and the door desk can check people in." value={published} onValueChange={setPublished} />
+          <PMon>{t("For the team")}</PMon>
+          <Field label={t("Pastor notes · optional")} value={notes} onChangeText={setNotes} placeholder={t("Sermon theme, leaders, service details")} multiline minHeight={96} />
+          <OptToggle title={t("Publish for check-in")} text={t("Members, the kiosk and the door desk can check people in.")} value={published} onValueChange={setPublished} />
           {error ? <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(12) }}>{error}</RNText> : null}
         </>}
       />
@@ -2533,6 +2572,7 @@ function ServiceComposerScreen({ navigation }) {
 
 function BroadcastComposerScreen({ navigation, route }) {
   const { spacing, palette, typography, fonts, radius } = useTheme();
+  useI18n();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [audiences, setAudiences] = useState([]);
@@ -2555,7 +2595,7 @@ function BroadcastComposerScreen({ navigation, route }) {
         setAudiences(Array.isArray(audiencesRes?.audiences) ? audiencesRes.audiences : []);
         setTemplates(Array.isArray(templatesRes?.templates) ? templatesRes.templates : []);
       } catch (err) {
-        if (mounted) setError(err?.message || "Could not load broadcast library.");
+        if (mounted) setError(err?.message || t("Could not load broadcast library."));
       } finally {
         if (mounted) setLibraryLoading(false);
       }
@@ -2577,15 +2617,15 @@ function BroadcastComposerScreen({ navigation, route }) {
   }, []);
 
   const handleSubmit = useCallback(async () => {
-    const t = title.trim();
+    const trimmed = title.trim();
     const b = body.trim();
-    if (!t) { setError("Title is required."); return; }
-    if (!b) { setError("Message body is required."); return; }
+    if (!trimmed) { setError(t("Title is required.")); return; }
+    if (!b) { setError(t("Message body is required.")); return; }
     setError("");
     setSubmitting(true);
     try {
       await createAdminChurchLifeBroadcast({
-        title: t,
+        title: trimmed,
         body: b,
         templateId: selectedTemplateId || undefined,
         audienceId: selectedAudienceId && !pastorSegmentFor(selectedAudienceId) ? selectedAudienceId : undefined,
@@ -2593,7 +2633,7 @@ function BroadcastComposerScreen({ navigation, route }) {
       });
       navigation.navigate("PastorComms");
     } catch (err) {
-      setError(err?.message || "Failed to send broadcast. Please try again.");
+      setError(err?.message || t("Failed to send broadcast. Please try again."));
     } finally {
       setSubmitting(false);
     }
@@ -2611,29 +2651,29 @@ function BroadcastComposerScreen({ navigation, route }) {
     <Screen
       tabletWide
       horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
-      footer={<PWideButton label={submitting ? "Sending…" : "Send broadcast"} icon="send-outline" onPress={handleSubmit} disabled={submitting} />}
+      footer={<PWideButton label={submitting ? t("Sending…") : t("Send broadcast")} icon="send-outline" onPress={handleSubmit} disabled={submitting} />}
     >
-      <PTtl title="New broadcast" left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.navigate("PastorComms")} />} />
+      <PTtl title={t("New broadcast")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.navigate("PastorComms")} />} />
       <TwoColumns
         left={<>
-          <PMon>Your message</PMon>
-          <Field label="Title" value={title} onChangeText={(v) => { setTitle(v); setError(""); }} placeholder="Sunday service reminder" />
-          <Field label="Message" value={body} onChangeText={(v) => { setBody(v); setError(""); }} placeholder="Write your message to the congregation…" multiline minHeight={120} />
+          <PMon>{t("Your message")}</PMon>
+          <Field label={t("Title")} value={title} onChangeText={(v) => { setTitle(v); setError(""); }} placeholder={t("Sunday service reminder")} />
+          <Field label={t("Message")} value={body} onChangeText={(v) => { setBody(v); setError(""); }} placeholder={t("Write your message to the congregation…")} multiline minHeight={120} />
           {error ? <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(12) }}>{error}</RNText> : null}
         </>}
         right={<>
-          <PMon>Who gets it</PMon>
+          <PMon>{t("Who gets it")}</PMon>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(6) }}>
-            {chip("all", "All members", !selectedAudienceId, () => setSelectedAudienceId(""))}
-            {PASTOR_BROADCAST_SEGMENTS.map((segment) => chip(segment.id, segment.name, segment.id === selectedAudienceId, () => setSelectedAudienceId(segment.id)))}
+            {chip("all", t("All members"), !selectedAudienceId, () => setSelectedAudienceId(""))}
+            {PASTOR_BROADCAST_SEGMENTS.map((segment) => chip(segment.id, t(segment.name), segment.id === selectedAudienceId, () => setSelectedAudienceId(segment.id)))}
             {audiences.map((audience) => {
               const id = String(audience?.id || "");
-              return chip(id || String(audience?.name), String(audience?.name || "Audience").trim() || "Audience", !!id && id === selectedAudienceId, () => setSelectedAudienceId(id));
+              return chip(id || String(audience?.name), String(audience?.name || t("Audience")).trim() || t("Audience"), !!id && id === selectedAudienceId, () => setSelectedAudienceId(id));
             })}
           </View>
-          <PMon>Start from a template</PMon>
+          <PMon>{t("Start from a template")}</PMon>
           {libraryLoading ? (
-            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>Loading templates…</RNText>
+            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Loading templates…")}</RNText>
           ) : templates.length ? (
             <View style={{ gap: ui(8) }}>
               {templates.map((template) => {
@@ -2642,9 +2682,9 @@ function BroadcastComposerScreen({ navigation, route }) {
                   <PRow
                     key={String(template?.id || template?.name || template?.title)}
                     icon="ob-statement"
-                    title={String(template?.name || template?.title || "Template").trim() || "Template"}
-                    meta={excerptText(resolveBroadcastTemplateBody(template), 72) || "Reusable broadcast message"}
-                    status={active ? "In use" : undefined}
+                    title={String(template?.name || template?.title || t("Template")).trim() || t("Template")}
+                    meta={excerptText(resolveBroadcastTemplateBody(template), 72) || t("Reusable broadcast message")}
+                    status={active ? t("In use") : undefined}
                     kind="ok"
                     onPress={() => applyTemplate(template)}
                   />
@@ -2652,7 +2692,7 @@ function BroadcastComposerScreen({ navigation, route }) {
               })}
             </View>
           ) : (
-            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>No saved templates yet.</RNText>
+            <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("No saved templates yet.")}</RNText>
           )}
         </>}
       />
@@ -2662,6 +2702,7 @@ function BroadcastComposerScreen({ navigation, route }) {
 
 function CareDetailScreen({ navigation, route }) {
   const { spacing, palette, typography, fonts, radius } = useTheme();
+  useI18n();
   const item = route?.params?.item || null;
   const isPrayer = item?.type === "prayer";
   const isApology = item?.type === "apology";
@@ -2683,7 +2724,7 @@ function CareDetailScreen({ navigation, route }) {
       }
       navigation.navigate("PastorCare");
     } catch (err) {
-      setError(err?.message || "Could not update care item.");
+      setError(err?.message || t("Could not update care item."));
     } finally {
       setSubmitting(false);
     }
@@ -2693,7 +2734,7 @@ function CareDetailScreen({ navigation, route }) {
     if (!item?.rawId || (!isPrayer && !isApology)) return;
     const message = String(replyMessage || "").trim();
     if (!message) {
-      setError("Write a reply first.");
+      setError(t("Write a reply first."));
       return;
     }
     setReplying(true);
@@ -2706,7 +2747,7 @@ function CareDetailScreen({ navigation, route }) {
       }
       navigation.navigate("PastorCare");
     } catch (err) {
-      setError(err?.message || "Could not send reply.");
+      setError(err?.message || t("Could not send reply."));
     } finally {
       setReplying(false);
     }
@@ -2725,37 +2766,37 @@ function CareDetailScreen({ navigation, route }) {
       footer={
         <View style={{ gap: ui(6) }}>
           {item?.rawId && (isPrayer || isApology) ? (
-            <PWideButton label={replying ? "Sending…" : isPrayer ? "Reply to prayer" : "Reply to apology"} icon="send-outline" onPress={handleReply} disabled={replying || submitting} />
+            <PWideButton label={replying ? t("Sending…") : isPrayer ? t("Reply to prayer") : t("Reply to apology")} icon="send-outline" onPress={handleReply} disabled={replying || submitting} />
           ) : item?.rawId ? (
-            <PWideButton label={submitting ? "Saving…" : "Close follow-up"} icon="checkmark" onPress={handleComplete} disabled={submitting} />
+            <PWideButton label={submitting ? t("Saving…") : t("Close follow-up")} icon="checkmark" onPress={handleComplete} disabled={submitting} />
           ) : null}
           <PAlt
             actions={[
-              ...(item?.rawId && isPrayer ? [{ label: submitting ? "Saving…" : "Pray and close", onPress: handleComplete }] : []),
-              { label: "Back to Care", onPress: () => navigation.goBack() },
+              ...(item?.rawId && isPrayer ? [{ label: submitting ? t("Saving…") : t("Pray and close"), onPress: handleComplete }] : []),
+              { label: t("Back to Care"), onPress: () => navigation.goBack() },
             ]}
           />
         </View>
       }
     >
-      <PTtl title={isPrayer ? "Prayer" : isApology ? "Apology" : "Care"} left={<Circ icon="chevron-back" label="Back" onPress={() => navigation.goBack()} />} />
+      <PTtl title={isPrayer ? t("Prayer") : isApology ? t("Apology") : t("Care")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
       {item ? (
         <TwoColumns
           left={<>
             <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(10), paddingHorizontal: ui(12) }}>
               <Avatar size={ui(44)} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{item.title || "Care item"}</RNText>
+                <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{item.title || t("Care item")}</RNText>
                 {item.subtitle ? <RNText numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{item.subtitle}</RNText> : null}
               </View>
-              <StatusWord kind={statusKind} size={ui(12)}>{item.statusLabel || "New"}</StatusWord>
+              <StatusWord kind={statusKind} size={ui(12)}>{item.statusLabel || tk("New")}</StatusWord>
             </View>
             {/* a follow-up is a person to reach: call or WhatsApp them from here instead of looking the number up */}
             {item.type === "followup" && item.phone ? (
               <View style={{ flexDirection: "row", gap: ui(8) }}>
-                <SmallButton label="Call" icon="call-outline" onPress={() => Linking.openURL(`tel:${String(item.phone).replace(/[^\d+]/g, "")}`).catch(() => {})} />
+                <SmallButton label={t("Call")} icon="call-outline" onPress={() => Linking.openURL(`tel:${String(item.phone).replace(/[^\d+]/g, "")}`).catch(() => {})} />
                 <SmallButton
-                  label="WhatsApp"
+                  label={t("WhatsApp")}
                   icon="logo-whatsapp"
                   onPress={() => {
                     const digits = String(item.phone).replace(/\D/g, "");
@@ -2767,7 +2808,7 @@ function CareDetailScreen({ navigation, route }) {
             ) : null}
             {item.meta || item.body ? (
               <>
-                <PMon>What is needed</PMon>
+                <PMon>{t("What is needed")}</PMon>
                 <View style={{ backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(11), paddingHorizontal: ui(12), gap: ui(6) }}>
                   {item.meta ? <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), lineHeight: ui(17) }}>{item.meta}</RNText> : null}
                   {item.body ? <RNText style={{ color: palette.text, fontFamily: fonts.body, fontSize: ui(13.5), lineHeight: ui(19) }}>{item.body}</RNText> : null}
@@ -2777,12 +2818,12 @@ function CareDetailScreen({ navigation, route }) {
           </>}
           right={isPrayer || isApology ? (
             <>
-              <PMon>Your reply</PMon>
+              <PMon>{t("Your reply")}</PMon>
               <Field
-                label={isPrayer ? "Pastoral reply" : "Apology reply"}
+                label={isPrayer ? t("Pastoral reply") : t("Apology reply")}
                 value={replyMessage}
                 onChangeText={(value) => { setReplyMessage(value); setError(""); }}
-                placeholder={isPrayer ? "Write a short prayer or follow-up note" : "Write a short acknowledgement"}
+                placeholder={isPrayer ? t("Write a short prayer or follow-up note") : t("Write a short acknowledgement")}
                 multiline
                 minHeight={104}
               />
@@ -2792,7 +2833,7 @@ function CareDetailScreen({ navigation, route }) {
       ) : (
         <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>
           <Illo id="ob-people" width={ui(90)} />
-          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13) }}>No details available.</RNText>
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(13) }}>{t("No details available.")}</RNText>
         </View>
       )}
       <ErrorBanner message={error} />
@@ -2815,8 +2856,8 @@ const fmtZarFull = (n) =>
   `R ${Number(n || 0).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const EXPENSE_CATEGORIES = [
-  "Salaries", "Utilities", "Rent", "Equipment", "Events",
-  "Outreach", "Maintenance", "Travel", "Admin", "Other",
+  tk("Salaries"), tk("Utilities"), tk("Rent"), tk("Equipment"), tk("Events"),
+  tk("Outreach"), tk("Maintenance"), tk("Travel"), tk("Admin"), tk("Other"),
 ];
 
 // ---------------------------------------------------------------------------
@@ -2824,6 +2865,7 @@ const EXPENSE_CATEGORIES = [
 // ---------------------------------------------------------------------------
 function MonthlyBarChart({ data = [], color, height = 160 }) {
   const { palette, fonts, typography } = useTheme();
+  useI18n();
   const screenWidth = useWindowWidth(); // live on a fold: see scale.js
   const chartWidth = screenWidth - 32 - 32; // card padding
   const labelHeight = 18;
@@ -2876,6 +2918,7 @@ function MonthlyBarChart({ data = [], color, height = 160 }) {
 // ---------------------------------------------------------------------------
 function AddExpenseModal({ visible, onClose, onSaved }) {
   const { spacing, palette, typography, radius, fonts } = useTheme();
+  useI18n();
   const [amount, setAmount] = useState("");
   const [payee, setPayee] = useState("");
   const [category, setCategory] = useState("Other");
@@ -2892,14 +2935,14 @@ function AddExpenseModal({ visible, onClose, onSaved }) {
 
   const handleSave = async () => {
     const parsed = parseFloat(String(amount).replace(/[^0-9.]/g, ""));
-    if (!parsed || parsed <= 0) { setError("Enter a valid amount"); return; }
-    if (!payee.trim()) { setError("Enter a payee name"); return; }
+    if (!parsed || parsed <= 0) { setError(t("Enter a valid amount")); return; }
+    if (!payee.trim()) { setError(t("Enter a payee name")); return; }
     setSaving(true); setError("");
     try {
       await createAdminExpense({ amount: parsed, category, payee: payee.trim(), description: description.trim(), expenseDate });
       reset(); onSaved();
     } catch (err) {
-      setError(err?.message || "Could not save expense");
+      setError(err?.message || t("Could not save expense"));
     } finally {
       setSaving(false);
     }
@@ -2916,13 +2959,13 @@ function AddExpenseModal({ visible, onClose, onSaved }) {
     >
       <View style={{ backgroundColor: palette.background, borderTopLeftRadius: ui(26), borderTopRightRadius: ui(26), paddingTop: ui(14), paddingHorizontal: ui(16), paddingBottom: ui(22), gap: ui(10) }}>
         {/* Lock language: tinted fields, pill chips for the category, the teal wide button and a Cancel alt row. */}
-        <PTtl title="Log an expense" />
+        <PTtl title={t("Log an expense")} />
         <View style={{ flexDirection: "row", gap: ui(8) }}>
-          <Field style={{ flex: 1 }} label="Amount (R)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
-          <Field style={{ flex: 1 }} label="Date" value={expenseDate} {...isoDateFieldProps(setExpenseDate)} />
+          <Field style={{ flex: 1 }} label={t("Amount (R)")} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
+          <Field style={{ flex: 1 }} label={t("Date")} value={expenseDate} {...isoDateFieldProps(setExpenseDate)} />
         </View>
-        <Field label="Paid to" value={payee} onChangeText={setPayee} placeholder="Who was paid?" />
-        <PMon>Category</PMon>
+        <Field label={t("Paid to")} value={payee} onChangeText={setPayee} placeholder={t("Who was paid?")} />
+        <PMon>{t("Category")}</PMon>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: ui(6) }}>
           {EXPENSE_CATEGORIES.map((cat) => (
             <Pressable
@@ -2930,14 +2973,14 @@ function AddExpenseModal({ visible, onClose, onSaved }) {
               onPress={() => setCategory(cat)}
               style={({ pressed }) => ({ paddingVertical: ui(7), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: category === cat ? palette.action : palette.card, opacity: pressed ? 0.88 : 1 })}
             >
-              <RNText style={{ color: category === cat ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{cat}</RNText>
+              <RNText style={{ color: category === cat ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{t(cat)}</RNText>
             </Pressable>
           ))}
         </ScrollView>
-        <Field label="What was it for · optional" value={description} onChangeText={setDescription} placeholder="What was this for?" />
+        <Field label={t("What was it for · optional")} value={description} onChangeText={setDescription} placeholder={t("What was this for?")} />
         {error ? <RNText style={{ color: palette.danger, fontFamily: fonts.body, fontSize: ui(12) }}>{error}</RNText> : null}
-        <PWideButton label={saving ? "Saving…" : "Save expense"} icon="checkmark" onPress={handleSave} disabled={saving} />
-        <PAlt actions={[{ label: "Cancel", onPress: () => { reset(); onClose(); } }]} />
+        <PWideButton label={saving ? t("Saving…") : t("Save expense")} icon="checkmark" onPress={handleSave} disabled={saving} />
+        <PAlt actions={[{ label: t("Cancel"), onPress: () => { reset(); onClose(); } }]} />
       </View>
     </View>
   );
@@ -2946,6 +2989,7 @@ function AddExpenseModal({ visible, onClose, onSaved }) {
 // ---------------------------------------------------------------------------
 function PastorFinanceLegacyScreen({ navigation, onBack }) {
   const { spacing, palette, typography, radius, fonts } = useTheme();
+  useI18n();
   const { profile, booting, ready } = usePastorScreenAccess(navigation);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -2973,7 +3017,7 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
         setExpensesRestricted(!!expRes?.restricted);
         setExpenses(Array.isArray(expRes?.expenses) ? expRes.expenses : []);
       } catch (err) {
-        setError(err?.message || "Could not load Finance");
+        setError(err?.message || t("Could not load Finance"));
       } finally {
         if (!silent) setLoading(false);
       }
@@ -3046,23 +3090,23 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
           <LoadingCards count={3} />
         ) : (
           <View style={{ gap: ui(12) }}>
-            <PTtl title="All giving and expenses" left={onBack ? <Circ icon="chevron-back" label="Back" onPress={onBack} /> : null} />
+            <PTtl title={t("All giving and expenses")} left={onBack ? <Circ icon="chevron-back" label={t("Back")} onPress={onBack} /> : null} />
             <TwoColumns
               left={<>
-                <PMon>This month</PMon>
-                <PTwo items={[{ value: fmtZar(overview?.todayGiving), label: "Given today" }, { value: fmtZar(overview?.thisMonthGiving), label: "Given this month" }]} />
-                <PTwo items={[{ value: fmtZar(overview?.thisMonthExpenses), label: "Spent this month" }, { value: fmtZar(netThisMonth), label: netThisMonth >= 0 ? "Left over" : "Short" }]} />
-                <PMon>{`12 months \u00b7 peak ${fmtZar(chartPeak)}`}</PMon>
+                <PMon>{t("This month")}</PMon>
+                <PTwo items={[{ value: fmtZar(overview?.todayGiving), label: t("Given today") }, { value: fmtZar(overview?.thisMonthGiving), label: t("Given this month") }]} />
+                <PTwo items={[{ value: fmtZar(overview?.thisMonthExpenses), label: t("Spent this month") }, { value: fmtZar(netThisMonth), label: netThisMonth >= 0 ? t("Left over") : t("Short") }]} />
+                <PMon>{t("12 months · peak {amount}", { amount: fmtZar(chartPeak) })}</PMon>
                 <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(12), paddingHorizontal: ui(12) }}>
                   <MonthlyBarChart data={monthlyData} color={palette.primary} height={160} />
                 </View>
               </>}
               right={<>
                 <View style={{ flexDirection: "row", gap: ui(6), alignItems: "center" }}>
-                  {pill("income", "Giving")}
-                  {pill("expenses", "Expenses")}
+                  {pill("income", t("Giving"))}
+                  {pill("expenses", t("Expenses"))}
                   <View style={{ flex: 1 }} />
-                  {activeTab === "expenses" && !expensesRestricted ? <SmallButton label="Log an expense" icon="add" onPress={() => setShowAddExpense(true)} /> : null}
+                  {activeTab === "expenses" && !expensesRestricted ? <SmallButton label={t("Log an expense")} icon="add" onPress={() => setShowAddExpense(true)} /> : null}
                 </View>
                 {activeTab === "income" ? (
                   <View style={{ gap: ui(8) }}>
@@ -3078,13 +3122,13 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
                   </View>
                 ) : expenses.length ? (
                   <View style={{ gap: ui(8) }}>
-                    {expenses.map((exp, index) => listRow(exp.id || index, exp.payee || "Unknown", `${exp.category || "Other"} \u00b7 ${exp.expenseDate || ""}`, fmtZarFull(exp.amount), palette.danger))}
+                    {expenses.map((exp, index) => listRow(exp.id || index, exp.payee || t("Unknown"), `${t(exp.category || "Other")} \u00b7 ${exp.expenseDate || ""}`, fmtZarFull(exp.amount), palette.danger))}
                   </View>
                 ) : (
-                  <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>{expensesRestricted ? "Expenses are kept by the church's finance team." : "No expenses logged this month."}</RNText>
+                  <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), paddingVertical: ui(8) }}>{expensesRestricted ? t("Expenses are kept by the church's finance team.") : t("No expenses logged this month.")}</RNText>
                 )}
-                <PMon>Bank statement</PMon>
-                <PRow icon="ob-statement" title="Bank statements" meta="Imported in the portal on a computer" onPress={() => Alert.alert("Bank statements", "Import statements in the Churpay portal: Finance \u203a Expenses \u203a Bank imports. Lines sorted there show in these totals.")} />
+                <PMon>{t("Bank statement")}</PMon>
+                <PRow icon="ob-statement" title={t("Bank statements")} meta={t("Imported in the portal on a computer")} onPress={() => Alert.alert(t("Bank statements"), t("Import statements in the Churpay portal: Finance \u203a Expenses \u203a Bank imports. Lines sorted there show in these totals."))} />
               </>}
             />
           </View>
@@ -3103,6 +3147,7 @@ function PastorFinanceLegacyScreen({ navigation, onBack }) {
 
 function PastorFinanceScreen({ navigation }) {
   const { palette, fonts, art } = useTheme();
+  useI18n();
   const { profile, booting, ready } = usePastorScreenAccess(navigation);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -3124,7 +3169,7 @@ function PastorFinanceScreen({ navigation }) {
       setOverview(financeRes);
       setPendingCounts(Array.isArray(countsRes?.cashCounts) ? countsRes.cashCounts : []);
     } catch (err) {
-      setError(err?.message || "Could not load Finance");
+      setError(err?.message || t("Could not load Finance"));
     } finally {
       if (!silent) setLoading(false);
     }
@@ -3161,7 +3206,7 @@ function PastorFinanceScreen({ navigation }) {
       await confirmAdminChurchLifeCashCount(pendingCount.id);
       await loadScreen({ silent: true });
     } catch (err) {
-      Alert.alert("Approve count", err?.message || "Could not approve this count.");
+      Alert.alert(t("Approve count"), err?.message || t("Could not approve this count."));
     } finally {
       setApprovingId(null);
     }
@@ -3180,14 +3225,14 @@ function PastorFinanceScreen({ navigation }) {
         <LoadingCards count={3} />
       ) : (
         <View style={{ flex: 1, gap: ui(12) }}>
-          <PTtl title="Finance" right={<Circ icon="chevron-forward" size={ui(38)} onPress={() => setShowAll(true)} />} />
+          <PTtl title={t("Finance")} right={<Circ icon="chevron-forward" size={ui(38)} onPress={() => setShowAll(true)} />} />
           <TwoColumns
           left={<>
-          <PMon>This month</PMon>
+          <PMon>{t("This month")}</PMon>
           <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), backgroundColor: palette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(12) }}>
             <Illo id="ob-coins" width={ui(40)} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <RNText style={{ color: palette.faint || palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{`Given in ${monthName}`}</RNText>
+              <RNText style={{ color: palette.faint || palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Given in {month}", { month: monthName })}</RNText>
               <RNText adjustsFontSizeToFit numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(24) }}>{formatPastorMoney(currentMonth)}</RNText>
             </View>
             <View style={{ alignItems: "flex-end" }}>
@@ -3198,13 +3243,13 @@ function PastorFinanceScreen({ navigation }) {
           <PMonthBars data={monthlyData} currentIndex={currentIndex} />
           </>}
           right={<>
-          <PMon>This week</PMon>
+          <PMon>{t("This week")}</PMon>
           <View style={{ gap: ui(8) }}>
-            <PRow icon="ob-coins" title="Sunday's cash count" meta={pendingCount ? `${formatPastorMoney(pendingTotal)} · ${firstNameFromFullName(pendingCount.recorderName) || "Recorder"} + ${firstNameFromFullName(pendingCount.witnessName) || "Witness"}` : "No count waiting for approval"} trailing={pendingCount ? <SmallButton label={approvingId ? "Approving…" : "Approve"} tone="teal" onPress={approvePending} disabled={!!approvingId} /> : <StatusWord kind="soft" size={ui(12)}>Up to date</StatusWord>} />
-            <PRow icon="ob-church" title="Biggest gift this week" meta={biggest ? `${formatPastorMoney(biggest.amount)} · ${biggest.fundName || "General"}` : `${formatPastorMoney(currentWeek)} given this week`} onPress={() => setShowAll(true)} />
+            <PRow icon="ob-coins" title={t("Sunday's cash count")} meta={pendingCount ? `${formatPastorMoney(pendingTotal)} · ${firstNameFromFullName(pendingCount.recorderName) || t("Recorder")} + ${firstNameFromFullName(pendingCount.witnessName) || t("Witness")}` : t("No count waiting for approval")} trailing={pendingCount ? <SmallButton label={approvingId ? t("Approving…") : t("Approve")} tone="teal" onPress={approvePending} disabled={!!approvingId} /> : <StatusWord kind="soft" size={ui(12)}>{t("Up to date")}</StatusWord>} />
+            <PRow icon="ob-church" title={t("Biggest gift this week")} meta={biggest ? `${formatPastorMoney(biggest.amount)} · ${biggest.fundName || t("General")}` : t("{amount} given this week", { amount: formatPastorMoney(currentWeek) })} onPress={() => setShowAll(true)} />
           </View>
           <View style={{ flex: 1 }} />
-          <PAlt actions={[{ label: "All giving and expenses", onPress: () => setShowAll(true) }]} />
+          <PAlt actions={[{ label: t("All giving and expenses"), onPress: () => setShowAll(true) }]} />
           </>}
           />
         </View>

@@ -2,3 +2,294 @@ English,isiZulu,Sesotho
 Your pastors,Abefundisi bakho,Baruti ba hao
 Declined,Kunqatshiwe,E hannwe
 Send,Thumela,Romela
+1 new prayer request,Isicelo somthandazo esisha esi-1,Kopo e 1 e ntjha ya thapelo
+1 person · not asked yet,Umuntu o-1 · akakabuzwa,Motho a le 1 · ha a eso botswe
+1 role still open,Indima e-1 isavulekile,Karolo e 1 e sa ntse e bulehile
+12 months · peak {amount},Izinyanga ezi-12 · okuphezulu {amount},Dikgwedi tse 12 · bophahamo {amount}
+Accepted,Kwamukelwe,E amohetswe
+Add an engagement. It stays private unless you make it public for members.,Engeza umhlangano. Uhlala uyimfihlo ngaphandle uma uwenza usobala kumalungu.,Kenya kopano. E dula e le lekunutu ntle le ha o e etsa pepeneneng ho ditho.
+Add engagement,Engeza umhlangano,Kenya kopano
+Add to my diary,Engeza kudayari yami,Kenya dayaring ya ka
+Admin,Ukuphatha,Tsamaiso
+"Afternoon, Pastor {name}.","Sawubona ntambama, Mfundisi {name}.","Dumela thapama, Moruti {name}."
+All broadcasts,Zonke izimemezelo,Diphatlalatso tsohle
+All giving and expenses,Konke ukunikela nezindleko,Ho fana hohle le ditshenyehelo
+All members,Wonke amalungu,Ditho tsohle
+Amount (R),Inani (R),Palo (R)
+Apology,Uxolo,Kopo ya tshwarelo
+Apology follow-up,Ukulandelela uxolo,Tatelo ya kopo ya tshwarelo
+Apology reply,Impendulo yoxolo,Karabo ya kopo ya tshwarelo
+Approve,Vuma,Dumela
+Approve count,Vuma ukubala,Dumela palo
+Approving…,Kuyavunywa…,E a dumellwa…
+Asked,Kubuziwe,Ho botsitswe
+Attendance avg,Isilinganiso sababekhona,Karolelano ya ba teng
+Attended,Ababekhona,Ba neng ba le teng
+Audience,Abalaleli,Bamamedi
+Automated,Okuzenzakalelayo,Ka boiketsetso
+Automated messages,Imiyalezo ezenzakalelayo,Melaetsa ya boiketsetso
+Average read rate,Isilinganiso sabafundile,Karolelano ya ba badileng
+Back to Care,Buyela ekunakekeleni,Kgutlela Tlhokomelong
+Bank statement,Isitatimende sasebhange,Setatemente sa banka
+Bank statements,Izitatimende zasebhange,Ditatemente tsa banka
+Bereavement visit,Ukuvakashela abashonelwe,Ketelo ya ba shweletsweng
+Biggest gift this week,Isipho esikhulu kuleli sonto,Mpho e kgolo bekeng ena
+Birthday call,Ucingo losuku lokuzalwa,Mohala wa letsatsi la tswalo
+Broadcast,Isimemezelo,Phatlalatso
+Call,Shaya,Letsetsa
+Cancel engagement,Khansela umhlangano,Hlakola kopano
+Care,Ukunakekela,Tlhokomelo
+Care item,Into yokunakekela,Taba ya tlhokomelo
+Care queue,Uhlu lokunakekela,Lenane la tlhokomelo
+Category,Uhlobo,Mofuta
+Celebration,Umgubho,Mokete
+Choose the person,Khetha umuntu,Kgetha motho
+Chosen,Ukhethiwe,O kgethilwe
+Church details,Imininingwane yebandla,Dintlha tsa kereke
+Close follow-up,Vala ukulandelela,Kwala tatelo
+Comms,Imiyalezo,Melaetsa
+Could not approve this count.,Ayikwazanga ukuvuma lokhu kubala.,Ha ya kgona ho dumela palo ena.
+Could not close follow-up.,Ayikwazanga ukuvala ukulandelela.,Ha ya kgona ho kwala tatelo.
+Could not close prayer request.,Ayikwazanga ukuvala isicelo somthandazo.,Ha ya kgona ho kwala kopo ya thapelo.
+Could not delete,Ayikwazanga ukususa,Ha ya kgona ho hlakola
+Could not load Care,Ayikwazanga ukulayisha Ukunakekela,Ha ya kgona ho jarolla Tlhokomelo
+Could not load Comms,Ayikwazanga ukulayisha Imiyalezo,Ha ya kgona ho jarolla Melaetsa
+Could not load Finance,Ayikwazanga ukulayisha Izimali,Ha ya kgona ho jarolla Ditjhelete
+Could not load Pastor Home,Ayikwazanga ukulayisha Ikhaya Lomfundisi,Ha ya kgona ho jarolla Lehae la Moruti
+Could not load Services,Ayikwazanga ukulayisha Izinkonzo,Ha ya kgona ho jarolla Ditshebeletso
+Could not load broadcast library.,Ayikwazanga ukulayisha umtapo wezimemezelo.,Ha ya kgona ho jarolla laeborari ya diphatlalatso.
+Could not load volunteers,Ayikwazanga ukulayisha amavolontiya,Ha ya kgona ho jarolla baithaopi
+Could not load your diary,Ayikwazanga ukulayisha idayari yakho,Ha ya kgona ho jarolla dayari ya hao
+Could not record the decision,Ayikwazanga ukurekhoda isinqumo,Ha ya kgona ho ngola qeto
+Could not save,Ayikwazanga ukulondoloza,Ha ya kgona ho boloka
+Could not save expense,Ayikwazanga ukulondoloza izindleko,Ha ya kgona ho boloka tshenyehelo
+Could not search,Ayikwazanga ukusesha,Ha ya kgona ho batla
+Could not send reply.,Ayikwazanga ukuthumela impendulo.,Ha ya kgona ho romela karabo.
+Could not sign out,Ayikwazanga ukuphuma,Ha ya kgona ho tswa
+Could not update care item.,Ayikwazanga ukubuyekeza into yokunakekela.,Ha ya kgona ho ntlafatsa taba ya tlhokomelo.
+Create service,Dala inkonzo,Theha tshebeletso
+Creating…,Kuyadalwa…,E a thehwa…
+Date,Usuku,Letsatsi
+Date as YYYY-MM-DD,Usuku njenge-YYYY-MM-DD,Letsatsi jwaloka YYYY-MM-DD
+Date is required (YYYY-MM-DD).,Usuku luyadingeka (YYYY-MM-DD).,Letsatsi le a hlokahala (YYYY-MM-DD).
+Date must be YYYY-MM-DD.,Usuku kumele lube yi-YYYY-MM-DD.,Letsatsi le tlameha ho ba YYYY-MM-DD.
+Date to be set,Usuku luzobekwa,Letsatsi le tla behwa
+Decision recorded for {name}. The new-converts team has a follow-up.,Isinqumo sika-{name} sirekhodiwe. Ithimba labaphendukile abasha linokulandelela.,Qeto ya {name} e ngotswe. Sehlopha sa ba sokolohileng ba batjha se na le tatelo.
+Delete,Susa,Hlakola
+Delete this engagement?,Susa lo mhlangano?,Hlakola kopano ena?
+Due today,Kufanele namuhla,E lokela kajeno
+Edit engagement,Hlela umhlangano,Fetola kopano
+Empty,Akukho muntu,Ha ho motho
+"End time must be HH:MM, for example 10:30.","Isikhathi sokuphela kumele sibe yi-HH:MM, isibonelo 10:30.","Nako ya ho fela e tlameha ho ba HH:MM, mohlala 10:30."
+Ends,Kuphela,E fela
+Enter a payee name,Faka igama lokhokhelwayo,Kenya lebitso la ya lefuwang
+Enter a valid amount,Faka inani elifanele,Kenya palo e nepahetseng
+Equipment,Imishini,Disebediswa
+Error,Iphutha,Phoso
+"Evening, Pastor {name}.","Sawubona kusihlwa, Mfundisi {name}.","Dumela mantsiboya, Moruti {name}."
+Expenses,Izindleko,Ditshenyehelo
+Expenses are kept by the church's finance team.,Izindleko zigcinwa yithimba lezimali lebandla.,Ditshenyehelo di bolokwa ke sehlopha sa ditjhelete sa kereke.
+Failed to create service. Please try again.,Ayikwazanga ukudala inkonzo. Sicela uzame futhi.,Ha ya kgona ho theha tshebeletso. Ka kopo leka hape.
+Failed to send broadcast. Please try again.,Ayikwazanga ukuthumela isimemezelo. Sicela uzame futhi.,Ha ya kgona ho romela phatlalatso. Ka kopo leka hape.
+Finance,Izimali,Ditjhelete
+First-time avg,Isilinganiso sabokuqala,Karolelano ya ba lekgetlo la pele
+First-time decision,Isinqumo sokuqala,Qeto ya pele
+First-time visitor call,Ucingo lwesivakashi sokuqala,Mohala wa moeti wa lekgetlo la pele
+First-time visitors,Izivakashi zokuqala,Baeti ba lekgetlo la pele
+Follow-up,Ukulandelela,Tatelo
+Follow-up · assigned to you,Ukulandelela · kunikwe wena,Tatelo · o abetswe yona
+For the team,Okwethimba,Bakeng sa sehlopha
+Friday,uLwesihlanu,Labohlano
+General,Okujwayelekile,Kakaretso
+Give and check in as yourself,Nikela futhi ungene njengawe,Fana mme o ingene jwaloka wena
+Given in {month},Okunikelwe ngo-{month},Se fanweng ka {month}
+Given this month,Okunikelwe kule nyanga,Se fanweng kgweding ena
+Given today,Okunikelwe namuhla,Se fanweng kajeno
+Given · ,Okunikelwe · ,Se fanweng · 
+Giving,Ukunikela,Ho fana
+Good afternoon,Sawubona ntambama,Dumela thapama
+Good evening,Sawubona kusihlwa,Dumela mantsiboya
+Good morning,Sawubona ekuseni,Dumela hoseng
+Here {date},Ubelapha {date},O ne a le mona {date}
+Hospital visit,Ukuvakashela esibhedlela,Ketelo ya sepetlele
+Import statements in the Churpay portal: Finance › Expenses › Bank imports. Lines sorted there show in these totals.,Faka izitatimende kuphothali ye-Churpay: Finance › Expenses › Bank imports. Imigqa ehlelwe lapho ivela kulezi zingqikithi.,Kenya ditatemente portaleng ya Churpay: Finance › Expenses › Bank imports. Mela e hlophisitsweng moo e hlaha dipalong tsena.
+Imported in the portal on a computer,Kufakwa kuphothali ekhompyutheni,Di kenngwa portaleng khomputareng
+In use,Kuyasetshenziswa,E a sebediswa
+Item,Into,Ntho
+Last Sunday,ISonto eledlule,Sontaha se fetileng
+Last service,Inkonzo edlule,Tshebeletso ya ho qetela
+Later this month,Kamuva kule nyanga,Hamorao kgweding ena
+Left over,Okusele,Se setseng
+Loading templates…,Kulayishwa izifanekiso…,Ho kenya mehlala…
+Log a visit or call,Bhala ukuvakasha noma ucingo,Ngola ketelo kapa mohala
+Log an expense,Bhala izindleko,Ngola tshenyehelo
+"Main hall, Soweto, hospital","Ihholo elikhulu, eSoweto, esibhedlela","Holo e kgolo, Soweto, sepetlele"
+"Main hall, online, etc.","Ihholo elikhulu, ku-inthanethi, njll.","Holo e kgolo, inthaneteng, jj."
+Maintenance,Ukulungisa,Tokiso
+Member,Ilungu,Setho
+Members see it in Church Life,Amalungu akubona ku-Impilo Yebandla,Ditho di e bona ho Bophelo ba Kereke
+"Members, the kiosk and the door desk can check people in.","Amalungu, i-kiosk nedeski lasemnyango bangangenisa abantu.","Ditho, kiosk le deske ya monyako di ka ingodisa batho."
+Message,Umyalezo,Molaetsa
+Message body is required.,Umyalezo uyadingeka.,Molaetsa o a hlokahala.
+Message your church…,Thumela umyalezo ebandleni lakho…,Romela molaetsa kerekeng ya hao…
+Messages sent,Imiyalezo ethunyelwe,Melaetsa e rometsweng
+Missed 3 weeks,Baphuthelwe amasonto ama-3,Ba fositse dibeke tse 3
+Missed Sundays,AmaSonto aphuthelwe,Disontaha tse fositsweng
+Monday,uMsombuluko,Mantaha
+"Morning, Pastor {name}.","Sawubona ekuseni, Mfundisi {name}.","Dumela hoseng, Moruti {name}."
+My diary,Idayari yami,Dayari ya ka
+My profile,Iphrofayela yami,Profaele ya ka
+Name or phone,Igama noma ucingo,Lebitso kapa mohala
+"Name, logo, join code, payouts","Igama, ilogo, ikhodi yokujoyina, izinkokhelo","Lebitso, logo, khoutu ya ho kenela, ditefo"
+Needs care this week,Kudinga ukunakekelwa kuleli sonto,Ho hloka tlhokomelo bekeng ena
+Needs team,Kudinga ithimba,Ho hloka sehlopha
+New,Okusha,E ntjha
+New apology,Uxolo olusha,Kopo e ntjha ya tshwarelo
+New broadcast,Isimemezelo esisha,Phatlalatso e ntjha
+New convert welcome,Ukwamukela ophendukile omusha,Kamohelo ya ya sokolohileng e motjha
+New converts,Abaphendukile abasha,Ba sokolohileng ba batjha
+New members,Amalungu amasha,Ditho tse ntjha
+New service,Inkonzo entsha,Tshebeletso e ntjha
+Next service,Inkonzo elandelayo,Tshebeletso e latelang
+No count waiting for approval,Akukho kubala okulinde ukuvunywa,Ha ho palo e emetseng tumello
+No details available.,Ayikho imininingwane.,Ha ho dintlha.
+No expenses logged this month.,Azikho izindleko ezibhalwe kule nyanga.,Ha ho ditshenyehelo tse ngotsweng kgweding ena.
+No messages sent this week.,Ayikho imiyalezo ethunyelwe kuleli sonto.,Ha ho melaetsa e rometsweng bekeng ena.
+No running order yet,Alukho uhlelo lwenkonzo okwamanje,Ha ho lenane la tshebeletso hajwale
+No saved templates yet.,Azikho izifanekiso ezigciniwe okwamanje.,Ha ho mehlala e bolokilweng hajwale.
+No service scheduled,Ayikho inkonzo ehleliwe,Ha ho tshebeletso e rerilweng
+No team scheduled yet,Alikho ithimba elihleliwe okwamanje,Ha ho sehlopha se rerilweng hajwale
+No teams scheduled yet,Awekho amathimba ahleliwe okwamanje,Ha ho dihlopha tse rerilweng hajwale
+"Nobody by that name. Someone new is registered at the kiosk: I'm new here, Made a decision today.","Akekho onalelo gama. Umuntu omusha ubhaliswa ku-kiosk: I'm new here, Made a decision today.","Ha ho motho ya nang le lebitso leo. Motho e motjha o ngodiswa kiosk: I'm new here, Made a decision today."
+Nobody is waiting on care this week.,Akekho olinde ukunakekelwa kuleli sonto.,Ha ho motho ya emetseng tlhokomelo bekeng ena.
+Nobody on it yet,Akekho kulo okwamanje,Ha ho motho ho sona hajwale
+Nobody scheduled yet,Akekho ohleliwe okwamanje,Ha ho motho ya rerilweng hajwale
+Not asked yet,Akakabuzwa,Ha a eso botswe
+Not yet,Akukakabi,Eseng hajwale
+Notes for the office · never shown to members,Amanothi ehhovisi · awaboniswa amalungu,Dintlha tsa ofisi · ha di bontshwe ditho
+Nothing else scheduled this month.,Akukho okunye okuhleliwe kule nyanga.,Ha ho se seng se rerilweng kgweding ena.
+Nothing in your diary yet,Akukho lutho kudayari yakho okwamanje,Ha ho letho dayaring ya hao hajwale
+On Churpay,Ku-Churpay,Ho Churpay
+Open,Kuvulekile,E bulehile
+Other,Okunye,Tse ding
+Outreach,Ukufinyelela emphakathini,Phihlello setjhabeng
+Overdue,Sekwedlulele,E fetile nako
+Overdue · assigned to you,Sekwedlulele · kunikwe wena,E fetile nako · o abetswe yona
+Paid to,Kukhokhelwe,E lefetswe
+Past services,Izinkonzo ezedlule,Ditshebeletso tse fetileng
+Past services and insights,Izinkonzo ezedlule nemininingwane,Ditshebeletso tse fetileng le dintlha
+Pastor notes · optional,Amanothi omfundisi · ongakukhetha,Dintlha tsa moruti · ka boikgethelo
+Pastoral reply,Impendulo yomfundisi,Karabo ya moruti
+Plan the next service under Services.,Hlela inkonzo elandelayo ku-Izinkonzo.,Rera tshebeletso e latelang ho Ditshebeletso.
+Pray and close,Thandaza bese uvala,Rapela mme o kwale
+Prayers answered,Imithandazo ephendulwe,Dithapelo tse arabilweng
+Private,Kuyimfihlo,Lekunutu
+Private: only you and the church office,Kuyimfihlo: nguwe nehhovisi lebandla kuphela,Lekunutu: ke wena le ofisi ya kereke feela
+Public,Kusobala,Pepeneneng
+Publish for check-in,Shicilela ukuze kungenwe,Phatlalatsa bakeng sa ho ingena
+Reading,Ukufunda,Ho bala
+Ready,Kulungile,E lokile
+Record a first-time decision,Rekhoda isinqumo sokuqala,Ngola qeto ya pele
+Record {name}'s decision,Rekhoda isinqumo sika-{name},Ngola qeto ya {name}
+Recorder,Obhalayo,Mongodi
+Rent,Irenti,Rente
+Reply to apology,Phendula uxolo,Araba kopo ya tshwarelo
+Reply to prayer,Phendula umthandazo,Araba thapelo
+Restore,Buyisela,Kgutlisa
+Reusable broadcast message,Umyalezo wesimemezelo ongaphinde usetshenziswe,Molaetsa wa phatlalatso o ka sebediswang hape
+Running order,Uhlelo lwenkonzo,Lenane la tshebeletso
+Salaries,Amaholo,Meputso
+Saturday,uMgqibelo,Moqebelo
+Save,Londoloza,Boloka
+Save expense,Londoloza izindleko,Boloka tshenyehelo
+Say it once,Yisho kanye,E bue hanngwe
+Say what the engagement is,Isho ukuthi umhlangano umayelana nani,Bolela hore kopano ke eng
+Schedules made in the portal under Church Life appear here with who has confirmed.,Amashejuli enziwe kuphothali ngaphansi kwe-Church Life avela lapha nokuthi ubani oqinisekisile.,Dikemiso tse entsweng portaleng tlasa Church Life di hlaha mona le hore na ke mang ya netefaditseng.
+Send broadcast,Thumela isimemezelo,Romela phatlalatso
+Sending…,Kuyathunyelwa…,E a romelwa…
+Sent by {name},Kuthunyelwe ngu-{name},E rometswe ke {name}
+"Sermon theme, leaders, service details","Isihloko sentshumayelo, abaholi, imininingwane yenkonzo","Sehlooho sa thero, baetapele, dintlha tsa tshebeletso"
+Served,Usebenzile,O sebeleditse
+Service,Inkonzo,Tshebeletso
+Service name,Igama lenkonzo,Lebitso la tshebeletso
+Service name is required.,Igama lenkonzo liyadingeka.,Lebitso la tshebeletso le a hlokahala.
+Services,Izinkonzo,Ditshebeletso
+Services tracked,Izinkonzo ezilandelelwe,Ditshebeletso tse latelwang
+Serving team,Ithimba elisebenzayo,Sehlopha se sebeletsang
+Short,Kuyashoda,Ho haella
+Sign out,Phuma,Tswa
+Since {day},Kusukela ngo-{day},Ho tloha ka {day}
+Someone,Othile,Motho e mong
+Song,Ingoma,Pina
+Spent this month,Okusetshenzisiwe kule nyanga,Se sebedisitsweng kgweding ena
+Start from a template,Qala ngesifanekiso,Qala ka mohlala
+"Start time must be HH:MM, for example 09:00.","Isikhathi sokuqala kumele sibe yi-HH:MM, isibonelo 09:00.","Nako ya ho qala e tlameha ho ba HH:MM, mohlala 09:00."
+Starts,Kuqala,E qala
+Sunday,iSonto,Sontaha
+Sunday Morning Service,Inkonzo yangeSonto ekuseni,Tshebeletso ya hoseng ya Sontaha
+Sunday service reminder,Isikhumbuzo senkonzo yangeSonto,Kgopotso ya tshebeletso ya Sontaha
+Sunday's cash count,Ukubalwa kwemali yangeSonto,Palo ya tjhelete ya Sontaha
+Switch to member view,Shintshela kokubonwa yilungu,Fetohela ponong ya setho
+Tap + to plan the next service.,Thepha u-+ ukuze uhlele inkonzo elandelayo.,Tobetsa + ho rera tshebeletso e latelang.
+Team,Ithimba,Sehlopha
+Template,Isifanekiso,Mohlala
+The office builds it under Church Life › Service plans,Ihhovisi liyakwakha ku-Church Life › Service plans,Ofisi e e aha ho Church Life › Service plans
+The service,Inkonzo,Tshebeletso
+This month,Kule nyanga,Kgweding ena
+This week · {n} need someone,Kuleli sonto · abangu-{n} badinga othile,Bekeng ena · ba {n} ba hloka motho
+This {day},{day} kuleli sonto,{day} bekeng ena
+Thursday,uLwesine,Labone
+Title,Isihloko,Sehlooho
+Title is required.,Isihloko siyadingeka.,Sehlooho se a hlokahala.
+Today,Namuhla,Kajeno
+Tomorrow,Kusasa,Hosane
+Travel,Ukuhamba,Maeto
+Tuesday,uLwesibili,Labobedi
+Unknown,Akwaziwa,Ha e tsejwe
+Up to date,Kusesikhathini,Ho ntlafetse
+Utilities,Ugesi namanzi,Motlakase le metsi
+Visit {name},Vakashela u-{name},Etela {name}
+Visitor follow-up,Ukulandelela isivakashi,Tatelo ya moeti
+Visitors,Izivakashi,Baeti
+Visits and calls made,Ukuvakasha nezingcingo okwenziwe,Diketelo le mehala e entsweng
+Volunteers,Amavolontiya,Baithaopi
+"Wedding, hospital visit, guest preaching","Umshado, ukuvakashela esibhedlela, ukushumayela njengesimenywa","Lenyalo, ketelo ya sepetlele, ho rera o memilwe"
+Wednesday,uLwesithathu,Laboraro
+What,Yini,Eng
+What was it for · optional,Bekungokwani · ongakukhetha,E ne e le ya eng · ka boikgethelo
+What was this for?,Bekungokwani lokhu?,Sena e ne e le sa eng?
+WhatsApp,WhatsApp,WhatsApp
+Where,Kuphi,Kae
+Who gets it,Ubani oyitholayo,Ke mang ya e fumanang
+"Who is serving, and who has confirmed","Ubani osebenzayo, nokuthi ubani oqinisekisile","Ke mang ya sebeletsang, le hore ke mang ya netefaditseng"
+Who made the decision,Ubani owenze isinqumo,Ke mang ya entseng qeto
+Who was paid?,Ubani okhokhelwe?,Ho lefilwe mang?
+Witness,Ufakazi,Paki
+Write a reply first.,Bhala impendulo kuqala.,Ngola karabo pele.
+Write a short acknowledgement,Bhala ukuvuma okufushane,Ngola kamohelo e kgutshwane
+Write a short prayer or follow-up note,Bhala umthandazo omfushane noma inothi lokulandelela,Ngola thapelo e kgutshwane kapa ntlha ya tatelo
+Write your message to the congregation…,Bhala umyalezo wakho ebandleni…,Ngola molaetsa wa hao ho phutheho…
+Your engagements for the next two months,Imihlangano yakho ezinyangeni ezimbili ezizayo,Dikopano tsa hao dikgweding tse pedi tse tlang
+"Your engagements, public or private","Imihlangano yakho, esobala noma eyimfihlo","Dikopano tsa hao, tsa pepenene kapa tsa lekunutu"
+Your message,Umyalezo wakho,Molaetsa wa hao
+Your own details and settings,Imininingwane yakho nezilungiselelo,Dintlha tsa hao le ditlhophiso
+Your reply,Impendulo yakho,Karabo ya hao
+added by {name},kwengezwe ngu-{name},e kentswe ke {name}
+doors {time},iminyango {time},menyako {time}
+key {key},ukhiye {key},senotlolo {key}
+member,ilungu,setho
+vs {month},uma kuqhathaniswa no-{month},ha ho bapiswa le {month}
+{amount} given this week,{amount} okunikelwe kuleli sonto,{amount} e fanweng bekeng ena
+{a} of {b} accepted,{a} kwabangu-{b} bamukele,{a} ho ba {b} ba amohetse
+{a} of {b} confirmed,{a} kwabangu-{b} baqinisekisile,{a} ho ba {b} ba netefaditse
+{name} was already recorded.,U-{name} ubesevele erekhodiwe.,{name} o ne a se a ngotswe.
+{n} attended,{n} ababekhona,{n} ba neng ba le teng
+{n} coming up · {p} public,{n} ezizayo · {p} ezisobala,{n} tse tlang · {p} tsa pepenene
+{n} delivered,{n} kufikile,{n} e fihlile
+{n} min,{n} min,{n} min
+{n} new prayer requests,Izicelo zomthandazo ezintsha ezi-{n},Dikopo tse {n} tse ntjha tsa thapelo
+{n} people · not asked yet,Abantu abangu-{n} · abakabuzwa,Batho ba {n} · ha ba eso botswe
+{n} roles still open,Izindima ezi-{n} zisavulekile,Dikarolo tse {n} di sa ntse di bulehile
+{n} still needed,Kusadingeka abangu-{n},Ho sa hlokahala ba {n}
+{n} to confirm,Abangu-{n} okufanele baqinisekise,Ba {n} ba tlamehang ho netefatsa
+{n}% read,{n}% bafundile,{n}% ba badile

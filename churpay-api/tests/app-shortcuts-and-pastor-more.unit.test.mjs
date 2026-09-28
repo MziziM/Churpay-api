@@ -9,7 +9,13 @@ const read = (...p) => fs.readFileSync(path.join(root, ...p), "utf8");
 const prefs = read("src", "lib", "loginPrefs.js");
 const login = read("src", "screens", "LoginHomeScreen.js");
 const app = read("App.js");
-const pastor = read("src", "screens", "PastorScreens.js");
+// The pastors app translates its words (2026-09-28, t()/tk() from src/lib/i18n). Read it with the wrappers
+// peeled off, so these checks still pin the locked English wording: title={t("X")} -> title="X", t("X") -> "X".
+const untranslated = (s) => s
+  .replace(/=\{t\("((?:[^"\\]|\\.)*)"\)\}/g, '="$1"')
+  .replace(/>\{t\("((?:[^"\\]|\\.)*)"\)\}</g, ">$1<")
+  .replace(/\b(?:t|tk)\("((?:[^"\\]|\\.)*)"\)/g, '"$1"');
+const pastor = untranslated(read("src", "screens", "PastorScreens.js"));
 
 test("login shortcuts offer every tool a member can reach, not six we picked", () => {
   for (const key of ["give", "scan", "checkin", "apologies", "prayer", "children", "family", "calendar", "events", "volunteer", "help", "projects"]) {

@@ -4,10 +4,26 @@ import fs from "node:fs";
 
 // Source-text checks for the locked pastors app (public/admin/mockups/pastor-sunset.html, 2026-09-11):
 // six tabs — Home, Services, Finance, Care, Comms, More — each answering "this week" and "this month".
-const source = fs.readFileSync(new URL("../../src/screens/PastorScreens.js", import.meta.url), "utf8");
+// The pastors app translates its words (2026-09-28, t()/tk() from src/lib/i18n). Read it with the wrappers
+// peeled off, so these checks still pin the locked English wording: title={t("X")} -> title="X", t("X") -> "X".
+const untranslated = (s) => s
+  .replace(/=\{t\("((?:[^"\\]|\\.)*)"\)\}/g, '="$1"')
+  .replace(/>\{t\("((?:[^"\\]|\\.)*)"\)\}</g, ">$1<")
+  .replace(/\b(?:t|tk)\("((?:[^"\\]|\\.)*)"\)/g, '"$1"');
+const source = untranslated(fs.readFileSync(new URL("../../src/screens/PastorScreens.js", import.meta.url), "utf8"));
 const appSource = fs.readFileSync(new URL("../../App.js", import.meta.url), "utf8");
 const paymentRoutesSource = fs.readFileSync(new URL("../src/routes.payments.js", import.meta.url), "utf8");
 const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
+
+test("the pastors app follows the language setting (founder 2026-09-28: it only changed the member app)", () => {
+  const raw = fs.readFileSync(new URL("../../src/screens/PastorScreens.js", import.meta.url), "utf8");
+  assert.match(raw, /import \{ tr as t, tk, useI18n \} from "\.\.\/lib\/i18n";/);
+  // every section heading and on-screen line goes through t(); a bare English one would stay English in isiZulu/Sesotho
+  assert.doesNotMatch(raw, /<PMon>[A-Z]/);
+  assert.doesNotMatch(raw, /\b(title|meta|label|placeholder)="[A-Z][a-z]+ [a-z]/);
+  // screens redraw when the language changes
+  assert.ok((raw.match(/useI18n\(\);/g) || []).length >= 20);
+});
 
 test("pastor main tabs use the locked time labels and the 392pt scale", () => {
   for (const label of ["This week", "Last Sunday", "Later this month", "This month", "Next service", "Say it once"]) {
@@ -41,10 +57,10 @@ test("six-tab pill bar: Home, Services, Finance, Care, Comms, More", () => {
 test("home: greeting card, Sunday card with bricks and readiness, illustrated attention rows, trio, month pair", () => {
   const home = between("function PastorHomeScreen", "function PastorServicesScreen");
   assert.match(home, /<PChurchHd eyebrow=\{formatPastorLongDate\(\)\}/);
-  assert.match(home, /Pastor \$\{pastorFirstName\}\./);
+  assert.match(home, /"Evening, Pastor \{name\}\.", \{ name: pastorFirstName \}\)/);
   assert.match(home, /<PSundayCard/);
   assert.match(source, /<Bricks pct=\{pct\} height=\{ui\(9\)\}/);
-  assert.match(home, /confirmed\$\{nextServiceSchedule\.gaps/);
+  assert.match(home, /t\("\{a\} of \{b\} confirmed", \{ a: nextServiceSchedule\.confirmed, b: nextServiceSchedule\.assignments \}\) \+ \(nextServiceSchedule\.gaps/);
   assert.match(home, /icon=\{item\.key === "overdue" \? "ob-people" : "il-give"\}/);
   assert.match(home, /status=\{item\.key === "overdue" \? "Overdue" : "New"\}/);
   assert.match(home, /<PTrio attendance=\{lastAttendance\} delta=\{attendanceDelta\} visitors=\{lastVisitors\} converts=\{lastConverts\}/);
@@ -63,7 +79,7 @@ test("services: + circle, this Sunday card, later-this-month rows with Ready / N
 
 test("care: one merged queue of person rows, month pair, teal log button", () => {
   const care = between("function PastorCareScreen", "function PastorCommsScreen");
-  assert.match(care, /<PMon>\{`This week · \$\{careRows\.length\} need someone`\}<\/PMon>/);
+  assert.match(care, /<PMon>\{t\("This week · \{n\} need someone", \{ n: careRows\.length \}\)\}<\/PMon>/);
   assert.match(care, /<PPersonRow key=\{item\.id\} name=\{item\.title\}/);
   assert.match(care, /kind=\{item\.urgent \? "late" : item\.statusLabel === "New" \? "new" : "wait"\}/);
   assert.match(care, /label: "Visits and calls made"/);
@@ -90,7 +106,7 @@ test("comms: compose card with audience chips, this week's sent rows, month pair
 
 test("finance: given card with delta, 12-bar chart, cash count Approve, biggest gift, deeper screen", () => {
   const finance = between("function PastorFinanceScreen", "export {");
-  assert.match(finance, /`Given in \$\{monthName\}`/);
+  assert.match(finance, /t\("Given in \{month\}", \{ month: monthName \}\)/);
   assert.match(finance, /formatPastorMoney\(currentMonth\)/);
   assert.match(finance, /<PMonthBars data=\{monthlyData\} currentIndex=\{currentIndex\} \/>/);
   assert.match(source, /backgroundColor: isOn\(index\) \? PASTOR_TEAL : art\.pale/);
