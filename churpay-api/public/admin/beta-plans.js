@@ -12,6 +12,8 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // A person's picture on the plan: the instrument or job of their role (Drums → drum kit, Choir → hymn book), else a person.
+  function roleIllo(role) { return (window.ChurpayIllos && window.ChurpayIllos.auto('role', role)) || 'ob-profile'; }
   function svg(id) { return '<svg viewBox="0 0 64 60" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
   function stw(kind, text) { var icon = { ok: 'circle-check-filled', new: 'sparkles', wait: 'clock', late: 'alert-circle', off: 'circle' }[kind] || 'circle'; return '<em class="stw ' + kind + '"><i class="ti ti-' + icon + '"></i>' + esc(text) + '</em>'; }
   function api(path, options) {
@@ -144,7 +146,7 @@
       var ppl = (t.people || []).map(function (p) {
         var st = p.status === 'CONFIRMED' ? ['ok', 'Accepted'] : p.status === 'SERVED' ? ['ok', 'Served'] : p.status === 'DECLINED' ? ['late', 'Can\'t make it'] : t.status === 'PUBLISHED' ? ['wait', 'Asked'] : ['off', 'Not asked yet'];
         var sub = [p.role_name && !/^(member|volunteer)$/i.test(p.role_name) ? p.role_name : null, p.status === 'DECLINED' && p.reason ? '“' + p.reason + '”' : null].filter(Boolean).join(' · ');
-        return '<div class="team-person"><span><b>' + esc(p.full_name) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + stw(st[0], st[1]) + '<span class="rw-act"><button type="button" title="Take off the team" data-plan-person-remove="' + esc(p.id) + '"><i class="ti ti-x"></i></button></span></div>';
+        return '<div class="team-person">' + svg(roleIllo(p.role_name)) + '<span><b>' + esc(p.full_name) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + stw(st[0], st[1]) + '<span class="rw-act"><button type="button" title="Take off the team" data-plan-person-remove="' + esc(p.id) + '"><i class="ti ti-x"></i></button></span></div>';
       }).join('');
       return '<div class="team">' + '<div class="team-head">' + svg(t.illo || (window.ChurpayIllos ? window.ChurpayIllos.auto('team', t.ministry_name) : 'ob-people')) + '<span><b>' + esc(t.ministry_name) + '</b><small>' + (t.people.length ? plural(t.people.length, 'person', 'people') : 'Nobody on it yet') + '</small></span>' +
         '<button type="button" class="chip" data-plan-person-add="' + esc(t.id) + '"><i class="ti ti-user-plus"></i> Add</button><span class="rw-act"><button type="button" title="Take this team off the service" data-plan-team-remove="' + esc(t.id) + '"><i class="ti ti-x"></i></button></span></div>' + ppl + '</div>';
@@ -323,7 +325,7 @@
     var ministry = state.ministries.filter(function (m) { return m.id === team.ministry_id; })[0] || { volunteers: [] };
     var on = (team.people || []).map(function (p) { return p.member_pk; });
     var vols = (ministry.volunteers || []).filter(function (v) { return on.indexOf(v.memberPk) < 0; });
-    function pickRow(p) { return '<div class="act" role="button" tabindex="0" data-pick="' + esc(p.memberPk) + '" data-role="' + esc(p.roleId || '') + '">' + svg('ob-people') + '<span><b>' + esc(p.name) + '</b>' + (p.role && !/^(member|volunteer)$/i.test(p.role) ? '<small>' + esc(p.role) + '</small>' : '') + '</span><i class="ti ti-plus"></i></div>'; }
+    function pickRow(p) { return '<div class="act" role="button" tabindex="0" data-pick="' + esc(p.memberPk) + '" data-role="' + esc(p.roleId || '') + '">' + svg(roleIllo(p.role)) + '<span><b>' + esc(p.name) + '</b>' + (p.role && !/^(member|volunteer)$/i.test(p.role) ? '<small>' + esc(p.role) + '</small>' : '') + '</span><i class="ti ti-plus"></i></div>'; }
     var wrap = modal('Add to ' + team.ministry_name, 'They are asked in the app ' + (team.status === 'PUBLISHED' ? 'now' : 'when you publish'),
       (vols.length ? '<div class="sub" style="margin:0 0 6px">From ' + esc(team.ministry_name) + '</div><div class="rows" style="margin-top:0">' + vols.map(pickRow).join('') + '</div>' : '') +
       '<label class="fld" style="margin-top:12px"><span>Someone else · search by name</span><input name="q" autocomplete="off" placeholder="Type two letters"></label><div class="rows" data-plan-search></div>',
