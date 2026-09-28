@@ -12255,7 +12255,8 @@ function ConfirmScreen({ navigation, route }) {
       setSelectedSavedMethodId("");
       return;
     }
-    if (savedPaymentMethods.some((method) => String(method?.id || "") === selectedSavedMethodId)) return;
+    // "__new" (pay with another card this time) is a choice of its own, not a missing card to replace
+    if (selectedSavedMethodId === "__new" || savedPaymentMethods.some((method) => String(method?.id || "") === selectedSavedMethodId)) return;
     const preferred = savedPaymentMethods.find((method) => method?.isDefault === true || method?.default === true) || savedPaymentMethods[0];
     setSelectedSavedMethodId(String(preferred?.id || ""));
   }, [savedPaymentMethods, selectedSavedMethodId]);
