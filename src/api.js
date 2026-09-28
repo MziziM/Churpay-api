@@ -890,6 +890,11 @@ export function getPaymentMethods() {
   return request("/payment-methods");
 }
 
+// Removes a saved card (revoked, not deleted). Returns { cardsLeft, recurringUsingCard }.
+export function removeSavedPaymentMethod(methodId) {
+  return request(`/payment-methods/${encodeURIComponent(String(methodId || ""))}`, { method: "DELETE" });
+}
+
 export function createPaymentIntent({ fundId, amount, saveCard, useSavedCard, savedPaymentMethodId, anonymous, paymentMethod, idempotencyKey, campusId } = {}) {
   if (DEMO_MODE) {
     return request("/simulate-payment", { method: "POST", body: { fundId, amount, channel: "mobile_demo", anonymous: !!anonymous } });

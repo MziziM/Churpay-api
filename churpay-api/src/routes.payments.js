@@ -17560,6 +17560,45 @@ router.get("/payment-methods", requireAuth, async (req, res) => {
   }
 });
 
+// A member removes a saved card (founder 2026-09-28: "why people can't add other cards or remove old cards").
+// The card row is revoked, never deleted, so past gifts keep their record. The older one-card field on the member is
+// revoked too when it holds the same card or no saved card is left, so "use my saved card" can never fall back to a
+// removed card. Recurring gifts keep their own copy of the card and go on charging it, so the answer says how many.
+router.delete("/payment-methods/:methodId", requireAuth, async (req, res) => {
+  try {
+    const methodId = String(req.params.methodId || "").trim();
+    if (!UUID_REGEX.test(methodId)) return res.status(404).json({ error: "That card is not saved on your account." });
+    const result = await db.tx(async (t) => {
+      const card = await t.oneOrNone(
+        `update member_payment_methods set revoked_at = now(), is_default = false, updated_at = now()
+         where id = $1 and member_id = $2 and revoked_at is null returning id, authorization_code`,
+        [methodId, req.user.id]
+      );
+      if (!card) return null;
+      const left = await t.one(
+        "select count(*)::int as n from member_payment_methods where member_id = $1 and revoked_at is null and coalesce(authorization_code, '') <> ''",
+        [req.user.id]
+      );
+      await t.none(
+        `update members set paystack_authorization_revoked_at = now()
+         where id = $1 and paystack_authorization_revoked_at is null and coalesce(paystack_authorization_code, '') <> ''
+           and (paystack_authorization_code = $2 or $3::int = 0)`,
+        [req.user.id, card.authorization_code, left.n]
+      );
+      const recurring = await t.one(
+        "select count(*)::int as n from recurring_givings where member_id = $1 and status = 'ACTIVE' and paystack_authorization_code = $2",
+        [req.user.id, card.authorization_code]
+      );
+      return { cardsLeft: left.n, recurringUsingCard: recurring.n };
+    });
+    if (!result) return res.status(404).json({ error: "That card is not saved on your account." });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error("[payments] DELETE /payment-methods error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not remove the card." });
+  }
+});
+
 router.get("/external-giving/pricing-preview", requireAuth, async (req, res) => {
   try {
     const member = await loadMember(req.user.id);

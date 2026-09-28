@@ -907,5 +907,16 @@
   "{n} roles still open": "Dikarolo tse {n} di sa ntse di bulehile",
   "{n} still needed": "Ho sa hlokahala ba {n}",
   "{n} to confirm": "Ba {n} ba tlamehang ho netefatsa",
-  "{n}% read": "{n}% ba badile"
+  "{n}% read": "{n}% ba badile",
+  "Card removed": "Karete e tlositswe",
+  "Could not remove the card.": "Ha ya kgona ho tlosa karete.",
+  "New card": "Karete e ntjha",
+  "Pay with a new card": "Lefa ka karete e ntjha",
+  "Pay with another card this time": "Lefa ka karete e nngwe lekgetlong lena",
+  "Remove this card?": "Tlosa karete ena?",
+  "Remove {card}": "Tlosa {card}",
+  "Removing…": "E a tloswa…",
+  "{card} will not be offered for giving again. You can save a card again when you give.": "{card} e ke ke ya hlola e fanwa bakeng sa ho fana. O ka boloka karete hape ha o fana.",
+  "1 recurring gift still uses this card. Stop it under Profile › Recurring plans if the card should not be charged again.": "Mpho e 1 e iphetang e sa ntse e sebedisa karete ena. E emise ho Profaele › Merero e iphetang haeba karete e sa lokela ho lefiswa hape.",
+  "{n} recurring gifts still use this card. Stop them under Profile › Recurring plans if the card should not be charged again.": "Dimpho tse {n} tse iphetang di sa ntse di sebedisa karete ena. Di emise ho Profaele › Merero e iphetang haeba karete e sa lokela ho lefiswa hape."
 }

@@ -1,7 +1,7 @@
 import LoginHomeScreen from "./src/screens/LoginHomeScreen";
 import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowHeight, useWindowWidth, tileRowWidth, tilesAcross, useIsTablet } from "./src/components/ui/scale";
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
-import { I18nProvider, useI18n } from "./src/lib/i18n";
+import { I18nProvider, useI18n, tk } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
 import { Row as SunsetRow, Illo as SunsetIllo, servingIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
@@ -88,6 +88,7 @@ import {
   getMyChurchBranches,
   listTransactions,
   createPaymentIntent,
+  removeSavedPaymentMethod,
   getPaymentPricingPreview,
   createExternalGivingPaymentIntent,
   getExternalGivingPricingPreview,
@@ -12115,7 +12116,7 @@ function ChurchLifeScreen({ navigation, route }) {
 function ConfirmScreen({ navigation, route }) {
   const { spacing, palette, typography, radius } = useTheme();
   const { t } = useI18n();
-  const { profile } = useContext(AuthContext);
+  const { profile, refreshProfile } = useContext(AuthContext);
   const requestedGivingFrequency = String(route?.params?.givingFrequency || "once").trim().toLowerCase();
   const requestedRecurringFrequency = requestedGivingFrequency === "weekly" ? "weekly" : requestedGivingFrequency === "monthly" ? "monthly" : "";
   const [submitting, setSubmitting] = useState(false);
@@ -12176,6 +12177,9 @@ function ConfirmScreen({ navigation, route }) {
     () => savedPaymentMethods.map((method, index) => describeSavedPaymentMethod(method, index)),
     [savedPaymentMethods]
   );
+  // "__new": the member chose another card this time (founder 2026-09-28), so the saved one is not charged
+  const usingNewCard = selectedSavedMethodId === "__new";
+  const [removingCard, setRemovingCard] = useState(false);
   const selectedSavedMethod = useMemo(
     () =>
       savedPaymentMethodDetails.find((method) => method.id && method.id === selectedSavedMethodId) ||
@@ -12493,8 +12497,8 @@ function ConfirmScreen({ navigation, route }) {
     { label: "Church receives", value: money(pricing.donationAmount) },
     { label: "Total charged", value: totalChargedLabel, total: true },
   ];
-  const selectedSavedId = selectedSavedMethod?.id || selectedSavedMethodId;
-  const payWithValue = hasSavedCard && selectedSavedMethod
+  const selectedSavedId = usingNewCard ? "" : selectedSavedMethod?.id || selectedSavedMethodId;
+  const payWithValue = hasSavedCard && selectedSavedMethod && !usingNewCard
     ? `${selectedSavedMethod.brand || "Saved card"}${selectedSavedMethod.last4 ? ` ····${selectedSavedMethod.last4}` : ""}`
     : saveCard && canSaveCard
       ? "New card · saved for next time"
@@ -12503,6 +12507,33 @@ function ConfirmScreen({ navigation, route }) {
     if (isRecurringRequest) return createRecurring();
     if (hasSavedCard && selectedSavedId) return createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedId });
     return createIntent({ useSavedCard: false });
+  };
+  // Remove a saved card: it is no longer offered for giving. Recurring gifts keep charging their own copy of it,
+  // so the member is told where to stop them.
+  const removeCard = (method) => {
+    if (!method?.id || removingCard) return;
+    Alert.alert(t("Remove this card?"), t("{card} will not be offered for giving again. You can save a card again when you give.", { card: method.label }), [
+      { text: t("Cancel"), style: "cancel" },
+      {
+        text: t("Remove"),
+        style: "destructive",
+        onPress: async () => {
+          setRemovingCard(true);
+          setError("");
+          try {
+            const res = await removeSavedPaymentMethod(method.id);
+            setSelectedSavedMethodId("");
+            await refreshProfile?.().catch(() => null);
+            const n = Number(res?.recurringUsingCard || 0);
+            if (n) Alert.alert(t("Card removed"), t(n === 1 ? tk("1 recurring gift still uses this card. Stop it under Profile › Recurring plans if the card should not be charged again.") : tk("{n} recurring gifts still use this card. Stop them under Profile › Recurring plans if the card should not be charged again."), { n }));
+          } catch (removeError) {
+            setError(removeError?.message || t("Could not remove the card."));
+          } finally {
+            setRemovingCard(false);
+          }
+        },
+      },
+    ]);
   };
   const primaryLabel = isRecurringRequest
     ? `Set up ${frequencyWord}`
@@ -12549,7 +12580,7 @@ function ConfirmScreen({ navigation, route }) {
 
         {activeOption?.key === "card" && (hasSavedCard || canSaveCard) ? (
           <>
-            {canSaveCard ? (
+            {canSaveCard && (!hasSavedCard || usingNewCard) ? (
               <OptToggle title={`Save ${savedMethodProviderLabel} method`} text={t("One tap next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
             ) : null}
             {hasSavedCard && savedPaymentMethods.length > 0
@@ -12569,11 +12600,21 @@ function ConfirmScreen({ navigation, route }) {
                 })
               : null}
             {hasSavedCard ? (
+              <Opt
+                items={[{ label: t("New card"), value: t("Pay with another card this time") }]}
+                onPress={() => setSelectedSavedMethodId("__new")}
+                trailing={<Ionicons name={usingNewCard ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={usingNewCard ? palette.primary : palette.faint} />}
+              />
+            ) : null}
+            {hasSavedCard ? (
               <WideButton
-                label={submitting ? "Charging…" : selectedSavedMethod ? `Pay with ${selectedSavedMethod.brand}` : "Pay with saved method"}
-                onPress={() => createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedId })}
+                label={submitting ? "Charging…" : usingNewCard ? t("Pay with a new card") : selectedSavedMethod ? `Pay with ${selectedSavedMethod.brand}` : "Pay with saved method"}
+                onPress={() => (usingNewCard ? createIntent({ useSavedCard: false }) : createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedId }))}
                 disabled={busy}
               />
+            ) : null}
+            {hasSavedCard && !usingNewCard && selectedSavedMethod?.id ? (
+              <AltRow actions={[{ label: removingCard ? t("Removing…") : t("Remove {card}", { card: selectedSavedMethod.label }), onPress: () => removeCard(selectedSavedMethod), muted: true }]} />
             ) : null}
           </>
         ) : null}

@@ -907,5 +907,16 @@
   "{n} roles still open": "{n} roles still open",
   "{n} still needed": "{n} still needed",
   "{n} to confirm": "{n} to confirm",
-  "{n}% read": "{n}% read"
+  "{n}% read": "{n}% read",
+  "Card removed": "Card removed",
+  "Could not remove the card.": "Could not remove the card.",
+  "New card": "New card",
+  "Pay with a new card": "Pay with a new card",
+  "Pay with another card this time": "Pay with another card this time",
+  "Remove this card?": "Remove this card?",
+  "Remove {card}": "Remove {card}",
+  "Removing…": "Removing…",
+  "{card} will not be offered for giving again. You can save a card again when you give.": "{card} will not be offered for giving again. You can save a card again when you give.",
+  "1 recurring gift still uses this card. Stop it under Profile › Recurring plans if the card should not be charged again.": "1 recurring gift still uses this card. Stop it under Profile › Recurring plans if the card should not be charged again.",
+  "{n} recurring gifts still use this card. Stop them under Profile › Recurring plans if the card should not be charged again.": "{n} recurring gifts still use this card. Stop them under Profile › Recurring plans if the card should not be charged again."
 }
