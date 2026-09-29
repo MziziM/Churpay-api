@@ -56,6 +56,10 @@
       '<span class="sp"></span>' +
       '<button type="button" class="chip dark" data-diary-add' + (p ? '' : ' disabled') + '><i class="ti ti-plus"></i> Add engagement</button></div>';
 
+    // Signed in as someone who is not one of the pastors: say whose diary this is, so entries are not added to it by mistake.
+    var notMine = d.canSeeAll && d.meIsPastor === false && p
+      ? '<div class="band" style="margin:0 0 14px;padding:10px 14px;border-radius:14px"><b>You are viewing ' + esc(pastorLabel(p)) + '\u2019s diary.</b> Your own sign-in is not set up as a pastor, so it has no diary and the pastors app shows it empty. To give it one, open Admin › Access and give your account the Pastor role, or put your phone or email on the church profile as the pastor\u2019s. If ' + esc(pastorLabel(p)) + ' is you on a second record, merge the two in People › Possible duplicates.</div>'
+      : '';
     var rows;
     if (state.loading) rows = '<div></div><div></div><div></div>';
     else if (state.error) rows = '<div class="quiet">' + svg('ob-cal') + '<span><b>Could not load the diary</b><small>' + esc(state.error) + '</small></span></div>';
@@ -89,7 +93,7 @@
       '<div>' + svg('ob-cert') + '<span><b>Secretary and admins</b><small>Every pastor\'s diary, private included</small></span>' + stw('ok', 'Edit') + '</div>' +
       '<div>' + svg('ob-people') + '<span><b>Members</b><small>Public engagements only, in the app. Never the office notes.</small></span>' + stw('new', 'Public') + '</div></div></section>';
 
-    host.innerHTML = '<div class="sunset-overview plans diary">' + head + '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + diaryCard + '<div style="display:grid;gap:14px;align-content:start">' + listCard + whoCard + '</div></div></div>';
+    host.innerHTML = '<div class="sunset-overview plans diary">' + head + notMine + '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + diaryCard + '<div style="display:grid;gap:14px;align-content:start">' + listCard + whoCard + '</div></div></div>';
   }
 
   function load() {

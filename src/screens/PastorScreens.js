@@ -2313,6 +2313,7 @@ function PastorDiaryScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [engagements, setEngagements] = useState([]);
+  const [meIsPastor, setMeIsPastor] = useState(true);
   const [sheet, setSheet] = useState(null); // null | { engagement?: object }
 
   const load = useCallback(async ({ silent = false } = {}) => {
@@ -2323,6 +2324,7 @@ function PastorDiaryScreen({ navigation }) {
       // Always this pastor's own diary: an Admin who is also the pastor may see every diary, but "My diary" is theirs.
       const res = await readPastorScreenData(() => getPastorDiary({ from: isoPlusDays(0), to: isoPlusDays(60), pastor: profile?.id }), { engagements: [] });
       setEngagements(Array.isArray(res?.engagements) ? res.engagements : []);
+      setMeIsPastor(res?.meIsPastor !== false);
     } catch (err) {
       setError(err?.message || t("Could not load your diary"));
     } finally {
@@ -2383,12 +2385,12 @@ function PastorDiaryScreen({ navigation }) {
       ) : (
         <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>
           <Illo id="ob-cal" width={ui(90)} />
-          <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{t("Nothing in your diary yet")}</RNText>
-          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Add an engagement. It stays private unless you make it public for members.")}</RNText>
+          <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{meIsPastor ? t("Nothing in your diary yet") : t("This account has no pastor's diary")}</RNText>
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{meIsPastor ? t("Add an engagement. It stays private unless you make it public for members.") : t("Diaries belong to pastors. In the portal, give this account the Pastor role, or put its phone or email on the church profile as the pastor's. Entries added in the portal to another pastor's diary show there, not here.")}</RNText>
         </View>
       )}
       <ErrorBanner message={error} />
-      {ready ? <PWideButton label={t("Add engagement")} icon="add" onPress={() => setSheet({})} /> : null}
+      {ready && meIsPastor ? <PWideButton label={t("Add engagement")} icon="add" onPress={() => setSheet({})} /> : null}
       <EngagementSheet
         visible={!!sheet}
         engagement={sheet?.engagement || null}

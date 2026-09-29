@@ -167,6 +167,8 @@ export function createPastorDiaryRouter({ db, requireAuth, staff, permission, gr
       to,
       canSeeAll: all,
       me: req.user.id,
+      // Whether the signed-in account has a diary of its own: an Admin counts only when it is the church profile's pastor.
+      meIsPastor: pastors.some((p) => p.memberPk === req.user.id),
       pastors: all ? pastors : pastors.filter((p) => p.memberPk === req.user.id),
       engagements: rows.map((row) => serialize(row)),
     });

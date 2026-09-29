@@ -2465,5 +2465,7 @@
   "You do not lead a team": "Ha o etelle sehlopha pele",
   "{n} ratings": "Ditekanyetso tse {n}",
   "★ {avg} · 1 rating": "★ {avg} · tekanyetso e le 1",
-  "★ {avg} · {n} ratings": "★ {avg} · ditekanyetso tse {n}"
+  "★ {avg} · {n} ratings": "★ {avg} · ditekanyetso tse {n}",
+  "This account has no pastor's diary": "Akhaonte ena ha e na dayari ya moruti",
+  "Diaries belong to pastors. In the portal, give this account the Pastor role, or put its phone or email on the church profile as the pastor's. Entries added in the portal to another pastor's diary show there, not here.": "Didayari ke tsa baruti. Ho phothale, fa akhaonte ena karolo ya Moruti, kapa o kenye founu kapa imeile ya yona profaeleng ya kereke e le ya moruti. Tse kentsweng phothaleng dayaring ya moruti e mong di hlaha moo, eseng mona."
 }

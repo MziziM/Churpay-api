@@ -2465,5 +2465,7 @@
   "You do not lead a team": "You do not lead a team",
   "{n} ratings": "{n} ratings",
   "★ {avg} · 1 rating": "★ {avg} · 1 rating",
-  "★ {avg} · {n} ratings": "★ {avg} · {n} ratings"
+  "★ {avg} · {n} ratings": "★ {avg} · {n} ratings",
+  "This account has no pastor's diary": "This account has no pastor's diary",
+  "Diaries belong to pastors. In the portal, give this account the Pastor role, or put its phone or email on the church profile as the pastor's. Entries added in the portal to another pastor's diary show there, not here.": "Diaries belong to pastors. In the portal, give this account the Pastor role, or put its phone or email on the church profile as the pastor's. Entries added in the portal to another pastor's diary show there, not here."
 }
