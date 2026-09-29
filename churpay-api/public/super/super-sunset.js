@@ -204,6 +204,68 @@
       '</div>');
   }
 
+  /* ---------- Website: churpay.com traffic drawn out (founder 2026-09-29: "google analytics is not visual enough") ---------- */
+  function hbars(rows, fmt) {
+    var max = Math.max.apply(null, rows.map(function (r) { return r.value; }).concat([1]));
+    return '<div class="hb">' + rows.map(function (r, i) {
+      return '<div class="hb-row"><span class="hb-l" title="' + esc(r.label) + '">' + esc(r.label) + '</span><span class="hb-t"><i style="width:' + Math.max(2, Math.round(r.value / max * 100)) + '%' + (i === 0 ? ';background:var(--chart-data)' : '') + '"></i></span><b class="num">' + esc(fmt(r.value)) + '</b></div>';
+    }).join('') + '</div>';
+  }
+  function areaChart(days, key, key2) {
+    var W = 640, H = 170, P = 26, pts = days.map(function (d) { return num(d[key]); }), pts2 = key2 ? days.map(function (d) { return num(d[key2]); }) : [];
+    var max = Math.max.apply(null, pts.concat(pts2).concat([1])); var n = Math.max(pts.length - 1, 1);
+    var x = function (i) { return P + i * (W - P * 2) / n; }, y = function (v) { return H - P - v / max * (H - P * 2); };
+    var line = function (arr) { return arr.map(function (v, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); }).join(' '); };
+    var label = function (d) { var t = K.dt(d.date); return t ? t.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][t.getMonth()] : ''; };
+    var ticks = pts.length ? [0, Math.floor(n / 2), n] : [];
+    var peak = pts.indexOf(Math.max.apply(null, pts.concat([0])));
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;margin-top:10px" role="img" aria-label="Daily visitors">' +
+      '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + y(max) + '" y2="' + y(max) + '" stroke="var(--line)" stroke-dasharray="3 4"/>' +
+      '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="var(--line)"/>' +
+      '<text x="' + P + '" y="' + (y(max) - 6) + '" font-size="11" fill="var(--muted)">' + esc(count(max)) + '</text>' +
+      (pts.length ? '<path d="' + line(pts) + ' L' + x(n) + ' ' + y(0) + ' L' + x(0) + ' ' + y(0) + ' Z" fill="var(--chart-data-soft)" opacity=".55"/>' +
+        '<path d="' + line(pts) + '" fill="none" stroke="var(--chart-data)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>' +
+        (pts2.length ? '<path d="' + line(pts2) + '" fill="none" stroke="var(--chart-data-dark)" stroke-width="1.6" stroke-dasharray="4 4"/>' : '') +
+        '<circle cx="' + x(peak) + '" cy="' + y(pts[peak]) + '" r="4" fill="var(--chart-data-dark)"/><text x="' + Math.min(W - P - 40, x(peak) + 6) + '" y="' + (y(pts[peak]) - 8) + '" font-size="11" fill="var(--ink)">' + esc(count(pts[peak]) + ' on ' + label(days[peak])) + '</text>' : '') +
+      ticks.map(function (i) { return '<text x="' + x(i) + '" y="' + (H - 6) + '" font-size="11" fill="var(--muted)" text-anchor="' + (i === 0 ? 'start' : i === n ? 'end' : 'middle') + '">' + esc(label(days[i])) + '</text>'; }).join('') + '</svg>';
+  }
+  function websiteSubview() {
+    var a = (L().analytics && L().analytics.analytics) || null;
+    if (!a) return subview('<div class="rows">' + row('ob-globe', 'Loading website traffic', 'From Google Analytics', 'off', 'Loading') + '</div>');
+    var ga = a.ga4 || {}, s = ga.summary || {}, eng = ga.engagement || {}, it = (a.internal && a.internal.totals) || {};
+    if (!ga.configured || ga.error && !arr(ga.trend).length) return subview('<div class="rows">' + row('ob-globe', 'Google Analytics is not connected', ga.error || 'Set it up under Admin › Settings', 'wait', 'Set up') + '</div>');
+    var days = arr(ga.trend);
+    var mins = Math.floor(num(eng.averageSessionSeconds) / 60), secs = Math.round(num(eng.averageSessionSeconds) % 60);
+    var kpi = function (v, l) { return '<div class="wk"><b class="num">' + esc(v) + '</b><span>' + esc(l) + '</span></div>'; };
+    var kpis = '<div class="wks">' + kpi(count(s.activeUsers), 'visitors') + kpi(count(s.newUsers), 'new visitors') + kpi(count(s.sessions), 'visits') + kpi(count(s.pageViews), 'pages viewed') +
+      (ga.engagement ? kpi(mins + 'm ' + String(secs).padStart(2, '0') + 's', 'average visit') + kpi(Math.round(num(eng.engagementRate) * 100) + '%', 'stayed and read') : '') + '</div>';
+    var visitors = num(s.activeUsers), demos = num(it.demoBookings), signups = num(it.trialStarts);
+    var pct = function (a_, b_) { return b_ ? (Math.round(a_ / b_ * 1000) / 10) + '%' : '-'; };
+    var funnel = hbars([{ label: 'Visited churpay.com', value: visitors }, { label: 'Booked a demo', value: demos }, { label: 'Started church sign-up', value: signups }], count) +
+      '<div class="fine" style="margin-top:6px">' + esc(pct(demos, visitors) + ' of visitors booked a demo · ' + pct(signups, visitors) + ' started signing a church up') + '</div>';
+    var totalDev = arr(ga.devices).reduce(function (t, d) { return t + num(d.activeUsers); }, 0) || 1;
+    var devWord = { mobile: 'Phone', desktop: 'Computer', tablet: 'Tablet' };
+    var devBar = '<div class="dev">' + arr(ga.devices).map(function (d, i) { return '<i style="width:' + (num(d.activeUsers) / totalDev * 100).toFixed(1) + '%;background:' + ['var(--chart-data)', 'var(--chart-data-mid)', 'var(--chart-data-soft)'][i % 3] + '"></i>'; }).join('') + '</div>' +
+      '<div class="dev-l">' + arr(ga.devices).map(function (d, i) { return '<span><em style="background:' + ['var(--chart-data)', 'var(--chart-data-mid)', 'var(--chart-data-soft)'][i % 3] + '"></em>' + esc((devWord[String(d.device).toLowerCase()] || d.device) + ' ' + Math.round(num(d.activeUsers) / totalDev * 100) + '%') + '</span>'; }).join('') + '</div>';
+    var pages = hbars(arr(ga.topPages).slice(0, 7).map(function (p) { return { label: p.pagePath === '/' ? 'Home page' : p.pagePath, value: num(p.pageViews) }; }), count);
+    var chTotal = arr(ga.channels).reduce(function (t, c) { return t + num(c.sessions); }, 0) || 1;
+    var channels = hbars(arr(ga.channels).slice(0, 6).map(function (c) { return { label: c.channel, value: num(c.sessions) }; }), function (v) { return Math.round(v / chTotal * 100) + '%'; });
+    var cities = hbars(arr(ga.cities).filter(function (c) { return c.city !== '(not set)'; }).slice(0, 8).map(function (c) { return { label: c.city + (c.region ? ' · ' + c.region : ''), value: num(c.activeUsers) }; }), count);
+    var open = ga.links && ga.links.reportsUrl ? '<a class="chip" href="' + esc(ga.links.reportsUrl) + '" target="_blank" rel="noopener" style="margin-top:10px;display:inline-flex">Open Google Analytics</a>' : '';
+    return subview('<style>.wks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}.wk{background:var(--card);border-radius:16px;padding:12px 14px}.wk b{display:block;font-size:24px}.wk span{color:var(--muted);font-size:12px}' +
+      '.hb{display:grid;gap:8px;margin-top:8px}.hb-row{display:grid;grid-template-columns:minmax(0,1.3fr) 2fr auto;gap:10px;align-items:center;font-size:13px}.hb-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb-t{background:var(--line);border-radius:6px;height:10px;overflow:hidden}.hb-t i{display:block;height:100%;border-radius:6px;background:var(--chart-data-mid)}.hb-row b{font-size:12.5px;min-width:44px;text-align:right}' +
+      '.dev{display:flex;height:16px;border-radius:8px;overflow:hidden;margin-top:12px;background:var(--line)}.dev i{display:block;height:100%}.dev-l{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12.5px}.dev-l em{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}</style>' +
+      kpis +
+      '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' +
+      card('', 'Visitors each day', 'Last ' + (days.length || 30) + ' days · solid all visitors, dashed new ones', areaChart(days, 'activeUsers', 'newUsers') + open) +
+      card('', 'From visit to church', 'The last ' + (days.length || 30) + ' days', funnel) +
+      card('', 'Pages people read', 'Most viewed', pages || '<div class="fine">No pages yet</div>') +
+      card('', 'Where they come from', 'Share of visits', (channels || '<div class="fine">No data yet</div>') + '<div class="fine" style="margin-top:8px">Organic search is Google; Direct is typed in or from WhatsApp; Referral is other websites.</div>') +
+      card('', 'Where they are', 'Visitors by city', cities || '<div class="fine">No city data yet</div>') +
+      card('', 'What they use', 'Visitors by device', devBar) +
+      '</div>');
+  }
+
   /* ---------- CRM (its own tab since 2026-09-27): the month, the funnel, what needs someone, demos, the team, wins ---------- */
   function report() { return L().salesReport || null; }
   // the full list, read after the report (so both count the same leads); this week's list until it arrives
@@ -489,5 +551,5 @@
     btn.disabled = true; Promise.resolve(run(btn.getAttribute('data-id'))).then(function () { btn.disabled = false; }, function () { btn.disabled = false; });
   });
 
-  K.register({ hero: hero, counts: counts, subviews: { 'crm:plan': planVsActual, 'crm:ratings': ratingsOverview, 'money:payouts': payoutsSubview, 'money:transactions': transactionsSubview, 'money:funds': fundsSubview, 'churches:onboarding': onboardingSubview, 'churches:members': membersSubview, 'admin:support': supportSubview, 'admin:alerts': alertsSubview }, overviews: { pulse: pulseOverview, money: moneyOverview, churches: churchesOverview, crm: crmOverview, growth: growthOverview, admin: adminOverview } });
+  K.register({ hero: hero, counts: counts, subviews: { 'crm:plan': planVsActual, 'crm:ratings': ratingsOverview, 'growth:website': websiteSubview, 'money:payouts': payoutsSubview, 'money:transactions': transactionsSubview, 'money:funds': fundsSubview, 'churches:onboarding': onboardingSubview, 'churches:members': membersSubview, 'admin:support': supportSubview, 'admin:alerts': alertsSubview }, overviews: { pulse: pulseOverview, money: moneyOverview, churches: churchesOverview, crm: crmOverview, growth: growthOverview, admin: adminOverview } });
 })();

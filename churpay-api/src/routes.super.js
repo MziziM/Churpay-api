@@ -900,6 +900,10 @@ async function loadGoogleAnalyticsOverview(days = DEFAULT_ANALYTICS_DAYS) {
     },
     trend: [],
     topPages: [],
+    channels: [],
+    devices: [],
+    cities: [],
+    engagement: null,
     links: {
       realtimeUrl: gaRealtimeUrl(config.propertyId),
       reportsUrl: gaReportsUrl(config.propertyId),
@@ -943,6 +947,22 @@ async function loadGoogleAnalyticsOverview(days = DEFAULT_ANALYTICS_DAYS) {
       }),
     ]);
 
+    // The Website page's charts (founder 2026-09-29: "google analytics is not visual enough"): where visitors come
+    // from, on what, from which city, and how long they stay. Each is optional; one failing leaves the rest.
+    const extra = (requestBody) => runGoogleAnalyticsReport({ accessToken, propertyId: config.propertyId, requestBody }).catch(() => null);
+    const [channelsReport, devicesReport, citiesReport, engagementReport] = await Promise.all([
+      extra({ dateRanges: dateRange, dimensions: [{ name: "sessionDefaultChannelGroup" }], metrics: [{ name: "sessions" }, { name: "activeUsers" }], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 8 }),
+      extra({ dateRanges: dateRange, dimensions: [{ name: "deviceCategory" }], metrics: [{ name: "activeUsers" }], orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }] }),
+      extra({ dateRanges: dateRange, dimensions: [{ name: "city" }, { name: "region" }], metrics: [{ name: "activeUsers" }], orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }], limit: 10 }),
+      extra({ dateRanges: dateRange, metrics: [{ name: "averageSessionDuration" }, { name: "engagementRate" }, { name: "screenPageViewsPerSession" }] }),
+    ]);
+    const rowsOf = (report, map) => (Array.isArray(report?.rows) ? report.rows.map(map) : []);
+    const channels = rowsOf(channelsReport, (row) => ({ channel: normalize(row?.dimensionValues?.[0]?.value) || "Unassigned", sessions: parseGoogleAnalyticsMetric(row?.metricValues?.[0]?.value), activeUsers: parseGoogleAnalyticsMetric(row?.metricValues?.[1]?.value) }));
+    const devices = rowsOf(devicesReport, (row) => ({ device: normalize(row?.dimensionValues?.[0]?.value) || "other", activeUsers: parseGoogleAnalyticsMetric(row?.metricValues?.[0]?.value) }));
+    const cities = rowsOf(citiesReport, (row) => ({ city: normalize(row?.dimensionValues?.[0]?.value) || "(not set)", region: normalize(row?.dimensionValues?.[1]?.value) || null, activeUsers: parseGoogleAnalyticsMetric(row?.metricValues?.[0]?.value) }));
+    const eng = engagementReport?.rows?.[0]?.metricValues || null;
+    const engagement = eng ? { averageSessionSeconds: Number(eng[0]?.value || 0), engagementRate: Number(eng[1]?.value || 0), pagesPerSession: Number(eng[2]?.value || 0) } : null;
+
     const trend = Array.isArray(trendReport?.rows)
       ? trendReport.rows.map((row) => ({
           date: normalizeGaDate(row?.dimensionValues?.[0]?.value),
@@ -978,6 +998,10 @@ async function loadGoogleAnalyticsOverview(days = DEFAULT_ANALYTICS_DAYS) {
       summary,
       trend,
       topPages,
+      channels,
+      devices,
+      cities,
+      engagement,
       lastRefreshedAt: new Date().toISOString(),
       error: null,
     };
