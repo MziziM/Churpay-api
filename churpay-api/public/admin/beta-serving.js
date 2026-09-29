@@ -4,7 +4,8 @@
    (the Team card); this page only shows how Sunday is going and what needs someone. */
 (function () {
   var TOKEN_KEY = 'churpay.admin.token';
-  var state = { host: null, data: null, teamId: '', error: '', busy: false };
+  // mode: SERVING (Church Life › Serving) or LEADERSHIP (Church Life › Committees and boards, founder 2026-09-29)
+  var state = { host: null, data: null, teamId: '', error: '', busy: false, mode: 'SERVING' };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -79,6 +80,12 @@
     var sundayCard = '<section class="card sunset"><h3>' + (s ? esc(s.service_name) + ' · ' + esc(dayWord(s.service_date)) : 'Next service') + '</h3><div class="sub">' + (s ? (s.plan_published_at ? 'Plan published · the team is asked in the app' : 'Plan not published yet') : 'Who is serving') + '</div>' +
       '<div class="rows">' + sundayRows + '</div>' + (s ? '<div class="plan-foot"><button type="button" class="chip" data-serve-plan="' + esc(s.id) + '"><i class="ti ti-users"></i> Put people on this service</button></div>' : '') + '</section>';
 
+    // Committees page: whose term ends soon, from the same reviews list, only the boards' people.
+    var boardIds = {}; boards.forEach(function (t) { boardIds[t.id] = 1; });
+    var boardReviews = (d.needs.reviews || []).filter(function (x) { return boardIds[x.ministry_id]; });
+    var boardReviewsCard = '<section class="card sunset"><h3>Terms ending</h3><div class="sub">' + (boardReviews.length ? plural(boardReviews.length, 'term', 'terms') + ' to renew or end' : 'Nothing due') + '</div><div class="rows">' +
+      (boardReviews.map(function (x) { return '<div>' + svg('ob-cert') + '<span><b>' + esc(x.name) + ' · ' + esc(x.team_name) + '</b><small>' + esc(x.end_date ? 'Term ends ' + dayWord(x.end_date) : 'Review due') + '</small></span><span class="rw-pair"><button type="button" class="chip" data-serve-renew="' + esc(x.term_id) + '">Renew</button><button type="button" class="chip" data-serve-end="' + esc(x.term_id) + '" data-name="' + esc(x.name) + '">End</button></span></div>'; }).join('') ||
+       '<div class="quiet">' + svg('ob-cert') + '<span><b>All terms current</b><small>Offices run two years; renew or end them here when they come up</small></span>' + stw('ok', 'Clear') + '</div>') + '</div></section>';
     var n = d.needs, needRows = [];
     n.declines.forEach(function (x) { needRows.push('<div>' + svg('ob-people') + '<span><b>' + esc(x.name) + ' can\'t serve</b><small>' + esc([x.team_name, dayWord(x.date), x.reason ? '“' + x.reason + '”' : null].filter(Boolean).join(' · ')) + '</small></span><button type="button" class="chip" data-serve-plan="' + esc(x.service_id || '') + '">Find someone</button></div>'); });
     n.swaps.forEach(function (x) { needRows.push('<div>' + svg('ob-people') + '<span><b>' + esc(x.name) + ' asked for a swap</b><small>' + esc([x.team_name, dayWord(x.date), x.reason].filter(Boolean).join(' · ')) + '</small></span><button type="button" class="chip" data-serve-plan="' + esc(x.service_id || '') + '">Find someone</button></div>'); });
@@ -86,7 +93,9 @@
     n.stretched.forEach(function (x) { needRows.push('<div>' + svg('ob-medical') + '<span><b>' + esc(x.name) + ' serves on ' + x.teams.length + ' teams</b><small>' + esc(x.teams.join(', ')) + '</small></span>' + stw('wait', 'Watch') + '</div>'); });
     var needsCard = '<section class="card sunset"><h3>Needs you</h3><div class="sub">' + (needRows.length ? plural(needRows.length, 'thing', 'things') + ' to look at' : 'Nothing waiting') + '</div><div class="rows">' + (needRows.join('') || '<div class="quiet">' + svg('ob-cert') + '<span><b>All clear</b><small>Declines, swaps, term reviews and busy people show here</small></span>' + stw('ok', 'Clear') + '</div>') + '</div></section>';
 
-    return (state.error ? '<p class="tiny" style="color:var(--late)">' + esc(state.error) + '</p>' : '') + '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr"><div>' + teamsCard + boardsCard + '</div><div style="display:grid;gap:14px;align-content:start">' + sundayCard + needsCard + '</div></div>';
+    return (state.error ? '<p class="tiny" style="color:var(--late)">' + esc(state.error) + '</p>' : '') + (state.mode === 'LEADERSHIP'
+        ? '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + boardsCard.replace(' style="margin-top:14px"', '') + '<div style="display:grid;gap:14px;align-content:start">' + boardReviewsCard + '</div></div>'
+        : '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr"><div>' + teamsCard + '</div><div style="display:grid;gap:14px;align-content:start">' + sundayCard + needsCard + '</div></div>');
   }
 
   /* The team's roles (Drums, Keys, Usher…) with their job descriptions; CHUR AI drafts the missing ones. */
@@ -128,7 +137,7 @@
     });
   }
   function renderTeam(t) {
-    var head = '<div class="plan-head"><button type="button" class="chip" data-serve-back><i class="ti ti-arrow-left"></i> All teams</button><div class="plan-title"><b>' + esc(t.name) + '</b><small>' + esc(t.members.length ? plural(t.members.length, 'person', 'people') : 'Nobody on it yet') + '</small></div>' + (state.error ? stw('late', state.error) : '') + '<span class="sp"></span>' +
+    var head = '<div class="plan-head"><button type="button" class="chip" data-serve-back><i class="ti ti-arrow-left"></i> ' + (state.mode === 'LEADERSHIP' ? 'All committees' : 'All teams') + '</button><div class="plan-title"><b>' + esc(t.name) + '</b><small>' + esc(t.members.length ? plural(t.members.length, 'person', 'people') : 'Nobody on it yet') + '</small></div>' + (state.error ? stw('late', state.error) : '') + '<span class="sp"></span>' +
       '<button type="button" class="chip" data-serve-rename><i class="ti ti-pencil"></i> Edit team</button><button type="button" class="chip dark" data-serve-add><i class="ti ti-user-plus"></i> Add people</button></div>';
     var rows = t.members.map(function (m) {
       var meta = [m.role_name && !/^(member|volunteer)$/i.test(m.role_name) ? m.role_name : null, m.start_date ? 'since ' + sinceWord(m.start_date) : null, m.training_completed ? 'trained' : null, ratingWord(m), m.end_date ? 'review due ' + sinceWord(m.end_date) : null].filter(Boolean).join(' · ');
@@ -271,7 +280,9 @@
     });
   }
 
-  function render_(host) {
+  function render_(host, opts) {
+    var mode = opts && opts.mode === 'LEADERSHIP' ? 'LEADERSHIP' : 'SERVING';
+    if (mode !== state.mode) { state.mode = mode; state.teamId = ''; }
     state.host = host; bind(host); render(); load();
   }
   window.ChurpaySunsetServing = { render: render_ };

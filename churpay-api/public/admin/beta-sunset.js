@@ -1814,7 +1814,7 @@
     ['children', 'Children', [['children', 'Children'], ['safety', 'Child safety']]],
     ['care', 'Care', [['care', 'Care'], ['new-converts', 'New converts'], ['prayer', 'Prayer'], ['insights', 'Follow-ups']]],
     ['groups', 'Groups', []],
-    ['volunteers', 'Serving', [['volunteers', 'Serving'], ['availability', 'Volunteer coordination']]]
+    ['volunteers', 'Serving', [['volunteers', 'Serving'], ['availability', 'Volunteer coordination'], ['committees', 'Committees and boards']]]
   ];
   function lifeGroupOf(key) { for (var i = 0; i < LIFE_GROUPS.length; i++) { var g = LIFE_GROUPS[i]; if (g[0] === key) return g; for (var j = 0; j < g[2].length; j++) if (g[2][j][0] === key) return g; } return null; }
   function placeSubnav() {

@@ -3639,6 +3639,7 @@
         safety:{title:'Child safety',detail:'Medical alerts, rooms, collectors and pickup exceptions.',render:function(card){(window.ChurpaySunsetChildSafety||window.ChurpayChildSafety).render(card,{request:apiRequest,profile:live.profile});}},
         'pastor-diary':{title:'Pastor diaries',detail:'Each pastor\u2019s engagements, public or private.',render:function(card){window.ChurpayPastorDiary.render(card,{request:apiRequest,profile:live.profile});}},
         planning:{title:'Service plans',detail:'The running order for each service, songs and templates.',render:function(card){window.ChurpaySunsetPlans.render(card,{request:apiRequest,profile:live.profile,live:live});}},
+        committees:{title:'Committees and boards',detail:'Church board, youth committee, elders: offices, members and terms.',render:function(card){ if(window.ChurpaySunsetServing) window.ChurpaySunsetServing.render(card,{mode:'LEADERSHIP'}); }},
         availability:{title:'Volunteer coordination',detail:'Availability, conflicts and replacement requests.',render:function(card){if(window.ChurpaySunsetCoordination) window.ChurpaySunsetCoordination.render(card,{request:apiRequest,profile:live.profile}); else window.ChurpayPlanning.render(card,'volunteers',{request:apiRequest,profile:live.profile});}},
         facilities:{title:'Rooms and equipment',detail:'Request bookings and resolve conflicts before Sunday.',render:function(card){if(window.ChurpaySunsetFacilities) window.ChurpaySunsetFacilities.render(card,{request:apiRequest,profile:live.profile}); else window.ChurpayPlanning.render(card,'resources',{request:apiRequest,profile:live.profile});}},
         attendance:{ title:'Attendance', detail:'Review attendance records and live Sunday signals.', render:renderAttendancePage, actions:['recordAttendance'] },
@@ -3651,7 +3652,7 @@
         'new-converts':{ title:'New Converts', detail:'People who made a first-time decision, their care status, and linked member profiles.', render:renderNewConvertsPage, actions:['recordDecision','createFollowup'] },
         prayer:{ title:'Prayer', detail:'Review prayer requests, assignments, and pastoral prayer work.', render:renderPrayerPage },
         groups:{ title:'Groups', detail:'Create connect groups, manage members, and create meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
-        volunteers:{ title:'Serving', detail:'Teams, who is on them, and how Sunday is going.', render:function(card){ if(window.ChurpaySunsetServing) window.ChurpaySunsetServing.render(card); else renderVolunteersPage(card); } },
+        volunteers:{ title:'Serving', detail:'Teams, who is on them, and how Sunday is going.', render:function(card){ if(window.ChurpaySunsetServing) window.ChurpaySunsetServing.render(card,{mode:'SERVING'}); else renderVolunteersPage(card); } },
         broadcasts:{ title:'Broadcasts', detail:'Live broadcasts, audiences, templates, and message usage.', render:renderBroadcastsPage, actions:['broadcast','createBroadcastAudience','createBroadcastTemplate'] }
       },
       forms:{
@@ -3704,7 +3705,7 @@
         groups:['operations']
       },
       life:{
-        planning:['operations'],'pastor-diary':['operations'],availability:['operations'],facilities:['operations'],safety:['operations'],
+        planning:['operations'],'pastor-diary':['operations'],availability:['operations'],committees:['operations'],facilities:['operations'],safety:['operations'],
         broadcasts:['communications'],
         attendance:['operations'],
         calendar:['operations'],
@@ -8433,6 +8434,7 @@
           ['planning','Service plans','ti-list-check'],
           ['pastor-diary','Pastor diaries','ti-notebook'],
           ['availability','Volunteer coordination','ti-users'],
+          ['committees','Committees and boards','ti-briefcase'],
           ['facilities','Rooms and equipment','ti-building-warehouse'],
           ['safety','Child safety','ti-shield-check']
         ].forEach(function(item){
