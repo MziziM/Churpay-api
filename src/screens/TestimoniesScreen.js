@@ -51,7 +51,8 @@ export function TestimoniesScreen({ navigation }) {
   const send = async () => {
     setError(""); setNotice("");
     if (!title.trim()) { setError(t("Give your testimony a short title.")); return; }
-    if (story.trim().length < 20) { setError(t("Tell the church what happened (a few sentences).")); return; }
+    // any length: "The Lord is so good" is a testimony (founder 2026-09-29, a 20-character minimum blocked it)
+    if (!story.trim()) { setError(t("Tell the church what happened (a few sentences).")); return; }
     if (share && !serviceId) { setError(t("Choose the service where you would like to share it.")); return; }
     setBusy(true);
     try {

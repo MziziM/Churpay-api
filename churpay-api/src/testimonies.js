@@ -137,7 +137,7 @@ export function createTestimoniesRouter({ db, requireAuth, staff, permission, gr
     const title = text(req.body?.title, 140);
     const story = text(req.body?.story, 5000);
     if (!title) throw fail(400, "Give your testimony a short title.");
-    if (!story || story.length < 20) throw fail(400, "Tell the church what happened (a few sentences).");
+    if (!story) throw fail(400, "Tell the church what happened.");
     const saved = await db.tx(async (t) => {
       const serviceId = await serviceIn(t, c, req.body?.serviceId);
       return t.one(
