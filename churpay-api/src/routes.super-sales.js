@@ -125,6 +125,28 @@ export function commissionKind(planCode) {
   return null;
 }
 
+// The church kit reps sell on site (brand/documents church-kit, 29 Sep 2026). Prices are what the church pays and
+// costs what Churpay pays the supplier, both per unit in cents and without VAT (Churpay is not VAT-registered).
+export const HARDWARE_ITEMS = [
+  { code: "QR_STANDS", label: "Giving QR stands (5)", priceCents: 79000, costCents: 40000 },
+  { code: "KIOSK_FLOOR_IPAD10", label: "Kiosk check-in, floor · iPad 10th gen", priceCents: 1690000, costCents: 1370000 },
+  { code: "KIOSK_FLOOR_IPAD", label: "Kiosk check-in, floor · latest iPad", priceCents: 1890000, costCents: 1600000 },
+  { code: "KIOSK_DESK_IPAD10", label: "Kiosk check-in, desk · iPad 10th gen", priceCents: 1590000, costCents: 1295000 },
+  { code: "KIOSK_DESK_IPAD", label: "Kiosk check-in, desk · latest iPad", priceCents: 1790000, costCents: 1525000 },
+  { code: "KIOSK_SAMSUNG", label: "Kiosk check-in, Samsung", priceCents: 1490000, costCents: 1170000 },
+  { code: "FOYER_IPAD10", label: "Foyer giving tablet · iPad 10th gen", priceCents: 1090000, costCents: 820000 },
+  { code: "FOYER_IPAD", label: "Foyer giving tablet · latest iPad", priceCents: 1290000, costCents: 1050000 },
+  { code: "PRINTER_KIT", label: "Printer kit (printer + 2 label rolls)", priceCents: 690000, costCents: 552500 },
+  { code: "LABEL_ROLL", label: "Label roll DK-11209", priceCents: 39000, costCents: 29000 },
+  { code: "SETUP_VISIT", label: "On-site setup visit", priceCents: 95000, costCents: 0 },
+];
+
+// The rep's share of what Churpay keeps on a sale: never negative, so a free QR pack earns nothing.
+export function hardwareCommissionCents({ priceCents, costCents, quantity = 1, commissionBp = 1000 }) {
+  const kept = Math.max(0, Number(priceCents || 0) - Number(costCents || 0)) * Math.max(0, Number(quantity || 0));
+  return Math.round((kept * Number(commissionBp || 0)) / 10000);
+}
+
 // "2026-09" → the first of that month; anything else → this month in church time.
 export function statementMonth(value, now = new Date()) {
   const match = /^(\d{4})-(\d{2})$/.exec(String(value || ""));
@@ -800,10 +822,17 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const year = /^\d{4}$/.test(String(req.query.year || "")) ? String(req.query.year) : new Date().toLocaleDateString("en-CA", { timeZone: SALES_TIMEZONE }).slice(0, 4);
       const params = [year + "-01-01", year + "-12-31"]; let repSql = "";
       if (repEmail) { params.push(repEmail); repSql = ` and lower(c.rep_email) = $${params.length}`; }
+      const hwRepSql = repSql.replace("c.rep_email", "h.rep_email");
       const rows = await db.any(
-        `select coalesce(r.full_name, c.rep_email) as rep, coalesce(ch.name, l.church_name, 'Church') as church, c.plan_code as plan, c.kind, c.amount_cents as cents, c.earned_at as "earnedAt", c.status, c.paid_at as "paidAt"
-         from sales_commissions c left join sales_reps r on lower(r.email) = lower(c.rep_email) left join churches ch on ch.id = c.church_id left join sales_leads l on l.id = c.lead_id
-         where (c.earned_at at time zone '${SALES_TIMEZONE}')::date between $1::date and $2::date${repSql} order by c.earned_at`,
+        `select * from (
+           select coalesce(r.full_name, c.rep_email) as rep, coalesce(ch.name, l.church_name, 'Church') as church, c.plan_code as plan, c.kind, c.amount_cents as cents, c.earned_at as "earnedAt", c.status, c.paid_at as "paidAt"
+           from sales_commissions c left join sales_reps r on lower(r.email) = lower(c.rep_email) left join churches ch on ch.id = c.church_id left join sales_leads l on l.id = c.lead_id
+           where (c.earned_at at time zone '${SALES_TIMEZONE}')::date between $1::date and $2::date${repSql}
+           union all
+           select coalesce(r.full_name, h.rep_email), coalesce(ch.name, l.church_name, 'Church'), h.quantity || ' × ' || h.item_label, 'CHURCH_KIT', h.commission_cents, h.paid_at, h.commission_status, h.commission_paid_at
+           from sales_hardware_sales h join sales_leads l on l.id = h.lead_id left join sales_reps r on lower(r.email) = lower(h.rep_email) left join churches ch on ch.id = l.church_id
+           where h.status = 'PAID' and (h.paid_at at time zone '${SALES_TIMEZONE}')::date between $1::date and $2::date${hwRepSql}
+         ) x order by "earnedAt"`,
         params
       );
       res.setHeader("Content-Type", "text/csv; charset=utf-8");
@@ -827,7 +856,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
          where a.lead_id = $1 order by a.created_at desc limit 200`,
         [lead.id]
       );
-      res.json({ lead: present(lead), activities });
+      const hardware = await loadHardware(req, lead.id);
+      res.json({ lead: present(lead), activities, hardware });
     })
   );
 
@@ -1269,11 +1299,110 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
 
+  // ---- church kit (hardware) sold on a lead -----------------------------------------------------------------
+  // Reps never see Churpay's cost, only the price and what they would earn.
+  async function loadHardware(req, leadId) {
+    const rows = await db.any(
+      `select h.id, h.item_code as "itemCode", h.item_label as "itemLabel", h.quantity, h.price_cents as "priceCents",
+              h.cost_cents as "costCents", h.commission_bp as "commissionBp", h.status, h.paid_at as "paidAt",
+              h.commission_cents as "commissionCents", h.commission_status as "commissionStatus", h.note,
+              h.created_at as "createdAt", coalesce(r.full_name, h.rep_email) as "repName"
+       from sales_hardware_sales h left join sales_reps r on lower(r.email) = lower(h.rep_email)
+       where h.lead_id = $1 order by h.created_at desc`,
+      [leadId]
+    );
+    return rows.map((h) => {
+      const estimate = h.commissionCents != null ? h.commissionCents : hardwareCommissionCents(h);
+      const { costCents, ...rest } = h;
+      return { ...(isRep(req) ? rest : h), totalCents: h.priceCents * h.quantity, commissionCents: estimate };
+    });
+  }
+
+  router.get(
+    "/sales/hardware/catalogue",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const bp = Number((await db.oneOrNone(`select hardware_commission_bp as bp from sales_reps where lower(email) = $1`, [me.email]))?.bp ?? 1000);
+      res.json({
+        commissionBp: bp,
+        items: HARDWARE_ITEMS.map((i) => {
+          const item = { ...i, repCommissionCents: hardwareCommissionCents({ ...i, commissionBp: bp }) };
+          if (isRep(req)) delete item.costCents;
+          return item;
+        }),
+      });
+    })
+  );
+
+  router.post(
+    "/sales/leads/:leadId/hardware",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      const item = HARDWARE_ITEMS.find((i) => i.code === String(req.body?.itemCode || ""));
+      if (!item) throw failure(400, "Pick an item from the church kit.");
+      const quantity = Math.round(Number(req.body?.quantity || 1));
+      if (!(quantity >= 1 && quantity <= 50)) throw failure(400, "Quantity must be between 1 and 50.");
+      const repEmail = email(lead.ownerEmail) || me.email;
+      const rep = await db.oneOrNone(`select hardware_commission_bp as bp from sales_reps where lower(email) = $1`, [repEmail]);
+      // Only the owner may change a price, for example the free first QR pack that comes with a paid plan.
+      const owner = !isRep(req);
+      const price = owner && req.body?.priceCents != null && req.body.priceCents !== "" ? Math.round(Number(req.body.priceCents)) : item.priceCents;
+      if (!(price >= 0 && price <= 10000000)) throw failure(400, "Enter the price in rand.");
+      await db.none(
+        `insert into sales_hardware_sales (lead_id, rep_email, item_code, item_label, quantity, price_cents, cost_cents, commission_bp, note, created_by)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, nullif($9, ''), $10)`,
+        [lead.id, repEmail, item.code, item.label, quantity, price, item.costCents, Number(rep?.bp ?? 1000), text(req.body?.note, 300), me.email]
+      );
+      await logActivity(db, lead.id, { kind: "NOTE", note: `Church kit quoted: ${quantity} × ${item.label} at R${(price / 100).toFixed(0)}`, actorEmail: me.email });
+      res.status(201).json({ hardware: await loadHardware(req, lead.id) });
+    })
+  );
+
+  // The church has paid Churpay by EFT: only now is the kit ordered, and the rep's commission is fixed.
+  router.post(
+    "/sales/hardware/:saleId/paid",
+    requireOwner,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const sale = await db.oneOrNone(`select * from sales_hardware_sales where id = $1`, [uuid(req.params.saleId)]);
+      if (!sale) throw failure(404, "Sale not found.");
+      if (sale.status !== "QUOTED") throw failure(409, sale.status === "PAID" ? "That sale is already marked paid." : "That sale was cancelled.");
+      const cost = req.body?.costCents != null && req.body.costCents !== "" ? Math.round(Number(req.body.costCents)) : Number(sale.cost_cents);
+      if (!(cost >= 0 && cost <= 10000000)) throw failure(400, "Enter what Churpay paid the supplier, per item, in rand.");
+      const commission = hardwareCommissionCents({ priceCents: sale.price_cents, costCents: cost, quantity: sale.quantity, commissionBp: sale.commission_bp });
+      await db.none(
+        `update sales_hardware_sales set status = 'PAID', paid_at = now(), marked_paid_by = $2, cost_cents = $3, commission_cents = $4, updated_at = now() where id = $1`,
+        [sale.id, me.email, cost, commission]
+      );
+      await logActivity(db, sale.lead_id, { kind: "NOTE", note: `Church kit paid: ${sale.quantity} × ${sale.item_label} · rep commission R${(commission / 100).toFixed(0)}`, actorEmail: me.email });
+      res.json({ hardware: await loadHardware(req, sale.lead_id) });
+    })
+  );
+
+  router.post(
+    "/sales/hardware/:saleId/cancel",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const sale = await db.oneOrNone(`select * from sales_hardware_sales where id = $1`, [uuid(req.params.saleId)]);
+      if (!sale) throw failure(404, "Sale not found.");
+      await loadLead(req, sale.lead_id); // a rep only reaches their own leads
+      if (sale.status !== "QUOTED") throw failure(409, "Only a quote that has not been paid can be cancelled.");
+      await db.none(`update sales_hardware_sales set status = 'CANCELLED', updated_at = now() where id = $1`, [sale.id]);
+      await logActivity(db, sale.lead_id, { kind: "NOTE", note: `Church kit quote cancelled: ${sale.item_label}`, actorEmail: me.email });
+      res.json({ hardware: await loadHardware(req, sale.lead_id) });
+    })
+  );
+
   // ---- commission ------------------------------------------------------------------------------------------
   async function commissionStatement(repEmail, month) {
     const rep = await db.oneOrNone(
       `select lower(email) as email, full_name as "fullName", earns_commission as "earnsCommission", bonus_target as "bonusTarget", bonus_cents as "bonusCents",
-              commission_growth_cents as "growthCents", commission_church_plus_cents as "churchPlusCents", commission_annual_cents as "annualCents"
+              commission_growth_cents as "growthCents", commission_church_plus_cents as "churchPlusCents", commission_annual_cents as "annualCents",
+              hardware_commission_bp as "hardwareBp"
        from sales_reps where lower(email) = $1`,
       [repEmail]
     );
@@ -1289,20 +1418,37 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
        order by c.earned_at asc`,
       [repEmail, month]
     );
+    // church kit the church paid for in this month; commission is fixed when the sale is marked paid
+    const hardware = await db.any(
+      `select h.id, coalesce(ch.name, l.church_name, 'Church') as "churchName", h.item_label as "itemLabel", h.quantity,
+              h.commission_cents as "amountCents", h.paid_at as "paidAt", h.commission_status as status
+       from sales_hardware_sales h
+       join sales_leads l on l.id = h.lead_id
+       left join churches ch on ch.id = l.church_id
+       where lower(h.rep_email) = $1 and h.status = 'PAID'
+         and date_trunc('month', h.paid_at at time zone '${SALES_TIMEZONE}')::date = $2::date
+       order by h.paid_at asc`,
+      [repEmail, month]
+    );
     const paid = await db.oneOrNone(
-      `select churches, commission_cents as "commissionCents", bonus_cents as "bonusCents", note, paid_at as "paidAt", paid_by as "paidBy"
+      `select churches, commission_cents as "commissionCents", bonus_cents as "bonusCents", hardware_cents as "hardwareCents", note, paid_at as "paidAt", paid_by as "paidBy"
        from sales_commission_statements where lower(rep_email) = $1 and month = $2::date`,
       [repEmail, month]
     );
     const commissionCents = rows.reduce((sum, r) => sum + Number(r.amountCents || 0), 0);
+    const hardwareCents = hardware.reduce((sum, r) => sum + Number(r.amountCents || 0), 0);
     const reached = rows.length >= Number(rep.bonusTarget || 0) && Number(rep.bonusTarget || 0) > 0;
     const bonusCents = paid ? Number(paid.bonusCents || 0) : reached ? Number(rep.bonusCents || 0) : 0;
     const history = await db.any(
-      `select to_char(date_trunc('month', c.earned_at at time zone '${SALES_TIMEZONE}'), 'YYYY-MM') as month,
-              count(*)::int as churches, sum(c.amount_cents)::int as "commissionCents",
-              bool_and(c.status = 'PAID') as paid
-       from sales_commissions c where lower(c.rep_email) = $1
-       group by 1 order by 1 desc limit 12`,
+      `with lines as (
+         select date_trunc('month', c.earned_at at time zone '${SALES_TIMEZONE}') as m, 1 as church, c.amount_cents as cents, c.status = 'PAID' as paid
+         from sales_commissions c where lower(c.rep_email) = $1
+         union all
+         select date_trunc('month', h.paid_at at time zone '${SALES_TIMEZONE}'), 0, h.commission_cents, h.commission_status = 'PAID'
+         from sales_hardware_sales h where lower(h.rep_email) = $1 and h.status = 'PAID'
+       )
+       select to_char(m, 'YYYY-MM') as month, sum(church)::int as churches, sum(cents)::int as "commissionCents", bool_and(paid) as paid
+       from lines group by m order by m desc limit 12`,
       [repEmail]
     );
     return {
@@ -1311,8 +1457,11 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       rows,
       churches: rows.length,
       commissionCents,
+      hardware,
+      hardwareCents: paid ? Number(paid.hardwareCents || 0) : hardwareCents,
+      hardwareRate: Number(rep.hardwareBp ?? 1000) / 100,
       bonus: { target: Number(rep.bonusTarget || 0), cents: bonusCents, reached: paid ? bonusCents > 0 : reached, toGo: Math.max(0, Number(rep.bonusTarget || 0) - rows.length) },
-      totalCents: commissionCents + bonusCents,
+      totalCents: commissionCents + bonusCents + (paid ? Number(paid.hardwareCents || 0) : hardwareCents),
       paid: paid || null,
       history,
     };
@@ -1340,14 +1489,15 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       if (month >= statementMonth(null)) throw failure(400, "A month is paid after it has ended, so late payments are not missed.");
       const statement = await commissionStatement(repEmail, month);
       if (statement.paid) throw failure(409, "That month is already marked paid.");
-      if (!statement.rows.length) throw failure(400, "Nothing was earned in that month.");
+      if (!statement.rows.length && !statement.hardware.length) throw failure(400, "Nothing was earned in that month.");
       await db.tx(async (t) => {
         await t.none(
-          `insert into sales_commission_statements (rep_email, month, churches, commission_cents, bonus_cents, note, paid_by)
-           values ($1, $2::date, $3, $4, $5, nullif($6,''), $7)`,
-          [repEmail, month, statement.churches, statement.commissionCents, statement.bonus.cents, text(req.body?.note, 300), actor(req)]
+          `insert into sales_commission_statements (rep_email, month, churches, commission_cents, bonus_cents, hardware_cents, note, paid_by)
+           values ($1, $2::date, $3, $4, $5, $6, nullif($7,''), $8)`,
+          [repEmail, month, statement.churches, statement.commissionCents, statement.bonus.cents, statement.hardwareCents, text(req.body?.note, 300), actor(req)]
         );
         await t.none(`update sales_commissions set status = 'PAID', paid_at = now(), paid_by = $2 where id = any($1::uuid[])`, [statement.rows.map((r) => r.id), actor(req)]);
+        await t.none(`update sales_hardware_sales set commission_status = 'PAID', commission_paid_at = now(), commission_paid_by = $2 where id = any($1::uuid[])`, [statement.hardware.map((r) => r.id), actor(req)]);
       });
       res.json(await commissionStatement(repEmail, month));
     })

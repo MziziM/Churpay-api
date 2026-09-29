@@ -158,3 +158,16 @@ test("every logged activity stamps the lead it belongs to", async () => {
     1
   );
 });
+
+test("church kit: the rep earns a share of what Churpay keeps, never below zero", async () => {
+  const { hardwareCommissionCents, HARDWARE_ITEMS } = await import("../src/routes.super-sales.js");
+  // floor kiosk with the iPad 10th gen: R16,900 − R13,700 = R3,200 kept, 10% = R320
+  assert.equal(hardwareCommissionCents({ priceCents: 1690000, costCents: 1370000, quantity: 1, commissionBp: 1000 }), 32000);
+  assert.equal(hardwareCommissionCents({ priceCents: 39000, costCents: 29000, quantity: 3, commissionBp: 1000 }), 3000);
+  // the free first QR pack loses money: no commission, not a negative one
+  assert.equal(hardwareCommissionCents({ priceCents: 0, costCents: 40000, quantity: 1, commissionBp: 1000 }), 0);
+  for (const item of HARDWARE_ITEMS) {
+    assert.ok(item.priceCents >= item.costCents, `${item.code} sells below cost`);
+    assert.match(item.code, /^[A-Z0-9_]+$/);
+  }
+});
