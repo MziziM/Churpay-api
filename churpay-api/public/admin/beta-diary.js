@@ -34,6 +34,12 @@
   function pastors() { return (state.data && state.data.pastors) || []; }
   function currentPastor() { var list = pastors(); return list.filter(function (p) { return p.memberPk === state.pastor; })[0] || list[0] || null; }
   function pastorLabel(p) { if (!p) return ''; return (/pastor/i.test(p.fullName) ? '' : 'Pastor ') + p.fullName; }
+  // Two diaries under one name (one person on two records): say which sign-in each is, e.g. "Pastor sign-in ···444".
+  function pastorWho(p) {
+    if (!p) return '';
+    var same = pastors().filter(function (x) { return String(x.fullName || '').trim().toLowerCase() === String(p.fullName || '').trim().toLowerCase(); }).length > 1;
+    return pastorLabel(p) + (same ? ' · ' + (p.role === 'admin' ? 'Admin' : 'Pastor') + ' sign-in' + (p.phoneTail ? ' ···' + p.phoneTail : '') : '');
+  }
   function titleOf(p) { return p && p.staffTitle ? p.staffTitle : (p && p.role === 'admin' ? 'Senior pastor' : 'Pastor'); }
 
   function render() {
@@ -51,14 +57,14 @@
     var thisWeek = iso(monday(new Date())) === iso(state.weekStart);
 
     var head = '<div class="plan-head">' +
-      (d.canSeeAll && pastors().length > 1 ? '<label class="fld"><span>Diary</span><select data-diary-pastor>' + pastors().map(function (x) { return '<option value="' + esc(x.memberPk) + '"' + (p && x.memberPk === p.memberPk ? ' selected' : '') + '>' + esc(pastorLabel(x)) + '</option>'; }).join('') + '</select></label>' : '') +
+      (d.canSeeAll && pastors().length > 1 ? '<label class="fld"><span>Diary</span><select data-diary-pastor>' + pastors().map(function (x) { return '<option value="' + esc(x.memberPk) + '"' + (p && x.memberPk === p.memberPk ? ' selected' : '') + '>' + esc(pastorWho(x)) + '</option>'; }).join('') + '</select></label>' : '') +
       '<span class="cal-views"><button type="button" class="chip" data-diary-step="-1" title="Previous week"><i class="ti ti-chevron-left"></i></button><button type="button" class="chip' + (thisWeek ? ' on' : '') + '" data-diary-today>This week</button><button type="button" class="chip" data-diary-step="1" title="Next week"><i class="ti ti-chevron-right"></i></button></span>' +
       '<span class="sp"></span>' +
       '<button type="button" class="chip dark" data-diary-add' + (p ? '' : ' disabled') + '><i class="ti ti-plus"></i> Add engagement</button></div>';
 
     // Signed in as someone who is not one of the pastors: say whose diary this is, so entries are not added to it by mistake.
     var notMine = d.canSeeAll && d.meIsPastor === false && p
-      ? '<div class="band" style="margin:0 0 14px;padding:10px 14px;border-radius:14px"><b>You are viewing ' + esc(pastorLabel(p)) + '\u2019s diary.</b> Your own sign-in is not set up as a pastor, so it has no diary and the pastors app shows it empty. To give it one, open Admin › Access and give your account the Pastor role, or put your phone or email on the church profile as the pastor\u2019s. If ' + esc(pastorLabel(p)) + ' is you on a second record, merge the two in People › Possible duplicates.</div>'
+      ? '<div class="band" style="margin:0 0 14px;padding:10px 14px;border-radius:14px"><b>You are viewing ' + esc(pastorWho(p)) + '\u2019s diary.</b> Your own sign-in is not set up as a pastor, so it has no diary and the pastors app shows it empty. To give it one, open Admin › Access and give your account the Pastor role, or put your phone or email on the church profile as the pastor\u2019s. If ' + esc(pastorLabel(p)) + ' is you on a second record, merge the two in People › Possible duplicates.</div>'
       : '';
     var rows;
     if (state.loading) rows = '<div></div><div></div><div></div>';
@@ -76,7 +82,7 @@
       ? '<div class="sub" style="margin-top:14px">Later · ' + later.length + (later.length === 1 ? ' engagement' : ' engagements') + ' in the next weeks</div><div class="rows">' + later.map(engRow).join('') + '</div>'
       : '';
 
-    var diaryCard = '<section class="card sunset cal-month"><h3>' + esc(p ? pastorLabel(p) : 'Pastor diaries') + '</h3><div class="sub">' +
+    var diaryCard = '<section class="card sunset cal-month"><h3>' + esc(p ? pastorWho(p) : 'Pastor diaries') + '</h3><div class="sub">' +
       esc(shortDay(state.weekStart) + ' – ' + shortDay(weekEnd) + (p ? ' · ' + mine.length + (mine.length === 1 ? ' engagement' : ' engagements') + ' · ' + pub + ' public' : '')) + '</div>' +
       (p ? '<div class="ic"><span class="ic-go" data-diary-add title="Add engagement"><i class="ti ti-plus"></i><em class="ic-t">Add</em></span></div>' : '') +
       '<div class="rows' + (state.loading ? ' skel' : '') + '">' + rows + '</div>' + laterRows + '</section>';
@@ -84,7 +90,7 @@
     var list = pastors().map(function (x) {
       var n = (d.engagements || []).filter(function (e) { return e.pastorMemberPk === x.memberPk && e.status === 'ACTIVE' && e.date <= weekEndIso; }).length;
       var on = p && x.memberPk === p.memberPk;
-      return '<div' + (d.canSeeAll ? ' data-diary-open="' + esc(x.memberPk) + '" style="cursor:pointer"' : '') + '>' + svg('ob-people') + '<span><b>' + esc(pastorLabel(x)) + '</b><small>' + esc(titleOf(x) + ' · ' + n + ' this week') + '</small></span>' + stw(on ? 'ok' : 'off', on ? 'Open' : 'View') + '</div>';
+      return '<div' + (d.canSeeAll ? ' data-diary-open="' + esc(x.memberPk) + '" style="cursor:pointer"' : '') + '>' + svg('ob-people') + '<span><b>' + esc(pastorWho(x)) + '</b><small>' + esc(titleOf(x) + ' · ' + n + ' this week') + '</small></span>' + stw(on ? 'ok' : 'off', on ? 'Open' : 'View') + '</div>';
     }).join('') || '<div class="quiet">' + svg('ob-people') + '<span><b>No pastors yet</b><small>Pastor and Associate pastor roles get a diary</small></span></div>';
     var listCard = '<section class="card sunset"><h3>Diaries</h3><div class="sub">' + (d.canSeeAll ? 'Pastors and associate pastors' : 'Your diary') + '</div><div class="rows">' + list + '</div></section>';
 
@@ -121,9 +127,10 @@
     var vis = isEdit ? eng.visibility : 'PRIVATE';
     var date = isEdit ? eng.date : (function () { var t = new Date(); return iso(t) >= iso(state.weekStart) && iso(t) <= iso(addDays(state.weekStart, 6)) ? iso(t) : iso(state.weekStart); })();
     var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaDiaryModal';
-    wrap.innerHTML = '<form class="modal cal-modal"><div class="mh"><div><b>' + (isEdit ? 'Edit engagement' : 'Add to ' + esc(pastorLabel(p)) + '\'s diary') + '</b><span>' + (isEdit ? esc(eng.title) : 'Private unless you make it public.') + '</span></div><i class="ti ti-x" data-diary-close></i></div>' +
+    wrap.innerHTML = '<form class="modal cal-modal"><div class="mh"><div><b>' + (isEdit ? 'Edit engagement' : 'Add to ' + esc(pastorWho(p)) + '\'s diary') + '</b><span>' + (isEdit ? esc(eng.title) : 'Private unless you make it public.') + '</span></div><i class="ti ti-x" data-diary-close></i></div>' +
       '<label class="fld"><span>What</span><input name="title" required maxlength="160" placeholder="Wedding, hospital visit, guest preaching" value="' + esc(isEdit ? eng.title : '') + '"></label>' +
       '<div class="fopts" data-diary-vis><button type="button" class="chip' + (vis === 'PRIVATE' ? ' on' : '') + '" data-vis="PRIVATE"><i class="ti ti-lock"></i> Private</button><button type="button" class="chip' + (vis === 'PUBLIC' ? ' on' : '') + '" data-vis="PUBLIC"><i class="ti ti-world"></i> Public · members see it</button></div>' +
+      (isEdit && state.data && state.data.canSeeAll && pastors().length > 1 ? '<label class="fld"><span>Diary · move it if it went into the wrong one</span><select name="pastorMemberPk">' + pastors().map(function (x) { return '<option value="' + esc(x.memberPk) + '"' + (x.memberPk === eng.pastorMemberPk ? ' selected' : '') + '>' + esc(pastorWho(x)) + '</option>'; }).join('') + '</select></label>' : '') +
       '<label class="fld"><span>Date</span><input name="date" type="date" required value="' + esc(date) + '"></label>' +
       '<label class="fld half"><span>Starts at</span><input name="startTime" type="time" value="' + esc(isEdit && eng.startTime ? eng.startTime : '') + '"></label><label class="fld half"><span>Ends at (optional)</span><input name="endTime" type="time" value="' + esc(isEdit && eng.endTime ? eng.endTime : '') + '"></label>' +
       '<label class="fld"><span>Where</span><input name="venue" maxlength="180" placeholder="Main hall, Soweto, hospital" value="' + esc(isEdit && eng.venue ? eng.venue : '') + '"></label>' +
@@ -147,6 +154,7 @@
       var f = form.elements;
       var body = Object.assign({ title: f.title.value, date: f.date.value, startTime: f.startTime.value, endTime: f.endTime.value, venue: f.venue.value, isOnline: f.isOnline.checked, onlineUrl: f.onlineUrl.value, officeNotes: f.officeNotes.value, visibility: vis }, extra || {});
       if (!isEdit) body.pastorMemberPk = p.memberPk;
+      else if (f.pastorMemberPk && f.pastorMemberPk.value !== eng.pastorMemberPk) body.pastorMemberPk = f.pastorMemberPk.value;
       var btn = form.querySelector('button[type="submit"]'); btn.disabled = true;
       var req = isEdit ? request('/api/admin/church-life/pastor-diary/' + encodeURIComponent(eng.id), { method: 'PATCH', body: body }) : request('/api/admin/church-life/pastor-diary', { method: 'POST', body: body });
       req.then(function (res) {

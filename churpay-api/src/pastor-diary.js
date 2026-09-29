@@ -75,7 +75,9 @@ export function createPastorDiaryRouter({ db, requireAuth, staff, permission, gr
   // profile names as its pastor even if they sign in as an Admin.
   async function listPastors(churchId) {
     return db.manyOrNone(
-      `select m.id as "memberPk", m.full_name as "fullName", m.staff_title as "staffTitle", m.role
+      `select m.id as "memberPk", m.full_name as "fullName", m.staff_title as "staffTitle", m.role,
+              -- the sign-in's last three digits, so two records with one name can be told apart
+              nullif(right(regexp_replace(coalesce(m.phone, ''), '\\D', '', 'g'), 3), '') as "phoneTail"
          from members m
          left join churches c on c.id = m.church_id
         where m.church_id = $1 and m.deleted_at is null
@@ -196,14 +198,22 @@ export function createPastorDiaryRouter({ db, requireAuth, staff, permission, gr
   r.patch("/admin/church-life/pastor-diary/:id", staff, growth, permission("diary.write"), wrap(async (req, res) => {
     const existing = await editable(req, req.params.id);
     const v = readBody(req.body, existing);
+    // The secretary and admins can move an engagement to another pastor's diary (one added to the wrong diary).
+    let pastorPk = existing.pastor_member_pk;
+    const wanted = String(req.body?.pastorMemberPk || "");
+    if (UUID_RE.test(wanted) && wanted !== pastorPk) {
+      if (!seesAll(req)) throw fail(403, "You can only change your own diary.");
+      if (!(await listPastors(church(req))).some((p) => p.memberPk === wanted)) throw fail(400, "That person does not have a pastor's diary.");
+      pastorPk = wanted;
+    }
     await db.none(
       `update church_pastor_engagements
           set title=$3, starts_on=$4, start_time=$5, end_time=$6, venue=$7, is_online=$8, online_url=$9, visibility=$10,
-              office_notes=$11, status=$12, updated_by=$13, updated_at=now()
+              office_notes=$11, status=$12, updated_by=$13, pastor_member_pk=$14, updated_at=now()
         where id=$1 and church_id=$2`,
-      [existing.id, church(req), v.title, v.date, v.startTime, v.endTime, v.venue, v.isOnline, v.onlineUrl, v.visibility, v.officeNotes, v.status, req.user.id]
+      [existing.id, church(req), v.title, v.date, v.startTime, v.endTime, v.venue, v.isOnline, v.onlineUrl, v.visibility, v.officeNotes, v.status, req.user.id, pastorPk]
     );
-    const [saved] = (await loadEngagements(church(req), { from: v.date, to: v.date, pastorPk: existing.pastor_member_pk })).filter((x) => x.id === existing.id);
+    const [saved] = (await loadEngagements(church(req), { from: v.date, to: v.date, pastorPk })).filter((x) => x.id === existing.id);
     res.json({ ok: true, engagement: serialize(saved) });
   }));
 

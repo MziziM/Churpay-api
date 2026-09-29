@@ -229,7 +229,8 @@
       '<label class="fld"><span>Name</span><input name="title" required maxlength="180" placeholder="Opening song, Announcements, Message" value="' + esc(item.title || '') + '"></label>' +
       '<div class="fopts" data-plan-kinds>' + KINDS.map(function (k) { return '<button type="button" class="chip' + (k[0] === (item.kind || 'OTHER') ? ' on' : '') + '" data-kind="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>' +
       '<div class="fld"><span>Picture · follows the name unless you pick one</span><div class="illo-pick" data-plan-illos><button type="button" class="' + (item.illoPicked ? '' : 'on') + '" data-illo="" title="Follow the name">' + svg(autoIllo(item)) + '<em>Auto</em></button>' + CHURCH_ILLOS.map(function (id) { return '<button type="button" class="' + (item.illoPicked && item.illo === id ? 'on' : '') + '" data-illo="' + id + '" title="' + id.slice(3) + '">' + svg(id) + '</button>'; }).join('') + '</div></div>' +
-      '<label class="fld half"><span>Minutes</span><input name="minutes" type="number" min="0" max="240" step="1" required value="' + esc(Math.round(Number(item.durationSeconds || 300) / 60)) + '"></label><label class="fld half"><span>Leader</span><input name="leader" maxlength="120" placeholder="Lerato K." value="' + esc(item.leader || '') + '"></label>' +
+      '<label class="fld half"><span>Minutes</span><input name="minutes" type="number" min="0" max="240" step="1" required value="' + esc(Math.round(Number(item.durationSeconds || 300) / 60)) + '"></label><label class="fld half"><span>Leader</span><input name="leader" maxlength="120" list="planLeaderList" autocomplete="off" placeholder="Pick below or type a name" value="' + esc(item.leader || '') + '"><datalist id="planLeaderList"></datalist></label>' +
+      '<div class="fld"><span>Who leads it · the people on this service and the team leaders, or type any member\u2019s name above</span><div class="fopts" data-plan-leaders><em class="tiny">Loading names…</em></div></div>' +
       (songs.length ? '<label class="fld"><span>From the song library</span><select name="songId"><option value="">Not a library song</option>' + songs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === item.songId ? ' selected' : '') + '>' + esc(g.title) + (g.author ? ' · ' + esc(g.author) : '') + '</option>'; }).join('') + '</select></label>' : '') +
       '<label class="fld half" style="margin-left:0"><span>Key</span><input name="key" maxlength="30" placeholder="G" value="' + esc(item.key || '') + '"></label><label class="fld half"><span>Arrangement</span><input name="arrangement" maxlength="120" placeholder="Standard" value="' + esc(item.arrangement || '') + '"></label>' +
       '<label class="fld"><span>Rehearsal links · one HTTPS link per line</span><textarea name="links" rows="2">' + esc((item.resources || []).map(function (r) { return r.url; }).join('\n')) + '</textarea></label>' +
@@ -237,11 +238,56 @@
       (isEdit ? '<button type="button" class="btn ghost sm" data-plan-modal-remove>Remove</button><span class="sp"></span>' : '') + '<button type="button" class="btn ghost sm" data-plan-close>Cancel</button><button type="submit" class="chip dark">' + (isEdit ? 'Save item' : 'Add item') + '</button>');
     var form = $('form', wrap);
     wrap.addEventListener('click', function (e) {
-      var kb = e.target.closest('[data-kind]'); if (kb) { $$('[data-kind]', wrap).forEach(function (b) { b.classList.toggle('on', b === kb); }); refreshAuto(); return; }
+      var kb = e.target.closest('[data-kind]'); if (kb) { $$('[data-kind]', wrap).forEach(function (b) { b.classList.toggle('on', b === kb); }); refreshAuto(); paintLeaders(); return; }
       var ib = e.target.closest('[data-illo]'); if (ib) { $$('[data-illo]', wrap).forEach(function (b) { b.classList.toggle('on', b === ib); }); return; }
       if (e.target.closest('[data-plan-modal-remove]')) { state.items.splice(index, 1); closeModal(); savePlan(); }
     });
     var songSel = $('select[name="songId"]', wrap);
+    /* Leader from real people (founder 2026-09-29: "why is it not using the leaders name from the team instead of adding
+       the names manually or allow it to add from members"): this service's team first (worship people first for a
+       song), then every serving team's leaders; typing searches all members. A guest's name can still be typed. */
+    function paintLeaders() {
+      var box = $('[data-plan-leaders]', wrap); if (!box) return;
+      var kb2 = $('[data-kind].on', wrap); var kind = kb2 ? kb2.getAttribute('data-kind') : 'OTHER';
+      var seen = {}, list = [];
+      function add(name, why, rank) { var k = String(name || '').trim().toLowerCase(); if (!k || seen[k]) return; seen[k] = 1; list.push({ name: String(name).trim(), why: why, rank: rank }); }
+      state.teams.forEach(function (t) {
+        var worship = /worship|praise|music|band|choir|vocal/i.test(t.ministry_name || '');
+        (t.people || []).forEach(function (p) {
+          if (p.status === 'DECLINED') return;
+          var lead = /LEADER|DEPUTY/.test(String(p.role_type || '')) || /lead|director/i.test(p.role_name || '');
+          var role = p.role_name && !/^(member|volunteer)$/i.test(p.role_name) ? p.role_name : t.ministry_name;
+          add(p.full_name, role + ' · this service', (kind === 'SONG' && worship ? 0 : 2) + (lead ? 0 : 1));
+        });
+      });
+      (state.servingLeaders || []).forEach(function (x) { add(x.name, 'leads ' + x.team, kind === 'SONG' && /worship|praise|music|band|choir/i.test(x.team) ? 1 : 4); });
+      list.sort(function (a, b) { return a.rank - b.rank || a.name.localeCompare(b.name); });
+      var current = form.leader.value.trim().toLowerCase();
+      box.innerHTML = list.length ? list.slice(0, 12).map(function (x) { return '<button type="button" class="chip' + (x.name.toLowerCase() === current ? ' on' : '') + '" data-leader="' + esc(x.name) + '" title="' + esc(x.why) + '">' + esc(x.name) + ' <small style="opacity:.7">' + esc(x.why) + '</small></button>'; }).join('')
+        : '<em class="tiny">Nobody on this service yet. Type a name above to search the members.</em>';
+    }
+    if (state.servingLeaders) paintLeaders();
+    else api('/api/admin/serving').then(function (d) {
+      state.servingLeaders = [];
+      ((d && d.teams) || []).forEach(function (t) { (t.members || []).forEach(function (m) { if (/LEADER|DEPUTY/.test(String(m.role_type || ''))) state.servingLeaders.push({ name: m.name, team: t.name }); }); });
+      paintLeaders();
+    }).catch(function () { state.servingLeaders = []; paintLeaders(); });
+    wrap.addEventListener('click', function (e) {
+      var lb = e.target.closest('[data-leader]'); if (!lb) return;
+      form.leader.value = lb.getAttribute('data-leader'); paintLeaders();
+    });
+    var leaderTimer = null;
+    form.leader.addEventListener('input', function () {
+      window.clearTimeout(leaderTimer); var q = form.leader.value.trim();
+      leaderTimer = window.setTimeout(function () {
+        if (q.length < 2) return;
+        api('/api/admin/planning/people?search=' + encodeURIComponent(q)).then(function (d) {
+          var dl = $('#planLeaderList', wrap); if (!dl) return;
+          dl.innerHTML = (d.people || []).slice(0, 12).map(function (p) { return '<option value="' + esc(p.name || p.fullName || p.full_name) + '"></option>'; }).join('');
+        }).catch(function () {});
+        paintLeaders();
+      }, 220);
+    });
     function refreshAuto() {
       var kb2 = $('[data-kind].on', wrap); var a = $('[data-illo=""]', wrap);
       if (a) a.innerHTML = svg(autoIllo({ title: form.title.value, kind: kb2 ? kb2.getAttribute('data-kind') : 'OTHER', songId: songSel && songSel.value || null })) + '<em>Auto</em>';
