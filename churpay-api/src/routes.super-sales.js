@@ -1362,7 +1362,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         ),
         db.any(
           `select f.lead_id as "leadId", coalesce(ch.name, l.church_name) as "churchName", f.role, f.name, f.rep_rating as "repRating",
-                  f.churpay_rating as "churpayRating", f.recommend, f.improve, f.created_at as "createdAt"
+                  f.churpay_rating as "churpayRating", f.recommend, f.improve, f.went_well as "wentWell", f.created_at as "createdAt"
            from sales_feedback_responses f left join sales_leads l on l.id = f.lead_id left join churches ch on ch.id = coalesce(f.church_id, l.church_id)
            where ${where} order by f.created_at desc limit 8`,
           params

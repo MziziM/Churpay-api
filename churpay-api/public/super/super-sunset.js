@@ -300,9 +300,12 @@
       ? big(st(f.churpayRating) + ' / 5', 'Churpay, from ' + plural(f.answers, 'answer', 'answers') + ' at ' + plural(f.churches, 'church', 'churches')) +
         kpis2([['Reps', st(f.repRating) + ' / 5'], ['Would recommend (NPS)', f.nps == null ? '-' : String(f.nps)]])
       : big('0', 'answers yet') + '<div class="rows">' + row('ob-cert', 'No ratings yet', 'Reps send the link from a lead: Ratings \u203a Ask for a rating', 'off', 'Quiet') + '</div>';
-    var comments = arr(f.latest).filter(function (a) { return a.improve; }).slice(0, 4).map(function (a) {
+    // Each answer opens whole in a sheet (founder 2026-09-29: "i cant read" — the row only opened a sales lead, and an
+    // answer from a church with no lead opened nothing).
+    var comments = arr(f.latest).map(function (a, i) { return { a: a, i: i }; }).filter(function (x) { return x.a.improve || x.a.wentWell; }).slice(0, 6).map(function (x) {
+      var a = x.a;
       var low = (a.repRating != null && a.repRating <= 3) || (a.churpayRating != null && a.churpayRating <= 3) || (a.recommend != null && a.recommend <= 6);
-      return row(low ? 'ob-bell' : 'ob-cert', a.churchName || 'Church', (ROLE[a.role] || 'Church') + ': ' + String(a.improve).slice(0, 140), low ? 'late' : 'ok', low ? 'Low' : 'Read', ' data-crm-lead="' + esc(a.leadId) + '"');
+      return row(low ? 'ob-bell' : 'ob-cert', a.churchName || 'Church', (ROLE[a.role] || 'Church') + ': ' + String(a.improve || ('Went well: ' + a.wentWell)).slice(0, 140), low ? 'late' : 'ok', low ? 'Low · read' : 'Read', ' data-fb-read="' + x.i + '" style="cursor:pointer"');
     }).join('');
     var reps = arr(f.byRep).map(function (r) { return row('ob-people', r.name, plural(r.answers, 'answer', 'answers') + ' · Churpay ' + st(r.churpayRating) + ' / 5', num(r.repRating) >= 4 ? 'ok' : 'wait', st(r.repRating) + ' / 5'); }).join('');
     return subview('<div class="nv-grid hy">' +
@@ -311,6 +314,37 @@
       card('', 'By rep', 'How churches rate the rep who serves them', '<div class="rows">' + (reps || row('ob-people', 'No ratings yet', 'Each rep sends the link from their leads', 'off', 'Quiet')) + '</div>') +
       '</div>');
   }
+
+  // One church's answer, whole: who, their three scores, what they wrote, and the way to their lead if there is one.
+  function openFeedback(a) {
+    var old = document.getElementById('superFbModal'); if (old) old.remove();
+    var ROLE = { PASTOR: 'Pastor', ADMIN: 'Administrator', TREASURER: 'Treasurer', OTHER: 'Church' };
+    var score = function (n, of) { return n == null ? 'Not answered' : n + ' / ' + of; };
+    var when = a.createdAt ? new Date(a.createdAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'superFbModal';
+    wrap.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><div class="mh"><div><b>' + esc(a.churchName || 'Church') + '</b><span>' + esc([a.name, ROLE[a.role] || 'Church', when].filter(Boolean).join(' · ')) + '</span></div><i class="ti ti-x" data-fb-close></i></div>' +
+      '<div class="rows">' +
+      '<div>' + svg('ob-cert') + '<span><b>Churpay</b><small>How they rate Churpay</small></span><em class="stw ' + (a.churpayRating != null && a.churpayRating <= 3 ? 'late' : 'ok') + '">' + esc(score(a.churpayRating, 5)) + '</em></div>' +
+      '<div>' + svg('ob-people') + '<span><b>Their rep</b><small>How they rate the person who serves them</small></span><em class="stw ' + (a.repRating != null && a.repRating <= 3 ? 'late' : 'ok') + '">' + esc(score(a.repRating, 5)) + '</em></div>' +
+      '<div>' + svg('ob-church') + '<span><b>Would recommend us</b><small>0 not at all · 10 certainly</small></span><em class="stw ' + (a.recommend != null && a.recommend <= 6 ? 'late' : 'ok') + '">' + esc(score(a.recommend, 10)) + '</em></div>' +
+      '</div>' +
+      (a.wentWell ? '<div class="fld"><span>What went well</span><p style="white-space:pre-wrap;margin:6px 0 0;line-height:1.5">' + esc(a.wentWell) + '</p></div>' : '') +
+      '<div class="fld"><span>Where we can improve</span><p style="white-space:pre-wrap;margin:6px 0 0;line-height:1.5">' + esc(a.improve || 'They did not say.') + '</p></div>' +
+      '<div class="mf">' + (a.leadId ? '<button type="button" class="btn ghost sm" data-fb-lead="' + esc(a.leadId) + '">Open their lead</button>' : '') + '<button type="button" class="chip dark" data-fb-close>Close</button></div></div>';
+    document.body.appendChild(wrap);
+    wrap.addEventListener('click', function (e) {
+      if (e.target === wrap || e.target.closest('[data-fb-close]')) { wrap.remove(); return; }
+      var l = e.target.closest('[data-fb-lead]'); if (l && window.SalesCrm && typeof window.SalesCrm.openLead === 'function') { wrap.remove(); window.SalesCrm.openLead(l.getAttribute('data-fb-lead')); }
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var el = e.target.closest && e.target.closest('[data-fb-read]'); if (el) { e.preventDefault(); el.click(); }
+  });
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest && e.target.closest('[data-fb-read]'); if (!el) return;
+    var f = L().salesFeedback; var a = f && arr(f.latest)[Number(el.getAttribute('data-fb-read'))]; if (a) { e.preventDefault(); openFeedback(a); }
+  });
 
   // a lead in the cards opens in the CRM's own sheet
   document.addEventListener('click', function (e) { var el = e.target.closest && e.target.closest('[data-crm-lead]'); if (!el || !window.SalesCrm || typeof window.SalesCrm.openLead !== 'function') return; e.preventDefault(); window.SalesCrm.openLead(el.getAttribute('data-crm-lead')); });
