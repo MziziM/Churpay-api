@@ -4,12 +4,15 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, Linking, Platform, Pressable, Text, View, useWindowDimensions } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Screen, TwoColumns } from "../components/ui/Screen";
 import { useTheme } from "../components/ui/theme";
 import { useI18n } from "../lib/i18n";
 import { contentWidthFor, tabletColumns, tabletInnerWidth, tilesAcross, ui, useIsTablet, useSafeSideInset, useWindowHeight, useWindowWidth } from "../components/ui/scale";
 import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/ui/sunset";
+import Svg, { Path, Rect } from "react-native-svg";
 import { IllustrationProvider } from "../illustrations";
+import { usePalette } from "../illustrations/palette";
 import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS, DEFAULT_SHORTCUTS } from "../lib/loginPrefs";
 import { getPublicChurchVisit } from "../api";
 
@@ -42,7 +45,13 @@ export default function LoginHomeScreen({ navigation }) {
   // A tablet on its side is short (1280 x 800 on a 10" Android, 1180 x 820 on an iPad): at full width the art alone
   // is taller than the screen and the welcome and tiles start below the fold. There the band is capped at 42% of the
   // height and the art drawn at the width that height allows, centred as a card — the roof is never cut.
-  const heroCap = isTabletLayout ? Math.round(windowHeight * 0.42) : 0;
+  // Founder 2026-09-29: sideways the card looked too small with an empty strip under the page. The cap is now all the
+  // height the welcome, tiles and cards leave (measured), never less than 42%, so the picture fills the screen.
+  const insets = useSafeAreaInsets();
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const [heroBoxWidth, setHeroBoxWidth] = useState(0);
+  const heroRoom = bodyHeight ? windowHeight - insets.top - insets.bottom - bodyHeight - ui(12) - ui(8) : 0;
+  const heroCap = isTabletLayout ? Math.max(Math.round(windowHeight * 0.42), Math.round(heroRoom)) : 0;
   const heroBoxed = isTabletLayout && naturalHeroHeight > heroCap;
   const heroHeight = heroBoxed ? heroCap : naturalHeroHeight;
   const heroArtWidth = heroBoxed ? Math.round((heroCap - ui(34)) * (392 / 190)) : width;
@@ -183,9 +192,12 @@ export default function LoginHomeScreen({ navigation }) {
     <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
       <Screen tabletWide horizontalPadding={0} verticalPadding={0} sectionGap={0} backgroundColor={palette.background}>
         {/* hero: full bleed, outside the page padding */}
-        <View style={heroBoxed ? { alignItems: "center", paddingTop: ui(12) } : null}>
-        <View style={{ backgroundColor: art.sky, overflow: "hidden", height: heroHeight, width: heroBoxed ? heroArtWidth : undefined, borderRadius: heroBoxed ? ui(22) : 0 }}>
-          <View style={{ position: "absolute", left: ui(0), right: ui(0), bottom: ui(0) }}>
+        {/* Sideways the art is narrower than the screen: its sky and road carry on to both edges (founder 2026-09-29:
+            as a card with grey either side the picture looked small), so it stays one full-width picture. */}
+        <View>
+        <View onLayout={heroBoxed ? (e) => { const w = Math.round(e.nativeEvent.layout.width); setHeroBoxWidth((prev) => (prev === w ? prev : w)); } : undefined} style={{ backgroundColor: art.sky, overflow: "hidden", height: heroHeight, borderRadius: heroBoxed ? ui(22) : 0 }}>
+          {heroBoxed && heroBoxWidth ? <HeroRoad width={heroBoxWidth} artWidth={heroArtWidth} /> : null}
+          <View style={{ position: "absolute", left: ui(0), right: ui(0), bottom: ui(0), alignItems: heroBoxed ? "center" : undefined }}>
             <Illo id="il-hero" width={heroArtWidth} />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: ui(16), paddingTop: ui(14) }}>
@@ -200,7 +212,7 @@ export default function LoginHomeScreen({ navigation }) {
         </View>
 
         {/* on a tablet the page already has its margin; adding another here made the tiles too wide to fit */}
-        <View style={{ paddingHorizontal: isTabletLayout ? 0 : ui(16), paddingTop: ui(12), gap: ui(12) }}>
+        <View onLayout={isTabletLayout ? (e) => { const h = Math.round(e.nativeEvent.layout.height); setBodyHeight((prev) => (Math.abs(prev - h) > 1 ? h : prev)); } : undefined} style={{ paddingHorizontal: isTabletLayout ? 0 : ui(16), paddingTop: ui(12), gap: ui(12) }}>
         <TwoColumns
           left={<>
         <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(26), lineHeight: ui(31), letterSpacing: -0.5 }}>
@@ -252,5 +264,23 @@ export default function LoginHomeScreen({ navigation }) {
         <View style={{ height: ui(12) }} />
       </Screen>
     </IllustrationProvider>
+  );
+}
+
+// The hero art's pavement and road (il-hero y 162–190: kerb, road, dashes) drawn across the full width at the art's
+// scale, dashes in step with the art's own, so the road runs edge to edge behind the centred picture.
+function HeroRoad({ width, artWidth }) {
+  const c = usePalette();
+  const k = artWidth / 392;
+  const off = (width - artWidth) / 2; // where the art (and its first dash) starts
+  const period = 26 * k;
+  return (
+    <Svg pointerEvents="none" width={width} height={28 * k} style={{ position: "absolute", left: 0, bottom: 0 }}>
+      <Rect x={0} y={0} width={width} height={6 * k} fill={c.grey} />
+      <Rect x={0} y={6 * k} width={width} height={22 * k} fill={c.road} />
+      {/* left of the art: in step with its first dash; right of it: carrying on from where its dashes end (392 = 15 × 26 + 2) */}
+      <Path d={`M0 ${18 * k}H${off}`} stroke={c.white} strokeDasharray={`${14 * k} ${12 * k}`} strokeDashoffset={period - (off % period)} strokeWidth={2 * k} />
+      <Path d={`M${off + artWidth} ${18 * k}H${width}`} stroke={c.white} strokeDasharray={`${14 * k} ${12 * k}`} strokeDashoffset={2 * k} strokeWidth={2 * k} />
+    </Svg>
   );
 }
