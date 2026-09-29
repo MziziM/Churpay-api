@@ -83,11 +83,18 @@
   }
   function txKind(tx) {
     var raw = String((tx && (tx.status || tx.refundStatus || tx.refund_status)) || '').toLowerCase();
-    var channel = String((tx && (tx.channel || tx.paymentSource || tx.payment_source || tx.provider)) || '').toLowerCase();
+    // every field, not the first one set: cash recorded in the app has channel "app" and provider "cash", so reading
+    // only the first made it a card-style "Received" (founder 2026-09-29)
+    var channel = [tx && tx.channel, tx && tx.paymentSource, tx && tx.payment_source, tx && tx.provider].filter(Boolean).join(' ').toLowerCase();
     if (raw.indexOf('refund') >= 0) return { kind: 'late', word: 'Refund · needs you' };
     if (raw.indexOf('fail') >= 0 || raw.indexOf('cancel') >= 0 || raw.indexOf('abandon') >= 0) return { kind: 'late', word: "Didn't go through" };
-    if (raw.indexOf('pending') >= 0 || raw.indexOf('created') >= 0 || raw.indexOf('process') >= 0 || raw.indexOf('prepared') >= 0) return { kind: 'wait', word: 'On its way' };
-    if (channel.indexOf('cash') >= 0) return { kind: tx && (tx.cashVerifiedByAdmin === false || (!tx.cashVerifiedAt && !tx.cash_verified_at)) ? 'wait' : 'ok', word: 'Counted' };
+    // cash promised before the service, not handed in yet
+    if (raw.indexOf('prepared') >= 0) return { kind: 'wait', word: 'Prepared' };
+    if (raw.indexOf('pending') >= 0 || raw.indexOf('created') >= 0 || raw.indexOf('process') >= 0) return { kind: 'wait', word: 'On its way' };
+    if (channel.indexOf('cash') >= 0 || raw.indexOf('recorded') >= 0) {
+      var counted = tx && (tx.cashVerifiedByAdmin === true || tx.cashVerifiedAt || tx.cash_verified_at);
+      return counted ? { kind: 'ok', word: 'Counted' } : { kind: 'wait', word: 'Recorded' }; // recorded by the giver, not yet in a count
+    }
     return { kind: 'ok', word: 'Received' };
   }
   function methodName(tx) { var m = String((tx && (tx.method || tx.paymentMethod || tx.channel || tx.provider)) || '').toLowerCase(); if (/payshap/.test(m)) return 'PayShap'; if (/card/.test(m)) return 'Card'; if (/eft|bank/.test(m)) return 'EFT'; if (/cash/.test(m)) return 'Cash'; if (/debit|recurring/.test(m)) return 'Debit order'; if (/paystack/.test(m)) return 'Paystack'; return m ? m.charAt(0).toUpperCase() + m.slice(1) : 'Online'; }
@@ -1681,14 +1688,14 @@
   }
 
   /* ---------- status words on beta rows (kept) ---------- */
-  var WORDS = { 'paid': 'Received', 'confirmed': 'Received', 'cleared': 'Received', 'settled': 'Received', 'completed': 'Received', 'success': 'Received', 'successful': 'Received', 'pending': 'On its way', 'awaiting': 'On its way', 'processing': 'On its way', 'awaiting bank': 'On its way', 'awaiting review': 'On its way', 'recorded': 'Counted', 'verified': 'Counted', 'failed': "Didn't go through", 'rejected': "Didn't go through", 'abandoned': "Didn't go through", 'cancelled': "Didn't go through", 'declined': "Didn't go through", 'needs approval': 'Needs you', 'needs review': 'Needs you', 'flagged': 'Needs you' };
+  var WORDS = { 'paid': 'Received', 'confirmed': 'Received', 'cleared': 'Received', 'settled': 'Received', 'completed': 'Received', 'success': 'Received', 'successful': 'Received', 'pending': 'On its way', 'awaiting': 'On its way', 'processing': 'On its way', 'awaiting bank': 'On its way', 'awaiting review': 'On its way', 'recorded': 'Recorded', 'prepared': 'Prepared', 'verified': 'Counted', 'failed': "Didn't go through", 'rejected': "Didn't go through", 'abandoned': "Didn't go through", 'cancelled': "Didn't go through", 'declined': "Didn't go through", 'needs approval': 'Needs you', 'needs review': 'Needs you', 'flagged': 'Needs you' };
   function reword(node) {
     if (!node || node.getAttribute('data-sunset-word')) return;
     var text = ''; node.childNodes.forEach(function (n) { if (n.nodeType === 3) text += n.nodeValue; });
     var key = text.trim().toLowerCase();
-    if (WORDS[key]) { node.childNodes.forEach(function (n) { if (n.nodeType === 3) n.nodeValue = ''; }); node.appendChild(document.createTextNode(WORDS[key])); if (WORDS[key] === 'Needs you' || WORDS[key] === "Didn't go through") { node.classList.remove('ok'); node.classList.add('bad'); } if (WORDS[key] === 'On its way') { node.classList.remove('ok'); node.classList.remove('bad'); node.classList.add('warn'); } }
+    if (WORDS[key]) { node.childNodes.forEach(function (n) { if (n.nodeType === 3) n.nodeValue = ''; }); node.appendChild(document.createTextNode(WORDS[key])); if (WORDS[key] === 'Needs you' || WORDS[key] === "Didn't go through") { node.classList.remove('ok'); node.classList.add('bad'); } if (WORDS[key] === 'On its way' || WORDS[key] === 'Recorded' || WORDS[key] === 'Prepared') { node.classList.remove('ok'); node.classList.remove('bad'); node.classList.add('warn'); } }
     // a reworded table status keeps its meaning in colour too ("Confirmed" became a grey "Received" otherwise)
-    if (WORDS[key] && node.classList.contains('beta-row-status')) { var tone = { 'Received': 'is-positive', 'Counted': 'is-positive', 'On its way': 'is-attention', "Didn't go through": 'is-negative', 'Needs you': 'is-negative' }[WORDS[key]]; if (tone && !/is-(positive|attention|negative)/.test(node.className)) node.classList.add(tone); }
+    if (WORDS[key] && node.classList.contains('beta-row-status')) { var tone = { 'Received': 'is-positive', 'Counted': 'is-positive', 'On its way': 'is-attention', 'Recorded': 'is-attention', 'Prepared': 'is-attention', "Didn't go through": 'is-negative', 'Needs you': 'is-negative' }[WORDS[key]]; if (tone && !/is-(positive|attention|negative)/.test(node.className)) node.classList.add(tone); }
     node.setAttribute('data-sunset-word', '1');
   }
   function rewordAll(root) { $$('.st, .beta-row-status', root).forEach(reword); }

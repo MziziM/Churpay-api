@@ -122,7 +122,10 @@ export const StatusWord = ({ kind = "ok", children, size }) => {
 export const statusWordFor = (status) => {
   const s = String(status || "").toUpperCase();
   if (["PAID", "CONFIRMED", "COMPLETED", "SUCCESS", "SUCCESSFUL", "CLEARED", "SETTLED"].includes(s)) return { kind: "ok", word: "Received" };
-  if (["RECORDED", "VERIFIED"].includes(s)) return { kind: "ok", word: "Counted" };
+  // Cash: Prepared before the service, Recorded when handed in, Counted once the church's count includes it.
+  if (s === "PREPARED") return { kind: "wait", word: "Prepared" };
+  if (s === "RECORDED") return { kind: "wait", word: "Recorded" };
+  if (s === "VERIFIED") return { kind: "ok", word: "Counted" };
   if (["PENDING", "PROCESSING", "AWAITING", "AWAITING_BANK", "PENDING_APPROVAL"].includes(s)) return { kind: "wait", word: "On its way" };
   if (["QUEUED", "OFFLINE"].includes(s)) return { kind: "wait", word: "Sends when online" };
   if (["FAILED", "REJECTED", "CANCELLED", "ABANDONED", "DECLINED"].includes(s)) return { kind: "late", word: "Didn't go through" };
