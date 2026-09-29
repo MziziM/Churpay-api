@@ -6175,6 +6175,8 @@
       label.appendChild(make('span','','Search people'));
       var input = make('input',''); input.type='search'; input.value=state.search; input.placeholder='Name, member ID, phone or email'; label.appendChild(input);
       var searchButton=make('button','btn','Search');searchButton.type='submit';
+      // Possible duplicates (same name, phone or email) above the list; a merge reloads it (founder 2026-09-29).
+      var dupHost=make('div','');card.appendChild(dupHost);
       form.appendChild(label);form.appendChild(searchButton);card.appendChild(form);
       var status=make('p','sub','Loading people…');status.setAttribute('role','status');
       var table=make('div','');card.appendChild(table);
@@ -6211,6 +6213,7 @@
       });
       previous.onclick=function(){state.offset=Math.max(0,state.offset-state.limit);load();};
       next.onclick=function(){state.offset+=state.limit;load();};
+      if(!manageRoles && window.ChurpayDuplicates) window.ChurpayDuplicates.render(dupHost,{toast:showToast,onMerged:function(){load();}});
       load();
     }
     function householdReason(reason){
