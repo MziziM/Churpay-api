@@ -2418,5 +2418,20 @@
   "{recipientChurchName} · secure web checkout": "{recipientChurchName} · tefo e sireletsehileng ya webo",
   "{recurringCycles} cycles": "Makgetlo a {recurringCycles}",
   "Opening Paystack…": "Ho bulwa Paystack…",
-  "Save the new card for next time": "Boloka karete e ntjha bakeng sa nako e tlang"
+  "Save the new card for next time": "Boloka karete e ntjha bakeng sa nako e tlang",
+  "1 leader": "Moetapele a le 1",
+  "{n} leaders": "Baetapele ba {n}",
+  "1 volunteer": "Moithaopi a le 1",
+  "{n} volunteers": "Baithaopi ba {n}",
+  "1 review due": "Tlhahlobo e 1 e lokela",
+  "{n} reviews due": "Ditlhahlobo tse {n} di lokela",
+  "Due now or within a month": "E lokela jwale kapa nakong ya kgwedi",
+  "Leader": "Moetapele",
+  "No serving teams yet": "Ha ho dihlopha tse sebeletsang hajwale",
+  "Rosters": "Dikemiso",
+  "Serves on {n} teams: {teams}": "O sebeletsa dihlopheng tse {n}: {teams}",
+  "Teams": "Dihlopha",
+  "Teams and their people are added in the portal under Church Life › Serving.": "Dihlopha le batho ba tsona di kenngwa portaleng tlasa Church Life › Serving.",
+  "Watch": "Hlokomela",
+  "since {date}": "ho tloha ka {date}"
 }

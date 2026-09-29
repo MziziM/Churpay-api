@@ -46,6 +46,7 @@ import {
   listAdminChurchLifeServices,
   getChurchLifeServicePlan,
   getAdminServicePlanning,
+  getAdminServing,
   listChurchLifeVolunteerSchedules,
   listAdminChurchLifeSchedules,
   listAdminChurchLifeFollowups,
@@ -531,6 +532,51 @@ const PTeamCard = ({ team }) => {
               ) : null}
             </View>
             <StatusWord kind={kind} size={ui(11.5)}>{word}</StatusWord>
+          </View>
+        );
+      })}
+    </View>
+  );
+};
+// One serving team with its people (founder 2026-09-29: "not just the service plan but volunteers also"): each person
+// with the instrument or job of their position, since when, and a word when they lead or their review is due.
+const sinceWord = (iso) => {
+  const d = new Date(`${String(iso || "").slice(0, 10)}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }).replace(/,/g, "");
+};
+const PServingTeam = ({ team, todayIso }) => {
+  const { palette, fonts } = useTheme();
+  useI18n();
+  const people = (Array.isArray(team?.members) ? team.members : [])
+    .slice()
+    .sort((a, b) => (a?.role_type === "LEADER" ? 0 : 1) - (b?.role_type === "LEADER" ? 0 : 1) || String(a?.name || "").localeCompare(String(b?.name || "")));
+  const leaders = people.filter((p) => p?.role_type === "LEADER").length;
+  return (
+    <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12) }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
+        <Illo id={servingIllo({ teamName: team?.name, teamIllo: team?.illo, fallback: "ob-people" })} width={ui(44)} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{team?.name || t("Team")}</RNText>
+          <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>
+            {people.length ? [t(people.length === 1 ? tk("1 volunteer") : tk("{n} volunteers"), { n: people.length }), leaders ? t(leaders === 1 ? tk("1 leader") : tk("{n} leaders"), { n: leaders }) : null].filter(Boolean).join(" · ") : t("Nobody on it yet")}
+          </RNText>
+        </View>
+      </View>
+      {people.map((p) => {
+        const role = /^(member|volunteer)$/i.test(String(p?.role_name || "").trim()) ? "" : String(p?.role_name || "").trim();
+        const since = sinceWord(p?.start_date);
+        const reviewDue = p?.end_date && String(p.end_date).slice(0, 10) <= todayIso;
+        const [kind, word] = p?.role_type === "LEADER" ? ["new", t("Leader")] : reviewDue ? ["wait", t("Review due")] : [null, null];
+        return (
+          <View key={String(p?.term_id || p?.member_pk)} style={{ flexDirection: "row", alignItems: "center", gap: ui(10), paddingTop: ui(7), marginTop: ui(7), borderTopWidth: 1, borderTopColor: palette.border, paddingLeft: ui(8) }}>
+            <Illo id={servingIllo({ roleName: role, fallback: "ob-profile" })} width={ui(30)} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.body, fontSize: ui(12.5) }}>{p?.name || t("Someone")}</RNText>
+              {role || since ? (
+                <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11) }}>{[role, since ? t("since {date}", { date: since }) : null].filter(Boolean).join(" · ")}</RNText>
+              ) : null}
+            </View>
+            {word ? <StatusWord kind={kind} size={ui(11.5)}>{word}</StatusWord> : null}
           </View>
         );
       })}
@@ -2161,6 +2207,8 @@ function PastorVolunteersScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [schedules, setSchedules] = useState([]);
+  const [serving, setServing] = useState(null);
+  const [view, setView] = useState("teams");
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const load = useCallback(async ({ silent = false } = {}) => {
@@ -2168,8 +2216,12 @@ function PastorVolunteersScreen({ navigation }) {
     try {
       if (!silent) setLoading(true);
       setError("");
-      const res = await readPastorScreenData(() => listAdminChurchLifeSchedules({ fromDate: todayIso, limit: 120 }), { schedules: [] });
+      const [res, teamsRes] = await Promise.all([
+        readPastorScreenData(() => listAdminChurchLifeSchedules({ fromDate: todayIso, limit: 120 }), { schedules: [] }),
+        readPastorScreenData(() => getAdminServing(), { teams: [] }).catch(() => ({ teams: [] })),
+      ]);
       setSchedules(Array.isArray(res?.schedules) ? res.schedules : []);
+      setServing(teamsRes || { teams: [] });
     } catch (err) {
       setError(err?.message || t("Could not load volunteers"));
     } finally {
@@ -2197,8 +2249,39 @@ function PastorVolunteersScreen({ navigation }) {
       bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}
     >
       <PTtl title={t("Volunteers")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      <View style={{ flexDirection: "row", gap: ui(6) }}>
+        {[["teams", t("Teams")], ["rosters", t("Rosters")]].map(([key, label]) => (
+          <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: view === key }} onPress={() => setView(key)} style={({ pressed }) => ({ paddingVertical: ui(7), paddingHorizontal: ui(14), borderRadius: 999, backgroundColor: view === key ? palette.action : palette.card, opacity: pressed ? 0.88 : 1 })}>
+            <RNText style={{ color: view === key ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{label}</RNText>
+          </Pressable>
+        ))}
+      </View>
       {booting || !ready || loading ? (
         <LoadingCards count={3} />
+      ) : view === "teams" ? (
+        (() => {
+          const teams = Array.isArray(serving?.teams) ? serving.teams.filter((team) => team?.active !== false) : [];
+          const volunteers = new Set(teams.flatMap((team) => (team?.members || []).map((m) => m?.member_pk))).size;
+          const reviews = Array.isArray(serving?.needs?.reviews) ? serving.needs.reviews.length : 0;
+          const stretched = Array.isArray(serving?.needs?.stretched) ? serving.needs.stretched : [];
+          return teams.length ? (
+            <View style={{ gap: ui(8) }}>
+              <PTwo items={[{ value: String(volunteers), label: t("Volunteers") }, { value: String(teams.length), label: t("Teams") }]} />
+              {reviews ? <PRow icon="ob-cert" title={t(reviews === 1 ? tk("1 review due") : tk("{n} reviews due"), { n: reviews })} meta={t("Due now or within a month")} status={t("Review")} kind="wait" /> : null}
+              {stretched.slice(0, 3).map((p) => (
+                <PRow key={String(p?.name)} icon="ob-medical" title={p?.name || t("Someone")} meta={t("Serves on {n} teams: {teams}", { n: (p?.teams || []).length, teams: (p?.teams || []).join(", ") })} status={t("Watch")} kind="wait" />
+              ))}
+              <PMon>{t("Teams")}</PMon>
+              {teams.map((team) => <PServingTeam key={String(team?.id)} team={team} todayIso={todayIso} />)}
+            </View>
+          ) : (
+            <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>
+              <Illo id="ob-shirt" width={ui(90)} />
+              <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{t("No serving teams yet")}</RNText>
+              <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Teams and their people are added in the portal under Church Life › Serving.")}</RNText>
+            </View>
+          );
+        })()
       ) : days.length ? (
         days.map(([day, rows]) => (
           <View key={day} style={{ gap: ui(8) }}>

@@ -1813,3 +1813,18 @@ your email,i-imeyili yakho,imeile ya hao
 {recurringCycles} cycles,Imijikelezo engu-{recurringCycles},Makgetlo a {recurringCycles}
 Opening Paystack…,Kuvulwa i-Paystack…,Ho bulwa Paystack…
 Save the new card for next time,Londoloza ikhadi elisha ngokuzayo,Boloka karete e ntjha bakeng sa nako e tlang
+1 leader,Umholi o-1,Moetapele a le 1
+{n} leaders,Abaholi abangu-{n},Baetapele ba {n}
+1 volunteer,Ivolontiya eli-1,Moithaopi a le 1
+{n} volunteers,Amavolontiya angu-{n},Baithaopi ba {n}
+1 review due,Ukubuyekezwa oku-1 kufanele,Tlhahlobo e 1 e lokela
+{n} reviews due,Ukubuyekezwa okungu-{n} kufanele,Ditlhahlobo tse {n} di lokela
+Due now or within a month,Kufanele manje noma phakathi kwenyanga,E lokela jwale kapa nakong ya kgwedi
+Leader,Umholi,Moetapele
+No serving teams yet,Awekho amathimba asebenzayo okwamanje,Ha ho dihlopha tse sebeletsang hajwale
+Rosters,Amashejuli,Dikemiso
+Serves on {n} teams: {teams},Usebenza emathimbeni angu-{n}: {teams},O sebeletsa dihlopheng tse {n}: {teams}
+Teams,Amathimba,Dihlopha
+Teams and their people are added in the portal under Church Life › Serving.,Amathimba nabantu bawo angezwa kuphothali ngaphansi kwe-Church Life › Serving.,Dihlopha le batho ba tsona di kenngwa portaleng tlasa Church Life › Serving.
+Watch,Qaphela,Hlokomela
+since {date},kusukela ngo-{date},ho tloha ka {date}

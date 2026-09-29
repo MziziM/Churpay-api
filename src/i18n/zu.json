@@ -2418,5 +2418,20 @@
   "{recipientChurchName} · secure web checkout": "{recipientChurchName} · ukukhokha okuphephile kuwebhu",
   "{recurringCycles} cycles": "Imijikelezo engu-{recurringCycles}",
   "Opening Paystack…": "Kuvulwa i-Paystack…",
-  "Save the new card for next time": "Londoloza ikhadi elisha ngokuzayo"
+  "Save the new card for next time": "Londoloza ikhadi elisha ngokuzayo",
+  "1 leader": "Umholi o-1",
+  "{n} leaders": "Abaholi abangu-{n}",
+  "1 volunteer": "Ivolontiya eli-1",
+  "{n} volunteers": "Amavolontiya angu-{n}",
+  "1 review due": "Ukubuyekezwa oku-1 kufanele",
+  "{n} reviews due": "Ukubuyekezwa okungu-{n} kufanele",
+  "Due now or within a month": "Kufanele manje noma phakathi kwenyanga",
+  "Leader": "Umholi",
+  "No serving teams yet": "Awekho amathimba asebenzayo okwamanje",
+  "Rosters": "Amashejuli",
+  "Serves on {n} teams: {teams}": "Usebenza emathimbeni angu-{n}: {teams}",
+  "Teams": "Amathimba",
+  "Teams and their people are added in the portal under Church Life › Serving.": "Amathimba nabantu bawo angezwa kuphothali ngaphansi kwe-Church Life › Serving.",
+  "Watch": "Qaphela",
+  "since {date}": "kusukela ngo-{date}"
 }

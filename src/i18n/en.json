@@ -2418,5 +2418,20 @@
   "{recipientChurchName} · secure web checkout": "{recipientChurchName} · secure web checkout",
   "{recurringCycles} cycles": "{recurringCycles} cycles",
   "Opening Paystack…": "Opening Paystack…",
-  "Save the new card for next time": "Save the new card for next time"
+  "Save the new card for next time": "Save the new card for next time",
+  "1 leader": "1 leader",
+  "{n} leaders": "{n} leaders",
+  "1 volunteer": "1 volunteer",
+  "{n} volunteers": "{n} volunteers",
+  "1 review due": "1 review due",
+  "{n} reviews due": "{n} reviews due",
+  "Due now or within a month": "Due now or within a month",
+  "Leader": "Leader",
+  "No serving teams yet": "No serving teams yet",
+  "Rosters": "Rosters",
+  "Serves on {n} teams: {teams}": "Serves on {n} teams: {teams}",
+  "Teams": "Teams",
+  "Teams and their people are added in the portal under Church Life › Serving.": "Teams and their people are added in the portal under Church Life › Serving.",
+  "Watch": "Watch",
+  "since {date}": "since {date}"
 }
