@@ -2,7 +2,7 @@
 set -euo pipefail
 
 DOMAIN="${1:-churpay.com}"
-EXPECTED_IP="${2:-178.62.81.206}"
+EXPECTED_IP="${2:-34.35.48.102}" # Google Cloud Johannesburg since 2026-09-21 (was the London droplet)
 NS_RECORDS=$(dig +short NS "${DOMAIN}")
 
 if [[ -z "${NS_RECORDS}" ]]; then
