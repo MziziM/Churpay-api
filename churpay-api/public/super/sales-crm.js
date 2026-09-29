@@ -494,7 +494,8 @@
     // the white block the table lives in; flagged so the page's normaliser leaves it alone
     var records=make('section','card sunset sales-crm-records'); records.setAttribute('data-sunset-record','1');
     records.appendChild(tabs); records.appendChild(tableHost); records.appendChild(meta);
-    card.appendChild(head); card.appendChild(tools); card.appendChild(records);
+    var scoreHost=make('div','sales-crm-score sunset-overview'); scoreHost.hidden=true;
+    card.appendChild(head); card.appendChild(scoreHost); card.appendChild(tools); card.appendChild(records);
     host.appendChild(card);
 
     function columns(){
@@ -515,9 +516,12 @@
       t.appendChild(make('span','',state.search?'Try the church name, the area or a phone number.':(state.view==='week'?'Add the churches you are speaking to and they will show here when a step is due.':'Leads move here as they progress.')));
       w.appendChild(t); return w;
     }
+    var EXTRA=function(){ return [['churches',state.role==='OWNER'?'Churches':'My churches'],['accounts','Denominations']]; };
+    function special(){ return (state.view==='churches'||state.view==='accounts')&&!state.search; }
     function renderTabs(){
       clear(tabs);
       VIEWS.forEach(function(v){ var s=make('button','page-pill'+(state.view===v[0]&&!state.search?' on':'')); s.type='button'; s.setAttribute('role','tab'); s.setAttribute('aria-selected',state.view===v[0]?'true':'false'); s.setAttribute('data-view',v[0]); s.appendChild(document.createTextNode(v[1])); s.appendChild(make('b','',state.counts[v[0]]||0)); tabs.appendChild(s); });
+      EXTRA().forEach(function(v){ var s=make('button','page-pill'+(state.view===v[0]&&!state.search?' on':'')); s.type='button'; s.setAttribute('role','tab'); s.setAttribute('aria-selected',state.view===v[0]?'true':'false'); s.setAttribute('data-view',v[0]); s.appendChild(document.createTextNode(v[1])); if(state.extraCounts&&state.extraCounts[v[0]]!=null) s.appendChild(make('b','',String(state.extraCounts[v[0]]))); tabs.appendChild(s); });
     }
     function renderTable(){
       renderTabs();
@@ -527,7 +531,101 @@
       assignBtn.hidden=!(state.role==='OWNER'&&state.counts.unassigned>0);
       if(opts.onCounts) opts.onCounts(state.counts);
     }
+    function loadScore(){
+      return request('/scorecard').then(function(d){ renderScore(d); }).catch(function(){ scoreHost.hidden=true; });
+    }
+    function bar(label, n, target){ var r=make('div','sales-crm-score-row'); var top=make('div','sales-crm-score-top'); top.appendChild(make('span','',label)); top.appendChild(make('b','num',n+' of '+target)); r.appendChild(top); var t=make('div','sales-crm-score-track'); var f=make('i'); f.style.width=Math.min(100,Math.round(n/Math.max(1,target)*100))+'%'; if(n>=target) f.className='done'; t.appendChild(f); r.appendChild(t); return r; }
+    function renderScore(d){
+      clear(scoreHost); scoreHost.hidden=false;
+      var grid=make('div','sales-crm-score-grid');
+      var mine=make('section','card'); var monthName=monthLabel(d.month);
+      if(d.me){
+        mine.appendChild(make('h3','','Your '+monthName)); mine.appendChild(make('div','sub','Target: '+d.me.payingTarget+' paying churches · the bonus line'));
+        mine.appendChild(bar('Paying churches',d.me.paying,d.me.payingTarget)); mine.appendChild(bar('Signups',d.me.signups,d.targets.signups)); mine.appendChild(bar('Demos',d.me.demos,d.targets.demos)); mine.appendChild(bar('Church visits',d.me.visits,d.targets.visits));
+      } else {
+        mine.appendChild(make('h3','','Team · '+monthName)); mine.appendChild(make('div','sub','Each rep against 10 paying churches, 15 signups, 20 demos, 60 visits'));
+        var tw=make('div'); tw.style.overflowX='auto'; var tb=make('table','tbl full'); var th=make('thead'); var hr=make('tr'); [['Rep',''],['Paying','r'],['Signups','r'],['Demos','r'],['Visits','r']].forEach(function(h){ hr.appendChild(make('th',h[1],h[0])); }); th.appendChild(hr); tb.appendChild(th); var bd=make('tbody');
+        d.leaderboard.forEach(function(r){ var tr=make('tr'); tr.appendChild(make('td','',r.name)); tr.appendChild(make('td','r',r.paying+' / '+r.payingTarget)); tr.appendChild(make('td','r',r.signups+' / '+d.targets.signups)); tr.appendChild(make('td','r',(r.demos||0)+' / '+d.targets.demos)); tr.appendChild(make('td','r',(r.visits||0)+' / '+d.targets.visits)); bd.appendChild(tr); });
+        if(!d.leaderboard.length){ var er=make('tr'); var ec=make('td','','No reps yet'); ec.colSpan=5; er.appendChild(ec); bd.appendChild(er); }
+        tb.appendChild(bd); tw.appendChild(tb); mine.appendChild(tw);
+      }
+      grid.appendChild(mine);
+      if(d.me){
+        var lb=make('section','card'); lb.appendChild(make('h3','','Leaderboard')); lb.appendChild(make('div','sub','Paying churches this month'));
+        var rows=make('div','rows'); d.leaderboard.forEach(function(r){ rows.appendChild(illoRow(r.rank===1&&r.paying?'ob-gift':'ob-people',(r.rank)+'. '+r.name+(r.you?' (you)':''),r.signups+' signup'+(r.signups===1?'':'s'),make('em','stw '+(r.paying>=r.payingTarget?'ok':(r.you?'new':'off')),r.paying+' paying'))); });
+        lb.appendChild(rows); grid.appendChild(lb);
+      }
+      scoreHost.appendChild(grid);
+    }
+    function churchColumns(){
+      var cols=[
+        {label:'Church',render:function(h){ var w=make('div'); var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-lead-id',h.leadId); b.appendChild(make('strong','',h.churchName)); w.appendChild(b); w.appendChild(make('p','beta-muted-line',h.members+' member'+(h.members===1?'':'s'))); return w; }},
+        {label:'Going live',render:function(h){ return h.done+' of '+h.checklist.length+' done'; }},
+        {label:'Online givers · 30 days',align:'right',render:function(h){ return String(h.givers30); }},
+        {label:'Last online gift',render:function(h){ return h.lastGiftAt?whenLabel(h.lastGiftAt):'-'; }}
+      ];
+      if(state.role==='OWNER') cols.push({label:'Rep',render:function(h){ return h.ownerName?String(h.ownerName).split(' ')[0]:'-'; }});
+      cols.push({label:'Status',align:'right',status:false,render:function(h){ return statusNode(h.status); }});
+      return cols;
+    }
+    function accountColumns(){
+      return [
+        {label:'Denomination or network',render:function(a){ var w=make('div'); var b=make('button','sales-crm-open'); b.type='button'; b.setAttribute('data-account-id',a.id); b.appendChild(make('strong','',a.name)); w.appendChild(b); w.appendChild(make('p','beta-muted-line',[a.kind==='NETWORK'?'Network':'Denomination',a.area].filter(Boolean).join(' · '))); return w; }},
+        {label:'Contact',render:function(a){ return [a.contactName,a.contactRole].filter(Boolean).join(' · ')||'-'; }},
+        {label:'Churches',align:'right',render:function(a){ return a.churches+(a.expectedChurches?' of '+a.expectedChurches:''); }},
+        {label:'Won',align:'right',render:function(a){ return String(a.won); }},
+        {label:'Signing up',align:'right',render:function(a){ return String(a.signing); }},
+        {label:'Open',align:'right',render:function(a){ return String(a.open); }}
+      ];
+    }
+    function loadSpecial(){
+      if(state.view==='churches') return request('/churches').then(function(d){ state.extraCounts=state.extraCounts||{}; state.extraCounts.churches=d.totals.all; renderTabs();
+        var t=d.totals; meta.textContent=t.all?t.all+' church'+(t.all===1?'':'es')+' · '+t.healthy+' healthy · '+t.growing+' growing · '+t.stopped+' stopped giving · '+t.notLive+' not live yet':'Churches you bring in land here once they sign up';
+        if(window.BetaTables) BetaTables.renderInto(tableHost, churchColumns(), d.churches, (function(){ var w=make('div','beta-table-empty'); w.appendChild(icon('building-church')); var x=make('div'); x.appendChild(make('b','','No churches yet')); x.appendChild(make('span','','A lead lands here when its church signs up, with its go-live checklist and givers.')); w.appendChild(x); return w; })(), {ariaLabel:'Churches'}); });
+      return request('/accounts').then(function(d){ state.accounts=d.accounts||[]; state.extraCounts=state.extraCounts||{}; state.extraCounts.accounts=state.accounts.length; renderTabs();
+        clear(meta); var add=make('button','btn ghost'); add.type='button'; add.appendChild(icon('plus')); add.appendChild(document.createTextNode(' Add a denomination or network')); add.addEventListener('click',function(){ editAccount(null); }); meta.appendChild(add);
+        if(window.BetaTables) BetaTables.renderInto(tableHost, accountColumns(), state.accounts, (function(){ var w=make('div','beta-table-empty'); w.appendChild(icon('sitemap')); var x=make('div'); x.appendChild(make('b','','No denominations yet')); x.appendChild(make('span','','Add a denomination or network, then put its congregations under it.')); w.appendChild(x); return w; })(), {ariaLabel:'Denominations'}); });
+    }
+    function accountFields(a){ a=a||{}; return [
+      {key:'name',label:'Name',value:a.name||'',required:true,wide:true,placeholder:'Apostolic Faith Mission · Gauteng region'},
+      {key:'kind',label:'Kind',type:'select',value:a.kind||'DENOMINATION',options:[{value:'DENOMINATION',label:'Denomination'},{value:'NETWORK',label:'Network or fellowship'}]},
+      {key:'expectedChurches',label:'Congregations it could bring',type:'number',value:a.expectedChurches==null?'':a.expectedChurches,inputmode:'numeric'},
+      {key:'contactName',label:'Contact (bishop, secretary, office)',value:a.contactName||''},
+      {key:'contactRole',label:'Their role',value:a.contactRole||''},
+      {key:'phone',label:'Phone',value:a.phone||'',type:'tel'},
+      {key:'email',label:'Email',value:a.email||'',type:'email'},
+      {key:'area',label:'Area',value:a.area||''},
+      {key:'notes',label:'Notes',type:'textarea',value:a.notes||'',wide:true}]; }
+    function editAccount(a, after){
+      formPanel({title:a?'Edit '+a.name:'Add a denomination or network',detail:'One head office or network, with its congregations as leads underneath.',mode:'Denominations',submitText:a?'Save':'Add',fields:accountFields(a)})
+        .then(function(v){ if(!v) return; return request(a?'/accounts/'+a.id:'/accounts',{method:a?'PATCH':'POST',body:v}).then(function(){ toast(a?'Saved':'Added'); if(after) after(); else load(); }); })
+        .catch(function(err){ toast(err.message||'Could not save'); });
+    }
+    function openAccount(id){
+      var p=openPanel('Loading…','','Denomination'); p.focus(); var body=make('div','sales-crm-lead-body sunset-overview'); p.shell.appendChild(body);
+      function paint(d){
+        var a=d.account; clear(body); p.title.textContent=a.name; p.detail.textContent=[a.kind==='NETWORK'?'Network':'Denomination',a.contactName,a.contactRole,a.area].filter(Boolean).join(' · ');
+        var k=make('div','kpis two'); [['Churches',a.churches+(a.expectedChurches?' of '+a.expectedChurches:'')],['Won',a.won],['Signing up',a.signing],['Open',a.open]].forEach(function(x){ var c=make('div'); c.appendChild(make('span','',x[0])); c.appendChild(make('b','num',String(x[1]))); k.appendChild(c); }); body.appendChild(k);
+        var live=d.health||[]; if(live.length){ var hc=make('div','card'); hc.style.marginTop='12px'; hc.appendChild(make('h3','','Going live')); var giv=live.reduce(function(n,h){ return n+Number(h.givers30||0); },0); hc.appendChild(make('div','sub',live.length+' church'+(live.length===1?'':'es')+' on Churpay · '+giv+' online givers in 30 days'));
+          var hr=make('div','rows'); live.forEach(function(h){ hr.appendChild(illoRow('ob-church',h.churchName,h.done+' of '+h.checklist.length+' done · '+h.givers30+' givers',statusNode(h.status))); }); hc.appendChild(hr); body.appendChild(hc); }
+        var lc=make('div','card'); lc.style.marginTop='12px'; lc.appendChild(make('h3','','Congregations')); var lr=make('div','rows');
+        d.leads.forEach(function(l){ var r=illoRow('ob-church',l.churchName,[labelOf(STAGES,l.stage),l.ownerName?'with '+String(l.ownerName).split(' ')[0]:'no owner yet',l.area].filter(Boolean).join(' · '),statusNode(l.status)); if(l.canOpen){ r.className='act'; r.setAttribute('role','button'); r.tabIndex=0; r.addEventListener('click',function(){ p.close(null); openLead(l.id); }); } lr.appendChild(r); });
+        if(!d.leads.length) lr.appendChild(illoRow('ob-church','No congregations yet','Add each church under this account, or put an existing lead here from its sheet'));
+        lc.appendChild(lr); body.appendChild(lc);
+        var acts=make('div','sales-crm-quick'); acts.style.marginTop='12px';
+        var addC=make('button','btn primary'); addC.type='button'; addC.appendChild(icon('plus')); addC.appendChild(document.createTextNode(' Add a congregation')); addC.addEventListener('click',function(){
+          formPanel({title:'Add a congregation',detail:'Under '+a.name+'. It is an ordinary lead, owned by whoever works it.',mode:'CRM',submitText:'Add',fields:leadFields(null,state)}).then(function(values){ if(!values) return; var b=leadPayload(values); b.accountId=a.id; b.force=true; return request('/leads',{method:'POST',body:b}).then(function(){ toast('Congregation added'); return refreshA(); }); }).catch(function(err){ toast(err.message||'Could not add'); }); });
+        var ed=make('button','btn ghost'); ed.type='button'; ed.appendChild(icon('pencil')); ed.appendChild(document.createTextNode(' Edit')); ed.addEventListener('click',function(){ editAccount(a,refreshA); });
+        acts.appendChild(addC); acts.appendChild(ed); body.appendChild(acts);
+        if(a.notes){ body.appendChild(make('p','beta-form-help',a.notes)); }
+      }
+      function refreshA(){ return request('/accounts/'+id).then(paint).catch(function(err){ toast(err.message||'Could not open it'); p.close(null); }); }
+      p.onClose=function(){ if(state.view==='accounts') load(); };
+      refreshA();
+    }
     function load(){
+      loadScore();
+      if(special()) return loadSpecial().catch(function(err){ meta.textContent="Couldn't load. "+(err.message||''); });
       var qs='?view='+(state.search?'all':state.view); if(state.search) qs+='&search='+encodeURIComponent(state.search); if(state.owner) qs+='&owner='+encodeURIComponent(state.owner);
       return request('/leads'+qs).then(function(data){ state.counts=data.counts||{}; state.leads=data.leads||[]; renderTable(); })
         .catch(function(err){ meta.textContent="Couldn't load leads. "+(err.message||''); if(err.status===401&&opts.onSignedOut) opts.onSignedOut(); });
@@ -705,7 +803,8 @@
         fact('ob-people','Size',lead.sizeBand?labelOf(SIZES,lead.sizeBand):'');
         fact('ob-globe','Source',[labelOf(SOURCES,lead.source),lead.sourceDetail].filter(Boolean).join(' · '));
         fact('ob-profile','Owner',lead.ownerName||'Nobody yet');
-        fact('ob-church','On Churpay',lead.churchId?'Church is live':(lead.onboardingRequestId?'Onboarding started':''));
+        fact('ob-church','On Churpay',lead.churchId?'Church is on Churpay':(lead.onboardingRequestId?'Onboarding started':''));
+        fact('ob-people','Denomination or network',data.account?data.account.name:'');
         facts.appendChild(lst);
         var stageRow=make('div','sales-crm-quick');
         if(lead.stage!=='WON'&&lead.stage!=='LOST'){
@@ -714,7 +813,14 @@
         } else {
           var reopen=make('button','btn ghost'); reopen.type='button'; reopen.appendChild(icon('rotate')); reopen.appendChild(document.createTextNode(' Reopen')); reopen.addEventListener('click',function(){ patch(lead.id,{stage:'CONTACTED',lostReason:''},'Lead reopened'); }); stageRow.appendChild(reopen);
         }
+        var denBtn=make('button','btn ghost'); denBtn.type='button'; denBtn.appendChild(icon('sitemap')); denBtn.appendChild(document.createTextNode(data.account?' Denomination':' Add to a denomination')); denBtn.addEventListener('click',function(){
+          request('/accounts').then(function(d){ var opts2=[{value:'',label:'None'}].concat((d.accounts||[]).map(function(a){ return {value:a.id,label:a.name}; }));
+            if(opts2.length===1){ toast('Add the denomination first under Denominations'); return; }
+            return formPanel({title:'Denomination or network',detail:lead.churchName,mode:'CRM',submitText:'Save',fields:[{key:'accountId',label:'Part of',type:'select',wide:true,value:data.account?data.account.id:'',options:opts2}]}).then(function(v){ if(!v) return; return request('/leads/'+lead.id+'/account',{method:'POST',body:{accountId:v.accountId||null}}).then(function(){ toast('Saved'); return refresh(); }); }); })
+          .catch(function(err){ toast(err.message||'Could not save'); }); });
+        stageRow.appendChild(denBtn);
         facts.appendChild(stageRow); grid.appendChild(facts); body.appendChild(grid);
+        if(data.health) body.appendChild(goingLiveCard(data.health));
         body.appendChild(ratingsCard(lead, data.feedback||{answers:[]}));
         body.appendChild(kitCard(lead, data.hardware||[]));
 
@@ -730,6 +836,18 @@
           formPanel({title:'Edit lead',detail:lead.churchName,mode:'CRM',fields:leadFields(lead,state)}).then(function(values){ if(!values) return; return patch(lead.id,leadPayload(values),'Lead saved'); }).catch(function(err){ toast(err.message||'Could not save'); });
         });
       }
+      /* after the sale: the church's go-live checklist and its online givers */
+      function goingLiveCard(h){
+        var card=make('div','card'); card.appendChild(make('h3','','Going live'));
+        card.appendChild(make('div','sub',h.done+' of '+h.checklist.length+' done · '+h.givers30+' online giver'+(h.givers30===1?'':'s')+' in 30 days'+(h.lastGiftAt?' · last gift '+whenLabel(h.lastGiftAt):'')));
+        var rows=make('div','rows');
+        h.checklist.forEach(function(c){ rows.appendChild(illoRow(c.done?'ob-cert':'ob-bell',c.label,'',make('em','stw '+(c.done?'ok':'wait'),c.done?'Done':'To do'))); });
+        card.appendChild(rows);
+        var tip={NO_PAYSTACK:'Help the treasurer connect Paystack in the portal (Admin › Payments). No gift can arrive until then.',NOT_LIVE:'Get the first gift: the pastor announces it on Sunday, the QR is on the screen and on the tables.',STOPPED:'Giving has stopped. Call the pastor this week and find out why.',GROWING:'Grow givers: set up regular giving for the cash givers, and a reminder in the app each week.',HEALTHY:'Healthy. Ask for a rating and for two pastors to introduce you to.'}[h.status.key];
+        if(tip){ var n=make('div','notes'); n.style.marginTop='10px'; var d=make('div'); d.appendChild(make('b','',h.status.label)); d.appendChild(make('span','',tip)); n.appendChild(d); card.appendChild(n); }
+        return card;
+      }
+
       /* ratings from the church: one link for the pastor and admins; their answers land here */
       function stars(n){ return n==null?'':'★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n); }
       var ROLE_WORD={PASTOR:'Pastor',ADMIN:'Church administrator',TREASURER:'Treasurer',OTHER:'Someone at the church'};
@@ -912,7 +1030,7 @@
         acts.appendChild(send); acts.appendChild(cancel); box.appendChild(acts); p.shell.appendChild(box);
       }).catch(function(err){ toast(err.message||'Could not load the churches'); });
     }); moreBtn.addEventListener('click',openImportExport);
-    tableHost.addEventListener('click',function(ev){ var b=ev.target.closest('[data-lead-id]'); if(b){ openLead(b.getAttribute('data-lead-id')); return; } var tr=ev.target.closest('tbody tr'); if(tr&&!ev.target.closest('button,a')){ var o=tr.querySelector('[data-lead-id]'); if(o) openLead(o.getAttribute('data-lead-id')); } });
+    tableHost.addEventListener('click',function(ev){ var ac=ev.target.closest('[data-account-id]'); if(ac){ openAccount(ac.getAttribute('data-account-id')); return; } var b=ev.target.closest('[data-lead-id]'); if(b){ openLead(b.getAttribute('data-lead-id')); return; } var tr=ev.target.closest('tbody tr'); if(tr&&!ev.target.closest('button,a')){ var o=tr.querySelector('[data-lead-id]'); if(o) openLead(o.getAttribute('data-lead-id')); } });
 
     // the CRM tab's cards open a lead straight into its sheet (super-sunset.js)
     if(window.SalesCrm){ window.SalesCrm.openLead=openLead; window.SalesCrm.reload=load; }

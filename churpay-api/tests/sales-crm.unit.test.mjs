@@ -171,3 +171,15 @@ test("church kit: the rep earns a share of what Churpay keeps, never below zero"
     assert.match(item.code, /^[A-Z0-9_]+$/);
   }
 });
+
+test("church health: the status after the sale reads the checklist and the last gift", async () => {
+  const { withStatus } = await import("../src/sales-church-health.js");
+  const day = 864e5; const ago = (d) => new Date(Date.now() - d * day).toISOString();
+  assert.equal(withStatus({ paystackConnected: false }).status.key, "NO_PAYSTACK");
+  assert.equal(withStatus({ paystackConnected: true }).status.key, "NOT_LIVE");
+  assert.equal(withStatus({ paystackConnected: true, firstGiftAt: ago(90), lastGiftAt: ago(30), givers30: 0 }).status.key, "STOPPED");
+  assert.equal(withStatus({ paystackConnected: true, firstGiftAt: ago(60), lastGiftAt: ago(2), givers30: 9 }).status.label, "9 of 20 givers");
+  const healthy = withStatus({ paystackConnected: true, qrStands: true, firstGiftAt: ago(60), lastGiftAt: ago(1), givers30: 24 });
+  assert.equal(healthy.status.key, "HEALTHY");
+  assert.equal(healthy.done, 5);
+});

@@ -5,6 +5,7 @@ import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail } from "./email-branding.js";
 import { sendProviderSms } from "./messaging-router.js";
 import { resolveTwilioContentSid, sendWhatsAppContentViaTwilio } from "./messaging-twilio.js";
+import { churchHealth } from "./sales-church-health.js";
 
 const TZ = "Africa/Johannesburg";
 const portalBase = () => String(process.env.PUBLIC_WEB_BASE_URL || process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
@@ -23,7 +24,11 @@ export async function buildSalesDigest(recipient) {
     db.manyOrNone(`select l.church_name as church, l.source, l.stage, l.created_at as at from sales_leads l where l.created_at >= now() - interval '1 day' ${scope} order by l.created_at desc limit 8`, params),
     isOwner ? db.manyOrNone(`select l.church_name as church, l.source, l.created_at as at from sales_leads l where ${open} and l.owner_email is null order by l.created_at desc limit 8`) : Promise.resolve([]),
   ]);
-  const items = due.length + overdue.length + fresh.length + unowned.length;
+  // after the sale: a church that went quiet, or one that signed two weeks ago and has not taken a gift
+  const health = await churchHealth(db, isOwner ? "true" : "lower(l.owner_email) = lower($1)", params).catch(() => []);
+  const stopped = health.filter((h) => h.status.key === "STOPPED").slice(0, 8);
+  const notLive = health.filter((h) => (h.status.key === "NOT_LIVE" || h.status.key === "NO_PAYSTACK") && h.approvedAt && Date.now() - new Date(h.approvedAt).getTime() > 14 * 864e5).slice(0, 8);
+  const items = due.length + overdue.length + fresh.length + unowned.length + stopped.length + notLive.length;
   if (!items) return null;
 
   const rows = [];
@@ -31,13 +36,17 @@ export async function buildSalesDigest(recipient) {
   overdue.forEach((r) => rows.push([`Overdue · ${r.church}`, `${r.step || "Next step"} · was ${day(r.at)}`]));
   fresh.forEach((r) => rows.push([`New · ${r.church}`, `${String(r.source || "").replace(/_/g, " ").toLowerCase()} · ${r.stage.toLowerCase()}`]));
   unowned.forEach((r) => rows.push([`Nobody owns · ${r.church}`, `${String(r.source || "").replace(/_/g, " ").toLowerCase()} · ${day(r.at)}`]));
+  stopped.forEach((h) => rows.push([`Stopped giving · ${h.churchName}`, `last online gift ${day(h.lastGiftAt)}${isOwner && h.ownerName ? " · " + h.ownerName : ""} · call the pastor this week`]));
+  notLive.forEach((h) => rows.push([`Not live yet · ${h.churchName}`, `${h.status.key === "NO_PAYSTACK" ? "Paystack not connected" : "no online gift yet"}${isOwner && h.ownerName ? " · " + h.ownerName : ""}`]));
 
-  const headline = due.length ? `${plural(due.length, "step", "steps")} due today` : overdue.length ? `${plural(overdue.length, "step has", "steps have")} slipped` : `${plural(fresh.length + unowned.length, "new lead", "new leads")}`;
+  const headline = stopped.length && !due.length ? `${plural(stopped.length, "church has", "churches have")} stopped giving` : due.length ? `${plural(due.length, "step", "steps")} due today` : overdue.length ? `${plural(overdue.length, "step has", "steps have")} slipped` : fresh.length + unowned.length ? `${plural(fresh.length + unowned.length, "new lead", "new leads")}` : `${plural(notLive.length, "church is", "churches are")} not live yet`;
   const intro = [
     due.length ? `${plural(due.length, "step", "steps")} due today` : null,
     overdue.length ? `${plural(overdue.length, "overdue", "overdue")}` : null,
     fresh.length ? `${plural(fresh.length, "new lead", "new leads")} since yesterday` : null,
     unowned.length ? `${plural(unowned.length, "lead", "leads")} with no owner` : null,
+    stopped.length ? `${plural(stopped.length, "church has", "churches have")} stopped giving` : null,
+    notLive.length ? `${plural(notLive.length, "church is", "churches are")} not live yet` : null,
   ].filter(Boolean).join(" · ") + ".";
   const path = isOwner ? "/super/beta.html" : "/super/sales-beta.html";
   // the phone nudge only speaks of what needs doing today: due steps and slipped ones

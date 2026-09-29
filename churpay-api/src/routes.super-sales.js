@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { sendEmail } from "./email-delivery.js";
 import { buildBrandedInfoEmail, buildRatingAskEmail } from "./email-branding.js";
+import { churchHealth } from "./sales-church-health.js";
 
 const failure = (status, message) => Object.assign(new Error(message), { status });
 const text = (v, max = 300) =>
@@ -90,6 +91,7 @@ const LEAD_COLUMNS = `
   l.contact_message_id as "contactMessageId",
   l.onboarding_request_id as "onboardingRequestId",
   l.church_id as "churchId",
+  l.account_id as "accountId",
   l.no_answer_count as "noAnswerCount",
   l.last_activity_at as "lastActivityAt",
   l.won_at as "wonAt",
@@ -735,6 +737,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         if (text(body.note, 2000)) {
           await logActivity(t, row.id, { kind: "NOTE", note: body.note, actorEmail: actor(req) });
         }
+        if (body.accountId) await t.none(`update sales_leads set account_id = (select id from sales_accounts where id = $2) where id = $1`, [row.id, uuid(body.accountId)]);
         return row;
       });
       res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
@@ -858,7 +861,9 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       );
       const hardware = await loadHardware(req, lead.id);
       const feedback = await loadFeedback(lead.id);
-      res.json({ lead: present(lead), activities, hardware, feedback });
+      const health = lead.churchId ? (await churchHealth(db, "l.id = $1", [lead.id]))[0] || null : null;
+      const account = lead.accountId ? await db.oneOrNone(`select id, name, kind from sales_accounts where id = $1`, [lead.accountId]) : null;
+      res.json({ lead: present(lead), activities, hardware, feedback, health, account });
     })
   );
 
@@ -1297,6 +1302,152 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         notifyAssigned(ownerEmail, names.map((n) => n.church_name), actor(req));
       }
       res.json({ ok: true, assigned: moved.length });
+    })
+  );
+
+  // ---- after the sale: how each church the rep brought in is going live ---------------------------------------
+  router.get(
+    "/sales/churches",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const rows = isRep(req) ? await churchHealth(db, "lower(l.owner_email) = $1", [me.email]) : await churchHealth(db);
+      const count = (k) => rows.filter((r) => r.status.key === k).length;
+      res.json({ churches: rows, totals: { all: rows.length, healthy: count("HEALTHY"), growing: count("GROWING"), stopped: count("STOPPED"), notLive: count("NOT_LIVE") + count("NO_PAYSTACK") } });
+    })
+  );
+
+  // ---- the month's scorecard for each rep, and the team's leaderboard ------------------------------------------
+  const SCORE_TARGETS = { visits: 60, demos: 20, signups: 15 };
+  router.get(
+    "/sales/scorecard",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const month = statementMonth(req.query.month);
+      const rows = await db.any(
+        `select lower(r.email) as email, r.full_name as name, r.monthly_target as "payingTarget",
+                (select count(*)::int from sales_activities a where lower(a.actor_email) = lower(r.email) and a.kind = 'VISIT'
+                   and date_trunc('month', a.created_at at time zone '${SALES_TIMEZONE}')::date = $1::date) as visits,
+                (select count(*)::int from sales_activities a where lower(a.actor_email) = lower(r.email) and a.kind = 'DEMO'
+                   and date_trunc('month', a.created_at at time zone '${SALES_TIMEZONE}')::date = $1::date) as demos,
+                (select count(*)::int from sales_leads l join church_onboarding_requests o on o.id = l.onboarding_request_id
+                   where lower(l.owner_email) = lower(r.email)
+                     and date_trunc('month', o.created_at at time zone '${SALES_TIMEZONE}')::date = $1::date) as signups,
+                (select count(*)::int from sales_commissions c where lower(c.rep_email) = lower(r.email)
+                   and date_trunc('month', c.earned_at at time zone '${SALES_TIMEZONE}')::date = $1::date) as paying
+         from sales_reps r
+         where r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')`,
+        [month]
+      );
+      const board = rows
+        .map((r) => ({ ...r, payingTarget: Number(r.payingTarget || 10) }))
+        .sort((a, b) => b.paying - a.paying || b.signups - a.signups || b.demos - a.demos);
+      const mine = board.find((r) => r.email === me.email) || null;
+      // reps see the whole team's paying churches and signups (the leaderboard), not each other's activity counts
+      const leaderboard = board.map((r, i) => ({ rank: i + 1, name: r.name, you: r.email === me.email, paying: r.paying, signups: r.signups, payingTarget: r.payingTarget,
+        ...(isRep(req) ? {} : { email: r.email, visits: r.visits, demos: r.demos }) }));
+      res.json({ month: month.slice(0, 7), targets: SCORE_TARGETS, me: mine, leaderboard });
+    })
+  );
+
+  // ---- denominations and networks: one account, its congregations underneath ---------------------------------
+  const ACCOUNT_KINDS = ["DENOMINATION", "NETWORK"];
+  const accountStats = `
+    (select count(*)::int from sales_leads l where l.account_id = a.id) as churches,
+    (select count(*)::int from sales_leads l where l.account_id = a.id and l.stage = 'WON') as won,
+    (select count(*)::int from sales_leads l where l.account_id = a.id and l.stage in ('ONBOARDING','TRIAL')) as signing,
+    (select count(*)::int from sales_leads l where l.account_id = a.id and l.stage in ('NEW','CONTACTED','DEMO')) as open`;
+  const ACCOUNT_COLUMNS = `a.id, a.name, a.kind, a.contact_name as "contactName", a.contact_role as "contactRole", a.phone, a.email, a.area,
+    a.expected_churches as "expectedChurches", a.notes, lower(a.owner_email) as "ownerEmail", a.created_at as "createdAt"`;
+  function accountInput(body, current = {}) {
+    const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
+    const pick = (k, fn) => (has(k) ? fn(body[k]) : current[k]);
+    const expected = pick("expectedChurches", (v) => (v === "" || v == null ? null : Math.max(0, Math.round(Number(v)) || 0)));
+    return {
+      name: pick("name", (v) => text(v, 160)), kind: pick("kind", (v) => oneOf(v, ACCOUNT_KINDS, "DENOMINATION")) || "DENOMINATION",
+      contactName: pick("contactName", (v) => text(v, 120)), contactRole: pick("contactRole", (v) => text(v, 80)),
+      phone: pick("phone", (v) => text(v, 40)), email: pick("email", (v) => email(v)), area: pick("area", (v) => text(v, 120)),
+      expectedChurches: expected, notes: pick("notes", (v) => text(v, 2000)),
+    };
+  }
+
+  router.get(
+    "/sales/accounts",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      res.json({ accounts: await db.any(`select ${ACCOUNT_COLUMNS}, ${accountStats} from sales_accounts a order by lower(a.name)`) });
+    })
+  );
+
+  router.post(
+    "/sales/accounts",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const input = accountInput(req.body || {});
+      if (!input.name) throw failure(400, "Enter the denomination or network's name.");
+      const twin = await db.oneOrNone(`select name from sales_accounts where lower(name) = lower($1)`, [input.name]);
+      if (twin) throw failure(409, `${twin.name} is already in the CRM.`);
+      const row = await db.one(
+        `insert into sales_accounts (name, kind, contact_name, contact_role, phone, email, area, expected_churches, notes, owner_email, created_by)
+         values ($1, $2, nullif($3,''), nullif($4,''), nullif($5,''), nullif($6,''), nullif($7,''), $8, nullif($9,''), $10, $10) returning id`,
+        [input.name, input.kind, input.contactName || "", input.contactRole || "", input.phone || "", input.email || "", input.area || "", input.expectedChurches, input.notes || "", me.email]
+      );
+      res.status(201).json({ account: await db.one(`select ${ACCOUNT_COLUMNS}, ${accountStats} from sales_accounts a where a.id = $1`, [row.id]) });
+    })
+  );
+
+  router.get(
+    "/sales/accounts/:accountId",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const account = await db.oneOrNone(`select ${ACCOUNT_COLUMNS}, ${accountStats} from sales_accounts a where a.id = $1`, [uuid(req.params.accountId)]);
+      if (!account) throw failure(404, "Account not found.");
+      // every rep sees the account and which churches exist; only the churches they may open are clickable
+      const params = [account.id];
+      const leads = await db.any(
+        `select ${LEAD_COLUMNS}, (${scope(req, params)}) as "canOpen" ${LEAD_FROM} where l.account_id = $1 order by l.stage = 'LOST', l.church_name`,
+        params
+      );
+      const health = await churchHealth(db, "l.account_id = $1", [account.id]);
+      res.json({ account, leads: leads.map(present), health });
+    })
+  );
+
+  router.patch(
+    "/sales/accounts/:accountId",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const current = await db.oneOrNone(`select ${ACCOUNT_COLUMNS} from sales_accounts a where a.id = $1`, [uuid(req.params.accountId)]);
+      if (!current) throw failure(404, "Account not found.");
+      const input = accountInput(req.body || {}, current);
+      if (!input.name) throw failure(400, "Enter the denomination or network's name.");
+      await db.none(
+        `update sales_accounts set name = $2, kind = $3, contact_name = nullif($4,''), contact_role = nullif($5,''), phone = nullif($6,''), email = nullif($7,''),
+           area = nullif($8,''), expected_churches = $9, notes = nullif($10,''), updated_at = now() where id = $1`,
+        [current.id, input.name, input.kind, input.contactName || "", input.contactRole || "", input.phone || "", input.email || "", input.area || "", input.expectedChurches, input.notes || ""]
+      );
+      res.json({ ok: true });
+    })
+  );
+
+  // put a church under a denomination or network, or take it out (accountId null)
+  router.post(
+    "/sales/leads/:leadId/account",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      const accountId = req.body?.accountId ? uuid(req.body.accountId) : null;
+      const account = accountId ? await db.oneOrNone(`select id, name from sales_accounts where id = $1`, [accountId]) : null;
+      if (accountId && !account) throw failure(404, "Account not found.");
+      await db.none(`update sales_leads set account_id = $2, updated_at = now() where id = $1`, [lead.id, account ? account.id : null]);
+      await logActivity(db, lead.id, { kind: "NOTE", note: account ? `Part of ${account.name}` : "Taken out of its denomination or network", actorEmail: me.email });
+      res.json({ ok: true });
     })
   );
 
