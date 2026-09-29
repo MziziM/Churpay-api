@@ -41,7 +41,12 @@
     var d = state.data || { engagements: [], pastors: [], canSeeAll: false };
     var p = currentPastor();
     var weekEnd = addDays(state.weekStart, 6);
-    var mine = (d.engagements || []).filter(function (e) { return p && e.pastorMemberPk === p.memberPk; });
+    // The week on show, then everything after it in the next eight weeks, so an engagement saved for a later week
+    // is still on the page (founder 2026-09-29: "added them but they disappeared").
+    var weekEndIso = iso(weekEnd);
+    var all = (d.engagements || []).filter(function (e) { return p && e.pastorMemberPk === p.memberPk; });
+    var mine = all.filter(function (e) { return e.date <= weekEndIso; });
+    var later = all.filter(function (e) { return e.date > weekEndIso; });
     var pub = mine.filter(function (e) { return e.visibility === 'PUBLIC' && e.status === 'ACTIVE'; }).length;
     var thisWeek = iso(monday(new Date())) === iso(state.weekStart);
 
@@ -56,20 +61,24 @@
     else if (state.error) rows = '<div class="quiet">' + svg('ob-cal') + '<span><b>Could not load the diary</b><small>' + esc(state.error) + '</small></span></div>';
     else if (!p) rows = '<div class="quiet">' + svg('ob-people') + '<span><b>No pastors yet</b><small>Give someone the Pastor or Associate pastor role in Admin › Access</small></span></div>';
     else if (!mine.length) rows = '<div class="quiet">' + svg('ob-cal') + '<span><b>Nothing this week</b><small>Add the first engagement. It stays private unless you make it public.</small></span></div>';
-    else rows = mine.map(function (e) {
+    else rows = mine.map(engRow).join('');
+    function engRow(e) {
       var cancelled = e.status === 'CANCELLED';
       var meta = [dayWord(e.date), e.startTime ? e.startTime + (e.endTime ? '–' + e.endTime : '') : null, e.isOnline ? 'Online' : (e.venue || null), e.createdBy && p && e.createdBy !== p.memberPk && e.createdByName ? 'added by ' + firstName(e.createdByName) : null].filter(Boolean).join(' · ');
       var word = cancelled ? stw('off', 'Cancelled') : e.visibility === 'PUBLIC' ? stw('ok', 'Public', 'world') : stw('off', 'Private', 'lock');
       return '<div class="cal-activity" data-diary-edit="' + esc(e.id) + '"' + (cancelled ? ' style="opacity:.6"' : '') + '>' + svg(illo(e)) + '<span><b>' + esc(e.title) + '</b><small>' + esc(meta) + '</small></span>' + word + '</div>';
-    }).join('');
+    }
+    var laterRows = !state.loading && !state.error && p && later.length
+      ? '<div class="sub" style="margin-top:14px">Later · ' + later.length + (later.length === 1 ? ' engagement' : ' engagements') + ' in the next weeks</div><div class="rows">' + later.map(engRow).join('') + '</div>'
+      : '';
 
     var diaryCard = '<section class="card sunset cal-month"><h3>' + esc(p ? pastorLabel(p) : 'Pastor diaries') + '</h3><div class="sub">' +
       esc(shortDay(state.weekStart) + ' – ' + shortDay(weekEnd) + (p ? ' · ' + mine.length + (mine.length === 1 ? ' engagement' : ' engagements') + ' · ' + pub + ' public' : '')) + '</div>' +
       (p ? '<div class="ic"><span class="ic-go" data-diary-add title="Add engagement"><i class="ti ti-plus"></i><em class="ic-t">Add</em></span></div>' : '') +
-      '<div class="rows' + (state.loading ? ' skel' : '') + '">' + rows + '</div></section>';
+      '<div class="rows' + (state.loading ? ' skel' : '') + '">' + rows + '</div>' + laterRows + '</section>';
 
     var list = pastors().map(function (x) {
-      var n = (d.engagements || []).filter(function (e) { return e.pastorMemberPk === x.memberPk && e.status === 'ACTIVE'; }).length;
+      var n = (d.engagements || []).filter(function (e) { return e.pastorMemberPk === x.memberPk && e.status === 'ACTIVE' && e.date <= weekEndIso; }).length;
       var on = p && x.memberPk === p.memberPk;
       return '<div' + (d.canSeeAll ? ' data-diary-open="' + esc(x.memberPk) + '" style="cursor:pointer"' : '') + '>' + svg('ob-people') + '<span><b>' + esc(pastorLabel(x)) + '</b><small>' + esc(titleOf(x) + ' · ' + n + ' this week') + '</small></span>' + stw(on ? 'ok' : 'off', on ? 'Open' : 'View') + '</div>';
     }).join('') || '<div class="quiet">' + svg('ob-people') + '<span><b>No pastors yet</b><small>Pastor and Associate pastor roles get a diary</small></span></div>';
@@ -85,7 +94,7 @@
 
   function load() {
     state.loading = true; state.error = ''; render();
-    var from = iso(state.weekStart), to = iso(addDays(state.weekStart, 6));
+    var from = iso(state.weekStart), to = iso(addDays(state.weekStart, 55));
     var q = '?from=' + from + '&to=' + to + (state.pastor ? '&pastor=' + encodeURIComponent(state.pastor) : '');
     // Every diary's week comes back for the secretary (the side card counts them), so ask without a pastor filter.
     if (state.data && state.data.canSeeAll) q = '?from=' + from + '&to=' + to;
@@ -139,8 +148,9 @@
       req.then(function (res) {
         closeModal();
         var e = (res && res.engagement) || body;
-        toast(word ? word : (e.visibility === 'PUBLIC' ? 'Saved · members can see it' : 'Saved · private'));
-        var d = parse(e.date || body.date); if (d < state.weekStart || d > addDays(state.weekStart, 6)) state.weekStart = monday(d);
+        var d = parse(e.date || body.date), outside = d < state.weekStart || d > addDays(state.weekStart, 6);
+        toast(word ? word : ((e.visibility === 'PUBLIC' ? 'Saved · members can see it' : 'Saved · private') + (outside ? ' · ' + dayWord(e.date || body.date) + (d > state.weekStart ? ', under Later' : '') : '')));
+        if (d < state.weekStart) state.weekStart = monday(d); // an earlier date: show that week, as Later only looks ahead
         load();
       }).catch(function (err) { btn.disabled = false; toast((err && err.message) || 'Could not save'); });
     }
@@ -163,7 +173,7 @@
 
   function render_(host, ctx) {
     state.host = host; state.ctx = ctx || {};
-    if (!state.weekStart) state.weekStart = monday(new Date());
+    state.weekStart = monday(new Date()); // coming back to the page opens this week, not the last one looked at
     host.innerHTML = '<div class="sunset-overview plans diary"><div class="rows skel"><div></div><div></div><div></div></div></div>';
     bind(host);
     load();
