@@ -392,3 +392,12 @@ footer.foot .foot-apps{width:auto;margin:0}
 .join-copy{height:40px;padding:0 18px;font-size:14px}
 .join-have{font-size:15px;color:var(--muted)}.join-have a{color:var(--teal-text);font-weight:500;text-decoration:none}
 @media (max-width:860px){.join-card{padding:22px;border-radius:24px}.join-steps{grid-template-columns:1fr}.join-logo{width:56px;height:56px;border-radius:16px}.join-code-v{font-size:24px}}
+
+/* Cookie bar (CookieBar.astro): a quiet card at the foot of the screen until someone answers */
+.cookiebar{position:fixed;left:16px;right:16px;bottom:16px;z-index:60;max-width:720px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(20,27,34,.12);padding:14px 16px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.cookiebar[hidden]{display:none}
+.cookiebar p{margin:0;font-size:14px;line-height:1.45;color:var(--ink);flex:1 1 320px}
+.cookiebar p a{color:var(--muted)}
+.cookiebar-btns{display:flex;gap:8px}
+.cookiebar .btn{height:40px;padding:0 18px;font-size:14px;cursor:pointer;font-family:inherit}
+.cookiebar .btn:not(.outl){background:var(--ink);color:#fff;border:0}

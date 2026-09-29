@@ -1,0 +1,42 @@
+---
+// Website analytics only after a yes (POPIA, and what the Privacy Policy promises: "analytics storage is denied by
+// default until the website cookie banner is accepted"). Nothing from Google loads until Accept; Decline is
+// remembered; "Cookie settings" in the footer asks again. Styles live in site.css (script-shown DOM).
+---
+<div class="cookiebar" id="cookiebar" role="region" aria-label="Cookies" hidden>
+  <p>We use analytics cookies to see which pages help churches, and nothing else. Is that okay? <a href="/legal/privacy">Privacy Policy</a></p>
+  <div class="cookiebar-btns">
+    <button type="button" class="btn outl" data-cookies="declined">Decline</button>
+    <button type="button" class="btn" data-cookies="accepted">Accept</button>
+  </div>
+</div>
+<script is:inline>
+(function () {
+  var KEY = 'churpay.cookies', GA_ID = 'G-KRWTWR19SC';
+  var bar = document.getElementById('cookiebar');
+  function read() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function save(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
+  function startAnalytics() {
+    if (window.__churpayGa) return; window.__churpayGa = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    window.gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+    window.gtag('js', new Date());
+    window.gtag('config', GA_ID);
+    var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID; document.head.appendChild(s);
+  }
+  function show() { if (bar) bar.hidden = false; }
+  var answer = read();
+  if (answer === 'accepted') startAnalytics(); else if (answer !== 'declined') show();
+  if (bar) bar.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-cookies]'); if (!b) return;
+    var v = b.getAttribute('data-cookies'); save(v); bar.hidden = true;
+    if (v === 'accepted') startAnalytics();
+    else if (window.__churpayGa) location.reload(); // a change of mind stops analytics on the next page
+  });
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href$="#cookie-settings"]'); if (!a) return;
+    e.preventDefault(); show(); if (bar) bar.scrollIntoView({ block: 'end' });
+  });
+})();
+</script>
