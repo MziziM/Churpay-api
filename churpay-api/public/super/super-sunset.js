@@ -240,7 +240,7 @@
       card('', 'Demos coming up', demos.length ? plural(demos.length, 'demo', 'demos') + ' booked' : 'None booked', '<div class="rows">' + (demos.slice(0, 5).map(function (l) { return row('ob-cal', l.churchName || 'Demo', [when(l.nextStepAt), l.ownerName ? 'with ' + l.ownerName : 'no owner yet'].filter(Boolean).join(' · '), 'new', K.dayWeek(l.nextStepAt).split(' ')[0] || 'Demo', leadAttr(l)); }).join('') || row('ob-cal', 'No demo booked', 'Bookings from the website and the reps land here', 'off', 'Quiet')) + '</div>', act('[data-view="booked"]', 'Booked')) +
       card('', 'Sales team', reps.length ? plural(reps.length, 'rep', 'reps') + ' · last 30 days' : 'No reps yet', '<div class="rows">' + (reps.map(function (p) { return row('ob-people', p.name || p.email, plural(p.open, 'open lead', 'open leads') + ' · ' + plural(p.activities30d, 'call or note', 'calls and notes'), num(p.won30d) ? 'ok' : num(p.open) ? 'wait' : 'off', num(p.won30d) ? plural(p.won30d, 'win', 'wins') : 'No wins'); }).join('') || row('ob-people', 'Nobody on the team yet', 'Add a rep so leads have an owner', 'off', 'Add')) + '</div>', act('[data-crm="team"]', 'Team')) +
       card('', 'Won by month', 'Paid churches, last ' + plural(monthly.length || 6, 'month', 'months'), big(count(series.reduce(function (n, s) { return n + s.value; }, 0)), 'won in ' + plural(monthly.length || 6, 'month', 'months')) + (series.length ? barsCard(series, count) : '') + kpis2([['Leads in', count(monthly.reduce(function (n, m) { return n + num(m.created); }, 0))], ['Lost', count(monthly.reduce(function (n, m) { return n + num(m.lost); }, 0))]]), act('[data-view="won"]', 'Won')) +
-      '</div>' + planVsActual());
+      '</div>' + planVsActual() + ratingsOverview());
   }
   /* ---------- plan vs actual: the growth plan's monthly figures against what really happened ---------- */
   // From the 2027 growth plan (brand/documents, 29 Sep 2026): live churches and Churpay revenue (rand) per month.
@@ -288,6 +288,27 @@
         '<div style="overflow-x:auto;margin-top:10px">' + tbl(['Month', 'r:Live churches', 'r:New', 'r:Givers per church', 'r:Churpay revenue', 'r:Per church', 'r:Stopped per 100'], rows, 'No online gifts yet') + '</div>' +
         '<div class="fine" style="margin-top:8px">Live means at least one online gift that month. Revenue is platform fees plus subscriptions and paid invoices. Demo churches are left out. Plan: 20+ givers per church, R870 a church in Gauteng, under 2 stopped per 100.</div></section>' +
       card('', 'Time to hire?', 'From the last two complete months', '<div class="rows">' + signals + '</div>') +
+      '</div>';
+  }
+
+  /* ---------- church ratings: what pastors and admins told us, from the links the reps send ---------- */
+  function ratingsOverview() {
+    var f = L().salesFeedback; if (!f) return '';
+    var ROLE = { PASTOR: 'Pastor', ADMIN: 'Administrator', TREASURER: 'Treasurer', OTHER: 'Church' };
+    var st = function (n) { return n == null ? '-' : String(n); };
+    var head = num(f.answers)
+      ? big(st(f.churpayRating) + ' / 5', 'Churpay, from ' + plural(f.answers, 'answer', 'answers') + ' at ' + plural(f.churches, 'church', 'churches')) +
+        kpis2([['Reps', st(f.repRating) + ' / 5'], ['Would recommend (NPS)', f.nps == null ? '-' : String(f.nps)]])
+      : big('0', 'answers yet') + '<div class="rows">' + row('ob-cert', 'No ratings yet', 'Reps send the link from a lead: Ratings \u203a Ask for a rating', 'off', 'Quiet') + '</div>';
+    var comments = arr(f.latest).filter(function (a) { return a.improve; }).slice(0, 4).map(function (a) {
+      var low = (a.repRating != null && a.repRating <= 3) || (a.churpayRating != null && a.churpayRating <= 3) || (a.recommend != null && a.recommend <= 6);
+      return row(low ? 'ob-bell' : 'ob-cert', a.churchName || 'Church', (ROLE[a.role] || 'Church') + ': ' + String(a.improve).slice(0, 140), low ? 'late' : 'ok', low ? 'Low' : 'Read', ' data-crm-lead="' + esc(a.leadId) + '"');
+    }).join('');
+    var reps = arr(f.byRep).map(function (r) { return row('ob-people', r.name, plural(r.answers, 'answer', 'answers') + ' · Churpay ' + st(r.churpayRating) + ' / 5', num(r.repRating) >= 4 ? 'ok' : 'wait', st(r.repRating) + ' / 5'); }).join('');
+    return '<div class="nv-grid hy" style="margin-top:14px">' +
+      card('', 'Church ratings', 'From pastors and admins · excellence is the standard', head + (num(f.low) ? '<div class="rows">' + row('ob-bell', plural(f.low, 'low answer', 'low answers'), '3 stars or less, or 6 or less on recommending us · you get an email for each', 'late', 'Follow up') + '</div>' : '')) +
+      card('', 'Where we can improve', 'Latest, newest first', '<div class="rows">' + (comments || row('ob-cert', 'Nothing to improve yet', 'What churches write lands here', 'off', 'Quiet')) + '</div>') +
+      card('', 'By rep', 'How churches rate the rep who serves them', '<div class="rows">' + (reps || row('ob-people', 'No ratings yet', 'Each rep sends the link from their leads', 'off', 'Quiet')) + '</div>') +
       '</div>';
   }
 

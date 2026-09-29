@@ -857,7 +857,8 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         [lead.id]
       );
       const hardware = await loadHardware(req, lead.id);
-      res.json({ lead: present(lead), activities, hardware });
+      const feedback = await loadFeedback(lead.id);
+      res.json({ lead: present(lead), activities, hardware, feedback });
     })
   );
 
@@ -1296,6 +1297,75 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         notifyAssigned(ownerEmail, names.map((n) => n.church_name), actor(req));
       }
       res.json({ ok: true, assigned: moved.length });
+    })
+  );
+
+  // ---- ratings from the church: one link per lead, answered by the pastor, the admin, the treasurer --------
+  const feedbackUrl = (token) => `${apiBase()}/f/${token}`;
+  async function loadFeedback(leadId) {
+    const link = await db.oneOrNone(`select token from sales_feedback_links where lead_id = $1 order by created_at desc limit 1`, [leadId]);
+    const answers = await db.any(
+      `select id, role, name, rep_rating as "repRating", churpay_rating as "churpayRating", recommend, improve, went_well as "wentWell", created_at as "createdAt"
+       from sales_feedback_responses where lead_id = $1 order by created_at desc`,
+      [leadId]
+    );
+    return { url: link ? feedbackUrl(link.token) : null, answers };
+  }
+
+  router.post(
+    "/sales/leads/:leadId/feedback-link",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const lead = await loadLead(req, req.params.leadId);
+      let link = await db.oneOrNone(`select token from sales_feedback_links where lead_id = $1 order by created_at desc limit 1`, [lead.id]);
+      if (!link) {
+        link = await db.one(
+          `insert into sales_feedback_links (token, lead_id, rep_email, created_by) values ($1, $2, $3, $4) returning token`,
+          [crypto.randomBytes(18).toString("base64url"), lead.id, email(lead.ownerEmail) || me.email, me.email]
+        );
+        await logActivity(db, lead.id, { kind: "NOTE", note: "Rating link made for the pastor and admins", actorEmail: me.email });
+      }
+      // the name the pastor sees in Churpay once the church is live, the lead's name before that
+      const official = lead.churchId ? await db.oneOrNone(`select name from churches where id = $1`, [lead.churchId]) : null;
+      res.json({ url: feedbackUrl(link.token), churchName: official?.name || lead.churchName, contactName: lead.contactName || null });
+    })
+  );
+
+  // How churches rate us: the averages, the recommend score, each rep, and the latest "where can we improve".
+  router.get(
+    "/sales/feedback/summary",
+    requireSales,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const params = isRep(req) ? [me.email] : [];
+      const where = isRep(req) ? "lower(f.rep_email) = $1" : "true";
+      const [totals, byRep, latest] = await Promise.all([
+        db.one(
+          `select count(*)::int as answers, count(distinct f.lead_id)::int as churches,
+                  round(avg(f.rep_rating)::numeric, 1)::float as "repRating", round(avg(f.churpay_rating)::numeric, 1)::float as "churpayRating",
+                  count(f.recommend)::int as "recommendCount",
+                  count(*) filter (where f.recommend >= 9)::int as promoters, count(*) filter (where f.recommend <= 6)::int as detractors,
+                  count(*) filter (where f.rep_rating <= 3 or f.churpay_rating <= 3 or f.recommend <= 6)::int as low
+           from sales_feedback_responses f where ${where}`,
+          params
+        ),
+        isRep(req) ? Promise.resolve([]) : db.any(
+          `select lower(f.rep_email) as email, coalesce(r.full_name, f.rep_email) as name, count(*)::int as answers,
+                  round(avg(f.rep_rating)::numeric, 1)::float as "repRating", round(avg(f.churpay_rating)::numeric, 1)::float as "churpayRating"
+           from sales_feedback_responses f left join sales_reps r on lower(r.email) = lower(f.rep_email)
+           group by 1, 2 order by answers desc`
+        ),
+        db.any(
+          `select f.lead_id as "leadId", coalesce(ch.name, l.church_name) as "churchName", f.role, f.name, f.rep_rating as "repRating",
+                  f.churpay_rating as "churpayRating", f.recommend, f.improve, f.created_at as "createdAt"
+           from sales_feedback_responses f join sales_leads l on l.id = f.lead_id left join churches ch on ch.id = l.church_id
+           where ${where} order by f.created_at desc limit 8`,
+          params
+        ),
+      ]);
+      const nps = totals.recommendCount ? Math.round(((totals.promoters - totals.detractors) / totals.recommendCount) * 100) : null;
+      res.json({ ...totals, nps, byRep, latest });
     })
   );
 

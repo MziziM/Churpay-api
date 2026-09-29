@@ -714,6 +714,7 @@
           var reopen=make('button','btn ghost'); reopen.type='button'; reopen.appendChild(icon('rotate')); reopen.appendChild(document.createTextNode(' Reopen')); reopen.addEventListener('click',function(){ patch(lead.id,{stage:'CONTACTED',lostReason:''},'Lead reopened'); }); stageRow.appendChild(reopen);
         }
         facts.appendChild(stageRow); grid.appendChild(facts); body.appendChild(grid);
+        body.appendChild(ratingsCard(lead, data.feedback||{answers:[]}));
         body.appendChild(kitCard(lead, data.hardware||[]));
 
         var timeline=make('div','card'); timeline.appendChild(make('h3','','Timeline')); timeline.appendChild(make('div','sub',acts.length?acts.length+' entr'+(acts.length===1?'y':'ies')+', newest first':'Nothing logged yet'));
@@ -728,6 +729,46 @@
           formPanel({title:'Edit lead',detail:lead.churchName,mode:'CRM',fields:leadFields(lead,state)}).then(function(values){ if(!values) return; return patch(lead.id,leadPayload(values),'Lead saved'); }).catch(function(err){ toast(err.message||'Could not save'); });
         });
       }
+      /* ratings from the church: one link for the pastor and admins; their answers land here */
+      function stars(n){ return n==null?'':'★★★★★'.slice(0,n)+'☆☆☆☆☆'.slice(0,5-n); }
+      var ROLE_WORD={PASTOR:'Pastor',ADMIN:'Church administrator',TREASURER:'Treasurer',OTHER:'Someone at the church'};
+      function ratingsCard(lead, fb){
+        var card=make('div','card'); card.appendChild(make('h3','','Ratings'));
+        var answers=fb.answers||[];
+        card.appendChild(make('div','sub',answers.length?answers.length+' answer'+(answers.length===1?'':'s')+' from the church':'Ask the pastor and admins how we did and where we can improve'));
+        var rows=make('div','rows');
+        answers.forEach(function(a){
+          var low=(a.repRating!=null&&a.repRating<=3)||(a.churpayRating!=null&&a.churpayRating<=3)||(a.recommend!=null&&a.recommend<=6);
+          var title=(ROLE_WORD[a.role]||'Church')+(a.name?' · '+a.name:'');
+          var meta=[a.repRating!=null?'Rep '+stars(a.repRating):'',a.churpayRating!=null?'Churpay '+stars(a.churpayRating):'',a.recommend!=null?'Recommend '+a.recommend+'/10':''].filter(Boolean).join(' · ');
+          var r=illoRow(low?'ob-bell':'ob-cert',title,meta,make('em','stw '+(low?'late':'ok'),low?'Needs you':whenLabel(a.createdAt)));
+          if(a.improve){ r.querySelector('span').appendChild(make('small','','Improve: '+a.improve)); }
+          if(a.wentWell){ r.querySelector('span').appendChild(make('small','','Went well: '+a.wentWell)); }
+          rows.appendChild(r);
+        });
+        if(!answers.length) rows.appendChild(illoRow('ob-cert','No answers yet','Send the link once the church is using Churpay, and again after a few months'));
+        card.appendChild(rows);
+        var ask=make('button','btn ghost'); ask.type='button'; ask.style.marginTop='10px'; ask.appendChild(icon('star')); ask.appendChild(document.createTextNode(fb.url?' Send the rating link again':' Ask for a rating'));
+        ask.addEventListener('click',function(){
+          request('/leads/'+lead.id+'/feedback-link',{method:'POST',body:{}}).then(function(d){
+            var who=d.contactName?String(d.contactName).trim():'Pastor';
+            var msg='Hello '+who+', thank you for trusting Churpay with '+d.churchName+'. Excellence matters to us, so we would value your honest view: please rate us and tell us where we can improve. Your church admin can answer too. It takes a minute: '+d.url;
+            var sp=openPanel('Ask for a rating','One link for the pastor and admins. Their answers appear on this lead.','Ratings'); sp.focus();
+            var box=make('div','sunset-overview'); box.style.padding='4px 0';
+            var t=make('textarea'); t.value=msg; t.rows=5; t.style.width='100%'; t.style.font='inherit'; t.style.padding='12px'; t.style.borderRadius='14px'; t.style.border='1px solid var(--line)'; box.appendChild(t);
+            var acts=make('div','sales-crm-quick'); acts.style.marginTop='10px';
+            var wa=waLink(lead.phone);
+            if(wa){ var w=make('a','btn primary'); w.target='_blank'; w.rel='noopener'; w.appendChild(icon('brand-whatsapp')); w.appendChild(document.createTextNode(' Send on WhatsApp')); w.addEventListener('click',function(){ w.href=waText(lead.phone,t.value); }); w.href=waText(lead.phone,msg); acts.appendChild(w); }
+            if(lead.email){ var m=make('a','btn ghost'); m.appendChild(icon('mail')); m.appendChild(document.createTextNode(' Email')); m.addEventListener('click',function(){ m.href=mailText(lead.email,'How did we do? · '+d.churchName,t.value); }); m.href=mailText(lead.email,'How did we do? · '+d.churchName,msg); acts.appendChild(m); }
+            var c=make('button','btn ghost'); c.type='button'; c.appendChild(icon('copy')); c.appendChild(document.createTextNode(' Copy message')); c.addEventListener('click',function(){ copyText(t.value,function(){ toast('Message copied'); }); }); acts.appendChild(c);
+            box.appendChild(acts); sp.shell.appendChild(box);
+            refresh();
+          }).catch(function(err){ toast(err.message||'Could not make the link'); });
+        });
+        card.appendChild(ask);
+        return card;
+      }
+
       /* church kit on this lead: the rep quotes it, the owner marks it paid once the church's EFT has arrived */
       function kitCard(lead, sales){
         var owner=state.role==='OWNER';

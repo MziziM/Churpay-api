@@ -3139,6 +3139,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     feeds.salesReport=(window.betaLive&&window.betaLive.salesReport)||null;
     feeds.salesAll=(window.betaLive&&window.betaLive.salesAll)||null;
     feeds.salesPlan=(window.betaLive&&window.betaLive.salesPlan)||null;
+    feeds.salesFeedback=(window.betaLive&&window.betaLive.salesFeedback)||null;
     feeds.txFilter=(window.betaLive&&window.betaLive.txFilter)||'all';
     window.betaLive=feeds;
     document.dispatchEvent(new CustomEvent('beta:live-rendered'));
@@ -3150,6 +3151,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         // the pipeline below may have loaded before the report pulled new leads in: refresh it so its counts match the cards
         if(window.SalesCrm && typeof window.SalesCrm.reload==='function') window.SalesCrm.reload(); });
     // the CRM tab's plan vs actual: churches giving online each month against the growth plan (owner only)
+    safeRequest('/api/super/sales/feedback/summary', null).then(function(res){ if(window.betaLive!==feeds || !res) return; feeds.salesFeedback=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     safeRequest('/api/super/sales/plan-actual?months=6', null).then(function(res){ if(window.betaLive!==feeds || !res) return; feeds.salesPlan=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/app-errors').catch(function(){ return { errors:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.appErrors=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });
     apiRequest('/api/super/subscription-invoices').catch(function(){ return { invoicingReady:false, invoices:[] }; }).then(function(res){ if(window.betaLive!==feeds) return; feeds.subscriptionInvoices=res; document.dispatchEvent(new CustomEvent('beta:live-rendered')); });

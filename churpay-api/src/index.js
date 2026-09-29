@@ -11,6 +11,7 @@ import { summaryCacheInvalidator } from "./summary-cache.js";
 import webhooks from "./routes.webhooks.js";
 import superRoutes from "./routes.super.js";
 import publicRoutes from "./routes.public.js";
+import publicFeedbackRoutes from "./routes.public-feedback.js";
 import authRoutes from "./routes.auth.js";
 import receiptRoutes from "./routes.receipts.js";
 import notificationRoutes from "./routes.notifications.js";
@@ -1307,6 +1308,10 @@ app.get("/give", (req, res) => {
 app.get("/g/:joinCode", (req, res) => {
   sendGivePage(req, res);
 });
+// A church's rating and "where can we improve" form, from the link a sales rep sent (routes.public-feedback.js)
+app.get("/f/:token", (_req, res) => {
+  res.sendFile(path.join(process.cwd(), "public", "feedback.html"));
+});
 // Project shop order tracking (trackingUrl in /api/public/give/shop-orders)
 app.get("/o/:orderRef", (_req, res) => {
   res.sendFile(ORDER_PAGE_PATH);
@@ -1409,6 +1414,8 @@ app.get("/l/:token", (_req, res) => {
 app.use("/api", summaryCacheInvalidator());
 app.use("/api/auth", authRoutes);
 app.use("/auth", authRoutes);
+// Ratings from church pastors and admins, asked for by the sales reps (/f/<token>).
+app.use("/api/public/feedback", publicFeedbackRoutes);
 app.use("/api/public", publicRoutes);
 app.use("/api", notificationRoutes);
 app.use("/api/admin/ai", aiRoutes);
