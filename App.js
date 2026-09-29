@@ -203,6 +203,7 @@ import {
   discoverPrinters as discoverBrotherPrinters,
   getSavedPrinter,
   printLabel,
+  printerFromAddress,
   saveSelectedPrinter,
 } from "./src/kiosk/brotherPrinter";
 
@@ -16448,6 +16449,7 @@ function AdminCheckInsScreen({ navigation, route }) {
   const [printerDiscoveryLoading, setPrinterDiscoveryLoading] = useState(false);
   const [printerResults, setPrinterResults] = useState([]);
   const [printerStatusMessage, setPrinterStatusMessage] = useState("");
+  const [printerAddressDraft, setPrinterAddressDraft] = useState("");
   const [childrenParentRef, setChildrenParentRef] = useState("");
   const [childrenDeskFlow, setChildrenDeskFlow] = useState("PROFILED");
   const [childrenRosterMode, setChildrenRosterMode] = useState("");
@@ -17737,6 +17739,39 @@ function AdminCheckInsScreen({ navigation, route }) {
                   disabled={!printerConfig}
                 />
               </View>
+            </View>
+            <View style={{ flexDirection: "row", gap: spacing.sm, alignItems: "center" }}>
+              <TextInput
+                value={printerAddressDraft}
+                onChangeText={setPrinterAddressDraft}
+                placeholder={`${t("Address")}: 192.168.1.50`}
+                placeholderTextColor={palette.muted}
+                keyboardType="numbers-and-punctuation"
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{
+                  flex: 1,
+                  minHeight: 44,
+                  borderWidth: 1,
+                  borderColor: palette.border,
+                  borderRadius: radius.md,
+                  paddingHorizontal: spacing.sm,
+                  color: palette.text,
+                  backgroundColor: palette.card,
+                }}
+              />
+              <PrimaryButton
+                label={t("Save")}
+                variant="secondary"
+                onPress={() => {
+                  try {
+                    void handleSavePrinter(printerFromAddress(printerAddressDraft));
+                  } catch (err) {
+                    setPrinterStatusMessage(err?.message || t("Could not save printer."));
+                  }
+                }}
+                disabled={!printerAddressDraft.trim()}
+              />
             </View>
             {printerResults.length ? (
               <View style={{ gap: spacing.xs }}>

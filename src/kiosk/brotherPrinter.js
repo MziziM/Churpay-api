@@ -4,6 +4,7 @@ const STORAGE_KEY = "churpay.kiosk.printer.v1";
 const LABEL_SIZE = "LabelSizeDieCutW62H29";
 
 let brotherModule = null;
+let androidPrinterModule = null;
 let qrCodeModule = null;
 let printModule = null;
 
@@ -23,9 +24,25 @@ function loadBrotherModule() {
   return brotherModule || null;
 }
 
-// The Brother SDK only ships an iOS implementation in this app, so Android has no direct path to the
-// printer. Android's own print framework does: Brother publish a print service plugin for it, and any
-// other printer the tablet already knows works too. The label is the same picture either way.
+// The Brother SDK only ships an iOS implementation in this app. Android builds made after 2026-09-29 carry
+// our own ChurpayLabelPrinter module, which finds the printer on the Wi-Fi and sends the label straight to it.
+function loadAndroidPrinterModule() {
+  if (androidPrinterModule !== null) return androidPrinterModule;
+  try {
+    const { NativeModules, Platform } = require("react-native");
+    const nativeModule = Platform.OS === "android" ? NativeModules?.ChurpayLabelPrinter : null;
+    androidPrinterModule =
+      typeof nativeModule?.findPrinters === "function" && typeof nativeModule?.printPdf === "function" ? nativeModule : false;
+  } catch (_err) {
+    androidPrinterModule = false;
+  }
+  return androidPrinterModule || null;
+}
+
+// Older Android builds have neither. Once someone saves a printer address they fall back to Android's own
+// print framework, which asks for the printer each time: Brother publish
+// a print service plugin for it, and any other printer the tablet already knows works too. The label is
+// the same picture either way.
 function loadPrintModule() {
   if (printModule !== null) return printModule;
   try {
@@ -126,8 +143,22 @@ export async function saveSelectedPrinter(printer) {
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(printer));
 }
 
+/** A printer typed in by hand, from the address the printer shows on its screen or its network report. */
+export function printerFromAddress(address) {
+  const ip = String(address || "").trim();
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) || ip.split(".").some((part) => Number(part) > 255)) {
+    throw new Error("Type the printer's address as four numbers with dots, for example 192.168.1.50.");
+  }
+  return { ip, model: "QL", name: `Brother printer ${ip}` };
+}
+
 export async function discoverPrinters() {
   const Brother = loadBrotherModule();
+  const AndroidPrinter = loadAndroidPrinterModule();
+  if (!Brother?.discoverPrinters && AndroidPrinter) {
+    const found = await AndroidPrinter.findPrinters(400);
+    return Array.isArray(found) ? found : [];
+  }
   if (!Brother?.discoverPrinters) {
     // Nothing to search for: this tablet prints through its own print service, which asks for the
     // printer at the moment the label is sent. Said in words a volunteer at the desk can act on.
@@ -162,6 +193,8 @@ export async function discoverPrinters() {
 
 export async function connectPrinter({ ip, model }) {
   const Brother = loadBrotherModule();
+  const AndroidPrinter = loadAndroidPrinterModule();
+  if (!Brother?.pingPrinter && AndroidPrinter?.ping) return AndroidPrinter.ping(ip);
   if (!Brother?.pingPrinter) return false;
   return Brother.pingPrinter(ip, model ? { model } : undefined);
 }
@@ -183,6 +216,27 @@ async function printThroughTheSystem(uri) {
   return { ok: true, error: null };
 }
 
+/**
+ * Android with our own module: expo-print draws the label into a one-page PDF shaped like the printable
+ * part of a 62 x 29 mm die-cut label (696 x 271 dots at 300 dpi = 167 x 65 pt), and the module sends it to
+ * the printer.
+ */
+async function printDirectOnAndroid(AndroidPrinter, ip, uri) {
+  const Print = loadPrintModule();
+  if (!Print?.printToFileAsync) {
+    return { ok: false, error: "This tablet has no printing support installed." };
+  }
+  const html =
+    `<html><head><meta charset="utf-8"><style>` +
+    `@page{margin:0}html,body{margin:0;padding:0;width:100%;height:100%;background:#ffffff}` +
+    `body{display:flex;align-items:center;justify-content:center}` +
+    `img{display:block;width:100%;height:100%;object-fit:contain}` +
+    `</style></head><body><img src="${uri}"></body></html>`;
+  const file = await Print.printToFileAsync({ html, width: 167, height: 65 });
+  await AndroidPrinter.printPdf(ip, file.uri);
+  return { ok: true, error: null };
+}
+
 export async function printLabel({ template, data } = {}) {
   try {
     const Brother = loadBrotherModule();
@@ -191,7 +245,12 @@ export async function printLabel({ template, data } = {}) {
       template === "VISITOR_BADGE"
         ? await renderVisitorBadge(data)
         : await renderKidsPickupLabel(data);
-    if (!Brother?.printImage) return printThroughTheSystem(uri);
+    if (!Brother?.printImage) {
+      const AndroidPrinter = loadAndroidPrinterModule();
+      if (AndroidPrinter && printer?.ip) return printDirectOnAndroid(AndroidPrinter, printer.ip, uri);
+      if (AndroidPrinter) return { ok: false, error: "No label printer saved. Open Printer settings and tap Find printer." };
+      return printThroughTheSystem(uri);
+    }
     if (!printer?.ip) return { ok: false, error: "No Brother printer configured." };
     const labelSize = Brother.LabelSize?.[LABEL_SIZE] || Brother.LabelSize?.LabelSizeDieCutW62H29 || LABEL_SIZE;
     await Brother.printImage(
