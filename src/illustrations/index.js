@@ -99,6 +99,7 @@ export { default as ObTambourine, ObTambourineRatio } from './ObTambourine';
 export { default as ObMarimba, ObMarimbaRatio } from './ObMarimba';
 export { default as ObHymnal, ObHymnalRatio } from './ObHymnal';
 export { default as ObStand, ObStandRatio } from './ObStand';
+export { default as ObSwitch, ObSwitchRatio } from './ObSwitch';
 export { default as ObChair, ObChairRatio } from './ObChair';
 export { default as ObProjector, ObProjectorRatio } from './ObProjector';
 export { default as ObLaptop, ObLaptopRatio } from './ObLaptop';
