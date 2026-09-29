@@ -2245,7 +2245,9 @@ function PastorVolunteersScreen({ navigation }) {
                 <PRow key={String(p?.name)} icon="ob-medical" title={p?.name || t("Someone")} meta={t("Serves on {n} teams: {teams}", { n: (p?.teams || []).length, teams: (p?.teams || []).join(", ") })} status={t("Watch")} kind="wait" />
               ))}
               <PMon>{t("Teams")}</PMon>
-              {teams.map((team) => <TeamPeopleCard key={String(team?.id)} team={team} todayIso={todayIso} onPick={(person, team_) => setPicked({ person, teamName: team_?.name })} />)}
+              {teams.filter((team) => team?.kind !== "LEADERSHIP").map((team) => <TeamPeopleCard key={String(team?.id)} team={team} todayIso={todayIso} onPick={(person, team_) => setPicked({ person, teamName: team_?.name })} />)}
+              {teams.some((team) => team?.kind === "LEADERSHIP") ? <PMon>{t("Committees and boards")}</PMon> : null}
+              {teams.filter((team) => team?.kind === "LEADERSHIP").map((team) => <TeamPeopleCard key={String(team?.id)} team={team} todayIso={todayIso} onPick={(person, team_) => setPicked({ person, teamName: team_?.name })} />)}
             </View>
           ) : (
             <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>

@@ -53,14 +53,22 @@
 
   function renderHome() {
     var d = state.data;
-    var teamRows = d.teams.map(function (t) {
+    var isBoard = function (t) { return t.kind === 'LEADERSHIP'; };
+    function teamRow(t) {
       var leaders = t.members.filter(isLeader).length;
       var meta = t.members.length ? plural(t.members.length, 'person', 'people') + (leaders ? ' · ' + plural(leaders, 'leader', 'leaders') : '') : 'Nobody on it yet';
       return '<div class="act" role="button" tabindex="0" data-serve-team="' + esc(t.id) + '">' + svg(teamPic(t)) + '<span><b>' + esc(t.name) + '</b><small>' + esc(meta) + '</small></span>' + stw(t.members.length ? 'ok' : 'off', t.members.length ? String(t.members.length) : 'Empty').replace(/<\/em>$/, '<i class="ti ti-chevron-right nav"></i></em>') + '</div>';
-    }).join('') || '<div class="quiet">' + svg('ob-people') + '<span><b>No teams yet</b><small>Worship, ushers, kids, media, hospitality</small></span>' + stw('off', 'Not yet') + '</div>';
-    var people = {}; d.teams.forEach(function (t) { t.members.forEach(function (m) { people[m.member_pk] = 1; }); });
-    var teamsCard = '<section class="card sunset"><h3>Teams</h3><div class="sub">' + plural(d.teams.length, 'team', 'teams') + ' · ' + plural(Object.keys(people).length, 'person serving', 'people serving') + '</div>' +
-      '<div class="rows">' + teamRows + '</div><div class="plan-foot"><button type="button" class="chip dark" data-serve-new><i class="ti ti-plus"></i> New team</button><span class="sp"></span><span class="tiny">Open a team to add people. Ticking a team on someone\'s People profile does the same.</span></div></section>';
+    }
+    var serving = d.teams.filter(function (t) { return !isBoard(t); }), boards = d.teams.filter(isBoard);
+    var teamRows = serving.map(teamRow).join('') || '<div class="quiet">' + svg('ob-people') + '<span><b>No teams yet</b><small>Worship, ushers, kids, media, hospitality</small></span>' + stw('off', 'Not yet') + '</div>';
+    var people = {}; serving.forEach(function (t) { t.members.forEach(function (m) { people[m.member_pk] = 1; }); });
+    var teamsCard = '<section class="card sunset"><h3>Teams</h3><div class="sub">' + plural(serving.length, 'team', 'teams') + ' · ' + plural(Object.keys(people).length, 'person serving', 'people serving') + '</div>' +
+      '<div class="rows">' + teamRows + '</div><div class="plan-foot"><button type="button" class="chip dark" data-serve-new="SERVING"><i class="ti ti-plus"></i> New team</button><span class="sp"></span><span class="tiny">Open a team to add people. Ticking a team on someone\'s People profile does the same.</span></div></section>';
+    // Boards and committees: the same people, offices and terms, never on a service plan.
+    var boardPeople = {}; boards.forEach(function (t) { t.members.forEach(function (m) { boardPeople[m.member_pk] = 1; }); });
+    var boardsCard = '<section class="card sunset" style="margin-top:14px"><h3>Committees and boards</h3><div class="sub">' + (boards.length ? plural(boards.length, 'committee', 'committees') + ' · ' + plural(Object.keys(boardPeople).length, 'member', 'members') : 'Church board, youth committee, elders, finance committee') + '</div>' +
+      '<div class="rows">' + (boards.map(teamRow).join('') || '<div class="quiet">' + svg('ob-cert') + '<span><b>No committees yet</b><small>Offices (chairperson, secretary, treasurer) and two-year terms are set up for you</small></span>' + stw('off', 'Not yet') + '</div>') + '</div>' +
+      '<div class="plan-foot"><button type="button" class="chip dark" data-serve-new="LEADERSHIP"><i class="ti ti-plus"></i> New committee or board</button><span class="sp"></span><span class="tiny">Not put on service plans or Sunday rosters.</span></div></section>';
 
     var s = d.sunday;
     var sundayRows = s ? (s.teams.length ? s.teams.map(function (t) {
@@ -78,7 +86,7 @@
     n.stretched.forEach(function (x) { needRows.push('<div>' + svg('ob-medical') + '<span><b>' + esc(x.name) + ' serves on ' + x.teams.length + ' teams</b><small>' + esc(x.teams.join(', ')) + '</small></span>' + stw('wait', 'Watch') + '</div>'); });
     var needsCard = '<section class="card sunset"><h3>Needs you</h3><div class="sub">' + (needRows.length ? plural(needRows.length, 'thing', 'things') + ' to look at' : 'Nothing waiting') + '</div><div class="rows">' + (needRows.join('') || '<div class="quiet">' + svg('ob-cert') + '<span><b>All clear</b><small>Declines, swaps, term reviews and busy people show here</small></span>' + stw('ok', 'Clear') + '</div>') + '</div></section>';
 
-    return (state.error ? '<p class="tiny" style="color:var(--late)">' + esc(state.error) + '</p>' : '') + '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + teamsCard + '<div style="display:grid;gap:14px;align-content:start">' + sundayCard + needsCard + '</div></div>';
+    return (state.error ? '<p class="tiny" style="color:var(--late)">' + esc(state.error) + '</p>' : '') + '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr"><div>' + teamsCard + boardsCard + '</div><div style="display:grid;gap:14px;align-content:start">' + sundayCard + needsCard + '</div></div>';
   }
 
   /* The team's roles (Drums, Keys, Usher…) with their job descriptions; CHUR AI drafts the missing ones. */
@@ -151,14 +159,22 @@
     return wrap;
   }
   function showError(wrap, err) { var box = $('.cal-error', wrap); if (box) { box.hidden = false; box.textContent = err.message || 'Could not save.'; } }
-  function nameModal(title, sub, value, cta, save, pic) {
-    var wrap = modal(title, sub, '<label class="fld"><span>Team name</span><input name="name" required maxlength="120" placeholder="Worship, Ushers, Kids, Media" value="' + esc(value || '') + '"></label>' +
+  // kind: SERVING (rostered on services) or LEADERSHIP (board, committees, elders: never put on a service plan)
+  function nameModal(title, sub, value, cta, save, pic, kind) {
+    kind = kind === 'LEADERSHIP' ? 'LEADERSHIP' : 'SERVING';
+    var wrap = modal(title, sub, '<div class="fopts" data-team-kind><button type="button" class="chip' + (kind === 'SERVING' ? ' on' : '') + '" data-kind="SERVING"><i class="ti ti-users"></i> Serving team · on Sundays</button><button type="button" class="chip' + (kind === 'LEADERSHIP' ? ' on' : '') + '" data-kind="LEADERSHIP"><i class="ti ti-briefcase"></i> Committee or board</button></div>' +
+      '<label class="fld"><span>Name</span><input name="name" required maxlength="120" placeholder="' + (kind === 'LEADERSHIP' ? 'Church board, Youth committee, Elders, Finance committee' : 'Worship, Ushers, Kids, Media') + '" value="' + esc(value || '') + '"></label>' +
       (window.ChurpayIllos ? window.ChurpayIllos.picker({ name: 'illo', value: pic, kind: 'team', text: value, autoFrom: 'name' }) : ''),
       '<button type="button" class="btn ghost sm" data-serve-close>Cancel</button><button type="submit" class="chip dark">' + esc(cta) + '</button>');
     var form = $('form', wrap); form.name.focus();
+    $('[data-team-kind]', wrap).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-kind]'); if (!b) return; kind = b.getAttribute('data-kind');
+      wrap.querySelectorAll('[data-kind]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      form.name.placeholder = kind === 'LEADERSHIP' ? 'Church board, Youth committee, Elders, Finance committee' : 'Worship, Ushers, Kids, Media';
+    });
     form.addEventListener('submit', function (e) {
       e.preventDefault(); var btn = $('button[type="submit"]', wrap); btn.disabled = true;
-      save(form.name.value.trim(), form.illo ? form.illo.value : undefined).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
+      save(form.name.value.trim(), form.illo ? form.illo.value : undefined, kind).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
     });
   }
   /* Add people: search by name, tick as many as you like, one tap adds them all. */
@@ -239,13 +255,13 @@
       var t = e.target, b, team = currentTeam();
       if ((b = t.closest('[data-serve-team]'))) { state.teamId = b.getAttribute('data-serve-team'); state.error = ''; render(); return; }
       if (t.closest('[data-serve-back]')) { state.teamId = ''; state.error = ''; render(); return; }
-      if (t.closest('[data-serve-new]')) { nameModal('New team', 'People are added once it exists', '', 'Create team', function (name, pic) { return act(api('/api/admin/serving/teams', { method: 'POST', body: { name: name, illo: pic || null } }).then(function (d) { state.teamId = d.team.id; })); }); return; }
+      if ((b = t.closest('[data-serve-new]'))) { nameModal(b.getAttribute('data-serve-new') === 'LEADERSHIP' ? 'New committee or board' : 'New team', 'People are added once it exists', '', 'Create', function (name, pic, kind) { return act(api('/api/admin/serving/teams', { method: 'POST', body: { name: name, illo: pic || null, kind: kind } }).then(function (d) { state.teamId = d.team.id; })); }, null, b.getAttribute('data-serve-new') === 'LEADERSHIP' ? 'LEADERSHIP' : 'SERVING'); return; }
       if ((b = t.closest('[data-serve-plan]'))) { goPlan(b.getAttribute('data-serve-plan')); return; }
       if ((b = t.closest('[data-serve-renew]'))) { b.disabled = true; act(api('/api/admin/serving/terms/' + b.getAttribute('data-serve-renew'), { method: 'PATCH', body: { renew: true } })).catch(function () {}); return; }
       if ((b = t.closest('[data-serve-end]'))) { if (window.confirm('Take ' + b.getAttribute('data-name') + ' off ' + (team ? team.name : 'the team') + '? Services they are already on keep them.')) act(api('/api/admin/serving/terms/' + b.getAttribute('data-serve-end'), { method: 'DELETE' })).catch(function () {}); return; }
       if (!team) return;
       if (t.closest('[data-serve-add]')) { openAdd(team); return; }
-      if (t.closest('[data-serve-rename]')) { nameModal('Edit team', team.name, team.name, 'Save', function (name, pic) { return act(api('/api/admin/serving/teams/' + team.id, { method: 'PATCH', body: { name: name, illo: pic || null } })); }, team.illo); return; }
+      if (t.closest('[data-serve-rename]')) { nameModal('Edit team', team.name, team.name, 'Save', function (name, pic, kind) { return act(api('/api/admin/serving/teams/' + team.id, { method: 'PATCH', body: { name: name, illo: pic || null, kind: kind } })); }, team.illo, team.kind); return; }
       if (t.closest('[data-serve-archive]')) { if (window.confirm('Archive ' + team.name + '? Its ' + plural(team.members.length, 'person comes', 'people come') + ' off the team; past services keep their records.')) act(api('/api/admin/serving/teams/' + team.id, { method: 'PATCH', body: { active: false } }).then(function () { state.teamId = ''; })).catch(function () {}); return; }
       if ((b = t.closest('[data-serve-leader]'))) { var m = team.members.filter(function (x) { return x.term_id === b.getAttribute('data-serve-leader'); })[0]; if (m) { b.disabled = true; act(api('/api/admin/serving/terms/' + m.term_id, { method: 'PATCH', body: { leader: !isLeader(m) } })).catch(function () {}); } return; }
       if (t.closest('[data-serve-role-new]')) { openRole(team, null); return; }

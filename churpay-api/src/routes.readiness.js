@@ -142,7 +142,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
         `select m.id,m.name,coalesce((select jsonb_agg(jsonb_build_object('memberPk',v.member_pk,'name',mb.full_name,'roleId',v.ministry_role_id,'role',r.role_name) order by lower(mb.full_name))
           from volunteer_role_terms v join members mb on mb.id=v.member_pk and mb.deleted_at is null left join church_ministry_roles r on r.id=v.ministry_role_id
           where v.ministry_id=m.id and v.church_id=m.church_id and upper(v.status) in ('ACTIVE','REVIEW_DUE')),'[]'::jsonb) as volunteers
-        from church_ministries m where m.church_id=$1 and m.active order by lower(m.name)`,
+        from church_ministries m where m.church_id=$1 and m.active and coalesce(m.kind,'SERVING')='SERVING' order by lower(m.name)`,
         [s.church_id]
       ),
     ]);
@@ -225,7 +225,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
   admin("post", "/admin/planning/services/:serviceId/teams", "schedules.write", async (req, res) => {
     const teams = await db.tx(async (t) => {
       const s = await service(t, req, true);
-      const m = await t.oneOrNone("select id,name,campus_id from church_ministries where id=$1 and church_id=$2 and active", [
+      const m = await t.oneOrNone("select id,name,campus_id from church_ministries where id=$1 and church_id=$2 and active and coalesce(kind,'SERVING')='SERVING'", [
         id(req.body.ministryId),
         s.church_id,
       ]);
@@ -834,6 +834,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     if (!row) throw fail(404, "Team not found.");
     return row;
   };
+  const teamKind = (v) => (String(v || "").toUpperCase() === "LEADERSHIP" ? "LEADERSHIP" : "SERVING");
   const defaultRole = async (t, m, userId) =>
     // A plain 'Member' role, so nobody lands on Keys or Drums by accident; the role is changed on the person.
     t.one(
@@ -844,7 +845,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
   admin("get", "/admin/serving", "volunteers.read", async (req, res) => {
     const c = church(req);
     const [teams, roles, members, sunday] = await Promise.all([
-      db.manyOrNone("select id,name,description,illo from church_ministries where church_id=$1 and active order by lower(name)", [c]),
+      db.manyOrNone("select id,name,description,illo,coalesce(kind,'SERVING') as kind from church_ministries where church_id=$1 and active order by lower(name)", [c]),
       db.manyOrNone(
         "select id,ministry_id,role_name,responsibilities_template from church_ministry_roles where church_id=$1 and active order by created_at,id",
         [c]
@@ -927,10 +928,21 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       const m = old
         ? await t.one("update church_ministries set active=true,updated_by=$2,updated_at=now() where id=$1 returning *", [old.id, req.user.id])
         : await t.one(
-            "insert into church_ministries(church_id,name,description,active,created_by,updated_by,illo) values($1,$2,$3,true,$4,$4,$5) returning *",
-            [church(req), name, text(req.body.description, 500) || null, req.user.id, illo(req.body.illo)]
+            "insert into church_ministries(church_id,name,description,active,created_by,updated_by,illo,kind) values($1,$2,$3,true,$4,$4,$5,$6) returning *",
+            [church(req), name, text(req.body.description, 500) || null, req.user.id, illo(req.body.illo), teamKind(req.body.kind)]
           );
       await defaultRole(t, m, req.user.id);
+      // A board or committee starts with its offices; terms run two years, as church constitutions usually set them.
+      if (m.kind === "LEADERSHIP") {
+        for (const office of ["Chairperson", "Deputy chairperson", "Secretary", "Treasurer"]) {
+          await t.none(
+            `insert into church_ministry_roles(church_id,ministry_id,role_name,default_term_months,active,created_by,updated_by) values($1,$2,$3,24,true,$4,$4)
+            on conflict(church_id,ministry_id,lower(role_name)) do update set active=true`,
+            [m.church_id, m.id, office, req.user.id]
+          );
+        }
+        await t.none("update church_ministry_roles set default_term_months=24 where ministry_id=$1 and lower(role_name)='member'", [m.id]);
+      }
       await audit(t, req, "SERVING_TEAM_CREATED", m.id, { name });
       return m;
     });
@@ -945,8 +957,8 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
         throw fail(409, name + " already exists.");
       const active = req.body.active === false ? false : m.active;
       const next = await t.one(
-        "update church_ministries set name=$2,description=$3,active=$4,updated_by=$5,illo=$6,updated_at=now() where id=$1 returning *",
-        [m.id, name, req.body.description === undefined ? m.description : text(req.body.description, 500) || null, active, req.user.id, req.body.illo === undefined ? m.illo : illo(req.body.illo)]
+        "update church_ministries set name=$2,description=$3,active=$4,updated_by=$5,illo=$6,kind=$7,updated_at=now() where id=$1 returning *",
+        [m.id, name, req.body.description === undefined ? m.description : text(req.body.description, 500) || null, active, req.user.id, req.body.illo === undefined ? m.illo : illo(req.body.illo), req.body.kind === undefined ? m.kind || "SERVING" : teamKind(req.body.kind)]
       );
       if (!active)
         await t.none(
