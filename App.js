@@ -1,7 +1,7 @@
 import LoginHomeScreen from "./src/screens/LoginHomeScreen";
 import { contentWidthFor, setMeasuredWindowWidth, ui, useLayoutWidth, useWindowHeight, useWindowWidth, tileRowWidth, tilesAcross, useIsTablet } from "./src/components/ui/scale";
 import { GuestGiveScreen, GuestDetailsScreen, GuestSuccessScreen, ScanScreen } from "./src/screens/GuestGiveScreen";
-import { I18nProvider, useI18n, tk } from "./src/lib/i18n";
+import { I18nProvider, useI18n, tk, tr } from "./src/lib/i18n";
 import { getRememberedChurch } from "./src/lib/loginPrefs";
 import { Row as SunsetRow, Illo as SunsetIllo, servingIllo, Tile as SunsetTile, StatusWord as SunsetStatus, statusWordFor, fundIconId, Ttl, Circ, BigObj, Youre, SumRows, Opt, OptToggle, AltRow, WideButton, SmallButton, Field as SunsetField, Banner as SunsetBanner, TxRow, ChipRow, MemberCard, Bricks as SunsetBricks, SectionLabel as Mon, EmptyState as SunsetEmpty, Chips as SunsetChips, Avatar as SunsetAvatar } from "./src/components/ui/sunset";
 import { LanguageWorkspace, ShortcutsWorkspace } from "./src/screens/ProfilePrefs";
@@ -1312,20 +1312,20 @@ const isStaffChildrenCheckInRole = (role, profile) => {
   return ["admin", "super", "pastor", "kids_team"].includes(key);
 };
 const CHURCH_LIFE_ROLE_LABELS = {
-  admin: "Admin",
-  super: "Super Admin",
-  pastor: "Pastor",
-  finance: "Finance",
-  kids_team: "Kids Team",
-  connect_group_leader: "Connect Group Leader",
-  comms: "Comms",
-  volunteer: "Volunteer",
-  usher: "Usher",
-  teacher: "Teacher",
-  prayer_team_lead: "Prayer Team Lead",
-  prayer_team: "Prayer Team",
-  care_team: "Care Team",
-  pastoral: "Pastoral Team",
+  admin: tk("Admin"),
+  super: tk("Super Admin"),
+  pastor: tk("Pastor"),
+  finance: tk("Finance"),
+  kids_team: tk("Kids Team"),
+  connect_group_leader: tk("Connect Group Leader"),
+  comms: tk("Comms"),
+  volunteer: tk("Volunteer"),
+  usher: tk("Usher"),
+  teacher: tk("Teacher"),
+  prayer_team_lead: tk("Prayer Team Lead"),
+  prayer_team: tk("Prayer Team"),
+  care_team: tk("Care Team"),
+  pastoral: tk("Pastoral Team"),
 };
 const CHURCH_LIFE_HIDDEN_ROLE_KEYS = new Set(["member"]);
 const normalizeChurchLifeRoleToken = (role) =>
@@ -1336,7 +1336,7 @@ const normalizeChurchLifeRoleToken = (role) =>
 const toChurchLifeRoleLabel = (role) => {
   const key = normalizeChurchLifeRoleToken(role);
   if (!key) return "";
-  if (CHURCH_LIFE_ROLE_LABELS[key]) return CHURCH_LIFE_ROLE_LABELS[key];
+  if (CHURCH_LIFE_ROLE_LABELS[key]) return tr(CHURCH_LIFE_ROLE_LABELS[key]);
   return key
     .split("_")
     .filter(Boolean)
@@ -1726,30 +1726,30 @@ const isChildrenChurchRosterProfile = (row) => {
   return true;
 };
 const RECURRING_FREQUENCY_OPTIONS = [
-  { code: "weekly", label: "Weekly" },
-  { code: "biweekly", label: "2 weeks" },
-  { code: "monthly", label: "Monthly" },
-  { code: "quarterly", label: "Quarterly" },
-  { code: "annually", label: "Yearly" },
+  { code: "weekly", label: tk("Weekly") },
+  { code: "biweekly", label: tk("2 weeks") },
+  { code: "monthly", label: tk("Monthly") },
+  { code: "quarterly", label: tk("Quarterly") },
+  { code: "annually", label: tk("Yearly") },
 ];
 const recurringFrequencyLabel = (value) => {
   const key = String(value || "").trim().toLowerCase();
-  if (key === "1" || key === "weekly") return "Weekly";
-  if (key === "2" || key === "biweekly") return "Every 2 weeks";
-  if (key === "3" || key === "monthly") return "Monthly";
-  if (key === "4" || key === "quarterly") return "Quarterly";
-  if (key === "5" || key === "biannually" || key === "semiannually") return "Every 6 months";
-  if (key === "6" || key === "annually" || key === "yearly") return "Yearly";
-  return "Recurring";
+  if (key === "1" || key === "weekly") return tr("Weekly");
+  if (key === "2" || key === "biweekly") return tr("Every 2 weeks");
+  if (key === "3" || key === "monthly") return tr("Monthly");
+  if (key === "4" || key === "quarterly") return tr("Quarterly");
+  if (key === "5" || key === "biannually" || key === "semiannually") return tr("Every 6 months");
+  if (key === "6" || key === "annually" || key === "yearly") return tr("Yearly");
+  return tr("Recurring");
 };
 const isRecurringStatusActive = (status) => {
   const normalized = String(status || "").toUpperCase();
   return normalized === "ACTIVE" || normalized === "PENDING_SETUP";
 };
 const describeSavedPaymentMethod = (method = {}, fallbackIndex = 0) => {
-  const rawBrand = String(method?.cardBrand || method?.brand || method?.cardType || "Card").trim();
+  const rawBrand = String(method?.cardBrand || method?.brand || method?.cardType || "").trim();
   const brandKey = rawBrand.toLowerCase();
-  const brand = brandKey.includes("master") ? "Mastercard" : brandKey.includes("visa") ? "Visa" : rawBrand || "Card";
+  const brand = brandKey.includes("master") ? "Mastercard" : brandKey.includes("visa") ? "Visa" : rawBrand || tr("Card");
   const last4 = String(method?.cardLast4 || method?.last4 || method?.authorizationLast4 || "")
     .replace(/\D/g, "")
     .slice(-4);
@@ -1763,18 +1763,18 @@ const describeSavedPaymentMethod = (method = {}, fallbackIndex = 0) => {
     last4,
     expiry,
     isDefault,
-    label: `${brand}${last4 ? ` ending ${last4}` : ` ${fallbackIndex + 1}`}`,
-    meta: [expiry ? `Expires ${expiry}` : "", isDefault ? "Default" : "Saved method"].filter(Boolean).join(" · ") || "Saved method",
+    label: `${brand}${last4 ? ` ${tr("ending {last4}", { last4 })}` : ` ${fallbackIndex + 1}`}`,
+    meta: [expiry ? tr("Expires {date}", { date: expiry }) : "", isDefault ? tr("Default") : tr("Saved method")].filter(Boolean).join(" · ") || tr("Saved method"),
   };
 };
 const recurringStatusMessage = (status) => {
   const normalized = String(status || "").toUpperCase();
-  if (normalized === "ACTIVE") return "Automatic giving is enabled.";
-  if (normalized === "PENDING_SETUP") return "Finish the setup checkout to activate this plan.";
-  if (normalized === "PAUSED") return "This plan is paused.";
-  if (normalized === "CANCELLED") return "Future charges have been stopped.";
-  if (normalized === "FAILED") return "The last automatic charge needs attention.";
-  return "Recurring giving plan.";
+  if (normalized === "ACTIVE") return tr("Automatic giving is enabled.");
+  if (normalized === "PENDING_SETUP") return tr("Finish the setup checkout to activate this plan.");
+  if (normalized === "PAUSED") return tr("This plan is paused.");
+  if (normalized === "CANCELLED") return tr("Future charges have been stopped.");
+  if (normalized === "FAILED") return tr("The last automatic charge needs attention.");
+  return tr("Recurring giving plan.");
 };
 const normalizePublicGivingLink = (value) => {
   const raw = String(value || "").trim();
@@ -1808,17 +1808,17 @@ const appendGivingLinkPrefill = (value, prefill = {}) => {
   }
 };
 const CHURCH_LIFE_ACTIONS = [
-  { key: "checkin", label: "Check In" },
-  { key: "children", label: "Children Pickup" },
-  { key: "family", label: "Family Tree" },
-  { key: "household", label: "My Children" },
-  { key: "prayer", label: "Prayer Request" },
-  { key: "events", label: "Events" },
-  { key: "groups", label: "Groups" },
-  { key: "volunteer", label: "Volunteer" },
-  { key: "apologies", label: "Can't attend" },
-  { key: "calendar", label: "What's on" },
-  { key: "help", label: "Someone needs help" },
+  { key: "checkin", label: tk("Check In") },
+  { key: "children", label: tk("Children Pickup") },
+  { key: "family", label: tk("Family Tree") },
+  { key: "household", label: tk("My Children") },
+  { key: "prayer", label: tk("Prayer Request") },
+  { key: "events", label: tk("Events") },
+  { key: "groups", label: tk("Groups") },
+  { key: "volunteer", label: tk("Volunteer") },
+  { key: "apologies", label: tk("Can't attend") },
+  { key: "calendar", label: tk("What's on") },
+  { key: "help", label: tk("Someone needs help") },
 ];
 const CHURCH_LIFE_MEMBER_ACTIONS = new Set(["checkin", "events", "prayer", "groups", "volunteer", "apologies", "family", "calendar", "help"]);
 const CHURCH_LIFE_KIOSK_ACTIONS = Object.freeze({
@@ -1871,14 +1871,14 @@ function makeClientIdempotencyKey() {
 }
 
 const CHURCH_FAMILY_RELATIONSHIP_OPTIONS = [
-  { value: "SPOUSE", label: "Spouse" },
-  { value: "PARENT", label: "Parent" },
-  { value: "CHILD", label: "Child" },
-  { value: "SIBLING", label: "Sibling" },
-  { value: "MOTHER", label: "Mother" },
-  { value: "FATHER", label: "Father" },
-  { value: "GUARDIAN", label: "Guardian" },
-  { value: "OTHER", label: "Other" },
+  { value: "SPOUSE", label: tk("Spouse") },
+  { value: "PARENT", label: tk("Parent") },
+  { value: "CHILD", label: tk("Child") },
+  { value: "SIBLING", label: tk("Sibling") },
+  { value: "MOTHER", label: tk("Mother") },
+  { value: "FATHER", label: tk("Father") },
+  { value: "GUARDIAN", label: tk("Guardian") },
+  { value: "OTHER", label: tk("Other") },
 ];
 const volunteerAppSectionLabel = (value) => {
   const key = String(value || "")
@@ -1920,13 +1920,13 @@ const volunteerServiceRatingLabel = (term) => {
   return parts.length ? `Service rating: ${parts.join(" · ")}` : "Service rating: Not rated yet";
 };
 const CHURCH_FAMILY_RELATIONSHIP_LANES = [
-  { key: "spouse", label: "Spouse", icon: "heart-outline", types: new Set(["SPOUSE"]) },
-  { key: "parents", label: "Parents", icon: "people-outline", types: new Set(["MOTHER", "FATHER", "PARENT", "STEP_PARENT", "GUARDIAN"]) },
-  { key: "children", label: "Children", icon: "person-outline", types: new Set(["CHILD", "STEP_CHILD"]) },
-  { key: "siblings", label: "Siblings", icon: "people-outline", types: new Set(["SIBLING", "BROTHER", "SISTER"]) },
+  { key: "spouse", label: tk("Spouse"), icon: "heart-outline", types: new Set(["SPOUSE"]) },
+  { key: "parents", label: tk("Parents"), icon: "people-outline", types: new Set(["MOTHER", "FATHER", "PARENT", "STEP_PARENT", "GUARDIAN"]) },
+  { key: "children", label: tk("Children"), icon: "person-outline", types: new Set(["CHILD", "STEP_CHILD"]) },
+  { key: "siblings", label: tk("Siblings"), icon: "people-outline", types: new Set(["SIBLING", "BROTHER", "SISTER"]) },
   {
     key: "extended",
-    label: "Extended Family",
+    label: tk("Extended Family"),
     icon: "git-network-outline",
     types: new Set(["GRANDPARENT", "GRANDCHILD", "AUNT_UNCLE", "NIECE_NEPHEW", "COUSIN", "IN_LAW", "OTHER"]),
   },
@@ -2020,8 +2020,8 @@ const pickContactLabel = (name, phone, email, fallback = "-") => name || phone |
 const resolveTransactionPersona = (txn) => {
   const paymentSource = String(txn?.paymentSource || "DIRECT_APP").toUpperCase();
   const payerType = String(txn?.payerType || "member").toLowerCase();
-  const payerLabel = pickContactLabel(txn?.memberName, txn?.memberPhone, txn?.memberEmail, "Unknown payer");
-  const beneficiaryLabel = pickContactLabel(txn?.onBehalfOfMemberName, txn?.onBehalfOfMemberPhone, txn?.onBehalfOfMemberEmail, "Member");
+  const payerLabel = pickContactLabel(txn?.memberName, txn?.memberPhone, txn?.memberEmail, tr("Unknown payer"));
+  const beneficiaryLabel = pickContactLabel(txn?.onBehalfOfMemberName, txn?.onBehalfOfMemberPhone, txn?.onBehalfOfMemberEmail, tr("Member"));
   const onBehalf = paymentSource === "SHARE_LINK" || payerType === "on_behalf";
   const visitor = !onBehalf && payerType === "visitor";
   return {
@@ -2029,7 +2029,7 @@ const resolveTransactionPersona = (txn) => {
     visitor,
     payerLabel,
     beneficiaryLabel,
-    tag: onBehalf ? "Paid on behalf" : visitor ? "Visitor payment" : "Member payment",
+    tag: onBehalf ? tr("Paid on behalf") : visitor ? tr("Visitor payment") : tr("Member payment"),
   };
 };
 
@@ -5152,7 +5152,7 @@ function LoginScreen({ navigation, route }) {
     const rawMessage = String(errorLike?.message || errorLike?.data?.error || "").trim();
     const normalized = rawMessage.toLowerCase();
     const status = Number(errorLike?.status || 0);
-    if (!normalized) return "Could not sign in right now. Please try again.";
+    if (!normalized) return t("Could not sign in right now. Please try again.");
     if (
       status === 401 ||
       normalized.includes("invalid credential") ||
@@ -5161,10 +5161,10 @@ function LoginScreen({ navigation, route }) {
       normalized.includes("invalid password") ||
       normalized.includes("incorrect password")
     ) {
-      return "Email or password is incorrect. Try again or reset your password.";
+      return t("Email or password is incorrect. Try again or reset your password.");
     }
     if (normalized.includes("invalid email") || normalized.includes("user not found") || normalized.includes("account not found")) {
-      return "Email or password is incorrect. Try again or reset your password.";
+      return t("Email or password is incorrect. Try again or reset your password.");
     }
     if (
       normalized.includes("request timed out") ||
@@ -5172,13 +5172,13 @@ function LoginScreen({ navigation, route }) {
       normalized.includes("connection terminated") ||
       normalized.includes("network")
     ) {
-      return "We could not reach ChurPay right now. Check your connection and try again.";
+      return t("We could not reach ChurPay right now. Check your connection and try again.");
     }
     if (normalized.includes("too many requests")) {
-      return "Too many sign-in attempts. Please wait a moment and try again.";
+      return t("Too many sign-in attempts. Please wait a moment and try again.");
     }
     if (normalized.includes("unauthorized")) {
-      return "Your session has expired. Please sign in again.";
+      return t("Your session has expired. Please sign in again.");
     }
     return rawMessage;
   }, []);
@@ -5383,14 +5383,14 @@ function LoginScreen({ navigation, route }) {
         respectPendingCompletionMarker: false,
       });
     } catch (e) {
-      const message = e?.message || "Google sign-in failed";
+      const message = e?.message || t("Google sign-in failed");
       if (String(message).toLowerCase().includes("cancelled")) return;
       if (String(e?.code || "").toUpperCase() === "ACCOUNT_NOT_FOUND") {
         navigation.navigate("Register", {
           googleBootstrap: true,
           email: e?.email || e?.data?.email || "",
         });
-        setError("No account found for this Google email. Use Sign up with Google first.");
+        setError(t("No account found for this Google email. Use Sign up with Google first."));
         return;
       }
       setError(message);
@@ -5412,7 +5412,7 @@ function LoginScreen({ navigation, route }) {
         respectPendingCompletionMarker: false,
       });
     } catch (e) {
-      const message = e?.message || "Apple sign-in failed";
+      const message = e?.message || t("Apple sign-in failed");
       if (String(message).toLowerCase().includes("cancelled")) return;
       setError(message);
     } finally {
@@ -5427,7 +5427,7 @@ function LoginScreen({ navigation, route }) {
       const storedToken = await loadSessionToken();
       if (!storedToken) {
         if (silentFallback) return;
-        throw new Error("No saved biometric session found. Sign in once with password, then enable biometric unlock in Profile.");
+        throw new Error(t("No saved biometric session found. Sign in once with password, then enable biometric unlock in Profile."));
       }
       // The stored access token may already be expired (they live 12h). Exchange it for a
       // fresh one before hitting an authenticated endpoint, so unlock works the next day.
@@ -5443,7 +5443,7 @@ function LoginScreen({ navigation, route }) {
           try {
             me = await getProfile();
           } catch (_retryErr) {
-            throw new Error("Biometric session expired. Sign in once to re-enable.");
+            throw new Error(t("Biometric session expired. Sign in once to re-enable."));
           }
         } else {
           throw profileErr;
@@ -5455,7 +5455,7 @@ function LoginScreen({ navigation, route }) {
       if (!isBiometricEligibleProfile(member)) {
         await safe(disableBiometricUnlockForSharedDevice());
         if (silentFallback) return;
-        throw new Error("Biometric unlock is only available for member and pastor accounts on this device.");
+        throw new Error(t("Biometric unlock is only available for member and pastor accounts on this device."));
       }
       await completeSignIn({ token, member });
     } catch (e) {
@@ -5470,8 +5470,8 @@ function LoginScreen({ navigation, route }) {
       if (silentFallback && isCancelled) return;
       setError(
         isTransient
-          ? "We could not verify your biometric session right now. Try again when your connection is stable."
-          : message || "Biometric unlock failed"
+          ? t("We could not verify your biometric session right now. Try again when your connection is stable.")
+          : message || t("Biometric unlock failed")
       );
     } finally {
       setBiometricUnlocking(false);
@@ -5506,7 +5506,7 @@ function LoginScreen({ navigation, route }) {
   const resendAdminOtp = async () => {
     try {
       const challengeId = adminTwoFactor?.challengeId;
-      if (!challengeId) throw new Error("Missing sign-in challenge. Please try again.");
+      if (!challengeId) throw new Error(t("Missing sign-in challenge. Please try again."));
       setAdminOtpLoading(true);
       setAdminOtpError("");
       const data = await resendAdminTwoFactor({ challengeId });
@@ -5515,7 +5515,7 @@ function LoginScreen({ navigation, route }) {
         setAdminOtp("");
         return;
       }
-      throw new Error("Could not resend verification code. Please try signing in again.");
+      throw new Error(t("Could not resend verification code. Please try signing in again."));
     } catch (e) {
       setAdminOtpError(toFriendlyLoginError(e));
     } finally {
@@ -5526,10 +5526,10 @@ function LoginScreen({ navigation, route }) {
   const verifyAdminOtp = async () => {
     try {
       const challengeId = adminTwoFactor?.challengeId;
-      if (!challengeId) throw new Error("Missing sign-in challenge. Please try again.");
+      if (!challengeId) throw new Error(t("Missing sign-in challenge. Please try again."));
 
       const code = String(adminOtp || "").trim();
-      if (!code) throw new Error("Enter the 6-digit code.");
+      if (!code) throw new Error(t("Enter the 6-digit code."));
 
       setAdminOtpLoading(true);
       setAdminOtpError("");
@@ -5557,7 +5557,7 @@ function LoginScreen({ navigation, route }) {
             <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{loginChurchTown}</Text>
           ) : null}
           <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(22), lineHeight: ui(27), letterSpacing: -0.4 }}>
-            {loginChurchName ? `Sign in to ${loginChurchName}.` : t("Sign in.")}
+            {loginChurchName ? t("Sign in to {loginChurchName}.", { loginChurchName }) : t("Sign in.")}
           </Text>
         </View>
         <View style={{ width: ui(56), height: ui(56), borderRadius: ui(28), backgroundColor: palette.card, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
@@ -5598,21 +5598,21 @@ function LoginScreen({ navigation, route }) {
         returnKeyType="go"
         onSubmitEditing={onSubmit}
         right={
-          <Pressable hitSlop={ui(10)} accessibilityRole="button" accessibilityLabel={showLoginPassword ? "Hide password" : "Show password"} onPress={() => setShowLoginPassword((current) => !current)}>
+          <Pressable hitSlop={ui(10)} accessibilityRole="button" accessibilityLabel={showLoginPassword ? t("Hide password") : t("Show password")} onPress={() => setShowLoginPassword((current) => !current)}>
             <Ionicons name={showLoginPassword ? "eye-off-outline" : "eye-outline"} size={ui(18)} color={palette.faint} />
           </Pressable>
         }
       />
       <ErrorBanner message={error} />
       <WideButton
-        label={loading ? "Signing in…" : "Sign in"}
+        label={loading ? t("Signing in…") : t("Sign in")}
         onPress={onSubmit}
         disabled={!identifier || !password || loading || googleLoading || appleLoading || biometricUnlocking}
       />
       {Platform.OS === "ios" || appleAvailable ? (
-        <WideButton icon="logo-apple" label={appleLoading ? "Opening Apple…" : "Sign in with Apple"} onPress={onAppleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} style={{ backgroundColor: "#000000" }} />
+        <WideButton icon="logo-apple" label={appleLoading ? t("Opening Apple…") : t("Sign in with Apple")} onPress={onAppleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} style={{ backgroundColor: "#000000" }} />
       ) : null}
-      <WideButton tone="ghost" icon="logo-google" label={googleLoading ? "Opening Google…" : "Sign in with Google"} onPress={onGoogleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} />
+      <WideButton tone="ghost" icon="logo-google" label={googleLoading ? t("Opening Google…") : t("Sign in with Google")} onPress={onGoogleSubmit} disabled={loading || googleLoading || appleLoading || biometricUnlocking} />
       <AltRow actions={[{ label: t("Forgot password?"), onPress: onForgotPassword }, { label: t("Create an account"), onPress: () => navigation.navigate("Register") }, { label: t("Join with a code"), onPress: () => navigation.navigate("Register", { step: "church" }) }]} />
       {isTabletLayout ? null : <View style={{ flex: 1 }} />}
       {isTabletLayout ? null : (
@@ -5630,12 +5630,12 @@ function LoginScreen({ navigation, route }) {
             <BigObj id="ob-cert" />
             <View style={{ alignItems: "center", gap: ui(2) }}>
               <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("We sent a code to")}</Text>
-              <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{adminTwoFactor?.emailMasked || "your email"}</Text>
+              <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(16) }}>{adminTwoFactor?.emailMasked || t("your email")}</Text>
             </View>
             <CodeBoxes value={adminOtp} onChange={setAdminOtp} />
             <ErrorBanner message={adminOtpError} />
             <View style={{ flex: 1 }} />
-            <WideButton label={adminOtpLoading ? "Verifying\u2026" : "Verify and sign in"} onPress={verifyAdminOtp} disabled={adminOtpLoading || String(adminOtp || "").length < 6} />
+            <WideButton label={adminOtpLoading ? t("Verifying\u2026") : t("Verify and sign in")} onPress={verifyAdminOtp} disabled={adminOtpLoading || String(adminOtp || "").length < 6} />
             <AltRow actions={[
               { label: t("Resend code"), onPress: adminOtpLoading ? undefined : resendAdminOtp },
               { label: t("Cancel"), muted: true, onPress: adminOtpLoading ? undefined : closeAdminOtp },
@@ -6625,7 +6625,7 @@ function VerifyEmailScreen({ navigation, route }) {
   const onVerify = async () => {
     const cleaned = String(code || "").replace(/\s+/g, "");
     if (!cleaned) {
-      setError("Enter the 6-digit code from your email.");
+      setError(t("Enter the 6-digit code from your email."));
       return;
     }
 
@@ -6665,7 +6665,7 @@ function VerifyEmailScreen({ navigation, route }) {
       const next = resolveMemberHomeRoute(normalizeProfileOrganizationAliases(data?.member || data?.profile || null));
       navigation.replace(next, { mode: "join" });
     } catch (e) {
-      setError(e?.message || "Verification failed");
+      setError(e?.message || t("Verification failed"));
     } finally {
       setLoading(false);
     }
@@ -6681,9 +6681,9 @@ function VerifyEmailScreen({ navigation, route }) {
         email: email || undefined,
       });
       const expiresAt = res?.data?.expiresAt || res?.expiresAt;
-      setInfo(expiresAt ? `Verification code sent. Expires at ${String(expiresAt)}.` : "Verification code sent. Check your email.");
+      setInfo(expiresAt ? t("Verification code sent. Expires at {expiresAt}.", { expiresAt: String(expiresAt) }) : t("Verification code sent. Check your email."));
     } catch (e) {
-      setError(e?.message || "Could not resend code");
+      setError(e?.message || t("Could not resend code"));
     } finally {
       setResending(false);
     }
@@ -6698,7 +6698,7 @@ function VerifyEmailScreen({ navigation, route }) {
       <BigObj id="ob-cert" />
       <View style={{ alignItems: "center", gap: ui(2) }}>
         <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("We sent a code to")}</Text>
-        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{email || identifier || "your email"}</Text>
+        <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{email || identifier || t("your email")}</Text>
       </View>
       <CodeBoxes value={codeDigits} onChange={setCode} inputRef={codeInputRef} />
       {info ? (
@@ -6708,11 +6708,11 @@ function VerifyEmailScreen({ navigation, route }) {
       ) : null}
       <ErrorBanner message={error} />
       <View style={{ flex: 1 }} />
-      <WideButton label={loading ? "Verifying…" : "Verify"} onPress={onVerify} disabled={!codeDigits || loading} />
+      <WideButton label={loading ? t("Verifying…") : t("Verify")} onPress={onVerify} disabled={!codeDigits || loading} />
       <AltRow
         actions={[
-          { label: resending ? "Resending…" : "Resend code", onPress: onResend },
-          { label: "Cancel", muted: true, onPress: goSignIn },
+          { label: resending ? t("Resending…") : t("Resend code"), onPress: onResend },
+          { label: t("Cancel"), muted: true, onPress: goSignIn },
         ]}
       />
     </Screen>
@@ -6749,7 +6749,7 @@ function JoinChurchScreen({ navigation, route }) {
       setChurchMatches([]);
       return;
     }
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         setChurchSearching(true);
         const res = await searchChurchesPublic(q, { limit: 10 });
@@ -6763,7 +6763,7 @@ function JoinChurchScreen({ navigation, route }) {
     }, 450);
     return () => {
       cancelled = true;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [churchQuery]);
 
@@ -6807,7 +6807,7 @@ function JoinChurchScreen({ navigation, route }) {
   const onSubmit = async () => {
     const requestedJoinCode = String(joinCode || "").trim().toUpperCase();
     if (!requestedJoinCode) {
-      setError("Join code is required");
+      setError(t("Join code is required"));
       return;
     }
     try {
@@ -6844,10 +6844,10 @@ function JoinChurchScreen({ navigation, route }) {
         if (nextProfile) setProfile((current) => preserveKnownProfilePhoto(nextProfile, current));
       }
       if (!(nextProfile?.organizationId || nextProfile?.churchId)) {
-        throw new Error("Church switch did not apply. Please try again.");
+        throw new Error(t("Church switch did not apply. Please try again."));
       }
       if (targetChurchId && String(nextProfile.organizationId || nextProfile.churchId || "") !== String(targetChurchId)) {
-        throw new Error("Church switch did not apply. Please try again.");
+        throw new Error(t("Church switch did not apply. Please try again."));
       }
       if (isStaffRole(nextProfile?.role, nextProfile)) {
         navigation.replace(resolveStaffHomeRoute(nextProfile));
@@ -6866,7 +6866,7 @@ function JoinChurchScreen({ navigation, route }) {
         navigation.replace(resolveMemberHomeRoute(nextProfile));
       }
     } catch (e) {
-      const message = e?.message || "Could not join church";
+      const message = e?.message || t("Could not join church");
       if (String(message).toLowerCase().includes("unauthorized")) {
         await logout();
         navigation.replace("Login");
@@ -6878,21 +6878,21 @@ function JoinChurchScreen({ navigation, route }) {
     }
   };
 
-  const title = isSwitchMode ? "Switch church" : "Find your church";
+  const title = isSwitchMode ? t("Switch church") : t("Find your church");
   const selectedName = String(selectedChurch?.name || "").trim();
   const primaryLabel = loading
-    ? "Saving…"
+    ? t("Saving…")
     : isSwitchMode
     ? selectedName
-      ? `Switch to ${selectedName}`
-      : "Switch church"
+      ? t("Switch to {selectedName}", { selectedName })
+      : t("Switch church")
     : selectedName
-    ? `Join ${selectedName}`
-    : "Join church";
+    ? t("Join {selectedName}", { selectedName })
+    : t("Join church");
   const orRow = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10), paddingVertical: ui(2) }}>
       <View style={{ flex: 1, height: ui(1), backgroundColor: palette.border }} />
-      <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>or</Text>
+      <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("or")}</Text>
       <View style={{ flex: 1, height: ui(1), backgroundColor: palette.border }} />
     </View>
   );
@@ -6986,7 +6986,7 @@ function IosGivingLinkScreen({ navigation }) {
     profile?.organizationName ||
     profile?.church?.name ||
     profile?.organization?.name ||
-    "your church";
+    t("your church");
   const profileJoinCode = getProfileJoinCode(profile);
   const joinCode = profileJoinCode || hydratedJoinCode;
 
@@ -7031,7 +7031,7 @@ function IosGivingLinkScreen({ navigation }) {
       const nextSummary = summarizeMemberGivingTransactions(txRes?.transactions || []);
       setGivingProfile(nextSummary);
     } catch (err) {
-      setError(err?.message || "We could not load your giving history right now.");
+      setError(err?.message || t("We could not load your giving history right now."));
     } finally {
       if (!silent) setLoading(false);
     }
@@ -7062,12 +7062,12 @@ function IosGivingLinkScreen({ navigation }) {
       setError("");
       const nextJoinCode = await resolveGivingJoinCode();
       if (!nextJoinCode) {
-        setError("We could not find your church giving page yet. Please refresh or rejoin your church.");
+        setError(t("We could not find your church giving page yet. Please refresh or rejoin your church."));
         return;
       }
       await openExternalDonationCheckout(buildPublicGivingUrl({ joinCode: nextJoinCode }));
     } catch (err) {
-      setError(err?.message || "Could not open the giving page.");
+      setError(err?.message || t("Could not open the giving page."));
     } finally {
       setOpening(false);
     }
@@ -7078,7 +7078,7 @@ function IosGivingLinkScreen({ navigation }) {
   const recentGiftRows = givingProfile.recentRows?.length
     ? givingProfile.recentRows
     : [
-        { id: "empty-giving", fundName: "Giving history", reference: "No gift yet", amount: 0, createdAt: null },
+        { id: "empty-giving", fundName: t("Giving history"), reference: t("No gift yet"), amount: 0, createdAt: null },
       ];
   const givingSummarySurface = palette.text;
   const givingSummaryText = scheme === "dark" ? Brand.colors.light.text : Brand.colors.dark.text;
@@ -7087,10 +7087,10 @@ function IosGivingLinkScreen({ navigation }) {
 
   const providerWordIos = (tx) => {
     const provider = String(tx?.provider || "").toLowerCase();
-    if (provider === "cash") return "Cash";
+    if (provider === "cash") return t("Cash");
     if (provider === "eft") return "EFT";
     if (provider === "payshap") return "PayShap";
-    return "Card";
+    return t("Card");
   };
   const historyRows = (givingProfile.recentRows || []).slice(0, 8);
   const totalGivenIos = Number(givingProfile.totalAmount || 0);
@@ -7124,7 +7124,7 @@ function IosGivingLinkScreen({ navigation }) {
           <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
           <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(totalGivenIos)}</Text>
         </View>
-        {totalGivenIos > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
+        {totalGivenIos > 0 ? <SunsetStatus kind="soft">{t("18A in Feb")}</SunsetStatus> : null}
         <Ionicons name="chevron-forward" size={ui(16)} color={palette.faint} />
       </Pressable>
 
@@ -7132,7 +7132,7 @@ function IosGivingLinkScreen({ navigation }) {
         <SunsetIllo id="il-give" width={ui(170)} />
       </View>
 
-      <WideButton icon="open-outline" label={opening ? "Opening…" : "Open giving website"} onPress={openGivingPage} disabled={opening} />
+      <WideButton icon="open-outline" label={opening ? t("Opening…") : t("Open giving website")} onPress={openGivingPage} disabled={opening} />
       <ErrorBanner message={error} />
 
       {loading ? <LoadingCards count={2} /> : null}
@@ -7145,7 +7145,7 @@ function IosGivingLinkScreen({ navigation }) {
               <TxRow
                 key={String(tx?.id || tx?.reference || index)}
                 icon={fundIconId({ name: tx?.fundName, code: tx?.fundCode })}
-                title={`${tx?.fundName || tx?.fundCode || "Gift"} · ${money(tx?.amount || 0)}`}
+                title={`${tx?.fundName || tx?.fundCode || t("Gift")} · ${money(tx?.amount || 0)}`}
                 meta={[tx?.createdAt ? formatDateLabel(tx.createdAt) : null, providerWordIos(tx)].filter(Boolean).join(" · ")}
                 trailing={word.word ? <SunsetStatus kind={word.kind}>{word.word}</SunsetStatus> : null}
               />
@@ -7211,7 +7211,7 @@ function GiveScreen({ navigation, route }) {
     profile?.organizationName ||
     profile?.church?.name ||
     profile?.organization?.name ||
-    "Your church";
+    t("Your church");
 
   useEffect(() => {
     if (activeGivingMode !== "OWN") return;
@@ -7328,7 +7328,7 @@ function GiveScreen({ navigation, route }) {
       });
       setRecentGifts(recentRows);
     } catch (e) {
-      setError(e?.message || "We could not load giving right now. Please try again.");
+      setError(e?.message || t("We could not load giving right now. Please try again."));
     } finally {
       if (!silent) setLoading(false);
     }
@@ -7377,9 +7377,9 @@ function GiveScreen({ navigation, route }) {
 
   const onContinue = () => {
     const amt = Number.parseFloat(String(amount || ""));
-    if (!selected) return setError("Choose a fund first.");
-    if (!Number.isFinite(amt) || amt <= 0) return setError("Enter an amount to continue.");
-    if (amt < MINIMUM_GIFT_AMOUNT) return setError(`Minimum gift amount is R${MINIMUM_GIFT_AMOUNT}.`);
+    if (!selected) return setError(t("Choose a fund first."));
+    if (!Number.isFinite(amt) || amt <= 0) return setError(t("Enter an amount to continue."));
+    if (amt < MINIMUM_GIFT_AMOUNT) return setError(t("Minimum gift amount is R{min}.", { min: MINIMUM_GIFT_AMOUNT }));
     setError("");
     closeFundSheet();
     const branch = branches.length >= 2 ? branches.find((b) => b.id === branchId) || null : null;
@@ -7413,9 +7413,9 @@ function GiveScreen({ navigation, route }) {
   const canConfirmGift = !!selected && Number.isFinite(currentAmount) && currentAmount >= MINIMUM_GIFT_AMOUNT;
   const amountDisplay = amount && Number(amount) > 0 ? money(Number(amount)).replace("R", "").trim() : "0";
   const frequencyOptions = [
-    { key: "once", label: "Once" },
-    { key: "weekly", label: "Weekly" },
-    { key: "monthly", label: "Monthly" },
+    { key: "once", label: t("Once") },
+    { key: "weekly", label: t("Weekly") },
+    { key: "monthly", label: t("Monthly") },
   ];
   const numpadKeys = CURRENCY_NUMPAD_KEYS;
   const anonymousGivingToggle = (
@@ -7527,7 +7527,7 @@ function GiveScreen({ navigation, route }) {
                       fontSize: ui(15),
                     }}
                   >
-                    {selected?.name || "Choose fund"}
+                    {selected?.name || t("Choose fund")}
                   </Text>
                 </View>
                 <Ionicons name="chevron-down" size={ui(16)} color={memberPalette.muted} />
@@ -7539,7 +7539,7 @@ function GiveScreen({ navigation, route }) {
                   return (
                     <SunsetTile
                       key={fund.id}
-                      label={isMoreTile ? "More" : fund.name || fund.code || "Fund"}
+                      label={isMoreTile ? t("More") : fund.name || fund.code || t("Fund")}
                       icon={isMoreTile ? "ob-more" : fundIconId(fund)}
                       selected={active && !isMoreTile}
                       iconWidth={ui(48)}
@@ -7760,7 +7760,7 @@ function GiveScreen({ navigation, route }) {
                   <Text style={{ color: memberPalette.text, fontWeight: "800" }}>{money(titheAmount)}</Text>
                 </View>
                 <PrimaryButton
-                  label={`Use ${money(titheAmount)}`}
+                  label={t("Use {titheAmount}", { titheAmount: money(titheAmount) })}
                   variant="secondary"
                   onPress={applyTitheAmount}
                   disabled={!titheAmount}
@@ -7791,7 +7791,7 @@ function GiveScreen({ navigation, route }) {
                   fontSize: ui(15),
                 }}
               >
-                {givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? "Set Up Weekly" : "Set Up Monthly")}
+                {givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? t("Set Up Weekly") : t("Set Up Monthly"))}
               </Text>
               <View
                 style={{
@@ -7825,8 +7825,8 @@ function GiveScreen({ navigation, route }) {
   const recentGiftRows = recentGifts.length
     ? recentGifts
     : [
-        { id: "empty-tithe", fundName: "Tithe", reference: "No gift yet", amount: 0, createdAt: null },
-        { id: "empty-general", fundName: "General Offering", reference: "No gift yet", amount: 0, createdAt: null },
+        { id: "empty-tithe", fundName: t("Tithe"), reference: t("No gift yet"), amount: 0, createdAt: null },
+        { id: "empty-general", fundName: t("General Offering"), reference: t("No gift yet"), amount: 0, createdAt: null },
       ].slice(0, 3);
   const highlightSurface = Brand.colors.light.card;
   const highlightText = Brand.colors.light.text;
@@ -7850,7 +7850,7 @@ function GiveScreen({ navigation, route }) {
           <Pressable
             onPress={closeFundSheet}
             accessibilityRole="button"
-            accessibilityLabel="Close"
+            accessibilityLabel={t("Close")}
             style={({ pressed }) => ({ width: ui(38), height: ui(38), borderRadius: ui(19), backgroundColor: memberPalette.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}
           >
             <Ionicons name="close" size={ui(18)} color={memberPalette.text} />
@@ -7863,7 +7863,7 @@ function GiveScreen({ navigation, route }) {
           <RNTextInput
             value={fundSearch}
             onChangeText={setFundSearch}
-            placeholder={`Search ${funds.length} funds`}
+            placeholder={t("Search {n} funds", { n: funds.length })}
             placeholderTextColor={memberPalette.faint}
             autoCorrect={false}
             style={{ flex: 1, color: memberPalette.text, fontFamily: Brand.fonts.body, fontSize: ui(13), padding: ui(0) }}
@@ -7879,7 +7879,7 @@ function GiveScreen({ navigation, route }) {
                   <SunsetRow
                     key={`featured-${fund.id}`}
                     icon={fundIconId(fund)}
-                    title={fund.name || fund.code || "Fund"}
+                    title={fund.name || fund.code || t("Fund")}
                     meta={fund.code ? String(fund.code).toUpperCase() : undefined}
                     selected={on}
                     trailing={on ? <Ionicons name="checkmark-circle" size={ui(18)} color={memberPalette.primary} /> : <View style={{ width: ui(18) }} />}
@@ -7904,7 +7904,7 @@ function GiveScreen({ navigation, route }) {
               <SunsetRow
                 key={fund.id}
                 icon={fundIconId(fund)}
-                title={fund.name || fund.code || "Fund"}
+                title={fund.name || fund.code || t("Fund")}
                 meta={fund.code ? String(fund.code).toUpperCase() : undefined}
                 selected={on}
                 trailing={on ? <Ionicons name="checkmark-circle" size={ui(18)} color={memberPalette.primary} /> : <View style={{ width: ui(18) }} />}
@@ -7931,10 +7931,10 @@ function GiveScreen({ navigation, route }) {
   const lastGiftStatus = lastGift ? statusWordFor(lastGift.status) : null;
   const lastGiftProvider = (() => {
     const provider = String(lastGift?.provider || "").toLowerCase();
-    if (provider === "cash") return "Cash";
+    if (provider === "cash") return t("Cash");
     if (provider === "eft") return "EFT";
     if (provider === "payshap") return "PayShap";
-    return "Card";
+    return t("Card");
   })();
   const externalAmount = Number.isFinite(Number(amount)) && Number(amount) > 0 ? Number(amount) : undefined;
 
@@ -7951,7 +7951,7 @@ function GiveScreen({ navigation, route }) {
       <Text style={{ color: memberPalette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
       <Text style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(totalGiven)}</Text>
     </View>
-    {totalGiven > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
+    {totalGiven > 0 ? <SunsetStatus kind="soft">{t("18A in Feb")}</SunsetStatus> : null}
     <Ionicons name="chevron-forward" size={ui(16)} color={memberPalette.faint} />
   </Pressable>
   );
@@ -8020,7 +8020,7 @@ function GiveScreen({ navigation, route }) {
 
       {loading && !funds.length ? <LoadingCards count={2} /> : null}
 
-      {/* funds, four across, eight at most; a fund picked from elsewhere (a project's "Support") moves into view
+      {/* funds, four across, eight at most; a fund picked from elsewhere (a project's t("Support")) moves into view
           instead of hiding behind More */}
       {funds.length ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: ui(8) }}>
@@ -8034,7 +8034,7 @@ function GiveScreen({ navigation, route }) {
                 <Pressable
                   key="more-funds"
                   accessibilityRole="button"
-                  accessibilityLabel="More funds"
+                  accessibilityLabel={t("More funds")}
                   onPress={openFundSheet}
                   style={({ pressed }) => ({ width: fundTileWidth, alignItems: "center", justifyContent: "center", gap: ui(4), backgroundColor: memberPalette.card, borderRadius: ui(16), paddingVertical: ui(8), paddingHorizontal: ui(4), opacity: pressed ? 0.85 : 1 })}
                 >
@@ -8048,7 +8048,7 @@ function GiveScreen({ navigation, route }) {
             return (
               <SunsetTile
                 key={fund.id}
-                label={fund.name || fund.code || "Fund"}
+                label={fund.name || fund.code || t("Fund")}
                 icon={fundIconId(fund)}
                 selected={selected?.id === fund.id}
                 iconWidth={ui(44)}
@@ -8075,7 +8075,7 @@ function GiveScreen({ navigation, route }) {
           keyboardType="decimal-pad"
           placeholder="0"
           placeholderTextColor={memberPalette.faint}
-          accessibilityLabel="Amount"
+          accessibilityLabel={t("Amount")}
           style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(44), letterSpacing: -1.2, minWidth: ui(72), maxWidth: "72%", textAlign: "center", padding: ui(0) }}
         />
       </View>
@@ -8161,7 +8161,7 @@ function GiveScreen({ navigation, route }) {
                   keyboardType="decimal-pad"
                   placeholder="R 5 000,00"
                   placeholderTextColor={memberPalette.faint}
-                  accessibilityLabel="Income amount"
+                  accessibilityLabel={t("Income amount")}
                   style={{ color: memberPalette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(12), padding: ui(0), minWidth: ui(96) }}
                 />
               </View>
@@ -8181,7 +8181,7 @@ function GiveScreen({ navigation, route }) {
         style={({ pressed }) => ({ height: ui(54), borderRadius: 999, backgroundColor: memberPalette.primary, alignItems: "center", justifyContent: "center", opacity: !canConfirmGift ? 0.45 : pressed ? 0.84 : 1 })}
       >
         <Text style={{ color: memberPalette.onPrimary, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>
-          {givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? "Set Up Weekly" : "Set Up Monthly")}
+          {givingFrequency === "once" ? t("Confirm Gift") : t(givingFrequency === "weekly" ? t("Set Up Weekly") : t("Set Up Monthly"))}
         </Text>
       </Pressable>
             {lastGiftCard}
@@ -9010,9 +9010,9 @@ function ChurchLifeScreen({ navigation, route }) {
       );
     return CHURCH_FAMILY_RELATIONSHIP_LANES.map((lane) => {
       const rows = activeRelationships.filter((row) => lane.types.has(String(row?.relationshipType || "OTHER").toUpperCase()));
-      return { ...lane, rows };
+      return { ...lane, label: t(lane.label), rows };
     }).filter((lane) => lane.rows.length > 0);
-  }, [familyRelationships]);
+  }, [familyRelationships, t]);
 
   const visibleChurchLifeActionKeys = useMemo(
     () => new Set(visibleChurchLifeActions.map((action) => String(action?.key || "").trim().toLowerCase()).filter(Boolean)),
@@ -9078,8 +9078,8 @@ function ChurchLifeScreen({ navigation, route }) {
 
   const activeActionLabel = useMemo(() => {
     const match = CHURCH_LIFE_ACTIONS.find((item) => String(item?.key || "") === String(activeAction || ""));
-    return match?.label || t("Church Life");
-  }, [activeAction]);
+    return match?.label ? t(match.label) : t("Church Life");
+  }, [activeAction, t]);
   const shouldShowChurchLifeDetails = false;
   const openChurchLifeAction = useCallback((nextAction) => {
     const normalizedAction = String(nextAction || "checkin");
@@ -11356,7 +11356,7 @@ function ChurchLifeScreen({ navigation, route }) {
                 autoCapitalize="none"
               />
               <ChoicePillRow
-                options={CHURCH_FAMILY_RELATIONSHIP_OPTIONS}
+                options={CHURCH_FAMILY_RELATIONSHIP_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
                 value={familyRelationshipType}
                 onChange={(next) => setFamilyRelationshipType(String(next || "OTHER"))}
               />
@@ -12146,7 +12146,7 @@ function ConfirmScreen({ navigation, route }) {
       String((externalGiving?.organizationId || externalGiving?.churchId)) !== String((profile?.organizationId || profile?.churchId))
     )
   );
-  const recipientChurchName = isExternalGiving ? externalGiving?.churchName || "Recipient church" : profile?.churchName;
+  const recipientChurchName = isExternalGiving ? externalGiving?.churchName || t("Recipient church") : profile?.churchName;
   const useExternalDonationCheckout = USE_HOSTED_GIVING_IN_APP;
   const recipientJoinCode = isExternalGiving
     ? String(externalGiving?.joinCode || "").trim().toUpperCase()
@@ -12194,14 +12194,14 @@ function ConfirmScreen({ navigation, route }) {
   );
   const hasSavedCard = (savedPaymentMethods.length > 0 || Boolean(profile?.hasSavedCard)) && !isExternalGiving && !useExternalDonationCheckout;
   const preferredPaymentProvider = String(process.env.EXPO_PUBLIC_PAYMENT_PROVIDER || "paystack").trim().toLowerCase();
-  const paymentProviderLabel = preferredPaymentProvider === "paystack" ? "Paystack" : "secure checkout";
+  const paymentProviderLabel = preferredPaymentProvider === "paystack" ? t("Paystack") : t("secure checkout");
   const primaryPaymentLabel = useExternalDonationCheckout
-    ? "Continue in Browser"
-    : preferredPaymentProvider === "paystack" ? "Pay with Paystack" : "Pay securely";
+    ? t("Continue in Browser")
+    : preferredPaymentProvider === "paystack" ? t("Pay with Paystack") : t("Pay securely");
   const openingPaymentLabel = useExternalDonationCheckout
-    ? "Opening browser..."
-    : preferredPaymentProvider === "paystack" ? "Opening Paystack..." : "Opening payment...";
-  const savedMethodProviderLabel = preferredPaymentProvider === "paystack" ? "Paystack" : "payment provider";
+    ? t("Opening browser...")
+    : preferredPaymentProvider === "paystack" ? t("Opening Paystack...") : t("Opening payment...");
+  const savedMethodProviderLabel = preferredPaymentProvider === "paystack" ? t("Paystack") : t("payment provider");
   const savedMethodBrandRaw =
     profile?.savedCardBrand ||
     profile?.cardBrand ||
@@ -12221,28 +12221,28 @@ function ConfirmScreen({ navigation, route }) {
     .slice(-4);
   const savedMethodBrand = (() => {
     const normalized = String(savedMethodBrandRaw || "").trim().toLowerCase();
-    if (normalized.includes("master")) return "Mastercard";
-    if (normalized.includes("visa")) return "Visa";
-    return hasSavedCard ? "Card" : "Card";
+    if (normalized.includes("master")) return t("Mastercard");
+    if (normalized.includes("visa")) return t("Visa");
+    return hasSavedCard ? t("Card") : t("Card");
   })();
   const savedMethodLabel = hasSavedCard
     ? savedPaymentMethods.length > 1
-      ? `${savedPaymentMethods.length} saved Paystack methods`
-      : selectedSavedMethod?.label || `${savedMethodBrand}${savedMethodLast4 ? ` ending ${savedMethodLast4}` : ""}`
+      ? t("{n} saved Paystack methods", { n: savedPaymentMethods.length })
+      : selectedSavedMethod?.label || `${savedMethodBrand}${savedMethodLast4 ? " " + t("ending {last4}", { last4: savedMethodLast4 }) : ""}`
     : canSaveCard
-      ? `Save a ${savedMethodProviderLabel} method during checkout`
-      : "No saved method";
+      ? t("Save a {savedMethodProviderLabel} method during checkout", { savedMethodProviderLabel })
+      : t("No saved method");
   const optionTabs = useMemo(
     () => [
       ...(hasSavedCard || canSaveCard
-        ? [{ key: "card", label: "Saved\nmethod", icon: "card-outline", iconActive: "card" }]
+        ? [{ key: "card", label: t("Saved\nmethod"), icon: "card-outline", iconActive: "card" }]
         : []),
       ...(!isExternalGiving && !useExternalDonationCheckout
-        ? [{ key: "recurring", label: "Recurring", icon: "sync-outline", iconActive: "sync" }]
+        ? [{ key: "recurring", label: t("Recurring"), icon: "sync-outline", iconActive: "sync" }]
         : []),
-      { key: "cash", label: "Record\ncash", icon: "cash-outline", iconActive: "cash" },
+      { key: "cash", label: t("Record\ncash"), icon: "cash-outline", iconActive: "cash" },
       ...(!isExternalGiving
-        ? [{ key: "link", label: "Share\nlink", icon: "share-social-outline", iconActive: "share-social" }]
+        ? [{ key: "link", label: t("Share\nlink"), icon: "share-social-outline", iconActive: "share-social" }]
         : []),
     ],
     [canSaveCard, hasSavedCard, isExternalGiving, useExternalDonationCheckout]
@@ -12316,7 +12316,7 @@ function ConfirmScreen({ navigation, route }) {
       setError("");
       if (useExternalDonationCheckout) {
         if (!publicGivingUrl) {
-          throw new Error("This church needs a public giving link before iOS payments can continue.");
+          throw new Error(t("This church needs a public giving link before iOS payments can continue."));
         }
         await openExternalDonationCheckout(publicGivingUrl);
         return;
@@ -12341,6 +12341,8 @@ function ConfirmScreen({ navigation, route }) {
           });
       const payload = res?.data || res || {};
       const checkoutUrl = payload?.checkoutUrl || payload?.paymentUrl;
+      // this attempt reached checkout: the next press is a new attempt with a new key, never a replay of this one
+      if (checkoutUrl || payload?.paymentIntentId || payload?.id) paymentAttemptRef.current = { signature: "", key: "" };
       if (checkoutUrl) {
         const intent = {
           ...payload,
@@ -12383,10 +12385,10 @@ function ConfirmScreen({ navigation, route }) {
           },
         });
       } else {
-        throw new Error("Checkout link missing");
+        throw new Error(t("Checkout link missing"));
       }
     } catch (e) {
-      setError(e?.message || "Could not start payment");
+      setError(e?.message || t("Could not start payment"));
     } finally {
       setSubmitting(false);
     }
@@ -12398,20 +12400,20 @@ function ConfirmScreen({ navigation, route }) {
       setError("");
       if (useExternalDonationCheckout) {
         if (!publicGivingUrl) {
-          throw new Error("This church needs a public giving link before recurring setup can continue.");
+          throw new Error(t("This church needs a public giving link before recurring setup can continue."));
         }
         await openExternalDonationCheckout(publicGivingUrl);
         return;
       }
-      if (isExternalGiving) throw new Error("Recurring setup is only available for your own church.");
-      if (!fund?.id) throw new Error("Choose a fund first");
+      if (isExternalGiving) throw new Error(t("Recurring setup is only available for your own church."));
+      if (!fund?.id) throw new Error(t("Choose a fund first"));
 
       const cyclesValue = Number.parseInt(String(recurringCycles || "").trim(), 10);
       if (!Number.isInteger(cyclesValue) || cyclesValue < 0) {
-        throw new Error("Cycles must be 0 or a positive number");
+        throw new Error(t("Cycles must be 0 or a positive number"));
       }
       if (!isIsoDate(recurringBillingDate)) {
-        throw new Error("Billing date must be YYYY-MM-DD");
+        throw new Error(t("Billing date must be YYYY-MM-DD"));
       }
 
       const res = await createRecurringGiving({
@@ -12446,10 +12448,10 @@ function ConfirmScreen({ navigation, route }) {
       if (checkoutUrl) {
         await openIntegratedCheckout(checkoutUrl, { provider: checkoutProvider });
       } else {
-        throw new Error("Recurring checkout link missing");
+        throw new Error(t("Recurring checkout link missing"));
       }
     } catch (e) {
-      setError(e?.message || "Could not start recurring setup");
+      setError(e?.message || t("Could not start recurring setup"));
     } finally {
       setRecurringSubmitting(false);
     }
@@ -12481,33 +12483,33 @@ function ConfirmScreen({ navigation, route }) {
       setOtherOptionsOpen(false);
       navigation.replace("CashReceipt", { cash: res });
     } catch (e) {
-      setError(e?.message || "Could not save cash giving");
+      setError(e?.message || t("Could not save cash giving"));
     } finally {
       setCashSubmitting(false);
     }
   };
 
   const pricingPreviewPending = pricingPreviewLoading && !pricingPreview;
-  const processingFeeLabel = pricingPreviewPending ? "Calculating..." : money(pricing.churpayFee);
-  const totalChargedLabel = pricingPreviewPending ? "Calculating..." : money(pricing.totalCharged);
+  const processingFeeLabel = pricingPreviewPending ? t("Calculating...") : money(pricing.churpayFee);
+  const totalChargedLabel = pricingPreviewPending ? t("Calculating...") : money(pricing.totalCharged);
 
   const busy = submitting || cashSubmitting || recurringSubmitting;
   const isRecurringRequest = !!requestedRecurringFrequency && !isExternalGiving && !useExternalDonationCheckout;
   const frequencyWord = isRecurringRequest ? String(recurringFrequencyLabel(recurringFrequency) || recurringFrequency).toLowerCase() : "once";
   const givingSub = [fund?.name, frequencyWord, isExternalGiving ? recipientChurchName : givingBranch?.name || null].filter(Boolean).join(" · ");
-  const cyclesLabel = Number(recurringCycles || 0) > 0 ? `${Number(recurringCycles)} cycles` : "Ongoing";
+  const cyclesLabel = Number(recurringCycles || 0) > 0 ? t("{recurringCycles} cycles", { recurringCycles: Number(recurringCycles) }) : t("Ongoing");
   const summaryRows = [
-    { label: "Donation amount", value: money(pricing.donationAmount) },
-    { label: "Processing fee", value: processingFeeLabel },
-    { label: "Church receives", value: money(pricing.donationAmount) },
-    { label: "Total charged", value: totalChargedLabel, total: true },
+    { label: t("Donation amount"), value: money(pricing.donationAmount) },
+    { label: t("Processing fee"), value: processingFeeLabel },
+    { label: t("Church receives"), value: money(pricing.donationAmount) },
+    { label: t("Total charged"), value: totalChargedLabel, total: true },
   ];
   const selectedSavedId = usingNewCard ? "" : selectedSavedMethod?.id || selectedSavedMethodId;
   const payWithValue = hasSavedCard && selectedSavedMethod && !usingNewCard
-    ? `${selectedSavedMethod.brand || "Saved card"}${selectedSavedMethod.last4 ? ` ····${selectedSavedMethod.last4}` : ""}`
+    ? `${selectedSavedMethod.brand || t("Saved card")}${selectedSavedMethod.last4 ? ` ····${selectedSavedMethod.last4}` : ""}`
     : saveCard && canSaveCard
-      ? "New card · saved for next time"
-      : `New card · ${paymentProviderLabel}`;
+      ? t("New card · saved for next time")
+      : t("New card · {paymentProviderLabel}", { paymentProviderLabel });
   const onPrimary = () => {
     if (isRecurringRequest) return createRecurring();
     if (hasSavedCard && selectedSavedId) return createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedId });
@@ -12541,13 +12543,13 @@ function ConfirmScreen({ navigation, route }) {
     ]);
   };
   const primaryLabel = isRecurringRequest
-    ? `Set up ${frequencyWord}`
+    ? t("Set up {frequencyWord}", { frequencyWord })
     : pricingPreviewPending
-      ? "Confirm"
-      : `Confirm ${money(pricing.totalCharged)}`;
+      ? t("Confirm")
+      : t("Confirm {totalCharged}", { totalCharged: money(pricing.totalCharged) });
   const visibilityRow = (
     <Opt
-      items={[{ label: "Giving visibility", value: anonymousGiving ? "Anonymous · the church sees the gift, not your name" : "Visible to my church" }]}
+      items={[{ label: t("Giving visibility"), value: anonymousGiving ? t("Anonymous · the church sees the gift, not your name") : t("Visible to my church") }]}
       onPress={busy ? undefined : () => setAnonymousGiving((current) => !current)}
       trailing={<Ionicons name={anonymousGiving ? "eye-off-outline" : "eye-outline"} size={ui(16)} color={palette.faint} />}
     />
@@ -12561,11 +12563,11 @@ function ConfirmScreen({ navigation, route }) {
         <Youre label={t("You're giving")} amount={money(pricing.donationAmount)} sub={givingSub} />
         <SumRows rows={summaryRows} />
         {visibilityRow}
-        <Opt items={[{ label: "Pay on", value: recipientChurchName ? `${recipientChurchName} · secure web checkout` : "Secure web checkout" }]} />
+        <Opt items={[{ label: t("Pay on"), value: recipientChurchName ? t("{recipientChurchName} · secure web checkout", { recipientChurchName }) : t("Secure web checkout") }]} />
         <ErrorBanner message={error} />
         <View style={{ flex: 1 }} />
-        <WideButton icon="lock-closed" label={submitting ? "Opening…" : "Open giving website"} onPress={() => createIntent()} disabled={submitting} />
-        <AltRow actions={[{ label: "Cancel", onPress: () => navigation.goBack(), muted: true }]} />
+        <WideButton icon="lock-closed" label={submitting ? t("Opening…") : t("Open giving website")} onPress={() => createIntent()} disabled={submitting} />
+        <AltRow actions={[{ label: t("Cancel"), onPress: () => navigation.goBack(), muted: true }]} />
       </Screen>
     );
   }
@@ -12575,7 +12577,7 @@ function ConfirmScreen({ navigation, route }) {
     return (
       <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background}>
         <Ttl title={t("Other options")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => setOtherOptionsOpen(false)} />} />
-        <Youre amount={money(Number(amount || 0))} sub={fund?.name || "Giving"} />
+        <Youre amount={money(Number(amount || 0))} sub={fund?.name || t("Giving")} />
         <ChipRow
           options={optionTabs.map((tab) => ({ key: tab.key, label: String(tab.label || "").replace("\n", " ") }))}
           value={activeOption?.key}
@@ -12586,7 +12588,7 @@ function ConfirmScreen({ navigation, route }) {
         {activeOption?.key === "card" && (hasSavedCard || canSaveCard) ? (
           <>
             {canSaveCard && (!hasSavedCard || usingNewCard) ? (
-              <OptToggle title={`Save ${savedMethodProviderLabel} method`} text={t("One tap next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
+              <OptToggle title={t("Save {savedMethodProviderLabel} method", { savedMethodProviderLabel })} text={t("One tap next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
             ) : null}
             {hasSavedCard && savedPaymentMethods.length > 0
               ? savedPaymentMethodDetails.map((method, index) => {
@@ -12613,7 +12615,7 @@ function ConfirmScreen({ navigation, route }) {
             ) : null}
             {hasSavedCard ? (
               <WideButton
-                label={submitting ? "Charging…" : usingNewCard ? t("Pay with a new card") : selectedSavedMethod ? `Pay with ${selectedSavedMethod.brand}` : "Pay with saved method"}
+                label={submitting ? t("Charging…") : usingNewCard ? t("Pay with a new card") : selectedSavedMethod ? t("Pay with {brand}", { brand: selectedSavedMethod.brand }) : t("Pay with saved method")}
                 onPress={() => (usingNewCard ? createIntent({ useSavedCard: false }) : createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedId }))}
                 disabled={busy}
               />
@@ -12627,13 +12629,13 @@ function ConfirmScreen({ navigation, route }) {
         {activeOption?.key === "recurring" && !isExternalGiving ? (
           <>
             <ChipRow
-              options={RECURRING_FREQUENCY_OPTIONS.map((option) => ({ key: option.code, label: option.label }))}
+              options={RECURRING_FREQUENCY_OPTIONS.map((option) => ({ key: option.code, label: t(option.label) }))}
               value={recurringFrequency}
               onChange={setRecurringFrequency}
             />
             <SunsetField label={t("Start date")} value={recurringBillingDate} onChangeText={setRecurringBillingDate} placeholder={formatDateInput(new Date())} autoCapitalize="none" />
             <SunsetField label={t("Cycles \u00b7 0 means ongoing")} value={recurringCycles} onChangeText={(raw) => setRecurringCycles(String(raw || "").replace(/[^0-9]/g, ""))} keyboardType="number-pad" />
-            <WideButton label={recurringSubmitting ? "Opening…" : "Set up recurring"} onPress={createRecurring} disabled={busy} />
+            <WideButton label={recurringSubmitting ? t("Opening…") : t("Set up recurring")} onPress={createRecurring} disabled={busy} />
           </>
         ) : null}
 
@@ -12641,8 +12643,8 @@ function ConfirmScreen({ navigation, route }) {
           <>
             <SunsetField label={t("Service date")} value={serviceDate} onChangeText={setServiceDate} placeholder={currentOrNextSundayIso()} autoCapitalize="none" />
             <SunsetField label={t("Notes \u00b7 optional")} value={notes} onChangeText={setNotes} placeholder={t("Notes")} />
-            <SumRows rows={[{ label: "Amount", value: money(Number(amount || 0)), total: true }]} />
-            <WideButton label={cashSubmitting ? "Saving…" : "Record cash"} onPress={() => saveCash("recorded")} disabled={busy} />
+            <SumRows rows={[{ label: t("Amount"), value: money(Number(amount || 0)), total: true }]} />
+            <WideButton label={cashSubmitting ? t("Saving…") : t("Record cash")} onPress={() => saveCash("recorded")} disabled={busy} />
             <WideButton tone="ghost" label={t("Prepare for service")} onPress={() => saveCash("prepared")} disabled={busy} />
           </>
         ) : null}
@@ -12677,7 +12679,7 @@ function ConfirmScreen({ navigation, route }) {
       {visibilityRow}
       {isRecurringRequest ? (
         <Opt
-          items={[{ label: "Start date", value: recurringBillingDate }, { label: "Cycles", value: cyclesLabel }]}
+          items={[{ label: t("Start date"), value: recurringBillingDate }, { label: t("Cycles"), value: cyclesLabel }]}
           onPress={() => {
             setActiveOptionTab("recurring");
             setOtherOptionsOpen(true);
@@ -12685,7 +12687,7 @@ function ConfirmScreen({ navigation, route }) {
         />
       ) : (
         <Opt
-          items={[{ label: "Pay with", value: payWithValue }]}
+          items={[{ label: t("Pay with"), value: payWithValue }]}
           onPress={
             optionTabs.some((tab) => tab.key === "card")
               ? () => {
@@ -12698,8 +12700,8 @@ function ConfirmScreen({ navigation, route }) {
       )}
       <ErrorBanner message={error} />
       <View style={{ flex: 1 }} />
-      <WideButton icon="lock-closed" label={busy ? "One moment…" : primaryLabel} onPress={onPrimary} disabled={busy} />
-      <AltRow actions={[{ label: "Other options", onPress: () => setOtherOptionsOpen(true) }, { label: "Cancel", onPress: () => navigation.goBack(), muted: true }]} />
+      <WideButton icon="lock-closed" label={busy ? t("One moment…") : primaryLabel} onPress={onPrimary} disabled={busy} />
+      <AltRow actions={[{ label: t("Other options"), onPress: () => setOtherOptionsOpen(true) }, { label: t("Cancel"), onPress: () => navigation.goBack(), muted: true }]} />
     </Screen>
   );
 }
@@ -13271,7 +13273,7 @@ function SuccessScreen({ navigation, route }) {
   const isPaid = String(intent?.status || "").toUpperCase() === "PAID";
   const paymentRef = intent?.mPaymentId || intent?.m_payment_id || intent?.reference || intent?.provider_intent_ref || null;
   const isEventTicket = String(intent?.receiptKind || intent?.purpose || intent?.source || "").trim().toUpperCase() === "EVENT_TICKET";
-  const eventTitle = String(intent?.eventTitle || intent?.event?.title || "").trim() || "Event";
+  const eventTitle = String(intent?.eventTitle || intent?.event?.title || "").trim() || t("Event");
   const eventId = String(intent?.eventId || intent?.event?.id || "").trim();
   const returnToPaymentContext = () => {
     if (isEventTicket) {
@@ -13286,15 +13288,15 @@ function SuccessScreen({ navigation, route }) {
   };
   const onShareReceipt = async () => {
     const message = [
-      isEventTicket ? "Churpay event ticket receipt" : "Churpay receipt",
-      `Amount: ${money(intent?.amount || 0)}`,
-      isEventTicket ? `Event: ${eventTitle}` : fundName ? `Fund: ${fundName}` : null,
-      paymentRef ? `Reference: ${paymentRef}` : null,
-      recipientChurchName ? `Church: ${recipientChurchName}` : null,
+      isEventTicket ? t("Churpay event ticket receipt") : t("Churpay receipt"),
+      t("Amount: {amount}", { amount: money(intent?.amount || 0) }),
+      isEventTicket ? t("Event: {eventTitle}", { eventTitle }) : fundName ? t("Fund: {fundName}", { fundName }) : null,
+      paymentRef ? t("Reference: {paymentRef}", { paymentRef }) : null,
+      recipientChurchName ? t("Church: {recipientChurchName}", { recipientChurchName }) : null,
     ]
       .filter(Boolean)
       .join("\n");
-    await Share.share({ title: "Churpay receipt", message });
+    await Share.share({ title: t("Churpay receipt"), message });
   };
 
   const firstName = String(profile?.firstName || profile?.fullName || "").trim().split(/\s+/)[0] || "";
@@ -13311,29 +13313,29 @@ function SuccessScreen({ navigation, route }) {
 
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      <Ttl title={isEventTicket ? "Ticket complete" : "Gift complete"} right={<Circ icon="share-outline" label={t("Share receipt")} onPress={onShareReceipt} />} />
+      <Ttl title={isEventTicket ? t("Ticket complete") : t("Gift complete")} right={<Circ icon="share-outline" label={t("Share receipt")} onPress={onShareReceipt} />} />
       <BigObj id={isEventTicket ? "ob-tent" : "il-give"} />
       <Youre
-        label={firstName ? `Thank you, ${firstName}` : "Thank you"}
+        label={firstName ? t("Thank you, {name}", { name: firstName }) : t("Thank you")}
         amount={money(intent?.amount || 0)}
         sub={[isEventTicket ? eventTitle : fundName, recipientChurchName].filter(Boolean).join(" · ")}
       />
       <SumRows
         rows={[
-          { label: "Amount", value: money(intent?.amount || 0) },
-          !isEventTicket ? { label: "Fee", value: money(fee) } : null,
-          { label: isEventTicket ? "Event" : "Fund", value: isEventTicket ? eventTitle : fundName || "-" },
-          paidAt ? { label: "Date", value: formatDateLabel(paidAt) } : null,
-          { label: isEventTicket ? "Total paid" : "Total charged", value: money(total), total: true },
-          paymentRef ? { label: "Reference", value: paymentRef } : null,
+          { label: t("Amount"), value: money(intent?.amount || 0) },
+          !isEventTicket ? { label: t("Fee"), value: money(fee) } : null,
+          { label: isEventTicket ? t("Event") : t("Fund"), value: isEventTicket ? eventTitle : fundName || "-" },
+          paidAt ? { label: t("Date"), value: formatDateLabel(paidAt) } : null,
+          { label: isEventTicket ? t("Total paid") : t("Total charged"), value: money(total), total: true },
+          paymentRef ? { label: t("Reference"), value: paymentRef } : null,
         ]}
       />
       {!isPaid ? (
         <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Payment created. It shows in your transactions once it clears.")}</Text>
       ) : null}
       <View style={{ flex: 1 }} />
-      <WideButton label={isEventTicket ? "Back to events" : "Back home"} onPress={returnToPaymentContext} />
-      <AltRow actions={[{ label: "View transactions", onPress: goTransactions }, { label: "Share receipt", onPress: onShareReceipt }]} />
+      <WideButton label={isEventTicket ? t("Back to events") : t("Back home")} onPress={returnToPaymentContext} />
+      <AltRow actions={[{ label: t("View transactions"), onPress: goTransactions }, { label: t("Share receipt"), onPress: onShareReceipt }]} />
     </Screen>
   );
 }
@@ -13350,46 +13352,46 @@ function CashReceiptScreen({ navigation, route }) {
 
   const statusLabel =
     status === "PREPARED"
-      ? "Cash (Prepared)"
+      ? t("Cash (Prepared)")
       : status === "CONFIRMED"
-        ? "Cash (Confirmed)"
+        ? t("Cash (Confirmed)")
         : status === "REJECTED"
-          ? "Cash (Rejected)"
-          : "Cash (Recorded)";
+          ? t("Cash (Rejected)")
+          : t("Cash (Recorded)");
 
   const onShareReceipt = async () => {
     const message = [
-      "Churpay receipt (Cash)",
-      `Amount: ${money(cash?.amount || 0)}`,
-      `Status: ${statusLabel}`,
-      serviceDate ? `Service date: ${serviceDate}` : null,
-      fundName ? `Fund: ${fundName}` : null,
-      reference ? `Reference: ${reference}` : null,
-      receiptChurchName ? `Church: ${receiptChurchName}` : null,
+      t("Churpay receipt (Cash)"),
+      t("Amount: {amount}", { amount: money(cash?.amount || 0) }),
+      t("Status: {statusLabel}", { statusLabel }),
+      serviceDate ? t("Service date: {serviceDate}", { serviceDate }) : null,
+      fundName ? t("Fund: {fundName}", { fundName }) : null,
+      reference ? t("Reference: {reference}", { reference }) : null,
+      receiptChurchName ? t("Church: {receiptChurchName}", { receiptChurchName }) : null,
     ]
       .filter(Boolean)
       .join("\n");
-    await Share.share({ title: "Churpay receipt", message });
+    await Share.share({ title: t("Churpay receipt"), message });
   };
 
   const { t } = useI18n();
   const firstName = String(profile?.firstName || profile?.fullName || "").trim().split(/\s+/)[0] || "";
   const kind = status === "CONFIRMED" ? "ok" : status === "REJECTED" ? "fail" : "wait";
-  const label = status === "CONFIRMED" ? (firstName ? `Thank you, ${firstName}` : "Thank you") : status === "PREPARED" ? "Ready for Sunday" : status === "REJECTED" ? "Not accepted" : "Counted at church";
-  const statusWord = status === "CONFIRMED" ? "Confirmed" : status === "PREPARED" ? "Prepared" : status === "REJECTED" ? "Rejected" : "Recorded";
+  const label = status === "CONFIRMED" ? (firstName ? t("Thank you, {name}", { name: firstName }) : t("Thank you")) : status === "PREPARED" ? t("Ready for Sunday") : status === "REJECTED" ? t("Not accepted") : t("Counted at church");
+  const statusWord = status === "CONFIRMED" ? t("Confirmed") : status === "PREPARED" ? t("Prepared") : status === "REJECTED" ? t("Rejected") : t("Recorded");
   const goTransactions = () => navigation.navigate(isStaffRole(profile?.role, profile) ? "AdminTransactions" : "MemberTransactions");
   const goHome = () => navigation.navigate(resolveMemberHomeRoute(profile));
   return (
     <Screen horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
-      <Ttl title={status === "PREPARED" ? "Cash prepared" : status === "CONFIRMED" ? "Gift complete" : "Cash recorded"} right={<Circ icon="close" label={t("Close")} onPress={goHome} />} />
+      <Ttl title={status === "PREPARED" ? t("Cash prepared") : status === "CONFIRMED" ? t("Gift complete") : t("Cash recorded")} right={<Circ icon="close" label={t("Close")} onPress={goHome} />} />
       <BigObj id="ob-coins" wait={kind === "wait"} fail={kind === "fail"} />
       <Youre label={label} amount={money(cash?.amount || 0)} sub={[fundName !== "-" ? fundName : null, reference].filter(Boolean).join(" · ")} />
       <SumRows
         rows={[
-          { label: "Church", value: receiptChurchName || "-" },
-          serviceDate ? { label: "Service date", value: formatDateLabel(serviceDate) } : null,
-          { label: "Status", value: statusWord },
-          reference ? { label: "Reference", value: reference } : null,
+          { label: t("Church"), value: receiptChurchName || "-" },
+          serviceDate ? { label: t("Service date"), value: formatDateLabel(serviceDate) } : null,
+          { label: t("Status"), value: statusWord },
+          reference ? { label: t("Reference"), value: reference } : null,
         ]}
       />
       {status === "RECORDED" ? (
@@ -13430,7 +13432,7 @@ function MemberTransactionsScreen({ navigation }) {
       const res = await listTransactions({ limit: 50 });
       setTxns(res?.transactions || []);
     } catch (e) {
-      const message = e?.message || "Could not load transactions";
+      const message = e?.message || t("Could not load transactions");
       if (String(message).toLowerCase().includes("unauthorized")) {
         await logout();
         navigation.replace("Login");
@@ -13449,47 +13451,47 @@ function MemberTransactionsScreen({ navigation }) {
   const [fundFilter, setFundFilter] = useState("all");
   const receivedStatuses = ["PAID", "CONFIRMED", "COMPLETED", "SUCCESS", "SUCCESSFUL", "CLEARED", "SETTLED", "RECORDED", "VERIFIED"];
   const thisYear = new Date().getFullYear();
-  const givenThisYear = txns.reduce((sum, t) => {
-    const when = new Date(t?.serviceDate || t?.createdAt || 0);
+  const givenThisYear = txns.reduce((sum, tx) => {
+    const when = new Date(tx?.serviceDate || tx?.createdAt || 0);
     if (when.getFullYear() !== thisYear) return sum;
-    if (!receivedStatuses.includes(String(t?.status || "").toUpperCase())) return sum;
-    return sum + Number(t?.amount || 0);
+    if (!receivedStatuses.includes(String(tx?.status || "").toUpperCase())) return sum;
+    return sum + Number(tx?.amount || 0);
   }, 0);
-  const fundNames = Array.from(new Set(txns.map((t) => String(t?.fundName || t?.fundCode || "").trim()).filter(Boolean)));
-  const fundChips = [{ key: "all", label: "All" }, ...fundNames.slice(0, 3).map((name) => ({ key: name, label: name }))];
+  const fundNames = Array.from(new Set(txns.map((tx) => String(tx?.fundName || tx?.fundCode || "").trim()).filter(Boolean)));
+  const fundChips = [{ key: "all", label: t("All") }, ...fundNames.slice(0, 3).map((name) => ({ key: name, label: name }))];
   // A tablet has room beside the list for what the year actually looks like: where the giving went, fund by fund.
   const fundTotals = (() => {
     const totals = new Map();
     for (const row of txns) {
       if (!receivedStatuses.includes(String(row?.status || "").toUpperCase())) continue;
-      const name = String(row?.fundName || row?.fundCode || "Gift").trim() || "Gift";
+      const name = String(row?.fundName || row?.fundCode || t("Gift")).trim() || t("Gift");
       totals.set(name, (totals.get(name) || 0) + Number(row?.amount || 0));
     }
     return Array.from(totals, ([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total).slice(0, 6);
   })();
   const fundTotalMax = fundTotals.reduce((most, row) => Math.max(most, row.total), 0) || 1;
-  const shownTxns = txns.filter((t) => fundFilter === "all" || String(t?.fundName || t?.fundCode || "").trim() === fundFilter);
-  const monthOf = (t) => {
-    const when = new Date(t?.serviceDate || t?.createdAt || 0);
-    if (Number.isNaN(when.getTime())) return "Earlier";
-    const label = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][when.getMonth()];
+  const shownTxns = txns.filter((tx) => fundFilter === "all" || String(tx?.fundName || tx?.fundCode || "").trim() === fundFilter);
+  const monthOf = (tx) => {
+    const when = new Date(tx?.serviceDate || tx?.createdAt || 0);
+    if (Number.isNaN(when.getTime())) return t("Earlier");
+    const label = [t("January"), t("February"), t("March"), t("April"), "May", t("June"), t("July"), t("August"), t("September"), t("October"), t("November"), t("December")][when.getMonth()];
     return when.getFullYear() === thisYear ? label : `${label} ${when.getFullYear()}`;
   };
-  const groups = shownTxns.reduce((acc, t) => {
-    const key = monthOf(t);
+  const groups = shownTxns.reduce((acc, tx) => {
+    const key = monthOf(tx);
     const last = acc[acc.length - 1];
-    if (last && last.key === key) last.items.push(t);
-    else acc.push({ key, items: [t] });
+    if (last && last.key === key) last.items.push(tx);
+    else acc.push({ key, items: [tx] });
     return acc;
   }, []);
-  const providerWord = (t) => {
-    const provider = String(t?.provider || "").toLowerCase();
-    if (provider === "cash") return "Cash";
-    if (provider === "paystack") return "Card";
-    if (provider === "payfast") return "Card";
+  const providerWord = (tx) => {
+    const provider = String(tx?.provider || "").toLowerCase();
+    if (provider === "cash") return t("Cash");
+    if (provider === "paystack") return t("Card");
+    if (provider === "payfast") return t("Card");
     if (provider === "eft") return "EFT";
     if (provider === "payshap") return "PayShap";
-    return provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Card";
+    return provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : t("Card");
   };
 
   const givenThisYearPanel = (
@@ -13499,7 +13501,7 @@ function MemberTransactionsScreen({ navigation }) {
         <Text style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>{t("Given this year")}</Text>
         <Text style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(14) }}>{money(givenThisYear)}</Text>
       </View>
-      {givenThisYear > 0 ? <SunsetStatus kind="soft">18A in Feb</SunsetStatus> : null}
+      {givenThisYear > 0 ? <SunsetStatus kind="soft">{t("18A in Feb")}</SunsetStatus> : null}
     </View>
   );
   const whereItWentPanel = fundTotals.length ? (
@@ -13540,19 +13542,19 @@ function MemberTransactionsScreen({ navigation }) {
         ? groups.map((group) => (
             <View key={group.key} style={{ gap: ui(8) }}>
               <Mon>{group.key}</Mon>
-              {group.items.map((t) => {
-                const persona = resolveTransactionPersona(t);
-                const word = statusWordFor(t?.status);
-                const fundLabel = t?.fundName || t?.fundCode || "Gift";
+              {group.items.map((tx) => {
+                const persona = resolveTransactionPersona(tx);
+                const word = statusWordFor(tx?.status);
+                const fundLabel = tx?.fundName || tx?.fundCode || t("Gift");
                 const extra = [];
-                if (String(t?.paymentSource || "").toUpperCase() === "EXTERNAL_GIVE" && t?.churchName) extra.push(`to ${t.churchName}`);
-                if (persona.onBehalf) extra.push(`for ${persona.beneficiaryLabel}`);
+                if (String(tx?.paymentSource || "").toUpperCase() === "EXTERNAL_GIVE" && tx?.churchName) extra.push(`to ${tx.churchName}`);
+                if (persona.onBehalf) extra.push(t("for {beneficiaryLabel}", { beneficiaryLabel: persona.beneficiaryLabel }));
                 return (
                   <TxRow
-                    key={t.id}
-                    icon={fundIconId({ name: t?.fundName, code: t?.fundCode })}
-                    title={`${fundLabel} · ${money(t?.amount || 0)}`}
-                    meta={[formatDateLabel(t?.serviceDate || t?.createdAt), providerWord(t), ...extra].join(" · ")}
+                    key={tx.id}
+                    icon={fundIconId({ name: tx?.fundName, code: tx?.fundCode })}
+                    title={`${fundLabel} · ${money(tx?.amount || 0)}`}
+                    meta={[formatDateLabel(tx?.serviceDate || tx?.createdAt), providerWord(tx), ...extra].join(" · ")}
                     trailing={word.word ? <SunsetStatus kind={word.kind}>{word.word}</SunsetStatus> : null}
                   />
                 );
@@ -13603,7 +13605,7 @@ function RecurringGivingsScreen({ navigation }) {
       const res = await listRecurringGivings({ limit: 50 });
       setItems(res?.recurringGivings || []);
     } catch (e) {
-      const message = e?.message || "Could not load recurring plans";
+      const message = e?.message || t("Could not load recurring plans");
       if (String(message).toLowerCase().includes("unauthorized")) {
         await logout();
         navigation.replace("Login");
@@ -13655,10 +13657,10 @@ function RecurringGivingsScreen({ navigation }) {
   const onCancel = (row) => {
     const recurringId = String(row?.id || "").trim();
     if (!recurringId) return;
-    Alert.alert("Cancel recurring plan?", "Future automatic charges will stop for this plan.", [
-      { text: "Keep plan", style: "cancel" },
+    Alert.alert(t("Cancel recurring plan?"), t("Future automatic charges will stop for this plan."), [
+      { text: t("Keep plan"), style: "cancel" },
       {
-        text: "Cancel plan",
+        text: t("Cancel plan"),
         style: "destructive",
         onPress: async () => {
           try {
@@ -13667,7 +13669,7 @@ function RecurringGivingsScreen({ navigation }) {
             await cancelRecurringGiving(recurringId);
             await load();
           } catch (e) {
-            setError(e?.message || "Could not cancel recurring plan");
+            setError(e?.message || t("Could not cancel recurring plan"));
           } finally {
             setCancelingId("");
           }
@@ -13677,11 +13679,11 @@ function RecurringGivingsScreen({ navigation }) {
   };
 
   const planWord = (status) => {
-    if (status === "ACTIVE") return { kind: "ok", word: "Active" };
-    if (status === "PAUSED") return { kind: "off", word: "Paused" };
-    if (status === "PENDING_SETUP") return { kind: "wait", word: "Needs setup" };
-    if (status === "FAILED") return { kind: "late", word: "Didn't go through" };
-    if (status === "CANCELLED") return { kind: "off", word: "Stopped" };
+    if (status === "ACTIVE") return { kind: "ok", word: t("Active") };
+    if (status === "PAUSED") return { kind: "off", word: t("Paused") };
+    if (status === "PENDING_SETUP") return { kind: "wait", word: t("Needs setup") };
+    if (status === "FAILED") return { kind: "late", word: t("Didn't go through") };
+    if (status === "CANCELLED") return { kind: "off", word: t("Stopped") };
     return statusWordFor(status);
   };
 
@@ -13705,7 +13707,7 @@ function RecurringGivingsScreen({ navigation }) {
             const canCancel = status === "ACTIVE" || status === "PENDING_SETUP" || status === "PAUSED";
             const nextChargeDate = row?.nextBillingDate || row?.billingDate;
             const providerRaw = String(row?.provider || row?.paymentProvider || "").trim().toLowerCase();
-            const provider = providerRaw === "cash" ? "Cash" : providerRaw === "eft" ? "EFT" : providerRaw === "payshap" ? "PayShap" : "Card";
+            const provider = providerRaw === "cash" ? t("Cash") : providerRaw === "eft" ? "EFT" : providerRaw === "payshap" ? "PayShap" : t("Card");
             const word = planWord(status);
             const off = status !== "ACTIVE";
             return (
@@ -13716,10 +13718,10 @@ function RecurringGivingsScreen({ navigation }) {
                   </View>
                   <View style={{ flex: 1, minWidth: ui(0) }}>
                     <Text numberOfLines={1} style={{ color: palette.text, fontFamily: Brand.fonts.bodyMedium, fontSize: ui(13) }}>
-                      {row?.fundName || row?.fundCode || "Fund"} · {recurringFrequencyLabel(row?.frequency)}
+                      {row?.fundName || row?.fundCode || t("Fund")} · {recurringFrequencyLabel(row?.frequency)}
                     </Text>
                     <Text numberOfLines={1} style={{ color: palette.faint, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>
-                      {[money(row?.donationAmount || 0), status === "ACTIVE" && nextChargeDate ? `next ${formatDateLabel(nextChargeDate)}` : null, status === "PAUSED" || status === "CANCELLED" ? `${status === "PAUSED" ? "paused" : "stopped"} ${formatDateLabel(row?.updatedAt || row?.cancelledAt || nextChargeDate)}` : null, provider].filter(Boolean).join(" · ")}
+                      {[money(row?.donationAmount || 0), status === "ACTIVE" && nextChargeDate ? t("next {nextChargeDate}", { nextChargeDate: formatDateLabel(nextChargeDate) }) : null, status === "PAUSED" || status === "CANCELLED" ? `${status === "PAUSED" ? "paused" : "stopped"} ${formatDateLabel(row?.updatedAt || row?.cancelledAt || nextChargeDate)}` : null, provider].filter(Boolean).join(" · ")}
                     </Text>
                   </View>
                   <SunsetStatus kind={word.kind}>{word.word}</SunsetStatus>
@@ -13728,7 +13730,7 @@ function RecurringGivingsScreen({ navigation }) {
                 {status === "PENDING_SETUP" || canCancel ? (
                   <View style={{ flexDirection: "row", gap: ui(6), justifyContent: "flex-end" }}>
                     {status === "PENDING_SETUP" ? <SmallButton label={t("Finish setup")} onPress={() => navigation.navigate("Give")} disabled={!!cancelingId} /> : null}
-                    {canCancel ? <SmallButton tone="ghost" label={cancelingId === row.id ? "Stopping…" : "Stop"} onPress={() => onCancel(row)} disabled={!!cancelingId} /> : null}
+                    {canCancel ? <SmallButton tone="ghost" label={cancelingId === row.id ? t("Stopping…") : t("Stop")} onPress={() => onCancel(row)} disabled={!!cancelingId} /> : null}
                   </View>
                 ) : null}
               </View>
@@ -13808,20 +13810,20 @@ function ProjectsScreen({ navigation, route }) {
   const shareProject = useCallback(async (project) => {
     const url = buildProjectShareUrl(project);
     if (!url) {
-      Alert.alert("Project link unavailable", "This project does not have a public share link yet.");
+      Alert.alert(t("Project link unavailable"), t("This project does not have a public share link yet."));
       return;
     }
     const message = [
-      project?.title || "ChurPay project",
-      project?.churchName ? `Church: ${project.churchName}` : null,
+      project?.title || t("ChurPay project"),
+      project?.churchName ? t("Church: {churchName}", { churchName: project.churchName }) : null,
       project?.summary || null,
-      `Link: ${url}`,
+      t("Link: {url}", { url }),
     ].filter(Boolean).join("\n");
     try {
-      await Share.share({ title: project?.title || "ChurPay project", message });
+      await Share.share({ title: project?.title || t("ChurPay project"), message });
     } catch (_err) {
       await Clipboard.setStringAsync(url);
-      Alert.alert("Copied", "Project link copied.");
+      Alert.alert(t("Copied"), t("Project link copied."));
     }
   }, [buildProjectShareUrl]);
 
@@ -13854,8 +13856,8 @@ function ProjectsScreen({ navigation, route }) {
       ? projects
       : CHURPAY_PROJECTS_PREVIEW.map((project) => ({
           ...project,
-          churchName: "Verified churches",
-          progressLabel: "Pilot",
+          churchName: t("Verified churches"),
+          progressLabel: t("Pilot"),
           fallback: true,
         }));
     if (!linkedProjectKey) return source;
@@ -13882,7 +13884,7 @@ function ProjectsScreen({ navigation, route }) {
       const res = await listChurpayProjects({ limit: 30 });
       setProjects(Array.isArray(res?.projects) ? res.projects : []);
     } catch (e) {
-      const message = e?.message || "Could not load projects";
+      const message = e?.message || t("Could not load projects");
       if (String(message).toLowerCase().includes("unauthorized")) {
         await logout();
         navigation.replace("Login");
@@ -13950,7 +13952,7 @@ function ProjectsScreen({ navigation, route }) {
   const heroFigures = heroProject ? projectFigures(heroProject) : null;
   const heroImages = heroProject ? projectImagesFor(heroProject) : [];
   const heroIlloWidth = Math.round((120 * 392) / 150);
-  const supportLabel = USE_HOSTED_GIVING_IN_APP ? "Open giving website" : "Support a project";
+  const supportLabel = USE_HOSTED_GIVING_IN_APP ? t("Open giving website") : t("Support a project");
 
   return (
     <Screen
@@ -14168,7 +14170,7 @@ function ProjectsScreen({ navigation, route }) {
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.94)", paddingTop: ui(52), paddingHorizontal: ui(16), paddingBottom: ui(28) }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: ui(18) }}>
             <Text style={{ color: "#fff", fontFamily: Brand.fonts.bodyBold || Brand.fonts.body, fontSize: ui(14) }}>
-              {galleryImages.length ? `${galleryIndex + 1} of ${galleryImages.length}` : "Pictures"}
+              {galleryImages.length ? `${galleryIndex + 1} of ${galleryImages.length}` : t("Pictures")}
             </Text>
             <Pressable
               onPress={closeGallery}

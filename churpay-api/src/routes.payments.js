@@ -17694,7 +17694,15 @@ router.post("/payment-intents", requireAuth, async (req, res) => {
           limit 1`,
         [String(member.id), idempotencyKey]
       );
-      if (existingIntent) {
+      // Replay only a checkout that can still be used (open and under 30 minutes old) or one already paid. A failed,
+      // cancelled or stale one used to come back on every retry, so "pay with a new card" kept reopening a dead
+      // Paystack page (founder 2026-09-29); those now fall through to a fresh checkout.
+      const replayStatus = String(existingIntent?.status || "").toUpperCase();
+      const replayAgeMs = Date.now() - new Date(existingIntent?.created_at || 0).getTime();
+      const replayUsable =
+        ["PAID", "CONFIRMED", "SUCCESS", "COMPLETED"].includes(replayStatus) ||
+        (["PENDING", "INITIATED", "PROCESSING", "CREATED"].includes(replayStatus) && replayAgeMs < 30 * 60 * 1000);
+      if (existingIntent && replayUsable) {
         return res.json(serializeMemberPaymentIntent(existingIntent, { idempotent: true }));
       }
     }

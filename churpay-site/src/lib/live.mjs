@@ -125,6 +125,26 @@ export function churchInitials(name) {
   return (letters.join('') || 'C').toUpperCase();
 }
 
+/** Where a church is, how to reach it and its next service (founder 2026-09-29: the directory offered only Give).
+ *  Shared by the page build and the browser refresh so both draw the same card. */
+export function churchVisit(c) {
+  const where = [c.street, c.city].filter(Boolean).join(', ');
+  const place = [c.name, c.street, c.city, c.province].filter(Boolean).join(', ');
+  let next = '';
+  if (c.nextServiceDate) {
+    const d = new Date(`${c.nextServiceDate}T12:00:00`);
+    const day = Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/,/g, '');
+    next = [day, c.nextServiceTime, c.nextServiceName].filter(Boolean).join(' · ');
+  }
+  return {
+    where,
+    next,
+    phone: c.phone || '',
+    email: c.email || '',
+    directions: where ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}` : '',
+  };
+}
+
 /** Churches on Churpay, newest first. Churches without a logo are included and shown by their initials. */
 export async function loadChurches({ limit = 24, offset = 0, q = '' } = {}) {
   const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
@@ -140,6 +160,7 @@ export async function loadChurches({ limit = 24, offset = 0, q = '' } = {}) {
       initials: churchInitials(c.name),
       logo: c.hasLogo ? `${API}/api/public/churches/${encodeURIComponent(c.id)}/logo` : '',
       href: c.joinCode ? `${API}/g/${encodeURIComponent(c.joinCode)}` : '/give',
+      ...churchVisit(c),
     })),
     live: true,
     total: Number(json?.meta?.count || rows.length),

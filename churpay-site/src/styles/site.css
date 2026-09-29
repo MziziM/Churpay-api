@@ -162,6 +162,9 @@ footer a{color:var(--muted);text-decoration:none}footer .sp{flex:1}
 .pcard p{font-size:14px;color:var(--muted);line-height:1.5;margin:4px 0 0}
 .pcard .bar{height:6px;border-radius:999px;background:var(--line);margin-top:8px}.pcard .bar i{display:block;height:100%;border-radius:999px;background:var(--teal)}
 .pcard .meta{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:4px}.pcard .meta .num{color:var(--ink);font-weight:500}
+/* the churches directory: where to find the church and how to reach it (built by script too, so the rules live here) */
+.church-cards .contact{display:flex;flex-direction:column;gap:2px;font-size:13px}.church-cards .contact a{color:var(--teal-text);text-decoration:none;overflow-wrap:anywhere}.church-cards .contact a:hover{text-decoration:underline}
+.church-cards .acts{display:flex;gap:8px;flex-wrap:wrap}
 .pcard .acts{display:flex;align-items:center;gap:14px;margin-top:auto;padding-top:12px}.pcard .acts .btn{height:40px;padding:0 16px;font-size:14px}
 .pcard .share{font-size:14px;color:var(--muted);text-decoration:none}
 .empty{color:var(--muted);padding:40px 0;text-align:center}

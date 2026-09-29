@@ -11,6 +11,7 @@ import { contentWidthFor, tabletColumns, tabletInnerWidth, tilesAcross, ui, useI
 import { Tile, Illo, SundayCard, Row, WideButton, AltRow } from "../components/ui/sunset";
 import { IllustrationProvider } from "../illustrations";
 import { getShortcuts, getLastLogin, getRememberedChurch, SHORTCUT_OPTIONS, DEFAULT_SHORTCUTS } from "../lib/loginPrefs";
+import { getPublicChurchVisit } from "../api";
 
 // How long the "we closed your session" notice still describes something the person remembers.
 const SESSION_ENDED_NOTICE_MS = 10 * 60 * 1000;
@@ -48,6 +49,15 @@ export default function LoginHomeScreen({ navigation }) {
   const [shortcuts, setShortcuts] = useState(DEFAULT_SHORTCUTS);
   const [last, setLast] = useState(null);
   const [church, setChurch] = useState(null);
+  // The church's real next services and address, fetched each time (founder 2026-09-29: the card showed the times saved
+  // at the last sign-in, and a made-up 09:00 when there were none, and Directions did not work).
+  const [visit, setVisit] = useState(null);
+  useEffect(() => {
+    if (!church?.id) return undefined;
+    let cancelled = false;
+    getPublicChurchVisit(church.id).then((res) => { if (!cancelled) setVisit(res || null); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [church?.id]);
   const [ended, setEnded] = useState(null);
 
   // "We closed your session" explains a sign-out that just happened. It is a notice, not a state to come
@@ -142,6 +152,33 @@ export default function LoginHomeScreen({ navigation }) {
     );
   }
 
+  // The next day with a published service: its times, and a heading that says when (Today, This Sunday, Wednesday…).
+  const nextDay = visit?.services?.[0]?.serviceDate || "";
+  const nextServiceTimes = nextDay
+    ? [...new Set(visit.services.filter((s) => s.serviceDate === nextDay).map((s) => s.startTime).filter(Boolean))]
+    : visit ? [] : times; // before the fetch answers, the times saved at sign-in; never a made-up time
+  const nextServiceTitle = (() => {
+    if (!nextDay) return visit ? t("Next service") : t("This Sunday");
+    const day = new Date(`${nextDay}T12:00:00`);
+    const today = new Date(); today.setHours(12, 0, 0, 0);
+    const diff = Math.round((day - today) / 86400000);
+    if (diff === 0) return t("Today");
+    if (diff === 1) return t("Tomorrow");
+    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    if (day.getDay() === 0 && diff < 7) return t("This Sunday");
+    return t(names[day.getDay()]);
+  })();
+  const visitAddress = [visit?.church?.street, visit?.church?.city].filter(Boolean).join(", ");
+  // Directions to the church's address: Apple Maps on iPhone and iPad, Google Maps on Android (the old link only
+  // searched Apple Maps for the name and town).
+  const openDirections = () => {
+    const place = [church?.name, visit?.church?.street, visit?.church?.city || church?.town, visit?.church?.province].filter(Boolean).join(", ");
+    const q = encodeURIComponent(place);
+    const google = `https://www.google.com/maps/dir/?api=1&destination=${q}`;
+    const url = Platform.OS === "ios" ? `https://maps.apple.com/?daddr=${q}` : google;
+    Linking.openURL(url).catch(() => Linking.openURL(google).catch(() => {}));
+  };
+
   return (
     <IllustrationProvider palette={church?.illustrationPalette || "soweto-sunset"} dark={scheme === "dark"}>
       <Screen tabletWide horizontalPadding={0} verticalPadding={0} sectionGap={0} backgroundColor={palette.background}>
@@ -189,10 +226,11 @@ export default function LoginHomeScreen({ navigation }) {
           right={<>
         {/* This Sunday */}
         <SundayCard
-          church={church?.name || "Your church"}
-          address={church?.town}
-          times={times.length ? times : ["09:00"]}
-          onDirections={church?.name ? () => Linking.openURL(`https://maps.apple.com/?q=${encodeURIComponent(`${church.name} ${church.town || ""}`)}`) : undefined}
+          title={nextServiceTitle}
+          church={church?.name || t("Your church")}
+          address={visitAddress || church?.town}
+          times={nextServiceTimes}
+          onDirections={church?.name ? openDirections : undefined}
         />
 
         {/* newest live project (from the remembered church, when present) */}

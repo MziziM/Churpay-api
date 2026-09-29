@@ -41,7 +41,7 @@ export function keysAskedForByTheApp() {
   for (const file of files) {
     const source = fs.readFileSync(file, "utf8");
     // t("...") in hooks and tr("..."), which the pastors app aliases to t; tk("...") marks list labels shown later with tr()
-    for (const m of source.matchAll(/\b(?:t|tk)\(\s*"((?:[^"\\]|\\.){3,160})"\s*[,)]/g)) {
+    for (const m of source.matchAll(/\b(?:t|tk|tr)\(\s*"((?:[^"\\]|\\.){3,160})"\s*[,)]/g)) {
       keys.add(unescapeJs(m[1]));
     }
     for (const label of dynamicTileLabels(source)) keys.add(label);

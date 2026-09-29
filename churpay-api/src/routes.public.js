@@ -224,6 +224,42 @@ router.get("/fundraising-shop/items/:itemId/photo", async (req, res) => {
 /** Every church on Churpay, newest first, with paging and a name/join-code search.
  * A church without a logo is still listed — the site shows its initial — and the logo itself is fetched by URL
  * from /churches/:id/logo rather than inlined, so this response stays small however many churches there are. */
+// One church for someone about to visit (the app's sign-in "This Sunday" card, founder 2026-09-29): where it is, how to
+// reach it and its next services from the real service list, in South African time. It used to show the times saved
+// on the phone at the last sign-in, and a made-up 09:00 when there were none.
+router.get("/churches/:churchId/visit", async (req, res) => {
+  try {
+    const churchId = String(req.params.churchId || "").trim();
+    if (!/^[0-9a-f-]{36}$/i.test(churchId)) return res.status(404).json({ error: "Church not found" });
+    const church = await db.oneOrNone(
+      `select id, name, join_code as "joinCode",
+              nullif(trim(concat_ws(', ', nullif(trim(address_line1), ''), nullif(trim(address_line2), ''))), '') as "street",
+              nullif(trim(city), '') as "city", nullif(trim(province), '') as "province", nullif(trim(postal_code), '') as "postalCode",
+              nullif(trim(contact_phone), '') as "phone", nullif(trim(contact_email), '') as "email"
+         from churches where id = $1 and coalesce(active, true) = true`,
+      [churchId]
+    );
+    if (!church) return res.status(404).json({ error: "Church not found" });
+    const services = await db.manyOrNone(
+      `select service_name as "serviceName", service_date::text as "serviceDate",
+              to_char(starts_at at time zone 'Africa/Johannesburg', 'HH24:MI') as "startTime",
+              nullif(trim(location), '') as "location", coalesce(is_online, false) as "isOnline"
+         from church_services
+        where church_id = $1 and coalesce(published, true) = true
+          and service_date >= (now() at time zone 'Africa/Johannesburg')::date
+          and service_date <= (now() at time zone 'Africa/Johannesburg')::date + 14
+        order by service_date, starts_at
+        limit 6`,
+      [churchId]
+    );
+    res.set("Cache-Control", "public, max-age=300");
+    return res.json({ church, services });
+  } catch (err) {
+    console.error("[public/churches/visit] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Failed to load church" });
+  }
+});
+
 router.get("/churches", async (req, res) => {
   try {
     const query = normalize(req.query?.q || req.query?.query || "");
@@ -233,19 +269,39 @@ router.get("/churches", async (req, res) => {
     const offset = Number.isFinite(offsetRaw) ? Math.max(0, Math.floor(offsetRaw)) : 0;
     const like = query ? `%${query}%` : null;
 
+    // The demo church is a sales showroom and never appears in a public list (founder rule).
     const where = `where coalesce(active, true) = true
+        and coalesce(is_demo, false) = false
         and ($1::text is null or name ilike $1 or join_code ilike $1)`;
+    // Where to find the church and how to reach it, and its next service (founder 2026-09-29: the directory used to
+    // offer only Give). The church's own contact line and email, never a person's name or the pastor's number.
     const rows = await db.manyOrNone(
       `
       select
-        id,
-        name,
-        join_code as "joinCode",
-        (nullif(trim(coalesce(logo_url, '')), '') is not null) as "hasLogo",
-        created_at as "createdAt"
-      from churches
-      ${where}
-      order by created_at desc nulls last, name asc
+        c.id,
+        c.name,
+        c.join_code as "joinCode",
+        (nullif(trim(coalesce(c.logo_url, '')), '') is not null) as "hasLogo",
+        c.created_at as "createdAt",
+        nullif(trim(concat_ws(', ', nullif(trim(c.address_line1), ''), nullif(trim(c.address_line2), ''))), '') as "street",
+        nullif(trim(c.city), '') as "city",
+        nullif(trim(c.province), '') as "province",
+        nullif(trim(c.contact_phone), '') as "phone",
+        nullif(trim(c.contact_email), '') as "email",
+        nxt."serviceName" as "nextServiceName",
+        nxt."serviceDate" as "nextServiceDate",
+        nxt."startTime" as "nextServiceTime"
+      from churches c
+      left join lateral (
+        select s.service_name as "serviceName", s.service_date::text as "serviceDate",
+               to_char(s.starts_at at time zone 'Africa/Johannesburg', 'HH24:MI') as "startTime"
+        from church_services s
+        where s.church_id = c.id and coalesce(s.published, true) = true and s.service_date >= (now() at time zone 'Africa/Johannesburg')::date
+        order by s.service_date, s.starts_at
+        limit 1
+      ) nxt on true
+      ${where.replace(/\b(active|is_demo|name|join_code)\b/g, "c.$1")}
+      order by c.created_at desc nulls last, c.name asc
       limit $2 offset $3
       `,
       [like, limit, offset]

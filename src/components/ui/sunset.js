@@ -176,19 +176,20 @@ export const Chips = ({ options, value, onChange, multi = false, style }) => {
 };
 
 /** This Sunday: church, address, service pills, Directions. */
-export const SundayCard = ({ church, address, times = [], nextIndex = 0, onDirections, style }) => {
+export const SundayCard = ({ title, church, address, times = [], nextIndex = 0, onDirections, style }) => {
   const { palette, radius, fonts, typography } = useTheme();
+  const { t } = useI18n();
   return (
     <View style={[styles.row, { backgroundColor: palette.card, borderRadius: radius.md }, style]}>
       <Illo id="ob-church" width={ui(44)} />
       <View style={{ flex: 1, minWidth: ui(0) }}>
-        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>This Sunday</Text>
+        <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: typography.small }}>{title || t("This Sunday")}</Text>
         {church ? <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: typography.tiny }}>{[church, address].filter(Boolean).join(", ")}</Text> : null}
         {times.length ? (
           <View style={{ flexDirection: "row", gap: ui(5), marginTop: ui(6), flexWrap: "wrap" }}>
-            {times.map((t, i) => (
-              <View key={`${t}-${i}`} style={{ paddingHorizontal: ui(8), paddingVertical: ui(4), borderRadius: 999, backgroundColor: i === nextIndex ? palette.action : palette.background }}>
-                <Text style={{ color: i === nextIndex ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(11) }}>{t}</Text>
+            {times.map((time, i) => (
+              <View key={`${time}-${i}`} style={{ paddingHorizontal: ui(8), paddingVertical: ui(4), borderRadius: 999, backgroundColor: i === nextIndex ? palette.action : palette.background }}>
+                <Text style={{ color: i === nextIndex ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(11) }}>{time}</Text>
               </View>
             ))}
           </View>
@@ -196,7 +197,7 @@ export const SundayCard = ({ church, address, times = [], nextIndex = 0, onDirec
       </View>
       {onDirections ? (
         <Pressable onPress={onDirections} accessibilityRole="button" style={{ height: ui(30), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: palette.action, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>Directions</Text>
+          <Text style={{ color: palette.onAction, fontFamily: fonts.bodyMedium, fontSize: typography.tiny }}>{t("Directions")}</Text>
         </Pressable>
       ) : null}
     </View>

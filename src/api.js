@@ -886,6 +886,11 @@ export function disconnectChurchPaystack() {
   return request("/churches/paystack/disconnect", { method: "POST", body: {} });
 }
 
+// Where a church is, how to reach it and its next services (the sign-in "This Sunday" card). No sign-in needed.
+export function getPublicChurchVisit(churchId) {
+  return request(`/public/churches/${encodeURIComponent(String(churchId || ""))}/visit`, { auth: false, timeoutMs: 8000 });
+}
+
 export function getPaymentMethods() {
   return request("/payment-methods");
 }
