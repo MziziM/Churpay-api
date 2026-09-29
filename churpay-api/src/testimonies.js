@@ -146,6 +146,23 @@ export function createTestimoniesRouter({ db, requireAuth, staff, permission, gr
       );
     });
     const row = await db.one(`${SELECT} where t.id = $1`, [saved.id]);
+    // Tell the pastors (the office's admins when the church has no pastor) so it does not sit unseen; app only.
+    const leaders = await db.manyOrNone(
+      `select id from members where church_id = $1 and deleted_at is null and lower(coalesce(role, '')) = 'pastor'`,
+      [c]
+    ).then((r) => (r.length ? r : db.manyOrNone("select id from members where church_id = $1 and deleted_at is null and lower(coalesce(role, '')) = 'admin'", [c])));
+    for (const p of leaders) {
+      if (p.id === req.user.id) continue;
+      await createNotification({
+        churchId: c,
+        memberId: p.id,
+        type: "TESTIMONY_SUBMITTED",
+        title: "A new testimony",
+        body: `${row.member_name || "A member"}: "${row.title}"${row.service_date ? ` · asks for ${new Date(`${String(row.service_date).slice(0, 10)}T12:00:00`).toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" }).replace(/,/g, "")}` : ""}. Accept or decline it.`,
+        sendWhatsApp: false,
+        data: { kind: "testimony_review", testimonyId: row.id },
+      }).catch(() => {});
+    }
     res.status(201).json({ testimony: serialize(row) });
   }));
 

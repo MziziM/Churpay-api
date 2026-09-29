@@ -13965,6 +13965,7 @@
       var type = String((item && item.type) || '').toUpperCase();
       if(type.indexOf('COMMUNITY_HELP') === 0) return { tab:'life', sub:'Care' };
       if(type.indexOf('PASTOR_DIARY') === 0) return { tab:'life', sub:'Pastor diaries' };
+      if(type.indexOf('TESTIMONY_SUBMITTED') === 0) return { tab:'life', sub:'Testimonies' };
       return null;
     }
     function notificationDigestVisual(item){

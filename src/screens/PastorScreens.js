@@ -48,6 +48,9 @@ import {
   getChurchLifeServicePlan,
   getAdminServicePlanning,
   getAdminServing,
+  listAdminTestimonies,
+  approveTestimony,
+  declineTestimony,
   getServingRatings,
   rateVolunteer,
   listChurchLifeVolunteerSchedules,
@@ -2117,6 +2120,7 @@ function PastorMoreScreen({ navigation }) {
           right={<>
           <View style={{ gap: ui(8) }}>
             <PRow icon="ob-cal" title={t("My diary")} meta={t("Your engagements, public or private")} onPress={() => navigation.navigate("PastorDiary")} />
+            <PRow icon="ob-mic" title={t("Testimonies")} meta={t("Read and accept or decline")} onPress={() => navigation.navigate("PastorTestimonies")} />
             <PRow icon="ob-shirt" title={t("Volunteers")} meta={t("Who is serving, and who has confirmed")} onPress={() => navigation.navigate("PastorVolunteers")} />
             {/* Church details is an admin screen: it sent a pastor straight to the member Home. Only admins see it. */}
             {isAdminRole(profile?.role) ? (
@@ -2305,6 +2309,123 @@ const diaryIllo = (e) => {
   return "ob-cal";
 };
 const isoPlusDays = (days) => { const d = new Date(Date.now() + 2 * 3600 * 1000); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+
+// Testimonies (founder 2026-09-29: "for pastor to see them and accept or decline"): what members sent from Church
+// Life, waiting first. Open one to read it, move it to another free service if needed, and accept (it joins that
+// service's running order) or decline with a reason the member sees.
+const pTestimonyDay = (iso) => {
+  const d = new Date(`${String(iso || "").slice(0, 10)}T12:00:00`);
+  return Number.isFinite(d.getTime()) ? d.toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" }).replace(/,/g, "") : "";
+};
+function PastorTestimoniesScreen({ navigation }) {
+  const { palette, fonts } = useTheme();
+  useI18n();
+  const { booting, ready } = usePastorScreenAccess(navigation);
+  const [data, setData] = useState(null);
+  const [tab, setTab] = useState("PENDING");
+  const [openId, setOpenId] = useState("");
+  const [serviceId, setServiceId] = useState(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const load = useCallback(async () => {
+    if (!ready) return;
+    try {
+      setError("");
+      setData(await readPastorScreenData(() => listAdminTestimonies(), { testimonies: [], services: [] }));
+    } catch (err) {
+      setData((prev) => prev || { testimonies: [], services: [] });
+      setError(err?.message || t("Could not load testimonies."));
+    }
+  }, [ready]);
+  useEffect(() => { if (ready) load(); }, [load, ready]);
+  const onRefresh = useCallback(async () => { setRefreshing(true); await load(); setRefreshing(false); }, [load]);
+  const all = Array.isArray(data?.testimonies) ? data.testimonies : [];
+  const services = Array.isArray(data?.services) ? data.services : [];
+  const shown = all.filter((x) => x.status === tab);
+  const count = (s) => all.filter((x) => x.status === s).length;
+  const openOne = (x) => { if (openId === x.id) { setOpenId(""); return; } setOpenId(x.id); setServiceId(x.serviceId || null); setReason(x.declineReason || ""); setError(""); };
+  const act = async (x, kind) => {
+    setBusy(true); setError("");
+    try {
+      if (kind === "approve") await approveTestimony(x.id, { serviceId: serviceId || null });
+      else await declineTestimony(x.id, { reason: reason.trim() || undefined });
+      setOpenId("");
+      await load();
+    } catch (err) {
+      setError(err?.message || t("Could not save that."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Screen
+      tabletWide
+      horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />}
+      bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}
+    >
+      <PTtl title={t("Testimonies")} left={<Circ icon="chevron-back" label={t("Back")} onPress={() => navigation.goBack()} />} />
+      <View style={{ flexDirection: "row", gap: ui(6), flexWrap: "wrap" }}>
+        {[["PENDING", t("Waiting")], ["APPROVED", t("Approved")], ["DECLINED", t("Declined")]].map(([key, label]) => (
+          <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: tab === key }} onPress={() => { setTab(key); setOpenId(""); }}
+            style={({ pressed }) => ({ paddingVertical: ui(7), paddingHorizontal: ui(14), borderRadius: 999, backgroundColor: tab === key ? palette.action : palette.card, opacity: pressed ? 0.88 : 1 })}>
+            <RNText style={{ color: tab === key ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{`${label} · ${count(key)}`}</RNText>
+          </Pressable>
+        ))}
+      </View>
+      {booting || !ready || data === null ? (
+        <LoadingCards count={3} />
+      ) : shown.length ? (
+        shown.map((x) => {
+          const open = openId === x.id;
+          const word = x.status === "APPROVED" ? ["ok", t("Approved")] : x.status === "DECLINED" ? ["late", t("Declined")] : ["wait", t("Waiting")];
+          return (
+            <View key={x.id} style={{ backgroundColor: palette.card, borderRadius: ui(18), padding: ui(12), gap: ui(10) }}>
+              <Pressable accessibilityRole="button" onPress={() => openOne(x)} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: ui(10), opacity: pressed ? 0.85 : 1 })}>
+                <Illo id="ob-mic" width={ui(40)} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{`${x.memberName || t("Member")} · ${x.title}`}</RNText>
+                  <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>
+                    {x.serviceDate ? [pTestimonyDay(x.serviceDate), x.serviceName].filter(Boolean).join(" · ") : t("Not in a service")}
+                  </RNText>
+                </View>
+                <StatusWord kind={word[0]} size={ui(11.5)}>{word[1]}</StatusWord>
+              </Pressable>
+              {open ? (
+                <View style={{ gap: ui(10) }}>
+                  <RNText style={{ color: palette.text, fontFamily: fonts.body, fontSize: ui(13), lineHeight: ui(19) }}>{x.story}</RNText>
+                  <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Service they share it in")}</RNText>
+                  <View style={{ flexDirection: "row", gap: ui(6), flexWrap: "wrap" }}>
+                    {[{ id: null, label: t("Not in a service") }].concat(services.filter((s) => !s.taken || s.id === x.serviceId).slice(0, 8).map((s) => ({ id: s.id, label: [pTestimonyDay(s.serviceDate), s.serviceName].filter(Boolean).join(" · ") }))).map((o) => (
+                      <Pressable key={String(o.id)} accessibilityRole="radio" accessibilityState={{ checked: serviceId === o.id }} onPress={() => setServiceId(o.id)}
+                        style={{ paddingVertical: ui(7), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: serviceId === o.id ? palette.action : palette.background }}>
+                        <RNText style={{ color: serviceId === o.id ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(11.5) }}>{o.label}</RNText>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <Field label={t("Reason, if you decline")} value={reason} onChangeText={setReason} placeholder={t("The member sees this")} multiline minHeight={ui(60)} />
+                  {error ? <RNText style={{ color: palette.danger || palette.text, fontFamily: fonts.body, fontSize: ui(12.5) }}>{error}</RNText> : null}
+                  <View style={{ flexDirection: "row", gap: ui(8), justifyContent: "flex-end" }}>
+                    {x.status !== "DECLINED" ? <SmallButton label={t("Decline")} tone="ghost" onPress={() => act(x, "decline")} disabled={busy} /> : null}
+                    <SmallButton label={busy ? t("Saving…") : x.status === "APPROVED" ? t("Save") : t("Accept")} onPress={() => act(x, "approve")} disabled={busy} />
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          );
+        })
+      ) : (
+        <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>
+          <Illo id="ob-mic" width={ui(90)} />
+          <RNText style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(14) }}>{tab === "PENDING" ? t("Nothing waiting") : t("None yet")}</RNText>
+          <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12), textAlign: "center" }}>{t("Members send testimonies from Church Life in the app.")}</RNText>
+        </View>
+      )}
+    </Screen>
+  );
+}
 
 function PastorDiaryScreen({ navigation }) {
   const { palette, fonts } = useTheme();
@@ -3329,6 +3450,7 @@ export {
   PastorMoreScreen,
   PastorVolunteersScreen,
   PastorDiaryScreen,
+  PastorTestimoniesScreen,
   BroadcastComposerScreen,
   CareDetailScreen,
   PastorTabBar,

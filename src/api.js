@@ -2246,6 +2246,17 @@ export function getMyTestimonies() {
 export function submitTestimony(body) {
   return request("/church-life/testimonies", { method: "POST", body });
 }
+// The church's side (pastors app): every testimony, the services with free/taken, approve (optionally to another
+// service) or decline with a reason.
+export function listAdminTestimonies() {
+  return request("/admin/church-life/testimonies", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+export function approveTestimony(id, body = {}) {
+  return request(`/admin/church-life/testimonies/${encodeURIComponent(id)}/approve`, { method: "POST", body });
+}
+export function declineTestimony(id, body = {}) {
+  return request(`/admin/church-life/testimonies/${encodeURIComponent(id)}/decline`, { method: "POST", body });
+}
 export function withdrawTestimony(id) {
   return request(`/church-life/testimonies/${encodeURIComponent(id)}/withdraw`, { method: "POST", body: {} });
 }

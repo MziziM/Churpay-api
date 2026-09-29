@@ -220,6 +220,7 @@ import {
   PastorMoreScreen,
   PastorVolunteersScreen,
   PastorDiaryScreen,
+  PastorTestimoniesScreen,
   BroadcastComposerScreen,
   CareDetailScreen,
 } from "./src/screens/PastorScreens";
@@ -22882,6 +22883,18 @@ function RootNavigator() {
         }, 350);
         return true;
       }
+      // a new testimony opens the pastors' Testimonies screen
+      if (String(payload?.kind || "").trim().toLowerCase() === "testimony_review") {
+        const reviewKey = `${requestId}:testimony`;
+        if (handledNotificationResponseRef.current === reviewKey) return true;
+        handledNotificationResponseRef.current = reviewKey;
+        setTimeout(() => {
+          try {
+            navigationRef.current?.navigate("PastorTestimonies");
+          } catch (_err) {}
+        }, 350);
+        return true;
+      }
       // pastor diary reminders open My diary
       if (String(payload?.kind || "").trim().toLowerCase() === "pastor_diary_reminder") {
         const diaryKey = `${requestId}:diary`;
@@ -23210,6 +23223,7 @@ function RootNavigator() {
           <Stack.Screen name="PastorMore" component={PastorMoreScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="PastorVolunteers" component={PastorVolunteersScreen} options={{ headerShown: false }} />
           <Stack.Screen name="PastorDiary" component={PastorDiaryScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="PastorTestimonies" component={PastorTestimoniesScreen} options={{ headerShown: false }} />
           <Stack.Screen name="BroadcastComposerScreen" component={BroadcastComposerScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="CareDetailScreen" component={CareDetailScreen} options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="AdminWorkspace" component={AdminWorkspaceScreen} options={{ headerShown: false, animation: "fade" }} />
