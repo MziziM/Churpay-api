@@ -1659,6 +1659,8 @@ export async function ensureOnboardingPastorMember(t, { churchId, fullName, phon
     if (adminMemberId && existing.id === adminMemberId) return { status: "admin_is_pastor", memberId: existing.id };
     if (existing.church_id && String(existing.church_id) !== String(churchId)) return { status: "in_another_church", memberId: existing.id };
     const role = String(existing.role || "").toLowerCase();
+    // An admin whose details are the pastor's already has the pastor's diary; nothing to change.
+    if (String(existing.church_id || "") === String(churchId) && ["admin", "owner"].includes(role)) return { status: "admin_is_pastor", memberId: existing.id };
     await t.none(
       `update members set church_id = $2, organization_id = $2,
           role = case when lower(coalesce(role, 'member')) in ('member', 'volunteer') then 'pastor' else role end,
