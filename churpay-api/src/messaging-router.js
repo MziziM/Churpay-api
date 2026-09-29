@@ -8,7 +8,6 @@ import {
   SMS_UNITS,
 } from "./messaging-pricing.js";
 import { sendViaBulkSms } from "./messaging-bulksms.js";
-import { sendViaSmsPortal } from "./messaging-smsportal.js";
 import { sendViaTwilio } from "./messaging-twilio.js";
 import { mayUseMessagingCredits, messageCreditBalance } from "./messaging-cap.js";
 import { checkMessagingAlerts } from "./message-packs.js";
@@ -37,16 +36,20 @@ function periodMonthSql() {
   return "date_trunc('month', now() at time zone 'Africa/Johannesburg')::date";
 }
 
-/** Which SMS gateway is configured: smsportal, bulksms or twilio. */
+/** Which SMS gateway is configured: bulksms, twilio, or none. SMSPortal was removed 2026-09-29 (founder: "delete
+ *  smsportal all together"); a server still set to smsportal, or to none/off, sends no SMS at all, so messages go by
+ *  WhatsApp and app notifications instead of quietly switching to Twilio SMS. */
 export function smsProviderName() {
   const name = String(process.env.SMS_PROVIDER || "twilio").trim().toLowerCase();
-  return name === "smsportal" || name === "bulksms" ? name : "twilio";
+  if (name === "bulksms" || name === "twilio") return name;
+  return "none";
 }
+export const smsEnabled = () => smsProviderName() !== "none";
 
 /** One templated SMS through the configured gateway (used by dispatch and by the admin test send). */
 export async function sendProviderSms({ to, templateKey, vars }) {
   const provider = smsProviderName();
-  if (provider === "smsportal") return sendViaSmsPortal({ to, template: templateKey, vars });
+  if (provider === "none") return { ok: false, skipped: true, error: "SMS is switched off for Churpay." };
   if (provider === "bulksms") return sendViaBulkSms({ to, template: templateKey, vars });
   return sendViaTwilio({ channel: "SMS", to, template: templateKey, vars });
 }
@@ -273,7 +276,7 @@ export async function dispatchMessage({
     const smsPhone = cleanPhone(member.phone);
     const eligible =
       (channel === "WHATSAPP" && member.whatsappConsent === true && whatsappPhone) ||
-      (channel === "SMS" && smsPhone) ||
+      (channel === "SMS" && smsPhone && smsEnabled()) ||
       channel === "IN_APP";
     if (!eligible) continue;
 
@@ -370,7 +373,7 @@ export async function dispatchContactMessage({
 } = {}) {
   const channels = (Array.isArray(preferredChannels) ? preferredChannels : ["WHATSAPP", "SMS"])
     .map(cleanChannel)
-    .filter((channel) => channel === "WHATSAPP" || channel === "SMS");
+    .filter((channel) => channel === "WHATSAPP" || (channel === "SMS" && smsEnabled()));
   const targetPhone = cleanPhone(toPhone);
   if (!targetPhone) {
     await recordLog({

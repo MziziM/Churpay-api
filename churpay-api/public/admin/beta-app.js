@@ -2928,7 +2928,7 @@
         {label:'Bank code', name:'bankCode', placeholder:'Paystack bank code', required:true},
         {label:'Account number', name:'accountNumber', placeholder:'Settlement account number', required:true}
       ] },
-      testSms:{ title:'Send test SMS', detail:'One welcome SMS through the connected SMS gateway (SMSPortal, BulkSMS or Twilio) to prove the link works.', cta:'Send test SMS', mode:'Live posting', modeClass:'live', fields:[
+      testSms:{ title:'Send test SMS', detail:'One welcome SMS through the connected SMS gateway (BulkSMS or Twilio) to prove the link works.', cta:'Send test SMS', mode:'Live posting', modeClass:'live', fields:[
         {label:'Mobile number', name:'phone', placeholder:'082 555 1234', inputmode:'tel', required:true}
       ] },
       connectPaystack:{ title:'Connect Paystack subaccount', detail:'Connect or refresh this church Paystack settlement subaccount.', cta:'Connect Paystack', mode:'Live posting', modeClass:'live', fields:[

@@ -43526,8 +43526,8 @@ router.get(
   }
 );
 
-// Admin › Integrations › Send test SMS: one welcome SMS through the configured gateway (SMSPortal, BulkSMS or
-// Twilio) so the church can prove the connection before Sunday.
+// Admin › Integrations › Send test SMS: one welcome SMS through the configured gateway (BulkSMS or Twilio) so the
+// church can prove the connection before Sunday. With SMS switched off it says so instead of trying.
 router.post(
   "/admin/messaging/test-sms",
   requireChurchLifeStaff,
@@ -43540,8 +43540,9 @@ router.post(
       if (!/^(\+?27|0)\d{9}$/.test(to.replace(/[\s()-]/g, ""))) {
         return res.status(400).json({ error: "Enter a South African mobile number, for example 082 555 1234." });
       }
-      const church = await db.oneOrNone(`select name from churches where id=$1`, [churchId]);
       const provider = smsProviderName();
+      if (provider === "none") return res.status(409).json({ error: "SMS is switched off. Churpay sends WhatsApp and app notifications instead.", code: "SMS_OFF" });
+      const church = await db.oneOrNone(`select name from churches where id=$1`, [churchId]);
       const result = await sendProviderSms({
         to,
         templateKey: "visitor_welcome",
