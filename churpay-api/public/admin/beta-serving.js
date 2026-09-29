@@ -21,6 +21,9 @@
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   var REVIEW_WORDS = ['', 'Needs support', 'Growing', 'Steady', 'Strong', 'Excellent'];
   function reviewScale(m) { var n = Number(m && m.review_score); return Number.isFinite(n) && n > 0 ? Math.max(1, Math.min(5, Math.round(n / 20))) : 0; }
+  // Ratings from team leaders, pastors and admins (founder 2026-09-29). Private: the volunteer never sees them.
+  var RATER_WORDS = { LEADER: 'team leader', PASTOR: 'pastor', ADMIN: 'church office' };
+  function ratingWord(m) { var n = Number(m && m.rating_count) || 0; return n ? '★ ' + Number(m.rating_avg || 0).toFixed(1) + ' · ' + plural(n, 'rating', 'ratings') : (reviewScale(m) ? 'rated ' + reviewScale(m) + '/5' : null); }
   function sinceWord(iso) { if (!iso) return ''; var d = new Date(String(iso).slice(0, 10) + 'T00:00:00'); return isNaN(d) ? '' : d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getFullYear(); }
   function todayIso() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   // The team's roles as options, plus "New role…" (typed below it). selected = a role id, or the first role.
@@ -120,7 +123,7 @@
     var head = '<div class="plan-head"><button type="button" class="chip" data-serve-back><i class="ti ti-arrow-left"></i> All teams</button><div class="plan-title"><b>' + esc(t.name) + '</b><small>' + esc(t.members.length ? plural(t.members.length, 'person', 'people') : 'Nobody on it yet') + '</small></div>' + (state.error ? stw('late', state.error) : '') + '<span class="sp"></span>' +
       '<button type="button" class="chip" data-serve-rename><i class="ti ti-pencil"></i> Edit team</button><button type="button" class="chip dark" data-serve-add><i class="ti ti-user-plus"></i> Add people</button></div>';
     var rows = t.members.map(function (m) {
-      var meta = [m.role_name && !/^(member|volunteer)$/i.test(m.role_name) ? m.role_name : null, m.start_date ? 'since ' + sinceWord(m.start_date) : null, m.training_completed ? 'trained' : null, reviewScale(m) ? 'rated ' + reviewScale(m) + '/5 ' + REVIEW_WORDS[reviewScale(m)].toLowerCase() : null, m.end_date ? 'review due ' + sinceWord(m.end_date) : null].filter(Boolean).join(' · ');
+      var meta = [m.role_name && !/^(member|volunteer)$/i.test(m.role_name) ? m.role_name : null, m.start_date ? 'since ' + sinceWord(m.start_date) : null, m.training_completed ? 'trained' : null, ratingWord(m), m.end_date ? 'review due ' + sinceWord(m.end_date) : null].filter(Boolean).join(' · ');
       return '<div>' + svg(roleIllo(m.role_name) || 'ob-profile') + '<span><b>' + esc(m.name) + '</b><small>' + esc(meta) + '</small></span>' +
         '<button type="button" class="chip' + (isLeader(m) ? ' on' : '') + '" data-serve-leader="' + esc(m.term_id) + '" aria-pressed="' + (isLeader(m) ? 'true' : 'false') + '"><i class="ti ti-star' + (isLeader(m) ? '-filled' : '') + '"></i> Leader</button>' +
         // worded buttons: nothing here needs a hover to explain itself (founder 2026-09-27)
@@ -204,18 +207,26 @@
       '<label class="fld" data-new-role style="display:none"><span>New role name</span><input name="newRole" maxlength="120" placeholder="Drums, Keys, Bass, Vocals, Sound desk"></label>' +
       '<label class="fld check"><input type="checkbox" name="trained"' + (m.training_completed ? ' checked' : '') + '> <span>Training done</span></label>' +
       '<p class="tiny">' + (m.end_date ? 'Review due ' + esc(sinceWord(m.end_date)) + ' · changing the start date moves it too' : 'Changing the start date moves the review date too') + '</p>' +
-      '<div class="fld"><span>How are they serving?</span><div class="fopts" data-review>' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="chip' + (reviewScale(m) === n ? ' on' : '') + '" data-scale="' + n + '">' + n + ' · ' + REVIEW_WORDS[n] + '</button>'; }).join('') + '</div></div>' +
-      '<label class="fld"><span>Review notes (leaders and admins only)</span><textarea name="reviewNotes" rows="2" maxlength="1000" placeholder="Always early, leads the team in prayer">' + esc(m.review_notes || '') + '</textarea></label>' +
+      '<div class="fld"><span>Rate how they are serving' + (Number(m.rating_count) ? ' · now ★ ' + esc(Number(m.rating_avg || 0).toFixed(1)) + ' from ' + esc(plural(Number(m.rating_count), 'rating', 'ratings')) : '') + '</span><div class="fopts" data-review>' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="chip" data-scale="' + n + '">' + n + ' · ' + REVIEW_WORDS[n] + '</button>'; }).join('') + '</div></div>' +
+      '<label class="fld"><span>Comment with the rating</span><textarea name="reviewNotes" rows="2" maxlength="1000" placeholder="Always early, leads the team in prayer"></textarea></label>' +
+      '<p class="tiny"><i class="ti ti-lock"></i> Only team leaders, pastors and admins see ratings. ' + esc(m.name) + ' never does.</p>' +
+      '<div class="fld"><span>Ratings so far</span><div class="rows" data-serve-ratings><p class="tiny">Loading…</p></div></div>' +
       '<p class="tiny">' + esc([Number.isFinite(Number(m.attendance_rate)) && m.attendance_rate !== null ? Math.round(m.attendance_rate) + '% attendance' : null, Number.isFinite(Number(m.reliability_rate)) && m.reliability_rate !== null ? Math.round(m.reliability_rate) + '% reliability' : null, m.reviewed_at ? 'last reviewed ' + sinceWord(m.reviewed_at) + (m.reviewed_by_name ? ' by ' + m.reviewed_by_name : '') : 'not reviewed yet'].filter(Boolean).join(' · ')) + '</p>',
       '<button type="button" class="btn ghost sm" data-serve-close>Cancel</button><button type="submit" class="chip dark">Save</button>');
     var form = $('form', wrap);
     form.roleId.addEventListener('change', function () { $('[data-new-role]', wrap).style.display = form.roleId.value === '__new' ? '' : 'none'; });
-    var scale = reviewScale(m);
+    var scale = 0;
+    api('/api/admin/serving/terms/' + m.term_id + '/ratings').then(function (d) {
+      var list = d.ratings || [], box = $('[data-serve-ratings]', wrap); if (!box) return;
+      box.innerHTML = list.length ? list.map(function (r) {
+        return '<div>' + svg('ob-cert') + '<span><b>★ ' + esc(r.score) + ' · ' + esc(REVIEW_WORDS[r.score] || '') + '</b><small>' + esc([r.comment, [r.ratedBy, RATER_WORDS[r.raterRole] || 'church office'].filter(Boolean).join(', '), sinceWord(r.createdAt)].filter(Boolean).join(' · ')) + '</small></span></div>';
+      }).join('') : '<p class="tiny">Not rated yet</p>';
+    }).catch(function (err) { var box = $('[data-serve-ratings]', wrap); if (box) box.innerHTML = '<p class="tiny">' + esc(err.message || 'Could not load the ratings') + '</p>'; });
     $('[data-review]', wrap).addEventListener('click', function (e) { var c = e.target.closest('[data-scale]'); if (!c) return; var n = Number(c.getAttribute('data-scale')); scale = scale === n ? 0 : n; wrap.querySelectorAll('[data-scale]').forEach(function (x) { x.classList.toggle('on', Number(x.getAttribute('data-scale')) === scale); }); });
     form.addEventListener('submit', function (e) {
       e.preventDefault(); var btn = $('button[type="submit"]', wrap); btn.disabled = true;
       var startChanged = form.startDate.value && form.startDate.value !== String(m.start_date || '').slice(0, 10);
-      act(roleStepFor(t, form).then(function (roleId) { var body = { roleId: roleId, trainingCompleted: form.trained.checked }; if (startChanged) body.startDate = form.startDate.value; if (scale !== reviewScale(m)) body.reviewScore = scale || null; if (form.reviewNotes.value.trim() !== String(m.review_notes || '').trim()) body.reviewNotes = form.reviewNotes.value.trim(); return api('/api/admin/serving/terms/' + m.term_id, { method: 'PATCH', body: body }); })).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
+      act(roleStepFor(t, form).then(function (roleId) { var body = { roleId: roleId, trainingCompleted: form.trained.checked }; if (startChanged) body.startDate = form.startDate.value; var comment = form.reviewNotes.value.trim(); if (!scale && comment) throw new Error('Choose a rating from 1 to 5 to go with the comment.'); return api('/api/admin/serving/terms/' + m.term_id, { method: 'PATCH', body: body }).then(function () { return scale ? api('/api/admin/serving/terms/' + m.term_id + '/ratings', { method: 'POST', body: { score: scale, comment: comment || undefined } }) : null; }); })).then(closeModal).catch(function (err) { btn.disabled = false; showError(wrap, err); });
     });
   }
 
