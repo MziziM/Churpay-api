@@ -2123,7 +2123,7 @@ function PastorMoreScreen({ navigation }) {
               <PRow icon="ob-church" title={t("Church details")} meta={t("Name, logo, join code, payouts")} onPress={() => navigation.navigate("AdminChurch")} />
             ) : null}
             <PRow icon="ob-profile" title={t("My profile")} meta={t("Your own details and settings")} onPress={() => switchToMember("Profile")} />
-            <PRow icon="ob-gift" title={t("Switch to member view")} meta={t("Give and check in as yourself")} onPress={() => switchToMember("ChurchLife")} />
+            <PRow icon="ob-church" title={t("Switch to member view")} meta={t("Give and check in as yourself")} onPress={() => switchToMember("ChurchLife")} />
           </View>
           <View style={{ flex: 1 }} />
           <PAlt actions={[{ label: t("Sign out"), tone: "danger", onPress: signOut }]} />
