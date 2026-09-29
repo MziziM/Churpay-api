@@ -2326,6 +2326,7 @@ function PastorTestimoniesScreen({ navigation }) {
   const [openId, setOpenId] = useState("");
   const [serviceId, setServiceId] = useState(null);
   const [reason, setReason] = useState("");
+  const [minutes, setMinutes] = useState(5);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -2349,7 +2350,7 @@ function PastorTestimoniesScreen({ navigation }) {
   const act = async (x, kind) => {
     setBusy(true); setError("");
     try {
-      if (kind === "approve") await approveTestimony(x.id, { serviceId: serviceId || null });
+      if (kind === "approve") await approveTestimony(x.id, { serviceId: serviceId || null, minutes });
       else await declineTestimony(x.id, { reason: reason.trim() || undefined });
       setOpenId("");
       await load();
@@ -2402,6 +2403,15 @@ function PastorTestimoniesScreen({ navigation }) {
                       <Pressable key={String(o.id)} accessibilityRole="radio" accessibilityState={{ checked: serviceId === o.id }} onPress={() => setServiceId(o.id)}
                         style={{ paddingVertical: ui(7), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: serviceId === o.id ? palette.action : palette.background }}>
                         <RNText style={{ color: serviceId === o.id ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(11.5) }}>{o.label}</RNText>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <RNText style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Time on the running order")}</RNText>
+                  <View style={{ flexDirection: "row", gap: ui(6), flexWrap: "wrap" }}>
+                    {[3, 5, 7, 10, 15].map((m) => (
+                      <Pressable key={m} accessibilityRole="radio" accessibilityState={{ checked: minutes === m }} onPress={() => setMinutes(m)}
+                        style={{ paddingVertical: ui(7), paddingHorizontal: ui(12), borderRadius: 999, backgroundColor: minutes === m ? palette.action : palette.background }}>
+                        <RNText style={{ color: minutes === m ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(11.5) }}>{t("{n} min", { n: m })}</RNText>
                       </Pressable>
                     ))}
                   </View>

@@ -55,14 +55,22 @@ async function servicesWithSlots(db, churchId, exceptTestimonyId = null) {
 }
 
 /** Put the approved testimony on its service's running order (once), as a five-minute Testimony item. */
-async function addToRunningOrder(t, row, memberName, userId) {
+async function addToRunningOrder(t, row, memberName, userId, minutes = 5) {
   if (!row.service_id) return false;
   const plan = await t.oneOrNone("select items from church_service_plans where service_id = $1 for update", [row.service_id]);
   const items = Array.isArray(plan?.items) ? plan.items : [];
-  if (items.some((x) => x && x.testimonyId === row.id)) return false;
+  const existing = items.findIndex((x) => x && x.testimonyId === row.id);
+  if (existing >= 0) {
+    // already on the plan: keep its place, take the time the church gave it now
+    if (Number(items[existing].durationSeconds) !== minutes * 60) {
+      const next = items.map((x, i) => (i === existing ? { ...x, durationSeconds: minutes * 60 } : x));
+      await t.none("update church_service_plans set items = $2::jsonb, updated_by = $3, updated_at = now(), version = version + 1 where service_id = $1", [row.service_id, JSON.stringify(next), userId]);
+    }
+    return false;
+  }
   const item = {
     title: `Testimony · ${memberName}`,
-    durationSeconds: 300,
+    durationSeconds: minutes * 60,
     kind: "TESTIMONY",
     songId: null,
     key: null,
@@ -138,6 +146,7 @@ export function createTestimoniesRouter({ db, requireAuth, staff, permission, gr
     const story = text(req.body?.story, 5000);
     if (!title) throw fail(400, "Give your testimony a short title.");
     if (!story) throw fail(400, "Tell the church what happened.");
+    if (!req.body?.serviceId) throw fail(400, "Choose the service where you would like to share it.");
     const saved = await db.tx(async (t) => {
       const serviceId = await serviceIn(t, c, req.body?.serviceId);
       return t.one(
@@ -146,11 +155,12 @@ export function createTestimoniesRouter({ db, requireAuth, staff, permission, gr
       );
     });
     const row = await db.one(`${SELECT} where t.id = $1`, [saved.id]);
-    // Tell the pastors (the office's admins when the church has no pastor) so it does not sit unseen; app only.
+    // Tell the church office in the portal (founder 2026-09-29: "should not send to members, only the portal"): the
+    // pastors and admins get it in the portal's Alerts, with no push to anyone's phone.
     const leaders = await db.manyOrNone(
-      `select id from members where church_id = $1 and deleted_at is null and lower(coalesce(role, '')) = 'pastor'`,
+      `select id from members where church_id = $1 and deleted_at is null and lower(coalesce(role, '')) in ('pastor', 'admin')`,
       [c]
-    ).then((r) => (r.length ? r : db.manyOrNone("select id from members where church_id = $1 and deleted_at is null and lower(coalesce(role, '')) = 'admin'", [c])));
+    );
     for (const p of leaders) {
       if (p.id === req.user.id) continue;
       await createNotification({
@@ -160,6 +170,7 @@ export function createTestimoniesRouter({ db, requireAuth, staff, permission, gr
         title: "A new testimony",
         body: `${row.member_name || "A member"}: "${row.title}"${row.service_date ? ` · asks for ${new Date(`${String(row.service_date).slice(0, 10)}T12:00:00`).toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short" }).replace(/,/g, "")}` : ""}. Accept or decline it.`,
         sendWhatsApp: false,
+        sendPush: false,
         data: { kind: "testimony_review", testimonyId: row.id },
       }).catch(() => {});
     }
@@ -201,7 +212,9 @@ export function createTestimoniesRouter({ db, requireAuth, staff, permission, gr
         [row.id, c, serviceId, req.user.id]
       );
       const member = await t.one("select full_name from members where id = $1", [row.member_pk]);
-      const added = await addToRunningOrder(t, next, member.full_name, req.user.id);
+      // the time the church gives it on the running order (founder: "time allocation"), 1 to 30 minutes, 5 by default
+      const minutes = Math.min(30, Math.max(1, Math.round(Number(req.body?.minutes) || 5)));
+      const added = await addToRunningOrder(t, next, member.full_name, req.user.id, minutes);
       return { next, added };
     });
     const row = await db.one(`${SELECT} where t.id = $1`, [out.next.id]);

@@ -30,7 +30,7 @@ export function TestimoniesScreen({ navigation }) {
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
   const [story, setStory] = useState("");
-  const [share, setShare] = useState(true);
+  const share = true; // every testimony asks for a service (founder 2026-09-29)
   const [serviceId, setServiceId] = useState("");
 
   const load = useCallback(async () => {
@@ -87,18 +87,11 @@ export function TestimoniesScreen({ navigation }) {
       <View style={card}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
           <Illo id="ob-mic" width={ui(44)} />
-          <Text style={{ flex: 1, color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Tell your church what God has done. Share it in a service, or just let the church know.")}</Text>
+          <Text style={{ flex: 1, color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("Tell your church what God has done, and choose the service where you would like to share it.")}</Text>
         </View>
         <Field label={t("Title")} value={title} onChangeText={setTitle} placeholder={t("Healed after surgery")} />
         <Field label={t("What happened")} value={story} onChangeText={setStory} placeholder={t("Tell it in your own words")} multiline minHeight={ui(110)} />
-        <View style={{ flexDirection: "row", gap: ui(6), flexWrap: "wrap" }}>
-          {[[true, t("Share it in a service")], [false, t("Just tell the church")]].map(([v, label]) => (
-            <Pressable key={String(v)} accessibilityRole="button" accessibilityState={{ selected: share === v }} onPress={() => setShare(v)} style={chip(share === v)}>
-              <Text style={{ color: share === v ? palette.onAction : palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(12) }}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {share ? (
+        {true ? (
           <View style={{ gap: ui(6) }}>
             <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Choose a date. A service that already has a testimony is taken; pick another one.")}</Text>
             {services.length ? services.map((s) => {
@@ -114,12 +107,12 @@ export function TestimoniesScreen({ navigation }) {
                   {s.taken ? <StatusWord kind="off" size={ui(11.5)}>{t("Taken")}</StatusWord> : on ? <Ionicons name="checkmark-circle" size={ui(20)} color={palette.primary} /> : <StatusWord kind="ok" size={ui(11.5)}>{t("Free")}</StatusWord>}
                 </Pressable>
               );
-            }) : <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("No services on the calendar yet. Send it now and the church will find a date with you.")}</Text>}
+            }) : <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5) }}>{t("No services on the calendar yet. Come back when the church has added its services.")}</Text>}
           </View>
         ) : null}
         {error ? <Text style={{ color: palette.danger || palette.text, fontFamily: fonts.body, fontSize: ui(12.5) }}>{error}</Text> : null}
         {notice ? <Text style={{ color: palette.primary, fontFamily: fonts.bodyMedium, fontSize: ui(12.5) }}>{notice}</Text> : null}
-        <WideButton label={busy ? t("Sending…") : t("Send to the church")} icon="send-outline" onPress={send} disabled={busy} />
+        <WideButton label={busy ? t("Sending…") : t("Send to the church")} icon="send-outline" onPress={send} disabled={busy || !services.length} />
       </View>
 
       <Mon>{t("Yours")}</Mon>

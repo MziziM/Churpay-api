@@ -55,6 +55,7 @@
     wrap.innerHTML = '<form class="modal"><div class="mh"><div><b>' + esc(x.title) + '</b><span>' + esc((x.memberName || 'Member') + ' · sent ' + dayWord(x.createdAt)) + '</span></div><i class="ti ti-x" data-tm-close></i></div>' +
       '<div class="fld"><span>Their testimony</span><p style="white-space:pre-wrap;margin:6px 0 0;line-height:1.55">' + esc(x.story) + '</p></div>' +
       '<label class="fld"><span>Service they share it in · asked for ' + esc(x.serviceDate ? dayWord(x.serviceDate) : 'none') + '</span><select name="serviceId">' + opts + '</select></label>' +
+      '<label class="fld"><span>Time on the running order (minutes)</span><input name="minutes" type="number" min="1" max="30" step="1" value="' + esc(x.minutes || 5) + '"></label>' +
       '<label class="fld"><span>Reason, if you decline (the member sees it)</span><textarea name="reason" rows="2" maxlength="500" placeholder="Please share it at the midweek service instead">' + esc(x.declineReason || '') + '</textarea></label>' +
       '<div class="cal-error" hidden></div>' +
       '<div class="mf"><button type="button" class="btn ghost sm" data-tm-close>Close</button><span class="sp"></span>' +
@@ -74,7 +75,7 @@
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault(); var b = $('button[type="submit"]', wrap); b.disabled = true;
-      api('/api/admin/church-life/testimonies/' + x.id + '/approve', { method: 'POST', body: { serviceId: form.serviceId.value || null } })
+      api('/api/admin/church-life/testimonies/' + x.id + '/approve', { method: 'POST', body: { serviceId: form.serviceId.value || null, minutes: Number(form.minutes.value) || 5 } })
         .then(function (d) { closeModal(); toast(d.addedToRunningOrder ? 'Approved · added to the service plan' : 'Approved · ' + (x.memberName || 'the member') + ' has been told'); load(); })
         .catch(function (err) { b.disabled = false; showError(err); });
     });
