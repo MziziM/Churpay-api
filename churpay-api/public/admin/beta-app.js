@@ -14036,12 +14036,19 @@
           row.classList.add('is-linked');
           row.setAttribute('role', 'button');
           row.setAttribute('tabindex', '0');
-          var go = function(){ closeNotificationDigest(); jumpToSection(target.tab, target.sub); };
+          var go = function(){ if(isUnread && item.id) markNotificationRead(item.id); closeNotificationDigest(); jumpToSection(target.tab, target.sub); };
           row.addEventListener('click', function(e){ if(e.target.closest('[data-notification-id]')) return; go(); });
           row.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
         }
         row.appendChild(text);
         list.appendChild(row);
+      });
+    }
+    // The workspace keeps a minute-old copy of each feed; after a read, drop the notification ones so the next page
+    // does not paint the alert unread again (founder 2026-09-29: "alerts in my portal is not working").
+    function forgetNotificationFeeds(){
+      Array.from(workspaceFeedCache.keys()).forEach(function(key){
+        if(key.indexOf('/api/notifications') >= 0){ workspaceFeedCache.delete(key); workspaceFeedFetchedAt.delete(key); }
       });
     }
     function markNotificationRead(notificationId, button){
@@ -14054,6 +14061,7 @@
           return String(item.id || '') === id ? Object.assign({}, item, { readAt:readAt }) : item;
         });
         live.notifications.unreadCount = Math.max(0, Number(live.notifications.unreadCount || 0) - 1);
+        forgetNotificationFeeds();
         renderNotificationBadge();
         renderNotificationDigest();
       }).catch(function(err){
@@ -14068,6 +14076,7 @@
         var readAt = new Date().toISOString();
         live.notifications.notifications = notificationDigestItems().map(function(item){ return Object.assign({}, item, { readAt:readAt }); });
         live.notifications.unreadCount = 0;
+        forgetNotificationFeeds();
         renderNotificationBadge();
         renderNotificationDigest();
         showToast('All notifications marked read');
