@@ -937,6 +937,98 @@ export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
   return { ok: true, sent, externalSent, activitiesDue, tomorrow };
 }
 
+/* Pastors' diary reminders (founder 2026-09-29: "do pastors get reminders for their diaries?" → "build them").
+   App notifications only, which cost the church nothing. Two nudges, both to the pastor whose diary it is:
+   the evening before (the day-before gate, 17:00 church time) one message with all of tomorrow's engagements, and
+   about an hour before anything with a start time. Cancelled engagements never remind; each nudge is sent once. */
+function diaryLine(e) {
+  const time = e.startTime ? String(e.startTime).slice(0, 5) : "";
+  const where = e.isOnline ? "online" : String(e.venue || "").trim();
+  return [String(e.title || "").trim(), time ? `at ${time}` : "", where ? (e.isOnline ? "online" : `at ${where}`) : ""].filter(Boolean).join(" ");
+}
+
+export async function runPastorDiaryReminders({ tz } = {}) {
+  const timezone = tz || resolveTimezone();
+  if (!parseBool(process.env.PASTOR_DIARY_REMINDERS_ENABLED, true)) return { ok: true, skipped: true, sent: 0 };
+  let dayBefore = 0;
+  let soon = 0;
+  try {
+    if (await dayBeforeReminderDue(timezone)) {
+      const rows = await db.manyOrNone(
+        `select e.pastor_member_pk as "pastorPk", m.full_name as "fullName", e.starts_on::text as "date",
+                e.id, e.title, e.start_time::text as "startTime", e.venue, e.is_online as "isOnline"
+           from church_pastor_engagements e
+           join members m on m.id = e.pastor_member_pk and m.deleted_at is null and m.church_id = e.church_id
+           join churches c on c.id = e.church_id and coalesce(c.active, true) = true
+          where e.status = 'ACTIVE'
+            and e.starts_on = ((now() at time zone $1::text)::date + 1)
+            and not exists (
+              select 1 from notifications n
+               where n.member_id = e.pastor_member_pk and n.type = 'PASTOR_DIARY_DAY_BEFORE'
+                 and coalesce(n.data_json, n.data)::jsonb ->> 'date' = e.starts_on::text)
+          order by e.pastor_member_pk, e.start_time nulls first, e.created_at`,
+        [timezone]
+      );
+      const byPastor = new Map();
+      for (const r of rows) {
+        if (!byPastor.has(r.pastorPk)) byPastor.set(r.pastorPk, []);
+        byPastor.get(r.pastorPk).push(r);
+      }
+      for (const [pastorPk, list] of byPastor) {
+        const name = firstName(list[0].fullName);
+        const shown = list.slice(0, 4).map(diaryLine);
+        const more = list.length > 4 ? ` and ${list.length - 4} more` : "";
+        await createNotification({
+          memberId: pastorPk,
+          type: "PASTOR_DIARY_DAY_BEFORE",
+          title: list.length === 1 ? `Tomorrow: ${list[0].title}` : `Tomorrow: ${list.length} engagements`,
+          body: `${name ? `Hi ${name}, ` : ""}tomorrow in your diary: ${shown.join("; ")}${more}.`,
+          sendWhatsApp: false,
+          data: { kind: "pastor_diary_reminder", date: list[0].date, engagementIds: list.map((x) => x.id) },
+        });
+        dayBefore += 1;
+      }
+    }
+
+    const leadMinutes = Math.min(Math.max(parseIntEnv("PASTOR_DIARY_LEAD_MINUTES", 60), 10), 240);
+    const upcoming = await db.manyOrNone(
+      `select e.id, e.pastor_member_pk as "pastorPk", m.full_name as "fullName", e.title, e.start_time::text as "startTime",
+              e.venue, e.is_online as "isOnline", e.online_url as "onlineUrl", e.starts_on::text as "date",
+              greatest(0, round(extract(epoch from ((e.starts_on + e.start_time) at time zone $1::text) - now()) / 60))::int as "minutes"
+         from church_pastor_engagements e
+         join members m on m.id = e.pastor_member_pk and m.deleted_at is null and m.church_id = e.church_id
+         join churches c on c.id = e.church_id and coalesce(c.active, true) = true
+        where e.status = 'ACTIVE' and e.start_time is not null
+          and ((e.starts_on + e.start_time) at time zone $1::text) > now()
+          and ((e.starts_on + e.start_time) at time zone $1::text) <= now() + make_interval(mins => $2::int)
+          and not exists (
+            select 1 from notifications n
+             where n.member_id = e.pastor_member_pk and n.type = 'PASTOR_DIARY_SOON'
+               and coalesce(n.data_json, n.data)::jsonb ->> 'engagementId' = e.id::text)`,
+      [timezone, leadMinutes]
+    );
+    for (const e of upcoming) {
+      const when = e.minutes >= 55 ? "in an hour" : e.minutes <= 1 ? "now" : `in ${e.minutes} minutes`;
+      const where = e.isOnline ? "online" : String(e.venue || "").trim();
+      await createNotification({
+        memberId: e.pastorPk,
+        type: "PASTOR_DIARY_SOON",
+        title: `${String(e.title || "Engagement").trim()} ${when}`,
+        body: [`${String(e.startTime).slice(0, 5)}`, where ? (e.isOnline ? "online" : `at ${where}`) : null].filter(Boolean).join(" ") + ". From your diary.",
+        sendWhatsApp: false,
+        data: { kind: "pastor_diary_reminder", engagementId: e.id, date: e.date, onlineUrl: e.isOnline ? e.onlineUrl || null : null },
+      });
+      soon += 1;
+    }
+  } catch (err) {
+    if (err?.code === "42P01" || err?.code === "42703") return { ok: true, skipped: true, reason: "diary_not_ready", sent: 0 };
+    // Never stop the other reminders that run after this one.
+    console.error("[jobs] pastor diary reminders failed", err?.message || err);
+    return { ok: false, sent: dayBefore + soon, error: err?.message || String(err) };
+  }
+  return { ok: true, sent: dayBefore + soon, dayBefore, soon };
+}
+
 export async function runConnectGroupServiceReminder({ tz } = {}) {
   const timezone = tz || resolveTimezone();
   const enabled = parseBool(process.env.CONNECT_GROUP_SERVICE_REMINDER_ENABLED, true);
@@ -1307,6 +1399,7 @@ export async function runNotificationJobs({ tz } = {}) {
     results.jobs.connectGroupMeetingAutoCreate = await runConnectGroupMeetingAutoCreate({ tz: timezone });
     results.jobs.dayBeforeServiceReminder = await runDayBeforeServiceReminder({ tz: timezone });
     results.jobs.dayBeforeActivityReminder = await runDayBeforeCalendarActivityReminder({ tz: timezone });
+    results.jobs.pastorDiaryReminders = await runPastorDiaryReminders({ tz: timezone });
     results.jobs.sundayMorningServiceReminder = await runSundayMorningServiceReminder({ tz: timezone });
     results.jobs.connectGroupServiceReminder = await runConnectGroupServiceReminder({ tz: timezone });
     results.jobs.birthdays = await runBirthdayNotifications({ tz: timezone });

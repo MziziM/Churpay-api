@@ -22871,6 +22871,18 @@ function RootNavigator() {
         }, 350);
         return true;
       }
+      // pastor diary reminders open My diary
+      if (String(payload?.kind || "").trim().toLowerCase() === "pastor_diary_reminder") {
+        const diaryKey = `${requestId}:diary`;
+        if (handledNotificationResponseRef.current === diaryKey) return true;
+        handledNotificationResponseRef.current = diaryKey;
+        setTimeout(() => {
+          try {
+            navigationRef.current?.navigate("PastorDiary");
+          } catch (_err) {}
+        }, 350);
+        return true;
+      }
       if (!UUID_REGEX.test(serviceId)) return false;
 
       openAction = normalizeServiceNotificationAction(openAction);

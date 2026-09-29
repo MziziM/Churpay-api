@@ -13956,6 +13956,7 @@
     function notificationDigestTarget(item){
       var type = String((item && item.type) || '').toUpperCase();
       if(type.indexOf('COMMUNITY_HELP') === 0) return { tab:'life', sub:'Care' };
+      if(type.indexOf('PASTOR_DIARY') === 0) return { tab:'life', sub:'Pastor diaries' };
       return null;
     }
     function notificationDigestVisual(item){
@@ -13965,6 +13966,7 @@
       var key = [item && item.type, item && item.title, item && item.body].filter(Boolean).join(' ').toUpperCase();
       if(/COMMUNITY_HELP/.test(key)) return { illo:'ob-house', tone:/URGENT/.test(key) ? 'is-danger' : 'is-pending' };
       if(/CALENDAR_ACTIVITY/.test(key)) return { illo:'ob-cal', tone:'' };
+      if(/PASTOR_DIARY/.test(key)) return { illo:'ob-cal', tone:/SOON/.test(key) ? 'is-pending' : '' };
       if(/REJECT|FAILED|FAILURE|ERROR|ALERT/.test(key)) return { illo:'ob-bell', tone:'is-danger' };
       if(/RECURRING|RECEIPT|18A|CERTIFICATE|TAX|STATEMENT/.test(key)) return { illo:/STATEMENT|RECONCIL/.test(key) ? 'ob-statement' : 'ob-cert', tone:'' };
       if(/CASH/.test(key)) return { illo:'ob-coins', tone:/CONFIRM|APPROV|CLEARED/.test(key) ? '' : 'is-pending' };
