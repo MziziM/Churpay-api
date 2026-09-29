@@ -137,6 +137,7 @@
       '<button type="button" data-rail="theme" aria-label="Toggle theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button>' +
       '<span class="gap"></span>' +
       '<button type="button" data-rail="back" aria-label="Classic admin"><span class="ri"><i class="ti ti-arrow-back-up"></i></span><span class="rl">Classic</span></button>' +
+      (IS_ADMIN ? '<button type="button" data-rail="signout" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button>' : '') +
       '</aside>');
     var main = document.createElement('main'); main.className = 'nv-main';
     while (body.firstChild) main.appendChild(body.firstChild);
@@ -167,6 +168,21 @@
       whoBlock.addEventListener('click', openAccount);
       whoBlock.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAccount(e); } });
     }
+    // Church admins: the name opens a small account menu with Sign out; on a phone (name hidden) an account button does.
+    if (IS_ADMIN) {
+      top.classList.add('has-admin-acct');
+      top.appendChild(el('<div class="admin-acct"><button type="button" class="admin-acct-btn" aria-label="Account" aria-haspopup="true" aria-expanded="false"><i class="ti ti-user-circle"></i></button>' +
+        '<div class="admin-acct-pop" role="menu" hidden><b data-acct-name>Admin</b><span data-acct-church>Church</span>' +
+        '<button type="button" role="menuitem" data-admin-signout><i class="ti ti-logout"></i> Sign out</button></div></div>'));
+      var who2 = $('.who', top); who2.setAttribute('role', 'button'); who2.setAttribute('tabindex', '0'); who2.setAttribute('aria-label', 'Account menu'); who2.setAttribute('aria-haspopup', 'true');
+      var toggleAcct = function (e) { e.stopPropagation(); var pop = $('.admin-acct-pop', top); var open = pop.hidden; pop.hidden = !open; $('.admin-acct-btn', top).setAttribute('aria-expanded', open ? 'true' : 'false'); };
+      who2.addEventListener('click', toggleAcct);
+      who2.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleAcct(e); } });
+      $('.admin-acct-btn', top).addEventListener('click', toggleAcct);
+      $('[data-admin-signout]', top).addEventListener('click', adminSignOut);
+      document.addEventListener('click', function (e) { var pop = $('.admin-acct-pop', top); if (pop && !pop.hidden && !e.target.closest('.admin-acct')) { pop.hidden = true; $('.admin-acct-btn', top).setAttribute('aria-expanded', 'false'); } });
+      document.addEventListener('keydown', function (e) { var pop = $('.admin-acct-pop', top); if (e.key === 'Escape' && pop && !pop.hidden) pop.hidden = true; });
+    }
     if (topnav && topnav.parentNode) topnav.parentNode.insertBefore(top, topnav); else main.insertBefore(top, main.firstChild);
 
     rail.addEventListener('click', function (e) {
@@ -176,6 +192,7 @@
       if (k === 'bell') { var n = $('.topnav [data-action="notifications"]'); if (n) n.click(); }
       if (k === 'ai') { var a = $('#churAiLauncher'); if (a) a.click(); }
       if (k === 'theme') { var root = document.documentElement; var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', next); try { localStorage.setItem('churpay.admin.theme', next); } catch (err) {} b.querySelector('i').className = 'ti ' + (next === 'dark' ? 'ti-moon' : 'ti-sun'); }
+      if (k === 'signout') { adminSignOut(); return; }
       if (k === 'back') { var portal = window.BETA_SUNSET && window.BETA_SUNSET.portal; location.href = (portal === 'super' || portal === 'support') ? '/super/?classic=1' : '/admin/home?classic=1'; }
     });
     top.addEventListener('click', function (e) {
@@ -183,6 +200,44 @@
       if (e.target.closest('[data-record-giving]')) { openRecordGiving(); }
     });
     try { var saved = localStorage.getItem('churpay.admin.theme'); if (saved) document.documentElement.setAttribute('data-theme', saved); } catch (err) {}
+  }
+  function adminSignOut() {
+    if (typeof window.betaSignOut === 'function') { window.betaSignOut(); return; }
+    try { localStorage.removeItem('churpay.admin.token'); } catch (err) {}
+    location.replace('/admin/');
+  }
+  /* Show / hide on every password box (sign-in, change password, PINs), including forms drawn later. */
+  var PW_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var PW_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  function pwEyes(root) {
+    if (!document.getElementById('pwEyeStyle')) {
+      var st = document.createElement('style'); st.id = 'pwEyeStyle';
+      st.textContent = '.pw-eye-wrap{position:relative;display:block;width:100%}.pw-eye-wrap>input{width:100%;box-sizing:border-box;padding-right:48px!important}' +
+        '.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;background:transparent;color:inherit;opacity:.6;display:grid;place-items:center;cursor:pointer;border-radius:10px;padding:0}' +
+        '.pw-eye:hover{opacity:1}.pw-eye:focus-visible{outline:2px solid #087F73;outline-offset:2px;opacity:1}.pw-eye svg{width:20px;height:20px;display:block}';
+      document.head.appendChild(st);
+    }
+    Array.prototype.forEach.call((root || document).querySelectorAll('input[type="password"]:not([data-pw-eye])'), function (inp) {
+      inp.setAttribute('data-pw-eye', '1');
+      var wrap = document.createElement('span'); wrap.className = 'pw-eye-wrap';
+      inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'pw-eye'; b.setAttribute('aria-label', 'Show password'); b.setAttribute('aria-pressed', 'false'); b.innerHTML = PW_EYE;
+      b.addEventListener('click', function () {
+        var show = inp.type === 'password'; inp.type = show ? 'text' : 'password';
+        b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); b.setAttribute('aria-pressed', show ? 'true' : 'false'); b.innerHTML = show ? PW_EYE_OFF : PW_EYE; inp.focus();
+      });
+      // never leave a password showing once the form is sent
+      if (inp.form) inp.form.addEventListener('submit', function () { if (inp.type === 'text') b.click(); }, true);
+      wrap.appendChild(b);
+    });
+  }
+  function watchPwEyes() {
+    pwEyes(document);
+    var pending = 0;
+    new MutationObserver(function (muts) {
+      if (pending) return;
+      for (var i = 0; i < muts.length; i++) { var m = muts[i]; for (var j = 0; j < m.addedNodes.length; j++) { var n = m.addedNodes[j]; if (n.nodeType === 1 && (n.matches('input[type="password"]') || n.querySelector('input[type="password"]:not([data-pw-eye])'))) { pending = setTimeout(function () { pending = 0; pwEyes(document); }, 30); return; } } }
+    }).observe(document.body, { childList: true, subtree: true });
   }
   function refreshWho() {
     if (!IS_ADMIN) {
@@ -200,6 +255,9 @@
     if (i) i.textContent = initials(name || church || 'Admin');
     if (n) n.textContent = name || 'Admin';
     if (c) c.textContent = [church || 'Church workspace', city].filter(Boolean).join(' · ');
+    var an = $('[data-acct-name]'), ac = $('[data-acct-church]');
+    if (an) an.textContent = name || 'Admin';
+    if (ac) ac.textContent = church || 'Church workspace';
     var rec = $('.nv-top [data-record-giving]'); var activeTab = $('#nav button.active'); if (rec) rec.hidden = !!activeTab && activeTab.getAttribute('data-tab') === 'home';
     applyPeriodToTransactions();
     var bell = $('.rail [data-rail="bell"] b'); var unread = num(live().notifications && live().notifications.unreadCount);
@@ -1912,7 +1970,7 @@
   }
   function renderAll() { refreshWho(); placeHeroes(); placeSubnav(); subnavCounts(); normalisePortalRecords(); upgradePortalLists(); placeOverviews(); placeSubviews(); syncLifeNav(); syncFinanceNav(); rewordAll(); markFailures(); dressTables(); }
   function boot() {
-    injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar();
+    injectSprite(); buildShell(); renderAll(); loadRooms(); loadCalendar(); watchPwEyes();
     document.documentElement.classList.add('sunset-ready');
     try { if (document.fonts && document.fonts.load) document.fonts.load('1em "tabler-icons"').then(function (f) { if (f && f.length) document.documentElement.classList.add('icons-ready'); }).catch(function () {}); else document.documentElement.classList.add('icons-ready'); } catch (e) { document.documentElement.classList.add('icons-ready'); }
     // Re-render on the next frame, or on a short timer when frames are paused (background tab), so the layer never

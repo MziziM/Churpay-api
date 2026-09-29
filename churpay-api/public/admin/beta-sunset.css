@@ -72,6 +72,14 @@ b,strong,h1,h2,h3,h4{font-weight:500}
 .who span{font-size:10.5px;color:var(--faint)}
 .nv-top.has-who-menu .who{cursor:pointer}.nv-top.has-who-menu .who:focus-visible{outline:2px solid var(--action);outline-offset:3px;border-radius:10px}
 .nv-top .who-menu{position:relative;align-self:stretch;width:0}.nv-top .who-menu .me{display:none!important}
+.nv-top.has-admin-acct .who{cursor:pointer}.nv-top.has-admin-acct .who:focus-visible{outline:2px solid var(--action);outline-offset:3px;border-radius:10px}
+.admin-acct{position:relative;align-self:stretch;display:flex;align-items:center}
+.admin-acct-btn{display:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);place-items:center;cursor:pointer;font-size:19px;padding:0}
+.admin-acct-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:12px;display:flex;flex-direction:column;gap:2px}
+.admin-acct-pop[hidden]{display:none}
+.admin-acct-pop b{font-size:13px;font-weight:500;color:var(--ink)}.admin-acct-pop span{font-size:11.5px;color:var(--faint);margin-bottom:8px}
+.admin-acct-pop button{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--page);color:var(--ink);font-size:13px;cursor:pointer}
+.admin-acct-pop button:hover{border-color:var(--action)}
 /* beta chrome the rail replaces */
 .topnav{display:contents}
 .topnav .logo,.topnav .church-context,#churAiLauncher,#portalSearchShell,.topnav .theme-switch,.topnav .ic-btn,.topnav .beta-badge{display:none!important}
@@ -331,6 +339,7 @@ body.has-live-errors .foot,#betaLiveStatus.failbar{display:grid;grid-template-co
   .nv-top{flex-wrap:wrap;gap:8px}.nv-top .nav{order:9;width:100%;overflow-x:auto}.nv-top .nav button{flex:none}.nv-top .who{display:none}.nv-top .chip:not(.dark){display:none}
   /* the name block is hidden at this width, so the account chip comes back as the way to sign out */
   .nv-top .who-menu{width:auto;align-self:center;margin-left:auto}.nv-top .who-menu .me{display:inline-flex!important}
+  .admin-acct{margin-left:auto;align-self:center}.admin-acct-btn{display:grid}
   .greet.sun{grid-template-columns:1fr;padding:16px}.greet.sun h1{font-size:24px}.greet-art{display:none}
   .sun-line{grid-template-columns:36px 1fr;gap:10px}.sun-line .chip{grid-column:2}
   .nv-grid,.nv-grid.hy3{grid-template-columns:1fr}.nv-grid > [style*="span 2"]{grid-column:auto!important}.section-tabs{flex-wrap:nowrap}.docs{grid-template-columns:1fr 1fr}

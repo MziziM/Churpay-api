@@ -8936,6 +8936,7 @@
       if(!id || !BRANCH_AWARE_PATH.test(String(path || '')) || /[?&]campusId=/.test(path)) return path;
       return path + (path.indexOf('?') >= 0 ? '&' : '?') + 'campusId=' + encodeURIComponent(id);
     }
+    window.betaSignOut = redirectToAdminLogin;
     window.betaBranchHelpers = { list:betaBranches, has:hasBranches, nameFor:branchNameFor, current:currentBranchFilter, set:setBranchFilter, limited:branchLimited };
     function renderDrawerForm(form, fields){
       if(!form) return;
