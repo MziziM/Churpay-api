@@ -8084,7 +8084,8 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service, drop
       });
       pickupWhatsAppSent = whatsappResult?.ok === true;
       if (!whatsappResult?.ok) {
-        console.error("[church-life/children-check-ins] pickup whatsapp not sent", whatsappResult?.reason || "unknown");
+        // A parent without WhatsApp (or a phone) is normal: the SMS below carries the code. Only real failures alert.
+        (PICKUP_EXPECTED_MISS.has(whatsappResult?.reason) ? console.info : console.error)("[church-life/children-check-ins] pickup whatsapp not sent", whatsappResult?.reason || "unknown");
       }
     } catch (messageErr) {
       console.error("[church-life/children-check-ins] pickup whatsapp failed", messageErr?.message || messageErr);
@@ -8105,7 +8106,7 @@ async function notifyChurchChildCheckInParent({ churchId, checkIn, service, drop
         body,
       });
       if (!smsResult?.ok) {
-        console.error("[church-life/children-check-ins] pickup sms not sent", smsResult?.reason || "unknown");
+        (PICKUP_EXPECTED_MISS.has(smsResult?.reason) ? console.info : console.error)("[church-life/children-check-ins] pickup sms not sent", smsResult?.reason || "unknown");
       }
     } catch (messageErr) {
       console.error("[church-life/children-check-ins] pickup sms failed", messageErr?.message || messageErr);
@@ -8259,7 +8260,7 @@ async function notifyChurchChildPickupParent({ churchId, checkIn, collector = nu
         body,
       });
       if (!whatsappResult?.ok) {
-        console.error(
+        (PICKUP_EXPECTED_MISS.has(whatsappResult?.reason) ? console.info : console.error)(
           "[church-life/children-check-ins] pickup completed whatsapp not sent",
           recipient.memberPk,
           whatsappResult?.reason || "unknown"
@@ -10178,6 +10179,8 @@ function csvEscape(value) {
 
 const TX_BASE_STATUS_EXPR =
   "coalesce(pi.status, case when t.provider in ('payfast','simulated','manual') then 'PAID' when t.provider is null then 'PAID' else t.provider end)";
+// Pickup messages that could not go because the parent has no WhatsApp or phone on file: expected, not an alert.
+const PICKUP_EXPECTED_MISS = new Set(["NO_CHANNEL", "NO_PHONE", "INVALID_MEMBER"]);
 const TX_REFUND_JSON_SQL =
   "(case when coalesce(pi.metadata, '{}'::jsonb) ? 'refund' then coalesce(pi.metadata, '{}'::jsonb)->'refund' else coalesce(pi.metadata, '{}'::jsonb)->'eventTicketRefund' end)";
 const TX_STATUS_EXPR =

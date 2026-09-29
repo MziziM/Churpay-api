@@ -90,8 +90,26 @@ pool.on("error", (err) => {
   console.error("[db] unexpected pool error", err?.message || err, err?.stack);
 });
 
+// A missing table or column (a migration that did not run on this server) is caught by many routes and answered
+// 503 "not available yet" without saying which. Say it once per process, with the start of the query, so the error
+// alerts name the missing piece instead of "Answered 503 without logging why" (2026-09-29).
+const SCHEMA_ERROR_CODES = new Set(["42P01", "42703", "42883"]);
+const schemaErrorsSeen = new Set();
+function noteSchemaError(err, text) {
+  if (!SCHEMA_ERROR_CODES.has(err?.code)) return;
+  const key = String(err.message || err.code);
+  if (schemaErrorsSeen.has(key)) return;
+  schemaErrorsSeen.add(key);
+  console.error("[db] schema error", key, "·", String(text || "").replace(/\s+/g, " ").trim().slice(0, 240));
+}
+
 async function query(text, params) {
-  return pool.query(text, params);
+  try {
+    return await pool.query(text, params);
+  } catch (err) {
+    noteSchemaError(err, text);
+    throw err;
+  }
 }
 
 async function any(text, params) {
@@ -127,33 +145,42 @@ async function result(text, params) {
   return query(text, params);
 }
 
+async function clientQuery(client, text, params) {
+  try {
+    return await client.query(text, params);
+  } catch (err) {
+    noteSchemaError(err, text);
+    throw err;
+  }
+}
+
 async function tx(fn) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const t = {
-      query: (text, params) => client.query(text, params),
+      query: (text, params) => clientQuery(client, text, params),
       any: async (text, params) => {
-        const res = await client.query(text, params);
+        const res = await clientQuery(client, text, params);
         return res.rows;
       },
       manyOrNone: async (text, params) => {
-        const res = await client.query(text, params);
+        const res = await clientQuery(client, text, params);
         return res.rows;
       },
       one: async (text, params) => {
-        const res = await client.query(text, params);
+        const res = await clientQuery(client, text, params);
         if (res.rows.length !== 1) throw new Error(`Expected 1 row, got ${res.rows.length}`);
         return res.rows[0];
       },
       oneOrNone: async (text, params) => {
-        const res = await client.query(text, params);
+        const res = await clientQuery(client, text, params);
         if (res.rows.length === 0) return null;
         if (res.rows.length > 1) throw new Error(`Expected 0 or 1 row, got ${res.rows.length}`);
         return res.rows[0];
       },
-      none: async (text, params) => client.query(text, params),
-      result: async (text, params) => client.query(text, params),
+      none: async (text, params) => clientQuery(client, text, params),
+      result: async (text, params) => clientQuery(client, text, params),
     };
     const result = await fn(t);
     await client.query("COMMIT");
