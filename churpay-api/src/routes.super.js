@@ -9688,10 +9688,11 @@ router.patch("/members/:memberId", requireSuperOwner, async (req, res) => {
             return res.status(409).json({ error: "You cannot move the last admin out of this church." });
           }
         }
-        updates.push(`church_id = $${idx++}`);
+        // organization_id moves with it: the sync trigger treats it as canonical and would put church_id back.
+        updates.push(`church_id = $${idx}`, `organization_id = $${idx++}`);
         params.push(nextChurchId);
       } else if (hasChurchId || hasChurchJoinCode) {
-        updates.push(`church_id = null`);
+        updates.push(`church_id = null`, `organization_id = null`);
       }
     }
 

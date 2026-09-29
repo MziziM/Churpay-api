@@ -31,6 +31,7 @@ import {
 } from "./subscription-invoices.js";
 import { createChurchHelpRouter } from "./church-help.js";
 import { createVisitingMembersRouter } from "./visiting-members.js";
+import { createMemberMergeRouter } from "./member-merge.js";
 import { createMigrationRouter } from "./routes.migrations.js";
 import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js";
 import express from "express";
@@ -34406,7 +34407,7 @@ router.get(
         left join member_message_consent mmc
           on mmc.member_id = m.id and mmc.church_id = m.church_id
         where m.church_id = $1
-          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE' and m.deleted_at is null
           ${excludeLinkedChildrenSql}
           and lower(coalesce(p.household_role, '')) <> 'child'
           and (
@@ -34453,7 +34454,7 @@ router.get(
         left join church_member_profiles p
           on p.church_id = m.church_id and p.member_pk = m.id
         where m.church_id = $1
-          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+          and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE' and m.deleted_at is null
           ${excludeLinkedChildrenSql}
           and lower(coalesce(p.household_role, '')) <> 'child'
           and (
@@ -35223,6 +35224,8 @@ router.delete(
           update members
           set
             church_id = null,
+            -- organization_id too: the sync trigger copies it back into church_id otherwise, and the person stayed (2026-09-29)
+            organization_id = null,
             member_id = null,
             role = 'member',
             phone = null,
@@ -58898,6 +58901,7 @@ const visitingMembersRouter = createVisitingMembersRouter({
 });
 router.use(visitingMembersRouter);
 
+router.use(createMemberMergeRouter({ db, guards: [requireChurchLifeStaff, requireAdminPortalTabsAny("operations", "members"), requireChurchLifePermission("profiles.write")] }));
 router.use(createReadinessRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
 
 router.use(createSupportContinuityRouter({db,requireAdmin}));

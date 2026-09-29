@@ -3790,6 +3790,7 @@ async function deleteCurrentMemberAccount(memberId) {
     let idx = params.length + 1;
 
     const nullMemberColumns = [
+      "organization_id", // else the sync trigger copies it back into church_id and the account stays in the church
       "date_of_birth",
       "apple_user_id",
       "account_type",
