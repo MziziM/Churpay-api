@@ -4,7 +4,13 @@ import fs from "node:fs";
 
 // 2026-09-27: the decision happens at the altar call, after the person registered at the door in the morning.
 const routes = fs.readFileSync(new URL("../src/routes.payments.js", import.meta.url), "utf8");
-const kiosk = fs.readFileSync(new URL("../../src/kiosk/ChurchLifeKioskRedesign.js", import.meta.url), "utf8");
+// The kiosk translates its words (t()/tk() from src/lib/i18n, 2026-09-28). Read it with the wrappers peeled off, so
+// these checks still pin the locked English wording: title={t("X")} -> title="X", t("X") -> "X".
+const untranslated = (s) => s
+  .replace(/=\{t\("((?:[^"\\]|\\.)*)"\)\}/g, '="$1"')
+  .replace(/>\{t\("((?:[^"\\]|\\.)*)"\)\}</g, ">$1<")
+  .replace(/\b(?:t|tk)\("((?:[^"\\]|\\.)*)"\)/g, '"$1"');
+const kiosk = untranslated(fs.readFileSync(new URL("../../src/kiosk/ChurchLifeKioskRedesign.js", import.meta.url), "utf8"));
 const pastor = fs.readFileSync(new URL("../../src/screens/PastorScreens.js", import.meta.url), "utf8");
 const portal = fs.readFileSync(new URL("../public/admin/beta-app.js", import.meta.url), "utf8");
 

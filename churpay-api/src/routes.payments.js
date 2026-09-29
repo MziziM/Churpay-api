@@ -19859,7 +19859,9 @@ router.post("/churches/paystack/disconnect", requireAdmin, async (req, res) => {
 
 // Church options the beta Admin tab edits (Settings › Giving, Branding). Stored in churches.admin_portal_settings
 // next to the service schedule and read by the member app through the church profile.
-const CHURCH_OPTION_KEYS = ["quickAmounts", "guestGiving", "anonymousGiving", "illustrationPalette", "loginShortcuts"];
+const CHURCH_OPTION_KEYS = ["quickAmounts", "guestGiving", "anonymousGiving", "illustrationPalette", "loginShortcuts", "kioskLanguage"];
+// The language the church's kiosk tablets show (founder 2026-09-28): a shared tablet has no language setting of its own.
+const CHURCH_KIOSK_LANGUAGES = new Set(["en", "zu", "st"]);
 const CHURCH_ILLUSTRATION_PALETTES = new Set(["soweto-sunset", "highveld", "jozi-market", "black-white"]);
 const CHURCH_LOGIN_SHORTCUTS = new Set(["give", "scan", "apologies", "checkin", "prayer", "events"]);
 function normalizeChurchOptions(body, existing = {}) {
@@ -19883,6 +19885,11 @@ function normalizeChurchOptions(body, existing = {}) {
     if (keys.length < 3) return { error: "Choose at least three login shortcuts (give, scan, apologies, checkin, prayer, events)." };
     values.loginShortcuts = keys;
   }
+  if (Object.prototype.hasOwnProperty.call(body, "kioskLanguage")) {
+    const language = String(body.kioskLanguage || "").trim().toLowerCase();
+    if (!CHURCH_KIOSK_LANGUAGES.has(language)) return { error: "Choose English, isiZulu or Sesotho for the kiosk." };
+    values.kioskLanguage = language;
+  }
   void existing;
   return { values };
 }
@@ -19893,6 +19900,7 @@ function serializeChurchOptions(settings = {}) {
     anonymousGiving: settings?.anonymousGiving !== false,
     illustrationPalette: CHURCH_ILLUSTRATION_PALETTES.has(String(settings?.illustrationPalette || "")) ? settings.illustrationPalette : "soweto-sunset",
     loginShortcuts: Array.isArray(settings?.loginShortcuts) && settings.loginShortcuts.length ? settings.loginShortcuts : ["give", "scan", "apologies", "checkin", "prayer"],
+    kioskLanguage: CHURCH_KIOSK_LANGUAGES.has(String(settings?.kioskLanguage || "")) ? settings.kioskLanguage : "en",
   };
 }
 

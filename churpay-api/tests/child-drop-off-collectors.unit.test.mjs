@@ -4,7 +4,13 @@ import fs from "node:fs";
 
 // 2026-09-26: household adults drop off, parents collect, the desk picks who is collecting.
 const routes = fs.readFileSync(new URL("../src/routes.payments.js", import.meta.url), "utf8");
-const kiosk = fs.readFileSync(new URL("../../src/kiosk/ChurchLifeKioskRedesign.js", import.meta.url), "utf8");
+// The kiosk translates its words (t()/tk() from src/lib/i18n, 2026-09-28). Read it with the wrappers peeled off, so
+// these checks still pin the locked English wording: title={t("X")} -> title="X", t("X") -> "X".
+const untranslated = (s) => s
+  .replace(/=\{t\("((?:[^"\\]|\\.)*)"\)\}/g, '="$1"')
+  .replace(/>\{t\("((?:[^"\\]|\\.)*)"\)\}</g, ">$1<")
+  .replace(/\b(?:t|tk)\("((?:[^"\\]|\\.)*)"\)/g, '"$1"');
+const kiosk = untranslated(fs.readFileSync(new URL("../../src/kiosk/ChurchLifeKioskRedesign.js", import.meta.url), "utf8"));
 const migration = fs.readFileSync(new URL("../migrations/20260926_2100__child_dropped_off_by.sql", import.meta.url), "utf8");
 
 test("only dropped_off_by gives a non-parent sight of a check-in (never the staff who checked in)", () => {

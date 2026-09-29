@@ -100,7 +100,13 @@ test("the ask fits one SMS at the caps the sender applies", () => {
   assert.equal(fitSmsBody(body), body);
 });
 
-const kiosk = await readFile(new URL("../../src/kiosk/ChurchLifeKioskRedesign.js", import.meta.url), "utf8");
+// The kiosk translates its words (t()/tk() from src/lib/i18n, 2026-09-28). Read it with the wrappers peeled off, so
+// these checks still pin the locked English wording: title={t("X")} -> title="X", t("X") -> "X".
+const untranslated = (s) => s
+  .replace(/=\{t\("((?:[^"\\]|\\.)*)"\)\}/g, '="$1"')
+  .replace(/>\{t\("((?:[^"\\]|\\.)*)"\)\}</g, ">$1<")
+  .replace(/\b(?:t|tk)\("((?:[^"\\]|\\.)*)"\)/g, '"$1"');
+const kiosk = untranslated(await readFile(new URL("../../src/kiosk/ChurchLifeKioskRedesign.js", import.meta.url), "utf8"));
 const app = await readFile(new URL("../../App.js", import.meta.url), "utf8");
 const passScreen = await readFile(new URL("../../src/screens/ChurpayPassScreen.js", import.meta.url), "utf8");
 
@@ -117,7 +123,7 @@ test("the tablet scans a pass with the camera the app already ships", () => {
 });
 
 test("the tablet only says an app link was sent when one was", () => {
-  assert.match(kiosk, /saved\?\.appInviteSent && saved\?\.phone \? `app link sent to/);
+  assert.match(kiosk, /saved\?\.appInviteSent && saved\?\.phone \? t\("app link sent to \{phone\}"/);
   assert.doesNotMatch(kiosk, /saved\?\.phone \? `link sent to/);
   assert.match(app, /appInviteSent: response\?\.appInvite\?\.sent === true/);
   assert.match(app, /visitorAppInvite: kioskMode && registerAppInvite && phone \? true : undefined/);

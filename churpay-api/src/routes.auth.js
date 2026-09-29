@@ -813,6 +813,7 @@ function churchOptionsFromSettings(settings = {}) {
     anonymousGiving: settings?.anonymousGiving !== false,
     illustrationPalette: palettes.has(String(settings?.illustrationPalette || "")) ? settings.illustrationPalette : "soweto-sunset",
     loginShortcuts: Array.isArray(settings?.loginShortcuts) && settings.loginShortcuts.length ? settings.loginShortcuts : ["give", "scan", "apologies", "checkin", "prayer"],
+    kioskLanguage: ["en", "zu", "st"].includes(String(settings?.kioskLanguage || "")) ? settings.kioskLanguage : "en",
   };
 }
 

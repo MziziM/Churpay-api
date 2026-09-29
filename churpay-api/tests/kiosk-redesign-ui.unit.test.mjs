@@ -5,7 +5,13 @@ import { readFile } from "node:fs/promises";
 // Source-text checks for the locked kiosk (public/admin/mockups/kiosk-sunset.locked.html, 2026-09-11):
 // ten frames — idle, door, doorok, kids, kidsdone, pickup, visitor, visitorok, cashcount, cashok.
 const appSource = await readFile(new URL("../../App.js", import.meta.url), "utf8");
-const kioskSource = await readFile(new URL("../../src/kiosk/ChurchLifeKioskRedesign.js", import.meta.url), "utf8");
+// The kiosk translates its words (t()/tk() from src/lib/i18n, 2026-09-28). Read it with the wrappers peeled off, so
+// these checks still pin the locked English wording: title={t("X")} -> title="X", t("X") -> "X".
+const untranslated = (s) => s
+  .replace(/=\{t\("((?:[^"\\]|\\.)*)"\)\}/g, '="$1"')
+  .replace(/>\{t\("((?:[^"\\]|\\.)*)"\)\}</g, ">$1<")
+  .replace(/\b(?:t|tk)\("((?:[^"\\]|\\.)*)"\)/g, '"$1"');
+const kioskSource = untranslated(await readFile(new URL("../../src/kiosk/ChurchLifeKioskRedesign.js", import.meta.url), "utf8"));
 const screenSource = await readFile(new URL("../../src/components/ui/Screen.js", import.meta.url), "utf8");
 
 test("kiosk carries the ten locked frames' copy", () => {
@@ -75,15 +81,15 @@ test("idle stage: hero at 52% of the stage (40% upright), service pills, four ti
   assert.match(kioskSource, /const heroH = Math\.round\(stageH \* \(landscape \? 0\.52 : 0\.4\)\)/);
   assert.match(kioskSource, /Math\.min\(width, heroH \* IlHeroRatio\)/);
   assert.match(kioskSource, /const pills = \(dayServices\.length \? dayServices : service \? \[service\] : \[\]\)/);
-  assert.match(kioskSource, /ring=\{!!t\.first\}/);
+  assert.match(kioskSource, /ring=\{!!tile\.first\}/);
   assert.match(appSource, /kioskServices=\{services\}/);
 });
 
 test("door: household chips, envelope row as a toggle, Usher by default (founder 2026-09-26) recorded as the check-in method", () => {
-  assert.match(kioskSource, /label: `\$\{firstName\(childName\(child\)\)\} · kids`/);
-  assert.match(kioskSource, /pill=\{householdSize\(person\) > 1 \? `Family of \$\{householdSize\(person\)\}` : undefined\}/);
+  assert.match(kioskSource, /label: t\("\{child\} · kids", \{ child: firstName\(childName\(child\)\) \}\)/);
+  assert.match(kioskSource, /pill=\{householdSize\(person\) > 1 \? t\("Family of \{person\}", \{ person: householdSize\(person\) \}\) : undefined\}/);
   assert.match(kioskSource, /accessibilityRole="switch" accessibilityState=\{\{ checked: envelope \}\}/);
-  assert.match(kioskSource, /`Check in \$\{peopleCount\} \$\{peopleCount === 1 \? "person" : "people"\}`/);
+  assert.match(kioskSource, /t\(peopleCount === 1 \? "Check in 1 person" : "Check in \{n\} people", \{ n: peopleCount \}\)/);
   assert.match(appSource, /doorSelectedKidIds/);
   assert.match(appSource, /useState\("USHER"\)/);
   assert.match(appSource, /checkInMethod: kioskMode && \["TAP", "QR", "USHER"\]\.includes\(kioskDoorEntryMethod\) \? kioskDoorEntryMethod : "USHER"/);
@@ -91,7 +97,7 @@ test("door: household chips, envelope row as a toggle, Usher by default (founder
 });
 
 test("door confirmation: charcoal frame with kids-church and next-event cards, envelope noted", () => {
-  assert.match(kioskSource, /Kids church opens at \$\{serviceTime\(service\)/);
+  assert.match(kioskSource, /Kids church opens at \{time\}/);
   assert.match(kioskSource, /const event = useNextEvent\(\)/);
   assert.match(kioskSource, /places left/);
   assert.match(kioskSource, /"envelope noted"/);
@@ -122,7 +128,7 @@ test("pickup: four code boxes auto-verify, older five-character codes still acce
   assert.match(kioskSource, /typed\.length === LEN \|\| typed\.length === MAX/);
   assert.match(kioskSource, /setTimeout\(\(\) => inputRef\.current\?\.focus\(\), 250\)/);
   assert.match(kioskSource, /Registered guardian/);
-  assert.match(kioskSource, /Release \$\{joinNames\(matches\.map\(\(m\) => firstName\(m\?\.childName\)\)\)\} to/);
+  assert.match(kioskSource, /Release \{children\} to \{guardian\}", \{ children: joinNames\(matches\.map\(\(m\) => firstName\(m\?\.childName\)\)\)/);
   assert.match(appSource, /verifyOnly: true/);
 });
 
@@ -134,7 +140,7 @@ test("visitor: three fields, decide card, More details pinned at the bottom, thr
   assert.match(kioskSource, /Add a name to continue/);
   assert.match(kioskSource, /"A call this week"/);
   assert.match(kioskSource, /"The Churpay app"/);
-  assert.match(kioskSource, /Sit with the \$\{surname\(saved\.cameWith\)\} row/);
+  assert.match(kioskSource, /Sit with the \{cameWith\} row/);
   assert.match(kioskSource, /"No pressure to give"/);
   assert.match(appSource, /kind: "visitor"/);
   assert.match(appSource, /cameWith: String\(registerCameWith \|\| ""\)\.trim\(\)/);

@@ -160,7 +160,7 @@ No saved templates yet.,Azikho izifanekiso ezigciniwe okwamanje.,Ha ho mehlala e
 No service scheduled,Ayikho inkonzo ehleliwe,Ha ho tshebeletso e rerilweng
 No team scheduled yet,Alikho ithimba elihleliwe okwamanje,Ha ho sehlopha se rerilweng hajwale
 No teams scheduled yet,Awekho amathimba ahleliwe okwamanje,Ha ho dihlopha tse rerilweng hajwale
-"Nobody by that name. Someone new is registered at the kiosk: I'm new here, Made a decision today.",Akekho onalelo gama. Umuntu omusha ubhaliswa ku-kiosk: “I'm new here” noma “Made a decision today”.,Ha ho motho ya nang le lebitso leo. Motho e motjha o ngodiswa kiosk: “I'm new here” kapa “Made a decision today”.
+"Nobody by that name. Someone new is registered at the kiosk: I'm new here, Made a decision today.",Akekho onalelo gama. Umuntu omusha ubhaliswa ku-kiosk: “Ngimusha lapha” noma “Ngenze isinqumo namuhla”.,Ha ho motho ya nang le lebitso leo. Motho e motjha o ngodiswa kiosk: “Ke motjha mona” kapa “Ke entse qeto kajeno”.
 Nobody is waiting on care this week.,Akekho olinde ukunakekelwa kuleli sonto.,Ha ho motho ya emetseng tlhokomelo bekeng ena.
 Nobody on it yet,Akekho kulo okwamanje,Ha ho motho ho sona hajwale
 Nobody scheduled yet,Akekho ohleliwe okwamanje,Ha ho motho ya rerilweng hajwale
@@ -1361,3 +1361,250 @@ your church,ibandla lakho,kereke ya hao
 {pending} saved action(s) still need attention. Pull down to retry. Your work remains on this device.,Izenzo ezilondoloziwe ezingu-{pending} zisadinga ukunakwa. Donsela phansi ukuze uzame futhi. Umsebenzi wakho usasele kule divayisi.,Diketso tse {pending} tse bolokilweng di sa hloka tlhokomelo. Hula tlase ho leka hape. Mosebetsi wa hao o sa ntse o le sesebedisweng sena.
 {savedName} profile updated.,Iphrofayela ka-{savedName} ibuyekeziwe.,Profaele ya {savedName} e ntlafaditswe.
 {selectedService} · {effectiveAttendanceTotal} arrivals,{selectedService} · abafikile abangu-{effectiveAttendanceTotal},{selectedService} · ba fihlileng ba {effectiveAttendanceTotal}
+1 envelope · {amount} expected,Imvilophu e-1 · kulindeleke {amount},Enfolopo e le 1 · ho lebelletswe {amount}
+1 label printing on {printer},Ilebula eli-1 liyaphrintwa ku-{printer},Leibole e le 1 e a hatiswa ho {printer}
+A call this week,Ucingo kuleli sonto,Mohala bekeng ena
+A member's name,Igama lelungu,Lebitso la setho
+Add a name to continue.,Faka igama ukuze uqhubeke.,Kenya lebitso ho tswela pele.
+Address · optional,Ikheli · akuphoqelekile,Aterese · boikgethelo
+Amount per fund,Inani ngesikhwama ngasinye,Palo ka letlole ka leng
+An usher will walk you in,Umbonisi uzokungenisa,Molebedi o tla o felehetsa ka hare
+Approved counter,Obalayo ovunyiwe,Mmadi ya dumeletsweng
+Ask again,Buza futhi,Botsa hape
+"Ask again, or register them as a new visitor","Buza futhi, noma umbhalise njengesivakashi esisha","Botsa hape, kapa o mo ngodise e le moeti e motjha"
+Ask an admin to approve two offering counters first.,Cela umphathi avume ababali bomnikelo ababili kuqala.,Kopa motsamaisi a dumele babadi ba nyehelo ba babedi pele.
+"Ask first. WhatsApp, or SMS if they're not on WhatsApp.","Buza kuqala. WhatsApp, noma i-SMS uma bengekho ku-WhatsApp.","Botsa pele. WhatsApp, kapa SMS haeba ba se ho WhatsApp."
+Ask them on their phone,Babuze ocingweni lwabo,Ba botse ka mohala wa bona
+Asked at {askedAt},Kubuziwe ngo-{askedAt},Ho botsitswe ka {askedAt}
+Asking…,Kuyabuzwa…,E a botsa…
+Audit trail,Umlando wokuhlolwa,Nalane ya tlhahlobo
+Birthday · optional,Usuku lokuzalwa · akuphoqelekile,Letsatsi la tswalo · boikgethelo
+Both counters confirm with their own PIN. The count goes to the admin confirm queue. Nothing is booked from this tablet.,Bobabili ababali baqinisekisa nge-PIN yabo. Isibalo siya ohlwini lokuqinisekisa lomphathi. Akukho okufakwa ezincwadini kusuka kule thebhulethi.,Babadi ka bobedi ba netefatsa ka PIN ya bona. Palo e ya lenaneng la netefatso la motsamaisi. Ha ho letho le kenngwang dibukeng ho tswa theboleteng ena.
+Brought an envelope?,Uphethe imvilophu?,O tlisitse enfelopo?
+Call the kids lead. Never release on a name alone.,Biza umholi wezingane. Ungalokothi unikeze ingane ngegama kuphela.,Bitsa moetapele wa bana. O se ke wa fana ka ngwana ka lebitso feela.
+Came with · optional,Ufike nobani · akuphoqelekile,O tlile le mang · boikgethelo
+Camera access is off. Turn it on in the tablet's settings.,Ukufinyelela kwekhamera kuvaliwe. Kuvule kuzilungiselelo zethebhulethi.,Phihlello ya khamera e kwetswe. E bule ho ditlhophiso tsa thebolete.
+Can't find them?,Awubatholi?,Ha o ba fumane?
+Change parent,Shintsha umzali,Fetola motswadi
+Check in 1 child,Bhalisa ingane e-1,Ingodisa ngwana a le 1
+Check in a child who isn't on Churpay,Bhalisa ingane engekho ku-Churpay,Ingodisa ngwana ya seng ho Churpay
+Check in at {church}?,Bhalisa ku-{church}?,Ingodisa ho {church}?
+Check in children,Bhalisa izingane,Ingodisa bana
+Check in this child,Bhalisa le ngane,Ingodisa ngwana enwa
+Check in {first} as a visitor,Bhalisa u-{first} njengesivakashi,Ingodisa {first} e le moeti
+Check in {n} children,Bhalisa izingane ezingu-{n},Ingodisa bana ba {n}
+Check-in failed. Try again.,Ukubhalisa kwehlulekile. Zama futhi.,Ho ingodisa ho hlolehile. Leka hape.
+Checked in by,Ubhaliswe ngu,O ingodisitswe ke
+Checked in to {service},Ubhaliswe ku-{service},O ingodisitswe ho {service}
+Checked in with you,Ubhaliswe nawe,O ingodisitswe le wena
+Checking in…,Kuyabhaliswa…,E a ingodisa…
+Checking the code…,Kuhlolwa ikhodi…,E hlahloba khoutu…
+Child's full name,Igama eliphelele lengane,Lebitso le felletseng la ngwana
+Choose a recorder and a witness.,Khetha obhalayo nofakazi.,Kgetha mongodi le paki.
+Choose someone,Khetha umuntu,Kgetha motho
+Choose who made the decision,Khetha owenze isinqumo,Kgetha ya entseng qeto
+Churpay,Churpay,Churpay
+Churpay pass · scanned {scannedAt},Iphasi ye-Churpay · iskenwe ngo-{scannedAt},Phasa ya Churpay · e skenilwe ka {scannedAt}
+Collecting instead?,Ulanda kunalokho?,O lata ho e na le hoo?
+Confirm the guardian,Qinisekisa umnakekeli,Netefatsa mohlokomedi
+Contact,Ukuxhumana,Puisano
+Continue to witness,Qhubekela kufakazi,Tswela pele ho paki
+Could not ask again. Try in a moment.,Ayikwazanga ukubuza futhi. Zama emzuzwini.,Ha ya kgona ho botsa hape. Leka kapelenyana.
+Could not ask them. Try again.,Ayikwazanga ukubabuza. Zama futhi.,Ha ya kgona ho ba botsa. Leka hape.
+Could not load counters.,Ayikwazanga ukulayisha ababali.,Ha ya kgona ho jarolla babadi.
+Could not load the check-in QR.,Ayikwazanga ukulayisha i-QR yokubhalisa.,Ha ya kgona ho jarolla QR ya ho ingodisa.
+Could not record the decision. Try again.,Ayikwazanga ukurekhoda isinqumo. Zama futhi.,Ha ya kgona ho ngola qeto. Leka hape.
+Could not search.,Ayikwazanga ukusesha.,Ha ya kgona ho batla.
+Could not submit the count.,Ayikwazanga ukuthumela isibalo.,Ha ya kgona ho romela palo.
+Count offering,Bala umnikelo,Bala nyehelo
+Count saved.,Isibalo silondoloziwe.,Palo e bolokilwe.
+Count today's offering,Bala umnikelo wanamuhla,Bala nyehelo ya kajeno
+Counted by,Kubalwe ngu,E badilwe ke
+Device,Idivayisi,Sesebediswa
+Done · back to the door,Kwenziwe · buyela emnyango,Ho phethilwe · kgutlela monyako
+Drop off and pick up,Ukushiya nokulanda,Ho siya le ho lata
+Email · optional,I-imeyili · akuphoqelekile,Imeile · boikgethelo
+Enter an amount for at least one fund.,Faka inani okungenani lesikhwama esisodwa.,Kenya palo bakeng sa bonyane letlole le le leng.
+Enter the pickup code,Faka ikhodi yokulanda,Kenya khoutu ya ho lata
+Envelopes noted at the door,Izimvilophu eziqashelwe emnyango,Dienfolopo tse ngotsweng monyako
+Family of {person},Umndeni ka-{person},Lelapa la {person}
+"Family · dropping off, not the parent","Umndeni · oshiya ingane, akusiye umzali","Lelapa · o siya ngwana, ha se motswadi"
+Fewer details,Imininingwane embalwa,Dintlha tse fokolang
+Fill in their details,Gcwalisa imininingwane yabo,Tlatsa dintlha tsa bona
+Find,Thola,Fumana
+Find the parent,Thola umzali,Fumana motswadi
+First-time decision recorded · the new-converts team will call this week,Isinqumo sokuqala sirekhodiwe · ithimba labaphendukile abasha lizoshaya ucingo kuleli sonto,Qeto ya pele e ngotswe · sehlopha sa ba sokolohileng ba batjha se tla letsa bekeng ena
+Flip camera,Phendula ikhamera,Fetola khamera
+From the new-converts team,Kusuka ethimbeni labaphendukile abasha,Ho tswa ho sehlopha sa ba sokolohileng ba batjha
+From the pastor's team,Kusuka ethimbeni lomfundisi,Ho tswa ho sehlopha sa moruti
+"Give this code to the guardian. They show it at pickup, with their name and phone.","Nika umnakekeli le khodi. Uyikhombisa uma elanda, kanye negama nocingo lwakhe.","Fa mohlokomedi khoutu ena. O e bontsha ha a lata, mmoho le lebitso le mohala wa hae."
+Guardian at drop-off,Umnakekeli ngesikhathi eshiya ingane,Mohlokomedi ha a siya ngwana
+Guardian name,Igama lomnakekeli,Lebitso la mohlokomedi
+Guardian not recorded,Umnakekeli akabhaliwe,Mohlokomedi ha a ngolwa
+Guardian on profile,Umnakekeli osephrofayeleni,Mohlokomedi ya profaeleng
+Guardian phone,Ucingo lomnakekeli,Mohala wa mohlokomedi
+Have the Churpay app?,Unayo i-app ye-Churpay?,O na le app ya Churpay?
+Home screen,Isikrini sasekhaya,Skrine sa lehae
+I'm new here,Ngimusha lapha,Ke motjha mona
+"If this number is on Churpay, they'll get a message to say yes","Uma le nombolo iku-Churpay, bazothola umlayezo wokuvuma","Haeba nomoro ena e le ho Churpay, ba tla fumana molaetsa ho re e"
+In Kids church,Ebandleni lezingane,Kerekeng ya bana
+In Kids church · pickup code {kidsCode},Ebandleni lezingane · ikhodi yokulanda {kidsCode},Kerekeng ya bana · khoutu ya ho lata {kidsCode}
+"In the app, or on WhatsApp if it's closed","Ku-app, noma ku-WhatsApp uma ivaliwe","Ho app, kapa ho WhatsApp haeba e kwetswe"
+Kids church opens at {time},Ibandla lezingane livula ngo-{time},Kereke ya bana e bula ka {time}
+"Kids church opens at {time}, {room}","Ibandla lezingane livula ngo-{time}, {room}","Kereke ya bana e bula ka {time}, {room}"
+Kids church · pickup,Ibandla lezingane · ukulanda,Kereke ya bana · ho lata
+Kids church · {selectedService},Ibandla lezingane · {selectedService},Kereke ya bana · {selectedService}
+Loading approved counters…,Kulayishwa ababali abavunyiwe…,Ho kenya babadi ba dumeletsweng…
+Long queue?,Umugqa mude?,Mola o molelele?
+Made a decision today,Ngenze isinqumo namuhla,Ke entse qeto kajeno
+Member at {home},Ilungu le-{home},Setho sa {home}
+Members and families,Amalungu nemindeni,Ditho le malapa
+More details,Imininingwane eyengeziwe,Dintlha tse ding
+More people match. Keep typing: add the surname or the phone number.,Kukhona abantu abaningi abafanayo. Qhubeka uthayipha: faka isibongo noma inombolo yocingo.,Ho na le batho ba bangata ba tshwanang. Tswela pele o thaepa: kenya fane kapa nomoro ya mohala.
+Name and surname,Igama nesibongo,Lebitso le fane
+New here,Omusha lapha,Motjha mona
+Next event,Umcimbi olandelayo,Ketsahalo e latelang
+Next family,Umndeni olandelayo,Lelapa le latelang
+Next person in {n}…,Umuntu olandelayo ku-{n}…,Motho ya latelang ka {n}…
+No approved offering counters yet.,Akukabi khona ababali bomnikelo abavunyiwe.,Ha ho so be le babadi ba nyehelo ba dumeletsweng.
+No guardian was written down. Call the kids lead.,Akukho mnakekeli obhaliwe. Biza umholi wezingane.,Ha ho mohlokomedi ya ngotsweng. Bitsa moetapele wa bana.
+No one by that name yet.,Akekho onalelo gama okwamanje.,Ha ho motho ya nang le lebitso leo hajwale.
+No open service is selected. Refresh the tablet and try again.,Ayikho inkonzo evulekile ekhethiwe. Vuselela ithebhulethi bese uzama futhi.,Ha ho tshebeletso e bulehileng e kgethilweng. Ntjhafatsa thebolete mme o leke hape.
+No pressure to give,Akukho ukuphoqwa ukuthi unikele,Ha ho qobello ya ho fana
+No printer set — show the parent this code,Ayikho iphrinta esethiwe — khombisa umzali le khodi,Ha ho printara e behilweng — bontsha motswadi khoutu ena
+No yes yet,Abakavumi okwamanje,Ha ba eso re e
+Nobody by that name yet.,Akekho umuntu onalelo gama okwamanje.,Ha ho motho ya nang le lebitso leo ha jwale.
+Nobody here may collect yet. Call the kids lead.,Akekho lapha ovunyelwe ukulanda okwamanje. Biza umholi wezingane.,Ha ho motho mona ya dumelletsweng ho lata hajwale. Bitsa moetapele wa bana.
+Not on the list?,Awukho ohlwini?,Ha o lenaneng?
+Note it for the count. Nothing is booked here.,Kubhale ukuze kubalwe. Akukho okufakwa ezincwadini lapha.,E ngole bakeng sa palo. Ha ho letho le kenngwang dibukeng mona.
+Nothing was typed and no copy of their record is made. The visit is saved against {first}'s own Churpay record.,Akukho okuthayiphiwe futhi akwenziwa ikhophi yerekhodi labo. Ukuvakasha kulondolozwa erekhodini le-Churpay lika-{first} uqobo.,Ha ho letho le thaepilweng mme ha ho etswe kopi ya rekoto ya bona. Ketelo e bolokwa rekotong ya Churpay ya {first} ka boyena.
+Nursery,Igumbi lezinsana,Kamore ya masea
+On its way to the Money tab for approval,Isendleleni eya kuthebhu ethi Imali ukuze ivunywe,E tseleng e ya tabong ya Tjhelete bakeng sa ho dumellwa
+On their phone,Ocingweni lwabo,Mohaleng wa bona
+Only if {first} asks for it. Off until then.,Kuphela uma u-{first} ekucela. Kuvaliwe kuze kube yilapho.,Feela haeba {first} a e kopa. E kwetswe ho fihlela ka nako eo.
+Opening the camera…,Kuvulwa ikhamera…,E bula khamera…
+Or scan the label or the parent's app,Noma uskene ilebula noma i-app yomzali,Kapa o skene leibole kapa app ya motswadi
+Parent {labelParent},Umzali {labelParent},Motswadi {labelParent}
+Parent's name or phone,Igama lomzali noma ucingo,Lebitso la motswadi kapa mohala
+Phone ends {phoneEnd},Ucingo lugcina ngo-{phoneEnd},Mohala o qetella ka {phoneEnd}
+Phone not with them?,Abanalo ucingo?,Ha ba na mohala?
+Phone or surname works too,Ucingo noma isibongo nakho kuyasebenza,Mohala kapa fane le tsona di a sebetsa
+"Phone, birthday, address and giving stay with {home}","Ucingo, usuku lokuzalwa, ikheli neminikelo kuhlala ku-{home}","Mohala, letsatsi la tswalo, aterese le dinyehelo di dula le {home}"
+Pickup and release,Ukulanda nokukhulula,Ho lata le ho lokolla
+Pickup code · {family} family,Ikhodi yokulanda · umndeni wakwa-{family},Khoutu ya ho lata · lelapa la {family}
+Printer,Iphrinta,Printara
+Reconcile against the count in the portal.,Qhathanisa nokubala okusephothali.,Bapisa le palo e portaleng.
+Record {chosen}'s decision,Rekhoda isinqumo sika-{chosen},Ngola qeto ya {chosen}
+Recorded as a first-time decision today,Kurekhodwe njengesinqumo sokuqala namuhla,E ngotswe e le qeto ya pele kajeno
+Recorded by,Kurekhodwe ngu,E ngotswe ke
+Register a new person,Bhalisa umuntu omusha,Ngodisa motho e motjha
+Register instead,Kunalokho bhalisa,Ngodisa ho e na le moo
+Register them as a new visitor instead. Nothing is shared.,Kunalokho babhalise njengesivakashi esisha. Akukho okwabelwanayo.,Ho e na le moo ba ngodise e le moeti e motjha. Ha ho letho le arolelanwang.
+Registered guardian,Umnakekeli obhalisiwe,Mohlokomedi ya ngodisitsweng
+Registration failed.,Ukubhalisa kuhlulekile.,Ho ngodisa ho hlolehile.
+Registration failed. Please try again.,Ukubhalisa kuhlulekile. Sicela uzame futhi.,Ho ngodisa ho hlolehile. Ka kopo leka hape.
+Release,Khulula,Lokolla
+Release to a guardian,Khulula kumnakekeli,Lokolla ho mohlokomedi
+Release {children} to {guardian},Khulula u-{children} ku-{guardian},Lokolla {children} ho {guardian}
+Reprint labels,Phrinta amalebula futhi,Hatisa dileibole hape
+Rooms,Amakamelo,Diphaposi
+Save and check in,Londoloza bese ubhalisa,Boloka mme o ingodise
+Save their decision,Londoloza isinqumo sabo,Boloka qeto ya bona
+Scan their Churpay pass,Skena iphasi yabo ye-Churpay,Skena phasa ya bona ya Churpay
+Scan their pass,Skena iphasi yabo,Skena phasa ya bona
+Search again,Sesha futhi,Batla hape
+Send them the Churpay app link,Bathumelele isixhumanisi se-app ye-Churpay,Ba romele sehokelo sa app ya Churpay
+Serving,Ukusebenza,Ho sebeletsa
+Serving today,Bakhonza namuhla,Ba sebeletsa kajeno
+"Show it at pickup, or the usher scans it. It's also in the parent's Churpay app.","Yikhombise uma ulanda, noma umbonisi ayiskene. Iphinde ibe ku-app ye-Churpay yomzali.","E bontshe ha o lata, kapa molebedi a e skene. E boetse e le ho app ya Churpay ya motswadi."
+Show the check-in QR,Khombisa i-QR yokubhalisa,Bontsha QR ya ho ingodisa
+Sign this tablet out?,Ukhiphe le thebhulethi?,Tswisa thebolete ena?
+Sit anywhere you like,Hlala noma kuphi lapho uthanda khona,Dula hohle moo o ratang teng
+Sit with the {cameWith} row,Hlala nomugqa ka-{cameWith},Dula le mola wa {cameWith}
+"Staff, after the service","Abasebenzi, ngemva kwenkonzo","Basebetsi, kamora tshebeletso"
+Street and suburb,Umgwaqo nesabelo,Seterata le sebaka
+Submit count,Thumela ukubala,Romela palo
+Submit count · both PINs,Thumela ukubala · ama-PIN omabili,Romela palo · di-PIN tse pedi
+Submitting…,Iyathumela…,E a romela…
+Sunbeams,Sunbeams,Sunbeams
+Tablet,Ithebhulethi,Thebolete
+Tablet menu,Imenyu yethebhulethi,Menyu ya thebolete
+Tap each child staying today.,Thepha ingane ngayinye esala namuhla.,Tobetsa ngwana e mong le e mong ya salang kajeno.
+Tap what you're here for.,Thepha lokho okulethe lapha.,Tobetsa seo o tletseng sona mona.
+Tap who is collecting,Thepha olandayo,Tobetsa ya latang
+That pass could not be read. Ask them to open it again.,Leyo phasi ayikwazanga ukufundwa. Bacele bayivule futhi.,Phasa eo ha ya kgona ho balwa. Ba kope ho e bula hape.
+The Churpay app,I-app ye-Churpay,App ya Churpay
+The children and their registered guardian show here once the code matches.,Izingane nomnakekeli wazo obhalisiwe bavela lapha uma ikhodi ifana.,Bana le mohlokomedi wa bona ya ngodisitsweng ba hlaha mona hang ha khoutu e tshwana.
+The new-converts team follows up,Ithimba labaphendukile abasha liyalandelela,Sehlopha sa ba sokolohileng ba batjha se a latela
+The pass shares a name and a home church. Nothing else.,Iphasi yabelana ngegama nebandla lasekhaya kuphela. Akukho okunye.,Phasa e arolelana lebitso le kereke ya lapeng feela. Ha ho letho le leng.
+The service check-in QR could not be generated.,I-QR yokubhalisa enkonzweni ayikwazanga ukwenziwa.,QR ya ho ingodisa tshebeletsong ha ya kgona ho etswa.
+Their details,Imininingwane yabo,Dintlha tsa bona
+Their name shows only if they say yes,Igama labo livela kuphela uma bevuma,Lebitso la bona le hlaha feela ha ba re e
+They,Bona,Bona
+They open Profile › My Churpay pass and hold it up to the camera.,Bavula i-Iphrofayela › Iphasi yami ye-Churpay bese beyibonisa ekhamera.,Ba bula Profaele › Phasa ya ka ya Churpay mme ba e bontsha khamera.
+This church,Leli bandla,Kereke ena
+Today you're our guest,Namuhla uyisivakashi sethu,Kajeno o moeti wa rona
+Today’s service,Inkonzo yanamuhla,Tshebeletso ya kajeno
+Toddlers,Abancane,Bana ba banyenyane
+Total counted,Isamba esibaliwe,Kakaretso e badilweng
+Total · pending approval,Isamba · silinde ukuvunywa,Kakaretso · e emetse tumello
+Trailblazers,Trailblazers,Trailblazers
+Two approved offering counters are needed. An admin adds them under Settings › Offering counters.,Kudingeka ababali bomnikelo ababili abavunyiwe. Umphathi uyabafaka ku-Izilungiselelo › Ababali bomnikelo.,Ho hlokahala babadi ba nyehelo ba babedi ba dumeletsweng. Motsamaisi o ba kenya ho Ditlhophiso › Babadi ba nyehelo.
+Update this tablet's Churpay app to scan passes.,Buyekeza i-app ye-Churpay yale thebhulethi ukuze uskene amaphasi.,Ntlafatsa app ya Churpay ya thebolete ena ho skena diphasa.
+View the count,Buka ukubala,Sheba palo
+"Visiting family. Ask their name and phone, then tap to confirm.","Umndeni ovakashile. Buza igama labo nocingo, bese uthepha ukuze uqinisekise.","Lelapa le etileng. Botsa lebitso la bona le mohala, ebe o tobetsa ho netefatsa."
+Visiting family?,Umndeni ovakashile?,Lelapa le etileng?
+Visiting from {homeChurchName},Uvakashile uvela e-{homeChurchName},O etile o tswa {homeChurchName}
+"Visitor, or a decision today","Isivakashi, noma isinqumo namuhla","Moeti, kapa qeto kajeno"
+Waiting for yes,Kulindwe yebo,Ho emetswe e
+"Walk-in, not on this list","Ufike engabhalisile, akekho kulolu hlu","O fihlile a sa ingodiswa, ha a lenaneng lena"
+We'll send a link to your phone,Sizothumela isixhumanisi ocingweni lwakho,Re tla romela sehokelo mohaleng wa hao
+We've asked on their phone,Sibuzile ocingweni lwabo,Re botsitse mohaleng wa bona
+Welcome tablet,Ithebhulethi yokwamukela,Thebolete ya kamohelo
+Welcome to the family,Siyakwamukela emndenini,Rea o amohela lelapeng
+"Welcome, {name}.","Siyakwamukela, {name}.","Rea o amohela, {name}."
+Welcome. Tell us who you are.,Siyakwamukela. Sitshele ukuthi ungubani.,Rea o amohela. Re bolelle hore o mang.
+What prints,Okuphrintwayo,Se hatiswang
+What {church} sees,Okubonwa yi-{church},Seo {church} e se bonang
+Which family?,Imuphi umndeni?,Lelapa lefe?
+Who made a decision?,Ubani owenze isinqumo?,Ke mang ya entseng qeto?
+Who's checking in?,Ubani obhalisayo?,Ke mang ya ingodisang?
+Who's staying with us today?,Ubani osala nathi namuhla?,Ke mang ya salang le rona kajeno?
+Who's with you today?,Ubani onawe namuhla?,Ke mang ya nang le wena kajeno?
+Witnessed by,Kufakazwe ngu,Paki ke
+Wrong guardian?,Umnakekeli ongesiye?,Mohlokomedi e seng yena?
+Wrong number?,Inombolo engeyona?,Nomoro e fosahetseng?
+You'll need the tablet's username and password to sign back in.,Uzodinga igama lomsebenzisi nephasiwedi yethebhulethi ukuze ungene futhi.,O tla hloka lebitso la mosebedisi le phasewete ya thebolete ho kena hape.
+Your details stayed home,Imininingwane yakho isale ekhaya,Dintlha tsa hao di sala hae
+Youth,Intsha,Batjha
+Youth · checks in at the door,Intsha · ibhalisa emnyango,Batjha · ba ingodisa monyako
+app link sent to {phone},isixhumanisi se-app sithunyelwe ku-{phone},sehokelo sa app se rometswe ho {phone}
+checked in to {service},ubhalisile ku-{service},o ingodisitse ho {service}
+ended {time},iphele ngo-{time},e fedile ka {time}
+envelope noted,imvilophu ibhaliwe,enfelopo e ngotswe
+first-time decision recorded,isinqumo sokuqala sirekhodiwe,qeto ya pele e ngotswe
+guardian,umnakekeli,mohlokomedi
+here {lastCheckInAt},ubelapha {lastCheckInAt},o ne a le mona {lastCheckInAt}
+in since {checkedInAt},ungene kusukela ngo-{checkedInAt},o kene ho tloha ka {checkedInAt}
+last {day},ngo-{day} odlule,{day} e fetileng
+phone ends {phoneEnd},ucingo lugcina ngo-{phoneEnd},mohala o qetella ka {phoneEnd}
+phone ends {visitorPhoneEnd},ucingo lugcina ngo-{visitorPhoneEnd},mohala o qetella ka {visitorPhoneEnd}
+same code,ikhodi efanayo,khoutu e tshwanang
+the label printer,iphrinta yamalebula,printara ya dileibole
+their church,ibandla labo,kereke ya bona
+today's service,inkonzo yanamuhla,tshebeletso ya kajeno
+{availableSpots} places left,kusele izindawo ezingu-{availableSpots},ho setse dibaka tse {availableSpots}
+{child} · kids,{child} · izingane,{child} · bana
+{church} may contact me,I-{church} ingaxhumana nami,{church} e ka ikopanya le nna
+{church} sees your name and church only,I-{church} ibona igama lakho nebandla lakho kuphela,{church} e bona lebitso la hao le kereke ya hao feela
+{first} is visiting today.,U-{first} uvakashile namuhla.,{first} o etile kajeno.
+{liveCount} checked in,{liveCount} ababhalisile,{liveCount} ba ingodisitsweng
+{liveCount} kids in,Izingane ezingu-{liveCount} zingene,Bana ba {liveCount} ba kene
+{n} envelopes · {amount} expected,Izimvilophu ezingu-{n} · kulindeleke u-{amount},Dienfolopo tse {n} · ho lebelletswe {amount}
+{n} labels printing on {printer},Amalebula angu-{n} ayaphrintwa ku-{printer},Dileibole tse {n} di a hatiswa ho {printer}
+{person} in household,U-{person} usemndenini,{person} o lelapeng
+{service} · count,{service} · ukubala,{service} · palo
+{service} · visitor,{service} · isivakashi,{service} · moeti
+{team} · serving today,{team} · bakhonza namuhla,{team} · ba sebeletsa kajeno
+{years} yrs,iminyaka engu-{years},dilemo tse {years}
+"· email, birthday, address","· i-imeyili, usuku lokuzalwa, ikheli","· imeile, letsatsi la tswalo, aterese"

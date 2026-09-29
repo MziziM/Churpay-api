@@ -46,4 +46,4 @@ member screens in `App.js` now translate. Text that is saved or sent as a record
 "URGENT •" subject, visitor "Came with…" and desk "Captured at…" notes, Connect Group apology reasons, the door
 terminal payment description, and the CSS injected into the checkout page. A file with no `t()` is invisible to the
 coverage scan, so check new screens with `grep -c 't("'`. `churpay-api/tests/app-translator-scope.unit.test.mjs`
-fails if any `t()` reaches something other than the translator. The kiosk (`src/kiosk/`) is still English only.
+fails if any `t()` reaches something other than the translator. The kiosk (`src/kiosk/ChurchLifeKioskRedesign.js`) translates too (2026-09-28): a shared tablet has no language of its own, so it shows the church's **kiosk language** (portal Admin › Access › Kiosk devices › Kiosk language, stored as `kioskLanguage` with the church options and read through `/auth/church/me`); the check-in desk sets it when a kiosk device opens.

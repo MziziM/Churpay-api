@@ -10,7 +10,7 @@ const requireRoot = createRequire(new URL("../../package.json", import.meta.url)
 const babel = requireRoot("@babel/core");
 const traverse = requireRoot("@babel/traverse").default;
 const files = ["App.js", "src/screens/PastorScreens.js", "src/screens/AdminWorkspaceScreens.js", "src/screens/ServingScheduleScreen.js",
-  "src/screens/ChildSafetyScreen.js", "src/screens/EventHouseholdScreen.js", "src/screens/GroupWorkspaceScreen.js"];
+  "src/screens/ChildSafetyScreen.js", "src/screens/EventHouseholdScreen.js", "src/screens/GroupWorkspaceScreen.js", "src/kiosk/ChurchLifeKioskRedesign.js"];
 
 test("every t() in the app reaches the translator", () => {
   for (const file of files) {
@@ -25,6 +25,8 @@ test("every t() in the app reaches the translator", () => {
         if (!binding) return problems.push(`${callee.name} unbound at ${p.node.loc.start.line}`);
         const fromHook = binding.path.isVariableDeclarator() && binding.path.node.init?.type === "CallExpression" && binding.path.node.init.callee.name === "useI18n";
         if (binding.kind !== "module" && !fromHook) problems.push(`${callee.name} at ${p.node.loc.start.line} is a ${binding.kind}, not the translator`);
+        // a t() outside any function runs once when the app loads, so it would stay in that first language forever
+        if (callee.name === "t" && !p.getFunctionParent()) problems.push(`t at ${p.node.loc.start.line} runs at load; mark it tk() and translate where shown`);
       },
     });
     assert.deepEqual(problems, [], `${file}: ${problems.slice(0, 5).join("; ")}`);

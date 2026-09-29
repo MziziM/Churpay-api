@@ -3381,6 +3381,9 @@
         {label:'Illustration palette', name:'illustrationPalette', type:'select', options:[{label:'Soweto sunset', value:'soweto-sunset'}, {label:'Highveld', value:'highveld'}, {label:'Jozi market', value:'jozi-market'}, {label:'Black and white', value:'black-white'}], value:function(){ return (live.portalSettings && live.portalSettings.illustrationPalette) || 'soweto-sunset'; }, required:true},
         {label:'Login shortcuts (comma separated: give, scan, apologies, checkin, prayer, events)', name:'loginShortcuts', value:function(){ return arrayOf(live.portalSettings && live.portalSettings.loginShortcuts).join(',') || 'give,scan,apologies,checkin,prayer'; }, placeholder:'give,scan,apologies,checkin,prayer', required:true}
       ] },
+      saveKioskLanguage:{ title:'Kiosk language', detail:'The language your door and kids tablets show. The tablets change the next time they load; members still choose their own language in the app.', cta:'Save kiosk language', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Kiosk language', name:'kioskLanguage', type:'select', options:[{label:'English', value:'en'}, {label:'isiZulu', value:'zu'}, {label:'Sesotho', value:'st'}], value:function(){ return (live.portalSettings && live.portalSettings.kioskLanguage) || 'en'; }}
+      ] },
       createNetwork:{ title:'Start a network', detail:'Your church becomes head office. Invite assemblies by their join code; each one accepts before head office sees anything, and only its totals are shared (giving, members, last Sunday), never member details. Set a levy to 0% if you do not use one.', cta:'Start the network', mode:'Live posting', modeClass:'live', when:function(){ return !(live.networks && live.networks.headOf); }, fields:[
         {label:'Network name', name:'name', placeholder:'e.g. Grace Fellowship of Churches', required:true},
         {label:'Levy (% a month)', name:'levyPct', placeholder:'0', inputmode:'decimal', value:'0'},
@@ -3658,7 +3661,7 @@
       },
       admin:{
         'church-profile':{ title:'Church profile', detail:'Church details, weekly service times and campuses.', render:renderChurchProfilePage, actions:['saveChurchProfile','saveCampus'] },
-        users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, kiosk and children logins, offering counters and accountant access.', render:renderAccessPage, actions:['saveDeviceAccount','saveAccountantAccess','updateMyAccount'] },
+        users:{ title:'Access', detail:'Who can sign in and what they may do: staff roles, kiosk and children logins, offering counters and accountant access.', render:renderAccessPage, actions:['saveDeviceAccount','saveKioskLanguage','saveAccountantAccess','updateMyAccount'] },
         branding:{ title:'Branding', detail:'The logo, illustration palette and login shortcuts members see.', render:renderBrandingPage, actions:['saveBranding'] },
         integrations:{ title:'Payments', detail:'Paystack settlement, what members see when they give, and Section 18A certificates.', render:renderPaymentsPage, actions:['connectPaystack','verifyPaystackAccount','saveGivingSettings','saveSection18aSettings'] },
         messaging:{ title:'Messaging', detail:'WhatsApp and SMS: delivery settings, your consent, templates, usage and extra messages.', render:renderMessagingPage, actions:['buyMessages','saveWhatsAppSettings','saveWhatsAppConsent','saveWhatsAppTemplate','testSms'] },
@@ -12227,6 +12230,10 @@
       saveBranding:function(payload){
         return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ illustrationPalette:String(payload.illustrationPalette || 'soweto-sunset'), loginShortcuts:String(payload.loginShortcuts || '') } })
           .then(function(){ return refreshLiveResult('Branding saved.'); });
+      },
+      saveKioskLanguage:function(payload){
+        return apiRequest('/api/admin/portal-settings', { method:'PATCH', body:{ kioskLanguage:String(payload.kioskLanguage || 'en') } })
+          .then(function(){ return refreshLiveResult('Kiosk language saved. The tablets change the next time they load.'); });
       },
       createNetwork:function(payload){
         return apiRequest('/api/admin/networks', { method:'POST', body:{ name:requirePayload(payload, 'name', 'Network name'), levyPct:parseFloat(payload.levyPct || '0') || 0, levyBasis:String(payload.levyBasis || 'TITHES_OFFERINGS') } })

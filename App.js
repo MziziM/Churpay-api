@@ -16305,13 +16305,33 @@ const DeskBody = ({ children, muted }) => {
 };
 
 function AdminCheckInsScreen({ navigation, route }) {
-  const { t } = useI18n();
+  const { t, lang, setLang } = useI18n();
   const { spacing, palette, typography, radius, fonts } = useTheme();
   const viewportHeight = useWindowHeight(); // live on a fold or a turn: see scale.js
   const viewportWidth = useWindowWidth(); // live on a fold or a turn: see scale.js
   const { profile, logout } = useContext(AuthContext);
   const roleKey = normalizeStaffRole(profile?.role);
   const kioskMode = isKioskMode(profile);
+  // A kiosk tablet shows the language the church chose in the portal (Admin › Access › Kiosk language), because a shared
+  // tablet has no language of its own (founder 2026-09-28). Staff using the desk on their own phone keep their choice.
+  // Read from the church profile, like the illustration palette, each time the kiosk opens.
+  const [kioskLanguage, setKioskLanguage] = useState("");
+  useEffect(() => {
+    if (!kioskMode) return undefined;
+    let cancelled = false;
+    getMyChurchProfile()
+      .then((res) => {
+        const code = String(res?.church?.kioskLanguage || res?.organization?.kioskLanguage || "").toLowerCase();
+        if (!cancelled && ["en", "zu", "st"].includes(code)) setKioskLanguage(code);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [kioskMode, profile?.churchId]);
+  useEffect(() => {
+    if (kioskMode && kioskLanguage && kioskLanguage !== lang) setLang(kioskLanguage);
+  }, [kioskMode, kioskLanguage, lang, setLang]);
   const kioskRedesignEnabled = kioskMode;
   const kioskTeal = Brand.colors.dark.primary;
   const kioskTealText = Brand.colors.dark.onPrimary;

@@ -930,6 +930,7 @@
   function go(panel, section) { return ' data-go-panel="' + esc(panel) + '" data-go-section="' + esc(section) + '"'; }
   function actBtn(label, action, tab, sub) { return '<a class="btn block"' + jump(action, tab, sub) + '>' + esc(label) + '</a>'; }
   function goBtn(label, panel, section) { return '<a class="btn block"' + go(panel, section) + '>' + esc(label) + '</a>'; }
+  function kioskLanguageName(code) { return ({ en: 'English', zu: 'isiZulu', st: 'Sesotho' })[String(code || 'en').toLowerCase()] || 'English'; }
   function paletteName(key) { return ({ 'soweto-sunset': 'Soweto sunset', highveld: 'Highveld', 'jozi-market': 'Jozi market', 'black-white': 'Black and white' })[String(key || '').toLowerCase()] || 'Soweto sunset'; }
   function shortcutsLine() { var names = { give: 'Give', scan: 'Scan', apologies: 'Apologies', checkin: 'Check in', prayer: 'Prayer', events: 'Events' }; var keys = arr(live().portalSettings && live().portalSettings.loginShortcuts); return (keys.length ? keys : ['give', 'scan', 'apologies', 'checkin', 'prayer']).map(function (k) { return names[k] || k; }).join(', '); }
   function setupTarget(title) {
@@ -1059,7 +1060,7 @@
     var matrix = ROLE_MATRIX.map(function (r) { return '<tr><td><span class="name">' + esc(r[0]) + '</span></td>' + r.slice(1).map(cell).join('') + '</tr>'; });
     return subwrap('admin:users', '<div class="nv-grid hy">' +
       card('', 'People with access', staff.length + (seats && seats.max ? ' of ' + seats.max + ' seats' : ' with a role') + ' on ' + (planName() || 'the plan') + ' · accountants see ' + (arr(l.portalSettings && l.portalSettings.accountantTabs).length ? arr(l.portalSettings.accountantTabs).join(', ') : 'the default tabs'), '<div class="rows">' + (people.length ? people.join('') : quiet('ob-people', 'Only you so far', 'Invite the finance team and the pastor')) + '</div>' + goBtn('Invite someone', 'people', 'Members')) +
-      card('', 'Kiosk devices', 'Door and Kids tablets', '<div class="rows">' + (devices.length ? devices.join('') : quiet('ob-qr', 'No tablets yet', 'Create a door or kids account')) + '</div>' + actBtn('Add a device', 'saveDeviceAccount', 'admin', 'Access')) +
+      card('', 'Kiosk devices', 'Door and Kids tablets', '<div class="rows">' + (devices.length ? devices.join('') : quiet('ob-qr', 'No tablets yet', 'Create a door or kids account')) + row('ob-globe', 'Kiosk language', kioskLanguageName(l.portalSettings && l.portalSettings.kioskLanguage) + ' · every tablet shows it', 'ok', 'Change', jump('saveKioskLanguage', 'admin', 'Access')) + '</div>' + actBtn('Add a device', 'saveDeviceAccount', 'admin', 'Access')) +
       card('', 'Counter PINs', 'Who may count cash', '<div class="rows">' + (counters.length ? counters.join('') : quiet('ob-coins', 'No counters yet', 'Give two trusted members a PIN')) + '</div>' + (counters.length ? '' : revealBtn('Add a counter'))) + '</div><div class="nv-grid hy2" style="grid-template-columns:1fr">' +
       card('', 'What each role can do', 'Change with care · owner only', '<table class="tbl full"><thead><tr><th>Area</th><th>Owner</th><th>Finance</th><th>Pastor</th><th>Usher lead</th><th>Support (Churpay)</th></tr></thead><tbody>' + matrix.join('') + '</tbody></table>') + '</div>');
   }
