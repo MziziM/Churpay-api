@@ -862,7 +862,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       await loadActor(req);
       const lead = await loadLead(req, req.params.leadId);
       const activities = await db.any(
-        `select a.id, a.kind, a.outcome, a.note, a.created_at as "createdAt", a.lat, a.lng, a.place,
+        `select a.id, a.kind, a.outcome, a.note, a.created_at as "createdAt", a.edited_at as "editedAt", a.lat, a.lng, a.place,
                 lower(a.actor_email) as "actorEmail", coalesce(r.full_name, a.actor_email) as "actorName",
                 coalesce((select json_agg(json_build_object('id', f.id, 'kind', f.kind, 'mime', f.mime, 'filename', f.filename, 'size', f.size_bytes) order by f.created_at)
                           from sales_activity_files f where f.activity_id = a.id), '[]'::json) as files
@@ -997,6 +997,58 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         );
       });
       res.status(201).json({ lead: present(await loadLead(req, lead.id)) });
+    })
+  );
+
+  // Correct a timeline entry: fix the note, take off a wrong photo or voice note, add the right one. Only the person who
+  // logged it (or the owner) may, and never Churpay's own entries; what happened, when and where stay as logged.
+  async function loadOwnActivity(req, activityId) {
+    const params = [uuid(activityId)];
+    const row = await db.oneOrNone(
+      `select a.id, a.kind, a.lead_id as "leadId", lower(a.actor_email) as "actorEmail",
+              (select count(*)::int from sales_activity_files f where f.activity_id = a.id) as files
+       from sales_activities a join sales_leads l on l.id = a.lead_id where a.id = $1 and ${scope(req, params)}`,
+      params
+    );
+    if (!row) throw failure(404, "That entry was not found.");
+    if (row.actorEmail === "system" || row.kind === "STAGE") throw failure(403, "Churpay's own entries cannot be changed.");
+    if (isRep(req) && row.actorEmail !== actor(req)) throw failure(403, "Only the person who logged this can change it.");
+    return row;
+  }
+
+  router.patch(
+    "/sales/activities/:activityId",
+    requireSales,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const row = await loadOwnActivity(req, req.params.activityId);
+      const body = req.body || {};
+      const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+      const note = has("note") ? text(body.note, 2000) : null;
+      if (row.kind === "NOTE" && has("note") && !note) throw failure(400, "Write the note first.");
+      const remove = (Array.isArray(body.removeFileIds) ? body.removeFileIds : []).map(uuid).filter(Boolean);
+      const files = (Array.isArray(body.files) ? body.files.slice(0, 3) : []).map(decodeActivityFile).filter(Boolean);
+      await db.tx(async (t) => {
+        const removed = remove.length ? (await t.result(`delete from sales_activity_files where activity_id = $1 and id = any($2::uuid[])`, [row.id, remove])).rowCount : 0;
+        if (row.files - removed + files.length > 3) throw failure(400, "An entry holds up to three photos or voice notes.");
+        for (const file of files) {
+          await t.none(`insert into sales_activity_files (activity_id, kind, filename, mime, bytes, size_bytes) values ($1,$2,$3,$4,$5,$6)`, [row.id, file.kind, file.filename, file.mime, file.bytes, file.bytes.length]);
+        }
+        await t.none(`update sales_activities set note = case when $2 then nullif($3,'') else note end, edited_at = now() where id = $1`, [row.id, has("note"), note || ""]);
+      });
+      res.json({ lead: present(await loadLead(req, row.leadId)) });
+    })
+  );
+
+  // Taking an entry off is the owner's alone, like every delete here: visits and demos count on a rep's scorecard.
+  router.delete(
+    "/sales/activities/:activityId",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const row = await loadOwnActivity(req, req.params.activityId);
+      await db.none(`delete from sales_activities where id = $1`, [row.id]); // its photos and voice notes go with it
+      res.json({ ok: true });
     })
   );
 

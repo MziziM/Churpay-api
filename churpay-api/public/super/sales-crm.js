@@ -362,6 +362,15 @@
     btn.addEventListener('click',function(){ status.textContent='Finding you…'; navigator.geolocation.getCurrentPosition(function(pos){ value={lat:pos.coords.latitude,lng:pos.coords.longitude}; status.textContent='Pinned · '+value.lat.toFixed(4)+', '+value.lng.toFixed(4)+(pos.coords.accuracy?' · within '+Math.round(pos.coords.accuracy)+' m':''); },function(){ status.textContent='Could not get a location'; },{enableHighAccuracy:true,timeout:12000,maximumAge:60000}); });
     wrap.read=function(){ if(!value&&!place.value.trim()) return null; return {lat:value?value.lat:null,lng:value?value.lng:null,place:place.value.trim()}; }; return wrap;
   }
+  /* the attachments already on an entry, each with a Keep tick; read() gives the ids to take off */
+  function keepFilesField(a){
+    var wrap=make('div','sales-crm-keep'); var boxes=[];
+    (a.files||[]).forEach(function(f){ var row=make('label','sales-crm-keep-row'); var cb=make('input'); cb.type='checkbox'; cb.checked=true; cb.value=f.id; row.appendChild(cb);
+      if(f.kind==='PHOTO'){ var img=make('img'); img.alt=f.filename||'Photo'; row.appendChild(img); blobUrl('/activities/'+a.id+'/files/'+f.id).then(function(u){ img.src=u; }).catch(function(){}); }
+      else row.appendChild(illoEl('ob-mic'));
+      row.appendChild(make('span','',f.kind==='PHOTO'?'Photo':'Voice note')); boxes.push(cb); wrap.appendChild(row); });
+    wrap.read=function(){ return boxes.filter(function(b){ return !b.checked; }).map(function(b){ return b.value; }); }; return wrap;
+  }
   function mapLink(lat,lng){ return 'https://www.google.com/maps?q='+encodeURIComponent(lat+','+lng); }
   /* the attachments on a timeline row: thumbnails, a player, a map link */
   function attachmentStrip(a){
@@ -836,7 +845,16 @@
         var tl=make('div','rows');
         acts.forEach(function(a){ var k=KINDS[a.kind]||KINDS.NOTE; var noAnswer=a.outcome==='NO_ANSWER';
           var row=illoRow(KIND_ILLO[a.kind]||'ob-cert', k[1]+(noAnswer?' · no answer':''), [a.note,a.actorName==='system'?'Churpay':a.actorName].filter(Boolean).join(' — '), make('em','stw '+(noAnswer?'late':'off'),whenLabel(a.createdAt)));
-          var strip=attachmentStrip(a); if(strip) row.querySelector('span').appendChild(strip); tl.appendChild(row); });
+          var strip=attachmentStrip(a); if(strip) row.querySelector('span').appendChild(strip);
+          if(a.editedAt) row.querySelector('span').appendChild(make('small','sales-crm-edited','Edited '+whenLabel(a.editedAt)));
+          // the person who logged it (or the owner) can fix a wrong photo or a typo; only the owner can take an entry off
+          if(a.actorEmail!=='system'&&a.kind!=='STAGE'&&(state.role==='OWNER'||(state.me&&String(state.me.email||'').toLowerCase()===a.actorEmail))){
+            var fix=make('div','sales-crm-quick');
+            var eb=make('button','btn ghost'); eb.type='button'; eb.appendChild(icon('pencil')); eb.appendChild(document.createTextNode(' Edit')); eb.addEventListener('click',function(){ editActivity(lead,a); }); fix.appendChild(eb);
+            if(state.role==='OWNER'){ var del=make('button','btn ghost'); del.type='button'; del.appendChild(icon('trash')); del.appendChild(document.createTextNode(' Delete')); del.addEventListener('click',function(){ deleteActivity(a); }); fix.appendChild(del); }
+            row.querySelector('span').appendChild(fix);
+          }
+          tl.appendChild(row); });
         if(!acts.length) tl.appendChild(illoRow('ob-bell','Nothing logged yet','Calls, visits, WhatsApps and notes land here'));
         timeline.appendChild(tl); body.appendChild(timeline);
 
@@ -955,6 +973,26 @@
           return Promise.all(jobs).then(function(files){ if(files.length) body.files=files; return sendOrQueue({path:'/leads/'+lead.id+'/activities',body:body,label:label+' · '+lead.churchName,at:Date.now()}); })
             .then(function(r){ if(r&&r.queued){ toast('No signal. Saved on this phone; it will send when you are back online.'); return; } toast('Logged'); return refresh(); });
         }).catch(function(err){ toast(err.message||'Could not log that'); });
+      }
+      function editActivity(lead, a){
+        var k=KINDS[a.kind]||KINDS.NOTE; var files=a.files||[];
+        var fields=[{key:'note',label:a.kind==='NOTE'?'Note':'What was said',type:'textarea',wide:true,required:a.kind==='NOTE',value:a.note||''}];
+        if(files.length) fields.push({type:'section',label:'Attached',help:'Untick a photo or voice note to take it off.'},{key:'keep',label:'Keep',type:'custom',wide:true,build:function(){ return keepFilesField(a); }});
+        if(files.length<3) fields.push({type:'section',label:'Add',help:'The right photo, or a voice note.'},{key:'photo',label:'Photo',type:'custom',build:photoField},{key:'voice',label:'Voice note',type:'custom',build:voiceField});
+        formPanel({title:'Edit '+k[1].toLowerCase(),detail:lead.churchName+' · '+whenLabel(a.createdAt)+'. What happened, when and where stay as logged.',mode:'Log',submitText:'Save changes',fields:fields}).then(function(values){ if(!values) return;
+          var body={note:values.note}; if(values.keep&&values.keep.length) body.removeFileIds=values.keep;
+          var jobs=[];
+          if(values.photo) jobs.push(shrinkImage(values.photo).then(function(u){ if(fileTooBig(u)) throw new Error('That photo is too big even after shrinking'); return {kind:'PHOTO',name:values.photo.name,mime:u.slice(5,u.indexOf(';')),data:u}; }));
+          if(values.voice) jobs.push(readFileDataUrl(values.voice).then(function(u){ if(fileTooBig(u)) throw new Error('That voice note is too long'); var mime=String(values.voice.type||'audio/webm').split(';')[0]; return {kind:'VOICE',name:'voice-note.'+(mime.split('/')[1]||'webm').replace('x-m4a','m4a'),mime:mime,data:u}; }));
+          toast('Saving…');
+          return Promise.all(jobs).then(function(fl){ if(fl.length) body.files=fl; return request('/activities/'+a.id,{method:'PATCH',body:body}); }).then(function(){ toast('Entry updated'); return refresh(); });
+        }).catch(function(err){ toast(err.message||'Could not save the change'); });
+      }
+      function deleteActivity(a){
+        var k=KINDS[a.kind]||KINDS.NOTE;
+        formPanel({title:'Delete this '+k[1].toLowerCase()+'?',detail:whenLabel(a.createdAt)+(a.note?' · “'+String(a.note).slice(0,80)+'”':'')+'. Its photos and voice notes go too. This cannot be undone.',mode:'Log',danger:true,submitText:'Delete',fields:[]}).then(function(values){ if(!values) return;
+          return request('/activities/'+a.id,{method:'DELETE'}).then(function(){ toast('Entry deleted'); return refresh(); });
+        }).catch(function(err){ toast(err.message||'Could not delete it'); });
       }
       function moveStage(lead){
         formPanel({title:'Move stage',detail:lead.churchName+' · Onboarding, Trial and Won also move by themselves when the church signs up.',mode:'CRM',fields:[
