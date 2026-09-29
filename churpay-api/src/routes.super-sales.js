@@ -193,6 +193,15 @@ const TEMPLATE_CHANNELS = ["WHATSAPP", "EMAIL"];
 const digits = (v) => String(v || "").replace(/\D/g, "").slice(-9);
 const FILE_KINDS = { PHOTO: /^image\/(jpeg|png|webp|heic|heif)$/i, VOICE: /^audio\/(webm|ogg|mp4|mpeg|aac|m4a|x-m4a|wav)/i };
 const MAX_FILE_BYTES = 6 * 1024 * 1024;
+export function sniffImage(head) {
+  if (!head || head.length < 12) return null;
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "image/jpeg";
+  if (head[0] === 0x89 && head.toString("ascii", 1, 4) === "PNG") return "image/png";
+  if (head.toString("ascii", 0, 4) === "RIFF" && head.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  if (head.toString("ascii", 4, 8) === "ftyp" && /^(heic|heix|hevc|mif1|msf1)$/.test(head.toString("ascii", 8, 12))) return "image/heic";
+  return null;
+}
+
 // a photo or voice note arrives as a data URL or plain base64 with its mime; only the kinds a visit produces
 function decodeActivityFile(input) {
   if (!input || typeof input !== "object") return null;
@@ -201,7 +210,9 @@ function decodeActivityFile(input) {
   let mime = text(input.mime, 80).toLowerCase(); let raw = String(input.data || "");
   const m = /^data:([^;]+);base64,(.+)$/s.exec(raw);
   if (m) { mime = mime || m[1].toLowerCase(); raw = m[2]; }
-  if (!FILE_KINDS[kind].test(mime)) throw failure(400, kind === "PHOTO" ? "Photos must be JPEG, PNG or WebP." : "Voice notes must be an audio recording.");
+  // phones sometimes send a photo with no type (application/octet-stream): read the first bytes instead
+  if (kind === "PHOTO" && !FILE_KINDS.PHOTO.test(mime)) mime = sniffImage(Buffer.from(raw.slice(0, 64), "base64")) || mime;
+  if (!FILE_KINDS[kind].test(mime)) throw failure(400, kind === "PHOTO" ? "That file is not a photo we can read. Take the photo again with the camera." : "Voice notes must be an audio recording.");
   const bytes = Buffer.from(raw, "base64");
   if (!bytes.length) throw failure(400, "The attachment is empty.");
   if (bytes.length > MAX_FILE_BYTES) throw failure(400, "Each attachment must be 6 MB or smaller.");

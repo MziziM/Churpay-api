@@ -70,13 +70,21 @@
   function csvRows(rows,keys,unknown){ var leads=rows.map(function(r){ var o={}; keys.forEach(function(k,i){ if(k&&typeof r[i]!=='undefined'&&String(r[i]).trim()) o[k]=String(r[i]).trim(); }); return o; }); return {leads:leads,columns:keys.filter(Boolean),unknown:unknown}; }
   function readFileText(file){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(String(r.result||'')); }; r.onerror=function(){ rej(new Error('Could not read the file')); }; r.readAsText(file); }); }
   function readFileDataUrl(file){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(String(r.result||'')); }; r.onerror=function(){ rej(new Error('Could not read the file')); }; r.readAsDataURL(file); }); }
-  /* phone photos are 3–8 MB; the API takes 6. Shrink to 1600px JPEG first, keep the original when the canvas cannot */
+  /* Phone photos: 3–8 MB camera JPEGs, iPhone HEIC, and on some Android galleries a file with no type at all. Anything
+     that is not already a small JPEG/PNG/WebP is drawn onto a canvas and sent as a 1600px JPEG, so the API always gets a
+     type it knows and every browser can show it later. */
   function shrinkImage(file){
-    return new Promise(function(res){
-      if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<900*1024){ readFileDataUrl(file).then(res); return; }
+    return new Promise(function(res,rej){
+      var type=String(file.type||'').toLowerCase();
+      if(/^image\/(jpeg|png|webp)$/.test(type)&&file.size<900*1024){ readFileDataUrl(file).then(res,rej); return; }
+      function draw(src,w,h){ var max=1600, k=Math.min(1,max/Math.max(w,h)); var c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k)); var g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(src,0,0,c.width,c.height); return c.toDataURL('image/jpeg',.82); }
+      function fallback(){ if(/^image\/(jpeg|png|webp)$/.test(type)) readFileDataUrl(file).then(res,rej); else rej(new Error("This phone saved the photo in a format we can't read. Take the photo again with the camera, or on an iPhone set Settings › Camera › Formats to Most Compatible.")); }
       var url=URL.createObjectURL(file), img=new Image();
-      img.onload=function(){ try{ var max=1600, w=img.naturalWidth, h=img.naturalHeight, k=Math.min(1,max/Math.max(w,h)); var c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',.82)); }catch(_e){ readFileDataUrl(file).then(res); } URL.revokeObjectURL(url); };
-      img.onerror=function(){ URL.revokeObjectURL(url); readFileDataUrl(file).then(res); }; img.src=url;
+      img.onload=function(){ try{ res(draw(img,img.naturalWidth,img.naturalHeight)); }catch(_e){ fallback(); } URL.revokeObjectURL(url); };
+      img.onerror=function(){ URL.revokeObjectURL(url);
+        // some phones decode through createImageBitmap when an <img> will not
+        if(window.createImageBitmap){ createImageBitmap(file).then(function(b){ try{ res(draw(b,b.width,b.height)); }catch(_e){ fallback(); } }).catch(fallback); } else fallback(); };
+      img.src=url;
     });
   }
   function fileTooBig(dataUrl){ return dataUrl.length*0.75>6*1024*1024; }
@@ -320,7 +328,7 @@
   /* ---- field notes: a photo, a voice note, where you were ---- */
   function illoEl(illo){ var svg=document.createElementNS(SVGNS,'svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true'); var use=document.createElementNS(SVGNS,'use'); use.setAttribute('href','#'+illo); svg.appendChild(use); return svg; }
   function photoField(){
-    var wrap=make('div','sales-crm-attach-pick'); wrap.appendChild(illoEl('ob-camera')); var input=make('input'); input.type='file'; input.accept='image/*'; input.setAttribute('capture','environment'); input.id='salesCrmPhoto'+(++formSeq);
+    var wrap=make('div','sales-crm-attach-pick'); wrap.appendChild(illoEl('ob-camera')); var input=make('input'); input.type='file'; input.accept='image/*,.heic,.heif'; input.id='salesCrmPhoto'+(++formSeq);
     var btn=make('button','btn ghost'); btn.type='button'; btn.appendChild(icon('camera')); btn.appendChild(document.createTextNode(' Take or choose a photo')); btn.addEventListener('click',function(){ input.click(); });
     var name=make('small','','Optional'); wrap.appendChild(input); wrap.appendChild(btn); wrap.appendChild(name);
     input.addEventListener('change',function(){ var f=input.files&&input.files[0]; name.textContent=f?f.name+' · '+Math.round(f.size/1024)+' KB':'Optional'; });
