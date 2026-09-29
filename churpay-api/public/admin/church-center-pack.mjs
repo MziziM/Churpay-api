@@ -70,6 +70,43 @@ const COLUMNS = {
     refunded: ["refunded", "refund", "refunded at"],
     recurring: ["recurring", "recurring donation", "is recurring"],
   },
+  // Serving teams: one row per person per team (Planning Center Services "Team members", ChurchSuite rotas,
+  // Elvanto volunteers, or a church's own spreadsheet). Founder 2026-09-29: positions come across, not just names.
+  serving: {
+    personId: ["person id", "people id", "member id", "planning center id", "id"],
+    firstName: ["first name", "given name"],
+    lastName: ["last name", "surname", "family name"],
+    fullName: ["name", "full name", "person name", "member name", "volunteer", "volunteer name", "person"],
+    email: ["email", "primary email", "email address"],
+    phone: ["mobile phone", "mobile", "phone", "phone number", "cell phone", "cellphone"],
+    team: ["team", "team name", "ministry", "department", "serving team", "service team", "rota"],
+    position: ["position", "position name", "team position", "role", "instrument", "serving role", "job"],
+    started: ["start date", "started", "since", "joined", "date joined", "date added", "added at", "started serving"],
+    leader: ["team leader", "leader", "is leader", "leads team"],
+    status: ["status", "archived", "active"],
+  },
+  // Service plans: rows carry a service (date, time, name) and either a running-order item or a person scheduled
+  // on a team in a position with their answer. Both kinds can sit in one file or in separate files.
+  plans: {
+    date: ["service date", "plan date", "date", "sort date", "service day"],
+    time: ["service time", "time", "start time", "starts at", "start"],
+    service: ["service", "service name", "service type", "plan", "plan title", "plan name", "series title", "event"],
+    itemTitle: ["item", "item title", "item name", "song", "song title", "element", "segment"],
+    itemType: ["item type", "type", "kind", "category"],
+    length: ["length", "duration", "minutes", "length minutes", "item length", "mins"],
+    order: ["order", "sequence", "item order", "position in plan", "#"],
+    key: ["key", "song key"],
+    notes: ["notes", "item notes", "description"],
+    team: ["team", "team name", "ministry", "department", "serving team"],
+    position: ["position", "position name", "team position", "role", "instrument"],
+    personId: ["person id", "people id", "member id"],
+    firstName: ["first name"],
+    lastName: ["last name", "surname"],
+    fullName: ["name", "full name", "person name", "person", "volunteer", "scheduled person"],
+    email: ["email", "primary email", "email address"],
+    phone: ["mobile phone", "mobile", "phone", "phone number"],
+    status: ["status", "response", "confirmation", "accepted", "answer"],
+  },
   households: {
     id: ["household id", "id"],
     name: ["household name", "name"],
@@ -96,6 +133,11 @@ export function detectExport(headers) {
   if (has("amount", "designation amount") && has("fund", "fund name", "designation", "received at", "donation id", "payment method")) return "donations";
   if (has("group name", "group id") && has("role", "membership role", "group role", "person id", "member id", "first name")) return "groups";
   if (has("household id", "household name") && !has("first name", "last name", "email", "birthdate") && has("primary contact id", "member ids", "people ids")) return "households";
+  const dated = has("service date", "plan date", "date", "sort date", "service day");
+  const teamCol = has("team", "team name", "ministry", "department", "serving team", "service team", "rota");
+  const positionCol = has("position", "position name", "team position", "role", "instrument", "serving role", "job");
+  if (dated && (has("item", "item title", "item name", "song", "song title", "element", "segment") || (teamCol && positionCol))) return "plans";
+  if (teamCol && (positionCol || has("first name", "name", "full name", "person name", "volunteer", "email"))) return "serving";
   if (has("first name", "last name", "name", "full name") && has("email", "primary email", "mobile phone", "phone", "birthdate", "household id", "household name", "person id", "membership")) return "people";
   return null;
 }
@@ -187,6 +229,7 @@ function convertPeople(parsed, options, out) {
       extra: Object.fromEntries(Object.entries(src).filter(([k, v]) => !usedHeaders.has(k) && v)),
     };
     people.push(person);
+    out.indexPerson(person.id, { email, phone, name });
     if (householdId) {
       if (!households.has(householdId)) households.set(householdId, { name: person.householdName, members: [] });
       households.get(householdId).members.push(person);
@@ -318,6 +361,132 @@ function convertDonations(parsed, options, out) {
   out.giftTotal = Math.round(total * 100) / 100;
 }
 
+const digits = (x) => String(x || "").replace(/\D/g, "").slice(-9);
+/** The person a Serving or Plans row means: the People file's person (by ID, email, phone or name), else a new
+ *  person row that links to the member already on Churpay with that email or phone. */
+function resolvePerson(src, col, out, options, label) {
+  const name = personName(src, col);
+  const email = col.email ? String(src[col.email] || "").toLowerCase().trim() : "";
+  const phone = col.phone ? String(src[col.phone] || "").trim() : "";
+  const byId = col.personId ? String(src[col.personId] || "").trim() : "";
+  const found = (byId && out.peopleIndex.ids.has(byId) && byId) || (email && out.peopleIndex.email.get(email)) || (phone && out.peopleIndex.phone.get(digits(phone))) || (name && out.peopleIndex.name.get(normal(name)));
+  if (found) return found;
+  const key = byId || email || phone || (name ? "n:" + slug(name) : "");
+  if (!key) return "";
+  if (!name && !email && !phone) { out.warnings.push(`${label}: person ${key} is not in the People file and has no name, email or phone.`); return ""; }
+  out.push("person", key, { fullName: name || email || phone, email: email || undefined, phone: phone || undefined, linkExisting: options.linkExisting !== false });
+  out.indexPerson(key, { email, phone, name });
+  return key;
+}
+const inactive = (v) => /^(archived|inactive|removed|deleted|false|no|0)$/i.test(String(v || "").trim());
+function teamRows(out, teamName, positionName) {
+  const teamKey = "t:" + slug(teamName);
+  out.push("ministry", teamKey, { name: teamName });
+  let roleKey = "";
+  if (positionName) { roleKey = teamKey + ":r:" + slug(positionName); out.push("ministry_role", roleKey, { ministryId: teamKey, name: positionName }); }
+  return { teamKey, roleKey };
+}
+
+function convertServing(parsed, options, out) {
+  const col = pickColumns(parsed.headers, COLUMNS.serving);
+  if (!col.team) throw new Error("The Serving file needs a Team column.");
+  let n = 0;
+  for (const [index, values] of parsed.rows.entries()) {
+    const src = rowObject(parsed.headers, values);
+    const team = String(src[col.team] || "").trim();
+    if (!team) continue;
+    if (col.status && inactive(src[col.status]) && !/^active$/i.test(normal(col.status))) continue;
+    const position = col.position ? String(src[col.position] || "").trim() : "";
+    const { teamKey, roleKey } = teamRows(out, team, position);
+    const personKey = resolvePerson(src, col, out, options, `Serving row ${index + 2}`);
+    if (!personKey) continue;
+    const leader = (col.leader && truthy(src[col.leader])) || /leader|head|coordinator|captain/i.test(position);
+    out.push("volunteer_term", (roleKey || teamKey + ":member") + ":" + personKey, {
+      ministryId: teamKey, roleId: roleKey || undefined, personId: personKey,
+      startDate: col.started ? parseDate(src[col.started], options.dateFormat) || undefined : undefined,
+      leader: leader || undefined,
+    });
+    n += 1;
+  }
+  out.serving += n;
+}
+
+const itemKind = (type, title, key) => {
+  // the file's own item type decides; without one, only clear words in the title (or a song key) do
+  const from = (text) => {
+    const t = normal(text);
+    if (/\b(song|hymn|music|worship song|praise)\b/.test(t)) return "SONG";
+    if (/\b(reading|scripture|bible|verse|psalm|psalms)\b/.test(t)) return "READING";
+    if (/\b(prayer|pray)\b/.test(t)) return "PRAYER";
+    if (/\b(sermon|message|preach|preaching)\b/.test(t)) return "MESSAGE";
+    return "";
+  };
+  if (String(type || "").trim()) return from(type) || "OTHER";
+  return from(title) || (key ? "SONG" : "OTHER");
+};
+const seconds = (v) => {
+  const x = String(v || "").trim();
+  if (!x) return 300;
+  let m = /^(\d+):(\d{2}):(\d{2})$/.exec(x); if (m) return (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
+  m = /^(\d+):(\d{2})$/.exec(x); if (m) return (+m[1]) * 60 + (+m[2]);
+  m = /^(\d+(?:\.\d+)?)\s*(s|sec|secs|seconds)$/i.exec(x); if (m) return Math.round(+m[1]);
+  m = /^(\d+(?:\.\d+)?)/.exec(x); if (m) return Math.round(+m[1] * 60);
+  return 300;
+};
+const clock = (v) => {
+  const m = /(\d{1,2})[:h.](\d{2})\s*([ap]\.?m\.?)?/i.exec(String(v || ""));
+  if (!m) return "";
+  let h = +m[1]; const pm = m[3] && /p/i.test(m[3]); const am = m[3] && /a/i.test(m[3]);
+  if (pm && h < 12) h += 12; if (am && h === 12) h = 0;
+  return h < 24 && +m[2] < 60 ? `${pad(h)}:${m[2]}` : "";
+};
+
+function convertPlans(parsed, options, out) {
+  const col = pickColumns(parsed.headers, COLUMNS.plans);
+  if (!col.date) throw new Error("The Service plans file needs a Date column.");
+  const services = new Map();
+  for (const [index, values] of parsed.rows.entries()) {
+    const src = rowObject(parsed.headers, values);
+    const date = parseDate(src[col.date], options.dateFormat);
+    if (!date) { out.warnings.push(`Plans row ${index + 2}: date "${src[col.date]}" was not understood and was skipped.`); continue; }
+    const time = clock(col.time ? src[col.time] : src[col.date]);
+    const name = (col.service && String(src[col.service] || "").trim()) || "Service";
+    const svcKey = `svc:${date}:${time}:${slug(name)}`;
+    if (!services.has(svcKey)) services.set(svcKey, { name, date, time, items: [] });
+    const svc = services.get(svcKey);
+    const title = col.itemTitle ? String(src[col.itemTitle] || "").trim() : "";
+    if (title) {
+      const key = col.key ? String(src[col.key] || "").trim() : "";
+      svc.items.push({
+        order: col.order ? Number(String(src[col.order]).replace(/[^\d.]/g, "")) || svc.items.length + 1 : svc.items.length + 1,
+        title: title.slice(0, 180), kind: itemKind(col.itemType ? src[col.itemType] : "", title, key),
+        durationSeconds: Math.min(14400, seconds(col.length ? src[col.length] : "")), key: key.slice(0, 30), notes: col.notes ? String(src[col.notes] || "").slice(0, 2000) : "",
+      });
+    }
+    const team = col.team ? String(src[col.team] || "").trim() : "";
+    if (team) {
+      const position = col.position ? String(src[col.position] || "").trim() : "";
+      const { teamKey, roleKey } = teamRows(out, team, position);
+      const schedKey = `sch:${svcKey}:${slug(team)}`;
+      out.push("schedule", schedKey, { ministryId: teamKey, serviceId: svcKey, date, title: `${name} · ${team}` });
+      const personKey = resolvePerson(src, col, out, options, `Plans row ${index + 2}`);
+      if (personKey) {
+        out.push("assignment", `${schedKey}:${personKey}`, { scheduleId: schedKey, personId: personKey, roleId: roleKey || undefined, status: col.status ? String(src[col.status] || "").trim() : undefined });
+        out.assignments += 1;
+      }
+    }
+  }
+  for (const [svcKey, svc] of services) {
+    out.push("service", svcKey, { name: svc.name, date: svc.date, startsAt: svc.time ? `${svc.date}T${svc.time}:00+02:00` : undefined });
+    if (svc.items.length) {
+      const items = svc.items.sort((a, b) => a.order - b.order).slice(0, 200).map(({ order, ...item }) => item);
+      out.push("service_plan", svcKey, { serviceId: svcKey, items });
+      out.planItems += items.length;
+    }
+  }
+  out.services += services.size;
+}
+
 function convertHouseholds(parsed, options, out) {
   const col = pickColumns(parsed.headers, COLUMNS.households);
   let n = 0;
@@ -337,10 +506,17 @@ function convertHouseholds(parsed, options, out) {
  */
 export function convertPack(files, options = {}) {
   const opts = { dateFormat: options.dateFormat || "MDY", linkExisting: options.linkExisting !== false };
-  const rowsByEntity = { campus: [], person: [], profile: [], child: [], group: [], group_member: [], gift_history: [] };
+  const rowsByEntity = { campus: [], person: [], profile: [], child: [], group: [], group_member: [], service: [], service_plan: [], ministry: [], ministry_role: [], volunteer_term: [], schedule: [], assignment: [], gift_history: [] };
   const seen = new Set();
   const out = {
-    warnings: [], householdNames: new Map(), people: 0, households: 0, groups: 0, gifts: 0, giftTotal: 0,
+    warnings: [], householdNames: new Map(), households: 0, groups: 0, gifts: 0, giftTotal: 0, serving: 0, services: 0, planItems: 0, assignments: 0,
+    people: 0, peopleIndex: { ids: new Set(), email: new Map(), phone: new Map(), name: new Map() },
+    indexPerson(key, { email, phone, name } = {}) {
+      this.peopleIndex.ids.add(key);
+      if (email && !this.peopleIndex.email.has(email)) this.peopleIndex.email.set(email, key);
+      if (phone && digits(phone) && !this.peopleIndex.phone.has(digits(phone))) this.peopleIndex.phone.set(digits(phone), key);
+      if (name && !this.peopleIndex.name.has(normal(name))) this.peopleIndex.name.set(normal(name), key);
+    },
     push(entity, externalId, data) {
       const key = entity + ":" + externalId;
       if (seen.has(key)) return;
@@ -356,17 +532,19 @@ export function convertPack(files, options = {}) {
     kinds.push({ name: file.name, kind, rows: parsed.rows.length, headers: parsed.headers });
     return { ...file, parsed, kind };
   });
-  const order = ["households", "people", "groups", "donations"];
+  const order = ["households", "people", "groups", "serving", "plans", "donations"];
   for (const kind of order) {
     for (const file of parsedFiles.filter((f) => f.kind === kind)) {
       if (kind === "households") convertHouseholds(file.parsed, opts, out);
       if (kind === "people") convertPeople(file.parsed, opts, out);
       if (kind === "groups") convertGroups(file.parsed, opts, out);
+      if (kind === "serving") convertServing(file.parsed, opts, out);
+      if (kind === "plans") convertPlans(file.parsed, opts, out);
       if (kind === "donations") convertDonations(file.parsed, opts, out);
     }
   }
   for (const file of parsedFiles.filter((f) => !f.kind)) {
-    out.warnings.push(`${file.name} was not recognised as a People, Groups or Giving export (columns: ${file.parsed.headers.slice(0, 6).join(", ")}…). Use the mapped upload below for it.`);
+    out.warnings.push(`${file.name} was not recognised as a People, Groups, Serving, Service plans or Giving file (columns: ${file.parsed.headers.slice(0, 6).join(", ")}…). Use the mapped upload below for it.`);
   }
   const rows = Object.values(rowsByEntity).flat();
   const summary = {
@@ -377,6 +555,14 @@ export function convertPack(files, options = {}) {
     group: rowsByEntity.group.length,
     group_member: rowsByEntity.group_member.length,
     gift_history: rowsByEntity.gift_history.length,
+    ministry: rowsByEntity.ministry.length,
+    ministry_role: rowsByEntity.ministry_role.length,
+    volunteer_term: rowsByEntity.volunteer_term.length,
+    service: rowsByEntity.service.length,
+    service_plan: rowsByEntity.service_plan.length,
+    planItems: out.planItems,
+    schedule: rowsByEntity.schedule.length,
+    assignment: rowsByEntity.assignment.length,
     households: out.households,
     giftTotal: out.giftTotal,
   };

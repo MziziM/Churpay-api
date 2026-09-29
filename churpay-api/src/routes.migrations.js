@@ -15,6 +15,10 @@ const tableFor = {
   service: "church_services",
   service_plan: "church_service_plans",
   ministry: "church_ministries",
+  // positions on a team (Drums, Keys, Usher…) and who serves on which team in which position, from when (founder
+  // 2026-09-29: churches moving from other apps bring their people's positions and their service plans)
+  ministry_role: "church_ministry_roles",
+  volunteer_term: "volunteer_role_terms",
   schedule: "ministry_schedules",
   assignment: "ministry_schedule_assignments",
   care_task: "church_followups",
@@ -308,11 +312,59 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
       );
     }
     if (row.entity === "ministry") {
+      // a team the church already has (same name) is linked, so "Worship" is never imported twice
+      const teamName = str(data.name, 180) || row.external_id;
+      const known = await t.oneOrNone("select id from church_ministries where church_id=$1 and lower(name)=lower($2) limit 1", [b.church_id, teamName]);
+      if (known) return linkExisting(t, b, row, "church_ministries", known.id, "Linked to the team the church already has.");
       record = await t.one("insert into church_ministries(church_id,name,code)values($1,$2,$3)returning *", [
         b.church_id,
-        str(data.name, 180) || row.external_id,
+        teamName,
         str(data.code || row.external_id, 30),
       ]);
+    }
+    if (row.entity === "ministry_role") {
+      const ministry = await reference(t, b, "ministry", data.ministryId);
+      const roleName = str(data.name, 120) || row.external_id;
+      const known = await t.oneOrNone(
+        "select id from church_ministry_roles where church_id=$1 and ministry_id=$2 and lower(role_name)=lower($3) limit 1",
+        [b.church_id, ministry, roleName]
+      );
+      if (known) {
+        await t.none("update church_ministry_roles set active=true,updated_at=now() where id=$1", [known.id]);
+        return linkExisting(t, b, row, "church_ministry_roles", known.id, "Linked to the position the team already has.");
+      }
+      const duties = String(data.description || "").split(/\r?\n/).map((x) => x.replace(/^\s*[-•*]\s+/, "").trim()).filter(Boolean).slice(0, 40);
+      record = await t.one(
+        "insert into church_ministry_roles(church_id,ministry_id,role_name,default_term_months,active,responsibilities_template,created_by,updated_by)values($1,$2,$3,12,true,$4::jsonb,$5,$5)returning *",
+        [b.church_id, ministry, roleName, JSON.stringify(duties), req.user.id]
+      );
+    }
+    if (row.entity === "volunteer_term") {
+      const ministry = await reference(t, b, "ministry", data.ministryId),
+        person = await reference(t, b, "person", data.personId);
+      // no position in the source: the team's Member role, created once if the team has none
+      let role = await reference(t, b, "ministry_role", data.roleId, false);
+      if (!role) {
+        const member = await t.one(
+          `insert into church_ministry_roles(church_id,ministry_id,role_name,default_term_months,active,created_by,updated_by)values($1,$2,'Member',12,true,$3,$3)
+           on conflict(church_id,ministry_id,lower(role_name)) do update set active=true,updated_at=now() returning id`,
+          [b.church_id, ministry, req.user.id]
+        );
+        role = member.id;
+      }
+      const open = await t.oneOrNone(
+        "select id from volunteer_role_terms where church_id=$1 and member_pk=$2 and ministry_id=$3 and upper(coalesce(status,'ACTIVE')) in ('ACTIVE','REVIEW_DUE') limit 1",
+        [b.church_id, person, ministry]
+      );
+      if (open) return linkExisting(t, b, row, "volunteer_role_terms", open.id, "Already serving on this team; kept the existing record.");
+      // someone who started in 2022 is not overdue on arrival: the review is the next anniversary of their start still ahead
+      const start = /^\d{4}-\d{2}-\d{2}$/.test(String(data.startDate || "")) ? data.startDate : null;
+      const memberNo = await t.oneOrNone("select member_id from members where id=$1", [person]);
+      record = await t.one(
+        `insert into volunteer_role_terms(church_id,member_pk,member_id,ministry_id,ministry_role_id,role_type,start_date,end_date,term_length_months,status,training_completed,member_terms_status,created_by,updated_by)
+         values($1,$2,$3,$4,$5,$6,coalesce($7::date,current_date),(coalesce($7::date,current_date)+make_interval(years => greatest(1, ceil((current_date - coalesce($7::date,current_date))::numeric / 365.25)::int)))::date,12,'ACTIVE',false,'NOT_REQUIRED',$8,$8)returning *`,
+        [b.church_id, person, memberNo?.member_id || null, ministry, role, data.leader === true || /^(true|yes|y|1|leader)$/i.test(String(data.leader || "")) ? "LEADER" : "MEMBER", start, req.user.id]
+      );
     }
     if (row.entity === "schedule") {
       const ministry = await reference(t, b, "ministry", data.ministryId),
@@ -324,10 +376,14 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
     }
     if (row.entity === "assignment") {
       const schedule = await reference(t, b, "schedule", data.scheduleId),
-        person = await reference(t, b, "person", data.personId);
+        person = await reference(t, b, "person", data.personId),
+        role = await reference(t, b, "ministry_role", data.roleId, false);
+      // the person's answer in the old app comes across: accepted, declined, or still asked
+      const answer = String(data.status || "").trim().toLowerCase();
+      const status = /^(c|confirmed|accepted|yes|served)$/.test(answer) ? "CONFIRMED" : /^(d|declined|no|unavailable)$/.test(answer) ? "DECLINED" : "ASSIGNED";
       record = await t.one(
-        "insert into ministry_schedule_assignments(church_id,schedule_id,member_pk,status)values($1,$2,$3,'ASSIGNED')returning *",
-        [b.church_id, schedule, person]
+        "insert into ministry_schedule_assignments(church_id,schedule_id,member_pk,ministry_role_id,status,notes)values($1,$2,$3,$4,$5,$6)returning *",
+        [b.church_id, schedule, person, role, status, str(data.notes, 500) || null]
       );
     }
     if (row.entity === "care_task") {
@@ -408,6 +464,7 @@ export function createMigrationRouter({ db, requireAdmin, validatePlanItems, nor
           serviceId: "service",
           ministryId: "ministry",
           scheduleId: "schedule",
+          roleId: "ministry_role",
         };
         for (const [field, entity] of Object.entries(refs)) {
           if (d[field] && !ids.has(entity + ":" + d[field])) {

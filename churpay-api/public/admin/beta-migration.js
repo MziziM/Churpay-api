@@ -30,7 +30,8 @@
   var KIND = {
     campus: ['Campuses', 'campus', 'ob-church'], person: ['People', 'person', 'ob-people'], profile: ['Member details and households', 'member detail', 'ob-house'],
     child: ['Children with a pickup adult', 'child', 'ob-child'], group: ['Groups', 'group', 'ob-people'], group_member: ['Group memberships', 'group membership', 'ob-people'],
-    service: ['Services', 'service', 'ob-church'], service_plan: ['Service plans', 'service plan', 'ob-cal'], ministry: ['Ministries', 'ministry', 'ob-church'],
+    service: ['Services', 'service', 'ob-church'], service_plan: ['Service plans', 'service plan', 'ob-cal'], ministry: ['Serving teams', 'team', 'ob-people'],
+    ministry_role: ['Team positions', 'position', 'ob-drumkit'], volunteer_term: ['Team members', 'team member', 'ob-shirt'],
     schedule: ['Rosters', 'roster', 'ob-cal'], assignment: ['Roster slots', 'roster slot', 'ob-cal'], care_task: ['Care follow-ups', 'care follow-up', 'ob-pray'],
     gift_history: ['Giving history', 'gift', 'ob-coins'], event_booking_history: ['Event booking history', 'event booking', 'ob-cal'],
     document: ['Documents', 'document', 'ob-statement'], attendance_history: ['Attendance history', 'attendance record', 'ob-people']
@@ -38,7 +39,18 @@
   function kindName(e) { return (KIND[e] || [String(e || '').replace(/_/g, ' ')])[0]; }
   function kindOne(e) { return (KIND[e] || [0, String(e || '').replace(/_/g, ' ')])[1]; }
   function kindIllo(e) { return (KIND[e] || [0, 0, 'ob-more'])[2]; }
-  var PACK_KIND = { people: ['People', 'ob-people'], groups: ['Groups', 'ob-people'], donations: ['Giving', 'ob-coins'], households: ['Households', 'ob-house'] };
+  var PACK_KIND = { people: ['People', 'ob-people'], groups: ['Groups', 'ob-people'], donations: ['Giving', 'ob-coins'], households: ['Households', 'ob-house'], serving: ['Serving teams', 'ob-shirt'], plans: ['Service plans', 'ob-cal'] };
+  // Blank files for a church whose old app has no ready export (founder 2026-09-29: people bring their positions and plans).
+  var TEMPLATES = {
+    people: ['churpay-people.csv', 'Person ID,First Name,Last Name,Email,Mobile Phone,Birthdate,Household Name,Campus\n1001,Lindiwe,Nkosi,lindiwe@example.com,0721234567,1990-03-14,Nkosi,Main campus\n'],
+    serving: ['churpay-serving-teams.csv', 'Person ID,Name,Email,Team,Position,Start Date,Team Leader\n1001,Lindiwe Nkosi,lindiwe@example.com,Worship,Keys,2023-08-13,yes\n1002,Thabo Mokoena,thabo@example.com,Worship,Drums,2024-02-04,\n'],
+    plans: ['churpay-service-plans.csv', 'Service Date,Service Time,Service,Order,Item,Item Type,Length,Key,Team,Position,Person Name,Status\n2026-10-11,09:00,Sunday service,1,Welcome,,3,,,,,\n2026-10-11,09:00,Sunday service,2,Way Maker,Song,6,E,,,,\n2026-10-11,09:00,Sunday service,3,Sermon,Message,35,,,,,\n2026-10-11,09:00,Sunday service,,,,,,Worship,Drums,Thabo Mokoena,Accepted\n']
+  };
+  function downloadTemplate(kind) {
+    var t = TEMPLATES[kind]; if (!t) return;
+    var url = URL.createObjectURL(new Blob([t[1]], { type: 'text/csv;charset=utf-8' })); var a = document.createElement('a');
+    a.href = url; a.download = t[0]; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
   var BATCH = {
     DRAFT: ['wait', 'Not checked yet', 'clock'], READY: ['new', 'Checked · ready to import', 'check'], RUNNING: ['wait', 'Part-way · resume it', 'player-pause'],
     PARTIAL: ['late', 'Imported · some need a look', 'alert-circle'], COMPLETED: ['ok', 'Imported', 'check'], UNDONE: ['off', 'Undone', 'arrow-back-up']
@@ -51,7 +63,7 @@
   }
   function sourceWord(s) { if (s === 'planning_center') return 'Church Center'; var o = SOURCES.filter(function (x) { return x[0] === s; })[0]; return o ? o[1] : String(s || '').replace(/_/g, ' ').replace(/^\w/, function (c) { return c.toUpperCase(); }); }
   var SOURCES = [['planning_center', 'Church Center (Planning Center)'], ['breeze', 'Breeze'], ['elvanto', 'Elvanto'], ['churchsuite', 'ChurchSuite'], ['spreadsheet', 'A spreadsheet'], ['other', 'Another system']];
-  var REF = { personId: 'a person', parentId: 'a parent', leaderId: 'a group leader', ownerId: 'a person responsible', campusId: 'a campus', groupId: 'a group', serviceId: 'a service', ministryId: 'a ministry', scheduleId: 'a roster' };
+  var REF = { personId: 'a person', parentId: 'a parent', leaderId: 'a group leader', ownerId: 'a person responsible', campusId: 'a campus', groupId: 'a group', serviceId: 'a service', ministryId: 'a team', scheduleId: 'a roster', roleId: 'a team position' };
   function plainError(msg) {
     var m = /^Missing (\w+):/.exec(String(msg || ''));
     if (m) return 'Points at ' + (REF[m[1]] || 'a record') + ' who is not in the files';
@@ -62,14 +74,17 @@
   function lookName(entity, id) {
     if (!id) return '';
     var rows = (state && state.detail && state.detail.rows) || [], pk = (state && state.packResult && state.packResult.rows) || [], i;
-    for (i = 0; i < rows.length; i++) if (rows[i].entity === entity && rows[i].external_id === String(id)) { var d = rows[i].payload || {}; return d.fullName || d.name || ''; }
-    for (i = 0; i < pk.length; i++) if (pk[i].entity === entity && pk[i].externalId === String(id)) return pk[i].data.fullName || pk[i].data.name || '';
+    for (i = 0; i < rows.length; i++) if (rows[i].entity === entity && rows[i].external_id === String(id)) { var d = rows[i].payload || {}; return d.fullName || d.name || d.title || ''; }
+    for (i = 0; i < pk.length; i++) if (pk[i].entity === entity && pk[i].externalId === String(id)) return pk[i].data.fullName || pk[i].data.name || pk[i].data.title || '';
     return '';
   }
   function recordLabel(r) {
     var d = r.payload || {};
     if (r.entity === 'profile') { var who = lookName('person', d.personId); return who ? 'Details for ' + who : (d.householdName ? 'Details in ' + d.householdName : 'One member detail'); }
     if (r.entity === 'group_member') { var pn = lookName('person', d.personId), gn = lookName('group', d.groupId); if (pn || gn) return (pn || 'A member') + (gn ? ' in ' + gn : ''); }
+    if (r.entity === 'volunteer_term') { var vp = lookName('person', d.personId), vt = lookName('ministry', d.ministryId), vr = lookName('ministry_role', d.roleId); if (vp || vt) return (vp || 'A member') + (vr ? ' · ' + vr : '') + (vt ? ' on ' + vt : ''); }
+    if (r.entity === 'ministry_role') { var rt = lookName('ministry', d.ministryId); return (d.name || 'A position') + (rt ? ' on ' + rt : ''); }
+    if (r.entity === 'assignment') { var ap = lookName('person', d.personId), ar = lookName('ministry_role', d.roleId), asch = lookName('schedule', d.scheduleId); if (ap) return ap + (ar ? ' · ' + ar : '') + (asch ? ' · ' + asch : '') + (d.status ? ' · ' + d.status : ''); }
     if (r.entity === 'gift_history' && d.amount != null) return money(d.amount) + (d.fund ? ' · ' + d.fund : '') + (d.donorName ? ' · ' + d.donorName : '');
     return d.fullName || d.name || [d.firstName, d.lastName].filter(Boolean).join(' ') || d.title || d.description || ('One ' + kindOne(r.entity));
   }
@@ -191,14 +206,15 @@
 
   function stepOne() {
     var p = state.packResult, d = state.detail, sel = d && d.batch;
-    var body = '<div class="sub" style="margin-top:8px">In Church Center, export these as CSV files: <b>People</b> (include the Person ID, household and campus columns), <b>Groups › members</b> and <b>Giving › donations</b>. Choose all the files at once. People already on Churpay with the same email or phone are linked, not added twice.</div>' +
+    var body = '<div class="sub" style="margin-top:8px">From Church Center or any other app, export CSV files and choose them all at once: <b>People</b> (with Person ID, household and campus), <b>Groups</b> members, <b>Giving</b> donations, <b>Serving teams</b> (team, position such as Drums or Keys, start date, leader) and <b>Service plans</b> (date, time, the running order, and who served in which position with their answer). People, teams and positions already on Churpay are linked, not added twice.</div>' +
+      '<div class="sub" style="margin-top:6px">No ready export? Fill in a blank file: <a href="#" data-mig-template="people">People</a> · <a href="#" data-mig-template="serving">Serving teams</a> · <a href="#" data-mig-template="plans">Service plans</a></div>' +
       '<div style="margin-top:12px"><label class="fld"><span>Name this move</span><input data-mig-name maxlength="180" value="' + esc(state.name) + '"></label>' +
       '<label class="fld"><span>Dates in the files are written as</span><select data-mig-dates>' +
-      [['MDY', 'Month / day / year (Church Center\'s usual)'], ['DMY', 'Day / month / year'], ['ISO', 'Year-month-day, like 2026-09-27']].map(function (o) { return '<option value="' + o[0] + '"' + (state.dateFormat === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="fld"><span>' + (state.packFiles && state.packFiles.length ? 'Choose again to replace the ' + plural(state.packFiles.length, 'file') : 'Church Center files (CSV, choose them all)') + '</span><input type="file" multiple accept=".csv" data-mig-files></label></div>';
+      [['MDY', 'Month / day / year (Church Center\'s usual)'], ['DMY', 'Day / month / year (most South African apps)'], ['ISO', 'Year-month-day, like 2026-09-27']].map(function (o) { return '<option value="' + o[0] + '"' + (state.dateFormat === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="fld"><span>' + (state.packFiles && state.packFiles.length ? 'Choose again to replace the ' + plural(state.packFiles.length, 'file') : 'Your files (CSV, choose them all)') + '</span><input type="file" multiple accept=".csv" data-mig-files></label></div>';
     if (p) body += '<div class="rows">' + p.kinds.map(function (k) {
       var pk = PACK_KIND[k.kind];
-      return '<div>' + svg(pk ? pk[1] : 'ob-more') + '<span><b>' + esc(k.name) + '</b><small>' + esc((pk ? pk[0] + ' export' : 'Not a People, Groups or Giving export') + ' · ' + plural(k.rows, 'row')) + '</small></span>' + (pk ? stw('ok', 'Recognised', 'check') : stw('wait', 'Not recognised')) + '</div>';
+      return '<div>' + svg(pk ? pk[1] : 'ob-more') + '<span><b>' + esc(k.name) + '</b><small>' + esc((pk ? pk[0] + ' file' : 'Not a file this move reads') + ' · ' + plural(k.rows, 'row')) + '</small></span>' + (pk ? stw('ok', 'Recognised', 'check') : stw('wait', 'Not recognised')) + '</div>';
     }).join('') + '</div>';
     body += '<button type="button" class="btn block ' + (state.packPrepared ? 'ghost' : 'primary') + '" data-mig-prepare' + (p && p.rows.length && !state.packPrepared ? dis('prepare') : ' disabled') + '>' + working('prepare', state.packPrepared ? 'Prepared · see step 2' : 'Prepare the move', 'Preparing…') + '</button>';
     if (sel && sel.status === 'DRAFT') body += '<button type="button" class="btn block ghost" data-mig-manual' + dis('manual') + '><i class="ti ti-file-upload"></i>&nbsp;Add a file and match its columns</button><div class="sub" style="margin-top:6px">For ' + esc(sel.name) + ': any other CSV, or a prepared file of records.</div>';
@@ -218,12 +234,12 @@
     var body;
     if (p && !state.packPrepared) {
       var s = p.summary;
-      var items = [['People', s.person, 'ob-people', 'person', 'people'], ['Households', s.households, 'ob-house', 'household'], ['Children with a pickup adult', s.child, 'ob-child', 'child', 'children'], ['Campuses', s.campus, 'ob-church', 'campus', 'campuses'], ['Groups', s.group, 'ob-people', 'group'], ['Group memberships', s.group_member, 'ob-people', 'membership'], ['Giving history', s.gift_history, 'ob-coins', 'gift']];
+      var items = [['People', s.person, 'ob-people', 'person', 'people'], ['Households', s.households, 'ob-house', 'household'], ['Children with a pickup adult', s.child, 'ob-child', 'child', 'children'], ['Campuses', s.campus, 'ob-church', 'campus', 'campuses'], ['Groups', s.group, 'ob-people', 'group'], ['Group memberships', s.group_member, 'ob-people', 'membership'], ['Serving teams', s.ministry, 'ob-people', 'team'], ['Team positions', s.ministry_role, 'ob-drumkit', 'position'], ['Team members', s.volunteer_term, 'ob-shirt', 'team member'], ['Services', s.service, 'ob-church', 'service'], ['Service plans', s.service_plan, 'ob-cal', 'plan'], ['Rosters', s.schedule, 'ob-cal', 'roster'], ['Roster slots', s.assignment, 'ob-cal', 'roster slot'], ['Giving history', s.gift_history, 'ob-coins', 'gift']];
       body = '<div class="sub" style="margin-top:8px">From your files. Nothing has come across yet.</div><div class="rows">' + items.filter(function (i) { return i[1]; }).map(function (i) {
-        var extra = i[0] === 'Giving history' ? (s.giftTotal ? money(s.giftTotal) + ' in total · ' : '') + 'kept as history, not in the books' : 'Ready to prepare';
+        var extra = i[0] === 'Giving history' ? (s.giftTotal ? money(s.giftTotal) + ' in total · ' : '') + 'kept as history, not in the books' : i[0] === 'Service plans' ? plural(s.planItems || 0, 'running-order item') + ' · arrive as drafts to review' : i[0] === 'Services' ? 'Arrive as drafts to review before publishing' : i[0] === 'Team members' ? 'With their position and the date they started' : 'Ready to prepare';
         return '<div>' + svg(i[2]) + '<span><b>' + esc(i[0]) + '</b><small>' + esc(extra) + '</small></span><b style="font-weight:500">' + n(i[1]) + '</b></div>';
       }).join('') + '</div>';
-      if (!p.rows.length) body += quiet('ob-more', 'Nothing could be read', 'None of the files looked like a Church Center People, Groups or Giving export.');
+      if (!p.rows.length) body += quiet('ob-more', 'Nothing could be read', 'None of the files looked like a People, Groups, Giving, Serving teams or Service plans file.');
       body += warnings(p.warnings);
     } else if (d) {
       var groups = countsByKind(d.counts);
@@ -501,10 +517,11 @@
     if (host.__migBound) return; host.__migBound = true;
     host.addEventListener('click', function (e) {
       var t = e.target, b;
+      if ((b = t.closest('[data-mig-template]'))) { e.preventDefault(); downloadTemplate(b.getAttribute('data-mig-template')); return; }
       if (t.closest('[data-mig-prepare]')) { run('prepare', prepare); return; }
       if (t.closest('[data-mig-new]')) { openNewDraft(); return; }
       if (t.closest('[data-mig-manual]')) { openManual(); return; }
-      if (t.closest('[data-mig-close]')) { state.sel = null; state.detail = null; state.packResult = null; state.packFiles = []; state.packPrepared = false; state.name = 'Church Center move · ' + todayWord(); state.notice = null; paint(); return; }
+      if (t.closest('[data-mig-close]')) { state.sel = null; state.detail = null; state.packResult = null; state.packFiles = []; state.packPrepared = false; state.name = 'Move · ' + todayWord(); state.notice = null; paint(); return; }
       if (t.closest('[data-mig-check]')) {
         run('check', function () { return preview(state.sel).then(function (res) { return Promise.all([open(state.sel, state.offset), loadBatches()]).then(function () {
           say(res.ok ? n(res.rowCount) + ' records checked and ready. Look over the counts, then import.' : plural(res.errors.length, 'record points', 'records point') + ' at something that is not in the files. They are listed in step 2.', !res.ok);
@@ -549,7 +566,7 @@
   function render(host, ctx) {
     state = {
       host: host, ctx: ctx || {}, mods: null, batches: null, loadErr: '', sel: null, detail: null, offset: 0,
-      packFiles: [], packResult: null, packPrepared: false, name: 'Church Center move · ' + todayWord(), dateFormat: 'MDY',
+      packFiles: [], packResult: null, packPrepared: false, name: 'Move · ' + todayWord(), dateFormat: 'MDY',
       problems: {}, notice: null, busy: '', lastConflicts: [], hist: { q: '', offset: 0, data: null, loading: false, err: '', timer: 0 }
     };
     host.innerHTML = '<div class="sunset-overview plans migration"><div data-mig-main><div class="rows skel"><div></div><div></div><div></div></div></div>' +
@@ -559,7 +576,7 @@
       '<label class="fld" style="margin:12px 0 0"><span>Search by person, description or old reference</span><input data-mig-hsearch type="search" autocomplete="off" placeholder="Type to search"></label><div data-mig-hist></div></section></div></div>';
     bind(host);
     paintPast(); paintHist();
-    Promise.all([import('/admin/import-format.mjs'), import('/admin/church-center-pack.mjs?v=20260914cc1')]).then(function (m) {
+    Promise.all([import('/admin/import-format.mjs?v=20260929srv'), import('/admin/church-center-pack.mjs?v=20260929srv')]).then(function (m) {
       state.mods = { format: m[0], pack: m[1] };
       paint();
     }).catch(function (e) { host.querySelector('[data-mig-main]').innerHTML = quiet('ob-house', 'Could not load the move tools', (e && e.message) || 'Please reload the page'); });
