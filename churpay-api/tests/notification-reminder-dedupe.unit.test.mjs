@@ -28,6 +28,12 @@ test("jobs with explicit external delivery do not enqueue a second WhatsApp send
   assert.equal(ownExternalSends.length, explicitExternalJobs.length);
 });
 
+test("pastor diary reminders are app notifications only", () => {
+  const diary = jobsSource.slice(jobsSource.indexOf("export async function runPastorDiaryReminders"), jobsSource.indexOf("export async function runConnectGroupServiceReminder"));
+  assert.equal((diary.match(/sendWhatsApp: APP_ONLY_NO_WHATSAPP/g) || []).length, 2);
+  assert.doesNotMatch(diary, /sendExternalReminder|dispatchMessage/);
+});
+
 test("admin service form sends an explicit Johannesburg offset", () => {
   assert.match(adminSource, /return `\$\{dateText\}T\$\{timeText\}:00\+02:00`;/);
 });

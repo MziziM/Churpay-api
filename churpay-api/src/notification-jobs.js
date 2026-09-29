@@ -941,6 +941,8 @@ export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
    App notifications only, which cost the church nothing. Two nudges, both to the pastor whose diary it is:
    the evening before (the day-before gate, 17:00 church time) one message with all of tomorrow's engagements, and
    about an hour before anything with a start time. Cancelled engagements never remind; each nudge is sent once. */
+// App notifications only: no WhatsApp copy is queued, and none is sent by the job either.
+const APP_ONLY_NO_WHATSAPP = false;
 function diaryLine(e) {
   const time = e.startTime ? String(e.startTime).slice(0, 5) : "";
   const where = e.isOnline ? "online" : String(e.venue || "").trim();
@@ -983,7 +985,7 @@ export async function runPastorDiaryReminders({ tz } = {}) {
           type: "PASTOR_DIARY_DAY_BEFORE",
           title: list.length === 1 ? `Tomorrow: ${list[0].title}` : `Tomorrow: ${list.length} engagements`,
           body: `${name ? `Hi ${name}, ` : ""}tomorrow in your diary: ${shown.join("; ")}${more}.`,
-          sendWhatsApp: false,
+          sendWhatsApp: APP_ONLY_NO_WHATSAPP,
           data: { kind: "pastor_diary_reminder", date: list[0].date, engagementIds: list.map((x) => x.id) },
         });
         dayBefore += 1;
@@ -1015,7 +1017,7 @@ export async function runPastorDiaryReminders({ tz } = {}) {
         type: "PASTOR_DIARY_SOON",
         title: `${String(e.title || "Engagement").trim()} ${when}`,
         body: [`${String(e.startTime).slice(0, 5)}`, where ? (e.isOnline ? "online" : `at ${where}`) : null].filter(Boolean).join(" ") + ". From your diary.",
-        sendWhatsApp: false,
+        sendWhatsApp: APP_ONLY_NO_WHATSAPP,
         data: { kind: "pastor_diary_reminder", engagementId: e.id, date: e.date, onlineUrl: e.isOnline ? e.onlineUrl || null : null },
       });
       soon += 1;
