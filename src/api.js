@@ -2239,6 +2239,16 @@ export async function exportAdminTransactionsCsv({ limit = 5000, fundId, channel
 
 export function revokeSessions() { return request("/auth/sessions/revoke", { method: "POST" }); }
 
+// Testimonies: yours, and the coming services with whether each is already taken (one testimony per service).
+export function getMyTestimonies() {
+  return request("/church-life/testimonies", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+export function submitTestimony(body) {
+  return request("/church-life/testimonies", { method: "POST", body });
+}
+export function withdrawTestimony(id) {
+  return request(`/church-life/testimonies/${encodeURIComponent(id)}/withdraw`, { method: "POST", body: {} });
+}
 export function getServingSchedule(){return request('/church-life/serving');}
 export function getServingAvailability(){return request('/church-life/availability');}
 export function saveServingAvailability(body){return request('/church-life/availability',{method:'POST',body});}

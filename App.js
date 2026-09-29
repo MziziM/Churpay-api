@@ -15,6 +15,7 @@ import { HelpNeededScreen } from "./src/screens/HelpNeededScreen";
 import { ChurpayPassScreen, VisitingCheckedInScreen } from "./src/screens/ChurpayPassScreen";
 import { ServingScheduleScreen } from "./src/screens/ServingScheduleScreen";
 import { MyTeamScreen } from "./src/screens/MyTeamScreen";
+import { TestimoniesScreen } from "./src/screens/TestimoniesScreen";
 import { revokeSessions } from "./src/api";
 import { createOfflineActionQueue } from "./src/offline-actions.mjs";
 import "react-native-gesture-handler";
@@ -1820,8 +1821,9 @@ const CHURCH_LIFE_ACTIONS = [
   { key: "apologies", label: tk("Can't attend") },
   { key: "calendar", label: tk("What's on") },
   { key: "help", label: tk("Someone needs help") },
+  { key: "testimony", label: tk("Testimonies") },
 ];
-const CHURCH_LIFE_MEMBER_ACTIONS = new Set(["checkin", "events", "prayer", "groups", "volunteer", "apologies", "family", "calendar", "help"]);
+const CHURCH_LIFE_MEMBER_ACTIONS = new Set(["checkin", "events", "prayer", "groups", "volunteer", "apologies", "family", "calendar", "help", "testimony"]);
 const CHURCH_LIFE_KIOSK_ACTIONS = Object.freeze({
   DOOR: new Set(["checkin", "events", "apologies"]),
   KIDS: new Set(["children"]),
@@ -9038,6 +9040,7 @@ function ChurchLifeScreen({ navigation, route }) {
       },
       { key: "calendar", label: "What's on", meta: t("The year at your church") },
       { key: "help", label: "Someone needs help", meta: t("Tell your church about a need") },
+      { key: "testimony", label: "Testimonies", meta: t("Share what God has done") },
       { key: "events", label: "Events", meta: t("Register or view tickets") },
       { key: "volunteer", label: "Volunteer", meta: t("Serving availability") },
       { key: "family", label: "My family", meta: t("Everyone in your home") },
@@ -9063,6 +9066,8 @@ function ChurchLifeScreen({ navigation, route }) {
                   ? "calendar-outline"
                   : item.key === "help"
                     ? "hand-left-outline"
+                  : item.key === "testimony"
+                    ? "megaphone-outline"
                   : item.key === "events"
                     ? "ticket-outline"
                     : item.key === "volunteer"
@@ -10443,7 +10448,7 @@ function ChurchLifeScreen({ navigation, route }) {
   };
   const lifeApologyReasonLabel = (reason) => (reason === "Travel" ? t("Away") : reason === "Sick" ? t("Not well") : String(reason || ""));
   const lifeHasChildrenTool = visibleChurchLifeActionKeys.has("children");
-  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-shirt", family: "ob-house", household: "ob-profile", calendar: "ob-cal", help: "ob-plate" };
+  const lifeToolIcons = { checkin: "ob-qr", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-shirt", family: "ob-house", household: "ob-profile", calendar: "ob-cal", help: "ob-plate", testimony: "ob-mic" };
   const lifeToolsAcross = tilesAcross(4, viewportWidth);
   const lifeToolWidth = Math.floor((tileRowWidth(viewportWidth, ui(32)) - ui(9) * (lifeToolsAcross - 1)) / lifeToolsAcross);
   const openLifeTool = (key) => {
@@ -10457,6 +10462,10 @@ function ChurchLifeScreen({ navigation, route }) {
     }
     if (key === "help") {
       navigation.navigate("HelpNeeded");
+      return;
+    }
+    if (key === "testimony") {
+      navigation.navigate("Testimonies");
       return;
     }
     setLifeCheckInDone(false);
@@ -23166,6 +23175,7 @@ function RootNavigator() {
           <Stack.Screen name="VisitingCheckedIn" component={VisitingCheckedInScreen} />
           <Stack.Screen name="ServingSchedule" component={ServingScheduleScreen} />
           <Stack.Screen name="MyTeam" component={MyTeamScreen} />
+          <Stack.Screen name="Testimonies" component={TestimoniesScreen} />
           <Stack.Screen name="ChurchLife" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen name="Projects" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen name="Confirm" component={ConfirmScreen} />

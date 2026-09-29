@@ -52,7 +52,9 @@ export function validatePlanItems(input) {
     return {
       title,
       durationSeconds,
-      kind: ["SONG", "READING", "PRAYER", "MESSAGE", "OTHER"].includes(item.kind) ? item.kind : "OTHER",
+      kind: ["SONG", "READING", "PRAYER", "MESSAGE", "TESTIMONY", "OTHER"].includes(item.kind) ? item.kind : "OTHER",
+      // a Testimony item stays tied to the member's testimony, so approving twice never adds it twice
+      testimonyId: /^[0-9a-f-]{36}$/i.test(String(item.testimonyId || "")) ? item.testimonyId : null,
       songId: item.songId ? id(item.songId) : null,
       key: text(item.key, 30),
       arrangement: text(item.arrangement, 120),

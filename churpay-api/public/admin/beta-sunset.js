@@ -1869,7 +1869,7 @@
   /* ---------- Church Life sub-nav: the lock's pills; every other beta page becomes a page pill inside its group ---------- */
   var LIFE_GROUPS = [
     ['attendance', 'Attendance', []],
-    ['services', 'Services', [['services', 'Services'], ['calendar', 'Calendar'], ['events', 'Events'], ['broadcasts', 'Broadcasts'], ['planning', 'Service plans'], ['pastor-diary', 'Pastor diaries'], ['facilities', 'Rooms and equipment']]],
+    ['services', 'Services', [['services', 'Services'], ['calendar', 'Calendar'], ['events', 'Events'], ['broadcasts', 'Broadcasts'], ['planning', 'Service plans'], ['testimonies', 'Testimonies'], ['pastor-diary', 'Pastor diaries'], ['facilities', 'Rooms and equipment']]],
     ['check-in', 'Check-in', []],
     ['children', 'Children', [['children', 'Children'], ['safety', 'Child safety']]],
     ['care', 'Care', [['care', 'Care'], ['new-converts', 'New converts'], ['prayer', 'Prayer'], ['insights', 'Follow-ups']]],

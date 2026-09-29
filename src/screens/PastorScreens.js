@@ -319,9 +319,9 @@ const summarizePastorServices = (services, todayIso) => {
 };
 
 // The portal saves each item's illustration (picked, or matched from its name); older items fall back to their kind.
-const PASTOR_PLAN_ILLOS = { SONG: "ob-piano", READING: "ob-statement", PRAYER: "ob-pray", MESSAGE: "ob-mic", OTHER: "ob-cal" };
+const PASTOR_PLAN_ILLOS = { SONG: "ob-piano", READING: "ob-statement", PRAYER: "ob-pray", MESSAGE: "ob-mic", TESTIMONY: "ob-mic", OTHER: "ob-cal" };
 const planItemIllo = (item) => (/^ob-[a-z-]+$/.test(String(item?.illo || "")) ? item.illo : PASTOR_PLAN_ILLOS[item?.kind] || "ob-cal");
-const PASTOR_PLAN_LABELS = { SONG: tk("Song"), READING: tk("Reading"), PRAYER: tk("Prayer"), MESSAGE: tk("Message"), OTHER: tk("Other") };
+const PASTOR_PLAN_LABELS = { SONG: tk("Song"), READING: tk("Reading"), PRAYER: tk("Prayer"), MESSAGE: tk("Message"), TESTIMONY: tk("Testimony"), OTHER: tk("Other") };
 const PASTOR_FOLLOWUP_LABELS = {
   NEW_CONVERTS: tk("New convert welcome"),
   NEW_CONVERT: tk("New convert welcome"),

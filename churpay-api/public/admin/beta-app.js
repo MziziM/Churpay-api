@@ -3637,6 +3637,7 @@
       },
       life:{
         safety:{title:'Child safety',detail:'Medical alerts, rooms, collectors and pickup exceptions.',render:function(card){(window.ChurpaySunsetChildSafety||window.ChurpayChildSafety).render(card,{request:apiRequest,profile:live.profile});}},
+        testimonies:{title:'Testimonies',detail:'What members want to share, and on which Sunday.',render:function(card){ if(window.ChurpayTestimonies) window.ChurpayTestimonies.render(card); }},
         'pastor-diary':{title:'Pastor diaries',detail:'Each pastor\u2019s engagements, public or private.',render:function(card){window.ChurpayPastorDiary.render(card,{request:apiRequest,profile:live.profile});}},
         planning:{title:'Service plans',detail:'The running order for each service, songs and templates.',render:function(card){window.ChurpaySunsetPlans.render(card,{request:apiRequest,profile:live.profile,live:live});}},
         committees:{title:'Committees and boards',detail:'Church board, youth committee, elders: offices, members and terms.',render:function(card){ if(window.ChurpaySunsetServing) window.ChurpaySunsetServing.render(card,{mode:'LEADERSHIP'}); }},
@@ -3705,7 +3706,7 @@
         groups:['operations']
       },
       life:{
-        planning:['operations'],'pastor-diary':['operations'],availability:['operations'],committees:['operations'],facilities:['operations'],safety:['operations'],
+        planning:['operations'],'pastor-diary':['operations'],testimonies:['operations'],availability:['operations'],committees:['operations'],facilities:['operations'],safety:['operations'],
         broadcasts:['communications'],
         attendance:['operations'],
         calendar:['operations'],
@@ -8433,6 +8434,7 @@
         [
           ['planning','Service plans','ti-list-check'],
           ['pastor-diary','Pastor diaries','ti-notebook'],
+          ['testimonies','Testimonies','ti-microphone'],
           ['availability','Volunteer coordination','ti-users'],
           ['committees','Committees and boards','ti-briefcase'],
           ['facilities','Rooms and equipment','ti-building-warehouse'],

@@ -18,6 +18,7 @@ import { createGroupWorkspaceRouter } from "./routes.group-workspace.js";
 import { createChildSafetyRouter } from "./routes.child-safety.js";
 import { createChurchCalendarRouter } from "./church-calendar.js";
 import { createPastorDiaryRouter } from "./pastor-diary.js";
+import { createTestimoniesRouter } from "./testimonies.js";
 import { summaryCache } from "./summary-cache.js";
 import { assetDepreciation, summariseDepreciation } from "./asset-depreciation.js";
 import {
@@ -58886,6 +58887,7 @@ router.use(createChurchCalendarRouter({ db, requireAuth, staff: requireChurchLif
 router.use(createPastorDiaryRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive, hasPermission: hasChurchLifePermission, accessOf: getChurchLifeAccess }));
 
 router.use(createChurchHelpRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
+router.use(createTestimoniesRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
 // A Churpay member visiting another church: their pass, or "is this you?" on their own phone. Same guards as the
 // usher check-in, because it is one.
 const visitingMembersRouter = createVisitingMembersRouter({

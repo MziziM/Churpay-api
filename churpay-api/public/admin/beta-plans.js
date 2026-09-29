@@ -6,7 +6,7 @@
 (function () {
   var TOKEN_KEY = 'churpay.admin.token';
   var HORIZON_DAYS = 120;
-  var KINDS = [['SONG', 'Song', 'ob-piano', 'new'], ['READING', 'Reading', 'ob-statement', 'ok'], ['PRAYER', 'Prayer', 'ob-pray', 'ok'], ['MESSAGE', 'Message', 'ob-mic', 'ok'], ['OTHER', 'Other', 'ob-cal', 'off']];
+  var KINDS = [['SONG', 'Song', 'ob-piano', 'new'], ['READING', 'Reading', 'ob-statement', 'ok'], ['PRAYER', 'Prayer', 'ob-pray', 'ok'], ['MESSAGE', 'Message', 'ob-mic', 'ok'], ['TESTIMONY', 'Testimony', 'ob-mic', 'new'], ['OTHER', 'Other', 'ob-cal', 'off']];
   var state = { host: null, ctx: null, tab: 'services', catalog: null, serviceId: '', service: null, plan: null, items: [], teams: [], ministries: [], loading: false, word: null, error: '' };
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -308,6 +308,7 @@
         title: form.title.value.trim(), durationSeconds: Math.round(Number(form.minutes.value || 0) * 60), kind: kb ? kb.getAttribute('data-kind') : 'OTHER',
         leader: form.leader.value.trim(), key: form.key.value.trim(), arrangement: form.arrangement.value.trim(), notes: form.notes.value.trim(),
         songId: songSel && songSel.value ? songSel.value : null,
+        testimonyId: item.testimonyId || null, // an approved testimony stays tied to its member's request
         illoPicked: !!($('[data-illo].on', wrap) && $('[data-illo].on', wrap).getAttribute('data-illo')), illo: ($('[data-illo].on', wrap) && $('[data-illo].on', wrap).getAttribute('data-illo')) || null,
         resources: form.links.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).map(function (url) { return { label: 'Rehearsal resource', url: url }; })
       };
