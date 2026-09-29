@@ -2416,5 +2416,7 @@
   "your email": "your email",
   "{n} saved Paystack methods": "{n} saved Paystack methods",
   "{recipientChurchName} · secure web checkout": "{recipientChurchName} · secure web checkout",
-  "{recurringCycles} cycles": "{recurringCycles} cycles"
+  "{recurringCycles} cycles": "{recurringCycles} cycles",
+  "Opening Paystack…": "Opening Paystack…",
+  "Save the new card for next time": "Save the new card for next time"
 }

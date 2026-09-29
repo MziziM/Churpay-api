@@ -12587,7 +12587,7 @@ function ConfirmScreen({ navigation, route }) {
 
         {activeOption?.key === "card" && (hasSavedCard || canSaveCard) ? (
           <>
-            {canSaveCard && (!hasSavedCard || usingNewCard) ? (
+            {canSaveCard && !hasSavedCard ? (
               <OptToggle title={t("Save {savedMethodProviderLabel} method", { savedMethodProviderLabel })} text={t("One tap next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
             ) : null}
             {hasSavedCard && savedPaymentMethods.length > 0
@@ -12606,17 +12606,25 @@ function ConfirmScreen({ navigation, route }) {
                   );
                 })
               : null}
-            {hasSavedCard ? (
-              <Opt
-                items={[{ label: t("New card"), value: t("Pay with another card this time") }]}
-                onPress={() => setSelectedSavedMethodId("__new")}
-                trailing={<Ionicons name={usingNewCard ? "checkmark-circle" : "ellipse-outline"} size={ui(20)} color={usingNewCard ? palette.primary : palette.faint} />}
-              />
+            {/* Another card: one tap opens Paystack's checkout for it (founder 2026-09-29: tapping it only ticked a choice,
+                and the pay button below it was easy to miss). The switch above it says whether Paystack keeps the new card. */}
+            {hasSavedCard && canSaveCard ? (
+              <OptToggle title={t("Save the new card for next time")} text={t("One tap next time")} value={saveCard} onValueChange={setSaveCard} disabled={busy} />
             ) : null}
             {hasSavedCard ? (
+              <Opt
+                items={[{ label: t("New card"), value: submitting && usingNewCard ? t("Opening Paystack…") : t("Pay with another card this time") }]}
+                onPress={busy ? undefined : () => {
+                  setSelectedSavedMethodId("__new");
+                  createIntent({ useSavedCard: false });
+                }}
+                trailing={<Ionicons name="chevron-forward" size={ui(18)} color={palette.faint} />}
+              />
+            ) : null}
+            {hasSavedCard && !usingNewCard ? (
               <WideButton
-                label={submitting ? t("Charging…") : usingNewCard ? t("Pay with a new card") : selectedSavedMethod ? t("Pay with {brand}", { brand: selectedSavedMethod.brand }) : t("Pay with saved method")}
-                onPress={() => (usingNewCard ? createIntent({ useSavedCard: false }) : createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedId }))}
+                label={submitting ? t("Charging…") : selectedSavedMethod ? t("Pay with {brand}", { brand: selectedSavedMethod.brand }) : t("Pay with saved method")}
+                onPress={() => createIntent({ useSavedCard: true, savedPaymentMethodId: selectedSavedId })}
                 disabled={busy}
               />
             ) : null}

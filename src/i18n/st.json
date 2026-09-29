@@ -2416,5 +2416,7 @@
   "your email": "imeile ya hao",
   "{n} saved Paystack methods": "Mekgwa ya Paystack e {n} e bolokilweng",
   "{recipientChurchName} · secure web checkout": "{recipientChurchName} · tefo e sireletsehileng ya webo",
-  "{recurringCycles} cycles": "Makgetlo a {recurringCycles}"
+  "{recurringCycles} cycles": "Makgetlo a {recurringCycles}",
+  "Opening Paystack…": "Ho bulwa Paystack…",
+  "Save the new card for next time": "Boloka karete e ntjha bakeng sa nako e tlang"
 }

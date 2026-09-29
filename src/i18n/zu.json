@@ -2416,5 +2416,7 @@
   "your email": "i-imeyili yakho",
   "{n} saved Paystack methods": "Izindlela ze-Paystack ezilondoloziwe ezingu-{n}",
   "{recipientChurchName} · secure web checkout": "{recipientChurchName} · ukukhokha okuphephile kuwebhu",
-  "{recurringCycles} cycles": "Imijikelezo engu-{recurringCycles}"
+  "{recurringCycles} cycles": "Imijikelezo engu-{recurringCycles}",
+  "Opening Paystack…": "Kuvulwa i-Paystack…",
+  "Save the new card for next time": "Londoloza ikhadi elisha ngokuzayo"
 }

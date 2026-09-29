@@ -9,10 +9,10 @@ const app = fs.readFileSync(new URL("../../App.js", import.meta.url), "utf8");
 const confirm = app.slice(app.indexOf("function ConfirmScreen("), app.indexOf("function ", app.indexOf("function ConfirmScreen(") + 30));
 
 test("choosing New card sticks, and pays through a fresh checkout", () => {
-  assert.match(confirm, /onPress=\{\(\) => setSelectedSavedMethodId\("__new"\)\}/);
+  // one tap on New card opens Paystack's checkout (founder 2026-09-29: tapping it only ticked a choice)
+  assert.match(confirm, /setSelectedSavedMethodId\("__new"\);\s*createIntent\(\{ useSavedCard: false \}\);/);
   assert.match(confirm, /if \(selectedSavedMethodId === "__new" \|\| savedPaymentMethods\.some\(/);
   assert.match(confirm, /const selectedSavedId = usingNewCard \? "" :/);
-  assert.match(confirm, /usingNewCard \? createIntent\(\{ useSavedCard: false \}\)/);
   assert.match(confirm, /if \(hasSavedCard && selectedSavedId\) return createIntent\(\{ useSavedCard: true/);
 });
 
