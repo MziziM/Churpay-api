@@ -28,6 +28,8 @@ const BRAND = Object.freeze({
 const ASSET_BASE = "https://api.churpay.com";
 const EMAIL_LOGO_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark.png?v=20260912sunset1`;
 const EMAIL_LOGO_LIGHT_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark-light.png?v=20260912sunset1`;
+const EMAIL_STORE_APPLE_URL = `${ASSET_BASE}/assets/brand/store-app-store.png?v=20260929`;
+const EMAIL_STORE_PLAY_URL = `${ASSET_BASE}/assets/brand/store-google-play.png?v=20260929`;
 const EMAIL_ILLUSTRATIONS = Object.freeze({
   church: `${ASSET_BASE}/assets/brand/email/ob-church.png?v=20260912sunset1`,
   coins: `${ASSET_BASE}/assets/brand/email/ob-coins.png?v=20260912sunset1`,
@@ -496,7 +498,8 @@ export function buildRatingAskEmail({ churchName = "your church", firstName = ""
             <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>
               <td style="padding:0 12px 0 0;vertical-align:top;font-size:13px;line-height:1.7;color:${BRAND.text};">
                 <b style="font-weight:600;">Get the Churpay app</b><br />
-                <a href="https://churpay.com/app" style="color:${BRAND.tealDark};text-decoration:none;font-weight:500;">App Store and Google Play</a>
+                <!-- the website's own store badges (churpay-site AppLinks), as pictures because email cannot draw SVG -->
+                <a href="https://apps.apple.com/app/id6759453825" style="display:inline-block;margin:6px 6px 0 0;text-decoration:none;"><img src="${EMAIL_STORE_APPLE_URL}" alt="Download on the App Store" width="119" height="40" style="display:block;width:119px;height:40px;border:0;" /></a><a href="https://play.google.com/store/apps/details?id=com.churgroup.churpaydemo" style="display:inline-block;margin:6px 0 0 0;text-decoration:none;"><img src="${EMAIL_STORE_PLAY_URL}" alt="Get it on Google Play" width="118" height="40" style="display:block;width:118px;height:40px;border:0;" /></a>
               </td>
               <td style="padding:0;vertical-align:top;font-size:13px;line-height:1.7;color:${BRAND.text};">
                 <b style="font-weight:600;">Need help?</b><br />
