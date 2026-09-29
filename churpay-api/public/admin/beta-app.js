@@ -6198,7 +6198,17 @@
           previous.disabled=state.offset===0;next.disabled=state.offset+rows.length>=count;
         }).catch(function(err){if(requestGeneration!==generation)return;table.replaceChildren();status.textContent='People could not be loaded: '+err.message+'. Select Search to retry.';}).finally(function(){if(requestGeneration===generation)searchButton.disabled=false;});
       }
-      form.onsubmit=function(event){event.preventDefault();state.search=input.value.trim();state.offset=0;load();};
+      form.onsubmit=function(event){event.preventDefault();window.clearTimeout(typingTimer);state.search=input.value.trim();state.offset=0;load();};
+      // Results follow the typing (founder 2026-09-29): a short pause after each key searches, one word or several.
+      var typingTimer=null;
+      input.addEventListener('input',function(){
+        window.clearTimeout(typingTimer);
+        typingTimer=window.setTimeout(function(){
+          var q=input.value.trim(); if(q===state.search) return;
+          if(q.length===1) return;
+          state.search=q;state.offset=0;load();
+        },300);
+      });
       previous.onclick=function(){state.offset=Math.max(0,state.offset-state.limit);load();};
       next.onclick=function(){state.offset+=state.limit;load();};
       load();

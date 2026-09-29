@@ -34334,6 +34334,8 @@ router.get(
 
       const search = String(req.query?.search || "").trim();
       const searchLike = `%${search}%`;
+      // Two or more words match a name in any order ("Dlamini Sipho" finds Sipho Dlamini), each word anywhere in it.
+      const searchWords = search.split(/\s+/).filter(Boolean).slice(0, 6);
       const tag = String(req.query?.tag || "").trim().toLowerCase();
       const profileTypeFilter = normalizeChurchMemberProfileType(req.query?.profileType || req.query?.type, null);
       const limit = parseChurchLifeLimit(req.query?.limit, 80, 300);
@@ -34413,6 +34415,7 @@ router.get(
             or m.full_name ilike $3
             or m.phone ilike $3
             or coalesce(m.email, '') ilike $3
+            or (cardinality($9::text[]) > 1 and (select bool_and(m.full_name ilike '%' || w || '%') from unnest($9::text[]) as w))
           )
           and (
             $4 = ''
@@ -34431,7 +34434,7 @@ router.get(
         order by m.created_at desc, m.id desc
         limit $5 offset $6
         `,
-        [churchId, search, searchLike, tag, limit, offset, profileTypeFilter || "", branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId)]
+        [churchId, search, searchLike, tag, limit, offset, profileTypeFilter || "", branchFilterIds(await branchScopeForRequest(req, churchId), req.query?.campusId), searchWords]
       );
       const profileCounts = await db.one(
         `
@@ -34459,6 +34462,7 @@ router.get(
             or m.full_name ilike $3
             or m.phone ilike $3
             or coalesce(m.email, '') ilike $3
+            or (cardinality($5::text[]) > 1 and (select bool_and(m.full_name ilike '%' || w || '%') from unnest($5::text[]) as w))
           )
           and (
             $4 = ''
@@ -34469,7 +34473,7 @@ router.get(
             )
           )
         `,
-        [churchId, search, searchLike, tag]
+        [churchId, search, searchLike, tag, searchWords]
       );
       const selectedCount = Number(
         rows[0]?.__totalCount ??
