@@ -306,7 +306,7 @@
     }).join('');
     var reps = arr(f.byRep).map(function (r) { return row('ob-people', r.name, plural(r.answers, 'answer', 'answers') + ' · Churpay ' + st(r.churpayRating) + ' / 5', num(r.repRating) >= 4 ? 'ok' : 'wait', st(r.repRating) + ' / 5'); }).join('');
     return '<div class="nv-grid hy" style="margin-top:14px">' +
-      card('', 'Church ratings', 'From pastors and admins · excellence is the standard', head + (num(f.low) ? '<div class="rows">' + row('ob-bell', plural(f.low, 'low answer', 'low answers'), '3 stars or less, or 6 or less on recommending us · you get an email for each', 'late', 'Follow up') + '</div>' : '')) +
+      card('', 'Church ratings', 'From pastors and admins · excellence is the standard', head + (num(f.low) ? '<div class="rows">' + row('ob-bell', plural(f.low, 'low answer', 'low answers'), '3 stars or less, or 6 or less on recommending us · you get an email for each', 'late', 'Follow up') + '</div>' : ''), act('[data-crm="ratings"]', 'Ask churches')) +
       card('', 'Where we can improve', 'Latest, newest first', '<div class="rows">' + (comments || row('ob-cert', 'Nothing to improve yet', 'What churches write lands here', 'off', 'Quiet')) + '</div>') +
       card('', 'By rep', 'How churches rate the rep who serves them', '<div class="rows">' + (reps || row('ob-people', 'No ratings yet', 'Each rep sends the link from their leads', 'off', 'Quiet')) + '</div>') +
       '</div>';

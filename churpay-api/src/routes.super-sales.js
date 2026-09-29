@@ -1304,9 +1304,12 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
   const feedbackUrl = (token) => `${apiBase()}/f/${token}`;
   async function loadFeedback(leadId) {
     const link = await db.oneOrNone(`select token from sales_feedback_links where lead_id = $1 order by created_at desc limit 1`, [leadId]);
+    // the church's own answers count too, once the lead has become a church on Churpay
     const answers = await db.any(
       `select id, role, name, rep_rating as "repRating", churpay_rating as "churpayRating", recommend, improve, went_well as "wentWell", created_at as "createdAt"
-       from sales_feedback_responses where lead_id = $1 order by created_at desc`,
+       from sales_feedback_responses
+       where lead_id = $1 or church_id = (select church_id from sales_leads where id = $1)
+       order by created_at desc`,
       [leadId]
     );
     return { url: link ? feedbackUrl(link.token) : null, answers };
@@ -1342,7 +1345,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const where = isRep(req) ? "lower(f.rep_email) = $1" : "true";
       const [totals, byRep, latest] = await Promise.all([
         db.one(
-          `select count(*)::int as answers, count(distinct f.lead_id)::int as churches,
+          `select count(*)::int as answers, count(distinct coalesce(f.church_id, f.lead_id))::int as churches,
                   round(avg(f.rep_rating)::numeric, 1)::float as "repRating", round(avg(f.churpay_rating)::numeric, 1)::float as "churpayRating",
                   count(f.recommend)::int as "recommendCount",
                   count(*) filter (where f.recommend >= 9)::int as promoters, count(*) filter (where f.recommend <= 6)::int as detractors,
@@ -1354,18 +1357,96 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
           `select lower(f.rep_email) as email, coalesce(r.full_name, f.rep_email) as name, count(*)::int as answers,
                   round(avg(f.rep_rating)::numeric, 1)::float as "repRating", round(avg(f.churpay_rating)::numeric, 1)::float as "churpayRating"
            from sales_feedback_responses f left join sales_reps r on lower(r.email) = lower(f.rep_email)
+           where f.lead_id is not null
            group by 1, 2 order by answers desc`
         ),
         db.any(
           `select f.lead_id as "leadId", coalesce(ch.name, l.church_name) as "churchName", f.role, f.name, f.rep_rating as "repRating",
                   f.churpay_rating as "churpayRating", f.recommend, f.improve, f.created_at as "createdAt"
-           from sales_feedback_responses f join sales_leads l on l.id = f.lead_id left join churches ch on ch.id = l.church_id
+           from sales_feedback_responses f left join sales_leads l on l.id = f.lead_id left join churches ch on ch.id = coalesce(f.church_id, l.church_id)
            where ${where} order by f.created_at desc limit 8`,
           params
         ),
       ]);
       const nps = totals.recommendCount ? Math.round(((totals.promoters - totals.detractors) / totals.recommendCount) * 100) : null;
       res.json({ ...totals, nps, byRep, latest });
+    })
+  );
+
+  // Churches already on Churpay: one link per church, emailed to its pastor and admins. Asked at most every 90 days.
+  const ASK_ROLES = ["admin", "pastor", "secretary", "finance"];
+  async function churchesToAsk() {
+    const churches = await db.any(
+      `select c.id, c.name, lower(nullif(trim(c.contact_email), '')) as "contactEmail",
+              (select max(k.created_at) from sales_feedback_links k where k.church_id = c.id) as "lastAskedAt"
+       from churches c
+       where coalesce(c.is_demo, false) = false and coalesce(c.active, true) = true
+       order by c.name`
+    );
+    const people = await db.any(
+      `select m.church_id as "churchId", lower(trim(m.email)) as email, split_part(coalesce(m.full_name, ''), ' ', 1) as "firstName", lower(m.role) as role
+       from members m
+       where lower(m.role) = any($1::text[]) and coalesce(trim(m.email), '') <> ''
+         and m.church_id in (select id from churches where coalesce(is_demo, false) = false)`,
+      [ASK_ROLES]
+    );
+    const cutoff = Date.now() - 90 * 864e5;
+    return churches.map((c) => {
+      const seen = new Set(); const to = [];
+      people.filter((p) => p.churchId === c.id).concat(c.contactEmail ? [{ email: c.contactEmail, firstName: "", role: "church" }] : [])
+        .forEach((p) => { if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email) && !seen.has(p.email)) { seen.add(p.email); to.push(p); } });
+      const recent = c.lastAskedAt && new Date(c.lastAskedAt).getTime() > cutoff;
+      return { id: c.id, name: c.name, to, lastAskedAt: c.lastAskedAt, skip: recent ? "Asked in the last 90 days" : to.length ? null : "No email for its pastor or admins" };
+    });
+  }
+
+  router.get(
+    "/sales/feedback/ask-churches",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const list = await churchesToAsk();
+      const ask = list.filter((c) => !c.skip);
+      res.json({
+        churches: ask.length, people: ask.reduce((n, c) => n + c.to.length, 0),
+        list: list.map((c) => ({ name: c.name, people: c.to.length, skip: c.skip, lastAskedAt: c.lastAskedAt })),
+      });
+    })
+  );
+
+  router.post(
+    "/sales/feedback/ask-churches",
+    requireOwner,
+    wrap(async (req, res) => {
+      const me = await loadActor(req);
+      const list = (await churchesToAsk()).filter((c) => !c.skip);
+      let sent = 0; const failed = [];
+      for (const church of list) {
+        const link = await db.one(
+          `insert into sales_feedback_links (token, church_id, rep_email, created_by) values ($1, $2, $3, $3) returning token`,
+          [crypto.randomBytes(18).toString("base64url"), church.id, me.email]
+        );
+        for (const person of church.to) {
+          try {
+            await sendEmail({ to: person.email, ...buildBrandedInfoEmail({
+              subject: `How is Churpay working for ${church.name}?`,
+              recipientName: person.firstName || "there",
+              headline: "How are we doing?",
+              intro: `Excellence matters to us. Please take a minute to rate Churpay and tell us where we can improve for ${church.name}. Only the Churpay team reads your answer.`,
+              statusPill: "CHURPAY · YOUR VIEW",
+              details: [["Church", church.name], ["Takes", "About a minute"]],
+              actionLabel: "Rate Churpay",
+              actionUrl: feedbackUrl(link.token),
+              webBaseUrl: "https://churpay.com",
+            }) });
+            sent += 1;
+          } catch (err) {
+            failed.push(person.email);
+            console.error("[super/sales] rating ask email failed", err?.message || err);
+          }
+        }
+      }
+      res.json({ churches: list.length, sent, failed: failed.length });
     })
   );
 

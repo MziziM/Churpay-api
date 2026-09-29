@@ -91,7 +91,7 @@
       <input type="text" id="name" name="name" maxlength="80" placeholder="Your name (optional)" autocomplete="name" />
     </fieldset>
 
-    <fieldset class="q">
+    <fieldset class="q" id="repBlock">
       <legend id="repQ">How was your Churpay contact?</legend>
       <small>Visits, answers, keeping promises</small>
       <div class="stars" data-name="repRating"></div>
@@ -169,7 +169,7 @@
     var church = res.d.churchName, rep = res.d.repFirstName;
     $('title').textContent = 'How did we do for ' + church + '?';
     $('lead').textContent = (rep ? rep + ' from Churpay asked' : 'Churpay asked') + ' for your honest view. It takes a minute, and only the Churpay team reads it.';
-    if (rep) $('repQ').textContent = 'How was ' + rep + '?';
+    if (rep) $('repQ').textContent = 'How was ' + rep + '?'; else $('repBlock').hidden = true;
     $('churpayQ').textContent = 'How is Churpay working for ' + church + '?';
     if (res.d.full) { showError('This link has already collected its answers. Thank you.'); return; }
     $('form').hidden = false;

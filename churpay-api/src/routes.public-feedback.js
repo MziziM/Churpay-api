@@ -24,13 +24,13 @@ const tokenOk = (t) => /^[A-Za-z0-9_-]{16,64}$/.test(String(t || ""));
 async function loadLink(token) {
   if (!tokenOk(token)) return null;
   return db.oneOrNone(
-    `select k.id, k.lead_id as "leadId", lower(k.rep_email) as "repEmail",
+    `select k.id, k.lead_id as "leadId", coalesce(k.church_id, l.church_id) as "churchId", lower(k.rep_email) as "repEmail",
             coalesce(ch.name, l.church_name, 'your church') as "churchName",
-            split_part(coalesce(r.full_name, ''), ' ', 1) as "repFirstName",
+            case when k.lead_id is null then null else split_part(coalesce(r.full_name, ''), ' ', 1) end as "repFirstName",
             (select count(*)::int from sales_feedback_responses f where f.link_id = k.id) as answers
      from sales_feedback_links k
-     join sales_leads l on l.id = k.lead_id
-     left join churches ch on ch.id = l.church_id
+     left join sales_leads l on l.id = k.lead_id
+     left join churches ch on ch.id = coalesce(k.church_id, l.church_id)
      left join sales_reps r on lower(r.email) = lower(k.rep_email)
      where k.token = $1`,
     [token]
@@ -66,16 +66,16 @@ router.post("/:token", async (req, res) => {
     const name = text(body.name, 80);
 
     await db.none(
-      `insert into sales_feedback_responses (link_id, lead_id, rep_email, role, name, rep_rating, churpay_rating, recommend, improve, went_well)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [link.id, link.leadId, link.repEmail, role, name, repRating, churpayRating, recommend, improve, wentWell]
+      `insert into sales_feedback_responses (link_id, lead_id, church_id, rep_email, role, name, rep_rating, churpay_rating, recommend, improve, went_well)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [link.id, link.leadId, link.churchId, link.repEmail, role, name, link.leadId ? repRating : null, churpayRating, recommend, improve, wentWell]
     );
     const summary = [
       repRating != null ? `rep ${repRating}/5` : null,
       churpayRating != null ? `Churpay ${churpayRating}/5` : null,
       recommend != null ? `recommend ${recommend}/10` : null,
     ].filter(Boolean).join(", ");
-    await db.none(
+    if (link.leadId) await db.none(
       `insert into sales_activities (lead_id, kind, note, actor_email) values ($1, 'NOTE', $2, 'system')`,
       [link.leadId, `Rating from ${ROLE_LABEL[role].toLowerCase()}${name ? " " + name : ""}: ${summary}${improve ? " · improve: " + improve.slice(0, 240) : ""}`]
     );
@@ -90,7 +90,7 @@ router.post("/:token", async (req, res) => {
         headline: `${link.churchName} scored us ${summary}`,
         intro: improve ? `Where we can improve: "${improve.slice(0, 600)}"` : "They did not say where we can improve. Call them.",
         statusPill: "SALES · RATING",
-        details: [["From", ROLE_LABEL[role] + (name ? ` · ${name}` : "")], ["Rep", link.repEmail]],
+        details: [["From", ROLE_LABEL[role] + (name ? ` · ${name}` : "")], [link.leadId ? "Rep" : "Asked by", link.repEmail]],
         actionLabel: "Open the CRM",
         actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/beta.html#crm`,
         webBaseUrl: "https://churpay.com",
