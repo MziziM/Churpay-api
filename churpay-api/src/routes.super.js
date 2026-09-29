@@ -1559,6 +1559,8 @@ async function createOrPromoteAdminMember(
       `email = coalesce(nullif($4, ''), email)`,
       `role = 'admin'`,
       `church_id = $5`,
+      // organization_id too, or the sync trigger puts an account from another church back in its old church
+      `organization_id = $5`,
     ];
     const updateParams = [existing.id, normalizedName, normalizedPhone || null, normalizedEmail || null, churchId];
     if (passwordHash) {
@@ -1634,6 +1636,56 @@ async function createOrPromoteAdminMember(
     created: true,
     temporaryPassword,
   };
+}
+
+/* The pastor named in onboarding gets registered with the church (founder 2026-09-29: "when churches register in
+   onboarding and add pastors, the pastor gets registered"): a record with the Pastor role and the title Senior pastor,
+   so they have a diary, show in the pastors' lists and can sign in to the app with their phone to claim it. Nothing
+   is created when the admin is the pastor (same phone or email), and a person already in another church is left there. */
+export async function ensureOnboardingPastorMember(t, { churchId, fullName, phone, email, adminMemberId = null }) {
+  const name = normalize(fullName);
+  const normalizedPhone = normalizePhone(phone);
+  const normalizedEmail = normalizeEmail(email);
+  if (!name || (!normalizedPhone && !normalizedEmail)) return { status: "skipped" };
+  const existing = await t.oneOrNone(
+    `select id, church_id, role from members
+      where deleted_at is null
+        and ((coalesce($1::text, '') <> '' and coalesce(phone, '') = $1::text)
+          or (coalesce($2::text, '') <> '' and lower(coalesce(email, '')) = lower($2::text)))
+      order by created_at asc limit 1`,
+    [normalizedPhone, normalizedEmail]
+  );
+  if (existing) {
+    if (adminMemberId && existing.id === adminMemberId) return { status: "admin_is_pastor", memberId: existing.id };
+    if (existing.church_id && String(existing.church_id) !== String(churchId)) return { status: "in_another_church", memberId: existing.id };
+    const role = String(existing.role || "").toLowerCase();
+    await t.none(
+      `update members set church_id = $2, organization_id = $2,
+          role = case when lower(coalesce(role, 'member')) in ('member', 'volunteer') then 'pastor' else role end,
+          staff_title = coalesce(nullif(staff_title, ''), 'Senior pastor'), updated_at = now()
+        where id = $1`,
+      [existing.id, churchId]
+    );
+    return { status: role === "pastor" ? "already_pastor" : "promoted", memberId: existing.id };
+  }
+  await assertChurchCanAddMember(t, churchId);
+  const placeholder = await bcrypt.hash(crypto.randomUUID(), 10);
+  const created = await t.one(
+    `insert into members (full_name, phone, email, password_hash, role, church_id, staff_title, created_at, updated_at)
+     values ($1, nullif($2, ''), nullif($3, ''), $4, 'pastor', $5, 'Senior pastor', now(), now())
+     returning id`,
+    [name, normalizedPhone || null, normalizedEmail || null, placeholder, churchId]
+  );
+  // Unclaimed until the pastor signs in to the app with this phone, like people the office adds.
+  await t.none("savepoint pastor_claim");
+  try {
+    await t.none("update members set profile_claimed_at = null, profile_claim_source = 'IMPORTED' where id = $1", [created.id]);
+    await t.none("release savepoint pastor_claim");
+  } catch (err) {
+    await t.none("rollback to savepoint pastor_claim");
+    if (err?.code !== "42703") throw err;
+  }
+  return { status: "created", memberId: created.id };
 }
 
 function normalizeTransactionSourceFilter(rawSource) {
@@ -6126,6 +6178,24 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
         termsVersion: request.terms_version || null,
       });
 
+      // Register the pastor named in the form (unless the admin is the pastor). A failure here never blocks approval.
+      let pastorResult = { status: "skipped" };
+      await t.none("savepoint onboarding_pastor");
+      try {
+        pastorResult = await ensureOnboardingPastorMember(t, {
+          churchId,
+          fullName: request.pastor_full_name,
+          phone: request.pastor_phone,
+          email: request.pastor_email,
+          adminMemberId: adminResult?.member?.id || null,
+        });
+        await t.none("release savepoint onboarding_pastor");
+      } catch (err) {
+        await t.none("rollback to savepoint onboarding_pastor");
+        console.error("[super/church-onboarding] pastor not registered", err?.message || err);
+        pastorResult = { status: "failed" };
+      }
+
       const updatedRequest = await t.one(
         `
         update church_onboarding_requests
@@ -6159,6 +6229,7 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
           created: adminResult.created,
           temporaryPassword: adminResult.temporaryPassword,
         },
+        pastor: pastorResult,
         meta: {
           originalStatus,
           adminEmail: adminEmail || null,
