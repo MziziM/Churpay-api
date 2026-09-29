@@ -162,6 +162,13 @@
     scale.appendChild(l);
   }
 
+  // a star tapped in the email arrives as ?r=1..5 and is already chosen for "How is Churpay working"
+  var preset = Number(new URLSearchParams(location.search).get('r') || 0);
+  if (preset >= 1 && preset <= 5) {
+    var pre = document.querySelector('input[name="churpayRating"][value="' + preset + '"]');
+    if (pre) { pre.checked = true; pre.closest('.stars').dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+
   function picked(name) { var el = document.querySelector('input[name="' + name + '"]:checked'); return el ? Number(el.value) : null; }
 
   fetch(api).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); }).then(function (res) {

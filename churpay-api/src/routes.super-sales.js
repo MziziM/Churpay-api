@@ -6,7 +6,7 @@ import express from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { sendEmail } from "./email-delivery.js";
-import { buildBrandedInfoEmail } from "./email-branding.js";
+import { buildBrandedInfoEmail, buildRatingAskEmail } from "./email-branding.js";
 
 const failure = (status, message) => Object.assign(new Error(message), { status });
 const text = (v, max = 300) =>
@@ -1375,10 +1375,13 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
 
   // Churches already on Churpay: one link per church, emailed to its pastor and admins. Asked at most every 90 days.
   const ASK_ROLES = ["admin", "pastor", "secretary", "finance"];
+  const ASK_ROLE_LABEL = { admin: "an admin", pastor: "a pastor", secretary: "the secretary", finance: "on the finance team", church: "the contact" };
   async function churchesToAsk() {
     const churches = await db.any(
       `select c.id, c.name, lower(nullif(trim(c.contact_email), '')) as "contactEmail",
-              (select max(k.created_at) from sales_feedback_links k where k.church_id = c.id) as "lastAskedAt"
+              (select max(k.created_at) from sales_feedback_links k where k.church_id = c.id) as "lastAskedAt",
+              (select coalesce(sum(t.amount), 0)::float from transactions t left join payment_intents pi on pi.id = t.payment_intent_id
+                where t.church_id = c.id and ${ONLINE_GIFT_SQL}) as "givenZar"
        from churches c
        where coalesce(c.is_demo, false) = false and coalesce(c.active, true) = true
        order by c.name`
@@ -1396,7 +1399,7 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       people.filter((p) => p.churchId === c.id).concat(c.contactEmail ? [{ email: c.contactEmail, firstName: "", role: "church" }] : [])
         .forEach((p) => { if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email) && !seen.has(p.email)) { seen.add(p.email); to.push(p); } });
       const recent = c.lastAskedAt && new Date(c.lastAskedAt).getTime() > cutoff;
-      return { id: c.id, name: c.name, to, lastAskedAt: c.lastAskedAt, skip: recent ? "Asked in the last 90 days" : to.length ? null : "No email for its pastor or admins" };
+      return { id: c.id, name: c.name, to, givenZar: Number(c.givenZar || 0), lastAskedAt: c.lastAskedAt, skip: recent ? "Asked in the last 90 days" : to.length ? null : "No email for its pastor or admins" };
     });
   }
 
@@ -1428,16 +1431,12 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
         );
         for (const person of church.to) {
           try {
-            await sendEmail({ to: person.email, ...buildBrandedInfoEmail({
-              subject: `How is Churpay working for ${church.name}?`,
-              recipientName: person.firstName || "there",
-              headline: "How are we doing?",
-              intro: `Excellence matters to us. Please take a minute to rate Churpay and tell us where we can improve for ${church.name}. Only the Churpay team reads your answer.`,
-              statusPill: "CHURPAY · YOUR VIEW",
-              details: [["Church", church.name], ["Takes", "About a minute"]],
-              actionLabel: "Rate Churpay",
-              actionUrl: feedbackUrl(link.token),
-              webBaseUrl: "https://churpay.com",
+            await sendEmail({ to: person.email, ...buildRatingAskEmail({
+              churchName: church.name,
+              firstName: person.firstName,
+              givenLabel: church.givenZar >= 100 ? "R" + Math.round(church.givenZar).toLocaleString("en-ZA").replace(/[,\u00a0]/g, " ") : "",
+              role: ASK_ROLE_LABEL[person.role] || "",
+              url: feedbackUrl(link.token),
             }) });
             sent += 1;
           } catch (err) {

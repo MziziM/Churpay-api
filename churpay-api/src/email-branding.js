@@ -37,7 +37,9 @@ const EMAIL_ILLUSTRATIONS = Object.freeze({
   gift: `${ASSET_BASE}/assets/brand/email/ob-gift.png?v=20260912sunset1`,
   usher: `${ASSET_BASE}/assets/brand/email/il-usher.png?v=20260912sunset1`,
 });
-const FONT_BODY = "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Arial, sans-serif";
+// single quotes: this goes inside style="..." attributes, where a double quote ends the attribute and drops every
+// style after the font (headings, buttons and colours in every email lost their styling)
+const FONT_BODY = "Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
 const FONT_DISPLAY = FONT_BODY;
 
 function normalize(value) {
@@ -423,4 +425,103 @@ export function buildBrandedInfoEmail({
       illustration,
     }),
   };
+}
+
+/*
+ * The rating ask to a church's pastor and admins, built like a good retail survey email: a personal figure first,
+ * one big question, one picture, a warm line with their name, one sentence, five stars they can tap and one button.
+ * Tapping a star opens the rating page with that star already chosen (?r=1..5).
+ */
+export function buildRatingAskEmail({ churchName = "your church", firstName = "", givenLabel = "", url = "", role = "" }) {
+  const church = escapeHtml(churchName);
+  const name = escapeHtml(normalize(firstName));
+  const link = (r) => escapeHtml(r ? `${url}${url.includes("?") ? "&" : "?"}r=${r}` : url);
+  const card = `${ASSET_BASE}/assets/brand/email/rating-card.png?v=20260929a`;
+  const stars = [1, 2, 3, 4, 5]
+    .map((r) => `<a href="${link(r)}" style="display:inline-block;text-decoration:none;font-size:34px;line-height:40px;color:#E0A93B;padding:0 3px;" title="${r} of 5">&#9733;</a>`)
+    .join("");
+  const figure = normalize(givenLabel)
+    ? `<td align="right" style="padding:0;vertical-align:middle;font-family:${FONT_BODY};color:#FFFFFF;">
+         <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9FDED4;font-weight:600;">Given through Churpay</div>
+         <div style="font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15;">${escapeHtml(givenLabel)}</div>
+         <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9FDED4;font-weight:600;">since joining</div>
+       </td>`
+    : "";
+  const html = `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <style>
+      @font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 800; src: url("${ASSET_BASE}/assets/fonts/Figtree-Variable.woff2") format("woff2"); }
+      body, table, td, div, p, a { font-family: ${FONT_BODY}; }
+      @media screen and (max-width: 560px) {
+        .pad { padding-left: 20px !important; padding-right: 20px !important; }
+        .big { font-size: 34px !important; }
+        .fig div:nth-child(2) { font-size: 22px !important; }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:0;background:${BRAND.background};">
+    <div style="display:none;max-height:0;overflow:hidden;">One minute: tell us how Churpay is working for ${church} and where we can improve.</div>
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;background:${BRAND.background};">
+      <tr><td align="center" style="padding:24px 12px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="560" style="border-collapse:separate;max-width:560px;width:100%;background:${BRAND.card};border-radius:22px;overflow:hidden;">
+          <tr><td class="pad" style="background:${BRAND.action};padding:22px 28px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>
+              <td style="padding:0;vertical-align:middle;"><img src="${EMAIL_LOGO_LIGHT_URL}" alt="Churpay" width="150" style="display:block;width:150px;height:auto;border:0;" /></td>
+              ${figure.replace('<td align="right"', '<td class="fig" align="right"')}
+            </tr></table>
+          </td></tr>
+          <tr><td class="pad" align="center" style="padding:34px 28px 4px;">
+            <div class="big" style="font-family:${FONT_DISPLAY};font-size:42px;font-weight:700;line-height:1.05;letter-spacing:-.03em;color:${BRAND.text};">How are<br />we doing?</div>
+            <div style="font-size:15px;color:${BRAND.muted};margin-top:10px;">For ${church}</div>
+          </td></tr>
+          <tr><td align="center" style="padding:10px 28px 0;">
+            <img src="${card}" alt="" width="320" style="display:block;width:320px;max-width:100%;height:auto;border:0;" />
+          </td></tr>
+          <tr><td class="pad" align="center" style="padding:14px 36px 0;font-family:${FONT_BODY};">
+            <div style="font-size:17px;color:${BRAND.text};font-weight:500;">Your feedback means the world to us${name ? `, <span style="color:${BRAND.tealDark};">${name}</span>` : ""}.</div>
+            <div style="font-size:14.5px;line-height:1.55;color:${BRAND.mutedStrong};margin-top:10px;">Excellence matters to us. Tell us how Churpay is working for ${church} and where we can improve. It takes about a minute, and only the Churpay team reads it.</div>
+          </td></tr>
+          <tr><td align="center" style="padding:20px 28px 0;">
+            <div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:${BRAND.muted};font-weight:600;margin-bottom:4px;">Tap a star to start</div>
+            <div style="white-space:nowrap;">${stars}</div>
+          </td></tr>
+          <tr><td align="center" style="padding:18px 28px 30px;">
+            <a href="${link(0)}" style="display:inline-block;background:${BRAND.action};color:#FFFFFF;font-family:${FONT_BODY};font-size:16px;font-weight:600;text-decoration:none;padding:15px 34px;border-radius:999px;">Rate Churpay</a>
+          </td></tr>
+          <tr><td class="pad" style="background:${BRAND.tealSoft};padding:22px 28px;font-family:${FONT_BODY};">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;"><tr>
+              <td style="padding:0 12px 0 0;vertical-align:top;font-size:13px;line-height:1.7;color:${BRAND.text};">
+                <b style="font-weight:600;">Get the Churpay app</b><br />
+                <a href="https://churpay.com/app" style="color:${BRAND.tealDark};text-decoration:none;font-weight:500;">App Store and Google Play</a>
+              </td>
+              <td style="padding:0;vertical-align:top;font-size:13px;line-height:1.7;color:${BRAND.text};">
+                <b style="font-weight:600;">Need help?</b><br />
+                <a href="mailto:support@churpay.com" style="color:${BRAND.tealDark};text-decoration:none;font-weight:500;">support@churpay.com</a><br />
+                <a href="https://churpay.com" style="color:${BRAND.tealDark};text-decoration:none;font-weight:500;">churpay.com</a>
+              </td>
+            </tr></table>
+          </td></tr>
+          <tr><td class="pad" style="padding:14px 28px 20px;font-family:${FONT_BODY};font-size:11.5px;line-height:1.5;color:${BRAND.faint};">
+            You are getting this because you are ${role ? `${escapeHtml(role)} ` : "on the team "}at ${church} on Churpay. We ask at most every three months. &copy; Churpay (Pty) Ltd.
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+  const text = [
+    `Your feedback means the world to us${normalize(firstName) ? `, ${normalize(firstName)}` : ""}.`,
+    "",
+    `How are we doing for ${churchName}? Tell us how Churpay is working for you and where we can improve. It takes about a minute, and only the Churpay team reads it.`,
+    "",
+    normalize(givenLabel) ? `Given through Churpay since joining: ${normalize(givenLabel)}` : "",
+    `Rate Churpay: ${url}`,
+    "",
+    "Need help? support@churpay.com",
+  ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
+  return { subject: `How are we doing for ${churchName}?`, html, text };
 }
