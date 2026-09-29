@@ -133,8 +133,9 @@ function signOut() {
   $("login").hidden = false;
   $("signOut").hidden = true;
   $("churchName").textContent = "My church";
-  document.querySelectorAll('input[type="password"]').forEach((input) => {
+  document.querySelectorAll('input[type="password"], input[data-pw-eye]').forEach((input) => {
     input.value = "";
+    input.type = "password";
   });
   document.querySelectorAll("[data-two-factor]").forEach((form) => form.remove());
 }

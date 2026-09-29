@@ -137,7 +137,7 @@
       '<button type="button" data-rail="theme" aria-label="Toggle theme"><span class="ri"><i class="ti ti-sun"></i></span><span class="rl">Theme</span></button>' +
       '<span class="gap"></span>' +
       '<button type="button" data-rail="back" aria-label="Classic admin"><span class="ri"><i class="ti ti-arrow-back-up"></i></span><span class="rl">Classic</span></button>' +
-      (IS_ADMIN ? '<button type="button" data-rail="signout" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button>' : '') +
+      '<button type="button" data-rail="signout" aria-label="Sign out"><span class="ri"><i class="ti ti-logout"></i></span><span class="rl">Sign out</span></button>' +
       '</aside>');
     var main = document.createElement('main'); main.className = 'nv-main';
     while (body.firstChild) main.appendChild(body.firstChild);
@@ -202,9 +202,11 @@
     try { var saved = localStorage.getItem('churpay.admin.theme'); if (saved) document.documentElement.setAttribute('data-theme', saved); } catch (err) {}
   }
   function adminSignOut() {
+    // owner, support and sales sign out through their own account menu's button
+    if (!IS_ADMIN) { var so = document.getElementById('betaSignOutBtn'); if (so) { so.click(); return; } }
     if (typeof window.betaSignOut === 'function') { window.betaSignOut(); return; }
-    try { localStorage.removeItem('churpay.admin.token'); } catch (err) {}
-    location.replace('/admin/');
+    try { localStorage.removeItem(IS_ADMIN ? 'churpay.admin.token' : 'churpay.super.token'); } catch (err) {}
+    location.replace(IS_ADMIN ? '/admin/' : '/super/login/');
   }
   /* Show / hide on every password box (sign-in, change password, PINs), including forms drawn later. */
   var PW_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
