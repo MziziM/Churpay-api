@@ -10618,8 +10618,10 @@ function ChurchLifeScreen({ navigation, route }) {
   // Both answers stay on the row and show which one is given: Confirm → Confirmed, Can't → Declined. Either can be
   // changed; Can't asks for a reason first.
   const servingAnswer = (row) => {
-    const answer = String(row?.assignmentStatus || "").toUpperCase();
+    const answer = String(row?.assignmentStatus || row?.assignment?.status || "").toUpperCase();
     const confirmed = answer === "CONFIRMED" || answer === "SERVED", declined = answer === "DECLINED";
+    // A team the church has not sent out yet cannot be answered (the server refuses until it is published).
+    if (String(row?.status || "").toUpperCase() === "DRAFT") return <SunsetStatus kind="off">{t("Not sent yet")}</SunsetStatus>;
     return (
       <View style={{ flexDirection: "row", gap: ui(6) }}>
         <SmallButton

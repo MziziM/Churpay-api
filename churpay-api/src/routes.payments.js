@@ -28628,6 +28628,9 @@ router.get("/church-life/volunteer-schedules", requireAuth, requireChurchGrowthA
     const todayIso = new Date().toISOString().slice(0, 10);
     const schedules = rows.map((row) => ({
       ...normalizeMinistryScheduleRow(row),
+      // The member's own answer at the top as well: the app reads row.assignmentStatus, and without it every
+      // Confirmed / Declined fell back to "Can't · Confirm" after answering (founder 2026-09-29).
+      assignmentStatus: row?.assignmentStatus || null,
       assignment: normalizeMinistryScheduleAssignmentRow({
         id: row?.assignmentId || null,
         churchId: row?.churchId || null,
@@ -28708,6 +28711,11 @@ router.patch("/church-life/volunteer-schedules/:scheduleId/respond", requireAuth
     await writeChurchLifeAuditLog({churchId,actorMemberId:memberPk,actorRole:req.user?.role,action:"SCHEDULE_ASSIGNMENT_RESPONDED",entityType:"MINISTRY_SCHEDULE",entityId:scheduleId,after:{assignment},meta:{route:"church-life/volunteer-schedules/respond"}});
     return res.json({ok:true,assignment});
   } catch (err) {
+    // The readiness rules refuse a second team at the same time; say which, instead of a vague retry message.
+    if (err?.code === "P0001" && /conflict/i.test(String(err?.message || ""))) {
+      const what = String(err.message).replace(/^.*?conflict:\s*/i, "").trim();
+      return res.status(409).json({error:`You are already serving at that time${what ? ` (${what})` : ""}. Ask your team leader which team to keep, or choose Can't on one of them.`, code:"SCHEDULE_CONFLICT"});
+    }
     console.error("[volunteer-schedules/respond]",err?.message);
     return res.status(503).json({error:"Could not confirm your response. Refresh the assignment before retrying."});
   }
