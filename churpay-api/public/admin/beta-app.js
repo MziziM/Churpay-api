@@ -193,7 +193,7 @@
       deviceAccounts:{ accounts:[] },
       cashCounters:[],
       pushTokens:{ tokens:[], meta:{} },
-      paystackStatus:{ connected:false, bankAccountCandidates:[] },
+      paystackStatus:{ connected:null, bankAccountCandidates:[] }, // null = not asked yet; only a real answer says false
       whatsappConsent:{ consent:{} },
       campuses:[],
       subscription:{},
@@ -2369,7 +2369,10 @@
         '/api/admin/church-life/help-requests',
         '/api/admin/church-life/cash-counts',
         '/api/admin/me/portal-preferences',
-        '/api/admin/operations/reliability/summary'
+        '/api/admin/operations/reliability/summary',
+        // Home warns when the church cannot receive gifts, so it must ask; without this it read the placeholder below
+        // and told connected churches they were not connected (founder 2026-09-29).
+        '/api/churches/paystack/status'
       ].indexOf(path.split('?')[0]) !== -1;
       if(area==='giving') return !/church-life\/(groups|events|followups|prayer|ministr|volunteer|schedules|broadcast|children|whatsapp|audit-logs|apologies|help-requests)|\/forms\/|\/jobs|\/projects|device-accounts|push-tokens|reliability\/(webhook-inbox|reconciliation-incidents|alerts|notifications)|messaging\/usage|operations\/(overview|insights|attendance)/.test(path);
       // People > Congregation reads children and volunteers, so the People tab has to fetch them. It did not:
@@ -2488,7 +2491,7 @@
         workspaceRequest('/api/admin/church-life/children-message-delivery' + buildQuery({ limit:30 }), { rows:[], summary:{} }),
         workspaceRequest('/api/push-tokens/me', { tokens:[], meta:{ activeTokenCount:0 } }),
         workspaceRequest('/api/admin/counter-members', { counters:[] }),
-        workspaceRequest('/api/churches/paystack/status', { connected:false, bankAccountCandidates:[] }),
+        workspaceRequest('/api/churches/paystack/status', { connected:null, bankAccountCandidates:[], unavailable:true }),
         workspaceRequest('/api/admin/church-life/cash-counts' + buildQuery({ status:'ALL', limit:50 }), { cashCounts:[], meta:{} }),
         workspaceRequest('/api/admin/me/portal-preferences', { preferences:{} }),
         workspaceRequest('/api/admin/church-life/help-requests' + buildQuery({ open:1 }), { requests:[], counts:{} }),
@@ -2696,7 +2699,7 @@
         live.childrenMessageDelivery = childrenMessageDeliveryData || { rows:[], summary:{} };
         live.pushTokens = pushTokensData || { tokens:[], meta:{ activeTokenCount:0 } };
         live.cashCounters = arrayOf(cashCountersData.counters);
-        live.paystackStatus = paystackStatusData || { connected:false, bankAccountCandidates:[] };
+        live.paystackStatus = paystackStatusData || { connected:null, bankAccountCandidates:[] };
         if(typeof live.forms.loaded === 'undefined') live.forms.loaded = true;
         live.loaded = true;
         applyBetaAccessVisibility();
