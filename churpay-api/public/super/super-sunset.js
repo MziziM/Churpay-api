@@ -240,8 +240,57 @@
       card('', 'Demos coming up', demos.length ? plural(demos.length, 'demo', 'demos') + ' booked' : 'None booked', '<div class="rows">' + (demos.slice(0, 5).map(function (l) { return row('ob-cal', l.churchName || 'Demo', [when(l.nextStepAt), l.ownerName ? 'with ' + l.ownerName : 'no owner yet'].filter(Boolean).join(' · '), 'new', K.dayWeek(l.nextStepAt).split(' ')[0] || 'Demo', leadAttr(l)); }).join('') || row('ob-cal', 'No demo booked', 'Bookings from the website and the reps land here', 'off', 'Quiet')) + '</div>', act('[data-view="booked"]', 'Booked')) +
       card('', 'Sales team', reps.length ? plural(reps.length, 'rep', 'reps') + ' · last 30 days' : 'No reps yet', '<div class="rows">' + (reps.map(function (p) { return row('ob-people', p.name || p.email, plural(p.open, 'open lead', 'open leads') + ' · ' + plural(p.activities30d, 'call or note', 'calls and notes'), num(p.won30d) ? 'ok' : num(p.open) ? 'wait' : 'off', num(p.won30d) ? plural(p.won30d, 'win', 'wins') : 'No wins'); }).join('') || row('ob-people', 'Nobody on the team yet', 'Add a rep so leads have an owner', 'off', 'Add')) + '</div>', act('[data-crm="team"]', 'Team')) +
       card('', 'Won by month', 'Paid churches, last ' + plural(monthly.length || 6, 'month', 'months'), big(count(series.reduce(function (n, s) { return n + s.value; }, 0)), 'won in ' + plural(monthly.length || 6, 'month', 'months')) + (series.length ? barsCard(series, count) : '') + kpis2([['Leads in', count(monthly.reduce(function (n, m) { return n + num(m.created); }, 0))], ['Lost', count(monthly.reduce(function (n, m) { return n + num(m.lost); }, 0))]]), act('[data-view="won"]', 'Won')) +
-      '</div>');
+      '</div>' + planVsActual());
   }
+  /* ---------- plan vs actual: the growth plan's monthly figures against what really happened ---------- */
+  // From the 2027 growth plan (brand/documents, 29 Sep 2026): live churches and Churpay revenue (rand) per month.
+  var PLAN = { '2026-10': [7, 5200], '2026-11': [10, 7300], '2026-12': [14, 10300], '2027-01': [25, 16900], '2027-02': [40, 27700], '2027-03': [58, 41400], '2027-04': [83, 58500], '2027-05': [106, 77700], '2027-06': [130, 96500], '2027-07': [197, 151100], '2027-08': [225, 172300], '2027-09': [255, 194500], '2027-10': [343, 263700], '2027-11': [375, 288100], '2027-12': [406, 312200] };
+  function planActual() { return L().salesPlan || null; }
+  function monthsSince(v) { var d = K.dt(v); if (!d) return 0; var n = new Date(); return (n.getFullYear() - d.getFullYear()) * 12 + n.getMonth() - d.getMonth(); }
+  function planVsActual() {
+    var p = planActual(); if (!p) return '';
+    var ms = arr(p.monthly); if (!ms.length) return '';
+    var now = ms[ms.length - 1]; var done = ms.slice(0, -1);
+    var rev = function (m) { return num(m.fees) + num(m.subscriptions); };
+    var rows = ms.slice().reverse().map(function (m) {
+      var plan = PLAN[m.month] || null; var d = new Date(m.month + '-01T12:00:00');
+      var name = d.toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' }) + (m === now ? ' · so far' : '');
+      return '<tr><td>' + esc(name) + '</td>' +
+        '<td class="r">' + esc(count(m.live) + (plan ? ' / ' + count(plan[0]) : '')) + '</td>' +
+        '<td class="r">' + esc(count(m.newLive)) + '</td>' +
+        '<td class="r">' + esc(num(m.live) ? String(Math.round(num(m.givers) / num(m.live))) : '-') + '</td>' +
+        '<td class="r">' + esc(money(rev(m)) + (plan ? ' / ' + money(plan[1]) : '')) + '</td>' +
+        '<td class="r">' + esc(num(m.live) ? money(rev(m) / num(m.live)) : '-') + '</td>' +
+        '<td class="r">' + esc(num(m.livePrev) ? String(Math.round((num(m.stopped) / num(m.livePrev)) * 100)) : '-') + '</td></tr>';
+    });
+    // the hiring signals, from the last two complete months
+    var reps = arr(p.reps).map(function (r) { var mm = arr(r.months); var a = mm[mm.length - 2] || {}, b = mm[mm.length - 3] || {}; return { name: r.name || r.email, since: monthsSince(r.startedAt), last: num(a.newLive), before: num(b.newLive) }; });
+    var settled = reps.filter(function (r) { return r.since >= 4; });
+    var ready = settled.filter(function (r) { return r.last >= 6 && r.before >= 6; });
+    var coach = settled.filter(function (r) { return r.last < 3 && r.before < 3; });
+    var last = done[done.length - 1] || {}; var lastPlan = PLAN[last.month];
+    var avg = reps.length ? reps.reduce(function (n, r) { return n + r.last; }, 0) / reps.length : 0;
+    var onPlan = avg >= 6 && (!lastPlan || rev(last) >= lastPlan[1]);
+    var rb = arr(p.byProvince).reduce(function (n, x) { return n + num(x.richardsBay); }, 0);
+    var provinces = arr(p.byProvince).map(function (x) { return x.province + ' ' + count(x.live); }).join(' · ');
+    var signals =
+      row('ob-people', 'Add a rep', settled.length ? count(ready.length) + ' of ' + plural(settled.length, 'rep', 'reps') + ' past month 3 brought 6+ live churches two months running' : 'Once reps are past month 3 and bring 6 live churches a month for 2 months', settled.length && ready.length === settled.length ? 'ok' : 'wait', settled.length && ready.length === settled.length ? 'Hire' : 'Not yet') +
+      row('ob-bell', 'Coach', coach.length ? coach.map(function (r) { return r.name; }).join(', ') + ': under 3 live churches for 2 months' : 'Nobody under 3 live churches for 2 months', coach.length ? 'late' : 'ok', coach.length ? 'Ride along' : 'Clear') +
+      row('ob-profile', 'Support officer', plural(now.live, 'church', 'churches') + ' giving this month · hire at about 150', num(now.live) >= 150 ? 'ok' : 'wait', num(now.live) >= 150 ? 'Hire' : 'Not yet') +
+      row('ob-church', 'Richards Bay rep', plural(rb, 'Zululand church', 'Zululand churches') + ' giving this month · a rep when 3+ join a month', rb >= 3 ? 'ok' : 'wait', rb >= 3 ? 'Look again' : 'Remote') +
+      row('ob-coins', 'Next hires (Eastern Cape, then 2028)', 'Reps average ' + (Math.round(avg * 10) / 10) + ' live churches a month; revenue ' + (lastPlan ? (rev(last) >= lastPlan[1] ? 'on or above' : 'below') + ' plan' : 'not in the plan yet'), onPlan ? 'ok' : 'wait', onPlan ? 'On track' : 'Hold') +
+      row('ob-cert', 'Engineer', 'When building takes time away from selling, or investors ask', 'off', 'Your call');
+    var nowPlan = PLAN[now.month];
+    return '<div class="nv-grid hy2" style="margin-top:14px">' +
+      '<section class="card" style="grid-column:span 2"><h3>Plan vs actual</h3><div class="sub">Churches giving online each month against the growth plan · actual / plan</div>' +
+        big(count(now.live), (nowPlan ? 'of ' + count(nowPlan[0]) + ' planned' : (num(now.live) === 1 ? 'church' : 'churches')) + ' giving this month') +
+        (provinces ? '<div class="fine" style="margin-top:4px">' + esc(provinces) + '</div>' : '') +
+        '<div style="overflow-x:auto;margin-top:10px">' + tbl(['Month', 'r:Live churches', 'r:New', 'r:Givers per church', 'r:Churpay revenue', 'r:Per church', 'r:Stopped per 100'], rows, 'No online gifts yet') + '</div>' +
+        '<div class="fine" style="margin-top:8px">Live means at least one online gift that month. Revenue is platform fees plus subscriptions and paid invoices. Demo churches are left out. Plan: 20+ givers per church, R870 a church in Gauteng, under 2 stopped per 100.</div></section>' +
+      card('', 'Time to hire?', 'From the last two complete months', '<div class="rows">' + signals + '</div>') +
+      '</div>';
+  }
+
   // a lead in the cards opens in the CRM's own sheet
   document.addEventListener('click', function (e) { var el = e.target.closest && e.target.closest('[data-crm-lead]'); if (!el || !window.SalesCrm || typeof window.SalesCrm.openLead !== 'function') return; e.preventDefault(); window.SalesCrm.openLead(el.getAttribute('data-crm-lead')); });
 

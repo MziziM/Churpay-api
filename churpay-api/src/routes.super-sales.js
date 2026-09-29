@@ -1013,6 +1013,104 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
     })
   );
 
+  // ---- plan vs actual: is the growth plan working, and is it time to hire? (owner only) --------------------
+  // "Live" means the church received at least one online gift that month. Demo churches never count.
+  const ONLINE_GIFT_SQL = `
+    t.provider in ('paystack', 'payfast')
+    and upper(coalesce(pi.status, 'PAID')) in ('PAID', 'CONFIRMED')
+    and upper(coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), 'DIRECT_APP'))
+        not in ('CHURPAY_GROWTH_SUBSCRIPTION', 'EVENT_TICKET')
+    and t.church_id not in (select id from churches where coalesce(is_demo, false) = true)`;
+  const GIVER_SQL = `coalesce(lower(nullif(t.payer_email, '')), nullif(t.payer_phone, ''), lower(nullif(t.payer_name, '')))`;
+  const MONTH_OF = (col) => `date_trunc('month', (${col} at time zone '${SALES_TIMEZONE}'))::date`;
+
+  router.get(
+    "/sales/plan-actual",
+    requireOwner,
+    wrap(async (req, res) => {
+      await loadActor(req);
+      const months = Math.min(Math.max(Number(req.query.months) || 6, 2), 15);
+      const series = `select generate_series(date_trunc('month', (now() at time zone '${SALES_TIMEZONE}')::date) - ($1::int - 1) * interval '1 month',
+                                             date_trunc('month', (now() at time zone '${SALES_TIMEZONE}')::date), interval '1 month')::date as month`;
+      const [monthly, byProvince, reps] = await Promise.all([
+        db.any(
+          `with m as (${series}),
+                gifts as (
+                  select t.church_id, ${MONTH_OF("t.created_at")} as month, ${GIVER_SQL} as giver
+                  from transactions t left join payment_intents pi on pi.id = t.payment_intent_id
+                  where ${ONLINE_GIFT_SQL} and t.created_at >= (select min(month) from m) - interval '1 month'
+                ),
+                first_gift as (
+                  select t.church_id, min(${MONTH_OF("t.created_at")}) as month
+                  from transactions t left join payment_intents pi on pi.id = t.payment_intent_id
+                  where ${ONLINE_GIFT_SQL} group by t.church_id
+                ),
+                fees as (
+                  select ${MONTH_OF("t.created_at")} as month, sum(coalesce(t.platform_fee_amount, 0)) as zar
+                  from transactions t left join payment_intents pi on pi.id = t.payment_intent_id
+                  where ${ONLINE_GIFT_SQL} group by 1
+                ),
+                subs as (
+                  select ${MONTH_OF("t.created_at")} as month, sum(coalesce(t.amount, 0)) as zar
+                  from transactions t join payment_intents pi on pi.id = t.payment_intent_id
+                  where upper(coalesce(nullif(pi.source, ''), nullif(coalesce(pi.metadata, '{}'::jsonb)->>'source', ''), '')) = 'CHURPAY_GROWTH_SUBSCRIPTION'
+                    and upper(coalesce(pi.status, 'PAID')) in ('PAID', 'CONFIRMED')
+                    and t.church_id not in (select id from churches where coalesce(is_demo, false) = true)
+                  group by 1
+                ),
+                invoices as (
+                  select ${MONTH_OF("i.paid_at")} as month, sum(i.amount_cents) / 100.0 as zar
+                  from church_subscription_invoices i
+                  where i.status = 'PAID' and i.paid_at is not null
+                    and i.church_id not in (select id from churches where coalesce(is_demo, false) = true)
+                  group by 1
+                )
+           select to_char(m.month, 'YYYY-MM') as month,
+                  (select count(distinct g.church_id)::int from gifts g where g.month = m.month) as live,
+                  (select count(*)::int from first_gift f where f.month = m.month) as "newLive",
+                  (select count(distinct (g.church_id, g.giver))::int from gifts g where g.month = m.month and g.giver is not null) as givers,
+                  (select count(*)::int from (select distinct church_id from gifts where month = (m.month - interval '1 month')::date) prev
+                     where not exists (select 1 from gifts g where g.church_id = prev.church_id and g.month = m.month)) as stopped,
+                  (select count(distinct g.church_id)::int from gifts g where g.month = (m.month - interval '1 month')::date) as "livePrev",
+                  round(coalesce((select zar from fees where month = m.month), 0)::numeric, 2)::float as fees,
+                  round((coalesce((select zar from subs where month = m.month), 0) + coalesce((select zar from invoices where month = m.month), 0))::numeric, 2)::float as subscriptions
+           from m order by m.month`,
+          [months]
+        ),
+        // Where this month's live churches are, so Gauteng and KZN can be read on their own (Richards Bay too).
+        db.any(
+          `select coalesce(nullif(trim(c.province), ''), 'Not set') as province,
+                  count(*)::int as live,
+                  count(*) filter (where c.city ~* '(richards bay|empangeni|eshowe|mtubatuba|zululand)')::int as "richardsBay"
+           from churches c
+           where coalesce(c.is_demo, false) = false
+             and exists (select 1 from transactions t left join payment_intents pi on pi.id = t.payment_intent_id
+                         where t.church_id = c.id and ${ONLINE_GIFT_SQL}
+                           and ${MONTH_OF("t.created_at")} = date_trunc('month', (now() at time zone '${SALES_TIMEZONE}')::date))
+           group by 1 order by live desc`
+        ),
+        // Each rep's churches that took their first online gift, per month, and how long the rep has been with us.
+        db.any(
+          `with m as (${series}),
+                first_gift as (
+                  select t.church_id, min(${MONTH_OF("t.created_at")}) as month
+                  from transactions t left join payment_intents pi on pi.id = t.payment_intent_id
+                  where ${ONLINE_GIFT_SQL} group by t.church_id
+                )
+           select lower(r.email) as email, r.full_name as name, r.created_at as "startedAt",
+                  (select json_agg(json_build_object('month', to_char(m.month, 'YYYY-MM'),
+                     'newLive', (select count(*)::int from sales_leads l join first_gift f on f.church_id = l.church_id
+                                 where lower(l.owner_email) = lower(r.email) and f.month = m.month)) order by m.month) from m) as months
+           from sales_reps r
+           where r.active and exists (select 1 from super_admin_credentials c where lower(c.email) = lower(r.email) and c.super_role = 'SALES')
+           order by r.created_at`,
+          [months]
+        ),
+      ]);
+      res.json({ months, monthly, byProvince, reps });
+    })
+  );
+
   // ---- the sales team (owner only) -------------------------------------------------------------------------
   const REP_COLUMNS = `
     r.id, lower(r.email) as email, r.full_name as "fullName", r.phone, r.active,
