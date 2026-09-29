@@ -38,7 +38,7 @@
     },
     "android": {
       "package": "com.churgroup.churpaydemo",
-      "versionCode": 10071,
+      "versionCode": 10072,
       "intentFilters": [
         {
           "action": "VIEW",
