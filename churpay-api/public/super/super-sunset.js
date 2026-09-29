@@ -243,8 +243,9 @@
       '</div>');
   }
   /* ---------- plan vs actual: the growth plan's monthly figures against what really happened ---------- */
-  // From the 2027 growth plan (brand/documents, 29 Sep 2026): live churches and Churpay revenue (rand) per month.
-  var PLAN = { '2026-10': [7, 5200], '2026-11': [10, 7300], '2026-12': [14, 10300], '2027-01': [25, 16900], '2027-02': [40, 27700], '2027-03': [58, 41400], '2027-04': [83, 58500], '2027-05': [106, 77700], '2027-06': [130, 96500], '2027-07': [197, 151100], '2027-08': [225, 172300], '2027-09': [255, 194500], '2027-10': [343, 263700], '2027-11': [375, 288100], '2027-12': [406, 312200] };
+  // From the 2027 growth plan (brand/documents, 29 Sep 2026, reps at 10 paying + 5 free churches a month): churches and
+  // Churpay revenue (rand) per month.
+  var PLAN = { '2026-10': [10, 6300], '2026-11': [25, 21000], '2026-12': [39, 35500], '2027-01': [69, 55200], '2027-02': [128, 109400], '2027-03': [186, 162800], '2027-04': [243, 215400], '2027-05': [299, 267300], '2027-06': [355, 318300], '2027-07': [460, 406600], '2027-08': [543, 479200], '2027-09': [625, 550800], '2027-10': [760, 666500], '2027-11': [839, 735200], '2027-12': [916, 802900] };
   function planActual() { return L().salesPlan || null; }
   function monthsSince(v) { var d = K.dt(v); if (!d) return 0; var n = new Date(); return (n.getFullYear() - d.getFullYear()) * 12 + n.getMonth() - d.getMonth(); }
   function planVsActual() {
@@ -265,17 +266,17 @@
     });
     // the hiring signals, from the last two complete months
     var reps = arr(p.reps).map(function (r) { var mm = arr(r.months); var a = mm[mm.length - 2] || {}, b = mm[mm.length - 3] || {}; return { name: r.name || r.email, since: monthsSince(r.startedAt), last: num(a.newLive), before: num(b.newLive) }; });
-    var settled = reps.filter(function (r) { return r.since >= 4; });
-    var ready = settled.filter(function (r) { return r.last >= 6 && r.before >= 6; });
-    var coach = settled.filter(function (r) { return r.last < 3 && r.before < 3; });
+    var settled = reps.filter(function (r) { return r.since >= 2; });
+    var ready = settled.filter(function (r) { return r.last >= 10 && r.before >= 10; });
+    var coach = settled.filter(function (r) { return r.last < 5 && r.before < 5; });
     var last = done[done.length - 1] || {}; var lastPlan = PLAN[last.month];
     var avg = reps.length ? reps.reduce(function (n, r) { return n + r.last; }, 0) / reps.length : 0;
-    var onPlan = avg >= 6 && (!lastPlan || rev(last) >= lastPlan[1]);
+    var onPlan = avg >= 10 && (!lastPlan || rev(last) >= lastPlan[1]);
     var rb = arr(p.byProvince).reduce(function (n, x) { return n + num(x.richardsBay); }, 0);
     var provinces = arr(p.byProvince).map(function (x) { return x.province + ' ' + count(x.live); }).join(' · ');
     var signals =
-      row('ob-people', 'Add a rep', settled.length ? count(ready.length) + ' of ' + plural(settled.length, 'rep', 'reps') + ' past month 3 brought 6+ live churches two months running' : 'Once reps are past month 3 and bring 6 live churches a month for 2 months', settled.length && ready.length === settled.length ? 'ok' : 'wait', settled.length && ready.length === settled.length ? 'Hire' : 'Not yet') +
-      row('ob-bell', 'Coach', coach.length ? coach.map(function (r) { return r.name; }).join(', ') + ': under 3 live churches for 2 months' : 'Nobody under 3 live churches for 2 months', coach.length ? 'late' : 'ok', coach.length ? 'Ride along' : 'Clear') +
+      row('ob-people', 'Add a rep', settled.length ? count(ready.length) + ' of ' + plural(settled.length, 'rep', 'reps') + ' past month 2 brought 10+ new churches two months running' : 'Once reps are past month 2 and bring 10 new churches a month for 2 months', settled.length && ready.length === settled.length ? 'ok' : 'wait', settled.length && ready.length === settled.length ? 'Hire' : 'Not yet') +
+      row('ob-bell', 'Coach', coach.length ? coach.map(function (r) { return r.name; }).join(', ') + ': under 5 new churches for 2 months' : 'Nobody under 5 new churches for 2 months', coach.length ? 'late' : 'ok', coach.length ? 'Ride along' : 'Clear') +
       row('ob-profile', 'Support officer', plural(now.live, 'church', 'churches') + ' giving this month · hire at about 150', num(now.live) >= 150 ? 'ok' : 'wait', num(now.live) >= 150 ? 'Hire' : 'Not yet') +
       row('ob-church', 'Richards Bay rep', plural(rb, 'Zululand church', 'Zululand churches') + ' giving this month · a rep when 3+ join a month', rb >= 3 ? 'ok' : 'wait', rb >= 3 ? 'Look again' : 'Remote') +
       row('ob-coins', 'Next hires (Eastern Cape, then 2028)', 'Reps average ' + (Math.round(avg * 10) / 10) + ' live churches a month; revenue ' + (lastPlan ? (rev(last) >= lastPlan[1] ? 'on or above' : 'below') + ' plan' : 'not in the plan yet'), onPlan ? 'ok' : 'wait', onPlan ? 'On track' : 'Hold') +
@@ -286,7 +287,7 @@
         big(count(now.live), (nowPlan ? 'of ' + count(nowPlan[0]) + ' planned' : (num(now.live) === 1 ? 'church' : 'churches')) + ' giving this month') +
         (provinces ? '<div class="fine" style="margin-top:4px">' + esc(provinces) + '</div>' : '') +
         '<div style="overflow-x:auto;margin-top:10px">' + tbl(['Month', 'r:Live churches', 'r:New', 'r:Givers per church', 'r:Churpay revenue', 'r:Per church', 'r:Stopped per 100'], rows, 'No online gifts yet') + '</div>' +
-        '<div class="fine" style="margin-top:8px">Live means at least one online gift that month. Revenue is platform fees plus subscriptions and paid invoices. Demo churches are left out. Plan: 20+ givers per church, R870 a church in Gauteng, under 2 stopped per 100.</div></section>' +
+        '<div class="fine" style="margin-top:8px">Live means at least one online gift that month. Revenue is platform fees plus subscriptions and paid invoices. Demo churches are left out. Plan: reps at 10 paying churches a month, 20+ givers per church, R1,280 a paying church in Gauteng, under 2 stopped per 100.</div></section>' +
       card('', 'Time to hire?', 'From the last two complete months', '<div class="rows">' + signals + '</div>') +
       '</div>');
   }
