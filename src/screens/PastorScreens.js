@@ -29,6 +29,7 @@ import { AuthContext } from "../context/AuthContext";
 import { Illo, Bricks, StatusWord, Avatar, Circ, SmallButton, Field, OptToggle, servingIllo } from "../components/ui/sunset";
 // tr() reads the language in use; every component below also calls useI18n() so it redraws when the language changes.
 import { tr as t, tk, useI18n } from "../lib/i18n";
+import { TeamPeopleCard, VolunteerDetail } from "./VolunteerDetail";
 import { ui, useWindowWidth } from "../components/ui/scale";
 import {
   getPastorDiary,
@@ -47,6 +48,8 @@ import {
   getChurchLifeServicePlan,
   getAdminServicePlanning,
   getAdminServing,
+  getServingRatings,
+  rateVolunteer,
   listChurchLifeVolunteerSchedules,
   listAdminChurchLifeSchedules,
   listAdminChurchLifeFollowups,
@@ -532,51 +535,6 @@ const PTeamCard = ({ team }) => {
               ) : null}
             </View>
             <StatusWord kind={kind} size={ui(11.5)}>{word}</StatusWord>
-          </View>
-        );
-      })}
-    </View>
-  );
-};
-// One serving team with its people (founder 2026-09-29: "not just the service plan but volunteers also"): each person
-// with the instrument or job of their position, since when, and a word when they lead or their review is due.
-const sinceWord = (iso) => {
-  const d = new Date(`${String(iso || "").slice(0, 10)}T12:00:00`);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" }).replace(/,/g, "");
-};
-const PServingTeam = ({ team, todayIso }) => {
-  const { palette, fonts } = useTheme();
-  useI18n();
-  const people = (Array.isArray(team?.members) ? team.members : [])
-    .slice()
-    .sort((a, b) => (a?.role_type === "LEADER" ? 0 : 1) - (b?.role_type === "LEADER" ? 0 : 1) || String(a?.name || "").localeCompare(String(b?.name || "")));
-  const leaders = people.filter((p) => p?.role_type === "LEADER").length;
-  return (
-    <View style={{ backgroundColor: palette.card, borderRadius: ui(18), paddingVertical: ui(9), paddingHorizontal: ui(12) }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: ui(10) }}>
-        <Illo id={servingIllo({ teamName: team?.name, teamIllo: team?.illo, fallback: "ob-people" })} width={ui(44)} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13) }}>{team?.name || t("Team")}</RNText>
-          <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11.5) }}>
-            {people.length ? [t(people.length === 1 ? tk("1 volunteer") : tk("{n} volunteers"), { n: people.length }), leaders ? t(leaders === 1 ? tk("1 leader") : tk("{n} leaders"), { n: leaders }) : null].filter(Boolean).join(" · ") : t("Nobody on it yet")}
-          </RNText>
-        </View>
-      </View>
-      {people.map((p) => {
-        const role = /^(member|volunteer)$/i.test(String(p?.role_name || "").trim()) ? "" : String(p?.role_name || "").trim();
-        const since = sinceWord(p?.start_date);
-        const reviewDue = p?.end_date && String(p.end_date).slice(0, 10) <= todayIso;
-        const [kind, word] = p?.role_type === "LEADER" ? ["new", t("Leader")] : reviewDue ? ["wait", t("Review due")] : [null, null];
-        return (
-          <View key={String(p?.term_id || p?.member_pk)} style={{ flexDirection: "row", alignItems: "center", gap: ui(10), paddingTop: ui(7), marginTop: ui(7), borderTopWidth: 1, borderTopColor: palette.border, paddingLeft: ui(8) }}>
-            <Illo id={servingIllo({ roleName: role, fallback: "ob-profile" })} width={ui(30)} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <RNText numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.body, fontSize: ui(12.5) }}>{p?.name || t("Someone")}</RNText>
-              {role || since ? (
-                <RNText numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(11) }}>{[role, since ? t("since {date}", { date: since }) : null].filter(Boolean).join(" · ")}</RNText>
-              ) : null}
-            </View>
-            {word ? <StatusWord kind={kind} size={ui(11.5)}>{word}</StatusWord> : null}
           </View>
         );
       })}
@@ -2209,6 +2167,7 @@ function PastorVolunteersScreen({ navigation }) {
   const [schedules, setSchedules] = useState([]);
   const [serving, setServing] = useState(null);
   const [view, setView] = useState("teams");
+  const [picked, setPicked] = useState(null);
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const load = useCallback(async ({ silent = false } = {}) => {
@@ -2241,6 +2200,20 @@ function PastorVolunteersScreen({ navigation }) {
     return Array.from(byDay.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [schedules]);
 
+  if (picked) {
+    return (
+      <Screen tabletWide horizontalPadding={16} verticalPadding={ui(12)} sectionGap={ui(12)} bottomBar={<PastorTabBar navigation={navigation} activeTab="more" />}>
+        <VolunteerDetail
+          person={picked.person}
+          teamName={picked.teamName}
+          loadRatings={getServingRatings}
+          saveRating={rateVolunteer}
+          onBack={() => setPicked(null)}
+          onSaved={() => load({ silent: true })}
+        />
+      </Screen>
+    );
+  }
   return (
     <Screen
       tabletWide
@@ -2272,7 +2245,7 @@ function PastorVolunteersScreen({ navigation }) {
                 <PRow key={String(p?.name)} icon="ob-medical" title={p?.name || t("Someone")} meta={t("Serves on {n} teams: {teams}", { n: (p?.teams || []).length, teams: (p?.teams || []).join(", ") })} status={t("Watch")} kind="wait" />
               ))}
               <PMon>{t("Teams")}</PMon>
-              {teams.map((team) => <PServingTeam key={String(team?.id)} team={team} todayIso={todayIso} />)}
+              {teams.map((team) => <TeamPeopleCard key={String(team?.id)} team={team} todayIso={todayIso} onPick={(person, team_) => setPicked({ person, teamName: team_?.name })} />)}
             </View>
           ) : (
             <View style={{ alignItems: "center", gap: ui(8), paddingVertical: ui(24) }}>

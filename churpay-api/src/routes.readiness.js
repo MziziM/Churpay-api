@@ -853,9 +853,12 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
         `select v.id as term_id,v.ministry_id,v.member_pk,m.full_name as name,v.ministry_role_id as role_id,r.role_name,v.role_type,v.status,
           v.start_date::text as start_date,v.end_date::text as end_date,v.training_completed,
           v.manual_review_score::float as review_score,v.performance_notes as review_notes,v.attendance_rate::float as attendance_rate,
-          v.reliability_rate::float as reliability_rate,v.reviewed_at,rv.full_name as reviewed_by_name
+          v.reliability_rate::float as reliability_rate,v.reviewed_at,rv.full_name as reviewed_by_name,
+          rt.rating_avg,rt.rating_count,rt.rated_at
         from volunteer_role_terms v join members m on m.id=v.member_pk and m.deleted_at is null left join church_ministry_roles r on r.id=v.ministry_role_id
         left join members rv on rv.id=v.reviewed_by
+        left join lateral (select round(avg(x.score)::numeric,1)::float as rating_avg,count(*)::int as rating_count,max(x.created_at) as rated_at
+          from volunteer_term_ratings x where x.term_id=v.id) rt on true
         where v.church_id=$1 and ${OPEN_TERM} order by (v.role_type in ('LEADER','DEPUTY')) desc,lower(m.full_name)`,
         [c]
       ),
@@ -1082,6 +1085,12 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
             performance_notes=case when $4 then $5 else performance_notes end,reviewed_by=$6,reviewed_at=now() where id=$1`,
           [v.id, req.body.reviewScore !== undefined, scale === null ? null : scale * 20, req.body.reviewNotes !== undefined, text(req.body.reviewNotes, 1000) || null, req.user.id]
         );
+        if (scale !== null && req.body.reviewScore !== undefined) {
+          await t.none(
+            "insert into volunteer_term_ratings(church_id,term_id,member_pk,rated_by,rater_role,score,comment)values($1,$2,$3,$4,$5,$6,$7)",
+            [v.church_id, v.id, v.member_pk, req.user.id, raterRole(req.user.role), scale, text(req.body.reviewNotes, 1000) || null]
+          );
+        }
       }
       if (req.body.startDate !== undefined && !newStart) throw fail(400, "Choose the date they started serving.");
       if (newStart) {
@@ -1101,6 +1110,97 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       return next;
     });
     res.json({ term: row });
+  });
+  // Ratings (founder 2026-09-29): team leaders and pastors rate a volunteer 1–5 with a comment; every rating is kept
+  // with who gave it and as what. The term's review score and notes follow the latest one, as the portal shows them.
+  // Volunteers never see their own ratings; leaders see and rate only the teams they lead, never themselves.
+  const raterRole = (role) => (String(role || "").toLowerCase() === "pastor" ? "PASTOR" : "ADMIN");
+  const ratingInput = (body) => {
+    const score = Math.round(Number(body?.score));
+    if (!(score >= 1 && score <= 5)) throw fail(400, "Choose a rating from 1 to 5.");
+    return { score, comment: text(body?.comment, 1000) || null };
+  };
+  const saveRating = async (t, v, raterId, role, { score, comment }) => {
+    const row = await t.one(
+      "insert into volunteer_term_ratings(church_id,term_id,member_pk,rated_by,rater_role,score,comment)values($1,$2,$3,$4,$5,$6,$7) returning id,created_at",
+      [v.church_id, v.id, v.member_pk, raterId, role, score, comment]
+    );
+    await t.none(
+      "update volunteer_role_terms set manual_review_score=$2,performance_notes=coalesce($3,performance_notes),reviewed_by=$4,reviewed_at=now(),updated_at=now() where id=$1",
+      [v.id, score * 20, comment, raterId]
+    );
+    return row;
+  };
+  const ratingsFor = (termId, churchId) =>
+    db.manyOrNone(
+      `select x.id,x.score,x.comment,x.rater_role as "raterRole",x.created_at as "createdAt",m.full_name as "ratedBy"
+       from volunteer_term_ratings x left join members m on m.id=x.rated_by where x.term_id=$1 and x.church_id=$2 order by x.created_at desc limit 50`,
+      [termId, churchId]
+    );
+  admin("get", "/admin/serving/terms/:termId/ratings", "volunteers.read", async (req, res) => {
+    const v = await term(db, req);
+    res.json({ ratings: await ratingsFor(v.id, v.church_id) });
+  });
+  admin("post", "/admin/serving/terms/:termId/ratings", "volunteers.write", async (req, res) => {
+    const input = ratingInput(req.body);
+    const saved = await db.tx(async (t) => {
+      const v = await term(t, req);
+      if (String(v.member_pk) === String(req.user.id)) throw fail(403, "You cannot rate yourself.");
+      const row = await saveRating(t, v, req.user.id, raterRole(req.user.role), input);
+      await audit(t, req, "SERVING_RATED", v.id, { score: input.score, raterRole: raterRole(req.user.role) });
+      return row;
+    });
+    res.status(201).json({ rating: saved });
+  });
+  // A team leader's own teams (member app): the people on each, with position, since when, review date and ratings.
+  const ledTeams = (t, req) =>
+    t.manyOrNone(
+      `select distinct v.ministry_id from volunteer_role_terms v
+       where v.church_id=$1 and v.member_pk=$2 and v.role_type in ('LEADER','DEPUTY') and ${OPEN_TERM}`,
+      [church(req), req.user.id]
+    );
+  member("get", "/church-life/my-teams", async (req, res) => {
+    const c = church(req);
+    const led = (await ledTeams(db, req)).map((x) => x.ministry_id);
+    if (!led.length) return res.json({ teams: [] });
+    const [teams, people] = await Promise.all([
+      db.manyOrNone("select id,name,illo from church_ministries where church_id=$1 and id=any($2::uuid[]) and active order by lower(name)", [c, led]),
+      db.manyOrNone(
+        `select v.id as term_id,v.ministry_id,v.member_pk,m.full_name as name,r.role_name,v.role_type,v.start_date::text as start_date,v.end_date::text as end_date,
+           v.attendance_rate::float as attendance_rate,v.reliability_rate::float as reliability_rate,rt.rating_avg,rt.rating_count,rt.rated_at
+         from volunteer_role_terms v join members m on m.id=v.member_pk and m.deleted_at is null left join church_ministry_roles r on r.id=v.ministry_role_id
+         left join lateral (select round(avg(x.score)::numeric,1)::float as rating_avg,count(*)::int as rating_count,max(x.created_at) as rated_at
+           from volunteer_term_ratings x where x.term_id=v.id) rt on true
+         where v.church_id=$1 and v.ministry_id=any($2::uuid[]) and ${OPEN_TERM} order by (v.role_type in ('LEADER','DEPUTY')) desc,lower(m.full_name)`,
+        [c, led]
+      ),
+    ]);
+    res.json({ teams: teams.map((tm) => ({ ...tm, members: people.filter((p) => p.ministry_id === tm.id) })) });
+  });
+  const ledTerm = async (t, req, lock = false) => {
+    const v = await t.oneOrNone(
+      `select v.* from volunteer_role_terms v where v.id=$1 and v.church_id=$2 and ${OPEN_TERM} ${lock ? "for update of v" : ""}`,
+      [id(req.params.termId), church(req)]
+    );
+    if (!v) throw fail(404, "This person is no longer on the team.");
+    const led = (await ledTeams(t, req)).map((x) => String(x.ministry_id));
+    if (!led.includes(String(v.ministry_id))) throw fail(403, "Only the team's leaders can see and give ratings.");
+    return v;
+  };
+  member("get", "/church-life/my-teams/terms/:termId/ratings", async (req, res) => {
+    const v = await ledTerm(db, req);
+    res.json({ ratings: await ratingsFor(v.id, v.church_id) });
+  });
+  member("post", "/church-life/my-teams/terms/:termId/ratings", async (req, res) => {
+    const input = ratingInput(req.body);
+    const saved = await db.tx(async (t) => {
+      const v = await ledTerm(t, req, true);
+      if (String(v.member_pk) === String(req.user.id)) throw fail(403, "You cannot rate yourself.");
+      const row = await saveRating(t, v, req.user.id, "LEADER", input);
+      await audit(t, req, "SERVING_RATED", v.id, { score: input.score, raterRole: "LEADER" });
+      return row;
+    });
+    res.status(201).json({ rating: saved });
   });
   admin("delete", "/admin/serving/terms/:termId", "volunteers.write", async (req, res) => {
     await db.tx(async (t) => {

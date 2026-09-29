@@ -1828,3 +1828,35 @@ Teams,Amathimba,Dihlopha
 Teams and their people are added in the portal under Church Life › Serving.,Amathimba nabantu bawo angezwa kuphothali ngaphansi kwe-Church Life › Serving.,Dihlopha le batho ba tsona di kenngwa portaleng tlasa Church Life › Serving.
 Watch,Qaphela,Hlokomela
 since {date},kusukela ngo-{date},ho tloha ka {date}
+1 rating,Isilinganiso esi-1,Tekanyetso e le 1
+Attendance,Ukuba khona,Ho ba teng
+Choose a rating from 1 to 5.,Khetha isilinganiso kusuka ku-1 kuya ku-5.,Kgetha tekanyetso ho tloha ho 1 ho ya ho 5.
+Church office,Ihhovisi lebandla,Ofisi ya kereke
+Comment · optional,Amazwana · uyazikhethela,Maikutlo · ha ho qobelle
+Could not load the ratings.,Ayikwazanga ukulayisha izilinganiso.,Ha ya kgona ho jarolla ditekanyetso.
+Could not load your team.,Ayikwazanga ukulayisha ithimba lakho.,Ha ya kgona ho jarolla sehlopha sa hao.
+Could not save the rating.,Ayikwazanga ukulondoloza isilinganiso.,Ha ya kgona ho boloka tekanyetso.
+Excellent,Kuhle kakhulu,Ho hotle haholo
+Growing,Iyakhula,E a hola
+My team,Ithimba lami,Sehlopha sa ka
+Needs support,Idinga ukwesekwa,E hloka tshehetso
+Next review,Ukubuyekezwa okulandelayo,Tlhahlobo e latelang
+No ratings yet. Be the first to rate how they are serving.,Azikho izilinganiso okwamanje. Yiba ngowokuqala ukulinganisa indlela abakhonza ngayo.,Ha ho ditekanyetso hajwale. E-ba wa pele ho lekanya kamoo ba sebeletsang kateng.
+Not rated yet,Akukalinganiswa,Ha e so lekanngwe
+"Only the team's leaders, the pastors and the church office see ratings. The volunteer does not.","Abaholi bethimba, abefundisi nehhovisi lebandla kuphela ababona izilinganiso. Ivolontiya aliziboni.","Ke baetapele ba sehlopha, baruti le ofisi ya kereke feela ba bonang ditekanyetso. Moithaopi ha a di bone."
+Open {name},Vula u-{name},Bula {name}
+Rate how they are serving,Linganisa indlela abakhonza ngayo,Lekanya kamoo ba sebeletsang kateng
+Rating saved.,Isilinganiso silondoloziwe.,Tekanyetso e bolokilwe.
+Ratings,Izilinganiso,Ditekanyetso
+Reliability,Ukwethembeka,Botshepehi
+Save rating,Londoloza isilinganiso,Boloka tekanyetso
+Serving since,Ukhonza kusukela,O sebeletsa ho tloha
+Steady,Uzinzile,O tsitsitse
+Tap someone to see how they are serving and to rate them.,Thepha umuntu ukuze ubone indlela akhonza ngayo futhi umlinganise.,Tobetsa motho ho bona kamoo a sebeletsang kateng le ho mo lekanya.
+Team leader,Umholi wethimba,Moetapele wa sehlopha
+"What went well, what to work on","Okuhambe kahle, okufanele kusetshenzwe","Se tsamaileng hantle, se lokelang ho sebetswa"
+"When the church makes you a team's leader, its people appear here.","Uma ibandla likwenza umholi wethimba, abantu balo bavela lapha.","Ha kereke e o etsa moetapele wa sehlopha, batho ba sona ba hlaha mona."
+You do not lead a team,Awuholi ithimba,Ha o etelle sehlopha pele
+{n} ratings,Izilinganiso ezingu-{n},Ditekanyetso tse {n}
+★ {avg} · 1 rating,★ {avg} · isilinganiso esi-1,★ {avg} · tekanyetso e le 1
+★ {avg} · {n} ratings,★ {avg} · izilinganiso ezingu-{n},★ {avg} · ditekanyetso tse {n}

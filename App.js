@@ -14,6 +14,7 @@ import { CalendarScreen } from "./src/screens/CalendarScreen";
 import { HelpNeededScreen } from "./src/screens/HelpNeededScreen";
 import { ChurpayPassScreen, VisitingCheckedInScreen } from "./src/screens/ChurpayPassScreen";
 import { ServingScheduleScreen } from "./src/screens/ServingScheduleScreen";
+import { MyTeamScreen } from "./src/screens/MyTeamScreen";
 import { revokeSessions } from "./src/api";
 import { createOfflineActionQueue } from "./src/offline-actions.mjs";
 import "react-native-gesture-handler";
@@ -11198,7 +11199,15 @@ function ChurchLifeScreen({ navigation, route }) {
         ) : null}
 
         {activeAction === "volunteer" && !kioskMode ? (
-          <AltRow actions={[{ label: t("My serving schedule and availability"), onPress: () => navigation.navigate("ServingSchedule") }]} />
+          <AltRow
+            actions={[
+              { label: t("My serving schedule and availability"), onPress: () => navigation.navigate("ServingSchedule") },
+              // Team leaders see their people and rate them (founder 2026-09-29).
+              ...(volunteerTerms.some((term) => ["LEADER", "DEPUTY"].includes(String(term?.roleType || "").toUpperCase()) && ["ACTIVE", "REVIEW_DUE"].includes(String(term?.status || "ACTIVE").toUpperCase()))
+                ? [{ label: t("My team"), onPress: () => navigation.navigate("MyTeam") }]
+                : []),
+            ]}
+          />
         ) : null}
 
         {activeAction === "children" ? (
@@ -23142,6 +23151,7 @@ function RootNavigator() {
           <Stack.Screen name="ChurpayPass" component={ChurpayPassScreen} />
           <Stack.Screen name="VisitingCheckedIn" component={VisitingCheckedInScreen} />
           <Stack.Screen name="ServingSchedule" component={ServingScheduleScreen} />
+          <Stack.Screen name="MyTeam" component={MyTeamScreen} />
           <Stack.Screen name="ChurchLife" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen name="Projects" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen name="Confirm" component={ConfirmScreen} />

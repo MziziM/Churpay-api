@@ -995,6 +995,24 @@ export function getAdminServing() {
   return request("/admin/serving", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }
 
+// Ratings of one volunteer's position, with comments, from leaders, pastors and the office (volunteers.read / .write).
+export function getServingRatings(termId) {
+  return request(`/admin/serving/terms/${encodeURIComponent(termId)}/ratings`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+export function rateVolunteer(termId, body) {
+  return request(`/admin/serving/terms/${encodeURIComponent(termId)}/ratings`, { method: "POST", body });
+}
+// A team leader's own teams and their people, and rating them (member app, My team).
+export function getMyTeams() {
+  return request("/church-life/my-teams", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+export function getMyTeamRatings(termId) {
+  return request(`/church-life/my-teams/terms/${encodeURIComponent(termId)}/ratings`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
+export function rateMyTeamMember(termId, body) {
+  return request(`/church-life/my-teams/terms/${encodeURIComponent(termId)}/ratings`, { method: "POST", body });
+}
+
 // The office's view of one service (running order, teams and who is on them). Staff with services.read: the pastors app.
 export function getAdminServicePlanning(serviceId) {
   return request(`/admin/planning/services/${encodeURIComponent(serviceId)}`, { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });

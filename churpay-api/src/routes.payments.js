@@ -28292,7 +28292,8 @@ router.get("/church-life/volunteer-terms", requireAuth, requireChurchGrowthActiv
     );
 
     const member = await loadMember(memberPk);
-    const normalizedTerms = rows.map(normalizeVolunteerTermRow);
+    // Ratings and comments from team leaders and pastors are for them, not the volunteer (founder 2026-09-29).
+    const normalizedTerms = rows.map(normalizeVolunteerTermRow).map((row) => ({ ...row, manualReviewScore: null, performanceNotes: null }));
     const roleLabels = Array.from(
       new Set(
         normalizedTerms
