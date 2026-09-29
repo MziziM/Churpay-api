@@ -941,8 +941,9 @@ export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
    App notifications only, which cost the church nothing. Two nudges, both to the pastor whose diary it is:
    the evening before (the day-before gate, 17:00 church time) one message with all of tomorrow's engagements, and
    about an hour before anything with a start time. Cancelled engagements never remind; each nudge is sent once. */
-// App notifications only: no WhatsApp copy is queued, and none is sent by the job either.
-const APP_ONLY_NO_WHATSAPP = false;
+// WhatsApp (SMS as the fallback) goes through sendExternalReminder, which keeps to the pastor's opt-in and the church's
+// message allowance; the app notification itself queues no second WhatsApp.
+const clip = (text, max) => { const v = String(text || "").replace(/\s+/g, " ").trim(); return v.length > max ? `${v.slice(0, max - 1).trim()}…` : v; };
 function diaryLine(e) {
   const time = e.startTime ? String(e.startTime).slice(0, 5) : "";
   const where = e.isOnline ? "online" : String(e.venue || "").trim();
@@ -954,10 +955,11 @@ export async function runPastorDiaryReminders({ tz } = {}) {
   if (!parseBool(process.env.PASTOR_DIARY_REMINDERS_ENABLED, true)) return { ok: true, skipped: true, sent: 0 };
   let dayBefore = 0;
   let soon = 0;
+  let externalSent = 0;
   try {
     if (await dayBeforeReminderDue(timezone)) {
       const rows = await db.manyOrNone(
-        `select e.pastor_member_pk as "pastorPk", m.full_name as "fullName", e.starts_on::text as "date",
+        `select e.pastor_member_pk as "pastorPk", e.church_id as "churchId", c.name as "churchName", m.full_name as "fullName", e.starts_on::text as "date",
                 e.id, e.title, e.start_time::text as "startTime", e.venue, e.is_online as "isOnline"
            from church_pastor_engagements e
            join members m on m.id = e.pastor_member_pk and m.deleted_at is null and m.church_id = e.church_id
@@ -985,16 +987,25 @@ export async function runPastorDiaryReminders({ tz } = {}) {
           type: "PASTOR_DIARY_DAY_BEFORE",
           title: list.length === 1 ? `Tomorrow: ${list[0].title}` : `Tomorrow: ${list.length} engagements`,
           body: `${name ? `Hi ${name}, ` : ""}tomorrow in your diary: ${shown.join("; ")}${more}.`,
-          sendWhatsApp: APP_ONLY_NO_WHATSAPP,
+          sendWhatsApp: false,
           data: { kind: "pastor_diary_reminder", date: list[0].date, engagementIds: list.map((x) => x.id) },
         });
+        const external = await sendExternalReminder({
+          churchId: list[0].churchId,
+          memberPk: pastorPk,
+          templateKey: "pastor_diary_reminder",
+          vars: { firstName: clip(name || "Pastor", 20), churchName: clip(list[0].churchName || "your church", 40), summary: clip(`Tomorrow: ${shown.join("; ")}${more}`, 85) },
+          title: list.length === 1 ? `Tomorrow: ${list[0].title}` : `Tomorrow: ${list.length} engagements`,
+          body: `Tomorrow in your diary: ${shown.join("; ")}${more}.`,
+        });
+        if (external?.ok) externalSent += 1;
         dayBefore += 1;
       }
     }
 
     const leadMinutes = Math.min(Math.max(parseIntEnv("PASTOR_DIARY_LEAD_MINUTES", 60), 10), 240);
     const upcoming = await db.manyOrNone(
-      `select e.id, e.pastor_member_pk as "pastorPk", m.full_name as "fullName", e.title, e.start_time::text as "startTime",
+      `select e.id, e.pastor_member_pk as "pastorPk", e.church_id as "churchId", c.name as "churchName", m.full_name as "fullName", e.title, e.start_time::text as "startTime",
               e.venue, e.is_online as "isOnline", e.online_url as "onlineUrl", e.starts_on::text as "date",
               greatest(0, round(extract(epoch from ((e.starts_on + e.start_time) at time zone $1::text) - now()) / 60))::int as "minutes"
          from church_pastor_engagements e
@@ -1017,9 +1028,19 @@ export async function runPastorDiaryReminders({ tz } = {}) {
         type: "PASTOR_DIARY_SOON",
         title: `${String(e.title || "Engagement").trim()} ${when}`,
         body: [`${String(e.startTime).slice(0, 5)}`, where ? (e.isOnline ? "online" : `at ${where}`) : null].filter(Boolean).join(" ") + ". From your diary.",
-        sendWhatsApp: APP_ONLY_NO_WHATSAPP,
+        sendWhatsApp: false,
         data: { kind: "pastor_diary_reminder", engagementId: e.id, date: e.date, onlineUrl: e.isOnline ? e.onlineUrl || null : null },
       });
+      const soonLine = `${String(e.title || "Engagement").trim()} ${when}, ${String(e.startTime).slice(0, 5)}${where ? (e.isOnline ? " online" : ` at ${where}`) : ""}`;
+      const external = await sendExternalReminder({
+        churchId: e.churchId,
+        memberPk: e.pastorPk,
+        templateKey: "pastor_diary_reminder",
+        vars: { firstName: clip(firstName(e.fullName) || "Pastor", 20), churchName: clip(e.churchName || "your church", 40), summary: clip(soonLine, 85) },
+        title: `${String(e.title || "Engagement").trim()} ${when}`,
+        body: `${soonLine}.`,
+      });
+      if (external?.ok) externalSent += 1;
       soon += 1;
     }
   } catch (err) {
@@ -1028,7 +1049,7 @@ export async function runPastorDiaryReminders({ tz } = {}) {
     console.error("[jobs] pastor diary reminders failed", err?.message || err);
     return { ok: false, sent: dayBefore + soon, error: err?.message || String(err) };
   }
-  return { ok: true, sent: dayBefore + soon, dayBefore, soon };
+  return { ok: true, sent: dayBefore + soon, dayBefore, soon, externalSent };
 }
 
 export async function runConnectGroupServiceReminder({ tz } = {}) {

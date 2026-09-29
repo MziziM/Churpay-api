@@ -20,18 +20,19 @@ test("only one notification scheduler can run at a time", () => {
 
 test("jobs with explicit external delivery do not enqueue a second WhatsApp send", () => {
   // Every job that calls sendExternalReminder itself must also set sendWhatsApp:false, or the member gets the
-  // same message twice. Five such jobs: Sunday service, connect group, Saturday cash, the day-before RSVP, and the
-  // day-before calendar activity.
+  // same message twice. Seven: Sunday service, connect group, Saturday cash, the day-before RSVP, the day-before
+  // calendar activity, and the pastor diary's evening-before and hour-before.
   const explicitExternalJobs = jobsSource.match(/sendWhatsApp: false/g) || [];
   const ownExternalSends = jobsSource.match(/await sendExternalReminder\(/g) || [];
-  assert.equal(explicitExternalJobs.length, 5);
+  assert.equal(explicitExternalJobs.length, 7);
   assert.equal(ownExternalSends.length, explicitExternalJobs.length);
 });
 
-test("pastor diary reminders are app notifications only", () => {
+test("pastor diary reminders send WhatsApp themselves, with the church allowance and opt-in", () => {
   const diary = jobsSource.slice(jobsSource.indexOf("export async function runPastorDiaryReminders"), jobsSource.indexOf("export async function runConnectGroupServiceReminder"));
-  assert.equal((diary.match(/sendWhatsApp: APP_ONLY_NO_WHATSAPP/g) || []).length, 2);
-  assert.doesNotMatch(diary, /sendExternalReminder|dispatchMessage/);
+  assert.equal((diary.match(/sendWhatsApp: false/g) || []).length, 2);
+  assert.equal((diary.match(/await sendExternalReminder\(/g) || []).length, 2);
+  assert.match(diary, /templateKey: "pastor_diary_reminder"/);
 });
 
 test("admin service form sends an explicit Johannesburg offset", () => {

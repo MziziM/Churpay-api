@@ -20,6 +20,8 @@ export const TEMPLATE_CONVERSATION_TYPES = Object.freeze({
   sales_pipeline_reminder: "UTILITY",
   // Service plans: someone was put on a Sunday team (founder 2026-09-27)
   serving_scheduled: "UTILITY",
+  // A pastor's own diary: the evening before and an hour before an engagement (founder 2026-09-29)
+  pastor_diary_reminder: "UTILITY",
 });
 
 export const KNOWN_MESSAGE_TEMPLATE_KEYS = Object.freeze(Object.keys(TEMPLATE_CONVERSATION_TYPES));
@@ -58,6 +60,8 @@ export const MESSAGE_TEMPLATE_BODIES = Object.freeze({
   sales_pipeline_reminder: "Hi {{firstName}}, Churpay sales: {{summary}}. Open your pipeline: {{link}}",
   // SMS is cut at 160: the sender caps firstName (20) and teamName (30), so the worst case is ~145.
   serving_scheduled: "Hi {{firstName}}, you are serving on {{teamName}} on {{serviceDate}}. Open Churpay to accept or decline.",
+  // SMS is cut at 160: the sender caps firstName (20) and summary (85).
+  pastor_diary_reminder: "Hi {{firstName}}, your Churpay diary: {{summary}}. Open Churpay for details.",
 });
 
 export const WHATSAPP_CONTENT_TEMPLATE_BODIES = Object.freeze({
@@ -93,6 +97,9 @@ export const WHATSAPP_CONTENT_TEMPLATE_BODIES = Object.freeze({
     "Hi {{firstName}}, here is your Churpay sales pipeline for today. {{summary}}. Open {{link}} to see which leads are waiting on you, log the visits and calls you make, and keep your commission statement current.",
   serving_scheduled:
     "Hi {{firstName}}, {{churchName}} has asked you to serve on the {{teamName}} team at {{serviceName}} on {{serviceDate}}. Please open ChurPay to accept or decline, so your team leader knows who is coming and can plan the service with you.",
+  // Starts and ends on words, not a variable (Meta's rule).
+  pastor_diary_reminder:
+    "Hi {{firstName}}, this is a reminder from your Churpay diary at {{churchName}}. {{summary}}. Open the Churpay pastors app to see the details, change the time or cancel it.",
 });
 
 const SMS_TEMPLATES = MESSAGE_TEMPLATE_BODIES;

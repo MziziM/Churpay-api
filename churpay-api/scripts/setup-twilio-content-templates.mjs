@@ -38,6 +38,7 @@ const VARIABLE_EXAMPLES = Object.freeze({
   code: "123456",
   link: "https://churpay.com/app",
   teamName: "Worship Team",
+  summary: "Tomorrow: Wedding at 14:00 at Soweto; Hospital visit at Bara",
   serviceDate: "Sun 5 Oct",
 });
 
@@ -194,7 +195,11 @@ async function main() {
   const sidMap = {};
   const rows = [];
 
+  // --only key1,key2 submits just those templates; a full run recreates any key missing from TWILIO_CONTENT_SIDS_JSON.
+  const onlyArg = process.argv.find((a) => a.startsWith("--only="));
+  const only = onlyArg ? new Set(onlyArg.slice(7).split(",").map((k) => k.trim()).filter(Boolean)) : null;
   for (const [templateKey, body] of Object.entries(WHATSAPP_CONTENT_TEMPLATE_BODIES)) {
+    if (only && !only.has(templateKey)) continue;
     assertValidVariableKeys(templateKey, body);
     const conversationType = TEMPLATE_CONVERSATION_TYPES[templateKey] || "UTILITY";
     const category = APPROVAL_CATEGORIES[conversationType] || "UTILITY";
