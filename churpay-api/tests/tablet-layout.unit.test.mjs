@@ -158,7 +158,9 @@ test("a camera on a tablet's long edge is kept clear on both sides, so the wide 
 
 test("on a tablet held sideways the welcome picture fits the screen instead of filling it", async () => {
   const login = await readFile(LOGIN_HOME, "utf8");
-  assert.match(login, /const heroCap = isTabletLayout \? Math\.round\(windowHeight \* 0\.42\) : 0;/);
+  // never less than 42% of the height, and all the height the rest of the page leaves (2026-09-29)
+  assert.match(login, /const heroCap = isTabletLayout \? Math\.max\(Math\.round\(windowHeight \* 0\.42\), Math\.round\(heroRoom\)\) : 0;/);
+  assert.match(login, /<HeroRoad width=\{heroBoxWidth\} artWidth=\{heroArtWidth\} \/>/); // sky and road run to both edges
   assert.match(login, /heroBoxed \? Math\.round\(\(heroCap - ui\(34\)\) \* \(392 \/ 190\)\) : width/); // the roof is never cut
   assert.match(login, /windowWidth - sideInset \* 2/);
 });

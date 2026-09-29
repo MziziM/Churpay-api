@@ -26,8 +26,11 @@ const BRAND = Object.freeze({
 });
 
 const ASSET_BASE = "https://api.churpay.com";
-const EMAIL_LOGO_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark.png?v=20260912sunset1`;
 const EMAIL_LOGO_LIGHT_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark-light.png?v=20260912sunset1`;
+// The wordmark on its own white pill (as on the app's welcome picture). Mail apps that force their own dark mode (the new
+// Outlook for Mac) darken the email but never an image, so the dark "churpay" letters stay readable; on the white card
+// the pill disappears.
+const EMAIL_LOGO_PILL_URL = `${ASSET_BASE}/assets/brand/churpay-wordmark-email.png?v=20260929pill`;
 const EMAIL_STORE_APPLE_URL = `${ASSET_BASE}/assets/brand/store-app-store.png?v=20260929`;
 const EMAIL_STORE_PLAY_URL = `${ASSET_BASE}/assets/brand/store-google-play.png?v=20260929`;
 const EMAIL_ILLUSTRATIONS = Object.freeze({
@@ -128,8 +131,7 @@ function statusWordColor(accent) {
 
 function renderLogo() {
   return `
-    <img src="${EMAIL_LOGO_URL}" alt="Churpay" width="136" height="30" class="light-logo" style="display:block;width:136px;height:30px;border:0;outline:none;text-decoration:none;" />
-    <img src="${EMAIL_LOGO_LIGHT_URL}" alt="Churpay" width="136" height="30" class="dark-logo" style="display:none;width:136px;height:30px;border:0;outline:none;text-decoration:none;" />
+    <img src="${EMAIL_LOGO_PILL_URL}" alt="Churpay" width="157" height="44" style="display:block;width:157px;height:44px;border:0;outline:none;text-decoration:none;margin-left:-10px;" />
   `;
 }
 
