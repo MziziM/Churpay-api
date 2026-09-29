@@ -31,6 +31,7 @@
   function openReview(group, done) {
     closeModal();
     var keep = group.recommendedKeepId || group.people[0].id;
+    var bothApp = false;
     var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaDupModal';
     function personRow(p) {
       var facts = [p.phone, p.email, p.memberId ? 'No. ' + p.memberId : null, 'added ' + dayWord(p.createdAt), p.giftCount ? p.giftCount + (p.giftCount === 1 ? ' gift' : ' gifts') + ' · ' + money(p.giftTotal) : 'no giving yet'].filter(Boolean).join(' · ');
@@ -42,12 +43,21 @@
     }
     function paint() {
       var kept = group.people.filter(function (p) { return p.id === keep; })[0];
-      var signInMoves = kept && !kept.canSignIn && group.people.some(function (p) { return p.canSignIn && p.id !== keep; });
+      var others = group.people.filter(function (p) { return p.id !== keep; });
+      var appOther = others.filter(function (p) { return p.canSignIn; })[0];
+      var signInMoves = kept && !kept.canSignIn && !!appOther;
+      // what they sign in with afterwards, worked out the way the server merges (founder 2026-09-29: a merge lost his login)
+      var loginPhone = signInMoves ? (appOther.phone || kept.phone) : (kept && (kept.phone || (others.filter(function (p) { return p.phone; })[0] || {}).phone));
+      var loginEmail = signInMoves ? (appOther.email || kept.email) : (kept && (kept.email || (others.filter(function (p) { return p.email; })[0] || {}).email));
+      var loginWith = [loginPhone, loginEmail].filter(Boolean).join(' or ') || 'no phone or email yet';
+      var passwordOf = signInMoves ? 'the password of the record that uses the app' : 'the kept record\u2019s password';
+      bothApp = !!(kept && kept.canSignIn && appOther);
       wrap.innerHTML = '<form class="modal"><div class="mh"><div><b>Is this the same person?</b><span>' + esc(group.people.length + ' records · ' + reasonsWord(group)) + '</span></div><i class="ti ti-x" data-dup-close></i></div>' +
-        '<p class="tiny">Tap the record to keep. Everything on the others (giving, saved cards, check-ins, households, teams, forms and messages) moves onto it, and details it is missing are filled from them. The others are closed and can no longer sign in. This cannot be undone.</p>' +
+        '<p class="tiny">Tap the record to keep. Everything on the others (giving, saved cards, check-ins, households, teams, forms and messages) moves onto it, and details it is missing are filled from them. The others are closed. You can undo a merge for 30 days.</p>' +
         '<div class="rows serve-pick">' + group.people.map(personRow).join('') + '</div>' +
-        (signInMoves ? '<p class="tiny">The app sign-in on the other record comes across, so they keep signing in with the same phone.</p>' : '') +
-        (kept && kept.canSignIn && group.people.some(function (p) { return p.canSignIn && p.id !== keep; }) ? '<p class="tiny">More than one of these uses the app. Only the kept one\u2019s sign-in (' + esc(kept.phone || kept.email || 'its phone') + ') keeps working; tell them to sign in with it.</p>' : '') +
+        '<div class="band" style="margin:10px 0;padding:10px 14px;border-radius:14px"><b>After merging they sign in with ' + esc(loginWith) + '</b> and ' + esc(passwordOf) + '.' +
+        (bothApp ? ' ' + esc(tidy(appOther.fullName)) + '\u2019s own login (' + esc(appOther.phone || appOther.email || 'its phone') + ') stops working; ' + (appOther.phone && kept.phone && appOther.phone !== kept.phone ? 'that number is kept as their other number.' : 'tell them which login to use.') : '') + '</div>' +
+        (bothApp ? '<label class="fld check"><input type="checkbox" name="understood"> <span>I understand ' + esc(appOther.phone || appOther.email || 'the other') + ' will no longer sign in</span></label>' : '') +
         '<div class="cal-error" hidden></div>' +
         '<div class="mf"><button type="button" class="btn ghost sm" data-dup-apart>Not the same person</button><button type="button" class="btn ghost sm" data-dup-close>Cancel</button><button type="submit" class="chip dark">Merge into ' + esc(kept ? keptName(kept, group.people) : 'this record') + '</button></div></form>';
     }
@@ -67,7 +77,9 @@
       var kept = group.people.filter(function (p) { return p.id === keep; })[0];
       var others = group.people.filter(function (p) { return p.id !== keep; });
       var name = keptName(kept, group.people);
-      if (!window.confirm('Merge ' + others.map(function (p) { return tidy(p.fullName); }).join(', ') + ' into one record for ' + name + '? This cannot be undone.')) return;
+      var tick = wrap.querySelector('input[name="understood"]');
+      if (bothApp && tick && !tick.checked) { showError(new Error('Tick that you understand the other login stops working, or keep the record they sign in with.')); return; }
+      if (!window.confirm('Merge ' + others.map(function (p) { return tidy(p.fullName); }).join(', ') + ' into one record for ' + name + '? You can undo it for 30 days.')) return;
       var btn = $('button[type="submit"]', wrap); btn.disabled = true; btn.textContent = 'Merging…';
       api('/api/admin/people/merge', { method: 'POST', body: { keepMemberPk: keep, mergeMemberPks: others.map(function (p) { return p.id; }) } })
         .then(function () { closeModal(); done(name); })
@@ -75,25 +87,45 @@
     });
   }
 
+  function dayWord2(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }).replace(/,/g, ''); }
   function render(host, opts) {
     opts = opts || {};
-    api('/api/admin/people/duplicates').then(function (d) {
+    Promise.all([api('/api/admin/people/duplicates'), api('/api/admin/people/merges').catch(function () { return { merges: [] }; })]).then(function (res) {
+      var d = res[0], merges = (res[1] && res[1].merges) || [];
       var groups = (d && d.groups) || [];
-      if (!groups.length) { host.innerHTML = ''; return; }
-      host.innerHTML = '<section class="card sunset" style="margin-bottom:14px"><h3>Possible duplicates</h3><div class="sub">' + esc(groups.length === 1 ? 'One person looks like they are on Churpay twice' : groups.length + ' people look like they are on Churpay twice') + '</div><div class="rows">' +
+      // Merges from the last 30 days, each with Undo (both people back with their own logins)
+      var mergesCard = merges.length ? '<section class="card sunset" style="margin-bottom:14px"><h3>Recent merges</h3><div class="sub">Undo within 30 days · both people come back with their own logins</div><div class="rows">' +
+        merges.map(function (m) {
+          return '<div>' + svg('ob-people') + '<span><b>' + esc(m.mergedName || 'Someone') + ' into ' + esc(m.keptName || 'someone') + '</b><small>' + esc([dayWord2(m.createdAt), m.mergedPhone, m.mergedEmail, m.mergedBy ? 'by ' + m.mergedBy : null].filter(Boolean).join(' · ')) + '</small></span>' +
+            (m.canUndo ? '<span class="row-acts"><button type="button" data-dup-undo="' + esc(m.id) + '" data-name="' + esc(m.mergedName || '') + '">Undo</button></span>' : stw('off', 'Before undo existed')) + '</div>';
+        }).join('') + '</div></section>' : '';
+      if (!groups.length) { host.innerHTML = mergesCard; bindHost(host, opts, groups); return; }
+      host.innerHTML = mergesCard + '<section class="card sunset" style="margin-bottom:14px"><h3>Possible duplicates</h3><div class="sub">' + esc(groups.length === 1 ? 'One person looks like they are on Churpay twice' : groups.length + ' people look like they are on Churpay twice') + '</div><div class="rows">' +
         groups.map(function (g, i) {
           var names = g.people.map(function (p) { return p.fullName; });
           return '<div>' + svg('ob-people') + '<span><b>' + esc(names[0]) + '</b><small>' + esc(g.people.length + ' records · ' + reasonsWord(g) + (g.people.some(function (p) { return p.canSignIn; }) ? ' · one uses the app' : '')) + '</small></span><span class="row-acts"><button type="button" data-dup-review="' + i + '">Review</button></span></div>';
         }).join('') + '</div></section>';
-      host.onclick = function (e) {
-        var b = e.target.closest('[data-dup-review]'); if (!b) return;
-        openReview(groups[Number(b.getAttribute('data-dup-review'))], function (name, apart) {
-          if (typeof opts.toast === 'function') opts.toast(apart ? 'Kept apart. They will not be suggested again.' : 'Merged into ' + name + '.');
-          render(host, opts);
-          if (!apart && typeof opts.onMerged === 'function') opts.onMerged();
-        });
-      };
+      bindHost(host, opts, groups);
     }).catch(function () { host.innerHTML = ''; });
+  }
+  function bindHost(host, opts, groups) {
+    host.onclick = function (e) {
+      var u = e.target.closest('[data-dup-undo]');
+      if (u) {
+        if (!window.confirm('Undo this merge? ' + (u.getAttribute('data-name') || 'The closed record') + ' comes back with their own login and their records, and the kept person returns to how they were before the merge.')) return;
+        u.disabled = true;
+        api('/api/admin/people/merges/' + u.getAttribute('data-dup-undo') + '/undo', { method: 'POST', body: {} })
+          .then(function () { if (typeof opts.toast === 'function') opts.toast('Merge undone. Both records are back.'); render(host, opts); if (typeof opts.onMerged === 'function') opts.onMerged(); })
+          .catch(function (err) { u.disabled = false; window.alert(err.message || 'Could not undo the merge.'); });
+        return;
+      }
+      var b = e.target.closest('[data-dup-review]'); if (!b) return;
+      openReview(groups[Number(b.getAttribute('data-dup-review'))], function (name, apart) {
+        if (typeof opts.toast === 'function') opts.toast(apart ? 'Kept apart. They will not be suggested again.' : 'Merged into ' + name + '. You can undo it for 30 days.');
+        render(host, opts);
+        if (!apart && typeof opts.onMerged === 'function') opts.onMerged();
+      });
+    };
   }
   window.ChurpayDuplicates = { render: render };
 })();
