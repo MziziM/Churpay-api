@@ -144,9 +144,10 @@
   // From a person's own page: the records that look like them, in the same sheet, with them already chosen to keep.
   function reviewFor(memberPk, opts) {
     opts = opts || {};
-    return api('/api/admin/people/duplicates').then(function (d) {
+    return api('/api/admin/people/duplicates?memberPk=' + encodeURIComponent(memberPk)).then(function (d) {
       var group = ((d && d.groups) || []).filter(function (g) { return g.people.some(function (p) { return p.id === memberPk; }); })[0];
       if (!group) { note('No other record looks like this person (same name, phone or email).'); return false; }
+      if (group.wasKeptApart) note('These records were once marked as different people. Merge only if they are the same person.');
       group = Object.assign({}, group, { recommendedKeepId: memberPk });
       openReview(group, function (name, keptApart) { note(keptApart ? 'Kept apart. They will not be suggested again.' : 'Merged into ' + name + '.'); if (opts.onMerged) opts.onMerged(); });
       return true;

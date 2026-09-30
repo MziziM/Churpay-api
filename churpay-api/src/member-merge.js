@@ -440,7 +440,12 @@ export function createMemberMergeRouter({ db, guards }) {
       [churchId]
     );
     const dismissed = new Set((await db.manyOrNone("select group_key from member_duplicate_dismissals where church_id = $1", [churchId])).map((r) => r.group_key));
-    const groups = groupDuplicates(people).filter((g) => !dismissed.has(g.key)).slice(0, 100);
+    // Asked from one person's own page (?memberPk=): their group even if it was once marked "not the same person",
+    // since the office is now asking on purpose (founder 2026-09-30: "no records look like this person").
+    const forPk = UUID_RE.test(String(req.query?.memberPk || "")) ? String(req.query.memberPk) : null;
+    const groups = forPk
+      ? groupDuplicates(people).filter((g) => g.people.some((p) => p.id === forPk)).map((g) => ({ ...g, wasKeptApart: dismissed.has(g.key) }))
+      : groupDuplicates(people).filter((g) => !dismissed.has(g.key)).slice(0, 100);
     const ids = groups.flatMap((g) => g.people.map((p) => p.id));
     const gifts = ids.length
       ? await db.manyOrNone(
@@ -459,7 +464,7 @@ export function createMemberMergeRouter({ db, guards }) {
           createdAt: p.created_at, lastActiveAt: p.last_active_at, canSignIn: p.can_sign_in,
           giftCount: giftBy.get(p.id)?.n || 0, giftTotal: giftBy.get(p.id)?.total || 0,
         }));
-        return { key: g.key, reasons: g.reasons, people: people_, recommendedKeepId: recommendedKeeper(people_) };
+        return { key: g.key, reasons: g.reasons, people: people_, recommendedKeepId: recommendedKeeper(people_), wasKeptApart: !!g.wasKeptApart };
       }),
     });
   }));
