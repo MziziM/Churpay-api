@@ -33,7 +33,7 @@
   // Portals other than the church admin one draw their own pages: they register a live hero, an overview per panel,
   // pill counts and which pill is the landing (super/super-sunset.js does). The placing, hiding and re-rendering
   // stay here so every portal behaves the same way.
-  var EXT = { hero: null, overviews: {}, subviews: {}, counts: null, firstSection: {} };
+  var EXT = { hero: null, overviews: {}, subviews: {}, counts: null, firstSection: {}, alerts: null };
 
   /* ---------- helpers ---------- */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -189,7 +189,11 @@
       var b = e.target.closest('button'); if (!b) return;
       var k = b.getAttribute('data-rail');
       if (k === 'search') { var s = $('#portalSearchBtn'); if (s) { s.click(); } else { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true })); } }
-      if (k === 'bell') { var n = $('.topnav [data-action="notifications"]'); if (n) n.click(); }
+      if (k === 'bell') {
+        var n = $('.topnav [data-action="notifications"]'); if (n) { n.click(); return; }
+        // owner and support portals have no notifications drawer: the bell opens their own alerts page
+        var al = EXT.alerts; if (al && al.go) { goTab(al.go[0]); if (al.go[1]) window.setTimeout(function () { goSection(al.go[0], al.go[1]); }, 60); }
+      }
       if (k === 'ai') { var a = $('#churAiLauncher'); if (a) a.click(); }
       if (k === 'theme') { var root = document.documentElement; var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; root.setAttribute('data-theme', next); try { localStorage.setItem('churpay.admin.theme', next); } catch (err) {} b.querySelector('i').className = 'ti ' + (next === 'dark' ? 'ti-moon' : 'ti-sun'); }
       if (k === 'signout') { adminSignOut(); return; }
@@ -250,6 +254,14 @@
       if (i0) i0.textContent = initials(label || fallback);
       if (n0) n0.textContent = label || fallback;
       if (c0) c0.textContent = cfg.portal === 'super' ? 'Churpay · owner portal' : (cfg.portal === 'sales' ? 'Churpay · sales' : 'Churpay · support');
+      // the Alerts button: a count from the portal's own alerts, and no button where there is nowhere to go (sales)
+      var railBell = $('.rail [data-rail="bell"]'); var al = EXT.alerts;
+      if (railBell) {
+        railBell.hidden = !(al && al.go);
+        var dot = railBell.querySelector('b'); var n0 = 0; try { n0 = al && al.count ? Number(al.count()) || 0 : 0; } catch (err) {}
+        if (dot) dot.hidden = !n0;
+        railBell.setAttribute('aria-label', n0 ? 'Alerts, ' + n0 + ' open' : 'Alerts');
+      }
       return;
     }
     var name = adminName(), church = churchName(), city = churchCity();

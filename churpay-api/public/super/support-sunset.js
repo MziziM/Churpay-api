@@ -94,5 +94,5 @@
       '</div></div>';
   }
 
-  K.register({ hero: hero, counts: counts, overviews: { queue: queueOverview, church360: church360Overview }, subviews: { 'onboarding:pending': onboardingSubview } });
+  K.register({ hero: hero, counts: counts, alerts: { go: ['queue', ''], count: function () { var c = counts(); return c.queue ? c.queue.Open : 0; } }, overviews: { queue: queueOverview, church360: church360Overview }, subviews: { 'onboarding:pending': onboardingSubview } });
 })();
