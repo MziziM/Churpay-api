@@ -5137,7 +5137,8 @@ function LoginScreen({ navigation, route }) {
   const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
   const isTabletLayout = useIsTablet();
   const { setSession } = useContext(AuthContext);
-  const [identifier, setIdentifier] = useState("");
+  // after a password reset the sign-in opens with the same email or phone filled in
+  const [identifier, setIdentifier] = useState(String(route?.params?.identifier || ""));
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -5653,17 +5654,19 @@ function LoginScreen({ navigation, route }) {
 
 function PasswordResetScreen({ navigation, route }) {
   const { t } = useI18n();
-  const { palette, spacing } = useTheme();
-  const viewportWidth = useWindowWidth(); // live on a fold: see scale.js
+  const { palette, fonts, art: sunsetArt } = useTheme();
+  const isTabletLayout = useIsTablet();
 
-  const [step, setStep] = useState("request"); // request -> confirm
+  // Rebuilt in the sign-in screen's language (founder 2026-09-30: "forgot password ui/ux is old and logos"): the warm
+  // card, the lock's fields, the six code boxes, wide buttons. Same two calls as before.
+  const [step, setStep] = useState("request"); // request -> confirm -> done
   const [identifier, setIdentifier] = useState(String(route?.params?.identifier || "").trim());
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
   // opened from Profile › Security by a signed-in member: "back" returns there instead of the sign-in page
   const { token: resetSessionToken } = useContext(AuthContext);
   const fromSignedIn = !!(resetSessionToken || getToken());
@@ -5676,9 +5679,7 @@ function PasswordResetScreen({ navigation, route }) {
     try {
       setLoading(true);
       setError("");
-      setStatus("");
-      await requestPasswordReset({ identifier });
-      setStatus(t("If the account exists, we sent a reset code to the email on file."));
+      await requestPasswordReset({ identifier: identifier.trim() });
       setStep("confirm");
     } catch (e) {
       setError(e?.message || t("Failed to request password reset"));
@@ -5691,19 +5692,8 @@ function PasswordResetScreen({ navigation, route }) {
     try {
       setLoading(true);
       setError("");
-      setStatus("");
-      await confirmPasswordReset({
-        identifier,
-        code,
-        newPassword,
-        newPasswordConfirm,
-      });
-      Alert.alert(t("Password updated"), t("You can now sign in with your new password."), [
-        {
-          text: "OK",
-          onPress: () => navigation.replace("Login"),
-        },
-      ]);
+      await confirmPasswordReset({ identifier: identifier.trim(), code, newPassword, newPasswordConfirm });
+      setStep("done");
     } catch (e) {
       setError(e?.message || t("Failed to reset password"));
     } finally {
@@ -5711,120 +5701,83 @@ function PasswordResetScreen({ navigation, route }) {
     }
   };
 
-  const authMaxWidth = viewportWidth >= 1024 ? 460 : viewportWidth >= 768 ? 420 : 360;
-  const authBlockGap = viewportWidth >= 768 ? 18 : 14;
-  const authActionsTopGap = viewportWidth >= 768 ? 18 : 14;
+  const eye = (
+    <Pressable hitSlop={ui(10)} accessibilityRole="button" accessibilityLabel={showPassword ? t("Hide password") : t("Show password")} onPress={() => setShowPassword((v) => !v)}>
+      <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={ui(18)} color={palette.faint} />
+    </Pressable>
+  );
+  const heading = step === "done" ? t("Password changed.") : step === "confirm" ? t("Enter the code.") : t("Forgot your password?");
+  const sub = step === "done" ? t("Sign in with your new password.") : step === "confirm" ? t("We sent a 6-digit code to the email on this account.") : t("Enter your email or phone. We will email you a code to choose a new password.");
 
   return (
-    <Screen
-      disableScroll={step === "request"}
-      horizontalPadding={16}
-      verticalPadding={step === "request" ? 22 : 14}
-      sectionGap={step === "request" ? 0 : 10}
-      maxWidth={authMaxWidth}
-      contentContainerStyle={{
-        flex: 1,
-        paddingBottom: step === "request" ? 26 : 14,
-        gap: step === "request" ? 0 : 10,
-      }}
-    >
-      {step === "request" ? (
-        <View style={{ flex: 1, justifyContent: "center" }}>
-          <View style={{ gap: authBlockGap }}>
-            <BrandHeader showLogo auth surfaceColor={palette.background} />
-            <View style={{ marginBottom: 2 }}>
-              <AuthHeading
-                title={t("Forgot password")}
-                subtitle={t("We’ll email you a code to reset your password.")}
-              />
+    <Screen tabletWide tabletCenter horizontalPadding={16} verticalPadding={12} sectionGap={12} backgroundColor={palette.background} contentContainerStyle={{ flexGrow: 1 }}>
+      <Ttl title="" left={<Circ icon="chevron-back" label={t("Back")} onPress={step === "confirm" ? () => { setStep("request"); setError(""); } : leaveReset} />} />
+      <TwoColumns
+        left={<>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: ui(14), backgroundColor: sunsetArt.pale2, borderRadius: ui(22), paddingVertical: ui(18), paddingHorizontal: ui(18) }}>
+            <View style={{ flex: 1, minWidth: 0, gap: ui(4) }}>
+              <Text style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(22), lineHeight: ui(27), letterSpacing: -0.4 }}>{heading}</Text>
+              <Text style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12.5), lineHeight: ui(18) }}>{sub}</Text>
             </View>
-            <View style={{ gap: 12 }}>
-              <AuthField
-                label={t("Email")}
+            <View style={{ width: ui(56), height: ui(56), borderRadius: ui(28), backgroundColor: palette.card, alignItems: "center", justifyContent: "center" }}>
+              <SunsetIllo id={step === "done" ? "ob-church" : "ob-cert"} width={ui(40)} />
+            </View>
+          </View>
+          {isTabletLayout ? (
+            <View style={{ alignItems: "center", paddingTop: ui(18) }}>
+              <SunsetIllo id="il-usher" width={ui(220)} />
+            </View>
+          ) : null}
+        </>}
+        right={<>
+          {step === "request" ? (
+            <>
+              <SunsetField
+                label={t("Email or phone")}
                 value={identifier}
                 onChangeText={setIdentifier}
-                placeholder="you@church.org"
-                editable={!loading}
+                placeholder="name@church.org"
+                autoCapitalize="none"
                 keyboardType="email-address"
+                textContentType="username"
+                autoComplete="username"
+                returnKeyType="go"
+                onSubmitEditing={identifier.trim() && !loading ? onRequest : undefined}
               />
+              <ErrorBanner message={error} />
+              <WideButton label={loading ? t("Sending\u2026") : t("Email me a code")} onPress={onRequest} disabled={!identifier.trim() || loading} />
+              <AltRow actions={[{ label: fromSignedIn ? t("Back") : t("Back to sign in"), onPress: leaveReset }]} />
+            </>
+          ) : step === "confirm" ? (
+            <>
+              <View style={{ alignItems: "center", gap: ui(2) }}>
+                <Text style={{ color: palette.faint, fontFamily: fonts.body, fontSize: ui(12) }}>{t("Code for")}</Text>
+                <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(16) }}>{identifier.trim()}</Text>
+              </View>
+              <CodeBoxes value={code} onChange={setCode} />
+              <SunsetField label={t("New password")} value={newPassword} onChangeText={setNewPassword} placeholder="••••••••" secureTextEntry={!showPassword} autoCapitalize="none" textContentType="newPassword" autoComplete="password-new" right={eye} />
+              <SunsetField label={t("Confirm new password")} value={newPasswordConfirm} onChangeText={setNewPasswordConfirm} placeholder="••••••••" secureTextEntry={!showPassword} autoCapitalize="none" textContentType="newPassword" autoComplete="password-new" returnKeyType="go" onSubmitEditing={onConfirm} />
+              <ErrorBanner message={error} />
+              <WideButton label={loading ? t("Saving\u2026") : t("Save new password")} onPress={onConfirm} disabled={loading || String(code || "").length < 6 || !newPassword || !newPasswordConfirm} />
+              <AltRow actions={[
+                { label: t("Send the code again"), onPress: loading ? undefined : onRequest },
+                { label: t("Back to sign in"), muted: true, onPress: leaveReset },
+              ]} />
+            </>
+          ) : (
+            <>
+              <BigObj id="ob-church" />
+              <WideButton label={t("Sign in")} onPress={() => navigation.replace("Login", { identifier: identifier.trim() })} />
+            </>
+          )}
+          {isTabletLayout ? null : <View style={{ flex: 1 }} />}
+          {isTabletLayout ? null : (
+            <View style={{ alignItems: "center" }}>
+              <SunsetIllo id="il-usher" width={ui(150)} />
             </View>
-            <ErrorBanner message={error} />
-            <View style={{ gap: 10, marginTop: authActionsTopGap }}>
-              <AuthActionButton label={loading ? t("Sending...") : t("Send reset code")} onPress={onRequest} disabled={!identifier || loading} />
-              <AuthActionButton label={fromSignedIn ? t("Back") : t("Back to sign in")} variant="secondary" onPress={leaveReset} />
-            </View>
-          </View>
-        </View>
-      ) : (
-        <View style={{ gap: 10 }}>
-          <BrandHeader showLogo auth surfaceColor={palette.background} />
-          <View style={{ marginBottom: 2 }}>
-            <AuthHeading
-              title={t("Reset password")}
-              subtitle={t("Enter the code from your email and choose a new password.")}
-            />
-          </View>
-
-          <View style={{ gap: 12 }}>
-            <AuthField
-              label={t("Email")}
-              value={identifier}
-              onChangeText={setIdentifier}
-              placeholder="you@church.org"
-              editable={!loading}
-              keyboardType="email-address"
-            />
-            <AuthField
-              label={t("Reset code")}
-              value={code}
-              onChangeText={setCode}
-              placeholder={t("6-digit code")}
-              editable={!loading}
-              keyboardType="number-pad"
-            />
-            <AuthField
-              label={t("New password")}
-              value={newPassword}
-              onChangeText={setNewPassword}
-              placeholder={t("Enter a new password")}
-              secureTextEntry
-              showPasswordToggle
-              editable={!loading}
-            />
-            <AuthField
-              label={t("Confirm new password")}
-              value={newPasswordConfirm}
-              onChangeText={setNewPasswordConfirm}
-              placeholder={t("Confirm your new password")}
-              secureTextEntry
-              showPasswordToggle
-              editable={!loading}
-            />
-            <AuthLink
-              label={loading ? t("Resend disabled...") : t("Resend code")}
-              align="left"
-              onPress={onRequest}
-              disabled={loading || !identifier}
-            />
-          </View>
-
-          {status ? (
-            <Card style={{ backgroundColor: palette.focus, borderColor: palette.border, padding: spacing.md }}>
-              <Text style={{ color: palette.muted }}>{status}</Text>
-            </Card>
-          ) : null}
-
-          <ErrorBanner message={error} />
-          <View style={{ gap: 10 }}>
-            <AuthActionButton
-              label={loading ? t("Updating...") : t("Reset password")}
-              onPress={onConfirm}
-              disabled={!identifier || !code || !newPassword || !newPasswordConfirm || loading}
-            />
-            <AuthActionButton label={fromSignedIn ? t("Back") : t("Back to sign in")} variant="secondary" onPress={leaveReset} />
-          </View>
-        </View>
-      )}
+          )}
+        </>}
+      />
     </Screen>
   );
 }

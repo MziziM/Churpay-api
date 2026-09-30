@@ -2506,5 +2506,16 @@
   "The member sees this": "The member sees this",
   "No services on the calendar yet. Come back when the church has added its services.": "No services on the calendar yet. Come back when the church has added its services.",
   "Tell your church what God has done, and choose the service where you would like to share it.": "Tell your church what God has done, and choose the service where you would like to share it.",
-  "Time on the running order": "Time on the running order"
+  "Time on the running order": "Time on the running order",
+  "Code for": "Code for",
+  "Email me a code": "Email me a code",
+  "Email or phone": "Email or phone",
+  "Enter the code.": "Enter the code.",
+  "Enter your email or phone. We will email you a code to choose a new password.": "Enter your email or phone. We will email you a code to choose a new password.",
+  "Forgot your password?": "Forgot your password?",
+  "Password changed.": "Password changed.",
+  "Save new password": "Save new password",
+  "Send the code again": "Send the code again",
+  "Sign in with your new password.": "Sign in with your new password.",
+  "We sent a 6-digit code to the email on this account.": "We sent a 6-digit code to the email on this account."
 }

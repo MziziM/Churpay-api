@@ -2506,5 +2506,16 @@
   "The member sees this": "Ilungu liyakubona lokhu",
   "No services on the calendar yet. Come back when the church has added its services.": "Azikho izinkonzo ekhalendeni okwamanje. Buya uma ibandla selifake izinkonzo zalo.",
   "Tell your church what God has done, and choose the service where you would like to share it.": "Tshela ibandla lakho lokho uNkulunkulu akwenzile, bese ukhetha inkonzo ofuna ukubufakaza kuyo.",
-  "Time on the running order": "Isikhathi ohlelweni lwenkonzo"
+  "Time on the running order": "Isikhathi ohlelweni lwenkonzo",
+  "Code for": "Ikhodi ka-",
+  "Email me a code": "Ngithumele ikhodi nge-imeyili",
+  "Email or phone": "I-imeyili noma ifoni",
+  "Enter the code.": "Faka ikhodi.",
+  "Enter your email or phone. We will email you a code to choose a new password.": "Faka i-imeyili noma ifoni yakho. Sizokuthumelela ikhodi nge-imeyili ukuze ukhethe iphasiwedi entsha.",
+  "Forgot your password?": "Ukhohlwe iphasiwedi yakho?",
+  "Password changed.": "Iphasiwedi ishintshiwe.",
+  "Save new password": "Londoloza iphasiwedi entsha",
+  "Send the code again": "Thumela ikhodi futhi",
+  "Sign in with your new password.": "Ngena ngephasiwedi yakho entsha.",
+  "We sent a 6-digit code to the email on this account.": "Sithumele ikhodi yezinombolo ezi-6 ku-imeyili yale akhawunti."
 }

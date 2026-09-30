@@ -2506,5 +2506,16 @@
   "The member sees this": "Setho se a bona sena",
   "No services on the calendar yet. Come back when the church has added its services.": "Ha ho ditshebeletso khalendareng hajwale. Kgutla ha kereke e se e kentse ditshebeletso tsa yona.",
   "Tell your church what God has done, and choose the service where you would like to share it.": "Bolella kereke ya hao seo Modimo a se entseng, mme o kgethe tshebeletso eo o batlang ho bo arolelana ho yona.",
-  "Time on the running order": "Nako lenaneong la tshebeletso"
+  "Time on the running order": "Nako lenaneong la tshebeletso",
+  "Code for": "Khoutu ya",
+  "Email me a code": "Nthomelle khoutu ka imeile",
+  "Email or phone": "Imeile kapa founu",
+  "Enter the code.": "Kenya khoutu.",
+  "Enter your email or phone. We will email you a code to choose a new password.": "Kenya imeile kapa founu ya hao. Re tla o romella khoutu ka imeile ho kgetha phasewete e ntjha.",
+  "Forgot your password?": "O lebetse phasewete ya hao?",
+  "Password changed.": "Phasewete e fetotswe.",
+  "Save new password": "Boloka phasewete e ntjha",
+  "Send the code again": "Romela khoutu hape",
+  "Sign in with your new password.": "Kena ka phasewete ya hao e ntjha.",
+  "We sent a 6-digit code to the email on this account.": "Re rometse khoutu ya dinomoro tse 6 imeileng ya akhaonte ena."
 }
