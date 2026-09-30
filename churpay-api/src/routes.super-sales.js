@@ -1296,6 +1296,30 @@ export function createSalesCrmRouter({ db, requireSuperRole }) {
       const active = has("active") ? body.active === true : rep.active;
       if (!active && rep.email === actor(req)) throw failure(400, "You cannot deactivate yourself.");
 
+      // A new work email (a rep moved from a shared address such as sales@ to their own): the sign-in and everything
+      // in their name moves with it, so leads, timeline, commission and ratings stay theirs. They sign in again with it.
+      if (has("email") && email(body.email) && email(body.email) !== rep.email) {
+        const next = email(body.email);
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(next)) throw failure(400, "Enter a valid email address.");
+        if (rep.email === actor(req)) throw failure(400, "Change your own email from your account, not here.");
+        const ownerEmail = String(process.env.SUPER_ADMIN_EMAIL || "").toLowerCase().trim();
+        if (next === ownerEmail || (await db.oneOrNone(`select 1 from super_admin_credentials where lower(email) = $1`, [next])) || (await db.oneOrNone(`select 1 from sales_reps where lower(email) = $1`, [next]))) {
+          throw failure(409, "That email already signs in to Churpay. Use a different address.");
+        }
+        const moves = [
+          ["sales_reps", "email"], ["sales_leads", "owner_email"], ["sales_leads", "created_by"], ["sales_activities", "actor_email"],
+          ["sales_accounts", "owner_email"], ["sales_accounts", "created_by"], ["sales_commissions", "rep_email"], ["sales_commission_statements", "rep_email"],
+          ["sales_feedback_links", "rep_email"], ["sales_feedback_links", "created_by"], ["sales_feedback_responses", "rep_email"],
+          ["sales_hardware_sales", "rep_email"], ["sales_hardware_sales", "created_by"], ["sales_templates", "owner_email"], ["sales_templates", "created_by"],
+          ["sales_digest_log", "recipient_email"],
+        ];
+        await db.tx(async (t) => {
+          await t.none(`update super_admin_credentials set email = $2, updated_at = now() where lower(email) = $1 and super_role = 'SALES'`, [rep.email, next]);
+          for (const [table, column] of moves) await t.none(`update ${table} set ${column} = $2 where lower(${column}) = $1`, [rep.email, next]);
+        });
+        rep.email = next;
+      }
+
       await db.none(`update sales_reps set full_name = $2, phone = nullif($3,''), active = $4, updated_at = now() where id = $1`, [
         rep.id,
         fullName,
