@@ -35,6 +35,9 @@ module.exports = ({ config }) => {
   if (!plugins.some((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) === 'expo-font')) {
     plugins.push('expo-font');
   }
+  if (!plugins.some((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) === 'expo-sharing')) {
+    plugins.push('expo-sharing');
+  }
 
   return {
     ...baseExpo,

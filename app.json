@@ -7,16 +7,6 @@
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/generated/icon-ios-1024.png",
-    "splash": {
-      "image": "./assets/splash-sunset.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#FBF0E6",
-      "dark": {
-        "image": "./assets/splash-sunset-dark.png",
-        "resizeMode": "cover",
-        "backgroundColor": "#2A2320"
-      }
-    },
     "scheme": [
       "churpay",
       "churpaydemo"
@@ -138,6 +128,19 @@
         {
           "cameraPermission": "Allow ChurPay check-in desk to use your camera for scanning ticket and pickup QR codes."
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-sunset.png",
+          "resizeMode": "cover",
+          "backgroundColor": "#FBF0E6",
+          "dark": {
+            "image": "./assets/splash-sunset-dark.png",
+            "resizeMode": "cover",
+            "backgroundColor": "#2A2320"
+          }
+        }
       ]
     ],
     "extra": {
@@ -155,6 +158,6 @@
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 3000
     },
-    "runtimeVersion": "1.0.7"
+    "runtimeVersion": "1.1.0"
   }
 }
