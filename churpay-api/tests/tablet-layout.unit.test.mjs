@@ -91,7 +91,8 @@ test("every member page with the tab bar is laid out in two columns", async () =
   // add a child), which were a phone column in the middle of an iPad.
   // Guest giving is deliberately left out: it builds its body as one variable across several picker states.
   // + the admin pages (Funds, Transactions, QR, Church profile) since 2026-09-23
-  assert.equal((app.match(/<TwoColumns/g) || []).length, 13); // still used; on a tablet it is one column now
+  // + Forgot password since 2026-09-30, laid out like sign-in
+  assert.equal((app.match(/<TwoColumns/g) || []).length, 14); // still used; on a tablet it is one column now
   // seven opt in outright (the tool pages are the seventh); Profile only in its overview, not in its forms
   // + the four admin pages since 2026-09-23
   assert.equal((app.match(/^\s*tabletWide$/gm) || []).length, 11);

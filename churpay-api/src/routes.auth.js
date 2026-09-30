@@ -3657,6 +3657,9 @@ router.post("/password-reset/confirm", async (req, res) => {
       `
       select
         id,
+        phone,
+        email,
+        username,
         password_reset_token_hash,
         password_reset_code_hash,
         password_reset_expires_at,
@@ -3703,6 +3706,15 @@ router.post("/password-reset/confirm", async (req, res) => {
       `,
       [member.id, hash]
     );
+    // A new password ends the "too many sign-in attempts" lock on every way this person signs in (founder
+    // 2026-09-30: locked out after trying the old password, then reset it and still had to wait 15 minutes).
+    for (const key of [
+      normalizeLoginIdentifierKey(normalizePhone(member.phone), null),
+      normalizeLoginIdentifierKey(null, normalizeEmail(member.email)),
+      normalizeLoginIdentifierKey(null, null, String(member.username || "").trim().toLowerCase() || null),
+    ]) {
+      if (key) await clearAuthIdentifierFailures(key).catch(() => {});
+    }
 
     return res.json({ ok: true });
   } catch (err) {
