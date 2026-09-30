@@ -2341,7 +2341,7 @@
     var workspaceRequestWaiters = [];
     function workspaceFeedNeeded(path){
       var area=activePanelName();
-      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs|finance\/branches|staff-branches|admin\/networks/.test(path)) return true;
+      if(/\/auth\/|portal-settings|church-operations\/subscription|\/notifications|messaging\/packs|finance\/branches|staff-branches|admin\/networks|people\/duplicates/.test(path)) return true;
       // Home combines finance, people, care and Sunday summaries. Fetch its
       // dependencies on every load; a cold session must not rely on another tab's cache.
       if(area==='home') return [
@@ -2499,7 +2499,8 @@
         workspaceRequest('/api/admin/messaging/packs', { packs:[], topups:[] }),
         workspaceRequest('/api/admin/finance/branches', { branches:[], rows:[] }),
         workspaceRequest('/api/admin/staff-branches', { staff:[] }),
-        workspaceRequest('/api/admin/networks', { headOf:null, memberOf:[], invites:[] })
+        workspaceRequest('/api/admin/networks', { headOf:null, memberOf:[], invites:[] }),
+        workspaceRequest('/api/admin/people/duplicates', { groups:[] })
       ]).then(function(results){
         if(loadGeneration!==workspaceLoadGeneration)return;
         var profileData=results[0] || {};
@@ -2693,6 +2694,7 @@
         live.financeBranches = results[85] || { branches:[], rows:[] };
         live.staffBranches = results[86] || { staff:[] };
         live.networks = results[87] || { headOf:null, memberOf:[], invites:[] };
+        live.peopleDuplicates = results[88] || { groups:[] };
         live.cashCounts = cashCountsData || { cashCounts:[], meta:{} };
         live.portalPreferences = (portalPreferencesData && portalPreferencesData.preferences) || {};
         live.payrollMemberOptions = arrayOf(payrollMemberOptionsData.members);
@@ -3104,6 +3106,8 @@
         {label:'Full name', name:'fullName', placeholder:'Full name', required:true},
         {label:'Phone', name:'phone', placeholder:'0710000000', inputmode:'tel'},
         {label:'Email', name:'email', placeholder:'name@example.com', inputType:'email'},
+        {label:'Other phone', name:'alternatePhone', placeholder:'A second number · also signs in', inputmode:'tel'},
+        {label:'Other email', name:'alternateEmail', placeholder:'A second email · also signs in', inputType:'email'},
         {label:'Join date', name:'joinDate', inputType:'date'},
         {label:'Household name', name:'householdName', placeholder:'Household'},
         {label:'Household role', name:'householdRole', placeholder:'HEAD, CHILD, SPOUSE...'},
@@ -11471,9 +11475,15 @@
         if(payload.whatsappOptIn === true) memberBody.whatsappOptIn = true;
         if(payload.consentContact === true) memberBody.consentContact = true;
         if(payload.consentData === true) memberBody.consentData = true;
-        return apiRequest('/api/admin/church-life/check-ins/register-member', {
-          method:'POST',
-          body:memberBody
+        var sendMember = function(){ return apiRequest('/api/admin/church-life/check-ins/register-member', { method:'POST', body:memberBody }); };
+        // one person, one record: someone with this name is already here, so ask before making a second record
+        return sendMember().catch(function(err){
+          if(!err || err.code !== 'SAME_NAME_EXISTS') throw err;
+          return betaConfirm(err.message, { title:'Already in the church?', confirmText:'Add as a different person' }).then(function(ok){
+            if(!ok) throw new Error('Not added. Open People and add the number or email to their record.');
+            memberBody.createAnyway = true;
+            return sendMember();
+          });
         }).then(function(data){
           return data && data.existing ? 'Member updated.' : 'Member registered.';
         });
@@ -11487,6 +11497,8 @@
             fullName:requirePayload(payload, 'fullName', 'Full name'),
             phone:String(payload.phone || '').trim() || null,
             email:String(payload.email || '').trim() || null,
+            alternatePhone:String(payload.alternatePhone || '').trim() || null,
+            alternateEmail:String(payload.alternateEmail || '').trim() || null,
             joinDate:String(payload.joinDate || '').trim() || null,
             householdName:String(payload.householdName || '').trim() || null,
             householdRole:String(payload.householdRole || '').trim() || null,
@@ -12415,7 +12427,7 @@
           var tx = arrayOf(giving.transactions); var total = firstNumber([gsum.totalAmount],0); var gifts = firstNumber([gsum.transactionCount],0);
           var now = new Date();
           var contactCard = K.card('sunset', 'Contact', [isVisitor ? 'Visitor' : labelize(roles.profileType || 'Member'), joinedOn ? 'joined ' + joinedOn : ''].filter(Boolean).join(' · '),
-            sum([['Phone', member.phone || profile.phone], ['Alternate phone', profile.alternatePhone], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''], ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''], ['Emergency contact', emergency], ['Consent', consent]]) || fine('No contact details on this record.'));
+            sum([['Phone', member.phone || profile.phone], ['Other phone', profile.alternatePhone], ['Other email', profile.alternateEmail], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''], ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''], ['Emergency contact', emergency], ['Consent', consent]]) || fine('No contact details on this record.'));
           var givingCard = K.card('sunset', 'Giving', gsum.lastGiftAt ? 'Last gift ' + formatDateOnly(gsum.lastGiftAt) : 'No gifts yet',
             '<div class="close-num"><b class="num">' + K.money(total) + '</b><span>' + formatCount(gifts) + ' gift' + (gifts === 1 ? '' : 's') + ' in total</span></div>' +
             (tx.length ? '<div class="rows">' + tx.slice(0,3).map(function(t){ var st = String(t.status || '').toLowerCase(); var ok = /paid|success|settled|complete|confirm/.test(st); return K.row('ob-coins', t.fundName || t.fundCode || 'Giving', [formatDateOnly(t.paidAt || t.createdAt), labelize(t.provider || t.channel || '')].filter(Boolean).join(' · '), ok ? 'ok' : 'wait', K.money2(firstNumber([t.amount],0))); }).join('') + '</div>' : fine('Gifts through the app or recorded here will show up in this card.')));
@@ -12445,7 +12457,7 @@
           var kvCols = [{label:'Field', render:function(r){ return r.label; }},{label:'Value', render:function(r){ return r.value; }}];
           appendPageSubhead(body, 'Contact', 'How to reach ' + name.split(' ')[0] + '.');
           appendGeneratedTable(body, kvCols, kv([
-            ['Phone', member.phone || profile.phone], ['Alternate phone', profile.alternatePhone], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''],
+            ['Phone', member.phone || profile.phone], ['Other phone', profile.alternatePhone], ['Other email', profile.alternateEmail], ['WhatsApp', profile.whatsappNumber ? profile.whatsappNumber + (profile.whatsappOptIn ? ' · opted in' : ' · not opted in') : ''],
             ['Email', member.email || profile.email], ['Date of birth', profile.dateOfBirth ? formatDateOnly(profile.dateOfBirth) : ''],
             ['Emergency contact', [profile.emergencyContactName, profile.emergencyContactRelation ? '(' + profile.emergencyContactRelation + ')' : '', profile.emergencyContactPhone].filter(Boolean).join(' ')],
             ['Consent', [profile.consentContact ? 'contact' : '', profile.consentData ? 'data' : ''].filter(Boolean).join(' · ') || 'None recorded']
@@ -12599,6 +12611,8 @@
             fullName:personName(row),
             phone:row.phone || row.mobile || '',
             email:row.email || '',
+            alternatePhone:row.alternatePhone || row.alternate_phone || '',
+            alternateEmail:row.alternateEmail || row.alternate_email || '',
             joinDate:dateInputValue(row.joinDate || row.joinedAt || row.createdAt || row.created_at),
             householdName:row.householdName || row.household_name || '',
             householdRole:row.householdRole || row.household_role || '',

@@ -7628,6 +7628,7 @@ function normalizeChurchMemberProfileRow(row) {
     taxReference: row?.taxReference || null,
     identificationNumber: row?.identificationNumber || null,
     alternatePhone: row?.alternatePhone || null,
+    alternateEmail: row?.alternateEmail || null,
     whatsappNumber: row?.whatsappNumber || null,
     whatsappOptIn: row?.whatsappOptIn === true,
     whatsappConsentAt: row?.whatsappConsentAt || null,
@@ -8582,6 +8583,7 @@ function buildChurchMemberProfileAuditSnapshot(row) {
     taxReference: row?.taxReference || null,
     identificationNumber: row?.identificationNumber || null,
     alternatePhone: row?.alternatePhone || null,
+    alternateEmail: row?.alternateEmail || null,
     whatsappNumber: row?.whatsappNumber || null,
     occupation: row?.occupation || null,
     emergencyContactName: row?.emergencyContactName || null,
@@ -31324,6 +31326,27 @@ router.post(
         [churchId, phone || "", email || ""]
       );
 
+      // One person, one record (founder 2026-09-30): a new person with the same name as someone already here is asked
+      // about first; the office adds them only after saying it is a different person (createAnyway).
+      if (!existingMember && req.body?.createAnyway !== true) {
+        const namesakes = await db.manyOrNone(
+          `select id as "memberPk", full_name as "fullName", lower(coalesce(role, 'member')) as role, right(regexp_replace(coalesce(phone, ''), '[^0-9]+', '', 'g'), 3) as "phoneEnd"
+           from members
+           where church_id = $1 and deleted_at is null and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+             and lower(regexp_replace(btrim(full_name), '[[:space:]]+', ' ', 'g')) = lower(regexp_replace(btrim($2::text), '[[:space:]]+', ' ', 'g'))
+           order by created_at asc limit 3`,
+          [churchId, fullName]
+        ).catch(() => []);
+        if (namesakes.length) {
+          const who = namesakes.map((n) => `${n.fullName} (${n.role}${n.phoneEnd ? ", phone ends " + n.phoneEnd : ""})`).join("; ");
+          return res.status(409).json({
+            error: `${who} is already in the church. If this is the same person, add the new number or email to that record instead, so their giving and check-ins stay together.`,
+            code: "SAME_NAME_EXISTS",
+            people: namesakes,
+          });
+        }
+      }
+
       const actorId = req.user?.id || null;
       if (existingMember) {
         const role = normalizeChurchStaffRole(existingMember?.role || "member");
@@ -34426,6 +34449,7 @@ router.get(
           p.tax_reference as "taxReference",
           p.identification_number as "identificationNumber",
           p.alternate_phone as "alternatePhone",
+          p.alternate_email as "alternateEmail",
           p.whatsapp_number as "whatsappNumber",
           coalesce(mmc.whatsapp_opt_in, false) as "whatsappOptIn",
           mmc.consent_at as "whatsappConsentAt",
@@ -34637,6 +34661,7 @@ router.put(
           tax_reference as "taxReference",
           identification_number as "identificationNumber",
           alternate_phone as "alternatePhone",
+          alternate_email as "alternateEmail",
           whatsapp_number as "whatsappNumber",
           occupation,
           emergency_contact_name as "emergencyContactName",
@@ -34936,6 +34961,7 @@ router.put(
           tax_reference as "taxReference",
           identification_number as "identificationNumber",
           alternate_phone as "alternatePhone",
+          alternate_email as "alternateEmail",
           whatsapp_number as "whatsappNumber",
           occupation,
           emergency_contact_name as "emergencyContactName",
@@ -34983,6 +35009,13 @@ router.put(
           req.user?.id || null,
         ]
       );
+      // their other email signs in to this same record (one person, one record)
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, "alternateEmail")) {
+        const otherEmail = String(req.body.alternateEmail || "").trim().toLowerCase().slice(0, 180) || null;
+        if (otherEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(otherEmail)) return res.status(400).json({ error: "The other email is not a valid address." });
+        await db.none("update church_member_profiles set alternate_email = $3, updated_at = now() where church_id = $1 and member_pk = $2", [churchId, memberPk, otherEmail]);
+        if (row) row.alternateEmail = otherEmail;
+      }
       await upsertMemberMessageWhatsAppConsent({
         churchId,
         memberPk,
@@ -35073,6 +35106,7 @@ router.put(
           p.tax_reference as "taxReference",
           p.identification_number as "identificationNumber",
           p.alternate_phone as "alternatePhone",
+          p.alternate_email as "alternateEmail",
           p.whatsapp_number as "whatsappNumber",
           coalesce(mmc.whatsapp_opt_in, false) as "whatsappOptIn",
           mmc.consent_at as "whatsappConsentAt",
@@ -55153,6 +55187,7 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
             p.tax_reference as "taxReference",
             p.identification_number as "identificationNumber",
             p.alternate_phone as "alternatePhone",
+            p.alternate_email as "alternateEmail",
             p.whatsapp_number as "whatsappNumber",
             p.occupation,
             p.emergency_contact_name as "emergencyContactName",

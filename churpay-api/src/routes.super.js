@@ -7357,6 +7357,39 @@ const SUPER_PAYOUT_MONEY_SELECT = `
 // Emails that bounced or were marked as spam (from the Resend webhook), one line per address, until someone marks
 // the address fixed.
 // Errors the platform noticed itself (error-tracking.js): the open ones, and marking one fixed.
+// One person, one record (founder 2026-09-30): people who run a church (pastor, admin, staff) with a second record of
+// the same name in that church, whose check-ins and gifts are then split. Demo churches never count; groups the
+// church marked as different people (member_duplicate_dismissals) are left out.
+router.get("/people/staff-duplicates", requireSuperAdmin, async (_req, res) => {
+  try {
+    const rows = await db.manyOrNone(
+      `with people as (
+         select m.id, m.church_id, m.full_name, lower(coalesce(m.role, 'member')) as role,
+                lower(regexp_replace(btrim(m.full_name), '[[:space:]]+', ' ', 'g')) as name_key
+         from members m join churches c on c.id = m.church_id
+         where m.deleted_at is null and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE' and coalesce(c.is_demo, false) = false
+           and length(btrim(coalesce(m.full_name, ''))) >= 3
+       ), groups as (
+         select church_id, name_key, count(*)::int as records, array_agg(id::text order by id::text) as ids,
+                max(full_name) as full_name, bool_or(role not in ('member', 'visitor', 'child')) as has_staff,
+                string_agg(distinct role, ', ') as roles
+         from people group by church_id, name_key having count(*) > 1
+       )
+       select g.church_id as "churchId", c.name as "churchName", g.full_name as "fullName", g.records, g.roles
+       from groups g join churches c on c.id = g.church_id
+       where g.has_staff
+         and not exists (select 1 from member_duplicate_dismissals d where d.church_id = g.church_id and d.group_key = array_to_string(g.ids, ','))
+       order by c.name, g.full_name
+       limit 100`
+    );
+    return res.json({ duplicates: rows });
+  } catch (err) {
+    if (err?.code === "42P01") return res.json({ duplicates: [] });
+    console.error("[super/people/staff-duplicates]", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/app-errors", requireSuperAdmin, async (_req, res) => {
   try {
     return res.json({ errors: await listOpenAppErrors({ limit: 100 }) });

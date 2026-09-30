@@ -251,8 +251,37 @@ export async function mergeMembers(t, { churchId, keepPk, mergePk, actorId }) {
       [churchId, keep.id, takeSignIn ? keep.phone : dup.phone]
     );
   }
+  // Two emails likewise: the one not kept as the main email stays as their other email, and still signs in.
+  const otherEmail = [keep.email, dup.email].filter(Boolean).find((e) => String(e).toLowerCase() !== String(keptEmail || "").toLowerCase());
+  if (otherEmail) {
+    await t.none("savepoint merge_alt_email");
+    try {
+      await t.none(
+        `insert into church_member_profiles (church_id, member_pk, alternate_email) values ($1, $2, $3)
+         on conflict (church_id, member_pk) do update set alternate_email = coalesce(nullif(church_member_profiles.alternate_email, ''), excluded.alternate_email), updated_at = now()`,
+        [churchId, keep.id, otherEmail]
+      );
+      await t.none("release savepoint merge_alt_email");
+    } catch (err) {
+      await t.none("rollback to savepoint merge_alt_email");
+      if (err.code !== "42703") throw err; // before the migration
+    }
+  }
   await mergeProfiles(t, churchId, keep.id, dup.id);
+  // App gifts name their giver in the payment's metadata (memberId), not in a column: move those too.
+  const metaIntents = (await t.manyOrNone(
+    "select id::text as id from payment_intents where church_id = $1 and metadata->>'memberId' = $2::text",
+    [churchId, dup.id]
+  )).map((r) => r.id);
+  if (metaIntents.length) {
+    await t.none(
+      "update payment_intents set metadata = jsonb_set(metadata, '{memberId}', to_jsonb($2::text)) where id::text = any($1::text[])",
+      [metaIntents, keep.id]
+    );
+    restore.metadataIntentIds = metaIntents;
+  }
   const moved = await moveReferences(t, await referenceColumns(t), dup.id, keep.id, restore.movedIds);
+  if (restore.metadataIntentIds) moved["payment_intents.metadata.memberId"] = restore.metadataIntentIds.length;
   // Other people's links to the duplicate (members.linked_member_pk) follow it too.
   await t.none("savepoint merge_links");
   try {
@@ -367,6 +396,11 @@ export async function undoMerge(t, { churchId, mergeId, actorId }) {
       if (!["23505", "23514", "P0001"].includes(err.code)) throw err;
     }
   }
+  if (Array.isArray(r.metadataIntentIds) && r.metadataIntentIds.length)
+    await t.none(
+      "update payment_intents set metadata = jsonb_set(metadata, '{memberId}', to_jsonb($2::text)) where id::text = any($1::text[]) and metadata->>'memberId' = $3::text",
+      [r.metadataIntentIds, dupId, keepId]
+    );
   if (Array.isArray(r.linkedFrom) && r.linkedFrom.length)
     await t.none("update members set linked_member_pk = $1 where id::text = any($2::text[])", [dupId, r.linkedFrom]);
   // the kept person first (frees any phone or email that came from the other record), then the other one reopens
@@ -410,9 +444,11 @@ export function createMemberMergeRouter({ db, guards }) {
     const ids = groups.flatMap((g) => g.people.map((p) => p.id));
     const gifts = ids.length
       ? await db.manyOrNone(
-          `select member_id as id, count(*)::int as n, coalesce(sum(amount), 0)::float as total
-             from transactions where church_id = $1 and member_id = any($2::uuid[]) group by member_id`,
-          [churchId, ids]
+          // app gifts name their giver in the payment's metadata (production's transactions has no member_id)
+          `select pi.metadata->>'memberId' as id, count(*)::int as n, coalesce(sum(t.amount), 0)::float as total
+             from transactions t join payment_intents pi on pi.id = t.payment_intent_id
+            where t.church_id = $1 and pi.metadata->>'memberId' = any($2::text[]) group by 1`,
+          [churchId, ids.map(String)]
         ).catch(() => [])
       : [];
     const giftBy = new Map(gifts.map((g) => [g.id, g]));

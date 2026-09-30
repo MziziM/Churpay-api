@@ -1080,6 +1080,29 @@ async function findAuthMember({ normalizedPhone, normalizedEmail, normalizedUser
     if (!isRecoverableSqlError(err)) throw err;
   }
 
+  // A person's other number or other email (kept when two records of one person are merged, or set by the office)
+  // signs in to the same account. Only when exactly one person has it: never a guess between two.
+  if (normalizedPhone || normalizedEmail) {
+    try {
+      const digits = String(normalizedPhone || "").replace(/\D/g, "").slice(-9);
+      const rows = await db.manyOrNone(
+        `select m.id, m.full_name, m.phone, m.email, m.username, m.role, m.church_id, m.password_hash, m.account_type, m.device_mode
+         from church_member_profiles p
+         join members m on m.id = p.member_pk and m.church_id = p.church_id
+         where m.deleted_at is null and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'
+           and (
+             (length($1::text) = 9 and right(regexp_replace(coalesce(p.alternate_phone, ''), '[^0-9]+', '', 'g'), 9) = $1::text)
+             or (coalesce($2::text, '') <> '' and lower(coalesce(p.alternate_email, '')) = lower($2::text))
+           )
+         limit 2`,
+        [digits, normalizedEmail]
+      );
+      if (rows.length === 1) return normalizeAuthRow(rows[0], "members");
+    } catch (err) {
+      if (!isRecoverableSqlError(err) && err?.code !== "42703") throw err;
+    }
+  }
+
   if (normalizedPhone) {
     try {
       const row = await db.oneOrNone("select * from users where phone=$1 limit 1", [normalizedPhone]);
@@ -2512,6 +2535,29 @@ router.post("/register", async (req, res) => {
       return res.status(409).json({ error: churchMatch.reason || "Phone or email already registered" });
     }
     const matchedMember = churchMatch?.member || null;
+    // One person, one record: a new sign-up with the same name as someone who runs this church (pastor, admin, staff)
+    // is asked first whether they already have that account (founder 2026-09-30: registering his church, a pastor made
+    // two accounts and his check-ins and gifts split between them). "No, I'm someone else" sends notThatPerson.
+    if (!matchedMember && requestedFullName && req.body?.notThatPerson !== true) {
+      const namesake = await db
+        .oneOrNone(
+          `select full_name, lower(coalesce(role, 'member')) as role, staff_title from members
+           where church_id = $1 and deleted_at is null and coalesce(account_type, 'PERSONAL') <> 'DEVICE'
+             and lower(regexp_replace(btrim(full_name), '[[:space:]]+', ' ', 'g')) = lower(regexp_replace(btrim($2::text), '[[:space:]]+', ' ', 'g'))
+             and lower(coalesce(role, 'member')) not in ('member', 'visitor', 'child')
+           limit 1`,
+          [church.id, requestedFullName]
+        )
+        .catch(() => null);
+      if (namesake) {
+        const word = String(namesake.staff_title || namesake.role || "").replace(/_/g, " ").toLowerCase();
+        return res.status(409).json({
+          error: `${church.name} already has ${word ? "a " + word + " called " : ""}${namesake.full_name} on Churpay. If that is you, sign in to that account instead of making a second one, so your giving and check-ins stay together.`,
+          code: "LOOKS_LIKE_STAFF",
+          person: { fullName: namesake.full_name, role: namesake.role },
+        });
+      }
+    }
     const matchedName = String(matchedMember?.full_name || "").trim();
     const matchedDateOfBirth = normalizeDateOfBirth(matchedMember?.date_of_birth || "");
     const resolvedFullName = requestedFullName || matchedName;

@@ -2517,5 +2517,8 @@
   "Save new password": "Londoloza iphasiwedi entsha",
   "Send the code again": "Thumela ikhodi futhi",
   "Sign in with your new password.": "Ngena ngephasiwedi yakho entsha.",
-  "We sent a 6-digit code to the email on this account.": "Sithumele ikhodi yezinombolo ezi-6 ku-imeyili yale akhawunti."
+  "We sent a 6-digit code to the email on this account.": "Sithumele ikhodi yezinombolo ezi-6 ku-imeyili yale akhawunti.",
+  "Already on Churpay?": "Usuvele ukhona ku-Churpay?",
+  "Sign in instead": "Ngena kunalokho",
+  "No, I'm someone else": "Cha, ngingomunye umuntu"
 }

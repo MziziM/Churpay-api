@@ -6135,7 +6135,7 @@ function RegisterScreen({ navigation, route }) {
     };
   };
 
-  const onSubmit = async () => {
+  const onSubmit = async (notThatPerson = false) => {
     const registerInput = buildRegisterPayload({ requireManualCredentials: true });
     if (!registerInput) return;
 
@@ -6149,6 +6149,7 @@ function RegisterScreen({ navigation, route }) {
         email: normalizedEmail,
         emailConfirm: normalizedEmail,
         password,
+        ...(notThatPerson === true ? { notThatPerson: true } : {}),
       });
 
       // Member registration requires email verification before issuing a JWT.
@@ -6180,6 +6181,15 @@ function RegisterScreen({ navigation, route }) {
       }
       navigation.replace("JoinChurch", { mode: "join" });
     } catch (e) {
+      // one person, one record: the church already has a pastor or staff member with this name
+      if (e?.code === "LOOKS_LIKE_STAFF") {
+        Alert.alert(t("Already on Churpay?"), e?.message || "", [
+          { text: t("Sign in instead"), onPress: () => navigation.replace("LoginForm") },
+          { text: t("No, I'm someone else"), onPress: () => onSubmit(true) },
+          { text: t("Cancel"), style: "cancel" },
+        ]);
+        return;
+      }
       setError(e?.message || t("Registration failed"));
     } finally {
       setLoading(false);

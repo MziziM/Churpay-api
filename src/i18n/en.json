@@ -2517,5 +2517,8 @@
   "Save new password": "Save new password",
   "Send the code again": "Send the code again",
   "Sign in with your new password.": "Sign in with your new password.",
-  "We sent a 6-digit code to the email on this account.": "We sent a 6-digit code to the email on this account."
+  "We sent a 6-digit code to the email on this account.": "We sent a 6-digit code to the email on this account.",
+  "Already on Churpay?": "Already on Churpay?",
+  "Sign in instead": "Sign in instead",
+  "No, I'm someone else": "No, I'm someone else"
 }
