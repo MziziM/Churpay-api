@@ -12403,6 +12403,7 @@
         actions.appendChild(actionButtons([
           {label:'Edit profile', action:'edit', id:key},
           {label:isVisitor ? 'Mark as member' : 'Mark as visitor', action:isVisitor ? 'mark-member' : 'mark-visitor', id:key, cls:'ghost'},
+          {label:'Merge with another record', action:'merge', id:key, cls:'ghost'},
           {label:'New follow-up', action:'person-followup', id:key, cls:'ghost', more:true},
           {label:'Record first-time decision', action:'record-decision', id:key, cls:'ghost', more:true},
           {label:'Delete', action:'delete', id:key, cls:'danger', more:true}
@@ -12600,6 +12601,12 @@
       }
       if(action === 'details'){
         try { showBetaPersonDetail(key); } catch(err){ showToast(err && err.message ? err.message : 'Could not open details.'); }
+        return;
+      }
+      // one person, one record: the records that look like this person, to merge onto this one
+      if(action === 'merge'){
+        if(window.ChurpayDuplicates && window.ChurpayDuplicates.reviewFor) window.ChurpayDuplicates.reviewFor(key, { onMerged:function(){ try { loadLiveData(); showBetaPersonDetail(key); } catch(_e) {} } });
+        else showToast('Merging is loading. Try again in a moment.');
         return;
       }
       if(action === 'edit'){

@@ -60,9 +60,9 @@
       wrap.innerHTML = '<form class="modal"><div class="mh"><div><b>Is this the same person?</b><span>' + esc(group.people.length + ' records · ' + reasonsWord(group)) + '</span></div><i class="ti ti-x" data-dup-close></i></div>' +
         '<p class="tiny">Tap the record to keep. Everything on the others (giving, saved cards, check-ins, households, teams, forms and messages) moves onto it, and details it is missing are filled from them. The others are closed. You can undo a merge for 30 days.</p>' +
         '<div class="rows serve-pick">' + group.people.map(personRow).join('') + '</div>' +
-        '<div class="band" style="margin:10px 0;padding:10px 14px;border-radius:14px"><b>After merging they sign in with ' + esc(loginWith) + '</b> and ' + esc(passwordOf) + '.' +
-        (bothApp ? ' ' + esc(tidy(appOther.fullName)) + '\u2019s own login (' + esc(appOther.phone || appOther.email || 'its phone') + ') stops working; ' + (appOther.phone && kept.phone && appOther.phone !== kept.phone ? 'that number is kept as their other number.' : 'tell them which login to use.') : '') + '</div>' +
-        (bothApp ? '<label class="fld check"><input type="checkbox" name="understood"> <span>I understand ' + esc(appOther.phone || appOther.email || 'the other') + ' will no longer sign in</span></label>' : '') +
+        '<div style="display:block;margin:10px 0;padding:12px 14px;border-radius:14px;background:var(--page);color:var(--ink);font-size:13px;line-height:1.5"><b>After merging they sign in with ' + esc(loginWith) + '</b> and ' + esc(passwordOf) + '.' +
+        (bothApp ? ' ' + esc(appOther.phone || appOther.email || 'The other login') + ' is kept as their other ' + (appOther.phone ? 'number' : 'email') + ' and still signs in, with the kept record\u2019s password; the other record\u2019s own password stops working.' : '') + '</div>' +
+        (bothApp ? '<label class="fld check"><input type="checkbox" name="understood"> <span>I understand ' + esc(appOther.phone || appOther.email || 'the other login') + ' will sign in with the kept record\u2019s password</span></label>' : '') +
         '<div class="cal-error" hidden></div>' +
         '<div class="mf"><button type="button" class="btn ghost sm" data-dup-apart>Not the same person</button><button type="button" class="btn ghost sm" data-dup-close>Cancel</button><button type="submit" class="chip dark">Merge into ' + esc(kept ? keptName(kept, group.people) : 'this record') + '</button></div></form>';
     }
@@ -83,7 +83,7 @@
       var others = group.people.filter(function (p) { return p.id !== keep; });
       var name = keptName(kept, group.people);
       var tick = wrap.querySelector('input[name="understood"]');
-      if (bothApp && tick && !tick.checked) { showError(new Error('Tick that you understand the other login stops working, or keep the record they sign in with.')); return; }
+      if (bothApp && tick && !tick.checked) { showError(new Error('Tick that you understand which password the other login uses from now on.')); return; }
       var btn = $('button[type="submit"]', wrap);
       ask('Merge ' + others.map(function (p) { return tidy(p.fullName); }).join(', ') + ' into one record for ' + name + '? You can undo it for 30 days.', 'Merge these records', 'Merge').then(function (ok) {
         if (!ok) return;
@@ -141,5 +141,16 @@
       });
     };
   }
-  window.ChurpayDuplicates = { render: render };
+  // From a person's own page: the records that look like them, in the same sheet, with them already chosen to keep.
+  function reviewFor(memberPk, opts) {
+    opts = opts || {};
+    return api('/api/admin/people/duplicates').then(function (d) {
+      var group = ((d && d.groups) || []).filter(function (g) { return g.people.some(function (p) { return p.id === memberPk; }); })[0];
+      if (!group) { note('No other record looks like this person (same name, phone or email).'); return false; }
+      group = Object.assign({}, group, { recommendedKeepId: memberPk });
+      openReview(group, function (name, keptApart) { note(keptApart ? 'Kept apart. They will not be suggested again.' : 'Merged into ' + name + '.'); if (opts.onMerged) opts.onMerged(); });
+      return true;
+    }).catch(function (err) { note(err.message || 'Could not look for other records.'); return false; });
+  }
+  window.ChurpayDuplicates = { render: render, reviewFor: reviewFor };
 })();
