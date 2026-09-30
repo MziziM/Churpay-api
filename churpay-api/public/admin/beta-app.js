@@ -7500,13 +7500,11 @@
       card.appendChild(make('p','sub', churchPlus ? 'You are on Church+. Section 18A certificates and the full operations workspace are on.' : 'Church+ adds Section 18A certificates and the full operations workspace. Use “Activate Church+” above to open checkout.'));
     }
     function renderSupportPage(card){
+      // support requests and readiness reviews in the lock language (beta-support.js); Classic keeps support-continuity.js
       var supportHost = make('div','');
       card.appendChild(supportHost);
-      if(window.ChurpaySupportContinuity) window.ChurpaySupportContinuity.render(supportHost, 'support', { request:apiRequest, profile:live.profile });
-      appendPageSubhead(card, 'Readiness reviews', 'Evidence and an accountable person for each check. These reviews do not switch payments on.');
-      var activationHost = make('div','');
-      card.appendChild(activationHost);
-      if(window.ChurpaySupportContinuity) window.ChurpaySupportContinuity.render(activationHost, 'activation', { request:apiRequest, profile:live.profile });
+      if(window.ChurpaySunsetSupport) window.ChurpaySunsetSupport.render(supportHost, { request:apiRequest, profile:live.profile });
+      else if(window.ChurpaySupportContinuity){ window.ChurpaySupportContinuity.render(supportHost, 'support', { request:apiRequest, profile:live.profile }); var activationHost = make('div',''); card.appendChild(activationHost); window.ChurpaySupportContinuity.render(activationHost, 'activation', { request:apiRequest, profile:live.profile }); }
       var auditRows = arrayOf(live.auditLogs).slice(0,40);
       appendPageSubhead(card, 'Audit log', 'Every owner and staff action, newest first.');
       appendGeneratedTable(card, [
@@ -11226,9 +11224,7 @@
         var baseSalary = parseMoneyInput(payload.baseSalary);
         var employeeId = String(payload.employeeId || '').trim();
         if(baseSalary < 0) throw new Error('Enter a valid salary.');
-        return apiRequest(employeeId ? ('/api/admin/payroll/employees/' + encodeURIComponent(employeeId)) : '/api/admin/payroll/employees', {
-          method:employeeId ? 'PATCH' : 'POST',
-          body:{
+        var body = {
             memberId:String(payload.memberId || '').trim(),
             campusId:String(payload.campusId || '').trim() || undefined,
             employeeNumber:String(payload.employeeNumber || '').trim(),
@@ -11252,7 +11248,16 @@
             uifExempt:payload.uifExempt === true,
             sdlExempt:payload.sdlExempt === true,
             status:String(payload.status || 'ACTIVE').trim().toUpperCase()
-          }
+        };
+        var send = function(){ return apiRequest(employeeId ? ('/api/admin/payroll/employees/' + encodeURIComponent(employeeId)) : '/api/admin/payroll/employees', { method:employeeId ? 'PATCH' : 'POST', body:body }); };
+        // staff beyond the plan's cost R25 a month each: say so and save only on a yes
+        return send().catch(function(err){
+          if(!err || err.code !== 'PAYROLL_CHARGE_CONFIRM') throw err;
+          return betaConfirm(err.message, { title:'An extra payroll employee', confirmText:'Add them · R25 a month' }).then(function(ok){
+            if(!ok) throw new Error('Employee not added.');
+            body.acceptPayrollCharge = true;
+            return send();
+          });
         }).then(function(){ return employeeId ? 'Payroll employee updated.' : 'Payroll employee saved.'; });
       },
       createPayrollRun:function(payload){
