@@ -1,0 +1,54 @@
+/* Churpay deck template: one 16:9 slide shell for every presentation. New deck = copy what-is-churpay.src.html, keep {{CSS}} {{DECK_CSS}} {{SPRITE}} {{DECK_JS}}, change the slides, run build.py. Loaded after churpay-doc.css via {{DECK_CSS}}.
+   Slide = <article class="slide"> (add .warm for cream). Layouts: .cover, .cols .c2/.c3/.c4 of .card, .tbl, .bars, .rows, .notes, .quote, .stats. */
+.deck{padding-inline:16px;padding-block:16px 24px;display:grid;gap:12px;max-width:1280px;margin:0 auto}
+.bar-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.bar-top .logo{height:24px}
+.ctrl{display:flex;gap:6px;align-items:center}
+.ctrl .count{font-size:12.5px;color:var(--muted);min-width:52px;text-align:center}
+.stage{position:relative;width:100%;aspect-ratio:16/9;max-width:100%}
+.slide{box-sizing:border-box;position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:var(--card);border-radius:28px;box-shadow:0 12px 40px rgba(20,27,34,.10);padding:56px 64px;display:none;flex-direction:column;gap:22px;overflow:hidden}
+.slide.on{display:flex}
+.slide.warm{background:var(--art-pale2)}
+.slide .foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--faint)}
+.slide .foot .logo{height:20px;color:var(--muted)}
+.slide h2{font-size:44px;line-height:1.08;max-width:22ch}
+.slide .lede{font-size:20px;color:var(--muted);max-width:60ch;line-height:1.45}
+.slide .eyebrow{font-size:13px}
+.cols{display:grid;gap:18px}
+.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
+.slide .card{padding:24px 26px;background:var(--page);box-shadow:none}
+.slide.warm .card{background:var(--card)}
+.slide .card h3{font-size:19px;font-weight:600;letter-spacing:-.01em}
+.slide .card p{font-size:15.5px;color:var(--muted);margin-top:8px;line-height:1.45}
+.slide .card .il{width:130px;height:90px;margin-bottom:10px}
+.slide .card .il.sm{width:64px;height:60px}
+.slide .tbl{font-size:16px}.slide .tbl th{font-size:13.5px}
+.slide .big b{font-size:64px}.slide .big span{font-size:17px}
+.slide .bar{grid-template-columns:170px 1fr 110px;font-size:17px}.slide .bar .track{height:22px;border-radius:7px}.slide .bar .fill{border-radius:7px}
+.slide .bricks{height:12px}
+.slide ul{margin:10px 0 0;padding-left:20px;font-size:15.5px;color:var(--muted);display:grid;gap:5px}
+.cover{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;align-items:center;flex:1}
+.cover h1{font-size:64px;line-height:1.02;letter-spacing:-.03em}
+.cover .il{width:100%;height:340px}
+.cover .logo{height:40px;margin-bottom:34px}
+.dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.dots button{width:30px;height:30px;border-radius:999px;border:0;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font:500 12px var(--font);cursor:pointer}
+.dots button.on{background:var(--art-pale2);box-shadow:none;color:var(--ink)}
+/* added for the shared template */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.stats>div{background:var(--page);border-radius:22px;padding:24px 26px}
+.slide.warm .stats>div{background:var(--card)}
+.stats b{display:block;font-size:52px;font-weight:600;letter-spacing:-.03em;line-height:1.05}
+.stats span{display:block;font-size:15px;color:var(--muted);margin-top:6px}
+.quote{font-size:30px;line-height:1.3;letter-spacing:-.01em;max-width:34ch;font-weight:500}
+.quote+.who{font-size:16px;color:var(--muted)}
+.mono{width:64px;height:64px;border-radius:18px;background:var(--teal-pale);color:var(--teal-deep);display:grid;place-items:center;font-weight:700;font-size:22px;letter-spacing:-.02em;margin-bottom:14px}
+.slide .card .tag{display:inline-block;margin-top:12px}
+@media print{
+  @page{size:1280px 720px;margin:0}
+  body{background:#fff;margin:0}
+  .bar-top,.dots{display:none}
+  .deck{padding:0;max-width:none;gap:0}
+  .stage{aspect-ratio:auto}
+  .slide{position:relative;display:flex!important;transform:none!important;border-radius:0;box-shadow:none;break-after:page}
+}

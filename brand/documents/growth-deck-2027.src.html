@@ -3,40 +3,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
 <style>
 {{CSS}}
-.deck{padding-inline:16px;padding-block:16px 24px;display:grid;gap:12px;max-width:1280px;margin:0 auto}
-.bar-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.bar-top .logo{height:24px}
-.ctrl{display:flex;gap:6px;align-items:center}
-.ctrl .count{font-size:12.5px;color:var(--muted);min-width:52px;text-align:center}
-.stage{position:relative;width:100%;aspect-ratio:16/9;max-width:100%}
-.slide{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:var(--card);border-radius:28px;box-shadow:0 12px 40px rgba(20,27,34,.10);padding:56px 64px;display:none;flex-direction:column;gap:22px;overflow:hidden}
-.slide.on{display:flex}
-.slide.warm{background:var(--art-pale2)}
-.slide .foot{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--faint)}
-.slide .foot .logo{height:20px;color:var(--muted)}
-.slide h2{font-size:44px;line-height:1.08;max-width:22ch}
-.slide .lede{font-size:20px;color:var(--muted);max-width:60ch;line-height:1.45}
-.slide .eyebrow{font-size:13px}
-.cols{display:grid;gap:18px}
-.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
-.slide .card{padding:24px 26px;background:var(--page);box-shadow:none}
-.slide.warm .card{background:var(--card)}
-.slide .card h3{font-size:19px;font-weight:600;letter-spacing:-.01em}
-.slide .card p{font-size:15.5px;color:var(--muted);margin-top:8px;line-height:1.45}
-.slide .card .il{width:130px;height:90px;margin-bottom:10px}
-.slide .card .il.sm{width:64px;height:60px}
-.slide .tbl{font-size:16px}.slide .tbl th{font-size:13.5px}
-.slide .big b{font-size:64px}.slide .big span{font-size:17px}
-.slide .bar{grid-template-columns:170px 1fr 110px;font-size:17px}.slide .bar .track{height:22px;border-radius:7px}.slide .bar .fill{border-radius:7px}
-.slide .bricks{height:12px}
-.slide ul{margin:10px 0 0;padding-left:20px;font-size:15.5px;color:var(--muted);display:grid;gap:5px}
-.cover{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;align-items:center;flex:1}
-.cover h1{font-size:64px;line-height:1.02;letter-spacing:-.03em}
-.cover .il{width:100%;height:340px}
-.cover .logo{height:40px;margin-bottom:34px}
-.dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-.dots button{width:30px;height:30px;border-radius:999px;border:0;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font:500 12px var(--font);cursor:pointer}
-.dots button.on{background:var(--art-pale2);box-shadow:none;color:var(--ink)}
+{{DECK_CSS}}
 </style>
 {{SPRITE}}
 <div class="deck">
@@ -215,18 +182,5 @@
   <div class="dots" id="dots"></div>
 </div>
 <script>
-(function(){
-  var slides=[].slice.call(document.querySelectorAll('.slide')),stage=document.getElementById('stage'),i=0;
-  try{var s=parseInt(localStorage.getItem('cp-deck-slide'),10);if(s>=0&&s<slides.length)i=s}catch(e){}
-  var dots=document.getElementById('dots');
-  slides.forEach(function(_,n){var b=document.createElement('button');b.type='button';b.textContent=n+1;b.setAttribute('aria-label','Slide '+(n+1));b.onclick=function(){go(n)};dots.appendChild(b)});
-  function fit(){var k=stage.clientWidth/1280;slides.forEach(function(s){s.style.transform='scale('+k+')'})}
-  function go(n){i=Math.max(0,Math.min(slides.length-1,n));slides.forEach(function(s,x){s.classList.toggle('on',x===i)});
-    [].forEach.call(dots.children,function(d,x){d.classList.toggle('on',x===i)});
-    document.getElementById('count').textContent=(i+1)+' / '+slides.length;
-    try{localStorage.setItem('cp-deck-slide',i)}catch(e){}}
-  document.getElementById('prev').onclick=function(){go(i-1)};document.getElementById('next').onclick=function(){go(i+1)};
-  document.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(i+1)}if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(i-1)}});
-  window.addEventListener('resize',fit);window.addEventListener('load',fit);try{new ResizeObserver(fit).observe(stage)}catch(e){}fit();go(i);
-})();
+{{DECK_JS}}
 </script>
