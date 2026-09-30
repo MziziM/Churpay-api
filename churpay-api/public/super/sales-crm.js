@@ -144,6 +144,14 @@
   function bricksEl(pct,count){ var on=Math.round(Math.max(0,Math.min(100,pct))/100*count); var w=make('div','bricks'); for(var i=0;i<count;i++) w.appendChild(make('i',i<on?'on':'')); return w; }
   function ordinal(n){ var s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
   function daysLeftInMonth(){ var t=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); var end=new Date(t.getFullYear(),t.getMonth()+1,0); return end.getDate()-t.getDate()+1; }
+  // A Google Calendar event, prefilled: same title, length and notes as the CRM's calendar feed (leadEvent on the server).
+  function googleCalendarUrl(lead){
+    var start=new Date(lead.nextStepAt); var mins=String(lead.stage).toUpperCase()==='DEMO'?45:30; var end=new Date(start.getTime()+mins*60000);
+    var stamp=function(d){ return d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z'); };
+    var who=[lead.contactName,lead.contactRole].filter(Boolean).join(', ');
+    var notes=[lead.nextStep?'Next step: '+lead.nextStep:'',who?'Contact: '+who:'',lead.phone?'Phone: '+lead.phone:'',lead.email?'Email: '+lead.email:'','Churpay sales'].filter(Boolean).join('\n');
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent((lead.nextStep||'Follow up')+' · '+lead.churchName)+'&dates='+stamp(start)+'/'+stamp(end)+'&details='+encodeURIComponent(notes)+(lead.area?'&location='+encodeURIComponent(lead.area):'');
+  }
   function illoRow(illo,title,meta,right){
     var d=make('div'); var svg=document.createElementNS(SVGNS,'svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true');
     var use=document.createElementNS(SVGNS,'use'); use.setAttribute('href','#'+illo); svg.appendChild(use); d.appendChild(svg);
@@ -818,7 +826,11 @@
         var next=make('div','card'); next.appendChild(make('h3','','Next step'));
         var lead1=make('div','lead'); lead1.appendChild(make('b','',lead.nextStep||'Nothing planned')); next.appendChild(lead1);
         var when=make('div','sub'); when.appendChild(statusNode(lead.status)); if(lead.nextStepAt) when.appendChild(document.createTextNode('  '+whenLabel(lead.nextStepAt))); next.appendChild(when);
-        if(lead.nextStepAt&&state.me&&state.me.calendarUrl&&lead.stage!=='WON'&&lead.stage!=='LOST'){ var cal=make('a','sales-crm-text-action sales-crm-cal'); cal.href=state.me.calendarUrl.replace(/\.ics$/,'')+'/lead/'+lead.id+'.ics'; cal.appendChild(icon('calendar-plus')); cal.appendChild(document.createTextNode(' Add to calendar')); when.appendChild(cal); }
+        if(lead.nextStepAt&&lead.stage!=='WON'&&lead.stage!=='LOST'){
+          // straight into Google Calendar (the team's calendar), filled in the way the calendar feed writes it
+          var g=make('a','sales-crm-text-action sales-crm-cal'); g.href=googleCalendarUrl(lead); g.target='_blank'; g.rel='noopener'; g.appendChild(icon('brand-google')); g.appendChild(document.createTextNode(' Add to Google Calendar')); when.appendChild(g);
+          if(state.me&&state.me.calendarUrl){ var cal=make('a','sales-crm-text-action sales-crm-cal'); cal.href=state.me.calendarUrl.replace(/\.ics$/,'')+'/lead/'+lead.id+'.ics'; cal.appendChild(icon('calendar-plus')); cal.appendChild(document.createTextNode(' Apple or Outlook')); when.appendChild(cal); }
+        }
         next.appendChild(make('p','beta-form-help','Log what happened. It sets the next step in the same move.'));
         var quick=make('div','sales-crm-quick');
         [['CALL','REACHED','Spoke on a call','phone'],['CALL','NO_ANSWER','No answer','phone-off'],['WHATSAPP','REACHED','WhatsApp','brand-whatsapp'],['VISIT','','Visit','map-pin'],['DEMO','','Demo done','presentation'],['NOTE','','Note','note']].forEach(function(q){
