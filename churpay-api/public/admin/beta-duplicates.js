@@ -39,11 +39,11 @@
     var bothApp = false;
     var wrap = document.createElement('div'); wrap.className = 'sunset-modal-backdrop'; wrap.id = 'betaDupModal';
     function personRow(p) {
-      var facts = [p.phone, p.email, p.memberId ? 'No. ' + p.memberId : null, 'added ' + dayWord(p.createdAt), p.giftCount ? p.giftCount + (p.giftCount === 1 ? ' gift' : ' gifts') + ' · ' + money(p.giftTotal) : 'no giving yet'].filter(Boolean).join(' · ');
+      var facts = [p.role ? String(p.role).charAt(0).toUpperCase() + String(p.role).slice(1).replace(/_/g, ' ') : null, p.phone, p.email, p.memberId ? 'No. ' + p.memberId : null, 'added ' + dayWord(p.createdAt), p.giftCount ? p.giftCount + (p.giftCount === 1 ? ' gift' : ' gifts') + ' · ' + money(p.giftTotal) : 'no giving yet'].filter(Boolean).join(' · ');
       var on = p.id === keep;
       return '<div class="act" role="radio" tabindex="0" aria-checked="' + on + '" data-keep="' + esc(p.id) + '">' + svg('ob-profile') +
         '<span><b>' + esc(p.fullName) + (p.id === group.recommendedKeepId ? ' · suggested' : '') + '</b><small>' + esc(facts) + '</small></span>' +
-        '<span class="rw-pair" style="display:inline-flex;gap:8px;align-items:center">' + (p.canSignIn ? stw('ok', 'Uses the app') : stw('off', 'Office record')) +
+        '<span class="rw-pair" style="display:inline-flex;gap:8px;align-items:center">' + (p.canSignIn ? stw('ok', 'Signs in') : stw('off', 'Office record')) +
         '<i class="ti ' + (on ? 'ti-circle-dot-filled' : 'ti-circle') + '" aria-hidden="true"></i></span></div>';
     }
     function paint() {
@@ -55,7 +55,7 @@
       var loginPhone = signInMoves ? (appOther.phone || kept.phone) : (kept && (kept.phone || (others.filter(function (p) { return p.phone; })[0] || {}).phone));
       var loginEmail = signInMoves ? (appOther.email || kept.email) : (kept && (kept.email || (others.filter(function (p) { return p.email; })[0] || {}).email));
       var loginWith = [loginPhone, loginEmail].filter(Boolean).join(' or ') || 'no phone or email yet';
-      var passwordOf = signInMoves ? 'the password of the record that uses the app' : 'the kept record\u2019s password';
+      var passwordOf = signInMoves ? 'the password of the record that signs in' : 'the kept record\u2019s password';
       bothApp = !!(kept && kept.canSignIn && appOther);
       wrap.innerHTML = '<form class="modal"><div class="mh"><div><b>Is this the same person?</b><span>' + esc(group.people.length + ' records · ' + reasonsWord(group)) + '</span></div><i class="ti ti-x" data-dup-close></i></div>' +
         '<p class="tiny">Tap the record to keep. Everything on the others (giving, saved cards, check-ins, households, teams, forms and messages) moves onto it, and details it is missing are filled from them. The others are closed. You can undo a merge for 30 days.</p>' +

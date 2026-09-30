@@ -179,7 +179,10 @@ export async function mergeMembers(t, { churchId, keepPk, mergePk, actorId }) {
   if (!keep || !dup) throw fail(404, "One of these people is no longer in the church.");
   // Every record has a password hash (the office's get a random one), so "uses the app" is: accepted the terms when
   // signing up, or signs in with Apple.
-  const canSignIn = (m) => !!(m.terms_accepted_at || String(m.apple_user_id || "").trim());
+  // ...or has signed in at all: a pastor who only ever uses the portal never accepts the app's terms, and treating
+  // that record as an office record moved his sign-in (phone, email and password) onto the other record
+  // (founder 2026-09-29/30).
+  const canSignIn = (m) => !!(m.terms_accepted_at || String(m.apple_user_id || "").trim() || m.last_active_at);
   // Everything an undo needs, as it was before anything changes (kept private in member_merges.restore_data).
   const profilesBefore = await t.manyOrNone("select * from church_member_profiles where church_id = $1 and member_pk = any($2::uuid[])", [churchId, [keep.id, dup.id]]);
   const linkedFrom = (await t.manyOrNone("select id::text as id from members where linked_member_pk = $1 and id <> $2", [dup.id, keep.id])).map((r) => r.id);
@@ -434,7 +437,7 @@ export function createMemberMergeRouter({ db, guards }) {
     const churchId = church(req);
     const people = await db.manyOrNone(
       `select m.id, m.full_name, m.phone, m.email, m.member_id, m.role, m.created_at, m.last_active_at,
-              (m.terms_accepted_at is not null or coalesce(m.apple_user_id, '') <> '') as can_sign_in
+              (m.terms_accepted_at is not null or coalesce(m.apple_user_id, '') <> '' or m.last_active_at is not null) as can_sign_in
          from members m
         where m.church_id = $1 and m.deleted_at is null and coalesce(m.account_type, 'PERSONAL') <> 'DEVICE'`,
       [churchId]
