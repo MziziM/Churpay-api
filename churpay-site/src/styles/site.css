@@ -100,6 +100,7 @@ table.plan-t{width:100%;border-collapse:separate;border-spacing:0;margin-top:38p
 .plan-t tr.worked td{font-size:14px;color:var(--muted)}.plan-t tr.worked b{color:var(--ink);font-weight:500}
 .plan-t td > svg{width:34px;height:32px;vertical-align:middle;margin:-6px 8px -4px 0}
 .plan-t .dash{color:var(--faint)}
+.plan-t .rowsub{display:block;margin-top:3px;font-size:12px;line-height:1.4;font-weight:400;color:var(--faint);max-width:220px}
 .plan-t .btn{height:44px;padding:0 18px;font-size:14px}
 /* built for sunday: editorial two-column */
 .claims{display:grid;grid-template-columns:.8fr 1.2fr;gap:60px;padding:90px 0;align-items:start}
