@@ -141,6 +141,9 @@
   // a row in the portal's card language: illustration, title, quiet second line, optional word on the right
   var SVGNS='http://www.w3.org/2000/svg';
   var KIND_ILLO={CALL:'ob-bell',WHATSAPP:'ob-people',VISIT:'ob-house',DEMO:'ob-laptop',EMAIL:'ob-statement',NOTE:'ob-cert',STAGE:'ob-cal'};
+  function bricksEl(pct,count){ var on=Math.round(Math.max(0,Math.min(100,pct))/100*count); var w=make('div','bricks'); for(var i=0;i<count;i++) w.appendChild(make('i',i<on?'on':'')); return w; }
+  function ordinal(n){ var s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
+  function daysLeftInMonth(){ var t=new Date(new Date().toLocaleString('en-US',{timeZone:ZONE})); var end=new Date(t.getFullYear(),t.getMonth()+1,0); return end.getDate()-t.getDate()+1; }
   function illoRow(illo,title,meta,right){
     var d=make('div'); var svg=document.createElementNS(SVGNS,'svg'); svg.setAttribute('viewBox','0 0 64 60'); svg.setAttribute('aria-hidden','true');
     var use=document.createElementNS(SVGNS,'use'); use.setAttribute('href','#'+illo); svg.appendChild(use); d.appendChild(svg);
@@ -551,14 +554,21 @@
     function loadScore(){
       return request('/scorecard').then(function(d){ renderScore(d); }).catch(function(){ scoreHost.hidden=true; });
     }
-    function bar(label, n, target){ var r=make('div','sales-crm-score-row'); var top=make('div','sales-crm-score-top'); top.appendChild(make('span','',label)); top.appendChild(make('b','num',n+' of '+target)); r.appendChild(top); var t=make('div','sales-crm-score-track'); var f=make('i'); f.style.width=Math.min(100,Math.round(n/Math.max(1,target)*100))+'%'; if(n>=target) f.className='done'; t.appendChild(f); r.appendChild(t); return r; }
     function renderScore(d){
       clear(scoreHost); scoreHost.hidden=false;
       var grid=make('div','sales-crm-score-grid');
       var mine=make('section','card'); var monthName=monthLabel(d.month);
       if(d.me){
-        mine.appendChild(make('h3','','Your '+monthName)); mine.appendChild(make('div','sub','Target: '+d.me.payingTarget+' paying churches · the bonus line'));
-        mine.appendChild(bar('Paying churches',d.me.paying,d.me.payingTarget)); mine.appendChild(bar('Signups',d.me.signups,d.targets.signups)); mine.appendChild(bar('Demos',d.me.demos,d.targets.demos)); mine.appendChild(bar('Church visits',d.me.visits,d.targets.visits));
+        // the portal's close card: the month's number big, one brick per paying church, then the work that gets there
+        var left=daysLeftInMonth(); var toGo=Math.max(0,d.me.payingTarget-d.me.paying);
+        mine.appendChild(make('h3','','Your '+monthName)); mine.appendChild(make('div','sub',left+' day'+(left===1?'':'s')+' left · the bonus line is '+d.me.payingTarget+' paying churches'));
+        var big=make('div','close-num'); big.appendChild(make('b','num',String(d.me.paying))); var bs=make('span','','of '+d.me.payingTarget+' paying churches'); if(!toGo){ bs.appendChild(document.createTextNode(' · ')); bs.appendChild(make('em','up','bonus reached')); } big.appendChild(bs); mine.appendChild(big);
+        mine.appendChild(bricksEl(d.me.paying/Math.max(1,d.me.payingTarget)*100, d.me.payingTarget>0&&d.me.payingTarget<=20?d.me.payingTarget:10));
+        var work=make('div','rows sales-crm-work');
+        [['ob-cert','Signups',d.me.signups,d.targets.signups,'churches that signed up'],['ob-laptop','Demos',d.me.demos,d.targets.demos,'shown Churpay'],['ob-house','Church visits',d.me.visits,d.targets.visits,'in person']].forEach(function(w){
+          var done=w[2]>=w[3]; work.appendChild(illoRow(w[0],w[1],w[2]+' of '+w[3]+' · '+w[4],make('em','stw '+(done?'ok':(w[2]?'wait':'off')),done?'Done':(w[3]-w[2])+' to go')));
+        });
+        mine.appendChild(work);
       } else {
         mine.appendChild(make('h3','','Team · '+monthName)); mine.appendChild(make('div','sub','Each rep against 10 paying churches, 15 signups, 20 demos, 60 visits'));
         var tw=make('div'); tw.style.overflowX='auto'; var tb=make('table','tbl full'); var th=make('thead'); var hr=make('tr'); [['Rep',''],['Paying','r'],['Signups','r'],['Demos','r'],['Visits','r']].forEach(function(h){ hr.appendChild(make('th',h[1],h[0])); }); th.appendChild(hr); tb.appendChild(th); var bd=make('tbody');
@@ -569,6 +579,8 @@
       grid.appendChild(mine);
       if(d.me){
         var lb=make('section','card'); lb.appendChild(make('h3','','Leaderboard')); lb.appendChild(make('div','sub','Paying churches this month'));
+        var meRow=d.leaderboard.filter(function(r){ return r.you; })[0];
+        if(meRow){ var place=make('div','close-num'); place.appendChild(make('b','num',ordinal(meRow.rank))); place.appendChild(make('span','','of '+d.leaderboard.length+' on the team')); lb.appendChild(place); }
         var rows=make('div','rows'); d.leaderboard.forEach(function(r){ rows.appendChild(illoRow(r.rank===1&&r.paying?'ob-gift':'ob-people',(r.rank)+'. '+r.name+(r.you?' (you)':''),r.signups+' signup'+(r.signups===1?'':'s'),make('em','stw '+(r.paying>=r.payingTarget?'ok':(r.you?'new':'off')),r.paying+' paying'))); });
         lb.appendChild(rows); grid.appendChild(lb);
       }

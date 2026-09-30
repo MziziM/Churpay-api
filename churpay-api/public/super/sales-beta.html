@@ -165,7 +165,24 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
   });
   if(window.BetaTables) BetaTables.bindPager(document);
 
+  // The hero's "This week" line with the rep's own numbers, and a chip that opens that list.
+  var heroCounts=null;
+  function plural(n,one,many){ n=Number(n||0); return n+' '+(n===1?one:many); }
+  function registerHero(){
+    if(!window.BetaSunsetKit) return;
+    BetaSunsetKit.register({hero:function(panel,d){
+      if(panel!=='pipeline'||!heroCounts) return null;
+      var out={}; Object.keys(d).forEach(function(k){ out[k]=d[k]; }); var c=heroCounts;
+      var today=new Date().toLocaleDateString('en-ZA',{weekday:'long',day:'numeric',month:'long'}).replace(/,/g,'');
+      out.p=today+' · '+plural(c.won,'church won','churches won')+' in the last 30 days';
+      out.b=c.week?plural(c.week,'step due','steps due')+' this week':'Nothing due this week';
+      out.s=[plural(c.booked,'demo booked','demos booked'),plural(c.followup,'church to follow up','churches to follow up')].join(' · ');
+      out.chip=c.week?'Open the list':(c.followup?'Follow up':''); out.act=c.week?'#slSalesCrm [data-view="week"]':'#slSalesCrm [data-view="followup"]';
+      return out;
+    }});
+  }
   SalesCrm.mount($('slSalesCrm'),{
+    onCounts:function(counts){ var k=JSON.stringify(counts||{}); if(heroCounts&&JSON.stringify(heroCounts)===k) return; heroCounts=counts||{}; registerHero(); },
     onSignedOut:redirectToLogin,
     onReady:function(state){
       // The owner has the whole portal; this page is the rep's.

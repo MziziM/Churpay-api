@@ -129,13 +129,7 @@
 .sales-crm-score{margin:0 0 14px}
 .sales-crm-score-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;align-items:start}
 .sales-crm-score-grid>.card:only-child{grid-column:1/-1}
-.sales-crm-score-row{margin-top:12px}
-.sales-crm-score-top{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
-.sales-crm-score-top span{color:var(--muted)}
-.sales-crm-score-top b{font-weight:500}
-.sales-crm-score-track{height:8px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}
-.sales-crm-score-track i{display:block;height:100%;border-radius:4px;background:var(--art,#E07A5F)}
-.sales-crm-score-track i.done{background:var(--teal-deep,#087F73)}
+.sales-crm-score .rows{margin-top:14px}
 @media (max-width:760px){.sales-crm-score-grid{grid-template-columns:1fr}}
 /* the tip under Going live on a lead: a heading line, then what to do */
 .sales-crm-lead-body .notes{display:grid;gap:8px}
