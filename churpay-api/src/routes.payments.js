@@ -19287,7 +19287,6 @@ router.get("/payment-intents/:id", requireAuth, async (req, res) => {
   try {
     let pi = await db.one("select * from payment_intents where id=$1", [req.params.id]);
     const ownChurchId = req.user?.church_id || null;
-    const isAdmin = isAdminRole(req.user?.role);
     const userEmail = String(req.user?.email || "").trim().toLowerCase();
     const userPhone = normalizePhoneIdentity(req.user?.phone || "");
     const intentEmail = String(pi?.payer_email || "").trim().toLowerCase();
@@ -19297,7 +19296,16 @@ router.get("/payment-intents/:id", requireAuth, async (req, res) => {
       (userEmail && intentEmail && userEmail === intentEmail) ||
       (userPhone && intentPhone && userPhone === intentPhone)
     );
-    if (!isAdmin && (!ownChurchId || ownChurchId !== pi.church_id) && !canAccessExternalDonorIntent) {
+    // Only the giver, that church's staff, or the owner may read a payment: an admin of another church and other
+    // members of the same church were both let in before (security review 2026-09-30).
+    const viewerRole = String(req.user?.role || "").trim().toLowerCase();
+    const sameChurch = Boolean(ownChurchId && ownChurchId === pi.church_id);
+    const isChurchStaff = sameChurch && ["admin", "accountant", "finance", "pastor", "secretary"].includes(viewerRole);
+    const ownsIntent =
+      (pi?.member_id && String(pi.member_id) === String(req.user?.id || "")) ||
+      (userEmail && intentEmail && userEmail === intentEmail) ||
+      (userPhone && intentPhone && userPhone === intentPhone);
+    if (!(viewerRole === "super" || isChurchStaff || ownsIntent || canAccessExternalDonorIntent)) {
       return res.status(403).json({ error: "Forbidden" });
     }
 
@@ -50677,7 +50685,7 @@ router.get(
               and ${TX_EFFECTIVE_DATE_SQL} >= p.start_date
               and (p.target_date is null or ${TX_EFFECTIVE_DATE_SQL} <= p.target_date)
               and (
-                (p.member_id is not null and t.member_id = p.member_id)
+                (p.member_id is not null and (coalesce(pi.member_id::text, '') = p.member_id::text or t.on_behalf_of_member_id::text = p.member_id::text))
                 or (
                   p.member_id is null
                   and nullif(lower(p.donor_email), '') is not null
@@ -50729,7 +50737,7 @@ router.get(
             and ${TX_EFFECTIVE_DATE_SQL} >= p.start_date
             and (p.target_date is null or ${TX_EFFECTIVE_DATE_SQL} <= p.target_date)
             and (
-              (p.member_id is not null and t.member_id = p.member_id)
+              (p.member_id is not null and (coalesce(pi.member_id::text, '') = p.member_id::text or t.on_behalf_of_member_id::text = p.member_id::text))
               or (
                 p.member_id is null
                 and nullif(lower(p.donor_email), '') is not null
@@ -55337,10 +55345,12 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
       const givingMatchSql = `
         (
           pi.on_behalf_of_member_id = $2::uuid
+          or t.on_behalf_of_member_id = $2::uuid
           -- the giver's own record (founder 2026-09-30: "giving records not showing when opening members"); this compared
-          -- the payment's member uuid with the member NUMBER, so app gifts only showed when the phone or email matched
-          or pi.member_id = $2::uuid
-          or t.member_id = $2::uuid
+          -- the payment's member uuid with the member NUMBER, so app gifts only showed when the phone or email matched.
+          -- Compared as text, and never through transactions.member_id: no migration creates that column, so production
+          -- has none and the whole query failed (every person showed "No gifts recorded").
+          or coalesce(pi.member_id::text, '') = $2::text
           or ($3::text <> '' and coalesce(pi.member_id::text, '') = $3::text)
           or ($4::text <> '' and regexp_replace(coalesce(pi.member_phone, pi.payer_phone, ''), '[^0-9]+', '', 'g') = $4::text)
           or ($5::text <> '' and lower(coalesce(pi.payer_email, '')) = $5::text)
