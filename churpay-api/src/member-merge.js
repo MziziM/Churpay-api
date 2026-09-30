@@ -514,7 +514,14 @@ export function createMemberMergeRouter({ db, guards }) {
     const mergePks = Array.from(new Set((Array.isArray(req.body?.mergeMemberPks) ? req.body.mergeMemberPks : [req.body?.mergeMemberPk]).map(String)));
     if (!UUID_RE.test(keepPk) || !mergePks.length || !mergePks.every((id) => UUID_RE.test(id))) throw fail(400, "Choose who to keep and who to merge into them.");
     if (mergePks.includes(keepPk)) throw fail(400, "The person kept cannot also be merged away.");
-    if (mergePks.includes(String(req.user.id))) throw fail(400, "You cannot merge away your own sign-in. Keep your own record instead.");
+    if (mergePks.includes(String(req.user.id))) {
+      // say which login this session is, so the person knows to sign in with the record they want to keep
+      const me = await db.oneOrNone("select phone, email from members where id = $1", [req.user.id]).catch(() => null);
+      const as = [me?.phone, me?.email].filter(Boolean).join(" / ");
+      const keep = await db.oneOrNone("select phone, email from members where id = $1", [keepPk]).catch(() => null);
+      const keepLogin = [keep?.phone, keep?.email].filter(Boolean)[0];
+      throw fail(400, `You are signed in to the portal${as ? " as " + as : ""}, the record this would close. Sign out, sign in${keepLogin ? " with " + keepLogin : " as the record you keep"}, then merge again.`);
+    }
     const results = await db.tx(async (t) => {
       const out = [];
       for (const mergePk of mergePks) out.push(await mergeMembers(t, { churchId, keepPk, mergePk, actorId: req.user.id }));
