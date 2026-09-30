@@ -199,6 +199,12 @@ export async function mergeMembers(t, { churchId, keepPk, mergePk, actorId }) {
     [dup.id]
   );
   const takeSignIn = !canSignIn(keep) && canSignIn(dup);
+  // Which email the kept record ends with: the sign-in's first when the app sign-in comes across, but a real address
+  // always beats an Apple "Hide my email" relay (founder 2026-09-30: Tshiamo's Gmail was replaced by a relay address).
+  // Apple sign-in itself uses apple_user_id, not the email, so nothing stops working.
+  const isRelay = (e) => /@privaterelay\.appleid\.com$/i.test(String(e || ""));
+  const emailOrder = (takeSignIn ? [dup.email, keep.email] : [keep.email, dup.email]).filter(Boolean);
+  const keptEmail = emailOrder.find((e) => !isRelay(e)) || emailOrder[0] || null;
   const takeCard = !keep.paystack_authorization_code && !!dup.paystack_authorization_code;
   // Same name typed twice: keep the tidier spelling (single spaces, capitals), e.g. "Lesedi Mokoena" over "Lesedi  mokoena".
   const tidy = (n) => String(n || "").trim().replace(/\s+/g, " ");
@@ -208,7 +214,7 @@ export async function mergeMembers(t, { churchId, keepPk, mergePk, actorId }) {
   await t.none(
     `update members k set
         phone = case when $14 then coalesce($2, k.phone) else coalesce(k.phone, $2) end,
-        email = case when $14 then coalesce($3, k.email) else coalesce(k.email, $3) end, date_of_birth = coalesce(k.date_of_birth, $4),
+        email = coalesce($24, $3::text), date_of_birth = coalesce(k.date_of_birth, $4),
         member_id = coalesce(nullif(k.member_id, ''), $5), staff_title = coalesce(nullif(k.staff_title, ''), $6),
         linked_member_pk = coalesce(k.linked_member_pk, $7), role = $8, full_name = $23,
         created_at = least(k.created_at, $9), last_active_at = greatest(k.last_active_at, $10),
@@ -225,7 +231,7 @@ export async function mergeMembers(t, { churchId, keepPk, mergePk, actorId }) {
       where k.id = $1`,
     [keep.id, dup.phone, dup.email, dup.date_of_birth, dup.member_id, dup.staff_title, dup.linked_member_pk === keep.id ? null : dup.linked_member_pk, role,
      dup.created_at, dup.last_active_at, dup.terms_accepted_at, dup.terms_version, dup.profile_claimed_at,
-     takeSignIn, dup.password_hash, dup.username, dup.apple_user_id, takeCard, dup.paystack_authorization_code, dup.paystack_authorization_email, dup.paystack_authorization_signature, dup.payfast_adhoc_token, fullName]
+     takeSignIn, dup.password_hash, dup.username, dup.apple_user_id, takeCard, dup.paystack_authorization_code, dup.paystack_authorization_email, dup.paystack_authorization_signature, dup.payfast_adhoc_token, fullName, keptEmail]
   );
   if (takeCard) {
     await t.none(
@@ -307,13 +313,45 @@ async function setProfileFrom(t, before) {
   }
 }
 
+/** A merge made before undo existed kept no password or moved-row list. Separating it brings the closed record back
+ *  with its phone, email, role and member number (taken back from the kept person when the merge had moved them
+ *  there), and a fresh unusable password: they sign in again after Forgot password. Gifts and records stay with the
+ *  person kept. (Founder 2026-09-30: lost his pastor sign-in to such a merge.) */
+async function separateOlderMerge(t, m, actorId) {
+  const snap = m.merged_snapshot || {};
+  const keepId = m.kept_member_pk, dupId = m.merged_member_pk;
+  const keep = await t.one("select id, phone, email, member_id from members where id = $1 for update", [keepId]);
+  // what the merge moved onto the kept person comes back to its owner
+  await t.none(
+    `update members set phone = case when phone is not distinct from $2 then null else phone end,
+                        email = case when lower(coalesce(email, '')) = lower(coalesce($3, '')) and $3 is not null then null else email end,
+                        member_id = case when member_id is not distinct from $4 then null else member_id end, updated_at = now()
+      where id = $1`,
+    [keepId, snap.phone || null, snap.email || null, snap.member_id || null]
+  );
+  const free = async (col, value) => {
+    if (!value) return null;
+    const taken = await t.oneOrNone(`select 1 from members where id <> $1 and deleted_at is null and ${col === "email" ? "lower(email) = lower($2)" : `${q(col)} = $2`} limit 1`, [dupId, value]);
+    return taken ? null : value;
+  };
+  await t.none(
+    `update members set deleted_at = null, phone = $2, email = $3, member_id = $4, role = coalesce($5, role),
+        password_hash = '!separated-' || gen_random_uuid()::text, sessions_revoked_at = now(),
+        session_version = coalesce(session_version, 0) + 1, updated_at = now()
+      where id = $1`,
+    [dupId, await free("phone", snap.phone), await free("email", snap.email), await free("member_id", snap.member_id), snap.role || null]
+  );
+  await t.none("update member_merges set undone_at = now(), undone_by = $2 where id = $1", [m.id, actorId || null]);
+  return { keptMemberPk: keepId, restoredMemberPk: dupId, separatedOnly: true, keptHadPhone: !!keep.phone };
+}
+
 /** Undo a merge (within 30 days): both people as they were, with their own sign-ins, and the moved records back. */
 export async function undoMerge(t, { churchId, mergeId, actorId }) {
   const m = await t.oneOrNone("select * from member_merges where id = $1 and church_id = $2 for update", [mergeId, churchId]);
   if (!m) throw fail(404, "Merge not found.");
   if (m.undone_at) throw fail(409, "This merge was already undone.");
-  if (!m.restore_data) throw fail(409, "This merge was made before undo existed. Ask Churpay support to separate the records.");
   if (Date.now() - new Date(m.created_at).getTime() > 30 * 86400000) throw fail(409, "Merges can be undone for 30 days.");
+  if (!m.restore_data) return separateOlderMerge(t, m, actorId);
   const r = m.restore_data;
   const keepId = m.kept_member_pk, dupId = m.merged_member_pk;
   await t.manyOrNone("select id from members where id = any($1::uuid[]) for update", [[keepId, dupId]]);

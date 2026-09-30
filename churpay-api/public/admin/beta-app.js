@@ -8083,6 +8083,8 @@
       options.message = message;
       return betaDialog(options).then(function(value){ return !!value; });
     }
+    // other portal modules (duplicates, testimonies) ask with the portal's own sheet, never the browser's pop-up
+    window.betaConfirm = betaConfirm;
     function betaPrompt(message, options){
       options = options || {};
       options.message = message;

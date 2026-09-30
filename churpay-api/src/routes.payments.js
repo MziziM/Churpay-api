@@ -55337,6 +55337,10 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
       const givingMatchSql = `
         (
           pi.on_behalf_of_member_id = $2::uuid
+          -- the giver's own record (founder 2026-09-30: "giving records not showing when opening members"); this compared
+          -- the payment's member uuid with the member NUMBER, so app gifts only showed when the phone or email matched
+          or pi.member_id = $2::uuid
+          or t.member_id = $2::uuid
           or ($3::text <> '' and coalesce(pi.member_id::text, '') = $3::text)
           or ($4::text <> '' and regexp_replace(coalesce(pi.member_phone, pi.payer_phone, ''), '[^0-9]+', '', 'g') = $4::text)
           or ($5::text <> '' and lower(coalesce(pi.payer_email, '')) = $5::text)

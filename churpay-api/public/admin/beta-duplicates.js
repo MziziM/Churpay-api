@@ -27,6 +27,11 @@
     people.forEach(function (p) { if (tidy(p.fullName).toLowerCase() === best.toLowerCase() && caps(p.fullName) > caps(best)) best = tidy(p.fullName); });
     return best;
   }
+  // the portal's own confirm sheet (beta-app.js betaConfirm), never the browser's "api.churpay.com says" pop-up
+  function ask(message, title, confirmText) {
+    return window.betaConfirm ? window.betaConfirm(message, { title: title, confirmText: confirmText }) : Promise.resolve(window.confirm(message));
+  }
+  function note(text) { var t = document.createElement('div'); t.className = 'band cal-toast'; t.textContent = text; document.body.appendChild(t); window.setTimeout(function () { t.remove(); }, 3600); }
   function closeModal() { var m = document.getElementById('betaDupModal'); if (m) m.remove(); }
   function openReview(group, done) {
     closeModal();
@@ -79,11 +84,14 @@
       var name = keptName(kept, group.people);
       var tick = wrap.querySelector('input[name="understood"]');
       if (bothApp && tick && !tick.checked) { showError(new Error('Tick that you understand the other login stops working, or keep the record they sign in with.')); return; }
-      if (!window.confirm('Merge ' + others.map(function (p) { return tidy(p.fullName); }).join(', ') + ' into one record for ' + name + '? You can undo it for 30 days.')) return;
-      var btn = $('button[type="submit"]', wrap); btn.disabled = true; btn.textContent = 'Merging…';
-      api('/api/admin/people/merge', { method: 'POST', body: { keepMemberPk: keep, mergeMemberPks: others.map(function (p) { return p.id; }) } })
-        .then(function () { closeModal(); done(name); })
-        .catch(function (err) { btn.disabled = false; btn.textContent = 'Merge into ' + name; showError(err); });
+      var btn = $('button[type="submit"]', wrap);
+      ask('Merge ' + others.map(function (p) { return tidy(p.fullName); }).join(', ') + ' into one record for ' + name + '? You can undo it for 30 days.', 'Merge these records', 'Merge').then(function (ok) {
+        if (!ok) return;
+        btn.disabled = true; btn.textContent = 'Merging…';
+        api('/api/admin/people/merge', { method: 'POST', body: { keepMemberPk: keep, mergeMemberPks: others.map(function (p) { return p.id; }) } })
+          .then(function () { closeModal(); done(name); })
+          .catch(function (err) { btn.disabled = false; btn.textContent = 'Merge into ' + name; showError(err); });
+      });
     });
   }
 
@@ -97,7 +105,7 @@
       var mergesCard = merges.length ? '<section class="card sunset" style="margin-bottom:14px"><h3>Recent merges</h3><div class="sub">Undo within 30 days · both people come back with their own logins</div><div class="rows">' +
         merges.map(function (m) {
           return '<div>' + svg('ob-people') + '<span><b>' + esc(m.mergedName || 'Someone') + ' into ' + esc(m.keptName || 'someone') + '</b><small>' + esc([dayWord2(m.createdAt), m.mergedPhone, m.mergedEmail, m.mergedBy ? 'by ' + m.mergedBy : null].filter(Boolean).join(' · ')) + '</small></span>' +
-            (m.canUndo ? '<span class="row-acts"><button type="button" data-dup-undo="' + esc(m.id) + '" data-name="' + esc(m.mergedName || '') + '">Undo</button></span>' : stw('off', 'Before undo existed')) + '</div>';
+            '<span class="row-acts"><button type="button" data-dup-undo="' + esc(m.id) + '" data-name="' + esc(m.mergedName || '') + '"' + (m.canUndo ? '' : ' data-older="1"') + '>' + (m.canUndo ? 'Undo' : 'Separate') + '</button></span></div>';
         }).join('') + '</div></section>' : '';
       if (!groups.length) { host.innerHTML = mergesCard; bindHost(host, opts, groups); return; }
       host.innerHTML = mergesCard + '<section class="card sunset" style="margin-bottom:14px"><h3>Possible duplicates</h3><div class="sub">' + esc(groups.length === 1 ? 'One person looks like they are on Churpay twice' : groups.length + ' people look like they are on Churpay twice') + '</div><div class="rows">' +
@@ -112,11 +120,17 @@
     host.onclick = function (e) {
       var u = e.target.closest('[data-dup-undo]');
       if (u) {
-        if (!window.confirm('Undo this merge? ' + (u.getAttribute('data-name') || 'The closed record') + ' comes back with their own login and their records, and the kept person returns to how they were before the merge.')) return;
-        u.disabled = true;
-        api('/api/admin/people/merges/' + u.getAttribute('data-dup-undo') + '/undo', { method: 'POST', body: {} })
-          .then(function () { if (typeof opts.toast === 'function') opts.toast('Merge undone. Both records are back.'); render(host, opts); if (typeof opts.onMerged === 'function') opts.onMerged(); })
-          .catch(function (err) { u.disabled = false; window.alert(err.message || 'Could not undo the merge.'); });
+        var older = u.getAttribute('data-older') === '1';
+        ask(older
+          ? 'Separate ' + (u.getAttribute('data-name') || 'this record') + ' again? It comes back with its phone and email so it can sign in again (they set a new password with Forgot password). Gifts and records stay with the person you kept, because this merge was made before undo existed.'
+          : 'Undo this merge? ' + (u.getAttribute('data-name') || 'The closed record') + ' comes back with their own login and their records, and the kept person returns to how they were before the merge.',
+          older ? 'Separate the records' : 'Undo the merge', older ? 'Separate' : 'Undo').then(function (ok) {
+          if (!ok) return;
+          u.disabled = true;
+          api('/api/admin/people/merges/' + u.getAttribute('data-dup-undo') + '/undo', { method: 'POST', body: {} })
+            .then(function (d) { note(d && d.separatedOnly ? 'Separated. They sign in again after Forgot password.' : 'Merge undone. Both records are back.'); render(host, opts); if (typeof opts.onMerged === 'function') opts.onMerged(); })
+            .catch(function (err) { u.disabled = false; note(err.message || 'Could not undo the merge.'); });
+        });
         return;
       }
       var b = e.target.closest('[data-dup-review]'); if (!b) return;
