@@ -993,6 +993,9 @@
         coolErr.status = 429; coolErr.path = path;
         return Promise.reject(coolErr);
       }
+      // A page that renders before the stored sign-in is read would only get a 401 (People › Members did, on every
+      // load); read it here instead of sending the call without it.
+      if(!live.token) live.token = getStoredToken();
       var headers = {};
       if(options.headers){ Object.keys(options.headers).forEach(function(key){ headers[key]=options.headers[key]; }); }
       if(live.token) headers.Authorization = 'Bearer ' + live.token;
@@ -1052,6 +1055,9 @@
     function safeRequest(path, fallback){
       return apiRequest(path).catch(function(err){
         if(betaRecordPlanGate(path, err)) return fallback;
+        // A feed this role may not read (a pastor and the children's rooms or cash) is not a failure to retry; it put
+        // "feeds could not load. Retry." on every People and Church Life page for pastors.
+        if(Number(err && err.status) === 403){ if(window.console && console.info) console.info('Admin beta feed not for this role', path); return fallback; }
         live.errors.push({ path:path, feed:feedNameFromPath(path), error:err });
         return fallback;
       });
