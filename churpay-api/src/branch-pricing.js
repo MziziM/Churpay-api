@@ -2,6 +2,7 @@
 // main branch plus 3; each branch beyond that is R149 a month (R1,490 on an annual plan, like the plans' own
 // ten-months-for-twelve). A branch here is an active row in church_campuses; a church with none pays nothing extra.
 import { db } from "./db.js";
+import { payrollStaffUnitCents } from "./payroll-pricing.js";
 
 export const BRANCH_ADDON_MONTHLY_CENTS = 14900;
 export const BRANCH_ADDON_ANNUAL_CENTS = 149000;
@@ -43,7 +44,7 @@ export async function churchBranchAddon(churchId, planCode, client = db) {
 
 /**
  * Amounts a card renewal may legitimately arrive at: the plan's price or the church's agreed price, each with any
- * number of extra branches (the branch count can change between the plan being set and a renewal). Anything else
+ * number of extra branches and extra payroll staff (the branch count can change between the plan being set and a renewal). Anything else
  * is still refused as a mismatch.
  */
 export async function acceptableSubscriptionAmountsCents(churchId, planCode, planPriceCents, client = db) {
@@ -56,7 +57,8 @@ export async function acceptableSubscriptionAmountsCents(churchId, planCode, pla
     if (err?.code !== "42P01" && err?.code !== "42703") throw err;
   }
   const unit = branchAddonUnitCents(planCode);
+  const staff = payrollStaffUnitCents(planCode);
   const out = new Set();
-  for (const base of bases) for (let k = 0; k <= 30; k += 1) out.add(base + k * unit);
+  for (const base of bases) for (let k = 0; k <= 30; k += 1) for (let j = 0; j <= 200; j += 1) out.add(base + k * unit + j * staff);
   return out;
 }

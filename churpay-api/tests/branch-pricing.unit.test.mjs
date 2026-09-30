@@ -25,8 +25,8 @@ test("an extra branch needs the admin's yes; invoices, checkout and renewals car
   const gateway = await read("../src/payments/paystack-gateway.js");
   assert.match(routes, /if \(status === "ACTIVE" && \(await refuseUnconfirmedBranchCharge\(req, res, churchId, 1\)\)\) return;/);
   assert.match(routes, /code: "BRANCH_CHARGE_CONFIRM"/);
-  assert.match(routes, /Math\.trunc\(Number\(subscription\?\.priceCents \|\| planConfig\.priceCents \|\| 0\)\)\) \+ branchAddon\.addonCents/);
-  assert.match(invoices, /const amountCents = planCents \+ branches\.addonCents;/);
+  assert.match(routes, /Math\.trunc\(Number\(subscription\?\.priceCents \|\| planConfig\.priceCents \|\| 0\)\)\) \+ branchAddon\.addonCents \+ payrollAddon\.addonCents/);
+  assert.match(invoices, /const amountCents = planCents \+ branches\.addonCents \+ payroll\.addonCents;/);
   assert.match(events, /!acceptable\.has\(Math\.round\(incomingAmount \* 100\)\)/);
   assert.match(gateway, /if \(mappedEventType === "CANCELED" && subscriptionCode && !row\) \{/, "a replaced subscription never cancels the plan");
 });

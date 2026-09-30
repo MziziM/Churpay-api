@@ -9748,10 +9748,20 @@
     setBusy(el.savePayrollEmployeeBtn, true, "Saving...", state.payroll.editingEmployeeId ? "Update employee" : "Save employee");
     try {
       const editingEmployeeId = String(state.payroll.editingEmployeeId || "").trim();
-      await apiRequest(editingEmployeeId ? `/api/admin/payroll/employees/${encodeURIComponent(editingEmployeeId)}` : "/api/admin/payroll/employees", {
+      const employeeBody = payrollEmployeePayload(fullName, baseSalary);
+      const sendEmployee = () => apiRequest(editingEmployeeId ? `/api/admin/payroll/employees/${encodeURIComponent(editingEmployeeId)}` : "/api/admin/payroll/employees", {
         method: editingEmployeeId ? "PATCH" : "POST",
-        body: payrollEmployeePayload(fullName, baseSalary),
+        body: employeeBody,
       });
+      try {
+        await sendEmployee();
+      } catch (err) {
+        // staff beyond the plan's cost R25 a month each: ask first
+        if (err?.payload?.code !== "PAYROLL_CHARGE_CONFIRM") throw err;
+        if (!window.confirm(`${err.message}\n\nAdd them?`)) return;
+        employeeBody.acceptPayrollCharge = true;
+        await sendEmployee();
+      }
       el.payrollEmployeeForm?.reset();
       setPayrollEmployeeEditing("");
       toast(editingEmployeeId ? "Payroll employee updated for future pay runs." : "Payroll employee saved for future pay runs.", "success");

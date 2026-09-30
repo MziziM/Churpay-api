@@ -20,6 +20,7 @@ import {
 import { messagePack } from "./messaging-pricing.js";
 import { markTopupPaid } from "./message-packs.js";
 import { churchBranchAddon } from "./branch-pricing.js";
+import { churchPayrollAddon } from "./payroll-pricing.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS = path.resolve(__dirname, "../public/assets");
@@ -113,6 +114,8 @@ function shapeInvoice(row) {
     amount: Number(row.amount_cents) / 100,
     extraBranches: Number(row.extra_branches || 0),
     branchAddonCents: Number(row.branch_addon_cents || 0),
+    extraPayrollStaff: Number(row.extra_payroll_staff || 0),
+    payrollAddonCents: Number(row.payroll_addon_cents || 0),
     vatCents: Number(row.vat_cents || 0),
     currency: row.currency || "ZAR",
     status: row.status,
@@ -165,7 +168,9 @@ export async function issueSubscriptionInvoice({ churchId, planCode = null, acto
   const planCents = subscription?.planCode === plan.code && Number.isFinite(agreed) && agreed > 0 ? Math.trunc(agreed) : plan.priceCents;
   // branches beyond what the plan includes are a line of their own (R149 a month each)
   const branches = await churchBranchAddon(churchId, plan.code);
-  const amountCents = planCents + branches.addonCents;
+  // and payroll staff beyond what the plan includes (R25 a month each)
+  const payroll = await churchPayrollAddon(churchId, plan.code);
+  const amountCents = planCents + branches.addonCents + payroll.addonCents;
   const vatCents = text(settings.vatNumber) ? Math.round((amountCents * VAT_RATE) / (1 + VAT_RATE)) : 0;
   const now = new Date();
   const period = nextInvoicePeriod(subscription, plan, now);
@@ -191,9 +196,9 @@ export async function issueSubscriptionInvoice({ churchId, planCode = null, acto
     const number = `CP-${now.getUTCFullYear()}-${String(seq.n).padStart(5, "0")}`;
     const row = await t.one(
       `insert into church_subscription_invoices
-         (church_id, invoice_number, plan_code, period_start, period_end, amount_cents, vat_cents, currency, due_at, bill_to, seller, issued_by_type, issued_by, extra_branches, branch_addon_cents)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,$13,$14,$15) returning *`,
-      [churchId, number, plan.code, period.start, period.end, amountCents, vatCents, plan.currency || "ZAR", dueAt, JSON.stringify(billTo), JSON.stringify(seller), text(actorType, 12).toUpperCase() || "ADMIN", text(actor, 160) || null, branches.extra, branches.addonCents]
+         (church_id, invoice_number, plan_code, period_start, period_end, amount_cents, vat_cents, currency, due_at, bill_to, seller, issued_by_type, issued_by, extra_branches, branch_addon_cents, extra_payroll_staff, payroll_addon_cents)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,$13,$14,$15,$16,$17) returning *`,
+      [churchId, number, plan.code, period.start, period.end, amountCents, vatCents, plan.currency || "ZAR", dueAt, JSON.stringify(billTo), JSON.stringify(seller), text(actorType, 12).toUpperCase() || "ADMIN", text(actor, 160) || null, branches.extra, branches.addonCents, payroll.extra, payroll.addonCents]
     );
     return { invoice: shapeInvoice({ ...row, church_name: church.name }), reused: false };
   });
@@ -374,7 +379,7 @@ export async function sendSubscriptionInvoiceEmail({ invoiceId, actor = null } =
         ? `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")} plan, ${period}. It is already paid${invoice.paidMethod === "CARD" ? " by card" : ""}, so there is nothing to do: it is for your records.`
         : `Here is the invoice for ${invoice.churchName}'s ${invoice.planLabel.replace("Churpay ", "")} plan, ${period}. Please pay by EFT with ${invoice.invoiceNumber} as the reference.`,
       statusPill: paid ? "PAID" : "INVOICE",
-      details: [["Invoice", invoice.invoiceNumber], [pack ? "For" : "Plan", invoice.planLabel.replace("Churpay ", "")], [pack ? "Messages" : "Period", period], ...(invoice.branchAddonCents ? [["Extra branches", `${invoice.extraBranches} · ${rand(invoice.branchAddonCents)}`]] : []), ["Amount", rand(invoice.amountCents)], paid ? ["Paid", `${day(invoice.paidAt)}${invoice.paidReference ? ` · reference ${invoice.paidReference}` : ""}`] : ["Due", day(invoice.dueAt)]],
+      details: [["Invoice", invoice.invoiceNumber], [pack ? "For" : "Plan", invoice.planLabel.replace("Churpay ", "")], [pack ? "Messages" : "Period", period], ...(invoice.branchAddonCents ? [["Extra branches", `${invoice.extraBranches} · ${rand(invoice.branchAddonCents)}`]] : []), ...(invoice.payrollAddonCents ? [["Extra payroll staff", `${invoice.extraPayrollStaff} · ${rand(invoice.payrollAddonCents)}`]] : []), ["Amount", rand(invoice.amountCents)], paid ? ["Paid", `${day(invoice.paidAt)}${invoice.paidReference ? ` · reference ${invoice.paidReference}` : ""}`] : ["Due", day(invoice.dueAt)]],
       notes: [paid ? "You will find every invoice in the portal under Admin, Subscription." : pack ? "The messages are added when Churpay confirms the money arrived, usually within one working day." : "Your plan is extended when Churpay confirms the money arrived, usually within one working day."],
       actionLabel: "Open the invoice (PDF)",
       actionUrl: url,
@@ -539,8 +544,9 @@ export function buildSubscriptionInvoicePdf(invoice) {
     doc.font(M).fontSize(9).fillColor(TONE.artDark).text("DESCRIPTION", L + 12, y + 8, { characterSpacing: 0.6 }).text("AMOUNT", L, y + 8, { width: W - 12, align: "right", characterSpacing: 0.6 });
     y += 36;
     const branchCents = Number(invoice.branchAddonCents || 0);
+    const payrollCents = Number(invoice.payrollAddonCents || 0);
     doc.font(M).fontSize(11.5).fillColor(TONE.ink).text(invoice.planLabel, L + 12, y, { width: W - 150 });
-    doc.font(M).fontSize(11.5).text(rand(invoice.amountCents - branchCents), L, y, { width: W - 12, align: "right" });
+    doc.font(M).fontSize(11.5).text(rand(invoice.amountCents - branchCents - payrollCents), L, y, { width: W - 12, align: "right" });
     doc.font(R).fontSize(10).fillColor(TONE.muted).text(invoice.kind === "MESSAGE_PACK" ? "WhatsApp and SMS messages · used after the plan's monthly messages · they do not expire" : `${day(invoice.periodStart)} to ${day(invoice.periodEnd)}`, L + 12, y + 17, { width: W - 150 });
     y += 46;
     if (branchCents > 0) {
@@ -548,6 +554,13 @@ export function buildSubscriptionInvoicePdf(invoice) {
       doc.font(M).fontSize(11.5).fillColor(TONE.ink).text(`${n} extra branch${n === 1 ? "" : "es"}`, L + 12, y, { width: W - 150 });
       doc.font(M).fontSize(11.5).text(rand(branchCents), L, y, { width: W - 12, align: "right" });
       doc.font(R).fontSize(10).fillColor(TONE.muted).text(`Beyond the branches your plan includes · ${rand(branchCents / Math.max(n, 1))} each`, L + 12, y + 17, { width: W - 150 });
+      y += 46;
+    }
+    if (payrollCents > 0) {
+      const n = Number(invoice.extraPayrollStaff || 0);
+      doc.font(M).fontSize(11.5).fillColor(TONE.ink).text(`${n} extra payroll employee${n === 1 ? "" : "s"}`, L + 12, y, { width: W - 150 });
+      doc.font(M).fontSize(11.5).text(rand(payrollCents), L, y, { width: W - 12, align: "right" });
+      doc.font(R).fontSize(10).fillColor(TONE.muted).text(`Beyond the payroll staff your plan includes · ${rand(payrollCents / Math.max(n, 1))} each`, L + 12, y + 17, { width: W - 150 });
       y += 46;
     }
     doc.moveTo(L, y).lineTo(L + W, y).strokeColor(TONE.line).stroke(); y += 12;

@@ -127,6 +127,7 @@ import { decodePayfastBridgePayload, payfastProcessUrl } from "./payfast.js";
 import { dispatchMessage, recordMessagingUsage, sendProviderSms, smsProviderName } from "./messaging-router.js";
 import { messagingCapFor } from "./messaging-cap.js";
 import { branchAddonFor, churchBranchAddon, countActiveBranches, includedBranchesForPlan } from "./branch-pricing.js";
+import { churchPayrollAddon, countActivePayrollStaff, payrollAddonFor } from "./payroll-pricing.js";
 import { branchFilterIds, branchForLimitedWrite, branchScopeForRequest, churchBranchOrNull, listChurchBranches, resolveGiftBranchId } from "./church-branches.js";
 import { LEVY_BASES, levyStatementCopy, monthLabel, monthStart, networkHeadedBy, notifyChurchAdmins } from "./church-networks.js";
 import { createCardTopup, chargeSavedCardTopup, subscriptionCard, publicSubscriptionCard, listMessageTopups, messagePackCatalog, nextMessagingReset, verifyCardTopup } from "./message-packs.js";
@@ -1591,6 +1592,26 @@ async function refuseUnconfirmedBranchCharge(req, res, churchId, adding) {
     error: `Your plan includes ${billing.after.included} branches (the main one counts). This will be branch ${billing.after.activeBranches}, so it adds ${rand(billing.after.unitCents)} a ${annual ? "year" : "month"} to your Churpay bill from your next ${annual ? "renewal" : "month"}.`,
     code: "BRANCH_CHARGE_CONFIRM",
     billing: billing.after,
+  });
+  return true;
+}
+
+/**
+ * Adding (or switching back on) a payroll employee beyond the plan's staff needs the admin's yes to the charge
+ * (body.acceptPayrollCharge). Refuses with 409 PAYROLL_CHARGE_CONFIRM and the numbers otherwise.
+ */
+async function refuseUnconfirmedPayrollCharge(req, res, churchId, adding) {
+  let planCode = "GROWTH_MONTHLY";
+  try { planCode = (await loadChurchOperationsSubscription(churchId))?.planCode || planCode; } catch (_err) {}
+  const active = await countActivePayrollStaff(churchId);
+  const now = payrollAddonFor(planCode, active), after = payrollAddonFor(planCode, active + adding);
+  if (after.extra <= now.extra || req.body?.acceptPayrollCharge === true) return false;
+  const rand = (c) => `R${(c / 100).toLocaleString("en-ZA", { maximumFractionDigits: 0 })}`;
+  const annual = /_ANNUAL$/i.test(planCode);
+  res.status(409).json({
+    error: `Your plan includes ${after.included} payroll employees. This will be employee ${after.activeStaff}, so it adds ${rand(after.unitCents)} a ${annual ? "year" : "month"} to your Churpay bill from your next ${annual ? "renewal" : "month"}.`,
+    code: "PAYROLL_CHARGE_CONFIRM",
+    billing: after,
   });
   return true;
 }
@@ -14209,7 +14230,8 @@ async function createGrowthSubscriptionCheckout({ churchId, member, subscription
   const planConfig = churchSubscriptionPlanConfig(subscription?.planCode);
   // the plan (or the church's agreed price) plus any branches beyond what the plan includes
   const branchAddon = await churchBranchAddon(churchId, planConfig.code);
-  const effectivePriceCents = Math.max(0, Math.trunc(Number(subscription?.priceCents || planConfig.priceCents || 0))) + branchAddon.addonCents;
+  const payrollAddon = await churchPayrollAddon(churchId, planConfig.code);
+  const effectivePriceCents = Math.max(0, Math.trunc(Number(subscription?.priceCents || planConfig.priceCents || 0))) + branchAddon.addonCents + payrollAddon.addonCents;
   const amount = toCurrencyNumber(effectivePriceCents / 100);
   if (!Number.isFinite(amount) || amount <= 0) {
     const err = new Error("Invalid ChurPay subscription amount.");
@@ -22025,6 +22047,8 @@ router.get("/admin/church-operations/subscription", requireStaff, async (req, re
       trialDaysRemaining,
       graceDaysRemaining,
       subscription,
+      // payroll staff against the plan's (shown on the Subscription page next to branches)
+      payrollBilling: await churchPayrollAddon(churchId, subscription?.planCode || "GROWTH_MONTHLY").catch(() => null),
     });
   } catch (err) {
     console.error("[admin/church-operations/subscription] GET error", err?.message || err, err?.stack);
@@ -47850,6 +47874,11 @@ router.get(
           approvedRuns: Number(summary.approvedRuns || 0),
         },
         approval: { approvers: await countPayrollApprovers(churchId) },
+        // what the plan includes and what extra staff cost (R25 a month each beyond 5 on Growth, 15 on Church+)
+        billing: payrollAddonFor(
+          (await loadChurchOperationsSubscription(churchId).catch(() => null))?.planCode || "GROWTH_MONTHLY",
+          employees.filter((row) => String(row.status || "").toUpperCase() === "ACTIVE").length
+        ),
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {
@@ -47879,6 +47908,8 @@ router.post(
       const memberId = UUID_REGEX.test(String(req.body?.memberId || "").trim()) ? String(req.body.memberId).trim() : null;
       const idNumber = normalizePayrollText(req.body?.idNumber, 40);
       const dateOfBirth = normalizePayrollDateOfBirth(req.body?.dateOfBirth, idNumber);
+      // staff beyond the plan's (5 on Growth, 15 on Church+) cost R25 a month each: ask first
+      if (await refuseUnconfirmedPayrollCharge(req, res, churchId, 1)) return;
       const row = await db.one(
         `
         insert into church_payroll_employees (
@@ -47966,6 +47997,7 @@ router.patch(
       if (!Number.isFinite(baseSalary) || baseSalary < 0) return res.status(400).json({ error: "Base salary must be zero or more." });
       const before = await db.oneOrNone(`select * from church_payroll_employees where id=$1 and church_id=$2`, [employeeId, churchId]);
       if (!before) return res.status(404).json({ error: "Payroll employee was not found." });
+      if (status === "ACTIVE" && String(before.status || "").toUpperCase() !== "ACTIVE" && (await refuseUnconfirmedPayrollCharge(req, res, churchId, 1))) return;
       const idNumber = normalizePayrollText(req.body?.idNumber, 40);
       const dateOfBirth = normalizePayrollDateOfBirth(req.body?.dateOfBirth, idNumber);
       const row = await db.one(

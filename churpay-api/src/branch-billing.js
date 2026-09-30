@@ -7,6 +7,7 @@ import { churchSubscriptionPlanConfig, loadChurchSubscription } from "./church-s
 import { createPaystackPlan, disablePaystackSubscriptionByCode, fetchPaystackSubscription } from "./paystack-church.js";
 import { paystackApi } from "./payments/paystack-gateway.js";
 import { churchBranchAddon } from "./branch-pricing.js";
+import { churchPayrollAddon } from "./payroll-pricing.js";
 
 function fail(message, code, status = 409) {
   return Object.assign(new Error(message), { code, status });
@@ -18,8 +19,9 @@ export async function branchPriceCheck(churchId) {
   if (!sub) return { cardSubscription: false };
   const plan = churchSubscriptionPlanConfig(sub.planCode);
   const branches = await churchBranchAddon(churchId, plan.code);
+  const payroll = await churchPayrollAddon(churchId, plan.code);
   const base = sub.priceOverrideActive && Number(sub.priceCents) > 0 ? Math.trunc(Number(sub.priceCents)) : plan.priceCents;
-  const targetCents = base + branches.addonCents;
+  const targetCents = base + branches.addonCents + payroll.addonCents;
   const code = String(sub.providerSubscriptionId || "").trim();
   const card = String(sub.provider || "").toLowerCase() === "paystack" && code.startsWith("SUB_");
   let chargingCents = null;
@@ -31,14 +33,14 @@ export async function branchPriceCheck(churchId) {
       console.error("[branch-billing] could not read the Paystack subscription", err?.message || err);
     }
   }
-  return { cardSubscription: card, planCode: plan.code, baseCents: base, branches, targetCents, chargingCents, needsMove: card && chargingCents != null && chargingCents !== targetCents };
+  return { cardSubscription: card, planCode: plan.code, baseCents: base, branches, payroll, targetCents, chargingCents, needsMove: card && chargingCents != null && chargingCents !== targetCents };
 }
 
 export async function applyBranchPriceToCardSubscription(churchId, { actor = null } = {}) {
   const sub = await loadChurchSubscription(churchId);
   const oldCode = String(sub?.providerSubscriptionId || "").trim();
   if (!sub || String(sub.provider || "").toLowerCase() !== "paystack" || !oldCode.startsWith("SUB_")) {
-    throw fail("This church does not pay by card through Paystack. Its next invoice carries the branch charge by itself.", "NOT_CARD_SUBSCRIPTION");
+    throw fail("This church does not pay by card through Paystack. Its next invoice carries the branch and payroll charges by itself.", "NOT_CARD_SUBSCRIPTION");
   }
   const check = await branchPriceCheck(churchId);
   if (!check.needsMove) throw fail("The card subscription already charges the right amount.", "ALREADY_RIGHT");
@@ -54,7 +56,7 @@ export async function applyBranchPriceToCardSubscription(churchId, { actor = nul
     amountCents: check.targetCents,
     interval: plan.interval === "year" ? "annually" : "monthly",
     currency: plan.currency || "ZAR",
-    description: `Churpay plan with ${check.branches.extra} extra branch${check.branches.extra === 1 ? "" : "es"}.`,
+    description: `Churpay plan with ${check.branches.extra} extra branch${check.branches.extra === 1 ? "" : "es"} and ${check.payroll.extra} extra payroll employee${check.payroll.extra === 1 ? "" : "s"}.`,
   });
   const planCode = String(created?.plan_code || "").trim();
   if (!planCode) throw fail("Paystack did not create the new plan.", "PAYSTACK_PLAN_FAILED", 502);
