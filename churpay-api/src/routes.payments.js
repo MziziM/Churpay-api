@@ -19303,6 +19303,7 @@ router.get("/payment-intents/:id", requireAuth, async (req, res) => {
     const isChurchStaff = sameChurch && ["admin", "accountant", "finance", "pastor", "secretary"].includes(viewerRole);
     const ownsIntent =
       (pi?.member_id && String(pi.member_id) === String(req.user?.id || "")) ||
+      (pi?.metadata?.memberId && String(pi.metadata.memberId) === String(req.user?.id || "")) ||
       (userEmail && intentEmail && userEmail === intentEmail) ||
       (userPhone && intentPhone && userPhone === intentPhone);
     if (!(viewerRole === "super" || isChurchStaff || ownsIntent || canAccessExternalDonorIntent)) {
@@ -50685,7 +50686,7 @@ router.get(
               and ${TX_EFFECTIVE_DATE_SQL} >= p.start_date
               and (p.target_date is null or ${TX_EFFECTIVE_DATE_SQL} <= p.target_date)
               and (
-                (p.member_id is not null and (coalesce(pi.member_id::text, '') = p.member_id::text or t.on_behalf_of_member_id::text = p.member_id::text))
+                (p.member_id is not null and (coalesce(pi.metadata->>'memberId', '') = p.member_id::text or t.on_behalf_of_member_id::text = p.member_id::text))
                 or (
                   p.member_id is null
                   and nullif(lower(p.donor_email), '') is not null
@@ -50737,7 +50738,7 @@ router.get(
             and ${TX_EFFECTIVE_DATE_SQL} >= p.start_date
             and (p.target_date is null or ${TX_EFFECTIVE_DATE_SQL} <= p.target_date)
             and (
-              (p.member_id is not null and (coalesce(pi.member_id::text, '') = p.member_id::text or t.on_behalf_of_member_id::text = p.member_id::text))
+              (p.member_id is not null and (coalesce(pi.metadata->>'memberId', '') = p.member_id::text or t.on_behalf_of_member_id::text = p.member_id::text))
               or (
                 p.member_id is null
                 and nullif(lower(p.donor_email), '') is not null
@@ -55346,12 +55347,12 @@ router.get("/admin/people/:memberPk/record", requireStaff, requireAdminPortalTab
         (
           pi.on_behalf_of_member_id = $2::uuid
           or t.on_behalf_of_member_id = $2::uuid
-          -- the giver's own record (founder 2026-09-30: "giving records not showing when opening members"); this compared
-          -- the payment's member uuid with the member NUMBER, so app gifts only showed when the phone or email matched.
-          -- Compared as text, and never through transactions.member_id: no migration creates that column, so production
-          -- has none and the whole query failed (every person showed "No gifts recorded").
-          or coalesce(pi.member_id::text, '') = $2::text
-          or ($3::text <> '' and coalesce(pi.member_id::text, '') = $3::text)
+          -- the giver's own record (founder 2026-09-30: "giving records not showing when opening members"). Production's
+          -- transactions and payment_intents have no member_id column (no migration creates them; local databases do), so
+          -- matching on those made the query fail and every person showed "No gifts recorded". The app writes the giver's
+          -- record id into the payment's metadata; phone and email catch the rest.
+          or coalesce(pi.metadata->>'memberId', '') = $2::text
+          or ($3::text <> '' and coalesce(pi.metadata->>'memberNumber', '') = $3::text)
           or ($4::text <> '' and regexp_replace(coalesce(pi.member_phone, pi.payer_phone, ''), '[^0-9]+', '', 'g') = $4::text)
           or ($5::text <> '' and lower(coalesce(pi.payer_email, '')) = $5::text)
         )
