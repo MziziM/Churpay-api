@@ -1443,6 +1443,7 @@ async function issueMemberEmailVerification(member) {
       email_verification_code_hash = $3,
       email_verification_expires_at = $4,
       email_verification_sent_at = now(),
+      email_verification_attempts = 0,
       updated_at = now()
     where id = $1
     `,
@@ -1495,6 +1496,7 @@ async function issueMemberPasswordReset(member) {
       password_reset_expires_at = $4,
       password_reset_sent_at = now(),
       password_reset_used_at = null,
+      password_reset_attempts = 0,
       updated_at = now()
     where id = $1
     `,
@@ -3378,6 +3380,29 @@ router.post("/login/super/verify-2fa", async (req, res) => {
   }
 });
 
+// Five wrong codes spend a password-reset or email-verification code; a new one must be requested. The sign-in limiter
+// counts per address, so guessing from many addresses was never stopped (security review 2026-09-30).
+const MAX_WRONG_CODES = 5;
+const WRONG_CODES_MESSAGE = "Too many wrong codes. Request a new code.";
+const CODE_COLUMNS = { reset: "password_reset", verify: "email_verification" };
+async function wrongCodesSpent(kind, memberId) {
+  const c = CODE_COLUMNS[kind];
+  const row = await db.oneOrNone(`select coalesce(${c}_attempts, 0) as n from members where id = $1`, [memberId]);
+  return Number(row?.n || 0) >= MAX_WRONG_CODES;
+}
+async function countWrongCode(kind, memberId) {
+  const c = CODE_COLUMNS[kind];
+  const row = await db.oneOrNone(
+    `update members set
+       ${c}_attempts = coalesce(${c}_attempts, 0) + 1,
+       ${c}_code_hash = case when coalesce(${c}_attempts, 0) + 1 >= $2 then null else ${c}_code_hash end,
+       ${c}_token_hash = case when coalesce(${c}_attempts, 0) + 1 >= $2 then null else ${c}_token_hash end
+     where id = $1 returning ${c}_attempts as n`,
+    [memberId, MAX_WRONG_CODES]
+  );
+  return Number(row?.n || 0) >= MAX_WRONG_CODES;
+}
+
 function renderVerificationResultHtml({ title, message, ok = false }) {
   const bg = ok ? "#052e16" : "#3f1111";
   const border = ok ? "#10b981" : "#ef4444";
@@ -3434,11 +3459,13 @@ router.post("/verify-email", async (req, res) => {
     if (verificationExpired(member.email_verification_expires_at)) {
       return res.status(400).json({ error: "Verification code has expired. Request a new code." });
     }
+    if (await wrongCodesSpent("verify", member.id)) return res.status(400).json({ error: WRONG_CODES_MESSAGE });
 
     const codeOk = code ? verificationCodeMatches(code, member.email_verification_code_hash) : false;
     const tokenOk = token ? verificationTokenMatches(token, member.email_verification_token_hash) : false;
     if (!codeOk && !tokenOk) {
-      return res.status(400).json({ error: "Invalid verification code or link." });
+      const spent = await countWrongCode("verify", member.id);
+      return res.status(400).json({ error: spent ? WRONG_CODES_MESSAGE : "Invalid verification code or link." });
     }
 
     const updated = await consumeMemberEmailVerification(member, codeOk, tokenOk);
@@ -3516,10 +3543,12 @@ router.get("/verify-email", async (req, res) => {
       return res.status(400).json({ error: message });
     }
 
-    const codeOk = code ? verificationCodeMatches(code, member.email_verification_code_hash) : false;
-    const tokenOk = token ? verificationTokenMatches(token, member.email_verification_token_hash) : false;
+    const spentBefore = await wrongCodesSpent("verify", member.id);
+    const codeOk = !spentBefore && code ? verificationCodeMatches(code, member.email_verification_code_hash) : false;
+    const tokenOk = !spentBefore && token ? verificationTokenMatches(token, member.email_verification_token_hash) : false;
     if (!codeOk && !tokenOk) {
-      const message = "Invalid verification code or link.";
+      const spent = spentBefore || (await countWrongCode("verify", member.id));
+      const message = spent ? WRONG_CODES_MESSAGE : "Invalid verification code or link.";
       if (req.accepts("html")) {
         return res.status(400).send(renderVerificationResultHtml({ title: "Verification failed", message, ok: false }));
       }
@@ -3683,11 +3712,13 @@ router.post("/password-reset/confirm", async (req, res) => {
     if (verificationExpired(member.password_reset_expires_at)) {
       return res.status(400).json({ error: "Reset code has expired. Request a new code." });
     }
+    if (await wrongCodesSpent("reset", member.id)) return res.status(400).json({ error: WRONG_CODES_MESSAGE });
 
     const codeOk = code ? verificationCodeMatches(code, member.password_reset_code_hash) : false;
     const tokenOk = token ? verificationTokenMatches(token, member.password_reset_token_hash) : false;
     if (!codeOk && !tokenOk) {
-      return res.status(400).json({ error: "Invalid verification code or expired." });
+      const spent = await countWrongCode("reset", member.id);
+      return res.status(400).json({ error: spent ? WRONG_CODES_MESSAGE : "Invalid verification code or expired." });
     }
 
     const hash = await bcrypt.hash(newPassword, 10);
