@@ -88,6 +88,7 @@ table.t{{position:absolute;left:56px;right:56px;top:220px;border-collapse:collap
 table.t th{{text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B747D;font-weight:600;padding:10px 14px;border-bottom:1.5px solid #D9DDE1}}
 table.t td{{padding:12px 14px;border-bottom:1px solid #E7EAED;vertical-align:top;line-height:1.35}}
 table.t td:first-child{{font-weight:600;width:230px}}
+table.t.tight td{{padding:7px 14px}} table.t.tight th{{padding:6px 14px}}
 .num{{position:absolute;right:56px;top:40px;font-size:12px;color:#8A9199}}
 """
 
@@ -246,7 +247,7 @@ d.add(f'<div class="head"><div class="eyebrow">Finance · also inside</div><h2 s
           ("Payouts", "Every Paystack settlement to the church's own bank account, with fees shown."),
           ("Bank statements", "Import a statement and match it to the register, line by line."),
           ("Expenses & budgets", "Record spending by category and track it against the budget."),
-          ("Payroll", "Staff and stipends paid and recorded in the same books."),
+          ("Payroll", "Pay runs and payslips in the same books. Growth includes 5 staff, Church+ 15."),
           ("Refunds", "Owner or admin refunds a gift; support can only request one."),
           ("Giving statements", "A statement per member for any period, as PDF."),
           ("Month close", "Record, count, reconcile, payout, 18A: one checklist per month."),
@@ -277,11 +278,37 @@ portal_slide(d, "Admin › Roles", "Everyone sees only their part.",
               "A clear table of <b>what each role can do</b>",
               "<b>Kiosk devices and counter PINs</b> managed here"],
              "p-admin-roles", sayt="“Your treasurer sees the money. Your youth leader sees the youth. Nobody sees what they shouldn't.”")
+portal_slide(d, "Church Life › Service plans", "Plan Sunday, then tell the team.",
+             ["<b>List, order, team, publish</b>: the plan goes to everyone serving",
+              "<b>Testimonies</b>: one per service, approved straight into the plan",
+              "<b>Volunteer ratings</b> by leaders and pastors after each service"],
+             "p-plans", sayt="“Your worship leader, ushers and kids team all see the same plan on their phones.”")
+portal_slide(d, "Finance › Payroll", "Staff paid in the same books.",
+             ["<b>Employees, pay runs and payslips</b>, printed from the portal",
+              "<b>EMP201</b> and payroll tax certificates for the year",
+              "<b>Growth includes 5 staff, Church+ 15</b>; each extra is R25 a month"],
+             "p-payroll", tag="Growth", sayt="The portal asks before adding a staff member over the plan's limit, so the church is never surprised.")
+portal_slide(d, "People › Migration", "Moving in from another app.",
+             ["<b>Excel or CSV member import</b>: names split, columns matched for you",
+              "<b>Coming from Church Center</b>? People, groups, teams and plans move across",
+              "<b>Checks before importing</b>: nothing is saved until the admin says go"],
+             "p-migration", sayt="“Bring your spreadsheet. Your members are in by the end of week one.”")
+d.add(f'<div class="head"><div class="eyebrow">New on the platform</div><h2 style="font-size:44px">Added since launch.</h2></div><div class="grid4">'
+      + "".join(f'<div class="card"><h3>{h}</h3><p>{p}</p></div>' for h, p in [
+          ("Branches", "One church, several campuses. Money and people tagged per branch. 1 / 2 / 4 included, then R149 each."),
+          ("Testimonies", "Members share one per service; the pastor approves it into the service plan."),
+          ("First-time decisions", "Recorded after the altar call, then followed up by the care team."),
+          ("Volunteer ratings", "Leaders and pastors rate each volunteer after serving."),
+          ("Pastor diaries", "Each pastor's week, with a Secretary role to book appointments and reminders."),
+          ("One person, one account", "Sign in with any of your phones or emails. Duplicates are found and merged."),
+          ("Households", "Families linked by address, so one tap checks the whole family in."),
+          ("Your own pictures", "The church picks the illustrations its members see in the app."),
+      ]) + "</div>", "warm")
 d.add(f'<div class="head"><div class="eyebrow">Messaging</div><h2 style="font-size:44px">Say it once. Everyone hears it.</h2></div><div class="grid3">'
       + "".join(f'<div class="card"><div class="k">{k}</div><h3>{h}</h3><p>{p}</p></div>' for k, h, p in [
           ("Included", "Push and email", "Service reminders, event notices, receipts and broadcasts to groups or the whole church."),
           ("Automatic", "Day-before reminders", "Services and calendar activities, sent the afternoon before."),
-          ("Paid add-on", "SMS and WhatsApp broadcasts", "For members without the app. WhatsApp reaches members who opted in."),
+          ("In the plan", "WhatsApp messages", "50 / 300 / 1,000 a month on Starter / Growth / Church+. Top-ups R69 for 100, R299 for 500. SMS is off."),
       ]) + "</div>", "grey")
 closing(d, "Show Home, then the one tab that answers their pain.", CLOSE)
 decks["Churpay-Admin-Portal"] = d
@@ -308,7 +335,7 @@ kiosk_slide(d, "Pickup", "Only the right adult collects.",
 kiosk_slide(d, "Newcomers", "Every visitor, captured.",
             ["<b>Name and phone</b> in a few seconds",
              "Marks a <b>first-time decision</b> for the pastor's team",
-             "Can <b>text the visitor the app link</b>, only if they tick consent"],
+             "Can <b>send the visitor the app link on WhatsApp</b>, only if they tick consent"],
             ["kiosk-06", "kiosk-07"])
 kiosk_slide(d, "Counting the offering", "Two people. Two PINs. One record.",
             ["<b>Recorder and witness</b> each confirm with their PIN",
@@ -372,24 +399,28 @@ o.add('<div class="head"><div class="eyebrow">Why churches say yes</div><h2 styl
       ]) + "</div>", "grey")
 
 pricing = Deck("Pricing", "Product tour")
-pricing.add('<div class="head" style="top:100px"><div class="eyebrow">Pricing · rand, excluding VAT</div><h2 style="font-size:40px">Start free. Pay when the church grows.</h2></div>'
-            '<table class="t" style="top:200px"><tr><th></th><th>Starter</th><th>Growth</th><th>Church+</th></tr>'
+pricing.add('<div class="head" style="top:100px"><div class="eyebrow">Pricing · rand · Churpay is not VAT-registered, so no VAT is added</div><h2 style="font-size:40px">Start free. Pay when the church grows.</h2></div>'
+            '<table class="t tight" style="top:172px;font-size:13.5px"><tr><th></th><th>Starter</th><th>Growth</th><th>Church+</th></tr>'
             + "".join(f"<tr><td>{a}</td><td>{b}</td><td>{c}</td><td>{d_}</td></tr>" for a, b, c, d_ in [
                 ("Monthly", "R0", "R499", "R1,499"),
                 ("Annual (about 2 months free)", "R0", "R4,999", "R14,999"),
                 ("Size", "0 – 99 people", "100 – 499 people", "500+ people"),
                 ("Platform fee per gift, paid by the giver", "R2.50 + 1.5%", "R2.50 + 1.25%", "R2.50 + 1%"),
                 ("Admin seats", "1", "5", "Unlimited"),
+                ("Branches", "1", "2", "4, then R149 each"),
+                ("Payroll staff", "–", "5, then R25 each", "15, then R25 each"),
+                ("WhatsApp messages a month", "50", "300", "1,000"),
                 ("Adds", "Giving, funds, QR giving, receipts, directory, simple finance, projects",
                  "Recurring giving, cash counts, statement import, budgets, payroll, attendance, volunteers, care, broadcasts",
                  "Pledges, Section 18A certificates, audit history, governance, advanced exports, priority support"),
-            ]) + '</table><p style="position:absolute;left:56px;right:56px;bottom:60px;font-size:13.5px;color:#4B5560;line-height:1.45">Paystack, the payment company, also charges the church a processing fee on card gifts (2.9% + R1, plus VAT). Always explain both fees. Never hide the second one.</p>', "grey")
-pricing.add('<div class="head"><div class="eyebrow">Say it right</div><h2 style="font-size:46px">Never promise what it doesn\'t do.</h2></div><div class="grid3">'
+            ]) + '</table><p style="position:absolute;left:56px;right:56px;bottom:52px;font-size:13px;color:#4B5560;line-height:1.45">Paystack, the payment company, also charges the church a processing fee on card gifts (2.9% + R1, plus VAT). Always explain both fees. Never hide the second one.</p>', "grey")
+pricing.add('<div class="head"><div class="eyebrow">Say it right</div><h2 style="font-size:46px">Never promise what it doesn\'t do.</h2></div><div class="grid4">'
             + "".join(f'<div class="card"><div class="k">{k}</div><h3>{h}</h3><p>{p}</p></div>' for k, h, p in [
                 ("Payments", "Card, EFT and debit orders", "Through Paystack. PayShap is not live yet: don't offer it."),
+                ("Messages", "WhatsApp and the app", "SMS is switched off. Never promise SMS."),
                 ("Plans", "Pledges and 18A are Church+", "On a Growth church they show an upgrade panel."),
                 ("Kiosk", "Labels print on iPad", "With a Brother label printer. Check-in works on any tablet."),
-            ]) + "</div>", "ink")
+            ]).replace('class="card"','class="card" style="min-height:200px"') + "</div>", "ink")
 
 def write(name, slides, title):
     p = f"{OUT}/{name}.html"

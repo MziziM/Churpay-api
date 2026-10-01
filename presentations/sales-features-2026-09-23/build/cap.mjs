@@ -4,7 +4,7 @@ import {open} from './cdp.mjs';
 const [url,w,h,sel,out,list,pad='0']=process.argv.slice(2);
 const b=await open();await b.go(url,+w,+h,2);
 await b.ev(`(async()=>{const l=document.createElement('link');l.rel='stylesheet';l.href='file:///Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api/public/admin/vendor/tabler-icons/tabler-icons.min.css';document.head.appendChild(l);const st=document.createElement('style');st.textContent='@font-face{font-family:tablerfull;src:url(file:///Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api/public/admin/vendor/tabler-icons/fonts/tabler-icons.woff2)} .ti,[class^=ti-],[class*=" ti-"]{font-family:tablerfull!important}';document.head.appendChild(st);await new Promise(r=>setTimeout(r,800));await document.fonts.ready;return 1})()`);
-await b.ev(fsS.readFileSync('/private/tmp/claude-501/-Users-mzizimzwakhe-Documents-Churpay-demo/0cacd3e7-df12-44bb-bf31-6511030f5882/scratchpad/deck/sanitize.js','utf8'));
+await b.ev(fsS.readFileSync('./sanitize.js','utf8'));
 const n=await b.ev(`document.querySelectorAll(${JSON.stringify(sel)}).length`);
 const idx=list==='all'?[...Array(n).keys()]:list.split(',').map(Number);
 for(const i of idx){
