@@ -25,7 +25,7 @@ const worked = (p, gift = 500) => { const f = p.feeFixed + gift * p.feePct; cons
       <tr class="worked"><td>On a R500 tithe</td>{plans.map(p => { const w = worked(p); return <td class:list={['num', {rec: p.primary}]}>member pays {w.total} · church receives <b>{w.net}</b> after Paystack's card fee</td>; })}</tr>
       <tr><td>Giving</td>{plans.map(p => <td class:list={[{rec: p.primary}]}><Illo name={rowObj[p.id]} />{p.giving}</td>)}</tr>
       <tr><td>Running the church</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.growth ? <><Illo name={opsObj[p.id]} />{p.growth}</> : <span class="dash">—</span>}</td>)}</tr>
-      <tr><td>WhatsApp and SMS<small class="rowsub">Top up: 100 for R69 · 500 for R299. Receipts are always free.</small></td>{plans.map(p => <td class:list={[{rec: p.primary}]}><span class="chip">{p.messages}</span></td>)}</tr>
+      <tr><td>WhatsApp messages<small class="rowsub">Top up: 100 for R69 · 500 for R299. Receipts are always free.</small></td>{plans.map(p => <td class:list={[{rec: p.primary}]}><span class="chip">{p.messages}</span></td>)}</tr>
       <tr><td>Payroll</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.payroll ? p.payroll : <span class="dash">—</span>}</td>)}</tr>
       <tr><td>Branches</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.branches}</td>)}</tr>
       <tr><td>Trial</td>{plans.map(p => <td class:list={[{rec: p.primary}]}>{p.trial}</td>)}</tr>
