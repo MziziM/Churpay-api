@@ -90,6 +90,19 @@ async function removeSeed(t, churchId) {
     ["church_expense_budgets", `church_id = $1 and notes = '${TAG}'`],
     ["church_payouts", `church_id = $1 and paystack_transfer_code like 'DEMO-%'`],
     ["church_tax_certificates", `church_id = $1 and certificate_number like 'DEMO18A-%'`],
+    ["church_assets", `church_id = $1 and notes = '${TAG}'`],
+    ["church_liabilities", `church_id = $1 and notes = '${TAG}'`],
+    ["church_resource_bookings", `church_id = $1 and notes = '${TAG}'`],
+    ["church_prayer_team_assignments", `church_id = $1 and member_pk in ${seeded}`],
+    ["church_apologies", `church_id = $1 and member_pk in ${seeded}`],
+    ["church_help_requests", `church_id = $1 and raised_by_member_pk in ${seeded}`],
+    ["church_broadcasts", `church_id = $1 and idempotency_key like 'demo-seed-%'`],
+    ["church_broadcast_saved_audiences", `church_id = $1 and created_by in ${seeded}`],
+    ["church_broadcast_templates", `church_id = $1 and created_by in ${seeded}`],
+    ["churpay_form_submissions", `form_id in (select id from churpay_forms where church_id = $1 and slug like 'demo-%')`],
+    ["churpay_forms", `church_id = $1 and slug like 'demo-%'`],
+    ["job_applications", `job_id in (select id from job_adverts where church_id = $1 and slug like 'demo-%')`],
+    ["job_adverts", `church_id = $1 and slug like 'demo-%'`],
     ["church_group_attendance", `church_id = $1 and (notes = '${TAG}' or member_pk in ${seeded})`],
     ["church_group_meetings", `church_id = $1 and notes = '${TAG}'`],
     ["church_group_members", `church_id = $1 and member_pk in ${seeded}`],
@@ -207,7 +220,7 @@ async function seedChurch(t, church) {
   }
   await insertMany(t, "church_household_children",
     ["id", "church_id", "organization_id", "parent_member_pk", "child_name", "date_of_birth", "gender", "relationship", "notes", "active", "allergy_status", "created_at", "updated_at"],
-    kids.map((k) => [k.id, churchId, churchId, k.parent.id, k.name, k.dob, k.female ? "FEMALE" : "MALE", k.female ? "Daughter" : "Son", TAG, true, chance(0.1) ? "RECORDED" : "NONE", k.parent.joined, k.parent.joined]));
+    kids.map((k) => [k.id, churchId, churchId, k.parent.id, k.name, k.dob, k.female ? "FEMALE" : "MALE", "CHILD", TAG, true, chance(0.1) ? "RECORDED" : "NONE", k.parent.joined, k.parent.joined]));
   counts.children = kids.length;
 
   // ---------------------------------------------------------------- funds and a year of giving
@@ -747,6 +760,209 @@ async function seedNewerFeatures(t, { churchId, people, staff, pastor, funds, se
       }
     }
     counts.budgets = "4 months";
+  }
+  Object.assign(counts, await seedOperations(t, { churchId, people, staff, services, funds }));
+  return counts;
+}
+
+// ---------------------------------------------------------------- the rest of the portal: assets and liabilities,
+// rooms and bookings (kids rooms too), committees, prayer team, apologies, help requests, broadcasts, forms, jobs
+async function seedOperations(t, { churchId, people, staff, services, funds }) {
+  const counts = {};
+  const [sipho, grace, lerato, nomsa, themba, refilwe] = staff;
+  const has = (table) => hasTable(t, table);
+
+  if (await has("church_assets")) {
+    const assets = [
+      ["Yamaha TF1 sound desk", "Sound & media", "Main auditorium", 1, 68000, 820, "GOOD", 60],
+      ["Epson laser projector", "Sound & media", "Main auditorium", 2, 24500, 500, "GOOD", 48],
+      ["Stackable chairs", "Furniture", "Main auditorium", 300, 450, 700, "GOOD", 96],
+      ["Roland keyboard", "Instruments", "Main auditorium", 1, 21000, 1100, "FAIR", 72],
+      ["Pearl drum kit", "Instruments", "Main auditorium", 1, 18500, 1300, "GOOD", 84],
+      ["Dell laptops (office)", "IT", "Church office", 3, 14000, 400, "GOOD", 36],
+      ["Toyota Quantum bus (16 seater)", "Vehicles", "Church grounds", 1, 520000, 1500, "FAIR", 120],
+      ["Honda 7kVA generator", "Equipment", "Church grounds", 1, 32000, 900, "POOR", 60],
+    ];
+    await insertMany(t, "church_assets", ["church_id", "name", "category", "location", "quantity", "unit_cost", "purchase_date", "condition", "status", "useful_life_months", "salvage_value", "depreciation_method", "custodian_name", "notes", "created_by"],
+      assets.map(([name, category, location, qty, cost, daysAgo, condition, life]) => [churchId, name, category, location, qty, cost, iso(day(-daysAgo)), condition, condition === "POOR" ? "MAINTENANCE" : "ACTIVE", life, 0, "STRAIGHT_LINE", category === "Vehicles" ? themba.name : sipho.name, TAG, lerato.id]));
+    counts.assets = assets.length;
+  }
+
+  if (await has("church_liabilities")) {
+    const rows = [
+      ["Sanctuary deposit loan", "Loans", "LOAN", "Absa Bank", 350000, 262500, -400, 900, "CURRENT"],
+      ["Hall rental · September", "Rent & utilities", "UNPAID_BILL", "Orlando Community Hall", 12000, 12000, -20, 5, "OPEN"],
+      ["City of Johannesburg · water and lights", "Rent & utilities", "UNPAID_BILL", "City of Johannesburg", 9840, 9840, -35, -5, "OVERDUE"],
+      ["PAYE and UIF · September", "Payroll", "PAYROLL", "SARS", 7420, 7420, -1, 6, "OPEN"],
+      ["Youth camp deposits held", "Events", "DEPOSIT_HELD", "Camp families", 8400, 8400, -30, 24, "OPEN"],
+    ];
+    await insertMany(t, "church_liabilities", ["church_id", "name", "category", "liability_type", "creditor_name", "original_amount", "outstanding_amount", "issue_date", "due_date", "status", "notes", "created_by"],
+      rows.map(([name, category, type, creditor, original, outstanding, issued, due, status]) => [churchId, name, category, type, creditor, original, outstanding, iso(day(issued)), iso(day(due)), status, TAG, lerato.id]));
+    counts.liabilities = rows.length;
+  }
+
+  if (await has("church_resources")) {
+    // rooms and equipment stay across resets (like branches); their bookings are re-made each time
+    const resource = async (name, kind, capacity, approval) =>
+      (await t.oneOrNone("select id from church_resources where church_id = $1 and lower(name) = lower($2)", [churchId, name]))?.id
+      || (await t.one("insert into church_resources (church_id, name, kind, capacity, approval_required, active) values ($1,$2,$3,$4,$5,true) returning id", [churchId, name, kind, capacity, approval])).id;
+    const hall = await resource("Main auditorium", "ROOM", 400, true);
+    const board = await resource("Boardroom", "ROOM", 14, false);
+    const fellowship = await resource("Fellowship hall", "ROOM", 120, true);
+    const projector = await resource("Portable projector", "EQUIPMENT", 1, false);
+    const gazebo = await resource("Gazebo and tables", "EQUIPMENT", 1, true);
+    const kidsRooms = [["Nursery (0–2)", 12, 0, 2], ["Little Lights (3–5)", 20, 3, 5], ["Explorers (6–9)", 25, 6, 9], ["Pre-teens (10–12)", 25, 10, 13]];
+    const kidsIds = [];
+    for (const [name, cap] of kidsRooms) kidsIds.push(await resource(name, "ROOM", cap, false));
+    const hasRoom = await t.oneOrNone("select 1 from information_schema.columns where table_name = 'church_household_children' and column_name = 'room_id'");
+    if (hasRoom) {
+      for (const [i, [, , lo, hi]] of kidsRooms.entries()) {
+        await t.none(`update church_household_children set room_id = $2 where church_id = $1 and notes = $3
+                       and date_part('year', age(current_date, date_of_birth)) between $4 and $5`, [churchId, kidsIds[i], TAG, lo, hi]);
+      }
+    }
+    if (await has("church_resource_bookings")) {
+      const bookings = [
+        [board, "Elders meeting", 3, 18, 20, "APPROVED", sipho],
+        [fellowship, "Women's conference lunch", 17, 12, 15, "APPROVED", grace],
+        [hall, "Wedding: Khumalo and Ndlovu", 9, 13, 17, "PENDING", sipho],
+        [gazebo, "Family fun day stalls", 38, 8, 17, "PENDING", refilwe],
+        [projector, "Youth movie night", 5, 18, 22, "APPROVED", nomsa],
+        [fellowship, "Soup kitchen packing", 2, 9, 12, "APPROVED", themba],
+      ];
+      await insertMany(t, "church_resource_bookings", ["church_id", "resource_id", "title", "starts_at", "ends_at", "status", "requested_by", "approved_by", "notes"],
+        bookings.map(([res, title, inDays, from, to, status, who]) => [churchId, res, title, day(inDays, from), day(inDays, to), status, who.id, status === "APPROVED" ? sipho.id : null, TAG]));
+      counts.bookings = bookings.length;
+    }
+    counts.rooms = `${3 + kidsRooms.length} rooms, 2 equipment`;
+  }
+
+  if (await has("volunteer_role_terms")) {
+    // committees are leadership teams with offices and two-year terms (never on a service plan)
+    const boards = [["Church Board", ["Chairperson", "Deputy chairperson", "Secretary", "Treasurer", "Member"]], ["Finance Committee", ["Chairperson", "Secretary", "Treasurer", "Member"]], ["Youth Committee", ["Chairperson", "Secretary", "Member"]]];
+    let seats = 0;
+    for (const [i, [name, offices]] of boards.entries()) {
+      const ministry = await t.one("insert into church_ministries (church_id, organization_id, name, code, description, active, kind) values ($1,$1,$2,$3,$4,true,'LEADERSHIP') returning id",
+        [churchId, name, `DEMO-B${i + 1}`, `${name} of Demo Church.`]);
+      for (const [k, office] of offices.entries()) {
+        const role = await t.one("insert into church_ministry_roles (church_id, organization_id, ministry_id, role_name, default_term_months, active) values ($1,$1,$2,$3,24,true) returning id", [churchId, ministry.id, office]);
+        const holders = office === "Member" ? [people[60 + i * 7], people[61 + i * 7]] : [i === 1 && office === "Treasurer" ? lerato : people[50 + i * 7 + k]];
+        for (const p of holders) {
+          const open = await t.oneOrNone("select 1 from volunteer_role_terms where church_id = $1 and member_pk = $2 and ministry_id = $3 and status in ('ACTIVE','REVIEW_DUE')", [churchId, p.id, ministry.id]);
+          if (open) continue;
+          await t.none(
+            `insert into volunteer_role_terms (church_id, organization_id, member_pk, member_id, ministry_id, ministry_role_id, start_date, term_length_months, status, performance_notes, role_type)
+             values ($1,$1,$2,$3,$4,$5,$6,24,'ACTIVE',$7,$8)`,
+            [churchId, p.id, p.memberId, ministry.id, role.id, iso(day(-between(100, 600))), TAG, office === "Chairperson" ? "LEADER" : office === "Deputy chairperson" ? "DEPUTY" : "MEMBER"]);
+          seats += 1;
+        }
+      }
+    }
+    counts.committees = `${boards.length} committees, ${seats} seats`;
+  }
+
+  if (await has("church_prayer_team_assignments")) {
+    const team = [[grace, "PRAYER_TEAM_LEAD"], [people[70], "PRAYER_TEAM"], [people[71], "PRAYER_TEAM"], [people[72], "CARE_TEAM"], [sipho, "PASTORAL"]];
+    await insertMany(t, "church_prayer_team_assignments", ["church_id", "organization_id", "member_pk", "team_role", "active"], team.map(([p, role]) => [churchId, churchId, p.id, role, true]));
+    counts.prayerTeam = team.length;
+  }
+
+  if (await has("church_apologies")) {
+    const next = services.find((s) => s.w === 1);
+    const last = services.find((s) => s.w === 0);
+    const reasons = [["Sick", "Down with flu, will watch the stream."], ["Travel", "Visiting family in Polokwane this weekend."], ["Work", "Working a Sunday shift at the hospital."], ["Family", "My mother's 70th birthday in Durban."], ["Sick", "Recovering after surgery, please pray."], ["Travel", "Out of town for a funeral."]];
+    const rows = [];
+    reasons.forEach(([reason, message], i) => {
+      const s = i < 4 ? next : last;
+      if (!s) return;
+      const p = people[90 + i * 5];
+      const done = s === last;
+      rows.push([churchId, churchId, s.id, p.id, p.memberId, reason, message, done ? "ACKNOWLEDGED" : "SUBMITTED", done ? sipho.id : null, done ? day(-2) : null, done ? "We missed you. Praying for you and the family." : null, done ? sipho.id : null, done ? day(-2) : null, day(i < 4 ? -1 : -6)]);
+    });
+    await insertMany(t, "church_apologies", ["church_id", "organization_id", "service_id", "member_pk", "member_id", "reason", "message", "status", "resolved_by", "resolved_at", "pastoral_reply", "pastoral_replied_by", "pastoral_replied_at", "created_at"], rows);
+    counts.apologies = rows.length;
+  }
+
+  if (await has("church_help_requests")) {
+    const rows = [
+      ["COMMUNITY", "Mahlangu household", "FOOD", "Family of five without food this week", "Mother lost her job; three school children. Lives two streets from the church.", "URGENT", "NEW", null],
+      ["MEMBER", "Sithole household", "MEDICAL", "Transport to dialysis", "Needs a lift to Bara on Tuesdays and Thursdays for the next month.", "NORMAL", "ASSIGNED", themba],
+      ["COMMUNITY", "Gogo Zulu", "REPAIRS", "Roof leaking before the rains", "Pensioner living alone; the roof leaks over the bedroom.", "NORMAL", "IN_PROGRESS", people[73]],
+      ["MEMBER", "Radebe household", "SCHOOL", "School shoes and uniforms", "Two children starting at a new school in January.", "LOW", "HELPED", grace],
+    ];
+    await insertMany(t, "church_help_requests", ["church_id", "organization_id", "raised_by_member_pk", "for_whom", "household_name", "suburb", "city", "need_type", "title", "details", "urgency", "household_knows", "status", "assigned_member_pk", "assigned_at", "created_at"],
+      rows.map(([who, house, need, title, details, urgency, status, helper], i) => [churchId, churchId, people[110 + i * 3].id, who, house, pick(["Orlando West", "Pimville", "Alexandra"]), "Johannesburg", need, title, details, urgency, true, status, helper?.id || null, helper ? day(-i - 1) : null, day(-i * 4 - 1)]));
+    counts.helpRequests = rows.length;
+  }
+
+  if (await has("church_broadcasts")) {
+    const sent = [
+      ["ALL_MEMBERS", "Sunday: Heritage Day family service", "Wear your traditional attire this Sunday. Service starts at 09:00, braai after church.", 2, 198],
+      ["WOMEN", "Women's Conference: Rooted", "Registration is open. Lunch included. Tap to register before Friday.", 6, 104],
+      ["PARENTS", "Kids church this Sunday", "Kids check-in opens at 08:40. Please bring your pickup code.", 9, 46],
+      ["MISSED_3_WEEKS", "We miss you", "It has been a while. Pastor Sipho would love to see you this Sunday.", 12, 14],
+      ["ALL_MEMBERS", "Building fund update", "We have raised R280,400 for the new sanctuary. Thank you for every gift.", 16, 201],
+      ["YOUTH", "Youth camp: last places", "Only 20 places left for Youth Camp 2026. Pay the deposit on the form.", 20, 38],
+    ];
+    await insertMany(t, "church_broadcasts", ["church_id", "organization_id", "segment_key", "title", "body", "status", "audience_count", "sent_count", "failed_count", "created_by", "created_at", "sent_at", "idempotency_key"],
+      sent.map(([seg, title, body, ago, n], i) => [churchId, churchId, seg, title, body, "SENT", n, n - (i % 3), i % 3, refilwe.id, day(-ago, 10), day(-ago, 10, 5), `demo-seed-${i}`]));
+    if (await has("church_broadcast_saved_audiences")) {
+      await insertMany(t, "church_broadcast_saved_audiences", ["church_id", "organization_id", "name", "segment_key", "description", "active", "created_by"], [
+        [churchId, churchId, "Parents of kids church", "PARENTS", "Everyone with a child in kids church", true, refilwe.id],
+        [churchId, churchId, "Missed three Sundays", "MISSED_3_WEEKS", "Members not seen for three weeks", true, refilwe.id],
+        [churchId, churchId, "Young adults", "YOUTH", "18 to 30", true, refilwe.id],
+      ]);
+    }
+    if (await has("church_broadcast_templates")) {
+      await insertMany(t, "church_broadcast_templates", ["church_id", "organization_id", "name", "title", "body", "default_segment_key", "active", "created_by"], [
+        [churchId, churchId, "Sunday reminder", "See you on Sunday", "Service starts at 09:00. Kids check-in opens at 08:40.", "ALL_MEMBERS", true, refilwe.id],
+        [churchId, churchId, "Pledge reminder", "Your building fund pledge", "Thank you for your pledge. Give toward it any time in the app.", "ALL_MEMBERS", true, refilwe.id],
+        [churchId, churchId, "Welcome visitor", "Welcome to Demo Church", "It was a joy to have you. Can we pray for you this week?", "FIRST_TIME_VISITORS", true, refilwe.id],
+      ]);
+    }
+    counts.broadcasts = sent.length;
+  }
+
+  if (await has("churpay_forms")) {
+    const camp = await t.one(
+      `insert into churpay_forms (church_id, owner_type, slug, title, description, form_type, status, visibility, currency, amount, deposit_percent, payment_mode, require_payment_proof, fields, settings, starts_at, ends_at, created_by)
+       values ($1,'CHURCH','demo-youth-camp-2026','Youth Camp 2026 registration','Three days in the Magaliesberg for grades 8 to 12.','CAMP','PUBLISHED','PRIVATE','ZAR',1200,50,'DEPOSIT',false,$2::jsonb,'{}'::jsonb,$3,$4,$5) returning id`,
+      [churchId, JSON.stringify([
+        { name: "camper_name", type: "text", label: "Camper name", required: true },
+        { name: "grade", type: "select", label: "Grade", options: ["8", "9", "10", "11", "12"], required: true },
+        { name: "t_shirt_size", type: "select", label: "T-shirt size", options: ["S", "M", "L", "XL"], required: true },
+        { name: "medical_notes", type: "textarea", label: "Medical notes", required: false },
+        { name: "consent", type: "checkbox", label: "I consent to the camp rules", required: true },
+      ]), day(-20), day(23), nomsa.id]);
+    const baptism = await t.one(
+      `insert into churpay_forms (church_id, owner_type, slug, title, description, form_type, status, visibility, currency, amount, payment_mode, require_payment_proof, fields, settings, starts_at, ends_at, created_by)
+       values ($1,'CHURCH','demo-baptism-class','Baptism class sign-up','Being baptised on Baptism Sunday? Sign up for the class.','REGISTRATION','PUBLISHED','PRIVATE','ZAR',0,'NONE',false,$2::jsonb,'{}'::jsonb,$3,$4,$5) returning id`,
+      [churchId, JSON.stringify([
+        { name: "full_name", type: "text", label: "Full name", required: true },
+        { name: "testimony", type: "textarea", label: "How did you come to faith?", required: false },
+      ]), day(-14), day(9), sipho.id]);
+    const subs = [];
+    for (let i = 0; i < 18; i += 1) {
+      const p = people[130 + i * 4];
+      const status = i % 6 === 5 ? "PAYMENT_REVIEW" : "CONFIRMED";
+      const paid = i % 3 === 0 ? 1200 : 600;
+      subs.push([camp.id, p.name, "SUBMITTED" === status ? status : status, JSON.stringify({ camper_name: `${pick(KIDS_F.concat(KIDS_M))} ${p.name.split(" ").slice(1).join(" ")}`, grade: pick(["8", "9", "10", "11", "12"]), t_shirt_size: pick(["S", "M", "L"]), consent: true }),
+        "ZAR", paid, status === "CONFIRMED" ? "PAID" : "PROOF_UPLOADED", status === "CONFIRMED" ? "PAYSTACK" : "EFT", `DEMO-FORM-${1000 + i}`, JSON.stringify({ demoSeed: true }), day(-between(1, 18)), status === "CONFIRMED" ? day(-1) : null]);
+    }
+    for (let i = 0; i < 9; i += 1) {
+      const p = people[150 + i * 5];
+      subs.push([baptism.id, p.name, "CONFIRMED", JSON.stringify({ full_name: p.name, testimony: "I gave my life to Jesus at the altar call this year." }), "ZAR", 0, "NOT_REQUIRED", null, `DEMO-FORM-${2000 + i}`, JSON.stringify({ demoSeed: true }), day(-between(1, 12)), day(-1)]);
+    }
+    await insertMany(t, "churpay_form_submissions", ["form_id", "full_name", "status", "answers", "currency", "amount", "payment_status", "payment_method", "receipt_reference", "metadata", "created_at", "confirmed_at"], subs);
+    counts.forms = `2 forms, ${subs.length} answers`;
+  }
+
+  if (await has("job_adverts")) {
+    await insertMany(t, "job_adverts", ["title", "slug", "church_id", "organization_id", "employment_type", "location", "department", "summary", "description", "requirements", "status", "published_at", "expires_at", "created_by"], [
+      ["Youth Pastor", "demo-youth-pastor", churchId, churchId, "FULL_TIME", "Soweto", "Ministry", "Lead our youth ministry of 120 teenagers.", "Plan Friday youth, camps and the young adults group with the senior pastor.", "Theology diploma; three years in youth ministry.", "PUBLISHED", day(-10), day(30), sipho.id],
+      ["Bookkeeper (part time)", "demo-bookkeeper", churchId, churchId, "PART_TIME", "Soweto", "Finance", "Two days a week in the church office.", "Capture expenses, reconcile the bank statement and prepare the month-end pack.", "Pastel or Xero experience.", "PUBLISHED", day(-4), day(20), lerato.id],
+    ]);
+    counts.jobs = 2;
   }
   return counts;
 }

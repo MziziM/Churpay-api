@@ -2413,6 +2413,8 @@ router.get("/jobs", async (req, res) => {
     const params = [];
     let idx = 1;
 
+    // the sales demo church's adverts never reach the public jobs board
+    if (!churchId) where.push("coalesce(c.is_demo, false) = false");
     if (churchId) {
       where.push(`j.church_id = $${idx}`);
       params.push(churchId);
