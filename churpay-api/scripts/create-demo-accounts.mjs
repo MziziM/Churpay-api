@@ -4,6 +4,9 @@
 //
 //   node scripts/create-demo-accounts.mjs            # uses the church marked is_demo, else the one named "Demo Church"
 //   node scripts/create-demo-accounts.mjs --church-id <uuid>
+//   node scripts/create-demo-accounts.mjs --member
+//        only the reps' member-app login (demo.member@churpay.com): a fresh password, printed once. The admin and
+//        kiosk logins are left alone.
 //   node scripts/create-demo-accounts.mjs --smoke-member-token <file>
 //        only the smoke-test member (demo.smoke@churpay.com, role member): a fresh random password nobody sees, a
 //        sign-in, and its token written to <file> (mode 600). The admin and kiosk logins are left alone. Used by
@@ -17,6 +20,8 @@ import { normalizeDeviceUsername, normalizeDevicePin } from "../src/device-crede
 
 const ADMIN_EMAIL = "demo.admin@churpay.com";
 const ADMIN_NAME = "Demo Admin";
+const MEMBER_EMAIL = "demo.member@churpay.com";
+const MEMBER_NAME = "Demo Member";
 const SMOKE_MEMBER_EMAIL = "demo.smoke@churpay.com";
 const SMOKE_MEMBER_NAME = "Demo Smoke Member";
 // Same roles the portal gives each kiosk mode (KIOSK_DEVICE_MODE_ROLE_MAP in routes.payments.js).
@@ -136,7 +141,44 @@ async function smokeMemberToken(file) {
   console.log(`[demo] smoke member ${SMOKE_MEMBER_EMAIL} signed in on ${church.name}; token in ${file}`);
 }
 
+// A member of the demo church for the member app. The address is ours and never receives mail, so it is marked
+// verified (member sign-in requires it).
+async function upsertMember(t, churchId, email, fullName, passwordHash) {
+  const existing = await t.oneOrNone("select id, church_id from members where lower(email)=lower($1) limit 1", [email]);
+  if (existing && String(existing.church_id) !== String(churchId)) {
+    throw new Error(`${email} already belongs to another church (${existing.church_id}); refusing to move it.`);
+  }
+  if (existing) {
+    await t.none(
+      "update members set full_name=$2, password_hash=$3, role='member', email_verified=true, email_verified_at=coalesce(email_verified_at, now()), updated_at=now() where id=$1",
+      [existing.id, fullName, passwordHash]
+    );
+    return existing.id;
+  }
+  const row = await t.one(
+    "insert into members (full_name, email, password_hash, role, church_id, email_verified, email_verified_at, updated_at) values ($1,$2,$3,'member',$4,true,now(),now()) returning id",
+    [fullName, email, passwordHash, churchId]
+  );
+  return row.id;
+}
+
+async function memberOnly() {
+  const password = makePassword();
+  const church = await db.tx(async (t) => {
+    const found = await findDemoChurch(t);
+    if (!found.is_demo) throw new Error(`${found.name} is not marked is_demo; run this script once without flags first.`);
+    await upsertMember(t, found.id, MEMBER_EMAIL, MEMBER_NAME, await bcrypt.hash(password, 10));
+    return found;
+  });
+  console.log(`\nDemo member for ${church.name} (join code ${church.join_code || "-"})\n`);
+  console.log("Member app (Churpay app > Sign in)");
+  console.log(`  email     ${MEMBER_EMAIL}`);
+  console.log(`  password  ${password}\n`);
+  console.log("Shown once. Run --member again to issue a new one (the old one stops working).\n");
+}
+
 async function main() {
+  if (process.argv.includes("--member")) return memberOnly();
   const tokenFile = argValue("smoke-member-token");
   if (tokenFile) return smokeMemberToken(tokenFile);
   const adminPassword = makePassword();
