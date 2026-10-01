@@ -1913,3 +1913,18 @@ Save new password,Londoloza iphasiwedi entsha,Boloka phasewete e ntjha
 Send the code again,Thumela ikhodi futhi,Romela khoutu hape
 Sign in with your new password.,Ngena ngephasiwedi yakho entsha.,Kena ka phasewete ya hao e ntjha.
 We sent a 6-digit code to the email on this account.,Sithumele ikhodi yezinombolo ezi-6 ku-imeyili yale akhawunti.,Re rometse khoutu ya dinomoro tse 6 imeileng ya akhaonte ena.
+Any fund,Noma isiphi isikhwama,Letlole lefe kapa lefe
+Could not load your pledges.,Asikwazanga ukulayisha izithembiso zakho.,Ha re a kgona ho kenya ditshepiso tsa hao.
+Fulfilled,Kufeziwe,E phethilwe
+In progress,Kuyaqhubeka,E ntse e tswela pele
+My pledges,Izithembiso zami,Ditshepiso tsa ka
+No pledges yet,Azikho izithembiso okwamanje,Ha ho na ditshepiso hajwale
+Past due date,Kwedlule usuku,Letsatsi le fetile
+Pledged,Okuthenjisiwe,Se tshepisitsweng
+Still to give,Okusasele ukunikelwa,Se sa ntseng se lokela ho fanwa
+What you promised and what is left,Okuthembisile nokusasele,Seo o se tshepisitseng le se setseng
+"When your church records a pledge for you, it shows here with what you have given toward it.","Uma ibandla lakho lirekhoda isithembiso sakho, sizovela lapha nokunikele kuso.","Ha kereke ya hao e ngola tshepiso ya hao, e tla hlaha mona le seo o se fanneng ho yona."
+Your pledges,Izithembiso zakho,Ditshepiso tsa hao
+{amount} left,Kusele {amount},Ho setse {amount}
+{received} of {pledged},{received} kokungu-{pledged},{received} ho {pledged}
+{received} of {pledged} · by {date},{received} kokungu-{pledged} · ngomhla ka-{date},{received} ho {pledged} · ka {date}

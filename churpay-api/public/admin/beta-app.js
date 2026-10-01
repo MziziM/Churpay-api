@@ -2918,6 +2918,7 @@
         {label:'Fund name', name:'name', placeholder:'Building Project', required:true},
         {label:'Code', name:'code', placeholder:'BLDG'},
         {label:'Status', name:'active', type:'select', options:[{label:'Active', value:'true'}, {label:'Inactive', value:'false'}], required:true},
+        {label:'Monthly target', name:'monthlyTarget', placeholder:'R 0.00 · leave empty for no target', inputmode:'decimal'},
         {label:'Picture', name:'illo', type:'illo', kind:'fund', autoFrom:'name', extraFrom:'code'}
       ] },
       generateQr:{ title:'Generate QR', detail:'Generate a live donation QR/web link for a selected fund.', cta:'Generate QR', mode:'Live data', modeClass:'live', fields:[
@@ -3776,7 +3777,7 @@
       var advanced = ['GROWTH','CHURCH_PLUS','ENTERPRISE'].indexOf(tier) >= 0;
       var churchPlus = ['CHURCH_PLUS','ENTERPRISE'].indexOf(tier) >= 0;
       if(['cash-giving','expenses','assets','liabilities','reports','budget'].indexOf(sectionKey) >= 0) return advanced;
-      if(sectionKey === '18a' || sectionKey === 'pledges') return churchPlus;
+      if(sectionKey === '18a') return churchPlus; // pledges are on every plan since 2026-10-01
       return true;
     }
     function betaSectionAllowed(panelName, sectionKey){
@@ -5842,7 +5843,7 @@
       ], rows, 'No Section 18A donor rows yet.');
     }
     function renderPledgesPage(card){
-      if(betaPlanGate('/api/admin/pledges') || ['CHURCH_PLUS','ENTERPRISE'].indexOf(betaPlatformTierCode()) < 0){
+      if(betaPlanGate('/api/admin/pledges')){
         renderMiniCard(card, [
           ['Current plan', betaPlatformTierCode().replace(/_/g,' ')],
           ['Required plan', 'CHURCH+']
@@ -11145,7 +11146,8 @@
             name:requirePayload(payload, 'name', 'Fund name'),
             code:String(payload.code || '').trim() || undefined,
             active:String(payload.active || 'true') === 'true',
-            illo:String(payload.illo || '').trim() || null
+            illo:String(payload.illo || '').trim() || null,
+            monthlyTarget:String(payload.monthlyTarget || '').trim() ? (parseMoneyInput(payload.monthlyTarget) || String(payload.monthlyTarget).trim()) : null
           }
         }).then(function(){ return fundId ? 'Fund updated.' : 'Fund created.'; });
       },
@@ -13517,8 +13519,9 @@
           return;
         }else if(action === 'fund-edit'){
           var fundRow = rowById(live.funds, id) || {};
-          openInlineActionCard('createFund', 'Edit fund', 'Update the fund name, code, or status.', actionFields('createFund', {
-            fundId:id, name:fundRow.name || '', code:fundRow.code || '', active:fundRow.active === false ? 'false' : 'true', illo:fundRow.iconId || fundRow.illo || ''
+          openInlineActionCard('createFund', 'Edit fund', 'Update the fund name, code, status or monthly target.', actionFields('createFund', {
+            fundId:id, name:fundRow.name || '', code:fundRow.code || '', active:fundRow.active === false ? 'false' : 'true', illo:fundRow.iconId || fundRow.illo || '',
+            monthlyTarget:Number(fundRow.monthlyTarget) > 0 ? String(Number(fundRow.monthlyTarget)) : ''
           }));
           return;
         }else if(action === 'fund-qr'){

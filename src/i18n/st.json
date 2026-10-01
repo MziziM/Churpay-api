@@ -2520,5 +2520,20 @@
   "We sent a 6-digit code to the email on this account.": "Re rometse khoutu ya dinomoro tse 6 imeileng ya akhaonte ena.",
   "Already on Churpay?": "O se o le teng ho Churpay?",
   "Sign in instead": "Kena ho e-na le hoo",
-  "No, I'm someone else": "Tjhe, ke motho e mong"
+  "No, I'm someone else": "Tjhe, ke motho e mong",
+  "Any fund": "Letlole lefe kapa lefe",
+  "Could not load your pledges.": "Ha re a kgona ho kenya ditshepiso tsa hao.",
+  "Fulfilled": "E phethilwe",
+  "In progress": "E ntse e tswela pele",
+  "My pledges": "Ditshepiso tsa ka",
+  "No pledges yet": "Ha ho na ditshepiso hajwale",
+  "Past due date": "Letsatsi le fetile",
+  "Pledged": "Se tshepisitsweng",
+  "Still to give": "Se sa ntseng se lokela ho fanwa",
+  "What you promised and what is left": "Seo o se tshepisitseng le se setseng",
+  "When your church records a pledge for you, it shows here with what you have given toward it.": "Ha kereke ya hao e ngola tshepiso ya hao, e tla hlaha mona le seo o se fanneng ho yona.",
+  "Your pledges": "Ditshepiso tsa hao",
+  "{amount} left": "Ho setse {amount}",
+  "{received} of {pledged}": "{received} ho {pledged}",
+  "{received} of {pledged} · by {date}": "{received} ho {pledged} · ka {date}"
 }

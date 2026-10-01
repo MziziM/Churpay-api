@@ -16,6 +16,7 @@ import { ChurpayPassScreen, VisitingCheckedInScreen } from "./src/screens/Churpa
 import { ServingScheduleScreen } from "./src/screens/ServingScheduleScreen";
 import { MyTeamScreen } from "./src/screens/MyTeamScreen";
 import { TestimoniesScreen } from "./src/screens/TestimoniesScreen";
+import { PledgesScreen } from "./src/screens/PledgesScreen";
 import { revokeSessions } from "./src/api";
 import { createOfflineActionQueue } from "./src/offline-actions.mjs";
 import "react-native-gesture-handler";
@@ -15555,6 +15556,7 @@ function ProfileScreen({ navigation, route }) {
           <View style={{ gap: ui(8) }}>
             <TxRow icon="ob-qr" title={t("My Churpay pass")} meta={t("Check in at any Churpay church")} onPress={() => navigation.navigate("ChurpayPass")} />
             <TxRow icon="ob-coins" title={t("Recurring plans")} onPress={() => navigation.navigate("RecurringGivings")} />
+            <TxRow icon="ob-gift" title={t("My pledges")} meta={t("What you promised and what is left")} onPress={() => navigation.navigate("Pledges")} />
             {isChurchAdmin ? <TxRow icon="ob-church" title={t("Church settings")} onPress={() => navigation.navigate("AdminChurch")} /> : null}
             {canOpenStaffDesk ? <TxRow icon="ob-qr" title={t("Check-ins desk")} onPress={() => navigation.navigate("AdminCheckIns")} /> : null}
           </View>
@@ -23162,6 +23164,7 @@ function RootNavigator() {
           <Stack.Screen name="CashReceipt" component={CashReceiptScreen} />
           <Stack.Screen name="MemberTransactions" component={MemberTransactionsScreen} />
           <Stack.Screen name="RecurringGivings" component={RecurringGivingsScreen} />
+          <Stack.Screen name="Pledges" component={PledgesScreen} />
           <Stack.Screen name="Notifications" component={MemberTabRedirectScreen} options={{ animation: "fade" }} />
           <Stack.Screen
             name="Profile"

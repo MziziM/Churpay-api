@@ -2520,5 +2520,20 @@
   "We sent a 6-digit code to the email on this account.": "Sithumele ikhodi yezinombolo ezi-6 ku-imeyili yale akhawunti.",
   "Already on Churpay?": "Usuvele ukhona ku-Churpay?",
   "Sign in instead": "Ngena kunalokho",
-  "No, I'm someone else": "Cha, ngingomunye umuntu"
+  "No, I'm someone else": "Cha, ngingomunye umuntu",
+  "Any fund": "Noma isiphi isikhwama",
+  "Could not load your pledges.": "Asikwazanga ukulayisha izithembiso zakho.",
+  "Fulfilled": "Kufeziwe",
+  "In progress": "Kuyaqhubeka",
+  "My pledges": "Izithembiso zami",
+  "No pledges yet": "Azikho izithembiso okwamanje",
+  "Past due date": "Kwedlule usuku",
+  "Pledged": "Okuthenjisiwe",
+  "Still to give": "Okusasele ukunikelwa",
+  "What you promised and what is left": "Okuthembisile nokusasele",
+  "When your church records a pledge for you, it shows here with what you have given toward it.": "Uma ibandla lakho lirekhoda isithembiso sakho, sizovela lapha nokunikele kuso.",
+  "Your pledges": "Izithembiso zakho",
+  "{amount} left": "Kusele {amount}",
+  "{received} of {pledged}": "{received} kokungu-{pledged}",
+  "{received} of {pledged} · by {date}": "{received} kokungu-{pledged} · ngomhla ka-{date}"
 }

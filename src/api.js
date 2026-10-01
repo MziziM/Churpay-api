@@ -2240,6 +2240,10 @@ export async function exportAdminTransactionsCsv({ limit = 5000, fundId, channel
 export function revokeSessions() { return request("/auth/sessions/revoke", { method: "POST" }); }
 
 // Testimonies: yours, and the coming services with whether each is already taken (one testimony per service).
+// The member's own pledges with what has come in (every plan, 2026-10-01).
+export function getMyPledges() {
+  return request("/church-life/pledges", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
+}
 export function getMyTestimonies() {
   return request("/church-life/testimonies", { timeoutMs: CHURCH_LIFE_READ_TIMEOUT });
 }

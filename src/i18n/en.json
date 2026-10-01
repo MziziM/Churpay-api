@@ -2520,5 +2520,20 @@
   "We sent a 6-digit code to the email on this account.": "We sent a 6-digit code to the email on this account.",
   "Already on Churpay?": "Already on Churpay?",
   "Sign in instead": "Sign in instead",
-  "No, I'm someone else": "No, I'm someone else"
+  "No, I'm someone else": "No, I'm someone else",
+  "Any fund": "Any fund",
+  "Could not load your pledges.": "Could not load your pledges.",
+  "Fulfilled": "Fulfilled",
+  "In progress": "In progress",
+  "My pledges": "My pledges",
+  "No pledges yet": "No pledges yet",
+  "Past due date": "Past due date",
+  "Pledged": "Pledged",
+  "Still to give": "Still to give",
+  "What you promised and what is left": "What you promised and what is left",
+  "When your church records a pledge for you, it shows here with what you have given toward it.": "When your church records a pledge for you, it shows here with what you have given toward it.",
+  "Your pledges": "Your pledges",
+  "{amount} left": "{amount} left",
+  "{received} of {pledged}": "{received} of {pledged}",
+  "{received} of {pledged} · by {date}": "{received} of {pledged} · by {date}"
 }

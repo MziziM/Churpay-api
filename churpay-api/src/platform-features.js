@@ -15,6 +15,7 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
       "Basic statements and exports",
       "Projects",
       "Church jobs",
+      "Pledge and commitment tracking",
     ]),
   }),
   GROWTH: Object.freeze({
@@ -48,7 +49,6 @@ export const PLATFORM_TIER_FEATURES = Object.freeze({
     features: Object.freeze([
       "500+ members",
       "Everything in Growth",
-      "Pledge and commitment tracking",
       "Section 18A certificate workflow",
       "Expense audit history",
       "Governance review tools",

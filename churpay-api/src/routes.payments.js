@@ -1296,6 +1296,16 @@ async function requireAdvancedFinanceFeature(req, res, next) {
   }
 }
 
+// Pledges are on every plan since 2026-10-01 (founder: "pledges should appear in members app for all tiers"); only the
+// role check of the Church+ finance guard below stays.
+function requireFinanceStaffRole(req, res, next) {
+  const role = normalizeChurchStaffRole(req.user?.role);
+  if (!FINANCE_REPORT_ROLES.has(role)) {
+    return res.status(403).json({ error: "Pledges are limited to church finance staff.", code: "FINANCE_ROLE_REQUIRED" });
+  }
+  return next();
+}
+
 async function requireChurchPlusFinanceFeature(req, res, next) {
   try {
     const role = normalizeChurchStaffRole(req.user?.role);
@@ -12387,12 +12397,20 @@ async function resolveChurchDefaultFundId(churchId) {
   return null;
 }
 
+// A fund's monthly target: empty means none (null); otherwise rands, R1 to R100m. false = not a valid amount.
+function parseFundMonthlyTarget(value) {
+  if (value === null || typeof value === "undefined" || String(value).trim() === "") return null;
+  const amount = Number(String(value).replace(/[R\s,]/gi, ""));
+  if (!Number.isFinite(amount) || amount < 1 || amount > 100000000) return false;
+  return Math.round(amount * 100) / 100;
+}
+
 async function listFundsForChurch(churchId, includeInactive = false) {
   await ensureRequiredChurchFunds(churchId);
 
   const where = includeInactive ? "church_id=$1" : "church_id=$1 and coalesce(active, true)=true";
   let funds = await db.manyOrNone(
-    `select id, code, name, active, illo as "iconId", created_at as "createdAt" from funds where ${where}
+    `select id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget", created_at as "createdAt" from funds where ${where}
      order by
        case lower(code)
          when 'general' then 0
@@ -12406,7 +12424,7 @@ async function listFundsForChurch(churchId, includeInactive = false) {
   if (!includeInactive && funds.length === 0) {
     await ensureRequiredChurchFunds(churchId);
     funds = await db.manyOrNone(
-      `select id, code, name, active, illo as "iconId", created_at as "createdAt" from funds where ${where}
+      `select id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget", created_at as "createdAt" from funds where ${where}
        order by
          case lower(code)
            when 'general' then 0
@@ -17391,6 +17409,13 @@ router.patch("/funds/:id", requireAdmin, async (req, res) => {
       params.push(cleanIllo(req.body.illo));
     }
 
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, "monthlyTarget")) {
+      const target = parseFundMonthlyTarget(req.body.monthlyTarget);
+      if (target === false) return res.status(400).json({ error: "Monthly target must be an amount from R1 to R100,000,000, or empty for none." });
+      sets.push(`monthly_target = $${idx++}`);
+      params.push(target);
+    }
+
     if (typeof active !== "undefined") {
       if (isRequiredFundCode(existing.code) && active === false) {
         return res.status(400).json({ error: "General Offering and Tithe are required funds and cannot be disabled" });
@@ -17407,7 +17432,7 @@ router.patch("/funds/:id", requireAdmin, async (req, res) => {
     params.push(churchId);
 
     const updated = await db.one(
-      `update funds set ${sets.join(", ")} where id=$${idx++} and church_id=$${idx} returning id, code, name, active, illo as "iconId"`,
+      `update funds set ${sets.join(", ")} where id=$${idx++} and church_id=$${idx} returning id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget"`,
       params
     );
 
@@ -17454,9 +17479,12 @@ router.post("/funds", requireAdmin, async (req, res) => {
       return res.status(409).json({ error: "Fund code already exists" });
     }
 
+    const monthlyTarget = parseFundMonthlyTarget(req.body?.monthlyTarget);
+    if (monthlyTarget === false) return res.status(400).json({ error: "Monthly target must be an amount from R1 to R100,000,000, or empty for none." });
+
     const row = await db.one(
-      `insert into funds (church_id, code, name, active, illo) values ($1,$2,$3,$4,$5) returning id, code, name, active, illo as "iconId"`,
-      [churchId, normalizedCode, name, typeof active === "undefined" ? true : !!active, cleanIllo(req.body?.illo)]
+      `insert into funds (church_id, code, name, active, illo, monthly_target) values ($1,$2,$3,$4,$5,$6) returning id, code, name, active, illo as "iconId", monthly_target as "monthlyTarget"`,
+      [churchId, normalizedCode, name, typeof active === "undefined" ? true : !!active, cleanIllo(req.body?.illo), monthlyTarget]
     );
 
     res.json({ fund: row });
@@ -50665,11 +50693,80 @@ router.post(
   }
 );
 
+// A member's own pledges for the app (every plan): the ones recorded against their record, or by their email or
+// phone when the church typed the giver in by hand. Progress counts the same gifts as Finance › Pledges.
+router.get("/church-life/pledges", requireAuth, async (req, res) => {
+  try {
+    const member = await db.oneOrNone("select id, church_id, email, phone from members where id=$1 and deleted_at is null", [req.user.id]);
+    if (!member?.church_id) return res.json({ pledges: [], summary: { pledged: 0, received: 0, remaining: 0 } });
+    const email = String(member.email || "").trim().toLowerCase();
+    const phone = String(member.phone || "").replace(/[^0-9]/g, "");
+    const rows = await db.manyOrNone(
+      `
+      select
+        p.id,
+        f.name as "fundName",
+        f.code as "fundCode",
+        p.pledged_amount as "pledgedAmount",
+        coalesce(paid.paid_amount,0)::numeric(12,2) as "receivedAmount",
+        greatest(p.pledged_amount - coalesce(paid.paid_amount,0),0)::numeric(12,2) as "remainingAmount",
+        p.start_date as "startDate",
+        p.target_date as "targetDate",
+        upper(p.status) as status
+      from church_pledges p
+      left join funds f on f.id = p.fund_id
+      left join lateral (
+        select coalesce(sum(t.amount),0)::numeric(12,2) as paid_amount
+        from transactions t
+        left join payment_intents pi on pi.id = t.payment_intent_id
+        where t.church_id = p.church_id
+          and (p.fund_id is null or t.fund_id = p.fund_id)
+          and ${TX_STATUS_EXPR} = any($5)
+          and ${NON_TICKET_INTENT_SQL}
+          and ${TX_EFFECTIVE_DATE_SQL} >= p.start_date
+          and (p.target_date is null or ${TX_EFFECTIVE_DATE_SQL} <= p.target_date)
+          and (
+            (p.member_id is not null and (coalesce(pi.metadata->>'memberId', '') = p.member_id::text or t.on_behalf_of_member_id::text = p.member_id::text))
+            or (
+              p.member_id is null
+              and nullif(lower(p.donor_email), '') is not null
+              and lower(coalesce(pi.payer_email, t.payer_email, '')) = lower(p.donor_email)
+            )
+            or (
+              p.member_id is null
+              and nullif(regexp_replace(coalesce(p.donor_phone, ''), '[^0-9]', '', 'g'), '') is not null
+              and regexp_replace(coalesce(pi.payer_phone, t.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g')
+                = regexp_replace(coalesce(p.donor_phone, ''), '[^0-9]', '', 'g')
+            )
+          )
+      ) paid on true
+      where p.church_id = $1
+        and upper(p.status) <> 'CANCELLED'
+        and (
+          p.member_id = $2::uuid
+          or (p.member_id is null and $3 <> '' and lower(coalesce(p.donor_email, '')) = $3)
+          or (p.member_id is null and length($4) >= 9 and right(regexp_replace(coalesce(p.donor_phone, ''), '[^0-9]', '', 'g'), 9) = right($4, 9))
+        )
+      order by case when upper(p.status) = 'ACTIVE' then 0 else 1 end, p.target_date nulls last, p.created_at desc
+      limit 50
+      `,
+      [member.church_id, member.id, email, phone, STATEMENT_DEFAULT_STATUSES]
+    );
+    const active = rows.filter((r) => r.status === "ACTIVE");
+    const sum = (key) => Math.round(active.reduce((t, r) => t + Number(r[key] || 0), 0) * 100) / 100;
+    return res.json({ pledges: rows, summary: { pledged: sum("pledgedAmount"), received: sum("receivedAmount"), remaining: sum("remainingAmount") } });
+  } catch (err) {
+    if (err?.code === "42P01") return res.json({ pledges: [], summary: { pledged: 0, received: 0, remaining: 0 } });
+    console.error("[church-life/pledges] error", err?.message || err, err?.stack);
+    return res.status(500).json({ error: "Could not load your pledges." });
+  }
+});
+
 router.get(
   "/admin/pledges",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -50833,7 +50930,7 @@ router.post(
   "/admin/pledges",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -50896,7 +50993,7 @@ router.patch(
   "/admin/pledges/:pledgeId",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "statements"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
