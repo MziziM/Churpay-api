@@ -51132,7 +51132,7 @@ router.get(
         when coalesce(${TX_REFUND_JSON_SQL}->>'completedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'completedAt')::timestamptz
         when coalesce(${TX_REFUND_JSON_SQL}->>'statusUpdatedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'statusUpdatedAt')::timestamptz
         when coalesce(${TX_REFUND_JSON_SQL}->>'requestedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'requestedAt')::timestamptz
-        else coalesce(t.updated_at, t.created_at)
+        else coalesce(pi.updated_at, t.created_at)
       end)`;
       const refundAmountSql = `(case
         when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$' then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(14,2)
@@ -52067,7 +52067,7 @@ router.get(
         when coalesce(${TX_REFUND_JSON_SQL}->>'completedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'completedAt')::timestamptz
         when coalesce(${TX_REFUND_JSON_SQL}->>'statusUpdatedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'statusUpdatedAt')::timestamptz
         when coalesce(${TX_REFUND_JSON_SQL}->>'requestedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'requestedAt')::timestamptz
-        else coalesce(t.updated_at, t.created_at)
+        else coalesce(pi.updated_at, t.created_at)
       end)`;
       const refundAmountSql = `(case
         when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$' then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(14,2)
@@ -52516,7 +52516,7 @@ router.get(
         when coalesce(${TX_REFUND_JSON_SQL}->>'completedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'completedAt')::timestamptz
         when coalesce(${TX_REFUND_JSON_SQL}->>'statusUpdatedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'statusUpdatedAt')::timestamptz
         when coalesce(${TX_REFUND_JSON_SQL}->>'requestedAt', '') ~ '^\\d{4}-\\d{2}-\\d{2}' then (${TX_REFUND_JSON_SQL}->>'requestedAt')::timestamptz
-        else coalesce(t.updated_at, t.created_at)
+        else coalesce(pi.updated_at, t.created_at)
       end)`;
       const refundAmountSql = `(case
         when coalesce(${TX_REFUND_JSON_SQL}->>'amount', '') ~ '^[0-9]+(\\.[0-9]+)?$' then (${TX_REFUND_JSON_SQL}->>'amount')::numeric(14,2)
