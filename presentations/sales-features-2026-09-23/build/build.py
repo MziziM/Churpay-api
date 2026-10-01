@@ -242,6 +242,11 @@ portal_slide(d, "Finance › Section 18A", "Tax certificates, done for you.",
               "Flags givers <b>missing an ID or tax number</b> and asks them in one message",
               "<b>Preview and issue</b> in February"],
              "p-finance-18a", tag="Church+", sayt="Pledges and 18A are Church+. Demo them on a Church+ church.")
+portal_slide(d, "Finance › Payouts", "Every rand, traced to the bank.",
+             ["<b>Paystack settles weekly</b> into the church's own account",
+              "<b>Gross, fees and net</b> on every payout",
+              "<b>Details</b> opens the gifts inside each payout"],
+             "p-payouts", sayt="“Churpay never holds your money. Here is every payment into your FNB account.”")
 d.add(f'<div class="head"><div class="eyebrow">Finance · also inside</div><h2 style="font-size:44px">The church&rsquo;s books, not just its giving.</h2></div><div class="grid4">'
       + "".join(f'<div class="card"><h3>{h}</h3><p>{p}</p></div>' for h, p in [
           ("Payouts", "Every Paystack settlement to the church's own bank account, with fees shown."),
@@ -253,6 +258,11 @@ d.add(f'<div class="head"><div class="eyebrow">Finance · also inside</div><h2 s
           ("Month close", "Record, count, reconcile, payout, 18A: one checklist per month."),
           ("Exports", "Transactions and reports to CSV for the auditor."),
       ]) + "</div>", "grey")
+portal_slide(d, "Finance › Assets", "What the church owns and owes.",
+             ["<b>Asset register</b>: sound desk, chairs, the bus, with value after depreciation",
+              "<b>Needs attention</b>: items flagged for repair",
+              "<b>Liabilities</b>: loans, unpaid bills and overdue items with a Settle button"],
+             "p-assets")
 portal_slide(d, "People", "Nobody falls through the cracks.",
              ["<b>One directory</b> of members, households and visitors",
               "<b>Visitors to members</b>: who came, who returned, who joined",
@@ -263,10 +273,25 @@ portal_slide(d, "Church Life", "Sundays and everything between.",
               "<b>Calendar, services and service plans</b>, read by the pastors app",
               "<b>Volunteer teams</b>, events with tickets, <b>care and prayer</b>"],
              "p-life")
+portal_slide(d, "Church Life › Care", "Care that is never forgotten.",
+             ["<b>Apologies</b> from the app, acknowledged with a pastoral reply",
+              "<b>Help requests</b>: families in need, assigned to someone and followed to Helped",
+              "<b>Follow-ups</b> with due dates, overdue flagged"],
+             "p-care")
+portal_slide(d, "Church Life › Rooms", "Rooms and equipment, booked.",
+             ["<b>Halls, boardroom, kids rooms</b> and equipment in one list",
+              "<b>Bookings</b> that need approval wait for the admin",
+              "Children are <b>placed in kids rooms</b> by age"],
+             "p-rooms")
+portal_slide(d, "Church Life › Committees", "Boards and committees, with terms.",
+             ["<b>Church board, finance and youth committees</b>",
+              "<b>Offices</b>: chairperson, secretary, treasurer",
+              "<b>Two-year terms</b>, with a reminder when they end"],
+             "p-committees")
 portal_slide(d, "Forms", "Registrations, with payment built in.",
-             ["<b>Every answer type</b>, conditional questions and file uploads",
-              "<b>Take payment</b> on the form: camp fees, deposits",
-              "<b>Answers and CSV</b>, submission emails, closing dates"],
+             ["<b>Templates</b>: camp or trip, visitor card, membership, volunteer sign-up",
+              "<b>Take payment</b> on the form: full fee or a deposit",
+              "<b>Every response</b> with what is paid and what is still owed"],
              "p-forms-builder")
 portal_slide(d, "Admin", "Set up once, share safely.",
              ["<b>Church profile, logo and branding colours</b>, carried into the app",
@@ -304,6 +329,11 @@ d.add(f'<div class="head"><div class="eyebrow">New on the platform</div><h2 styl
           ("Households", "Families linked by address, so one tap checks the whole family in."),
           ("Your own pictures", "The church picks the illustrations its members see in the app."),
       ]) + "</div>", "warm")
+portal_slide(d, "Church Life › Broadcasts", "One message to the right people.",
+             ["<b>Audiences</b>: parents, young adults, members who missed three Sundays",
+              "<b>Templates</b> for the messages you send every week",
+              "<b>Sent history</b> with how many people each one reached"],
+             "p-broadcasts")
 d.add(f'<div class="head"><div class="eyebrow">Messaging</div><h2 style="font-size:44px">Say it once. Everyone hears it.</h2></div><div class="grid3">'
       + "".join(f'<div class="card"><div class="k">{k}</div><h3>{h}</h3><p>{p}</p></div>' for k, h, p in [
           ("Included", "Push and email", "Service reminders, event notices, receipts and broadcasts to groups or the whole church."),
