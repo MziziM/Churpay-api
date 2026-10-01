@@ -239,6 +239,10 @@ async function seedChurch(t, church) {
       gifts.push({ p, fund, amount, at, channel: chance(0.75) ? "app" : "web" });
     }
   }
+  // the reps' member-app login (demo.member@churpay.com, create-demo-accounts --member) gives R1 000 a month to the
+  // Building Fund toward its pledge (seedNewerFeatures), so Profile › My pledges shows progress in a demo (2026-10-01)
+  const demoMember = await t.oneOrNone("select id, full_name as name from members where church_id = $1 and lower(email) = 'demo.member@churpay.com' limit 1", [churchId]);
+  if (demoMember) for (const w of [-16, -12, -8, -4, -1]) gifts.push({ p: demoMember, fund: funds.BUILDING, amount: 1000, at: sunday(w, 9, 30), channel: "app" });
   const piRows = [];
   const txRows = [];
   for (const g of gifts) {
@@ -577,6 +581,30 @@ async function seedNewerFeatures(t, { churchId, people, staff, pastor, funds, se
     await insertMany(t, "church_pledges", ["church_id", "fund_id", "member_id", "donor_name", "pledged_amount", "start_date", "target_date", "status", "notes", "created_by"],
       pledgers.map((p, i) => [churchId, funds.BUILDING, p.id, p.name, pick([5000, 10000, 10000, 15000, 25000, 50000]), iso(day(-200)), iso(day(420)), i === 3 ? "FULFILLED" : "ACTIVE", TAG, lerato.id]));
     counts.pledges = pledgers.length;
+    const demoMember = await t.oneOrNone("select id, full_name from members where church_id = $1 and lower(email) = 'demo.member@churpay.com' limit 1", [churchId]);
+    if (demoMember) {
+      await t.none(
+        `insert into church_pledges (church_id, fund_id, member_id, donor_name, pledged_amount, start_date, target_date, status, notes, created_by)
+         values ($1,$2,$3,$4,12000,$5,$6,'ACTIVE',$7,$8)`,
+        [churchId, funds.BUILDING, demoMember.id, demoMember.full_name || "Demo member", iso(day(-130)), iso(day(230)), TAG, lerato.id]
+      );
+      counts.pledges += 1;
+    }
+  }
+
+  // Finance › Funds "Targets this month": each fund's monthly target set a little above what it took on average over the
+  // last three full months, rounded to R1 000, so the bricks show real progress (funds.monthly_target, 2026-10-01)
+  const hasTarget = await t.oneOrNone("select 1 from information_schema.columns where table_name = 'funds' and column_name = 'monthly_target'");
+  if (hasTarget) {
+    const set = await t.result(
+      `update funds f set monthly_target = greatest(1000, round(coalesce(x.avg_month, 0) * 1.1 / 1000) * 1000)
+         from (select fund_id, sum(amount) / 3.0 as avg_month from transactions
+                where church_id = $1 and created_at >= date_trunc('month', now()) - interval '3 months' and created_at < date_trunc('month', now())
+                group by fund_id) x
+        where f.id = x.fund_id and f.church_id = $1`,
+      [churchId]
+    );
+    counts.fundTargets = set.rowCount;
   }
 
   const hasTaxRef = await t.oneOrNone("select 1 from information_schema.columns where table_name = 'church_member_profiles' and column_name = 'tax_reference'");
