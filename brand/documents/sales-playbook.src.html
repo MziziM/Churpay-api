@@ -1,0 +1,280 @@
+<title>Churpay Sales Playbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+{{CSS}}
+{{DECK_CSS}}
+/* product tour slides: a real screen on the left, what to say on the right */
+.tour{display:grid;grid-template-columns:1.55fr 1fr;gap:30px;flex:1;min-height:0;align-items:start}
+.shot{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 10px 30px rgba(20,27,34,.14);background:var(--page)}
+.shot-frame{border-radius:16px;overflow:hidden;max-height:396px}
+.phones{display:flex;gap:16px;justify-content:center;align-items:flex-start}
+.phones img{width:180px;border-radius:22px;box-shadow:0 10px 30px rgba(20,27,34,.16)}
+.say{display:grid;gap:12px;align-content:start}
+.say .card{padding:16px 18px}
+.say .card h3{font-size:16.5px}
+.say .card p{font-size:14.5px;margin-top:4px}
+.steps{display:grid;gap:10px;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;background:var(--page);border-radius:16px;padding:14px 16px;font-size:16px;color:var(--muted)}
+.slide.warm .steps li{background:var(--card)}
+.steps li::before{counter-increment:s;content:counter(s);width:30px;height:30px;border-radius:999px;background:var(--teal-pale);color:var(--teal-deep);display:grid;place-items:center;font-weight:600;font-size:14px}
+.steps li b{color:var(--ink);font-weight:600}
+.slide .tbl td,.slide .tbl th{padding-top:9px;padding-bottom:9px}
+.objection{font-weight:600;color:var(--ink);font-size:17px}
+</style>
+{{SPRITE}}
+<div class="deck">
+  <div class="bar-top">
+    <span class="logo" aria-label="churpay"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+    <div class="ctrl">
+      <button class="page-pill" id="prev" type="button">Back</button>
+      <span class="count num" id="count">1 / 1</span>
+      <button class="page-pill" id="next" type="button">Next</button>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+
+    <article class="slide warm">
+      <div class="cover">
+        <div>
+          <span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span>
+          <div class="eyebrow">Sales playbook · October 2026</div>
+          <h1 style="margin-top:12px">Everything a rep needs to sell Churpay.</h1>
+          <p class="lede" style="margin-top:18px">The product, the prices, the week, the CRM and the close. The full detail is in the Sales Training Manual.</p>
+        </div>
+        <svg class="il" aria-hidden="true"><use href="#il-growth"/></svg>
+      </div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">What Churpay is</div>
+      <h2>Giving first. Then the whole church, in one place.</h2>
+      <div class="cols c3">
+        <div class="card"><svg class="il" aria-hidden="true"><use href="#il-give"/></svg><h3>Member app</h3><p>Give by card or QR, see every gift, the calendar, family and serving. English, isiZulu and Sesotho.</p></div>
+        <div class="card"><svg class="il" aria-hidden="true"><use href="#il-greeter"/></svg><h3>Kiosk</h3><p>Sunday check-in, children's drop-off and pickup with labels, visitors and decisions, and cash counts.</p></div>
+        <div class="card"><svg class="il" aria-hidden="true"><use href="#il-counter"/></svg><h3>Church portal</h3><p>Finance, people and church life for the pastor, admin and treasurer. One set of records under all three.</p></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>2</span></div>
+    </article>
+
+    <article class="slide warm">
+      <div class="eyebrow">The pain you sell against</div>
+      <h2>Ask these first. Every "no" is your opening.</h2>
+      <div class="cols c3">
+        <div class="card"><h3>"Can you see this month's giving by fund, right now?"</h3><p>Most can't. Weak records mean weak reporting.</p></div>
+        <div class="card"><h3>"Where is your member list?"</h3><p>In exercise books and old phones. People fall through the cracks.</p></div>
+        <div class="card"><h3>"How long does Sunday's money take?"</h3><p>Hours of counting, receipts and reconciling, every week.</p></div>
+        <div class="card"><h3>"Who knows which child went home with whom?"</h3><p>Children's safety with a paper list is a risk.</p></div>
+        <div class="card"><h3>"What happens at 200 people?"</h3><p>What works at 50 collapses at 200. Growth becomes chaos.</p></div>
+        <div class="card"><h3>"Do members trust where the money goes?"</h3><p>Clean books and receipts grow giving.</p></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>3</span></div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">Product tour · 1 of 5 · the member app</div>
+      <h2>Give in two taps. The church gets every rand.</h2>
+      <div class="tour" style="grid-template-columns:1.7fr 1fr">
+        <div class="phones">
+          <img src="{{IMG:app-give}}" alt="Give screen">
+          <img src="{{IMG:app-confirm}}" alt="Confirm gift">
+          <img src="{{IMG:app-history}}" alt="Giving history">
+        </div>
+        <div class="say">
+          <div class="card"><h3>Show</h3><p>Pick a fund, an amount, once or monthly, then confirm. The receipt is instant and the year's total is on the first screen.</p></div>
+          <div class="card"><h3>Say</h3><p>"The small fee is paid by the giver. Your church receives the full gift, less Paystack's card fee."</p></div>
+          <div class="card"><h3>No app?</h3><p>The church's own giving page and QR code work in any phone's browser.</p></div>
+        </div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>4</span></div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">Product tour · 2 of 5 · the portal Home</div>
+      <h2>The pastor's week on one screen.</h2>
+      <div class="tour">
+        <div class="shot-frame"><img class="shot" src="{{IMG:portal-home}}" alt="Portal Home"></div>
+        <div class="say">
+          <div class="card"><h3>This Sunday</h3><p>The service, its team, kids church and what else is on the calendar.</p></div>
+          <div class="card"><h3>Awaiting you</h3><p>Only what needs someone: refunds, cash counts, invoices, doubled records.</p></div>
+          <div class="card"><h3>Month close</h3><p>How far the books are for the month, step by step.</p></div>
+        </div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>5</span></div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">Product tour · 3 of 5 · Finance</div>
+      <h2>Card, EFT and cash in one register.</h2>
+      <div class="tour">
+        <div class="shot-frame"><img class="shot" src="{{IMG:portal-finance}}" alt="Finance overview"></div>
+        <div class="say">
+          <div class="card"><h3>Every gift, every fund</h3><p>Giving by fund and by branch, recurring plans, payouts and refunds.</p></div>
+          <div class="card"><h3>Cash, safely</h3><p>Two counters, two PINs, the admin approves, then one deposit to the bank.</p></div>
+          <div class="card"><h3>The books</h3><p>Bank statement inbox, expenses, budgets, payroll and statements. 18A certificates on Church+.</p></div>
+        </div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>6</span></div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">Product tour · 4 of 5 · People and Church Life</div>
+      <h2>Nobody falls through the cracks.</h2>
+      <div class="tour">
+        <div class="shot-frame"><img class="shot" src="{{IMG:portal-services}}" alt="Church Life services"></div>
+        <div class="say">
+          <div class="card"><h3>People</h3><p>Members, households and visitors, with follow-ups. Import from Excel, or move from Church Center.</p></div>
+          <div class="card"><h3>Services and plans</h3><p>Every service with its attendance, the order of service, the team, and Publish.</p></div>
+          <div class="card"><h3>Care</h3><p>Prayer, testimonies, first-time decisions and families who need help.</p></div>
+        </div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>7</span></div>
+    </article>
+
+    <article class="slide warm">
+      <div class="eyebrow">Product tour · 5 of 5 · the kiosk and the pastors app</div>
+      <h2>At the door on Sunday, in the pastor's pocket all week.</h2>
+      <div class="tour" style="grid-template-columns:1.25fr 1fr">
+        <div class="shot-frame"><img class="shot" src="{{IMG:kiosk}}" alt="Kiosk welcome screen"></div>
+        <div class="shot-frame"><img class="shot" src="{{IMG:pastors-app}}" alt="Pastors app"></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>8</span></div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">New on the platform</div>
+      <h2>Show these when they answer the church's pain.</h2>
+      <div class="cols c3">
+        <div class="card"><h3>Members from Excel</h3><p>First name and Surname columns work. Or move everything from Church Center, teams and plans included.</p></div>
+        <div class="card"><h3>Service plans</h3><p>Order, team, rehearsal, Publish. The pastors app reads the published plan.</p></div>
+        <div class="card"><h3>Decisions at the altar call</h3><p>Recorded on the same person from the kiosk, the pastors app or the portal, with a follow-up.</p></div>
+        <div class="card"><h3>Branches</h3><p>Money, people and staff by branch, with branch bank accounts. 2 on Growth, 4 on Church+.</p></div>
+        <div class="card"><h3>Payroll</h3><p>Pay runs, payslips and tax submissions. 5 staff on Growth, 15 on Church+.</p></div>
+        <div class="card"><h3>One person, one account</h3><p>A second phone or email goes on the same record and signs in. Doubles are found and merged.</p></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>9</span></div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">Pricing · rand · no VAT added</div>
+      <h2>Free to start. Pay when the church grows.</h2>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th></th><th>Starter</th><th>Growth</th><th>Church+</th></tr></thead>
+        <tbody>
+          <tr><td>Price</td><td>R0</td><td><b>R499</b> a month · R4,999 a year</td><td><b>R1,499</b> a month · R14,999 a year</td></tr>
+          <tr><td>Church size</td><td>0 to 99 people</td><td>100 to 499</td><td>500+</td></tr>
+          <tr><td>Fee per gift, paid by the giver</td><td>R2.50 + 1.5%</td><td>R2.50 + 1.25%</td><td>R2.50 + 1%</td></tr>
+          <tr><td>Admin seats</td><td>1</td><td>5</td><td>Unlimited</td></tr>
+          <tr><td>Branches</td><td>1</td><td>2 · then R149 a month each</td><td>4 · then R149 a month each</td></tr>
+          <tr><td>Payroll staff</td><td>—</td><td>5 · then R25 a month each</td><td>15 · then R25 a month each</td></tr>
+          <tr><td>WhatsApp messages a month</td><td>50</td><td>300</td><td>1,000</td></tr>
+        </tbody>
+      </table></div>
+      <p class="fine" style="font-size:14px">30-day free trial on Growth and Church+ until the end of 2027. Message top-ups: 100 for R69, 500 for R299. Receipts are always free. SMS is off: never promise it.</p>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>10</span></div>
+    </article>
+
+    <article class="slide warm">
+      <div class="eyebrow">Why churches say yes</div>
+      <h2>Four sentences that close the room.</h2>
+      <div class="cols c2">
+        <div class="card"><h3>We never hold the money</h3><p>Giving lands in the church's own Paystack subaccount. This one sentence kills the biggest fear.</p></div>
+        <div class="card"><h3>Priced in rand</h3><p>The US platforms are priced in dollars for US churches. Churpay is built and priced for South Africa.</p></div>
+        <div class="card"><h3>Built by a pastor</h3><p>The founder is a pastor and a developer. The church building for itself, not outsiders selling to it.</p></div>
+        <div class="card"><h3>Local to the bone</h3><p>Paystack, cash counts, isiZulu and Sesotho, Section 18A certificates, church networks and levies.</p></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>11</span></div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">Objections</div>
+      <h2>When the pastor pushes back.</h2>
+      <div class="cols c2">
+        <div class="card"><p class="objection">"We can't afford software."</p><p>Starter is R0 for good. Growth is R499 a month: less than an hour of a bookkeeper's time. Annual saves two months.</p></div>
+        <div class="card"><p class="objection">"Will you hold our money?"</p><p>Never. Gifts settle into your church's own account. We cannot touch a cent.</p></div>
+        <div class="card"><p class="objection">"Our members are older."</p><p>Cash stays: it is counted and receipted in Churpay. Online giving grows from the young people first.</p></div>
+        <div class="card"><p class="objection">"We use the bank and a spreadsheet."</p><p>The bank moves money. It doesn't know your members, services, children or receipts. One system, not five.</p></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>12</span></div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">Your month</div>
+      <h2>10 paying churches. Every month.</h2>
+      <div class="stats">
+        <div><b>60</b><span>church visits</span></div>
+        <div><b>20</b><span>demos, on the demo church</span></div>
+        <div><b>15</b><span>signups, through your link</span></div>
+        <div><b>10</b><span>paying churches · the R2,000 bonus line</span></div>
+      </div>
+      <div class="cols c2">
+        <div class="card"><h3>Where</h3><p>Gauteng and KwaZulu-Natal first, Eastern Cape from July 2027. Other provinces come through denominations: hand those to the founder.</p></div>
+        <div class="card"><h3>Your week</h3><p>Monday: team CRM review. The founder is in one province each week: book your best demos for that week. Get every church to 20 online givers by its month 3.</p></div>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>13</span></div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">Your CRM</div>
+      <h2>If it is not in the CRM, it did not happen.</h2>
+      <div class="tour">
+        <div class="shot-frame"><img class="shot" src="{{IMG:crm-home}}" alt="CRM home"></div>
+        <ol class="steps">
+          <li><span><b>Sign in with your own work email</b> and install the CRM as an app.</span></li>
+          <li><span><b>Log every call and visit</b> with a next step. Add to Google Calendar in one tap.</span></li>
+          <li><span><b>Fix, never re-log:</b> edit an entry to swap a wrong photo.</span></li>
+          <li><span><b>Ask for a rating</b> from the lead, on WhatsApp.</span></li>
+          <li><span><b>Watch Going live:</b> Paystack, first gift, QR stands, 20 givers.</span></li>
+        </ol>
+      </div>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>14</span></div>
+    </article>
+
+    <article class="slide warm">
+      <div class="eyebrow">Church kit · sold on site · no VAT added</div>
+      <h2>Put the kit on the table in every demo.</h2>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Item</th><th>What it is</th><th class="r">Price</th></tr></thead>
+        <tbody>
+          <tr><td>QR stands</td><td>5 A5 stands with the church's own QR code. First pack free with a paid plan.</td><td class="r num">R790</td></tr>
+          <tr><td>Floor kiosk</td><td>iPad, lockable stand, Brother printer and labels</td><td class="r num">R16,900 or R18,900</td></tr>
+          <tr><td>Desk kiosk</td><td>The same kiosk in a padlocked desk enclosure</td><td class="r num">R15,900 or R17,900</td></tr>
+          <tr><td>Foyer tablet</td><td>iPad on a lockable stand for giving and visitor sign-in</td><td class="r num">R10,900 or R12,900</td></tr>
+          <tr><td>Printer kit</td><td>Printer and 2 rolls for the church's own iPad · setup visit R950</td><td class="r num">R6,900</td></tr>
+          <tr><td>Samsung kiosk</td><td>Only once the founder confirms Android printing has passed its test</td><td class="r num">R14,900</td></tr>
+        </tbody>
+      </table></div>
+      <p class="fine" style="font-size:14px">The church pays by EFT, then we order. You earn 10% of what Churpay keeps on each item.</p>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>15</span></div>
+    </article>
+
+    <article class="slide">
+      <div class="eyebrow">After yes</div>
+      <h2>Live in an afternoon. Giving by Sunday.</h2>
+      <ol class="steps">
+        <li><span><b>Sign up through your link</b> with the documents: registration, bank letter, ID, proof of address, logo.</span></li>
+        <li><span><b>One account per person,</b> starting with the pastor. A second phone or email goes on the same account, never a second sign-up.</span></li>
+        <li><span><b>Connect Paystack,</b> create the funds, make a test gift.</span></li>
+        <li><span><b>Bring the members in</b> from Excel, or move them from Church Center.</span></li>
+        <li><span><b>First Sunday:</b> QR stands on the tables, the pastor announces it, members join in the app.</span></li>
+      </ol>
+      <div class="foot"><span class="logo"><svg viewBox="0 0 1238.75 234"><use href="#cp-logo"/></svg></span><span>16</span></div>
+    </article>
+
+    <article class="slide warm">
+      <div class="cover">
+        <div>
+          <div class="eyebrow">The close</div>
+          <p class="quote" style="margin-top:14px">"Pastor, Churpay lets your church receive tithes and offerings online, and the money goes straight into the church's own account. We never touch it. The same app runs your members, services and books. Built in South Africa by a pastor, priced in rand. Can I set you up today? It costs nothing to start."</p>
+          <p class="lede" style="margin-top:20px">Sign them up on Starter in the meeting. Demo Growth against the pain they named. Follow up in week two.</p>
+        </div>
+        <svg class="il" aria-hidden="true"><use href="#il-support"/></svg>
+      </div>
+    </article>
+
+  </div>
+  <div class="dots" id="dots"></div>
+</div>
+<script>
+{{DECK_JS}}
+</script>
