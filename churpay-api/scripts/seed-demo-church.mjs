@@ -88,6 +88,7 @@ async function removeSeed(t, churchId) {
     ["church_payroll_runs", `church_id = $1 and notes = '${TAG}'`],
     ["church_payroll_employees", `church_id = $1 and notes = '${TAG}'`],
     ["church_expense_budgets", `church_id = $1 and notes = '${TAG}'`],
+    ["church_payouts", `church_id = $1 and paystack_transfer_code like 'DEMO-%'`],
     ["church_group_attendance", `church_id = $1 and (notes = '${TAG}' or member_pk in ${seeded})`],
     ["church_group_meetings", `church_id = $1 and notes = '${TAG}'`],
     ["church_group_members", `church_id = $1 and member_pk in ${seeded}`],
@@ -642,6 +643,29 @@ async function seedNewerFeatures(t, { churchId, people, staff, pastor, funds, se
         items.map((x) => [churchId, run.id, x.id, x.name, x.title, x.salary, x.paye + x.uif, x.net]));
     }
     counts.payroll = `${employees.length} staff, 4 runs`;
+  }
+
+  if (await hasTable(t, "church_payouts")) {
+    // a Paystack settlement every Monday for the Sunday before: settled ones paid into the church's account, linked to their gifts
+    const weeks = await t.any(
+      `select date_trunc('week', created_at) as wk, sum(church_net_amount)::numeric(12,2) as net, sum(platform_fee_amount)::numeric(12,2) as fee
+         from transactions where church_id = $1 and reference like 'DEMO%' group by 1 order by 1`, [churchId]);
+    let paid = 0;
+    for (const w of weeks) {
+      const settle = new Date(new Date(w.wk).getTime() + 7 * 86400000 + 8 * 3600000); // the Monday after, 10:00 SAST
+      const done = settle < new Date();
+      const code = `DEMO-TRF-${iso(settle).replace(/-/g, "")}`;
+      const payout = await t.one(
+        `insert into church_payouts (church_id, paystack_transfer_code, amount_zar, platform_fee_amount, net_to_church_amount, currency, status, bank_name, bank_account_last4, recipient_name, settlement_date, initiated_at, settled_at, source, created_at, updated_at)
+         values ($1,$2,$3,$4,$3,'ZAR',$5,'FNB','4821','Demo Church',$6,$7,$8,'MANUAL',$7,$7) returning id`,
+        [churchId, code, w.net, w.fee, done ? "SUCCESS" : "PENDING", iso(settle), new Date(settle.getTime() - 2 * 3600000), done ? settle : null]);
+      await t.none(
+        `insert into church_payout_transactions (payout_id, transaction_id, amount_share_zar)
+         select $2, id, church_net_amount from transactions where church_id = $1 and reference like 'DEMO%' and date_trunc('week', created_at) = $3`,
+        [churchId, payout.id, w.wk]);
+      if (done) paid += 1;
+    }
+    counts.payouts = `${paid} paid, ${weeks.length - paid} pending`;
   }
 
   if (await hasTable(t, "church_expense_budgets")) {
