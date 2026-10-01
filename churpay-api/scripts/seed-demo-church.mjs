@@ -61,6 +61,11 @@ async function insertMany(t, table, columns, rows, chunk = 400) {
   }
 }
 
+// newer features may not be on every database yet: their sections are skipped there
+async function hasTable(t, table) {
+  return Boolean(await t.oneOrNone("select 1 from information_schema.tables where table_schema = 'public' and table_name = $1", [table]));
+}
+
 async function findDemoChurch(t) {
   const rows = await t.any("select id, name, join_code from churches where is_demo is true order by name");
   if (rows.length !== 1) throw new Error(`expected exactly one church marked is_demo, found ${rows.length}`);
@@ -70,6 +75,19 @@ async function findDemoChurch(t) {
 async function removeSeed(t, churchId) {
   const seeded = `(select id from members where church_id = $1 and member_id like 'DM-%')`;
   const steps = [
+    ["volunteer_term_ratings", `church_id = $1 and term_id in (select id from volunteer_role_terms where church_id = $1 and performance_notes = '${TAG}')`],
+    ["volunteer_role_terms", `church_id = $1 and performance_notes = '${TAG}'`],
+    ["church_testimonies", `church_id = $1 and member_pk in ${seeded}`],
+    ["church_service_plans", `church_id = $1 and notes = '${TAG}'`],
+    ["church_pastor_engagements", `church_id = $1 and pastor_member_pk in ${seeded}`],
+    ["church_pledges", `church_id = $1 and notes = '${TAG}'`],
+    ["recurring_givings", `church_id = $1 and notes = '${TAG}'`],
+    ["church_cash_count_entries", `church_id = $1 and cash_count_id in (select id from church_cash_counts where church_id = $1 and device_label = '${TAG}')`],
+    ["church_cash_counts", `church_id = $1 and device_label = '${TAG}'`],
+    ["church_payroll_items", `church_id = $1 and run_id in (select id from church_payroll_runs where church_id = $1 and notes = '${TAG}')`],
+    ["church_payroll_runs", `church_id = $1 and notes = '${TAG}'`],
+    ["church_payroll_employees", `church_id = $1 and notes = '${TAG}'`],
+    ["church_expense_budgets", `church_id = $1 and notes = '${TAG}'`],
     ["church_group_attendance", `church_id = $1 and (notes = '${TAG}' or member_pk in ${seeded})`],
     ["church_group_meetings", `church_id = $1 and notes = '${TAG}'`],
     ["church_group_members", `church_id = $1 and member_pk in ${seeded}`],
@@ -101,6 +119,7 @@ async function removeSeed(t, churchId) {
   ];
   const removed = {};
   for (const [table, where] of steps) {
+    if (!(await hasTable(t, table))) continue;
     const res = await t.result(`delete from ${table} where ${where}`, [churchId]);
     if (res.rowCount) removed[table] = res.rowCount;
   }
@@ -226,11 +245,11 @@ async function seedChurch(t, church) {
     const fee = Math.round((2.5 + g.amount * 0.01) * 100) / 100;
     const ref = crypto.randomBytes(6).toString("hex").toUpperCase();
     const project = g.fund === funds.BUILDING ? projectId : null;
-    piRows.push([pi, churchId, churchId, g.fund, g.amount, "ZAR", "PAID", "paystack", g.p.name, g.p.name, "member", g.channel, `DEMO-${ref}`, fee, 0.01, 2.5, g.amount + fee, 0, g.amount, iso(g.at), g.at, g.at, g.channel === "app" ? "DIRECT_APP" : "PUBLIC_GIVE"]);
+    piRows.push([pi, churchId, churchId, g.fund, g.amount, "ZAR", "PAID", "paystack", g.p.name, g.p.name, "member", g.channel, `DEMO-${ref}`, fee, 0.01, 2.5, g.amount + fee, 0, g.amount, iso(g.at), g.at, g.at, g.channel === "app" ? "DIRECT_APP" : "PUBLIC_GIVE", JSON.stringify({ memberId: g.p.id, demoSeed: true })]);
     txRows.push([tx, churchId, churchId, g.fund, pi, g.amount, fee, 0.01, 2.5, g.amount + fee, 0, g.amount, g.p.name, "member", `DEMO${ref}`, g.channel, "paystack", project, g.at]);
   }
   await insertMany(t, "payment_intents",
-    ["id", "church_id", "organization_id", "fund_id", "amount", "currency", "status", "provider", "member_name", "payer_name", "payer_type", "channel", "m_payment_id", "platform_fee_amount", "platform_fee_pct", "platform_fee_fixed", "amount_gross", "payfast_fee_amount", "church_net_amount", "service_date", "created_at", "updated_at", "source"],
+    ["id", "church_id", "organization_id", "fund_id", "amount", "currency", "status", "provider", "member_name", "payer_name", "payer_type", "channel", "m_payment_id", "platform_fee_amount", "platform_fee_pct", "platform_fee_fixed", "amount_gross", "payfast_fee_amount", "church_net_amount", "service_date", "created_at", "updated_at", "source", "metadata"],
     piRows);
   await insertMany(t, "transactions",
     ["id", "church_id", "organization_id", "fund_id", "payment_intent_id", "amount", "platform_fee_amount", "platform_fee_pct", "platform_fee_fixed", "amount_gross", "payfast_fee_amount", "church_net_amount", "payer_name", "payer_type", "reference", "channel", "provider", "project_id", "created_at"],
@@ -322,6 +341,7 @@ async function seedChurch(t, church) {
   const upcoming = services.filter((s) => s.w >= 1 && s.w <= 4);
   let volunteerCursor = 40;
   const assignmentRows = [];
+  const ministryTeams = [];
   for (const [i, [name, roles]] of ministryDefs.entries()) {
     const ministryId = uuid();
     await t.none("insert into church_ministries (id, church_id, organization_id, name, code, description, active) values ($1,$2,$2,$3,$4,$5,true)",
@@ -330,6 +350,8 @@ async function seedChurch(t, church) {
     for (const role of roles) {
       roleIds.push((await t.one("insert into church_ministry_roles (church_id, organization_id, ministry_id, role_name, default_term_months, active) values ($1,$1,$2,$3,12,true) returning id", [churchId, ministryId, role])).id);
     }
+    const team = roleIds.map((roleId, k) => ({ roleId, person: people[(volunteerCursor + 1 + k) % people.length] }));
+    ministryTeams.push({ ministryId, name, team });
     for (const s of upcoming) {
       const scheduleId = (await t.one(
         "insert into ministry_schedules (church_id, organization_id, ministry_id, service_id, schedule_date, title, notes, status) values ($1,$1,$2,$3,$4,$5,$6,'PUBLISHED') returning id",
@@ -440,7 +462,201 @@ async function seedChurch(t, church) {
     counts.branches = "Main campus (main), Soweto";
   }
 
+  Object.assign(counts, await seedNewerFeatures(t, { churchId, people, staff: people.slice(0, 6), pastor, funds, services, ministryTeams }));
   counts.pastor = pastor.name;
+  return counts;
+}
+
+// ---------------------------------------------------------------- pages added after the first seed: service plans and
+// testimonies, volunteer ratings, pastor diaries, pledges, recurring giving, a cash count to approve, payroll, budgets
+async function seedNewerFeatures(t, { churchId, people, staff, pastor, funds, services, ministryTeams }) {
+  const counts = {};
+  const [sipho, grace, lerato, nomsa, themba] = staff;
+
+  if (await hasTable(t, "church_service_plans")) {
+    const item = (kind, title, minutes, leader = "", notes = "") => ({ key: "", kind, notes, title, leader, songId: null, resources: [], arrangement: "", durationSeconds: minutes * 60 });
+    const sermons = ["Rooted in grace", "Faith that works", "The God who sees", "Built on the rock", "Living water", "Salt and light"];
+    const songs = [["Way Maker", "Bayete Inkosi"], ["Goodness of God", "Ngiyabonga Jesu"], ["Great Are You Lord", "Siyabonga"], ["Build My Life", "Jehovah Ke Modisa"]];
+    const planned = services.filter((s) => s.w >= -2 && s.w <= 3);
+    for (const [i, s] of planned.entries()) {
+      const [a, b] = songs[i % songs.length];
+      const items = [
+        item("PRAYER", "Welcome and opening prayer", 5, sipho.name),
+        item("SONG", a, 6, "Worship Team"), item("SONG", b, 5, "Worship Team"),
+        item("READING", "Scripture reading", 4, grace.name),
+        item("OTHER", "Announcements", 4, "Refilwe Molefe"),
+        item("MESSAGE", `Message · ${sermons[i % sermons.length]}`, 35, i % 3 === 2 ? grace.name : sipho.name),
+        item("OTHER", "Offering and closing", 8, sipho.name),
+      ];
+      const published = s.w <= 1;
+      await t.none(
+        `insert into church_service_plans (service_id, church_id, items, rehearsal_at, notes, updated_by, published_at, published_by)
+         values ($1,$2,$3::jsonb,$4,$5,$6,$7,$8) on conflict (service_id) do nothing`,
+        [s.id, churchId, JSON.stringify(items), sunday(s.w - 0, 7, 30), TAG, sipho.id, published ? day(-1) : null, published ? sipho.id : null]);
+    }
+    counts.servicePlans = planned.length;
+  }
+
+  if (await hasTable(t, "church_testimonies")) {
+    const stories = [
+      ["Healed after surgery", "The doctors said six months of recovery. The church prayed, and I was back at work in six weeks."],
+      ["A job after a year", "I was retrenched last year. Last month I signed a contract at the hospital in Soweto. God provided."],
+      ["My son came home", "My son had not been to church in three years. Two Sundays ago he walked in and sat next to me."],
+      ["Debt free", "Through the money class we paid off R48,000 of debt in eighteen months."],
+      ["Matric results", "My daughter passed matric with four distinctions after a very hard year. Thank you for praying."],
+    ];
+    const rows = [];
+    services.filter((s) => s.w >= -2 && s.w <= 2).forEach((s, i) => {
+      const [title, story] = stories[i];
+      const p = people[30 + i * 11];
+      const status = s.w <= 1 ? "APPROVED" : "PENDING";
+      rows.push([churchId, p.id, title, story, s.id, status, status === "APPROVED" ? sipho.id : null, status === "APPROVED" ? day(s.w * 7 - 3) : null, day(s.w * 7 - 5)]);
+    });
+    await insertMany(t, "church_testimonies", ["church_id", "member_pk", "title", "story", "service_id", "status", "reviewed_by", "reviewed_at", "created_at"], rows);
+    // approved ones sit on their service plan before the message, as approving does in the portal
+    for (const r of rows.filter((x) => x[5] === "APPROVED")) {
+      const name = people.find((p) => p.id === r[1]).name;
+      const plan = await t.oneOrNone("select items from church_service_plans where service_id = $1 and notes = $2", [r[4], TAG]);
+      if (!plan) continue;
+      const testimonyId = (await t.one("select id from church_testimonies where service_id = $1 and member_pk = $2", [r[4], r[1]])).id;
+      const items = plan.items;
+      const at = items.findIndex((x) => x.kind === "MESSAGE");
+      items.splice(at >= 0 ? at : items.length, 0, { title: `Testimony · ${name}`, durationSeconds: 300, kind: "TESTIMONY", songId: null, key: null, arrangement: null, leader: name, notes: r[2], resources: [], illo: null, illoPicked: false, testimonyId });
+      await t.none("update church_service_plans set items = $2::jsonb where service_id = $1", [r[4], JSON.stringify(items)]);
+    }
+    counts.testimonies = rows.length;
+  }
+
+  if (await hasTable(t, "volunteer_role_terms")) {
+    let terms = 0;
+    let ratings = 0;
+    for (const { ministryId, team } of ministryTeams) {
+      for (const [k, { roleId, person }] of team.entries()) {
+        const exists = await t.oneOrNone("select 1 from volunteer_role_terms where church_id = $1 and member_pk = $2 and ministry_id = $3 and status in ('ACTIVE','REVIEW_DUE')", [churchId, person.id, ministryId]);
+        if (exists) continue;
+        const start = day(-between(60, 300));
+        const attendance = between(62, 100);
+        const term = await t.one(
+          `insert into volunteer_role_terms (church_id, organization_id, member_pk, member_id, ministry_id, ministry_role_id, start_date, term_length_months, status, attendance_rate, reliability_rate, training_completed, system_rating, performance_notes, role_type)
+           values ($1,$1,$2,$3,$4,$5,$6,12,'ACTIVE',$7,$8,$9,$10,$11,$12) returning id`,
+          [churchId, person.id, person.memberId, ministryId, roleId, iso(start), attendance, between(70, 100), chance(0.7), attendance >= 85 ? "HEALTHY" : attendance >= 72 ? "NORMAL" : "NEEDS_ATTENTION", TAG, k === 0 ? "LEADER" : "MEMBER"]);
+        terms += 1;
+        if (await hasTable(t, "volunteer_term_ratings")) {
+          for (let r = 0; r < between(1, 3); r += 1) {
+            const score = attendance >= 85 ? pick([4, 5, 5]) : pick([3, 3, 4]);
+            await t.none("insert into volunteer_term_ratings (church_id, term_id, member_pk, rated_by, rater_role, score, comment, created_at) values ($1,$2,$3,$4,$5,$6,$7,$8)",
+              [churchId, term.id, person.id, r % 2 ? grace.id : sipho.id, "PASTOR", score, score >= 5 ? "Always early and ready." : score === 4 ? "Reliable, good with people." : "Missed two Sundays this term.", day(-between(3, 80))]);
+            ratings += 1;
+          }
+        }
+      }
+    }
+    Object.assign(counts, { volunteerTerms: terms, volunteerRatings: ratings });
+  }
+
+  if (await hasTable(t, "church_pastor_engagements")) {
+    const diary = [
+      [sipho, "Hospital visit · Chris Hani Baragwanath", 1, "10:00", "11:00", "Ward 21", false, "PRIVATE"],
+      [sipho, "Marriage counselling · the Ndlovus", 2, "18:00", "19:00", "Pastor's office", false, "PRIVATE"],
+      [sipho, "Fraternal breakfast", 3, "07:00", "08:30", "Soweto Hotel", false, "PUBLIC"],
+      [sipho, "Wedding rehearsal", 5, "15:00", "16:30", "Main auditorium", false, "PUBLIC"],
+      [grace, "Women's ministry planning", 2, "10:00", "11:30", "Boardroom", false, "PUBLIC"],
+      [grace, "Bereavement visit · Mokoena family", 1, "14:00", "15:00", "Pimville", false, "PRIVATE"],
+      [grace, "Online prayer meeting", 4, "20:00", "21:00", null, true, "PUBLIC"],
+      [sipho, "Elders meeting", 9, "18:30", "20:00", "Boardroom", false, "PRIVATE"],
+    ];
+    await insertMany(t, "church_pastor_engagements", ["church_id", "pastor_member_pk", "title", "starts_on", "start_time", "end_time", "venue", "is_online", "visibility", "created_by"],
+      diary.map(([p, title, inDays, start, end, venue, online, visibility]) => [churchId, p.id, title, iso(day(inDays)), start, end, venue, online, visibility, p.id]));
+    counts.diary = diary.length;
+  }
+
+  if (await hasTable(t, "church_pledges")) {
+    const pledgers = people.slice(6).filter((_, i) => i % 8 === 0).slice(0, 24);
+    await insertMany(t, "church_pledges", ["church_id", "fund_id", "member_id", "donor_name", "pledged_amount", "start_date", "target_date", "status", "notes", "created_by"],
+      pledgers.map((p, i) => [churchId, funds.BUILDING, p.id, p.name, pick([5000, 10000, 10000, 15000, 25000, 50000]), iso(day(-200)), iso(day(420)), i === 3 ? "FULFILLED" : "ACTIVE", TAG, lerato.id]));
+    counts.pledges = pledgers.length;
+  }
+
+  if (await hasTable(t, "recurring_givings")) {
+    const givers = people.slice(6).filter((_, i) => i % 6 === 1).slice(0, 30);
+    await insertMany(t, "recurring_givings", ["member_id", "church_id", "organization_id", "fund_id", "status", "frequency", "cycles", "cycles_completed", "billing_date", "donation_amount", "platform_fee_amount", "gross_amount", "currency", "notes", "last_charged_at", "next_billing_date", "provider", "last_error", "created_at"],
+      givers.map((p, i) => {
+        const amount = pick([200, 300, 500, 500, 750, 1000, 1500, 2500]);
+        const fee = Math.round((2.5 + amount * 0.01) * 100) / 100;
+        const status = i % 10 === 4 ? "PAUSED" : i % 13 === 7 ? "FAILED" : "ACTIVE";
+        const billDay = pick([1, 15, 25]);
+        const next = day(0); next.setUTCDate(billDay); if (next < new Date()) next.setUTCMonth(next.getUTCMonth() + 1);
+        return [p.id, churchId, churchId, chance(0.75) ? funds.TITHE : funds.BUILDING, status, 3, 0, between(2, 11), iso(day(-between(60, 330))), amount, fee, amount + fee, "ZAR", TAG,
+          day(-between(3, 28)), status === "ACTIVE" ? iso(next) : null, "paystack", status === "FAILED" ? "Card declined: insufficient funds" : null, day(-between(60, 330))];
+      }));
+    counts.recurring = givers.length;
+  }
+
+  if (await hasTable(t, "church_cash_counts")) {
+    // last Sunday's count, waiting for the admin to approve (Finance › Cash giving and Home › Awaiting you)
+    const last = services.find((s) => s.w === 0);
+    if (last && themba && nomsa) {
+      const count = await t.one(
+        "insert into church_cash_counts (church_id, service_id, recorder_member_id, witness_member_id, device_label, status, submitted_at) values ($1,$2,$3,$4,$5,'PENDING',$6) returning id",
+        [churchId, last.id, themba.id, nomsa.id, TAG, sunday(0, 11, 40)]);
+      const entries = [[funds.TITHE, 3850], [funds.OFFERING, 2470], [funds.BUILDING, 1200]];
+      for (const [fundId, rands] of entries) {
+        await t.none("insert into church_cash_count_entries (cash_count_id, church_id, fund_id, amount_cents) values ($1,$2,$3,$4)", [count.id, churchId, fundId, rands * 100]);
+      }
+      counts.cashCount = "R7,520 waiting for approval";
+    }
+  }
+
+  if (await hasTable(t, "church_payroll_employees")) {
+    const roster = [
+      [sipho, "Senior Pastor", 28000, "MONTHLY"], [grace, "Associate Pastor", 18000, "MONTHLY"], [lerato, "Finance Officer", 12500, "MONTHLY"],
+      [nomsa, "Children's Ministry Coordinator", 6500, "STIPEND"], [people[4], "Caretaker", 5200, "MONTHLY"],
+    ];
+    const employees = [];
+    for (const [i, [p, title, salary, payType]] of roster.entries()) {
+      const row = await t.one(
+        `insert into church_payroll_employees (church_id, member_id, employee_number, full_name, role_title, pay_type, base_salary, bank_name, bank_account_last4, status, start_date, notes)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'ACTIVE',$10,$11) returning id`,
+        [churchId, p.id, `EMP-${String(i + 1).padStart(3, "0")}`, p.name, title, payType, salary, pick(["FNB", "Capitec", "Standard Bank", "Absa"]), String(between(1000, 9999)), iso(day(-between(400, 1500))), TAG]);
+      employees.push({ id: row.id, name: p.name, title, salary });
+    }
+    // the last three months paid; this month a draft waiting for approval
+    for (let m = 3; m >= 0; m -= 1) {
+      const start = day(0); start.setUTCDate(1); start.setUTCMonth(start.getUTCMonth() - m);
+      const end = new Date(start); end.setUTCMonth(end.getUTCMonth() + 1); end.setUTCDate(0);
+      const pay = new Date(end); pay.setUTCDate(25);
+      const items = employees.map((e) => {
+        const paye = e.salary > 8000 ? Math.round((e.salary - 8000) * 0.18) : 0;
+        const uif = Math.round(Math.min(e.salary, 17712) * 0.01 * 100) / 100;
+        return { ...e, paye, uif, net: e.salary - paye - uif };
+      });
+      const gross = items.reduce((a, x) => a + x.salary, 0);
+      const ded = items.reduce((a, x) => a + x.paye + x.uif, 0);
+      const paid = m > 0;
+      const label = start.toLocaleString("en-ZA", { month: "long", year: "numeric", timeZone: "UTC" });
+      const run = await t.one(
+        `insert into church_payroll_runs (church_id, title, period_start, period_end, pay_date, status, gross_total, deduction_total, net_total, notes, approved_by, approved_at, paid_by, paid_at, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$11,$12,$11) returning id`,
+        [churchId, `${label} salaries`, iso(start), iso(end), iso(pay), paid ? "PAID" : "DRAFT", gross, ded, gross - ded, TAG, paid ? lerato.id : null, paid ? pay : null]);
+      await insertMany(t, "church_payroll_items", ["church_id", "run_id", "employee_id", "employee_name", "role_title", "gross_pay", "deductions", "net_pay"],
+        items.map((x) => [churchId, run.id, x.id, x.name, x.title, x.salary, x.paye + x.uif, x.net]));
+    }
+    counts.payroll = `${employees.length} staff, 4 runs`;
+  }
+
+  if (await hasTable(t, "church_expense_budgets")) {
+    const lines = [["Salaries", 70000], ["Rent & utilities", 23000], ["Outreach", 6000], ["Ministry", 2500], ["Media & equipment", 4000]];
+    for (let m = -2; m <= 1; m += 1) {
+      const month = day(0); month.setUTCDate(1); month.setUTCMonth(month.getUTCMonth() + m);
+      for (const [category, amount] of lines) {
+        await t.none(
+          `insert into church_expense_budgets (church_id, period_month, category, budget_amount, notes, status, approved_by, approved_at)
+           values ($1,$2,$3,$4,$5,'APPROVED',$6,now()) on conflict do nothing`,
+          [churchId, iso(month), category, amount, TAG, lerato.id]);
+      }
+    }
+    counts.budgets = "4 months";
+  }
   return counts;
 }
 
