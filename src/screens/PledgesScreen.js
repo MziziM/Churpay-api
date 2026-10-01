@@ -74,7 +74,7 @@ export function PledgesScreen({ navigation }) {
                   <Illo id={fundIconId({ name: p.fundName, code: p.fundCode })} width={ui(40)} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text numberOfLines={1} style={{ color: palette.text, fontFamily: fonts.bodyMedium, fontSize: ui(13.5) }}>{p.fundName || t("Any fund")}</Text>
-                    <Text numberOfLines={1} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>
+                    <Text numberOfLines={2} style={{ color: palette.muted, fontFamily: fonts.body, fontSize: ui(12) }}>
                       {p.targetDate ? t("{received} of {pledged} · by {date}", { received: money(received), pledged: money(pledged), date: dayWord(p.targetDate) }) : t("{received} of {pledged}", { received: money(received), pledged: money(pledged) })}
                     </Text>
                   </View>
