@@ -1296,12 +1296,12 @@ async function requireAdvancedFinanceFeature(req, res, next) {
   }
 }
 
-// Pledges are on every plan since 2026-10-01 (founder: "pledges should appear in members app for all tiers"); only the
-// role check of the Church+ finance guard below stays.
+// Pledges (2026-10-01) and Section 18A (2026-10-01, founder: "option 1" — churpay.com promised 18A on every plan) are on
+// every plan; only the role check of the Church+ finance guard below stays.
 function requireFinanceStaffRole(req, res, next) {
   const role = normalizeChurchStaffRole(req.user?.role);
   if (!FINANCE_REPORT_ROLES.has(role)) {
-    return res.status(403).json({ error: "Pledges are limited to church finance staff.", code: "FINANCE_ROLE_REQUIRED" });
+    return res.status(403).json({ error: "This is limited to church finance staff.", code: "FINANCE_ROLE_REQUIRED" });
   }
   return next();
 }
@@ -20083,7 +20083,7 @@ router.get(
   "/admin/section18a/settings",
   requireStaff,
   requireAdminPortalTabsAny("settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -20123,7 +20123,7 @@ router.patch(
   "/admin/section18a/settings",
   requireAdmin,
   requireAdminPortalTabsAny("settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const churchId = resolveChurchId(req, res, "me");
@@ -20206,7 +20206,7 @@ router.get(
   "/admin/section18a/certificates",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -20434,7 +20434,7 @@ router.get(
   "/admin/section18a/it3d",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -20461,7 +20461,7 @@ router.get(
   "/admin/section18a/it3d/export.csv",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -20522,7 +20522,7 @@ router.get(
   "/admin/section18a/it3d/export.psv",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -20608,7 +20608,7 @@ router.patch(
   "/admin/section18a/donors/:donorKey",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -20672,7 +20672,7 @@ router.post(
   "/admin/section18a/certificates",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -20845,7 +20845,7 @@ router.post(
   "/admin/section18a/certificates/:certificateId/void",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -20897,7 +20897,7 @@ router.post(
   "/admin/section18a/certificates/:certificateId/reissue",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -21000,7 +21000,7 @@ router.post(
   "/admin/section18a/certificates/:certificateId/email",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -21090,7 +21090,7 @@ router.get(
   "/admin/section18a/certificates/:certificateId/pdf",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();
@@ -21152,7 +21152,7 @@ router.get(
   "/admin/section18a/certificates/:certificateId/print",
   requireStaff,
   requireAdminPortalTabsAny("dashboard", "transactions", "settings"),
-  requireChurchPlusFinanceFeature,
+  requireFinanceStaffRole,
   async (req, res) => {
     try {
       const role = String(req.user?.role || "").toLowerCase();

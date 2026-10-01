@@ -3776,9 +3776,8 @@
       if(panelName !== 'giving') return true;
       var tier = betaPlatformTierCode();
       var advanced = ['GROWTH','CHURCH_PLUS','ENTERPRISE'].indexOf(tier) >= 0;
-      var churchPlus = ['CHURCH_PLUS','ENTERPRISE'].indexOf(tier) >= 0;
       if(['cash-giving','expenses','assets','liabilities','reports','budget'].indexOf(sectionKey) >= 0) return advanced;
-      if(sectionKey === '18a') return churchPlus; // pledges are on every plan since 2026-10-01
+      // Section 18A and pledges are on every plan since 2026-10-01 (churpay.com promised 18A on every plan)
       return true;
     }
     function betaSectionAllowed(panelName, sectionKey){
@@ -5789,7 +5788,7 @@
     function renderSection18aPage(card){
       var gate18a = betaPlanGate('/api/admin/section18a');
       if(gate18a){
-        appendPageSubhead(card, 'Section 18A is a Church+ finance feature', gate18a + ' Upgrade under Admin › Subscription to issue donation certificates and IT3(d) exports.');
+        appendPageSubhead(card, 'Section 18A', gate18a);
         return;
       }
       var rows = firstArrayValue(live.section18a, ['donors']).slice(0,60);
@@ -7371,7 +7370,7 @@
         ['Paystack', paystack.connected ? 'Connected' : 'Not connected'],
         ['Settlement account', paystack.accountLast4 ? 'Ending ' + paystack.accountLast4 : '-'],
         ['Quick amounts', quick.length ? quick.map(function(v){ return 'R' + v; }).join(' · ') : 'R50 · R100 · R200 · R500'],
-        ['Section 18A', s18.section18aEnabled ? 'Enabled' : churchPlus ? 'Off' : 'Needs Church+']
+        ['Section 18A', s18.section18aEnabled ? 'Enabled' : 'Off']
       ]);
       appendPageSubhead(card, 'Paystack settlement', 'Connection, checkout capability and the saved settlement bank account.');
       appendGeneratedTable(card, [
@@ -7408,7 +7407,7 @@
         {label:'Guest giving (give without signing in)', value:settings.guestGiving === false ? 'Off' : 'On'},
         {label:'Anonymous option on the Give screen', value:settings.anonymousGiving === false ? 'Off' : 'On'}
       ], 'No giving options yet.');
-      appendPageSubhead(card, 'Section 18A', churchPlus ? 'Tax certificates for donors, issued in February.' : 'Tax certificates for donors need the Church+ plan. See Subscription.');
+      appendPageSubhead(card, 'Section 18A', 'Tax certificates for donors, issued in February.');
       appendGeneratedTable(card, [
         {label:'Setting', render:function(row){ return row.label; }},
         {label:'Value', render:function(row){ return row.value || '-'; }}
@@ -7480,7 +7479,7 @@
         {label:'Grace days left', value:data.graceDaysRemaining == null ? '-' : formatCount(data.graceDaysRemaining)},
         {label:'Renews', value:formatDateTime(sub.renewsAt || sub.nextBillingAt || sub.currentPeriodEnd)},
         {label:'Members allowed', value:tier.memberLimit && tier.memberLimit.max ? formatCount(tier.memberLimit.max) : 'No limit on file'},
-        {label:'Section 18A certificates', value:churchPlus ? 'Included' : 'Church+ only'}
+        {label:'Section 18A certificates', value:'Included on every plan'}
       ], 'No subscription details yet.');
       var invoiceData = live.subscriptionInvoices || {};
       var invoices = arrayOf(invoiceData.invoices);
@@ -7495,7 +7494,7 @@
         {label:'Status', render:function(row){ return row.status === 'PAID' ? 'Paid ' + formatDateOnly(row.paidAt) + (row.paidMethod === 'CARD' ? ' · card' : row.paidMethod === 'EFT' ? ' · EFT' : '') : row.overdue ? 'Overdue' : 'Waiting for payment'; }},
         {label:'', render:function(row){ var b = make('button','btn ghost','PDF'); b.type = 'button'; b.addEventListener('click', function(){ downloadAuthenticatedFile('/api/admin/church-operations/subscription/invoices/' + encodeURIComponent(row.id) + '/pdf', 'churpay-invoice-' + row.invoiceNumber + '.pdf').catch(function(err){ showToast(err && err.message || 'Could not open the invoice'); }); }); return b; }}
       ], invoices, invoiceData.invoicingReady ? 'No invoices yet. Each payment for your plan appears here with its invoice. To pay by EFT, choose Get an invoice.' : 'No invoices yet. To pay by EFT, ask Churpay support for an invoice; card payment is open above.');
-      card.appendChild(make('p','sub', churchPlus ? 'You are on Church+. Section 18A certificates and the full operations workspace are on.' : 'Church+ adds Section 18A certificates and the full operations workspace. Use “Activate Church+” above to open checkout.'));
+      card.appendChild(make('p','sub', churchPlus ? 'You are on Church+: the lowest fee per gift and the full operations workspace.' : 'Church+ adds the lowest fee per gift (1%), expense audit and governance tools, and higher limits. Use “Activate Church+” above to open checkout.'));
     }
     function renderSupportPage(card){
       // support requests and readiness reviews in the lock language (beta-support.js); Classic keeps support-continuity.js
