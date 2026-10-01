@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset=utf-8><title>Churpay member app</title><style>
+@font-face{font-family:Figtree;src:url("file:///Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api/public/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800}
+@page{size:1280px 720px;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Figtree,system-ui,sans-serif;color:#141B22;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.s{width:1280px;height:720px;position:relative;overflow:hidden;page-break-after:always;background:#fff}
+.s.warm{background:#FBF0E6} .s.grey{background:#F1F2F3} .s.ink{background:#141B22;color:#fff}
+.logo{position:absolute;left:56px;top:40px;height:26px}
+.ink .logo{filter:brightness(0) invert(1)}
+.foot{position:absolute;left:56px;right:56px;bottom:26px;display:flex;justify-content:space-between;font-size:11.5px;color:#8A9199}
+.ink .foot{color:#8A9199}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#087F73}
+.ink .eyebrow{color:#5FD3C0}
+h1{font-size:64px;font-weight:600;letter-spacing:-.03em;line-height:1.02}
+h2{font-size:38px;font-weight:600;letter-spacing:-.025em;line-height:1.08;margin-top:10px}
+.lede{font-size:19px;line-height:1.45;color:#4B5560;margin-top:18px;max-width:34ch}
+.ink .lede{color:#B8BEC5}
+ul.pts{list-style:none;margin-top:22px;display:grid;gap:12px}
+ul.pts li{font-size:15.5px;line-height:1.4;padding-left:22px;position:relative;color:#2A333C}
+ul.pts li:before{content:"";position:absolute;left:0;top:7px;width:9px;height:9px;border-radius:3px;background:#E07A5F;transform:skewX(-8deg)}
+ul.pts li b{font-weight:600}
+.say{margin-top:22px;background:#FBF0E6;border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.45;color:#2A333C}
+.grey .say{background:#fff}
+.say b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#A84B34;margin-bottom:4px}
+.tag{display:inline-block;margin-left:10px;vertical-align:middle;font-size:12px;font-weight:600;letter-spacing:.02em;background:#141B22;color:#fff;border-radius:999px;padding:4px 10px}
+.txt{position:absolute;left:56px;top:110px;width:400px}
+.txt.wide{width:430px}
+.phones{position:absolute;right:48px;top:52px;bottom:56px;display:flex;gap:22px;align-items:center;justify-content:flex-end}
+.phones img{height:600px;border-radius:40px;filter:drop-shadow(0 18px 30px rgba(20,27,34,.16))}
+.phones.n3{gap:16px;right:40px} .phones.n3 img{height:470px;border-radius:32px} .txt.n3{width:340px} .txt.n3 h2{font-size:32px}
+.phones figure{text-align:center}
+.phones figcaption{font-size:13px;color:#4B5560;margin-top:10px;font-weight:500}
+.shot{position:absolute;right:40px;top:92px;width:776px;border-radius:14px;box-shadow:0 18px 50px rgba(20,27,34,.16);overflow:hidden;background:#F1F2F3}
+.shot img{display:block;width:100%}
+.kshot{position:absolute;right:40px;top:120px;width:748px;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(20,27,34,.16)}
+.kshot img{display:block;width:100%}
+.kpair{position:absolute;right:40px;top:96px;width:760px;display:grid;gap:14px}
+.kpair img{width:100%;border-radius:14px;box-shadow:0 12px 34px rgba(20,27,34,.14);display:block}
+.cover .txt{top:200px;width:620px}
+.cover .phones img{height:620px}
+.grid3{position:absolute;left:56px;right:56px;top:250px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.grid4{position:absolute;left:56px;right:56px;top:240px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.card{background:#fff;border-radius:22px;padding:22px}
+.warm .card{background:#fff} .ink .card{background:#1F2830}
+.card h3{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.card p{font-size:14px;line-height:1.45;color:#4B5560;margin-top:8px}
+.ink .card p{color:#B8BEC5}
+.card .k{font-size:12px;font-weight:600;color:#087F73;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}
+.ink .card .k{color:#5FD3C0}
+.card .big{font-size:40px;font-weight:600;letter-spacing:-.03em;margin:6px 0 2px}
+.card .big small{font-size:15px;color:#6B747D;font-weight:400;letter-spacing:0}
+.head{position:absolute;left:56px;top:110px;right:56px}
+table.t{position:absolute;left:56px;right:56px;top:220px;border-collapse:collapse;width:1168px;font-size:14.5px}
+table.t th{text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B747D;font-weight:600;padding:10px 14px;border-bottom:1.5px solid #D9DDE1}
+table.t td{padding:12px 14px;border-bottom:1px solid #E7EAED;vertical-align:top;line-height:1.35}
+table.t td:first-child{font-weight:600;width:230px}
+table.t.tight td{padding:7px 14px} table.t.tight th{padding:6px 14px}
+.num{position:absolute;right:56px;top:40px;font-size:12px;color:#8A9199}
+</style></head><body><section class="s warm cover"><img class="logo" src="logo.png"><div class="txt"><div class="eyebrow">The member app · iPhone, iPad and Android</div><h1>Giving in<br>under a minute.</h1><p class="lede">What every member carries: give to any fund, see every gift, and follow church life between Sundays.</p></div><div class="phones"><figure><img src="member-00.png"></figure><figure><img src="member-12.png"></figure></div><div class="foot"><span>Churpay · Member app · for Churpay sales partners</span><span>Screens show demo data · 1 / 9</span></div></section><section class="s "><img class="logo" src="logo.png"><div class="txt n3"><div class="eyebrow">Giving</div><h2>Four taps from open to given.</h2><p class="lede">Pick the church, pick a fund, choose the amount, confirm.</p><ul class=pts><li><b>Funds the church sets up</b>: Tithe, Offering, Building, Missions, camps and more</li><li><b>Once, weekly or monthly</b> from the same screen</li><li><b>The fee is shown before paying</b>. Churpay's platform fee is added on top and paid by the giver</li></ul><div class="say"><b>Say this</b>“Your member sees exactly what they pay before they tap confirm. No surprises.”</div></div><div class="phones n3"><figure><img src="member-07.png"><figcaption>Choose an amount</figcaption></figure><figure><img src="member-09.png"><figcaption>Choose a fund</figcaption></figure><figure><img src="member-10.png"><figcaption>Confirm, fee shown</figcaption></figure></div><div class="foot"><span>Churpay · Member app · for Churpay sales partners</span><span>Screens show demo data · 2 / 9</span></div></section><section class="s "><img class="logo" src="logo.png"><div class="txt n2"><div class="eyebrow">Receipts</div><h2>Every gift, on record.</h2><ul class=pts><li><b>Instant confirmation</b> with a reference for every gift</li><li><b>Full giving history</b>, filtered by fund</li><li><b>Given this year</b> total, the start of the member's Section 18A record</li></ul><div class="say"><b>Say this</b>“No more ‘did my EFT arrive?’ The member and the church see the same record.”</div></div><div class="phones n2"><figure><img src="member-12.png"><figcaption>Gift complete</figcaption></figure><figure><img src="member-13.png"><figcaption>Giving history</figcaption></figure></div><div class="foot"><span>Churpay · Member app · for Churpay sales partners</span><span>Screens show demo data · 3 / 9</span></div></section><section class="s "><img class="logo" src="logo.png"><div class="txt n2"><div class="eyebrow">Recurring giving</div><h2>Tithe on payday, automatically.</h2><ul class=pts><li><b>Monthly or weekly plans</b> per fund, charged to a saved card</li><li><b>Pause, resume or edit</b> any time, from the phone</li><li>The church sees <b>failing and paused plans</b> in the portal and can follow up</li></ul></div><div class="phones n2"><figure><img src="member-14.png"><figcaption>Recurring plans</figcaption></figure><figure><img src="member-19.png"><figcaption>Profile</figcaption></figure></div><div class="foot"><span>Churpay · Member app · for Churpay sales partners</span><span>Screens show demo data · 4 / 9</span></div></section><section class="s "><img class="logo" src="logo.png"><div class="txt n2"><div class="eyebrow">No app? No problem.</div><h2>A giving page for every church.</h2><ul class=pts><li><b>Each church gets its own web giving page</b> and QR code for the screen or the bulletin</li><li><b>Visitors give without an account</b> or a download</li><li>Members can <b>scan the QR</b> in the app too</li></ul><div class="say"><b>Say this</b>Scan the demo QR with your own phone and give R10 while the pastor watches.</div></div><div class="phones n2"><figure><img src="member-27.png"><figcaption>Web giving page</figcaption></figure><figure><img src="member-15.png"><figcaption>Scan a Churpay QR</figcaption></figure></div><div class="foot"><span>Churpay · Member app · for Churpay sales partners</span><span>Screens show demo data · 5 / 9</span></div></section><section class="s "><img class="logo" src="logo.png"><div class="txt n2"><div class="eyebrow">Church life</div><h2>More than giving.</h2><ul class=pts><li><b>This Sunday</b>: service times, directions, check-in</li><li><b>Events, groups, prayer, serving rosters</b> and the church calendar</li><li><b>Projects</b>: the building fund with a live progress bar</li></ul></div><div class="phones n2"><figure><img src="member-16.png"><figcaption>Church Life</figcaption></figure><figure><img src="member-17.png"><figcaption>Projects</figcaption></figure></div><div class="foot"><span>Churpay · Member app · for Churpay sales partners</span><span>Screens show demo data · 6 / 9</span></div></section><section class="s "><img class="logo" src="logo.png"><div class="txt n3"><div class="eyebrow">Families</div><h2>Check the whole family in.</h2><ul class=pts><li><b>One tap checks in the household</b>, children included</li><li>Children get a <b>pickup code</b> for safe collection</li><li><b>Can't make it?</b> Send apologies to the pastor in two taps</li></ul></div><div class="phones n3"><figure><img src="member-36.png"><figcaption>Who&#x27;s here today?</figcaption></figure><figure><img src="member-37.png"><figcaption>Checked in</figcaption></figure><figure><img src="member-38.png"><figcaption>Send apologies</figcaption></figure></div><div class="foot"><span>Churpay · Member app · for Churpay sales partners</span><span>Screens show demo data · 7 / 9</span></div></section><section class="s "><img class="logo" src="logo.png"><div class="txt n2"><div class="eyebrow">Staying in touch</div><h2>The church reaches every member.</h2><ul class=pts><li><b>Push notifications</b> for services, events and receipts</li><li><b>English, isiZulu and Sesotho</b>, with rand and South African dates</li><li><b>Works on iPhone, iPad and Android</b>, including tablets</li></ul></div><div class="phones n2"><figure><img src="member-18.png"><figcaption>Notifications</figcaption></figure><figure><img src="member-35.png"><figcaption>Language</figcaption></figure></div><div class="foot"><span>Churpay · Member app · for Churpay sales partners</span><span>Screens show demo data · 8 / 9</span></div></section><section class="s ink"><img class="logo" src="logo.png"><div class="head"><div class="eyebrow">Next step</div><h2 style="font-size:46px">Show the member app in every demo.</h2></div><div class="grid3"><div class="card"><div class="k">Show it</div><h3>Scan the QR with your own phone</h3><p>Give R10 to the demo church while the pastor watches. Then open the portal and show the gift arriving.</p></div><div class="card"><div class="k">Sign them up</div><h3>churpay.com/onboarding?rep=<i>your code</i></h3><p>Your signup link ties the church to you. The church fills in five short steps; Churpay verifies it.</p></div><div class="card"><div class="k">Not sure?</div><h3>“Let me confirm and come back to you today.”</h3><p>Never promise what the product does not do. Ask the founder, then call back the same day.</p></div></div><div class="foot"><span>Churpay · Member app · for Churpay sales partners</span><span>Screens show demo data · 9 / 9</span></div></section></body></html>

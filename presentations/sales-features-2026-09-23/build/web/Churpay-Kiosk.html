@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset=utf-8><title>Churpay kiosk</title><style>
+@font-face{font-family:Figtree;src:url("file:///Users/mzizimzwakhe/Documents/Churpay-demo/churpay-api/public/assets/fonts/Figtree-Variable.woff2") format("woff2");font-weight:300 800}
+@page{size:1280px 720px;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Figtree,system-ui,sans-serif;color:#141B22;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.s{width:1280px;height:720px;position:relative;overflow:hidden;page-break-after:always;background:#fff}
+.s.warm{background:#FBF0E6} .s.grey{background:#F1F2F3} .s.ink{background:#141B22;color:#fff}
+.logo{position:absolute;left:56px;top:40px;height:26px}
+.ink .logo{filter:brightness(0) invert(1)}
+.foot{position:absolute;left:56px;right:56px;bottom:26px;display:flex;justify-content:space-between;font-size:11.5px;color:#8A9199}
+.ink .foot{color:#8A9199}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#087F73}
+.ink .eyebrow{color:#5FD3C0}
+h1{font-size:64px;font-weight:600;letter-spacing:-.03em;line-height:1.02}
+h2{font-size:38px;font-weight:600;letter-spacing:-.025em;line-height:1.08;margin-top:10px}
+.lede{font-size:19px;line-height:1.45;color:#4B5560;margin-top:18px;max-width:34ch}
+.ink .lede{color:#B8BEC5}
+ul.pts{list-style:none;margin-top:22px;display:grid;gap:12px}
+ul.pts li{font-size:15.5px;line-height:1.4;padding-left:22px;position:relative;color:#2A333C}
+ul.pts li:before{content:"";position:absolute;left:0;top:7px;width:9px;height:9px;border-radius:3px;background:#E07A5F;transform:skewX(-8deg)}
+ul.pts li b{font-weight:600}
+.say{margin-top:22px;background:#FBF0E6;border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.45;color:#2A333C}
+.grey .say{background:#fff}
+.say b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#A84B34;margin-bottom:4px}
+.tag{display:inline-block;margin-left:10px;vertical-align:middle;font-size:12px;font-weight:600;letter-spacing:.02em;background:#141B22;color:#fff;border-radius:999px;padding:4px 10px}
+.txt{position:absolute;left:56px;top:110px;width:400px}
+.txt.wide{width:430px}
+.phones{position:absolute;right:48px;top:52px;bottom:56px;display:flex;gap:22px;align-items:center;justify-content:flex-end}
+.phones img{height:600px;border-radius:40px;filter:drop-shadow(0 18px 30px rgba(20,27,34,.16))}
+.phones.n3{gap:16px;right:40px} .phones.n3 img{height:470px;border-radius:32px} .txt.n3{width:340px} .txt.n3 h2{font-size:32px}
+.phones figure{text-align:center}
+.phones figcaption{font-size:13px;color:#4B5560;margin-top:10px;font-weight:500}
+.shot{position:absolute;right:40px;top:92px;width:776px;border-radius:14px;box-shadow:0 18px 50px rgba(20,27,34,.16);overflow:hidden;background:#F1F2F3}
+.shot img{display:block;width:100%}
+.kshot{position:absolute;right:40px;top:120px;width:748px;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(20,27,34,.16)}
+.kshot img{display:block;width:100%}
+.kpair{position:absolute;right:40px;top:96px;width:760px;display:grid;gap:14px}
+.kpair img{width:100%;border-radius:14px;box-shadow:0 12px 34px rgba(20,27,34,.14);display:block}
+.cover .txt{top:200px;width:620px}
+.cover .phones img{height:620px}
+.grid3{position:absolute;left:56px;right:56px;top:250px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.grid4{position:absolute;left:56px;right:56px;top:240px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.card{background:#fff;border-radius:22px;padding:22px}
+.warm .card{background:#fff} .ink .card{background:#1F2830}
+.card h3{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.card p{font-size:14px;line-height:1.45;color:#4B5560;margin-top:8px}
+.ink .card p{color:#B8BEC5}
+.card .k{font-size:12px;font-weight:600;color:#087F73;letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}
+.ink .card .k{color:#5FD3C0}
+.card .big{font-size:40px;font-weight:600;letter-spacing:-.03em;margin:6px 0 2px}
+.card .big small{font-size:15px;color:#6B747D;font-weight:400;letter-spacing:0}
+.head{position:absolute;left:56px;top:110px;right:56px}
+table.t{position:absolute;left:56px;right:56px;top:220px;border-collapse:collapse;width:1168px;font-size:14.5px}
+table.t th{text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B747D;font-weight:600;padding:10px 14px;border-bottom:1.5px solid #D9DDE1}
+table.t td{padding:12px 14px;border-bottom:1px solid #E7EAED;vertical-align:top;line-height:1.35}
+table.t td:first-child{font-weight:600;width:230px}
+table.t.tight td{padding:7px 14px} table.t.tight th{padding:6px 14px}
+.num{position:absolute;right:56px;top:40px;font-size:12px;color:#8A9199}
+</style></head><body><section class="s warm cover"><img class="logo" src="logo.png"><div class="txt" style="top:180px;width:430px"><div class="eyebrow">The kiosk · a tablet at the door</div><h1 style="font-size:58px">Sundays at the building.</h1><p class="lede">Check-in, children's check-in, newcomers and counting the offering, on one tablet.</p></div><div class="shot" style="top:150px;width:720px"><img src="kiosk-00.jpg"></div><div class="foot"><span>Churpay · Kiosk · for Churpay sales partners</span><span>Screens show demo data · 1 / 7</span></div></section><section class="s grey"><img class="logo" src="logo.png"><div class="txt" style="width:400px"><div class="eyebrow">Door check-in</div><h2 style="font-size:34px">Members check in by name.</h2><ul class=pts><li><b>Search by name or phone</b></li><li><b>Check in the whole household</b> at once</li><li><b>Note an envelope</b> at the door for the cash count</li></ul></div><div class="kpair" style="width:400px;right:56px;top:70px"><img src="kiosk-01.jpg"><img src="kiosk-02.jpg"></div><div class="foot"><span>Churpay · Kiosk · for Churpay sales partners</span><span>Screens show demo data · 2 / 7</span></div></section><section class="s grey"><img class="logo" src="logo.png"><div class="txt" style="width:400px"><div class="eyebrow">Kids church</div><h2 style="font-size:34px">Children in, safely.</h2><ul class=pts><li><b>Parent, then children, then done</b></li><li>Each child placed in the <b>right room</b>, allergies shown</li><li>A <b>pickup code</b> for the parent; name labels print on iPad with a Brother label printer</li></ul><div class="say"><b>Say this</b>Label printing is iPad + Brother printer. Don't promise it on Android tablets.</div></div><div class="kpair" style="width:400px;right:56px;top:70px"><img src="kiosk-03.jpg"><img src="kiosk-04.jpg"></div><div class="foot"><span>Churpay · Kiosk · for Churpay sales partners</span><span>Screens show demo data · 3 / 7</span></div></section><section class="s grey"><img class="logo" src="logo.png"><div class="txt" style="width:400px"><div class="eyebrow">Pickup</div><h2 style="font-size:34px">Only the right adult collects.</h2><ul class=pts><li>Teacher enters the <b>pickup code</b> from the label or the parent's app</li><li>Shows the <b>registered guardian</b> before release</li><li><b>Wrong guardian?</b> The kiosk tells the teacher to call the kids lead</li></ul></div><div class="kshot"><img src="kiosk-05.jpg"></div><div class="foot"><span>Churpay · Kiosk · for Churpay sales partners</span><span>Screens show demo data · 4 / 7</span></div></section><section class="s grey"><img class="logo" src="logo.png"><div class="txt" style="width:400px"><div class="eyebrow">Newcomers</div><h2 style="font-size:34px">Every visitor, captured.</h2><ul class=pts><li><b>Name and phone</b> in a few seconds</li><li>Marks a <b>first-time decision</b> for the pastor's team</li><li>Can <b>send the visitor the app link on WhatsApp</b>, only if they tick consent</li></ul></div><div class="kpair" style="width:400px;right:56px;top:70px"><img src="kiosk-06.jpg"><img src="kiosk-07.jpg"></div><div class="foot"><span>Churpay · Kiosk · for Churpay sales partners</span><span>Screens show demo data · 5 / 7</span></div></section><section class="s grey"><img class="logo" src="logo.png"><div class="txt" style="width:400px"><div class="eyebrow">Counting the offering</div><h2 style="font-size:34px">Two people. Two PINs. One record.</h2><ul class=pts><li><b>Recorder and witness</b> each confirm with their PIN</li><li>Amounts <b>per fund</b>, envelopes matched to what the door noted</li><li>The count goes to the portal for <b>admin approval</b></li></ul><div class="say"><b>Say this</b>“Nobody counts alone, and the treasurer sees every count before it's banked.”</div></div><div class="kpair" style="width:400px;right:56px;top:70px"><img src="kiosk-08.jpg"><img src="kiosk-09.jpg"></div><div class="foot"><span>Churpay · Kiosk · for Churpay sales partners</span><span>Screens show demo data · 6 / 7</span></div></section><section class="s ink"><img class="logo" src="logo.png"><div class="head"><div class="eyebrow">Next step</div><h2 style="font-size:46px">Show the kiosk when they ask about Sundays at the building.</h2></div><div class="grid3"><div class="card"><div class="k">Show it</div><h3>Scan the QR with your own phone</h3><p>Give R10 to the demo church while the pastor watches. Then open the portal and show the gift arriving.</p></div><div class="card"><div class="k">Sign them up</div><h3>churpay.com/onboarding?rep=<i>your code</i></h3><p>Your signup link ties the church to you. The church fills in five short steps; Churpay verifies it.</p></div><div class="card"><div class="k">Not sure?</div><h3>“Let me confirm and come back to you today.”</h3><p>Never promise what the product does not do. Ask the founder, then call back the same day.</p></div></div><div class="foot"><span>Churpay · Kiosk · for Churpay sales partners</span><span>Screens show demo data · 7 / 7</span></div></section></body></html>

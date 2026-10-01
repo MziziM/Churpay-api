@@ -440,9 +440,10 @@ pricing.add('<div class="head" style="top:100px"><div class="eyebrow">Pricing ·
                 ("Branches", "1", "2", "4, then R149 each"),
                 ("Payroll staff", "–", "5, then R25 each", "15, then R25 each"),
                 ("WhatsApp messages a month", "50", "300", "1,000"),
-                ("Adds", "Giving, funds, QR giving, receipts, directory, simple finance, projects",
-                 "Recurring giving, cash counts, statement import, budgets, payroll, attendance, volunteers, care, broadcasts",
-                 "Pledges, Section 18A certificates, audit history, governance, advanced exports, priority support"),
+                ("CHUR AI answers a month", "50", "300", "1,000"),
+                ("Adds", "Giving, funds, QR giving, receipts, directory, pledges, Section 18A certificates, projects",
+                 "Recurring giving, cash counts, statement import, budgets, payroll, month-end summary, volunteers, care, broadcasts",
+                 "Lowest fee per gift, audit history, governance, advanced exports, priority support"),
             ]) + '</table><p style="position:absolute;left:56px;right:56px;bottom:52px;font-size:13px;color:#4B5560;line-height:1.45">Paystack, the payment company, also charges the church a processing fee on card gifts (2.9% + R1, plus VAT). Always explain both fees. Never hide the second one.</p>', "grey")
 pricing.add('<div class="head"><div class="eyebrow">Say it right</div><h2 style="font-size:46px">Never promise what it doesn\'t do.</h2></div><div class="grid4">'
             + "".join(f'<div class="card"><div class="k">{k}</div><h3>{h}</h3><p>{p}</p></div>' for k, h, p in [
