@@ -1,7 +1,7 @@
 import { createSupportRepliesRouter } from "./routes.support-continuity.js";
 import { applyBranchPriceToCardSubscription, branchPriceCheck } from "./branch-billing.js";
 import { createSalesCrmRouter } from "./routes.super-sales.js";
-import { churAiHandler, superSafetyIdentifier } from "./routes.ai.js";
+import { churAiHandler, superSafetyIdentifier, churAiAllowanceFor } from "./routes.ai.js";
 import express from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -10425,6 +10425,38 @@ router.get("/audit-logs", requireSuperAdmin, async (req, res) => {
 
 router.use(createSupportRepliesRouter({db,requireSuperAdmin}));
 router.use(createSalesCrmRouter({ db, requireSuperRole }));
+// CHUR AI use for the owner (2026-10-01, before pricing it): answers and tokens this month and last, by church, with
+// each church's monthly allowance; Churpay's own portals as one line. Demo churches are listed but flagged.
+router.get("/ai/usage", requireSuperRole("OWNER"), async (req, res) => {
+  try {
+    const month = "(date_trunc('month', now() at time zone 'Africa/Johannesburg') at time zone 'Africa/Johannesburg')";
+    const rows = await db.manyOrNone(
+      `select u.church_id as "churchId", c.name as "churchName", coalesce(c.is_demo, false) as "isDemo",
+              c.platform_fee_tier, c.chur_ai_allowance_override,
+              count(*) filter (where u.created_at >= ${month})::int as "thisMonth",
+              count(*) filter (where u.created_at < ${month})::int as "lastMonth",
+              coalesce(sum(u.input_tokens) filter (where u.created_at >= ${month}), 0)::bigint as "inputTokens",
+              coalesce(sum(u.output_tokens) filter (where u.created_at >= ${month}), 0)::bigint as "outputTokens"
+         from chur_ai_usage u
+         left join churches c on c.id = u.church_id
+        where u.created_at >= ${month} - interval '1 month'
+        group by u.church_id, c.name, c.is_demo, c.platform_fee_tier, c.chur_ai_allowance_override
+        order by "thisMonth" desc, "lastMonth" desc
+        limit 200`
+    );
+    const churches = rows.map((r) => ({
+      churchId: r.churchId, churchName: r.churchId ? r.churchName || "Unknown church" : "Churpay team (owner, support, sales)", isDemo: r.isDemo,
+      thisMonth: r.thisMonth, lastMonth: r.lastMonth, inputTokens: Number(r.inputTokens), outputTokens: Number(r.outputTokens),
+      limit: r.churchId ? churAiAllowanceFor(r) : null,
+    }));
+    const sum = (k) => churches.reduce((t, r) => t + Number(r[k] || 0), 0);
+    return res.json({ churches, totals: { thisMonth: sum("thisMonth"), lastMonth: sum("lastMonth"), inputTokens: sum("inputTokens"), outputTokens: sum("outputTokens") } });
+  } catch (err) {
+    if (err?.code === "42P01") return res.json({ churches: [], totals: { thisMonth: 0, lastMonth: 0, inputTokens: 0, outputTokens: 0 } });
+    console.error("[super/ai/usage]", err?.message || err);
+    return res.status(500).json({ error: "Could not read CHUR AI usage." });
+  }
+});
 // CHUR AI for the owner, support and sales portals: each asks as itself and sends only what it has loaded.
 router.post("/ai/ask", requireSuperRole("OWNER", "SUPPORT", "SALES"), (req, res) => {
   const role = String(req.superAdmin?.superRole || "OWNER").toLowerCase();

@@ -1193,12 +1193,13 @@
           if(thinking) thinking.remove();
           var answer = String(result && result.answer || '').trim() || 'I could not produce an answer from the available portal data.';
           churAiState.messages.push({ role:'assistant', text:answer });
-          var tokenCount = Number(result && result.usage && result.usage.totalTokens || 0);
-          appendChurAiMessage('assistant',answer,tokenCount ? 'Luna · ' + tokenCount.toLocaleString('en-ZA') + ' tokens' : 'Luna');
+          // the church's monthly CHUR AI answers (plan allowance, 2026-10-01) instead of model tokens
+          var allow = result && result.allowance;
+          appendChurAiMessage('assistant',answer,allow && allow.limit ? allow.used + ' of ' + allow.limit + ' answers this month' : 'CHUR AI');
         })
         .catch(function(err){
           if(thinking) thinking.remove();
-          appendChurAiMessage('assistant',(err && err.message) || 'CHUR AI could not answer right now.','Not sent');
+          appendChurAiMessage('assistant',(err && err.message) || 'CHUR AI could not answer right now.',err && err.code === 'CHUR_AI_MONTHLY_LIMIT' ? 'Monthly answers used' : 'Not sent');
         })
         .finally(function(){
           churAiState.loading = false;

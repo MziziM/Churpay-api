@@ -435,7 +435,23 @@
       '<section class="card" style="grid-column:span 2"><h3>Audit log</h3><div class="sub">Every owner and support action · latest</div><div class="ic"><span class="ic-go" ' + openIcon('admin', 'Audit') + '><i class="ti ti-arrow-up-right"></i><em class="ic-t">Audit</em></span></div><div style="overflow-x:auto">' +
         tbl(['Time', 'Who', 'Action', 'r:Detail'], logs.slice(0, 6).map(function (a) { var when = K.dt(a.createdAt); return '<tr><td>' + esc(when ? (when.toDateString() === new Date().toDateString() ? K.hhmm(when) : K.dayShort(when)) : '-') + '</td><td>' + esc((a.actor || 'System') + (a.actorRole ? ' · ' + label(a.actorRole) : '')) + '</td><td>' + esc(auditAction(a)) + '</td><td class="r">' + esc(label(a.targetType) || '-') + '</td></tr>'; }), 'No actions recorded yet') + '</div></section>' +
       card('', 'Support queue', 'What support sees', kpis([['Open', count(open.length)], ['Mine', count(open.filter(function (t) { return me && String(t.assigneeEmail || '').toLowerCase() === me; }).length)], ['Resolved', count(tk.length - open.length)]]) + '<div class="rows">' + (open.slice(0, 2).map(function (t) { var hot = /HIGH|URGENT|ESCALAT/.test(String(t.priority || '').toUpperCase()); return goRow(hot ? 'ob-gift' : 'ob-church', (t.churchName || 'Support') + ' · ' + (t.subject || 'ticket'), openFor(t.createdAt) + (t.assigneeEmail ? ' · ' + t.assigneeEmail.split('@')[0] : ' · unassigned'), hot ? 'late' : 'wait', hot ? 'Escalated' : label(t.status || 'Open'), 'admin', 'Support'); }).join('') || row('ob-gift', 'Queue is clear', 'Tickets from churches land here', 'ok', 'Clear')) + '</div><a class="btn block" href="/super/support-beta.html">Open support portal</a>', openIcon('admin', 'Support')) +
-      '</div>');
+      '</div>' + (owner ? aiUsageGrid() : ''));
+  }
+
+  // CHUR AI use (2026-10-01): answers and tokens by church this month, against each church's monthly allowance, so
+  // the real cost per answer is known before AI is priced. Owner only (GET /api/super/ai/usage).
+  function aiUsageGrid() {
+    var u = L().aiUsage; if (!u) return '';
+    var t = u.totals || {}; var list = arr(u.churches);
+    var perAnswer = num(t.thisMonth) ? Math.round((num(t.inputTokens) + num(t.outputTokens)) / num(t.thisMonth)) : 0;
+    var rows = list.slice(0, 6).map(function (c) {
+      var lim = num(c.limit); var p = lim ? Math.round(num(c.thisMonth) / lim * 100) : 0;
+      var kind = !lim ? 'ok' : p >= 100 ? 'late' : p >= 80 ? 'wait' : 'ok';
+      return row(c.churchId ? 'ob-church' : 'ob-profile', c.churchName + (c.isDemo ? ' · demo' : ''), (lim ? count(c.thisMonth) + ' of ' + count(lim) + ' this month' : count(c.thisMonth) + ' this month · no cap') + ' · ' + count(c.lastMonth) + ' last month', kind, lim ? (p >= 100 ? 'At limit' : p + '%') : 'Team');
+    }).join('') || row('ob-more', 'No answers yet', 'Each CHUR AI answer is recorded from today', 'off', 'Quiet');
+    return '<div class="nv-grid hy2" style="margin-top:14px;grid-template-columns:1fr">' +
+      card('', 'CHUR AI use', 'Answers by church · Starter 50, Growth 300, Church+ 1,000 a month', kpis([['This month', count(t.thisMonth)], ['Last month', count(t.lastMonth)], ['Tokens per answer', perAnswer ? count(perAnswer) : '-']]) + '<div class="rows">' + rows + '</div>') +
+      '</div>';
   }
 
   /* ---------- inner pills: the lock's figure strip above the live records ---------- */

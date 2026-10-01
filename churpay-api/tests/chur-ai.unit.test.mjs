@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 process.env.DATABASE_URL ||= "postgres://test:test@127.0.0.1:5432/churpay_test";
-const { CHUR_AI_MODEL, extractChurAiText, sanitizeChurAiHistory } = await import("../src/routes.ai.js");
+const { CHUR_AI_MODEL, extractChurAiText, sanitizeChurAiHistory, churAiAllowanceFor } = await import("../src/routes.ai.js");
 
 const betaHtml = (fs.readFileSync(new URL("../public/admin/beta.html", import.meta.url), "utf8") + fs.readFileSync(new URL("../public/admin/beta-app.js", import.meta.url), "utf8"));
 
@@ -40,4 +40,13 @@ test("admin beta replaces visible search with CHUR AI", () => {
   assert.match(betaHtml, /id="portalSearchShell" hidden/);
   assert.match(betaHtml, /#portalSearchShell\[hidden\]\{display:none!important\}/);
   assert.match(betaHtml, /\/api\/admin\/ai\/ask/);
+});
+
+test("CHUR AI monthly answers follow the plan, and the owner's per-church number wins", () => {
+  assert.equal(churAiAllowanceFor({ platform_fee_tier: "STARTER" }), 50);
+  assert.equal(churAiAllowanceFor({ platform_fee_tier: "growth" }), 300);
+  assert.equal(churAiAllowanceFor({ platform_fee_tier: "CHURCH_PLUS" }), 1000);
+  assert.equal(churAiAllowanceFor({}), 50);
+  assert.equal(churAiAllowanceFor({ platform_fee_tier: "STARTER", chur_ai_allowance_override: 500 }), 500);
+  assert.equal(churAiAllowanceFor({ platform_fee_tier: "GROWTH", chur_ai_allowance_override: 0 }), 0);
 });

@@ -1022,7 +1022,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     const written = [];
     for (const r of targets.slice(0, 12)) {
       const input = `Church: ${ch?.name || "the church"}\nTeam (department): ${m.name}${m.description ? " — " + m.description : ""}\nRole: ${r.role_name}\nOther roles on this team: ${roles.filter((x) => x.id !== r.id).map((x) => x.role_name).join(", ") || "none"}`;
-      const description = (await churAiWrite({ instructions, input, maxTokens: 400, safetyId: String(req.user.id || c), surface: "serving_roles" })).slice(0, 2000);
+      const description = (await churAiWrite({ instructions, input, maxTokens: 400, safetyId: String(req.user.id || c), surface: "serving_roles", churchId: c, actor: req.user.id })).slice(0, 2000);
       if (!one) await db.none("update church_ministry_roles set responsibilities_template=$2::jsonb,updated_by=$3,updated_at=now() where id=$1 and coalesce(responsibilities_template,'[]'::jsonb) in ('[]'::jsonb,'null'::jsonb,'\"\"'::jsonb)", [r.id, roleDescJson(description), req.user.id]);
       written.push({ id: r.id, name: r.role_name, description });
     }
