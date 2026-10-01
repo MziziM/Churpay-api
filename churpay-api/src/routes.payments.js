@@ -11952,10 +11952,12 @@ async function loadSection18aIt3dRecords(churchId, taxYear) {
   };
 }
 
-async function loadSection18aDonorTaxProfile(churchId, donorEmail, donorPhone) {
+async function loadSection18aDonorTaxProfile(churchId, donorEmail, donorPhone, memberRef = null) {
   const email = String(donorEmail || "").trim().toLowerCase();
   const phone = String(donorPhone || "").replace(/\D/g, "");
-  if (!email && !phone) {
+  // app gifts name their giver (payment metadata memberId) even when the gift carries no email or phone
+  const member = /^[0-9a-f-]{36}$/i.test(String(memberRef || "")) ? String(memberRef).toLowerCase() : "";
+  if (!email && !phone && !member) {
     return {
       taxReference: null,
       identificationNumber: null,
@@ -11993,6 +11995,7 @@ async function loadSection18aDonorTaxProfile(churchId, donorEmail, donorPhone) {
         and (
           ($2::text <> '' and lower(coalesce(m.email, '')) = $2::text)
           or ($3::text <> '' and regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g') = $3::text)
+          or ($4::text <> '' and m.id::text = $4::text)
         )
       union all
       select
@@ -12021,7 +12024,7 @@ async function loadSection18aDonorTaxProfile(churchId, donorEmail, donorPhone) {
     order by priority asc
     limit 1
     `,
-    [churchId, email, phone]
+    [churchId, email, phone, member]
   );
   return {
     taxReference: normalizeSection18aDonorProfileText(row?.taxReference, 80),
@@ -12279,6 +12282,7 @@ async function loadSection18aDonorRollup(churchId, taxYear, donorKey) {
         coalesce(nullif(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, '')), ''), 'Donor') as donor_name,
         nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), '') as donor_email,
         nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), '') as donor_phone,
+        nullif(coalesce(pi.metadata->>'memberId', ''), '') as member_ref,
         t.amount
       from transactions t
       left join payment_intents pi on pi.id = t.payment_intent_id
@@ -12294,6 +12298,7 @@ async function loadSection18aDonorRollup(churchId, taxYear, donorKey) {
       max(donor_name) as "donorName",
       max(donor_email) as "donorEmail",
       max(donor_phone) as "donorPhone",
+      max(member_ref) as "memberRef",
       coalesce(sum(amount), 0)::numeric(14,2) as "totalAmount",
       count(*)::int as "givingCount"
     from eligible_transactions
@@ -20256,6 +20261,7 @@ router.get(
             coalesce(nullif(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, '')), ''), 'Donor') as donor_name,
             nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), '') as donor_email,
             nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), '') as donor_phone,
+            nullif(coalesce(pi.metadata->>'memberId', ''), '') as member_ref,
             t.amount,
             ${TX_EFFECTIVE_DATE_SQL} as effective_date
           from transactions t
@@ -20273,6 +20279,7 @@ router.get(
             max(donor_name) as donor_name,
             max(donor_email) as donor_email,
             max(donor_phone) as donor_phone,
+            max(member_ref) as member_ref,
             coalesce(sum(amount), 0)::numeric(14,2) as total_amount,
             count(*)::int as giving_count,
             max(effective_date) as last_given_at
@@ -20327,6 +20334,7 @@ router.get(
             and (
               (d.donor_email is not null and lower(coalesce(m.email, '')) = lower(d.donor_email))
               or (d.donor_phone is not null and regexp_replace(coalesce(m.phone, ''), '[^0-9]', '', 'g') = d.donor_phone)
+              or (d.member_ref is not null and m.id::text = d.member_ref)
             )
           order by m.updated_at desc nulls last, m.created_at desc nulls last
           limit 1
@@ -20614,7 +20622,7 @@ router.patch(
       const taxYear = normalizeSection18aTaxYear(req.body?.taxYear || req.query?.taxYear);
       const donor = await loadSection18aDonorRollup(churchId, taxYear, donorKey);
       if (!donor) return res.status(404).json({ error: "No eligible Section 18A donor found for this tax year." });
-      const beforeProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone);
+      const beforeProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone, donor.memberRef);
 
       const profile = await upsertSection18aDonorTaxProfile({
         churchId,
@@ -20708,6 +20716,7 @@ router.post(
             coalesce(nullif(trim(coalesce(t.payer_name, pi.payer_name, pi.member_name, '')), ''), 'Donor') as donor_name,
             nullif(lower(trim(coalesce(t.payer_email, pi.payer_email, ''))), '') as donor_email,
             nullif(regexp_replace(coalesce(t.payer_phone, pi.payer_phone, pi.member_phone, ''), '[^0-9]', '', 'g'), '') as donor_phone,
+            nullif(coalesce(pi.metadata->>'memberId', ''), '') as member_ref,
             t.amount,
             ${TX_EFFECTIVE_DATE_SQL} as effective_date
           from transactions t
@@ -20724,6 +20733,7 @@ router.post(
           max(donor_name) as "donorName",
           max(donor_email) as "donorEmail",
           max(donor_phone) as "donorPhone",
+          max(member_ref) as "memberRef",
           coalesce(sum(amount), 0)::numeric(14,2) as "totalAmount",
           count(*)::int as "givingCount"
         from eligible_transactions
@@ -20735,7 +20745,7 @@ router.post(
       if (!donor || Number(donor.totalAmount || 0) <= 0) {
         return res.status(404).json({ error: "No eligible giving found for this donor and tax year." });
       }
-      const donorTaxProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone);
+      const donorTaxProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone, donor.memberRef);
 
       const certificate = await db.tx(async (t) => {
         const existing = await t.oneOrNone(
@@ -20929,7 +20939,7 @@ router.post(
       if (!donor || Number(donor.totalAmount || 0) <= 0) {
         return res.status(404).json({ error: "No eligible giving found for this donor and tax year." });
       }
-      const donorTaxProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone);
+      const donorTaxProfile = await loadSection18aDonorTaxProfile(churchId, donor.donorEmail, donor.donorPhone, donor.memberRef);
 
       const certificate = await db.one(
         `

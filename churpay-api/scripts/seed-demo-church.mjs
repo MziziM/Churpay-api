@@ -89,6 +89,7 @@ async function removeSeed(t, churchId) {
     ["church_payroll_employees", `church_id = $1 and notes = '${TAG}'`],
     ["church_expense_budgets", `church_id = $1 and notes = '${TAG}'`],
     ["church_payouts", `church_id = $1 and paystack_transfer_code like 'DEMO-%'`],
+    ["church_tax_certificates", `church_id = $1 and certificate_number like 'DEMO18A-%'`],
     ["church_group_attendance", `church_id = $1 and (notes = '${TAG}' or member_pk in ${seeded})`],
     ["church_group_meetings", `church_id = $1 and notes = '${TAG}'`],
     ["church_group_members", `church_id = $1 and member_pk in ${seeded}`],
@@ -576,6 +577,44 @@ async function seedNewerFeatures(t, { churchId, people, staff, pastor, funds, se
     await insertMany(t, "church_pledges", ["church_id", "fund_id", "member_id", "donor_name", "pledged_amount", "start_date", "target_date", "status", "notes", "created_by"],
       pledgers.map((p, i) => [churchId, funds.BUILDING, p.id, p.name, pick([5000, 10000, 10000, 15000, 25000, 50000]), iso(day(-200)), iso(day(420)), i === 3 ? "FULFILLED" : "ACTIVE", TAG, lerato.id]));
     counts.pledges = pledgers.length;
+  }
+
+  const hasTaxRef = await t.oneOrNone("select 1 from information_schema.columns where table_name = 'church_member_profiles' and column_name = 'tax_reference'");
+  if (hasTaxRef && (await hasTable(t, "church_tax_settings")) && (await hasTable(t, "church_tax_certificates"))) {
+    // Section 18A switched on, three in four givers with a tax number (the rest show under Needs a detail),
+    // and last tax year's certificates issued to those who have one
+    await t.none(
+      `insert into church_tax_settings (church_id, section18a_enabled, legal_name, pbo_number, tax_reference, registered_address, receipt_prefix, signatory_name, signatory_title)
+       values ($1, true, 'Demo Church NPC', '930099999', '9099999999', '12 Vilakazi St, Orlando West, Soweto, 1804', 'DEMO18A', $2, 'Senior Pastor')
+       on conflict (church_id) do update set section18a_enabled = true, receipt_prefix = 'DEMO18A',
+         legal_name = coalesce(nullif(church_tax_settings.legal_name, ''), excluded.legal_name),
+         pbo_number = coalesce(nullif(church_tax_settings.pbo_number, ''), excluded.pbo_number),
+         registered_address = coalesce(nullif(church_tax_settings.registered_address, ''), excluded.registered_address),
+         signatory_name = coalesce(nullif(church_tax_settings.signatory_name, ''), excluded.signatory_name)`,
+      [churchId, sipho.name]);
+    const withTax = people.filter((p) => !/[a-c]$/.test(p.id));
+    for (const p of withTax) {
+      await t.none("update church_member_profiles set tax_reference = $3 where church_id = $1 and member_pk = $2", [churchId, p.id, `0${between(100000000, 999999999)}`]);
+    }
+    const now = new Date();
+    const taxYear = now.getUTCMonth() + 1 >= 3 ? now.getUTCFullYear() : now.getUTCFullYear() - 1; // the year that ended last February
+    const ids = withTax.map((p) => p.id);
+    const issued = await t.result(
+      `insert into church_tax_certificates (church_id, tax_year, donor_key, donor_name, total_amount, giving_count, period_start, period_end, certificate_sequence, certificate_number, status, issued_by, issued_at, donor_tax_reference, donor_address)
+       select $1, $2::int, d.donor_key, d.donor_name, d.total, d.n, $3::date, $4::date, row_number() over (order by d.donor_name),
+              'DEMO18A-' || $2::int || '-' || lpad((row_number() over (order by d.donor_name))::text, 4, '0'), 'ISSUED', $5, $6, d.tax_ref, d.address
+         from (
+           select lower(trim(pi.member_name)) as donor_key, max(pi.member_name) as donor_name, sum(t.amount)::numeric(14,2) as total, count(*)::int as n,
+                  max(p.tax_reference) as tax_ref, max(concat_ws(', ', p.address_line1, p.suburb, p.city)) as address
+             from transactions t join payment_intents pi on pi.id = t.payment_intent_id
+             join church_member_profiles p on p.church_id = t.church_id and p.member_pk::text = pi.metadata->>'memberId'
+            where t.church_id = $1 and t.reference like 'DEMO%' and p.member_pk = any($7::uuid[])
+              and coalesce(pi.service_date, t.created_at::date) >= $3::date and coalesce(pi.service_date, t.created_at::date) <= $4::date
+            group by 1
+         ) d
+       on conflict do nothing`,
+      [churchId, taxYear, `${taxYear - 1}-03-01`, `${taxYear}-02-${taxYear % 4 === 0 ? 29 : 28}`, lerato.id, new Date(Date.UTC(taxYear, 3, 15)), ids]);
+    counts.section18a = `on, ${withTax.length} with tax numbers, ${issued.rowCount} certificates for ${taxYear}`;
   }
 
   if (await hasTable(t, "recurring_givings")) {
