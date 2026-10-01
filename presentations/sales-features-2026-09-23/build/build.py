@@ -222,7 +222,7 @@ portal_slide(d, "Finance › Cash giving", "Cash, counted by two people.",
               "<b>Two counters</b> enter their PINs; the admin <b>approves</b>",
               "Only then does cash land in the <b>cash register</b>, with recorder and witness"],
              "p-finance-cash", sayt="Use this when the church says “our members still give cash”.")
-portal_slide(d, "Finance › Recurring", "Debit orders the church can see.",
+portal_slide(d, "Finance › Recurring", "Monthly card giving the church can see.",
              ["<b>Active plans and monthly value</b> at a glance",
               "<b>Failing and paused plans</b> flagged, with one-tap member reminders",
               "<b>Next run</b> and the amount expected"],
@@ -234,14 +234,14 @@ portal_slide(d, "Finance › Funds", "Funds, targets and QR codes.",
              "p-finance-funds")
 portal_slide(d, "Finance › Pledges", "Building-fund pledges, tracked.",
              ["<b>Pledge campaigns</b> with pledged vs paid",
-              "<b>Reminders</b> to members who are behind",
+              "Members see <b>their pledge in the app</b>, with a Give button",
               "Every pledge and payment in one list"],
-             "p-finance-pledges", tag="Church+")
+             "p-finance-pledges", tag="Every plan")
 portal_slide(d, "Finance › Section 18A", "Tax certificates, done for you.",
              ["<b>Section 18A certificates</b> for the tax year, from real giving",
               "Flags givers <b>missing an ID or tax number</b> and asks them in one message",
               "<b>Preview and issue</b> in February"],
-             "p-finance-18a", tag="Church+", sayt="Pledges and 18A are Church+. Demo them on a Church+ church.")
+             "p-finance-18a", tag="Every plan", sayt="Pledges and 18A are on every plan, even the free Starter plan.")
 portal_slide(d, "Finance › Payouts", "Every rand, traced to the bank.",
              ["<b>Paystack settles weekly</b> into the church's own account",
               "<b>Gross, fees and net</b> on every payout",
@@ -446,9 +446,9 @@ pricing.add('<div class="head" style="top:100px"><div class="eyebrow">Pricing ·
             ]) + '</table><p style="position:absolute;left:56px;right:56px;bottom:52px;font-size:13px;color:#4B5560;line-height:1.45">Paystack, the payment company, also charges the church a processing fee on card gifts (2.9% + R1, plus VAT). Always explain both fees. Never hide the second one.</p>', "grey")
 pricing.add('<div class="head"><div class="eyebrow">Say it right</div><h2 style="font-size:46px">Never promise what it doesn\'t do.</h2></div><div class="grid4">'
             + "".join(f'<div class="card"><div class="k">{k}</div><h3>{h}</h3><p>{p}</p></div>' for k, h, p in [
-                ("Payments", "Card, EFT and debit orders", "Through Paystack. PayShap is not live yet: don't offer it."),
+                ("Payments", "Card and EFT", "Card through Paystack; recurring giving is a card charged monthly. PayShap is not live yet: don't offer it."),
                 ("Messages", "WhatsApp and the app", "SMS is switched off. Never promise SMS."),
-                ("Plans", "Pledges and 18A are Church+", "On a Growth church they show an upgrade panel."),
+                ("Plans", "Pledges and 18A on every plan", "Even Starter. Church+ is sold on the lowest fee per gift and governance."),
                 ("Kiosk", "Labels print on iPad", "With a Brother label printer. Check-in works on any tablet."),
             ]).replace('class="card"','class="card" style="min-height:200px"') + "</div>", "ink")
 
