@@ -283,6 +283,14 @@ export async function churAiWrite({ instructions, input, maxTokens = 500, safety
 }
 
 router.post("/ask", requireAdmin, churAiHandler("admin"));
+// the month-end summary for the treasurer and council (src/month-summary.js); imported lazily to avoid a cycle
+router.use(async (req, res, next) => {
+  if (!req.path.startsWith("/month-summary")) return next();
+  const { createMonthSummaryRouter } = await import("./month-summary.js");
+  monthSummaryRouter ||= createMonthSummaryRouter();
+  return monthSummaryRouter(req, res, next);
+});
+let monthSummaryRouter = null;
 // "12 of 300 this month" for the Ask AI panel
 router.get("/usage", requireAdmin, async (req, res) => {
   try {

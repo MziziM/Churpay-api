@@ -1455,7 +1455,13 @@
   }
   function subReports() {
     var l = live(); var year = new Date().getFullYear();
-    return subwrap('giving:reports', '<div class="nv-grid hy">' +
+    // the month-end summary for the treasurer and council: the last three months, newest first (beta-month-summary.js)
+    var msMonths = [1, 2, 3].map(function (k) { var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); return d; });
+    var msCard = '<div class="nv-grid hy2" style="grid-template-columns:1fr;margin-bottom:14px">' + card('', 'Month-end summary', 'One page for the treasurer and the council · CHUR AI writes it from your figures', '<div class="rows">' + msMonths.map(function (d) {
+      var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      return row('ob-statement', monthName(d) + ' ' + d.getFullYear(), 'The month in brief, what is worth a look, and points for the council', 'ok', 'Open', ' data-month-summary="' + key + '"');
+    }).join('') + '</div>') + '</div>';
+    return subwrap('giving:reports', msCard + '<div class="nv-grid hy">' +
       card('', 'Month pack', monthName() + ' ' + year, '<div class="rows">' + row('ob-statement', 'Bank statement', 'Print or PDF, in the church’s name', 'ok', 'Open', jump('statementPdf', 'giving', 'Bank statements')) + row('ob-coins', 'Trial balance', 'Every account, debits and credits', 'ok', 'Open', ' data-page-subhead="Trial balance"') + row('ob-cert', 'Ledger detail', 'Line by line, for the auditor', 'ok', 'Open', ' data-page-subhead="Ledger detail"') + '</div>') +
       card('', 'Year to date', String(year), '<div class="rows">' + row('ob-gift', 'Annual summary', 'Giving, expenses and the surplus for the year', 'ok', 'Open', jump('annualSummary', 'giving', 'Reports')) + row('ob-cert', 'Section 18A', 'Certificates issue in February', 'ok', 'Open', go('giving', '18A')) + row('ob-people', 'Payroll and EMP201', 'Tax submissions from the pay runs', 'ok', 'Open', go('giving', 'Payroll')) + '</div>') +
       card('', 'Projects, forms and events', 'Money raised outside the funds', '<div class="rows">' + row('ob-roof', 'Projects', 'Raised against each target', 'ok', 'Open', ' data-page-subhead="Projects"') + row('ob-tent', 'Forms and events', 'Registrations, tickets and deposits', 'ok', 'Open', ' data-page-subhead="Forms and events"') + row('ob-more', 'Recent rows', 'The last entries in the books', 'ok', 'Open', ' data-page-subhead="Recent rows"') + '</div>') + '</div>');
