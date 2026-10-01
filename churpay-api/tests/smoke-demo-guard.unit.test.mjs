@@ -83,7 +83,9 @@ test("the demo runner signs in its own smoke member, files no real church applic
   assert.match(runner, /skipped\+=\("\$name \(needs an owner token: SUPER_TOKEN\)"\)/);
   assert.match(runner, /trap 'rm -f "\$TOKEN_FILE" "\$MEMBER_FILE"' EXIT/);
   const accounts = await readFile(new URL("../scripts/create-demo-accounts.mjs", import.meta.url), "utf8");
-  const smoke = accounts.slice(accounts.indexOf("async function smokeMemberToken"), accounts.indexOf("async function main"));
+  // only the smoke helper: memberOnly (--member, 4d7b2014) prints a rep's fresh password on purpose
+  const smokeStart = accounts.indexOf("async function smokeMemberToken");
+  const smoke = accounts.slice(smokeStart, accounts.indexOf("\nasync function ", smokeStart + 1));
   assert.match(smoke, /if \(!found\.is_demo\) throw/);
   assert.match(smoke, /fs\.writeFileSync\(file, body\.token, \{ mode: 0o600 \}\)/);
   assert.doesNotMatch(smoke, /console\.log\([^)]*password/);
