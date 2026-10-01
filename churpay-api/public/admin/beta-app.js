@@ -3897,13 +3897,8 @@
       var joinCode = live.church && live.church.joinCode || 'CHURCH';
       var rows = arrayOf(live.forms && live.forms.forms);
       if(live.forms && live.forms.loaded && !live.forms.error) return rows;
-      if(rows.length) return rows;
-      return [
-        { id:'church-camp-registration', ownerType:'CHURCH', ownerName:churchName, joinCode:joinCode, title:'Youth camp registration', slug:'youth-camp-registration', template:'Trip or camp', connectedTo:'Church Life event', fields:['Name','Phone','Age','Emergency contact','Transport','Consent'], submissions:42, paymentMode:'Deposit first', fee:650, depositPercent:50, status:'Draft', paymentStatus:'Deposits open' },
-        { id:'church-project-pledge', ownerType:'CHURCH', ownerName:churchName, joinCode:joinCode, title:'Church plant volunteer and pledge', slug:'church-plant-volunteer-pledge', template:'Project pledge', connectedTo:'2027 Church Launch', fields:['Name','Phone','Amount pledged','Serve area','Prayer notes'], submissions:18, paymentMode:'No payment', fee:0, depositPercent:0, status:'Ready', paymentStatus:'No payment' },
-        { id:'organizer-prophetic-camp', ownerType:'ORGANIZER', ownerName:'Raising Giant Eagles', ownerSlug:'raising-giant-eagles', title:'Prophetic Camp 2026', slug:'prophetic-camp-2026', template:'Camp registration', connectedTo:'Standalone organizer', fields:['Name','Surname','Phone','Student status','Day visit or full camp','POP upload'], submissions:86, paymentMode:'Proof of payment upload', fee:650, depositPercent:50, status:'Verification required', paymentStatus:'POP review' },
-        { id:'organizer-conference', ownerType:'ORGANIZER', ownerName:'Independent ministry host', ownerSlug:'independent-ministry-host', title:'Women in ministry conference', slug:'women-in-ministry-conference', template:'Conference registration', connectedTo:'Standalone organizer', fields:['Name','Phone','Church name','Ticket type','Dietary notes'], submissions:29, paymentMode:'Full fee', fee:250, depositPercent:0, status:'Draft', paymentStatus:'Checkout planned' }
-      ];
+      // never sample rows: a church whose forms did not load saw made-up forms and submissions as its own
+      return rows;
     }
     function betaFormById(id){
       return rowById(betaFormRows(), id);
@@ -3931,13 +3926,8 @@
     function betaFormSubmissions(){
       var rows = arrayOf(live.forms && live.forms.submissions);
       if(live.forms && live.forms.loaded && !live.forms.error) return rows;
-      if(rows.length) return rows;
-      return [
-        { id:'submission-001', formId:'organizer-prophetic-camp', name:'Lerato Mokoena', phone:'082 000 0192', submittedAt:'2026-07-06T09:30:00+02:00', status:'Payment review', payment:'POP uploaded', note:'Undergraduate fee selected' },
-        { id:'submission-002', formId:'church-camp-registration', name:'Thabo Nkosi', phone:'073 555 0102', submittedAt:'2026-07-05T18:15:00+02:00', status:'Confirmed', payment:'R 325 deposit', note:'Needs transport from church' },
-        { id:'submission-003', formId:'church-project-pledge', name:'Anonymous donor', phone:'', submittedAt:'2026-07-04T12:10:00+02:00', status:'Follow-up', payment:'No payment', note:'Wants to serve on media team' },
-        { id:'submission-004', formId:'organizer-conference', name:'Nomsa Dlamini', phone:'071 222 2030', submittedAt:'2026-07-03T08:45:00+02:00', status:'Incomplete', payment:'Not started', note:'Missing ticket type' }
-      ];
+      // never sample rows: a church whose forms did not load saw made-up forms and submissions as its own
+      return rows;
     }
     function betaFormSubmissionById(id){
       return rowById(betaFormSubmissions(), id);
@@ -4034,12 +4024,8 @@
     function betaFormPayments(){
       var rows = arrayOf(live.forms && live.forms.payments);
       if(live.forms && live.forms.loaded && !live.forms.error) return rows;
-      if(rows.length) return rows;
-      return [
-        { id:'form-pay-001', formId:'organizer-prophetic-camp', payer:'Lerato Mokoena', amount:325, method:'POP upload', status:'Review', reference:'RGE CAMP deposit', receivedAt:'2026-07-06T09:32:00+02:00' },
-        { id:'form-pay-002', formId:'church-camp-registration', payer:'Thabo Nkosi', amount:325, method:'Churpay checkout', status:'Cleared', reference:'CAMP-THABO', receivedAt:'2026-07-05T18:18:00+02:00' },
-        { id:'form-pay-003', formId:'organizer-prophetic-camp', payer:'Sizwe Dube', amount:650, method:'POP upload', status:'Missing POP', reference:'RGE CAMP full', receivedAt:'2026-07-05T12:42:00+02:00' }
-      ];
+      // never sample rows: a church whose forms did not load saw made-up forms and submissions as its own
+      return rows;
     }
     function formOwnerLabel(row){
       return String(row && row.ownerType || '').toUpperCase() === 'ORGANIZER' ? 'Organizer' : 'Church';
@@ -7447,7 +7433,7 @@
         ['Templates', formatCount(templates.length)],
         ['Messages used', formatCount(firstNumber([usage.used, usage.sent, usage.totalSent],0))]
       ]);
-      appendPageSubhead(card, 'WhatsApp delivery', 'How the church talks to members. SMS is the fallback for members without WhatsApp; in-app notices are the last resort.');
+      appendPageSubhead(card, 'WhatsApp delivery', 'How the church talks to members. ' + ((live.whatsappSettings && live.whatsappSettings.smsEnabled) ? 'SMS is the fallback for members without WhatsApp; in-app notices are the last resort.' : 'Members without WhatsApp get app notifications. SMS is off for now.'));
       appendGeneratedTable(card, [
         {label:'Setting', render:function(row){ return row.label; }},
         {label:'Value', render:function(row){ return row.value; }}

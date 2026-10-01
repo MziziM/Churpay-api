@@ -153,7 +153,7 @@
   /* ---------- data ---------- */
   function load() {
     return api('/api/admin/serving').then(function (d) { state.data = d; state.error = ''; if (state.teamId && !currentTeam()) state.teamId = ''; render(); })
-      .catch(function (err) { state.error = err.message || 'Could not load teams'; if (!state.data) state.data = { teams: [], sunday: null, needs: { declines: [], swaps: [], reviews: [], stretched: [] } }; render(); });
+      .catch(function (err) { state.error = err.status === 403 ? 'Serving teams are not part of your role. An admin can add them for you under Admin › Access.' : (err.message || 'Could not load teams'); if (!state.data) state.data = { teams: [], sunday: null, needs: { declines: [], swaps: [], reviews: [], stretched: [] } }; render(); });
   }
   function act(promise) { state.error = ''; return promise.then(load).catch(function (err) { state.error = err.message || 'Could not save'; render(); throw err; }); }
 

@@ -21752,6 +21752,8 @@ router.get(
           createdAt: row?.createdAt || null,
           updatedAt: row?.updatedAt || null,
         }),
+        // SMS is a server switch (SMS_PROVIDER); the portal words its messaging pages by it (off since 2026-09-29)
+        smsEnabled: smsProviderName() !== "none",
       });
     } catch (err) {
       if (err?.code === "42P01" || err?.code === "42703") {

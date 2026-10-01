@@ -2535,5 +2535,7 @@
   "Your pledges": "Your pledges",
   "{amount} left": "{amount} left",
   "{received} of {pledged}": "{received} of {pledged}",
-  "{received} of {pledged} · by {date}": "{received} of {pledged} · by {date}"
+  "{received} of {pledged} · by {date}": "{received} of {pledged} · by {date}",
+  "Receipt in the app and by email after confirmation": "Receipt in the app and by email after confirmation",
+  "Ask first. It goes to their phone on WhatsApp.": "Ask first. It goes to their phone on WhatsApp."
 }

@@ -7780,7 +7780,7 @@ function GiveScreen({ navigation, route }) {
               </View>
             </Pressable>
 
-            <Text style={{ color: memberPalette.muted, fontSize: ui(11), textAlign: "center", fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>{t("Receipt by SMS after confirmation")}</Text>
+            <Text style={{ color: memberPalette.muted, fontSize: ui(11), textAlign: "center", fontFamily: Brand.fonts.bodyMedium || Brand.fonts.body }}>{t("Receipt in the app and by email after confirmation")}</Text>
           </>
         ) : (
           <Card style={{ alignItems: "center", gap: spacing.md, borderWidth: 1, borderColor: memberPalette.border, backgroundColor: memberPalette.card }}>
@@ -19726,10 +19726,10 @@ function AdminCheckInsScreen({ navigation, route }) {
                             fontSize: ui(13),
                           }}
                         >
-                          Send them the Churpay app link
+                          {t("Send them the Churpay app link")}
                         </Text>
                         <Text style={{ color: palette.muted, fontFamily: Brand.fonts.body, fontSize: ui(12) }}>
-                          Ask first. Goes to their phone on WhatsApp, or SMS if they are not on WhatsApp.
+                          {t("Ask first. It goes to their phone on WhatsApp.")}
                         </Text>
                       </View>
                       <Switch

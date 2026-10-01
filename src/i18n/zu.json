@@ -2535,5 +2535,7 @@
   "Your pledges": "Izithembiso zakho",
   "{amount} left": "Kusele {amount}",
   "{received} of {pledged}": "{received} kokungu-{pledged}",
-  "{received} of {pledged} · by {date}": "{received} kokungu-{pledged} · ngomhla ka-{date}"
+  "{received} of {pledged} · by {date}": "{received} kokungu-{pledged} · ngomhla ka-{date}",
+  "Receipt in the app and by email after confirmation": "Irisidi ku-app nange-imeyili uma sekuqinisekisiwe",
+  "Ask first. It goes to their phone on WhatsApp.": "Buza kuqala. Kuya ocingweni lwakhe ku-WhatsApp."
 }

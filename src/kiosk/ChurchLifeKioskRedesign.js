@@ -1152,7 +1152,7 @@ function VisitorScreen(props) {
               <Illo id="ob-qr" width={k(56)} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(19) }}>{t("Send them the Churpay app link")}</Text>
-                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{t("Ask first. WhatsApp, or SMS if they're not on WhatsApp.")}</Text>
+                <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(14) }}>{t("Ask first. It goes to their phone on WhatsApp.")}</Text>
               </View>
               <Ionicons name={registerAppInvite ? "checkmark-circle" : "ellipse-outline"} size={k(26)} color={registerAppInvite ? C.tealDeep : C.faint} />
             </Pressable>
