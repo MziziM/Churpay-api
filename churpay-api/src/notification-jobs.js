@@ -1387,6 +1387,9 @@ export async function runOnboardingReviewNudge({ tz } = {}) {
       await sendEmail({ to, subject, html, text, idempotencyKey: `onboarding-review-nudge:${local.day}:${to}` });
       sent += 1;
     } catch (err) {
+      // The job runs every minute of the nudge hour; once today's email is out, Resend answers 409 for the same key
+      // (the "waiting N h" text changed). That is "already sent", not a failure.
+      if (/invalid_idempotent_request|409/.test(String(err?.message || ""))) continue;
       console.warn("[notification-jobs] onboarding review nudge failed", { to, error: err?.message || err });
     }
   }
