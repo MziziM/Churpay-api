@@ -4328,7 +4328,7 @@
       return node;
     }
     function transactionExplorerState(){
-      if(!live.transactionExplorer) live.transactionExplorer = { rows:[], meta:{}, limit:betaTablePageSize(), offset:0, search:'', status:'', from:'', to:'', loaded:false, loading:false };
+      if(!live.transactionExplorer) live.transactionExplorer = { rows:[], meta:{}, limit:betaTablePageSize(), offset:0, search:'', status:'', fundId:'', from:'', to:'', loaded:false, loading:false };
       if(!live.transactionExplorer.limit) live.transactionExplorer.limit = 25;
       return live.transactionExplorer;
     }
@@ -4339,6 +4339,7 @@
         offset:Math.max(0, Number(offset || 0) || 0),
         search:String(state.search || '').trim(),
         status:String(state.status || '').trim(),
+        fundId:String(state.fundId || '').trim(),
         from:String(state.from || '').trim(),
         to:String(state.to || '').trim()
       });
@@ -4408,7 +4409,7 @@
       var search = document.createElement('input');
       search.type = 'search';
       search.value = state.search || '';
-      search.placeholder = 'Giver, phone, reference';
+      search.placeholder = 'Giver, phone, email, reference or fund';
       searchLabel.appendChild(search);
       var statusLabel = make('label','field');
       statusLabel.appendChild(make('span','','Status'));
@@ -4429,6 +4430,16 @@
       });
       status.value = state.status || '';
       statusLabel.appendChild(status);
+      // founder 2026-10-02: "transactions we can't search using fund"
+      var fundLabel = make('label','field');
+      fundLabel.appendChild(make('span','','Fund'));
+      var fund = document.createElement('select');
+      var allFunds = document.createElement('option'); allFunds.value = ''; allFunds.textContent = 'All funds'; fund.appendChild(allFunds);
+      arrayOf(live.funds).filter(function(row){ return row && row.id; }).sort(function(a,b){ return String(a.name || '').localeCompare(String(b.name || '')); }).forEach(function(row){
+        var opt = document.createElement('option'); opt.value = String(row.id); opt.textContent = String(row.name || row.code || 'Fund') + (row.active === false ? ' (closed)' : ''); fund.appendChild(opt);
+      });
+      fund.value = state.fundId || '';
+      fundLabel.appendChild(fund);
       var fromLabel = make('label','field');
       fromLabel.appendChild(make('span','','From'));
       var from = document.createElement('input');
@@ -4441,7 +4452,7 @@
       to.type = 'date';
       to.value = state.to || '';
       toLabel.appendChild(to);
-      [searchLabel,statusLabel,fromLabel,toLabel].forEach(function(node){ form.appendChild(node); });
+      [searchLabel,statusLabel,fundLabel,fromLabel,toLabel].forEach(function(node){ form.appendChild(node); });
       var actions = make('div','inline-page-actions');
       var apply = make('button','btn primary','Apply');
       apply.type = 'submit';
@@ -4470,6 +4481,7 @@
       function applyFilters(){
         state.search = String(search.value || '').trim();
         state.status = String(status.value || '').trim();
+        state.fundId = String(fund.value || '').trim();
         state.from = String(from.value || '').trim();
         state.to = String(to.value || '').trim();
         loadTransactionExplorer(0);
@@ -4479,6 +4491,7 @@
       clearFilters.addEventListener('click',function(){
         state.search = '';
         state.status = '';
+        state.fundId = '';
         state.from = '';
         state.to = '';
         loadTransactionExplorer(0);

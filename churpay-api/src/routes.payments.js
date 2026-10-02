@@ -12485,7 +12485,9 @@ function buildTransactionFilter({ churchId, fundId, channel, status, search, fro
     const term = `%${search.trim()}%`;
     params.push(term);
     where.push(
-      `(t.reference ilike $${paramIndex} or coalesce(pi.payer_name, pi.member_name, '') ilike $${paramIndex} or coalesce(pi.payer_phone, pi.member_phone, '') ilike $${paramIndex})`
+      `(t.reference ilike $${paramIndex} or coalesce(pi.payer_name, pi.member_name, t.payer_name, '') ilike $${paramIndex} or coalesce(pi.payer_phone, pi.member_phone, t.payer_phone, '') ilike $${paramIndex}
+        or coalesce(pi.payer_email, t.payer_email, '') ilike $${paramIndex}
+        or exists (select 1 from funds sf where sf.id = t.fund_id and (sf.name ilike $${paramIndex} or sf.code ilike $${paramIndex})))`
     );
     paramIndex++;
   }
@@ -53977,7 +53979,9 @@ router.get(
         `(coalesce(pi.m_payment_id, '') ilike $${pendingParamIndex}
           or coalesce(pi.provider_intent_ref, '') ilike $${pendingParamIndex}
           or coalesce(pi.payer_name, pi.member_name, '') ilike $${pendingParamIndex}
-          or coalesce(pi.payer_phone, pi.member_phone, '') ilike $${pendingParamIndex})`
+          or coalesce(pi.payer_phone, pi.member_phone, '') ilike $${pendingParamIndex}
+          or coalesce(pi.payer_email, '') ilike $${pendingParamIndex}
+          or exists (select 1 from funds sf where sf.id = pi.fund_id and (sf.name ilike $${pendingParamIndex} or sf.code ilike $${pendingParamIndex})))`
       );
       pendingParamIndex++;
     }
