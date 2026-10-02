@@ -5890,8 +5890,19 @@
     updateFundSelects();
   }
 
+  // South African money (2026-10-02): "350,00" is R350, not R35 000 — the same reader as Beta's readMoney.
   function parseShopMoney(value) {
-    return Number(String(value == null ? "" : value).replace(/[^0-9.]/g, "")) || 0;
+    let raw = String(value == null ? "" : value).replace(/[R\s\u00a0']/gi, "").replace(/[()\-]/g, "");
+    if (!/^[\d.,]+$/.test(raw)) return 0;
+    const lastComma = raw.lastIndexOf(","), lastDot = raw.lastIndexOf(".");
+    let dec = -1;
+    if (lastComma >= 0 && lastDot >= 0) dec = Math.max(lastComma, lastDot);
+    else if (lastComma >= 0 || lastDot >= 0) {
+      const at = Math.max(lastComma, lastDot), sep = raw.charAt(at);
+      dec = raw.split(sep).length - 1 === 1 && raw.length - at - 1 !== 3 ? at : -1;
+    }
+    const whole = dec >= 0 ? raw.slice(0, dec) : raw, cents = dec >= 0 ? raw.slice(dec + 1) : "";
+    return Number(whole.replace(/[.,]/g, "") + (cents ? "." + cents.replace(/[.,]/g, "") : "")) || 0;
   }
 
   function parseShopVariantsText(text) {

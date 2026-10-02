@@ -488,8 +488,31 @@
       if(!time) return date + 'T00:00:00';
       return date + 'T' + time + ':00';
     }
+    // Money as South Africans type it (founder 2026-10-02 "yes fix the comma"): the number pad's comma is cents,
+    // so "1 500,50" is R1 500,50 — it used to read R150 050. A comma or point followed by exactly three digits groups
+    // thousands ("50,000", "1.500.000"); when both appear, the last one is the decimal ("1,500.50", "1.500,50").
+    function readMoney(value){
+      var raw = String(value == null ? '' : value).replace(/[R\s\u00a0']/gi, '');
+      if(!raw) return NaN;
+      var negative = /^-/.test(raw) || /^\(.*\)$/.test(raw);
+      raw = raw.replace(/[()\-]/g, '');
+      if(!/^[\d.,]+$/.test(raw)) return NaN;
+      var lastComma = raw.lastIndexOf(','), lastDot = raw.lastIndexOf('.');
+      var dec = -1;
+      if(lastComma >= 0 && lastDot >= 0) dec = Math.max(lastComma, lastDot);
+      else if(lastComma >= 0 || lastDot >= 0){
+        var at = Math.max(lastComma, lastDot), sep = raw.charAt(at);
+        var count = raw.split(sep).length - 1, after = raw.length - at - 1;
+        dec = (count === 1 && after !== 3) ? at : -1;
+      }
+      var whole = dec >= 0 ? raw.slice(0, dec) : raw, cents = dec >= 0 ? raw.slice(dec + 1) : '';
+      var n = Number(whole.replace(/[.,]/g, '') + (cents ? '.' + cents.replace(/[.,]/g, '') : ''));
+      if(!isFinite(n)) return NaN;
+      return negative ? -n : n;
+    }
+    window.betaReadMoney = readMoney;
     function parseMoneyInput(value){
-      var n = Number(String(value || '').replace(/[^\d.-]/g, ''));
+      var n = readMoney(value);
       return isFinite(n) ? n : 0;
     }
     function pluralWord(count, singular, plural){
@@ -9090,6 +9113,16 @@
           else input.value = String(nextValue);
         }
         label.appendChild(input);
+        // money boxes say what Churpay read as you type, so a comma or a space is never a surprise (2026-10-02)
+        if(input.tagName === 'INPUT' && field.inputmode === 'decimal' && !/%|percent|pct|rate|years/i.test(String(field.label || '') + ' ' + String(field.placeholder || '') + ' ' + String(field.name || ''))){
+          var readsAs = make('small','money-reads'); readsAs.style.cssText = 'display:block;margin-top:4px;font-size:11.5px;color:var(--muted)';
+          var showRead = function(){
+            var n = readMoney(input.value);
+            readsAs.textContent = String(input.value || '').trim() === '' ? '' : (isFinite(n) ? 'Reads as R ' + n.toLocaleString('en-ZA', { minimumFractionDigits:2, maximumFractionDigits:2 }) : 'Not an amount yet · type it like 1 500,00');
+          };
+          input.addEventListener('input', showRead); showRead();
+          label.appendChild(readsAs);
+        }
         form.appendChild(label);
         // a field may fill others when it changes (the household head fills the address)
         if(typeof field.onChange === 'function') input.addEventListener('change', function(){ try{ field.onChange(input.value, form); }catch(_err){} });
@@ -9370,7 +9403,7 @@
       return (words[0] && words[0][0] || 'C') + (words[1] && words[1][0] || '');
     }
     function projectSetupMoneyInput(value){
-      var n = Number(String(value || '').replace(/[^\d]/g, ''));
+      var n = Math.round(parseMoneyInput(value)); // was digits only: "2 500 000,00" read as R250 000 000
       return isFinite(n) && n > 0 ? n.toLocaleString('en-ZA').replace(/,/g, ' ') : '';
     }
     function projectSetupMoneyLabel(value){

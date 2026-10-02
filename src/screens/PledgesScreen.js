@@ -6,6 +6,7 @@ import { ui } from "../components/ui/scale";
 import { Ttl, Circ, StatusWord, SectionLabel as Mon, EmptyState, SumRows, Bricks, SmallButton, WideButton, Field, Chips, Illo, fundIconId } from "../components/ui/sunset";
 import { getMyPledges, listFunds, makePledge } from "../api";
 import { tr as t, useI18n } from "../lib/i18n";
+import { readMoney } from "../utils/money";
 
 // Profile › My pledges (founder 2026-10-01: pledges for members on every plan). What the member pledged — made here
 // (2026-10-02: "allow members to add their own pledges") or recorded by the church — what has come in toward it and what
@@ -55,7 +56,7 @@ export function PledgesScreen({ navigation }) {
   const submit = async () => {
     setError(""); setNotice("");
     // the number pad's decimal key is a comma in South Africa: "1200,50" is R1 200,50, not R120 050
-    const value = Number(String(amount).replace(/\s/g, "").replace(",", ".").replace(/[^0-9.]/g, ""));
+    const value = readMoney(amount);
     if (!fundId) { setError(t("Choose the fund you are pledging to.")); return; }
     if (!(value >= 10)) { setError(t("Enter a pledge from R10.")); return; }
     setBusy(true);

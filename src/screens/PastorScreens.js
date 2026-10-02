@@ -1,4 +1,5 @@
 import { isoDateFieldProps, typeIsoDate } from "../utils/dateTyping";
+import { readMoney } from "../utils/money";
 import React, { useState, useEffect, useMemo, useCallback, useContext } from "react";
 import {
   View,
@@ -3125,7 +3126,7 @@ function AddExpenseModal({ visible, onClose, onSaved }) {
   };
 
   const handleSave = async () => {
-    const parsed = parseFloat(String(amount).replace(/[^0-9.]/g, ""));
+    const parsed = readMoney(amount); // "1500,50" was R150 050 (2026-10-02)
     if (!parsed || parsed <= 0) { setError(t("Enter a valid amount")); return; }
     if (!payee.trim()) { setError(t("Enter a payee name")); return; }
     setSaving(true); setError("");
