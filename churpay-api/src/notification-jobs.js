@@ -3,6 +3,7 @@ import { runServingUnansweredReminders } from "./serving-reminders.js";
 import { createNotification, sendPushForNotification } from "./notifications.js";
 import { dispatchMessage, recordMessagingUsage } from "./messaging-router.js";
 import { sendEmail } from "./email-delivery.js";
+import { buildBrandedInfoEmail, normalizeWebBaseUrl } from "./email-branding.js";
 import { sendWhatsAppMessage } from "./whatsapp-delivery.js";
 import { activityOccurrences } from "./church-calendar.js";
 
@@ -1377,10 +1378,23 @@ export async function runOnboardingReviewNudge({ tz } = {}) {
   const recipients = String(
     process.env.ONBOARDING_NOTIFICATION_EMAILS || process.env.CHURPAY_ONBOARDING_NOTIFICATION_EMAILS || process.env.SUPER_ADMIN_EMAIL || process.env.SUPPORT_EMAIL || "super@churpay.com"
   ).split(/[,;\s]+/).map((v) => v.trim().toLowerCase()).filter(Boolean);
-  const lines = rows.map((r) => `${r.churchName || "Church"} · ${r.adminName || ""} (${r.adminEmail || ""}) · waiting ${r.hoursWaiting} h · ${String(r.status || "pending").replace(/_/g, " ")}`);
-  const subject = `${rows.length} church${rows.length === 1 ? "" : "es"} waiting for FICA review`;
-  const text = `These churches signed up more than a day ago and are still waiting for verification:\n\n${lines.join("\n")}\n\nOpen the owner portal → Churches → FICA review queue.`;
-  const html = `<p>These churches signed up more than a day ago and are still waiting for verification:</p><ul>${rows.map((r) => `<li><b>${escapeHtml(r.churchName || "Church")}</b> · ${escapeHtml(r.adminName || "")} (${escapeHtml(r.adminEmail || "")}) · waiting ${r.hoursWaiting} h · ${escapeHtml(String(r.status || "pending").replace(/_/g, " "))}</li>`).join("")}</ul><p>Open the owner portal → Churches → FICA review queue.</p>`;
+  const waited = (h) => (h >= 48 ? `${Math.floor(h / 24)} days` : `${h} hours`);
+  const apiBase = String(process.env.PUBLIC_BASE_URL || process.env.API_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "");
+  const { subject, text, html } = buildBrandedInfoEmail({
+    subject: `${rows.length} church${rows.length === 1 ? "" : "es"} waiting for FICA review`,
+    recipientName: "Churpay team",
+    headline: "Churches waiting for FICA review",
+    intro: `${rows.length === 1 ? "This church" : `These ${rows.length} churches`} signed up more than a day ago and ${rows.length === 1 ? "is" : "are"} still waiting to be verified. The website promises verification in a day, so start with the longest wait.`,
+    statusPill: `${rows.length} WAITING`,
+    details: rows.map((r) => [
+      r.churchName || "Church",
+      `${[r.adminName, r.adminEmail].filter(Boolean).join(" · ")} · waiting ${waited(Number(r.hoursWaiting) || 0)} · ${String(r.status || "pending").replace(/_/g, " ")}`,
+    ]),
+    notes: ["Check the FICA documents and bank proof, then approve or ask the church for what is missing."],
+    actionLabel: "Open the FICA review queue",
+    actionUrl: `${apiBase}/super/onboarding`,
+    webBaseUrl: normalizeWebBaseUrl(),
+  });
   let sent = 0;
   for (const to of recipients) {
     try {
@@ -1394,10 +1408,6 @@ export async function runOnboardingReviewNudge({ tz } = {}) {
     }
   }
   return { ok: true, sent, waiting: rows.length, day: local.day };
-}
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 export async function runNotificationJobs({ tz } = {}) {
