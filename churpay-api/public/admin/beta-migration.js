@@ -307,7 +307,7 @@
     var d = state.detail, b = d && d.batch;
     var guide = '<section class="card sunset" data-mig-guide><h3>Move your church to Churpay</h3><div class="sub">' +
       (b ? 'Working on ' + esc(b.name) + ' · ' + esc(batchWord(b.status)) : 'Three steps. Check everything before it comes in, and undo it in one click if it looks wrong.') + '</div>' +
-      (b ? '<div class="ic"><span class="ic-go" data-mig-close title="Start a new move"><i class="ti ti-plus"></i><em class="ic-t">New move</em></span></div>' : '') +
+      (b ? '<div class="ic"><span class="ic-go" data-mig-close title="Start a new move"><i class="ti ti-plus"></i><em class="ic-t">Start a move</em></span></div>' : '') +
       '<div class="note-row" data-mig-notice hidden style="margin-top:12px"></div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:14px;align-items:start">' + stepOne() + stepTwo() + stepThree() + '</div>' +
       '<div class="sub" style="margin-top:12px">Try it with a copy of the export first. Each record keeps its number from the old system, so a move can be resumed and reconciled. New services and rosters start as drafts. Giving, attendance, booking and document history is kept apart, for statements and reconciliation, before you switch over.</div></section>';

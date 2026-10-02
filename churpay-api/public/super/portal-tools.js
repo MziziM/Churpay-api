@@ -21,8 +21,8 @@
     sales: [['pipeline', '', 'Pipeline', 'Your leads'], ['commission', '', 'Commission', 'What you have earned'], ['account', '', 'Account', 'Your sign-in and link']]
   };
   var ACTIONS = {
-    super: [['New church', 'Create a church record', 'churches', 'Directory', 'suNewChurchBtn', 'ti-building-church'], ['New ticket', 'Open a support ticket', 'admin', 'Support', 'suNewSupportTicketBtn', 'ti-inbox'], ['Add lead', 'A church you are speaking to', 'crm', '', null, 'ti-address-book']],
-    support: [['New ticket', 'Open a support ticket', 'queue', 'Open', 'spNewTicketBtn', 'ti-inbox']],
+    super: [['Add church', 'Create a church record', 'churches', 'Directory', 'suNewChurchBtn', 'ti-building-church'], ['Add ticket', 'Open a support ticket', 'admin', 'Support', 'suNewSupportTicketBtn', 'ti-inbox'], ['Add lead', 'A church you are speaking to', 'crm', '', null, 'ti-address-book']],
+    support: [['Add ticket', 'Open a support ticket', 'queue', 'Open', 'spNewTicketBtn', 'ti-inbox']],
     sales: [['Add lead', 'A church you are speaking to', 'pipeline', '', null, 'ti-address-book']]
   };
   function churchItems(rows, open) {

@@ -64,12 +64,12 @@
     var teamRows = serving.map(teamRow).join('') || '<div class="quiet">' + svg('ob-people') + '<span><b>No teams yet</b><small>Worship, ushers, kids, media, hospitality</small></span>' + stw('off', 'Not yet') + '</div>';
     var people = {}; serving.forEach(function (t) { t.members.forEach(function (m) { people[m.member_pk] = 1; }); });
     var teamsCard = '<section class="card sunset"><h3>Teams</h3><div class="sub">' + plural(serving.length, 'team', 'teams') + ' · ' + plural(Object.keys(people).length, 'person serving', 'people serving') + '</div>' +
-      '<div class="rows">' + teamRows + '</div><div class="plan-foot"><button type="button" class="chip dark" data-serve-new="SERVING"><i class="ti ti-plus"></i> New team</button><span class="sp"></span><span class="tiny">Open a team to add people. Ticking a team on someone\'s People profile does the same.</span></div></section>';
+      '<div class="rows">' + teamRows + '</div><div class="plan-foot"><button type="button" class="chip dark" data-serve-new="SERVING"><i class="ti ti-plus"></i> Add team</button><span class="sp"></span><span class="tiny">Open a team to add people. Ticking a team on someone\'s People profile does the same.</span></div></section>';
     // Boards and committees: the same people, offices and terms, never on a service plan.
     var boardPeople = {}; boards.forEach(function (t) { t.members.forEach(function (m) { boardPeople[m.member_pk] = 1; }); });
     var boardsCard = '<section class="card sunset" style="margin-top:14px"><h3>Committees and boards</h3><div class="sub">' + (boards.length ? plural(boards.length, 'committee', 'committees') + ' · ' + plural(Object.keys(boardPeople).length, 'member', 'members') : 'Church board, youth committee, elders, finance committee') + '</div>' +
       '<div class="rows">' + (boards.map(teamRow).join('') || '<div class="quiet">' + svg('ob-cert') + '<span><b>No committees yet</b><small>Offices (chairperson, secretary, treasurer) and two-year terms are set up for you</small></span>' + stw('off', 'Not yet') + '</div>') + '</div>' +
-      '<div class="plan-foot"><button type="button" class="chip dark" data-serve-new="LEADERSHIP"><i class="ti ti-plus"></i> New committee or board</button><span class="sp"></span><span class="tiny">Not put on service plans or Sunday rosters.</span></div></section>';
+      '<div class="plan-foot"><button type="button" class="chip dark" data-serve-new="LEADERSHIP"><i class="ti ti-plus"></i> Add committee or board</button><span class="sp"></span><span class="tiny">Not put on service plans or Sunday rosters.</span></div></section>';
 
     var s = d.sunday;
     // people asked on published teams who have neither accepted nor declined (2026-10-02 reminders)

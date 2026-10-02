@@ -5937,7 +5937,7 @@
         {label:'Count total', align:'right', render:function(row){ return formatMoney(Number(row.totalAmountCents || 0) / 100); }},
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Approve count', action:'cash-count-confirm', id:row.id, hidden:!row.id},
-          {label:'Decline', action:'cash-count-reject', id:row.id, cls:'danger', hidden:!row.id}
+          {label:'Reject', action:'cash-count-reject', id:row.id, cls:'danger', hidden:!row.id}
         ]); }}
       ], pendingKioskCounts, 'No kiosk counts are waiting for approval.');
       appendPageSubhead(card, 'Approved service counts ready to deposit', 'Tick the counts that went to the bank together and create one deposit, or deposit a single count from its row.');
@@ -6061,7 +6061,7 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Edit', action:'fund-edit', id:row.id},
           {label:'Generate QR', action:'fund-qr', id:row.id},
-          {label:'New link', action:'fund-link', id:row.id}
+          {label:'Add link', action:'fund-link', id:row.id}
         ]); }}
       ], rows, 'No funds yet.');
     }
@@ -6790,7 +6790,7 @@
         {label:'Actions', render:function(row){ return actionButtons([
           {label:'Open', action:'group-open', id:row.id},
           {label:'Edit', action:'group-edit', id:row.id, cls:'ghost'},
-          {label:'New meeting', action:'group-meeting', id:row.id, cls:'ghost', more:true},
+          {label:'Add meeting', action:'group-meeting', id:row.id, cls:'ghost', more:true},
           {label:'Delete', action:'group-delete', id:row.id, cls:'danger', more:true}
         ]); }}
       ], rows, 'No groups yet.');
@@ -12819,7 +12819,7 @@
         clear(body);
         var actions = make('div','inline-page-actions');
         actions.appendChild(actionButtons([
-          {label:'New meeting', action:'group-meeting', id:groupId},
+          {label:'Add meeting', action:'group-meeting', id:groupId},
           {label:'Add member', action:'group-add-member', id:groupId, cls:'ghost'},
           {label:'Edit group', action:'group-edit', id:groupId, cls:'ghost'}
         ]));
@@ -13242,7 +13242,7 @@
           resultPromise = apiRequest('/api/admin/church-life/cash-counts/' + encodeURIComponent(id) + '/confirm', { method:'POST', body:{} }).then(function(){ return 'Cash count approved.'; });
         }else if(action === 'cash-count-reject'){
           var declineCount = firstArrayValue(live.cashCounts, ['cashCounts']).find(function(row){ return String(row.id || '') === id; }) || {};
-          var declineReason = await betaPrompt('Why is this count declined? The recorder and witness will need to count again.', { title:'Decline cash count · ' + [declineCount.serviceName || 'service', formatMoney(Number(declineCount.totalAmountCents || 0) / 100)].join(' · '), confirmText:'Decline', placeholder:'e.g. total does not match the envelopes', required:true, requiredMessage:'A reason is required.' });
+          var declineReason = await betaPrompt('Why is this count rejected? The recorder and witness will need to count again.', { title:'Reject cash count · ' + [declineCount.serviceName || 'service', formatMoney(Number(declineCount.totalAmountCents || 0) / 100)].join(' · '), confirmText:'Decline', placeholder:'e.g. total does not match the envelopes', required:true, requiredMessage:'A reason is required.' });
           if(declineReason === null) return;
           declineReason = String(declineReason || '').trim();
           if(!declineReason) throw new Error('A reason is required.');

@@ -544,7 +544,7 @@
   function errorsCard() {
     var list = appErrors(); if (!list.length) return '';
     return '<section class="card" style="margin-top:16px"><h3>Errors the platform noticed</h3><div class="sub">Grouped · newest first · mark one fixed and you are told if it comes back</div><div class="rows">' + list.slice(0, 30).map(function (e) {
-      var acts = '<span class="row-acts"><button type="button" class="danger" data-error-act="resolve" data-id="' + esc(e.id) + '">Mark fixed</button></span>';
+      var acts = '<span class="row-acts"><button type="button" data-error-act="resolve" data-id="' + esc(e.id) + '">Mark fixed</button></span>';
       return row('ob-more', String(e.tag || e.source || 'Error'), [String(e.message || '').slice(0, 160), e.route, plural(e.occurrences, 'time', 'times'), 'last ' + K.dayShort(e.lastSeenAt), e.churchName].filter(Boolean).join(' · '), 'late', e.status ? String(e.status) : 'Error').replace(/<\/div>$/, acts + '</div>');
     }).join('') + '</div></section>';
   }
@@ -559,7 +559,7 @@
   function bouncesCard() {
     var list = bounces(); if (!list.length) return '';
     return '<section class="card" style="margin-top:16px"><h3>Emails that did not arrive</h3><div class="sub">Fix the address with the church, then send again or mark it fixed</div><div class="rows">' + list.map(function (b) {
-      var acts = '<span class="row-acts">' + (b.payoutId ? '<button type="button" data-bounce-act="resend" data-id="' + esc(b.payoutId) + '">Send payout notice again</button>' : '') + '<button type="button" class="danger" data-bounce-act="resolve" data-id="' + esc(b.id) + '">Mark fixed</button></span>';
+      var acts = '<span class="row-acts">' + (b.payoutId ? '<button type="button" data-bounce-act="resend" data-id="' + esc(b.payoutId) + '">Send payout notice again</button>' : '') + '<button type="button" data-bounce-act="resolve" data-id="' + esc(b.id) + '">Mark fixed</button></span>';
       return row('ob-bell', b.email + (b.churchName ? ' · ' + b.churchName : ''), [b.subject, bounceWhy(b), K.dayShort(b.occurredAt) + (b.times > 1 ? ' · ' + plural(b.times, 'time', 'times') : '')].filter(Boolean).join(' · '), 'late', 'Bounced').replace(/<\/div>$/, acts + '</div>');
     }).join('') + '</div></section>';
   }
